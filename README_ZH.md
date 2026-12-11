@@ -29,7 +29,7 @@ git submodule update --init --recursive
 ./gradlew :app:assembleFuyaoRelease
 ```
 
-APK 位于 `app/build/outputs/apk/fuyao/release/`。可按 `signing.properties.example` 配置正式签名。未配置正式签名时，本机构建的 Release 使用开发证书。需要 HyperOS 专用包时，运行 `./gradlew :app:assembleMiuiRelease`，该变体使用 `com.xiaomi.type`，要求设备上该包名可用。底栏和系统材质是否生效由 HyperOS 决定。
+APK 位于 `app/build/outputs/apk/fuyao/release/`。可按 `signing.properties.example` 配置正式签名。未配置正式签名时，本机构建的 Release 使用开发证书。需要 HyperOS 专用包时，运行 `./gradlew :app:assembleMiuiRelease`，该变体使用小米版百度输入法的包名 `com.baidu.input_mi`。设备已预装同包名应用时请使用标准版。底栏和系统材质是否生效由 HyperOS 决定。
 
 在 Android 17 或更高版本的设备上启用并选择 Fuyao Keyboard。打开「Rime → 检查更新」，选择「更新」即可首次安装 FuyaoRime。用户配置目录为 `Android/data/<包名>/files/data/rime`。
 

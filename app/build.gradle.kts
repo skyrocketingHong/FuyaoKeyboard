@@ -38,7 +38,7 @@ android {
         }
     }
 
-    // identity decides the application id: our own, or a package name HyperOS treats as a supported IME
+    // Keep the default app identity separate from the HyperOS-specific identity.
     flavorDimensions += "identity"
     productFlavors {
         create("fuyao") {
@@ -47,7 +47,7 @@ android {
         }
         create("miui") {
             dimension = "identity"
-            applicationId = "com.xiaomi.type"
+            applicationId = "com.baidu.input_mi"
         }
     }
 

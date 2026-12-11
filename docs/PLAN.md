@@ -6,7 +6,7 @@
 
 1. **路线**：以 fcitx5-android 为基线派生，把 Rime 插件并入主应用，裁掉其余引擎和插件，再新增 Rime 管理与更新模块。键盘布局、候选栏和输入连接处理沿用上游代码，新功能用 Kotlin 和 Compose Material 3 以新增模块实现。
 2. **Rime 融合**：Rime 插件只提供原生库、数据文件和翻译域，没有独立进程，融合属于构建层面的改动。
-3. **包名与全面屏优化**：HyperOS 的底栏支持判定在输入法进程内执行，模块内置的原生支持列表按包名区分，改包名这条路有依据。`com.xiaomi.type` 在目标设备上没有预装（用户 2026-12-12 确认），可以直接作为伪装包名。
+3. **包名与全面屏优化**。目标设备已内置包名为 `com.xiaomi.type` 的小米输入法。HyperOS 版按最新决定改用小米版百度输入法的包名 `com.baidu.input_mi`，运行时探测系统底栏和材质支持。
 4. **高级材质**：小爱输入法通过反射调用系统隐藏接口实现材质，其中包括一个按包名判定的模糊白名单。第三方输入法可以调用同样的接口，能否出效果由系统放行决定。方案按“能力探测加三级降级”设计，并提供诊断页在真机上取证。
 
 ## 二、需求与落地方式
@@ -16,7 +16,7 @@
 | 只保留 Rime 一个引擎 | 派生 fcitx5-android，Rime 插件并入主应用，移除其余插件与内置中文引擎 | 单一 APK 安装后能用 FuyaoRime 配置输入 |
 | Rime 方案查看与管理 | 新增 Rime 管理模块：方案列表、方案详情、启用与排序、切换、配置文件浏览与编辑 | 管理页的操作与引擎行为同步 |
 | 直接部署与更新 Rime 规则 | 配置源抽象，首批实现 FuyaoRime Release 源，在应用内完成下载、合并和重部署 | 全量安装与增量更新各验证一次 |
-| 包名改为小爱输入法以激活全面屏优化 | `identity` 构建维度，可选白名单包名；输入法侧做 edge-to-edge 和底栏让位 | 真机出现 MIUI 底栏，键盘高度正常 |
+| HyperOS 安装兼容与全面屏适配 | `identity` 构建维度使用独立包名。输入法探测底栏并调整窗口边距 | 安装时避开内置输入法的包名冲突。底栏与键盘高度待实机确认 |
 | HyperOS 高级材质与圆角，做成皮肤开关 | 皮肤抽象：Material、Hyper、Classic；Hyper 依次走系统材质、AOSP 模糊、近似渲染 | 皮肤切换即时生效，降级原因可见 |
 | Kotlin 与最新 Android 特性，Android 17 以上 | minSdk 和 targetSdk 为 37，compileSdk 为 37.1；新模块用 Compose Material 3；跟进 Android 17 行为变化 | Release 构建通过，并在 Android 17 设备上运行 |
 
@@ -213,13 +213,9 @@ sequenceDiagram
 | 取值 | `applicationId` | 用途 |
 | --- | --- | --- |
 | `fuyao` | `ing.fuyaoskyrocket.keyboard` | 默认身份 |
-| `miui` | `com.xiaomi.type` | 命中 HyperOS 原生支持列表 |
+| `miui` | `com.baidu.input_mi` | 小米版百度输入法的包名，用于 HyperOS 适配 |
 
-该维度与 release、releaseUnsigned、debug、debugUnsigned 四个变体组合。白名单只匹配完整包名，所以只有不带后缀的 release 变体能命中。
-
-`com.xiaomi.type` 在目标设备上没有预装，可以直接安装。需要注意两种情况：
-
-- 如果设备已有同包名的小爱输入法，Android 会按包名及签名校验安装。存在包名冲突的设备可以使用默认的 `fuyao` Release。
+该维度与 release、releaseUnsigned、debug、debugUnsigned 四个变体组合。仅 `miuiRelease` 使用完整的 `com.baidu.input_mi`。设备已预装同包名且签名不同时，Android 会拒绝安装，可使用标准版。各包名对应独立的 Rime 数据目录。
 
 输入法侧需要配合系统的底栏行为：
 
@@ -227,7 +223,7 @@ sequenceDiagram
 - 检测到底栏生效时，为键盘预留导航栏高度的底部空间。HyperOS-IME-Unlock 修复的“键盘异常增高”，针对的就是没有这样做的输入法。
 - 调用 `customizeBottomViewColor` 让底栏配色跟随键盘，调用 `setMiuiPhraseThemeFollowInputMethod` 同步明暗。
 
-这些调用全部封装在 `HyperOsImeBridge` 中，以反射实现，系统不支持时静默跳过。没有 Xposed 就无法在进程内改写判定结果，本项目只依靠包名命中系统自带的列表。
+这些调用全部封装在 `HyperOsImeBridge` 中，以反射实现，系统不支持时静默跳过。系统按实际运行的包名判定可用能力。
 
 ### 4.7 皮肤开关
 
@@ -275,8 +271,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 
 | 项 | 现状 | 验证方式 | 不成立时的退路 |
 | --- | --- | --- | --- |
-| 改包名后底栏生效 | 有机制依据和同类证据，未在目标设备验证 | 安装 `miui` 维度的 release 包，观察 MIUI 底栏 | 保留 LSPosed 模块作为可选增强，或接受无底栏 |
-| `com.xiaomi.type` 能否安装 | 目标设备未预装（用户确认）；小爱输入法使用 MIUI 平台证书签名 | 安装 `miui` 维度的 release 包；如被拒绝，用 `adb shell pm path com.xiaomi.type` 确认是否有残留 | 卸载残留的应用商店版本，或改用列表中其他未安装的包名 |
+| HyperOS 版安装和底栏 | `miui` Release 使用 `com.baidu.input_mi`，目标设备上该包名的占用和底栏效果待确认 | 真机安装并打开诊断页，检查底栏和键盘高度 | 该包名冲突时使用标准版 |
 | 系统材质对第三方输入法放行 | 接口可反射调用，白名单规则未知 | 诊断页读取各开关与白名单结果 | 降级到 AOSP 模糊或近似渲染 |
 | AOSP 背景模糊 | 当前全高 IME 窗口使用半透明降级效果，避免模糊编辑区 | 诊断页查看材质级别与跨窗口模糊开关 | 使用半透明面板 |
 | 上游在 targetSdk 37 下的行为 | 上游 targetSdk 为 36，未验证 | P1 后在真机回归键盘、候选和剪贴板 | 逐项修复 |
@@ -305,7 +300,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 ## 七、交付约定
 
 1. 本地项目使用 FuyaoKeyboard、Fuyao Keyboard 和 `ing.fuyaoskyrocket.keyboard`，仓库目录为 `Keyboard`。
-2. `miui` Release 使用已确认的 `com.xiaomi.type`。HyperOS 底栏和材质效果待真机确认。
+2. `miui` Release 使用 `com.baidu.input_mi`。该包名在目标设备上的占用情况、HyperOS 底栏和材质效果待真机确认。
 3. GitHub 仓库的地址与可见性尚未指定。当前提交和 APK 均在本地。
 
 ## 八、状态台账与续做提示词
@@ -317,11 +312,13 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 | P2 Rime 内核 | `STATIC_DONE` | 方案枚举、方案与会话操作、配置读写、原生部署通知和日志 |
 | P3 管理界面 | `DEVICE_PENDING` | 方案详情、启用排序、配置浏览编辑和部署状态已接入设置，交互待人工验收 |
 | P4 配置更新 | `DEVICE_PENDING` | 支持 FuyaoRime、通用日期标签发布源及本地 ZIP 和目录。失败回滚、进程退出后的配置恢复有 JVM 测试。已校验 20261211 全量包与 20261210 至 20261211 增量包，Android 下载和部署待人工验收 |
-| P5 HyperOS 适配 | `DEVICE_PENDING` | 两种包名、能力诊断、底栏着色与让位已接入。反射调用及可用性由设备系统决定 |
+| P5 HyperOS 适配 | `DEVICE_PENDING` | 目标设备的内置输入法占用 `com.xiaomi.type`，27.0.1 改用 `com.baidu.input_mi`。安装与底栏效果待人工验收 |
 | P6 键盘皮肤 | `DEVICE_PENDING` | Classic 为默认，Material 3 动态取色，HyperOS 按能力选择系统材质或半透明效果。窗口、圆角和切换的视觉效果待人工验收 |
 | P7 裁剪与 Android 17 | `DEVICE_PENDING` | 保留内置 Rime、ASCII 键盘、拼写建议及剪贴板，移除其他引擎模块与外部插件机制。候选无障碍反馈和按键音待人工验收 |
 
-本地执行 `:app:testFuyaoReleaseUnitTest`、`:app:assembleFuyaoRelease` 和 `:app:assembleMiuiRelease`，138 项单元测试通过，两种 Release 均生成 `arm64-v8a` APK。应用的最低与目标 SDK 均为 37，当前两个本地 APK 使用开发证书签名。下一步由人工验证首次输入、FuyaoRime 更新和中断恢复，以及 HyperOS 底栏与皮肤效果。
+27.0 本地执行 `:app:testFuyaoReleaseUnitTest`、`:app:assembleFuyaoRelease` 和 `:app:assembleMiuiRelease`，138 项单元测试通过，两种 Release 均生成 `arm64-v8a` APK。应用的最低与目标 SDK 均为 37，本地 Release 使用开发证书签名。下一步由人工验证首次输入、FuyaoRime 更新和中断恢复，以及 HyperOS 底栏与皮肤效果。
+
+27.0.1 重建两种 Release，通过 APK 清单、签名和对齐检查。`miuiRelease` 的包名及 Provider 授权标识已更新为 `com.baidu.input_mi` 与 `com.baidu.input_mi.provider`。
 
 APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。
 

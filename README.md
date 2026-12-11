@@ -29,7 +29,7 @@ git submodule update --init --recursive
 ./gradlew :app:assembleFuyaoRelease
 ```
 
-The APK is written to `app/build/outputs/apk/fuyao/release/`. Use `signing.properties.example` to set up private release signing. Without a release signing configuration, local Release builds use the development certificate. For the optional HyperOS identity build, run `./gradlew :app:assembleMiuiRelease`. It uses package `com.xiaomi.type` and requires that the package be available on the device. HyperOS determines whether the bottom bar and system material are available.
+The APK is written to `app/build/outputs/apk/fuyao/release/`. Use `signing.properties.example` to set up private release signing. Without a release signing configuration, local Release builds use the development certificate. For the optional HyperOS identity build, run `./gradlew :app:assembleMiuiRelease`. It uses `com.baidu.input_mi`, the package name of the Xiaomi edition of Baidu Input Method. Use the standard build on devices where that package is preinstalled. HyperOS determines whether the bottom bar and system material are available.
 
 On an Android 17 or later device, enable Fuyao Keyboard and choose it as the input method. Open **Rime → Check for updates** and select **Update** for the first FuyaoRime installation. The user configuration lives in `Android/data/<package>/files/data/rime`.
 
