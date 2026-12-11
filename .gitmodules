@@ -1,0 +1,31 @@
+[submodule "lib/fcitx5/src/main/cpp/fcitx5"]
+	path = lib/fcitx5/src/main/cpp/fcitx5
+	url = https://github.com/fcitx/fcitx5.git
+[submodule "lib/fcitx5/src/main/cpp/prebuilt"]
+	path = lib/fcitx5/src/main/cpp/prebuilt
+	url = https://github.com/fcitx5-android/prebuilt.git
+	shallow = true
+[submodule "lib/fcitx5-lua/src/main/cpp/fcitx5-lua"]
+	path = lib/fcitx5-lua/src/main/cpp/fcitx5-lua
+	url = https://github.com/fcitx/fcitx5-lua.git
+[submodule "lib/libime/src/main/cpp/libime"]
+	path = lib/libime/src/main/cpp/libime
+	url = https://github.com/fcitx/libime.git
+[submodule "lib/fcitx5-chinese-addons/src/main/cpp/fcitx5-chinese-addons"]
+	path = lib/fcitx5-chinese-addons/src/main/cpp/fcitx5-chinese-addons
+	url = https://github.com/fcitx/fcitx5-chinese-addons.git
+[submodule "plugin/rime/src/main/cpp/fcitx5-rime"]
+	path = plugin/rime/src/main/cpp/fcitx5-rime
+	url = https://github.com/fcitx/fcitx5-rime.git
+[submodule "plugin/rime/src/main/cpp/rime-prelude"]
+	path = plugin/rime/src/main/cpp/rime-prelude
+	url = https://github.com/rime/rime-prelude.git
+[submodule "plugin/rime/src/main/cpp/rime-essay"]
+	path = plugin/rime/src/main/cpp/rime-essay
+	url = https://github.com/rime/rime-essay.git
+[submodule "plugin/rime/src/main/cpp/rime-luna-pinyin"]
+	path = plugin/rime/src/main/cpp/rime-luna-pinyin
+	url = https://github.com/rime/rime-luna-pinyin.git
+[submodule "plugin/rime/src/main/cpp/rime-stroke"]
+	path = plugin/rime/src/main/cpp/rime-stroke
+	url = https://github.com/rime/rime-stroke.git
