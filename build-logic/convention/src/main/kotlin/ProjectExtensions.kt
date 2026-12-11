@@ -10,6 +10,7 @@ import org.gradle.api.Project
 import org.gradle.api.Task
 import org.gradle.kotlin.dsl.the
 import java.io.File
+import java.util.Properties
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -43,7 +44,7 @@ val Project.buildToolsVersion
 
 val Project.buildVersionName
     get() = ep("BUILD_VERSION_NAME", "buildVersionName") {
-        runCmd("git describe --tags --long --always", Versions.baseVersionName)
+        Versions.baseVersionName
     }
 
 val Project.buildCommitHash
@@ -107,5 +108,26 @@ fun NamedDomainObjectContainer<out ApkSigningConfig>.fromProjectEnv(project: Pro
         storePassword = project.signKeyPwd
         keyAlias = project.signKeyAlias
         keyPassword = project.signKeyPwd
+    }
+}
+
+val Project.signingPropertiesFile: File?
+    get() = rootProject.file("signing.properties").takeIf { it.isFile }
+
+fun NamedDomainObjectContainer<out ApkSigningConfig>.fromSigningProperties(project: Project): ApkSigningConfig? {
+    val propertiesFile = project.signingPropertiesFile ?: return null
+    val properties = Properties().apply { propertiesFile.inputStream().use(::load) }
+    fun value(key: String) = properties.getProperty(key)?.takeIf { it.isNotBlank() }
+    // Relative storeFile paths are resolved from the root project directory
+    val storeFile = value("storeFile") ?: return null
+    val storePassword = value("storePassword") ?: return null
+    val keyAlias = value("keyAlias") ?: return null
+    val keyPassword = value("keyPassword") ?: return null
+    val name = "privateRelease"
+    return findByName(name) ?: create(name) {
+        this.storeFile = project.rootProject.file(storeFile)
+        this.storePassword = storePassword
+        this.keyAlias = keyAlias
+        this.keyPassword = keyPassword
     }
 }

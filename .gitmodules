@@ -14,18 +14,18 @@
 [submodule "lib/fcitx5-chinese-addons/src/main/cpp/fcitx5-chinese-addons"]
 	path = lib/fcitx5-chinese-addons/src/main/cpp/fcitx5-chinese-addons
 	url = https://github.com/fcitx/fcitx5-chinese-addons.git
-[submodule "plugin/rime/src/main/cpp/fcitx5-rime"]
-	path = plugin/rime/src/main/cpp/fcitx5-rime
+[submodule "app/src/main/cpp/rime/fcitx5-rime"]
+	path = app/src/main/cpp/rime/fcitx5-rime
 	url = https://github.com/fcitx/fcitx5-rime.git
-[submodule "plugin/rime/src/main/cpp/rime-prelude"]
-	path = plugin/rime/src/main/cpp/rime-prelude
+[submodule "app/src/main/cpp/rime/rime-prelude"]
+	path = app/src/main/cpp/rime/rime-prelude
 	url = https://github.com/rime/rime-prelude.git
-[submodule "plugin/rime/src/main/cpp/rime-essay"]
-	path = plugin/rime/src/main/cpp/rime-essay
+[submodule "app/src/main/cpp/rime/rime-essay"]
+	path = app/src/main/cpp/rime/rime-essay
 	url = https://github.com/rime/rime-essay.git
-[submodule "plugin/rime/src/main/cpp/rime-luna-pinyin"]
-	path = plugin/rime/src/main/cpp/rime-luna-pinyin
+[submodule "app/src/main/cpp/rime/rime-luna-pinyin"]
+	path = app/src/main/cpp/rime/rime-luna-pinyin
 	url = https://github.com/rime/rime-luna-pinyin.git
-[submodule "plugin/rime/src/main/cpp/rime-stroke"]
-	path = plugin/rime/src/main/cpp/rime-stroke
+[submodule "app/src/main/cpp/rime/rime-stroke"]
+	path = app/src/main/cpp/rime/rime-stroke
 	url = https://github.com/rime/rime-stroke.git

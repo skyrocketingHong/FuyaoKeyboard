@@ -13,7 +13,6 @@ android {
     namespace = "org.fcitx.fcitx5.android"
 
     defaultConfig {
-        applicationId = "org.fcitx.fcitx5.android"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         @Suppress("UnstableApiUsage")
@@ -27,9 +26,24 @@ android {
                     // android specific modules
                     "androidfrontend",
                     "androidkeyboard",
-                    "androidnotification"
+                    "androidnotification",
+                    // rime addon, built as part of the app
+                    "rime"
                 )
             }
+        }
+    }
+
+    // identity decides the application id: our own, or a package name HyperOS treats as a supported IME
+    flavorDimensions += "identity"
+    productFlavors {
+        create("fuyao") {
+            dimension = "identity"
+            applicationId = "ing.fuyaoskyrocket.keyboard"
+        }
+        create("miui") {
+            dimension = "identity"
+            applicationId = "com.xiaomi.type"
         }
     }
 
@@ -45,10 +59,21 @@ android {
             resValue("string", "app_name", "@string/app_name_release")
             proguardFile("proguard-rules.pro")
         }
+        getByName("releaseUnsigned") {
+            resValue("mipmap", "app_icon", "@mipmap/ic_launcher")
+            resValue("mipmap", "app_icon_round", "@mipmap/ic_launcher_round")
+            resValue("string", "app_name", "@string/app_name_release_unsigned")
+            proguardFile("proguard-rules.pro")
+        }
         debug {
-            resValue("mipmap", "app_icon", "@mipmap/ic_launcher_debug")
-            resValue("mipmap", "app_icon_round", "@mipmap/ic_launcher_round_debug")
+            resValue("mipmap", "app_icon", "@mipmap/ic_launcher")
+            resValue("mipmap", "app_icon_round", "@mipmap/ic_launcher_round")
             resValue("string", "app_name", "@string/app_name_debug")
+        }
+        getByName("debugUnsigned") {
+            resValue("mipmap", "app_icon", "@mipmap/ic_launcher")
+            resValue("mipmap", "app_icon_round", "@mipmap/ic_launcher_round")
+            resValue("string", "app_name", "@string/app_name_debug_unsigned")
         }
     }
 
@@ -56,6 +81,10 @@ android {
         @Suppress("UnstableApiUsage")
         generateLocaleConfig = true
     }
+}
+
+generateDataDescriptor {
+    symlinks.put("usr/share/rime-data/opencc", "usr/share/opencc")
 }
 
 fcitxComponent {

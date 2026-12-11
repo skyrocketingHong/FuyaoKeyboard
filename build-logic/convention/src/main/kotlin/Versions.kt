@@ -8,29 +8,34 @@ import org.gradle.api.JavaVersion
 object Versions {
 
     val java = JavaVersion.VERSION_11
-    const val compileSdk = 36
-    const val minSdk = 23
-    const val targetSdk = 36
+    const val compileSdk = 37
+    const val minSdk = 37
+    const val targetSdk = 37
 
     const val defaultCMake = "3.31.6"
-    const val defaultNDK = "28.0.13004108"
-    const val defaultBuildTools = "36.1.0"
+    const val defaultNDK = "28.2.13676358"
+    const val defaultBuildTools = "37.0.0"
 
-    // NOTE: increase this value to bump version code
-    const val baseVersionCode = 11
-    const val baseVersionName = "0.1.3"
+    // Product version in Y.M.P form: Y is the year tag, M the major and P the patch.
+    // NOTE: change baseVersionName to bump version name and version code
+    const val baseVersionName = "27.0.0"
 
-    val supportedABIs = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+    // Version shown to users: the patch segment is dropped while it is 0.
+    val displayVersionName: String
+        get() {
+            val segments = baseVersionName.split('.')
+            return if (segments.size == 3 && segments.last() == "0") {
+                segments.take(2).joinToString(".")
+            } else {
+                baseVersionName
+            }
+        }
+
+    val supportedABIs = setOf("arm64-v8a")
     const val fallbackABI = "arm64-v8a"
 
     fun calculateVersionCode(abi: String = fallbackABI): Int {
-        val abiId = when (abi) {
-            "armeabi-v7a" -> 1
-            "arm64-v8a" -> 2
-            "x86" -> 3
-            "x86_64" -> 4
-            else -> 0
-        }
-        return baseVersionCode * 10 + abiId
+        val (year, major, patch) = baseVersionName.split('.').map { it.toInt() }
+        return year * 1_000_000 + major * 10_000 + patch
     }
 }

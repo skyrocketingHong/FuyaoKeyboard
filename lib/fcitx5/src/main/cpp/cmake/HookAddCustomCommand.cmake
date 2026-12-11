@@ -14,6 +14,11 @@ if (NOT COMMAND _add_custom_command)
             math(EXPR idx "${idx} + 1")
             list(INSERT ARGV ${idx} "--no-hash" "--endianness=little")
         endif ()
+        # upstream calls omit VERBATIM, and the default escaping leaves parentheses unquoted,
+        # which breaks every command whose paths live under "... SSD (2TB)/..."
+        if (NOT "VERBATIM" IN_LIST ARGV)
+            list(APPEND ARGV VERBATIM)
+        endif ()
         _add_custom_command(${ARGV})
     endfunction()
 endif ()

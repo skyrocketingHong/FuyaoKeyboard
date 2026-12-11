@@ -13,7 +13,6 @@ import org.gradle.api.Project
 import org.gradle.api.file.RegularFile
 import org.gradle.api.internal.provider.AbstractProperty
 import org.gradle.api.internal.provider.Providers
-import org.gradle.api.plugins.BasePluginExtension
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
@@ -37,17 +36,34 @@ class AndroidAppConventionPlugin : AndroidBaseConventionPlugin() {
             defaultConfig {
                 targetSdk = Versions.targetSdk
                 versionCode = Versions.calculateVersionCode()
-                versionName = target.buildVersionName
+                // users see the public version, e.g. 27.0 for 27.0.0
+                versionName = Versions.displayVersionName
             }
             buildTypes {
                 release {
                     isMinifyEnabled = true
                     isShrinkResources = true
+                    // Signing order: environment variables, signing.properties, debug keystore
                     signingConfig = signingConfigs.fromProjectEnv(target)
+                        ?: signingConfigs.fromSigningProperties(target)
+                        ?: signingConfigs.getByName("debug")
                     proguardFile(getDefaultProguardFile("proguard-android-optimize.txt"))
+                }
+                create("releaseUnsigned") {
+                    initWith(getByName("release"))
+                    // library modules have no unsigned build types
+                    matchingFallbacks += listOf("release")
+                    applicationIdSuffix = ".unsigned"
+                    signingConfig = null
                 }
                 debug {
                     applicationIdSuffix = ".debug"
+                }
+                create("debugUnsigned") {
+                    initWith(getByName("debug"))
+                    matchingFallbacks += listOf("debug")
+                    applicationIdSuffix = ".debug.unsigned"
+                    signingConfig = null
                 }
                 all {
                     // remove META-INF/version-control-info.textproto
@@ -113,15 +129,23 @@ class AndroidAppConventionPlugin : AndroidBaseConventionPlugin() {
         target.tasks.withType<CompileArtProfileTask> { enabled = false }
 
         target.extensions.configure<ApplicationAndroidComponentsExtension> {
-            // Add dependency relationships for data descriptor task
             onVariants { v ->
+                // FuyaoKeyboard-<version>-<flavor>-<release|debug>[-unsigned].apk
+                val buildType = v.buildType.orEmpty()
+                val unsignedSuffix = if (buildType.endsWith("Unsigned")) "-unsigned" else ""
+                v.outputs.forEach { output ->
+                    val versionName = output.versionName.get()
+                    output.outputFileName.set(
+                        "FuyaoKeyboard-$versionName-${v.flavorName}-${buildType.removeSuffix("Unsigned")}$unsignedSuffix.apk"
+                    )
+                }
                 val variantName = v.name.capitalized()
                 // Evaluation should be delayed as we need be able to see other tasks
                 target.afterEvaluate {
                     tasks.findByName(DataDescriptorPlugin.TASK)?.also {
                         tasks.findByName("merge${variantName}Assets")?.dependsOn(it)
-                        tasks.findByName("lintVitalAnalyzeRelease")?.dependsOn(it)
-                        tasks.findByName("generateReleaseLintVitalReportModel")?.dependsOn(it)
+                        tasks.findByName("lintVitalAnalyze${variantName}")?.dependsOn(it)
+                        tasks.findByName("generate${variantName}LintVitalReportModel")?.dependsOn(it)
                     }
                 }
             }
@@ -132,13 +156,6 @@ class AndroidAppConventionPlugin : AndroidBaseConventionPlugin() {
                     FcitxComponentPlugin.DEPENDENT_TASKS
                         .mapNotNull { taskName -> target.tasks.findByName(taskName) }
                         .forEach { componentTask -> dataDescriptorTask.dependsOn(componentTask) }
-                }
-                // applicationId is not set upon apply
-                it.defaultConfig {
-                    // https://www.norio.be/blog/archivesBaseName-removed-from-gradle9.html
-                    target.extensions.configure<BasePluginExtension> {
-                        archivesName.set("$applicationId-$versionName")
-                    }
                 }
             }
         }
