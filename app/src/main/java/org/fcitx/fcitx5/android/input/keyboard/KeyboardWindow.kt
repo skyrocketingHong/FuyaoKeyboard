@@ -151,10 +151,6 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         currentKeyboard?.onInputMethodUpdate(ime)
     }
 
-    override fun onPunctuationUpdate(mapping: Map<String, String>) {
-        currentKeyboard?.onPunctuationUpdate(mapping)
-    }
-
     override fun onReturnKeyDrawableUpdate(resourceId: Int) {
         currentKeyboard?.onReturnDrawableUpdate(resourceId)
     }

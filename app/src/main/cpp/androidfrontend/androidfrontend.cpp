@@ -12,6 +12,7 @@
 #include <fcitx/inputpanel.h>
 #include <fcitx/statusarea.h>
 #include <fcitx-utils/event.h>
+#include <fcitx-utils/misc.h>
 
 #include "androidfrontend.h"
 
@@ -380,7 +381,7 @@ void AndroidFrontend::forwardKey(const Key &key, bool isRelease) {
 }
 
 void AndroidFrontend::commitString(const std::string &str, const int cursor) {
-    commitStringCallback(str, cursor);
+    commitStringCallback(str, cursor, selectingSuggestion_);
 }
 
 void AndroidFrontend::updateCandidateList(const std::vector<CandidateEntity> &candidates, const int size) {
@@ -401,6 +402,9 @@ void AndroidFrontend::releaseInputContext(const int uid) {
 
 bool AndroidFrontend::selectCandidate(int idx) {
     if (!activeIC_) return false;
+    const auto previous = selectingSuggestion_;
+    selectingSuggestion_ = instance_->inputMethod(activeIC_) == "rime";
+    ScopeExit restore([this, previous] { selectingSuggestion_ = previous; });
     if (pagingMode_) {
         return activeIC_->selectCandidatePaged(idx);
     } else {

@@ -26,7 +26,7 @@ object SubtypeManager {
     }
 
     fun inputMethodOf(subtype: InputMethodSubtype): String {
-        return subtype.extraValue.ifEmpty { IM_KEYBOARD }
+        return subtype.extraValue.ifEmpty { "rime" }
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)

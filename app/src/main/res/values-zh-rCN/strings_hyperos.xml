@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- HyperOS 诊断项，标签顺序同 HyperOsImeBridge.Diagnostic；系统属性名不翻译，见 values/strings_hyperos.xml -->
+    <string name="hyperos_diag_hyperos_version">HyperOS 版本</string>
+    <string name="hyperos_diag_android_version">Android 版本</string>
+    <string name="hyperos_diag_bottom_bar_supported">支持 MIUI 底栏</string>
+    <string name="hyperos_diag_bottom_bar_injected">已注入底栏管理器</string>
+    <string name="hyperos_diag_package_name">包名</string>
+    <string name="hyperos_diag_setting_background_blur_enable">系统设置 background_blur_enable</string>
+    <string name="hyperos_diag_blur_whitelist">背景模糊白名单（本应用）</string>
+    <string name="hyperos_diag_hidden_methods">已找到的隐藏模糊方法（共 8 个）</string>
+    <string name="hyperos_diag_cross_window_blur">已启用跨窗口模糊</string>
+    <string name="hyperos_diag_material_level">检测到的材质能力</string>
+    <string name="hyperos_diag_material_applied">上次键盘使用的材质</string>
+    <string name="hyperos_diag_material_unused">键盘尚未打开</string>
+    <string name="hyperos_diag_material_reason">降级原因</string>
+    <string name="hyperos_diag_material_rejected">系统未启用厂商模糊</string>
+    <string name="hyperos_diag_material_full_window">窗口模糊会覆盖输入区域</string>
+    <string name="hyperos_diag_material_blur_unavailable">跨窗口模糊不可用</string>
+    <string name="hyperos_diag_nav_bar_inset">导航栏 inset（底部）</string>
+    <string name="hyperos_diag_gesture_inset">强制系统手势 inset（底部）</string>
+    <string name="hyperos_diag_tappable_inset">可点击元素 inset（底部）</string>
+    <string name="hyperos_diag_input_view">键盘面板高度和底部留白</string>
+</resources>

@@ -24,6 +24,7 @@ import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.theme.ThemePrefs
+import org.fcitx.fcitx5.android.hyperos.HyperOsImeBridge
 import org.fcitx.fcitx5.android.utils.item
 import org.fcitx.fcitx5.android.utils.navbarFrameHeight
 import org.fcitx.fcitx5.android.utils.styledColorOrDefault
@@ -113,7 +114,8 @@ abstract class BaseInputView(
     private val navbarBackground by ThemeManager.prefs.navbarBackground
 
     protected fun getNavBarBottomInset(windowInsets: WindowInsets): Int {
-        if (navbarBackground != ThemePrefs.NavbarBackground.Full) {
+        val vendorBottomBar = HyperOsImeBridge.isMiuiBottomBarSupported
+        if (navbarBackground != ThemePrefs.NavbarBackground.Full && !vendorBottomBar) {
             return 0
         }
         val insets = WindowInsetsCompat.toWindowInsetsCompat(windowInsets)
@@ -126,7 +128,7 @@ abstract class BaseInputView(
         if (insetsBottom <= 0) {
             // check system gesture insets and fallback to navigation_bar_frame_height just in case
             val gesturesBottom = insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom
-            if (gesturesBottom > 0) {
+            if (gesturesBottom > 0 || vendorBottomBar) {
                 insetsBottom = max(gesturesBottom, context.navbarFrameHeight())
             }
         }
@@ -138,12 +140,38 @@ abstract class BaseInputView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (ignoreSystemWindowInsets) {
-            // suppress view's own onApplyWindowInsets
-            setOnApplyWindowInsetsListener { _, insets -> insets }
-        } else {
-            // on API 35+, we must call requestApplyInsets() manually after replacing views,
-            // otherwise View#onApplyWindowInsets won't be called. ¯\_(ツ)_/¯
-            requestApplyInsets()
+            setOnApplyWindowInsetsListener { view, insets ->
+                if (HyperOsImeBridge.isMiuiBottomBarSupported) view.onApplyWindowInsets(insets)
+                else insets
+            }
+        }
+        // Request insets after replacing the view, including when the vendor bottom bar is active.
+        requestApplyInsets()
+    }
+
+    private var lastWindowInsets: WindowInsets? = null
+
+    /**
+     * Insets reach this view either through the listener above or through the subclass's
+     * onApplyWindowInsets, so record them where both paths pass.
+     */
+    override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        HyperOsImeBridge.recordWindowInsets(insets)
+        lastWindowInsets = insets
+        return super.dispatchApplyWindowInsets(insets)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        // CandidatesView shares this base class, but only InputView reserves the system bar area
+        if (this is InputView) {
+            HyperOsImeBridge.recordInputView(
+                heightPx = keyboardView.height,
+                bottomPaddingPx = when {
+                    ignoreSystemWindowInsets && !HyperOsImeBridge.isMiuiBottomBarSupported -> 0
+                    else -> lastWindowInsets?.let(::getNavBarBottomInset) ?: 0
+                },
+            )
         }
     }
 

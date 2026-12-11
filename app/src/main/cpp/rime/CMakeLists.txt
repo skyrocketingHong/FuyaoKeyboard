@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.18)
 
-project(fcitx5-android-plugin-rime VERSION ${VERSION_NAME})
+project(fuyao-keyboard-rime VERSION ${VERSION_NAME})
 
 # For reproducible build
 add_link_options("LINKER:--hash-style=gnu,--build-id=none")
@@ -38,6 +38,8 @@ set_target_properties(Rime_static PROPERTIES
 set(RIME_TARGET $<LINK_LIBRARY:WHOLE_ARCHIVE,Rime_static>)
 set(RIME_DATA_DIR "${CMAKE_INSTALL_DATADIR}/rime-data")
 add_subdirectory(fcitx5-rime)
+target_sources(rime PRIVATE deployment_outcome.cpp)
+target_link_options(rime PRIVATE "LINKER:--wrap=rime_get_api")
 
 install(FILES
         "default.yaml"

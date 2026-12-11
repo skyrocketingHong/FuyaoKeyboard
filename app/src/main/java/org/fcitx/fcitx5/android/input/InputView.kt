@@ -23,12 +23,14 @@ import org.fcitx.fcitx5.android.daemon.FcitxConnection
 import org.fcitx.fcitx5.android.daemon.launchOnReady
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
+import org.fcitx.fcitx5.android.data.theme.KeyboardSkin
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.data.theme.keyboardSkin
+import org.fcitx.fcitx5.android.hyperos.HyperOsImeBridge
 import org.fcitx.fcitx5.android.input.bar.KawaiiBarComponent
 import org.fcitx.fcitx5.android.input.broadcast.InputBroadcaster
 import org.fcitx.fcitx5.android.input.broadcast.PreeditEmptyStateComponent
-import org.fcitx.fcitx5.android.input.broadcast.PunctuationComponent
 import org.fcitx.fcitx5.android.input.broadcast.ReturnKeyDrawableComponent
 import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateComponent
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener
@@ -75,6 +77,8 @@ class InputView(
 ) : BaseInputView(service, fcitx, theme) {
 
     private val keyBorder by ThemeManager.prefs.keyBorder
+    private val panelMargin = dp(theme.keyboardSkin.panelMarginDp)
+    private var hyperPanelMaterial: HyperPanelMaterial? = null
 
     private val customBackground = imageView {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -98,7 +102,6 @@ class InputView(
     private val scope = DynamicScope()
     private val broadcaster = InputBroadcaster()
     private val popup = PopupComponent()
-    private val punctuation = PunctuationComponent()
     private val returnKeyDrawable = ReturnKeyDrawableComponent()
     private val preeditEmptyState = PreeditEmptyStateComponent()
     private val preedit = PreeditComponent()
@@ -119,7 +122,6 @@ class InputView(
         scope += themedContext.wrapToUniqueComponent()
         scope += broadcaster
         scope += popup
-        scope += punctuation
         scope += returnKeyDrawable
         scope += preeditEmptyState
         scope += preedit
@@ -207,11 +209,6 @@ class InputView(
         // MUST call before any operation
         setupScope()
 
-        // restore punctuation mapping in case of InputView recreation
-        fcitx.launchOnReady {
-            punctuation.updatePunctuationMapping(it.statusAreaActionsCached)
-        }
-
         // make sure KeyboardWindow's view has been created before it receives any broadcast
         windowManager.addEssentialWindow(keyboardWindow, createView = true)
         windowManager.addEssentialWindow(symbolPicker)
@@ -222,17 +219,20 @@ class InputView(
 
         broadcaster.onImeUpdate(fcitx.runImmediately { inputMethodEntryCached })
 
-        customBackground.imageDrawable = theme.backgroundDrawable(keyBorder)
+        val hyperSkin = theme.keyboardSkin == KeyboardSkin.Hyper
+        if (!hyperSkin) customBackground.imageDrawable = theme.backgroundDrawable(keyBorder)
 
         keyboardView = constraintLayout {
             // allow MotionEvent to be delivered to keyboard while pressing on padding views.
             // although it should be default for apps targeting Honeycomb (3.0, API 11) and higher,
             // but it's not the case on some devices ... just set it here
             isMotionEventSplittingEnabled = true
-            add(customBackground, lParams {
-                centerVertically()
-                centerHorizontally()
-            })
+            if (!hyperSkin) {
+                add(customBackground, lParams {
+                    centerVertically()
+                    centerHorizontally()
+                })
+            }
             add(kawaiiBar.view, lParams(matchParent, dp(KawaiiBarComponent.HEIGHT)) {
                 topOfParent()
                 centerHorizontally()
@@ -260,6 +260,7 @@ class InputView(
                 bottomOfParent()
             })
         }
+        if (hyperSkin) hyperPanelMaterial = HyperPanelMaterial(keyboardView, theme)
 
         updateKeyboardSize()
 
@@ -267,9 +268,9 @@ class InputView(
             above(keyboardView)
             centerHorizontally()
         })
-        add(keyboardView, lParams(matchParent, wrapContent) {
-            centerHorizontally()
-            bottomOfParent()
+        add(keyboardView, lParams(0, wrapContent) {
+            centerHorizontally(panelMargin)
+            bottomOfParent(panelMargin)
         })
         add(popup.root, lParams(matchParent, matchParent) {
             centerVertically()
@@ -319,10 +320,25 @@ class InputView(
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-        bottomPaddingSpace.updateLayoutParams<LayoutParams> {
-            bottomMargin = getNavBarBottomInset(insets)
+        val navInset = getNavBarBottomInset(insets)
+        if (hyperPanelMaterial != null) {
+            keyboardView.updateLayoutParams<LayoutParams> { bottomMargin = panelMargin + navInset }
+        } else {
+            bottomPaddingSpace.updateLayoutParams<LayoutParams> { bottomMargin = navInset }
         }
         return insets
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        val panel = hyperPanelMaterial
+        if (!isVisible) {
+            panel?.hide()
+        } else if (panel == null) {
+            HyperOsImeBridge.recordAppliedMaterial(HyperOsImeBridge.MaterialLevel.None)
+        } else {
+            service.window?.window?.let(panel::show)
+        }
     }
 
     /**
@@ -366,7 +382,6 @@ class InputView(
                 broadcaster.onImeUpdate(it.data)
             }
             is FcitxEvent.StatusAreaEvent -> {
-                punctuation.updatePunctuationMapping(it.data.actions)
                 broadcaster.onStatusAreaUpdate(it.data.actions)
             }
             else -> {}
@@ -383,6 +398,7 @@ class InputView(
     }
 
     override fun onDetachedFromWindow() {
+        hyperPanelMaterial?.hide()
         advancedPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         keyboardPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         // clear DynamicScope, implies that InputView should not be attached again after detached.

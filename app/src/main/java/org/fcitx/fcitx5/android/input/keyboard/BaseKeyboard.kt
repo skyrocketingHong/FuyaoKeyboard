@@ -492,10 +492,6 @@ abstract class BaseKeyboard(
         // do nothing by default
     }
 
-    open fun onPunctuationUpdate(mapping: Map<String, String>) {
-        // do nothing by default
-    }
-
     open fun onInputMethodUpdate(ime: InputMethodEntry) {
         // do nothing by default
     }

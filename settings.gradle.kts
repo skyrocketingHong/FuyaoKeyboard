@@ -18,11 +18,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "FuyaoKeyboard"
 
-include(":lib:common")
 include(":lib:fcitx5")
-include(":lib:fcitx5-lua")
-include(":lib:libime")
-include(":lib:fcitx5-chinese-addons")
 include(":codegen")
 include(":app")
-include(":lib:plugin-base")

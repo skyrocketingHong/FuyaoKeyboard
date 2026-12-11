@@ -25,9 +25,11 @@ import androidx.annotation.FloatRange
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.updateLayoutParams
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.data.theme.KeyboardSkin
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.theme.ThemePrefs.PunctuationPosition
+import org.fcitx.fcitx5.android.data.theme.keyboardSkin
 import org.fcitx.fcitx5.android.input.AutoScaleTextView
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance.Border
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance.Variant
@@ -61,12 +63,15 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
     val hMargin: Int
     val vMargin: Int
 
+    private val classicSkin = theme.keyboardSkin == KeyboardSkin.Classic
+
     init {
         val prefs = ThemeManager.prefs
-        bordered = prefs.keyBorder.getValue()
-        borderStroke = prefs.keyBorderStroke.getValue()
-        rippled = prefs.keyRippleEffect.getValue()
-        radius = dp(prefs.keyRadius.getValue().toFloat())
+        bordered = !classicSkin || prefs.keyBorder.getValue()
+        borderStroke = classicSkin && prefs.keyBorderStroke.getValue()
+        rippled = !classicSkin || prefs.keyRippleEffect.getValue()
+        val radiusDp = if (classicSkin) prefs.keyRadius.getValue() else theme.keyboardSkin.keyRadiusDp
+        radius = dp(radiusDp.toFloat())
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val hMarginPref =
             if (landscape) prefs.keyHorizontalMarginLandscape else prefs.keyHorizontalMargin
@@ -119,20 +124,24 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
         }
         // key border
         if ((bordered && def.border != Border.Off) || def.border == Border.On) {
-            val bkgColor = when (def.variant) {
-                Variant.Normal, Variant.AltForeground -> theme.keyBackgroundColor
-                Variant.Alternative -> theme.altKeyBackgroundColor
-                Variant.Accent -> theme.accentKeyBackgroundColor
+            val bkgColor = when {
+                !classicSkin && def.viewId == R.id.button_space -> theme.spaceBarColor
+                def.variant == Variant.Alternative -> theme.altKeyBackgroundColor
+                def.variant == Variant.Accent -> theme.accentKeyBackgroundColor
+                else -> theme.keyBackgroundColor
             }
             val borderOrShadowWidth = dp(1)
             // background: key border
-            appearanceView.background = if (borderStroke) borderedKeyBackgroundDrawable(
-                bkgColor, theme.keyShadowColor,
-                radius, borderOrShadowWidth, hMargin, vMargin
-            ) else shadowedKeyBackgroundDrawable(
-                bkgColor, theme.keyShadowColor,
-                radius, borderOrShadowWidth, hMargin, vMargin
-            )
+            appearanceView.background = when {
+                !classicSkin -> insetRadiusDrawable(hMargin, vMargin, radius, bkgColor)
+                borderStroke -> borderedKeyBackgroundDrawable(
+                    bkgColor, theme.keyShadowColor, radius, borderOrShadowWidth, hMargin, vMargin
+                )
+                else -> shadowedKeyBackgroundDrawable(
+                    bkgColor, theme.keyShadowColor, radius, borderOrShadowWidth, hMargin, vMargin
+                )
+            }
+            if (!classicSkin) appearanceView.setPadding(0, 0, 0, 0)
             // foreground: press highlight or ripple
             setupPressHighlight()
         } else {

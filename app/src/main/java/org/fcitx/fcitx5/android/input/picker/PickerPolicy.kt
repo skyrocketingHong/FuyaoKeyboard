@@ -38,7 +38,7 @@ class DefaultPickerPolicy : PickerPolicy {
     override fun filter(raw: String) = true
     override fun transform(raw: String) = raw
     override fun popup(raw: String) =
-        KeyDef.Popup.Keyboard.Preset(label = raw, transformPunctuation = false)
+        KeyDef.Popup.Keyboard.Preset(label = raw)
 
     override fun invalidateKey() = Unit
 }

@@ -68,6 +68,9 @@ object ThemeManager {
 
     private var isDarkMode = false
 
+    val keyboardTheme: Theme
+        get() = prefs.skin.getValue().resolve(activeTheme, monetThemes[if (isDarkMode) 1 else 0])
+
     private val onChangeListeners = WeakHashSet<OnThemeChangeListener>()
 
     fun addOnChangedListener(listener: OnThemeChangeListener) {
@@ -111,6 +114,9 @@ object ThemeManager {
         // write to backing property directly to avoid unnecessary `fireChange()`
         _activeTheme = theme
         prefs.normalModeTheme.setValue(theme)
+        if (prefs.skin.getValue() != KeyboardSkin.Classic) {
+            prefs.skin.setValue(KeyboardSkin.Classic)
+        }
     }
 
     private fun evaluateActiveTheme(): Theme {
@@ -142,7 +148,12 @@ object ThemeManager {
         monetThemes = listOf(ThemeMonet.getLight(), ThemeMonet.getDark())
         // `ManagedThemePreference` finds a theme with same name in `getAllThemes()`
         // thus `evaluateActiveTheme()` should be called after updating `monetThemes`
-        activeTheme = evaluateActiveTheme()
+        val updated = evaluateActiveTheme()
+        if (activeTheme == updated && prefs.skin.getValue() != KeyboardSkin.Classic) {
+            fireChange()
+        } else {
+            activeTheme = updated
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.N)

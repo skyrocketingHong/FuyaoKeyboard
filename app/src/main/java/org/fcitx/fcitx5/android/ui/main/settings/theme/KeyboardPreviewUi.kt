@@ -8,6 +8,7 @@ package org.fcitx.fcitx5.android.ui.main.settings.theme
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.widget.FrameLayout
@@ -18,9 +19,13 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
+import org.fcitx.fcitx5.android.data.theme.KeyboardSkin
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.theme.ThemePrefs.NavbarBackground
+import org.fcitx.fcitx5.android.data.theme.keyboardBarColor
+import org.fcitx.fcitx5.android.data.theme.keyboardSkin
+import org.fcitx.fcitx5.android.input.HyperPanelDrawable
 import org.fcitx.fcitx5.android.input.keyboard.TextKeyboard
 import org.fcitx.fcitx5.android.utils.navbarFrameHeight
 import splitties.dimensions.dp
@@ -180,11 +185,20 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
     }
 
     fun setTheme(theme: Theme, background: Drawable? = null) {
-        setBackground(background ?: theme.backgroundDrawable(keyBorder))
+        val skin = theme.keyboardSkin
+        val previewHyper = skin == KeyboardSkin.Hyper && background == null
+        fakeInputView.background = if (previewHyper) {
+            HyperPanelDrawable(theme, ctx.dp(skin.panelRadiusDp).toFloat(), ctx.resources.displayMetrics.density)
+        } else null
+        fakeInputView.clipToOutline = previewHyper
+        setBackground(
+            background ?: if (previewHyper) ColorDrawable(Color.TRANSPARENT)
+            else theme.backgroundDrawable(keyBorder)
+        )
         if (this::fakeKeyboardWindow.isInitialized) {
             fakeInputView.removeView(fakeKeyboardWindow)
         }
-        fakeKawaiiBar.backgroundColor = if (keyBorder) Color.TRANSPARENT else theme.barColor
+        fakeKawaiiBar.backgroundColor = theme.keyboardBarColor(keyBorder)
         fakeKeyboardWindow = TextKeyboard(ctx, theme).also {
             it.onAttach()
         }

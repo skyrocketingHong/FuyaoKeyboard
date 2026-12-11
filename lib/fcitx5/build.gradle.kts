@@ -27,9 +27,7 @@ android {
                     "clipboard",
                     "imselector",
                     "notifications",
-                    "quickphrase",
-                    "spell",
-                    "unicode"
+                    "spell"
                 )
             }
         }
@@ -71,17 +69,9 @@ android {
             headerOnly = true
             headers = "$moduleHeadersPrefix/notifications"
         }
-        create("quickphrase") {
-            libraryName = "libquickphrase"
-            headers = "$moduleHeadersPrefix/quickphrase"
-        }
         create("spell") {
             libraryName = "libspell"
             headers = "$moduleHeadersPrefix/spell"
-        }
-        create("unicode") {
-            libraryName = "libunicode"
-            headers = "$moduleHeadersPrefix/unicode"
         }
     }
 }

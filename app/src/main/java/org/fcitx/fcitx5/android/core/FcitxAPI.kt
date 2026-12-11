@@ -5,6 +5,9 @@
 package org.fcitx.fcitx5.android.core
 
 import kotlinx.coroutines.flow.SharedFlow
+import org.fcitx.fcitx5.android.rime.RimeConfigLeaf
+import org.fcitx.fcitx5.android.rime.RimeDirectories
+import org.fcitx.fcitx5.android.rime.RimeSchemaInfo
 
 /**
  * API of fcitx that hides lifecycle stuffs from [Fcitx]
@@ -87,8 +90,6 @@ interface FcitxAPI {
     suspend fun addons(): Array<AddonInfo>
     suspend fun setAddonState(name: Array<String>, state: BooleanArray)
 
-    suspend fun triggerQuickPhrase()
-    suspend fun triggerUnicode()
 
     suspend fun focus(focus: Boolean = true)
     suspend fun focusOutIn()
@@ -109,5 +110,54 @@ interface FcitxAPI {
     suspend fun offsetCandidatePage(delta: Int)
 
     suspend fun triggerCandidateListTabAction(id: Int)
+
+    // librime, through the rime addon that owns its lifecycle
+
+    /** Whether the rime addon instance exists. */
+    suspend fun rimeIsEngineLoaded(): Boolean
+
+    /** Loads the rime addon on demand. False when the addon is disabled or unavailable. */
+    suspend fun rimeEnsureEngine(): Boolean
+
+    suspend fun rimeGetVersion(): String?
+
+    suspend fun rimeIsMaintenanceMode(): Boolean
+
+    /** librime's user and shared data directories, or null when unavailable. */
+    suspend fun rimeGetDirectories(): RimeDirectories?
+
+    /** Every schema librime can find, whether enabled or not. */
+    suspend fun rimeGetAvailableSchemas(): List<RimeSchemaInfo>
+
+    /** The enabled schema ids in their saved order. */
+    suspend fun rimeGetSelectedSchemas(): List<String>
+
+    /** Writes the enabled, ordered schema list to default.custom.yaml. */
+    suspend fun rimeSetSelectedSchemas(ids: List<String>): Boolean
+
+    /** The schema new sessions start with, or null when none was ever selected. */
+    suspend fun rimeGetPreviousSchema(): String?
+
+    /** Switches the schema for new sessions. False while librime is deploying. */
+    suspend fun rimeSelectSchema(schemaId: String): Boolean
+
+    /** Leaves of the effective config of `configId`, or null when it cannot be opened. */
+    suspend fun rimeGetConfigLeaves(configId: String): List<RimeConfigLeaf>?
+
+    /** Native stderr captured since the last clear, lines joined with '\n'. */
+    suspend fun rimeReadNativeLog(): String
+
+    suspend fun rimeClearNativeLog()
+
+    suspend fun rimeDeploymentOutcome(): Int
+
+    suspend fun rimeSetWorkspaceBusy(busy: Boolean)
+
+    /** Engine-managed light reload: non-full check, sessions released, schema menu refreshed. */
+    suspend fun rimeReload()
+
+    suspend fun rimeDeployFull()
+
+    suspend fun rimeSync()
 
 }

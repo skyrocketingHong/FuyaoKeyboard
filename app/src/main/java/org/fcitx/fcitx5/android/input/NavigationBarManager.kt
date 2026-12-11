@@ -89,7 +89,7 @@ class NavigationBarManager {
     }
 
     private fun update(window: Window) {
-        val theme = ThemeManager.activeTheme
+        val theme = ThemeManager.keyboardTheme
         if (shouldUpdateNavbarForeground) {
             WindowCompat.getInsetsController(window, window.decorView)
                 .isAppearanceLightNavigationBars = !theme.isDark

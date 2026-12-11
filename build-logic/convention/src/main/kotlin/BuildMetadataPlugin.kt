@@ -25,11 +25,7 @@ class BuildMetadataPlugin : Plugin<Project> {
                 buildConfigField("String", "DATA_DESCRIPTOR_NAME", "\"${DataDescriptorPlugin.FILE_NAME}\"")
             }
         }
-        val fileName = target.path.let {
-            // ":app" -> "" || ":plugin:anthy" -> ".plugin.anthy"
-            val suffix = if (it == ":app") "" else it.replace(':', '.')
-            "build-metadata${suffix}.json"
-        }
+        val fileName = "build-metadata.json"
         val buildMetadataJson = json.encodeToString(BuildMetadata.fromProject(target))
         target.extensions.configure<ApplicationAndroidComponentsExtension> {
             onVariants { variant ->

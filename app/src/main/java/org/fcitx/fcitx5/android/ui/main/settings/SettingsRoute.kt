@@ -17,12 +17,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.RawConfig
-import org.fcitx.fcitx5.android.data.quickphrase.QuickPhrase
 import org.fcitx.fcitx5.android.ui.main.AboutFragment
 import org.fcitx.fcitx5.android.ui.main.DeveloperFragment
 import org.fcitx.fcitx5.android.ui.main.LicensesFragment
 import org.fcitx.fcitx5.android.ui.main.MainFragment
-import org.fcitx.fcitx5.android.ui.main.PluginFragment
 import org.fcitx.fcitx5.android.ui.main.settings.addon.AddonConfigFragment
 import org.fcitx.fcitx5.android.ui.main.settings.addon.AddonListFragment
 import org.fcitx.fcitx5.android.ui.main.settings.behavior.AdvancedSettingsFragment
@@ -33,6 +31,12 @@ import org.fcitx.fcitx5.android.ui.main.settings.behavior.SymbolSettingsFragment
 import org.fcitx.fcitx5.android.ui.main.settings.global.GlobalConfigFragment
 import org.fcitx.fcitx5.android.ui.main.settings.im.InputMethodConfigFragment
 import org.fcitx.fcitx5.android.ui.main.settings.im.InputMethodListFragment
+import org.fcitx.fcitx5.android.ui.main.settings.rime.HyperOsDiagnosticsFragment
+import org.fcitx.fcitx5.android.ui.main.settings.rime.RimeFileEditorFragment
+import org.fcitx.fcitx5.android.ui.main.settings.rime.RimeFilesFragment
+import org.fcitx.fcitx5.android.ui.main.settings.rime.RimeHomeFragment
+import org.fcitx.fcitx5.android.ui.main.settings.rime.RimeSchemaFragment
+import org.fcitx.fcitx5.android.ui.main.settings.rime.RimeUpdateFragment
 import org.fcitx.fcitx5.android.ui.main.settings.theme.ThemeFragment
 import org.fcitx.fcitx5.android.utils.config.ConfigDescriptor
 import org.fcitx.fcitx5.android.utils.parcelable
@@ -81,9 +85,6 @@ sealed class SettingsRoute : Parcelable {
     data object Symbol : SettingsRoute()
 
     @Serializable
-    data object Plugin : SettingsRoute()
-
-    @Serializable
     data object Advanced : SettingsRoute()
 
     @Serializable
@@ -94,6 +95,28 @@ sealed class SettingsRoute : Parcelable {
 
     @Serializable
     data object About : SettingsRoute()
+
+    /* ========== Rime ========== */
+
+    @Serializable
+    data object Rime : SettingsRoute()
+
+    @Serializable
+    data class RimeSchema(val schemaId: String) : SettingsRoute()
+
+    /** A folder of the Rime user directory; [path] is relative to it, empty for its root. */
+    @Serializable
+    data class RimeFiles(val path: String = "") : SettingsRoute()
+
+    /** A text file of the Rime user directory, by its path relative to it. */
+    @Serializable
+    data class RimeFile(val path: String) : SettingsRoute()
+
+    @Serializable
+    data object RimeUpdate : SettingsRoute()
+
+    @Serializable
+    data object HyperOsDiagnostics : SettingsRoute()
 
     /* ========== External ========== */
 
@@ -134,52 +157,6 @@ sealed class SettingsRoute : Parcelable {
             get() = params.cfg
     }
 
-    @Serializable
-    data class PinyinDict(val uri: String? = null) : SettingsRoute() {
-        constructor(uri: Uri) : this(uri.toString())
-    }
-
-    @Serializable
-    data class Punctuation(val title: String, val lang: String? = null) : SettingsRoute()
-
-    @Serializable
-    data object QuickPhraseList : SettingsRoute()
-
-    @Serializable
-    data class QuickPhraseEdit(val param: Param) : SettingsRoute() {
-        constructor(quickPhrase: QuickPhrase) : this(Param(quickPhrase))
-
-        @Serializable
-        @Parcelize
-        data class Param(val quickPhrase: QuickPhrase) : Parcelable {
-            companion object {
-                val NavType = object : NavType<Param>(isNullableAllowed = false) {
-                    override fun put(bundle: SavedState, key: String, value: Param) {
-                        bundle.putParcelable(key, value)
-                    }
-
-                    override fun get(bundle: SavedState, key: String): Param? {
-                        return bundle.parcelable<Param>(key)
-                    }
-
-                    override fun serializeAsValue(value: Param): String {
-                        return Uri.encode(Json.encodeToString(value))
-                    }
-
-                    override fun parseValue(value: String): Param {
-                        return Json.decodeFromString(value)
-                    }
-                }
-            }
-        }
-    }
-
-    @Serializable
-    data object TableInputMethods : SettingsRoute()
-
-    @Serializable
-    data object PinyinCustomPhrase : SettingsRoute()
-
     companion object {
         fun createGraph(controller: NavController) = controller.createGraph(Index) {
             val ctx = controller.context
@@ -219,9 +196,6 @@ sealed class SettingsRoute : Parcelable {
             fragment<SymbolSettingsFragment, Symbol> {
                 label = ctx.getString(R.string.emoji_and_symbols)
             }
-            fragment<PluginFragment, Plugin> {
-                label = ctx.getString(R.string.plugins)
-            }
             fragment<AdvancedSettingsFragment, Advanced> {
                 label = ctx.getString(R.string.advanced)
             }
@@ -235,25 +209,32 @@ sealed class SettingsRoute : Parcelable {
                 label = ctx.getString(R.string.about)
             }
 
+            /* ========== Rime ========== */
+
+            fragment<RimeHomeFragment, Rime> {
+                label = ctx.getString(R.string.rime_title)
+            }
+            fragment<RimeSchemaFragment, RimeSchema> {
+                label = ctx.getString(R.string.rime_schema)
+            }
+            fragment<RimeFilesFragment, RimeFiles> {
+                label = ctx.getString(R.string.rime_config_files)
+            }
+            fragment<RimeFileEditorFragment, RimeFile> {
+                label = ctx.getString(R.string.rime_edit_file)
+            }
+            fragment<RimeUpdateFragment, RimeUpdate> {
+                label = ctx.getString(R.string.rime_updates)
+            }
+            fragment<HyperOsDiagnosticsFragment, HyperOsDiagnostics> {
+                label = ctx.getString(R.string.rime_hyperos_diagnostics)
+            }
+
             /* ========== External ========== */
 
             fragment<ListFragment, ListConfig>(
                 typeMap = mapOf(typeOf<ListConfig.Params>() to ListConfig.Params.NavType)
             )
-            fragment<PinyinDictionaryFragment, PinyinDict> {
-                label = ctx.getString(R.string.pinyin_dict)
-            }
-            fragment<PunctuationEditorFragment, Punctuation>()
-            fragment<QuickPhraseListFragment, QuickPhraseList> {
-                label = ctx.getString(R.string.quickphrase_editor)
-            }
-            fragment<QuickPhraseEditFragment, QuickPhraseEdit>(
-                typeMap = mapOf(typeOf<QuickPhraseEdit.Param>() to QuickPhraseEdit.Param.NavType)
-            )
-            fragment<TableInputMethodFragment, TableInputMethods> {
-                label = ctx.getString(R.string.table_im)
-            }
-            fragment<PinyinCustomPhraseFragment, PinyinCustomPhrase>()
         }
     }
 }

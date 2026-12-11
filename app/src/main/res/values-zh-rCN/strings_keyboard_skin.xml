@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keyboard_skin">键盘皮肤</string>
+    <string name="keyboard_skin_classic">经典</string>
+    <string name="keyboard_skin_classic_themes">经典主题</string>
+    <string name="keyboard_skin_material">Material 3</string>
+    <string name="keyboard_skin_hyper">HyperOS 材质</string>
+</resources>

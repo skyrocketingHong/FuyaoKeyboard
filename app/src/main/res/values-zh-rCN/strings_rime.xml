@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-License-Identifier: LGPL-2.1-or-later
+  SPDX-FileCopyrightText: Copyright 2026 FuyaoKeyboard Contributors
+-->
+<resources>
+
+    <!-- Destinations -->
+    <string name="rime_title">Rime</string>
+    <string name="rime_schema">Rime 方案</string>
+    <string name="rime_config_files">配置文件</string>
+    <string name="rime_edit_file">编辑文件</string>
+    <string name="rime_updates">更新</string>
+    <string name="rime_hyperos_diagnostics">HyperOS 诊断</string>
+
+    <!-- Shared -->
+    <string name="rime_loading">正在加载…</string>
+    <string name="rime_retry">重试</string>
+    <string name="rime_copy">复制</string>
+    <string name="rime_copied">已复制</string>
+    <string name="rime_cancel">取消</string>
+    <string name="rime_details">详情</string>
+    <string name="rime_refresh">刷新</string>
+    <string name="rime_not_set">未设置</string>
+    <string name="rime_built_in">内置</string>
+    <string name="rime_dismiss">关闭</string>
+
+    <!-- Rime home -->
+    <string name="rime_loading_engine">正在加载 Rime 引擎…</string>
+    <string name="rime_engine_load_failed">无法加载 Rime 引擎：%1$s</string>
+    <string name="rime_status_failed">无法读取 Rime 状态：%1$s</string>
+    <string name="rime_librime_version">librime</string>
+    <string name="rime_user_directory">用户目录</string>
+    <string name="rime_copy_user_directory">复制用户目录路径</string>
+    <string name="rime_path_copied">路径已复制</string>
+    <string name="rime_maintenance">维护</string>
+    <string name="rime_maintenance_in_progress">进行中</string>
+    <string name="rime_maintenance_idle">空闲</string>
+
+    <string name="rime_deploy">部署</string>
+    <string name="rime_sync">同步</string>
+    <string name="rime_check_for_updates">检查更新</string>
+    <string name="rime_deploy_failed">部署失败：%1$s</string>
+    <string name="rime_sync_failed">同步失败：%1$s</string>
+
+    <string name="rime_schemas">方案</string>
+    <plurals name="rime_schemas_enabled_count">
+        <item quantity="other">已启用 %1$d 个方案，共 %2$d 个</item>
+    </plurals>
+    <string name="rime_apply">应用</string>
+    <string name="rime_apply_failed">无法保存方案列表</string>
+    <string name="rime_schema_current">当前</string>
+    <string name="rime_show_schema">查看详情</string>
+    <string name="rime_move_up">上移“%1$s”</string>
+    <string name="rime_move_down">下移“%1$s”</string>
+
+    <string name="rime_deploying">正在部署…</string>
+    <string name="rime_deployment_finished">部署完成</string>
+    <plurals name="rime_deployment_finished_with_errors">
+        <item quantity="other">部署完成，有 %1$d 个错误</item>
+    </plurals>
+    <string name="rime_log_copied">日志已复制</string>
+    <string name="rime_deployment_timeout">Rime 部署超时。</string>
+    <string name="rime_deployment_result_failed">Rime 未确认部署成功。</string>
+
+    <!-- Schema details -->
+    <string name="rime_schema_not_found">方案 %1$s 未安装</string>
+    <string name="rime_schema_name">名称</string>
+    <string name="rime_schema_id">ID</string>
+    <string name="rime_schema_version">版本</string>
+    <string name="rime_schema_author">作者</string>
+    <string name="rime_schema_location">位置</string>
+    <string name="rime_schema_description">描述</string>
+    <string name="rime_use_this_schema">使用此方案</string>
+    <string name="rime_edit_schema_config">编辑 %1$s.custom.yaml</string>
+    <string name="rime_select_schema_failed">无法切换方案：%1$s</string>
+    <string name="rime_select_schema_rejected">无法切换到此方案</string>
+
+    <string name="rime_effective_config">生效配置</string>
+    <string name="rime_search_config">搜索配置</string>
+    <string name="rime_config_unavailable">无法读取生效配置。</string>
+    <string name="rime_config_failed">无法读取配置：%1$s</string>
+    <string name="rime_config_no_match">没有匹配的条目</string>
+    <string name="rime_expand">展开</string>
+    <string name="rime_collapse">收起</string>
+
+    <!-- Config files -->
+    <string name="rime_files_empty">此文件夹为空</string>
+    <string name="rime_files_failed">无法读取文件夹：%1$s</string>
+    <string name="rime_open_folder">打开文件夹“%1$s”</string>
+    <string name="rime_open_file">打开文件“%1$s”</string>
+    <string name="rime_file_not_editable">非文本文件</string>
+
+    <!-- File editor -->
+    <string name="rime_save">保存</string>
+    <string name="rime_saving">正在保存…</string>
+    <string name="rime_new_file">新文件</string>
+    <string name="rime_file_read_only">此文件无法作为文本编辑。</string>
+    <string name="rime_file_read_failed">无法读取文件：%1$s</string>
+    <string name="rime_file_save_failed">无法保存文件：%1$s</string>
+    <string name="rime_file_saved">已保存并部署</string>
+    <string name="rime_file_saved_reload_failed">文件已保存，部署失败。详情见 Rime 部署日志。</string>
+    <string name="rime_discard_changes_title">放弃更改？</string>
+    <string name="rime_discard_changes_message">此文件有尚未保存的更改。</string>
+    <string name="rime_discard">放弃</string>
+    <string name="rime_keep_editing">继续编辑</string>
+
+    <!-- Updates -->
+    <string name="rime_update_sources">来源</string>
+    <string name="rime_add_source">添加来源</string>
+    <string name="rime_add">添加</string>
+    <string name="rime_hide_details">收起详情</string>
+    <string name="rime_source_display_name">显示名称（可选）</string>
+    <string name="rime_source_repository">仓库</string>
+    <string name="rime_source_asset_pattern">资源名称模式</string>
+    <string name="rime_source_repo_invalid">仓库请按 owner/repo 的格式填写</string>
+    <string name="rime_source_asset_invalid">名称模式必须包含 {version}</string>
+    <string name="rime_source_date_tags">发行版须使用日期标签，例如 v20261211。</string>
+    <string name="rime_source_exists">该来源已添加</string>
+    <string name="rime_remove_source">移除“%1$s”</string>
+
+    <string name="rime_proxy_prefix">代理前缀</string>
+    <string name="rime_proxy_prefix_invalid">请输入形如 https://ghfast.top 的地址</string>
+
+    <string name="rime_installed_version">已安装</string>
+    <string name="rime_not_installed">未安装</string>
+    <string name="rime_latest_version">最新</string>
+    <string name="rime_up_to_date">已是最新</string>
+    <string name="rime_update_available">有可用更新</string>
+    <string name="rime_local_newer">已安装的版本比最新发布更新</string>
+
+    <string name="rime_check">检查</string>
+    <string name="rime_update">更新</string>
+    <string name="rime_reinstall_full_package">重新安装完整包</string>
+    <string name="rime_import_zip">导入 ZIP</string>
+    <string name="rime_import_directory">导入文件夹</string>
+    <string name="rime_check_failed">检查失败</string>
+    <string name="rime_update_failed">更新失败</string>
+    <string name="rime_import_failed">导入失败</string>
+
+    <string name="rime_checking">正在检查…</string>
+    <string name="rime_downloading">正在下载…</string>
+    <string name="rime_downloading_bytes">正在下载…已下载 %1$s，共 %2$s</string>
+    <string name="rime_installing">正在安装…</string>
+    <string name="rime_importing">正在导入…</string>
+    <string name="rime_update_installed_full">已安装 %1$s</string>
+    <string name="rime_update_installed_diff">已通过增量包更新到 %1$s</string>
+
+    <!-- HyperOS diagnostics -->
+    <string name="rime_material_level">材质级别</string>
+    <string name="rime_material_system">系统材质</string>
+    <string name="rime_material_aosp_blur">AOSP 模糊</string>
+    <string name="rime_material_approximate">近似渲染</string>
+    <string name="rime_material_none">无</string>
+    <string name="rime_copy_all">全部复制</string>
+    <string name="rime_diagnostics_failed">无法读取诊断信息：%1$s</string>
+
+</resources>

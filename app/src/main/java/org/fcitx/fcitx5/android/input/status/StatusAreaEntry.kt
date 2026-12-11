@@ -31,19 +31,6 @@ sealed class StatusAreaEntry(
         private fun drawableFromIconName(icon: String) = when (icon) {
             // androidkeyboard
             "tools-check-spelling" -> R.drawable.ic_baseline_spellcheck_24
-            // fcitx5-chinese-addons
-            "fcitx-chttrans-active" -> R.drawable.ic_fcitx_status_chttrans_trad
-            "fcitx-chttrans-inactive" -> R.drawable.ic_fcitx_status_chttrans_simp
-            "fcitx-punc-active" -> R.drawable.ic_fcitx_status_punc_active
-            "fcitx-punc-inactive" -> R.drawable.ic_fcitx_status_punc_inactive
-            "fcitx-fullwidth-active" -> R.drawable.ic_fcitx_status_fullwidth_active
-            "fcitx-fullwidth-inactive" -> R.drawable.ic_fcitx_status_fullwidth_inactive
-            "fcitx-remind-active" -> R.drawable.ic_fcitx_status_prediction_active
-            "fcitx-remind-inactive" -> R.drawable.ic_fcitx_status_prediction_inactive
-            // fcitx5-unikey
-            "document-edit" -> R.drawable.ic_baseline_edit_24
-            "character-set" -> R.drawable.ic_baseline_text_format_24
-            "edit-find" -> R.drawable.ic_baseline_search_24
             // fallback
             "" -> 0
             else -> {

@@ -10,28 +10,38 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-LGPL--2.1--or--later-blue" alt="LGPL-2.1-or-later license"></a>
-  <img src="https://img.shields.io/badge/status-planning-8A8A8A" alt="Status: planning">
 </p>
 
-FuyaoKeyboard is a planned keyboard for Android 17 and later. It derives from [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android), folds the Rime plugin into a single app, and adds schema management, configuration deployment and updates, and a skin switch between Material design and HyperOS translucent material.
+FuyaoKeyboard is a personal Android 17 keyboard derived from fcitx5-android. Rime is built into the APK, with the US keyboard layout available for direct Latin input.
 
-**Status: planning.** The repository currently holds the research findings and the implementation plan. No application code has been imported and no installable build exists yet.
+## Features
 
-## Goals
+- Browse Rime schemas, change their order, switch the active schema, and edit configuration files. The Rime screen shows deployment status and logs.
+- Install and update [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime). The updater selects a matching incremental package when available, supports other date-tagged GitHub releases, and imports local ZIPs or folders. Updates preserve installation settings and user dictionaries.
+- Choose Classic, dynamic Material 3, or a translucent HyperOS skin. The diagnostics screen shows available HyperOS capabilities and the last applied material.
 
-- Ship one app with Rime as the only input engine, without the separate plugin APK.
-- Browse, enable, reorder and switch Rime schemas, and edit configuration files in the app.
-- Deploy and update Rime configuration from the app, starting with the [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) releases.
-- Activate the HyperOS keyboard full-screen optimization through an optional package identity build.
-- Switch the keyboard skin between Material design and a translucent HyperOS-style material, with automatic fallback.
+## Build and use
+
+Use Android SDK 37.1, Build Tools 37.0.0, NDK `28.2.13676358`, CMake `3.31.6`, Extra CMake Modules, and GNU gettext. The Gradle wrapper selects Gradle 9.9.3. Build the standard `arm64-v8a` Release from the repository root.
+
+```sh
+git submodule update --init --recursive
+./gradlew :app:assembleFuyaoRelease
+```
+
+The APK is written to `app/build/outputs/apk/fuyao/release/`. Use `signing.properties.example` to set up private release signing. Without a release signing configuration, local Release builds use the development certificate. For the optional HyperOS identity build, run `./gradlew :app:assembleMiuiRelease`. It uses package `com.xiaomi.type` and requires that the package be available on the device. HyperOS determines whether the bottom bar and system material are available.
+
+On an Android 17 or later device, enable Fuyao Keyboard and choose it as the input method. Open **Rime → Check for updates** and select **Update** for the first FuyaoRime installation. The user configuration lives in `Android/data/<package>/files/data/rime`.
+
+## Project structure
+
+- `app/` contains the keyboard, settings, Rime management and updater, and bundled native Rime addon.
+- `lib/fcitx5/` packages the fcitx5 core and the native dependencies needed by the app.
+- `build-logic/` holds the shared build configuration. See the [implementation plan](docs/PLAN.md) for design and verification status.
 
 ## Upstream
 
-This project derives from fcitx5-android, which is licensed under LGPL-2.1-or-later. The upstream license, copyright notices and git history are preserved when the code is imported.
-
-## Documentation
-
-- [Implementation plan](docs/PLAN.md) (Simplified Chinese): research findings, architecture, risks and the staged plan.
+The project derives from [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) at `0f4ef1d5`. The `upstream` remote, original history, license, and copyright notices are preserved.
 
 ## License
 

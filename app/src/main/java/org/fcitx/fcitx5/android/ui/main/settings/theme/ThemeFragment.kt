@@ -19,6 +19,7 @@ import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.data.theme.KeyboardSkin
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import splitties.dimensions.dp
 import splitties.resources.styledColor
@@ -46,7 +47,7 @@ class ThemeFragment : Fragment() {
     @Keep
     private val onThemeChangeListener = ThemeManager.OnThemeChangeListener {
         lifecycleScope.launch {
-            previewUi.setTheme(it)
+            previewUi.setTheme(ThemeManager.keyboardTheme)
         }
     }
 
@@ -55,7 +56,7 @@ class ThemeFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View = with(requireContext()) {
-        previewUi = KeyboardPreviewUi(this, ThemeManager.activeTheme)
+        previewUi = KeyboardPreviewUi(this, ThemeManager.keyboardTheme)
         ThemeManager.addOnChangedListener(onThemeChangeListener)
         val preview = previewUi.root.apply {
             scaleX = 0.5f
@@ -74,12 +75,15 @@ class ThemeFragment : Fragment() {
                     else -> ThemeSettingsFragment()
                 }
             }
+            if (ThemeManager.prefs.skin.getValue() != KeyboardSkin.Classic) {
+                setCurrentItem(1, false)
+            }
         }
 
         TabLayoutMediator(tabLayout, viewPager) { tab, position ->
             tab.text = getString(
                 when (position) {
-                    0 -> R.string.theme
+                    0 -> R.string.keyboard_skin_classic_themes
                     else -> R.string.configure
                 }
             )

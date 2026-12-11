@@ -29,6 +29,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.view.inputmethod.InputMethodSubtype
+import android.view.inputmethod.TextAttribute
 import android.widget.FrameLayout
 import android.widget.inline.InlinePresentationSpec
 import androidx.annotation.Keep
@@ -61,8 +62,11 @@ import org.fcitx.fcitx5.android.data.InputFeedbacks
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
+import org.fcitx.fcitx5.android.data.theme.KeyboardSkin
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.data.theme.keyboardSkin
+import org.fcitx.fcitx5.android.hyperos.HyperOsImeBridge
 import org.fcitx.fcitx5.android.input.cursor.CursorRange
 import org.fcitx.fcitx5.android.input.cursor.CursorTracker
 import org.fcitx.fcitx5.android.utils.InputMethodUtil
@@ -152,6 +156,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         setInputView(newInputView)
         inputDeviceMgr.setInputView(newInputView)
         inputView = newInputView
+        // re-tint in case the bottom bar is rebuilt along with the input view
+        updateBottomBarColor(theme)
         return newInputView
     }
 
@@ -172,19 +178,29 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         replaceCandidateView(theme)
     }
 
+    private fun updateBottomBarColor(theme: Theme) {
+        if (HyperOsImeBridge.isMiuiBottomBarSupported) {
+            HyperOsImeBridge.updateBottomBarColor(
+                theme.backgroundColor,
+                theme.isDark,
+                transparent = theme.keyboardSkin == KeyboardSkin.Hyper,
+            )
+        }
+    }
+
     @Keep
     private val recreateInputViewListener = ManagedPreference.OnChangeListener<Any> { _, _ ->
-        replaceInputView(ThemeManager.activeTheme)
+        replaceInputView(ThemeManager.keyboardTheme)
     }
 
     @Keep
     private val recreateCandidatesViewListener = ManagedPreferenceProvider.OnChangeListener {
-        replaceCandidateView(ThemeManager.activeTheme)
+        replaceCandidateView(ThemeManager.keyboardTheme)
     }
 
     @Keep
     private val onThemeChangeListener = ThemeManager.OnThemeChangeListener {
-        replaceInputViews(it)
+        replaceInputViews(ThemeManager.keyboardTheme)
     }
 
     /**
@@ -232,7 +248,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private fun handleFcitxEvent(event: FcitxEvent<*>) {
         when (event) {
             is FcitxEvent.CommitStringEvent -> {
-                commitText(event.data.text, event.data.cursor)
+                commitText(event.data.text, event.data.cursor, event.data.selectedSuggestion)
             }
             is FcitxEvent.KeyEvent -> event.data.let event@{
                 if (it.states.virtual) {
@@ -420,10 +436,15 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         currentInputConnection.setSelection(target, target)
     }
 
-    fun commitText(text: String, cursor: Int = -1) {
+    private val selectedSuggestionAttribute by lazy {
+        TextAttribute.Builder().setTextSuggestionSelected(true).build()
+    }
+
+    fun commitText(text: String, cursor: Int = -1, selectedSuggestion: Boolean = false) {
         val ic = currentInputConnection ?: return
+        val attribute = if (selectedSuggestion) selectedSuggestionAttribute else null
         // when composing text equals commit content, finish composing text as-is
-        if (composing.isNotEmpty() && composingText.toString() == text) {
+        if (attribute == null && composing.isNotEmpty() && composingText.toString() == text) {
             val c = if (cursor == -1) text.length else cursor
             val target = composing.start + c
             resetComposingState()
@@ -442,12 +463,12 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         resetComposingState()
         if (cursor == -1) {
             selection.predict(start + text.length)
-            ic.commitText(text, 1)
+            ic.commitText(text, 1, attribute)
         } else {
             val target = start + cursor
             selection.predict(target)
             ic.withBatchEdit {
-                commitText(text, 1)
+                commitText(text, 1, attribute)
                 setSelection(target, target)
             }
         }
@@ -565,10 +586,18 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         highlightColor =
             styledColorOrDefault(android.R.attr.colorAccent, DefaultHighlightColor).alpha(0.4f)
         InputFeedbacks.syncSystemPrefs()
+        HyperOsImeBridge.onKeyboardWindowShown(this)
+        inputView?.requestApplyInsets()
+        updateBottomBarColor(ThemeManager.keyboardTheme)
+    }
+
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        HyperOsImeBridge.onKeyboardWindowHidden()
     }
 
     override fun onCreateInputView(): View? {
-        replaceInputViews(ThemeManager.activeTheme)
+        replaceInputViews(ThemeManager.keyboardTheme)
         // We will call `setInputView` by ourselves. This is fine.
         return null
     }
@@ -689,8 +718,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             // 2. im from subtype should be read once, when user changes input method from other
             //    app to a subtype of ours via system input method picker (on 34+)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                val subtype = inputMethodManager.currentInputMethodSubtype ?: return
-                val im = SubtypeManager.inputMethodOf(subtype)
+                val im = inputMethodManager.currentInputMethodSubtype
+                    ?.let(SubtypeManager::inputMethodOf) ?: "rime"
                 postFcitxJob {
                     activateIme(im)
                 }
@@ -988,7 +1017,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? {
         // ignore inline suggestion when disabled by user || using physical keyboard with floating candidates view
         if (!inlineSuggestions || !inputDeviceMgr.isVirtualKeyboard) return null
-        val theme = ThemeManager.activeTheme
+        val theme = ThemeManager.keyboardTheme
         val chipDrawable =
             if (theme.isDark) R.drawable.bkg_inline_suggestion_dark else R.drawable.bkg_inline_suggestion_light
         val chipBg = Icon.createWithResource(this, chipDrawable).setTint(theme.keyTextColor)

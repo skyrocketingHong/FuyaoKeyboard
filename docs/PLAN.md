@@ -1,6 +1,6 @@
 # FuyaoKeyboard 实施方案
 
-状态：按默认方案推进，从 P0 开始。许可证、项目名称和远程仓库待确认。更新日期：2026-12-12。
+状态：P0 至 P7 的实现与本地构建验证见第八节。真机输入、更新和 HyperOS 效果由人工验收。更新日期：2026-12-12。
 
 ## 一、结论
 
@@ -18,7 +18,7 @@
 | 直接部署与更新 Rime 规则 | 配置源抽象，首批实现 FuyaoRime Release 源，在应用内完成下载、合并和重部署 | 全量安装与增量更新各验证一次 |
 | 包名改为小爱输入法以激活全面屏优化 | `identity` 构建维度，可选白名单包名；输入法侧做 edge-to-edge 和底栏让位 | 真机出现 MIUI 底栏，键盘高度正常 |
 | HyperOS 高级材质与圆角，做成皮肤开关 | 皮肤抽象：Material、Hyper、Classic；Hyper 依次走系统材质、AOSP 模糊、近似渲染 | 皮肤切换即时生效，降级原因可见 |
-| Kotlin 与最新 Android 特性，Android 17 以上 | minSdk、targetSdk、compileSdk 提到 37；新模块用 Compose Material 3；跟进 Android 17 行为变化 | Release 构建通过，并在 Android 17 设备上运行 |
+| Kotlin 与最新 Android 特性，Android 17 以上 | minSdk 和 targetSdk 为 37，compileSdk 为 37.1；新模块用 Compose Material 3；跟进 Android 17 行为变化 | Release 构建通过，并在 Android 17 设备上运行 |
 
 ## 三、调研结论
 
@@ -101,7 +101,7 @@
 
 ### 3.5 FuyaoRime 的交付形态与本机环境
 
-FuyaoRime 在 GitHub Releases 提供两种包：全量包 `fuyaorime-YYYYMMDD.zip` 和增量包 `fuyaorime-YYYYMMDD-diff-from-YYYYMMDD.zip`，同日修订带 `-vN` 后缀。Android 默认目录是 `Android/data/org.fcitx.fcitx5.android/files/data/rime`。现有 Android 更新脚本依赖 Termux、Shizuku 和 rish，更新后强制停止输入法，再次启用时自动部署。
+FuyaoRime 在 GitHub Releases 提供两种包：全量包 `fuyaorime-YYYYMMDD.zip` 和增量包 `fuyaorime-YYYYMMDD-diff-from-YYYYMMDD.zip`，同日修订带 `-vN` 后缀。应用内目录为 `Android/data/<包名>/files/data/rime`。现有 Android 更新脚本依赖 Termux、Shizuku 和 rish，更新后强制停止输入法，再次启用时自动部署。
 
 脚本的更新规则将原样移植到应用内：
 
@@ -110,7 +110,7 @@ FuyaoRime 在 GitHub Releases 提供两种包：全量包 `fuyaorime-YYYYMMDD.zi
 - 增量包按 `INCREMENTAL-README.txt` 中的删除清单移除旧文件。
 - 更新后刷新 `default.custom.yaml` 的修改时间，因为 librime 的 `detect_modifications` 只比较用户目录顶层 YAML 的修改时间。
 
-本机环境：JDK 25.0.1；build-tools 36.0.0 和 37.0.0；platforms `android-37.0` 和 `android-37.1`；NDK 28.2.13676358 和 CMake 3.22.1 满足上游构建要求；gettext 已安装。缺口有两处：extra-cmake-modules 未安装，上游使用的 Gradle 9.9.3 未缓存。同目录的 FuyaoColorPicker 提供了可复用的四变体与 `signing.properties` 签名写法。
+本机构建使用 JDK 25.0.1、Gradle 9.9.3、Android SDK 37.1、Build Tools 37.0.0、NDK 28.2.13676358、CMake 3.31.6、Extra CMake Modules 和 GNU gettext。Android SDK 37.1 用于编译，应用要求 Android 17。
 
 ## 四、总体方案
 
@@ -154,7 +154,7 @@ flowchart TB
 
 ### 4.3 Rime 引擎融合
 
-把 `plugin/rime` 改为应用内模块 `lib/rime`：`librime.so` 进入主 APK 的 `lib/arm64-v8a`，成为 `FCITX_ADDON_DIRS` 里的第一个搜索路径；Rime 的预编译数据并入主应用的数据描述；`fcitx5-rime` 加入翻译域。其余插件模块和对应的 `settings.gradle.kts` 条目移除。保留 builtin 拉丁键盘引擎，用于 ASCII 模式下的直接输入。
+把 `plugin/rime` 合并到 `app/src/main/cpp/rime`：`librime.so` 进入主 APK 的 `lib/arm64-v8a`，成为 `FCITX_ADDON_DIRS` 里的第一个搜索路径；Rime 的预编译数据并入主应用的数据描述；`fcitx5-rime` 加入翻译域。其余插件模块和对应的 `settings.gradle.kts` 条目移除。保留 builtin 拉丁键盘引擎，用于 ASCII 模式下的直接输入。
 
 ### 4.4 Rime 管理内核
 
@@ -168,7 +168,7 @@ librime 已静态链入 `librime.so`，上游没有给 Java 层留任何 librime
 | 部署与同步 | 触发全量重部署、同步用户资料；状态以轮询 librime 的维护模式接口和 `rime.log` 为准 |
 | 配置读写 | 读写方案与补丁文件，解析 YAML 后暴露为结构化数据 |
 
-部署通知回调的槽位已被 fcitx5-rime 占用，所以状态采用轮询。Kotlin 侧以 `StateFlow` 暴露状态，界面层只依赖仓库接口，便于做单元测试。
+保留 fcitx5-rime 的部署通知处理器，在原生层转发并记录 librime 报告的成功或失败。Kotlin 仓库以 `StateFlow` 暴露维护状态、部署结果和日志。
 
 ### 4.5 配置源与更新
 
@@ -204,7 +204,7 @@ sequenceDiagram
     D-->>UI: 结果（成功或已回滚）
 ```
 
-合并失败或部署失败时按备份回滚。首次使用提供引导页，一键安装 FuyaoRime 全量包。个人词库沿用 FuyaoRime 的做法，通过 Rime 同步快照（`.userdb.txt`）恢复。
+合并失败或部署失败时按备份回滚，部署状态结束后才恢复文件。安装过程中退出时，应用按事务日志在下次启动时恢复原配置并重新部署。首次配置时，从 Rime 管理页进入更新页面，点击「更新」即可安装 FuyaoRime 全量包。个人词库沿用 FuyaoRime 的做法，通过 Rime 同步快照（`.userdb.txt`）恢复。
 
 ### 4.6 包名与 HyperOS 全面屏优化
 
@@ -219,8 +219,7 @@ sequenceDiagram
 
 `com.xiaomi.type` 在目标设备上没有预装，可以直接安装。需要注意两种情况：
 
-- 设备上通过应用商店安装过小爱输入法时，要先卸载。小爱输入法使用 MIUI 平台证书签名，包名相同而签名不同的应用会被系统拒绝安装。
-- 在预装了小爱输入法的设备上，`pm uninstall --user 0` 只对用户隐藏应用，包记录和签名仍然保留。这类设备需要改用列表中其他未安装的包名（如 `com.baidu.input_mi`），或在 root 后关闭签名校验。
+- 如果设备已有同包名的小爱输入法，Android 会按包名及签名校验安装。存在包名冲突的设备可以使用默认的 `fuyao` Release。
 
 输入法侧需要配合系统的底栏行为：
 
@@ -236,17 +235,17 @@ sequenceDiagram
 
 | 皮肤 | 配色 | 面板 |
 | --- | --- | --- |
-| Material | Material 3 色彩角色，支持系统动态取色 | 不透明，铺满窗口 |
+| Material | 自主布局与 Material 3 色彩角色，支持系统动态取色 | 不透明，铺满窗口 |
 | Hyper | 取自键盘面板的浅深两套材质配色 | 半透明模糊，四周留边距，圆角轮廓，叠加边缘高光 |
 | Classic | fcitx5 原有主题 | 沿用，保持已有主题兼容 |
 
 Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 
 1. **系统材质**。`setHyperMaterialEnabled(true)` 加 `View#setMiSelfBlur` 等隐藏方法，能力探测通过后才启用。
-2. **AOSP 窗口背景模糊**。`Window.setBackgroundBlurRadius`。SDK 文档要求窗口为半透明浮动窗口，模糊区域跟随窗口背景的轮廓和圆角，省电模式等场景下会被系统关闭；输入法窗口是否满足条件需实测。
-3. **近似渲染**。半透明着色加噪点，没有真实模糊。
+2. **AOSP 窗口背景模糊**。`Window.setBackgroundBlurRadius`。SDK 文档要求窗口为半透明浮动窗口，模糊区域跟随窗口背景的轮廓和圆角，省电模式等场景下会被系统关闭；当前全高窗口跳过 AOSP 背景模糊，避免模糊键盘外的编辑区。
+3. **近似渲染**。半透明面板、细噪点与边缘高光。
 
-圆角由面板的 `clipToOutline` 加自定义轮廓实现。清单中声明 `PROPERTY_MIUI_SMOOTH_CORNER_ENABLED`，该属性对第三方输入法窗口是否生效需实测。边缘高光和内阴影使用自行编写的 AGSL 着色器。
+圆角由面板的 `clipToOutline` 加自定义轮廓实现。清单中声明 `PROPERTY_MIUI_SMOOTH_CORNER_ENABLED`，该属性对第三方输入法窗口是否生效需实测。边缘高光使用项目自己的绘制逻辑。
 
 诊断页集中显示以下状态，并支持一键复制：
 
@@ -258,7 +257,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 
 ### 4.8 Kotlin 与 Android 17
 
-- minSdk、targetSdk、compileSdk 提到 37，分批清理按 SDK 版本分支的旧代码。工具链沿用上游版本，减少与上游同步时的冲突。
+- minSdk 和 targetSdk 为 37，compileSdk 为 37.1，分批清理按 SDK 版本分支的旧代码。工具链沿用上游版本，减少与上游同步时的冲突。
 - 新增界面采用 Compose Material 3，在现有 Fragment 导航中以独立入口承载。状态放在 ViewModel，数据访问放在仓库层。
 - 原生库按 16 KB 页对齐，NDK 28 默认满足。
 - 按 3.4 节逐项处理 Android 17 行为变化。
@@ -268,9 +267,9 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 上游为 LGPL-2.1-or-later，派生作品必须以兼容许可证发布。有两种选择：
 
 - 沿用 LGPL-2.1-or-later。与上游同步最省事，许可证声明无需改动。
-- 依“or-later”条款升级到 AGPL-3.0，与其他 Fuyao 项目一致。升级合法，但需要改写全部源文件的许可证声明并保留版权信息。
+- 依“or-later”条款升级到 AGPL-3.0，与其他 Fuyao 项目一致。变更前须分别核对派生文件与第三方组件的授权条款，并保留版权信息。
 
-方案默认沿用 LGPL-2.1-or-later，等待确认。
+本地构建沿用 LGPL-2.1-or-later，保留上游来源、Git 历史、许可证和版权声明。
 
 ## 五、风险与未验证项
 
@@ -279,9 +278,9 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 | 改包名后底栏生效 | 有机制依据和同类证据，未在目标设备验证 | 安装 `miui` 维度的 release 包，观察 MIUI 底栏 | 保留 LSPosed 模块作为可选增强，或接受无底栏 |
 | `com.xiaomi.type` 能否安装 | 目标设备未预装（用户确认）；小爱输入法使用 MIUI 平台证书签名 | 安装 `miui` 维度的 release 包；如被拒绝，用 `adb shell pm path com.xiaomi.type` 确认是否有残留 | 卸载残留的应用商店版本，或改用列表中其他未安装的包名 |
 | 系统材质对第三方输入法放行 | 接口可反射调用，白名单规则未知 | 诊断页读取各开关与白名单结果 | 降级到 AOSP 模糊或近似渲染 |
-| AOSP 背景模糊对输入法窗口生效 | 文档要求半透明浮动窗口，输入法窗口是否满足未知 | 诊断页读取跨窗口模糊开关，实机对比 | 降级到近似渲染 |
+| AOSP 背景模糊 | 当前全高 IME 窗口使用半透明降级效果，避免模糊编辑区 | 诊断页查看材质级别与跨窗口模糊开关 | 使用半透明面板 |
 | 上游在 targetSdk 37 下的行为 | 上游 targetSdk 为 36，未验证 | P1 后在真机回归键盘、候选和剪贴板 | 逐项修复 |
-| 本机原生构建 | 缺 extra-cmake-modules，Gradle 9.9.3 未缓存 | P1 执行 `assembleRelease` | 安装依赖后重试 |
+| 构建依赖解析 | 本机已具备 Extra CMake Modules 和 Gradle 9.9.3 | 按 README 执行 Release 构建 | 默认仓库不可达时可在本机按需通过 `-I` 注入可用镜像 |
 | 按键音可用 | Android 17 收紧后台音频，输入法进程是否受限未知 | 真机测试按键音 | 按键音降级为默认关闭的可选项 |
 
 如果需要提前确认底栏和材质的内部判定，可以从设备取出 `/system_ext/framework`、`/product/framework` 下包含 `InputMethodBottomManager` 的 jar 做静态分析，这一步不需要 root。
@@ -303,23 +302,26 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 
 真机相关验收按用户约定由人工完成，台账用 `STATIC_DONE`、`DEVICE_PENDING`、`UNVERIFIED` 标注。
 
-## 七、待确认事项
+## 七、交付约定
 
-1. 路线：是否同意以派生 fcitx5-android 的方式实施。
-2. 许可证：沿用 LGPL-2.1-or-later，或升级到 AGPL-3.0。
-3. 包名：已确认 `miui` 维度使用 `com.xiaomi.type`。
-4. 名称：项目名 `FuyaoKeyboard`、应用名 `Fuyao Keyboard`、包名 `ing.fuyaoskyrocket.keyboard` 是否合适；本地目录 `Keyboard` 是否改为同名。
-5. 远程仓库：是否创建 GitHub 仓库，名称与公开或私有。
+1. 本地项目使用 FuyaoKeyboard、Fuyao Keyboard 和 `ing.fuyaoskyrocket.keyboard`，仓库目录为 `Keyboard`。
+2. `miui` Release 使用已确认的 `com.xiaomi.type`。HyperOS 底栏和材质效果待真机确认。
+3. GitHub 仓库的地址与可见性尚未指定。当前提交和 APK 均在本地。
 
 ## 八、状态台账与续做提示词
 
 | 事项 | 状态 | 说明 |
 | --- | --- | --- |
-| 调研 | `STATIC_DONE` | 2026-12-12 完成静态分析 |
-| 方案文档 | `STATIC_DONE` | 待确认 |
-| 仓库骨架 | `STATIC_DONE` | 本地仓库，未推送 |
-| 包名决策 | 已确认 | 2026-12-12 用户确认 `miui` 维度使用 `com.xiaomi.type`，目标设备未预装该应用 |
-| P0 至 P7 | 未开始 | 确认后从 P0 开始 |
+| P0 导入基线 | `STATIC_DONE` | 保留上游 `0f4ef1d5`、`upstream` 远程与许可声明 |
+| P1 应用构建 | `STATIC_DONE` | ZCode 在基线完成两种包名乘四种构建类型的八个变体。交付批次重建两种 Release。首个产品版本为 `27.0.0`，界面显示 27.0 |
+| P2 Rime 内核 | `STATIC_DONE` | 方案枚举、方案与会话操作、配置读写、原生部署通知和日志 |
+| P3 管理界面 | `DEVICE_PENDING` | 方案详情、启用排序、配置浏览编辑和部署状态已接入设置，交互待人工验收 |
+| P4 配置更新 | `DEVICE_PENDING` | 支持 FuyaoRime、通用日期标签发布源及本地 ZIP 和目录。失败回滚、进程退出后的配置恢复有 JVM 测试。已校验 20261211 全量包与 20261210 至 20261211 增量包，Android 下载和部署待人工验收 |
+| P5 HyperOS 适配 | `DEVICE_PENDING` | 两种包名、能力诊断、底栏着色与让位已接入。反射调用及可用性由设备系统决定 |
+| P6 键盘皮肤 | `DEVICE_PENDING` | Classic 为默认，Material 3 动态取色，HyperOS 按能力选择系统材质或半透明效果。窗口、圆角和切换的视觉效果待人工验收 |
+| P7 裁剪与 Android 17 | `DEVICE_PENDING` | 保留内置 Rime、ASCII 键盘、拼写建议及剪贴板，移除其他引擎模块与外部插件机制。候选无障碍反馈和按键音待人工验收 |
+
+本地执行 `:app:testFuyaoReleaseUnitTest`、`:app:assembleFuyaoRelease` 和 `:app:assembleMiuiRelease`，138 项单元测试通过，两种 Release 均生成 `arm64-v8a` APK。应用的最低与目标 SDK 均为 37，当前两个本地 APK 使用开发证书签名。下一步由人工验证首次输入、FuyaoRime 更新和中断恢复，以及 HyperOS 底栏与皮肤效果。
 
 APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。
 
@@ -332,5 +334,5 @@ APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManife
 **续做提示词**
 
 ```text
-在 /Volumes/Thunderbolt 5 SSD (2TB)/Code/GitHub/Keyboard 中工作。先读 AGENTS.md 和 docs/PLAN.md，按第八节的状态台账找到第一个未完成的阶段继续。开始前检查 git status 和已完成阶段的验证记录，已正确实现的内容只核对，不重做。完成后更新状态台账，只做本地提交，不推送。
+在 /Volumes/Thunderbolt 5 SSD (2TB)/Code/GitHub/Keyboard 中工作。先读 AGENTS.md 和 docs/PLAN.md，核对 git status、Release 构建记录和第八节的待验收项。修改前确认反馈对应的真实设备、变体和版本。按任务授权更新台账及本地提交。
 ```

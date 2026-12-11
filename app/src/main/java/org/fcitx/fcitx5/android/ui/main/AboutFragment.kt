@@ -21,17 +21,14 @@ class AboutFragment : PaddingPreferenceFragment() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
-            addPreference(R.string.privacy_policy) {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Const.privacyPolicyUrl)))
-            }
             addPreference(
                 R.string.open_source_licenses,
                 R.string.licenses_of_third_party_libraries
             ) {
                 navigateWithAnim(SettingsRoute.License)
             }
-            addPreference(R.string.source_code, R.string.github_repo) {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Const.githubRepo)))
+            addPreference(R.string.source_code, "fcitx5-android") {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Const.upstreamRepo)))
             }
             addPreference(R.string.license, Const.licenseSpdxId) {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Const.licenseUrl)))
@@ -39,11 +36,7 @@ class AboutFragment : PaddingPreferenceFragment() {
             addCategory(R.string.version) {
                 isIconSpaceReserved = false
                 addPreference(R.string.current_version, Const.versionName)
-                addPreference(R.string.build_git_hash, BuildConfig.BUILD_GIT_HASH) {
-                    val commit = BuildConfig.BUILD_GIT_HASH.substringBefore('-')
-                    val uri = Uri.parse("${Const.githubRepo}/commit/${commit}")
-                    startActivity(Intent(Intent.ACTION_VIEW, uri))
-                }
+                addPreference(R.string.build_git_hash, BuildConfig.BUILD_GIT_HASH)
                 addPreference(R.string.build_time, formatDateTime(BuildConfig.BUILD_TIME))
             }
         }

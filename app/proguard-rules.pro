@@ -13,6 +13,7 @@
 -keep class org.fcitx.fcitx5.android.data.pinyin.customphrase.PinyinCustomPhrase {
     public <init>(...);
 }
+-keep class org.fcitx.fcitx5.android.rime.RimeNative { *; }
 
 # Keep dependency magic
 -keep class ** extends org.mechdancer.dependency.Component {

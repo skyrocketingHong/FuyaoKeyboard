@@ -78,7 +78,6 @@ class TextKeyboard(
 
     val caps: ImageKeyView by lazy { findViewById(R.id.button_caps) }
     val backspace: ImageKeyView by lazy { findViewById(R.id.button_backspace) }
-    val quickphrase: ImageKeyView by lazy { findViewById(R.id.button_quickphrase) }
     val lang: ImageKeyView by lazy { findViewById(R.id.button_lang) }
     val space: TextKeyView by lazy { findViewById(R.id.button_space) }
     val `return`: ImageKeyView by lazy { findViewById(R.id.button_return) }
@@ -109,9 +108,6 @@ class TextKeyboard(
             else -> c.uppercase()
         }
     }
-
-    private var punctuationMapping: Map<String, String> = mapOf()
-    private fun transformPunctuation(p: String) = punctuationMapping.getOrDefault(p, p)
 
     override fun onAction(action: KeyAction, source: KeyActionListener.Source) {
         var transformed = action
@@ -159,11 +155,6 @@ class TextKeyboard(
         `return`.img.imageResource = returnDrawable
     }
 
-    override fun onPunctuationUpdate(mapping: Map<String, String>) {
-        punctuationMapping = mapping
-        updatePunctuationKeys()
-    }
-
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
         space.mainText.text = buildString {
             append(ime.displayName)
@@ -177,7 +168,7 @@ class TextKeyboard(
     private fun transformPopupPreview(c: String): String {
         if (c.length != 1) return c
         if (c[0].isLetter()) return transformAlphabet(c)
-        return transformPunctuation(c)
+        return c
     }
 
     override fun onPopupAction(action: PopupAction) {
@@ -242,20 +233,4 @@ class TextKeyboard(
             }
         }
     }
-
-    private fun updatePunctuationKeys() {
-        textKeys.forEach {
-            if (it is AltTextKeyView) {
-                it.def as KeyDef.Appearance.AltText
-                it.altText.text = transformPunctuation(it.def.altText)
-            } else {
-                it.def as KeyDef.Appearance.Text
-                it.mainText.text = it.def.displayText.let { str ->
-                    if (str[0].run { isLetter() || isWhitespace() }) return@forEach
-                    transformPunctuation(str)
-                }
-            }
-        }
-    }
-
 }

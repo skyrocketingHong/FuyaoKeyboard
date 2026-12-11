@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-License-Identifier: LGPL-2.1-or-later
+  SPDX-FileCopyrightText: Copyright 2026 FuyaoKeyboard Contributors
+-->
+<resources>
+
+    <!-- Destinations -->
+    <string name="rime_title">Rime</string>
+    <string name="rime_schema">Rime schema</string>
+    <string name="rime_config_files">Config files</string>
+    <string name="rime_edit_file">Edit file</string>
+    <string name="rime_updates">Updates</string>
+    <string name="rime_hyperos_diagnostics">HyperOS diagnostics</string>
+
+    <!-- Shared -->
+    <string name="rime_loading">Loading…</string>
+    <string name="rime_retry">Retry</string>
+    <string name="rime_copy">Copy</string>
+    <string name="rime_copied">Copied</string>
+    <string name="rime_cancel">Cancel</string>
+    <string name="rime_details">Details</string>
+    <string name="rime_refresh">Refresh</string>
+    <string name="rime_not_set">Not set</string>
+    <string name="rime_built_in">Built-in</string>
+    <string name="rime_dismiss">Dismiss</string>
+
+    <!-- Rime home -->
+    <string name="rime_loading_engine">Loading Rime engine…</string>
+    <string name="rime_engine_load_failed">Could not load the Rime engine: %1$s</string>
+    <string name="rime_status_failed">Could not read the Rime status: %1$s</string>
+    <string name="rime_librime_version">librime</string>
+    <string name="rime_user_directory">User directory</string>
+    <string name="rime_copy_user_directory">Copy the user directory path</string>
+    <string name="rime_path_copied">Path copied</string>
+    <string name="rime_maintenance">Maintenance</string>
+    <string name="rime_maintenance_in_progress">In progress</string>
+    <string name="rime_maintenance_idle">Idle</string>
+
+    <string name="rime_deploy">Deploy</string>
+    <string name="rime_sync">Sync</string>
+    <string name="rime_check_for_updates">Check for updates</string>
+    <string name="rime_deploy_failed">Deploy failed: %1$s</string>
+    <string name="rime_sync_failed">Sync failed: %1$s</string>
+
+    <string name="rime_schemas">Schemas</string>
+    <plurals name="rime_schemas_enabled_count">
+        <item quantity="one">%1$d of %2$d schema enabled</item>
+        <item quantity="other">%1$d of %2$d schemas enabled</item>
+    </plurals>
+    <string name="rime_apply">Apply</string>
+    <string name="rime_apply_failed">Could not save the schema list</string>
+    <string name="rime_schema_current">Current</string>
+    <string name="rime_show_schema">Show details</string>
+    <string name="rime_move_up">Move %1$s up</string>
+    <string name="rime_move_down">Move %1$s down</string>
+    <string name="rime_deploying">Deploying…</string>
+    <string name="rime_deployment_finished">Deployment finished</string>
+    <plurals name="rime_deployment_finished_with_errors">
+        <item quantity="one">Deployment finished with %1$d error</item>
+        <item quantity="other">Deployment finished with %1$d errors</item>
+    </plurals>
+    <string name="rime_log_copied">Log copied</string>
+    <string name="rime_deployment_timeout">Rime maintenance timed out.</string>
+    <string name="rime_deployment_result_failed">Rime did not report a successful deployment.</string>
+
+    <!-- Schema details -->
+    <string name="rime_schema_not_found">Schema %1$s is not installed</string>
+    <string name="rime_schema_name">Name</string>
+    <string name="rime_schema_id">ID</string>
+    <string name="rime_schema_version">Version</string>
+    <string name="rime_schema_author">Author</string>
+    <string name="rime_schema_location">Location</string>
+    <string name="rime_schema_description">Description</string>
+    <string name="rime_use_this_schema">Use this schema</string>
+    <string name="rime_edit_schema_config">Edit %1$s.custom.yaml</string>
+    <string name="rime_select_schema_failed">Could not switch the schema: %1$s</string>
+    <string name="rime_select_schema_rejected">Could not switch to this schema</string>
+
+    <string name="rime_effective_config">Effective configuration</string>
+    <string name="rime_search_config">Search configuration</string>
+    <string name="rime_config_unavailable">The effective configuration is not available.</string>
+    <string name="rime_config_failed">Could not read the configuration: %1$s</string>
+    <string name="rime_config_no_match">No matching entries</string>
+    <string name="rime_expand">Expand</string>
+    <string name="rime_collapse">Collapse</string>
+
+    <!-- Config files -->
+    <string name="rime_files_empty">This folder is empty</string>
+    <string name="rime_files_failed">Could not read the folder: %1$s</string>
+    <string name="rime_open_folder">Open folder %1$s</string>
+    <string name="rime_open_file">Open file %1$s</string>
+    <string name="rime_file_not_editable">Not a text file</string>
+
+    <!-- File editor -->
+    <string name="rime_save">Save</string>
+    <string name="rime_saving">Saving…</string>
+    <string name="rime_new_file">New file</string>
+    <string name="rime_file_read_only">This file cannot be edited as text.</string>
+    <string name="rime_file_read_failed">Could not read the file: %1$s</string>
+    <string name="rime_file_save_failed">Could not save the file: %1$s</string>
+    <string name="rime_file_saved">Saved and deployed</string>
+    <string name="rime_file_saved_reload_failed">Saved. Deployment failed. See the Rime deployment log.</string>
+    <string name="rime_discard_changes_title">Discard changes?</string>
+    <string name="rime_discard_changes_message">The file has unsaved changes.</string>
+    <string name="rime_discard">Discard</string>
+    <string name="rime_keep_editing">Keep editing</string>
+
+    <!-- Updates -->
+    <string name="rime_update_sources">Sources</string>
+    <string name="rime_add_source">Add source</string>
+    <string name="rime_add">Add</string>
+    <string name="rime_hide_details">Hide details</string>
+    <string name="rime_source_display_name">Display name (optional)</string>
+    <string name="rime_source_repository">Repository</string>
+    <string name="rime_source_repo_hint" translatable="false">owner/repo</string>
+    <string name="rime_source_asset_pattern">Asset name pattern</string>
+    <string name="rime_source_asset_hint" translatable="false">rime-ice-{version}.zip</string>
+    <string name="rime_source_repo_invalid">Enter the repository as owner/repo</string>
+    <string name="rime_source_asset_invalid">The pattern must contain {version}</string>
+    <string name="rime_source_date_tags">Use a release with a date tag, for example v20261211.</string>
+    <string name="rime_source_exists">This source has already been added</string>
+    <string name="rime_remove_source">Remove %1$s</string>
+
+    <string name="rime_proxy_prefix">Proxy prefix</string>
+    <string name="rime_proxy_prefix_placeholder" translatable="false">https://ghfast.top</string>
+    <string name="rime_proxy_prefix_invalid">Enter an address such as https://ghfast.top</string>
+
+    <string name="rime_installed_version">Installed</string>
+    <string name="rime_not_installed">Not installed</string>
+    <string name="rime_latest_version">Latest</string>
+    <string name="rime_up_to_date">Up to date</string>
+    <string name="rime_update_available">Update available</string>
+    <string name="rime_local_newer">The installed version is newer than the release</string>
+
+    <string name="rime_check">Check</string>
+    <string name="rime_update">Update</string>
+    <string name="rime_reinstall_full_package">Reinstall full package</string>
+    <string name="rime_import_zip">Import ZIP</string>
+    <string name="rime_import_directory">Import folder</string>
+    <string name="rime_check_failed">Check failed</string>
+    <string name="rime_update_failed">Update failed</string>
+    <string name="rime_import_failed">Import failed</string>
+
+    <string name="rime_checking">Checking…</string>
+    <string name="rime_downloading">Downloading…</string>
+    <string name="rime_downloading_bytes">Downloading… %1$s of %2$s</string>
+    <string name="rime_installing">Installing…</string>
+    <string name="rime_importing">Importing…</string>
+    <string name="rime_update_installed_full">Installed %1$s</string>
+    <string name="rime_update_installed_diff">Updated to %1$s with the incremental package</string>
+
+    <!-- HyperOS diagnostics -->
+    <string name="rime_material_level">Material level</string>
+    <string name="rime_material_system">System material</string>
+    <string name="rime_material_aosp_blur">AOSP blur</string>
+    <string name="rime_material_approximate">Approximate</string>
+    <string name="rime_material_none">None</string>
+    <string name="rime_copy_all">Copy all</string>
+    <string name="rime_diagnostics_failed">Could not read the diagnostics: %1$s</string>
+
+</resources>

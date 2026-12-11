@@ -34,14 +34,22 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         return pref
     }
 
-    val keyBorder = switch(R.string.key_border, "key_border", false)
+    val skin = enumList(R.string.keyboard_skin, "keyboard_skin", KeyboardSkin.Classic)
+
+    private fun useClassicSkin() = skin.getValue() == KeyboardSkin.Classic
+
+    val keyBorder = switch(
+        R.string.key_border, "key_border", false, enableUiOn = ::useClassicSkin
+    )
 
     val keyBorderStroke = switch(
         R.string.key_border_stroke, "key_border_stroke", false,
-        enableUiOn = { keyBorder.getValue() }
+        enableUiOn = { useClassicSkin() && keyBorder.getValue() }
     )
 
-    val keyRippleEffect = switch(R.string.key_ripple_effect, "key_ripple_effect", false)
+    val keyRippleEffect = switch(
+        R.string.key_ripple_effect, "key_ripple_effect", false, enableUiOn = ::useClassicSkin
+    )
 
     val keyHorizontalMargin: ManagedPreference.PInt
     val keyHorizontalMarginLandscape: ManagedPreference.PInt
@@ -83,7 +91,9 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         keyVerticalMarginLandscape = secondary
     }
 
-    val keyRadius = int(R.string.key_radius, "key_radius", 4, 0, 48, "dp")
+    val keyRadius = int(
+        R.string.key_radius, "key_radius", 4, 0, 48, "dp", enableUiOn = ::useClassicSkin
+    )
 
     val textEditingButtonRadius =
         int(R.string.text_editing_button_radius, "text_editing_button_radius", 8, 0, 48, "dp")
@@ -137,7 +147,8 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         R.string.follow_system_day_night_theme,
         "follow_system_dark_mode",
         true,
-        summary = R.string.follow_system_day_night_theme_summary
+        summary = R.string.follow_system_day_night_theme_summary,
+        enableUiOn = ::useClassicSkin,
     )
 
     val lightModeTheme = themePreference(
@@ -145,7 +156,7 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         "light_mode_theme",
         if (BuildConfig.DEBUG) ThemePreset.MaterialLight else ThemePreset.PixelLight,
         enableUiOn = {
-            followSystemDayNightTheme.getValue()
+            useClassicSkin() && followSystemDayNightTheme.getValue()
         })
 
     val darkModeTheme = themePreference(
@@ -153,7 +164,7 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         "dark_mode_theme",
         if (BuildConfig.DEBUG) ThemePreset.MaterialDark else ThemePreset.PixelDark,
         enableUiOn = {
-            followSystemDayNightTheme.getValue()
+            useClassicSkin() && followSystemDayNightTheme.getValue()
         })
 
     val dayNightModePrefNames = setOf(

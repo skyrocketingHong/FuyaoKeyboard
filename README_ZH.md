@@ -10,28 +10,38 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-LGPL--2.1--or--later-blue" alt="LGPL-2.1-or-later 许可证"></a>
-  <img src="https://img.shields.io/badge/status-planning-8A8A8A" alt="状态：方案阶段">
 </p>
 
-FuyaoKeyboard 是面向 Android 17 及更高版本的输入法，目前处于规划阶段。项目基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 派生，把 Rime 插件并入单一应用，并增加方案管理、配置部署与更新，以及 Material 设计与 HyperOS 半透明材质之间的皮肤切换。
+FuyaoKeyboard 是基于 fcitx5-android 派生的个人安卓输入法，支持 Android 17 及更高版本。APK 内置 Rime，保留美式键盘布局用于直接输入拉丁字符。
 
-**当前状态：方案阶段。** 仓库目前只有调研结论和实施方案，尚未导入应用代码，也没有可安装的构建产物。
+## 功能
 
-## 目标
+- 在 Rime 管理页浏览方案、调整顺序、切换当前方案和编辑配置文件，并查看部署状态与日志。
+- 安装和更新 [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)。更新器优先选用匹配的增量包，也支持其他使用日期标签的 GitHub 发布源，以及本地 ZIP 或文件夹导入。更新保留安装信息和个人词库。
+- 可切换 Classic、动态 Material 3 和 HyperOS 半透明皮肤。诊断页显示 HyperOS 能力及最近实际应用的材质。
 
-- 只保留 Rime 一个输入引擎，以单一应用安装，不再依赖独立的插件 APK。
-- 在应用内浏览、启用、排序和切换 Rime 方案，并编辑配置文件。
-- 在应用内部署和更新 Rime 配置，首批支持 [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) 的发布包。
-- 通过可选的包名构建维度，激活 HyperOS 的键盘全面屏优化。
-- 在 Material 设计与 HyperOS 风格的半透明材质之间切换键盘皮肤，并在系统不支持时自动降级。
+## 构建与使用
+
+构建需要 Android SDK 37.1、Build Tools 37.0.0、NDK `28.2.13676358`、CMake `3.31.6`、Extra CMake Modules 和 GNU gettext。Gradle Wrapper 使用 Gradle 9.9.3。在仓库根目录构建标准 `arm64-v8a` Release。
+
+```sh
+git submodule update --init --recursive
+./gradlew :app:assembleFuyaoRelease
+```
+
+APK 位于 `app/build/outputs/apk/fuyao/release/`。可按 `signing.properties.example` 配置正式签名。未配置正式签名时，本机构建的 Release 使用开发证书。需要 HyperOS 专用包时，运行 `./gradlew :app:assembleMiuiRelease`，该变体使用 `com.xiaomi.type`，要求设备上该包名可用。底栏和系统材质是否生效由 HyperOS 决定。
+
+在 Android 17 或更高版本的设备上启用并选择 Fuyao Keyboard。打开「Rime → 检查更新」，选择「更新」即可首次安装 FuyaoRime。用户配置目录为 `Android/data/<包名>/files/data/rime`。
+
+## 项目结构
+
+- `app/` 包含键盘、设置、Rime 管理和更新器，以及内置的 Rime 原生组件。
+- `lib/fcitx5/` 打包 fcitx5 核心及应用需要的原生依赖。
+- `build-logic/` 保存共享构建规则。设计与验证进度见[实施方案](docs/PLAN.md)。
 
 ## 上游
 
-本项目派生自 fcitx5-android，后者采用 LGPL-2.1-or-later 许可证。导入代码时保留上游的许可证、版权声明和 Git 历史。
-
-## 文档
-
-- [实施方案](docs/PLAN.md)：调研结论、总体方案、风险与分阶段计划。
+本项目基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 的 `0f4ef1d5` 派生，保留 `upstream` 远程、上游历史、许可证和版权声明。
 
 ## 许可证
 

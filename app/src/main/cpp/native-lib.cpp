@@ -8,7 +8,6 @@
 
 #include <memory>
 #include <future>
-#include <fstream>
 
 #include <android/log.h>
 
@@ -27,18 +26,8 @@
 #include <fcitx-utils/eventdispatcher.h>
 #include <fcitx-utils/standardpath.h>
 #include <fcitx-utils/stringutils.h>
-#include <fcitx-config/iniparser.h>
 
-#include <quickphrase_public.h>
-#include <unicode_public.h>
 #include <clipboard_public.h>
-
-#include <libime/pinyin/pinyindictionary.h>
-#include <libime/table/tablebaseddictionary.h>
-
-#include <boost/iostreams/device/file_descriptor.hpp>
-#include <boost/iostreams/stream_buffer.hpp>
-#include "customphrase.h"
 
 #include "androidaddonloader/androidaddonloader.h"
 #include "androidfrontend/androidfrontend_public.h"
@@ -46,7 +35,12 @@
 #include "nativestreambuf.h"
 #include "helper-types.h"
 #include "object-conversion.h"
+#include "fcitxinstance.h"
+#include "stderrlog.h"
 
+namespace {
+bool rimeWorkspaceBusy;
+}
 
 class Fcitx {
 public:
@@ -86,11 +80,21 @@ public:
         p_instance->addonManager().registerLoader(std::make_unique<fcitx::AndroidSharedLibraryLoader>());
         p_dispatcher = std::make_unique<fcitx::EventDispatcher>();
         p_dispatcher->attach(&p_instance->eventLoop());
+        const bool hasProfile = fcitx::StandardPaths::global()
+                .open(fcitx::StandardPathsType::PkgConfig, "profile").isValid();
         p_instance->initialize();
+        auto &imManager = p_instance->inputMethodManager();
+        if (!hasProfile && imManager.entry("rime")) {
+            fcitx::InputMethodGroup group(imManager.currentGroup().name());
+            group.setDefaultLayout("us");
+            group.inputMethodList().emplace_back("keyboard-us");
+            group.inputMethodList().emplace_back("rime");
+            group.setDefaultInputMethod("rime");
+            imManager.setGroup(std::move(group));
+            imManager.save();
+        }
         auto &addonMgr = p_instance->addonManager();
         p_frontend = addonMgr.addon("androidfrontend");
-        p_quickphrase = addonMgr.addon("quickphrase");
-        p_unicode = addonMgr.addon("unicode");
         p_clipboard = addonMgr.addon("clipboard", true);
         setupCallback(p_frontend);
     }
@@ -112,6 +116,16 @@ public:
     }
 
     void sendKey(fcitx::Key key, bool up, int timestamp) {
+        if (rimeWorkspaceBusy && !up) {
+            const auto active = p_frontend->call<fcitx::IAndroidFrontend::activeInputContext>();
+            if (active && p_instance->inputMethod(active) == "rime") {
+                auto &ui = p_instance->userInterfaceManager();
+                for (const auto *name : {"fcitx-rime-deploy", "fcitx-rime-sync"}) {
+                    const auto *action = ui.lookupAction(name);
+                    if (action && key.normalize().checkKeyList(action->hotkey())) return;
+                }
+            }
+        }
         p_frontend->call<fcitx::IAndroidFrontend::keyEvent>(key, up, timestamp);
     }
 
@@ -206,6 +220,10 @@ public:
         if (p_instance->globalConfig().safeSave()) {
             p_instance->reloadConfig();
         }
+    }
+
+    fcitx::AddonInstance *addon(const std::string &name, bool load) {
+        return p_instance->addonManager().addon(name, load);
     }
 
     fcitx::AddonInstance *getAddonInstance(const std::string &addon) {
@@ -347,22 +365,6 @@ public:
         p_instance->reloadConfig();
     }
 
-    void triggerQuickPhrase() {
-        if (!p_quickphrase) return;
-        auto *ic = p_frontend->call<fcitx::IAndroidFrontend::activeInputContext>();
-        if (!ic) return;
-        p_quickphrase->call<fcitx::IQuickPhrase::trigger>(
-                ic, "", "", "", "", fcitx::Key{FcitxKey_None}
-        );
-    }
-
-    void triggerUnicode() {
-        if (!p_unicode) return;
-        auto *ic = p_frontend->call<fcitx::IAndroidFrontend::activeInputContext>();
-        if (!ic) return;
-        p_unicode->call<fcitx::IUnicode::trigger>(ic);
-    }
-
     void setClipboard(const std::string &string, bool password) {
         if (!p_clipboard) return;
         p_clipboard->call<fcitx::IClipboard::setClipboardV2>("", string, password);
@@ -463,19 +465,26 @@ private:
     std::unique_ptr<fcitx::Instance> p_instance;
     std::unique_ptr<fcitx::EventDispatcher> p_dispatcher;
     fcitx::AddonInstance *p_frontend = nullptr;
-    fcitx::AddonInstance *p_quickphrase = nullptr;
-    fcitx::AddonInstance *p_unicode = nullptr;
     fcitx::AddonInstance *p_clipboard = nullptr;
 
     void resetGlobalPointers() {
         p_instance.reset();
         p_dispatcher.reset();
         p_frontend = nullptr;
-        p_quickphrase = nullptr;
-        p_unicode = nullptr;
         p_clipboard = nullptr;
     }
 };
+
+fcitx::AddonInstance *fcitxAndroidAddon(const std::string &name, bool load) {
+    if (!Fcitx::Instance().isRunning()) {
+        return nullptr;
+    }
+    return Fcitx::Instance().addon(name, load);
+}
+
+void fcitxAndroidSetRimeWorkspaceBusy(bool busy) {
+    rimeWorkspaceBusy = busy;
+}
 
 #define DO_IF_NOT_RUNNING(expr) \
     if (!Fcitx::Instance().isRunning()) { \
@@ -489,6 +498,8 @@ GlobalRefSingleton *GlobalRef;
 
 JNIEXPORT jint JNICALL
 JNI_OnLoad(JavaVM *jvm, void * /* reserved */) {
+    // librime logs to stderr, which Android would otherwise discard
+    stderrlog::start();
     GlobalRef = new GlobalRefSingleton(jvm);
     // return supported JNI version; or it will crash
     return JNI_VERSION_1_6;
@@ -513,8 +524,7 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
         jstring appData,
         jstring appLib,
         jstring extData,
-        jstring extCache,
-        jobjectArray extDomains) {
+        jstring extCache) {
     if (Fcitx::Instance().isRunning()) {
         FCITX_ERROR() << "Fcitx is already running!";
         return;
@@ -532,23 +542,6 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
     const std::string data_home = fcitx::stringutils::joinPath(*extData_, "data");
     const std::string usr_share = fcitx::stringutils::joinPath(*appData_, "usr", "share");
     const std::string locale_dir = fcitx::stringutils::joinPath(usr_share, "locale");
-    const std::string libime_data = fcitx::stringutils::concat(
-            fcitx::stringutils::joinPath(*extData_, "data", "libime"), ":",
-            fcitx::stringutils::joinPath(usr_share, "libime")
-    );
-    const std::string lua_path = fcitx::stringutils::concat(
-            fcitx::stringutils::joinPath(data_home, "lua", "?.lua"), ";",
-            fcitx::stringutils::joinPath(data_home, "lua", "?", "init.lua"), ";",
-            fcitx::stringutils::joinPath(usr_share, "lua", "5.4", "?.lua"), ";",
-            fcitx::stringutils::joinPath(usr_share, "lua", "5.4", "?", "init.lua"), ";",
-            ";" // double semicolon, for default path defined in luaconf.h
-    );
-    const std::string lua_cpath = fcitx::stringutils::concat(
-            fcitx::stringutils::joinPath(data_home, "lua", "?.so"), ";",
-            fcitx::stringutils::joinPath(usr_share, "lua", "5.4", "?.so"), ";",
-            ";"
-    );
-
     // prevent StandardPath from resolving it's hardcoded installation path
     // setenv("SKIP_FCITX_PATH", "1", 1);
     // for fcitx default profile [DefaultInputMethod]
@@ -566,8 +559,6 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
     setenv("FCITX_DATA_HOME", data_home.c_str(), 1);
     // system StandardPath::Type::Addon
     setenv("FCITX_ADDON_DIRS", appLib_, 1);
-    // libime language model dir
-    setenv("LIBIME_MODEL_DIRS", libime_data.c_str(), 1);
     // user StandardPath::Type::Data
     setenv("XDG_DATA_HOME", data_home.c_str(), 1);
     // user StandardPath::Type::Cache
@@ -576,21 +567,11 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
     setenv("XDG_CONFIG_HOME", config_home.c_str(), 1);
     // user StandardPath::Type::Runtime
     setenv("XDG_RUNTIME_DIR", extCache_, 1);
-    setenv("LUA_PATH", lua_path.c_str(), 1);
-    setenv("LUA_CPATH", lua_cpath.c_str(), 1);
 
     const char *locale_dir_char = locale_dir.c_str();
     fcitx::registerDomain("fcitx5", locale_dir_char);
-    fcitx::registerDomain("fcitx5-lua", locale_dir_char);
-    fcitx::registerDomain("fcitx5-chinese-addons", locale_dir_char);
     fcitx::registerDomain("fcitx5-rime", locale_dir_char);
     fcitx::registerDomain("fcitx5-android", locale_dir_char);
-
-    const int extDomainsSize = env->GetArrayLength(extDomains);
-    for (int i = 0; i < extDomainsSize; i++) {
-        auto domain = JRef<jstring>(env, env->GetObjectArrayElement(extDomains, i));
-        fcitx::registerDomain(CString(env, domain), locale_dir_char);
-    }
 
     auto candidateListCallback = [](const std::vector<CandidateEntity> &candidates, const int total) {
         auto env = GlobalRef->AttachEnv();
@@ -605,12 +586,15 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
         env->SetObjectArrayElement(vararg, 1, *candidatesArray);
         env->CallStaticVoidMethod(GlobalRef->Fcitx, GlobalRef->HandleFcitxEvent, 0, *vararg);
     };
-    auto commitStringCallback = [](const std::string &str, const int cursor) {
+    auto commitStringCallback = [](const std::string &str, const int cursor, bool selectedSuggestion) {
         auto env = GlobalRef->AttachEnv();
         auto stringCursor = JRef(env, env->NewObject(GlobalRef->Integer, GlobalRef->IntegerInit, cursor));
-        auto vararg = JRef<jobjectArray>(env, env->NewObjectArray(2, GlobalRef->Object, nullptr));
+        auto selected = JRef(env, env->NewObject(GlobalRef->Boolean, GlobalRef->BooleanInit,
+                                                selectedSuggestion ? JNI_TRUE : JNI_FALSE));
+        auto vararg = JRef<jobjectArray>(env, env->NewObjectArray(3, GlobalRef->Object, nullptr));
         env->SetObjectArrayElement(vararg, 0, JString(env, str));
         env->SetObjectArrayElement(vararg, 1, stringCursor);
+        env->SetObjectArrayElement(vararg, 2, selected);
         env->CallStaticVoidMethod(GlobalRef->Fcitx, GlobalRef->HandleFcitxEvent, 1, *vararg);
     };
     auto preeditCallback = [](const fcitx::Text &clientPreedit) {
@@ -981,20 +965,6 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_setFcitxAddonState(JNIEnv *env, jclass 
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_core_Fcitx_triggerQuickPhraseInput(JNIEnv *env, jclass clazz) {
-    RETURN_IF_NOT_RUNNING
-    Fcitx::Instance().triggerQuickPhrase();
-}
-
-extern "C"
-JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_core_Fcitx_triggerUnicodeInput(JNIEnv *env, jclass clazz) {
-    RETURN_IF_NOT_RUNNING
-    Fcitx::Instance().triggerUnicode();
-}
-
-extern "C"
-JNIEXPORT void JNICALL
 Java_org_fcitx_fcitx5_android_core_Fcitx_setFcitxClipboard(JNIEnv *env, jclass clazz, jstring string, jboolean password) {
     RETURN_IF_NOT_RUNNING
     Fcitx::Instance().setClipboard(CString(env, string), password == JNI_TRUE);
@@ -1153,141 +1123,6 @@ Java_org_fcitx_fcitx5_android_core_Key_create(JNIEnv *env, jclass clazz, jint sy
             *JString(env, key.toString(fcitx::KeyStringFormat::Portable)),
             *JString(env, key.toString(fcitx::KeyStringFormat::Localized))
     );
-}
-
-extern "C"
-JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_data_pinyin_PinyinDictManager_pinyinDictConv(JNIEnv *env, jclass clazz, jstring src, jstring dest, jboolean mode) {
-    using namespace libime;
-    PinyinDictionary dict;
-    try {
-        dict.load(PinyinDictionary::SystemDict, *CString(env, src),
-                  mode == JNI_TRUE ? PinyinDictFormat::Binary : PinyinDictFormat::Text);
-        std::ofstream out;
-        out.open(*CString(env, dest), std::ios::out | std::ios::binary);
-        dict.save(PinyinDictionary::SystemDict, out,
-                  mode == JNI_TRUE ? PinyinDictFormat::Text : PinyinDictFormat::Binary);
-    } catch (const std::exception &e) {
-        throwJavaException(env, e.what());
-    }
-}
-
-extern "C"
-JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_data_table_TableManager_tableDictConv(JNIEnv *env, jclass clazz, jstring src, jstring dest, jboolean mode) {
-    using namespace libime;
-    TableBasedDictionary dict;
-    try {
-        dict.load(*CString(env, src), mode == JNI_TRUE ? TableFormat::Binary : TableFormat::Text);
-        std::ofstream out;
-        out.open(*CString(env, dest), std::ios::out | std::ios::binary);
-        dict.save(out, mode == JNI_TRUE ? TableFormat::Text : TableFormat::Binary);
-    } catch (const std::exception &e) {
-        throwJavaException(env, e.what());
-    }
-}
-
-extern "C"
-JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_data_table_TableManager_checkTableDictFormat(JNIEnv *env, jclass clazz, jstring src, jboolean user) {
-    using namespace libime;
-    TableBasedDictionary dict;
-    try {
-        if (user == JNI_TRUE) {
-            dict.loadUser(CString(env, src), TableFormat::Binary);
-        } else {
-            dict.load(*CString(env, src), TableFormat::Binary);
-        }
-    } catch (const std::exception &e) {
-        throwJavaException(env, e.what());
-    }
-    return JNI_TRUE;
-}
-
-extern "C"
-JNIEXPORT jobjectArray JNICALL
-Java_org_fcitx_fcitx5_android_data_pinyin_CustomPhraseManager_load(JNIEnv *env, jclass clazz) {
-    auto fp = fcitx::StandardPaths::global().open(fcitx::StandardPathsType::PkgData, "pinyin/customphrase");
-    if (fp.fd() < 0) {
-        FCITX_INFO() << "cannot open pinyin/customphrase";
-        return nullptr;
-    }
-    boost::iostreams::stream_buffer<boost::iostreams::file_descriptor_source>
-            buffer(fp.fd(), boost::iostreams::file_descriptor_flags::never_close_handle);
-    std::istream in(&buffer);
-    fcitx::CustomPhraseDict dict;
-    dict.load(in, true);
-    int size = 0;
-    dict.foreach([&](const std::string &key, std::vector<fcitx::CustomPhrase> &items) {
-        FCITX_UNUSED(key);
-        size += static_cast<int>(items.size());
-    });
-    int i = 0;
-    jobjectArray array = env->NewObjectArray(size, GlobalRef->PinyinCustomPhrase, nullptr);
-    dict.foreach([&](const std::string &key, std::vector<fcitx::CustomPhrase> &items) {
-        for (const auto &item: items) {
-            env->SetObjectArrayElement(array, i++,
-                                       JRef(env, env->NewObject(GlobalRef->PinyinCustomPhrase, GlobalRef->PinyinCustomPhraseInit,
-                                                                *JString(env, key),
-                                                                item.order(),
-                                                                *JString(env, item.value())
-                                            )
-                                       )
-            );
-        }
-    });
-    return array;
-}
-
-extern "C"
-JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_data_pinyin_CustomPhraseManager_save(JNIEnv *env, jclass clazz, jobjectArray items) {
-    fcitx::CustomPhraseDict dict;
-    const int size = env->GetArrayLength(items);
-    for (int i = 0; i < size; i++) {
-        auto phrase = JRef(env, env->GetObjectArrayElement(items, i));
-        auto phraseKey = JRef<jstring>(env, env->GetObjectField(phrase, GlobalRef->PinyinCustomPhraseKey));
-        auto phraseOrder = env->GetIntField(phrase, GlobalRef->PinyinCustomPhraseOrder);
-        auto phraseValue = JRef<jstring>(env, env->GetObjectField(phrase, GlobalRef->PinyinCustomPhraseValue));
-        dict.addPhrase(*CString(env, phraseKey),
-                       *CString(env, phraseValue),
-                       static_cast<int>(phraseOrder));
-    }
-    fcitx::StandardPaths::global().safeSave(
-            fcitx::StandardPathsType::PkgData, "pinyin/customphrase",
-            [&](int fd) {
-                boost::iostreams::stream_buffer<boost::iostreams::file_descriptor_sink>
-                        buffer(fd, boost::iostreams::file_descriptor_flags::never_close_handle);
-                std::ostream out(&buffer);
-                dict.save(out);
-                return true;
-            });
-}
-
-extern "C"
-JNIEXPORT jobject JNICALL
-Java_org_fcitx_fcitx5_android_utils_Ini_readFromIni(JNIEnv *env, jclass clazz, jstring src) {
-    fcitx::RawConfig config;
-    FILE *fp = std::fopen(*CString(env, src), "rb");
-    if (!fp) {
-        return nullptr;
-    }
-    fcitx::readFromIni(config, fp);
-    std::fclose(fp);
-    return fcitxRawConfigToJObject(env, config);
-}
-
-extern "C"
-JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_utils_Ini_writeAsIni(JNIEnv *env, jclass clazz, jstring dest, jobject value) {
-    FILE *fp = std::fopen(*CString(env, dest), "wb");
-    if (!fp) {
-        throwJavaException(env, "Unable to open file");
-        return;
-    }
-    auto config = jobjectToRawConfig(env, value);
-    fcitx::writeAsIni(config, fp);
-    std::fclose(fp);
 }
 
 #pragma GCC diagnostic pop

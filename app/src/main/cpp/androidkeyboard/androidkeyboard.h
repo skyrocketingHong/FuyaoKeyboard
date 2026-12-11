@@ -89,7 +89,6 @@ public:
 
     FCITX_ADDON_DEPENDENCY_LOADER(spell, instance_->addonManager());
 //    FCITX_ADDON_DEPENDENCY_LOADER(emoji, instance_->addonManager());
-//    FCITX_ADDON_DEPENDENCY_LOADER(quickphrase, instance_->addonManager());
 
     void updateCandidate(const InputMethodEntry &entry, InputContext *inputContext);
     // Update preedit and send ui update.

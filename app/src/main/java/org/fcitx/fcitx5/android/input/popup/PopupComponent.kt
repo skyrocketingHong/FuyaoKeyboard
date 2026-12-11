@@ -12,8 +12,9 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.fcitx.fcitx5.android.data.theme.KeyboardSkin
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
-import org.fcitx.fcitx5.android.input.broadcast.PunctuationComponent
+import org.fcitx.fcitx5.android.data.theme.keyboardSkin
 import org.fcitx.fcitx5.android.input.dependency.context
 import org.fcitx.fcitx5.android.input.dependency.inputMethodService
 import org.fcitx.fcitx5.android.input.dependency.theme
@@ -36,7 +37,6 @@ class PopupComponent :
     private val service by manager.inputMethodService()
     private val context by manager.context()
     private val theme by manager.theme()
-    private val punctuation: PunctuationComponent by manager.must()
 
     private val showingEntryUi = HashMap<Int, PopupEntryUi>()
     private val dismissJobs = HashMap<Int, Job>()
@@ -57,7 +57,10 @@ class PopupComponent :
         context.dp(48)
     }
     private val popupRadius by lazy {
-        context.dp(ThemeManager.prefs.keyRadius.getValue()).toFloat()
+        val skin = theme.keyboardSkin
+        val radius = if (skin == KeyboardSkin.Classic) ThemeManager.prefs.keyRadius.getValue()
+        else skin.keyRadiusDp
+        context.dp(radius).toFloat()
     }
     private val hideThreshold = 100L
 
@@ -122,9 +125,7 @@ class PopupComponent :
             is KeyDef.Popup.Keyboard.Preset -> {
                 val preset = PopupPreset[keyboard.label] ?: return
                 keys = preset
-                labels = if (keyboard.transformPunctuation && punctuation.enabled) {
-                    Array(keys.size) { punctuation.transform(keys[it]) }
-                } else keys
+                labels = keys
             }
             is KeyDef.Popup.Keyboard.Explicit -> {
                 keys = keyboard.items

@@ -18,6 +18,12 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.data.DataManager
 import org.fcitx.fcitx5.android.data.clipboard.ClipboardManager
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import org.fcitx.fcitx5.android.rime.RimeConfigLeaf
+import org.fcitx.fcitx5.android.rime.RimeDirectories
+import org.fcitx.fcitx5.android.rime.RimeNative
+import org.fcitx.fcitx5.android.rime.RimeRepository
+import org.fcitx.fcitx5.android.rime.RimeSchemaInfo
+import org.fcitx.fcitx5.android.rime.update.RimeUpdateService
 import org.fcitx.fcitx5.android.utils.ImmutableGraph
 import org.fcitx.fcitx5.android.utils.Locales
 import org.fcitx.fcitx5.android.utils.appContext
@@ -76,7 +82,9 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
     override fun translate(str: String, domain: String) = getFcitxTranslation(domain, str)
 
     override suspend fun save() = withFcitxContext { saveFcitxState() }
-    override suspend fun reloadConfig() = withFcitxContext { reloadFcitxConfig() }
+    override suspend fun reloadConfig() = RimeRepository.withIdleEngine {
+        withFcitxContext { reloadFcitxConfig() }
+    }
 
     override suspend fun sendKey(
         key: String,
@@ -135,8 +143,14 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
         getFcitxAddonConfig(addon) ?: RawConfig()
     }
 
-    override suspend fun setAddonConfig(addon: String, config: RawConfig) = withFcitxContext {
-        setFcitxAddonConfig(addon, config)
+    override suspend fun setAddonConfig(addon: String, config: RawConfig) {
+        if (addon == "rime") {
+            RimeRepository.withIdleEngine {
+                withFcitxContext { setFcitxAddonConfig(addon, config) }
+            }
+        } else {
+            withFcitxContext { setFcitxAddonConfig(addon, config) }
+        }
     }
 
     override suspend fun getAddonSubConfig(addon: String, path: String) = withFcitxContext {
@@ -158,8 +172,6 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
     override suspend fun setAddonState(name: Array<String>, state: BooleanArray) =
         withFcitxContext { setFcitxAddonState(name, state) }
 
-    override suspend fun triggerQuickPhrase() = withFcitxContext { triggerQuickPhraseInput() }
-    override suspend fun triggerUnicode() = withFcitxContext { triggerUnicodeInput() }
     private suspend fun setClipboard(string: String, password: Boolean = false) =
         withFcitxContext { setFcitxClipboard(string, password) }
 
@@ -195,6 +207,69 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
 
     override suspend fun triggerCandidateListTabAction(id: Int) =
         withFcitxContext { triggerFcitxCandidateListTabAction(id) }
+
+    override suspend fun rimeIsEngineLoaded(): Boolean =
+        withFcitxContext { RimeNative.isEngineLoaded() }
+
+    override suspend fun rimeEnsureEngine(): Boolean =
+        withFcitxContext { RimeNative.ensureEngine() }
+
+    override suspend fun rimeGetVersion(): String? =
+        withFcitxContext { RimeNative.getVersion() }
+
+    override suspend fun rimeIsMaintenanceMode(): Boolean =
+        withFcitxContext { RimeNative.isMaintenanceMode() }
+
+    override suspend fun rimeGetDirectories(): RimeDirectories? = withFcitxContext {
+        RimeNative.getDirectories()?.takeIf { it.size >= 2 }
+            ?.let { RimeDirectories(userDir = it[0], sharedDir = it[1]) }
+    }
+
+    override suspend fun rimeGetAvailableSchemas(): List<RimeSchemaInfo> = withFcitxContext {
+        RimeNative.getAvailableSchemas().mapNotNull { RimeSchemaInfo.fromRow(it) }
+    }
+
+    override suspend fun rimeGetSelectedSchemas(): List<String> =
+        withFcitxContext { RimeNative.getSelectedSchemas().toList() }
+
+    override suspend fun rimeSetSelectedSchemas(ids: List<String>): Boolean =
+        withFcitxContext { RimeNative.setSelectedSchemas(ids.toTypedArray()) }
+
+    override suspend fun rimeGetPreviousSchema(): String? =
+        withFcitxContext { RimeNative.getPreviousSchema() }
+
+    override suspend fun rimeSelectSchema(schemaId: String): Boolean =
+        withFcitxContext { RimeNative.selectSchema(schemaId) }
+
+    override suspend fun rimeGetConfigLeaves(configId: String): List<RimeConfigLeaf>? =
+        withFcitxContext {
+            RimeNative.getConfigLeaves(configId)?.map { RimeConfigLeaf.fromRow(it) }
+        }
+
+    override suspend fun rimeReadNativeLog(): String =
+        withFcitxContext { RimeNative.readNativeLog() }
+
+    override suspend fun rimeClearNativeLog() =
+        withFcitxContext { RimeNative.clearNativeLog() }
+
+    override suspend fun rimeDeploymentOutcome(): Int =
+        withFcitxContext { RimeNative.getDeploymentOutcome() }
+
+    override suspend fun rimeSetWorkspaceBusy(busy: Boolean) =
+        withFcitxContext { RimeNative.setWorkspaceBusy(busy) }
+
+    override suspend fun rimeReload() = withFcitxContext {
+        // handing the config back makes the addon re-read its options from disk
+        setFcitxAddonConfig("rime", getFcitxAddonConfig("rime") ?: RawConfig())
+    }
+
+    override suspend fun rimeDeployFull() = withFcitxContext {
+        setFcitxAddonSubConfig("rime", "deploy", RawConfig())
+    }
+
+    override suspend fun rimeSync() = withFcitxContext {
+        setFcitxAddonSubConfig("rime", "sync", RawConfig())
+    }
 
     init {
         if (lifecycle.currentState != FcitxLifecycle.State.STOPPED)
@@ -241,8 +316,7 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
             appData: String,
             appLib: String,
             extData: String,
-            extCache: String,
-            extDomains: Array<String>
+            extCache: String
         )
 
         @JvmStatic
@@ -336,12 +410,6 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
         external fun setFcitxAddonState(name: Array<String>, state: BooleanArray)
 
         @JvmStatic
-        external fun triggerQuickPhraseInput()
-
-        @JvmStatic
-        external fun triggerUnicodeInput()
-
-        @JvmStatic
         external fun setFcitxClipboard(string: String, password: Boolean)
 
         @JvmStatic
@@ -425,36 +493,24 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
             DataManager.sync()
             val locale = Locales.fcitxLocale
             val dataDir = DataManager.dataDir.absolutePath
-            val plugins = DataManager.getLoadedPlugins()
-            val nativeLibDir = StringBuilder(context.applicationInfo.nativeLibraryDir)
-            val extDomains = arrayListOf<String>()
-            plugins.forEach {
-                if (it.nativeLibraryDir.isNotBlank()) {
-                    nativeLibDir.append(':')
-                    nativeLibDir.append(it.nativeLibraryDir)
-                }
-                it.domain?.let { d ->
-                    extDomains.add(d)
-                }
-            }
-            Timber.d(
-                """
-               Starting fcitx with:
-               locale=$locale
-               dataDir=$dataDir
-               nativeLibDir=$nativeLibDir
-               extDomains=${extDomains.joinToString()}
-            """.trimIndent()
-            )
-            with(FcitxApplication.getInstance().directBootAwareContext) {
+            val nativeLibDir = context.applicationInfo.nativeLibraryDir
+            val application = FcitxApplication.getInstance()
+            with(application.directBootAwareContext) {
+                val externalData = getExternalFilesDir(null) ?: filesDir
+                val recovered = !application.isDirectBootMode && RimeUpdateService.recoverInterruptedUpdate(externalData)
                 startupFcitx(
                     locale,
                     dataDir,
-                    nativeLibDir.toString(),
-                    (getExternalFilesDir(null) ?: filesDir).absolutePath,
-                    (externalCacheDir ?: cacheDir).absolutePath,
-                    extDomains.toTypedArray()
+                    nativeLibDir,
+                    externalData.absolutePath,
+                    (externalCacheDir ?: cacheDir).absolutePath
                 )
+                if (recovered) {
+                    lifecycle.launchWhenReady {
+                        val deployment = RimeRepository.deploy()
+                        if (!deployment.success) Timber.e("Could not redeploy the restored Rime configuration")
+                    }
+                }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 lifecycle.launchWhenReady {
@@ -540,9 +596,6 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
         registerFcitxEventHandler(::handleFcitxEvent)
         lifecycleRegistry.postEvent(FcitxLifecycle.Event.ON_START)
         ClipboardManager.addOnUpdateListener(onClipboardUpdate)
-        DataManager.addOnNextSyncedCallback {
-            FcitxPluginServices.connectAll()
-        }
         setupLogStream(AppPrefs.getInstance().internal.verboseLog.getValue())
         dispatcher.start()
     }
@@ -555,7 +608,6 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
         lifecycleRegistry.postEvent(FcitxLifecycle.Event.ON_STOP)
         Timber.i("Fcitx stop()")
         ClipboardManager.removeOnUpdateListener(onClipboardUpdate)
-        FcitxPluginServices.disconnectAll()
         dispatcher.stop().let {
             if (it.isNotEmpty())
                 Timber.w("${it.size} job(s) didn't get a chance to run!")
