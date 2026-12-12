@@ -6,6 +6,7 @@ package ing.fuyaoskyrocket.keyboard.ui.main
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -34,7 +34,9 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
 import ing.fuyaoskyrocket.keyboard.ui.compose.ProgressRow
+import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
+import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -65,28 +67,35 @@ class LicensesFragment : ComposeFragment(R.string.license) {
         SettingsScaffold { insets ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
-                    modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                    modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().settingsScroll(),
+                    overscrollEffect = null,
                     contentPadding = insets
                 ) {
+                    item { Spacer(Modifier.height(8.dp)) }
                     when {
                         result == null -> item { ProgressRow(stringResource(R.string.loading)) }
                         libraries == null -> item { NoteText(stringResource(R.string._not_available_)) }
-                        else -> items(sorted, key = { it.uniqueId }) { entry ->
-                            val links = remember(entry) { entry.licenses.filter { !it.url.isNullOrBlank() } }
-                            val summary = remember(entry) {
-                                listOfNotNull(entry.artifactVersion, entry.licenses.joinToString { it.spdxId ?: it.name }
-                                    .takeIf { it.isNotBlank() }).joinToString("\n")
-                            }
-                            SettingsGroup {
-                                if (links.isEmpty()) {
-                                    BasicComponent(title = entry.uniqueId, summary = summary)
-                                } else {
-                                    ArrowPreference(title = entry.uniqueId, summary = summary, onClick = {
-                                        if (links.size == 1) showLicense(links.first()) else {
-                                            choosing = entry.uniqueId
-                                            visible = true
+                        else -> sorted.groupBy { it.tag == "native" }.forEach { (native, entries) ->
+                            item {
+                                SectionHeader(stringResource(if (native) R.string.library_native else R.string.library_third_party))
+                                SettingsGroup {
+                                    entries.forEach { entry ->
+                                        val links = remember(entry) { entry.licenses.filter { !it.url.isNullOrBlank() } }
+                                        val summary = remember(entry) {
+                                            listOfNotNull(entry.artifactVersion, entry.licenses.joinToString { it.spdxId ?: it.name }
+                                                .takeIf { it.isNotBlank() }).joinToString("\n")
                                         }
-                                    })
+                                        if (links.isEmpty()) {
+                                            BasicComponent(title = entry.uniqueId, summary = summary)
+                                        } else {
+                                            ArrowPreference(title = entry.uniqueId, summary = summary, onClick = {
+                                                if (links.size == 1) showLicense(links.first()) else {
+                                                    choosing = entry.uniqueId
+                                                    visible = true
+                                                }
+                                            })
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -11,7 +11,6 @@ import androidx.compose.ui.res.stringResource
 import ing.fuyaoskyrocket.keyboard.BuildConfig
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDivider
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
@@ -32,7 +31,6 @@ class AboutFragment : ComposeFragment(R.string.about) {
                     R.string.open_source_licenses,
                     stringResource(R.string.licenses_of_third_party_libraries)
                 ) { navigateWithAnim(SettingsRoute.License) }
-                SettingsDivider()
                 SettingsAction(R.string.license, Const.licenseSpdxId) { openLink(Const.licenseUrl) }
             }
             SectionHeader(stringResource(R.string.about_projects))
