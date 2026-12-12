@@ -12,22 +12,18 @@ import android.os.PersistableBundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,12 +48,14 @@ import ing.fuyaoskyrocket.keyboard.utils.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class ClipboardEditActivity : ComponentActivity() {
     // Keep drafts in memory across rotation without saving clipboard text into a Bundle.
     class Draft : ViewModel() {
         var entry by mutableStateOf<ClipboardEntry?>(null)
-        var text by mutableStateOf("")
+        var text = TextFieldState()
     }
 
     private val draft by viewModels<Draft>()
@@ -92,7 +90,7 @@ class ClipboardEditActivity : ComponentActivity() {
                 finish()
                 return@launch
             }
-            draft.text = entry.text
+            draft.text = TextFieldState(entry.text)
             draft.entry = entry
         }
     }
@@ -100,37 +98,29 @@ class ClipboardEditActivity : ComponentActivity() {
     @Composable
     private fun Editor(entry: ClipboardEntry) {
         val focus = remember { FocusRequester() }
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Card {
             Column(
                 Modifier.widthIn(max = 520.dp).fillMaxWidth().imePadding()
                     .verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(stringResource(R.string.edit_clipboard), style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(
-                    value = draft.text,
-                    onValueChange = { draft.text = it },
-                    label = { Text(stringResource(R.string.clipboard_edit_text_hint)) },
+                Text(stringResource(R.string.edit_clipboard), style = MiuixTheme.textStyles.title2)
+                TextField(
+                    state = draft.text,
+                    label = stringResource(R.string.clipboard_edit_text_hint), useLabelAsPlaceholder = true,
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                    minLines = 3,
-                    maxLines = 8,
+                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 8),
                     readOnly = saving,
                     keyboardOptions = if (entry.sensitive) KeyboardOptions(keyboardType = KeyboardType.Password)
                         else KeyboardOptions.Default
                 )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = { save(entry, copy = true) }, enabled = !saving) {
-                        Text(stringResource(android.R.string.copy))
-                    }
-                    TextButton(onClick = ::finish, enabled = !saving) {
-                        Text(stringResource(android.R.string.cancel))
-                    }
-                    Button(onClick = { save(entry, copy = false) }, enabled = !saving) {
-                        Text(stringResource(R.string.save))
-                    }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TextButton(stringResource(android.R.string.copy), onClick = { save(entry, copy = true) },
+                        enabled = !saving, modifier = Modifier.weight(1f))
+                    TextButton(stringResource(android.R.string.cancel), onClick = ::finish,
+                        enabled = !saving, modifier = Modifier.weight(1f))
+                    TextButton(stringResource(R.string.save), onClick = { save(entry, copy = false) },
+                        enabled = !saving, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
                 }
             }
         }
@@ -139,7 +129,7 @@ class ClipboardEditActivity : ComponentActivity() {
 
     private fun save(entry: ClipboardEntry, copy: Boolean) {
         if (saving) return
-        val text = draft.text
+        val text = draft.text.text.toString()
         saving = true
         lifecycleScope.launch {
             try {
