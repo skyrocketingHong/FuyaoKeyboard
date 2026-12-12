@@ -34,5 +34,5 @@
     <string name="voice_remaining">释放倒计时</string>
     <string name="voice_last_release">上次释放原因</string>
     <string name="voice_summary">最近一次、平均值、中位数、P95、样本数</string>
-    <string name="voice_rtf_note">RTF 按送入识别器的音频时长计算，包含重复预览。补齐和跨窗重叠单独统计。</string>
+    <string name="voice_rtf_note">RTF 按含临时结果的累计推理耗时除以有效语音时长计算。文件测试使用片段时长，补齐和重叠另计。</string>
 </resources>

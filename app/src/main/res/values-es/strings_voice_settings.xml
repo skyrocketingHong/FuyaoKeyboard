@@ -34,5 +34,5 @@
     <string name="voice_remaining">Liberar en</string>
     <string name="voice_last_release">Motivo de liberación</string>
     <string name="voice_summary">Último / Media / Mediana / P95 / Número</string>
-    <string name="voice_rtf_note">RTF incluye avances repetidos. Relleno y solapamiento por separado.</string>
+    <string name="voice_rtf_note">RTF divide el tiempo de inferencia total entre la duración de voz. Las pruebas usan la duración del archivo.</string>
 </resources>

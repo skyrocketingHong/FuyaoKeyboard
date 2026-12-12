@@ -40,7 +40,16 @@ internal object VoiceRuntime {
     }
 
     fun submitted(trace: Trace, since: Long) {
-        scope.launch { lock.withLock { runCatching { history.update(trace, since) } } }
+        val delivered = now()
+        scope.launch { lock.withLock { runCatching { history.update(trace, since, delivered) } } }
+    }
+
+    fun disconnected(link: EngineConnection) {
+        scope.launch {
+            lock.withLock {
+                if (link === connection && !link.alive) unload(Release.Fault)
+            }
+        }
     }
 
     fun reschedule() {
@@ -150,7 +159,9 @@ internal object VoiceRuntime {
             val api = link.connect()
             val before = api.memory()[0]
             val begin = now()
-            val build = api.open(model.path, files.tokens.path, binary?.path.orEmpty(), choice.language.code, choice.itn)
+            // On a cache hit pass only the binary. A disappearing file must not trigger a live compile.
+            val source = if (device == Device.Htp && cold == Startup.Cold) "" else model.path
+            val build = api.open(source, files.tokens.path, binary?.path.orEmpty(), choice.language.code, choice.itn)
             trace.mark(if (cold == Startup.Compile) Metric.Compile else Metric.Init, begin)
             currentCoroutineContext().ensureActive()
             val (after, native) = api.memory()
@@ -203,6 +214,7 @@ internal object VoiceRuntime {
     }
 
     suspend fun load(choice: ModelChoice, trace: Trace, allowPrepare: Boolean, progress: (Stage, Long) -> Unit) {
+        if (trace.action == Action.Prepare) files.failed = false
         val blocked = files.issue ?: if (files.failed) Problem.Htp else null
         if (choice.device == Device.Auto) trace.record.fallback = blocked
         val device = choose(choice.device, blocked != null)
@@ -242,7 +254,7 @@ internal object VoiceRuntime {
             } catch (e: Exception) {
                 unload(Release.Fault)
                 val cause = e.problem(Problem.Htp)
-                if (cause == Problem.Htp) files.failed = true
+                if (cause == Problem.Htp || cause == Problem.Integrity) files.failed = true
                 if (choice.device != Device.Auto || (!allowPrepare && files.cpu.length() != CPU_BYTES)) fail(cause)
                 trace.record.fallback = cause
                 cpu(choice, trace, allowPrepare, progress)
@@ -256,9 +268,13 @@ internal object VoiceRuntime {
     private suspend fun compile(choice: ModelChoice, trace: Trace, progress: (Stage, Long) -> Unit) {
         files.space(512L shl 20)
         progress(Stage.Compiling, 0)
-        files.cache.build { temp ->
+        files.cache.build(compile = { temp ->
             start(choice, Device.Htp, files.qnn, temp, trace, Startup.Compile)
-        }
+        }, reload = { temp ->
+            progress(Stage.Loading, 0)
+            start(choice, Device.Htp, files.qnn, temp, trace, Startup.Cold)
+            trace.record.startup = Startup.Compile
+        })
     }
 
     fun resetVad(trace: Trace): Int {

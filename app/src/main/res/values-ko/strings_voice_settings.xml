@@ -34,5 +34,5 @@
     <string name="voice_remaining">해제까지</string>
     <string name="voice_last_release">최근 해제 이유</string>
     <string name="voice_summary">최근, 평균, 중앙값, P95, 개수</string>
-    <string name="voice_rtf_note">RTF에는 반복 미리보기가 포함됩니다. 패딩과 중첩은 별도입니다.</string>
+    <string name="voice_rtf_note">RTF는 미리보기를 포함한 추론 시간을 음성 길이로 나눈 값입니다. 파일 테스트에는 파일 길이를 사용합니다.</string>
 </resources>

@@ -95,7 +95,7 @@ internal class BinaryCache(private val root: File, private val key: String) {
         root.listFiles()?.filter { it.name.startsWith("graph-") && it != keep }?.forEach { it.deleteRecursively() }
     }
 
-    suspend fun build(compile: suspend (File) -> Unit) {
+    suspend fun build(compile: suspend (File) -> Unit, reload: suspend (File) -> Unit) {
         sweep()
         val dir = Files.createTempDirectory(root.toPath(), "graph-").toFile()
         try {
@@ -103,6 +103,9 @@ internal class BinaryCache(private val root: File, private val key: String) {
             compile(binary)
             if (binary.length() == 0L) fail(Problem.Htp)
             val hash = binary.digest()
+            // A partial write can still have a nonzero length and a valid checksum.
+            // Require a successful load from the staged context before replacing anything.
+            reload(binary)
             File(dir, "receipt").writeText("$key\n${binary.length()}\n$hash")
             currentCoroutineContext().ensureActive()
             File(root, "next").apply { writeText(dir.name) }.publish(pointer)
@@ -137,7 +140,7 @@ internal class ModelFiles(private val context: Context) {
     }
     val key = listOf(MODEL, QNN_SHA, TOKEN_SHA, Build.SOC_MODEL, abi, htp, QAIRT, SHERPA,
         ORT, Build.FINGERPRINT, android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE),
-        File(context.applicationInfo.sourceDir).lastModified()).joinToString("|").toByteArray().sha256()
+        Build.VERSION.SECURITY_PATCH).joinToString("|").toByteArray().sha256()
     val cache = BinaryCache(root, key)
     private val failure = File(root, "htp-failed")
     var failed: Boolean

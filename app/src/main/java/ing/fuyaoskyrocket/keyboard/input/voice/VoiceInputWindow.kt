@@ -147,7 +147,9 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
         mic.alpha = if (mic.isEnabled) 1f else .45f
         accept.isEnabled = listening || stage == Stage.Confirm
         accept.alpha = if (accept.isEnabled) 1f else .45f
-        bar.updateTitle(this, context.resources.getStringArray(R.array.voice_stages)[stage.ordinal])
+        val text = if (!prepared && stage == Stage.Ready) context.getString(R.string.voice_prepare)
+            else context.resources.getStringArray(R.array.voice_stages)[stage.ordinal]
+        bar.updateTitle(this, text)
     }
 
     override fun onAttached() {

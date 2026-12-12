@@ -17,21 +17,25 @@ class RuntimeTest {
         val root = temp.root
         val cache = BinaryCache(root, "sm8850")
         assertNull(cache.checked())
-        cache.build { it.writeText("compiled") }
+        cache.build({ it.writeText("compiled") }, { assertEquals("compiled", it.readText()) })
         val original = cache.checked()!!
         assertEquals(original, BinaryCache(root, "sm8850").checked())
         assertNull(BinaryCache(root, "updated model or OS").checked())
         for (error in listOf(IllegalStateException(), CancellationException())) {
-            val result = runCatching { cache.build { it.writeText("partial"); throw error } }
+            val result = runCatching { cache.build({ it.writeText("partial"); throw error }, { error("unexpected reload") }) }
             assertSame(error, result.exceptionOrNull())
             assertEquals(original, cache.checked())
         }
+        assertTrue(runCatching {
+            cache.build({ it.writeText("truncated") }, { fail(Problem.Htp) })
+        }.isFailure)
+        assertEquals(original, cache.checked())
         File(root, "graph-111").mkdirs()
         cache.sweep()
         assertFalse(File(root, "graph-111").exists())
         original.writeText("corrupt!")
         assertNull(cache.checked())
-        cache.build { it.writeText("recompiled") }
+        cache.build({ it.writeText("recompiled") }, { assertEquals("recompiled", it.readText()) })
         assertEquals("recompiled", cache.checked()!!.readText())
         assertFalse(original.exists())
         cache.clear()
@@ -74,7 +78,13 @@ class RuntimeTest {
         trace.inference(Device.Htp, 32000, 350.0)
         assertEquals(.2, trace.record.values.getValue(Metric.Rtf), .00001)
         assertEquals(17000.0, trace.record.values.getValue(Metric.Padding), .00001)
+        trace.put(Metric.Recording, 3000)
+        trace.put(Metric.Speech, 2000)
+        assertEquals(.3, trace.finish().values.getValue(Metric.Rtf), .00001)
         val history = VoiceHistory(temp.root)
+        history.save(trace.record)
+        history.update(trace, 2_000_000, 5_000_000)
+        assertEquals(3.0, history.records.value.single().values.getValue(Metric.Commit), .00001)
         repeat(25) { history.save(trace.record.copy(model = "model-$it")) }
         assertEquals(20, VoiceHistory(temp.root).records.value.size)
         assertEquals("model-5", history.records.value.first().model)

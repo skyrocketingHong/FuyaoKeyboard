@@ -34,5 +34,5 @@
     <string name="voice_remaining">Release in</string>
     <string name="voice_last_release">Last release reason</string>
     <string name="voice_summary">Latest / Mean / Median / P95 / Count</string>
-    <string name="voice_rtf_note">RTF uses decoded audio including repeated previews. Padding and overlap are listed separately.</string>
+    <string name="voice_rtf_note">RTF divides inference time including previews by speech duration. File tests use clip duration. Padding and overlap are separate.</string>
 </resources>

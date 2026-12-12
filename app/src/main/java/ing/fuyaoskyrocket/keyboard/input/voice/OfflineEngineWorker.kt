@@ -53,6 +53,7 @@ internal class EngineConnection(private val context: Context) : ServiceConnectio
     }
     override fun onServiceDisconnected(name: ComponentName) {
         ready.completeExceptionally(DeadObjectException())
+        VoiceRuntime.disconnected(this)
     }
 
     override fun close() {

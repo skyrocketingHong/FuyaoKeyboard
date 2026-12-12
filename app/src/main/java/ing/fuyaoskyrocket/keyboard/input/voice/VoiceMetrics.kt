@@ -72,6 +72,8 @@ internal class Trace(val action: Action, choice: ModelChoice, val start: Long) {
         mark(Metric.Total)
         val seconds = (values[Metric.Recording] ?: 0.0) / 1000
         if (seconds > 0) {
+            val speech = values[Metric.Speech] ?: 0.0
+            if (speech > 0) values[Metric.Inference]?.let { put(Metric.Rtf, it / speech) }
             put(Metric.Overflows, overflow)
             if (analysisCount > 0) {
                 put(Metric.Fft, fftNs / 1e6 / analysisCount)
@@ -92,10 +94,15 @@ internal class VoiceHistory(private val root: File) {
         Json.decodeFromString<List<Performance>>(file.readText()).takeLast(20)
     }.getOrDefault(emptyList()))
 
-    fun update(trace: Trace, since: Long) {
-        if (records.value.none { it === trace.record }) return
-        trace.mark(Metric.Commit, since)
-        trace.mark(Metric.Total)
+    fun update(trace: Trace, since: Long, delivered: Long) {
+        val index = records.value.indexOfFirst { it === trace.record }
+        if (index < 0) return
+        val measured = trace.record.values.toMutableMap()
+        measured[Metric.Commit] = (delivered - since) / 1e6
+        measured[Metric.Total] = (delivered - trace.start) / 1e6
+        records.value = records.value.toMutableList().apply {
+            this[index] = trace.record.copy(values = measured)
+        }
         File(root, "performance.part").apply { writeText(Json.encodeToString(records.value)) }.publish(file)
     }
 

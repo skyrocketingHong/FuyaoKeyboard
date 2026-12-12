@@ -34,5 +34,5 @@
     <string name="voice_remaining">釋放倒數</string>
     <string name="voice_last_release">上次釋放原因</string>
     <string name="voice_summary">最近一次、平均值、中位數、P95、樣本數</string>
-    <string name="voice_rtf_note">RTF 依送入辨識器的音訊時長計算，包含重複預覽。補齊與重疊另計。</string>
+    <string name="voice_rtf_note">RTF 為含暫時結果的累計推論時間除以有效語音時長。檔案測試使用片段時長，補齊與重疊另計。</string>
 </resources>

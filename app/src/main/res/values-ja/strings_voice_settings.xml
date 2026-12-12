@@ -34,5 +34,5 @@
     <string name="voice_remaining">解放まで</string>
     <string name="voice_last_release">前回の解放理由</string>
     <string name="voice_summary">最新、平均、中央値、P95、件数</string>
-    <string name="voice_rtf_note">RTF はプレビューを含む入力時間で計算。パディングと重複は別に表示します。</string>
+    <string name="voice_rtf_note">RTF はプレビューを含む推論時間を音声時間で割った値です。テストではファイル長を使用します。</string>
 </resources>

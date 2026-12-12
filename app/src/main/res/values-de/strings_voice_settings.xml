@@ -34,5 +34,5 @@
     <string name="voice_remaining">Entladen in</string>
     <string name="voice_last_release">Grund der Freigabe</string>
     <string name="voice_summary">Letzter Wert / Mittel / Median / P95 / Anzahl</string>
-    <string name="voice_rtf_note">RTF umfasst wiederholte Vorschauen. Auffüllung und Überlappung separat.</string>
+    <string name="voice_rtf_note">RTF teilt die gesamte Inferenzzeit durch die Sprachdauer. Dateitests verwenden die Cliplänge.</string>
 </resources>

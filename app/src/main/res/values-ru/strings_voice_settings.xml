@@ -34,5 +34,5 @@
     <string name="voice_remaining">До выгрузки</string>
     <string name="voice_last_release">Причина выгрузки</string>
     <string name="voice_summary">Последнее / Среднее / Медиана / P95 / Число</string>
-    <string name="voice_rtf_note">RTF учитывает повторы предпросмотра. Дополнение и перекрытие указаны отдельно.</string>
+    <string name="voice_rtf_note">RTF делит суммарное время вычислений на длительность речи или тестового файла.</string>
 </resources>
