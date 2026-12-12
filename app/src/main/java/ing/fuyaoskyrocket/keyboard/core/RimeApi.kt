@@ -52,7 +52,6 @@ interface RimeApi {
 
     suspend fun toggleIme()
     suspend fun activateIme(ime: String)
-    suspend fun enumerateIme(forward: Boolean = true)
 
     suspend fun currentIme(): InputMethodEntry
 

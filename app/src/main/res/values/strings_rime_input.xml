@@ -2,4 +2,5 @@
 <resources>
     <string name="rime_ascii_mode">English</string>
     <string name="rime_forget_candidate">Forget word</string>
+    <string name="rime_toggle_ascii">Switch between Rime and English</string>
 </resources>

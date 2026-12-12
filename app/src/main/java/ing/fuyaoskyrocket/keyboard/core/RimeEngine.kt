@@ -306,7 +306,6 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     override suspend fun enabledIme() = arrayOf(chinese, english)
     override suspend fun currentIme() = inputMethodEntryCached
     override suspend fun toggleIme() = onEngine { setAscii(!ascii) }
-    override suspend fun enumerateIme(forward: Boolean) = toggleIme()
     override suspend fun activateIme(ime: String) = onEngine { setAscii(ime == english.uniqueName) }
 
     private suspend fun setAscii(enabled: Boolean) {

@@ -16,7 +16,6 @@ import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandida
 import ing.fuyaoskyrocket.keyboard.input.dependency.context
 import ing.fuyaoskyrocket.keyboard.input.dependency.rimeConnection
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
-import ing.fuyaoskyrocket.keyboard.input.dialog.AddMoreInputMethodsPrompt
 import ing.fuyaoskyrocket.keyboard.input.dialog.InputMethodPickerDialog
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Reset
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Selection
@@ -88,17 +87,6 @@ class CommonKeyActionListener :
                 KeyAction.Tab -> service.postRimeJob { sendEditorKey(KeyEvent.KEYCODE_TAB) }
                 is LangSwitchAction -> {
                     when (langSwitchKeyBehavior) {
-                        LangSwitchBehavior.Enumerate -> {
-                            service.postRimeJob {
-                                if (enabledIme().size < 2) {
-                                    service.lifecycleScope.launch {
-                                        service.showDialog(AddMoreInputMethodsPrompt.build(context))
-                                    }
-                                } else {
-                                    enumerateIme()
-                                }
-                            }
-                        }
                         LangSwitchBehavior.ToggleActivate -> {
                             service.postRimeJob {
                                 toggleIme()
@@ -155,9 +143,6 @@ class CommonKeyActionListener :
                 is SpaceLongPressAction -> {
                     when (spaceKeyLongPressBehavior) {
                         SpaceLongPressBehavior.None -> {}
-                        SpaceLongPressBehavior.Enumerate -> service.postRimeJob {
-                            enumerateIme()
-                        }
                         SpaceLongPressBehavior.ToggleActivate -> service.postRimeJob {
                             toggleIme()
                         }

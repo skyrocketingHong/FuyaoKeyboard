@@ -2,4 +2,5 @@
 <resources>
     <string name="rime_ascii_mode">英文直输</string>
     <string name="rime_forget_candidate">忘记此词</string>
+    <string name="rime_toggle_ascii">切换 Rime 和英文直输</string>
 </resources>

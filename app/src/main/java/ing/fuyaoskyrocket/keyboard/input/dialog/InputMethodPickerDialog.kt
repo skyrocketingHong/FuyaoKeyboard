@@ -4,22 +4,14 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.dialog
 
-import android.app.AlertDialog
 import android.content.Context
-import android.view.ViewGroup
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
+import android.view.ContextThemeWrapper
+import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.RimeApi
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
-import splitties.dimensions.dp
-import splitties.resources.styledDrawable
-import splitties.views.dsl.core.matchParent
-import splitties.views.dsl.core.wrapContent
-import splitties.views.dsl.recyclerview.recyclerView
-import splitties.views.recyclerview.verticalLayoutManager
-import splitties.views.topPadding
 
 object InputMethodPickerDialog {
     suspend fun build(
@@ -28,33 +20,17 @@ object InputMethodPickerDialog {
         context: Context
     ): AlertDialog {
         val entries = InputMethodData.resolve(rimeConnection, service)
-        val enabledIM = rimeConnection.inputMethodEntryCached.uniqueName
-        val enabledIndex = entries.indexOfFirst { it.uniqueName == enabledIM }
-        val dividerIndex = entries.indexOfFirst { it.ime }
-        lateinit var dialog: AlertDialog
-        dialog = AlertDialog.Builder(context)
+        val current = entries.indexOfFirst { it.uniqueName == rimeConnection.inputMethodEntryCached.uniqueName }
+        val themed = ContextThemeWrapper(context, R.style.Theme_KeyboardAppTheme)
+        return MaterialAlertDialogBuilder(themed)
             .setTitle(R.string.choose_input_method)
-            .setView(context.recyclerView {
-                layoutParams = ViewGroup.LayoutParams(matchParent, wrapContent)
-                // add some padding because AlertDialog's `titleDividerNoCustom` won't show up...
-                // but why?
-                // https://android.googlesource.com/platform/frameworks/base.git/+/refs/tags/android-11.0.0_r48/core/res/res/layout/alert_dialog_title_material.xml#58
-                topPadding = dp(8) // android.R.dimen.dialog_title_divider_material
-                layoutManager = verticalLayoutManager()
-                adapter = InputMethodListAdapter(entries, enabledIndex) {
-                    val (uniqueName, _, ime) = it
-                    if (ime) service.switchInputMethod(uniqueName)
-                    else service.lifecycleScope.launch { rimeConnection.activateIme(uniqueName) }
-                    dialog.dismiss()
-                }
-                styledDrawable(android.R.attr.dividerHorizontal)?.let {
-                    addItemDecoration(SingleDividerDecoration(it, dividerIndex))
-                }
-            })
-            .setNeutralButton(R.string.input_methods) { _, _ ->
-                AppUtil.launchMainToInputMethodList(context)
+            .setSingleChoiceItems(entries.map { it.name }.toTypedArray(), current) { dialog, index ->
+                val entry = entries[index]
+                dialog.dismiss()
+                if (entry.ime) service.switchInputMethod(entry.uniqueName)
+                else service.postRimeJob { activateIme(entry.uniqueName) }
             }
+            .setNeutralButton(R.string.rime_title) { _, _ -> AppUtil.launchMainToInputMethodList(context) }
             .create()
-        return dialog
     }
 }

@@ -8,7 +8,6 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
 
 enum class LangSwitchBehavior(override val stringRes: Int) : ManagedPreferenceEnum {
-    Enumerate(R.string.space_behavior_enumerate),
-    ToggleActivate(R.string.space_behavior_activate),
+    ToggleActivate(R.string.rime_toggle_ascii),
     NextInputMethodApp(R.string.lang_switch_behavior_next_ime_app);
 }

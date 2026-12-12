@@ -165,7 +165,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val langSwitchKeyBehavior = enumList(
             R.string.lang_switch_key_behavior,
             "lang_switch_key_behavior",
-            LangSwitchBehavior.Enumerate
+            LangSwitchBehavior.ToggleActivate
         ) { showLangSwitchKey.getValue() }
 
         val keyboardHeightPercent: ManagedPreference.PInt
@@ -420,6 +420,12 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         fun init(sharedPreferences: SharedPreferences) {
             if (instance != null)
                 return
+            // Both legacy actions cycle between the only two remaining modes.
+            for (key in listOf("lang_switch_key_behavior", "space_long_press_behavior")) {
+                if (sharedPreferences.all[key] == "Enumerate") {
+                    sharedPreferences.edit { putString(key, "ToggleActivate") }
+                }
+            }
             instance = AppPrefs(sharedPreferences)
             sharedPreferences.registerOnSharedPreferenceChangeListener(getInstance().onSharedPreferenceChangeListener)
         }
