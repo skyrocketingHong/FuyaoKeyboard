@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.voice
 
-import android.os.SystemClock
 import java.io.File
 import kotlin.math.ceil
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-internal fun now() = SystemClock.elapsedRealtimeNanos()
+internal fun now() = System.nanoTime()
 internal fun elapsed(start: Long) = (now() - start) / 1e6
 internal enum class Startup { Compile, Cold, Hot }
 internal enum class Action { Dictate, Prepare, Download, Rebuild, Probe, Load, Test, Microphone, ClearCache, Delete, Release, ClearHistory }
