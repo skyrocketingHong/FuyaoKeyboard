@@ -21,3 +21,4 @@ rootProject.name = "FuyaoKeyboard"
 include(":codegen")
 include(":app")
 include(":alwave")
+project(":alwave").projectDir = file("../AppleLikeWavesKotlin")

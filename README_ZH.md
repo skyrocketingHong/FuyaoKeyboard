@@ -23,7 +23,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 - **键盘样式与布局**支持经典、Gboard（Material 3）和 Apple 三种样式，各自保存配色，均可选深浅两种“凝霜”配色。Apple 底行默认有七个键，玻璃背景可单独设置。顶部圆角和局部模糊可调，横竖屏可分别设置键盘高度和底部间距。支持系统字体、Noto Emoji 单色表情和按需从 Unicode 更新表情清单。
 - **剪贴板提示**支持粘贴原文，也可按出现顺序提取最多 6 个不同的数字片段，点击即可单独粘贴。敏感内容被遮罩时不显示数字提示。
 - **工具栏与预输入框**可在“键盘设置”中调整。在“工具栏”中选择按钮、顺序、图标和大小，在“候选”中预览并调整拼音预输入框的背景、透明度、圆角、字号和内边距。
-- **离线语音输入**采用 SenseVoice-Small INT8，可选高通 QNN HTP 加速或 ONNX Runtime CPU 推理。工具栏和 HyperOS 底栏共用麦克风、确认面板和 [AlwaveKotlin 实时频谱](alwave/README_ZH.md)。
+- **离线语音输入**采用 SenseVoice-Small INT8，可选高通 QNN HTP 加速或 ONNX Runtime CPU 推理。工具栏和 HyperOS 底栏共用麦克风、确认面板和 [AppleLikeWavesKotlin 实时频谱](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README_ZH.md)。
 - **手势与独立语言设置**：字母副键、长按符号和横屏数字布局参考 FuyaoKey v2，支持常用上划输入、选中文本下划复制与粘贴、空格滑动移光标及快捷选词。界面语言跟随 Android 应用语言设置，不与当前 Rime 输入方案绑定。
 - **振动反馈与远程输入兼容**：支持 Android 原生和可选的 HyperOS RichTap 按键振动，提供轻快、柔和、清脆三种预设及自定义调节；内置远程桌面输入兼容模式，默认适配 UU 远程。
 - **跨设备词库备份与合并**：支持通过 `.fuyaokeyboardbackup` 归档与桌面端 Rime 同步目录双向合并用户词库，合并前自动备份本地词库并在异常时恢复。
@@ -36,6 +36,12 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 ## 构建与快速开始
 
 ### 本地构建
+
+频谱组件作为独立仓库维护。首次检出时，在键盘仓库根目录执行以下命令，将组件放到同级目录。已有该仓库时，直接使用当前检出即可。
+
+```sh
+git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleLikeWavesKotlin
+```
 
 在仓库根目录执行以下命令，生成标准 `arm64-v8a` Release 安装包（包名 `ing.fuyaoskyrocket.keyboard`）：
 
@@ -69,7 +75,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 
 “语音识别诊断”显示初始化、执行回执、耗时、实时率、推理进程内存与频谱性能。只有 HTP 后端成功返回 `graphExecute` 才记录 NPU 已执行。可使用内置的肯尼迪公开演讲片段做离线对照。点击“测试麦克风”可以单独预览频谱，无需加载识别器。录音只在内存中处理，应用不上传音频或识别文字。
 
-一个 AudioRecord 按实际 48 或 16 kHz 采样率向频谱供数。识别分支将 48 kHz 音频低通滤波并抽取至 16 kHz，使用 Silero VAD 分段。长句每 9.6 秒切分一次，保留 640 ms 重叠。原生 View 和可选 Compose 接口共用 Kotlin 频谱算法和弹簧求解器，详见 [AlwaveKotlin](alwave/README_ZH.md)。
+一个 AudioRecord 按实际 48 或 16 kHz 采样率向频谱供数。识别分支将 48 kHz 音频低通滤波并抽取至 16 kHz，使用 Silero VAD 分段。长句每 9.6 秒切分一次，保留 640 ms 重叠。原生 View 和可选 Compose 接口共用 Kotlin 频谱算法和弹簧求解器，详见 [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README_ZH.md)。
 
 ### 构建带高通加速的安装包
 
@@ -114,7 +120,7 @@ app/src/main/cpp/
 ├── rimejni/        librime JNI 桥接与原生日志接入
 ├── prebuilt/       预编译 librime 及第三方静态库
 └── rime/           内置基础方案（朙月拼音、笔画、八股词频等）
-alwave/             独立 Kotlin 频谱分析器、胶囊 View 和 Compose 接口
+../AppleLikeWavesKotlin/  独立 Kotlin 频谱分析器、胶囊 View 和 Compose 接口
 voice-native/       sherpa-onnx JNI 源码、构建与 QAIRT 打包工具
 app/src/voice/      Silero VAD、词表、测试片段与许可声明
 build-logic/        Gradle 约定插件与版本管理
@@ -133,7 +139,7 @@ docs/PLAN.md        调研结论、实施方案与验收记录
 
 更多设计决策和实现细节见[实施方案](docs/PLAN.md)，其他第三方组件许可可在应用内 **关于 → 项目与资源** 查看。
 
-语音依赖包括 [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3)（Apache-2.0）、[ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) 与 [Silero VAD](https://github.com/snakers4/silero-vad)（MIT）、[SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall)（FunASR 模型开源协议 1.1）及可选的高通 QAIRT（AI Stack License）。[随包声明](app/src/voice/assets/voice/licenses/)包含录音来源。[AlwaveKotlin](alwave/LICENSE) 按 MIT 许可移植自 [apple-like-waves](https://github.com/kmgcc/apple-like-waves)。
+语音依赖包括 [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3)（Apache-2.0）、[ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) 与 [Silero VAD](https://github.com/snakers4/silero-vad)（MIT）、[SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall)（FunASR 模型开源协议 1.1）及可选的高通 QAIRT（AI Stack License）。[随包声明](app/src/voice/assets/voice/licenses/)包含录音来源。[AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/LICENSE) 按 MIT 许可移植自 [apple-like-waves](https://github.com/kmgcc/apple-like-waves)。
 
 ## 许可证
 

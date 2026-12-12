@@ -73,10 +73,10 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
             addView(transcript, MATCH_PARENT, WRAP_CONTENT)
         }
         wave = CapsuleSpectrumView(context).apply {
-            color = this@VoiceInputWindow.theme.keyTextColor
             isPaused = true
-            addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
-                configureWave((r - l) / resources.displayMetrics.density)
+            val style = voicePrefs.waveStyle()
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                style.applyTo(this, this@VoiceInputWindow.theme)
             }
         }
         spinner = ProgressBar(context).apply { isIndeterminate = true }

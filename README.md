@@ -23,7 +23,7 @@ FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the 
 - **Classic, Gboard (Material 3) and Apple** remember separate palettes, including light and dark Frost colors. Apple has a seven-key bottom row and its own glass background settings. Adjust top corners, regional blur, keyboard height and bottom spacing. Portrait and landscape have separate sizing controls. System fonts, monochrome Noto Emoji and on-demand Unicode emoji updates are available.
 - **Clipboard suggestions** let you paste the full text or tap one of up to six distinct numbers in order of appearance. Masked sensitive entries never show number suggestions.
 - **Toolbar and preedit settings** let you choose shortcuts, reorder them, switch icons and adjust their size. In the Candidates tab, preview the preedit text and change its background, transparency, corner radius, font size and padding.
-- **Offline dictation** uses SenseVoice-Small INT8 with Qualcomm QNN HTP or ONNX Runtime CPU. The toolbar and HyperOS bottom bar share a live [AlwaveKotlin](alwave/README.md) spectrum, microphone and editor-bound confirmation panel.
+- **Offline dictation** uses SenseVoice-Small INT8 with Qualcomm QNN HTP or ONNX Runtime CPU. The toolbar and HyperOS bottom bar share a live [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README.md) spectrum, microphone and editor-bound confirmation panel.
 - **Gestures and independent app language**: Secondary key labels, long-press symbols, and the landscape number layout draw from FuyaoKey v2, alongside swipe-up symbol shortcuts, swipe-down copy/paste for selected text, and spacebar cursor and candidate gestures. App UI language follows Android's per-app language setting independently of your active Rime schema.
 - **Haptics and remote desktop input**: Supports standard Android haptics and optional HyperOS RichTap feedback with Light, Soft, and Crisp presets plus custom tuning. Includes a remote-input compatibility mode targeting UU Remote by default.
 - **Cross-device dictionary backup and merge**: Exchange `.fuyaokeyboardbackup` archives with a desktop Rime sync directory to merge user dictionaries in both directions, with automatic local backup and rollback if a merge fails or is interrupted.
@@ -36,6 +36,12 @@ FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the 
 ## Build and quick start
 
 ### Build from source
+
+The spectrum library lives in a separate repository. From the keyboard project root, clone it into the adjacent directory once. Reuse an existing checkout if present.
+
+```sh
+git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleLikeWavesKotlin
+```
 
 Run the following command from the repository root to build the standard `arm64-v8a` Release APK (`ing.fuyaoskyrocket.keyboard`):
 
@@ -69,7 +75,7 @@ Automatic mode prefers HTP and reports CPU fallback. For fallback without connec
 
 **Speech diagnostics** shows initialization, execution receipts, timing, real-time factor, worker memory and spectrum performance. An HTP execution requires a successful `graphExecute` on the HTP provider. A fixed public-domain JFK recording supports offline comparisons. **Test microphone** starts visualization without loading a recognizer. Recorded audio stays in memory. The app does not upload audio or transcripts.
 
-One AudioRecord feeds the spectrum at its actual 48 or 16 kHz rate. A separate path low-pass filters and decimates 48 kHz to 16 kHz, applies Silero VAD and splits long speech at 9.6 seconds with 640 ms of overlap. The optional Compose adapter and native View share the same Kotlin DSP and spring solver. See [AlwaveKotlin](alwave/README.md).
+One AudioRecord feeds the spectrum at its actual 48 or 16 kHz rate. A separate path low-pass filters and decimates 48 kHz to 16 kHz, applies Silero VAD and splits long speech at 9.6 seconds with 640 ms of overlap. The optional Compose adapter and native View share the same Kotlin DSP and spring solver. See [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README.md).
 
 ### Building with Qualcomm acceleration
 
@@ -114,7 +120,7 @@ app/src/main/cpp/
 ├── rimejni/        librime JNI bridge and native logging
 ├── prebuilt/       Prebuilt librime and third-party static libraries
 └── rime/           Bundled base schemas (Luna Pinyin, Stroke, Essay, Prelude)
-alwave/             Independent Kotlin PCM analyzer, capsule View and Compose adapter
+../AppleLikeWavesKotlin/  Independent Kotlin PCM analyzer, capsule View and Compose adapter
 voice-native/       sherpa-onnx JNI source, reproducible build and QAIRT staging
 app/src/voice/      Silero VAD, tokens, test clip and notices
 build-logic/        Gradle convention plugins and version definitions
@@ -133,7 +139,7 @@ docs/PLAN.md        Research notes, implementation plan, and verification log
 
 See the [implementation plan](docs/PLAN.md) for architecture notes and verification status, and **About → Projects and resources** in the app for additional third-party credits and licenses.
 
-Voice dependencies include [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3) (Apache-2.0), [ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), [SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) (FunASR Model License 1.1), and optional Qualcomm QAIRT (AI Stack License). [Bundled notices](app/src/voice/assets/voice/licenses/) include recording attribution. [AlwaveKotlin](alwave/LICENSE) ports [apple-like-waves](https://github.com/kmgcc/apple-like-waves) under MIT.
+Voice dependencies include [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3) (Apache-2.0), [ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), [SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) (FunASR Model License 1.1), and optional Qualcomm QAIRT (AI Stack License). [Bundled notices](app/src/voice/assets/voice/licenses/) include recording attribution. [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/LICENSE) ports [apple-like-waves](https://github.com/kmgcc/apple-like-waves) under MIT.
 
 ## License
 

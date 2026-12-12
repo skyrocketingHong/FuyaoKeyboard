@@ -48,7 +48,7 @@
 - 语音识别只在非导出的 `:inference` 进程内按需加载。sherpa-onnx 的原生错误可能直接退出进程，禁止在键盘进程内初始化。只有 HTP 后端的 `graphExecute` 成功回执才能标记 NPU 已执行。语音提交经 `postRimeJob` 和 `commitLiteral`，队列及编辑器交付均校验同一会话，取消时作废。
 - 听写和设置预览互斥。单路 AudioRecord 分发至识别和频谱，只有可视化允许淘汰旧帧。录音、识别文本和编辑器内容不落盘、不进日志或诊断。语音内置数据使用 `app/src/voice/assets/`，避免被 `src/main/assets/` 的 Rime 描述符收录。模型和编译缓存限于私有免备份目录，缓存重开成功后再原子切换。
 - 高通 SDK 与通用可执行模型只通过 `voice-native/stage-qnn.py` 校验后进入忽略的 `app/voice-pack/`，随签名 APK 交付，不能在手机上下载执行。核对 AArch64 加载段的 16 KB 对齐和 Hexagon Skel 类型，区分厂商提供的 `libcdsprpc.so`。缺少可选包时保留 CPU 识别和键盘构建。
-- `:alwave` 是独立 MIT 库，保留来源及原始向量，不引用应用或创建录音器。调整分析器时运行 `:alwave:testReleaseUnitTest`，六组逐帧最大绝对误差均须小于 1e-5。发布配置变动后用临时本地 Maven 仓库验证独立消费。
+- `:alwave` 映射到同级独立仓库 `../AppleLikeWavesKotlin`。频谱算法、Voice Glow 和原始向量只在该库维护。应用负责录音、权限和显示密度。调整分析器时运行 `:alwave:testReleaseUnitTest`，六组逐帧最大绝对误差均须小于 1e-5。发布配置变动后用临时本地 Maven 仓库验证独立消费。
 - 在 `<application>` 下保留布尔元数据 `miui_privacy_input_supported`。HyperOS 设置直接读取默认输入法的应用元数据，缺失整个元数据对象时会闪退。未实现厂商隐私输入模式时明确声明 `false`，不能用服务级元数据代替。
 - 按键弹出气泡复用 `popup_on_key_press`，底座取可见键面，靠边时只移动气泡头。长按多选不依赖气泡。主键本体不做缩放或位移动画，输入动效统一经过 `KeyboardMotion`。
 - 键盘设置固定预览，滑杆同时提供手动输入、范围校验和复位。按键及副标按实际可用宽高和字体度量缩放，检查小高度、横屏、系统字体和多码点表情。

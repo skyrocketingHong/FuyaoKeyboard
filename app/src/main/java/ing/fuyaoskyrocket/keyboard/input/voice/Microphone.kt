@@ -7,24 +7,16 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.media.*
 import ing.fuyaoskyrocket.alwave.core.SpectrumAnalyzer
-import ing.fuyaoskyrocket.alwave.geometry.CapsuleStyle
 import ing.fuyaoskyrocket.alwave.view.CapsuleSpectrumView
-import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import kotlinx.coroutines.*
 
 internal fun Context.canRecord() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-
-internal fun CapsuleSpectrumView.configureWave(widthDp: Float) = with(voicePrefs) {
-    bandCount = if (automatic.getValue()) SpectrumAnalyzer.recommendedBandCount(widthDp)
-        else bands.getValue().coerceIn(6, 36)
-    style = CapsuleStyle(this@with.width.getValue().coerceIn(1, 12).toFloat(), gap.getValue().coerceIn(0, 12).toFloat())
-    animationEnabled = KeyboardMotion.shouldAnimate()
-}
 
 /** A single recording, never restarted. Cancel the owning job to discard, stop to drain. */
 internal class Microphone(
     private val context: Context, private val view: CapsuleSpectrumView, private val trace: Trace
 ) {
+    @Volatile var style = voicePrefs.waveStyle()
     @Volatile private var stopping = false
     @Volatile private var engineReady = false
     @Volatile private var finished = false
@@ -166,7 +158,7 @@ internal class Microphone(
                 if (used != block.size) continue
                 end += used
                 sendSpeech(speech, block, used, end, lastRead)
-                if (speech == null || voicePrefs.spectrum.getValue()) analysis.send(block, used, end, lastRead)
+                if (speech == null || style.enabled) analysis.send(block, used, end, lastRead)
                 used = 0
             }
             // Include the last samples already captured by the audio server at the stop tap.
@@ -212,9 +204,10 @@ internal class Microphone(
                 lastSample = block.end
                 dsp.pushSamples(block.samples, 0, block.length)
                 pipe.recycle(block)
-                dsp.inputGain = voicePrefs.gain.getValue() / 100.0
-                dsp.reactivity = voicePrefs.attack.getValue() / 100.0
-                dsp.noiseGateScale = voicePrefs.gate.getValue() / 100.0
+                val settings = style
+                dsp.inputGain = settings.gain / 100.0
+                dsp.reactivity = settings.attack / 100.0
+                dsp.noiseGateScale = settings.gate / 100.0
                 val begin = now()
                 dsp.step(dt, targets)
                 trace.analysisNs += now() - begin
