@@ -5,20 +5,18 @@
 
 package ing.fuyaoskyrocket.keyboard.input.candidates
 
-import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
-import splitties.dimensions.dp
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
-import ing.fuyaoskyrocket.keyboard.input.keyboard.insetRadiusDrawable
-import android.graphics.drawable.StateListDrawable
-import android.graphics.Typeface
 import android.content.Context
+import android.graphics.Typeface
+import android.graphics.drawable.StateListDrawable
 import androidx.core.text.buildSpannedString
 import androidx.core.text.color
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
-import ing.fuyaoskyrocket.keyboard.utils.pressHighlightDrawable
+import ing.fuyaoskyrocket.keyboard.input.keyboard.insetRadiusDrawable
+import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.lParams
@@ -31,9 +29,9 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
 
     private val text = view(::AutoScaleTextView) {
         scaleMode = AutoScaleTextView.Mode.Proportional
-        textSize = if (theme.usesGboardControls) 18f else 20f
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 18f)
         applyKeyboardFont {
-            if (theme.usesGboardControls) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         isSingleLine = true
         gravity = gravityCenter
@@ -41,10 +39,10 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
     }
 
     override val root = view(::CustomGestureView) {
-        background = if (theme.usesGboardControls) StateListDrawable().apply {
+        background = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed),
                 insetRadiusDrawable(dp(2), dp(3), dp(12f), theme.keyPressHighlightColor))
-        } else pressHighlightDrawable(theme.keyPressHighlightColor)
+        }
 
         /**
          * candidate long press feedback is handled by [ing.fuyaoskyrocket.keyboard.input.BaseInputView.showCandidateActionMenu]

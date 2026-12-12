@@ -4,13 +4,13 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
-import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import android.content.Context
 import android.graphics.Typeface
 import android.view.View
 import androidx.core.view.isVisible
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.after
 import splitties.views.dsl.constraintlayout.bottomOfParent
@@ -24,6 +24,7 @@ import splitties.views.dsl.constraintlayout.startOfParent
 import splitties.views.dsl.constraintlayout.topOfParent
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
+import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.textView
 import splitties.views.dsl.core.wrapContent
 import splitties.views.gravityVerticalCenter
@@ -36,7 +37,7 @@ class TitleUi(override val ctx: Context, theme: Theme) : Ui {
 
     private val titleText = textView {
         applyKeyboardFont { typeface = Typeface.defaultFromStyle(Typeface.BOLD) }
-        setTextColor(theme.altKeyTextColor)
+        setTextColor(theme.keyTextColor)
         gravity = gravityVerticalCenter
         textSize = 16f
     }
@@ -44,12 +45,12 @@ class TitleUi(override val ctx: Context, theme: Theme) : Ui {
     private var extension: View? = null
 
     override val root = constraintLayout {
-        add(backButton, lParams(dp(40), dp(40)) {
+        add(backButton, lParams(dp(44), matchParent) {
             topOfParent()
             startOfParent()
             bottomOfParent()
         })
-        add(titleText, lParams(wrapContent, dp(40)) {
+        add(titleText, lParams(wrapContent, matchParent) {
             topOfParent()
             after(backButton, dp(8))
             bottomOfParent()
@@ -74,7 +75,7 @@ class TitleUi(override val ctx: Context, theme: Theme) : Ui {
         titleText.isVisible = showTitle
         extension = view
         root.run {
-            add(view, lParams(matchConstraints, dp(40)) {
+            add(view, lParams(matchConstraints, matchParent) {
                 centerVertically()
                 if (showTitle) {
                     endOfParent(dp(5))

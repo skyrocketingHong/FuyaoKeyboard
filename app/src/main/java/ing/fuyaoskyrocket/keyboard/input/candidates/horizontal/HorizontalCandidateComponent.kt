@@ -5,16 +5,12 @@
 
 package ing.fuyaoskyrocket.keyboard.input.candidates.horizontal
 
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import android.content.res.Configuration
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.RectShape
 import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.flexbox.FlexboxLayoutManager
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
@@ -31,9 +27,12 @@ import ing.fuyaoskyrocket.keyboard.input.dependency.UniqueViewComponent
 import ing.fuyaoskyrocket.keyboard.input.dependency.context
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputView
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
+import kotlin.math.max
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
-import kotlin.math.max
 
 class HorizontalCandidateComponent :
     UniqueViewComponent<HorizontalCandidateComponent, RecyclerView>(), InputBroadcastReceiver {
@@ -89,11 +88,9 @@ class HorizontalCandidateComponent :
                 holder.itemView.updateLayoutParams<FlexboxLayoutManager.LayoutParams> {
                     minWidth = layoutMinWidth
                     flexGrow = layoutFlexGrow
-                    if (theme.usesGboardControls) {
-                        // Gboard's preferred width share for the best suggestion is 40%.
-                        maxWidth = if (position == 0 && itemCount > 1 && view.width > 0)
-                            maxOf(minWidth, (view.width * .4f).toInt()) else Int.MAX_VALUE
-                    }
+                    // Gboard's preferred width share for the best suggestion is 40%.
+                    maxWidth = if (position == 0 && itemCount > 1 && view.width > 0)
+                        maxOf(minWidth, (view.width * .4f).toInt()) else Int.MAX_VALUE
                 }
                 holder.itemView.setOnClickListener {
                     // Capture the displayed index before RecyclerView can rebind this row.

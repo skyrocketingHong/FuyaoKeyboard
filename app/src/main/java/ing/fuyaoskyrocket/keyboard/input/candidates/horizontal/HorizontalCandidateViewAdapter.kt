@@ -5,7 +5,6 @@
 
 package ing.fuyaoskyrocket.keyboard.input.candidates.horizontal
 
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import android.annotation.SuppressLint
 import android.view.ViewGroup
 import androidx.annotation.CallSuper
@@ -41,7 +40,7 @@ open class HorizontalCandidateViewAdapter(val theme: Theme) :
     }
 
     // Keep the complete array for indexing and for the expanded Rime candidate page.
-    override fun getItemCount() = if (theme.usesGboardControls) minOf(9, candidates.size) else candidates.size
+    override fun getItemCount() = minOf(9, candidates.size)
 
     override fun getItemId(position: Int) = candidates.getOrNull(position).hashCode().toLong()
 
