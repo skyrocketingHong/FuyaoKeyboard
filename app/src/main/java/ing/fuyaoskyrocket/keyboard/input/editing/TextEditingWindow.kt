@@ -9,10 +9,6 @@ import android.view.View
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
-import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.data.theme.classicDimension
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyRipple
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
 import ing.fuyaoskyrocket.keyboard.input.clipboard.ClipboardWindow
@@ -41,8 +37,7 @@ class TextEditingWindow : InputWindow.ExtendedInputWindow<TextEditingWindow>(),
     }
 
     private val ui by lazy {
-        val radius = theme.classicDimension(ThemeManager.prefs.textEditingButtonRadius)
-        TextEditingUi(context, theme, theme.hasKeyRipple, theme.hasKeyBorders, radius.toFloat()).apply {
+        TextEditingUi(context, theme).apply {
             fun CustomGestureView.onClickWithRepeating(block: () -> Unit) {
                 setOnClickListener { block() }
                 repeatEnabled = true
@@ -52,10 +47,10 @@ class TextEditingWindow : InputWindow.ExtendedInputWindow<TextEditingWindow>(),
                 }
             }
 
-            undoButton?.setOnClickListener {
+            undoButton.setOnClickListener {
                 service.sendCombinationKeyEvents(KeyEvent.KEYCODE_Z, ctrl = true)
             }
-            redoButton?.setOnClickListener {
+            redoButton.setOnClickListener {
                 service.sendCombinationKeyEvents(KeyEvent.KEYCODE_Z, ctrl = true, shift = true)
             }
             leftButton.onClickWithRepeating { sendDirectionKey(KeyEvent.KEYCODE_DPAD_LEFT) }

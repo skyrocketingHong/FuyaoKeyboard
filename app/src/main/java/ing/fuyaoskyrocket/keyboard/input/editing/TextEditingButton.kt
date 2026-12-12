@@ -5,25 +5,21 @@
 
 package ing.fuyaoskyrocket.keyboard.input.editing
 
-import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
-import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
-import android.util.TypedValue
-import android.graphics.Typeface
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.drawable.RippleDrawable
+import android.graphics.Typeface
 import android.graphics.drawable.StateListDrawable
+import android.util.TypedValue
 import androidx.annotation.DrawableRes
+import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
-import ing.fuyaoskyrocket.keyboard.input.keyboard.classicKeyBackground
+import ing.fuyaoskyrocket.keyboard.input.keyboard.GlassRole
+import ing.fuyaoskyrocket.keyboard.input.keyboard.frostedSurface
 import ing.fuyaoskyrocket.keyboard.input.keyboard.insetRadiusDrawable
-import ing.fuyaoskyrocket.keyboard.utils.borderDrawable
-import ing.fuyaoskyrocket.keyboard.utils.pressHighlightDrawable
-import ing.fuyaoskyrocket.keyboard.utils.rippleDrawable
+import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import splitties.dimensions.dp
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.imageView
@@ -32,73 +28,36 @@ import splitties.views.dsl.core.textView
 import splitties.views.dsl.core.wrapContent
 import splitties.views.gravityCenter
 import splitties.views.imageResource
-import kotlin.math.max
 
 @SuppressLint("ViewConstructor")
 class TextEditingButton(
     ctx: Context,
     private val theme: Theme,
-    private val rippled: Boolean,
-    private val bordered: Boolean,
-    private val radius: Float,
     private val altStyle: Boolean = false
 ) : CustomGestureView(ctx) {
 
-    // bordered
-    private val shadowWidth = dp(1)
-    private val hInset = dp(4)
-    private val vInset = dp(4)
-
-    // !bordered
-    private val lineWidth = max(1, dp(1) / 2)
-
     init {
-        if (theme.usesGboardControls) {
-            background = modernFace()
-            foreground = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_pressed), face(theme.keyPressHighlightColor))
-            }
-            setPadding(0, 0, 0, 0)
-        } else if (bordered) {
-            val bkgColor = if (altStyle) theme.altKeyBackgroundColor else theme.keyBackgroundColor
-            background = theme.classicKeyBackground(
-                bkgColor,
-                radius, shadowWidth, hInset, vInset
-            )
-            foreground = if (rippled) {
-                RippleDrawable(
-                    ColorStateList.valueOf(theme.keyPressHighlightColor), null,
-                    insetRadiusDrawable(hInset, vInset, radius)
-                )
-            } else {
-                StateListDrawable().apply {
-                    addState(
-                        intArrayOf(android.R.attr.state_pressed),
-                        insetRadiusDrawable(hInset, vInset, radius, theme.keyPressHighlightColor)
-                    )
-                }
-            }
-        } else {
-            background = borderDrawable(lineWidth, theme.dividerColor)
-            foreground =
-                if (rippled) rippleDrawable(theme.keyPressHighlightColor)
-                else pressHighlightDrawable(theme.keyPressHighlightColor)
+        background = modernFace()
+        foreground = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), face(theme.keyPressHighlightColor))
         }
+        setPadding(0, 0, 0, 0)
     }
 
     private fun face(color: Int) = insetRadiusDrawable(dp(3), dp(3), dp(14f), color)
 
-    private fun modernFace() = face(if (altStyle) theme.altKeyBackgroundColor else theme.keyBackgroundColor)
+    private fun modernFace() = face(theme.frostedSurface(
+        if (altStyle) theme.altKeyBackgroundColor else theme.keyBackgroundColor,
+        if (altStyle) GlassRole.Function else GlassRole.Letter
+    ))
 
     val textView = textView {
         applyKeyboardFont {
-            if (theme.usesGboardControls) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
-        if (theme.usesGboardControls) {
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
-            isSingleLine = true
-            isDuplicateParentStateEnabled = true
-        }
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
+        isSingleLine = true
+        isDuplicateParentStateEnabled = true
         isClickable = false
         isFocusable = false
         background = null
@@ -109,12 +68,12 @@ class TextEditingButton(
         isClickable = false
         isFocusable = false
         imageTintList = ColorStateList.valueOf(
-            if (theme.usesGboardControls && !altStyle) theme.keyTextColor else theme.altKeyTextColor
+            if (!altStyle) theme.keyTextColor else theme.altKeyTextColor
         )
     }
 
     fun setText(id: Int) {
-        if (theme.usesGboardControls && altStyle) {
+        if (altStyle) {
             val actionIcon = when (id) {
                 android.R.string.cut -> R.drawable.gb_key_cut
                 android.R.string.copy -> R.drawable.gb_key_copy
@@ -136,7 +95,7 @@ class TextEditingButton(
     fun setIcon(@DrawableRes icon: Int) {
         imageView.imageResource = theme.keyboardIcon(icon)
         removeView(textView)
-        val size = if (theme.usesGboardControls) dp(23) else wrapContent
+        val size = dp(24)
         add(imageView, lParams(size, size, gravityCenter))
     }
 
@@ -163,43 +122,9 @@ class TextEditingButton(
                 theme.altKeyTextColor
             )
         )
-        background = if (theme.usesGboardControls) {
-            StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_activated), face(theme.genericActiveBackgroundColor))
-                addState(intArrayOf(), modernFace())
-            }
-        } else if (bordered) {
-            StateListDrawable().apply {
-                addState(
-                    intArrayOf(android.R.attr.state_activated),
-                    theme.classicKeyBackground(
-                        theme.genericActiveBackgroundColor,
-                        radius, shadowWidth, hInset, vInset
-                    )
-                )
-                addState(
-                    intArrayOf(android.R.attr.state_enabled),
-                    theme.classicKeyBackground(
-                        theme.keyBackgroundColor,
-                        radius, shadowWidth, hInset, vInset
-                    )
-                )
-            }
-        } else {
-            StateListDrawable().apply {
-                addState(
-                    intArrayOf(android.R.attr.state_activated),
-                    borderDrawable(
-                        lineWidth,
-                        theme.dividerColor,
-                        theme.genericActiveBackgroundColor
-                    )
-                )
-                addState(
-                    intArrayOf(android.R.attr.state_enabled),
-                    borderDrawable(lineWidth, theme.dividerColor)
-                )
-            }
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_activated), face(theme.genericActiveBackgroundColor))
+            addState(intArrayOf(), modernFace())
         }
     }
 }

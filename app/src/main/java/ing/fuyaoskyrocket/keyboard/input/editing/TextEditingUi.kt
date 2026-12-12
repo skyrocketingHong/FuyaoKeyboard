@@ -4,12 +4,9 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.editing
 
-import android.widget.LinearLayout
-import splitties.views.dsl.core.matchParent
-import splitties.views.dsl.core.verticalLayout
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import android.content.Context
 import android.view.View
+import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import ing.fuyaoskyrocket.keyboard.R
@@ -17,36 +14,25 @@ import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import splitties.dimensions.dp
-import splitties.views.dsl.constraintlayout.above
-import splitties.views.dsl.constraintlayout.below
-import splitties.views.dsl.constraintlayout.bottomOfParent
-import splitties.views.dsl.constraintlayout.constraintLayout
-import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.leftOfParent
-import splitties.views.dsl.constraintlayout.leftToRightOf
-import splitties.views.dsl.constraintlayout.rightOfParent
-import splitties.views.dsl.constraintlayout.rightToLeftOf
-import splitties.views.dsl.constraintlayout.topOfParent
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.horizontalLayout
 import splitties.views.dsl.core.lParams
+import splitties.views.dsl.core.matchParent
+import splitties.views.dsl.core.verticalLayout
 
 class TextEditingUi(
     override val ctx: Context,
     private val theme: Theme,
-    private val ripple: Boolean,
-    private val border: Boolean,
-    private val radius: Float
 ) : Ui {
 
     private fun textButton(@StringRes id: Int, altStyle: Boolean = false) =
-        TextEditingButton(ctx, theme, ripple, border, radius, altStyle).apply {
+        TextEditingButton(ctx, theme, altStyle).apply {
             setText(id)
         }
 
     private fun iconButton(@DrawableRes icon: Int, altStyle: Boolean = false) =
-        TextEditingButton(ctx, theme, ripple, border, radius, altStyle).apply {
+        TextEditingButton(ctx, theme, altStyle).apply {
             setIcon(icon)
         }
 
@@ -93,13 +79,13 @@ class TextEditingUi(
         contentDescription = ctx.getString(R.string.backspace)
     }
 
-    val undoButton = if (theme.usesGboardControls) iconButton(R.drawable.ic_baseline_undo_24).apply {
+    val undoButton = iconButton(R.drawable.ic_baseline_undo_24).apply {
         contentDescription = ctx.getString(R.string.undo)
-    } else null
+    }
 
-    val redoButton = if (theme.usesGboardControls) iconButton(R.drawable.ic_baseline_redo_24).apply {
+    val redoButton = iconButton(R.drawable.ic_baseline_redo_24).apply {
         contentDescription = ctx.getString(R.string.redo)
-    } else null
+    }
 
     // Keep all directional targets the same size, with Select in the center.
     private fun editingPad() = horizontalLayout {
@@ -109,7 +95,7 @@ class TextEditingUi(
             listOf(
                 listOf(homeButton, upButton, endButton),
                 listOf(leftButton, selectButton, rightButton),
-                listOf(requireNotNull(undoButton), downButton, requireNotNull(redoButton)),
+                listOf(undoButton, downButton, redoButton),
             ).forEach { keys ->
                 add(horizontalLayout {
                     keys.forEach { key -> add(key, LinearLayout.LayoutParams(0, matchParent, 1f)) }
@@ -125,106 +111,13 @@ class TextEditingUi(
         add(actions, LinearLayout.LayoutParams(0, matchParent, 1f))
     }
 
-    override val root: View = if (theme.usesGboardControls) editingPad() else constraintLayout {
-        add(leftButton, lParams {
-            topOfParent()
-            leftOfParent()
-            above(homeButton)
-            rightToLeftOf(selectButton)
-        })
-        add(upButton, lParams {
-            topOfParent()
-            leftToRightOf(leftButton)
-            above(selectButton)
-            rightToLeftOf(rightButton)
-        })
-        add(selectButton, lParams {
-            below(upButton)
-            leftToRightOf(leftButton)
-            above(downButton)
-            rightToLeftOf(rightButton)
-        })
-        add(downButton, lParams {
-            below(selectButton)
-            leftToRightOf(leftButton)
-            above(homeButton)
-            rightToLeftOf(rightButton)
-        })
-        add(rightButton, lParams {
-            topOfParent()
-            leftToRightOf(selectButton)
-            above(endButton)
-            rightToLeftOf(copyButton)
-        })
-
-        add(homeButton, lParams {
-            below(downButton)
-            leftOfParent()
-            bottomOfParent()
-            rightToLeftOf(endButton)
-        })
-        add(endButton, lParams {
-            below(downButton)
-            leftToRightOf(homeButton)
-            bottomOfParent()
-            rightToLeftOf(backspaceButton)
-        })
-
-        add(selectAllButton, lParams {
-            topOfParent()
-            leftToRightOf(rightButton)
-            rightOfParent()
-            above(cutButton)
-            matchConstraintPercentWidth = 0.3f
-        })
-        add(cutButton, lParams {
-            below(selectAllButton)
-            leftToRightOf(rightButton)
-            rightOfParent()
-            above(copyButton)
-            matchConstraintPercentWidth = 0.3f
-        })
-        add(copyButton, lParams {
-            below(cutButton)
-            leftToRightOf(rightButton)
-            rightOfParent()
-            above(pasteButton)
-            matchConstraintPercentWidth = 0.3f
-        })
-        add(pasteButton, lParams {
-            below(copyButton)
-            leftToRightOf(rightButton)
-            rightOfParent()
-            above(backspaceButton)
-            matchConstraintPercentWidth = 0.3f
-        })
-        add(backspaceButton, lParams {
-            below(pasteButton)
-            leftToRightOf(rightButton)
-            rightOfParent()
-            bottomOfParent()
-            matchConstraintPercentWidth = 0.3f
-        })
-    }
+    override val root: View = editingPad()
 
     fun updateSelection(hasSelection: Boolean, userSelection: Boolean) {
-        selectButton.isActivated = (hasSelection || userSelection)
+        selectButton.isActivated = hasSelection || userSelection
         selectButton.isSelected = selectButton.isActivated
-        if (hasSelection) {
-            selectAllButton.apply {
-                visibility = View.GONE
-            }
-            cutButton.apply {
-                visibility = View.VISIBLE
-            }
-        } else {
-            selectAllButton.apply {
-                visibility = View.VISIBLE
-            }
-            cutButton.apply {
-                visibility = View.GONE
-            }
-        }
+        selectAllButton.visibility = if (hasSelection) View.GONE else View.VISIBLE
+        cutButton.visibility = if (hasSelection) View.VISIBLE else View.GONE
     }
 
     val clipboardButton = ToolButton(ctx, R.drawable.ic_clipboard, theme).apply {
@@ -232,6 +125,6 @@ class TextEditingUi(
     }
 
     val extension = horizontalLayout {
-        add(clipboardButton, lParams(dp(40), dp(40)))
+        add(clipboardButton, lParams(dp(44), matchParent))
     }
 }
