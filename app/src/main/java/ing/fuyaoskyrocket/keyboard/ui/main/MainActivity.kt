@@ -10,15 +10,17 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.inputmethod.InputMethodInfo
-import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.fragment.NavHostFragment
 import ing.fuyaoskyrocket.keyboard.BuildConfig
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
+import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
+import ing.fuyaoskyrocket.keyboard.ui.compose.hostedDialog
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.ui.setup.SetupActivity
 import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
@@ -91,18 +93,14 @@ open class MainActivity : AppCompatActivity() {
             if (!needNotifications) return
             // always show a dialog to explain why we need notification permission,
             // regardless of `shouldShowRequestPermissionRationale(...)`
-            MaterialAlertDialogBuilder(this)
-                .setIconAttribute(android.R.attr.alertDialogIcon)
-                .setTitle(R.string.notification_permission_title)
-                .setMessage(R.string.notification_permission_message)
-                .setNegativeButton(R.string.i_do_not_need_it) { _, _ ->
-                    // do not ask again if user denied the request
-                    needNotifications = false
-                }
-                .setPositiveButton(R.string.grant_permission) { _, _ ->
+            hostedDialog(R.string.notification_permission_title, R.string.notification_permission_message) { close ->
+                DialogButtons(stringResource(R.string.grant_permission), true,
+                    dismiss = { needNotifications = false; close() },
+                    cancel = stringResource(R.string.i_do_not_need_it)) {
+                    close()
                     requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
                 }
-                .show()
+            }.show()
         }
     }
 

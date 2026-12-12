@@ -74,7 +74,7 @@
     <string name="log_saved_to_downloads">日志已保存到下载目录的 FuyaoKeyboard 文件夹</string>
     <string name="log_save_failed">无法保存日志</string>
     <string name="app_crash">应用崩溃</string>
-    <string name="app_crash_message">抱歉，但我们提供了日志以供调查。</string>
+    <string name="app_crash_message">可在此页查看崩溃日志。</string>
     <string name="crash_logs">崩溃日志</string>
     <string name="verbose_log">详细记录日志</string>
     <string name="verbose_log_summary">需要重启</string>

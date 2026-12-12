@@ -9,27 +9,31 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.view.Menu
-import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.databinding.ActivityLogBinding
+import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
+import ing.fuyaoskyrocket.keyboard.ui.compose.hostedDialog
 import ing.fuyaoskyrocket.keyboard.ui.main.log.LogView
 import ing.fuyaoskyrocket.keyboard.utils.DeviceInfo
 import ing.fuyaoskyrocket.keyboard.utils.Logcat
 import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
 import ing.fuyaoskyrocket.keyboard.utils.item
 import ing.fuyaoskyrocket.keyboard.utils.toast
-import splitties.resources.styledColor
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import splitties.resources.styledColor
+import top.yukonga.miuix.kmp.basic.TextButton
 
 class LogActivity : AppCompatActivity() {
 
@@ -111,11 +115,9 @@ class LogActivity : AppCompatActivity() {
         } else if (intent.hasExtra(FROM_CRASH)) {
             fromCrash = true
             supportActionBar!!.setTitle(R.string.crash_logs)
-            MaterialAlertDialogBuilder(this@LogActivity)
-                .setTitle(R.string.app_crash)
-                .setMessage(R.string.app_crash_message)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            hostedDialog(R.string.app_crash, R.string.app_crash_message) { close ->
+                TextButton(stringResource(android.R.string.ok), onClick = close, modifier = Modifier.fillMaxWidth())
+            }.show()
             logView.append("--------- Crash stacktrace")
             val trace = intent.getStringExtra(CRASH_STACK_TRACE) ?: KeyboardApplication.readCrashStackTrace()
             logView.append(trace ?: "<empty>")
