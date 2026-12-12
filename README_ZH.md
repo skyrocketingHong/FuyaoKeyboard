@@ -22,10 +22,9 @@ FuyaoKeyboard 是基于 fcitx5-android 派生的个人安卓输入法，支持 A
 
 ## 构建与使用
 
-构建需要 Android SDK 37.1、Build Tools 37.0.0、NDK `28.2.13676358`、CMake `3.31.6`、Extra CMake Modules 和 GNU gettext。Gradle Wrapper 使用 Gradle 9.9.3。在仓库根目录构建标准 `arm64-v8a` Release。
+构建需要 Android SDK 37.1、Build Tools 37.0.0、NDK `28.2.13676358`、CMake `3.31.6`、Extra CMake Modules 和 GNU gettext。Gradle Wrapper 使用 Gradle 9.9.3。构建所需的原生源码和预编译库随项目源码提供。在仓库根目录构建标准 `arm64-v8a` Release。
 
 ```sh
-git submodule update --init --recursive
 ./gradlew :app:assembleFuyaoRelease
 ```
 

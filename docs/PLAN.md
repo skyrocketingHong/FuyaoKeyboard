@@ -137,8 +137,8 @@ flowchart TB
         ui["ui：Material 3 管理页面"]
     end
     subgraph native["原生层"]
-        core["lib/fcitx5、lib/common"]
-        librime["lib/rime：fcitx5-rime 与 librime"]
+        core["lib/fcitx5"]
+        librime["app/src/main/cpp/rime"]
     end
     kb --> skin --> theme
     bridge --> skin
@@ -155,6 +155,18 @@ flowchart TB
 ### 4.3 Rime 引擎融合
 
 把 `plugin/rime` 合并到 `app/src/main/cpp/rime`：`librime.so` 进入主 APK 的 `lib/arm64-v8a`，成为 `FCITX_ADDON_DIRS` 里的第一个搜索路径；Rime 的预编译数据并入主应用的数据描述；`fcitx5-rime` 加入翻译域。其余插件模块和对应的 `settings.gradle.kts` 条目移除。保留 builtin 拉丁键盘引擎，用于 ASCII 模式下的直接输入。
+
+Rime 源码和默认方案数据纳入主 Git 仓库。保留拼音方案、笔画反查、八股词频、OpenCC 数据以及 Lua 等静态链接依赖。保留 ASCII 直接输入，裁掉独立的英文拼写模块与词典。Android 构建跳过桌面布局依赖 Yoga。
+
+| 纳入路径 | 来源与固定提交 |
+| --- | --- |
+| `lib/fcitx5/src/main/cpp/fcitx5` | [fcitx5](https://github.com/fcitx/fcitx5/tree/1e00551899f9d0fa5418d899f468b6e421401adf)，裁掉未使用的 `spell`、`quickphrase`、`unicode` 模块 |
+| `lib/fcitx5/src/main/cpp/prebuilt` | [fcitx5-android/prebuilt](https://github.com/fcitx5-android/prebuilt/tree/3f987c60ae1485a7b2a2cf7db301726af4700f29)，保留 CMake 所需库、头文件和 OpenCC 数据 |
+| `app/src/main/cpp/rime/fcitx5-rime` | [fcitx5-rime](https://github.com/fcitx/fcitx5-rime/tree/00be19a18ea5b5d1748f9fe6f6bad50f42f96781) |
+| `app/src/main/cpp/rime/rime-essay` | [rime-essay](https://github.com/rime/rime-essay/tree/054920de4f54c9e5994276a96a4fc2a35cb51aa3) |
+| `app/src/main/cpp/rime/rime-prelude` | [rime-prelude](https://github.com/rime/rime-prelude/tree/082425ea0684bca36474415d4a0e8db9b016487e) |
+| `app/src/main/cpp/rime/rime-luna-pinyin` | [rime-luna-pinyin](https://github.com/rime/rime-luna-pinyin/tree/56b934b099dfbeab842320f13aa8b461a6ab3e42) |
+| `app/src/main/cpp/rime/rime-stroke` | [rime-stroke](https://github.com/rime/rime-stroke/tree/1e8fff9b9494ddec23b0cbc526bcfd8171a6fd48) |
 
 ### 4.4 Rime 管理内核
 
@@ -315,11 +327,13 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 | P5 HyperOS 适配 | `DEVICE_PENDING` | 目标设备的内置输入法占用 `com.xiaomi.type`，27.0.1 改用 `com.baidu.input_mi`。安装与底栏效果待人工验收 |
 | P6 键盘皮肤 | `DEVICE_PENDING` | Classic 为默认，Material 3 动态取色，HyperOS 按能力选择系统材质或半透明效果。窗口、圆角和切换的视觉效果待人工验收 |
 | P7 裁剪与 Android 17 | `DEVICE_PENDING` | 保留内置 Rime、ASCII 键盘、拼写建议及剪贴板，移除其他引擎模块与外部插件机制。候选无障碍反馈和按键音待人工验收 |
-| 仓库整理 | `STATIC_DONE` | 主分支保留 7 条项目提交及本次整理记录。参考源码、调研材料和上游历史备份集中到 `reference/`，该目录由 Git 忽略。产品版本沿用 `27.0.1` |
+| 仓库整理 | `STATIC_DONE` | 主分支保留项目开发记录。参考源码、调研材料和上游历史备份集中到 `reference/`，该目录由 Git 忽略 |
 
 27.0 本地执行 `:app:testFuyaoReleaseUnitTest`、`:app:assembleFuyaoRelease` 和 `:app:assembleMiuiRelease`，138 项单元测试通过，两种 Release 均生成 `arm64-v8a` APK。应用的最低与目标 SDK 均为 37，本地 Release 使用开发证书签名。下一步由人工验证首次输入、FuyaoRime 更新和中断恢复，以及 HyperOS 底栏与皮肤效果。
 
 27.0.1 重建两种 Release，通过 APK 清单、签名和对齐检查。`miuiRelease` 的包名及 Provider 授权标识已更新为 `com.baidu.input_mi` 与 `com.baidu.input_mi.provider`。
+
+27.0.2 整合原生依赖，移除英文拼写词典。修复路径含空格时 AGP 漏打包 Fcitx5 核心库的问题，应用的 `assemble` 会校验 APK 中的 Rime 和 Fcitx5 运行库。
 
 APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。
 

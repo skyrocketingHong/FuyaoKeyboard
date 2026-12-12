@@ -1,5 +1,8 @@
+import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.api.variant.HostTestBuilder
+import java.io.File
+import java.util.zip.ZipFile
 
 plugins {
     id("org.fcitx.fcitx5.android.app-convention")
@@ -93,7 +96,8 @@ generateDataDescriptor {
 fcitxComponent {
     includeLibs = listOf("fcitx5")
     excludePaths = listOf(
-        "addon/quickphrase.conf", "addon/unicode.conf", "data/quickphrase.d", "unicode"
+        "addon/quickphrase.conf", "addon/spell.conf", "addon/unicode.conf",
+        "data/quickphrase.d", "spell", "unicode"
     ).map { "usr/share/fcitx5/$it" }
     installPrebuiltAssets = true
 }
@@ -101,6 +105,42 @@ fcitxComponent {
 extensions.configure<ApplicationAndroidComponentsExtension> {
     beforeVariants(selector().withName("fuyaoRelease")) { variant ->
         variant.hostTests.getValue(HostTestBuilder.UNIT_TEST_TYPE).enable = true
+    }
+
+    onVariants { variant ->
+        val apkDirectory = variant.artifacts.get(SingleArtifact.APK)
+        val apkLoader = variant.artifacts.getBuiltArtifactsLoader()
+        val variantName = variant.name.replaceFirstChar { it.uppercaseChar() }
+        val verify = tasks.register("verify${variantName}NativeLibraries") {
+            group = "verification"
+            inputs.dir(apkDirectory)
+            doLast {
+                val apks = checkNotNull(apkLoader.load(apkDirectory.get())) {
+                    "Could not read packaged APK metadata for $variantName"
+                }.elements
+                check(apks.isNotEmpty()) { "No packaged APKs for $variantName" }
+                val required = listOf("libFcitx5Core.so", "libFcitx5Config.so", "libFcitx5Utils.so", "librime.so")
+                for (apk in apks) {
+                    val file = File(apk.outputFile)
+                    ZipFile(file).use { contents ->
+                        val entries = contents.entries().asSequence().filter {
+                            it.name.startsWith("lib/") && it.name.endsWith("/libnative-lib.so")
+                        }.toList()
+                        check(entries.isNotEmpty()) { "${file.name} is missing libnative-lib.so" }
+                        for (entry in entries) {
+                            val directory = entry.name.substringBeforeLast('/')
+                            val missing = required.filter { contents.getEntry("$directory/$it") == null }
+                            check(missing.isEmpty()) {
+                                "${file.name} $directory is missing ${missing.joinToString()}"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        tasks.matching { it.name == "assemble$variantName" }.configureEach {
+            dependsOn(verify)
+        }
     }
 }
 

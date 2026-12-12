@@ -29,8 +29,6 @@ sealed class StatusAreaEntry(
 
     companion object {
         private fun drawableFromIconName(icon: String) = when (icon) {
-            // androidkeyboard
-            "tools-check-spelling" -> R.drawable.ic_baseline_spellcheck_24
             // fallback
             "" -> 0
             else -> {

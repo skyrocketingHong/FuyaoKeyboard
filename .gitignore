@@ -20,6 +20,8 @@ captures/
 build/
 .cxx/
 .externalNativeBuild/
+/build-logic/convention/bin/
+/codegen/bin/
 *.apk
 *.aar
 *.ap_

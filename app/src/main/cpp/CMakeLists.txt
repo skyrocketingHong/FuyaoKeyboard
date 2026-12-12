@@ -44,18 +44,20 @@ target_link_libraries(native-lib
         Fcitx5::Module::Clipboard
         )
 
-# copy module libraries from dependency lib
+# Stage the Prefab libraries explicitly so the APK includes them from spaced checkout paths.
 # VERBATIM: project paths may contain spaces and parentheses
 add_custom_target(copy-fcitx5-modules
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        $<TARGET_PROPERTY:fcitx5::clipboard,IMPORTED_LOCATION>
-        $<TARGET_PROPERTY:fcitx5::imselector,IMPORTED_LOCATION>
-        $<TARGET_PROPERTY:fcitx5::spell,IMPORTED_LOCATION>
-        ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}
-        COMMENT "Copying fcitx5 module libraries to :app"
+        "$<TARGET_FILE:fcitx5::Fcitx5Core>"
+        "$<TARGET_FILE:fcitx5::Fcitx5Config>"
+        "$<TARGET_FILE:fcitx5::Fcitx5Utils>"
+        "$<TARGET_FILE:fcitx5::clipboard>"
+        "$<TARGET_FILE:fcitx5::imselector>"
+        "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}"
+        COMMENT "Copying fcitx5 native libraries to :app"
         VERBATIM
         )
 
 # install prebuilt assets
-install(FILES "${PREBUILT_DIR}/spell-dict/en_dict.fscd" DESTINATION "${FCITX_INSTALL_PKGDATADIR}/spell" COMPONENT prebuilt-assets)
 install(DIRECTORY "${PREBUILT_DIR}/opencc/data/" DESTINATION "${FCITX_INSTALL_DATADIR}/opencc" COMPONENT prebuilt-assets)

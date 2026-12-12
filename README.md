@@ -22,10 +22,9 @@ FuyaoKeyboard is a personal Android 17 keyboard derived from fcitx5-android. Rim
 
 ## Build and use
 
-Use Android SDK 37.1, Build Tools 37.0.0, NDK `28.2.13676358`, CMake `3.31.6`, Extra CMake Modules, and GNU gettext. The Gradle wrapper selects Gradle 9.9.3. Build the standard `arm64-v8a` Release from the repository root.
+Use Android SDK 37.1, Build Tools 37.0.0, NDK `28.2.13676358`, CMake `3.31.6`, Extra CMake Modules, and GNU gettext. The Gradle wrapper selects Gradle 9.9.3. The checkout includes the native sources and prebuilt libraries needed to build the app. Build the standard `arm64-v8a` Release from the repository root.
 
 ```sh
-git submodule update --init --recursive
 ./gradlew :app:assembleFuyaoRelease
 ```
 

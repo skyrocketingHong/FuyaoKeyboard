@@ -4,7 +4,3 @@ Type=SharedLibrary
 Library=libandroidkeyboard
 Category=InputMethod
 Version=@PROJECT_VERSION@
-Configurable=True
-
-[Addon/OptionalDependencies]
-0=spell

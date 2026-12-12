@@ -26,8 +26,7 @@ android {
                     // fcitx5 modules
                     "clipboard",
                     "imselector",
-                    "notifications",
-                    "spell"
+                    "notifications"
                 )
             }
         }
@@ -68,10 +67,6 @@ android {
             // module notifications is not built since dbus is disabled
             headerOnly = true
             headers = "$moduleHeadersPrefix/notifications"
-        }
-        create("spell") {
-            libraryName = "libspell"
-            headers = "$moduleHeadersPrefix/spell"
         }
     }
 }
