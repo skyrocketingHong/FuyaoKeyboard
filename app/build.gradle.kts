@@ -5,10 +5,10 @@ import java.io.File
 import java.util.zip.ZipFile
 
 plugins {
-    id("org.fcitx.fcitx5.android.app-convention")
-    id("org.fcitx.fcitx5.android.native-app-convention")
-    id("org.fcitx.fcitx5.android.build-metadata")
-    id("org.fcitx.fcitx5.android.data-descriptor")
+    id("ing.fuyaoskyrocket.keyboard.app-convention")
+    id("ing.fuyaoskyrocket.keyboard.native-app-convention")
+    id("ing.fuyaoskyrocket.keyboard.build-metadata")
+    id("ing.fuyaoskyrocket.keyboard.data-descriptor")
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.compiler)
@@ -16,7 +16,7 @@ plugins {
 }
 
 android {
-    namespace = "org.fcitx.fcitx5.android"
+    namespace = "ing.fuyaoskyrocket.keyboard"
 
     defaultConfig {
         @Suppress("UnstableApiUsage")
@@ -81,7 +81,7 @@ generateDataDescriptor {
     symlinks.put("usr/share/rime-data/opencc", "usr/share/opencc")
 }
 
-// Stage only data consumed by librime. Sync removes stale Fcitx assets from existing checkouts.
+// Stage only data consumed by librime. Sync removes stale RimeEngine assets from existing checkouts.
 val prepareRimeAssets by tasks.registering(Sync::class) {
     into("src/main/assets/usr")
     into("share/rime-data") {

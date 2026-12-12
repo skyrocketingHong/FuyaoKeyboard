@@ -47,7 +47,7 @@ std::vector<Word> currentPage(const RimeContext &ctx) {
 }
 
 jobjectArray words(JNIEnv *env, const std::vector<Word> &items) {
-    JRef<jclass> cls(env, env->FindClass("org/fcitx/fcitx5/android/core/CandidateWord"));
+    JRef<jclass> cls(env, env->FindClass("ing/fuyaoskyrocket/keyboard/core/CandidateWord"));
     if (!cls) return nullptr;
     const auto ctor = env->GetMethodID(cls, "<init>", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
     if (!ctor) return nullptr;
@@ -87,11 +87,11 @@ jobject snapshot(JNIEnv *env, RimeSessionId id, bool paged, bool handled = false
     if (api->get_commit(id, &commit)) held.commit = &commit;
     if (api->get_context(id, &ctx)) held.context = &ctx;
     if (api->get_status(id, &status)) held.status = &status;
-    JRef<jclass> cls(env, env->FindClass("org/fcitx/fcitx5/android/rime/RimeFrame"));
+    JRef<jclass> cls(env, env->FindClass("ing/fuyaoskyrocket/keyboard/rime/RimeFrame"));
     if (!cls) return nullptr;
     const auto ctor = env->GetMethodID(cls, "<init>",
         "(Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;ZIZZ"
-        "[Lorg/fcitx/fcitx5/android/core/CandidateWord;Z)V");
+        "[Ling/fuyaoskyrocket/keyboard/core/CandidateWord;Z)V");
     if (!ctor) return nullptr;
     JRef<jstring> text(env, fromUtf8(env, commit.text ? commit.text : ""));
     JRef<jstring> preedit(env, fromUtf8(env, ctx.composition.preedit ? ctx.composition.preedit : ""));
@@ -116,7 +116,7 @@ jobject snapshot(JNIEnv *env, RimeSessionId id, bool paged, bool handled = false
 
 extern "C"
 JNIEXPORT jobject JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_snapshot(JNIEnv *env, jclass, jboolean paged) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_snapshot(JNIEnv *env, jclass, jboolean paged) {
     return rimeGuard("snapshot", static_cast<jobject>(nullptr), [&] {
         return snapshot(env, fuyao::session(), paged);
     });
@@ -124,7 +124,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_snapshot(JNIEnv *env, jclass, jboo
 
 extern "C"
 JNIEXPORT jobject JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_processKey(
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_processKey(
         JNIEnv *env, jclass, jint key, jint modifiers, jboolean paged) {
     return rimeGuard("processKey", static_cast<jobject>(nullptr), [&]() -> jobject {
         const auto id = fuyao::session();
@@ -136,7 +136,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_processKey(
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_clearComposition(JNIEnv *, jclass) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_clearComposition(JNIEnv *, jclass) {
     rimeGuard("clearComposition", [] {
         if (auto id = fuyao::session()) rimeApi()->clear_composition(id);
     });
@@ -144,13 +144,13 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_clearComposition(JNIEnv *, jclass)
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_setClient(JNIEnv *env, jclass, jstring name) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_setClient(JNIEnv *env, jclass, jstring name) {
     rimeGuard("setClient", [&] { fuyao::setClient(toStd(env, name)); });
 }
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_setCaret(JNIEnv *, jclass, jint position) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_setCaret(JNIEnv *, jclass, jint position) {
     rimeGuard("setCaret", [=] {
         if (auto id = fuyao::session()) {
             const char *input = rimeApi()->get_input(id);
@@ -163,7 +163,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_setCaret(JNIEnv *, jclass, jint po
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_changePage(JNIEnv *, jclass, jboolean backward) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_changePage(JNIEnv *, jclass, jboolean backward) {
     rimeGuard("changePage", [=] {
         if (auto id = fuyao::session()) rimeApi()->change_page(id, backward);
     });
@@ -171,7 +171,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_changePage(JNIEnv *, jclass, jbool
 
 extern "C"
 JNIEXPORT jobjectArray JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_candidates(JNIEnv *env, jclass, jint offset, jint limit) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_candidates(JNIEnv *env, jclass, jint offset, jint limit) {
     return rimeGuard("candidates", static_cast<jobjectArray>(nullptr), [&] {
         return words(env, candidates(fuyao::session(), offset, limit));
     });
@@ -179,7 +179,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_candidates(JNIEnv *env, jclass, ji
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_selectCandidate(JNIEnv *, jclass, jint index, jboolean paged) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_selectCandidate(JNIEnv *, jclass, jint index, jboolean paged) {
     return rimeGuard("selectCandidate", false, [=] {
         auto id = fuyao::session();
         if (!id || index < 0) return false;
@@ -190,7 +190,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_selectCandidate(JNIEnv *, jclass, 
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_deleteCandidate(JNIEnv *, jclass, jint index, jboolean paged) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_deleteCandidate(JNIEnv *, jclass, jint index, jboolean paged) {
     rimeGuard("deleteCandidate", [=] {
         auto id = fuyao::session();
         if (!id || index < 0) return;
@@ -201,7 +201,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_deleteCandidate(JNIEnv *, jclass, 
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_setOption(JNIEnv *env, jclass, jstring name, jboolean value) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_setOption(JNIEnv *env, jclass, jstring name, jboolean value) {
     rimeGuard("setOption", [&] {
         if (auto id = fuyao::session()) rimeApi()->set_option(id, toStd(env, name).c_str(), value);
     });
@@ -209,7 +209,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_setOption(JNIEnv *env, jclass, jst
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_getOption(JNIEnv *env, jclass, jstring name) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_getOption(JNIEnv *env, jclass, jstring name) {
     return rimeGuard("getOption", false, [&] {
         auto id = fuyao::session();
         return id && rimeApi()->get_option(id, toStd(env, name).c_str());
@@ -218,7 +218,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_getOption(JNIEnv *env, jclass, jst
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_switchSchema(JNIEnv *env, jclass, jstring schema) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_switchSchema(JNIEnv *env, jclass, jstring schema) {
     return rimeGuard("switchSchema", false, [&] {
         auto id = fuyao::session();
         return id && rimeApi()->select_schema(id, toStd(env, schema).c_str());
@@ -227,7 +227,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_switchSchema(JNIEnv *env, jclass, 
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_commitComposition(JNIEnv *, jclass) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_commitComposition(JNIEnv *, jclass) {
     return rimeGuard("commitComposition", false, [] {
         auto id = fuyao::session();
         return id && rimeApi()->commit_composition(id);

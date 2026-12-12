@@ -6,7 +6,7 @@ plugins {
     `java-gradle-plugin`
 }
 
-group = "org.fcitx.fcitx5.android.build_logic"
+group = "ing.fuyaoskyrocket.keyboard.build_logic"
 
 dependencies {
     compileOnly(libs.android.gradlePlugin)
@@ -21,19 +21,19 @@ dependencies {
 gradlePlugin {
     plugins {
         register("androidAppConvention") {
-            id = "org.fcitx.fcitx5.android.app-convention"
+            id = "ing.fuyaoskyrocket.keyboard.app-convention"
             implementationClass = "AndroidAppConventionPlugin"
         }
         register("buildMetadata") {
-            id = "org.fcitx.fcitx5.android.build-metadata"
+            id = "ing.fuyaoskyrocket.keyboard.build-metadata"
             implementationClass = "BuildMetadataPlugin"
         }
         register("dataDescriptor") {
-            id = "org.fcitx.fcitx5.android.data-descriptor"
+            id = "ing.fuyaoskyrocket.keyboard.data-descriptor"
             implementationClass = "DataDescriptorPlugin"
         }
         register("nativeAppConvention") {
-            id = "org.fcitx.fcitx5.android.native-app-convention"
+            id = "ing.fuyaoskyrocket.keyboard.native-app-convention"
             implementationClass = "NativeAppConventionPlugin"
         }
     }

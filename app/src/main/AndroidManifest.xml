@@ -25,7 +25,7 @@
     </queries>
 
     <application
-        android:name=".FcitxApplication"
+        android:name=".KeyboardApplication"
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -34,7 +34,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/app_icon_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.FcitxAppTheme"
+        android:theme="@style/Theme.KeyboardAppTheme"
         tools:targetApi="33">
         <uses-library android:name="richtap-api" android:required="false" />
 
@@ -132,7 +132,7 @@
             android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
 
         <service
-            android:name=".input.FcitxInputMethodService"
+            android:name="org.fcitx.fcitx5.android.input.FcitxInputMethodService"
             android:directBootAware="true"
             android:exported="true"
             android:label="@string/app_name"
@@ -147,7 +147,7 @@
         </service>
 
         <provider
-            android:name=".provider.FcitxDataProvider"
+            android:name=".provider.KeyboardDataProvider"
             android:authorities="${applicationId}.provider"
             android:exported="true"
             android:grantUriPermissions="true"

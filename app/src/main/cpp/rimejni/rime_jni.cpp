@@ -319,7 +319,7 @@ void appendLeaves(
 
 extern "C"
 JNIEXPORT jstring JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_getSyncDirectory(JNIEnv *env, jclass) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_getSyncDirectory(JNIEnv *env, jclass) {
     return rimeGuard("getSyncDirectory", static_cast<jstring>(nullptr), [env]() -> jstring {
         auto *api = rimeApi();
         if (!api || !RIME_API_AVAILABLE(api, get_user_data_sync_dir)) return nullptr;
@@ -329,7 +329,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_getSyncDirectory(JNIEnv *env, jcla
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_restoreUserDictionary(
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_restoreUserDictionary(
         JNIEnv *env, jclass, jstring snapshot) {
     return rimeGuard("restoreUserDictionary", JNI_FALSE, [env, snapshot]() -> jboolean {
         auto *api = rimeApi();
@@ -342,13 +342,13 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_restoreUserDictionary(
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_isEngineLoaded(JNIEnv *, jclass) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_isEngineLoaded(JNIEnv *, jclass) {
     return rimeApi() != nullptr;
 }
 
 extern "C"
 JNIEXPORT jstring JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_getVersion(JNIEnv *env, jclass /*clazz*/) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_getVersion(JNIEnv *env, jclass /*clazz*/) {
     return rimeGuard("getVersion", static_cast<jstring>(nullptr), [env]() -> jstring {
         auto *api = rimeApi();
         if (!api || !RIME_API_AVAILABLE(api, get_version)) {
@@ -361,7 +361,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_getVersion(JNIEnv *env, jclass /*c
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_isMaintenanceMode(JNIEnv * /*env*/, jclass /*clazz*/) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_isMaintenanceMode(JNIEnv * /*env*/, jclass /*clazz*/) {
     return rimeGuard("isMaintenanceMode", JNI_FALSE, []() -> jboolean {
         auto *api = rimeApi();
         if (!api || !RIME_API_AVAILABLE(api, is_maintenance_mode)) {
@@ -373,7 +373,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_isMaintenanceMode(JNIEnv * /*env*/
 
 extern "C"
 JNIEXPORT jobjectArray JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_getDirectories(JNIEnv *env, jclass /*clazz*/) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_getDirectories(JNIEnv *env, jclass /*clazz*/) {
     return rimeGuard("getDirectories", static_cast<jobjectArray>(nullptr), [env]() -> jobjectArray {
         auto *api = rimeApi();
         if (!api || !RIME_API_AVAILABLE(api, get_user_data_dir_s) ||
@@ -398,7 +398,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_getDirectories(JNIEnv *env, jclass
 
 extern "C"
 JNIEXPORT jobjectArray JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_getAvailableSchemas(JNIEnv *env, jclass /*clazz*/) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_getAvailableSchemas(JNIEnv *env, jclass /*clazz*/) {
     return rimeGuard("getAvailableSchemas", static_cast<jobjectArray>(nullptr), [env]() -> jobjectArray {
         std::vector<std::array<std::string, 6>> rows;
         auto *api = rimeApi();
@@ -435,7 +435,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_getAvailableSchemas(JNIEnv *env, j
 
 extern "C"
 JNIEXPORT jobjectArray JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_getSelectedSchemas(JNIEnv *env, jclass /*clazz*/) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_getSelectedSchemas(JNIEnv *env, jclass /*clazz*/) {
     return rimeGuard("getSelectedSchemas", static_cast<jobjectArray>(nullptr), [env]() -> jobjectArray {
         std::vector<std::string> ids;
         auto *api = rimeApi();
@@ -473,7 +473,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_getSelectedSchemas(JNIEnv *env, jc
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_setSelectedSchemas(
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_setSelectedSchemas(
         JNIEnv *env, jclass /*clazz*/, jobjectArray ids) {
     return rimeGuard("setSelectedSchemas", JNI_FALSE, [env, ids]() -> jboolean {
         auto *api = rimeApi();
@@ -507,7 +507,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_setSelectedSchemas(
 
 extern "C"
 JNIEXPORT jstring JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_getPreviousSchema(JNIEnv *env, jclass /*clazz*/) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_getPreviousSchema(JNIEnv *env, jclass /*clazz*/) {
     return rimeGuard("getPreviousSchema", static_cast<jstring>(nullptr), [env]() -> jstring {
         auto *api = rimeApi();
         if (!api || !RIME_API_AVAILABLE(api, user_config_open)) {
@@ -530,7 +530,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_getPreviousSchema(JNIEnv *env, jcl
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_selectSchema(JNIEnv *env, jclass /*clazz*/, jstring jSchemaId) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_selectSchema(JNIEnv *env, jclass /*clazz*/, jstring jSchemaId) {
     return rimeGuard("selectSchema", JNI_FALSE, [env, jSchemaId]() -> jboolean {
         auto *api = rimeApi();
         if (!api || !RIME_API_AVAILABLE(api, is_maintenance_mode) ||
@@ -554,7 +554,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_selectSchema(JNIEnv *env, jclass /
 
 extern "C"
 JNIEXPORT jobjectArray JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_getConfigLeaves(JNIEnv *env, jclass /*clazz*/, jstring jConfigId) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_getConfigLeaves(JNIEnv *env, jclass /*clazz*/, jstring jConfigId) {
     return rimeGuard("getConfigLeaves", static_cast<jobjectArray>(nullptr), [env, jConfigId]() -> jobjectArray {
         auto *api = rimeApi();
         if (!api || !RIME_API_AVAILABLE(api, schema_open)) {
@@ -575,7 +575,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_getConfigLeaves(JNIEnv *env, jclas
 
 extern "C"
 JNIEXPORT jstring JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_readNativeLog(JNIEnv *env, jclass /*clazz*/) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_readNativeLog(JNIEnv *env, jclass /*clazz*/) {
     return rimeGuard("readNativeLog", static_cast<jstring>(nullptr), [env]() -> jstring {
         return fromUtf8(env, stderrlog::snapshot());
     });
@@ -583,7 +583,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_readNativeLog(JNIEnv *env, jclass 
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_clearNativeLog(JNIEnv * /*env*/, jclass /*clazz*/) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_clearNativeLog(JNIEnv * /*env*/, jclass /*clazz*/) {
     rimeGuard("clearNativeLog", [] {
         stderrlog::clear();
         fuyao::clearOutcome();
@@ -592,40 +592,40 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_clearNativeLog(JNIEnv * /*env*/, j
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_getDeploymentOutcome(JNIEnv *, jclass) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_getDeploymentOutcome(JNIEnv *, jclass) {
     return static_cast<jint>(fuyao::outcome());
 }
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_start(
-        JNIEnv *env, jclass, jstring user, jstring shared, jboolean verbose) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_start(
+        JNIEnv *env, jclass, jstring user, jstring shared, jboolean verbose, jboolean full) {
     return rimeGuard("start", false, [&] {
-        return fuyao::start(toStd(env, user), toStd(env, shared), verbose);
+        return fuyao::start(toStd(env, user), toStd(env, shared), verbose, full);
     });
 }
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_stop(JNIEnv *, jclass) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_stop(JNIEnv *, jclass) {
     rimeGuard("stop", fuyao::stop);
 }
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_deploy(JNIEnv *, jclass, jboolean full) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_deploy(JNIEnv *, jclass, jboolean full) {
     rimeGuard("deploy", [full] { fuyao::deploy(full); });
 }
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_sync(JNIEnv *, jclass) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_sync(JNIEnv *, jclass) {
     rimeGuard("sync", fuyao::sync);
 }
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_closeDictionaries(JNIEnv *, jclass) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_closeDictionaries(JNIEnv *, jclass) {
     return rimeGuard("closeDictionaries", false, [] {
         auto *api = rimeApi();
         if (!api || api->is_maintenance_mode()) return false;
@@ -637,7 +637,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_closeDictionaries(JNIEnv *, jclass
 
 extern "C"
 JNIEXPORT jobjectArray JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_getSwitches(JNIEnv *env, jclass, jstring schema) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_getSwitches(JNIEnv *env, jclass, jstring schema) {
     return rimeGuard("getSwitches", static_cast<jobjectArray>(nullptr), [&]() -> jobjectArray {
         auto *api = rimeApi();
         if (!api || api->is_maintenance_mode()) return nullptr;
@@ -653,7 +653,7 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_getSwitches(JNIEnv *env, jclass, j
 
 extern "C"
 JNIEXPORT jobjectArray JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_getEnabledSchemas(JNIEnv *env, jclass) {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_getEnabledSchemas(JNIEnv *env, jclass) {
     return rimeGuard("getEnabledSchemas", static_cast<jobjectArray>(nullptr), [&]() -> jobjectArray {
         auto *api = rimeApi();
         if (!api || api->is_maintenance_mode()) return nullptr;

@@ -1,0 +1,8 @@
+<resources>
+    <string name="about_projects">项目与资源</string>
+    <string name="about_librime_use">通过 JNI 处理按键、候选和词库同步，包含 Lua、OpenCC、LevelDB 和 marisa。</string>
+    <string name="about_fcitx_use">安卓键盘和编辑器适配基于 0f4ef1d5 派生。</string>
+    <string name="about_fuyaorime_use">方案更新、元书 v2 上下划和长按布局。</string>
+    <string name="about_gboard_use">键盘布局、配色、图标、表情和设置分组。</string>
+    <string name="about_richtap_use">参考 GKME 的 HyperOS 振动格式和接口说明。</string>
+</resources>

@@ -63,14 +63,21 @@ void initialize(bool full) {
 
 RimeApi *api() { return engine; }
 
-bool start(std::string userDir, std::string sharedDir, bool verbose) {
+bool start(std::string userDir, std::string sharedDir, bool verbose, bool full) {
     if (engine) return true;
     stderrlog::start();
     user = std::move(userDir);
     shared = std::move(sharedDir);
     verboseLog = verbose;
-    initialize(false);
-    return engine != nullptr;
+    initialize(full);
+    // Startup runs on the engine thread. Publishing READY before maintenance finishes
+    // turns the first strokes into unhandled keys and leaks raw Pinyin to the editor.
+    engine->join_maintenance_thread();
+    if (outcome() == Outcome::Failed) {
+        stop();
+        return false;
+    }
+    return true;
 }
 
 void stop() {

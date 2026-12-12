@@ -9,11 +9,9 @@
 -dontobfuscate
 
 # Keep JNI interface
--keep class org.fcitx.fcitx5.android.core.* { *; }
--keep class org.fcitx.fcitx5.android.data.pinyin.customphrase.PinyinCustomPhrase {
-    public <init>(...);
-}
--keep class org.fcitx.fcitx5.android.rime.RimeNative { *; }
+-keep class ing.fuyaoskyrocket.keyboard.core.CandidateWord { *; }
+-keep class ing.fuyaoskyrocket.keyboard.rime.RimeFrame { *; }
+-keep class ing.fuyaoskyrocket.keyboard.rime.RimeNative { *; }
 
 # Keep dependency magic
 -keep class ** extends org.mechdancer.dependency.Component {

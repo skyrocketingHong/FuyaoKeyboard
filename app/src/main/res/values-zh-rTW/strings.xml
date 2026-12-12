@@ -172,8 +172,8 @@
     <string name="capture_heap_dump">捕獲堆積記憶體傾印資料</string>
     <string name="edit_theme">編輯主題</string>
     <string name="show_voice_input_button">顯示語音輸入鍵</string>
-    <string name="fcitx_daemon">Fcitx 常駐程式</string>
-    <string name="restarting_fcitx">重新啟動 Fcitx</string>
+    <string name="rime_daemon">Rime 常駐程式</string>
+    <string name="restarting_rime">重新啟動 Rime</string>
     <string name="removed_n_items">已移除 %1$d 個項目</string>
     <string name="whether_reset_switch_preference">是否要將此偏好設定重設為預設選項？</string>
     <string name="enabled">啟用</string>
@@ -186,7 +186,7 @@
     <string name="reset_keyboard_on_focus_change">焦點改變時切換回鍵盤</string>
     <string name="export_user_data">匯出使用者資料</string>
     <string name="import_user_data">匯入使用者資料</string>
-    <string name="exception_user_data_filename">%1$s 副檔名並不是 fcitx5-android 使用者資料</string>
+    <string name="exception_user_data_filename">%1$s 副檔名並不是 FuyaoKeyboard 使用者資料</string>
     <string name="exception_user_data_metadata">無法找到使用者資料的中繼資料</string>
     <string name="exception_user_data_package_name_mismatch">使用者資料與目前應用程式不符合</string>
     <string name="user_data_imported">已匯入來自 %1$s 的使用者資料，正在重新啟動</string>
@@ -223,8 +223,8 @@
     <string name="candidates_padding">候選詞邊距</string>
     <string name="candidates_window_min_width">候選窗口最小寬度</string>
     <string name="candidates_window_padding">候選窗口邊距</string>
-    <string name="restart_fcitx_instance">重新啟動 Fcitx 實例</string>
-    <string name="restart_fcitx_instance_confirm">Fcitx 實例將被銷燬並重新初始化。繼續嗎？</string>
+    <string name="restart_rime_instance">重新啟動 Rime 實例</string>
+    <string name="restart_rime_instance_confirm">Rime 實例將被銷燬並重新初始化。繼續嗎？</string>
     <string name="ignore_system_window_insets">忽略系統窗口邊襯區 (WindowInsets)</string>
     <string name="browse_user_data_dir">瀏覽用户資料目錄</string>
     <string name="haptic_on_repeat">重複按鍵時的觸覺回饋</string>
