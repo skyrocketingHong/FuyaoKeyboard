@@ -150,6 +150,7 @@ ksp {
 }
 
 dependencies {
+    implementation(project(":alwave"))
     ksp(project(":codegen"))
     implementation(libs.kotlinx.coroutines)
     implementation(libs.kotlinx.serialization.json)

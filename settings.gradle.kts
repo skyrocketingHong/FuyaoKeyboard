@@ -20,3 +20,4 @@ rootProject.name = "FuyaoKeyboard"
 
 include(":codegen")
 include(":app")
+include(":alwave")
