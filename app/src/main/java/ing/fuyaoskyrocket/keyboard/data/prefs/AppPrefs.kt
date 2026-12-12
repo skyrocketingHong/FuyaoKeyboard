@@ -344,6 +344,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
 
     val internal = Internal().register()
     val keyboard = Keyboard().register()
+    internal val voice = ing.fuyaoskyrocket.keyboard.input.voice.VoicePreferences(sharedPreferences).register()
     val candidates = Candidates().register()
     val clipboard = Clipboard().register()
     val symbols = Symbols().register()

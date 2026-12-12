@@ -1,0 +1,35 @@
+<resources>
+    <string name="voice_auto">自動</string>
+    <string name="voice_htp">Qualcomm NPU</string>
+    <string name="voice_cpu">CPU</string>
+    <string name="voice_zh">中国語</string>
+    <string name="voice_yue">広東語</string>
+    <string name="voice_en">英語</string>
+    <string name="voice_ja">日本語</string>
+    <string name="voice_ko">韓国語</string>
+    <string name="voice_immediate">音声入力の終了時</string>
+    <string name="voice_30">30 秒</string>
+    <string name="voice_60">60 秒</string>
+    <string name="voice_300">5 分</string>
+    <string name="voice_keep">読み込んだままにする</string>
+    <string name="voice_custom">カスタム</string>
+    <string name="voice_language">認識言語</string>
+    <string name="voice_itn">数値と日付を正規化</string>
+    <string name="voice_auto_commit">停止後に自動入力</string>
+    <string name="voice_continuous">連続音声入力</string>
+    <string name="voice_vad">音声区間検出</string>
+    <string name="voice_pause">区切りの無音時間</string>
+    <string name="voice_threshold">音声しきい値</string>
+    <string name="voice_backend">推論デバイス</string>
+    <string name="voice_memory">待機時のモデル解放</string>
+    <string name="voice_idle">待機時間</string>
+    <string name="voice_spectrum">スペクトラムアニメーション</string>
+    <string name="voice_auto_bands">バンド数を自動調整</string>
+    <string name="voice_bands">バンド数</string>
+    <string name="voice_width">バーの幅</string>
+    <string name="voice_gap">間隔</string>
+    <string name="voice_height">スペクトラムの高さ</string>
+    <string name="voice_gain">表示ゲイン</string>
+    <string name="voice_attack">立ち上がり応答</string>
+    <string name="voice_gate">ノイズゲート</string>
+</resources>

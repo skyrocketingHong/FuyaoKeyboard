@@ -1,0 +1,35 @@
+<resources>
+    <string name="voice_auto">Automatic</string>
+    <string name="voice_htp">Qualcomm NPU</string>
+    <string name="voice_cpu">CPU</string>
+    <string name="voice_zh">Mandarin</string>
+    <string name="voice_yue">Cantonese</string>
+    <string name="voice_en">English</string>
+    <string name="voice_ja">Japanese</string>
+    <string name="voice_ko">Korean</string>
+    <string name="voice_immediate">After dictation</string>
+    <string name="voice_30">30 s</string>
+    <string name="voice_60">60 s</string>
+    <string name="voice_300">5 min</string>
+    <string name="voice_keep">Keep loaded</string>
+    <string name="voice_custom">Custom</string>
+    <string name="voice_language">Recognition language</string>
+    <string name="voice_itn">Normalize numbers and dates</string>
+    <string name="voice_auto_commit">Insert automatically on stop</string>
+    <string name="voice_continuous">Continuous dictation</string>
+    <string name="voice_vad">Voice activity detection</string>
+    <string name="voice_pause">Pause between phrases</string>
+    <string name="voice_threshold">Speech threshold</string>
+    <string name="voice_backend">Inference device</string>
+    <string name="voice_memory">Release model when idle</string>
+    <string name="voice_idle">Idle timeout</string>
+    <string name="voice_spectrum">Spectrum animation</string>
+    <string name="voice_auto_bands">Automatic band count</string>
+    <string name="voice_bands">Bands</string>
+    <string name="voice_width">Capsule width</string>
+    <string name="voice_gap">Spacing</string>
+    <string name="voice_height">Spectrum height</string>
+    <string name="voice_gain">Visual gain</string>
+    <string name="voice_attack">Onset response</string>
+    <string name="voice_gate">Noise gate</string>
+</resources>

@@ -22,6 +22,16 @@ class ImeManifestTest {
         assertEquals("false", marker.getAttribute("android:value"))
     }
 
+    @Test fun recordingIsOptionalAndWorkerIsPrivate() {
+        val permissions = application.ownerDocument.getElementsByTagName("uses-permission")
+        assertEquals(1, (0 until permissions.length).count {
+            (permissions.item(it) as Element).getAttribute("android:name") == "android.permission.RECORD_AUDIO"
+        })
+        val worker = children("service").single { it.getAttribute("android:process") == ":inference" }
+        assertEquals("false", worker.getAttribute("android:exported"))
+        assertEquals(0, worker.getElementsByTagName("intent-filter").length)
+    }
+
     @Test fun voiceInputDoesNotRegisterAnotherKeyboard() {
         val ime = children("service").single {
             it.getAttribute("android:permission") == "android.permission.BIND_INPUT_METHOD"

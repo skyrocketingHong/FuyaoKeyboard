@@ -1,0 +1,35 @@
+<resources>
+    <string name="voice_auto">Automatisch</string>
+    <string name="voice_htp">Qualcomm NPU</string>
+    <string name="voice_cpu">CPU</string>
+    <string name="voice_zh">Mandarin</string>
+    <string name="voice_yue">Kantonesisch</string>
+    <string name="voice_en">Englisch</string>
+    <string name="voice_ja">Japanisch</string>
+    <string name="voice_ko">Koreanisch</string>
+    <string name="voice_immediate">Nach dem Diktat</string>
+    <string name="voice_30">30 s</string>
+    <string name="voice_60">60 s</string>
+    <string name="voice_300">5 Minuten</string>
+    <string name="voice_keep">Geladen lassen</string>
+    <string name="voice_custom">Benutzerdefiniert</string>
+    <string name="voice_language">Erkennungssprache</string>
+    <string name="voice_itn">Zahlen und Daten normalisieren</string>
+    <string name="voice_auto_commit">Beim Stoppen einfügen</string>
+    <string name="voice_continuous">Fortlaufendes Diktat</string>
+    <string name="voice_vad">Spracherkennung bei Aktivität</string>
+    <string name="voice_pause">Sprechpause</string>
+    <string name="voice_threshold">Sprachschwelle</string>
+    <string name="voice_backend">Inferenzgerät</string>
+    <string name="voice_memory">Modell bei Inaktivität entladen</string>
+    <string name="voice_idle">Leerlaufzeit</string>
+    <string name="voice_spectrum">Spektrumanimation</string>
+    <string name="voice_auto_bands">Automatische Bandzahl</string>
+    <string name="voice_bands">Bänder</string>
+    <string name="voice_width">Balkenbreite</string>
+    <string name="voice_gap">Abstand</string>
+    <string name="voice_height">Spektrumhöhe</string>
+    <string name="voice_gain">Anzeigeverstärkung</string>
+    <string name="voice_attack">Ansprechverhalten</string>
+    <string name="voice_gate">Rauschschwelle</string>
+</resources>

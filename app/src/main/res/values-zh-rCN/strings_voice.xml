@@ -1,0 +1,35 @@
+<resources>
+    <string name="voice_auto">自动选择</string>
+    <string name="voice_htp">Qualcomm NPU</string>
+    <string name="voice_cpu">CPU</string>
+    <string name="voice_zh">普通话</string>
+    <string name="voice_yue">粤语</string>
+    <string name="voice_en">英语</string>
+    <string name="voice_ja">日语</string>
+    <string name="voice_ko">韩语</string>
+    <string name="voice_immediate">听写结束后立即释放</string>
+    <string name="voice_30">30 秒</string>
+    <string name="voice_60">60 秒</string>
+    <string name="voice_300">5 分钟</string>
+    <string name="voice_keep">保持加载</string>
+    <string name="voice_custom">自定义</string>
+    <string name="voice_language">识别语言</string>
+    <string name="voice_itn">规范数字和日期</string>
+    <string name="voice_auto_commit">停止后自动上屏</string>
+    <string name="voice_continuous">连续听写</string>
+    <string name="voice_vad">语音活动检测</string>
+    <string name="voice_pause">分段停顿</string>
+    <string name="voice_threshold">人声阈值</string>
+    <string name="voice_backend">推理设备</string>
+    <string name="voice_memory">模型空闲释放</string>
+    <string name="voice_idle">空闲时间</string>
+    <string name="voice_spectrum">频谱动画</string>
+    <string name="voice_auto_bands">自动选择频段数量</string>
+    <string name="voice_bands">频段数量</string>
+    <string name="voice_width">胶囊宽度</string>
+    <string name="voice_gap">胶囊间距</string>
+    <string name="voice_height">频谱高度</string>
+    <string name="voice_gain">频谱输入增益</string>
+    <string name="voice_attack">起音响应</string>
+    <string name="voice_gate">噪声门限</string>
+</resources>

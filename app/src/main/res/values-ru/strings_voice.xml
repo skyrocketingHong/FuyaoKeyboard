@@ -1,0 +1,35 @@
+<resources>
+    <string name="voice_auto">Автоматически</string>
+    <string name="voice_htp">Qualcomm NPU</string>
+    <string name="voice_cpu">CPU</string>
+    <string name="voice_zh">Китайский</string>
+    <string name="voice_yue">Кантонский</string>
+    <string name="voice_en">Английский</string>
+    <string name="voice_ja">Японский</string>
+    <string name="voice_ko">Корейский</string>
+    <string name="voice_immediate">После диктовки</string>
+    <string name="voice_30">30 с</string>
+    <string name="voice_60">60 с</string>
+    <string name="voice_300">5 мин</string>
+    <string name="voice_keep">Не выгружать</string>
+    <string name="voice_custom">Вручную</string>
+    <string name="voice_language">Язык распознавания</string>
+    <string name="voice_itn">Нормализовать числа и даты</string>
+    <string name="voice_auto_commit">Вставлять при остановке</string>
+    <string name="voice_continuous">Непрерывная диктовка</string>
+    <string name="voice_vad">Обнаружение речи</string>
+    <string name="voice_pause">Пауза между фразами</string>
+    <string name="voice_threshold">Порог речи</string>
+    <string name="voice_backend">Устройство вычислений</string>
+    <string name="voice_memory">Выгрузка при простое</string>
+    <string name="voice_idle">Период простоя</string>
+    <string name="voice_spectrum">Анимация спектра</string>
+    <string name="voice_auto_bands">Автовыбор числа полос</string>
+    <string name="voice_bands">Число полос</string>
+    <string name="voice_width">Ширина полосы</string>
+    <string name="voice_gap">Интервал</string>
+    <string name="voice_height">Высота спектра</string>
+    <string name="voice_gain">Усиление спектра</string>
+    <string name="voice_attack">Отклик на атаку</string>
+    <string name="voice_gate">Порог шума</string>
+</resources>
