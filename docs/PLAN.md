@@ -4,9 +4,9 @@
 
 ## 一、结论
 
-1. 安卓前端派生自 fcitx5-android，输入引擎仅使用 librime。设置、主题及 Rime 管理页面采用 Compose Material 3。
+1. 安卓前端派生自 fcitx5-android，输入引擎仅使用 librime。主设置和主题页面使用 Compose 与 Miuix，Rime 编辑及管理沿用专用组件。
 2. 27.2 由 Kotlin 串行调度 JNI，直接链接预编译的 librime 1.16.1。默认标准版和 HyperOS 版的应用标识分别为 `ing.fuyaoskyrocket.keyboard` 和 `com.baidu.input_mi`。
-3. 高级材质优先请求系统允许的 HyperOS 材质，再尝试 Android 17 的局部模糊，最后使用半透明底色。底部手势区绘制范围受输入法窗口边界限制。实际效果见第八节的人工验收项。
+3. 透明键盘通过 Android 17 请求局部模糊，Miuix 绘制玻璃边缘。底部手势区绘制范围受输入法窗口边界限制。实际效果见第八节的人工验收项。
 
 ## 二、需求与落地方式
 
@@ -16,8 +16,8 @@
 | Rime 方案查看与管理 | 新增 Rime 管理模块：方案列表、方案详情、启用与排序、切换、配置文件浏览与编辑 | 管理页的操作与引擎行为同步 |
 | 直接部署与更新 Rime 规则 | 配置源抽象，首批实现 FuyaoRime Release 源，在应用内完成下载、合并和重部署 | 全量安装与增量更新各验证一次 |
 | HyperOS 安装兼容与全面屏适配 | `identity` 构建维度使用独立包名。输入法探测底栏并调整窗口边距 | 安装时避开内置输入法的包名冲突。底栏与键盘高度待实机确认 |
-| HyperOS 高级材质与圆角，做成皮肤开关 | 皮肤抽象：Material、Hyper、Classic；Hyper 依次走系统材质、AOSP 模糊、近似渲染 | 皮肤切换即时生效，降级原因可见 |
-| Kotlin 与最新 Android 特性，Android 17 以上 | minSdk 和 targetSdk 为 37，compileSdk 为 37.1；新模块用 Compose Material 3；跟进 Android 17 行为变化 | Release 构建通过，并在 Android 17 设备上运行 |
+| 键盘样式及背景 | 经典和 Gboard 分别记住颜色。透明、顶部圆角与丰富符号适用于两者 | 校验主题迁移、底栏按钮对比度及预览 |
+| Kotlin 与最新 Android 特性，Android 17 以上 | minSdk 和 targetSdk 为 37，compileSdk 为 37.2；设置控件使用 Compose 与 Miuix；跟进 Android 17 行为变化 | Release 构建通过，并在 Android 17 设备上运行 |
 
 ## 三、调研结论
 
@@ -109,7 +109,7 @@ FuyaoRime 在 GitHub Releases 提供两种包：全量包 `fuyaorime-YYYYMMDD.zi
 - 增量包按 `INCREMENTAL-README.txt` 中的删除清单移除旧文件。
 - 更新后刷新 `default.custom.yaml` 的修改时间，因为 librime 的 `detect_modifications` 只比较用户目录顶层 YAML 的修改时间。
 
-本机构建使用 JDK 25.0.1、Gradle 9.9.3、Android SDK 37.1、Build Tools 37.0.0、NDK 28.2.13676358、CMake 3.31.6、Extra CMake Modules 和 GNU gettext。Android SDK 37.1 用于编译，应用要求 Android 17。
+本机构建使用 JDK 25.0.1、Gradle 9.9.3、Android SDK 37.2、Build Tools 37.0.0、NDK 28.2.13676358、CMake 3.31.6。Android SDK 37.2 用于编译，应用要求 Android 17。
 
 ### 3.6 Gboard 界面提取
 
@@ -215,7 +215,7 @@ sequenceDiagram
     D-->>UI: 结果（成功或已回滚）
 ```
 
-合并失败或部署失败时按备份回滚，部署状态结束后才恢复文件。安装过程中退出时，应用按事务日志在下次启动时恢复原配置并重新部署。首次配置时，从 Rime 管理页进入更新页面，点击「更新」即可安装 FuyaoRime 全量包。个人词库沿用 FuyaoRime 的做法，通过 Rime 同步快照（`.userdb.txt`）恢复。
+合并失败或部署失败时按备份回滚，部署状态结束后才恢复文件。安装过程中退出时，应用按事务日志在下次启动时恢复原配置并重新部署。首次配置时，从 Rime 管理页进入更新页面，点击“更新”即可安装 FuyaoRime 全量包。个人词库沿用 FuyaoRime 的做法，通过 Rime 同步快照（`.userdb.txt`）恢复。
 
 ### 4.6 包名与 HyperOS 全面屏优化
 
@@ -236,36 +236,27 @@ sequenceDiagram
 
 这些调用全部封装在 `HyperOsImeBridge` 中，以反射实现，系统不支持时静默跳过。系统按实际运行的包名判定可用能力。
 
-### 4.7 皮肤开关
+### 4.7 键盘设置和渲染
 
-皮肤抽象为 `KeyboardSkin`，提供配色角色、按键形状、面板背景、窗口边距和圆角五个要素，设置页以单选切换，切换后立即生效。
+“键盘设置”固定显示预览。竖屏上下排列，宽屏左右并排。预览复用键盘的布局、字号、按键和面板参数，读取系统内置壁纸或使用应用内置图，不请求读取个人壁纸的权限。切换标签时分别保存滚动位置。每个滑杆可以点击数值并手动输入，输入不合法时禁止确认。
 
-| 皮肤 | 配色 | 面板 |
-| --- | --- | --- |
-| Gboard · Material 3 | 动态取色及 22 套固定配色，独立设置按键边框 | 可选顶部圆角 |
-| Hyper | 取自键盘面板的浅深两套材质配色 | 面板全宽贴底，仅上角圆润，叠加边缘高光 |
-| Classic | 保留经典主题库、自定义图片及键帽选项 | 可选顶部圆角 |
+| 标签 | 内容 |
+| --- | --- |
+| 主题 | 经典或 Gboard（Material 3）。分别保存配色，凝霜为配色。经典的阴影、按键描边和间距独立设置 |
+| 背景 | “透明键盘”控制 Android 17 局部模糊和 Miuix 玻璃描边。顶部圆角独立 |
+| 布局 | 按键字号、系统字体、横竖屏高度、边距和常用操作。主字、上下副标及长标签根据实际可用宽高排布 |
+| 丰富符号 | 上下划、符号标注、长按和空格手势。C 下划复制选区，V 下划粘贴。隐私输入框禁止读取选区 |
+| 候选 | 候选条、展开方式和物理键盘的候选窗口 |
+| 反馈 | 振动方式、手感、轻触及长按测试、高级微调、按键音。分别记录试振和实际按键的请求，回执不包含输入内容 |
 
-Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
+仅对键盘所在区域调用 `SurfaceView.setBlurRegions`，普通圆角由合成器处理，按键和可见上缘使用 G3 近似曲线。Miuix 的 `GlassShape` 和 `edgeStroke` 绘制边缘，设置页通过 `layerBackdrop` 和 `GlassTopAppBar` 采样同窗口背景。设备关闭跨窗口模糊时保留底色和边缘。应用已移除依赖 HyperOS 白名单的私有模糊调用。
 
-1. **系统材质**。`setHyperMaterialEnabled(true)` 加 `View#setMiSelfBlur` 等隐藏方法，能力探测通过后才启用。
-2. **系统合成器的面板模糊**。跨窗口模糊开启时，由 Android 17 的 `SurfaceView.setBlurRegions` 在键盘范围提交 `RoundedRectBlurRegion`，不调用整窗模糊。系统合成器区域为普通圆角，键盘上缘、键帽和设置组件的可见轮廓使用 G3 近似路径。
-3. **近似渲染**。半透明面板、细噪点与边缘高光。
-
-面板使用上圆角轮廓。底部避让空间位于同一背景内，并扣除系统已经预留的高度。清单中声明 `PROPERTY_MIUI_SMOOTH_CORNER_ENABLED`，该属性对第三方输入法窗口是否生效需实测。边缘高光使用项目自己的绘制逻辑。
-
-诊断页集中显示以下状态，并支持一键复制：
-
-- `ro.miui.support_miui_ime_bottom` 的取值。
-- `isImeSupport()` 的返回值。
-- 各模糊相关系统属性的取值，以及安全设置 `background_blur_enable`。
-- `isPassWindowBlurWhitelisted(包名)` 的返回值。
-- AOSP 的 `WindowManager.isCrossWindowBlurEnabled()`。
+底栏配色单独调用 `customizeBottomViewColor`，可见性判断与配色请求分开。透明背景仍保留主次图标色。仅补绘输入法窗口内的空隙，系统处理底栏点击和手势。诊断页分别记录请求颜色、手势高度、补绘高度及模糊结果。
 
 ### 4.8 Kotlin 与 Android 17
 
-- minSdk 和 targetSdk 为 37，compileSdk 为 37.1，分批清理按 SDK 版本分支的旧代码。工具链沿用上游版本，减少与上游同步时的冲突。
-- 新增界面采用 Compose Material 3，在现有 Fragment 导航中以独立入口承载。状态放在 ViewModel，数据访问放在仓库层。
+- minSdk 和 targetSdk 为 37，compileSdk 为 37.2，分批清理按 SDK 版本分支的旧代码。工具链沿用上游版本，减少与上游同步时的冲突。
+- Fragment 保留类型安全路由，标题归各页面管理，状态栏与导航栏使用透明系统样式。状态放在 ViewModel，数据访问放在仓库层。
 - 原生库按 16 KB 页对齐，NDK 28 默认满足。
 - 按 3.4 节逐项处理 Android 17 行为变化。
 
@@ -283,10 +274,10 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 | 项 | 现状 | 验证方式 | 不成立时的退路 |
 | --- | --- | --- | --- |
 | HyperOS 版安装和底栏 | `miui` Release 使用 `com.baidu.input_mi`，目标设备上该包名的占用和底栏效果待确认 | 真机安装并打开诊断页，检查底栏和键盘高度 | 该包名冲突时使用标准版 |
-| 系统材质对第三方输入法放行 | 接口可反射调用，白名单规则未知 | 诊断页读取各开关与白名单结果 | 降级到 AOSP 模糊或近似渲染 |
+| Miuix 玻璃边缘 | 仅绘制在键盘面板上 | 查看圆角、透明度和按键对比度 | 关闭透明键盘 |
 | AOSP 背景模糊 | 面板级合成器能力受系统限制 | 诊断页查看材质级别与跨窗口模糊开关 | 使用半透明面板 |
 | 上游在 targetSdk 37 下的行为 | 上游 targetSdk 为 36，未验证 | P1 后在真机回归键盘、候选和剪贴板 | 逐项修复 |
-| 构建依赖解析 | 本机已具备 Extra CMake Modules 和 Gradle 9.9.3 | 按 README 执行 Release 构建 | 默认仓库不可达时可在本机按需通过 `-I` 注入可用镜像 |
+| 构建依赖解析 | Android SDK 37.2 和 Gradle 9.9.3 | 按 README 执行 Release 构建 | 默认仓库不可达时可在本机按需通过 `-I` 注入可用镜像 |
 | 按键音可用 | Android 17 收紧后台音频，输入法进程是否受限未知 | 真机测试按键音 | 按键音降级为默认关闭的可选项 |
 
 如果需要提前确认底栏和材质的内部判定，可以从设备取出 `/system_ext/framework`、`/product/framework` 下包含 `InputMethodBottomManager` 的 jar 做静态分析，这一步不需要 root。
@@ -324,7 +315,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 | P3 管理界面 | `DEVICE_PENDING` | 方案详情、启用排序、配置浏览编辑和部署状态已接入设置，交互待人工验收 |
 | P4 配置更新 | `DEVICE_PENDING` | 支持 FuyaoRime、通用日期标签发布源及本地 ZIP 和目录。失败回滚、进程退出后的配置恢复有 JVM 测试。已校验 20261211 全量包与 20261210 至 20261211 增量包，Android 下载和部署待人工验收 |
 | P5 HyperOS 适配 | `DEVICE_PENDING` | 目标设备的内置输入法占用 `com.xiaomi.type`，27.0.1 改用 `com.baidu.input_mi`。安装与底栏效果待人工验收 |
-| P6 键盘皮肤 | `DEVICE_PENDING` | 缺省为 Gboard · Material 3 动态取色，保留已有选择，HyperOS 按能力选择系统材质或半透明效果。窗口、圆角和切换的视觉效果待人工验收 |
+| P6 键盘皮肤 | `DEVICE_PENDING` | 缺省为 Gboard（Material 3）动态取色，保留已有选择。窗口、圆角和切换的视觉效果待人工验收 |
 | P7 裁剪与 Android 17 | `DEVICE_PENDING` | 保留内置 Rime、ASCII 键盘及剪贴板，移除其他引擎模块与外部插件机制。候选无障碍反馈和按键音待人工验收 |
 | 仓库整理 | `STATIC_DONE` | 主分支保留项目开发记录。参考源码、调研材料和上游历史备份集中到 `reference/`，该目录由 Git 忽略 |
 | Gboard 界面提取 | `STATIC_DONE` | 七份规格和一个 Android 资源包（14899 个资源，`aapt2` 编译与链接通过）保存在 `reference/gboard-18.8.3/`，结论见 3.6 节。视觉效果未在设备上验证，未定位项见该目录的 `README.md` |
@@ -335,7 +326,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 
 27.0.2 整合原生依赖，移除英文拼写词典。修复路径含空格时 AGP 漏打包 Fcitx5 核心库的问题，应用的 `assemble` 会校验 APK 中的 Rime 和 Fcitx5 运行库。
 
-27.0.3 调整键盘与系统底栏衔接、HyperOS 半透明面板及 Material 3 键帽。设置首页按 Rime、键盘和应用分组，底层选项移入引擎维护。界面语言使用 Android 应用语言设置，独立于 Rime 输入方案。Emoji 和符号使用分类网格，字母副键、声调与数字长按变体以及横屏数字布局参考 [FuyaoKey v2](https://github.com/skyrocketingHong/FuyaoRime/tree/3446dd5/skins/hamster/v2)。日志页支持截图及保存到「下载/FuyaoKeyboard」，Rime 查询失败时在页面上显示原因与重试操作。真机材质、输入和 Rime 入口仍待验收。
+27.0.3 调整键盘与系统底栏衔接、HyperOS 半透明面板及 Material 3 键帽。设置首页按 Rime、键盘和应用分组，底层选项移入引擎维护。界面语言使用 Android 应用语言设置，独立于 Rime 输入方案。Emoji 和符号使用分类网格，字母副键、声调与数字长按变体以及横屏数字布局参考 [FuyaoKey v2](https://github.com/skyrocketingHong/FuyaoRime/tree/3446dd5/skins/hamster/v2)。日志页支持截图及保存到“下载/FuyaoKeyboard”，Rime 查询失败时在页面上显示原因与重试操作。真机材质、输入和 Rime 入口仍待验收。
 
 27.0.4 修复设置和 Rime 管理页共用的 `ComposeFragment` 渲染入口。真机日志中的 `StackOverflowError` 对应 `ComposeView.Content()` 重入。渲染入口已显式调用 Fragment 的 `Content()`，页面打开效果待真机复测。
 
@@ -345,18 +336,26 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 
 27.2（正式版本 `27.2.0`）改为预编译 librime 直连，移除 Fcitx 原生运行库、插件设置和嵌套仓库。标准版与 HyperOS 版均通过 Release 集成，169 项 JVM 测试通过。启动、部署和词库还原使用同一引擎，设置页退出不再触发同步。版本授权只覆盖本批。
 
+27.3（正式版本 `27.3.0`）使用 Miuix `0.9.5-rc06`，编译平台 37.2，最低和目标 API 保持 37。标准版和 HyperOS 版已通过 Release 集成及 194 项 JVM 测试。用户从系统输入法列表打开设置时使用独立的 `ImeSettingsActivity`，旧版组件名通过别名保留。系统入口跳过桌面引导，输入法隐藏时延后重建键盘视图。
+
+方案管理将其他用户方案、内置方案和引擎详情折叠。批量删除保留可用方案并保护依赖，在维护锁内一次部署。独立用户方案可从本机恢复，卸载会移除恢复区。表情库仅通过手动操作读取 Unicode 官方清单。已在主机解析 Emoji 18.0 的 1923 个基础序列和 1660 个同色肤色变体。样式可选系统与 Noto Emoji 单色，发送字符保持不变。
+
+### 界面文案
+
+标题直接说明对象或动作，状态与说明分行，版本号、来源、时间和错误原因各有对应位置。统计数量和方向用括号补充。文案不使用中点拼接，中文使用弯引号和全角标点。输入法实际提供的标点、外部方案名和原文不改写。删除前列出对象、后果、限制和可恢复范围。
+
 | 本轮项目 | 状态 | 验收重点 |
 | --- | --- | --- |
 | 构建和命名空间 | `STATIC_DONE` | 两种构建的 JNI 导出、构造器、原生依赖与方案资源一致。兼容入口保留旧输入法组件名 |
 | 振动 | `DEVICE_PENDING` | 默认 Android 原生，按系统开关使用轻快预设。分别试按、长按、松手、连按以及 RichTap 不可用时的回退。接口和 HE 1.0 四点曲线参考 [GKME](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md) |
-| 安装与部署 | `DEVICE_PENDING` | 以同一签名覆盖 27.1 后核对系统输入法选择、设置、词库和首次部署期间的首批按键 |
+| 安装与部署 | `DEVICE_PENDING` | 以同一签名覆盖 27.2 后核对系统输入法选择、设置、词库和首次部署期间的首批按键 |
 | 设置导航 | `DEVICE_PENDING` | Fragment 1.9.1 配合属性动画和系统预测性返回，检查返回取消、未保存修改、横屏挖孔及键盘遮挡 |
-| 高级材质 | `DEVICE_PENDING` | 分别核对系统材质、Android 局部模糊及关闭模糊时的降级。导航栏与强制手势各 60 px 时只避让一次，系统栏已占位时不重复增加高度 |
-| 键盘和设置 | `DEVICE_PENDING` | Material 3 页面、三类皮肤独立选项、预编辑框、横屏手势区、元书 v2 上下划和高级材质的实际模糊 |
+| 高级材质 | `DEVICE_PENDING` | 核对 Android 17 局部模糊、Miuix 玻璃边缘和底栏两个图标。导航栏与强制手势各 60 px 时只避让一次，系统栏已占位时不重复增加高度 |
+| 键盘和设置 | `DEVICE_PENDING` | 系统设置冷启动及返回、六个标签、按键字号和副标、系统字体、下划复制粘贴、剪贴板和表情更新 |
 | UU 远程 | `DEVICE_PENDING` | 默认精确匹配 `com.netease.uuremote`，保留原全局开启状态。分别核对中文、ASCII、回车及手机端和远端回执 |
-| 内置方案与备份 | `DEVICE_PENDING` | 内置方案删除及恢复、打开同步包、恢复后分享、电脑端解压和再次同步 |
+| 内置方案与备份 | `DEVICE_PENDING` | 批量删除及恢复、打开同步包、恢复后分享、电脑端解压和再次同步 |
 
-APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。Gboard 的完整提取结果留在本地 `reference/gboard-18.8.3/`。键盘采用其中 47 个矢量及 3 个 Shift 位图，使用提取的几何、主题、表情与设置分组。未定位的布局细节按现有控件适配，见 3.6 节。
+APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。Gboard 的完整提取结果留在本地 `reference/gboard-18.8.3/`。键盘采用其中 50 个矢量及 3 个 Shift 位图，使用提取的几何、主题、表情与设置分组。未定位的布局细节按现有控件适配，见 3.6 节。
 
 **续做提示词**
 
