@@ -43,6 +43,11 @@
             android:name="android.view.PROPERTY_MIUI_SMOOTH_CORNER_ENABLED"
             android:value="true" />
 
+        <!-- HyperOS Settings reads the default IME's ApplicationInfo.metaData without a null check. -->
+        <meta-data
+            android:name="miui_privacy_input_supported"
+            android:value="false" />
+
         <activity
             android:name=".ui.setup.SetupActivity"
             android:exported="false"
