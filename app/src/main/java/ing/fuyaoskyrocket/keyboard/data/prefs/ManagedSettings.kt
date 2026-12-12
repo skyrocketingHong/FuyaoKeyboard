@@ -5,6 +5,11 @@
 package ing.fuyaoskyrocket.keyboard.data.prefs
 
 import androidx.annotation.StringRes
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import kotlinx.coroutines.flow.first
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -250,14 +255,25 @@ private fun NumericEditor(
         state.setTextAndSelectAll(value.toString())
         visible = true
     }
-    WindowDialog(show = visible, onDismissRequest = { visible = false }, title = title) {
+    val controller = LocalSoftwareKeyboardController.current
+    fun close() {
+        controller?.hide()
+        visible = false
+    }
+    OverlayDialog(show = visible, onDismissRequest = ::close, title = title) {
         val input = parseSettingNumber(state.text.toString(), min, max)
         val focus = remember { FocusRequester() }
-        LaunchedEffect(visible) { if (visible) focus.requestFocus() }
+        val window = LocalWindowInfo.current
+        LaunchedEffect(visible, window) {
+            if (!visible) return@LaunchedEffect
+            withFrameNanos { }
+            snapshotFlow { window.isWindowFocused }.first { it }
+            if (focus.requestFocus()) controller?.show()
+        }
         fun confirm() {
             if (input != null) {
+                close()
                 apply(input)
-                visible = false
             }
         }
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -273,17 +289,23 @@ private fun NumericEditor(
             if (input == null) Text(stringResource(R.string.number_range_error, range),
                 color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.error)
             Spacer(Modifier.height(16.dp))
-            DialogButtons(stringResource(android.R.string.ok), input != null, { visible = false }, ::confirm)
+            DialogButtons(stringResource(android.R.string.ok), input != null, ::close, accept = ::confirm)
         }
     }
 }
 
 @Composable
-internal fun DialogButtons(confirm: String, enabled: Boolean, dismiss: () -> Unit, accept: () -> Unit) {
+internal fun DialogButtons(
+    confirm: String, enabled: Boolean, dismiss: () -> Unit,
+    destructive: Boolean = false, cancel: String = stringResource(android.R.string.cancel),
+    accept: () -> Unit
+) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        TextButton(stringResource(android.R.string.cancel), onClick = dismiss, modifier = Modifier.weight(1f))
+        TextButton(cancel, onClick = dismiss, modifier = Modifier.weight(1f))
         TextButton(confirm, onClick = accept, enabled = enabled, modifier = Modifier.weight(1f),
-            colors = ButtonDefaults.textButtonColorsPrimary())
+            colors = if (destructive) ButtonDefaults.textButtonColors(
+                color = MiuixTheme.colorScheme.error, textColor = MiuixTheme.colorScheme.onError
+            ) else ButtonDefaults.textButtonColorsPrimary())
     }
 }
 
@@ -295,6 +317,7 @@ internal fun NumberSetting(
     label: String, value: Int, default: Int, min: Int, max: Int,
     unit: String = "", step: Int = 1, @StringRes defaultLabel: Int? = null,
     @StringRes zeroLabel: Int? = null, resetAvailable: Boolean = value != default, onReset: (() -> Unit)? = null,
+    onPreview: ((Int) -> Unit)? = null,
     onChange: (Int) -> Unit
 ) {
     var draft by remember(value, min, max) { mutableIntStateOf(value.coerceIn(min, max)) }
@@ -308,7 +331,10 @@ internal fun NumberSetting(
             title = label, value = draft.toFloat(), valueText = display,
             onClick = open, valueRange = min.toFloat()..max.toFloat(),
             steps = ((max - min) / step - 1).coerceAtLeast(0),
-            onValueChange = { draft = it.roundToInt().coerceIn(min, max) },
+            onValueChange = {
+                draft = it.roundToInt().coerceIn(min, max)
+                onPreview?.invoke(draft)
+            },
             onValueChangeFinished = { if (draft != value) onChange(draft) },
             endActions = if (!resetAvailable) null else ({
                 IconButton(onClick = {
@@ -316,7 +342,8 @@ internal fun NumberSetting(
                     if (onReset != null) onReset() else onChange(draft)
                 }) {
                     Icon(androidx.compose.ui.res.painterResource(R.drawable.gb_key_undo),
-                        stringResource(R.string.reset), Modifier.size(20.dp))
+                        stringResource(R.string.reset), Modifier.size(20.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
                 }
             })
         )

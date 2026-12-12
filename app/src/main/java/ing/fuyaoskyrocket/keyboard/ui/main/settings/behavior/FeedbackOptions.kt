@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -12,7 +17,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.*
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
-import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
@@ -62,29 +66,31 @@ internal fun FeedbackOptions(prefs: AppPrefs.Keyboard) {
                 TextButton(stringResource(R.string.haptic_preview_hold), modifier = Modifier.weight(1f),
                     onClick = { preview = InputFeedbacks.preview(view, true) })
             }
-            preview?.let { Receipt(R.string.haptic_preview_request, it) }
-            keyboard?.let { Receipt(R.string.haptic_keyboard_request, it) }
         }
         SettingsGroup {
             SettingsAction(if (expanded) R.string.haptic_collapse else R.string.haptic_tune) {
                 expanded = !expanded
             }
-            if (expanded) {
-                NumberSetting(stringResource(R.string.haptic_press_ms), tuning.pressMs,
-                    KeyHaptics.Light.pressMs, 0, 100, "ms", zeroLabel = R.string.system_default) { prefs.haptics = tuning.copy(pressMs = it) }
-                if (tuning.pressMs > 0) NumberSetting(stringResource(R.string.haptic_press_strength),
-                    tuning.pressAmplitude, KeyHaptics.Light.pressAmplitude, 0, 255, zeroLabel = R.string.default_) {
-                    prefs.haptics = tuning.copy(pressAmplitude = it)
-                }
-                NumberSetting(stringResource(R.string.haptic_hold_ms), tuning.holdMs,
-                    KeyHaptics.Light.holdMs, 0, 100, "ms", zeroLabel = R.string.system_default) { prefs.haptics = tuning.copy(holdMs = it) }
-                if (tuning.holdMs > 0) NumberSetting(stringResource(R.string.haptic_hold_strength),
-                    tuning.holdAmplitude, KeyHaptics.Light.holdAmplitude, 0, 255, zeroLabel = R.string.default_) {
-                    prefs.haptics = tuning.copy(holdAmplitude = it)
-                }
-                if (engine == HapticEngine.HyperOS && (tuning.pressMs > 0 || tuning.holdMs > 0)) {
-                    NumberSetting(stringResource(R.string.haptic_frequency), tuning.frequency,
-                        KeyHaptics.Light.frequency, 0, 100) { prefs.haptics = tuning.copy(frequency = it) }
+            AnimatedVisibility(expanded, enter = expandVertically(tween(220)), exit = shrinkVertically(tween(160))) {
+                Column {
+                    preview?.let { Receipt(R.string.haptic_preview_request, it) }
+                    keyboard?.let { Receipt(R.string.haptic_keyboard_request, it) }
+                    NumberSetting(stringResource(R.string.haptic_press_ms), tuning.pressMs,
+                        KeyHaptics.Light.pressMs, 0, 100, "ms", zeroLabel = R.string.system_default) { prefs.haptics = tuning.copy(pressMs = it) }
+                    if (tuning.pressMs > 0) NumberSetting(stringResource(R.string.haptic_press_strength),
+                        tuning.pressAmplitude, KeyHaptics.Light.pressAmplitude, 0, 255, zeroLabel = R.string.default_) {
+                        prefs.haptics = tuning.copy(pressAmplitude = it)
+                    }
+                    NumberSetting(stringResource(R.string.haptic_hold_ms), tuning.holdMs,
+                        KeyHaptics.Light.holdMs, 0, 100, "ms", zeroLabel = R.string.system_default) { prefs.haptics = tuning.copy(holdMs = it) }
+                    if (tuning.holdMs > 0) NumberSetting(stringResource(R.string.haptic_hold_strength),
+                        tuning.holdAmplitude, KeyHaptics.Light.holdAmplitude, 0, 255, zeroLabel = R.string.default_) {
+                        prefs.haptics = tuning.copy(holdAmplitude = it)
+                    }
+                    if (engine == HapticEngine.HyperOS && (tuning.pressMs > 0 || tuning.holdMs > 0)) {
+                        NumberSetting(stringResource(R.string.haptic_frequency), tuning.frequency,
+                            KeyHaptics.Light.frequency, 0, 100) { prefs.haptics = tuning.copy(frequency = it) }
+                    }
                 }
             }
         }
