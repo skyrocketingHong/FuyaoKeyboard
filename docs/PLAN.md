@@ -4,16 +4,15 @@
 
 ## 一、结论
 
-1. **路线**：以 fcitx5-android 为基线派生，把 Rime 插件并入主应用，裁掉其余引擎和插件，再新增 Rime 管理与更新模块。键盘布局、候选栏和输入连接处理沿用上游代码，新功能用 Kotlin 和 Compose Material 3 以新增模块实现。
-2. **Rime 融合**：Rime 插件只提供原生库、数据文件和翻译域，没有独立进程，融合属于构建层面的改动。
-3. **包名与全面屏优化**。目标设备已内置包名为 `com.xiaomi.type` 的小米输入法。HyperOS 版按最新决定改用小米版百度输入法的包名 `com.baidu.input_mi`，运行时探测系统底栏和材质支持。
-4. **高级材质**：小爱输入法通过反射调用系统隐藏接口实现材质，其中包括一个按包名判定的模糊白名单。第三方输入法可以调用同样的接口，能否出效果由系统放行决定。方案按“能力探测加三级降级”设计，并提供诊断页在真机上取证。
+1. 安卓前端派生自 fcitx5-android，输入引擎仅使用 librime。设置、主题及 Rime 管理页面采用 Compose Material 3。
+2. 27.2 由 Kotlin 串行调度 JNI，直接链接预编译的 librime 1.16.1。默认标准版和 HyperOS 版的应用标识分别为 `ing.fuyaoskyrocket.keyboard` 和 `com.baidu.input_mi`。
+3. 高级材质优先请求系统允许的 HyperOS 材质，再尝试 Android 17 的局部模糊，最后使用半透明底色。底部手势区绘制范围受输入法窗口边界限制。实际效果见第八节的人工验收项。
 
 ## 二、需求与落地方式
 
 | 需求 | 落地方式 | 验收口径 |
 | --- | --- | --- |
-| 只保留 Rime 一个引擎 | 派生 fcitx5-android，Rime 插件并入主应用，移除其余插件与内置中文引擎 | 单一 APK 安装后能用 FuyaoRime 配置输入 |
+| 只保留 Rime 一个引擎 | 保留 Android 前端，单个 JNI 库直接调用 librime | 单一 APK 安装后能用 FuyaoRime 配置输入 |
 | Rime 方案查看与管理 | 新增 Rime 管理模块：方案列表、方案详情、启用与排序、切换、配置文件浏览与编辑 | 管理页的操作与引擎行为同步 |
 | 直接部署与更新 Rime 规则 | 配置源抽象，首批实现 FuyaoRime Release 源，在应用内完成下载、合并和重部署 | 全量安装与增量更新各验证一次 |
 | HyperOS 安装兼容与全面屏适配 | `identity` 构建维度使用独立包名。输入法探测底栏并调整窗口边距 | 安装时避开内置输入法的包名冲突。底栏与键盘高度待实机确认 |
@@ -138,53 +137,31 @@ Gboard 18.8.3.1022711984-beta（versionCode 176125046）的界面提取结果保
 
 ### 4.1 路线选择
 
-采用“派生 fcitx5-android 并做减法”。备选方案是只复用 librime、用 Compose 重写键盘外壳，没有采用：键盘布局、候选栏、输入连接处理和横屏与平板适配是上游多年积累的部分，重写的成本和风险远高于裁剪，而新功能可以先用 Compose 以新增模块实现。
-
-项目基于 fcitx5-android 的 `0f4ef1d5` 派生。主分支保留 FuyaoKeyboard 的开发记录，导入时的上游历史归档到本地 `reference/`。
+项目基于 fcitx5-android 的 `0f4ef1d5` 派生，沿用安卓输入连接、候选和布局基础。代码命名空间为 `ing.fuyaoskyrocket.keyboard`。系统用完整的输入法组件名保存启用状态，原服务类仅保留一个继承 `KeyboardService` 的兼容入口。Room 的历史 schema 随数据库类移至新命名空间，库名、表结构和应用标识保持不变。
 
 ### 4.2 模块结构
 
 ```mermaid
 flowchart TB
-    subgraph app["app（由 fcitx5-android 派生）"]
-        kb["键盘、候选、剪贴板<br/>沿用上游"]
-        theme["data/theme<br/>主题引擎"]
-        bridge["hyperos<br/>系统注入接口的反射封装与能力探测"]
-        skin["skin<br/>KeyboardSkin：Material、Hyper、Classic"]
-    end
-    subgraph rime["rime（新增，Kotlin 与 Compose）"]
-        api["api：RimeCtl、方案与配置仓库"]
-        source["source：配置源"]
-        deploy["deploy：更新编排"]
-        ui["ui：Material 3 管理页面"]
-    end
-    subgraph native["原生层"]
-        core["lib/fcitx5"]
-        librime["app/src/main/cpp/rime"]
-    end
-    kb --> skin --> theme
-    bridge --> skin
-    api --> librime
-    deploy --> source
-    deploy --> api
-    ui --> api
-    ui --> deploy
-    kb --> core --> librime
+    keyboard["键盘、手势和候选"] --> service["KeyboardService 输入队列"]
+    service --> engine["RimeEngine 串行调度"]
+    settings["配置、更新、词库备份"] --> repo["RimeRepository 维护互斥"]
+    repo --> engine
+    engine --> bridge["libfuyao-rime.so"]
+    bridge --> rime["librime 1.16.1 及静态依赖"]
+    rime --> data["用户配置和词库"]
+    rime --> assets["内置方案和 OpenCC 数据"]
 ```
-
-代码命名空间保持 `org.fcitx.fcitx5.android` 不变，只修改 `applicationId`。JNI 符号名、Provider 授权和内部意图都依赖这个命名空间，改动它的收益小于风险。应用显示名、图标和品牌改为本项目。
 
 ### 4.3 Rime 引擎融合
 
-把 `plugin/rime` 合并到 `app/src/main/cpp/rime`：`librime.so` 进入主 APK 的 `lib/arm64-v8a`，成为 `FCITX_ADDON_DIRS` 里的第一个搜索路径；Rime 的预编译数据并入主应用的数据描述；`fcitx5-rime` 加入翻译域。其余插件模块和对应的 `settings.gradle.kts` 条目移除。保留 builtin 拉丁键盘引擎，用于 ASCII 模式下的直接输入。
+`app/src/main/cpp/CMakeLists.txt` 编译 JNI 和日志代码，直接静态链接预编译 librime、glog、LevelDB、Lua、marisa、OpenCC、yaml-cpp。保留 Lua、octagram、predict 和 levers 的注册。普通按键在一次 JNI 调用中处理键值并取得提交文本、预编辑和首批候选。状态菜单按需读取方案开关。引擎启动前先恢复未完成的词库合并和配置更新，完成首次部署后再处理排队按键。
 
-Rime 源码和默认方案数据纳入主 Git 仓库。保留拼音方案、笔画反查、八股词频、OpenCC 数据以及 Lua 等静态链接依赖。保留 ASCII 直接输入，裁掉独立的英文拼写模块与词典。Android 构建跳过桌面布局依赖 Yoga。
+原生依赖和默认方案以普通文件跟踪。构建任务 `prepareRimeAssets` 仅打包方案和 OpenCC 数据，`assemble` 验证 JNI、C++ 运行库和关键资源。上游基线与完整参考资料保留在本地 `reference/`。
 
 | 纳入路径 | 来源与固定提交 |
 | --- | --- |
-| `lib/fcitx5/src/main/cpp/fcitx5` | [fcitx5](https://github.com/fcitx/fcitx5/tree/1e00551899f9d0fa5418d899f468b6e421401adf)，裁掉未使用的 `spell`、`quickphrase`、`unicode` 模块 |
-| `lib/fcitx5/src/main/cpp/prebuilt` | [fcitx5-android/prebuilt](https://github.com/fcitx5-android/prebuilt/tree/3f987c60ae1485a7b2a2cf7db301726af4700f29)，保留 CMake 所需库、头文件和 OpenCC 数据 |
-| `app/src/main/cpp/rime/fcitx5-rime` | [fcitx5-rime](https://github.com/fcitx/fcitx5-rime/tree/00be19a18ea5b5d1748f9fe6f6bad50f42f96781) |
+| `app/src/main/cpp/prebuilt` | [fcitx5-android/prebuilt](https://github.com/fcitx5-android/prebuilt/tree/3f987c60ae1485a7b2a2cf7db301726af4700f29)，保留静态库、头文件和 OpenCC 数据 |
 | `app/src/main/cpp/rime/rime-essay` | [rime-essay](https://github.com/rime/rime-essay/tree/054920de4f54c9e5994276a96a4fc2a35cb51aa3) |
 | `app/src/main/cpp/rime/rime-prelude` | [rime-prelude](https://github.com/rime/rime-prelude/tree/082425ea0684bca36474415d4a0e8db9b016487e) |
 | `app/src/main/cpp/rime/rime-luna-pinyin` | [rime-luna-pinyin](https://github.com/rime/rime-luna-pinyin/tree/56b934b099dfbeab842320f13aa8b461a6ab3e42) |
@@ -192,7 +169,7 @@ Rime 源码和默认方案数据纳入主 Git 仓库。保留拼音方案、笔�
 
 ### 4.4 Rime 管理内核
 
-librime 已静态链入 `librime.so`，上游没有给 Java 层留任何 librime 接口。新增一个小的 JNI 面，放在 Rime 模块内并复用同一个 librime 实例，提供以下操作：
+输入法和设置共享 `RimeNative` 与同一个 librime 实例。
 
 | 操作 | 说明 |
 | --- | --- |
@@ -202,7 +179,7 @@ librime 已静态链入 `librime.so`，上游没有给 Java 层留任何 librime
 | 部署与同步 | 触发全量重部署、同步用户资料；状态以轮询 librime 的维护模式接口和 `rime.log` 为准 |
 | 配置读写 | 读写方案与补丁文件，解析 YAML 后暴露为结构化数据 |
 
-保留 fcitx5-rime 的部署通知处理器，在原生层转发并记录 librime 报告的成功或失败。Kotlin 仓库以 `StateFlow` 暴露维护状态、部署结果和日志。
+原生层直接订阅 librime 部署通知并记录结果。Kotlin 仓库以 `StateFlow` 暴露维护状态、部署结果和日志。
 
 ### 4.5 配置源与更新
 
@@ -254,7 +231,7 @@ sequenceDiagram
 输入法侧需要配合系统的底栏行为：
 
 - 输入法窗口保持 edge-to-edge。
-- 检测到底栏生效时，为键盘预留导航栏高度的底部空间。HyperOS-IME-Unlock 修复的“键盘异常增高”，针对的就是没有这样做的输入法。
+- 导航栏和强制手势区取较大值，扣除窗口下方已有空间。输入法窗口内的底部空隙用同一主题背景补绘，系统手势和白条仍由系统处理。
 - 调用 `customizeBottomViewColor` 让底栏配色跟随键盘，调用 `setMiuiPhraseThemeFollowInputMethod` 同步明暗。
 
 这些调用全部封装在 `HyperOsImeBridge` 中，以反射实现，系统不支持时静默跳过。系统按实际运行的包名判定可用能力。
@@ -265,14 +242,14 @@ sequenceDiagram
 
 | 皮肤 | 配色 | 面板 |
 | --- | --- | --- |
-| Gboard · Material 3 | 动态取色及 16 套固定配色，独立设置按键边框 | 可选顶部圆角 |
+| Gboard · Material 3 | 动态取色及 22 套固定配色，独立设置按键边框 | 可选顶部圆角 |
 | Hyper | 取自键盘面板的浅深两套材质配色 | 面板全宽贴底，仅上角圆润，叠加边缘高光 |
 | Classic | 保留经典主题库、自定义图片及键帽选项 | 可选顶部圆角 |
 
 Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 
 1. **系统材质**。`setHyperMaterialEnabled(true)` 加 `View#setMiSelfBlur` 等隐藏方法，能力探测通过后才启用。
-2. **系统合成器的面板模糊**。系统允许跨窗口模糊时，尝试将背景模糊限制在键盘面板范围内，避免模糊键盘外的编辑区。反射访问受限时回退到近似渲染。
+2. **系统合成器的面板模糊**。跨窗口模糊开启时，由 Android 17 的 `SurfaceView.setBlurRegions` 在键盘范围提交 `RoundedRectBlurRegion`，不调用整窗模糊。系统合成器区域为普通圆角，键盘上缘、键帽和设置组件的可见轮廓使用 G3 近似路径。
 3. **近似渲染**。半透明面板、细噪点与边缘高光。
 
 面板使用上圆角轮廓。底部避让空间位于同一背景内，并扣除系统已经预留的高度。清单中声明 `PROPERTY_MIUI_SMOOTH_CORNER_ENABLED`，该属性对第三方输入法窗口是否生效需实测。边缘高光使用项目自己的绘制逻辑。
@@ -347,7 +324,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 | P3 管理界面 | `DEVICE_PENDING` | 方案详情、启用排序、配置浏览编辑和部署状态已接入设置，交互待人工验收 |
 | P4 配置更新 | `DEVICE_PENDING` | 支持 FuyaoRime、通用日期标签发布源及本地 ZIP 和目录。失败回滚、进程退出后的配置恢复有 JVM 测试。已校验 20261211 全量包与 20261210 至 20261211 增量包，Android 下载和部署待人工验收 |
 | P5 HyperOS 适配 | `DEVICE_PENDING` | 目标设备的内置输入法占用 `com.xiaomi.type`，27.0.1 改用 `com.baidu.input_mi`。安装与底栏效果待人工验收 |
-| P6 键盘皮肤 | `DEVICE_PENDING` | Classic 为默认，Material 3 动态取色，HyperOS 按能力选择系统材质或半透明效果。窗口、圆角和切换的视觉效果待人工验收 |
+| P6 键盘皮肤 | `DEVICE_PENDING` | 缺省为 Gboard · Material 3 动态取色，保留已有选择，HyperOS 按能力选择系统材质或半透明效果。窗口、圆角和切换的视觉效果待人工验收 |
 | P7 裁剪与 Android 17 | `DEVICE_PENDING` | 保留内置 Rime、ASCII 键盘及剪贴板，移除其他引擎模块与外部插件机制。候选无障碍反馈和按键音待人工验收 |
 | 仓库整理 | `STATIC_DONE` | 主分支保留项目开发记录。参考源码、调研材料和上游历史备份集中到 `reference/`，该目录由 Git 忽略 |
 | Gboard 界面提取 | `STATIC_DONE` | 七份规格和一个 Android 资源包（14899 个资源，`aapt2` 编译与链接通过）保存在 `reference/gboard-18.8.3/`，结论见 3.6 节。视觉效果未在设备上验证，未定位项见该目录的 `README.md` |
@@ -366,13 +343,20 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 
 两种 Release 通过构建和原生库检查，162 项 JVM 测试通过。实际归档包含 8 个设备目录和 11 份词库快照，已验证解包与元数据校验。5 份文件名为 `fuyao_rime.userdb.txt`、内部库名为 `rime_ice` 的旧快照在暂存目录中转换为 `fuyao_rime`。
 
+27.2（正式版本 `27.2.0`）改为预编译 librime 直连，移除 Fcitx 原生运行库、插件设置和嵌套仓库。标准版与 HyperOS 版均通过 Release 集成，169 项 JVM 测试通过。启动、部署和词库还原使用同一引擎，设置页退出不再触发同步。版本授权只覆盖本批。
+
 | 本轮项目 | 状态 | 验收重点 |
 | --- | --- | --- |
+| 构建和命名空间 | `STATIC_DONE` | 两种构建的 JNI 导出、构造器、原生依赖与方案资源一致。兼容入口保留旧输入法组件名 |
+| 振动 | `DEVICE_PENDING` | 默认 Android 原生，按系统开关使用轻快预设。分别试按、长按、松手、连按以及 RichTap 不可用时的回退。接口和 HE 1.0 四点曲线参考 [GKME](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md) |
+| 安装与部署 | `DEVICE_PENDING` | 以同一签名覆盖 27.1 后核对系统输入法选择、设置、词库和首次部署期间的首批按键 |
+| 设置导航 | `DEVICE_PENDING` | Fragment 1.9.1 配合属性动画和系统预测性返回，检查返回取消、未保存修改、横屏挖孔及键盘遮挡 |
+| 高级材质 | `DEVICE_PENDING` | 分别核对系统材质、Android 局部模糊及关闭模糊时的降级。导航栏与强制手势各 60 px 时只避让一次，系统栏已占位时不重复增加高度 |
 | 键盘和设置 | `DEVICE_PENDING` | Material 3 页面、三类皮肤独立选项、预编辑框、横屏手势区、元书 v2 上下划和高级材质的实际模糊 |
-| UU 远程 | `DEVICE_PENDING` | 在远程输入兼容模式下检查手机端提交回执和电脑端实际接收 |
+| UU 远程 | `DEVICE_PENDING` | 默认精确匹配 `com.netease.uuremote`，保留原全局开启状态。分别核对中文、ASCII、回车及手机端和远端回执 |
 | 内置方案与备份 | `DEVICE_PENDING` | 内置方案删除及恢复、打开同步包、恢复后分享、电脑端解压和再次同步 |
 
-APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。Gboard 的提取结果只保留在本地 `reference/gboard-18.8.3/`，见 3.6 节。
+APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。Gboard 的完整提取结果留在本地 `reference/gboard-18.8.3/`。键盘采用其中 47 个矢量及 3 个 Shift 位图，使用提取的几何、主题、表情与设置分组。未定位的布局细节按现有控件适配，见 3.6 节。
 
 **续做提示词**
 
