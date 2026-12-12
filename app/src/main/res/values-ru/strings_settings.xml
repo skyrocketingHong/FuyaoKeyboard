@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_rime_summary">Схемы, конфигурация и обновления</string>
+    <string name="settings_group_keyboard">Клавиатура</string>
+    <string name="settings_group_app">Приложение</string>
+    <string name="settings_app_language">Язык приложения</string>
+    <string name="settings_app_language_unavailable">Настройки языка приложения в Android недоступны.</string>
+    <string name="settings_data_and_advanced">Данные и расширенные настройки</string>
+    <string name="settings_engine_tools">Обслуживание движка ввода</string>
+</resources>

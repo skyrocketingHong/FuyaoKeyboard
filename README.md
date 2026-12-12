@@ -19,6 +19,7 @@ FuyaoKeyboard is a personal Android 17 keyboard derived from fcitx5-android. Rim
 - Browse Rime schemas, change their order, switch the active schema, and edit configuration files. The Rime screen shows deployment status and logs.
 - Install and update [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime). The updater selects a matching incremental package when available, supports other date-tagged GitHub releases, and imports local ZIPs or folders. Updates preserve installation settings and user dictionaries.
 - Choose Classic, dynamic Material 3, or a translucent HyperOS skin. The diagnostics screen shows available HyperOS capabilities and the last applied material.
+- Choose an app language independently of the active Rime schema. FuyaoKey v2 informs the long-press variants and landscape number layout.
 
 ## Build and use
 

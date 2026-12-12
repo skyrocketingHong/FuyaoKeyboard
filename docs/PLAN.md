@@ -244,7 +244,7 @@ sequenceDiagram
 | 皮肤 | 配色 | 面板 |
 | --- | --- | --- |
 | Material | 自主布局与 Material 3 色彩角色，支持系统动态取色 | 不透明，铺满窗口 |
-| Hyper | 取自键盘面板的浅深两套材质配色 | 半透明模糊，四周留边距，圆角轮廓，叠加边缘高光 |
+| Hyper | 取自键盘面板的浅深两套材质配色 | 面板全宽贴底，仅上角圆润，叠加边缘高光 |
 | Classic | fcitx5 原有主题 | 沿用，保持已有主题兼容 |
 
 Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
@@ -253,7 +253,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 2. **AOSP 窗口背景模糊**。`Window.setBackgroundBlurRadius`。SDK 文档要求窗口为半透明浮动窗口，模糊区域跟随窗口背景的轮廓和圆角，省电模式等场景下会被系统关闭；当前全高窗口跳过 AOSP 背景模糊，避免模糊键盘外的编辑区。
 3. **近似渲染**。半透明面板、细噪点与边缘高光。
 
-圆角由面板的 `clipToOutline` 加自定义轮廓实现。清单中声明 `PROPERTY_MIUI_SMOOTH_CORNER_ENABLED`，该属性对第三方输入法窗口是否生效需实测。边缘高光使用项目自己的绘制逻辑。
+面板使用上圆角轮廓。底部避让空间位于同一背景内，并扣除系统已经预留的高度。清单中声明 `PROPERTY_MIUI_SMOOTH_CORNER_ENABLED`，该属性对第三方输入法窗口是否生效需实测。边缘高光使用项目自己的绘制逻辑。
 
 诊断页集中显示以下状态，并支持一键复制：
 
@@ -334,6 +334,8 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 27.0.1 重建两种 Release，通过 APK 清单、签名和对齐检查。`miuiRelease` 的包名及 Provider 授权标识已更新为 `com.baidu.input_mi` 与 `com.baidu.input_mi.provider`。
 
 27.0.2 整合原生依赖，移除英文拼写词典。修复路径含空格时 AGP 漏打包 Fcitx5 核心库的问题，应用的 `assemble` 会校验 APK 中的 Rime 和 Fcitx5 运行库。
+
+27.0.3 调整键盘与系统底栏衔接、HyperOS 半透明面板及 Material 3 键帽。设置首页按 Rime、键盘和应用分组，底层选项移入引擎维护。界面语言使用 Android 应用语言设置，独立于 Rime 输入方案。Emoji 和符号使用分类网格，字母副键、声调与数字长按变体以及横屏数字布局参考 [FuyaoKey v2](https://github.com/skyrocketingHong/FuyaoRime/tree/3446dd5/skins/hamster/v2)。日志页支持截图及保存到「下载/FuyaoKeyboard」，Rime 查询失败时在页面上显示原因与重试操作。真机材质、输入和 Rime 入口仍待验收。
 
 APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。
 

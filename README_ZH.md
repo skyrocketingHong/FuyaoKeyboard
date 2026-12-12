@@ -19,6 +19,7 @@ FuyaoKeyboard 是基于 fcitx5-android 派生的个人安卓输入法，支持 A
 - 在 Rime 管理页浏览方案、调整顺序、切换当前方案和编辑配置文件，并查看部署状态与日志。
 - 安装和更新 [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)。更新器优先选用匹配的增量包，也支持其他使用日期标签的 GitHub 发布源，以及本地 ZIP 或文件夹导入。更新保留安装信息和个人词库。
 - 可切换 Classic、动态 Material 3 和 HyperOS 半透明皮肤。诊断页显示 HyperOS 能力及最近实际应用的材质。
+- 界面语言和 Rime 方案可独立设置。长按变体和横屏数字布局参考 FuyaoKey v2。
 
 ## 构建与使用
 

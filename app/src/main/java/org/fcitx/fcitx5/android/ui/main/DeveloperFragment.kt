@@ -21,8 +21,11 @@ import org.fcitx.fcitx5.android.data.clipboard.ClipboardManager
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
 import org.fcitx.fcitx5.android.ui.main.modified.MySwitchPreference
+import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
+import org.fcitx.fcitx5.android.utils.addCategory
 import org.fcitx.fcitx5.android.utils.addPreference
 import org.fcitx.fcitx5.android.utils.iso8601UTCDateTime
+import org.fcitx.fcitx5.android.utils.navigateWithAnim
 import org.fcitx.fcitx5.android.utils.setupForest
 import org.fcitx.fcitx5.android.utils.startActivity
 import org.fcitx.fcitx5.android.utils.toast
@@ -138,6 +141,11 @@ class DeveloperFragment : PaddingPreferenceFragment() {
                 System.gc()
                 Debug.dumpHprofData(hprofFile.absolutePath)
                 launcher.launch(fileName)
+            }
+            addCategory(R.string.settings_engine_tools) {
+                addPreference(R.string.input_methods) { navigateWithAnim(SettingsRoute.InputMethodList) }
+                addPreference(R.string.global_options) { navigateWithAnim(SettingsRoute.GlobalConfig) }
+                addPreference(R.string.addons) { navigateWithAnim(SettingsRoute.AddonList) }
             }
         }
     }

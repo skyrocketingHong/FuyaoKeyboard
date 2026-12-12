@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_rime_summary">입력 스키마, 설정 및 업데이트</string>
+    <string name="settings_group_keyboard">키보드</string>
+    <string name="settings_group_app">앱</string>
+    <string name="settings_app_language">앱 언어</string>
+    <string name="settings_app_language_unavailable">Android 앱 언어 설정을 열 수 없습니다.</string>
+    <string name="settings_data_and_advanced">데이터 및 고급 설정</string>
+    <string name="settings_engine_tools">입력 엔진 관리</string>
+</resources>
