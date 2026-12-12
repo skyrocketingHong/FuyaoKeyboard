@@ -7,44 +7,42 @@ package ing.fuyaoskyrocket.keyboard.ui.main
 import android.os.Debug
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.annotation.StringRes
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.data.DataManager
 import ing.fuyaoskyrocket.keyboard.daemon.RimeDaemon
 import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceUi
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedSettings
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDivider
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
-import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
 import ing.fuyaoskyrocket.keyboard.utils.setupForest
 import ing.fuyaoskyrocket.keyboard.utils.startActivity
 import ing.fuyaoskyrocket.keyboard.utils.toast
-import timber.log.Timber
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import timber.log.Timber
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 class DeveloperFragment : ComposeFragment(R.string.developer) {
     // Ask for the destination first so no temporary file has to survive the picker or a rotation.
@@ -95,12 +93,10 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
             SettingsGroup {
                 SettingsAction(R.string.real_time_logs) { startActivity<LogActivity>() }
                 if (savedTrace) {
-                    SettingsDivider()
                     SettingsAction(R.string.crash_logs) {
                         startActivity<LogActivity> { putExtra(LogActivity.SAVED_CRASH, true) }
                     }
                 }
-                SettingsDivider()
                 SettingsAction(R.string.capture_heap_dump) {
                     val ctx = requireContext()
                     val timestamp = iso8601UTCDateTime().replace(':', '_')
@@ -114,11 +110,9 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
                 ConfirmAction(R.string.restart_rime_instance, R.string.restart_rime_instance_confirm) {
                     RimeDaemon.restartRime()
                 }
-                SettingsDivider()
                 ConfirmAction(R.string.delete_and_sync_data, R.string.delete_and_sync_data_message, R.string.synced) {
                     withContext(Dispatchers.IO) { DataManager.deleteAndSync() }
                 }
-                SettingsDivider()
                 ConfirmAction(R.string.clear_clb_db, R.string.clear_clp_db_confirm) {
                     withContext(Dispatchers.IO) { ClipboardManager.nukeTable() }
                 }
@@ -135,28 +129,21 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
     ) {
         var confirming by rememberSaveable { mutableStateOf(false) }
         SettingsAction(title) { confirming = true }
-        if (!confirming) return
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(title)) },
-            text = { Text(stringResource(message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirming = false
-                    val ctx = requireContext().applicationContext
-                    lifecycleScope.launch {
-                        try {
-                            action()
-                            ctx.toast(success)
-                        } catch (error: Exception) {
-                            ctx.toast(error)
-                        }
+        WindowDialog(show = confirming, onDismissRequest = { confirming = false },
+            title = stringResource(title), summary = stringResource(message)) {
+            DialogButtons(stringResource(title), true, { confirming = false },
+                destructive = title != R.string.restart_rime_instance) {
+                confirming = false
+                val ctx = requireContext().applicationContext
+                lifecycleScope.launch {
+                    try {
+                        action()
+                        ctx.toast(success)
+                    } catch (error: Exception) {
+                        ctx.toast(error)
                     }
-                }) { Text(stringResource(android.R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirming = false }) { Text(stringResource(android.R.string.cancel)) }
+                }
             }
-        )
+        }
     }
 }

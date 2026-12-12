@@ -7,9 +7,6 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 import android.os.Bundle
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,19 +15,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
+import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.UserDataManager
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceFragment
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDivider
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
-import ing.fuyaoskyrocket.keyboard.ui.common.withLoadingDialog
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
+import ing.fuyaoskyrocket.keyboard.ui.common.withLoadingDialog
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import ing.fuyaoskyrocket.keyboard.utils.buildDocumentsProviderIntent
 import ing.fuyaoskyrocket.keyboard.utils.buildPrimaryStorageIntent
@@ -39,6 +33,10 @@ import ing.fuyaoskyrocket.keyboard.utils.importErrorDialog
 import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
 import ing.fuyaoskyrocket.keyboard.utils.queryFileName
 import ing.fuyaoskyrocket.keyboard.utils.toast
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().advanced) {
 
@@ -125,29 +123,18 @@ class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
                     ctx.toast(e)
                 }
             }
-            SettingsDivider()
             SettingsAction(R.string.export_user_data) {
                 exportTimestamp = System.currentTimeMillis()
                 exportLauncher.launch("FuyaoKeyboard_${iso8601UTCDateTime(exportTimestamp)}.zip")
             }
-            SettingsDivider()
             SettingsAction(R.string.import_user_data) { importing = true }
         }
-        if (importing) {
-            AlertDialog(
-                onDismissRequest = { importing = false },
-                title = { Text(stringResource(R.string.import_user_data)) },
-                text = { Text(stringResource(R.string.confirm_import_user_data)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        importing = false
-                        importLauncher.launch("application/zip")
-                    }) { Text(stringResource(android.R.string.ok)) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { importing = false }) { Text(stringResource(android.R.string.cancel)) }
-                }
-            )
+        WindowDialog(show = importing, onDismissRequest = { importing = false },
+            title = stringResource(R.string.import_user_data), summary = stringResource(R.string.confirm_import_user_data)) {
+            DialogButtons(stringResource(R.string.import_user_data), true, { importing = false }, destructive = true) {
+                importing = false
+                importLauncher.launch("application/zip")
+            }
         }
     }
 }
