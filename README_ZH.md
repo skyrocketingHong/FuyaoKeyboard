@@ -20,7 +20,10 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 
 - **一体化 Rime 引擎与方案管理**：中文输入方案与英文直输共用同一本地 Rime 会话。应用内可直接查看、排序、切换或批量管理方案，编辑配置文件并查看部署日志；内置朙月拼音、笔画等基础方案，删减内置方案时会保留个人词库与补丁。
 - **应用内更新配置**：内置更新器支持直接安装与更新 [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)，优先拉取匹配的增量包，也兼容其他带日期标签的 GitHub Release 源及本地 ZIP 或文件夹导入。更新过程保留本机设备标识（`installation.yaml`）与用户词库，失败时自动回滚。
-- **键盘样式与材质自定义**：提供经典与 Gboard（Material 3）两种按键样式，各自独立保存配色（均含浅色和深色“凝霜”主题）；支持 Android 17 局部模糊透明键盘、顶部圆角调节、横竖屏独立高度与字号设置、系统字体，以及可选的 Noto Emoji 单色表情样式和从 Unicode 更新表情清单。
+- **键盘样式与布局**支持经典、Gboard（Material 3）和 Apple 三种样式，各自保存配色，均可选深浅两种“凝霜”配色。Apple 底行默认有七个键，玻璃背景可单独设置。顶部圆角和局部模糊可调，横竖屏可分别设置键盘高度和底部间距。支持系统字体、Noto Emoji 单色表情和按需从 Unicode 更新表情清单。
+- **剪贴板提示**支持粘贴原文，也可按出现顺序提取最多 6 个不同的数字片段，点击即可单独粘贴。敏感内容被遮罩时不显示数字提示。
+- **工具栏与预输入框**可在“键盘设置”中调整。在“工具栏”中选择按钮、顺序、图标和大小，在“候选”中预览并调整拼音预输入框的背景、透明度、圆角、字号和内边距。
+- **语音输入**在 Fuyao Keyboard 内打开。工具栏麦克风和 HyperOS 全面屏优化底栏的“语音输入”共用同一个面板，无需切换输入法。当前只显示占位页，不录音或识别语音。
 - **手势与独立语言设置**：字母副键、长按符号和横屏数字布局参考 FuyaoKey v2，支持常用上划输入、选中文本下划复制与粘贴、空格滑动移光标及快捷选词。界面语言跟随 Android 应用语言设置，不与当前 Rime 输入方案绑定。
 - **振动反馈与远程输入兼容**：支持 Android 原生和可选的 HyperOS RichTap 按键振动，提供轻快、柔和、清脆三种预设及自定义调节；内置远程桌面输入兼容模式，默认适配 UU 远程。
 - **跨设备词库备份与合并**：支持通过 `.fuyaokeyboardbackup` 归档与桌面端 Rime 同步目录双向合并用户词库，合并前自动备份本地词库并在异常时恢复。
@@ -69,7 +72,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 
 ## 技术栈与架构
 
-- **应用与界面**：Kotlin 2.4、Android 17（API 37）；主设置与玻璃边缘效果基于 Jetpack Compose 和 [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06)，键盘面板沿用自定义 View 渲染，透明背景调用 Android 17 局部模糊。
+- **应用与界面**使用 Kotlin 2.4，面向 Android 17（API 37）。设置与首次引导采用 Jetpack Compose 和 [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06)。三种按键样式共用工具栏、候选栏和各功能面板。可在“键盘设置”的“主题”中单独关闭“按键弹出气泡”。透明键盘在同一背景层叠加局部模糊、雾面渐变和原创 AGSL 边缘效果，仅在输入法窗口可绘制的范围内延伸至 HyperOS 底栏。
 - **输入引擎**：单原生库 `libfuyao-rime.so`（C++17 与 JNI），静态链接预编译的 [librime](https://github.com/rime/librime) 1.16.1 及 Lua、OpenCC、LevelDB、marisa、yaml-cpp、glog。按键、候选、部署与同步请求由 Kotlin 层串行调度。
 - **厂商适配**：通过反射按需对接 HyperOS 底栏配色与可选的 RichTap 振动接口，环境不支持时自动回退到 Android 标准能力。
 
@@ -98,7 +101,7 @@ docs/PLAN.md        调研结论、实施方案与验收记录
 - [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android)（基线提交 `0f4ef1d5`）与 [fcitx5-android/prebuilt](https://github.com/fcitx5-android/prebuilt/tree/3f987c60ae1485a7b2a2cf7db301726af4700f29)：提供安卓输入法前端基础及预编译原生依赖。
 - [librime](https://github.com/rime/librime)：核心中文输入引擎。
 - [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)：提供在线配置更新源与 FuyaoKey v2 布局参考。
-- [Miuix](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06)：提供设置页组件与玻璃边缘效果。
+- [Miuix](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06)：提供设置页组件与玻璃顶栏。
 - [Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji)：提供可选单色表情样式字体。
 - Gboard 18.8.3 与 [GKME RichTap 文档](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md)：分别作为 Material 3 键盘样式及可选 HyperOS 振动接口的参考资料。
 

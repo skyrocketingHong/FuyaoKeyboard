@@ -20,7 +20,10 @@ FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the 
 
 - **Integrated Rime engine and schema management**: Chinese schemas and direct English input share one local Rime session. Browse, reorder, switch, or batch-manage schemas, edit configuration files, and inspect deployment logs directly in the app. Base schemas such as Luna Pinyin and Stroke are bundled, and removing bundled schemas keeps your user dictionaries and patches intact.
 - **In-app configuration updates**: Install and update [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) from the built-in updater, which prefers matching incremental packages when available. It also supports other date-tagged GitHub releases as well as local ZIP archives or folders. Updates keep your device identity (`installation.yaml`) and user dictionaries, and roll back automatically on failure.
-- **Customizable look and materials**: Classic and Gboard (Material 3) key styles remember their own color palettes, including light and dark Frost themes. Both styles support Android 17 regional-blur transparent backgrounds, adjustable top corners, separate portrait and landscape sizing, system fonts, optional monochrome Noto Emoji rendering, and on-demand emoji list updates from Unicode.
+- **Classic, Gboard (Material 3) and Apple** remember separate palettes, including light and dark Frost colors. Apple has a seven-key bottom row and its own glass background settings. Adjust top corners, regional blur, keyboard height and bottom spacing. Portrait and landscape have separate sizing controls. System fonts, monochrome Noto Emoji and on-demand Unicode emoji updates are available.
+- **Clipboard suggestions** let you paste the full text or tap one of up to six distinct numbers in order of appearance. Masked sensitive entries never show number suggestions.
+- **Toolbar and preedit settings** let you choose shortcuts, reorder them, switch icons and adjust their size. In the Candidates tab, preview the preedit text and change its background, transparency, corner radius, font size and padding.
+- **Voice input** opens a panel inside Fuyao Keyboard. The toolbar microphone and the HyperOS bottom bar’s Voice input shortcut use the same panel. It currently shows a placeholder without recording audio or recognizing speech.
 - **Gestures and independent app language**: Secondary key labels, long-press symbols, and the landscape number layout draw from FuyaoKey v2, alongside swipe-up symbol shortcuts, swipe-down copy/paste for selected text, and spacebar cursor and candidate gestures. App UI language follows Android's per-app language setting independently of your active Rime schema.
 - **Haptics and remote desktop input**: Supports standard Android haptics and optional HyperOS RichTap feedback with Light, Soft, and Crisp presets plus custom tuning. Includes a remote-input compatibility mode targeting UU Remote by default.
 - **Cross-device dictionary backup and merge**: Exchange `.fuyaokeyboardbackup` archives with a desktop Rime sync directory to merge user dictionaries in both directions, with automatic local backup and rollback if a merge fails or is interrupted.
@@ -69,7 +72,7 @@ To export your phone's current data without importing first, tap **Back up and s
 
 ## Tech stack and architecture
 
-- **App and UI**: Kotlin 2.4 on Android 17 (API 37). Settings screens and glass rim effects use Jetpack Compose and [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06), keyboard panels use custom Android views, and transparent backgrounds rely on Android 17 regional blur.
+- **App and UI** use Kotlin 2.4 on Android 17 (API 37). Settings and setup use Jetpack Compose and [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06). All three key styles share the toolbar, candidates and panels. Character previews can be turned off independently under Keyboard settings. A single backdrop combines regional blur, a tinted gradient and an original AGSL edge effect. It extends under the HyperOS controls only where the IME can draw.
 - **Input engine**: A single native library (`libfuyao-rime.so`, C++17 and JNI) statically links prebuilt [librime](https://github.com/rime/librime) 1.16.1 together with Lua, OpenCC, LevelDB, marisa, yaml-cpp, and glog. Key events, candidates, deployment, and sync operations are serialized in Kotlin.
 - **System integration**: Optional HyperOS bottom-bar coloring and RichTap haptics are accessed via reflection and fall back cleanly to standard Android APIs when unavailable.
 
@@ -98,7 +101,7 @@ docs/PLAN.md        Research notes, implementation plan, and verification log
 - [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) (baseline revision `0f4ef1d5`) and [fcitx5-android/prebuilt](https://github.com/fcitx5-android/prebuilt/tree/3f987c60ae1485a7b2a2cf7db301726af4700f29): Android IME frontend foundation and prebuilt native libraries.
 - [librime](https://github.com/rime/librime): Core input method engine.
 - [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime): Online configuration update source and FuyaoKey v2 layout reference.
-- [Miuix](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06): Settings UI components and glass edge effects.
+- [Miuix](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06): Settings components and glass app bars.
 - [Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji): Optional monochrome emoji font.
 - Gboard 18.8.3 and [GKME RichTap notes](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md): Reference material for Material 3 keyboard styling and optional HyperOS haptic integration.
 
