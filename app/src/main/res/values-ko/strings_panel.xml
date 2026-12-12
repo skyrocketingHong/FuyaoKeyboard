@@ -1,0 +1,24 @@
+<resources>
+    <string name="palette_frost">서리</string>
+    <string name="theme_original">기본 색상</string>
+    <string name="panel_background">키보드 배경</string>
+    <string name="panel_transparency">투명도</string>
+    <string name="panel_colors">색상</string>
+    <string name="panel_shape">키 스타일</string>
+    <string name="key_label_scale">키 글자 크기</string>
+    <string name="symbol_hints">기호 표시</string>
+    <string name="swipe_details">위아래로 밀어 기호를 입력합니다. C를 아래로 밀면 복사하고 V는 붙여넣습니다.</string>
+    <string name="settings_back">뒤로</string>
+    <string name="keyboard_settings">키보드 설정</string>
+    <string name="transparent_keyboard">투명 키보드</string>
+    <string name="transparent_summary">배경을 흐리게 하고 유리 테두리를 강조합니다.</string>
+    <string name="tab_background">배경</string>
+    <string name="tab_candidates">후보</string>
+    <string name="tab_feedback">피드백</string>
+    <string name="haptic_custom">사용자 설정</string>
+    <string name="key_shadow">키 그림자</string>
+    <string name="number_range_error">%1$s 범위의 정수를 입력하세요.</string>
+    <string name="setting_variant">%1$s (%2$s)</string>
+    <string name="about_miuix_use">설정, 유리 테두리 및 스크롤 탭.</string>
+    <string name="use_system_font">시스템 글꼴 사용</string>
+</resources>

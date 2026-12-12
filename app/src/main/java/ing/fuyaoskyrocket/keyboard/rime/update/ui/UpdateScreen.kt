@@ -165,7 +165,7 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
             outcome?.let { (version, text) ->
                 InfoRow(
                     label = stringResource(R.string.rime_latest_version),
-                    value = version + " · " + stringResource(text),
+                    value = version + "\n" + stringResource(text),
                     monospace = true
                 )
             }
@@ -234,7 +234,7 @@ private fun SourceRow(
     onRemove: (() -> Unit)?,
 ) {
     val detail = if (source.builtIn) stringResource(R.string.rime_built_in)
-    else "${source.repository} · ${source.assetPattern}"
+    else "${source.repository}\n${source.assetPattern}"
     Row(
         modifier = Modifier
             .fillMaxWidth()

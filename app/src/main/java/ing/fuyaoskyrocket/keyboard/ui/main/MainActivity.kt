@@ -9,80 +9,67 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
+import android.view.inputmethod.InputMethodInfo
+import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.fragment.NavHostFragment
 import ing.fuyaoskyrocket.keyboard.BuildConfig
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.databinding.ActivityMainBinding
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.ui.setup.SetupActivity
 import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import ing.fuyaoskyrocket.keyboard.utils.parcelable
 import ing.fuyaoskyrocket.keyboard.utils.startActivity
 
-class MainActivity : AppCompatActivity() {
+/** Android opens this component from the input method list without a launcher category. */
+class ImeSettingsActivity : MainActivity()
 
-    private val viewModel: MainViewModel by viewModels()
+open class MainActivity : AppCompatActivity() {
 
     private lateinit var navController: NavController
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        val binding = ActivityMainBinding.inflate(layoutInflater)
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
-            val bars = windowInsets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            binding.toolbar.setPadding(bars.left, bars.top, bars.right, 0)
-            windowInsets
-        }
-        setContentView(binding.root)
-        setSupportActionBar(binding.toolbar)
-        navController = binding.navHostFragment.getFragment<NavHostFragment>().navController
+        drawBehindSystemBars()
+        setContentView(R.layout.activity_main)
+        val host = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
+        navController = host.navController
         navController.graph = SettingsRoute.createGraph(navController)
-        viewModel.toolbarTitle.observe(this) {
-            supportActionBar!!.title = it
-        }
-        navController.addOnDestinationChangedListener { _, dest, _ ->
-            dest.label?.let { viewModel.setToolbarTitle(it.toString()) }
-            supportActionBar?.setDisplayHomeAsUpEnabled(!dest.hasRoute<SettingsRoute.Index>())
-        }
-        processIntent(intent)
-        checkNotificationPermission()
+        if (savedInstanceState == null) processIntent(intent)
+        if (this !is ImeSettingsActivity && intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true) checkNotificationPermission()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         processIntent(intent)
     }
 
-    override fun onSupportNavigateUp(): Boolean {
-        // prevent navigate up when child fragment has enabled `OnBackPressedCallback`
-        if (onBackPressedDispatcher.hasEnabledCallbacks()) {
-            onBackPressedDispatcher.onBackPressed()
-            return true
-        }
-        // "minimize" the activity if we can't go back
-        return navController.navigateUp() || super.onSupportNavigateUp() || moveTaskToBack(false)
-    }
-
     private fun processIntent(intent: Intent?) {
+        if (this is ImeSettingsActivity && intent?.action != InputMethodInfo.ACTION_IME_LANGUAGE_SETTINGS) {
+            // Keep a live editor and its unsaved-change guard intact on a repeated system launch.
+            if (navController.currentDestination?.hasRoute<SettingsRoute.RimeFile>() != true) {
+                navController.popBackStack(SettingsRoute.Index, false)
+            }
+            return
+        }
         val action = intent?.action ?: return
         when (action) {
-            Intent.ACTION_MAIN -> if (SetupActivity.shouldShowUp()) {
+            Intent.ACTION_MAIN -> if (intent.hasCategory(Intent.CATEGORY_LAUNCHER) && SetupActivity.shouldShowUp()) {
                 startActivity<SetupActivity>()
             }
+            InputMethodInfo.ACTION_IME_LANGUAGE_SETTINGS -> {
+                if (navController.currentDestination?.hasRoute<SettingsRoute.Index>() == true) {
+                    navController.navigateWithAnim(SettingsRoute.Rime)
+                }
+            }
             Intent.ACTION_RUN -> {
-                val route = intent.parcelable<SettingsRoute>(EXTRA_SETTINGS_ROUTE) ?: return
+                val route = runCatching { intent.parcelable<SettingsRoute>(EXTRA_SETTINGS_ROUTE) }.getOrNull() ?: return
+                if (route !in listOf(SettingsRoute.VirtualKeyboard, SettingsRoute.Rime)) return
                 navController.popBackStack(SettingsRoute.Index, false)
                 navController.navigateWithAnim(route)
             }

@@ -12,6 +12,10 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import androidx.compose.ui.platform.LocalContext
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -38,5 +42,8 @@ fun FuyaoKeyboardTheme(content: @Composable () -> Unit) {
     val colorScheme =
         if (isSystemInDarkTheme()) dynamicDarkColorScheme(context)
         else dynamicLightColorScheme(context)
-    MaterialTheme(colorScheme = colorScheme, shapes = keyboardShapes, content = content)
+    val controller = remember { ThemeController(ColorSchemeMode.MonetSystem) }
+    MaterialTheme(colorScheme = colorScheme, shapes = keyboardShapes) {
+        MiuixTheme(controller = controller, content = content)
+    }
 }

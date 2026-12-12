@@ -130,5 +130,5 @@
     <string name="button_sound_volume">Ton Tastendruck Lautstärke</string>
         <string name="log_saved_to_downloads">Protokoll in Downloads/FuyaoKeyboard gespeichert</string>
     <string name="log_save_failed">Das Protokoll konnte nicht gespeichert werden</string>
-    <string name="swipe_fuyao_key">FuyaoKey · Nach oben und unten wischen</string>
+    <string name="swipe_fuyao_key">Zusatzzeichen</string>
 </resources>

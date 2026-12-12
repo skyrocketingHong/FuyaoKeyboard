@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.popup
 
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import android.util.TypedValue
 import android.graphics.Typeface
@@ -28,8 +29,10 @@ class PopupEntryUi(override val ctx: Context, theme: Theme, keyHeight: Int, radi
     var lastShowTime = -1L
 
     val textView = view(::AutoScaleTextView) {
+        applyKeyboardFont {
+            if (theme.usesGboardControls) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
         if (theme.usesGboardControls) {
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 28f)
         } else textSize = 23f
         gravity = gravityCenter

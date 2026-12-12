@@ -1,0 +1,20 @@
+<resources>
+    <string name="schema_batch_delete">Eliminar varias</string>
+    <string name="schema_count_title">%1$s (%2$s)</string>
+    <string name="schema_choose_count">Seleccionar esquemas (%1$d)</string>
+    <string name="schema_confirm_count">¿Eliminar esquemas (%1$d)?</string>
+    <string name="schema_restore_count">Restaurar esquemas (%1$d)</string>
+    <string name="schema_restore">Restaurar</string>
+    <string name="schema_select_summary">Al seleccionar todo se conserva un esquema activo y se protegen las dependencias.</string>
+    <string name="schema_confirm_summary">Rime se desplegará una vez. Se conservarán los diccionarios y parches. Podrás restaurar los esquemas aquí.</string>
+    <string name="schema_restore_summary">Se restaurarán todos los esquemas eliminados sin cambiar el orden activo y se volverá a desplegar Rime.</string>
+    <string name="schema_protected">Otro esquema lo necesita o no se puede mover con seguridad</string>
+    <string name="schema_select_all">Seleccionar todo</string>
+    <string name="schema_clear_selection">Borrar selección</string>
+    <string name="schema_delete_one">Eliminar %1$s</string>
+    <string name="schema_restore_conflict">Ya hay un esquema con el mismo ID. No se sobrescribió ningún archivo.</string>
+    <string name="schema_batch_failed">No se pudieron actualizar los esquemas. %1$s</string>
+    <string name="schema_enabled_group">Esquemas activos</string>
+    <string name="schema_user_group">Otros esquemas del usuario</string>
+    <string name="schema_bundled_group">Otros esquemas integrados</string>
+</resources>

@@ -148,9 +148,7 @@
 
     <!-- HyperOS diagnostics -->
     <string name="rime_material_level">材质级别</string>
-    <string name="rime_material_system">系统材质</string>
     <string name="rime_material_aosp_blur">Android 局部模糊</string>
-    <string name="rime_material_approximate">近似渲染</string>
     <string name="rime_material_none">无</string>
     <string name="rime_copy_all">全部复制</string>
     <string name="rime_diagnostics_failed">无法读取诊断信息：%1$s</string>

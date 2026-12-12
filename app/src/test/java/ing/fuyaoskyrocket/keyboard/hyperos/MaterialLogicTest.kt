@@ -5,81 +5,42 @@
 
 package ing.fuyaoskyrocket.keyboard.hyperos
 
-import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge.MaterialLevel
-import org.junit.Assert
+import ing.fuyaoskyrocket.keyboard.input.resolvePanelEffects
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MaterialLogicTest {
-
-    private val systemMaterial = MaterialProbes(
-        isHyperOs = true,
-        blurSupported = true,
-        blurSettingEnabled = true,
-        vendorBlurMethodsPresent = true,
-    )
-
     @Test
-    fun materialDoesNotDependOnTheBottomBarProperty() {
-        // a device may ship the blur without supporting the MIUI bottom bar
-        val probes = systemMaterial.copy(isHyperOs = false)
-        Assert.assertEquals(MaterialLevel.SystemMaterial, decideMaterialLevel(probes))
+    fun switchingOffBypassesBothEffectsWithoutErasingCustomValues() {
+        val panel = resolvePanelEffects(false, 16, 110, 3f)
+        assertFalse(panel.transparent)
+        assertEquals(1f, panel.opacity, 0f)
+        assertEquals(0, panel.radiusPx)
     }
 
     @Test
-    fun nonHyperOsIsNone() {
-        val probes = MaterialProbes(isHyperOs = false, crossWindowBlurEnabled = true)
-        Assert.assertEquals(MaterialLevel.AospBlur, decideMaterialLevel(probes))
-        Assert.assertEquals(
-            MaterialLevel.None,
-            decideMaterialLevel(probes.copy(crossWindowBlurEnabled = false))
-        )
+    fun transparentKeyboardAlwaysRequestsBlurEvenForLegacyZeroRadius() {
+        val panel = resolvePanelEffects(true, 100, 0, 3f)
+        assertTrue(panel.transparent)
+        assertEquals(0.99f, panel.opacity, 0f)
+        assertEquals(3, panel.radiusPx)
     }
 
     @Test
-    fun hyperOsWithoutRealBlurIsApproximate() {
-        val probes = MaterialProbes(isHyperOs = true)
-        Assert.assertEquals(MaterialLevel.Approximate, decideMaterialLevel(probes))
+    fun zeroTintDoesNotDisableBlurOrTheGlassRim() {
+        val panel = resolvePanelEffects(true, 0, 32, 3f)
+        assertTrue(panel.transparent)
+        assertEquals(0f, panel.opacity, 0f)
+        assertEquals(96, panel.radiusPx)
     }
 
     @Test
-    fun optionalVisualPropertiesDoNotGateTheCoreBlurMethods() {
-        Assert.assertEquals(MaterialLevel.SystemMaterial, decideMaterialLevel(systemMaterial))
-        val unknown = systemMaterial.copy(blurSupported = null, blurSettingEnabled = null)
-        Assert.assertEquals(MaterialLevel.SystemMaterial, decideMaterialLevel(unknown))
-    }
-
-    @Test
-    fun missingConditionFallsBack() {
-        listOf(
-            systemMaterial.copy(blurSupported = false),
-            systemMaterial.copy(blurSettingEnabled = false),
-            systemMaterial.copy(vendorBlurMethodsPresent = false),
-            systemMaterial.copy(vendorBlurWhitelisted = false),
-        ).forEach { probes ->
-            val withBlur = probes.copy(crossWindowBlurEnabled = true)
-            Assert.assertEquals(MaterialLevel.AospBlur, decideMaterialLevel(withBlur))
-            val withoutBlur = probes.copy(crossWindowBlurEnabled = false)
-            Assert.assertEquals(MaterialLevel.Approximate, decideMaterialLevel(withoutBlur))
-        }
-    }
-
-    @Test
-    fun propertyAndSettingParsing() {
-        listOf("true", "True", "1", "on", " yes ").forEach { Assert.assertTrue(isTruthy(it)) }
-        listOf("false", "0", "off", "", null).forEach { Assert.assertFalse(isTruthy(it)) }
-
-        Assert.assertEquals(6, leadingInt("6"))
-        Assert.assertEquals(6, leadingInt(" 6.0.1"))
-        Assert.assertNull(leadingInt("OS3"))
-        Assert.assertNull(leadingInt(null))
-    }
-
-    @Test
-    fun blurRadiusFollowsDensityAndStaysInBounds() {
-        Assert.assertEquals(96, backgroundBlurRadius(3f, 32))
-        Assert.assertEquals(61, backgroundBlurRadius(3.05f, 20))
-        Assert.assertEquals(400, backgroundBlurRadius(30f, 80))
-        Assert.assertEquals(0, backgroundBlurRadius(-1f, 20))
-        Assert.assertEquals(0, backgroundBlurRadius(3f, 0))
+    fun radiusAndTintStayWithinTheSupportedRange() {
+        assertEquals(61, resolvePanelEffects(true, 50, 20, 3.05f).radiusPx)
+        assertEquals(480, resolvePanelEffects(true, 50, 160, 3f).radiusPx)
+        assertEquals(640, resolvePanelEffects(true, 50, 220, 4f).radiusPx)
+        assertEquals(0f, resolvePanelEffects(true, -1, 8, 3f).opacity, 0f)
     }
 }

@@ -9,6 +9,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.os.LocaleList
 import android.util.AttributeSet
 import android.view.Gravity
 import android.widget.TextView
@@ -18,6 +19,22 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+// Adapted from Gboard 18.8.3 AutoCenterScaleTextView.e/f, using the same measured
+// ink rectangle for both axes. A narrow label must also fit a short key.
+internal fun fitLabelScale(width: Int, height: Int, inkWidth: Float, inkHeight: Float): Float {
+    if (width <= 0 || height <= 0) return 0f
+    return minOf(1f, width / inkWidth.coerceAtLeast(1f), height / inkHeight.coerceAtLeast(1f))
+}
+
+internal fun fitLabelBaseline(
+    preferred: Float, top: Int, height: Int, inkTop: Int, inkBottom: Int, scale: Float
+): Float {
+    val minBaseline = top - inkTop * scale
+    val maxBaseline = top + height - inkBottom * scale
+    // Rounding an exact fit may otherwise invert the interval by a fraction of a pixel.
+    return preferred.coerceIn(minBaseline, maxOf(minBaseline, maxBaseline))
+}
 
 @SuppressLint("AppCompatCustomView")
 class AutoScaleTextView @JvmOverloads constructor(
@@ -43,10 +60,20 @@ class AutoScaleTextView @JvmOverloads constructor(
     }
 
     var scaleMode = Mode.None
+        set(value) {
+            if (field == value) return
+            field = value
+            needsCalculateTransform = true
+            invalidate()
+        }
 
+    internal var useLetterMetrics = false
     private var needsMeasureText = true
     private val fontMetrics = Paint.FontMetrics()
     private val textBounds = Rect()
+    private var measuredFontSize = 0f
+    private var measuredTypeface: android.graphics.Typeface? = null
+    private var measuredLocales: LocaleList? = null
 
     private var needsCalculateTransform = true
     private var baselineX = 0.0f
@@ -69,6 +96,7 @@ class AutoScaleTextView @JvmOverloads constructor(
         val widthSize = MeasureSpec.getSize(widthMeasureSpec)
         val heightMode = MeasureSpec.getMode(heightMeasureSpec)
         val heightSize = MeasureSpec.getSize(heightMeasureSpec)
+        needsCalculateTransform = true
         val width = measureTextBounds().width() + paddingLeft + paddingRight
         val height = ceil(fontMetrics.bottom - fontMetrics.top + paddingTop + paddingBottom).toInt()
         val maxHeight = if (maxHeight >= 0) maxHeight else Int.MAX_VALUE
@@ -86,21 +114,26 @@ class AutoScaleTextView @JvmOverloads constructor(
     }
 
     private fun measureTextBounds(): Rect {
-        if (needsMeasureText) {
-            val paint = paint
+        val paint = paint
+        if (needsMeasureText || paint.textSize != measuredFontSize ||
+            paint.typeface != measuredTypeface || paint.textLocales != measuredLocales
+        ) {
             paint.getFontMetrics(fontMetrics)
-            val codePointCount = Character.codePointCount(text, 0, text.length)
-            if (codePointCount == 1) {
-                // use actual text bounds when there is only one "character",
-                // e.g. full-width punctuation
-                paint.getTextBounds(text.toString(), 0, text.length, textBounds)
-            } else {
-                textBounds.set(
-                    /* left = */ 0,
-                    /* top = */ floor(fontMetrics.top).toInt(),
-                    /* right = */ ceil(paint.measureText(text.toString())).toInt(),
-                    /* bottom = */ ceil(fontMetrics.bottom).toInt()
-                )
+            measuredFontSize = paint.textSize
+            measuredTypeface = paint.typeface
+            measuredLocales = paint.textLocales
+            val label = text.toString()
+            textBounds.setEmpty()
+            paint.getTextBounds(label, 0, label.length, textBounds)
+            if (useLetterMetrics) {
+                // Share one scale across the alphabet. Actual ink also covers fallback fonts.
+                textBounds.top = min(textBounds.top, floor(fontMetrics.ascent).toInt())
+                textBounds.bottom = max(textBounds.bottom, ceil(fontMetrics.descent).toInt())
+            }
+            if (label.codePointCount(0, label.length) > 1) {
+                // Include advance width for strings with spacing and any overhanging glyphs.
+                textBounds.left = min(0, textBounds.left)
+                textBounds.right = max(ceil(paint.measureText(label)).toInt(), textBounds.right)
             }
             needsMeasureText = false
         }
@@ -115,35 +148,24 @@ class AutoScaleTextView @JvmOverloads constructor(
     }
 
     private fun calculateTransform(viewWidth: Int, viewHeight: Int) {
-        val contentWidth: Int = viewWidth - paddingLeft - paddingRight
-        val contentHeight: Int = viewHeight - paddingTop - paddingBottom
-        measureTextBounds()
-        val textLeft: Float = textBounds.left.toFloat()
-        val textWidth: Float = textBounds.width().toFloat()
-        val textTop: Float = fontMetrics.top
-        val textHeight: Float = fontMetrics.bottom - fontMetrics.top
-        if (textWidth > contentWidth) {
-            when (scaleMode) {
-                Mode.None -> {
-                    textScaleX = 1.0f
-                    textScaleY = 1.0f
-                }
-                Mode.Horizontal -> {
-                    textScaleX = contentWidth / textWidth
-                    textScaleY = 1.0f
-                }
-                Mode.Proportional -> {
-                    val scale = contentWidth / textWidth
-                    textScaleX = scale
-                    textScaleY = scale
-                }
-            }
-        } else {
-            textScaleX = 1.0f
-            textScaleY = 1.0f
+        val contentWidth = (viewWidth - paddingLeft - paddingRight).coerceAtLeast(0)
+        val contentHeight = (viewHeight - paddingTop - paddingBottom).coerceAtLeast(0)
+        val ink = measureTextBounds()
+        val textWidth = ink.width().toFloat()
+        textScaleX = when (scaleMode) {
+            Mode.None -> 1f
+            Mode.Horizontal -> min(1f, contentWidth / textWidth.coerceAtLeast(1f))
+            Mode.Proportional -> fitLabelScale(contentWidth, contentHeight, textWidth, ink.height().toFloat())
         }
-        baselineX = calculateBaselineX(paddingLeft, contentWidth, textLeft, textWidth, textScaleX)
-        baselineY = calculateBaselineY(paddingTop, contentHeight, textTop, textHeight, textScaleY)
+        textScaleY = if (scaleMode == Mode.Proportional) textScaleX else 1f
+        baselineX = calculateBaselineX(paddingLeft, contentWidth, ink.left.toFloat(), textWidth, textScaleX)
+        // Start with a common font baseline, then keep overhangs and descenders inside the cell.
+        val preferred = calculateBaselineY(
+            paddingTop, contentHeight, fontMetrics.ascent, fontMetrics.descent - fontMetrics.ascent, textScaleY
+        )
+        baselineY = if (scaleMode == Mode.Proportional)
+            fitLabelBaseline(preferred, paddingTop, contentHeight, ink.top, ink.bottom, textScaleY)
+        else preferred
     }
 
     private fun calculateBaselineX(
@@ -199,6 +221,6 @@ class AutoScaleTextView @JvmOverloads constructor(
     }
 
     override fun getBaseline(): Int {
-        return paddingTop + baselineY.roundToInt()
+        return baselineY.roundToInt()
     }
 }

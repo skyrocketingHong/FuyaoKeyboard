@@ -7,6 +7,7 @@ package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.input.bottomBackdropHeight
 import ing.fuyaoskyrocket.keyboard.input.remainingBottomBarInset
+import ing.fuyaoskyrocket.keyboard.input.toolbarCornerInset
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -28,6 +29,21 @@ class InputBottomInsetTest {
         assertEquals(0, bottomBackdropHeight(60, 220))
         assertEquals(0, remainingBottomBarInset(0, 60, 60))
         assertEquals(60, bottomBackdropHeight(60, 60))
+    }
+
+    @Test
+    fun vendorControlsAndGestureHandleShareOneBottomBackground() {
+        assertEquals(180, bottomBackdropHeight(60, 180, vendorLimit = 700))
+        assertEquals(0, remainingBottomBarInset(60, 60, 180))
+        assertEquals(0, bottomBackdropHeight(60, 720, vendorLimit = 700))
+        assertEquals(0, bottomBackdropHeight(60, 180))
+    }
+
+    @Test
+    fun largeTopCornersKeepToolbarContentInsideThePanel() {
+        assertEquals(0, toolbarCornerInset(0))
+        assertEquals(0, toolbarCornerInset(8))
+        assertEquals(26, toolbarCornerInset(96))
     }
 
     @Test

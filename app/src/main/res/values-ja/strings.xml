@@ -198,5 +198,5 @@
     <string name="crop">切り取り</string>
         <string name="log_saved_to_downloads">ログをダウンロード内の FuyaoKeyboard フォルダに保存しました</string>
     <string name="log_save_failed">ログを保存できませんでした</string>
-    <string name="swipe_fuyao_key">FuyaoKey · 上下にスワイプ</string>
+    <string name="swipe_fuyao_key">追加記号</string>
 </resources>

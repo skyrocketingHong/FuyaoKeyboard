@@ -9,6 +9,37 @@ enum class HapticEngine(override val stringRes: Int) : ManagedPreferenceEnum {
     HyperOS(R.string.haptic_hyperos)
 }
 
+/** Keyboard and preview receipts describe the request only. No key or editor data is retained. */
+internal enum class HapticRoute {
+    Disabled, SystemDisabled, Platform, Android, RichTap, AndroidFallback, Unavailable
+}
+
+internal data class HapticRequest(val route: HapticRoute, val pulse: KeyPulse? = null)
+
+// Some devices expose a keyboard switch independently of the deprecated touch switch.
+// A missing setting is not an opt-out. Android still enforces the system vibration policy.
+internal fun systemKeyHapticsEnabled(keyboard: Int, touch: Int): Boolean =
+    if (keyboard == 0 || keyboard == 1) keyboard == 1 else touch != 0
+
+internal inline fun KeyPulse.dispatch(
+    engine: HapticEngine,
+    richTap: (KeyPulse) -> Boolean,
+    android: (KeyPulse) -> Boolean,
+    platform: () -> Boolean
+): HapticRequest {
+    if (duration > 0) {
+        if (engine == HapticEngine.HyperOS) {
+            val pulse = copy(duration = duration.coerceAtLeast(4), amplitude = amplitude.takeIf { it > 0 } ?: 128)
+            if (richTap(pulse)) return HapticRequest(HapticRoute.RichTap, pulse)
+        }
+        if (android(this)) {
+            val route = if (engine == HapticEngine.HyperOS) HapticRoute.AndroidFallback else HapticRoute.Android
+            return HapticRequest(route, this)
+        }
+    }
+    return HapticRequest(if (platform()) HapticRoute.Platform else HapticRoute.Unavailable)
+}
+
 internal data class KeyPulse(val duration: Int, val amplitude: Int, val frequency: Int) {
     // HE 1.0 uses relative times in ms and frequency in vendor units, not Hz.
     fun richTapPattern(): String {

@@ -1,0 +1,20 @@
+<resources>
+    <string name="schema_batch_delete">Удалить несколько</string>
+    <string name="schema_count_title">%1$s (%2$s)</string>
+    <string name="schema_choose_count">Выберите схемы (%1$d)</string>
+    <string name="schema_confirm_count">Удалить схемы (%1$d)?</string>
+    <string name="schema_restore_count">Восстановить схемы (%1$d)</string>
+    <string name="schema_restore">Восстановить</string>
+    <string name="schema_select_summary">При выборе всех схем одна активная схема и зависимые файлы сохраняются.</string>
+    <string name="schema_confirm_summary">Rime выполнит одно развёртывание. Словари и патчи сохранятся. Схемы можно восстановить здесь.</string>
+    <string name="schema_restore_summary">Все удалённые схемы будут восстановлены и развёрнуты без изменения активного порядка.</string>
+    <string name="schema_protected">Используется другой схемой или нельзя безопасно переместить</string>
+    <string name="schema_select_all">Выбрать все</string>
+    <string name="schema_clear_selection">Снять выделение</string>
+    <string name="schema_delete_one">Удалить %1$s</string>
+    <string name="schema_restore_conflict">Схема с таким ID уже существует. Файлы не перезаписаны.</string>
+    <string name="schema_batch_failed">Не удалось изменить схемы. %1$s</string>
+    <string name="schema_enabled_group">Активные схемы</string>
+    <string name="schema_user_group">Другие пользовательские схемы</string>
+    <string name="schema_bundled_group">Другие встроенные схемы</string>
+</resources>

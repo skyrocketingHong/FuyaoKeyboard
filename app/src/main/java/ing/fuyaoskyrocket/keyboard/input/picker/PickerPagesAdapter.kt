@@ -8,6 +8,7 @@ import android.annotation.SuppressLint
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.data.RecentlyUsed
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupActionListener
@@ -38,9 +39,10 @@ class PickerPagesAdapter(
     private val pages: MutableList<List<String>> = mutableListOf(listOf())
 
     private fun buildCategories(data: List<Pair<PickerData.Category, Array<String>>>) {
-        data.forEach { (cat, arr) ->
-            val list = arr.filter(policy::filter)
-            if (list.isEmpty()) return@forEach
+        val updated = if (policy is EmojiPickerPolicy) EmojiLibrary.state.value.catalog else null
+        data.forEachIndexed { index, (cat, arr) ->
+            val list = (updated?.groups?.getOrNull(index) ?: arr).filter(policy::filter)
+            if (list.isEmpty()) return@forEachIndexed
             val chunks = list.chunked(density.pageSize)
             categories.add(cat to IntRange(pages.size, pages.size + chunks.size - 1))
             pages.addAll(chunks)
@@ -116,7 +118,7 @@ class PickerPagesAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         if (position == 0) {
             // RecentlyUsed content should be displayed as-is, without popups
-            holder.ui.setItems(recentlyUsed.items)
+            holder.ui.setItems(recentlyUsed.items, emoji = policy is EmojiPickerPolicy)
         } else {
             holder.ui.setItems(pages[position], policy)
         }

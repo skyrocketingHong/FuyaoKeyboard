@@ -3,8 +3,8 @@
     <string name="gboard_palette_dynamic">動態色彩</string>
     <string name="gboard_palette_material_light">Material 淺色</string>
     <string name="gboard_palette_material_dark">Material 深色</string>
-    <string name="gboard_palette_google_blue_light">Google 藍 · 淺色</string>
-    <string name="gboard_palette_google_blue_dark">Google 藍 · 深色</string>
+    <string name="gboard_palette_google_blue_light">Google 藍（淺色）</string>
+    <string name="gboard_palette_google_blue_dark">Google 藍（深色）</string>
     <string name="gboard_palette_black">黑色</string>
     <string name="gboard_palette_blue">藍色</string>
     <string name="gboard_palette_blue_grey">藍灰</string>

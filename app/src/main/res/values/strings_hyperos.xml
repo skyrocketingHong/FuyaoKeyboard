@@ -7,20 +7,10 @@
     <string name="hyperos_diag_bottom_bar_supported">MIUI bottom bar supported</string>
     <string name="hyperos_diag_bottom_bar_injected">Bottom bar manager injected</string>
     <string name="hyperos_diag_package_name">Package name</string>
-    <string name="hyperos_diag_prop_blur_supported" translatable="false">persist.sys.background_blur_supported</string>
-    <string name="hyperos_diag_prop_visual_release" translatable="false">persist.sys.advanced_visual_release</string>
-    <string name="hyperos_diag_prop_os_version_code" translatable="false">ro.mi.os.version.code</string>
-    <string name="hyperos_diag_prop_blur_status_default" translatable="false">persist.sys.background_blur_status_default</string>
-    <string name="hyperos_diag_prop_bionic_material_supported" translatable="false">persist.sys.bionic_material_supported</string>
-    <string name="hyperos_diag_setting_background_blur_enable">Setting background_blur_enable</string>
-    <string name="hyperos_diag_blur_whitelist">Blur whitelist (this package)</string>
-    <string name="hyperos_diag_hidden_methods">Hidden blur methods present (of 8)</string>
     <string name="hyperos_diag_cross_window_blur">Cross-window blur enabled</string>
-    <string name="hyperos_diag_material_level">Detected material capability</string>
     <string name="hyperos_diag_material_applied">Last keyboard material request</string>
     <string name="hyperos_diag_material_unused">Keyboard has not opened</string>
     <string name="hyperos_diag_material_reason">Fallback reason</string>
-    <string name="hyperos_diag_material_rejected">The system did not enable vendor blur</string>
     <string name="hyperos_diag_material_region_rejected">Android could not create the keyboard blur region</string>
     <string name="hyperos_diag_material_blur_unavailable">Cross-window blur is unavailable</string>
     <string name="hyperos_diag_nav_bar_inset">Navigation bar inset (bottom)</string>
@@ -28,5 +18,8 @@
     <string name="hyperos_diag_tappable_inset">Tappable element inset (bottom)</string>
     <string name="hyperos_diag_input_view">Keyboard panel height / inner gesture inset</string>
     <string name="hyperos_diag_bottom_backdrop">Bottom background extension outside panel</string>
-    <string name="hyperos_diag_material_disabled">Blur radius is set to zero</string>
+    <string name="hyperos_diag_miuix_combined">Android 17 regional blur + Miuix glass rim</string>
+    <string name="hyperos_diag_miuix_local">Miuix glass rim only</string>
+    <string name="hyperos_diag_bottom_color">Bottom-bar request (background, icons, secondary)</string>
+    <string name="hyperos_diag_color_unavailable">No request accepted</string>
 </resources>

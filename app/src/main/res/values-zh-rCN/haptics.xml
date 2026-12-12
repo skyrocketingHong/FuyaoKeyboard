@@ -6,14 +6,14 @@
     <string name="taps_group">按键反馈</string>
     <string name="haptic_engine">振动方式</string>
     <string name="haptic_android">Android 原生</string>
-    <string name="haptic_hyperos">HyperOS · RichTap</string>
-    <string name="haptic_fallback">RichTap 不可用，已使用 Android 原生振动。</string>
+    <string name="haptic_hyperos">HyperOS RichTap</string>
+    <string name="haptic_fallback">Android 原生（RichTap 不可用）</string>
     <string name="haptic_preset">按键手感</string>
     <string name="haptic_light">轻快</string>
     <string name="haptic_soft">柔和</string>
     <string name="haptic_crisp">清脆</string>
-    <string name="haptic_preview">试按</string>
-    <string name="haptic_preview_hold">试长按</string>
+    <string name="haptic_preview">轻触反馈</string>
+    <string name="haptic_preview_hold">长按反馈</string>
     <string name="haptic_collapse">收起微调</string>
     <string name="haptic_tune">高级微调</string>
     <string name="haptic_frequency">RichTap 频率（HE）</string>
@@ -21,4 +21,9 @@
     <string name="haptic_press_strength">按下强度</string>
     <string name="haptic_hold_ms">长按时长</string>
     <string name="haptic_hold_strength">长按强度</string>
+    <string name="haptic_system_disabled">系统按键振动已关闭</string>
+    <string name="haptic_unavailable">请求未受理</string>
+    <string name="haptic_preview_request">试振结果</string>
+    <string name="haptic_keyboard_request">上次按键</string>
+    <string name="haptic_parameters">%1$d ms，强度 %2$s</string>
 </resources>

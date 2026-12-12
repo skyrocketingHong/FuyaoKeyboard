@@ -1,0 +1,6 @@
+<resources>
+    <string name="clip_select_first">복사할 텍스트를 선택하세요</string>
+    <string name="clip_no_text">클립보드에 텍스트가 없습니다</string>
+    <string name="clip_protected">이 입력란에서는 복사할 수 없습니다</string>
+    <string name="clip_action_unavailable">클립보드를 사용할 수 없습니다</string>
+</resources>

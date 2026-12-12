@@ -1,0 +1,17 @@
+<resources>
+    <string name="emoji_style">Emoji-Darstellung</string>
+    <string name="emoji_font">Emoji-Stil</string>
+    <string name="emoji_local_only">Ändert nur die Darstellung auf der Tastatur.</string>
+    <string name="emoji_mono">Noto Emoji (einfarbig)</string>
+    <string name="emoji_catalog">Emoji-Sammlung</string>
+    <string name="emoji_check">Von Unicode aktualisieren</string>
+    <string name="emoji_working">Emojis werden geladen…</string>
+    <string name="emoji_builtin">Integrierte Emoji %1$s, %2$d Einträge</string>
+    <string name="emoji_downloaded">Unicode Emoji %1$s, %2$d Einträge</string>
+    <string name="emoji_restore">Integrierte Emojis wiederherstellen</string>
+    <string name="emoji_restored">Integrierte Emojis wiederhergestellt.</string>
+    <string name="emoji_current">Bereits aktuell.</string>
+    <string name="emoji_updated">Unicode-Daten geprüft und übernommen.</string>
+    <string name="emoji_update_failed">Änderungen fehlgeschlagen. Bisherige Emojis bleiben verfügbar.</string>
+    <string name="emoji_license">Lizenzen für Schrift und Daten</string>
+</resources>

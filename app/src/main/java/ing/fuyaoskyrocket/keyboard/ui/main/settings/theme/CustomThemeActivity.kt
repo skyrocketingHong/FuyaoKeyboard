@@ -16,64 +16,45 @@ import android.view.View
 import android.webkit.MimeTypeMap
 import android.widget.FrameLayout
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.parcelize.Parcelize
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
+import ing.fuyaoskyrocket.keyboard.data.prefs.NumberSetting
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
+import ing.fuyaoskyrocket.keyboard.data.theme.GboardPalette
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
+import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
+import ing.fuyaoskyrocket.keyboard.data.theme.ThemeMonet
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemePreset
 import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
+import ing.fuyaoskyrocket.keyboard.ui.compose.LocalPageHeader
+import ing.fuyaoskyrocket.keyboard.ui.compose.PageHeader
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
+import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import ing.fuyaoskyrocket.keyboard.ui.main.CropImageActivity.CropContract
 import ing.fuyaoskyrocket.keyboard.ui.main.CropImageActivity.CropOption
 import ing.fuyaoskyrocket.keyboard.ui.main.CropImageActivity.CropResult
@@ -81,7 +62,17 @@ import ing.fuyaoskyrocket.keyboard.utils.DarkenColorFilter
 import ing.fuyaoskyrocket.keyboard.utils.parcelable
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import java.io.File
-import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.parcelize.Parcelize
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 class CustomThemeActivity : AppCompatActivity() {
 
@@ -109,6 +100,8 @@ class CustomThemeActivity : AppCompatActivity() {
     // Keep unsaved edits across rotation without putting a bitmap in saved instance state.
     class Draft : ViewModel() {
         lateinit var theme: Theme.Custom
+        lateinit var original: Theme.Custom
+        var palette by mutableStateOf(GboardPalette.Original)
         var bitmap: Bitmap? = null
         var cropped = false
         var source: File? = null
@@ -123,6 +116,7 @@ class CustomThemeActivity : AppCompatActivity() {
                 val (name, cropped, source) = ThemeFilesManager.newCustomBackgroundImages()
                 ThemePreset.TransparentDark.deriveCustomBackground(name, cropped.path, source.path)
             }
+            original = theme
             brightness = (theme.backgroundImage?.brightness ?: 70).coerceIn(0, 100)
             darkKeys = !theme.isDark
             ready = theme.backgroundImage == null
@@ -149,7 +143,7 @@ class CustomThemeActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        drawBehindSystemBars()
         draft.initialize(intent.parcelable(ORIGIN_THEME))
         preview = KeyboardPreviewUi(this, draft.theme)
         preview.onSizeMeasured = { w, h ->
@@ -219,38 +213,53 @@ class CustomThemeActivity : AppCompatActivity() {
         preview.setTheme(draft.theme, filtered)
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun SolidColors() {
+        // A classic export stores concrete colors. Keep the live wallpaper option in the main color picker.
+        val colors = remember { GboardPalette.entries.filterNot { it == GboardPalette.Dynamic } }
+        SettingsGroup {
+            OverlayDropdownPreference(
+                title = stringResource(R.string.material_palette),
+                items = colors.map { stringResource(it.stringRes) },
+                selectedIndex = colors.indexOf(draft.palette),
+                enabled = !saving,
+                onSelectedIndexChange = { index ->
+                    val choice = colors[index]
+                    val original = draft.original
+                    draft.palette = choice
+                    draft.theme = if (choice == GboardPalette.Original) original else {
+                        val base = if (original.isDark) ThemeMonet.getDark() else ThemeMonet.getLight()
+                        choice.resolve(base, ThemeManager.prefs.keyBorder.getValue())
+                            .toCustom().copy(name = original.name, keyShadowColor = original.keyShadowColor)
+                    }
+                    preview.setTheme(draft.theme)
+                }
+            )
+        }
+    }
+
     @Composable
     private fun Editor() {
         var deleting by rememberSaveable { mutableStateOf(false) }
-        Scaffold(
-            contentWindowInsets = WindowInsets.safeDrawing,
-            topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.edit_theme), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    navigationIcon = {
-                        IconButton(onClick = { finish() }) {
-                            Icon(painterResource(R.drawable.gb_key_back), stringResource(android.R.string.cancel))
-                        }
-                    },
-                    actions = {
-                        if (!creating) IconButton(onClick = { deleting = true }, enabled = !saving) {
-                            Icon(painterResource(R.drawable.gb_key_delete), stringResource(R.string.delete_theme),
-                                tint = MaterialTheme.colorScheme.error)
-                        }
-                        TextButton(enabled = draft.ready && !saving, onClick = ::save) {
-                            Text(stringResource(R.string.save))
-                        }
-                    }
+        val colors = MiuixTheme.colorScheme
+        val header = PageHeader(stringResource(R.string.edit_theme), back = ::finish) {
+            if (!creating) {
+                IconButton(onClick = { deleting = true }, enabled = !saving) {
+                    Icon(
+                        painterResource(R.drawable.gb_key_delete), stringResource(R.string.delete_theme),
+                        Modifier.size(28.dp), tint = colors.error
+                    )
+                }
+            }
+            IconButton(onClick = ::save, enabled = draft.ready && !saving) {
+                Icon(
+                    painterResource(R.drawable.gb_key_done), stringResource(R.string.save),
+                    Modifier.size(28.dp), tint = if (draft.ready && !saving) colors.primary else colors.onSurfaceVariantActions
                 )
             }
-        ) { insets ->
-            Column(
-                Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
-                    .verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+        }
+        CompositionLocalProvider(LocalPageHeader provides header) {
+            SettingsScreen {
                 AndroidView(
                     factory = { context ->
                         FrameLayout(context).apply {
@@ -275,56 +284,49 @@ class CustomThemeActivity : AppCompatActivity() {
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(200.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(200.dp)
                 )
-                val background = draft.theme.backgroundImage
-                if (background != null && draft.ready) {
-                    Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.dark_keys)) },
-                            trailingContent = { Switch(checked = draft.darkKeys, onCheckedChange = null) },
-                            modifier = Modifier.toggleable(draft.darkKeys, role = Role.Switch, onValueChange = ::setDarkKeys)
+                Spacer(Modifier.height(12.dp))
+                if (draft.theme.backgroundImage == null) {
+                    SolidColors()
+                } else if (draft.ready) {
+                    SettingsGroup {
+                        SwitchPreference(
+                            title = stringResource(R.string.dark_keys),
+                            checked = draft.darkKeys, onCheckedChange = ::setDarkKeys, enabled = !saving
                         )
-                        val label = stringResource(R.string.brightness)
-                        ListItem(
-                            headlineContent = { Text(label) },
-                            trailingContent = { Text("${draft.brightness}%") }
-                        )
-                        Slider(
-                            value = draft.brightness.toFloat(),
-                            onValueChange = {
-                                draft.brightness = it.roundToInt()
-                                filtered?.colorFilter = DarkenColorFilter(100 - draft.brightness)
-                            },
-                            valueRange = 0f..100f,
-                            modifier = Modifier.padding(horizontal = 16.dp).semantics { contentDescription = label }
-                        )
-                        if (!creating) OutlinedButton(
-                            onClick = {
-                                val current = checkNotNull(draft.theme.backgroundImage)
-                                draft.cropPending = true
-                                crop.launch(CropOption.Edit(
-                                    preview.intrinsicWidth, preview.intrinsicHeight, Uri.fromFile(File(current.srcFilePath)),
-                                    current.cropRect, current.cropRotation
-                                ))
-                            },
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        ) { Text(stringResource(R.string.recrop_image)) }
+                        NumberSetting(
+                            label = stringResource(R.string.brightness), value = draft.brightness,
+                            default = 70, min = 0, max = 100, unit = "%"
+                        ) { brightness ->
+                            if (!saving) {
+                                draft.brightness = brightness
+                                filtered?.colorFilter = DarkenColorFilter(100 - brightness)
+                            }
+                        }
+                        if (!creating) SettingsAction(R.string.recrop_image, enabled = !saving) {
+                            val current = checkNotNull(draft.theme.backgroundImage)
+                            draft.cropPending = true
+                            crop.launch(CropOption.Edit(
+                                preview.intrinsicWidth, preview.intrinsicHeight, Uri.fromFile(File(current.srcFilePath)),
+                                current.cropRect, current.cropRotation
+                            ))
+                        }
                     }
                 }
             }
         }
-        if (deleting) AlertDialog(
+        WindowDialog(
+            show = deleting,
             onDismissRequest = { deleting = false },
-            title = { Text(stringResource(R.string.delete_theme)) },
-            text = { Text(stringResource(R.string.delete_theme_msg, draft.theme.name)) },
-            confirmButton = {
-                TextButton(onClick = { complete(BackgroundResult.Deleted(draft.theme.name)) }) {
-                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(android.R.string.cancel)) } }
-        )
+            title = stringResource(R.string.delete_theme),
+            summary = stringResource(R.string.delete_theme_msg, draft.theme.name)
+        ) {
+            DialogButtons(stringResource(R.string.delete), !saving, { deleting = false }) {
+                deleting = false
+                complete(BackgroundResult.Deleted(draft.theme.name))
+            }
+        }
     }
 
     private fun save() {

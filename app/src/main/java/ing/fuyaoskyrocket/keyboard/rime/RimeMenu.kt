@@ -8,6 +8,44 @@ import android.content.Context
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.Action
 
+/** An empty options list denotes a binary switch. Indexes align with states and optional abbrev. */
+internal data class RimeMenuSwitch(
+    val name: String,
+    val options: List<String>,
+    val states: List<String>,
+    val index: Int,
+    val icon: String
+) {
+    val label: String get() = states[index]
+}
+
+internal fun readMenuSwitches(
+    leaves: List<RimeConfigLeaf>,
+    getOption: (String) -> Boolean
+): List<RimeMenuSwitch> {
+    // config_next returns switches/@N/... and the JNI reader adds the leading slash.
+    val switches = buildRimeConfigTree(leaves).entries["switches"] as? RimeConfigNode.Array
+    fun values(node: RimeConfigNode?) = (node as? RimeConfigNode.Array)?.items.orEmpty().map {
+        (it as? RimeConfigNode.Value)?.value.orEmpty()
+    }
+    return switches?.items.orEmpty().mapNotNull { node ->
+        val entries = (node as? RimeConfigNode.Object)?.entries ?: return@mapNotNull null
+        val states = values(entries["states"])
+        if (states.size < 2 || states.any(String::isBlank)) return@mapNotNull null
+        val options = values(entries["options"])
+        val name = (entries["name"] as? RimeConfigNode.Value)?.value
+        val index = if (options.isEmpty()) {
+            if (name.isNullOrBlank() || states.size != 2) return@mapNotNull null
+            if (getOption(name)) 1 else 0
+        } else {
+            if (options.size != states.size || options.any(String::isBlank)) return@mapNotNull null
+            options.indexOfFirst(getOption).coerceAtLeast(0)
+        }
+        val icon = values(entries["abbrev"]).getOrNull(index)?.takeIf(String::isNotBlank) ?: states[index]
+        RimeMenuSwitch(name ?: options.first(), options, states, index, icon)
+    }
+}
+
 /** Read schema switches only when the status panel opens, never on the keystroke path. */
 internal class RimeMenu(private val context: Context) {
     private val handlers = mutableMapOf<Int, () -> Unit>()
@@ -22,19 +60,26 @@ internal class RimeMenu(private val context: Context) {
         label: String,
         checked: Boolean? = null,
         menu: Array<Action>? = null,
+        icon: String = "",
         run: (() -> Unit)? = null
     ): Action {
         val id = nextId++
         if (run != null) handlers[id] = run
-        return Action(id, false, checked != null, checked == true, name, "rime", label, label, menu)
+        return Action(id, false, checked != null, checked == true, name, icon, label, label, menu)
     }
 
     fun build(schema: String, title: String, ascii: Boolean): Array<Action> {
         clear()
+        val leaves = RimeNative.getSwitches(schema).orEmpty().map { RimeConfigLeaf.fromRow(it) }
+        val switches = readMenuSwitches(leaves) { name ->
+            if (name == "ascii_mode") ascii else RimeNative.getOption(name)
+        }
         val choices = buildList {
-            add(action("ascii_mode", context.getString(R.string.rime_ascii_mode), ascii) {
-                RimeNative.setOption("ascii_mode", !ascii)
-            })
+            if (switches.none { it.name == "ascii_mode" }) {
+                add(action("ascii_mode", context.getString(R.string.rime_ascii_mode), ascii) {
+                    RimeNative.setOption("ascii_mode", !ascii)
+                })
+            }
             for ((id, label) in RimeNative.getEnabledSchemas().orEmpty()) {
                 add(action(id, label, id == schema && !ascii) {
                     if (RimeNative.switchSchema(id)) RimeNative.setOption("ascii_mode", false)
@@ -43,36 +88,23 @@ internal class RimeMenu(private val context: Context) {
             add(action("rime-deploy", context.getString(R.string.rime_deploy)))
             add(action("rime-sync", context.getString(R.string.rime_sync)))
         }
-        val switches = RimeNative.getSwitches(schema).orEmpty().map { RimeConfigLeaf.fromRow(it) }
         return buildList {
-            add(action("schema", title, menu = choices.toTypedArray()))
-            val nodes = buildRimeConfigTree(switches).entries["switches"] as? RimeConfigNode.Array
-            for (node in nodes?.items.orEmpty()) {
-                val entries = (node as? RimeConfigNode.Object)?.entries ?: continue
-                val labels = entries["states"].labels()
-                if (labels.size < 2) continue
-                val name = (entries["name"] as? RimeConfigNode.Value)?.value
-                if (name != null) {
-                    if (name == "ascii_mode" || labels.size != 2) continue
-                    val enabled = RimeNative.getOption(name)
-                    add(action(name, labels[if (enabled) 1 else 0], enabled) {
-                        RimeNative.setOption(name, !enabled)
+            add(action("schema", title, menu = choices.toTypedArray(), icon = "rime"))
+            for (switch in switches) {
+                if (switch.options.isEmpty()) {
+                    val enabled = switch.index == 1
+                    add(action(switch.name, switch.label, enabled, icon = switch.icon) {
+                        RimeNative.setOption(switch.name, !enabled)
                     })
                 } else {
-                    val names = entries["options"].labels()
-                    if (names.size != labels.size) continue
-                    val current = names.indexOfFirst(RimeNative::getOption)
-                    val items = names.mapIndexed { i, option ->
-                        action(option, labels[i], i == current) {
-                            names.forEach { RimeNative.setOption(it, it == option) }
+                    val choices = switch.options.mapIndexed { i, option ->
+                        action(option, switch.states[i], i == switch.index) {
+                            switch.options.forEach { RimeNative.setOption(it, it == option) }
                         }
                     }
-                    add(action(names.first(), labels[current.coerceAtLeast(0)], menu = items.toTypedArray()))
+                    add(action(switch.name, switch.label, menu = choices.toTypedArray(), icon = switch.icon))
                 }
             }
         }.toTypedArray()
     }
-
-    private fun RimeConfigNode?.labels() =
-        (this as? RimeConfigNode.Array)?.items.orEmpty().mapNotNull { (it as? RimeConfigNode.Value)?.value }
 }

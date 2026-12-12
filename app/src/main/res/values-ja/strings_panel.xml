@@ -1,0 +1,24 @@
+<resources>
+    <string name="palette_frost">フロスト</string>
+    <string name="theme_original">元の色</string>
+    <string name="panel_background">キーボードの背景</string>
+    <string name="panel_transparency">透明度</string>
+    <string name="panel_colors">色</string>
+    <string name="panel_shape">キーのスタイル</string>
+    <string name="key_label_scale">キーの文字サイズ</string>
+    <string name="symbol_hints">記号の表示</string>
+    <string name="swipe_details">上下にスワイプして記号を入力。C を下にスワイプでコピー、V で貼り付け。</string>
+    <string name="settings_back">戻る</string>
+    <string name="keyboard_settings">キーボード設定</string>
+    <string name="transparent_keyboard">透明キーボード</string>
+    <string name="transparent_summary">背景をぼかし、ガラスの縁を強調します。</string>
+    <string name="tab_background">背景</string>
+    <string name="tab_candidates">候補</string>
+    <string name="tab_feedback">フィードバック</string>
+    <string name="haptic_custom">カスタム</string>
+    <string name="key_shadow">キーの影</string>
+    <string name="number_range_error">%1$s の整数を入力してください。</string>
+    <string name="setting_variant">%1$s（%2$s）</string>
+    <string name="about_miuix_use">設定、ガラスの縁、スクロールタブ。</string>
+    <string name="use_system_font">システムフォントを使用</string>
+</resources>

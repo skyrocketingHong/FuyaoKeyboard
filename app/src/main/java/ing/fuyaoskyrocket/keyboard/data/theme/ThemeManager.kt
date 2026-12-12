@@ -81,7 +81,7 @@ object ThemeManager {
     }
 
     private fun fireChange() {
-        onChangeListeners.forEach { it.onThemeChange(_activeTheme) }
+        onChangeListeners.toList().forEach { it.onThemeChange(_activeTheme) }
     }
 
     val prefs = AppPrefs.getInstance().registerProvider(::ThemePrefs)
@@ -111,6 +111,7 @@ object ThemeManager {
         // which calls `fireChange()`.
         // `activateTheme`'s setter would also trigger `fireChange()` when theme actually changes.
         // write to backing property directly to avoid unnecessary `fireChange()`
+        prefs.palette(KeyboardSkin.Classic).setValue(GboardPalette.Original)
         _activeTheme = theme
         prefs.normalModeTheme.setValue(theme)
         if (prefs.skin.getValue() != KeyboardSkin.Classic) {
@@ -143,12 +144,16 @@ object ThemeManager {
     }
 
     fun onSystemPlatteChange(newConfig: Configuration) {
-        isDarkMode = newConfig.isDarkMode()
-        monetThemes = listOf(ThemeMonet.getLight(), ThemeMonet.getDark())
+        val dark = newConfig.isDarkMode()
+        val colors = listOf(ThemeMonet.getLight(), ThemeMonet.getDark())
+        if (dark == isDarkMode && colors == monetThemes) return
+        isDarkMode = dark
+        monetThemes = colors
         // `ManagedThemePreference` finds a theme with same name in `getAllThemes()`
         // thus `evaluateActiveTheme()` should be called after updating `monetThemes`
         val updated = evaluateActiveTheme()
-        if (activeTheme == updated && prefs.skin.getValue() != KeyboardSkin.Classic) {
+        if (activeTheme == updated && (prefs.skin.getValue() != KeyboardSkin.Classic ||
+                prefs.palette(KeyboardSkin.Classic).getValue() == GboardPalette.Dynamic)) {
             fireChange()
         } else {
             activeTheme = updated

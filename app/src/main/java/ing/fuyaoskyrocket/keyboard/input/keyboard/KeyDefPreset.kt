@@ -170,6 +170,14 @@ class CommaKey(
     )
 )
 
+class EmojiKey : KeyDef(
+    Appearance.Image(R.drawable.ic_baseline_tag_faces_24, variant = Variant.Normal),
+    setOf(
+        Behavior.Press(KeyAction.PickerSwitchAction(PickerWindow.Key.Emoji)),
+        Behavior.LongPress(KeyAction.ToggleAscii)
+    )
+)
+
 class LanguageKey : KeyDef(
     Appearance.Image(
         src = R.drawable.ic_baseline_language_24,

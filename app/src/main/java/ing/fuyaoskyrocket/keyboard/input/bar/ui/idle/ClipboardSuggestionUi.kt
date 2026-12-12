@@ -4,13 +4,17 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui.idle
 
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import android.content.Context
 import android.text.TextUtils
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.RippleDrawable
+import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
-import ing.fuyaoskyrocket.keyboard.utils.rippleDrawable
 import splitties.dimensions.dp
 import splitties.resources.drawable
 import splitties.views.dsl.constraintlayout.after
@@ -36,39 +40,47 @@ class ClipboardSuggestionUi(override val ctx: Context, private val theme: Theme)
 
     private val icon = imageView {
         imageDrawable = drawable(theme.keyboardIcon(R.drawable.ic_clipboard))!!.mutate().apply {
-            setTint(theme.altKeyTextColor)
+            setTint(theme.keyTextColor)
         }
     }
 
     val text = textView {
+        applyKeyboardFont()
         isSingleLine = true
-        maxWidth = dp(120)
+        textSize = 14f
+        maxWidth = dp(168)
         ellipsize = TextUtils.TruncateAt.END
-        setTextColor(theme.altKeyTextColor)
+        setTextColor(theme.keyTextColor)
     }
 
     private val layout = constraintLayout {
-        val spacing = dp(4)
-        add(icon, lParams(dp(20), dp(20)) {
-            startOfParent(spacing)
+        val spacing = dp(8)
+        add(icon, lParams(dp(18), dp(18)) {
+            startOfParent(dp(12))
             before(text)
             centerVertically()
         })
         add(text, lParams(wrapContent, wrapContent) {
             after(icon, spacing)
-            endOfParent(spacing)
+            endOfParent(dp(12))
+            constrainedWidth = true
             centerVertically()
         })
     }
 
     val suggestionView = CustomGestureView(ctx).apply {
         add(layout, lParams(wrapContent, matchParent))
-        background = rippleDrawable(theme.keyPressHighlightColor)
+        background = ContinuousRoundRectDrawable(theme.clipboardEntryColor, dp(16f))
+        foreground = RippleDrawable(
+            ColorStateList.valueOf(theme.keyPressHighlightColor), null,
+            ContinuousRoundRectDrawable(Color.WHITE, dp(16f))
+        )
     }
 
     override val root = constraintLayout {
         add(suggestionView, lParams(wrapContent, matchConstraints) {
             centerInParent()
+            constrainedWidth = true
             verticalMargin = dp(4)
         })
     }

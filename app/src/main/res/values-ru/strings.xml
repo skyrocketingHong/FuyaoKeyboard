@@ -262,5 +262,5 @@
     <string name="edit_text_playground">Тестовое поле EditText</string>
         <string name="log_saved_to_downloads">Журнал сохранён в папку Downloads/FuyaoKeyboard</string>
     <string name="log_save_failed">Не удалось сохранить журнал</string>
-    <string name="swipe_fuyao_key">FuyaoKey · Смахивание вверх и вниз</string>
+    <string name="swipe_fuyao_key">Дополнительные символы</string>
 </resources>

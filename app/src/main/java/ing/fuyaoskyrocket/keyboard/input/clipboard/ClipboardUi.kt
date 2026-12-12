@@ -12,11 +12,8 @@ import androidx.transition.TransitionManager
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
-import ing.fuyaoskyrocket.keyboard.data.theme.keyboardBarColor
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import splitties.dimensions.dp
-import splitties.views.backgroundColor
 import splitties.views.dsl.coordinatorlayout.coordinatorLayout
 import splitties.views.dsl.coordinatorlayout.defaultLParams
 import splitties.views.dsl.core.Ui
@@ -31,12 +28,14 @@ import timber.log.Timber
 class ClipboardUi(override val ctx: Context, private val theme: Theme) : Ui {
 
     val recyclerView = recyclerView {
+        clipToPadding = false
+        setPadding(dp(6), dp(2), dp(6), dp(8))
         addItemDecoration(SpacesItemDecoration(dp(4)))
     }
 
-    val enableUi = ClipboardInstructionUi.Enable(ctx, theme)
+    val enableUi = ClipboardInstructionUi(ctx, theme, enabled = false)
 
-    val emptyUi = ClipboardInstructionUi.Empty(ctx, theme)
+    val emptyUi = ClipboardInstructionUi(ctx, theme, enabled = true)
 
     val viewAnimator =  view(::ViewAnimator) {
         add(recyclerView, lParams(matchParent, matchParent))
@@ -47,9 +46,6 @@ class ClipboardUi(override val ctx: Context, private val theme: Theme) : Ui {
     private val disableAnimation by AppPrefs.getInstance().advanced.disableAnimation
 
     override val root = coordinatorLayout {
-        if (!theme.hasKeyBorders) {
-            backgroundColor = theme.keyboardBarColor(classicKeyBorders = false)
-        }
         add(viewAnimator, defaultLParams(matchParent, matchParent))
     }
 
@@ -68,7 +64,7 @@ class ClipboardUi(override val ctx: Context, private val theme: Theme) : Ui {
     fun switchUiByState(state: ClipboardStateMachine.State) {
         Timber.d("Switch clipboard to $state")
         if (!disableAnimation)
-            TransitionManager.beginDelayedTransition(root, Fade().apply { duration = 100L })
+            TransitionManager.beginDelayedTransition(root, Fade().apply { duration = 150L })
         when (state) {
             ClipboardStateMachine.State.Normal -> {
                 viewAnimator.displayedChild = 0

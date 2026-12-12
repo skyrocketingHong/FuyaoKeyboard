@@ -4,75 +4,66 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
-import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
+import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
+import com.google.android.material.textview.MaterialTextView
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
+import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
+import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import splitties.dimensions.dp
-import splitties.resources.drawable
-import splitties.views.dsl.constraintlayout.bottomOfParent
-import splitties.views.dsl.constraintlayout.centerVertically
-import splitties.views.dsl.constraintlayout.constraintLayout
-import splitties.views.dsl.constraintlayout.endOfParent
-import splitties.views.dsl.constraintlayout.lParams
 import splitties.views.dsl.core.Ui
-import splitties.views.dsl.core.add
 import splitties.views.dsl.core.imageView
-import splitties.views.dsl.core.lParams
-import splitties.views.dsl.core.matchParent
-import splitties.views.dsl.core.textView
-import splitties.views.dsl.core.wrapContent
-import splitties.views.imageDrawable
-import splitties.views.setPaddingDp
 
-class ClipboardEntryUi(override val ctx: Context, private val theme: Theme, radius: Float) : Ui {
+/** Gboard 0x7f0e0060 keeps the pin over the card, independent of the text. */
+class ClipboardEntryUi(override val ctx: Context, theme: Theme, radius: Float) : Ui {
 
-    val textView = textView {
+    private val label = MaterialTextView(ctx).apply {
+        applyKeyboardFont()
         minLines = 1
         maxLines = 4
-        textSize = 14f
-        setPaddingDp(8, 4, 8, 4)
+        textSize = 15f
         ellipsize = TextUtils.TruncateAt.END
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
         setTextColor(theme.keyTextColor)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    val pin = imageView {
-        imageDrawable = drawable(theme.keyboardIcon(R.drawable.ic_baseline_push_pin_24))!!.mutate().apply {
-            setTint(theme.altKeyTextColor)
-            setAlpha(0.3f)
-        }
-    }
-
-    val layout = constraintLayout {
-        add(textView, lParams(matchParent, wrapContent) {
-            centerVertically()
-        })
-        add(pin, lParams(dp(12), dp(12)) {
-            bottomOfParent(dp(2))
-            endOfParent(dp(2))
-        })
+    private val pin = imageView {
+        setImageResource(theme.keyboardIcon(R.drawable.ic_baseline_push_pin_24))
+        imageTintList = ColorStateList.valueOf(theme.keyTextColor)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
     override val root = CustomGestureView(ctx).apply {
         isClickable = true
-        minimumHeight = dp(30)
+        minimumHeight = dp(52)
         foreground = RippleDrawable(
             ColorStateList.valueOf(theme.keyPressHighlightColor), null,
             ContinuousRoundRectDrawable(Color.WHITE, radius)
         )
         background = ContinuousRoundRectDrawable(theme.clipboardEntryColor, radius)
-        add(layout, lParams(matchParent, matchParent))
+        addView(label, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+        addView(pin, FrameLayout.LayoutParams(dp(16), dp(16), Gravity.TOP or Gravity.END).apply {
+            marginEnd = dp(8)
+            topMargin = dp(8)
+        })
     }
 
     fun setEntry(text: String, pinned: Boolean) {
-        textView.text = text
+        label.text = text
+        label.setPaddingRelative(ctx.dp(12), ctx.dp(10), ctx.dp(if (pinned) 28 else 12), ctx.dp(10))
         pin.visibility = if (pinned) View.VISIBLE else View.GONE
+        root.contentDescription = text
+        root.stateDescription = if (pinned) ctx.getString(R.string.pin) else null
     }
 }

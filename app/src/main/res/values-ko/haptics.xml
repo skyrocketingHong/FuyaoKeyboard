@@ -1,0 +1,29 @@
+<resources>
+    <string name="keys_group">키</string>
+    <string name="appearance_group">모양</string>
+    <string name="layout_group">레이아웃</string>
+    <string name="shortcuts_group">단축키</string>
+    <string name="taps_group">키 입력 반응</string>
+    <string name="haptic_engine">진동 방식</string>
+    <string name="haptic_android">Android</string>
+    <string name="haptic_hyperos">HyperOS RichTap</string>
+    <string name="haptic_fallback">Android(RichTap 사용 불가)</string>
+    <string name="haptic_preset">키감</string>
+    <string name="haptic_light">가볍게</string>
+    <string name="haptic_soft">부드럽게</string>
+    <string name="haptic_crisp">선명하게</string>
+    <string name="haptic_preview">탭 테스트</string>
+    <string name="haptic_preview_hold">길게 누르기 테스트</string>
+    <string name="haptic_collapse">접기</string>
+    <string name="haptic_tune">세부 조정</string>
+    <string name="haptic_frequency">RichTap 주파수(HE)</string>
+    <string name="haptic_press_ms">탭 지속 시간</string>
+    <string name="haptic_press_strength">탭 강도</string>
+    <string name="haptic_hold_ms">길게 누르기 지속 시간</string>
+    <string name="haptic_hold_strength">길게 누르기 강도</string>
+    <string name="haptic_system_disabled">시스템 진동 꺼짐</string>
+    <string name="haptic_unavailable">요청 거부됨</string>
+    <string name="haptic_preview_request">테스트 요청</string>
+    <string name="haptic_keyboard_request">최근 키보드 요청</string>
+    <string name="haptic_parameters">%1$d ms, 강도 %2$s</string>
+</resources>

@@ -9,7 +9,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.view.Menu
-import androidx.activity.enableEdgeToEdge
+import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -86,7 +86,7 @@ class LogActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setRecentsScreenshotEnabled(false)
-        enableEdgeToEdge()
+        drawBehindSystemBars()
         val binding = ActivityLogBinding.inflate(layoutInflater)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
             val bars = windowInsets.getInsets(
@@ -100,7 +100,15 @@ class LogActivity : AppCompatActivity() {
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
         this@LogActivity.logView = binding.logView
-        if (intent.hasExtra(FROM_CRASH)) {
+        if (intent.getBooleanExtra(SAVED_CRASH, false)) {
+            fromCrash = true
+            supportActionBar?.setDisplayHomeAsUpEnabled(true)
+            supportActionBar?.setTitle(R.string.crash_logs)
+            lifecycleScope.launch {
+                val trace = withContext(Dispatchers.IO) { KeyboardApplication.readCrashStackTrace() }
+                logView.append(trace ?: getString(R.string._not_available_))
+            }
+        } else if (intent.hasExtra(FROM_CRASH)) {
             fromCrash = true
             supportActionBar!!.setTitle(R.string.crash_logs)
             MaterialAlertDialogBuilder(this@LogActivity)
@@ -134,6 +142,7 @@ class LogActivity : AppCompatActivity() {
 
     companion object {
         const val FROM_CRASH = "from_crash"
+        const val SAVED_CRASH = "saved_crash"
         const val CRASH_STACK_TRACE = "crash_stack_trace"
     }
 }

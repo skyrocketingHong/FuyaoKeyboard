@@ -1,0 +1,29 @@
+<resources>
+    <string name="keys_group">キー</string>
+    <string name="appearance_group">外観</string>
+    <string name="layout_group">レイアウト</string>
+    <string name="shortcuts_group">ショートカット</string>
+    <string name="taps_group">キーの反応</string>
+    <string name="haptic_engine">振動方式</string>
+    <string name="haptic_android">Android</string>
+    <string name="haptic_hyperos">HyperOS RichTap</string>
+    <string name="haptic_fallback">Android（RichTap 利用不可）</string>
+    <string name="haptic_preset">キーの感触</string>
+    <string name="haptic_light">軽快</string>
+    <string name="haptic_soft">やわらか</string>
+    <string name="haptic_crisp">くっきり</string>
+    <string name="haptic_preview">タップを試す</string>
+    <string name="haptic_preview_hold">長押しを試す</string>
+    <string name="haptic_collapse">調整を閉じる</string>
+    <string name="haptic_tune">詳細調整</string>
+    <string name="haptic_frequency">RichTap 周波数（HE）</string>
+    <string name="haptic_press_ms">タップの長さ</string>
+    <string name="haptic_press_strength">タップの強さ</string>
+    <string name="haptic_hold_ms">長押しの長さ</string>
+    <string name="haptic_hold_strength">長押しの強さ</string>
+    <string name="haptic_system_disabled">システムの振動はオフ</string>
+    <string name="haptic_unavailable">リクエスト拒否</string>
+    <string name="haptic_preview_request">テスト要求</string>
+    <string name="haptic_keyboard_request">直前のキー要求</string>
+    <string name="haptic_parameters">%1$d ms，強さ %2$s</string>
+</resources>

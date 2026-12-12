@@ -5,6 +5,7 @@
 package ing.fuyaoskyrocket.keyboard.input.editorinfo
 
 import android.content.Context
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import android.widget.TableLayout
 import android.widget.TableRow
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
@@ -18,6 +19,7 @@ import splitties.views.setPaddingDp
 class EditorInfoUi(override val ctx: Context, private val theme: Theme) : Ui {
 
     private fun createTextView(str: String) = textView {
+        applyKeyboardFont()
         text = str
         setPaddingDp(3)
         setTextColor(theme.keyTextColor)

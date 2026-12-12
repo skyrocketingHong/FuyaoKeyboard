@@ -1,0 +1,23 @@
+<resources>
+    <string name="theme_original">原配色</string>
+    <string name="panel_background">键盘背景</string>
+    <string name="panel_transparency">透明度</string>
+    <string name="panel_colors">颜色</string>
+    <string name="panel_shape">按键样式</string>
+    <string name="key_label_scale">按键字号</string>
+    <string name="symbol_hints">符号标注</string>
+    <string name="swipe_details">上下划输入符号，下划 C 复制，下划 V 粘贴。</string>
+    <string name="settings_back">返回</string>
+    <string name="keyboard_settings">键盘设置</string>
+    <string name="transparent_keyboard">透明键盘</string>
+    <string name="transparent_summary">开启后模糊背景，键盘四周显示玻璃高光。</string>
+    <string name="tab_background">背景</string>
+    <string name="tab_candidates">候选</string>
+    <string name="tab_feedback">反馈</string>
+    <string name="haptic_custom">自定义</string>
+    <string name="key_shadow">按键阴影</string>
+    <string name="number_range_error">请输入 %1$s 范围内的整数。</string>
+    <string name="setting_variant">%1$s（%2$s）</string>
+    <string name="about_miuix_use">设置控件、玻璃边缘和滚动标签页。</string>
+    <string name="use_system_font">使用系统字体</string>
+</resources>

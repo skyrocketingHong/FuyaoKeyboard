@@ -19,9 +19,10 @@ abstract class ManagedPreferenceCategory(
         defaultValue: Boolean,
         @StringRes
         summary: Int? = null,
+        defaultWhenUnset: (() -> Boolean)? = null,
         enableUiOn: (() -> Boolean)? = null
     ): ManagedPreference.PBool {
-        val pref = ManagedPreference.PBool(sharedPreferences, key, defaultValue)
+        val pref = ManagedPreference.PBool(sharedPreferences, key, defaultValue, defaultWhenUnset)
         val ui = ManagedPreferenceUi.Switch(title, key, defaultValue, summary, enableUiOn)
         pref.register()
         ui.registerUi()

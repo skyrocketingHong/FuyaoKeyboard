@@ -175,7 +175,7 @@ private fun FileRow(
     val context = LocalContext.current
     // a folder has no secondary line
     val details = if (info.isDirectory) null else remember(info.size, info.lastModified) {
-        Formatter.formatShortFileSize(context, info.size) + " · " + formatDateTime(info.lastModified)
+        Formatter.formatShortFileSize(context, info.size) + "\n" + formatDateTime(info.lastModified)
     }
     Row(
         modifier = Modifier

@@ -29,6 +29,7 @@ sealed class KeyAction {
     data object Enter : KeyAction()
     data object SecondCandidate : KeyAction()
 
+    data object ToggleAscii : KeyAction()
     data object LangSwitchAction : KeyAction()
 
     data object ShowInputMethodPickerAction : KeyAction()

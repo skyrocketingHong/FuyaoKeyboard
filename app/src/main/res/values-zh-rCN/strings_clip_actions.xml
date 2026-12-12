@@ -1,0 +1,6 @@
+<resources>
+    <string name="clip_select_first">请先选择要复制的文字</string>
+    <string name="clip_no_text">剪贴板没有文字</string>
+    <string name="clip_protected">此输入框不允许复制</string>
+    <string name="clip_action_unavailable">暂时无法操作剪贴板</string>
+</resources>

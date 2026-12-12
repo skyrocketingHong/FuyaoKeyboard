@@ -1,0 +1,20 @@
+<resources>
+    <string name="schema_batch_delete">批量删除</string>
+    <string name="schema_count_title">%1$s（%2$s）</string>
+    <string name="schema_choose_count">选择方案（%1$d）</string>
+    <string name="schema_confirm_count">删除方案（%1$d）？</string>
+    <string name="schema_restore_count">恢复方案（%1$d）</string>
+    <string name="schema_restore">恢复</string>
+    <string name="schema_select_summary">全选时保留一个已启用方案。其他方案依赖的文件会保留。</string>
+    <string name="schema_confirm_summary">删除后重新部署一次，保留词库和补丁。可在本页恢复方案。</string>
+    <string name="schema_restore_summary">恢复全部已删除方案并重新部署，保留当前启用顺序。</string>
+    <string name="schema_protected">其他方案正在使用，或文件无法安全移动</string>
+    <string name="schema_select_all">全选</string>
+    <string name="schema_clear_selection">取消全选</string>
+    <string name="schema_delete_one">删除%1$s</string>
+    <string name="schema_restore_conflict">已有同名方案，未覆盖现有文件。</string>
+    <string name="schema_batch_failed">方案修改失败，%1$s</string>
+    <string name="schema_enabled_group">已启用方案</string>
+    <string name="schema_user_group">其他用户方案</string>
+    <string name="schema_bundled_group">其他内置方案</string>
+</resources>

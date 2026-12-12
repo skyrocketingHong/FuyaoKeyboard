@@ -1,0 +1,24 @@
+<resources>
+    <string name="palette_frost">凝霜</string>
+    <string name="theme_original">原配色</string>
+    <string name="panel_background">鍵盤背景</string>
+    <string name="panel_transparency">透明度</string>
+    <string name="panel_colors">顏色</string>
+    <string name="panel_shape">按鍵樣式</string>
+    <string name="key_label_scale">按鍵字級</string>
+    <string name="symbol_hints">符號標註</string>
+    <string name="swipe_details">上下滑輸入符號，下滑 C 複製，下滑 V 貼上。</string>
+    <string name="settings_back">返回</string>
+    <string name="keyboard_settings">鍵盤設定</string>
+    <string name="transparent_keyboard">透明鍵盤</string>
+    <string name="transparent_summary">開啟後模糊背景，鍵盤四周顯示玻璃高光。</string>
+    <string name="tab_background">背景</string>
+    <string name="tab_candidates">候選</string>
+    <string name="tab_feedback">回饋</string>
+    <string name="haptic_custom">自訂</string>
+    <string name="key_shadow">按鍵陰影</string>
+    <string name="number_range_error">請輸入 %1$s 範圍內的整數。</string>
+    <string name="setting_variant">%1$s（%2$s）</string>
+    <string name="about_miuix_use">設定控件、玻璃邊緣和捲動標籤頁。</string>
+    <string name="use_system_font">使用系統字體</string>
+</resources>

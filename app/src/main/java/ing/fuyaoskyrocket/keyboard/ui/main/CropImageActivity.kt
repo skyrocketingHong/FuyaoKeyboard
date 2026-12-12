@@ -14,7 +14,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.Menu
-import androidx.activity.enableEdgeToEdge
+import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -133,7 +133,7 @@ class CropImageActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cropOption = intent.parcelable<CropOption>(CROP_OPTIONS) ?: CropOption.New(1, 1)
-        enableEdgeToEdge()
+        drawBehindSystemBars()
         setupRootView()
         setContentView(root)
         setupCropView(cropOption)

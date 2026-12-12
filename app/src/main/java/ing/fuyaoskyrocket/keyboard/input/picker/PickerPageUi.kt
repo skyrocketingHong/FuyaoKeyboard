@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.picker
 
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import kotlin.math.roundToInt
 import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import android.widget.LinearLayout
@@ -14,6 +15,7 @@ import android.view.ViewGroup
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
@@ -104,6 +106,7 @@ class PickerPageUi(
     }
 
     private val emptyView = textView {
+        applyKeyboardFont()
         setText(R.string.picker_recent_empty)
         setTextColor(theme.keyTextColor)
         gravity = Gravity.CENTER
@@ -131,7 +134,7 @@ class PickerPageUi(
         layoutParams = ViewGroup.LayoutParams(matchParent, matchParent)
     }
 
-    fun setItems(items: List<String>, policy: PickerPolicy? = null) {
+    fun setItems(items: List<String>, policy: PickerPolicy? = null, emoji: Boolean = policy is EmojiPickerPolicy) {
         emptyView.isVisible = items.isEmpty()
         keyViews.forEachIndexed { i, keyView ->
             val item = items.getOrNull(i)
@@ -142,6 +145,11 @@ class PickerPageUi(
                 isFocusable = item != null
                 importantForAccessibility = if (item == null) View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 else View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                if (emoji) {
+                    val tonedRecent = policy == null && item != null &&
+                        item.codePoints().anyMatch { it in 0x1F3FB..0x1F3FF }
+                    mainText.typeface = if (tonedRecent) null else EmojiLibrary.state.value.typeface
+                }
                 mainText.text = transformed.orEmpty()
                 contentDescription = transformed
                 setOnClickListener(transformed?.let { value -> View.OnClickListener { onItemClick(value) } })

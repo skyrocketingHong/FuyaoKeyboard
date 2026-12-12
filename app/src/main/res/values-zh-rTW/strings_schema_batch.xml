@@ -1,0 +1,20 @@
+<resources>
+    <string name="schema_batch_delete">批次刪除</string>
+    <string name="schema_count_title">%1$s（%2$s）</string>
+    <string name="schema_choose_count">選擇方案（%1$d）</string>
+    <string name="schema_confirm_count">刪除方案（%1$d）？</string>
+    <string name="schema_restore_count">還原方案（%1$d）</string>
+    <string name="schema_restore">還原</string>
+    <string name="schema_select_summary">全選時保留一個已啟用方案。其他方案需要的檔案會保留。</string>
+    <string name="schema_confirm_summary">刪除後重新部署一次，保留詞庫和修補檔。可在本頁還原。</string>
+    <string name="schema_restore_summary">還原所有已刪除的方案並重新部署，保留目前啟用順序。</string>
+    <string name="schema_protected">其他方案正在使用，或檔案無法安全移動</string>
+    <string name="schema_select_all">全選</string>
+    <string name="schema_clear_selection">取消全選</string>
+    <string name="schema_delete_one">刪除%1$s</string>
+    <string name="schema_restore_conflict">已有同名方案，未覆寫現有檔案。</string>
+    <string name="schema_batch_failed">方案修改失敗，%1$s</string>
+    <string name="schema_enabled_group">已啟用方案</string>
+    <string name="schema_user_group">其他使用者方案</string>
+    <string name="schema_bundled_group">其他內建方案</string>
+</resources>

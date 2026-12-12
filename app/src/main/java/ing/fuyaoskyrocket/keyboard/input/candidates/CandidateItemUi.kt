@@ -5,6 +5,7 @@
 
 package ing.fuyaoskyrocket.keyboard.input.candidates
 
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import splitties.dimensions.dp
 import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import ing.fuyaoskyrocket.keyboard.input.keyboard.insetRadiusDrawable
@@ -31,7 +32,9 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
     private val text = view(::AutoScaleTextView) {
         scaleMode = AutoScaleTextView.Mode.Proportional
         textSize = if (theme.usesGboardControls) 18f else 20f
-        if (theme.usesGboardControls) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        applyKeyboardFont {
+            if (theme.usesGboardControls) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
         isSingleLine = true
         gravity = gravityCenter
         setTextColor(theme.candidateTextColor)

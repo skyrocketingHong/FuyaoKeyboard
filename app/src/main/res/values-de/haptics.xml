@@ -1,0 +1,29 @@
+<resources>
+    <string name="keys_group">Tasten</string>
+    <string name="appearance_group">Darstellung</string>
+    <string name="layout_group">Layout</string>
+    <string name="shortcuts_group">Kurzbefehle</string>
+    <string name="taps_group">Tastenfeedback</string>
+    <string name="haptic_engine">Vibrationstyp</string>
+    <string name="haptic_android">Android</string>
+    <string name="haptic_hyperos">HyperOS RichTap</string>
+    <string name="haptic_fallback">Android (RichTap nicht verfügbar)</string>
+    <string name="haptic_preset">Tastengefühl</string>
+    <string name="haptic_light">Leicht</string>
+    <string name="haptic_soft">Sanft</string>
+    <string name="haptic_crisp">Präzise</string>
+    <string name="haptic_preview">Tippen testen</string>
+    <string name="haptic_preview_hold">Halten testen</string>
+    <string name="haptic_collapse">Weniger</string>
+    <string name="haptic_tune">Feinabstimmung</string>
+    <string name="haptic_frequency">RichTap-Frequenz (HE)</string>
+    <string name="haptic_press_ms">Tippdauer</string>
+    <string name="haptic_press_strength">Tippstärke</string>
+    <string name="haptic_hold_ms">Haltedauer</string>
+    <string name="haptic_hold_strength">Haltestärke</string>
+    <string name="haptic_system_disabled">Systemvibration deaktiviert</string>
+    <string name="haptic_unavailable">Anfrage abgelehnt</string>
+    <string name="haptic_preview_request">Test</string>
+    <string name="haptic_keyboard_request">Letzte Tastenanfrage</string>
+    <string name="haptic_parameters">%1$d ms, Stärke %2$s</string>
+</resources>

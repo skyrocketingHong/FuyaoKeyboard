@@ -5,9 +5,9 @@
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
 import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
-import android.os.Build
+import android.view.ContextThemeWrapper
 import android.view.ViewGroup
-import android.widget.PopupMenu
+import androidx.appcompat.widget.PopupMenu
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
@@ -87,11 +87,18 @@ abstract class ClipboardAdapter(
     class ViewHolder(val entryUi: ClipboardEntryUi) : RecyclerView.ViewHolder(entryUi.root)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
-        ViewHolder(ClipboardEntryUi(parent.context, theme, entryRadius))
+        ViewHolder(ClipboardEntryUi(ContextThemeWrapper(parent.context, R.style.Theme_KeyboardAppTheme), theme, entryRadius))
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val entry = getItem(position) ?: return
+        val entry = getItem(position)
         with(holder.entryUi) {
+            root.isEnabled = entry != null
+            if (entry == null) {
+                setEntry("", false)
+                root.setOnClickListener(null)
+                root.setOnLongClickListener(null)
+                return
+            }
             setEntry(excerptText(entry.text, entry.sensitive && maskSensitive), entry.pinned)
             root.setOnClickListener {
                 onPaste(entry)
@@ -118,7 +125,7 @@ abstract class ClipboardAdapter(
                 menu.item(R.string.delete, theme.keyboardIcon(R.drawable.ic_baseline_delete_24), iconTint) {
                     onDelete(entry.id)
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !DeviceUtil.isSamsungOneUI && !DeviceUtil.isFlyme) {
+                if (!DeviceUtil.isSamsungOneUI && !DeviceUtil.isFlyme) {
                     popup.setForceShowIcon(true)
                 }
                 popup.setOnDismissListener {

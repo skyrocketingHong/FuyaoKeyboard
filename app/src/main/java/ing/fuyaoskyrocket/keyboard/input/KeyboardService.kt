@@ -63,19 +63,16 @@ import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceProvider
-import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardPanelColor
-import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorRange
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorTracker
 import ing.fuyaoskyrocket.keyboard.utils.InputMethodUtil
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import ing.fuyaoskyrocket.keyboard.utils.forceShowSelf
-import ing.fuyaoskyrocket.keyboard.utils.inputMethodManager
 import ing.fuyaoskyrocket.keyboard.utils.isTypeNull
 import ing.fuyaoskyrocket.keyboard.utils.monitorCursorAnchor
 import ing.fuyaoskyrocket.keyboard.utils.styledColorOrDefault
@@ -83,7 +80,6 @@ import ing.fuyaoskyrocket.keyboard.utils.styledFloat
 import ing.fuyaoskyrocket.keyboard.utils.withBatchEdit
 import splitties.bitflags.hasFlag
 import splitties.dimensions.dp
-import splitties.resources.styledColor
 import timber.log.Timber
 import kotlin.math.max
 
@@ -153,6 +149,8 @@ open class KeyboardService : LifecycleInputMethodService() {
     private val recreateInputViewPrefs: Array<ManagedPreference<*>> = arrayOf(
         prefs.keyboard.expandKeypressArea,
         prefs.keyboard.swipeSymbolDirection,
+        prefs.keyboard.keyLabelPercent,
+        prefs.keyboard.useSystemFont,
         prefs.advanced.disableAnimation,
         prefs.advanced.ignoreSystemWindowInsets,
     )
@@ -170,7 +168,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     private fun replaceCandidateView(theme: Theme): CandidatesView {
         val newCandidatesView = CandidatesView(this, rimeConnection, theme)
         // replace CandidatesView manually
-        contentView.removeView(candidatesView)
+        candidatesView?.let { (it.parent as? ViewGroup)?.removeView(it) }
         // put CandidatesView directly under content view
         contentView.addView(newCandidatesView)
         inputDeviceMgr.setCandidatesView(newCandidatesView)
@@ -179,34 +177,56 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private fun replaceInputViews(theme: Theme) {
-        navbarMgr.evaluate(window.window!!, inputDeviceMgr.isVirtualKeyboard)
+        val target = window.window ?: return
+        refreshPending = false
+        navbarMgr.evaluate(target, inputDeviceMgr.isVirtualKeyboard)
         replaceInputView(theme)
         replaceCandidateView(theme)
     }
 
     private fun updateBottomBarColor(theme: Theme) {
-        if (HyperOsImeBridge.isMiuiBottomBarSupported) {
-            HyperOsImeBridge.updateBottomBarColor(
-                theme.keyboardPanelColor(theme.hasKeyBorders),
-                theme.isDark,
-                transparent = inputDeviceMgr.isVirtualKeyboard && theme.keyboardSkin == KeyboardSkin.Hyper,
-            )
+        // A visible MIUI bar can coexist with isImeSupport() == false. Only its background
+        // may be transparent. The switch and clipboard icons need explicit foreground colors.
+        HyperOsImeBridge.updateBottomBarColor(
+            backgroundColor = theme.keyboardPanelColor(theme.hasKeyBorders),
+            foregroundColor = theme.keyTextColor,
+            isDark = theme.isDark,
+            transparent = inputDeviceMgr.isVirtualKeyboard && ThemeManager.prefs.blurKeyboard.getValue(),
+        )
+    }
+
+    private var refreshPending = false
+
+    // Preference callbacks can arrive while the framework is replacing the IME decor
+    // or before the selected keyboard has ever been shown. Rebuild once after dispatch.
+    private val refreshVisibleViews = Runnable {
+        if (!refreshPending || !isInputViewShown || inputView?.isAttachedToWindow != true) return@Runnable
+        replaceInputViews(ThemeManager.keyboardTheme)
+        if (inputDeviceMgr.isVirtualKeyboard && currentInputStarted) {
+            currentInputEditorInfo?.let { inputView?.startInput(it, capabilityFlags, restarting = true) }
         }
+    }
+
+    private fun requestViewRefresh() {
+        // onCreateInputView always reads live settings. Never create a hidden IME for a preview.
+        if (inputView == null || refreshPending) return
+        refreshPending = true
+        if (isInputViewShown && decorView.isAttachedToWindow) decorView.post(refreshVisibleViews)
     }
 
     @Keep
     private val recreateInputViewListener = ManagedPreference.OnChangeListener<Any> { _, _ ->
-        replaceInputView(ThemeManager.keyboardTheme)
+        requestViewRefresh()
     }
 
     @Keep
     private val recreateCandidatesViewListener = ManagedPreferenceProvider.OnChangeListener {
-        replaceCandidateView(ThemeManager.keyboardTheme)
+        requestViewRefresh()
     }
 
     @Keep
     private val onThemeChangeListener = ThemeManager.OnThemeChangeListener {
-        replaceInputViews(ThemeManager.keyboardTheme)
+        requestViewRefresh()
     }
 
     /**
@@ -226,6 +246,10 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     override fun onCreate() {
         rimeConnection = RimeDaemon.connect(javaClass.name)
+        super.onCreate()
+        decorView = window.window!!.decorView
+        contentView = decorView.findViewById(android.R.id.content)
+        lastKnownConfig = Configuration(resources.configuration)
         lifecycleScope.launch {
             jobs.consumeEach { it.join() }
         }
@@ -240,18 +264,11 @@ open class KeyboardService : LifecycleInputMethodService() {
         }
         prefs.candidates.registerOnChangeListener(recreateCandidatesViewListener)
         ThemeManager.addOnChangedListener(onThemeChangeListener)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            postRimeJob {
-                SubtypeManager.syncWith(enabledIme())
-            }
-        }
-        super.onCreate()
-        decorView = window.window!!.decorView
-        contentView = decorView.findViewById(android.R.id.content)
-        lastKnownConfig = resources.configuration
     }
 
     private fun handleRimeEvent(event: RimeEvent<*>) {
+        // The engine can finish a queued key after the previous editor has unbound.
+        if (!currentInputStarted || currentInputConnection == null) return
         when (event) {
             is RimeEvent.CommitStringEvent -> {
                 commitText(event.data.text, event.data.cursor, event.data.selectedSuggestion)
@@ -338,9 +355,14 @@ open class KeyboardService : LifecycleInputMethodService() {
                     val im = event.data.uniqueName
                     // A schema label update changes the space bar, not the Android subtype.
                     val subtype = SubtypeManager.subtypeOf(im)
-                    if (subtype != null && inputMethodManager.currentInputMethodSubtype?.extraValue != im) {
+                    if (subtype != null && InputMethodUtil.currentSubtypeOrNull()?.extraValue != im) {
                         skipNextSubtypeChange = im
-                        switchInputMethod(InputMethodUtil.componentName, subtype)
+                        try {
+                            switchInputMethod(InputMethodUtil.componentName, subtype)
+                        } catch (error: RuntimeException) {
+                            skipNextSubtypeChange = null
+                            Timber.w(error, "Could not publish the current input mode")
+                        }
                     }
                 }
                 if (inputDeviceMgr.evaluateOnInputMethodActivate()) {
@@ -375,6 +397,8 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private fun handleBackspaceKey() {
+        val info = currentInputEditorInfo ?: return
+        val ic = currentInputConnection ?: return
         val lastSelection = selection.latest
         if (lastSelection.isNotEmpty()) {
             selection.predict(lastSelection.start)
@@ -384,8 +408,8 @@ open class KeyboardService : LifecycleInputMethodService() {
         // In practice nobody (apart from ourselves) would set `privateImeOptions` to our
         // `DeleteSurroundingFlag`, leading to a behavior of simulating backspace key pressing
         // in almost every EditText.
-        if (currentInputEditorInfo.privateImeOptions != DeleteSurroundingFlag ||
-            currentInputEditorInfo.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL
+        if (info.privateImeOptions != DeleteSurroundingFlag ||
+            info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL
         ) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
             return
@@ -396,17 +420,19 @@ open class KeyboardService : LifecycleInputMethodService() {
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                currentInputConnection.deleteSurroundingTextInCodePoints(1, 0)
+                ic.deleteSurroundingTextInCodePoints(1, 0)
             } else {
-                currentInputConnection.deleteSurroundingText(1, 0)
+                ic.deleteSurroundingText(1, 0)
             }
         } else {
-            currentInputConnection.commitText("", 0)
+            ic.commitText("", 0)
         }
     }
 
     private fun handleReturnKey() {
-        currentInputEditorInfo.run {
+        val info = currentInputEditorInfo ?: return
+        val ic = currentInputConnection ?: return
+        info.run {
             if (inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL ||
                 imeOptions.hasFlag(EditorInfo.IME_FLAG_NO_ENTER_ACTION)
             ) {
@@ -414,20 +440,22 @@ open class KeyboardService : LifecycleInputMethodService() {
                 return
             }
             if (actionLabel?.isNotEmpty() == true && actionId != EditorInfo.IME_ACTION_UNSPECIFIED) {
-                currentInputConnection.performEditorAction(actionId)
+                ic.performEditorAction(actionId)
                 return
             }
             when (val action = imeOptions and EditorInfo.IME_MASK_ACTION) {
                 EditorInfo.IME_ACTION_UNSPECIFIED,
                 EditorInfo.IME_ACTION_NONE -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
-                else -> currentInputConnection.performEditorAction(action)
+                else -> ic.performEditorAction(action)
             }
         }
     }
 
     private fun handleArrowKey(keyCode: Int) {
-        val type = currentInputEditorInfo.inputType and InputType.TYPE_MASK_CLASS
-        val variation = currentInputEditorInfo.inputType and InputType.TYPE_MASK_VARIATION
+        val info = currentInputEditorInfo ?: return
+        val ic = currentInputConnection ?: return
+        val type = info.inputType and InputType.TYPE_MASK_CLASS
+        val variation = info.inputType and InputType.TYPE_MASK_VARIATION
         if (type == InputType.TYPE_NULL ||
             // confirm URL suggestion in browser location bar, see also https://bugzilla.mozilla.org/show_bug.cgi?id=1999915
             type == InputType.TYPE_CLASS_TEXT && variation == InputType.TYPE_TEXT_VARIATION_URI
@@ -442,7 +470,7 @@ open class KeyboardService : LifecycleInputMethodService() {
             KeyEvent.KEYCODE_DPAD_RIGHT -> end + offset
             else -> return
         }
-        currentInputConnection.setSelection(target, target)
+        ic.setSelection(target, target)
     }
 
     private val selectedSuggestionAttribute by lazy {
@@ -601,7 +629,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         if (diff and f != diff) {
             super.onConfigurationChanged(newConfig)
         }
-        lastKnownConfig = newConfig
+        lastKnownConfig = Configuration(newConfig)
     }
 
     override fun onWindowShown() {
@@ -609,14 +637,9 @@ open class KeyboardService : LifecycleInputMethodService() {
         highlightColor =
             styledColorOrDefault(android.R.attr.colorAccent, DefaultHighlightColor).alpha(0.4f)
         InputFeedbacks.syncSystemPrefs()
-        HyperOsImeBridge.onKeyboardWindowShown(this)
+        HyperOsImeBridge.onKeyboardWindowShown()
         inputView?.requestApplyInsets()
         updateBottomBarColor(ThemeManager.keyboardTheme)
-    }
-
-    override fun onWindowHidden() {
-        super.onWindowHidden()
-        HyperOsImeBridge.onKeyboardWindowHidden()
     }
 
     override fun onCreateInputView(): View? {
@@ -630,8 +653,8 @@ open class KeyboardService : LifecycleInputMethodService() {
         // input method layout has not changed in 11 years:
         // https://android.googlesource.com/platform/frameworks/base/+/ae3349e1c34f7aceddc526cd11d9ac44951e97b6/core/res/res/layout/input_method.xml
         // expand inputArea to fullscreen
-        contentView.findViewById<FrameLayout>(android.R.id.inputArea)
-            .updateLayoutParams<ViewGroup.LayoutParams> {
+        (view.parent as? View)
+            ?.updateLayoutParams<ViewGroup.LayoutParams> {
                 height = ViewGroup.LayoutParams.MATCH_PARENT
             }
         /**
@@ -726,7 +749,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var firstBindInput = true
 
     override fun onBindInput() {
-        val uid = currentInputBinding.uid
+        val uid = currentInputBinding?.uid ?: return
         val pkgName = pkgNameCache.forUid(uid)
         Timber.d("onBindInput: uid=$uid pkg=$pkgName")
         postRimeJob {
@@ -741,9 +764,12 @@ open class KeyboardService : LifecycleInputMethodService() {
             // 2. im from subtype should be read once, when user changes input method from other
             //    app to a subtype of ours via system input method picker (on 34+)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                val im = inputMethodManager.currentInputMethodSubtype
+                val im = InputMethodUtil.currentSubtypeOrNull()
                     ?.let(SubtypeManager::inputMethodOf) ?: "rime"
                 postRimeJob {
+                    // The Android service owns subtype registration. Opening Rime settings
+                    // independently must never change the system keyboard configuration.
+                    SubtypeManager.syncWith(enabledIme())
                     activateIme(im)
                 }
             }
@@ -759,7 +785,8 @@ open class KeyboardService : LifecycleInputMethodService() {
      */
     private var skipNextSubtypeChange: String? = null
 
-    override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype) {
+    override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype?) {
+        if (newSubtype == null) return
         super.onCurrentInputMethodSubtypeChanged(newSubtype)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val im = SubtypeManager.inputMethodOf(newSubtype)
@@ -811,6 +838,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        if (refreshPending) replaceInputViews(ThemeManager.keyboardTheme)
         Timber.d("onStartInputView: restarting=$restarting")
         postRimeJob {
             focus(true)
@@ -819,6 +847,7 @@ open class KeyboardService : LifecycleInputMethodService() {
             // because onStartInputView will always be called after onStartInput,
             // editorInfo and capFlags should be up-to-date
             inputView?.startInput(info, capabilityFlags, restarting)
+            updateBottomBarColor(ThemeManager.keyboardTheme)
         } else {
             if (currentInputConnection?.monitorCursorAnchor() != true) {
                 if (!decorLocationUpdated) {
@@ -1145,6 +1174,8 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onDestroy() {
+        refreshPending = false
+        decorView.removeCallbacks(refreshVisibleViews)
         recreateInputViewPrefs.forEach {
             it.unregisterOnChangeListener(recreateInputViewListener)
         }

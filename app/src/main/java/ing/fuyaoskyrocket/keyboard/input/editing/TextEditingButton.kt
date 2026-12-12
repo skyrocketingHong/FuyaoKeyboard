@@ -5,6 +5,7 @@
 
 package ing.fuyaoskyrocket.keyboard.input.editing
 
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
@@ -18,7 +19,7 @@ import android.graphics.drawable.StateListDrawable
 import androidx.annotation.DrawableRes
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
-import ing.fuyaoskyrocket.keyboard.input.keyboard.shadowedKeyBackgroundDrawable
+import ing.fuyaoskyrocket.keyboard.input.keyboard.classicKeyBackground
 import ing.fuyaoskyrocket.keyboard.input.keyboard.insetRadiusDrawable
 import ing.fuyaoskyrocket.keyboard.utils.borderDrawable
 import ing.fuyaoskyrocket.keyboard.utils.pressHighlightDrawable
@@ -60,8 +61,8 @@ class TextEditingButton(
             setPadding(0, 0, 0, 0)
         } else if (bordered) {
             val bkgColor = if (altStyle) theme.altKeyBackgroundColor else theme.keyBackgroundColor
-            background = shadowedKeyBackgroundDrawable(
-                bkgColor, theme.keyShadowColor,
+            background = theme.classicKeyBackground(
+                bkgColor,
                 radius, shadowWidth, hInset, vInset
             )
             foreground = if (rippled) {
@@ -90,8 +91,10 @@ class TextEditingButton(
     private fun modernFace() = face(if (altStyle) theme.altKeyBackgroundColor else theme.keyBackgroundColor)
 
     val textView = textView {
+        applyKeyboardFont {
+            if (theme.usesGboardControls) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
         if (theme.usesGboardControls) {
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
             isSingleLine = true
             isDuplicateParentStateEnabled = true
@@ -169,15 +172,15 @@ class TextEditingButton(
             StateListDrawable().apply {
                 addState(
                     intArrayOf(android.R.attr.state_activated),
-                    shadowedKeyBackgroundDrawable(
-                        theme.genericActiveBackgroundColor, theme.keyShadowColor,
+                    theme.classicKeyBackground(
+                        theme.genericActiveBackgroundColor,
                         radius, shadowWidth, hInset, vInset
                     )
                 )
                 addState(
                     intArrayOf(android.R.attr.state_enabled),
-                    shadowedKeyBackgroundDrawable(
-                        theme.keyBackgroundColor, theme.keyShadowColor,
+                    theme.classicKeyBackground(
+                        theme.keyBackgroundColor,
                         radius, shadowWidth, hInset, vInset
                     )
                 )

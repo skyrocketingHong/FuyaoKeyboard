@@ -27,15 +27,16 @@ internal fun Context.keyboardHeightPx(theme: Theme): Int {
     val config = resources.configuration
     val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
     val size = with(prefs.keyboard) { if (landscape) keyboardHeightPercentLandscape else keyboardHeightPercent }
-    // Gboard 18.8.3 phone layout (0x7f0400aa). Explicit user sizing always wins.
+    // Expand the phone's portrait rows for the Pinyin layout. Preserve explicit user sizing and
+    // the short landscape layout, even if the corresponding editor also requests fullscreen.
     if (theme.keyboardSkin == KeyboardSkin.Material && config.smallestScreenWidthDp < 600 &&
         !size.sharedPreferences.contains(size.key)
-    ) return dp(if (landscape) 158 else 197)
+    ) return dp(if (landscape) 158 else 221)
 
     @Suppress("DEPRECATION")
     val base = when (prefs.advanced.keyboardHeightPercentBase.getValue()) {
         KeyboardHeightPercentBase.DisplayMetrics -> resources.displayMetrics.heightPixels
-        KeyboardHeightPercentBase.RealSize -> Point().also { display?.getRealSize(it) }.y
+        KeyboardHeightPercentBase.RealSize -> Point().also { display.getRealSize(it) }.y
             .takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
     }
     return base * size.getValue() / 100

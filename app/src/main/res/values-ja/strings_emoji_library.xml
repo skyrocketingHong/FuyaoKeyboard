@@ -1,0 +1,17 @@
+<resources>
+    <string name="emoji_style">絵文字の外観</string>
+    <string name="emoji_font">絵文字のスタイル</string>
+    <string name="emoji_local_only">キーボード上の表示のみ変更します。</string>
+    <string name="emoji_mono">Noto Emoji（単色）</string>
+    <string name="emoji_catalog">絵文字一覧</string>
+    <string name="emoji_check">Unicode から更新</string>
+    <string name="emoji_working">絵文字を処理中…</string>
+    <string name="emoji_builtin">内蔵 Emoji %1$s、%2$d 件</string>
+    <string name="emoji_downloaded">Unicode Emoji %1$s、%2$d 件</string>
+    <string name="emoji_restore">内蔵の絵文字に戻す</string>
+    <string name="emoji_restored">内蔵の絵文字に戻しました。</string>
+    <string name="emoji_current">最新です。</string>
+    <string name="emoji_updated">Unicode データを検証して適用しました。</string>
+    <string name="emoji_update_failed">変更を適用できません。現在の絵文字は引き続き利用できます。</string>
+    <string name="emoji_license">フォントとデータのライセンス</string>
+</resources>

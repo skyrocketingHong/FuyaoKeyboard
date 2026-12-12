@@ -13,8 +13,11 @@ import android.view.MotionEvent
 import androidx.annotation.CallSuper
 import androidx.annotation.DrawableRes
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.children
 import androidx.core.view.updateLayoutParams
+import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.core.KeyStates
@@ -92,9 +95,7 @@ abstract class BaseKeyboard(
         }
         keyRows = keyLayout.map { row ->
             val keyViews = row.map(::createKeyView)
-            // Gboard 0x7f0e03b9 has two 150-unit gaps flanking row C's nine 100-unit keys.
-            val centeredLetters = fullKeyboard && row.size == 9 && row.all { it is AlphabetKey }
-            fun widthOf(key: KeyDef) = if (centeredLetters) 1f / 12f else key.appearance.percentWidth
+            // The phone Pinyin layout uses equal-width letters and centers the nine-key row.
             constraintLayout Row@{
                 isMotionEventSplittingEnabled = true
                 var totalWidth = 0f
@@ -115,9 +116,9 @@ abstract class BaseKeyboard(
                             rightToLeftOf(keyViews[index + 1])
                         }
                         val def = row[index]
-                        matchConstraintPercentWidth = widthOf(def)
+                        matchConstraintPercentWidth = def.appearance.percentWidth
                     })
-                    widthOf(row[index]).let {
+                    row[index].appearance.percentWidth.let {
                         // 0f means fill remaining space, thus does not need expanding
                         totalWidth += if (it != 0f) it else 1f
                     }
@@ -128,13 +129,13 @@ abstract class BaseKeyboard(
                         updateLayoutParams<LayoutParams> {
                             matchConstraintPercentWidth += free
                         }
-                        layoutMarginLeft = free / (widthOf(row.first()) + free)
+                        layoutMarginLeft = free / (row.first().appearance.percentWidth + free)
                     }
                     keyViews.last().apply {
                         updateLayoutParams<LayoutParams> {
                             matchConstraintPercentWidth += free
                         }
-                        layoutMarginRight = free / (widthOf(row.last()) + free)
+                        layoutMarginRight = free / (row.last().appearance.percentWidth + free)
                     }
                 }
             }
@@ -159,6 +160,14 @@ abstract class BaseKeyboard(
             is KeyDef.Appearance.Text -> TextKeyView(context, theme, def.appearance)
             is KeyDef.Appearance.Image -> ImageKeyView(context, theme, def.appearance)
         }.apply {
+            if (def is EmojiKey) {
+                contentDescription = context.getString(R.string.picker_emoji)
+                ViewCompat.replaceAccessibilityAction(
+                    this,
+                    AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                    context.getString(R.string.rime_toggle_ascii)
+                ) { view, _ -> view.performLongClick() }
+            }
             soundEffect = when (def) {
                 is SpaceKey -> InputFeedbacks.SoundEffect.SpaceBar
                 is MiniSpaceKey -> InputFeedbacks.SoundEffect.SpaceBar

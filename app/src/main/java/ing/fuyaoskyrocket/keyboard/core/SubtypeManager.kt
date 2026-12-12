@@ -5,19 +5,19 @@
 
 package ing.fuyaoskyrocket.keyboard.core
 
-import android.os.Build
 import android.view.inputmethod.InputMethodSubtype
 import android.view.inputmethod.InputMethodSubtype.InputMethodSubtypeBuilder
-import androidx.annotation.RequiresApi
 import ing.fuyaoskyrocket.keyboard.utils.InputMethodUtil
 import ing.fuyaoskyrocket.keyboard.utils.appContext
 import ing.fuyaoskyrocket.keyboard.utils.inputMethodManager
+import timber.log.Timber
 
 object SubtypeManager {
 
     private const val MODE_KEYBOARD = "keyboard"
 
-    private val knownSubtypes: HashMap<String, InputMethodSubtype> = hashMapOf()
+    // Registration runs on the input job queue, while callbacks read from the main thread.
+    @Volatile private var knownSubtypes: Map<String, InputMethodSubtype> = emptyMap()
 
     fun subtypeOf(inputMethod: String): InputMethodSubtype? {
         return knownSubtypes[inputMethod]
@@ -27,31 +27,28 @@ object SubtypeManager {
         return subtype.extraValue.ifEmpty { "rime" }
     }
 
-    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Suppress("DEPRECATION")
     fun syncWith(inputMethods: Array<InputMethodEntry>) {
-        knownSubtypes.clear()
-        val size = inputMethods.size
-        val subtypes = arrayOfNulls<InputMethodSubtype>(size)
-        val hashCodes = IntArray(size)
-        inputMethods.forEachIndexed { i, im ->
-            val subtype = InputMethodSubtypeBuilder()
-                .setSubtypeId(im.uniqueName.hashCode())
-                .setSubtypeExtraValue(im.uniqueName)
-                .setSubtypeNameOverride(im.displayName)
-                .setSubtypeMode(MODE_KEYBOARD)
-                .setIsAsciiCapable(im.ascii)
-                .build()
-            val hashCode = subtype.hashCode()
-            subtypes[i] = subtype
-            hashCodes[i] = hashCode
-            knownSubtypes[im.uniqueName] = subtype
+        knownSubtypes = try {
+            val modes = inputMethods.associate { im ->
+                im.uniqueName to InputMethodSubtypeBuilder()
+                    .setSubtypeId(im.uniqueName.hashCode())
+                    .setSubtypeExtraValue(im.uniqueName)
+                    .setSubtypeNameOverride(im.displayName)
+                    .setSubtypeMode(MODE_KEYBOARD)
+                    .setIsAsciiCapable(im.ascii)
+                    .build()
+            }
+            val imm = appContext.inputMethodManager
+            val id = InputMethodUtil.componentName
+            // Dynamic subtypes must be registered before they can be enabled.
+            imm.setAdditionalInputMethodSubtypes(id, modes.values.toTypedArray())
+            imm.setExplicitlyEnabledInputMethodSubtypes(id, modes.values.map { it.hashCode() }.toIntArray())
+            modes
+        } catch (e: RuntimeException) {
+            // Some vendor services reject dynamic subtypes. Keep the local Rime mode usable.
+            Timber.w(e, "System subtype registration unavailable")
+            emptyMap()
         }
-        val imm = appContext.inputMethodManager
-        val imiId = InputMethodUtil.componentName
-        // although this method has been marked as deprecated,
-        // dynamic subtypes have to be "registered" before they can be "enabled"
-        @Suppress("DEPRECATION")
-        imm.setAdditionalInputMethodSubtypes(imiId, subtypes)
-        imm.setExplicitlyEnabledInputMethodSubtypes(imiId, hashCodes)
     }
 }

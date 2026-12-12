@@ -76,6 +76,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Settings opens an explicit component with MAIN or IME_LANGUAGE_SETTINGS.
+             Keep both component names independent of the launcher intent filters. -->
+        <activity
+            android:name=".ui.main.ImeSettingsActivity"
+            android:exported="true"
+            android:taskAffinity="${applicationId}.settings"
+            android:configChanges="keyboardHidden|keyboard"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize" />
+        <activity-alias
+            android:name="org.fcitx.fcitx5.android.ui.main.MainActivity"
+            android:targetActivity=".ui.main.ImeSettingsActivity"
+            android:exported="true" />
+
         <activity
             android:name=".rime.backup.RimeBackupActivity"
             android:exported="true"

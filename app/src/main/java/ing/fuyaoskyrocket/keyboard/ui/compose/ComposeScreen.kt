@@ -9,7 +9,9 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
+import androidx.compose.runtime.CompositionLocalProvider
+import ing.fuyaoskyrocket.keyboard.ui.main.MainFragment
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -18,24 +20,16 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,21 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import kotlinx.coroutines.flow.Flow
 
-/**
- * A [Fragment] whose view is a single composition in [FuyaoKeyboardTheme], disposed together with
- * the view lifecycle. The activity draws the toolbar with the destination title and pads the
- * status bar and toolbar cutouts; a screen adds what is left with
- * [FuyaoScreen].
- */
-abstract class ComposeFragment : Fragment() {
-
-    /**
-     * Asks for `adjustResize` while the screen is shown, so the content makes room for the soft
-     * keyboard instead of the window panning.
-     */
-    protected open val resizeForIme: Boolean = false
-
-    private var savedSoftInputMode: Int? = null
+/** A Fragment keeps the existing typed navigation graph and owns its Compose content. */
+abstract class ComposeFragment(@StringRes private val titleResource: Int) : Fragment() {
+    @Composable
+    protected open fun pageTitle(): String? = null
 
     @Composable
     abstract fun Content()
@@ -72,35 +55,27 @@ abstract class ComposeFragment : Fragment() {
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View = ComposeView(requireContext()).apply {
-        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-        setContent {
-            FuyaoKeyboardTheme { this@ComposeFragment.Content() }
+    ): View {
+        // Each back-stack entry owns its title. A transition can compose both pages at once.
+        val label = getString(titleResource)
+        val back: (() -> Unit)? = if (this is MainFragment) null else {
+            { activity?.onBackPressedDispatcher?.onBackPressed() }
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        if (resizeForIme) {
-            val window = requireActivity().window
-            val mode = window.attributes.softInputMode
-            savedSoftInputMode = mode
-            val state = mode and WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE
-            window.setSoftInputMode(state or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                FuyaoKeyboardTheme {
+                    val header = PageHeader(pageTitle() ?: label, back)
+                    CompositionLocalProvider(LocalPageHeader provides header) {
+                        this@ComposeFragment.Content()
+                    }
+                }
+            }
         }
-    }
-
-    override fun onStop() {
-        savedSoftInputMode?.let { requireActivity().window.setSoftInputMode(it) }
-        savedSoftInputMode = null
-        super.onStop()
     }
 }
 
-/**
- * Skeleton of a screen: the window surface, the bottom navigation bar inset, room for the soft
- * keyboard, and optionally a snackbar above the content and a bar pinned to the bottom.
- */
+/** Detail panes own editors, fixed actions and lazy lists. Keep those below the bar. */
 @Composable
 fun FuyaoScreen(
     modifier: Modifier = Modifier,
@@ -108,26 +83,11 @@ fun FuyaoScreen(
     bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val safeArea = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-    Surface(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(safeArea)
-                .imePadding()
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
+    SettingsScaffold(modifier) { insets ->
+        Column(Modifier.fillMaxSize().padding(insets)) {
+            Box(Modifier.fillMaxWidth().weight(1f)) {
                 Column(modifier = Modifier.fillMaxSize(), content = content)
-                if (snackbarHostState != null) {
-                    SnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
-                }
+                snackbarHostState?.let { SnackbarHost(it, Modifier.align(Alignment.BottomCenter)) }
             }
             bottomBar?.invoke()
         }
@@ -156,20 +116,13 @@ fun SectionHeader(
     modifier: Modifier = Modifier,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .padding(start = 16.dp, end = if (trailing == null) 16.dp else 0.dp),
+    if (trailing == null) SmallTitle(title, modifier = modifier)
+    else Row(
+        modifier.fillMaxWidth().padding(end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary
-        )
-        trailing?.invoke(this)
+        SmallTitle(title, modifier = Modifier.weight(1f))
+        trailing()
     }
 }
 

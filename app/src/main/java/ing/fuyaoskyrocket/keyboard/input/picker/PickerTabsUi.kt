@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.picker
 
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
@@ -82,7 +83,7 @@ class PickerTabsUi(
             } else TextView(ctx).apply {
                 setText(category.title)
                 setTextColor(theme.keyTextColor)
-                setTypeface(typeface, Typeface.NORMAL)
+                applyKeyboardFont { setTypeface(typeface, Typeface.NORMAL) }
                 textSize = 13f
                 gravity = Gravity.CENTER
                 maxLines = 1
@@ -146,6 +147,8 @@ class PickerTabsUi(
 
     private fun updateSelection(tab: View, active: Boolean) {
         tab.isSelected = active
-        if (tab is TextView) tab.setTypeface(tab.typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
+        if (tab is TextView) tab.applyKeyboardFont {
+            setTypeface(typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
+        }
     }
 }

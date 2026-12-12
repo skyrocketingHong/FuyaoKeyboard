@@ -19,6 +19,7 @@ import ing.fuyaoskyrocket.keyboard.input.clipboard.ClipboardWindow
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
+import ing.fuyaoskyrocket.keyboard.input.keyboard.transferClipboard
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
 import org.mechdancer.dependency.manager.must
@@ -88,11 +89,11 @@ class TextEditingWindow : InputWindow.ExtendedInputWindow<TextEditingWindow>(),
             }
             copyButton.setOnClickListener {
                 userSelection = false
-                service.currentInputConnection?.performContextMenuAction(android.R.id.copy)
+                service.transferClipboard(copy = true)
             }
             pasteButton.setOnClickListener {
                 userSelection = false
-                service.currentInputConnection?.performContextMenuAction(android.R.id.paste)
+                service.transferClipboard(copy = false)
             }
             backspaceButton.onClickWithRepeating {
                 userSelection = false

@@ -62,7 +62,8 @@ abstract class ManagedPreference<T : Any>(
         listeners.forEach { it.onChange(key, newValue) }
     }
 
-    class PBool(sharedPreferences: SharedPreferences, key: String, defaultValue: Boolean) :
+    class PBool(sharedPreferences: SharedPreferences, key: String, defaultValue: Boolean,
+                private val defaultWhenUnset: (() -> Boolean)? = null) :
         ManagedPreference<Boolean>(sharedPreferences, key, defaultValue) {
 
         override fun setValue(value: Boolean) {
@@ -71,7 +72,7 @@ abstract class ManagedPreference<T : Any>(
 
         override fun getValue(): Boolean {
             return try {
-                sharedPreferences.getBoolean(key, defaultValue)
+                sharedPreferences.getBoolean(key, defaultWhenUnset?.invoke() ?: defaultValue)
             } catch (e: Exception) {
                 setValue(defaultValue)
                 defaultValue

@@ -1,0 +1,6 @@
+<resources>
+    <string name="clip_select_first">Selecciona el texto que quieras copiar</string>
+    <string name="clip_no_text">No hay texto en el portapapeles</string>
+    <string name="clip_protected">No se permite copiar en este campo</string>
+    <string name="clip_action_unavailable">El portapapeles no está disponible</string>
+</resources>

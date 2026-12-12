@@ -1,0 +1,20 @@
+<resources>
+    <string name="schema_batch_delete">Batch delete</string>
+    <string name="schema_count_title">%1$s (%2$s)</string>
+    <string name="schema_choose_count">Select schemas (%1$d)</string>
+    <string name="schema_confirm_count">Delete schemas (%1$d)?</string>
+    <string name="schema_restore_count">Restore schemas (%1$d)</string>
+    <string name="schema_restore">Restore</string>
+    <string name="schema_select_summary">Select all keeps one enabled schema. Required files are protected.</string>
+    <string name="schema_confirm_summary">Rime will redeploy once. Dictionaries and patches stay intact. You can restore the schemas here.</string>
+    <string name="schema_restore_summary">Restore all removed schemas and redeploy. The enabled order stays unchanged.</string>
+    <string name="schema_protected">Required by another schema or cannot be moved safely</string>
+    <string name="schema_select_all">Select all</string>
+    <string name="schema_clear_selection">Clear selection</string>
+    <string name="schema_delete_one">Delete %1$s</string>
+    <string name="schema_restore_conflict">An installed schema has the same ID. No files were overwritten.</string>
+    <string name="schema_batch_failed">Could not update schemas. %1$s</string>
+    <string name="schema_enabled_group">Enabled schemas</string>
+    <string name="schema_user_group">Other user schemas</string>
+    <string name="schema_bundled_group">Other built-in schemas</string>
+</resources>

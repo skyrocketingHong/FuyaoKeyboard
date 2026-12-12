@@ -31,6 +31,7 @@ object DataManager {
         }
     }
 
+    internal val packagedRimeSchemas: Set<String> get() = builtIns.packagedIds
     val removedRimeSchemas: Set<String> get() = builtIns.removed
 
     fun setRemovedRimeSchemas(ids: Set<String>) = lock.withLock { builtIns.replaceRemoved(ids) }

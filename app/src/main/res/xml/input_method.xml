@@ -3,7 +3,7 @@
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:configChanges="uiMode"
-    android:settingsActivity="ing.fuyaoskyrocket.keyboard.ui.main.MainActivity"
+    android:settingsActivity="ing.fuyaoskyrocket.keyboard.ui.main.ImeSettingsActivity"
     android:supportsInlineSuggestions="true"
     android:supportsSwitchingToNextInputMethod="true"
     tools:targetApi="30">

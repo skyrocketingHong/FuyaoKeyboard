@@ -1,0 +1,20 @@
+<resources>
+    <string name="schema_batch_delete">Mehrere löschen</string>
+    <string name="schema_count_title">%1$s (%2$s)</string>
+    <string name="schema_choose_count">Schemata auswählen (%1$d)</string>
+    <string name="schema_confirm_count">Schemata löschen (%1$d)?</string>
+    <string name="schema_restore_count">Schemata wiederherstellen (%1$d)</string>
+    <string name="schema_restore">Wiederherstellen</string>
+    <string name="schema_select_summary">Bei der Gesamtauswahl bleibt ein Schema aktiv. Abhängigkeiten sind geschützt.</string>
+    <string name="schema_confirm_summary">Rime wird einmal neu bereitgestellt. Wörterbücher und Patches bleiben erhalten. Die Schemata lassen sich hier wiederherstellen.</string>
+    <string name="schema_restore_summary">Alle entfernten Schemata wiederherstellen und erneut bereitstellen. Die aktive Reihenfolge bleibt erhalten.</string>
+    <string name="schema_protected">Abhängigkeit oder nicht sicher verschiebbar</string>
+    <string name="schema_select_all">Alle auswählen</string>
+    <string name="schema_clear_selection">Auswahl aufheben</string>
+    <string name="schema_delete_one">%1$s löschen</string>
+    <string name="schema_restore_conflict">Die ID ist schon vorhanden. Keine Datei wurde überschrieben.</string>
+    <string name="schema_batch_failed">Änderung fehlgeschlagen. %1$s</string>
+    <string name="schema_enabled_group">Aktive Schemata</string>
+    <string name="schema_user_group">Weitere eigene Schemata</string>
+    <string name="schema_bundled_group">Weitere integrierte Schemata</string>
+</resources>

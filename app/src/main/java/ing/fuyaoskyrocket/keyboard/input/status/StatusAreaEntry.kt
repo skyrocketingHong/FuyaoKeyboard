@@ -28,21 +28,10 @@ sealed class StatusAreaEntry(
         StatusAreaEntry(label, icon, active)
 
     companion object {
-        private fun drawableFromIconName(icon: String) = when (icon) {
-            // fallback
-            "" -> 0
-            else -> {
-                if (icon.endsWith("-inactive")) {
-                    R.drawable.ic_baseline_code_off_24
-                } else {
-                    R.drawable.ic_baseline_code_24
-                }
-            }
-        }
-
-        fun fromAction(it: Action): RimeEngine {
-            val active = it.icon.endsWith("-active") || it.isChecked
-            return RimeEngine(it, it.shortText, drawableFromIconName(it.icon), active)
+        fun fromAction(action: Action): RimeEngine {
+            val drawable = if (action.name == "schema" && action.icon == "rime")
+                R.drawable.ic_status_rime else 0
+            return RimeEngine(action, action.shortText, drawable, action.isChecked)
         }
     }
 }

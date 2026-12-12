@@ -6,37 +6,18 @@
 package ing.fuyaoskyrocket.keyboard.hyperos
 
 import android.content.Context
-import android.graphics.Point
-import android.inputmethodservice.InputMethodService
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
-import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.utils.appContext
 import ing.fuyaoskyrocket.keyboard.utils.getSystemProperty
 import timber.log.Timber
-import java.lang.ref.WeakReference
-import java.lang.reflect.Field
 import java.lang.reflect.Method
-import java.util.WeakHashMap
+import java.lang.reflect.Modifier
 
-// Class<*> parameters reject the nullable Class<T>? that KClass.javaPrimitiveType yields
-private val BOOLEAN_TYPE: Class<Boolean> = java.lang.Boolean.TYPE
-private val INT_TYPE: Class<Int> = java.lang.Integer.TYPE
-
-/**
- * The only place that reaches HyperOS-specific parts of the framework, and it does so only by
- * reflection. A missing class, method or field means the device does not support the feature: it is
- * logged at debug level and skipped, so other devices behave as if the bridge did not exist.
- * Nothing here throws to callers.
- */
+/** Optional vendor bottom-bar hooks. Blur uses public APIs only. */
 object HyperOsImeBridge {
-
-    enum class MaterialLevel { SystemMaterial, AospBlur, Approximate, None }
+    enum class MaterialLevel { AndroidGlass, GlassOnly, None }
 
     /** `labelRes` is a string resource of this package naming the item; `value` is the measured value. */
     data class Diagnostic(val labelRes: Int, val value: String)
@@ -70,84 +51,26 @@ object HyperOsImeBridge {
     val isMiuiBottomBarInjected: Boolean
         get() = bottomManagerClass != null || loadBottomManagerClass()
 
-    val materialLevel: MaterialLevel
-        get() = decideMaterialLevel(probeMaterial().material)
+    @Volatile
+    private var lastBottomColor: String? = null
 
-    // ---- used by the IME service and by the skin ----
+    /** The system may draw the vendor row even when the support probe returns false. */
+    val hasVendorBottomArea: Boolean
+        get() = isHyperOs || isMiuiBottomBarSupported
 
-    /** Called from `InputMethodService.onWindowShown()`. */
-    fun onKeyboardWindowShown(service: InputMethodService) {
+    fun onKeyboardWindowShown() {
         refreshBottomBarSupport()
-        service.window?.window?.decorView?.let { recordHostView(it) }
-        materialized.values.forEach(MaterialState::onWindowShown)
     }
 
-    /** Called from `InputMethodService.onWindowHidden()`. */
-    fun onKeyboardWindowHidden() {
-        materialized.values.forEach(MaterialState::cancelWindowTypeSwitch)
-    }
-
-    /** Re-tints the MIUI bottom bar; `backgroundColor` is the keyboard's background colour. */
-    fun updateBottomBarColor(backgroundColor: Int, isDark: Boolean, transparent: Boolean = false) {
-        val colors = bottomBarColorArgs(backgroundColor, transparent)
-        call(
-            customizeBottomViewColor.value, null,
-            colors.flag, colors.background, colors.inverseOpaque, colors.inverseTranslucent
+    fun updateBottomBarColor(backgroundColor: Int, foregroundColor: Int, isDark: Boolean, transparent: Boolean) {
+        val colors = bottomBarColorArgs(backgroundColor, foregroundColor, transparent)
+        val submitted = call(
+            customizeBottomViewColor, colors.flag, colors.background, colors.foreground, colors.secondary
         )
-        call(setMiuiPhraseThemeFollowInputMethod.value, null, phraseThemeArg(isDark))
-    }
-
-    /** Enables the panel blur on `view` with the system material. Returns false when unsupported. */
-    fun applySystemMaterial(view: View, panelColor: Int, radiusPx: Int): Boolean {
-        if (radiusPx <= 0 || !view.isAttachedToWindow || !view.isHardwareAccelerated ||
-            probeBlurWhitelist(view, view.context.packageName) == false
-        ) {
-            return false
-        }
-        call(setPassWindowBlurEnabled.value, view, true)
-        call(setMiBlurWinType.value, view, WIN_TYPE_SHOWING)
-        call(setMixEffectEnabled.value, view, false)
-        val applied = call(setMiBackgroundBlurMode.value, view, 1) &&
-            call(setMiBackgroundBlurRadius.value, view, radiusPx) &&
-            call(setMiViewBlurMode.value, view, 1)
-        if (!applied) {
-            resetSystemMaterial(view)
-            return false
-        }
-        val osVersionCode = leadingInt(systemProperty(PROP_OS_VERSION_CODE)) ?: 0
-        if (osVersionCode >= MIN_BLEND_COLOR_OS_VERSION_CODE) {
-            val colors = arrayListOf(Point(panelColor, 1))
-            call(setMiBackgroundBlendColors.value, view, colors)
-        }
-        call(setMiBackgroundBlurType.value, view, 0)
-        call(setHyperMaterialEnabled.value, null, true)
-        val enabled = runCatching { getPassWindowBlurEnabled.value?.invoke(view) as? Boolean }.getOrNull()
-        if (enabled == false) {
-            resetSystemMaterial(view)
-            return false
-        }
-
-        materialized.remove(view)?.cancelWindowTypeSwitch()
-        materialized[view] = MaterialState(view).also { it.scheduleWindowTypeSwitch() }
-        return true
-    }
-
-    /** Undoes [applySystemMaterial] on `view`. Call on the main thread. */
-    fun clearSystemMaterial(view: View) {
-        val state = materialized.remove(view) ?: return
-        state.cancelWindowTypeSwitch()
-        resetSystemMaterial(view)
-    }
-
-    private fun resetSystemMaterial(view: View) {
-        call(setPassWindowBlurEnabled.value, view, false)
-        call(setMiBackgroundBlurMode.value, view, 0)
-        call(setMiBackgroundBlurRadius.value, view, 0)
-        call(setMiViewBlurMode.value, view, 0)
-        call(setMiBackgroundBlurType.value, view, 0)
-        call(clearMiBackgroundBlendColor.value, view)
-        // the setter is static, so it stays on while another view keeps the material
-        call(setHyperMaterialEnabled.value, null, materialized.isNotEmpty())
+        lastBottomColor = if (submitted) {
+            "#%08X\n#%08X\n#%08X".format(colors.background, colors.foreground, colors.secondary)
+        } else null
+        call(setMiuiPhraseThemeFollowInputMethod, phraseThemeArg(isDark))
     }
 
     /** Records the last insets seen by the input view, for diagnostics. */
@@ -167,14 +90,8 @@ object HyperOsImeBridge {
         recordedGeometry = RecordedGeometry(heightPx, bottomPaddingPx, bottomBackdropPx)
     }
 
-    /** Records a view of the IME window (decor view), used for reflection probes that need a View. */
-    fun recordHostView(view: View) {
-        lastBlurWhitelist = probeBlurWhitelist(view, view.context.packageName)
-    }
-
     fun diagnostics(context: Context): List<Diagnostic> {
         val packageName = context.packageName
-        val probes = probeMaterial()
         val insets = recordedInsets
         val geometry = recordedGeometry
         return listOf(
@@ -191,39 +108,14 @@ object HyperOsImeBridge {
             Diagnostic(R.string.hyperos_diag_bottom_bar_injected, isMiuiBottomBarInjected.toString()),
             Diagnostic(R.string.hyperos_diag_package_name, packageName),
             Diagnostic(
-                R.string.hyperos_diag_prop_blur_supported,
-                formatValue(systemProperty(PROP_BACKGROUND_BLUR_SUPPORTED))
-            ),
-            Diagnostic(
-                R.string.hyperos_diag_prop_visual_release,
-                formatValue(systemProperty(PROP_ADVANCED_VISUAL_RELEASE))
-            ),
-            Diagnostic(
-                R.string.hyperos_diag_prop_os_version_code,
-                formatValue(systemProperty(PROP_OS_VERSION_CODE))
-            ),
-            Diagnostic(
-                R.string.hyperos_diag_prop_blur_status_default,
-                formatValue(systemProperty(PROP_BACKGROUND_BLUR_STATUS_DEFAULT))
-            ),
-            Diagnostic(
-                R.string.hyperos_diag_prop_bionic_material_supported,
-                formatValue(systemProperty(PROP_BIONIC_MATERIAL_SUPPORTED))
-            ),
-            Diagnostic(R.string.hyperos_diag_setting_background_blur_enable, formatValue(probes.blurSetting)),
-            Diagnostic(
-                R.string.hyperos_diag_blur_whitelist,
-                lastBlurWhitelist?.toString() ?: UNKNOWN,
-            ),
-            Diagnostic(
-                R.string.hyperos_diag_hidden_methods,
-                recipeViewMethods.count { it.value != null }.toString()
+                R.string.hyperos_diag_bottom_color,
+                lastBottomColor ?: context.getString(R.string.hyperos_diag_color_unavailable)
             ),
             Diagnostic(
                 R.string.hyperos_diag_cross_window_blur,
-                probes.material.crossWindowBlurEnabled?.toString() ?: UNKNOWN
+                runCatching { context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled }
+                    .getOrNull()?.toString() ?: UNKNOWN
             ),
-            Diagnostic(R.string.hyperos_diag_material_level, decideMaterialLevel(probes.material).name),
             Diagnostic(R.string.hyperos_diag_nav_bar_inset, formatPx(insets?.navigationBarBottomPx)),
             Diagnostic(R.string.hyperos_diag_gesture_inset, formatPx(insets?.mandatoryGestureBottomPx)),
             Diagnostic(R.string.hyperos_diag_tappable_inset, formatPx(insets?.tappableElementBottomPx)),
@@ -244,9 +136,6 @@ object HyperOsImeBridge {
     private var bottomManagerClass: Class<*>? = null
 
     @Volatile
-    private var lastBlurWhitelist: Boolean? = null
-
-    @Volatile
     private var recordedInsets: RecordedInsets? = null
 
     @Volatile
@@ -260,53 +149,17 @@ object HyperOsImeBridge {
 
     private class RecordedGeometry(val heightPx: Int, val bottomPaddingPx: Int, val bottomBackdropPx: Int)
 
-    /** Views that got the system material. Only touched on the main thread. */
-    private val materialized = WeakHashMap<View, MaterialState>()
-
-    private val handler = Handler(Looper.getMainLooper())
-
-    /** Holds no strong reference to its view, so a forgotten view can still be collected. */
-    private class MaterialState(view: View) {
-        private val reference = WeakReference(view)
-        private val settleWindowType = Runnable {
-            reference.get()?.let { call(setMiBlurWinType.value, it, WIN_TYPE_SETTLED) }
-        }
-
-        /** Recipe: the window type is 65536 while the keyboard shows, and becomes 1 after 500 ms. */
-        fun scheduleWindowTypeSwitch() {
-            handler.removeCallbacks(settleWindowType)
-            handler.postDelayed(settleWindowType, WINDOW_TYPE_SETTLE_DELAY_MS)
-        }
-
-        fun onWindowShown() {
-            reference.get()?.let { call(setMiBlurWinType.value, it, WIN_TYPE_SHOWING) }
-            scheduleWindowTypeSwitch()
-        }
-
-        fun cancelWindowTypeSwitch() {
-            handler.removeCallbacks(settleWindowType)
-        }
-    }
-
-    // ---- probes ----
-
     private fun systemProperty(key: String): String? = getSystemProperty(key).ifEmpty { null }
 
     private fun hyperOsVersionName(): String? =
         systemProperty(PROP_OS_VERSION_NAME) ?: systemProperty(PROP_MIUI_UI_VERSION_NAME)
 
-    /** Application context for callers that have none; `null` before the Application exists. */
-    private fun contextOrNull(): Context? = runCatching { appContext }.getOrNull()
-
     private fun refreshBottomBarSupport(): Boolean {
-        val supported = runCatching {
-            isImeSupport.value?.invoke(null) as? Boolean
-                ?: isImeSupportField.value?.getInt(null)?.let { it == 1 }
-                ?: false
-        }.getOrElse {
-            Timber.d(it, "isImeSupport() failed")
-            false
-        }
+        val supported = runCatching { isImeSupport?.invoke(null) as? Boolean }.getOrNull()
+            ?: runCatching {
+                val value = isImeSupportField?.get(null)
+                value == 1 || value == true
+            }.getOrDefault(false)
         bottomBarSupported = supported
         return supported
     }
@@ -320,140 +173,41 @@ object HyperOsImeBridge {
         return true
     }
 
-    private fun probeMaterial(): Probes {
-        val context = contextOrNull()
-        val blurSetting = context?.let { readBackgroundBlurSetting(it) }
-        return Probes(
-            material = MaterialProbes(
-                isHyperOs = isHyperOs,
-                blurSupported = systemProperty(PROP_BACKGROUND_BLUR_SUPPORTED)?.let(::isTruthy),
-                blurSettingEnabled = leadingInt(blurSetting)?.let { it == 1 },
-                vendorBlurWhitelisted = lastBlurWhitelist,
-                vendorBlurMethodsPresent = setMiBackgroundBlurMode.value != null &&
-                    setMiBackgroundBlurRadius.value != null && setMiViewBlurMode.value != null,
-                crossWindowBlurEnabled = context?.let { isCrossWindowBlurEnabled(it) },
-            ),
-            blurSetting = blurSetting,
-        )
-    }
-
-    private fun readBackgroundBlurSetting(context: Context): String? = runCatching {
-        Settings.Secure.getString(context.contentResolver, SETTING_BACKGROUND_BLUR_ENABLE)
-    }.getOrElse {
-        Timber.d(it, "Settings.Secure.%s is unreadable", SETTING_BACKGROUND_BLUR_ENABLE)
-        null
-    }
-
-    private fun isCrossWindowBlurEnabled(context: Context): Boolean? = runCatching {
-        context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled()
-    }.getOrElse {
-        Timber.d(it, "isCrossWindowBlurEnabled() failed")
-        null
-    }
-
-    private fun probeBlurWhitelist(view: View, packageName: String): Boolean? =
-        runCatching {
-            isPassWindowBlurWhitelisted.value?.invoke(view, packageName) as? Boolean
-        }.getOrElse {
-            Timber.d(it, "isPassWindowBlurWhitelisted() failed")
-            null
-        }
-
-    private class Probes(val material: MaterialProbes, val blurSetting: String?)
-
-    // ---- reflected members, resolved once ----
-
-    private val injectorClasses = listOf(
-        "android.inputmethodservice.InputMethodServiceInjector",
-        "android.inputmethodservice.InputMethodServiceStubImpl",
-    )
-
-    /** The first injector class name the framework has, or `null` on other devices. */
-    private val injectorClass: Class<*>? by lazy {
-        injectorClasses.firstNotNullOfOrNull { name ->
+    private val injectors by lazy {
+        listOf(
+            "android.inputmethodservice.InputMethodServiceInjector",
+            "android.inputmethodservice.InputMethodServiceStubImpl"
+        ).mapNotNull { name ->
             runCatching { Class.forName(name, false, javaClass.classLoader) }.getOrNull()
         }
     }
 
-    private val isImeSupport: Lazy<Method?> = lazy {
-        injectorClass?.let { findMethod(it, "isImeSupport") }
-    }
-
-    private val isImeSupportField: Lazy<Field?> = lazy {
-        injectorClass?.let { findField(it, "sIsImeSupport") }
-    }
-
-    private val customizeBottomViewColor: Lazy<Method?> = lazy {
-        injectorClass?.let {
-            findMethod(
-                it, "customizeBottomViewColor",
-                BOOLEAN_TYPE, INT_TYPE,
-                INT_TYPE, INT_TYPE
-            )
+    private val isImeSupport by lazy { injectorMethod("isImeSupport") }
+    private val isImeSupportField by lazy {
+        injectors.firstNotNullOfOrNull { owner ->
+            runCatching { owner.getDeclaredField("sIsImeSupport").apply { isAccessible = true } }.getOrNull()
         }
     }
+    private val customizeBottomViewColor by lazy {
+        injectorMethod(
+            "customizeBottomViewColor", java.lang.Boolean.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE
+        )
+    }
+    private val setMiuiPhraseThemeFollowInputMethod by lazy {
+        injectorMethod("setMiuiPhraseThemeFollowInputMethod", Integer.TYPE)
+    }
 
-    private val setMiuiPhraseThemeFollowInputMethod: Lazy<Method?> = lazy {
-        injectorClass?.let {
-            findMethod(it, "setMiuiPhraseThemeFollowInputMethod", INT_TYPE)
+    private fun injectorMethod(name: String, vararg types: Class<*>): Method? =
+        injectors.firstNotNullOfOrNull { owner ->
+            runCatching { owner.getDeclaredMethod(name, *types) }
+                .recoverCatching { owner.getMethod(name, *types) }
+                .getOrNull()?.takeIf { Modifier.isStatic(it.modifiers) }
+                ?.also { runCatching { it.isAccessible = true } }
         }
-    }
 
-    private val setHyperMaterialEnabled: Lazy<Method?> = lazy {
-        injectorClass?.let { findMethod(it, "setHyperMaterialEnabled", BOOLEAN_TYPE) }
-    }
-
-    private fun viewMethod(name: String, vararg parameterTypes: Class<*>): Lazy<Method?> =
-        lazy { findMethod(View::class.java, name, *parameterTypes) }
-
-    private val setPassWindowBlurEnabled =
-        viewMethod("setPassWindowBlurEnabled", BOOLEAN_TYPE)
-    private val getPassWindowBlurEnabled = viewMethod("getPassWindowBlurEnabled")
-    private val setMiBlurWinType = viewMethod("setMiBlurWinType", INT_TYPE)
-    private val setMixEffectEnabled = viewMethod("setMixEffectEnabled", BOOLEAN_TYPE)
-    private val setMiBackgroundBlurMode =
-        viewMethod("setMiBackgroundBlurMode", INT_TYPE)
-    private val setMiBackgroundBlurRadius =
-        viewMethod("setMiBackgroundBlurRadius", INT_TYPE)
-    private val setMiViewBlurMode = viewMethod("setMiViewBlurMode", INT_TYPE)
-    private val setMiBackgroundBlendColors =
-        viewMethod("setMiBackgroundBlendColors", ArrayList::class.java)
-    private val setMiBackgroundBlurType =
-        viewMethod("setMiBackgroundBlurType", INT_TYPE)
-
-    /** The recipe's calls 1–8, in order. */
-    private val recipeViewMethods = listOf(
-        setPassWindowBlurEnabled,
-        setMiBlurWinType,
-        setMixEffectEnabled,
-        setMiBackgroundBlurMode,
-        setMiBackgroundBlurRadius,
-        setMiViewBlurMode,
-        setMiBackgroundBlendColors,
-        setMiBackgroundBlurType,
-    )
-
-    private val clearMiBackgroundBlendColor = viewMethod("clearMiBackgroundBlendColor")
-    private val isPassWindowBlurWhitelisted =
-        viewMethod("isPassWindowBlurWhitelisted", String::class.java)
-
-    private fun findMethod(owner: Class<*>, name: String, vararg parameterTypes: Class<*>): Method? =
-        runCatching { owner.getDeclaredMethod(name, *parameterTypes) }
-            .recoverCatching { owner.getMethod(name, *parameterTypes) }
-            .onFailure { Timber.d(it, "%s.%s() not found", owner.simpleName, name) }
-            .getOrNull()
-            ?.also { runCatching { it.isAccessible = true } }
-
-    private fun findField(owner: Class<*>, name: String): Field? =
-        runCatching { owner.getDeclaredField(name) }
-            .onFailure { Timber.d(it, "%s.%s not found", owner.simpleName, name) }
-            .getOrNull()
-            ?.also { runCatching { it.isAccessible = true } }
-
-    /** Invokes [method]; a failure is logged at debug level and reported as `false`. */
-    private fun call(method: Method?, target: Any?, vararg args: Any?): Boolean {
+    private fun call(method: Method?, vararg args: Any?): Boolean {
         if (method == null) return false
-        return runCatching { method.invoke(target, *args) != false }
+        return runCatching { method.invoke(null, *args) != false }
             .onFailure { Timber.d(it, "%s() failed", method.name) }
             .getOrDefault(false)
     }
@@ -461,17 +215,5 @@ object HyperOsImeBridge {
     private const val PROP_SUPPORT_MIUI_IME_BOTTOM = "ro.miui.support_miui_ime_bottom"
     private const val PROP_OS_VERSION_NAME = "ro.mi.os.version.name"
     private const val PROP_MIUI_UI_VERSION_NAME = "ro.miui.ui.version.name"
-    private const val PROP_OS_VERSION_CODE = "ro.mi.os.version.code"
-    private const val PROP_BACKGROUND_BLUR_SUPPORTED = "persist.sys.background_blur_supported"
-    private const val PROP_ADVANCED_VISUAL_RELEASE = "persist.sys.advanced_visual_release"
-    private const val PROP_BACKGROUND_BLUR_STATUS_DEFAULT = "persist.sys.background_blur_status_default"
-    private const val PROP_BIONIC_MATERIAL_SUPPORTED = "persist.sys.bionic_material_supported"
-    private const val SETTING_BACKGROUND_BLUR_ENABLE = "background_blur_enable"
-
     private const val BOTTOM_MANAGER_CLASS = "com.miui.inputmethod.InputMethodBottomManager"
-
-    /** Window type while the keyboard shows, and the one it settles to 500 ms later. */
-    private const val WIN_TYPE_SHOWING = 65536
-    private const val WIN_TYPE_SETTLED = 1
-    private const val WINDOW_TYPE_SETTLE_DELAY_MS = 500L
 }

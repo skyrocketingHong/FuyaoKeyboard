@@ -105,12 +105,12 @@ class RimeViewModel : ViewModel() {
 
     fun sync() = launchAction(R.string.rime_sync_failed) { repository.sync() }
 
-    fun deleteBundledSchema(id: String) = launchAction(R.string.rime_schema_change_failed) {
-        repository.changeBundledSchemas(id)
+    fun removeSchemas(ids: Set<String>) = launchAction(R.string.schema_batch_failed) {
+        if (!_hasPendingChanges.value && ids.isNotEmpty()) repository.removeSchemas(ids)
     }
 
-    fun restoreBundledSchemas() = launchAction(R.string.rime_schema_change_failed) {
-        repository.changeBundledSchemas(null)
+    fun restoreSchemas() = launchAction(R.string.schema_batch_failed) {
+        if (!_hasPendingChanges.value) repository.restoreSchemas()
     }
 
     /**

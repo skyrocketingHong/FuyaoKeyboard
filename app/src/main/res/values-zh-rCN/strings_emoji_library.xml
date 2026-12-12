@@ -1,0 +1,17 @@
+<resources>
+    <string name="emoji_style">表情外观</string>
+    <string name="emoji_font">表情样式</string>
+    <string name="emoji_local_only">仅改变键盘上的显示效果，发送的字符保持不变。</string>
+    <string name="emoji_mono">Noto Emoji 单色</string>
+    <string name="emoji_catalog">表情库</string>
+    <string name="emoji_check">从 Unicode 更新</string>
+    <string name="emoji_working">正在处理表情库…</string>
+    <string name="emoji_builtin">内置 Emoji %1$s，共 %2$d 项</string>
+    <string name="emoji_downloaded">Unicode Emoji %1$s，共 %2$d 项</string>
+    <string name="emoji_restore">恢复内置表情库</string>
+    <string name="emoji_restored">已恢复内置表情库。</string>
+    <string name="emoji_current">已是最新版本。</string>
+    <string name="emoji_updated">已校验并应用 Unicode 表情数据。</string>
+    <string name="emoji_update_failed">操作失败，仍可使用当前表情库。</string>
+    <string name="emoji_license">字体与数据许可</string>
+</resources>

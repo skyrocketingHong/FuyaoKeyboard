@@ -19,6 +19,7 @@ android {
     namespace = "ing.fuyaoskyrocket.keyboard"
 
     defaultConfig {
+        buildConfigField("String", "MIUIX_VERSION", "\"${libs.versions.miuix.get()}\"")
         @Suppress("UnstableApiUsage")
         externalNativeBuild {
             cmake {
@@ -170,6 +171,12 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
+    implementation(libs.miuix.ui)
+    implementation(libs.miuix.preference)
+    implementation(libs.miuix.blur)
+    implementation(libs.miuix.material)
+    implementation(libs.miuix.glass)
+    implementation(libs.miuix.icons.symbol)
     implementation(libs.compose.material.icons.core)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)

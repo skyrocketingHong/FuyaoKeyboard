@@ -4,16 +4,12 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.PopupMenu
+import android.app.Dialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.annotation.Keep
-import androidx.core.text.bold
-import androidx.core.text.buildSpannedString
-import androidx.core.text.color
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import androidx.paging.Pager
@@ -23,7 +19,6 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.google.android.material.snackbar.BaseTransientBottomBar.BaseCallback
 import com.google.android.material.snackbar.Snackbar
-import com.google.android.material.snackbar.SnackbarContentLayout
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import ing.fuyaoskyrocket.keyboard.R
@@ -32,7 +27,7 @@ import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.data.theme.classicDimension
+import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import ing.fuyaoskyrocket.keyboard.input.clipboard.ClipboardStateMachine.BooleanKey.ClipboardDbEmpty
 import ing.fuyaoskyrocket.keyboard.input.clipboard.ClipboardStateMachine.BooleanKey.ClipboardListeningEnabled
@@ -48,11 +43,8 @@ import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import ing.fuyaoskyrocket.keyboard.utils.EventStateMachine
-import ing.fuyaoskyrocket.keyboard.utils.item
-import ing.fuyaoskyrocket.keyboard.utils.styledColorOrDefault
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
-import splitties.resources.styledColor
 import splitties.views.dsl.core.withTheme
 
 class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
@@ -82,14 +74,14 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
     private val clipboardMaskSensitive by prefs.clipboardMaskSensitive
 
     private val clipboardEntriesPager by lazy {
-        Pager(PagingConfig(pageSize = 16)) { ClipboardManager.allEntries() }
+        Pager(PagingConfig(pageSize = 16, enablePlaceholders = false)) { ClipboardManager.allEntries() }
     }
     private var adapterSubmitJob: Job? = null
 
     private val adapter: ClipboardAdapter by lazy {
         object : ClipboardAdapter(
             theme,
-            context.dp(theme.classicDimension(ThemeManager.prefs.clipboardEntryRadius).toFloat()),
+            context.dp(if (theme.usesGboardControls) 14f else ThemeManager.prefs.clipboardEntryRadius.getValue().toFloat()),
             clipboardMaskSensitive
         ) {
             override fun onPin(id: Int) {
@@ -123,7 +115,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
             }
 
             override fun onPaste(entry: ClipboardEntry) {
-                service.commitText(entry.text)
+                service.postRimeJob { commitLiteral(entry.text) }
                 if (clipboardReturnAfterPaste) windowManager.attachWindow(KeyboardWindow)
             }
         }
@@ -132,7 +124,12 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
     private val ui by lazy {
         ClipboardUi(context, theme).apply {
             recyclerView.apply {
-                layoutManager = StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL)
+                val grid = StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL)
+                layoutManager = grid
+                addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+                    val columns = ((right - left) / dp(150)).coerceIn(1, 4)
+                    if (grid.spanCount != columns) grid.spanCount = columns
+                }
                 adapter = this@ClipboardWindow.adapter
             }
             ItemTouchHelper(object : ItemTouchHelper.Callback() {
@@ -152,14 +149,16 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
                 }
 
                 override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-                    val entry = adapter.getEntryAt(viewHolder.bindingAdapterPosition) ?: return
+                    val position = viewHolder.bindingAdapterPosition
+                    if (position == RecyclerView.NO_POSITION) return
+                    val entry = adapter.getEntryAt(position) ?: return
                     service.lifecycleScope.launch {
                         ClipboardManager.delete(entry.id)
                         showUndoSnackbar(entry.id)
                     }
                 }
             }).attachToRecyclerView(recyclerView)
-            enableUi.enableButton.setOnClickListener {
+            enableUi.enableButton?.setOnClickListener {
                 clipboardEnabledPref.setValue(true)
             }
             deleteAllButton.setOnClickListener {
@@ -172,42 +171,30 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
 
     override fun onCreateView(): View = ui.root
 
-    private var promptMenu: PopupMenu? = null
+    private var deleteDialog: Dialog? = null
 
     private fun promptDeleteAll(skipPinned: Boolean) {
-        promptMenu?.dismiss()
-        promptMenu = PopupMenu(context, ui.deleteAllButton).apply {
-            menu.add(buildSpannedString {
-                bold {
-                    color(context.styledColorOrDefault(android.R.attr.colorAccent, theme.genericActiveForegroundColor)) {
-                        append(context.getString(if (skipPinned) R.string.delete_all_except_pinned else R.string.delete_all_pinned_items))
-                    }
-                }
-            }).isEnabled = false
-            menu.add(android.R.string.cancel)
-            menu.item(android.R.string.ok) {
+        deleteDialog = MaterialAlertDialogBuilder(context.withTheme(R.style.Theme_KeyboardAppTheme))
+            .setTitle(if (skipPinned) R.string.delete_all_except_pinned else R.string.delete_all_pinned_items)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.delete) { _, _ ->
                 service.lifecycleScope.launch {
                     val ids = ClipboardManager.deleteAll(skipPinned)
-                    showUndoSnackbar(*ids)
+                    if (ids.isNotEmpty()) showUndoSnackbar(*ids)
                 }
             }
-            setOnDismissListener {
-                if (it === promptMenu) promptMenu = null
-            }
-            show()
-        }
+            .create().also(service::showDialog)
     }
 
     private val pendingDeleteIds = arrayListOf<Int>()
 
-    @SuppressLint("RestrictedApi")
     private fun showUndoSnackbar(vararg id: Int) {
         id.forEach { pendingDeleteIds.add(it) }
         val str = context.resources.getString(R.string.num_items_deleted, pendingDeleteIds.size)
         snackbarInstance = Snackbar.make(snackbarCtx, ui.root, str, Snackbar.LENGTH_LONG)
             .setBackgroundTint(theme.popupBackgroundColor)
             .setTextColor(theme.popupTextColor)
-            .setActionTextColor(theme.genericActiveBackgroundColor)
+            .setActionTextColor(theme.popupTextColor)
             .setAction(R.string.undo) {
                 service.lifecycleScope.launch {
                     ClipboardManager.undoDelete(*pendingDeleteIds.toIntArray())
@@ -242,10 +229,6 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
                     rightMargin = hMargin
                     bottomMargin = vMargin
                 }
-                ((view as FrameLayout).getChildAt(0) as SnackbarContentLayout).apply {
-                    messageView.letterSpacing = 0f
-                    actionView.letterSpacing = 0f
-                }
                 show()
             }
     }
@@ -279,7 +262,8 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
         clipboardEnabledPref.unregisterOnChangeListener(clipboardEnabledListener)
         adapter.onDetached()
         adapterSubmitJob?.cancel()
-        promptMenu?.dismiss()
+        deleteDialog?.dismiss()
+        deleteDialog = null
         snackbarInstance?.dismiss()
     }
 

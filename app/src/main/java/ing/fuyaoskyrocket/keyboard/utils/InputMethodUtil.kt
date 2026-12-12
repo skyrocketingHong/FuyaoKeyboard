@@ -7,13 +7,13 @@ package ing.fuyaoskyrocket.keyboard.utils
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.provider.Settings
 import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodSubtype
 import ing.fuyaoskyrocket.keyboard.BuildConfig
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import org.fcitx.fcitx5.android.input.FcitxInputMethodService
+import timber.log.Timber
 
 object InputMethodUtil {
 
@@ -24,20 +24,37 @@ object InputMethodUtil {
     val componentName: String =
         ComponentName(appContext, FcitxInputMethodService::class.java).flattenToShortString()
 
-    fun isEnabled(): Boolean {
-        return appContext.inputMethodManager.enabledInputMethodList.any {
-            it.packageName == BuildConfig.APPLICATION_ID && it.serviceName == serviceName
-        }
+    private fun enabledMethods(): List<InputMethodInfo> = try {
+        appContext.inputMethodManager.enabledInputMethodList.filterNotNull()
+    } catch (error: RuntimeException) {
+        Timber.w(error, "Unable to query enabled keyboards")
+        emptyList()
+    }
+
+    fun isEnabled() = enabledMethods().any {
+        it.packageName == BuildConfig.APPLICATION_ID && it.serviceName == serviceName
     }
 
     fun isSelected(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            appContext.inputMethodManager.currentInputMethodInfo?.let {
-                it.packageName == BuildConfig.APPLICATION_ID && it.serviceName == serviceName
-            } ?: false
-        } else {
-            getSecureSettings<String>(Settings.Secure.DEFAULT_INPUT_METHOD) == componentName
+        val active = try {
+            appContext.inputMethodManager.currentInputMethodInfo
+        } catch (error: RuntimeException) {
+            Timber.w(error, "Unable to query current keyboard")
+            null
         }
+        if (active != null) return active.packageName == BuildConfig.APPLICATION_ID && active.serviceName == serviceName
+        return try {
+            Settings.Secure.getString(appContext.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) == componentName
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    fun currentSubtypeOrNull(): InputMethodSubtype? = try {
+        appContext.inputMethodManager.currentInputMethodSubtype
+    } catch (error: RuntimeException) {
+        Timber.w(error, "Unable to query current keyboard subtype")
+        null
     }
 
     fun startSettingsActivity(context: Context) =
@@ -47,48 +64,30 @@ object InputMethodUtil {
 
     fun showPicker() = appContext.inputMethodManager.showInputMethodPicker()
 
-    fun listVoiceInputMethods(): List<Pair<InputMethodInfo, InputMethodSubtype>> {
-        return appContext.inputMethodManager.enabledInputMethodList
-            .mapNotNull { info ->
+    fun listVoiceInputMethods(): List<Pair<InputMethodInfo, InputMethodSubtype>> =
+        enabledMethods().mapNotNull { info ->
+            // This keyboard only registers Rime and ASCII. Never inspect our own dynamic subtypes.
+            if (info.packageName == BuildConfig.APPLICATION_ID) return@mapNotNull null
+            try {
                 info.firstVoiceSubtype()?.let { info to it }
+            } catch (error: RuntimeException) {
+                // A malformed external subtype must not break settings or the active keyboard.
+                Timber.w(error, "Ignoring unreadable input method subtype")
+                null
             }
-    }
+        }
 
-    /**
-     * Find input method with `"voice"` subtype, preferring one with [id]
-     */
     fun findVoiceSubtype(id: String): Pair<String, InputMethodSubtype>? {
-        val inputMethods = appContext.inputMethodManager.enabledInputMethodList
-        if (inputMethods.isEmpty()) return null
-        var firstId: String? = null
-        var firstSubtype: InputMethodSubtype? = null
-        inputMethods.forEach {
-            val voiceSubtype = it.firstVoiceSubtype() ?: return@forEach
-            if (it.id == id) {
-                return id to voiceSubtype
-            }
-            if (firstId == null) {
-                firstId = it.id
-                firstSubtype = voiceSubtype
-            }
-        }
-        if (firstId != null && firstSubtype != null) {
-            return firstId to firstSubtype
-        }
-        return null
+        val voices = listVoiceInputMethods()
+        val choice = voices.firstOrNull { it.first.id == id } ?: voices.firstOrNull() ?: return null
+        return choice.first.id to choice.second
     }
 
-    fun switchInputMethod(
-        service: KeyboardService,
-        id: String,
-        subtype: InputMethodSubtype
-    ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    fun switchInputMethod(service: KeyboardService, id: String, subtype: InputMethodSubtype) {
+        try {
             service.switchInputMethod(id, subtype)
-        } else {
-            @Suppress("DEPRECATION")
-            appContext.inputMethodManager
-                .setInputMethodAndSubtype(service.window.window!!.attributes.token, id, subtype)
+        } catch (error: RuntimeException) {
+            Timber.w(error, "Voice input method is no longer available")
         }
     }
 }

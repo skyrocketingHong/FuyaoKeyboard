@@ -1,0 +1,20 @@
+<resources>
+    <string name="schema_batch_delete">一括削除</string>
+    <string name="schema_count_title">%1$s（%2$s）</string>
+    <string name="schema_choose_count">方案を選択（%1$d）</string>
+    <string name="schema_confirm_count">方案を削除（%1$d）？</string>
+    <string name="schema_restore_count">方案を復元（%1$d）</string>
+    <string name="schema_restore">復元</string>
+    <string name="schema_select_summary">全選択でも有効な方案を一つと依存ファイルを残します。</string>
+    <string name="schema_confirm_summary">削除後に一度再配置します。辞書とパッチは残り、この画面で復元できます。</string>
+    <string name="schema_restore_summary">削除した方案をすべて復元し、有効な順序を維持して再配置します。</string>
+    <string name="schema_protected">他の方案が使用中か、安全に移動できません</string>
+    <string name="schema_select_all">すべて選択</string>
+    <string name="schema_clear_selection">選択を解除</string>
+    <string name="schema_delete_one">%1$s を削除</string>
+    <string name="schema_restore_conflict">同じ ID の方案があります。ファイルは上書きされませんでした。</string>
+    <string name="schema_batch_failed">方案の変更に失敗しました。%1$s</string>
+    <string name="schema_enabled_group">有効な方案</string>
+    <string name="schema_user_group">その他のユーザー方案</string>
+    <string name="schema_bundled_group">その他の内蔵方案</string>
+</resources>

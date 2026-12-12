@@ -7,17 +7,16 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.rime
 
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import ing.fuyaoskyrocket.keyboard.R
 import androidx.fragment.app.viewModels
 import ing.fuyaoskyrocket.keyboard.rime.update.ui.UpdateScreen
 import ing.fuyaoskyrocket.keyboard.rime.update.ui.UpdateViewModel
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 
 /** The route `RimeUpdate`: the sources of Rime config packages and their versions. */
-class RimeUpdateFragment : ComposeFragment() {
+class RimeUpdateFragment : ComposeFragment(R.string.rime_updates) {
 
     private val viewModel: UpdateViewModel by viewModels()
-
-    override val resizeForIme: Boolean = true
 
     private val zipLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.importZip(uri)

@@ -7,26 +7,29 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.ImageView
+import android.widget.LinearLayout
+import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.core.CandidateWord
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.ButtonsBarUi
+import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateItemUi
+import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateMode
+import ing.fuyaoskyrocket.keyboard.input.toolbarCornerInset
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
-import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemePrefs.NavbarBackground
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardBarColor
-import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
-import ing.fuyaoskyrocket.keyboard.input.HyperPanelDrawable
+import ing.fuyaoskyrocket.keyboard.input.keyboardPanelLayer
 import ing.fuyaoskyrocket.keyboard.input.keyboardPanelRadiusDp
 import ing.fuyaoskyrocket.keyboard.input.roundKeyboardTop
 import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
@@ -43,12 +46,15 @@ import splitties.views.dsl.constraintlayout.matchConstraints
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.horizontalMargin
-import splitties.views.dsl.core.imageView
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.view
-import splitties.views.imageDrawable
 
-class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
+class KeyboardPreviewUi(
+    override val ctx: Context,
+    val theme: Theme,
+    private val previewBackground: Drawable? = null,
+    private val showCandidates: Boolean = false
+) : Ui {
 
     var intrinsicWidth: Int = -1
         private set
@@ -87,12 +93,36 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
         recalculateSize()
     }
 
-    private val bkg = imageView {
-        scaleType = ImageView.ScaleType.CENTER_CROP
-    }
+    private val bkg = view(::FrameLayout)
 
     private val barHeight = ctx.dp(40)
-    private val fakeKawaiiBar = view(::View)
+    private val fakeKawaiiBar = view(::LinearLayout)
+
+    private fun showBar(theme: Theme) {
+        val width = ctx.dp(40)
+        val edge = ctx.dp(toolbarCornerInset(theme.keyboardPanelRadiusDp))
+        val open = keyboardPrefs.expandToolbarByDefault.getValue()
+        fakeKawaiiBar.apply {
+            removeAllViews()
+            setPadding(edge, 0, edge, 0)
+            backgroundColor = theme.keyboardBarColor(theme.hasKeyBorders)
+            addView(ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme, true).apply {
+                iconRotation = if (open) 90f else -90f
+            }, width, barHeight)
+            val middle = if (showCandidates) {
+                LinearLayout(ctx).apply {
+                    val fill = keyboardPrefs.horizontalCandidateStyle.getValue() != HorizontalCandidateMode.NeverFillWidth
+                    listOf("你好", "拟好", "你", "好").forEach { text ->
+                        val item = CandidateItemUi(ctx, theme)
+                        item.updateCandidate(CandidateWord("", text, ""))
+                        addView(item.root, LinearLayout.LayoutParams(ctx.dp(58), barHeight, if (fill) 1f else 0f))
+                    }
+                }
+            } else if (open) ButtonsBarUi(ctx, theme).root else View(ctx)
+            addView(middle, LinearLayout.LayoutParams(0, barHeight, 1f))
+            addView(ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme, true), width, barHeight)
+        }
+    }
 
     private var keyboardWidth = -1
     private var keyboardHeight = -1
@@ -175,28 +205,25 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
     }
 
     fun setBackground(drawable: Drawable) {
-        bkg.imageDrawable = drawable
+        replacePanel(drawable)
+    }
+
+    private fun replacePanel(background: Drawable?) {
+        bkg.removeAllViews()
+        bkg.addView(ctx.keyboardPanelLayer(previewTheme, background, previewBackground = previewBackground))
     }
 
     fun setTheme(theme: Theme, background: Drawable? = null) {
         previewTheme = theme
-        val skin = theme.keyboardSkin
-        val previewHyper = skin == KeyboardSkin.Hyper && background == null
-        val panelRadius = ctx.dp(theme.keyboardPanelRadiusDp).toFloat()
-        fakeInputView.background = if (previewHyper) {
-            HyperPanelDrawable(theme, panelRadius, ctx.resources.displayMetrics.density)
-        } else null
-        fakeInputView.roundKeyboardTop(panelRadius)
-        setBackground(
-            background ?: if (previewHyper) ColorDrawable(Color.TRANSPARENT)
-            else theme.backgroundDrawable(theme.hasKeyBorders)
-        )
+        fakeInputView.roundKeyboardTop(ctx.dp(theme.keyboardPanelRadiusDp).toFloat())
+        replacePanel(background)
         if (this::fakeKeyboardWindow.isInitialized) {
             fakeInputView.removeView(fakeKeyboardWindow)
         }
-        fakeKawaiiBar.backgroundColor = theme.keyboardBarColor(theme.hasKeyBorders)
+        showBar(theme)
         fakeKeyboardWindow = TextKeyboard(ctx, theme).also {
             it.onAttach()
+            it.onInputMethodUpdate(ing.fuyaoskyrocket.keyboard.core.InputMethodEntry("rime", "Rime"))
         }
         fakeInputView.apply {
             add(fakeKeyboardWindow, lParams(matchConstraints, keyboardHeight) {

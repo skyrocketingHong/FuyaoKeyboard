@@ -10,7 +10,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
@@ -72,7 +72,7 @@ class RimeBackupActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        drawBehindSystemBars()
         if (savedInstanceState == null) receive(intent)
         setContent { FuyaoKeyboardTheme { BackupScreen(model, ::finish) } }
         lifecycleScope.launch {

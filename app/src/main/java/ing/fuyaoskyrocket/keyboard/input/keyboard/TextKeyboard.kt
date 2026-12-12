@@ -15,14 +15,16 @@ import ing.fuyaoskyrocket.keyboard.core.KeyState
 import ing.fuyaoskyrocket.keyboard.core.KeyStates
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
+import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupAction
 
 @SuppressLint("ViewConstructor")
 class TextKeyboard(
     context: Context,
     theme: Theme
-) : BaseKeyboard(context, theme, Layout) {
+) : BaseKeyboard(context, theme, if (theme.keyboardSkin == KeyboardSkin.Material) MaterialLayout else Layout) {
 
     enum class CapsState { None, Once, Lock }
 
@@ -70,6 +72,19 @@ class TextKeyboard(
                 LanguageKey(),
                 SpaceKey(),
                 SymbolKey(".", 0.1f, KeyDef.Appearance.Variant.Alternative),
+                ReturnKey()
+            )
+        )
+
+        // Gboard 0x7f0e04fa has seven slots. Space takes the language slot when it is hidden.
+        private val MaterialLayout = Layout.dropLast(1) + listOf(
+            listOf(
+                LayoutSwitchKey("?123", NumberKeyboard.Name),
+                SymbolKey(",", variant = KeyDef.Appearance.Variant.Alternative),
+                EmojiKey(),
+                LanguageKey(),
+                SpaceKey(),
+                SymbolKey(".", variant = KeyDef.Appearance.Variant.Alternative),
                 ReturnKey()
             )
         )
@@ -155,9 +170,14 @@ class TextKeyboard(
     }
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
-        space.mainText.text = buildString {
-            append(ime.displayName)
-            if (ime.schemaName.isNotBlank()) append(" (${ime.schemaName})")
+        space.mainText.text = when {
+            ime.schemaName.isBlank() -> ime.displayName
+            theme.keyboardSkin == KeyboardSkin.Classic -> "${ime.displayName} (${ime.schemaName})"
+            else -> ime.schemaName
+        }
+        if (theme.keyboardSkin == KeyboardSkin.Material) {
+            textKeys.firstOrNull { (it.def as? KeyDef.Appearance.Text)?.displayText == "." }
+                ?.mainText?.text = if (ime.ascii) "." else "。"
         }
         if (capsState != CapsState.None) {
             switchCapsState()

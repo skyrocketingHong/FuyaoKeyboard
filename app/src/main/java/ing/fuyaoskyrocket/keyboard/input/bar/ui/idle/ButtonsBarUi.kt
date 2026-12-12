@@ -4,52 +4,51 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui.idle
 
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout.LayoutParams
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
-import com.google.android.flexbox.AlignItems
-import com.google.android.flexbox.FlexboxLayout
-import com.google.android.flexbox.JustifyContent
+import androidx.annotation.StringRes
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
+import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
-import splitties.views.dsl.core.view
 
 class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
-
-    override val root = view(::FlexboxLayout) {
-        alignItems = AlignItems.CENTER
-        justifyContent = JustifyContent.SPACE_AROUND
+    private val modern = theme.usesGboardControls
+    private val buttons = LinearLayout(ctx).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        orientation = LinearLayout.HORIZONTAL
     }
 
-    private fun toolButton(@DrawableRes icon: Int) = ToolButton(ctx, icon, theme).also {
-        val modern = theme.usesGboardControls
-        val width = ctx.dp(if (modern) 52 else 40)
-        val height = ctx.dp(if (modern) 38 else 40)
-        if (modern) it.alpha = 0.6f
-        root.addView(it, FlexboxLayout.LayoutParams(width, height))
+    // Keep the two edge controls fixed. Only the middle row scrolls in narrow windows.
+    override val root = HorizontalScrollView(ctx).apply {
+        isFillViewport = true
+        isHorizontalScrollBarEnabled = false
+        addView(buttons, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
     }
 
-    val undoButton = toolButton(R.drawable.ic_baseline_undo_24).apply {
-        contentDescription = ctx.getString(R.string.undo)
+    private fun toolButton(@DrawableRes icon: Int, @StringRes label: Int) = ToolButton(ctx, icon, theme).also {
+        it.contentDescription = ctx.getString(label)
+        buttons.addView(it, LinearLayout.LayoutParams(ctx.dp(40), LinearLayout.LayoutParams.MATCH_PARENT, 1f))
     }
 
-    val redoButton = toolButton(R.drawable.ic_baseline_redo_24).apply {
-        contentDescription = ctx.getString(R.string.redo)
+    // Undo and redo remain available in the Material editing panel.
+    val undoButton = if (modern) null else toolButton(R.drawable.ic_baseline_undo_24, R.string.undo)
+    val redoButton = if (modern) null else toolButton(R.drawable.ic_baseline_redo_24, R.string.redo)
+    val clipboardButton = toolButton(if (modern) R.drawable.gb_key_clips else R.drawable.ic_clipboard, R.string.clipboard)
+    val cursorMoveButton = toolButton(R.drawable.ic_cursor_move, R.string.text_editing)
+    val themeButton = toolButton(R.drawable.ic_baseline_palette_24, R.string.theme)
+    val settingsButton = if (modern) toolButton(R.drawable.gb_key_preferences, R.string.open_input_method_settings) else null
+    val moreButton = toolButton(
+        if (modern) R.drawable.gb_key_features else R.drawable.ic_baseline_more_horiz_24, R.string.status_area
+    )
+    val voiceButton = toolButton(R.drawable.ic_baseline_keyboard_voice_24, R.string.switch_to_voice_input).apply {
+        visibility = View.GONE
     }
-
-    val cursorMoveButton = toolButton(R.drawable.ic_cursor_move).apply {
-        contentDescription = ctx.getString(R.string.text_editing)
-    }
-
-    val clipboardButton = toolButton(R.drawable.ic_clipboard).apply {
-        contentDescription = ctx.getString(R.string.clipboard)
-    }
-
-    val moreButton = toolButton(R.drawable.ic_baseline_more_horiz_24).apply {
-        contentDescription = ctx.getString(R.string.status_area)
-    }
-
 }

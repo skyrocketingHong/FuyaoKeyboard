@@ -1,0 +1,24 @@
+<resources>
+    <string name="palette_frost">Escarcha</string>
+    <string name="theme_original">Colores originales</string>
+    <string name="panel_background">Fondo del teclado</string>
+    <string name="panel_transparency">Transparencia</string>
+    <string name="panel_colors">Colores</string>
+    <string name="panel_shape">Estilo de las teclas</string>
+    <string name="key_label_scale">Tamaño de letra de las teclas</string>
+    <string name="symbol_hints">Etiquetas de símbolos</string>
+    <string name="swipe_details">Desliza hacia arriba o abajo para escribir símbolos. Desliza hacia abajo en C para copiar o en V para pegar.</string>
+    <string name="settings_back">Atrás</string>
+    <string name="keyboard_settings">Ajustes del teclado</string>
+    <string name="transparent_keyboard">Teclado transparente</string>
+    <string name="transparent_summary">Difumina el fondo y resalta los bordes de cristal.</string>
+    <string name="tab_background">Fondo</string>
+    <string name="tab_candidates">Candidatos</string>
+    <string name="tab_feedback">Respuesta</string>
+    <string name="haptic_custom">Personalizado</string>
+    <string name="key_shadow">Sombras de las teclas</string>
+    <string name="number_range_error">Introduce un entero entre %1$s.</string>
+    <string name="setting_variant">%1$s (%2$s)</string>
+    <string name="about_miuix_use">Ajustes, bordes de cristal y pestañas.</string>
+    <string name="use_system_font">Usar fuente del sistema</string>
+</resources>

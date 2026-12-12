@@ -80,6 +80,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             DataManager.sync()
             val user = RimeRepository.rimeDir
             if (!application.isDirectBootMode) {
+                if (RimeRepository.recoverSchemaChange()) fullDeploymentRequired = true
                 UserDictionaryTransaction.recover(user, RimeBackups.workspace)
                 val external = application.getExternalFilesDir(null) ?: application.filesDir
                 if (RimeUpdateService.recoverInterruptedUpdate(external)) fullDeploymentRequired = true
@@ -103,7 +104,6 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             // A failed startup still allows direct input and retry from settings.
             lifecycleRegistry.postEvent(RimeLifecycle.Event.ON_READY)
             events.emit(RimeEvent.ReadyEvent())
-            lifecycle.launchWhenReady { SubtypeManager.syncWith(enabledIme()) }
         }
     }
 

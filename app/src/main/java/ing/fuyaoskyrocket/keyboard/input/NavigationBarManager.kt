@@ -10,7 +10,7 @@ import android.os.Build
 import android.view.Window
 import androidx.annotation.ColorInt
 import androidx.core.view.WindowCompat
-import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.data.theme.keyboardPanelColor
 import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemePrefs.NavbarBackground
@@ -95,7 +95,7 @@ class NavigationBarManager {
         }
         if (shouldUpdateNavbarBackground) {
             window.setNavbarBackgroundColor(
-                if (!theme.hasKeyBorders && theme is Theme.Builtin) theme.keyboardColor else theme.backgroundColor
+                theme.keyboardPanelColor(theme.hasKeyBorders)
             )
         }
     }

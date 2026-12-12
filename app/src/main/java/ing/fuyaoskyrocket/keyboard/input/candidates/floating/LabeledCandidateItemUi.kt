@@ -5,6 +5,7 @@
 
 package ing.fuyaoskyrocket.keyboard.input.candidates.floating
 
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import android.content.Context
 import android.graphics.Color
 import android.widget.TextView
@@ -24,6 +25,7 @@ class LabeledCandidateItemUi(
 
     override val root = textView {
         setupTextView(this)
+        applyKeyboardFont()
     }
 
     fun update(candidate: CandidateWord, active: Boolean) {

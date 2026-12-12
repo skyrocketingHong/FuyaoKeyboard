@@ -80,11 +80,12 @@ class CommonKeyActionListener :
                     sendKey(action.sym, action.states)
                 }
                 is CommitAction -> service.postRimeJob { commitLiteral(action.text) }
-                KeyAction.Copy -> service.currentInputConnection?.performContextMenuAction(android.R.id.copy)
-                KeyAction.Paste -> service.currentInputConnection?.performContextMenuAction(android.R.id.paste)
+                KeyAction.Copy -> service.transferClipboard(copy = true)
+                KeyAction.Paste -> service.transferClipboard(copy = false)
                 KeyAction.SecondCandidate -> service.postRimeJob { selectOnCurrentPage(1) }
                 KeyAction.Enter -> service.postRimeJob { sendEditorKey(KeyEvent.KEYCODE_ENTER) }
                 KeyAction.Tab -> service.postRimeJob { sendEditorKey(KeyEvent.KEYCODE_TAB) }
+                KeyAction.ToggleAscii -> service.postRimeJob { toggleIme() }
                 is LangSwitchAction -> {
                     when (langSwitchKeyBehavior) {
                         LangSwitchBehavior.ToggleActivate -> {

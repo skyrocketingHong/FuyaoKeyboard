@@ -11,6 +11,9 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import androidx.annotation.ColorInt
+import androidx.core.graphics.ColorUtils
+import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 
 fun radiusDrawable(
@@ -40,34 +43,34 @@ fun insetOvalDrawable(
     hInset, vInset, hInset, vInset
 )
 
-fun shadowedKeyBackgroundDrawable(
-    @ColorInt bkgColor: Int,
-    @ColorInt shadowColor: Int,
-    radius: Float,
-    shadowWidth: Int,
-    hMargin: Int,
-    vMargin: Int
-): Drawable = LayerDrawable(
-    arrayOf(
-        radiusDrawable(radius, shadowColor),
-        radiusDrawable(radius, bkgColor),
-    )
-).apply {
-    setLayerInset(0, hMargin, vMargin, hMargin, vMargin - shadowWidth)
-    setLayerInset(1, hMargin, vMargin, hMargin, vMargin)
-}
+// Monet and the Gboard palettes omit a shadow token. Derive a darker version of the
+// surrounding panel for Classic, preserving an explicit theme color whenever available.
+@get:ColorInt
+internal val Theme.classicKeyEdgeColor: Int
+    get() {
+        if (Color.alpha(keyShadowColor) > 0) return keyShadowColor
+        val base = if (Color.alpha(backgroundColor) == 0 || backgroundColor == Color.BLACK)
+            keyBackgroundColor else backgroundColor
+        return ColorUtils.blendARGB(base, Color.BLACK, if (isDark) 0.38f else 0.20f)
+    }
 
-fun borderedKeyBackgroundDrawable(
-    @ColorInt bkgColor: Int,
-    @ColorInt shadowColor: Int,
+internal fun Theme.classicKeyBackground(
+    @ColorInt color: Int,
     radius: Float,
-    strokeWidth: Int,
+    edgeWidth: Int,
     hMargin: Int,
     vMargin: Int
-): Drawable = LayerDrawable(
-    arrayOf(
-        ContinuousRoundRectDrawable(bkgColor, radius, strokeWidth = strokeWidth, strokeColor = shadowColor)
+): Drawable {
+    val prefs = ThemeManager.prefs
+    val edge = classicKeyEdgeColor
+    val face = ContinuousRoundRectDrawable(
+        color, radius, strokeColor = edge,
+        strokeWidth = if (prefs.keyBorderStroke.getValue()) edgeWidth else 0
     )
-).apply {
-    setLayerInset(0, hMargin, vMargin, hMargin, vMargin)
+    if (!prefs.keyShadow.getValue()) return InsetDrawable(face, hMargin, vMargin, hMargin, vMargin)
+    val bottom = maxOf(edgeWidth, vMargin)
+    return LayerDrawable(arrayOf(radiusDrawable(radius, edge), face)).apply {
+        setLayerInset(0, hMargin, vMargin + edgeWidth, hMargin, bottom - edgeWidth)
+        setLayerInset(1, hMargin, vMargin, hMargin, bottom)
+    }
 }

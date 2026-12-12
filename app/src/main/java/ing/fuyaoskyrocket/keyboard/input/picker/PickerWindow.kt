@@ -4,12 +4,15 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.picker
 
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
+import android.view.View
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.transition.Transition
 import androidx.viewpager2.widget.ViewPager2
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.input.broadcast.ReturnKeyDrawableComponent
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
@@ -20,9 +23,12 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupAction
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupActionListener
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupComponent
+import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import ing.fuyaoskyrocket.keyboard.input.wm.EssentialWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.mechdancer.dependency.manager.must
 
 class PickerWindow(
@@ -105,6 +111,23 @@ class PickerWindow(
 
     override fun onCreateView() = PickerLayout(context, theme, showNumberPad = key == Key.Symbol).apply {
         pickerLayout = this
+        if (key == Key.Emoji) {
+            EmojiLibrary.load()
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                private var refresh: Job? = null
+
+                override fun onViewAttachedToWindow(v: View) {
+                    refresh = v.findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
+                        EmojiLibrary.state.collect { if (it.ready && !it.busy) refreshPages() }
+                    }
+                }
+
+                override fun onViewDetachedFromWindow(v: View) {
+                    refresh?.cancel()
+                    refresh = null
+                }
+            })
+        }
         val bordered = followKeyBorder && theme.hasKeyBorders
         val layout = when {
             !theme.usesGboardControls -> density
@@ -164,16 +187,21 @@ class PickerWindow(
 
     override fun onCreateBarExtension() = pickerLayout.modesUi.root
 
-    override fun onAttached() {
+    private fun refreshPages() {
         val page = pickerLayout.pager.currentItem
         val category = pickerPagesAdapter.getCategoryOfPage(page)
         val pageOffset = page - pickerPagesAdapter.getCategoryRangeOfPage(page).first
         if (pickerPagesAdapter.refreshIfNeeded()) {
+            popup.dismissAll()
             setCategories()
             val range = pickerPagesAdapter.getRangeOfCategory(category)
             selectPage(range?.let { (it.first + pageOffset).coerceAtMost(it.last) }
                 ?: pickerPagesAdapter.firstContentPage)
         }
+    }
+
+    override fun onAttached() {
+        refreshPages()
         pickerLayout.embeddedKeyboard.apply {
             onReturnDrawableUpdate(returnKeyDrawable.resourceId)
             keyActionListener = this@PickerWindow.keyActionListener

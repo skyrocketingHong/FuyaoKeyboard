@@ -6,8 +6,6 @@ package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
 import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.content.Context
 import android.content.res.ColorStateList
 import android.view.ViewPropertyAnimator
@@ -28,13 +26,17 @@ import splitties.views.gravityCenter
 import splitties.views.imageResource
 import splitties.views.padding
 
-class ToolButton(context: Context) : CustomGestureView(context) {
+class ToolButton(
+    context: Context,
+    @DrawableRes icon: Int,
+    private val theme: Theme,
+    private val originalIcon: Boolean = false
+) : CustomGestureView(context) {
 
     companion object {
         val disableAnimation by AppPrefs.getInstance().advanced.disableAnimation
     }
 
-    private var keyboardTheme: Theme? = null
     private val image = imageView {
         isClickable = false
         isFocusable = false
@@ -48,43 +50,24 @@ class ToolButton(context: Context) : CustomGestureView(context) {
             image.rotation = value
         }
 
-    constructor(context: Context, @DrawableRes icon: Int, theme: Theme) : this(context) {
-        keyboardTheme = theme
+    init {
         image.imageTintList = ColorStateList.valueOf(
             if (theme.usesGboardControls) theme.keyTextColor else theme.altKeyTextColor
         )
         setIcon(icon)
         setPressHighlightColor(theme.keyPressHighlightColor)
-        val size = if (theme.usesGboardControls) dp(20) else wrapContent
-        if (theme.usesGboardControls) image.padding = 0
-        add(image, lParams(size, size, gravityCenter))
-    }
-
-    fun setHighlighted(active: Boolean) {
-        val theme = keyboardTheme ?: return
-        if (!theme.usesGboardControls) return
-        image.imageTintList = ColorStateList.valueOf(
-            if (active) theme.accentKeyTextColor else theme.keyTextColor
-        )
-        if (active) {
-            background = LayerDrawable(arrayOf(GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(theme.accentKeyBackgroundColor)
-            })).apply {
-                setLayerSize(0, dp(28), dp(28))
-                setLayerGravity(0, gravityCenter)
-            }
-            foreground = circlePressHighlightDrawable(theme.keyPressHighlightColor)
-        } else {
-            foreground = null
-            setPressHighlightColor(theme.keyPressHighlightColor)
+        val size = if (theme.usesGboardControls) dp(24) else wrapContent
+        if (theme.usesGboardControls) {
+            image.padding = 0
+            image.scaleType = ImageView.ScaleType.FIT_CENTER
         }
+        add(image, lParams(size, size, gravityCenter))
     }
 
     fun iconAnimate(): ViewPropertyAnimator = image.animate()
 
     fun setIcon(@DrawableRes icon: Int) {
-        image.imageResource = keyboardTheme?.keyboardIcon(icon) ?: icon
+        image.imageResource = if (originalIcon) icon else theme.keyboardIcon(icon)
     }
 
     fun setPressHighlightColor(@ColorInt color: Int) {

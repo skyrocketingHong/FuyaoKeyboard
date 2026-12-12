@@ -6,6 +6,7 @@
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.rime
 
 import androidx.compose.runtime.Composable
+import ing.fuyaoskyrocket.keyboard.R
 import androidx.compose.runtime.getValue
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -19,7 +20,7 @@ import ing.fuyaoskyrocket.keyboard.utils.lazyRoute
 import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 
 /** [SettingsRoute.RimeFiles]: one folder of the Rime user directory. */
-class RimeFilesFragment : ComposeFragment() {
+class RimeFilesFragment : ComposeFragment(R.string.rime_config_files) {
 
     private val route by lazyRoute<SettingsRoute.RimeFiles>()
 

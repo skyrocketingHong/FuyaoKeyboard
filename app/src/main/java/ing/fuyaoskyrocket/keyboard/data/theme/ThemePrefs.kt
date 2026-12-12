@@ -32,34 +32,46 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         return pref
     }
 
-    // The persisted enum names are unchanged. Defaults apply only to new or invalid values.
-    val skin = enumList(R.string.keyboard_skin, "keyboard_skin", KeyboardSkin.Material)
+    // Read the old name before the enum codec has a chance to replace an unknown value.
+    init {
+        val old = sharedPreferences.all
+        if (old["keyboard_skin"] == "Hyper" || !old.containsKey("transparent_keyboard")) {
+            val panel = initialPanelSettings(old)
+            sharedPreferences.edit {
+                if (old["keyboard_skin"] == "Hyper") {
+                    putString("keyboard_skin", KeyboardSkin.Classic.name)
+                    val previous = old["glass_palette"] as? String
+                    putString("classic_palette", previous?.takeUnless { it == "Original" } ?: GboardPalette.Frost.name)
+                    if (!old.containsKey("key_border")) putBoolean("key_border", true)
+                }
+                putBoolean("transparent_keyboard", panel.blur)
+                putInt("panel_opacity", panel.opacity)
+                putInt("panel_radius", panel.radius)
+                remove("blur_engine")
+                remove("blur_keyboard")
+                remove("glass_palette")
+            }
+        }
+    }
 
+    val skin = enumList(R.string.keyboard_skin, "keyboard_skin", KeyboardSkin.Material)
     private fun useClassicSkin() = skin.getValue() == KeyboardSkin.Classic
     private fun useMaterialSkin() = skin.getValue() == KeyboardSkin.Material
-    private fun useHyperSkin() = skin.getValue() == KeyboardSkin.Hyper
 
-    val classicRoundedPanel = switch(
-        R.string.rounded_keyboard_panel, "classic_rounded_panel", false, enableUiOn = ::useClassicSkin
-    )
-    val materialPalette = enumList(
-        R.string.material_palette, "material_palette", GboardPalette.Dynamic, ::useMaterialSkin
-    )
+    private val classicPalette = enumList(R.string.material_palette, "classic_palette", GboardPalette.Original)
+    private val materialPalette = enumList(R.string.material_palette, "material_palette", GboardPalette.Dynamic)
+    fun palette(style: KeyboardSkin) = if (style == KeyboardSkin.Classic) classicPalette else materialPalette
+
     val materialKeyBorders = switch(
-        R.string.key_border, "material_key_borders", false, enableUiOn = ::useMaterialSkin
+        R.string.key_border, "material_key_borders", true, enableUiOn = ::useMaterialSkin
     )
-    val materialRoundedPanel = switch(
-        R.string.rounded_keyboard_panel, "material_rounded_panel", false, enableUiOn = ::useMaterialSkin
-    )
-    val hyperBlurRadius = int(
-        R.string.hyper_blur_radius, "hyper_blur_radius", 32, 0, 80, "dp", enableUiOn = ::useHyperSkin
-    )
-    val hyperPanelOpacity = int(
-        R.string.hyper_panel_opacity, "hyper_panel_opacity", 78, 78, 100, "%", enableUiOn = ::useHyperSkin
-    )
-    val hyperPanelRadius = int(
-        R.string.hyper_panel_radius, "hyper_panel_radius", 16, 0, 36, "dp", enableUiOn = ::useHyperSkin
-    )
+    val blurKeyboard = switch(R.string.transparent_keyboard, "transparent_keyboard", false)
+    val hyperBlurRadius = int(R.string.hyper_blur_radius, "hyper_blur_radius", 32, 1, 160, "dp")
+    val hyperPanelOpacity = int(R.string.hyper_panel_opacity, "panel_opacity", 68, 0, 99, "%")
+    val hyperPanelRadius = int(R.string.hyper_panel_radius, "panel_radius", 0, 0, 96, "dp")
+    val keyShadow = switch(R.string.key_shadow, "key_shadow", true, enableUiOn = {
+        useClassicSkin() && keyBorder.getValue()
+    })
 
     val keyBorder = switch(
         R.string.key_border, "key_border", false, enableUiOn = ::useClassicSkin
@@ -115,14 +127,14 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
     }
 
     val keyRadius = int(
-        R.string.key_radius, "key_radius", 4, 0, 48, "dp", enableUiOn = ::useClassicSkin
+        R.string.key_radius, "key_radius", 4, 0, 96, "dp", enableUiOn = ::useClassicSkin
     )
 
     val textEditingButtonRadius =
-        int(R.string.text_editing_button_radius, "text_editing_button_radius", 8, 0, 48, "dp")
+        int(R.string.text_editing_button_radius, "text_editing_button_radius", 8, 0, 96, "dp")
 
     val clipboardEntryRadius =
-        int(R.string.clipboard_entry_radius, "clipboard_entry_radius", 2, 0, 48, "dp")
+        int(R.string.clipboard_entry_radius, "clipboard_entry_radius", 2, 0, 96, "dp")
 
     enum class PunctuationPosition(override val stringRes: Int) : ManagedPreferenceEnum {
         None(R.string.punctuation_pos_none),
@@ -195,4 +207,20 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         lightModeTheme.key,
         darkModeTheme.key
     )
+}
+
+
+internal data class InitialPanel(val blur: Boolean, val opacity: Int, val radius: Int)
+
+internal fun initialPanelSettings(saved: Map<String, *>): InitialPanel {
+    val frost = saved["keyboard_skin"] == "Hyper"
+    val radius = saved["panel_radius"] as? Int ?: when (saved["keyboard_skin"]) {
+        "Hyper" -> saved["hyper_panel_radius"] as? Int ?: 16
+        "Classic" -> if (saved["classic_rounded_panel"] == true) 16 else 0
+        else -> if (saved["material_rounded_panel"] == true) 16 else 0
+    }
+    val opacity = saved["panel_opacity"] as? Int
+        ?: if (frost) saved["hyper_panel_opacity"] as? Int ?: 78 else 100
+    val enabled = (saved["blur_keyboard"] as? Boolean ?: frost) || opacity < 100
+    return InitialPanel(enabled, if (opacity >= 100) 68 else opacity.coerceAtLeast(0), radius.coerceIn(0, 96))
 }

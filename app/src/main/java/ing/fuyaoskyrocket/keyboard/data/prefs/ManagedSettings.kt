@@ -2,59 +2,30 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later
  * SPDX-FileCopyrightText: Copyright 2026 FuyaoKeyboard Contributors
  */
-
 package ing.fuyaoskyrocket.keyboard.data.prefs
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndSelectAll
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -63,60 +34,73 @@ import ing.fuyaoskyrocket.keyboard.data.theme.ManagedThemePreference
 import ing.fuyaoskyrocket.keyboard.data.theme.ManagedThemePreferenceUi
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.ui.compose.ContinuousCornerShape
 import ing.fuyaoskyrocket.keyboard.utils.InputMethodUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.preference.SliderPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.window.WindowDialog
 import kotlin.math.roundToInt
+
+/** A change can also affect a sibling's visibility. Keep one registration per group. */
+@Composable
+internal fun rememberPreferenceRevision(provider: ManagedPreferenceProvider): Int {
+    var revision by remember(provider) { mutableIntStateOf(0) }
+    DisposableEffect(provider) {
+        val listener = ManagedPreferenceProvider.OnChangeListener { revision++ }
+        provider.registerOnChangeListener(listener)
+        onDispose { provider.unregisterOnChangeListener(listener) }
+    }
+    return revision
+}
 
 @Composable
 fun ManagedSettings(
     provider: ManagedPreferenceProvider,
     entries: List<ManagedPreferenceUi> = provider.managedPreferencesUi
 ) {
-    if (entries.isEmpty()) return
-    fun snapshot() = provider.managedPreferences.mapValues { it.value.getValue() }
-    var values by remember(provider) { mutableStateOf(snapshot()) }
-    DisposableEffect(provider) {
-        val listener = ManagedPreferenceProvider.OnChangeListener { values = snapshot() }
-        provider.registerOnChangeListener(listener)
-        onDispose { provider.unregisterOnChangeListener(listener) }
-    }
+    val revision = rememberPreferenceRevision(provider)
+    val visible = remember(provider, entries, revision) { entries.filter { it.isEnabled() } }
+    if (visible.isEmpty()) return
     SettingsGroup {
-        entries.forEachIndexed { index, entry ->
+        visible.forEach { entry ->
             key(entry.key) {
-                if (index != 0) SettingsDivider()
                 val preference = provider.managedPreferences.getValue(entry.key)
-                val current = values.getValue(entry.key)
-                val enabled = entry.isEnabled()
+                val current = remember(preference, revision) { preference.getValue() }
                 when (entry) {
-                    is ManagedPreferenceUi.Switch ->
-                        SwitchRow(entry, preference as ManagedPreference.PBool, current as Boolean, enabled)
-                    is ManagedPreferenceUi.StringList<*> ->
-                        EnumRow(entry, preference, current, enabled)
+                    is ManagedPreferenceUi.Switch -> SwitchRow(entry, preference as ManagedPreference.PBool, current as Boolean)
+                    is ManagedPreferenceUi.StringList<*> -> EnumRow(entry, preference, current)
                     is ManagedPreferenceUi.VoiceInputList ->
-                        VoiceInputRow(entry, preference as ManagedPreference.PString, current as String, enabled)
+                        VoiceInputRow(entry, preference as ManagedPreference.PString, current as String)
                     is ManagedThemePreferenceUi -> {
                         val themes = ThemeManager.getAllThemes()
-                        ChoiceRow(
-                            entry.title, themes.map { it.name }, themes.indexOfFirst { it.name == (current as Theme).name },
-                            enabled, themes
+                        ChoiceRow(entry.title, themes.map { it.name },
+                            themes.indexOfFirst { it.name == (current as Theme).name }
                         ) { (preference as ManagedThemePreference).setValue(themes[it]) }
                     }
                     is ManagedPreferenceUi.EditTextInt ->
-                        IntegerRow(entry, preference as ManagedPreference.PInt, current as Int, enabled)
-                    is ManagedPreferenceUi.SeekBarInt -> SliderRow(
-                        entry.title, current as Int, entry.defaultValue, entry.min, entry.max,
-                        entry.unit, entry.step, entry.defaultLabel, enabled
-                    ) { first, _ -> (preference as ManagedPreference.PInt).setValue(first) }
-                    is ManagedPreferenceUi.TwinSeekBarInt -> SliderRow(
-                        entry.title, current as Int, entry.defaultValue, entry.min, entry.max,
-                        entry.unit, entry.step, entry.defaultLabel, enabled,
-                        entry, values.getValue(entry.secondaryKey) as Int
-                    ) { first, second ->
-                        preference.sharedPreferences.edit {
-                            putInt(entry.key, first)
-                            putInt(entry.secondaryKey, second)
-                        }
+                        IntegerRow(entry, preference as ManagedPreference.PInt, current as Int)
+                    is ManagedPreferenceUi.SeekBarInt -> NumberSetting(
+                        stringResource(entry.title), current as Int, entry.defaultValue, entry.min,
+                        entry.max, entry.unit, entry.step, entry.defaultLabel
+                    ) { (preference as ManagedPreference.PInt).setValue(it) }
+                    is ManagedPreferenceUi.TwinSeekBarInt -> {
+                        val secondary = provider.managedPreferences.getValue(entry.secondaryKey) as ManagedPreference.PInt
+                        val value = remember(secondary, revision) { secondary.getValue() }
+                        val title = stringResource(entry.title)
+                        NumberSetting(
+                            settingLabel(title, stringResource(entry.label)), current as Int, entry.defaultValue,
+                            entry.min, entry.max, entry.unit, entry.step, entry.defaultLabel
+                        ) { (preference as ManagedPreference.PInt).setValue(it) }
+                        NumberSetting(
+                            settingLabel(title, stringResource(entry.secondaryLabel)), value, entry.secondaryDefaultValue,
+                            entry.min, entry.max, entry.unit, entry.step, entry.defaultLabel
+                        ) { secondary.setValue(it) }
                     }
+                    else -> error("Unknown preference type: ${entry.javaClass.simpleName}")
                 }
             }
         }
@@ -125,18 +109,14 @@ fun ManagedSettings(
 
 @Composable
 internal fun SettingsGroup(content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = ContinuousCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
-        Column { content() }
+    Card(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+        content()
     }
 }
 
 @Composable
 internal fun SettingsDivider() {
-    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
 }
 
 @Composable
@@ -147,71 +127,52 @@ internal fun SettingsAction(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
-    val clickable = if (onLongClick == null) {
-        Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-    } else {
-        Modifier.combinedClickable(enabled = enabled, role = Role.Button, onClick = onClick, onLongClick = onLongClick)
-    }
-    ListItem(
-        headlineContent = { Text(stringResource(title)) },
-        supportingContent = summary?.let { text -> { Text(text) } },
-        modifier = clickable.alpha(if (enabled) 1f else 0.38f),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    val modifier = if (onLongClick == null) Modifier else Modifier.combinedClickable(
+        enabled = enabled, role = Role.Button, onLongClick = onLongClick, onClick = onClick
+    )
+    ArrowPreference(
+        title = stringResource(title), summary = summary, enabled = enabled,
+        modifier = modifier, onClick = if (onLongClick == null) onClick else null
     )
 }
 
 @Composable
-private fun SwitchRow(
-    entry: ManagedPreferenceUi.Switch,
-    preference: ManagedPreference.PBool,
-    checked: Boolean,
-    enabled: Boolean
-) {
+private fun SwitchRow(entry: ManagedPreferenceUi.Switch, preference: ManagedPreference.PBool, checked: Boolean) {
     var reset by rememberSaveable { mutableStateOf(false) }
-    val resetLabel = stringResource(R.string.reset)
-    ListItem(
-        headlineContent = { Text(stringResource(entry.title)) },
-        supportingContent = entry.summary?.let { id -> { Text(stringResource(id)) } },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier
-            .combinedClickable(
-                enabled = enabled,
-                role = Role.Switch,
-                onLongClickLabel = resetLabel,
-                onLongClick = { reset = true },
-                onClick = { preference.setValue(!checked) }
-            )
-            .semantics { toggleableState = ToggleableState(checked) }
-            .alpha(if (enabled) 1f else 0.38f)
-    )
-    if (reset && enabled) {
-        AlertDialog(
-            onDismissRequest = { reset = false },
-            title = { Text(stringResource(entry.title)) },
-            text = { Text(stringResource(R.string.whether_reset_switch_preference)) },
-            confirmButton = {
-                TextButton(onClick = { preference.setValue(entry.defaultValue); reset = false }) {
-                    Text(resetLabel)
+    val title = stringResource(entry.title)
+    SwitchPreference(
+        checked = checked, onCheckedChange = preference::setValue, title = title,
+        summary = entry.summary?.let { stringResource(it) },
+        modifier = Modifier.pointerInput(entry.key) {
+            // Observe the press without consuming a normal tap intended for SwitchPreference.
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                if (awaitLongPressOrCancellation(down.id) != null) {
+                    reset = true
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
                 }
-            },
-            dismissButton = { CancelButton { reset = false } }
-        )
+            }
+        }
+    )
+    WindowDialog(
+        show = reset, onDismissRequest = { reset = false }, title = title,
+        summary = stringResource(R.string.whether_reset_switch_preference)
+    ) {
+        DialogButtons(stringResource(R.string.reset), true, { reset = false }) {
+            preference.sharedPreferences.edit { remove(entry.key) }
+            reset = false
+        }
     }
 }
 
 @Composable
-private fun <T : Any> EnumRow(
-    entry: ManagedPreferenceUi.StringList<T>,
-    preference: ManagedPreference<*>,
-    current: Any,
-    enabled: Boolean
-) {
-    val labels = entry.entryLabels.map { stringResource(it) }
-    // The descriptor and codec are registered together by ManagedPreferenceCategory.list.
+private fun <T : Any> EnumRow(entry: ManagedPreferenceUi.StringList<T>, preference: ManagedPreference<*>, current: Any) {
     @Suppress("UNCHECKED_CAST")
     val bound = preference as ManagedPreference.PStringLike<T>
-    ChoiceRow(entry.title, labels, entry.entryValues.indexOfFirst { it == current }, enabled) {
+    ChoiceRow(entry.title, entry.entryLabels.map { stringResource(it) }, entry.entryValues.indexOfFirst { it == current }) {
         bound.setValue(entry.entryValues[it])
     }
 }
@@ -220,182 +181,119 @@ private fun <T : Any> EnumRow(
 private fun VoiceInputRow(
     entry: ManagedPreferenceUi.VoiceInputList,
     preference: ManagedPreference.PString,
-    current: String,
-    enabled: Boolean
+    current: String
 ) {
     val context = LocalContext.current
-    val options = remember(context) {
-        InputMethodUtil.listVoiceInputMethods().map { it.first.id to it.first.loadLabel(context.packageManager).toString() }
+    val options by produceState<List<Pair<String, String>>>(emptyList(), context) {
+        value = withContext(Dispatchers.IO) {
+            InputMethodUtil.listVoiceInputMethods().mapNotNull { (info, _) ->
+                try {
+                    info.id to info.loadLabel(context.packageManager).toString()
+                } catch (_: RuntimeException) {
+                    null // A package may disappear between listing and resolving its label.
+                }
+            }
+        }
     }
     val labels = listOf(stringResource(R.string.system_default)) + options.map { it.second }
     val values = listOf("") + options.map { it.first }
-    ChoiceRow(entry.title, labels, values.indexOf(current), enabled) { preference.setValue(values[it]) }
+    ChoiceRow(entry.title, labels, values.indexOf(current)) { preference.setValue(values[it]) }
 }
 
 @Composable
-private fun ChoiceRow(
-    @StringRes title: Int,
-    labels: List<String>,
-    selected: Int,
-    enabled: Boolean,
-    themes: List<Theme>? = null,
-    choose: (Int) -> Unit
+private fun ChoiceRow(@StringRes title: Int, labels: List<String>, selected: Int, choose: (Int) -> Unit) {
+    if (labels.isEmpty()) return
+    OverlayDropdownPreference(
+        title = stringResource(title), items = labels, selectedIndex = selected.coerceIn(labels.indices),
+        onSelectedIndexChange = { index -> if (index in labels.indices) choose(index) }
+    )
+}
+
+@Composable
+private fun settingLabel(title: String, variant: String) = stringResource(R.string.setting_variant, title, variant)
+
+@Composable
+private fun IntegerRow(entry: ManagedPreferenceUi.EditTextInt, preference: ManagedPreference.PInt, current: Int) {
+    NumericEditor(stringResource(entry.title), current, entry.min, entry.max, entry.unit, preference::setValue) { open ->
+        SettingsAction(entry.title, formatNumber(current, entry.unit), onClick = open)
+    }
+}
+
+internal fun parseSettingNumber(text: String, min: Int, max: Int) =
+    text.trim().toIntOrNull()?.takeIf { it in min..max }
+
+@Composable
+private fun NumericEditor(
+    title: String, value: Int, min: Int, max: Int, unit: String,
+    apply: (Int) -> Unit, trigger: @Composable (() -> Unit) -> Unit
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
-    SettingsAction(title, labels.getOrNull(selected) ?: stringResource(R.string._not_available_), enabled) {
+    val state = rememberTextFieldState()
+    trigger {
+        state.setTextAndSelectAll(value.toString())
         visible = true
     }
-    if (!visible || !enabled) return
-    AlertDialog(
-        onDismissRequest = { visible = false },
-        title = { Text(stringResource(title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
-                labels.forEachIndexed { index, label ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .selectable(selected == index, role = Role.RadioButton) {
-                                choose(index)
-                                visible = false
-                            },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected == index, onClick = null)
-                        themes?.get(index)?.let {
-                            Spacer(Modifier.padding(start = 12.dp).size(20.dp).background(Color(it.accentKeyBackgroundColor), CircleShape))
-                        }
-                        Text(label, modifier = Modifier.padding(start = 12.dp))
-                    }
-                }
+    WindowDialog(show = visible, onDismissRequest = { visible = false }, title = title) {
+        val input = parseSettingNumber(state.text.toString(), min, max)
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(visible) { if (visible) focus.requestFocus() }
+        fun confirm() {
+            if (input != null) {
+                apply(input)
+                visible = false
             }
-        },
-        confirmButton = { CancelButton { visible = false } }
-    )
-}
-
-@Composable
-private fun IntegerRow(
-    entry: ManagedPreferenceUi.EditTextInt,
-    preference: ManagedPreference.PInt,
-    current: Int,
-    enabled: Boolean
-) {
-    var visible by rememberSaveable { mutableStateOf(false) }
-    SettingsAction(entry.title, formatNumber(current, entry.unit), enabled) { visible = true }
-    if (!visible || !enabled) return
-    var text by rememberSaveable { mutableStateOf(current.toString()) }
-    val input = text.toIntOrNull()?.takeIf { it in entry.min..entry.max }
-    AlertDialog(
-        onDismissRequest = { visible = false },
-        title = { Text(stringResource(entry.title)) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
+        }
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            val range = "$min–$max $unit".trimEnd()
+            TextField(
+                state = state, modifier = Modifier.focusRequester(focus).fillMaxWidth(),
+                label = range, lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = if (entry.min >= 0) KeyboardType.Number else KeyboardType.Text
+                    keyboardType = if (min >= 0) KeyboardType.Number else KeyboardType.Text
                 ),
-                singleLine = true,
-                isError = input == null,
-                supportingText = { Text("${entry.min}–${entry.max}") },
-                suffix = if (entry.unit.isEmpty()) null else ({ Text(entry.unit) })
+                onKeyboardAction = { confirm() }
             )
-        },
-        confirmButton = {
-            TextButton(
-                enabled = input != null,
-                onClick = { input?.let { preference.setValue(it) }; visible = false }
-            ) { Text(stringResource(android.R.string.ok)) }
-        },
-        dismissButton = { CancelButton { visible = false } }
-    )
+            if (input == null) Text(stringResource(R.string.number_range_error, range),
+                color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.error)
+            Spacer(Modifier.height(16.dp))
+            DialogButtons(stringResource(android.R.string.ok), input != null, { visible = false }, ::confirm)
+        }
+    }
 }
 
-private fun formatNumber(value: Int, unit: String): String = if (unit.isBlank()) value.toString() else "$value $unit"
-
 @Composable
-private fun SliderRow(
-    @StringRes title: Int,
-    current: Int,
-    default: Int,
-    min: Int,
-    max: Int,
-    unit: String,
-    step: Int,
-    @StringRes defaultLabel: Int?,
-    enabled: Boolean,
-    twin: ManagedPreferenceUi.TwinSeekBarInt? = null,
-    secondary: Int = 0,
-    apply: (Int, Int) -> Unit
-) {
-    val defaultText = defaultLabel?.let { stringResource(it) }
-    fun format(value: Int, fallback: Int) = if (value == fallback && defaultText != null) defaultText
-        else formatNumber(value, unit)
+internal fun DialogButtons(confirm: String, enabled: Boolean, dismiss: () -> Unit, accept: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        TextButton(stringResource(android.R.string.cancel), onClick = dismiss, modifier = Modifier.weight(1f))
+        TextButton(confirm, onClick = accept, enabled = enabled, modifier = Modifier.weight(1f),
+            colors = ButtonDefaults.textButtonColorsPrimary())
+    }
+}
 
-    val firstLabel = twin?.let { stringResource(it.label) }
-    val secondLabel = twin?.let { stringResource(it.secondaryLabel) }
-    val summary = if (twin == null) format(current, default) else
-        "$firstLabel ${format(current, default)} · $secondLabel ${format(secondary, twin.secondaryDefaultValue)}"
-    var visible by rememberSaveable { mutableStateOf(false) }
-    SettingsAction(title, summary, enabled) { visible = true }
-    if (!visible || !enabled) return
-    var first by rememberSaveable { mutableIntStateOf(current.coerceIn(min, max)) }
-    var second by rememberSaveable { mutableIntStateOf(secondary.coerceIn(min, max)) }
-    AlertDialog(
-        onDismissRequest = { visible = false },
-        title = { Text(stringResource(title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                val label = firstLabel ?: stringResource(title)
-                SettingSlider(label, format(first, default), first, min, max, step) { first = it }
-                if (twin != null) {
-                    SettingSlider(
-                        stringResource(twin.secondaryLabel), format(second, twin.secondaryDefaultValue),
-                        second, min, max, step
-                    ) { second = it }
+private fun formatNumber(value: Int, unit: String) = if (unit.isBlank()) value.toString() else "$value $unit"
+
+/** Keep frame-by-frame dragging local. One write on release avoids rebuilding the IME per pixel. */
+@Composable
+internal fun NumberSetting(
+    label: String, value: Int, default: Int, min: Int, max: Int,
+    unit: String = "", step: Int = 1, @StringRes defaultLabel: Int? = null, onChange: (Int) -> Unit
+) {
+    var draft by remember(value) { mutableIntStateOf(value.coerceIn(min, max)) }
+    val display = if (draft == default && defaultLabel != null) stringResource(defaultLabel)
+        else formatNumber(draft, unit)
+    NumericEditor(label, draft, min, max, unit, { draft = it; onChange(it) }) { open ->
+        SliderPreference(
+            title = label, value = draft.toFloat(), valueText = display,
+            onClick = open, valueRange = min.toFloat()..max.toFloat(),
+            steps = ((max - min) / step - 1).coerceAtLeast(0),
+            onValueChange = { draft = it.roundToInt().coerceIn(min, max) },
+            onValueChangeFinished = { if (draft != value) onChange(draft) },
+            endActions = if (value == default) null else ({
+                IconButton(onClick = { draft = default; onChange(default) }) {
+                    Icon(androidx.compose.ui.res.painterResource(R.drawable.gb_key_undo),
+                        stringResource(R.string.reset), Modifier.size(20.dp))
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { apply(first, second); visible = false }) {
-                Text(stringResource(android.R.string.ok))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { apply(default, twin?.secondaryDefaultValue ?: 0); visible = false }) {
-                Text(stringResource(R.string.default_))
-            }
-            CancelButton { visible = false }
-        }
-    )
-}
-
-@Composable
-internal fun SettingSlider(
-    label: String,
-    valueLabel: String,
-    value: Int,
-    min: Int,
-    max: Int,
-    step: Int,
-    onChange: (Int) -> Unit
-) {
-    Text("$label · $valueLabel", style = MaterialTheme.typography.bodyMedium)
-    Slider(
-        value = value.toFloat(),
-        valueRange = min.toFloat()..max.toFloat(),
-        steps = ((max - min) / step - 1).coerceAtLeast(0),
-        onValueChange = { onChange(it.roundToInt()) },
-        modifier = Modifier.semantics {
-            contentDescription = label
-            stateDescription = valueLabel
-        }
-    )
-}
-
-@Composable
-private fun CancelButton(onClick: () -> Unit) {
-    TextButton(onClick = onClick) { Text(stringResource(android.R.string.cancel)) }
+            })
+        )
+    }
 }

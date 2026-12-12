@@ -6,15 +6,10 @@
     <string name="hyperos_diag_bottom_bar_supported">支持 MIUI 底栏</string>
     <string name="hyperos_diag_bottom_bar_injected">已注入底栏管理器</string>
     <string name="hyperos_diag_package_name">包名</string>
-    <string name="hyperos_diag_setting_background_blur_enable">系统设置 background_blur_enable</string>
-    <string name="hyperos_diag_blur_whitelist">背景模糊白名单（本应用）</string>
-    <string name="hyperos_diag_hidden_methods">已找到的隐藏模糊方法（共 8 个）</string>
     <string name="hyperos_diag_cross_window_blur">已启用跨窗口模糊</string>
-    <string name="hyperos_diag_material_level">检测到的材质能力</string>
     <string name="hyperos_diag_material_applied">最近一次键盘材质请求</string>
     <string name="hyperos_diag_material_unused">键盘尚未打开</string>
     <string name="hyperos_diag_material_reason">降级原因</string>
-    <string name="hyperos_diag_material_rejected">系统未启用厂商模糊</string>
     <string name="hyperos_diag_material_region_rejected">Android 无法创建键盘局部模糊区域</string>
     <string name="hyperos_diag_material_blur_unavailable">跨窗口模糊不可用</string>
     <string name="hyperos_diag_nav_bar_inset">导航栏 inset（底部）</string>
@@ -22,5 +17,8 @@
     <string name="hyperos_diag_tappable_inset">可点击元素 inset（底部）</string>
     <string name="hyperos_diag_input_view">键盘面板高度和内部手势留白</string>
     <string name="hyperos_diag_bottom_backdrop">面板外底栏补绘高度</string>
-    <string name="hyperos_diag_material_disabled">模糊半径设为 0</string>
+    <string name="hyperos_diag_miuix_combined">Android 17 局部模糊 + Miuix 玻璃描边</string>
+    <string name="hyperos_diag_miuix_local">仅 Miuix 玻璃描边</string>
+    <string name="hyperos_diag_bottom_color">底栏配色请求（背景、图标、次级）</string>
+    <string name="hyperos_diag_color_unavailable">接口未接受请求</string>
 </resources>

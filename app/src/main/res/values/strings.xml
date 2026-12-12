@@ -269,5 +269,5 @@
     <string name="keyboard_height_percent_base">Keyboard height percent base</string>
     <string name="display_metrics">Display metrics (Resources.getDisplayMetrics)</string>
     <string name="real_size">Real size (Display.getRealSize)</string>
-    <string name="swipe_fuyao_key">FuyaoKey · Swipe up and down</string>
+    <string name="swipe_fuyao_key">Extra symbols</string>
 </resources>

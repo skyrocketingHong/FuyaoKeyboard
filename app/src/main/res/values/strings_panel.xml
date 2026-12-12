@@ -1,0 +1,23 @@
+<resources>
+    <string name="theme_original">Original colors</string>
+    <string name="panel_background">Keyboard background</string>
+    <string name="panel_transparency">Transparency</string>
+    <string name="panel_colors">Colors</string>
+    <string name="panel_shape">Key style</string>
+    <string name="key_label_scale">Key label size</string>
+    <string name="symbol_hints">Symbol labels</string>
+    <string name="swipe_details">Swipe up or down for symbols. Swipe down on C to copy or V to paste.</string>
+    <string name="settings_back">Back</string>
+    <string name="keyboard_settings">Keyboard settings</string>
+    <string name="transparent_keyboard">Transparent keyboard</string>
+    <string name="transparent_summary">Blur the background and highlight the glass edges.</string>
+    <string name="tab_background">Background</string>
+    <string name="tab_candidates">Candidates</string>
+    <string name="tab_feedback">Feedback</string>
+    <string name="haptic_custom">Custom</string>
+    <string name="key_shadow">Key shadows</string>
+    <string name="number_range_error">Enter an integer in the range %1$s.</string>
+    <string name="setting_variant">%1$s (%2$s)</string>
+    <string name="about_miuix_use">Settings controls, glass edges and scrolling tabs.</string>
+    <string name="use_system_font">Use system font</string>
+</resources>

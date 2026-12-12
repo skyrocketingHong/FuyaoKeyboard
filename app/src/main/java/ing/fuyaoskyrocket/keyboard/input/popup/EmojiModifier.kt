@@ -13,6 +13,7 @@ import android.os.Build
 import android.text.TextPaint
 import androidx.annotation.RequiresApi
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
 
 object EmojiModifier {
@@ -91,6 +92,17 @@ object EmojiModifier {
         TextPaint()
     }
 
+    private val previewPaint by lazy { TextPaint() }
+
+    // A separate keyboard font can supply glyphs missing from the OS. Keep its choice
+    // out of getPreferredTone so that switching styles cannot change committed text.
+    fun canDisplay(emoji: String): Boolean {
+        val font = EmojiLibrary.state.value.typeface
+        if (font == null) return DefaultTextPaint.hasGlyph(emoji)
+        if (previewPaint.typeface !== font) previewPaint.typeface = font
+        return previewPaint.hasGlyph(emoji)
+    }
+
     private val RGIEmojiSet by lazy {
         @SuppressLint("NewApi")
         UnicodeSet("[:RGI_Emoji:]").freeze()
@@ -98,22 +110,33 @@ object EmojiModifier {
 
     fun isValidEmoji(emoji: String): Boolean {
         // UProperty.RGI_EMOJI is available on 34+
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        // A downloaded catalog can contain qualified emoji newer than the platform ICU.
+        if (EmojiLibrary.state.value.catalog == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             if (!RGIEmojiSet.contains(emoji)) return false
         }
         return DefaultTextPaint.hasGlyph(emoji)
     }
 
     fun getPreferredTone(emoji: String, tone: SkinTone): String {
-        if (!isSupported()) return emoji
+        if (tone == SkinTone.Default || !isSupported()) return emoji
+        EmojiLibrary.state.value.catalog?.let { catalog ->
+            return catalog.tones[emoji]?.get(tone.value)?.takeIf(::isValidEmoji) ?: emoji
+        }
         val (codePoints, modifiable) = getCodePoints(emoji)
-        if (tone == SkinTone.Default || !isModifiable(modifiable)) return emoji
+        if (!isModifiable(modifiable)) return emoji
         val candidate = buildEmoji(codePoints, modifiable, tone)
         return if (isValidEmoji(candidate)) candidate else emoji
     }
 
     fun produceSkinTones(emoji: String, excludeTone: SkinTone): Array<String>? {
         if (!isSupported()) return null
+        EmojiLibrary.state.value.catalog?.let { catalog ->
+            val choices = catalog.tones[emoji] ?: return null
+            val current = getPreferredTone(emoji, excludeTone)
+            return (listOf(emoji) + choices.values)
+                .filter { it != current && isValidEmoji(it) }
+                .takeIf { it.isNotEmpty() }?.toTypedArray()
+        }
         val (codePoints, modifiable) = getCodePoints(emoji)
         if (!isModifiable(modifiable)) return null
         val candidates = SkinTone.entries

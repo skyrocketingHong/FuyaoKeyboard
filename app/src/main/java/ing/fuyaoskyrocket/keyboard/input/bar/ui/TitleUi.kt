@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import android.content.Context
 import android.graphics.Typeface
 import android.view.View
@@ -34,7 +35,7 @@ class TitleUi(override val ctx: Context, theme: Theme) : Ui {
     }
 
     private val titleText = textView {
-        typeface = Typeface.defaultFromStyle(Typeface.BOLD)
+        applyKeyboardFont { typeface = Typeface.defaultFromStyle(Typeface.BOLD) }
         setTextColor(theme.altKeyTextColor)
         gravity = gravityVerticalCenter
         textSize = 16f

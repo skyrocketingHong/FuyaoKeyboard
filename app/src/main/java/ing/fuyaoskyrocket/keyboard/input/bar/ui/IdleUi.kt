@@ -4,7 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
-import android.view.animation.PathInterpolator
+import android.animation.ValueAnimator
 import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import android.content.Context
 import android.transition.Slide
@@ -41,7 +41,6 @@ import splitties.views.dsl.core.add
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.frameLayout
 import splitties.views.dsl.core.matchParent
-import splitties.views.imageResource
 import timber.log.Timber
 
 class IdleUi(
@@ -68,18 +67,20 @@ class IdleUi(
 
     private val menuButtonRotation
         get() = when {
-            inPrivate || theme.usesGboardControls -> 0f
+            inPrivate -> 0f
             currentState == State.Toolbar -> 90f * translateDirection
             else -> -90f * translateDirection
         }
 
-    private val menuIcon = if (theme.usesGboardControls) R.drawable.gb_key_menu
-        else R.drawable.ic_baseline_expand_more_24
-    val menuButton = ToolButton(ctx, menuIcon, theme).apply {
+    // These two controls use the 27.1 icons, outside the skin-specific Gboard remapping.
+    private val menuIcon = R.drawable.ic_baseline_expand_more_24
+    val menuButton = ToolButton(ctx, menuIcon, theme, originalIcon = true).apply {
         iconRotation = menuButtonRotation
     }
 
-    val hideKeyboardButton = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme)
+    val hideKeyboardButton = ToolButton(
+        ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme, originalIcon = true
+    ).apply { contentDescription = ctx.getString(R.string.hide_keyboard) }
 
     val emptyBar = Space(ctx)
 
@@ -102,8 +103,7 @@ class IdleUi(
 
     private val inAnimation by lazy {
         AnimationSet(true).apply {
-            duration = if (theme.usesGboardControls) 300L else 200L
-            if (theme.usesGboardControls) interpolator = PathInterpolator(.05f, .7f, .1f, 1f)
+            duration = 200L
             addAnimation(AlphaAnimation(0f, 1f))
             // 2 stands for Animation.RELATIVE_TO_PARENT
             addAnimation(TranslateAnimation(2, -0.3f * translateDirection, 2, 0f, 0, 0f, 0, 0f))
@@ -112,16 +112,15 @@ class IdleUi(
 
     private val outAnimation by lazy {
         AnimationSet(true).apply {
-            duration = if (theme.usesGboardControls) 150L else 200L
-            if (theme.usesGboardControls) interpolator = PathInterpolator(.3f, 0f, .8f, .15f)
+            duration = 200L
             addAnimation(AlphaAnimation(1f, 0f))
             addAnimation(TranslateAnimation(2, 0f, 2, -0.3f * translateDirection, 0, 0f, 0, 0f))
         }
     }
 
     private val idleBody = constraintLayout {
-        val size = dp(if (theme.usesGboardControls) 42 else KawaiiBarComponent.HEIGHT)
-        val height = dp(if (theme.usesGboardControls) 38 else KawaiiBarComponent.HEIGHT)
+        val size = dp(if (theme.usesGboardControls) 44 else KawaiiBarComponent.HEIGHT)
+        val height = dp(KawaiiBarComponent.HEIGHT)
         add(menuButton, lParams(size, height) {
             startOfParent()
             centerVertically()
@@ -168,25 +167,14 @@ class IdleUi(
     private fun updateMenuButtonRotation(instant: Boolean = false) {
         val targetRotation = menuButtonRotation
         menuButton.apply {
-            if (targetRotation == iconRotation) return
             iconAnimate().cancel()
-            if (!instant && !disableAnimation) {
+            if (targetRotation == iconRotation) return
+            if (!instant && !disableAnimation && ValueAnimator.areAnimatorsEnabled()) {
                 iconAnimate().setDuration(200L).rotation(targetRotation)
             } else {
                 iconRotation = targetRotation
             }
         }
-    }
-
-    fun setHideKeyboardIsVoiceInput(isVoiceInput: Boolean, callback: View.OnClickListener) {
-        if (isVoiceInput) {
-            hideKeyboardButton.setIcon(R.drawable.ic_baseline_keyboard_voice_24)
-            hideKeyboardButton.contentDescription = ctx.getString(R.string.switch_to_voice_input)
-        } else {
-            hideKeyboardButton.setIcon(R.drawable.ic_baseline_arrow_drop_down_24)
-            hideKeyboardButton.contentDescription = ctx.getString(R.string.hide_keyboard)
-        }
-        hideKeyboardButton.setOnClickListener(callback)
     }
 
     private fun clearAnimation() {
@@ -216,7 +204,7 @@ class IdleUi(
         Timber.d("Switch idle ui to $state")
         if (
             !fromUser ||
-            disableAnimation ||
+            disableAnimation || !ValueAnimator.areAnimatorsEnabled() ||
             (state == State.InlineSuggestion || currentState == State.InlineSuggestion) ||
             (state == State.NumberRow || currentState == State.NumberRow)
         ) {
@@ -234,13 +222,13 @@ class IdleUi(
         if (state == State.NumberRow) {
             numberRow.keyActionListener = commonKeyActionListener.listener
             numberRow.popupActionListener = popup.listener
-            if (fromUser && !disableAnimation) {
+            if (fromUser && !disableAnimation && ValueAnimator.areAnimatorsEnabled()) {
                 enableSlideTransition(numberRow, idleBody, Gravity.END, Gravity.START)
             }
             numberRow.visibility = View.VISIBLE
             idleBody.visibility = View.GONE
         } else if (currentState == State.NumberRow) {
-            if (fromUser && !disableAnimation) {
+            if (fromUser && !disableAnimation && ValueAnimator.areAnimatorsEnabled()) {
                 enableSlideTransition(idleBody, numberRow, Gravity.START, Gravity.END)
             }
             idleBody.visibility = View.VISIBLE
@@ -249,7 +237,6 @@ class IdleUi(
             numberRow.popupActionListener = null
             popup.dismissAll()
         }
-        if (state != currentState) menuButton.setHighlighted(state == State.Toolbar)
         currentState = state
         updateMenuButtonContentDescription()
         updateMenuButtonRotation(instant = !fromUser)

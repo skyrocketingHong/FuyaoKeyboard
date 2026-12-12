@@ -1,0 +1,29 @@
+<resources>
+    <string name="keys_group">Клавиши</string>
+    <string name="appearance_group">Внешний вид</string>
+    <string name="layout_group">Раскладка</string>
+    <string name="shortcuts_group">Быстрые действия</string>
+    <string name="taps_group">Отклик клавиш</string>
+    <string name="haptic_engine">Способ вибрации</string>
+    <string name="haptic_android">Android</string>
+    <string name="haptic_hyperos">HyperOS RichTap</string>
+    <string name="haptic_fallback">Android (RichTap недоступен)</string>
+    <string name="haptic_preset">Ощущение нажатия</string>
+    <string name="haptic_light">Лёгкая</string>
+    <string name="haptic_soft">Мягкая</string>
+    <string name="haptic_crisp">Чёткая</string>
+    <string name="haptic_preview">Касание</string>
+    <string name="haptic_preview_hold">Удержание</string>
+    <string name="haptic_collapse">Свернуть</string>
+    <string name="haptic_tune">Точная настройка</string>
+    <string name="haptic_frequency">Частота RichTap (HE)</string>
+    <string name="haptic_press_ms">Длительность касания</string>
+    <string name="haptic_press_strength">Сила касания</string>
+    <string name="haptic_hold_ms">Длительность удержания</string>
+    <string name="haptic_hold_strength">Сила удержания</string>
+    <string name="haptic_system_disabled">Системная вибрация отключена</string>
+    <string name="haptic_unavailable">Запрос отклонён</string>
+    <string name="haptic_preview_request">Тест</string>
+    <string name="haptic_keyboard_request">Запрос клавиатуры</string>
+    <string name="haptic_parameters">%1$d мс, Сила %2$s</string>
+</resources>

@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.preedit
 
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import android.content.Context
 import android.graphics.Paint
 import android.graphics.drawable.ShapeDrawable
@@ -48,6 +49,7 @@ open class PreeditUi(
         setTextColor(theme.keyTextColor)
         textSize = 16f
         setupTextView?.invoke(this)
+        applyKeyboardFont()
     }
 
     private val upView = createTextView()

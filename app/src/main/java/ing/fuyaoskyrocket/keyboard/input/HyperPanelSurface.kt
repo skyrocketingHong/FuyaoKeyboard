@@ -25,6 +25,7 @@ internal class HyperPanelSurface(
     context: Context,
     private val radiusPx: Int,
     private val cornerPx: Float,
+    private val onSubmitted: () -> Unit = {},
     private val onRejected: () -> Unit,
 ) : SurfaceView(context), SurfaceHolder.Callback2 {
     init {
@@ -44,7 +45,7 @@ internal class HyperPanelSurface(
                 1f, radiusPx.toFloat()
             )
             setBlurRegions(listOf(region))
-        }.onFailure(::reject)
+        }.onSuccess { onSubmitted() }.onFailure(::reject)
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) = Unit

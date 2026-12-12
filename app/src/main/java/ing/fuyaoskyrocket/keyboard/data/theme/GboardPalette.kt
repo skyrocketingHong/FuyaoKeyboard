@@ -33,6 +33,8 @@ enum class GboardPalette(
     private val borderedActive: Long = active,
     private val borderlessBar: Long = panel,
 ) : ManagedPreferenceEnum {
+    Original(R.string.theme_original),
+    Frost(R.string.palette_frost),
     Dynamic(R.string.gboard_palette_dynamic),
     Material3Light(R.string.gboard_palette_material3_light,
         0xfff0f4f9, 0xfff0f4f9, 0xffffffff, 0xffe1e3e1, 0xff0b57d0,
@@ -131,10 +133,15 @@ enum class GboardPalette(
     );
 
     val swatchColor: Int?
-        get() = if (this == Dynamic) null else borderedBar.toInt()
+        get() = when (this) {
+            Dynamic, Original -> null
+            Frost -> FrostColors.Light.accent
+            else -> borderedBar.toInt()
+        }
 
     fun resolve(dynamicTheme: Theme.Monet, bordered: Boolean): Theme.Monet {
-        if (this == Dynamic) return dynamicTheme.dynamicPalette()
+        if (this == Frost) return frostPalette(dynamicTheme)
+        if (this == Dynamic || this == Original) return dynamicTheme.dynamicPalette()
         val surface = (if (bordered) borderedPanel else panel).toInt()
         val ink = foreground(surface, label.toInt())
         val bar = readableSurface((if (bordered) borderedBar else borderlessBar).toInt(), surface, ink)
@@ -222,5 +229,55 @@ enum class GboardPalette(
             if (ColorUtils.calculateContrast(ink, adjusted) >= 4.5) return adjusted
         }
         return panel
+    }
+}
+
+
+private fun frostPalette(dynamicTheme: Theme.Monet): Theme.Monet {
+    val colors = if (dynamicTheme.isDark) FrostColors.Dark else FrostColors.Light
+    return dynamicTheme.copy(
+        name = "Frost", skin = KeyboardSkin.Material,
+        backgroundColor = colors.panel,
+        barColor = colors.panel,
+        keyboardColor = colors.panel,
+        keyBackgroundColor = colors.key,
+        keyTextColor = colors.text,
+        candidateTextColor = colors.text,
+        candidateLabelColor = colors.text,
+        candidateCommentColor = colors.secondaryText,
+        altKeyBackgroundColor = colors.secondaryKey,
+        altKeyTextColor = colors.text,
+        accentKeyBackgroundColor = colors.accent,
+        accentKeyTextColor = colors.onAccent,
+        keyPressHighlightColor = colors.text.alpha(0.14f),
+        popupBackgroundColor = colors.key,
+        popupTextColor = colors.text,
+        spaceBarColor = colors.secondaryKey,
+        dividerColor = colors.divider,
+        clipboardEntryColor = colors.key,
+        genericActiveBackgroundColor = colors.accent,
+        genericActiveForegroundColor = colors.onAccent,
+    )
+}
+
+private data class FrostColors(
+    val panel: Int,
+    val key: Int,
+    val secondaryKey: Int,
+    val text: Int,
+    val secondaryText: Int,
+    val accent: Int,
+    val onAccent: Int,
+    val divider: Int,
+) {
+    companion object {
+        val Light = FrostColors(
+            0xffe7edf2.toInt(), 0xfff7fafc.toInt(), 0xffd5e0e8.toInt(), 0xff182932.toInt(),
+            0xff334a57.toInt(), 0xff295867.toInt(), 0xfff5fbff.toInt(), 0xff96aeb7.toInt(),
+        )
+        val Dark = FrostColors(
+            0xff1e2931.toInt(), 0xff30414b.toInt(), 0xff3f535f.toInt(), 0xffedf5f8.toInt(),
+            0xffc1d4dc.toInt(), 0xff9bd0db.toInt(), 0xff172e34.toInt(), 0xff516a75.toInt(),
+        )
     }
 }

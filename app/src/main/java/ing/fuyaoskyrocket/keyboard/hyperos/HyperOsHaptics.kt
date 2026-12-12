@@ -6,44 +6,53 @@ import ing.fuyaoskyrocket.keyboard.data.KeyPulse
 /** Optional richtap-api framework library. Called from the UI thread, in the IME's process. */
 internal object HyperOsHaptics {
     private class Api {
-        val effect = Class.forName("android.os.DynamicEffect")
-        val player = Class.forName("android.os.HapticPlayer")
-        val create = effect.getMethod("create", String::class.java)
-        val constructor = player.getConstructor(effect)
-        val start = player.getMethod("start")
-        val encoded = runCatching { effect.getMethod("encapsulate") }.getOrNull()
+        private val effect = Class.forName("android.os.DynamicEffect")
+        private val player = Class.forName("android.os.HapticPlayer")
+        private val create = effect.getMethod("create", String::class.java)
+        private val constructor = player.getConstructor(effect)
+        private val start = runCatching { player.getMethod("start") }.getOrElse {
+            player.getMethod("start", Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE)
+        }
+        private val encoded = runCatching { effect.getMethod("encapsulate") }.getOrNull()
+        private val effects = if (encoded == null) runCatching { effect.getField("mEffects") }.getOrNull() else null
 
         init {
             check(player.getMethod("isAvailable").invoke(null) == true)
+        }
+
+        fun createPlayer(pulse: KeyPulse): Any {
+            val value = checkNotNull(create.invoke(null, pulse.richTapPattern()))
+            // A header with no events may still be accepted by HapticPlayer.start().
+            encoded?.let {
+                val data = it.invoke(value) as IntArray
+                check(data.size > 6 && data[5] > 0)
+            }
+            effects?.let { check((it.get(value) as Collection<*>).isNotEmpty()) }
+            return constructor.newInstance(value)
+        }
+
+        fun submit(instance: Any, frequency: Int): Boolean {
+            // HE already carries the intensity. Keep the optional global multiplier at unity.
+            val result = if (start.parameterCount == 0) start.invoke(instance)
+                else start.invoke(instance, 1, 0, 255, frequency)
+            return result != false
         }
     }
 
     private val api by lazy { runCatching { Api() }.getOrNull() }
     private val players = LinkedHashMap<KeyPulse, Any>()
-    private var unavailable = false
-
-    val available get() = !unavailable && api != null
 
     fun play(pulse: KeyPulse): Boolean {
-        if (unavailable) return false
         val methods = api ?: return false
         return runCatching {
             val player = players.getOrPut(pulse) {
-                val effect = checkNotNull(methods.create.invoke(null, pulse.richTapPattern()))
-                // A header with no events can still be accepted by HapticPlayer.start().
-                methods.encoded?.let {
-                    val encoded = it.invoke(effect) as IntArray
-                    check(encoded.size > 6 && encoded[5] > 0)
-                }
                 if (players.size >= 6) players.clear()
-                methods.constructor.newInstance(effect)
+                methods.createPlayer(pulse)
             }
-            methods.start.invoke(player)
-            true
-        }.getOrElse {
-            players.clear()
-            unavailable = true
-            false
+            methods.submit(player, pulse.frequency)
+        }.getOrDefault(false).also {
+            // A bad effect should not disable other presets until the process restarts.
+            if (!it) players.remove(pulse)
         }
     }
 }

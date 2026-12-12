@@ -102,7 +102,7 @@ class KeyboardApplication : Application() {
                     // continuous crashes within 10 seconds, maybe in a crash loop. just bail
                     exitProcess(10)
                 }
-                val truncated = e.stackTraceToString().let {
+                val truncated = ("Fuyao Keyboard ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_GIT_HASH.take(8)})\n" + e.stackTraceToString()).let {
                     if (it.length > MAX_STACKTRACE_SIZE)
                         it.take(MAX_STACKTRACE_SIZE) + "<truncated>"
                     else
@@ -173,6 +173,8 @@ class KeyboardApplication : Application() {
 
         fun getLastPid() = lastPid
         private const val MAX_STACKTRACE_SIZE = 128000
+
+        fun hasCrashStackTrace(): Boolean = crashTraceFile(getInstance().directBootAwareContext).baseFile.isFile
 
         fun readCrashStackTrace(): String? =
             runCatching { crashTraceFile(getInstance().directBootAwareContext).readFully().decodeToString() }

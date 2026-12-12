@@ -6,6 +6,7 @@
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.rime
 
 import androidx.compose.runtime.Composable
+import ing.fuyaoskyrocket.keyboard.R
 import androidx.fragment.app.activityViewModels
 import ing.fuyaoskyrocket.keyboard.rime.ui.RimeHomeScreen
 import ing.fuyaoskyrocket.keyboard.rime.ui.RimeViewModel
@@ -14,7 +15,7 @@ import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 
 /** [SettingsRoute.Rime]: the Rime home screen. */
-class RimeHomeFragment : ComposeFragment() {
+class RimeHomeFragment : ComposeFragment(R.string.rime_title) {
 
     private val viewModel: RimeViewModel by activityViewModels()
 

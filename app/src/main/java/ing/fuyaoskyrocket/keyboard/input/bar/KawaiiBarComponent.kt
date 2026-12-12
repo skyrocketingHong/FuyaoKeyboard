@@ -8,7 +8,6 @@ import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import android.view.animation.PathInterpolator
 import android.view.Gravity
 import android.animation.ValueAnimator
-import android.graphics.Color
 import android.os.Build
 import android.util.Size
 import android.view.KeyEvent
@@ -175,6 +174,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             delay(timeout)
             isClipboardFresh = false
             clipboardTimeoutJob = null
+            evalIdleUiState()
         }
     }
 
@@ -288,6 +288,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                     launchClipboardTimeoutJob()
                 }
             }
+            menuButton.setOnLongClickListener {
+                windowManager.attachWindow(StatusAreaWindow())
+                true
+            }
             hideKeyboardButton.apply {
                 setOnClickListener(hideKeyboardCallback)
                 swipeEnabled = true
@@ -296,10 +300,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 onGestureListener = swipeHideKeyboardCallback
             }
             buttonsUi.apply {
-                undoButton.setOnClickListener {
+                undoButton?.setOnClickListener {
                     service.sendCombinationKeyEvents(KeyEvent.KEYCODE_Z, ctrl = true)
                 }
-                redoButton.setOnClickListener {
+                redoButton?.setOnClickListener {
                     service.sendCombinationKeyEvents(KeyEvent.KEYCODE_Z, ctrl = true, shift = true)
                 }
                 cursorMoveButton.setOnClickListener {
@@ -308,14 +312,15 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 clipboardButton.setOnClickListener {
                     windowManager.attachWindow(ClipboardWindow())
                 }
-                moreButton.setOnClickListener {
-                    windowManager.attachWindow(StatusAreaWindow())
-                }
+                themeButton.setOnClickListener { AppUtil.launchMainToThemeList(context) }
+                settingsButton?.setOnClickListener { AppUtil.launchMain(context) }
+                moreButton.setOnClickListener { windowManager.attachWindow(StatusAreaWindow()) }
+                voiceButton.setOnClickListener(switchToVoiceInputCallback)
             }
             clipboardUi.suggestionView.apply {
                 setOnClickListener {
                     ClipboardManager.lastEntry?.let {
-                        service.commitText(it.text)
+                        service.postRimeJob { commitLiteral(it.text) }
                     }
                     clipboardTimeoutJob?.cancel()
                     clipboardTimeoutJob = null
@@ -462,13 +467,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             idleUi.inlineSuggestionsBar.clear()
         }
-        voiceInputSubtype = InputMethodUtil.findVoiceSubtype(preferredVoiceInput)
-        val shouldShowVoiceInput =
-            showVoiceInputButton && voiceInputSubtype != null && !capFlags.has(CapabilityFlag.Password)
-        idleUi.setHideKeyboardIsVoiceInput(
-            shouldShowVoiceInput,
-            if (shouldShowVoiceInput) switchToVoiceInputCallback else hideKeyboardCallback
-        )
+        voiceInputSubtype = if (showVoiceInputButton && !capFlags.has(CapabilityFlag.Password)) {
+            InputMethodUtil.findVoiceSubtype(preferredVoiceInput)
+        } else null
+        idleUi.buttonsUi.voiceButton.visibility = if (voiceInputSubtype != null) View.VISIBLE else View.GONE
         evalIdleUiState()
     }
 

@@ -1,0 +1,24 @@
+<resources>
+    <string name="palette_frost">Frost</string>
+    <string name="theme_original">Originalfarben</string>
+    <string name="panel_background">Tastaturhintergrund</string>
+    <string name="panel_transparency">Transparenz</string>
+    <string name="panel_colors">Farben</string>
+    <string name="panel_shape">Tastenstil</string>
+    <string name="key_label_scale">Tastenschriftgröße</string>
+    <string name="symbol_hints">Symbolbeschriftung</string>
+    <string name="swipe_details">Für Symbole nach oben oder unten wischen. Auf C nach unten kopiert, auf V fügt ein.</string>
+    <string name="settings_back">Zurück</string>
+    <string name="keyboard_settings">Tastatureinstellungen</string>
+    <string name="transparent_keyboard">Transparente Tastatur</string>
+    <string name="transparent_summary">Hintergrund weichzeichnen und Glaskanten hervorheben.</string>
+    <string name="tab_background">Hintergrund</string>
+    <string name="tab_candidates">Kandidaten</string>
+    <string name="tab_feedback">Feedback</string>
+    <string name="haptic_custom">Benutzerdefiniert</string>
+    <string name="key_shadow">Tastenschatten</string>
+    <string name="number_range_error">Ganze Zahl im Bereich %1$s eingeben.</string>
+    <string name="setting_variant">%1$s (%2$s)</string>
+    <string name="about_miuix_use">Einstellungen, Glaskanten und Registerkarten.</string>
+    <string name="use_system_font">Systemschrift verwenden</string>
+</resources>

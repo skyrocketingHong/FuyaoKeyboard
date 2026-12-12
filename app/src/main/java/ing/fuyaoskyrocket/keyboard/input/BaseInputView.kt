@@ -6,6 +6,7 @@
 package ing.fuyaoskyrocket.keyboard.input
 
 import android.content.res.Configuration
+import android.text.style.LocaleSpan
 import android.view.View
 import android.view.WindowInsets
 import android.widget.PopupMenu
@@ -13,6 +14,7 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.text.bold
 import androidx.core.text.buildSpannedString
 import androidx.core.text.color
+import androidx.core.text.inSpans
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -83,14 +85,13 @@ abstract class BaseInputView(
             InputFeedbacks.hapticFeedback(view, longPress = true)
             candidateActionMenu = PopupMenu(themedContext, view).apply {
                 menu.add(buildSpannedString {
-                    bold {
-                        color(
-                            context.styledColorOrDefault(
-                                android.R.attr.colorAccent,
-                                theme.genericActiveForegroundColor
-                            )
-                        ) {
-                            append(text)
+                    color(context.styledColorOrDefault(
+                        android.R.attr.colorAccent, theme.genericActiveForegroundColor
+                    )) {
+                        if (AppPrefs.getInstance().keyboard.useSystemFont.getValue()) {
+                            inSpans(LocaleSpan(keyboardSystemLocales(context))) { append(text) }
+                        } else {
+                            bold { append(text) }
                         }
                     }
                 }).apply {

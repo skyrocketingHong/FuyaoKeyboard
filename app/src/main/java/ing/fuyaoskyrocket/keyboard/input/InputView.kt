@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.input
 
+import org.mechdancer.dependency.plusAssign
+
 import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.os.Build
@@ -13,20 +15,15 @@ import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.FrameLayout
-import android.widget.ImageView
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import androidx.core.view.updateLayoutParams
 import ing.fuyaoskyrocket.keyboard.core.CapabilityFlags
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent
 import ing.fuyaoskyrocket.keyboard.daemon.RimeConnection
-import ing.fuyaoskyrocket.keyboard.daemon.launchOnReady
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceProvider
-import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
-import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.input.bar.KawaiiBarComponent
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcaster
@@ -45,7 +42,6 @@ import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
 import ing.fuyaoskyrocket.keyboard.utils.unset
 import org.mechdancer.dependency.DynamicScope
 import org.mechdancer.dependency.manager.wrapToUniqueComponent
-import org.mechdancer.dependency.plusAssign
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.above
 import splitties.views.dsl.constraintlayout.below
@@ -60,11 +56,9 @@ import splitties.views.dsl.constraintlayout.startOfParent
 import splitties.views.dsl.constraintlayout.startToEndOf
 import splitties.views.dsl.constraintlayout.topOfParent
 import splitties.views.dsl.core.add
-import splitties.views.dsl.core.imageView
 import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.view
 import splitties.views.dsl.core.wrapContent
-import splitties.views.imageDrawable
 
 @SuppressLint("ViewConstructor")
 class InputView(
@@ -73,15 +67,12 @@ class InputView(
     theme: Theme
 ) : BaseInputView(service, rimeConnection, theme) {
 
-    private var hyperPanelMaterial: HyperPanelMaterial? = null
+    private val panelEffects = context.panelEffects()
+    private val panelMaterial: HyperPanelMaterial?
     private var dispatchedBottomBarInset = 0
     private var bottomBarInset = 0
     private val windowLocation = IntArray(2)
-    private val bottomBackdrop = KeyboardBottomBackdrop(this)
-
-    private val customBackground = imageView {
-        scaleType = ImageView.ScaleType.CENTER_CROP
-    }
+    private val bottomBackdrop = KeyboardBottomBackdrop(this, panelEffects)
 
     private val placeholderOnClickListener = OnClickListener { }
 
@@ -197,19 +188,15 @@ class InputView(
 
         broadcaster.onImeUpdate(rimeConnection.runImmediately { inputMethodEntryCached })
 
-        val hyperSkin = theme.keyboardSkin == KeyboardSkin.Hyper
         val panelRadius = dp(theme.keyboardPanelRadiusDp).toFloat()
-        val blurHost = if (hyperSkin) view(::FrameLayout) {
+        val panel = view(::FrameLayout) {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             roundKeyboardTop(panelRadius)
-        } else null
-        if (blurHost != null) {
-            hyperPanelMaterial = HyperPanelMaterial(
-                blurHost, customBackground, theme, panelRadius, bottomBackdrop::setMaterial
-            )
-        } else {
-            customBackground.imageDrawable = theme.backgroundDrawable(theme.hasKeyBorders)
+            addView(context.keyboardPanelLayer(theme, effects = panelEffects))
         }
+        panelMaterial = if (panelEffects.transparent) {
+            HyperPanelMaterial(panel, panelEffects, panelRadius, bottomBackdrop::setBlur)
+        } else null
 
         keyboardView = constraintLayout {
             // allow MotionEvent to be delivered to keyboard while pressing on padding views.
@@ -217,13 +204,7 @@ class InputView(
             // but it's not the case on some devices ... just set it here
             isMotionEventSplittingEnabled = true
             roundKeyboardTop(panelRadius)
-            if (blurHost != null) {
-                add(blurHost, lParams {
-                    centerVertically()
-                    centerHorizontally()
-                })
-            }
-            add(customBackground, lParams {
+            add(panel, lParams {
                 centerVertically()
                 centerHorizontally()
             })
@@ -311,7 +292,9 @@ class InputView(
             }
         }
         preedit.view.setPadding(sidePadding, 0, sidePadding, 0)
-        kawaiiBar.view.setPadding(sidePadding, 0, sidePadding, 0)
+        // Keep toolbar icons inside the continuous top corners at large radii.
+        val barInset = maxOf(sidePadding, dp(toolbarCornerInset(theme.keyboardPanelRadiusDp)))
+        kawaiiBar.view.setPadding(barInset, 0, barInset, 0)
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
@@ -336,7 +319,10 @@ class InputView(
             (rootView.height - windowLocation[1] - height).coerceAtLeast(0)
         } else 0
         val remaining = remainingBottomBarInset(dispatchedBottomBarInset, windowInset, gap, landscape)
-        bottomBackdrop.update(bottomBackdropHeight(windowInset, gap))
+        // MIUI may reserve a separate control row above the gesture inset. Only draw
+        // where this IME window actually extends below our docked keyboard.
+        val vendorLimit = if (gap > windowInset && HyperOsImeBridge.hasVendorBottomArea) keyboardView.height else 0
+        bottomBackdrop.update(bottomBackdropHeight(windowInset, gap, vendorLimit))
         if (remaining != bottomBarInset) {
             bottomBarInset = remaining
             navigationBarSpace.visibility = if (remaining > 0) INVISIBLE else GONE
@@ -346,7 +332,7 @@ class InputView(
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
-        val panel = hyperPanelMaterial
+        val panel = panelMaterial
         if (!isVisible) {
             panel?.hide()
             bottomBackdrop.detach()
@@ -415,7 +401,7 @@ class InputView(
     }
 
     override fun onDetachedFromWindow() {
-        hyperPanelMaterial?.hide()
+        panelMaterial?.hide()
         bottomBackdrop.detach()
         advancedPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         keyboardPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
@@ -438,4 +424,11 @@ internal fun remainingBottomBarInset(
     // the keys above the handle. Protect the root gesture strip in either orientation.
     return if (landscape || clearance == 0) (maxOf(viewInset, windowInset) - clearance).coerceAtLeast(0)
     else minOf(viewInset, (windowInset - clearance).coerceAtLeast(0))
+}
+
+/** Inset to the x⁴ + y⁴ = r⁴ contour 8 dp down the toolbar, in dp. */
+internal fun toolbarCornerInset(radiusDp: Int): Int {
+    if (radiusDp <= 8) return 0
+    val y = 1.0 - 8.0 / radiusDp
+    return kotlin.math.ceil(radiusDp * (1.0 - kotlin.math.sqrt(kotlin.math.sqrt(1.0 - y * y * y * y)))).toInt()
 }

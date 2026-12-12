@@ -120,7 +120,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val focusChangeResetKeyboard =
             switch(R.string.reset_keyboard_on_focus_change, "reset_keyboard_on_focus_change", true)
         val expandToolbarByDefault =
-            switch(R.string.expand_toolbar_by_default, "expand_toolbar_by_default", false)
+            switch(R.string.expand_toolbar_by_default, "expand_toolbar_by_default", true)
         val inlineSuggestions = switch(R.string.inline_suggestions, "inline_suggestions", true)
         val toolbarNumRowOnPassword =
             switch(R.string.toolbar_num_row_on_password, "toolbar_num_row_on_password", true)
@@ -132,7 +132,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         )
 
         val showVoiceInputButton =
-            switch(R.string.show_voice_input_button, "show_voice_input_button", false)
+            switch(R.string.show_voice_input_button, "show_voice_input_button", true)
         val preferredVoiceInput = voiceInputPreference(
             R.string.preferred_voice_input, "preferred_voice_input", ""
         ) { showVoiceInputButton.getValue() }
@@ -161,12 +161,17 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val spaceSwipeMoveCursor =
             switch(R.string.space_swipe_move_cursor, "space_swipe_move_cursor", true)
         val showLangSwitchKey =
-            switch(R.string.show_lang_switch_key, "show_lang_switch_key", true)
+            switch(R.string.show_lang_switch_key, "show_lang_switch_key", false, defaultWhenUnset = {
+                sharedPreferences.getString("keyboard_skin", "Material") != "Material"
+            })
         val langSwitchKeyBehavior = enumList(
             R.string.lang_switch_key_behavior,
             "lang_switch_key_behavior",
             LangSwitchBehavior.ToggleActivate
         ) { showLangSwitchKey.getValue() }
+
+        val useSystemFont = switch(R.string.use_system_font, "use_system_font", false)
+        val keyLabelPercent = int(R.string.key_label_scale, "key_label_scale", 100, 60, 160, "%")
 
         val keyboardHeightPercent: ManagedPreference.PInt
         val keyboardHeightPercentLandscape: ManagedPreference.PInt

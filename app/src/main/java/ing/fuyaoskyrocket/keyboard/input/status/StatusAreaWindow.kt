@@ -12,10 +12,12 @@ import androidx.core.text.buildSpannedString
 import androidx.core.text.color
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.Action
-import ing.fuyaoskyrocket.keyboard.core.SubtypeManager
 import ing.fuyaoskyrocket.keyboard.daemon.RimeConnection
 import ing.fuyaoskyrocket.keyboard.daemon.launchOnReady
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
@@ -67,8 +69,8 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
                 ThemeList
             ),
             StatusAreaEntry.Android(
-                context.getString(R.string.input_method_options),
-                R.drawable.ic_baseline_language_24,
+                context.getString(R.string.rime_title),
+                R.drawable.ic_status_rime,
                 InputMethod
             ),
             StatusAreaEntry.Android(
@@ -85,8 +87,8 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
     }
 
     private fun activateAction(action: Action) {
-        when (action.name) {
-            "rime-deploy", "rime-sync" -> service.lifecycleScope.launch {
+        if (!action.isCheckable && (action.name == "rime-deploy" || action.name == "rime-sync")) {
+            service.lifecycleScope.launch {
                 try {
                     if (action.name == "rime-deploy") {
                         RimeRepository.deploy()
@@ -99,11 +101,12 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
                     Timber.e(e)
                 }
             }
-            else -> rimeConnection.launchOnReady { it.activateAction(action.id) }
+        } else {
+            service.postRimeJob { activateAction(action.id) }
         }
     }
 
-    var popupMenu: PopupMenu? = null
+    private var popupMenu: PopupMenu? = null
 
     private val adapter: StatusAreaAdapter by lazy {
         object : StatusAreaAdapter() {
@@ -140,9 +143,12 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
                                     }
                                 }
                             } else {
-                                menu.add(groupId, 0, 0, it.shortText).apply {
+                                val action = it
+                                menu.add(groupId, action.id, 0, action.shortText).apply {
+                                    isCheckable = action.isCheckable
+                                    isChecked = action.isChecked
                                     setOnMenuItemClickListener { _ ->
-                                        activateAction(it)
+                                        activateAction(action)
                                         true
                                     }
                                 }
@@ -156,9 +162,6 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
                         InputMethod -> AppUtil.launchMainToInputMethodList(context)
                         ReloadConfig -> rimeConnection.launchOnReady { f ->
                             f.reloadConfig()
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                                SubtypeManager.syncWith(f.enabledIme())
-                            }
                             service.lifecycleScope.launch {
                                 Toast.makeText(service, R.string.done, Toast.LENGTH_SHORT).show()
                             }
@@ -218,16 +221,19 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
 
     override fun onCreateBarExtension() = barExtension
 
+    private var loadMenu: Job? = null
+
     override fun onAttached() {
-        rimeConnection.launchOnReady {
-            val data = it.statusArea()
-            service.lifecycleScope.launch {
-                onStatusAreaUpdate(data)
-            }
+        onStatusAreaUpdate(emptyArray())
+        loadMenu = service.postRimeJob {
+            val data = statusArea()
+            withContext(Dispatchers.Main.immediate) { onStatusAreaUpdate(data) }
         }
     }
 
     override fun onDetached() {
+        loadMenu?.cancel()
+        loadMenu = null
         popupMenu?.dismiss()
         popupMenu = null
     }

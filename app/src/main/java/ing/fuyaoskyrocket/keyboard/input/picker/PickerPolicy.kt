@@ -5,6 +5,7 @@
 
 package ing.fuyaoskyrocket.keyboard.input.picker
 
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
 import ing.fuyaoskyrocket.keyboard.input.popup.EmojiModifier
@@ -84,7 +85,7 @@ class EmojiPickerPolicy : PickerPolicy {
     private val prefs get() = Prefs(hideUnsupportedEmojis, defaultSkinTone)
 
     override fun filter(raw: String): Boolean {
-        return if (hideUnsupportedEmojis) EmojiModifier.isValidEmoji(raw) else true
+        return if (hideUnsupportedEmojis) EmojiModifier.canDisplay(raw) else true
     }
 
     override fun transform(raw: String): String {
@@ -96,5 +97,8 @@ class EmojiPickerPolicy : PickerPolicy {
         return KeyDef.Popup.Keyboard.Explicit(items)
     }
 
-    override fun invalidateKey(): Prefs = prefs
+    override fun invalidateKey(): Any {
+        val active = EmojiLibrary.state.value
+        return Triple(prefs, active.catalog, active.typeface)
+    }
 }

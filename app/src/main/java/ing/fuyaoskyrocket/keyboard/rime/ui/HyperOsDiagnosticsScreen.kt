@@ -60,9 +60,8 @@ private sealed interface DiagnosticsState {
 
 @StringRes
 private fun materialLevelLabel(level: MaterialLevel): Int = when (level) {
-    MaterialLevel.SystemMaterial -> R.string.rime_material_system
-    MaterialLevel.AospBlur -> R.string.rime_material_aosp_blur
-    MaterialLevel.Approximate -> R.string.rime_material_approximate
+    MaterialLevel.AndroidGlass -> R.string.hyperos_diag_miuix_combined
+    MaterialLevel.GlassOnly -> R.string.hyperos_diag_miuix_local
     MaterialLevel.None -> R.string.rime_material_none
 }
 
@@ -85,10 +84,7 @@ fun HyperOsDiagnosticsScreen() {
             try {
                 val applied = HyperOsImeBridge.lastAppliedMaterial
                 val items = HyperOsImeBridge.diagnostics(context).map {
-                    val value = if (it.labelRes == R.string.hyperos_diag_material_level) {
-                        context.getString(materialLevelLabel(MaterialLevel.valueOf(it.value)))
-                    } else it.value
-                    context.getString(it.labelRes) to value
+                    context.getString(it.labelRes) to it.value
                 }
                 val reason = applied?.fallbackReason?.let {
                     listOf(context.getString(R.string.hyperos_diag_material_reason) to context.getString(it))

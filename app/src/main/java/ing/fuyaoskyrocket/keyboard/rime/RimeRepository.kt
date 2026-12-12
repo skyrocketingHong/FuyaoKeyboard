@@ -44,7 +44,8 @@ sealed interface RimeSchemaState {
         val available: List<RimeSchemaInfo>,
         val selected: List<String>,
         val current: String?,
-        val removedBuiltIns: Int
+        val removedCount: Int,
+        val removable: Set<String>
     ) : RimeSchemaState
 
     /** The engine is not loaded, or is deploying. */
@@ -179,49 +180,76 @@ object RimeRepository {
         }
     }
 
-    /** A null ID restores the bundled schemas without changing the user's enabled order. */
-    suspend fun changeBundledSchemas(removeId: String?) = withUpdateDeployment { redeploy ->
+    private val schemaArchive by lazy {
+        SchemaArchive(files, KeyboardApplication.getInstance().noBackupFilesDir.resolve("rime-schemas"))
+    }
+
+    /** Called before opening librime, including an initialization retry after a failed rollback. */
+    internal fun recoverSchemaChange(): Boolean = schemaArchive.recover(DataManager::setRemovedRimeSchemas)
+
+    suspend fun removeSchemas(ids: Set<String>) {
+        require(ids.isNotEmpty())
+        changeSchemas(ids)
+    }
+
+    suspend fun restoreSchemas() = changeSchemas(emptySet())
+
+    /** A single lock and deployment cover both user and bundled schema changes. */
+    private suspend fun changeSchemas(remove: Set<String>) = withUpdateDeployment {
         val api = connection
+        val app = KeyboardApplication.getInstance()
         val before = DataManager.removedRimeSchemas
         val available = api.runOnReady { rimeGetAvailableSchemas() }
         val selected = api.runOnReady { rimeGetSelectedSchemas() }
-        val updated = if (removeId == null) emptySet() else before + removeId
-        if (before == updated) return@withUpdateDeployment
-        if (removeId != null) {
-            require(available.any { it.schemaId == removeId && it.location == RimeSchemaLocation.SHARED })
-        }
-        val remaining = selected.filterNot { it == removeId }
-        val hidden = removedSchemaIds(updated, available)
-        if (removeId != null && available.none { it.schemaId in remaining && it.schemaId !in hidden }) {
-            throw IOException(KeyboardApplication.getInstance().getString(R.string.rime_keep_one_schema))
-        }
+        val current = api.runOnReady { rimeGetPreviousSchema() }
+        val restoring = remove.isEmpty()
+        val hidden = removedSchemaIds(before, available)
+        val visible = available.filterNot { it.schemaId in hidden }
+        val packaged = DataManager.packagedRimeSchemas
+        val updated = if (restoring) emptySet() else before + remove.intersect(packaged)
+        val remaining = selected.filterNot { it in remove || it in hidden }
+        val fallback = remaining.firstOrNull { id -> visible.any { it.schemaId == id } }
+        if (!restoring && fallback == null) throw IOException(app.getString(R.string.rime_keep_one_schema))
+
         withContext(NonCancellable + Dispatchers.IO) {
-            val patch = rimeDir.resolve("default.custom.yaml")
-            val changeSelection = selected != remaining
-            if (changeSelection && Files.isSymbolicLink(patch.toPath())) {
-                throw IOException("Cannot replace a linked Rime settings file")
+            if (!restoring && !schemaArchive.removable(visible, packaged).containsAll(remove)) {
+                throw IOException(app.getString(R.string.schema_protected))
             }
-            val original = if (changeSelection && patch.exists()) files.read(patch.name) else null
-            try {
-                if (changeSelection && !api.runOnReady { rimeSetSelectedSchemas(remaining) }) {
-                    throw IOException(KeyboardApplication.getInstance().getString(R.string.rime_apply_failed))
-                }
-                DataManager.setRemovedRimeSchemas(updated)
-                redeploy()
-                if (removeId != null && removeId in api.runOnReady { rimeGetSelectedSchemas() }) {
-                    throw IOException(KeyboardApplication.getInstance().getString(R.string.rime_apply_failed))
-                }
-            } catch (failure: Throwable) {
-                runCatching {
-                    DataManager.setRemovedRimeSchemas(before)
-                    if (changeSelection) {
-                        if (original == null) Files.deleteIfExists(patch.toPath())
-                        else files.write(patch.name, original)
+            val local = if (restoring) schemaArchive.archivedIds() else remove - packaged
+            if (before == updated && local.isEmpty()) return@withContext
+            if (restoring && local.any { files.exists("$it.schema.yaml") }) {
+                throw IOException(app.getString(R.string.schema_restore_conflict))
+            }
+            val changeSelection = remaining != selected
+            val switchCurrent = current != null && current in remove
+            suspend fun deployOnce() = requireSuccessfulDeployment(runTrackedDeploy(full = true))
+            schemaArchive.change(
+                previousBundled = before, userIds = local, restoring = restoring,
+                changeSelection = changeSelection || switchCurrent,
+                setRemoved = DataManager::setRemovedRimeSchemas,
+                apply = {
+                    if (switchCurrent && !api.runOnReady { rimeSelectSchema(checkNotNull(fallback)) }) {
+                        throw IOException(app.getString(R.string.rime_apply_failed))
                     }
-                    redeploy()
-                }.exceptionOrNull()?.let(failure::addSuppressed)
-                throw failure
-            }
+                    if (changeSelection && !api.runOnReady { rimeSetSelectedSchemas(remaining) }) {
+                        throw IOException(app.getString(R.string.rime_apply_failed))
+                    }
+                    DataManager.setRemovedRimeSchemas(updated)
+                    deployOnce()
+                    val after = api.runOnReady { rimeGetSelectedSchemas() }
+                    val installed = api.runOnReady { rimeGetAvailableSchemas() }
+                    val removed = removedSchemaIds(updated, installed)
+                    val expectedOrder = remaining.filter { id -> visible.any { it.schemaId == id } }
+                    if (after.any { it in remove || it in removed } ||
+                        after.filter { it in expectedOrder } != expectedOrder ||
+                        installed.any { it.schemaId in remove && it.schemaId !in removed } ||
+                        (!restoring && installed.none { it.schemaId in after && it.schemaId !in removed }) ||
+                        (restoring && local.any { id -> installed.none { it.schemaId == id } })) {
+                        throw IOException(app.getString(R.string.rime_apply_failed))
+                    }
+                },
+                reloadAfterFailure = { deployOnce() }
+            )
         }
     }
 
@@ -537,10 +565,21 @@ object RimeRepository {
             val removed = DataManager.removedRimeSchemas
             val hidden = removedSchemaIds(removed, available)
             val enabled = selected.filterNot { it in hidden }
-            _schemas.value = RimeSchemaState.Ready(
-                available.filterNot { it.schemaId in hidden }, enabled,
-                if (current != null && current in hidden) enabled.firstOrNull() else current, removed.size
-            )
+            val visible = available.filterNot { it.schemaId in hidden }
+            _schemas.value = withContext(Dispatchers.IO) {
+                val removable = runCatching {
+                    schemaArchive.removable(visible, DataManager.packagedRimeSchemas)
+                }.getOrElse {
+                    Timber.w(it, "Cannot verify Rime schema dependencies")
+                    emptySet()
+                }
+                RimeSchemaState.Ready(
+                    available = visible, selected = enabled,
+                    current = current?.takeIf { it in enabled } ?: enabled.firstOrNull(),
+                    removedCount = removed.size + schemaArchive.archivedIds().size,
+                    removable = removable
+                )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

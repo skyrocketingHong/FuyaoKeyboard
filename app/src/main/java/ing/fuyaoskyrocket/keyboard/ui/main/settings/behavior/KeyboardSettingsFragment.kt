@@ -1,165 +1,124 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.data.HapticEngine
-import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
-import ing.fuyaoskyrocket.keyboard.data.KeyHaptics
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceFragment
-import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceProvider
+import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedSettings
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingSlider
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
-import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsHaptics
+import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
+import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.BackgroundOptions
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.KeyboardPreview
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.RichSymbolsOptions
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.ThemeOptions
+import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
+import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 
-class KeyboardSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().keyboard) {
-    private val prefs = AppPrefs.getInstance().keyboard
+private enum class KeyboardTab(val label: Int) {
+    Style(R.string.theme), Background(R.string.tab_background), Layout(R.string.layout_group),
+    Symbols(R.string.swipe_fuyao_key), Candidates(R.string.tab_candidates), Feedback(R.string.tab_feedback)
+}
 
+class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
     @Composable
-    override fun Preferences() {
-        with(prefs) {
-            val groups = remember {
-                mapOf(
-                    R.string.keys_group to listOf(showLangSwitchKey, langSwitchKeyBehavior,
-                        showVoiceInputButton, preferredVoiceInput, toolbarNumRowOnPassword),
-                    R.string.appearance_group to listOf(keepLettersUppercase, popupOnKeyPress,
-                        expandToolbarByDefault, inlineSuggestions, horizontalCandidateStyle,
-                        expandedCandidateStyle, expandedCandidateGridSpanCount),
-                    R.string.layout_group to listOf(keyboardHeightPercent, keyboardSidePadding,
-                        keyboardBottomPadding, expandKeypressArea, focusChangeResetKeyboard),
-                    R.string.shortcuts_group to listOf(swipeSymbolDirection, spaceSwipeMoveCursor,
-                        spaceKeyLongPressBehavior, longPressDelay),
-                    R.string.taps_group to listOf(hapticOnKeyPress)
-                ).mapValues { (_, entries) ->
-                    entries.map { pref -> managedPreferencesUi.first { it.key == pref.key } }
+    override fun Content() {
+        var tab by rememberSaveable { mutableStateOf(KeyboardTab.Style) }
+        val scrollStates = rememberSaveableStateHolder()
+        val app = AppPrefs.getInstance()
+        SettingsScaffold(fixedTitle = true) { insets ->
+            BoxWithConstraints(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
+                val wide = maxWidth >= 640.dp && (maxWidth > maxHeight || maxWidth >= 900.dp)
+                val previewHeight = (maxHeight * 0.36f).coerceAtMost(284.dp)
+                @Composable
+                fun Controls(modifier: Modifier) {
+                    Column(modifier) {
+                        GlassScrollableTabRow(
+                            tabs = KeyboardTab.entries.map { stringResource(it.label) },
+                            selectedIndex = tab.ordinal,
+                            onSelect = { tab = KeyboardTab.entries[it] },
+                            backdrop = null,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 12.dp)
+                        )
+                        scrollStates.SaveableStateProvider(tab.name) {
+                            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                                .padding(top = 6.dp, bottom = 12.dp)) {
+                                when (tab) {
+                                    KeyboardTab.Style -> ThemeOptions { navigateWithAnim(SettingsRoute.ClassicThemes) }
+                                    KeyboardTab.Background -> BackgroundOptions { navigateWithAnim(SettingsRoute.HyperOsDiagnostics) }
+                                    KeyboardTab.Layout -> with(app.keyboard) {
+                                        Group(R.string.layout_group, useSystemFont, keyLabelPercent, keyboardHeightPercent,
+                                            keyboardSidePadding, keyboardBottomPadding, expandKeypressArea)
+                                        Group(R.string.keys_group, keepLettersUppercase, popupOnKeyPress, showLangSwitchKey,
+                                            langSwitchKeyBehavior, expandToolbarByDefault, toolbarNumRowOnPassword,
+                                            showVoiceInputButton, preferredVoiceInput, focusChangeResetKeyboard)
+                                    }
+                                    KeyboardTab.Symbols -> {
+                                        RichSymbolsOptions()
+                                        with(app.keyboard) {
+                                            Group(R.string.shortcuts_group, spaceSwipeMoveCursor, spaceKeyLongPressBehavior,
+                                                longPressDelay)
+                                        }
+                                    }
+                                    KeyboardTab.Candidates -> {
+                                        with(app.keyboard) {
+                                            Group(R.string.tab_candidates, inlineSuggestions, horizontalCandidateStyle,
+                                                expandedCandidateStyle, expandedCandidateGridSpanCount)
+                                        }
+                                        SectionHeader(stringResource(R.string.candidates_window))
+                                        ManagedSettings(app.candidates)
+                                    }
+                                    KeyboardTab.Feedback -> FeedbackOptions(app.keyboard)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (wide) {
+                    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                        KeyboardPreview(Modifier.weight(1f).fillMaxHeight().padding(12.dp), tab == KeyboardTab.Candidates)
+                        Controls(Modifier.weight(1.1f).fillMaxHeight())
+                    }
+                } else {
+                    Column(Modifier.fillMaxSize().widthIn(max = 720.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        KeyboardPreview(
+                            Modifier.fillMaxWidth().height(previewHeight).padding(horizontal = 12.dp, vertical = 6.dp),
+                            tab == KeyboardTab.Candidates
+                        )
+                        Controls(Modifier.fillMaxWidth().weight(1f))
+                    }
                 }
             }
-            groups.forEach { (title, entries) ->
-                Column {
-                    SectionHeader(stringResource(title))
-                    ManagedSettings(prefs, entries)
-                }
-            }
-            HapticOptions(prefs)
-            ManagedSettings(prefs, managedPreferencesUi.filter {
-                it.key == soundOnKeyPress.key || it.key == soundOnKeyPressVolume.key
-            })
         }
+    }
+
+    override fun onStop() {
+        ThemeManager.syncToDeviceEncryptedStorage()
+        AppPrefs.getInstance().syncToDeviceEncryptedStorage()
+        super.onStop()
     }
 }
 
 @Composable
-private fun HapticOptions(prefs: AppPrefs.Keyboard) {
-    var enabled by remember { mutableStateOf(prefs.hapticOnKeyPress.getValue()) }
-    var engine by remember { mutableStateOf(prefs.hapticEngine.getValue()) }
-    var tuning by remember { mutableStateOf(prefs.haptics) }
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val view = LocalView.current
-    var fallback by remember { mutableStateOf(false) }
-    DisposableEffect(prefs) {
-        val listener = ManagedPreferenceProvider.OnChangeListener {
-            enabled = prefs.hapticOnKeyPress.getValue()
-            engine = prefs.hapticEngine.getValue()
-            tuning = prefs.haptics
-        }
-        prefs.registerOnChangeListener(listener)
-        onDispose { prefs.unregisterOnChangeListener(listener) }
-    }
-    if (enabled == InputFeedbacks.InputFeedbackMode.Disabled) return
-    fun preview(hold: Boolean) {
-        InputFeedbacks.syncSystemPrefs()
-        InputFeedbacks.hapticFeedback(view, longPress = hold)
-        fallback = engine == HapticEngine.HyperOS && !HyperOsHaptics.available
-    }
-    SettingsGroup {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Text(stringResource(R.string.haptic_engine), style = MaterialTheme.typography.titleMedium)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                HapticEngine.entries.forEachIndexed { index, option ->
-                    SegmentedButton(
-                        selected = engine == option,
-                        shape = SegmentedButtonDefaults.itemShape(index, HapticEngine.entries.size),
-                        onClick = {
-                            prefs.hapticEngine.setValue(option)
-                            preview(false)
-                        }
-                    ) { Text(stringResource(option.stringRes)) }
-                }
-            }
-            if (engine == HapticEngine.HyperOS && (fallback || !HyperOsHaptics.available)) {
-                Text(stringResource(R.string.haptic_fallback), style = MaterialTheme.typography.bodyMedium)
-            }
-            Text(stringResource(R.string.haptic_preset), style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    R.string.haptic_light to KeyHaptics.Light, R.string.haptic_soft to KeyHaptics.Soft,
-                    R.string.haptic_crisp to KeyHaptics.Crisp, R.string.system_default to KeyHaptics.Default
-                ).forEach { (label, preset) ->
-                    FilterChip(tuning == preset, onClick = {
-                        prefs.haptics = preset
-                        preview(false)
-                    }, label = { Text(stringResource(label)) })
-                }
-            }
-            FlowRow {
-                TextButton(onClick = { preview(false) }) { Text(stringResource(R.string.haptic_preview)) }
-                TextButton(onClick = { preview(true) }) { Text(stringResource(R.string.haptic_preview_hold)) }
-                TextButton(onClick = { expanded = !expanded }) {
-                    Text(stringResource(if (expanded) R.string.haptic_collapse else R.string.haptic_tune))
-                }
-            }
-            AnimatedVisibility(expanded) {
-                Column {
-                    val system = stringResource(R.string.system_default)
-                    @Composable
-                    fun control(label: Int, value: Int, max: Int, unit: String = "", change: (Int) -> KeyHaptics) {
-                        val display = if (value == 0 && label != R.string.haptic_frequency) system else "$value$unit"
-                        SettingSlider(stringResource(label), display, value, 0, max, 1) {
-                            prefs.haptics = change(it)
-                        }
-                    }
-                    control(R.string.haptic_press_ms, tuning.pressMs, 100, " ms") { tuning.copy(pressMs = it) }
-                    if (tuning.pressMs > 0) control(R.string.haptic_press_strength, tuning.pressAmplitude, 255) {
-                        tuning.copy(pressAmplitude = it)
-                    }
-                    control(R.string.haptic_hold_ms, tuning.holdMs, 100, " ms") { tuning.copy(holdMs = it) }
-                    if (tuning.holdMs > 0) control(R.string.haptic_hold_strength, tuning.holdAmplitude, 255) {
-                        tuning.copy(holdAmplitude = it)
-                    }
-                    if (engine == HapticEngine.HyperOS && (tuning.pressMs > 0 || tuning.holdMs > 0)) {
-                        control(R.string.haptic_frequency, tuning.frequency, 100) { tuning.copy(frequency = it) }
-                    }
-                }
-            }
-        }
-    }
-    ManagedSettings(prefs, prefs.managedPreferencesUi.filter {
-        it.key == prefs.hapticOnKeyUp.key || it.key == prefs.hapticOnRepeat.key
-    })
+internal fun AppPrefs.Keyboard.Group(title: Int?, vararg fields: ManagedPreference<*>) {
+    if (title != null) SectionHeader(stringResource(title))
+    val rows = managedPreferencesUi.associateBy { it.key }
+    ManagedSettings(this, fields.mapNotNull { rows[it.key] })
 }

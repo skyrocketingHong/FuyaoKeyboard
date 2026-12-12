@@ -1,0 +1,29 @@
+<resources>
+    <string name="keys_group">Teclas</string>
+    <string name="appearance_group">Apariencia</string>
+    <string name="layout_group">Distribución</string>
+    <string name="shortcuts_group">Accesos directos</string>
+    <string name="taps_group">Respuesta al pulsar</string>
+    <string name="haptic_engine">Tipo de vibración</string>
+    <string name="haptic_android">Android</string>
+    <string name="haptic_hyperos">HyperOS RichTap</string>
+    <string name="haptic_fallback">Android (RichTap no disponible)</string>
+    <string name="haptic_preset">Sensación de tecla</string>
+    <string name="haptic_light">Ligera</string>
+    <string name="haptic_soft">Suave</string>
+    <string name="haptic_crisp">Nítida</string>
+    <string name="haptic_preview">Probar toque</string>
+    <string name="haptic_preview_hold">Probar pulsación larga</string>
+    <string name="haptic_collapse">Ocultar ajustes</string>
+    <string name="haptic_tune">Ajustes avanzados</string>
+    <string name="haptic_frequency">Frecuencia RichTap (HE)</string>
+    <string name="haptic_press_ms">Duración del toque</string>
+    <string name="haptic_press_strength">Intensidad del toque</string>
+    <string name="haptic_hold_ms">Duración de pulsación larga</string>
+    <string name="haptic_hold_strength">Intensidad de pulsación larga</string>
+    <string name="haptic_system_disabled">Vibración del sistema desactivada</string>
+    <string name="haptic_unavailable">Solicitud rechazada</string>
+    <string name="haptic_preview_request">Prueba</string>
+    <string name="haptic_keyboard_request">Última solicitud del teclado</string>
+    <string name="haptic_parameters">%1$d ms, Intensidad %2$s</string>
+</resources>

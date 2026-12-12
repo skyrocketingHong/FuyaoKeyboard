@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.popup
 
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import android.content.Context
@@ -60,6 +61,7 @@ class PopupKeyboardUi(
     class PopupKeyUi(override val ctx: Context, val theme: Theme, val text: String) : Ui {
 
         val textView = view(::AutoScaleTextView) {
+            applyKeyboardFont()
             text = this@PopupKeyUi.text
             scaleMode = AutoScaleTextView.Mode.Proportional
             textSize = 23f
@@ -147,6 +149,8 @@ class PopupKeyboardUi(
 
     private var focusedIndex = keyOrders[focusRow][focusColumn]
 
+    // The monochrome font maps different skin tones to the same glyph. The tone chooser
+    // must use the platform font so the user can distinguish the choices before committing.
     private val keyUis = labels.map {
         PopupKeyUi(ctx, theme, it)
     }

@@ -10,7 +10,7 @@ import java.nio.file.Files
 /** Installed copies come from the APK. The removal list lives outside the replaceable asset tree. */
 internal class BundledSchemas(
     dataDir: File,
-    private val packagedIds: Set<String>,
+    val packagedIds: Set<String>,
     private val loadSchema: (String) -> String
 ) {
     private val installed = RimeFiles(dataDir.resolve(ASSET_DIR))
@@ -53,7 +53,7 @@ internal class BundledSchemas(
         private const val REMOVAL_LIST = "removed-rime-schemas.txt"
 
         // These two schemas compile each other's reverse lookup. Other Luna variants also include the base.
-        private val REVERSE_LOOKUP_SOURCES = setOf("luna_pinyin", "stroke")
+        val REVERSE_LOOKUP_SOURCES = setOf("luna_pinyin", "stroke")
     }
 }
 

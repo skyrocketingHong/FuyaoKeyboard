@@ -5,7 +5,9 @@
 
 package ing.fuyaoskyrocket.keyboard.hyperos
 
-import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge.MaterialLevel
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 
 // Pure logic of HyperOsImeBridge: no framework access, so it is unit-tested on the host JVM.
 
@@ -21,72 +23,40 @@ internal fun formatPxPair(first: Int?, second: Int?): String =
 
 internal fun formatAndroidVersion(release: String, apiLevel: Int): String = "$release (API $apiLevel)"
 
-private val LEADING_INT = Regex("^\\s*-?\\d+")
-private val TRUTHY = setOf("1", "y", "yes", "on", "true")
-
-/** Integer a system property or setting starts with, like `SystemProperties.getInt()`; `null` when there is none. */
-internal fun leadingInt(value: String?): Int? =
-    value?.let { LEADING_INT.find(it)?.value?.trim()?.toIntOrNull() }
-
-/** Same spellings as `SystemProperties.getBoolean()`. */
-internal fun isTruthy(value: String?): Boolean = value?.lowercase()?.trim() in TRUTHY
-
-/** Lowest `ro.mi.os.version.code` that has `setMiBackgroundBlendColors`. */
-internal const val MIN_BLEND_COLOR_OS_VERSION_CODE = 3
-
-private const val MIN_BACKGROUND_BLUR_RADIUS = 0
-private const val MAX_BACKGROUND_BLUR_RADIUS = 400
-
-internal data class MaterialProbes(
-    val isHyperOs: Boolean,
-    val blurSupported: Boolean? = null,
-    val blurSettingEnabled: Boolean? = null,
-    val vendorBlurMethodsPresent: Boolean = false,
-    val vendorBlurWhitelisted: Boolean? = null,
-    /** `null` when the WindowManager could not be asked. */
-    val crossWindowBlurEnabled: Boolean? = null,
+/** Arguments of `customizeBottomViewColor(boolean, int, int, int)`. */
+internal data class BottomBarColorArgs(
+    val flag: Boolean,
+    val background: Int,
+    val foreground: Int,
+    val secondary: Int,
 )
 
 /**
- * The vendor permission can be queried only after the IME has supplied a view. Only an
- * explicit denial rules out the vendor branch. Actual compositor output needs device testing.
- *
- * The material does not depend on the bottom-bar property: a device may support the blur without
- * supporting the MIUI bottom bar, so the blur probes alone decide the first two levels.
+ * Only the MIUI background is cleared. Passing three zero colors also hides the two
+ * system controls, while their hit targets stay active. Check against the panel color
+ * because an IME has no access to the actual pixels in the foreground app.
  */
-internal fun decideMaterialLevel(probes: MaterialProbes): MaterialLevel = when {
-    // Some builds provide the core blur methods without the newer color effects or advanced
-    // visual property. An explicit system opt-out takes precedence over a successful lookup.
-    probes.vendorBlurMethodsPresent && probes.vendorBlurWhitelisted != false && probes.blurSupported != false &&
-        probes.blurSettingEnabled != false -> MaterialLevel.SystemMaterial
-    probes.crossWindowBlurEnabled == true -> MaterialLevel.AospBlur
-    // HyperOS without any real blur still gets the translucent panel of the skin
-    probes.isHyperOs -> MaterialLevel.Approximate
-    else -> MaterialLevel.None
-}
+internal fun bottomBarColorArgs(
+    backgroundColor: Int,
+    foregroundColor: Int,
+    transparent: Boolean
+): BottomBarColorArgs {
+    val panel = Color(backgroundColor or 0xff000000.toInt())
+    val base = panel.luminance()
+    fun contrast(ink: Color): Float {
+        val brightness = ink.luminance()
+        return (maxOf(base, brightness) + 0.05f) / (minOf(base, brightness) + 0.05f)
+    }
 
-internal fun backgroundBlurRadius(density: Float, radiusDp: Int): Int =
-    (radiusDp * density + 0.5f).toInt().coerceIn(MIN_BACKGROUND_BLUR_RADIUS, MAX_BACKGROUND_BLUR_RADIUS)
-
-// 0xFF000000 and 0x66000000
-private const val OPAQUE_ALPHA = -0x1000000
-private const val TRANSLUCENT_ALPHA = 0x66000000
-
-/** Arguments of `customizeBottomViewColor(boolean, int, int, int)`. */
-internal data class BottomBarColorArgs(
-    /** Its meaning is unknown; it is `true` in every non-floating case. */
-    val flag: Boolean,
-    val background: Int,
-    val inverseOpaque: Int,
-    val inverseTranslucent: Int,
-)
-
-internal fun inverseColor(color: Int): Int = color.inv() and 0xFFFFFF
-
-internal fun bottomBarColorArgs(backgroundColor: Int, transparent: Boolean): BottomBarColorArgs {
-    if (transparent) return BottomBarColorArgs(true, 0, 0, 0)
-    val inverse = inverseColor(backgroundColor)
-    return BottomBarColorArgs(true, backgroundColor, inverse or OPAQUE_ALPHA, inverse or TRANSLUCENT_ALPHA)
+    val opaque = foregroundColor or 0xff000000.toInt()
+    val icon = when {
+        contrast(Color(opaque)) >= 4.5f -> opaque
+        contrast(Color.Black) >= contrast(Color.White) -> 0xff000000.toInt()
+        else -> 0xffffffff.toInt()
+    }
+    val muted = (icon and 0xffffff) or 0xb8000000.toInt()
+    val secondary = if (contrast(Color(muted).compositeOver(panel)) >= 3f) muted else icon
+    return BottomBarColorArgs(true, if (transparent) 0 else backgroundColor, icon, secondary)
 }
 
 /** Argument of `setMiuiPhraseThemeFollowInputMethod(int)`. */
