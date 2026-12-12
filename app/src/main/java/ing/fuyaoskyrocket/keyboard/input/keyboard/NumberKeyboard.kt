@@ -18,7 +18,8 @@ class NumberKeyboard(
     theme: Theme,
 ) : BaseKeyboard(
     context, theme,
-    if (context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) LandscapeLayout else Layout
+    if (context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) LandscapeLayout else Layout,
+    mainKeyboard = true
 ) {
 
     companion object {

@@ -4,9 +4,6 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.keyboard
 
-import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
-import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
@@ -27,23 +24,31 @@ import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.annotation.FloatRange
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.updateLayoutParams
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.data.theme.classicDimension
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyRipple
-import ing.fuyaoskyrocket.keyboard.data.theme.keyVerticalMarginDp
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemePrefs.PunctuationPosition
+import ing.fuyaoskyrocket.keyboard.data.theme.classicDimension
+import ing.fuyaoskyrocket.keyboard.data.theme.keyVerticalMarginDp
+import ing.fuyaoskyrocket.keyboard.data.theme.keyboardForeground
+import ing.fuyaoskyrocket.keyboard.data.theme.keyboardPanelColor
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
+import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance.Border
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance.Variant
+import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
+import ing.fuyaoskyrocket.keyboard.utils.alpha
 import ing.fuyaoskyrocket.keyboard.utils.styledFloat
 import ing.fuyaoskyrocket.keyboard.utils.unset
+import kotlin.math.min
+import kotlin.math.roundToInt
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.centerInParent
 import splitties.views.dsl.constraintlayout.constraintLayout
@@ -55,62 +60,104 @@ import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.view
 import splitties.views.dsl.core.wrapContent
-import splitties.views.existingOrNewId
 import splitties.views.imageResource
 import splitties.views.padding
-import kotlin.math.min
-import kotlin.math.roundToInt
 
-abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearance) :
+abstract class KeyView internal constructor(
+    ctx: Context, val theme: Theme, val def: KeyDef.Appearance, row: KeyRowGeometry
+) :
     CustomGestureView(ctx) {
 
     val bordered: Boolean
     val borderStroke: Boolean
     val rippled: Boolean
     val radius: Float
-    val hMargin: Int
-    val vMargin: Int
+    private val requestedHMargin: Int
+    private val requestedVMargin: Int
+    protected var hMargin: Int
+        private set
+    protected var vMargin: Int
+        private set
 
-    private val skin = theme.keyboardSkin
+    private val gridCell = def is KeyDef.Appearance.Text && def.displayText.isEmpty()
+    internal val skin = row.skin
     private val classicSkin = skin == KeyboardSkin.Classic
     protected val labelScale = AppPrefs.getInstance().keyboard.keyLabelPercent.getValue().coerceIn(60, 160) / 100f
     protected val material = skin == KeyboardSkin.Material
     protected val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    private val gridCell = def is KeyDef.Appearance.Text && def.displayText.isEmpty()
     private val pill = material && (def.viewId == R.id.button_return ||
             (def is KeyDef.Appearance.Text && def.textSize == 16f && def.textStyle == Typeface.BOLD))
-    private val topInset = when {
-        !material || gridCell -> 0
-        !def.margin && landscape -> dp(3.5f).roundToInt()
-        else -> 0
+    private val numberRow = material && !def.margin && !gridCell
+    private val topInset = if (numberRow && landscape) dp(3.5f).roundToInt() else row.top
+    private val bottomInset = if (numberRow) (if (landscape) topInset else dp(7)) else row.bottom
+    private val groupInset = if (def.viewId == R.id.button_caps || def.viewId == R.id.button_backspace)
+        row.groupInset else 0
+    protected val glass = ThemeManager.prefs.blurKeyboard.getValue()
+    private val role = when {
+        def.variant == Variant.Accent -> GlassRole.Action
+        def.viewId == R.id.button_space || def is KeyDef.Appearance.AltText -> GlassRole.Letter
+        def is KeyDef.Appearance.Text && def.variant == Variant.Normal &&
+            def.displayText.singleOrNull()?.isLetterOrDigit() == true -> GlassRole.Letter
+        else -> GlassRole.Function
     }
-    private val bottomInset = when {
-        !material -> 0
-        gridCell -> 0
-        !def.margin -> if (landscape) topInset else dp(7)
-        else -> dp(if (landscape) 5 else 8)
+    private val pressTint = when {
+        !glass -> theme.keyPressHighlightColor
+        theme.isDark -> Color.WHITE.alpha(.09f)
+        else -> Color.BLACK.alpha(.07f)
     }
     internal var showsPreview = false
+    internal var previewSurface: Int? = null
+        private set
+
+    internal val faceInk = when {
+        glass && !gridCell && (role != GlassRole.Action || (skin == KeyboardSkin.Apple && theme.isDark)) ->
+            if (theme.isDark) Color.WHITE else 0xff101216.toInt()
+        def.variant == Variant.Alternative || def.variant == Variant.AltForeground -> theme.altKeyTextColor
+        def.variant == Variant.Accent -> theme.accentKeyTextColor
+        else -> theme.keyTextColor
+    }
+
+    internal val castsShadow: Boolean
+        get() = classicSkin && def.border != Border.Off && (bordered || def.border == Border.On) &&
+            ThemeManager.prefs.keyShadow.getValue()
+
+    internal val faceBounds: Rect
+        get() {
+            updateBounds()
+            val bottom = if (castsShadow)
+                maxOf(vMargin, dp(1)) else vMargin
+            return Rect(bounds.left + hMargin, bounds.top + vMargin, bounds.right - hMargin, bounds.bottom - bottom)
+        }
+
+    internal fun previewVisible(visible: Boolean) {
+        appearanceView.visibility = if (visible) View.INVISIBLE else View.VISIBLE
+    }
 
     init {
         val prefs = ThemeManager.prefs
-        bordered = theme.hasKeyBorders
-        borderStroke = classicSkin && prefs.keyBorderStroke.getValue()
-        rippled = !material && theme.hasKeyRipple
-        val radiusDp = when {
-            classicSkin -> prefs.keyRadius.getValue()
-            pill -> 32
-            else -> skin.keyRadiusDp
+        bordered = when {
+            gridCell -> def.border == Border.On
+            skin != theme.keyboardSkin -> true
+            else -> skin.hasBorders(prefs)
         }
-        radius = dp(radiusDp.toFloat())
+        borderStroke = classicSkin && prefs.keyBorderStroke.getValue()
+        rippled = classicSkin && prefs.keyRippleEffect.getValue() && KeyboardMotion.shouldAnimate()
+        radius = when {
+            classicSkin -> dp(prefs.keyRadius.getValue().toFloat())
+            pill -> Float.MAX_VALUE
+            else -> dp(skin.keyRadiusDp.toFloat())
+        }
         val hMarginPref =
             if (landscape) prefs.keyHorizontalMarginLandscape else prefs.keyHorizontalMargin
-        hMargin = when {
+        requestedHMargin = when {
             material -> dp(2.5f).roundToInt()
+            skin == KeyboardSkin.Apple -> dp(3)
             def.margin -> dp(theme.classicDimension(hMarginPref))
             else -> 0
         }
-        vMargin = if (def.margin && !material) dp(theme.keyVerticalMarginDp(landscape)) else 0
+        requestedVMargin = if (def.margin && classicSkin) dp(theme.keyVerticalMarginDp(landscape)) else 0
+        hMargin = requestedHMargin
+        vMargin = requestedVMargin
     }
 
     private val cachedLocation = intArrayOf(0, 0)
@@ -154,17 +201,26 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
         if (def.viewId > 0) {
             id = def.viewId
         }
-        // key border
-        if (material) {
-            // The touch target spans the full row. Only the key face is inset.
-            applyMaterialFace()
-        } else if ((bordered && def.border != Border.Off) || def.border == Border.On) {
+        // The touch target spans the full row. Only the key face is inset.
+        if (classicSkin) applyClassicFace() else applyModernFace()
+        add(appearanceView, lParams(matchParent, matchParent) {
+            topMargin = topInset
+            bottomMargin = bottomInset
+            if (def.viewId == R.id.button_caps) rightMargin = groupInset
+            if (def.viewId == R.id.button_backspace) leftMargin = groupInset
+        })
+    }
+
+    private fun applyClassicFace() {
+        if ((bordered && def.border != Border.Off) || def.border == Border.On) {
             val bkgColor = when {
                 def.variant == Variant.Alternative -> theme.altKeyBackgroundColor
                 def.variant == Variant.Accent -> theme.accentKeyBackgroundColor
                 else -> theme.keyBackgroundColor
             }
-            appearanceView.background = theme.classicKeyBackground(bkgColor, radius, dp(1), hMargin, vMargin)
+            val fill = theme.frostedSurface(bkgColor, role)
+            previewSurface = fill
+            appearanceView.background = theme.classicKeyBackground(fill, radius, dp(1), hMargin, vMargin)
             // Insets are accounted for in key labels and badges, not in the host as well.
             appearanceView.setPadding(0, 0, 0, 0)
             // foreground: press highlight or ripple
@@ -173,16 +229,18 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
             // normal press highlight for keys without special background
             // special background is handled in `onSizeChanged()`
             if (def.border != Border.Special) {
+                if (def.border != Border.Off && glass) {
+                    val fill = theme.frostedSurface(theme.keyBackgroundColor, role)
+                    previewSurface = fill
+                    appearanceView.background = insetRadiusDrawable(hMargin, vMargin, radius, fill)
+                    appearanceView.padding = 0
+                }
                 setupPressHighlight()
             }
         }
-        add(appearanceView, lParams(matchParent, matchParent) {
-            topMargin = topInset
-            bottomMargin = bottomInset
-        })
     }
 
-    private fun applyMaterialFace() {
+    private fun applyModernFace() {
         val color = when {
             def.viewId == R.id.button_space -> theme.spaceBarColor
             def.variant == Variant.Accent -> theme.accentKeyBackgroundColor
@@ -191,16 +249,51 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
             def.variant == Variant.Alternative -> theme.altKeyBackgroundColor
             else -> theme.keyBackgroundColor
         }
-        fun face(tint: Int) = insetRadiusDrawable(hMargin, 0, radius, tint)
+        fun face(tint: Int, active: Boolean = false): Drawable {
+            val fill = when {
+                !glass -> tint
+                active -> tint.alpha(.92f)
+                else -> glassColor(skin, theme.isDark, role, tint)
+            }
+            previewSurface = fill
+            return insetRadiusDrawable(hMargin, 0, radius, fill)
+        }
         appearanceView.background = if (def.viewId == R.id.button_caps) {
             StateListDrawable().apply {
                 val active = if (bordered) theme.genericActiveBackgroundColor else theme.accentKeyBackgroundColor
-                addState(intArrayOf(android.R.attr.state_activated), face(active))
+                addState(intArrayOf(android.R.attr.state_activated), face(active, active = true))
                 addState(intArrayOf(), face(color))
             }
-        } else if (color == Color.TRANSPARENT) null else face(color)
+        } else if (color == Color.TRANSPARENT &&
+            (def.border == Border.Off || !glass)) null else face(color)
         appearanceView.padding = 0
-        setupPressHighlight(face(theme.keyPressHighlightColor))
+        setupPressHighlight(insetRadiusDrawable(hMargin, 0, radius, pressedColor(color)))
+    }
+
+    private fun pressedColor(normal: Int): Int {
+        if (glass || gridCell || def.border == Border.Off) return pressTint
+        val preset = ThemeManager.prefs.palette(theme.keyboardSkin).getValue().pressedKeys
+        val space = def.viewId == R.id.button_space
+        val action = def.variant == Variant.Accent
+        val function = def.variant == Variant.Alternative || pill
+        val tint = if (preset != null) {
+            when {
+                action -> if (bordered) preset.borderedAction else preset.action
+                !bordered -> if (space) preset.space else preset.borderless
+                function -> preset.function
+                else -> preset.letter
+            }.toInt()
+        } else when {
+            action || (bordered && function) -> faceInk.alpha(.10f)
+            !bordered && !space -> theme.keyTextColor.alpha(.12f)
+            theme.isDark -> theme.keyTextColor.alpha(.10f)
+            else -> context.getColor(android.R.color.system_surface_container_highest_light)
+        }
+        val surface = if (normal == Color.TRANSPARENT) theme.keyboardColor else normal
+        val base = surface or Color.BLACK
+        val pressed = ColorUtils.compositeColors(tint, base)
+        if (ColorUtils.calculateContrast(faceInk, pressed) < 4.5) return theme.keyPressHighlightColor
+        return tint
     }
 
     override fun setPressed(pressed: Boolean) {
@@ -212,89 +305,157 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
         appearanceView.alpha = if (preview) 0.3f else 1f
     }
 
-    private var swipeHints: Pair<View, View?>? = null
+    private var upperHint: View? = null
+    private var lowerHint: View? = null
+    private var preferCorner = false
     private var appliedLayout: HintLayout? = null
 
-    internal fun showSwipeHints(swipe: FuyaoKeySwipe) {
+    // Android does not expose the blurred wallpaper. Estimate contrast on the neutral
+    // panel and adjust the hint, never the translucency of the key itself.
+    private fun hintColor(): Int {
+        if (!glass && theme.keyboardColor == Color.TRANSPARENT) return theme.candidateCommentColor
+        val defaults = theme.keyboardSkin.panelDefaults
+        val panel = when {
+            !glass -> theme.keyboardPanelColor(bordered) or Color.BLACK
+            theme.isDark -> defaults.darkBase
+            else -> defaults.lightBase
+        }
+        val face = previewSurface?.let { ColorUtils.compositeColors(it, panel) } ?: panel
+        val preferred = if (glass && !theme.isDark && role != GlassRole.Action) Color.BLACK else faceInk
+        val ink = keyboardForeground(face, preferred)
+        val minimum = ColorUtils.calculateMinimumAlpha(ink, face, 4.5f)
+        return ink.alpha(maxOf(.52f, minimum / 255f))
+    }
+
+    internal fun showSwipeHints(swipe: FuyaoKeySwipe?) {
+        if (swipe == null && def !is KeyDef.Appearance.AltText) return
         val position = ThemeManager.prefs.punctuationPosition.getValue()
         if (position == PunctuationPosition.None) return
-        if (this is AltTextKeyView) useSwipeHints()
-        fun badge(action: KeyAction, top: Boolean): View {
-            val icon = when (action) {
-                KeyAction.Copy -> R.drawable.ic_baseline_content_copy_24
-                KeyAction.Paste -> R.drawable.ic_baseline_content_paste_24
-                KeyAction.Tab -> R.drawable.ic_baseline_keyboard_tab_24
-                else -> null
-            }
-            val hint = if (icon != null) {
-                imageView {
-                    configure(theme, icon, Variant.AltForeground)
-                    if (material) imageTintList = ColorStateList.valueOf(theme.candidateCommentColor)
-                    contentDescription = action.swipeLabel(context)
-                }
-            } else {
-                view(::AutoScaleTextView) {
-                    applyKeyboardFont()
-                    text = action.swipeLabel(context)
-                    setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10f * labelScale)
-                    setTextColor(if (material) theme.candidateCommentColor else theme.altKeyTextColor)
-                    scaleMode = AutoScaleTextView.Mode.Proportional
-                    gravity = android.view.Gravity.CENTER
-                }
-            }
-            appearanceView.apply {
-                add(hint, lParams(wrapContent, wrapContent) {
-                    rightToRight = parentId
-                    if (top) topToTop = parentId else bottomToBottom = parentId
-                })
-            }
-            return hint
+        if (swipe != null) {
+            val ink = hintColor()
+            upperHint = addHint(swipe.up.swipeLabel(context), true, ink)
+            swipe.down?.takeUnless { it == swipe.up }?.let { lowerHint = addHint(it.swipeLabel(context), false, ink) }
+            return
         }
-        val down = swipe.down?.takeUnless { it == swipe.up }
-        swipeHints = badge(swipe.up, true) to down?.let { badge(it, false) }
+        val text = (def as KeyDef.Appearance.AltText).altText
+        if (skin != KeyboardSkin.Classic && text.singleOrNull()?.isDigit() != true &&
+            AppPrefs.getInstance().keyboard.swipeSymbolDirection.getValue() == SwipeSymbolDirection.Disabled
+        ) return
+        preferCorner = skin == KeyboardSkin.Classic && position == PunctuationPosition.TopRight
+        if (skin == KeyboardSkin.Classic && position == PunctuationPosition.Bottom) {
+            lowerHint = addHint(text, false, hintColor())
+        } else {
+            upperHint = addHint(text, true, hintColor())
+        }
+    }
+
+    private fun addHint(label: String, top: Boolean, ink: Int): View {
+        val hint = view(::AutoScaleTextView) {
+            applyKeyboardFont()
+            text = label
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, (if (top) 9.25f else 9f) * labelScale)
+            setTextColor(ink)
+            scaleMode = AutoScaleTextView.Mode.Proportional
+            gravity = Gravity.CENTER
+        }
+        appearanceView.apply {
+            add(hint, lParams(wrapContent, wrapContent) {
+                if (top) topToTop = parentId else bottomToBottom = parentId
+            })
+        }
+        return hint
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        swipeHints?.let { (upper, lower) ->
-            val available = MeasureSpec.getSize(heightMeasureSpec) - topInset - bottomInset
-            val label = (this as? TextKeyView)?.mainText
-            val canStack = !material && !landscape && this is AltTextKeyView && lower != null &&
-                ThemeManager.prefs.punctuationPosition.getValue() == PunctuationPosition.Bottom
+        val targetWidth = MeasureSpec.getSize(widthMeasureSpec)
+        val params = appearanceView.layoutParams as LayoutParams
+        if (layoutMarginLeft != 0f || layoutMarginRight != 0f) {
+            params.leftMargin = (targetWidth * layoutMarginLeft).roundToInt()
+            params.rightMargin = (targetWidth * layoutMarginRight).roundToInt()
+        }
+        val width = targetWidth - params.leftMargin - params.rightMargin
+        val height = MeasureSpec.getSize(heightMeasureSpec) - topInset - bottomInset
+        if (classicSkin) fitClassicSpacing(width, height)
+        if (upperHint != null || lowerHint != null || this is ImageTextKeyView) {
+            val bottom = if (castsShadow) maxOf(vMargin, dp(1)) else vMargin
+            val lineHeight = (this as? TextKeyView)?.mainText?.paint?.fontSpacing ?: dp(24f)
             val layout = hintLayout(
-                available, vMargin, dp(1), dp(11f * labelScale).roundToInt(),
-                if (canStack) label?.paint?.fontSpacing else null
+                width - 2 * hMargin, height - vMargin - bottom,
+                lineHeight, resources.displayMetrics.density, labelScale,
+                shortcut = this is ImageTextKeyView, preferCorner = preferCorner
             )
             if (appliedLayout != layout) {
                 appliedLayout = layout
-                fun place(view: View, top: Boolean) {
-                    view.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                        width = layout.size
-                        height = layout.size
-                        if (top) topMargin = layout.edge else bottomMargin = layout.edge
-                        leftToLeft = if (layout.stacked) parentId else unset
-                        rightMargin = if (layout.stacked) 0 else hMargin + dp(1)
-                    }
-                }
-                place(upper, true)
-                lower?.let { place(it, false) }
-                if (label != null) {
-                    val side = hMargin + dp(1)
-                    // At low heights move both hints right and give the letter the full height.
-                    label.setPadding(side, layout.labelInset, side + layout.trailing, layout.labelInset)
-                }
+                applyHintLayout(layout, bottom)
             }
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
+    private fun fitClassicSpacing(width: Int, height: Int) {
+        val x = fitKeyMargin(requestedHMargin, width, dp(16))
+        val y = fitKeyMargin(requestedVMargin, height, dp(16))
+        if (hMargin == x && vMargin == y) return
+        hMargin = x
+        vMargin = y
+        appliedLayout = null
+        applyClassicFace()
+        if (this is TextKeyView) setLabelPadding()
+        if (this is ImageKeyView) img.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            leftMargin = x
+            rightMargin = x
+            topMargin = y + dp(1)
+            bottomMargin = topMargin
+        }
+    }
+
+    private fun applyHintLayout(layout: HintLayout, bottom: Int) {
+        fun place(view: View, top: Boolean) {
+            view.visibility = if (layout.width > 0 && layout.height > 0) VISIBLE else GONE
+            view.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                width = layout.width
+                height = layout.height
+                if (top) topMargin = vMargin + layout.edge else bottomMargin = bottom + layout.edge
+                leftToLeft = if (layout.stacked || !top) parentId else unset
+                rightToRight = if (layout.stacked || top) parentId else unset
+                leftMargin = hMargin + layout.side
+                rightMargin = leftMargin
+            }
+        }
+        upperHint?.let { place(it, true) }
+        lowerHint?.let { place(it, false) }
+        if (this is ImageTextKeyView) {
+            img.visibility = if (layout.shortcutSize > 0) VISIBLE else GONE
+            img.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                width = layout.shortcutSize
+                height = width
+                leftMargin = hMargin + layout.side
+                topMargin = vMargin + layout.edge
+            }
+        }
+        val side = hMargin + layout.labelHorizontalInset
+        val vertical = layout.labelVerticalInset
+        if (this is TextKeyView) {
+            mainText.setPadding(side, vMargin + vertical, side, bottom + vertical)
+        } else if (this is ImageKeyView) {
+            img.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                leftMargin = side
+                rightMargin = side
+                topMargin = vMargin + vertical
+                bottomMargin = bottom + vertical
+            }
+        }
+    }
+
     private fun setupPressHighlight(mask: Drawable? = null) {
         appearanceView.foreground = if (rippled) {
             RippleDrawable(
-                ColorStateList.valueOf(theme.keyPressHighlightColor), null,
+                ColorStateList.valueOf(pressTint), null,
                 // ripple should be masked with an opaque color
                 mask ?: highlightMaskDrawable(Color.WHITE)
             )
-        } else if (bordered && borderStroke) {
+        } else if (bordered && borderStroke && !glass) {
             StateListDrawable().apply {
                 addState(
                     intArrayOf(android.R.attr.state_pressed),
@@ -311,14 +472,14 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
                 addState(
                     intArrayOf(android.R.attr.state_pressed),
                     // use mask drawable as highlight directly
-                    mask ?: highlightMaskDrawable(theme.keyPressHighlightColor)
+                    mask ?: highlightMaskDrawable(pressTint)
                 )
             }
         }
     }
 
     private fun highlightMaskDrawable(@ColorInt color: Int): Drawable {
-        return if (bordered) insetRadiusDrawable(hMargin, vMargin, radius, color)
+        return if (bordered || glass) insetRadiusDrawable(hMargin, vMargin, radius, color)
         else InsetDrawable(ColorDrawable(color), hMargin, vMargin, hMargin, vMargin)
     }
 
@@ -335,26 +496,11 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         boundsValid = false
-        if (layoutMarginLeft != 0f || layoutMarginRight != 0f) {
-            val w = right - left
-            val h = bottom - top
-            val layoutWidth = (w * (1f - layoutMarginLeft - layoutMarginRight)).roundToInt()
-            appearanceView.updateLayoutParams<LayoutParams> {
-                leftMargin = (w * layoutMarginLeft).roundToInt()
-                rightMargin = (w * layoutMarginRight).roundToInt()
-            }
-            // sets `measuredWidth` and `measuredHeight` of `AppearanceView`
-            // https://developer.android.com/guide/topics/ui/how-android-draws#measure
-            appearanceView.measure(
-                MeasureSpec.makeMeasureSpec(layoutWidth, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec((h - topInset - bottomInset).coerceAtLeast(0), MeasureSpec.EXACTLY)
-            )
-        }
         super.onLayout(changed, left, top, right, bottom)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        if (material || bordered) return
+        if (!classicSkin || bordered) return
         when (def.viewId) {
             R.id.button_space -> {
                 val bkgRadius = dp(3f)
@@ -362,7 +508,7 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
                 val hInset = dp(10)
                 val vInset = if (h < minHeight) 0 else min((h - minHeight) / 2, dp(16))
                 appearanceView.background = insetRadiusDrawable(
-                    hInset, vInset, bkgRadius, theme.spaceBarColor
+                    hInset, vInset, bkgRadius, theme.frostedSurface(theme.spaceBarColor, role)
                 )
                 // InsetDrawable sets padding to container view; remove padding to prevent text from bing clipped
                 appearanceView.padding = 0
@@ -370,7 +516,7 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
                 setupPressHighlight(
                     insetRadiusDrawable(
                         hInset, vInset, bkgRadius,
-                        if (rippled) Color.WHITE else theme.keyPressHighlightColor
+                        if (rippled) Color.WHITE else pressTint
                     )
                 )
             }
@@ -379,12 +525,12 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
                 val hInset = (w - drawableSize) / 2
                 val vInset = (h - drawableSize) / 2
                 appearanceView.background = insetOvalDrawable(
-                    hInset, vInset, theme.accentKeyBackgroundColor
+                    hInset, vInset, theme.frostedSurface(theme.accentKeyBackgroundColor, role)
                 )
                 appearanceView.padding = 0
                 setupPressHighlight(
                     insetOvalDrawable(
-                        hInset, vInset, if (rippled) Color.WHITE else theme.keyPressHighlightColor
+                        hInset, vInset, if (rippled) Color.WHITE else pressTint
                     )
                 )
             }
@@ -393,8 +539,10 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
 }
 
 @SuppressLint("ViewConstructor")
-open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) :
-    KeyView(ctx, theme, def) {
+open class TextKeyView internal constructor(
+    ctx: Context, theme: Theme, def: KeyDef.Appearance.Text,
+    row: KeyRowGeometry = KeyRowGeometry(KeyboardSkin.Material)
+) : KeyView(ctx, theme, def, row) {
     val mainText = view(::AutoScaleTextView) {
         isClickable = false
         isFocusable = false
@@ -404,7 +552,7 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
         scaleMode = AutoScaleTextView.Mode.Proportional
         useLetterMetrics = def is KeyDef.Appearance.AltText && def.displayText.singleOrNull()?.isLetter() == true
         val size = when {
-            !material || def.displayText.isEmpty() -> def.textSize
+            skin == KeyboardSkin.Classic || def.displayText.isEmpty() -> def.textSize
             def.textSize >= 30f -> if (landscape) 26f else 30f
             def.viewId == R.id.button_space -> if (landscape) 10f else 12f
             def.textSize <= 16f -> if (landscape) 13f else 15f
@@ -415,19 +563,18 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (def.displayText.isEmpty()) size else size * labelScale)
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
         applyKeyboardFont {
-            if (material) {
+            if (skin != KeyboardSkin.Classic) {
                 // The reference phone uses a lighter weight for letters than for ?123.
                 val weight = if (def.textStyle == Typeface.BOLD) 500 else 400
                 typeface = Typeface.create(Typeface.SANS_SERIF, weight, false)
             } else setTypeface(typeface, def.textStyle)
         }
-        setTextColor(
-            when (def.variant) {
-                Variant.Normal -> theme.keyTextColor
-                Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
-                Variant.Accent -> theme.accentKeyTextColor
-            }
-        )
+        setTextColor(if (skin == KeyboardSkin.Apple && def.viewId == R.id.button_space)
+            faceInk.alpha(.68f) else faceInk)
+        if (glass && theme.isDark && def.displayText.isNotEmpty()) {
+            // Keep light glyphs distinct over bright wallpaper without darkening the entire key.
+            setShadowLayer(dp(.9f), 0f, 0f, 0x8016181c.toInt())
+        }
     }
 
     init {
@@ -435,134 +582,27 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
             add(mainText, lParams(0, 0) {
                 centerInParent()
             })
-            val x = if (def.viewId == R.id.button_space) hMargin + dp(5) else hMargin + dp(1)
-            val y = if (def.margin) vMargin + dp(1) else 0
-            mainText.setPadding(x, y, x, y)
         }
+        setLabelPadding()
+    }
+
+    internal fun setLabelPadding() {
+        val x = if (def.viewId == R.id.button_space) hMargin + dp(5) else hMargin + dp(1)
+        val y = if (def.margin) vMargin + dp(1) else 0
+        mainText.setPadding(x, y, x, y)
     }
 }
 
 @SuppressLint("ViewConstructor")
-class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText) :
-    TextKeyView(ctx, theme, def) {
-    val altText = view(::AutoScaleTextView) {
-        isClickable = false
-        isFocusable = false
-        scaleMode = AutoScaleTextView.Mode.Proportional
-        gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, (if (material) 10f else 10.666667f) * labelScale)
-        applyKeyboardFont { if (!material) setTypeface(typeface, Typeface.BOLD) }
-        text = def.altText
-        textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
-        setTextColor(
-            when (def.variant) {
-                Variant.Normal, Variant.AltForeground, Variant.Alternative ->
-                    if (material) theme.candidateCommentColor else theme.altKeyTextColor
-                Variant.Accent -> theme.accentKeyTextColor
-            }
-        )
-    }
-
-    init {
-        appearanceView.apply {
-            add(altText, lParams(dp(11), dp(11)))
-        }
-        applyLayout(resources.configuration.orientation)
-    }
-
-    private fun applyTopRightAltTextPosition() {
-        mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            // reset
-            topMargin = 0
-            bottomToTop = unset
-            // set
-            topToTop = parentId
-            bottomToBottom = parentId
-        }
-        altText.visibility = View.VISIBLE
-        altText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            // reset
-            bottomToBottom = unset; bottomMargin = 0
-            // set
-            topToTop = parentId; topMargin = vMargin
-            leftToLeft = unset
-            rightToRight = parentId; rightMargin = hMargin + dp(if (material) 2 else 4)
-        }
-    }
-
-    private fun applyBottomAltTextPosition() {
-        mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            // reset
-            bottomToBottom = unset
-            // set
-            topToTop = parentId; topMargin = 0
-            bottomToTop = altText.existingOrNewId
-        }
-        altText.visibility = View.VISIBLE
-        altText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            // reset
-            topToTop = unset; topMargin = 0
-            rightMargin = 0
-            // set
-            leftToLeft = parentId
-            rightToRight = parentId
-            bottomToBottom = parentId; bottomMargin = vMargin + dp(2)
-        }
-    }
-
-    private fun applyNoAltTextPosition() {
-        mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            // reset
-            topMargin = 0
-            bottomToTop = unset
-            // set
-            topToTop = parentId
-            bottomToBottom = parentId
-        }
-        altText.visibility = View.GONE
-    }
-
-    private var usingSwipeHints = false
-
-    internal fun useSwipeHints() {
-        usingSwipeHints = true
-        applyNoAltTextPosition()
-    }
-
-    private fun applyLayout(orientation: Int) {
-        if (usingSwipeHints) return
-        if (material && AppPrefs.getInstance().keyboard.swipeSymbolDirection.getValue() == SwipeSymbolDirection.Disabled &&
-            altText.text.singleOrNull()?.isDigit() != true
-        ) {
-            applyNoAltTextPosition()
-            return
-        }
-        when (ThemeManager.prefs.punctuationPosition.getValue()) {
-            PunctuationPosition.Bottom -> if (material || orientation == Configuration.ORIENTATION_LANDSCAPE)
-                applyTopRightAltTextPosition() else applyBottomAltTextPosition()
-            PunctuationPosition.TopRight -> applyTopRightAltTextPosition()
-            PunctuationPosition.None -> applyNoAltTextPosition()
-        }
-    }
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        if (ThemeManager.prefs.punctuationPosition.getValue() == PunctuationPosition.TopRight) {
-            return
-        }
-        applyLayout(newConfig.orientation)
-    }
-}
-
-@SuppressLint("ViewConstructor")
-class ImageKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Image) :
-    KeyView(ctx, theme, def) {
+class ImageKeyView internal constructor(ctx: Context, theme: Theme, def: KeyDef.Appearance.Image, row: KeyRowGeometry) :
+    KeyView(ctx, theme, def, row) {
     val img = imageView {
-        configure(theme, def.src, def.variant)
-        if (material && def.viewId == R.id.button_caps) {
+        configure(theme, def.src, faceInk)
+        if (skin != KeyboardSkin.Classic && def.viewId == R.id.button_caps) {
             isDuplicateParentStateEnabled = true
             imageTintList = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf()),
-                intArrayOf(if (bordered) theme.genericActiveForegroundColor else theme.accentKeyTextColor, theme.keyTextColor)
+                intArrayOf(if (bordered) theme.genericActiveForegroundColor else theme.accentKeyTextColor, faceInk)
             )
         }
     }
@@ -583,6 +623,8 @@ class ImageKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Image) :
                 centerInParent()
                 matchConstraintMaxWidth = size
                 matchConstraintMaxHeight = matchConstraintMaxWidth
+                leftMargin = hMargin
+                rightMargin = hMargin
                 topMargin = vMargin + dp(1)
                 bottomMargin = topMargin
             })
@@ -590,34 +632,26 @@ class ImageKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Image) :
     }
 }
 
-private fun ImageView.configure(theme: Theme, @DrawableRes src: Int, variant: Variant) = apply {
+private fun ImageView.configure(theme: Theme, @DrawableRes src: Int, ink: Int) = apply {
     isClickable = false
     isFocusable = false
-    imageTintList = ColorStateList.valueOf(
-        when (variant) {
-            Variant.Normal -> theme.keyTextColor
-            Variant.AltForeground, Variant.Alternative -> theme.altKeyTextColor
-            Variant.Accent -> theme.accentKeyTextColor
-        }
-    )
+    imageTintList = ColorStateList.valueOf(ink)
     imageResource = theme.keyboardIcon(src)
 }
 
 @SuppressLint("ViewConstructor")
-class ImageTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.ImageText) :
-    TextKeyView(ctx, theme, def) {
+class ImageTextKeyView internal constructor(ctx: Context, theme: Theme, def: KeyDef.Appearance.ImageText, row: KeyRowGeometry) :
+    TextKeyView(ctx, theme, def, row) {
     val img = imageView {
-        configure(theme, def.src, def.variant)
+        configure(theme, def.src, faceInk)
     }
 
     init {
         // The small Emoji shortcut stays clear of both swipe hints on short rows.
         appearanceView.apply {
-            add(img, lParams(dp(10), dp(10)) {
+            add(img, lParams(wrapContent, wrapContent) {
                 leftToLeft = parentId
                 topToTop = parentId
-                leftMargin = hMargin + dp(1)
-                topMargin = vMargin + dp(1)
             })
         }
     }

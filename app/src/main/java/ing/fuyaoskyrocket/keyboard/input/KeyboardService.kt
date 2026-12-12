@@ -152,6 +152,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         prefs.keyboard.expandKeypressArea,
         prefs.keyboard.swipeSymbolDirection,
         prefs.keyboard.keyLabelPercent,
+        prefs.keyboard.langSwitchKeyBehavior,
         prefs.keyboard.useSystemFont,
         prefs.advanced.disableAnimation,
         prefs.advanced.ignoreSystemWindowInsets,

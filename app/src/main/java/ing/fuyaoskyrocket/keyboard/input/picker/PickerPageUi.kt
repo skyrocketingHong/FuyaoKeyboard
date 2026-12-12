@@ -4,14 +4,11 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.picker
 
-import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
-import kotlin.math.roundToInt
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
-import android.widget.LinearLayout
 import android.content.Context
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import ing.fuyaoskyrocket.keyboard.R
@@ -19,34 +16,30 @@ import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView.OnGestureListener
-import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.CommitAction
+import ing.fuyaoskyrocket.keyboard.input.keyboard.FuyaoKeySwipe
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.CharacterAction
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.CommitAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyActionListener.Source
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
-import ing.fuyaoskyrocket.keyboard.input.keyboard.FuyaoKeySwipe
-import ing.fuyaoskyrocket.keyboard.input.keyboard.SwipeSymbolDirection
-import ing.fuyaoskyrocket.keyboard.input.keyboard.swipeLabel
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance.Border
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance.Variant
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyView
+import ing.fuyaoskyrocket.keyboard.input.keyboard.SwipeSymbolDirection
 import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyView
+import ing.fuyaoskyrocket.keyboard.input.keyboard.swipeLabel
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupAction
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupActionListener
+import kotlin.math.roundToInt
 import splitties.dimensions.dp
-import splitties.views.dsl.constraintlayout.bottomOfParent
-import splitties.views.dsl.constraintlayout.bottomToTopOf
 import splitties.views.dsl.constraintlayout.centerHorizontally
 import splitties.views.dsl.constraintlayout.centerVertically
 import splitties.views.dsl.constraintlayout.constraintLayout
 import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.leftOfParent
-import splitties.views.dsl.constraintlayout.leftToRightOf
-import splitties.views.dsl.constraintlayout.topOfParent
-import splitties.views.dsl.constraintlayout.topToBottomOf
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.matchParent
@@ -99,7 +92,6 @@ class PickerPageUi(
             if (density.autoScale) {
                 mainText.apply {
                     scaleMode = AutoScaleTextView.Mode.Proportional
-                    if (!theme.usesGboardControls) setPadding(hMargin, vMargin, hMargin, vMargin)
                 }
             }
         }
@@ -108,7 +100,8 @@ class PickerPageUi(
     private val emptyView = textView {
         applyKeyboardFont()
         setText(R.string.picker_recent_empty)
-        setTextColor(theme.keyTextColor)
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f)
+        setTextColor(theme.candidateCommentColor)
         gravity = Gravity.CENTER
         isVisible = false
     }

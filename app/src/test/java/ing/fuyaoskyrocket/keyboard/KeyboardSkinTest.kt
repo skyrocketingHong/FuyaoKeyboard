@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard
+
+import ing.fuyaoskyrocket.keyboard.data.theme.GboardPalette
+import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
+import ing.fuyaoskyrocket.keyboard.input.keyboard.EmojiKey
+import ing.fuyaoskyrocket.keyboard.input.keyboard.FuyaoKeySwipe
+import ing.fuyaoskyrocket.keyboard.input.keyboard.GlassRole
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
+import ing.fuyaoskyrocket.keyboard.input.keyboard.NumberKeyboard
+import ing.fuyaoskyrocket.keyboard.input.keyboard.SpaceKey
+import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
+import ing.fuyaoskyrocket.keyboard.input.keyboard.glassColor
+import ing.fuyaoskyrocket.keyboard.input.keyboard.keyRowGeometry
+import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class KeyboardSkinTest {
+    @Test fun palettesAndPanelDefaultsStayIndependent() {
+        assertEquals(GboardPalette.Original, KeyboardSkin.Classic.defaultPalette)
+        assertEquals(GboardPalette.Dynamic, KeyboardSkin.Material.defaultPalette)
+        assertEquals(GboardPalette.AppleGlass, KeyboardSkin.Apple.defaultPalette)
+        for (skin in KeyboardSkin.entries) {
+            assertTrue(skin.supports(skin.defaultPalette))
+            assertEquals(skin == KeyboardSkin.Classic, skin.supports(GboardPalette.Original))
+            assertEquals(skin == KeyboardSkin.Apple, skin.supports(GboardPalette.AppleGlass))
+            val panel = skin.panelDefaults
+            val apple = skin == KeyboardSkin.Apple
+            assertEquals(apple, panel.transparent)
+            assertEquals(if (apple) 54 else 42, 100 - panel.opacity)
+            assertEquals(if (apple) 52 else 44, panel.blurDp)
+            assertEquals(if (apple) 26 else 0, panel.radiusDp)
+        }
+        // Dynamic is one choice for the two system color modes. Frost is a local addition.
+        val gboard = GboardPalette.entries.filter(KeyboardSkin.Material::supports) - GboardPalette.Frost
+        assertEquals(25, gboard.size + 1)
+        assertTrue(GboardPalette.NoBackground in gboard)
+    }
+
+    @Test fun glassRolesKeepTheUnderlyingPanelVisible() {
+        for (skin in KeyboardSkin.entries) {
+            val apple = skin == KeyboardSkin.Apple
+            fun color(dark: Boolean, role: GlassRole) = glassColor(skin, dark, role, 0xff005bc4.toInt())
+            assertEquals(if (apple) 0x2bffffff else 0x30ffffff, color(true, GlassRole.Letter))
+            assertEquals(if (apple) 0x26ffffff else 0x1cffffff, color(true, GlassRole.Function))
+            assertEquals(if (apple) 0x4fffffff else 0xeb005bc4.toInt(), color(true, GlassRole.Action))
+            assertEquals(if (apple) 0xdbffffff.toInt() else 0xd4ffffff.toInt(), color(false, GlassRole.Letter))
+            assertEquals(if (apple) 0xabcdd4de.toInt() else 0xb0dce2ea.toInt(), color(false, GlassRole.Function))
+            assertEquals(0xeb005bc4.toInt(), color(false, GlassRole.Action))
+        }
+    }
+
+    @Test fun rowGapsDoNotAddBottomPaddingOrShortenTheLastFace() {
+        for (skin in KeyboardSkin.entries) for (landscape in listOf(false, true)) {
+            val rows = List(4) { keyRowGeometry(skin, it, 4, landscape, 3f, startsWithShift = it == 2) }
+            assertEquals(0, rows.first().top)
+            assertEquals(0, rows.last().bottom)
+            val gap = when {
+                skin == KeyboardSkin.Classic -> 0
+                landscape -> 18
+                skin == KeyboardSkin.Apple -> 33
+                else -> 30
+            }
+            rows.zipWithNext().forEach { (a, b) -> assertEquals(gap, a.bottom + b.top) }
+            val insets = rows.map { it.top + it.bottom }
+            assertTrue(insets.max() - insets.min() <= 1)
+            assertEquals(if (skin == KeyboardSkin.Apple) 18 else 0, rows[2].groupInset)
+        }
+    }
+
+    @Test fun appleBottomRowKeepsTheExistingActionsAndFlicks() {
+        val rows = TextKeyboard.AppleLayout
+        assertEquals(listOf(10, 9, 9, 7), rows.map { it.size })
+        val keys = rows.last()
+        assertEquals(listOf(.1f, .1f, .1f, .1f, .3f, .1f, .2f), keys.map { it.appearance.percentWidth })
+        assertEquals(1f, keys.sumOf { it.appearance.percentWidth.toDouble() }.toFloat(), .0001f)
+        fun press(index: Int) = keys[index].behaviors.filterIsInstance<KeyDef.Behavior.Press>().single().action
+        assertEquals(KeyAction.LayoutSwitchAction(NumberKeyboard.Name), press(0))
+        assertEquals(KeyAction.PickerSwitchAction(PickerWindow.Key.Symbol), press(1))
+        assertTrue(keys[2] is EmojiKey)
+        assertEquals(KeyAction.PickerSwitchAction(PickerWindow.Key.Emoji), press(2))
+        assertFalse(keys[3].appearance is KeyDef.Appearance.ImageText)
+        assertEquals(KeyAction.CommitAction("。"), FuyaoKeySwipe.forKey(keys[3])?.up)
+        assertEquals(KeyAction.CommitAction("?"), FuyaoKeySwipe.forKey(keys[3])?.down)
+        assertTrue(keys[4] is SpaceKey)
+        assertEquals(KeyAction.LangSwitchAction, press(5))
+        assertEquals(R.id.button_return, keys[6].appearance.viewId)
+    }
+}

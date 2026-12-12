@@ -63,9 +63,6 @@ val Theme.keyboardSkin: KeyboardSkin
 val Theme.hasKeyBorders: Boolean
     get() = keyboardSkin.hasBorders(ThemeManager.prefs)
 
-internal val Theme.hasKeyRipple: Boolean
-    get() = keyboardSkin != KeyboardSkin.Classic || ThemeManager.prefs.keyRippleEffect.getValue()
-
 /** Values edited on the Classic page must never leak into the other skins. */
 internal fun Theme.classicDimension(preference: ManagedPreference.PInt): Int =
     if (keyboardSkin == KeyboardSkin.Classic) preference.getValue() else preference.defaultValue

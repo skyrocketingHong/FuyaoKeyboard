@@ -4,10 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.keyboard
 
-import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
-import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
-import android.content.res.Configuration
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.view.MotionEvent
 import androidx.annotation.CallSuper
@@ -18,18 +16,22 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.children
 import androidx.core.view.updateLayoutParams
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.core.KeyStates
 import ing.fuyaoskyrocket.keyboard.core.KeySym
+import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
 import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
+import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView.GestureType
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView.OnGestureListener
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupAction
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupActionListener
+import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.above
 import splitties.views.dsl.constraintlayout.below
@@ -44,13 +46,12 @@ import splitties.views.dsl.constraintlayout.rightOfParent
 import splitties.views.dsl.constraintlayout.rightToLeftOf
 import splitties.views.dsl.constraintlayout.topOfParent
 import splitties.views.dsl.core.add
-import kotlin.math.absoluteValue
-import kotlin.math.roundToInt
 
 abstract class BaseKeyboard(
     context: Context,
     protected val theme: Theme,
-    private val keyLayout: List<List<KeyDef>>
+    private val keyLayout: List<List<KeyDef>>,
+    mainKeyboard: Boolean = false
 ) : ConstraintLayout(context) {
 
     var keyActionListener: KeyActionListener? = null
@@ -86,15 +87,21 @@ abstract class BaseKeyboard(
 
     init {
         isMotionEventSplittingEnabled = true
-        val material = theme.keyboardSkin == KeyboardSkin.Material
-        val fullKeyboard = material && keyLayout.size == 4
-        if (fullKeyboard) {
-            val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val skin = if (mainKeyboard) theme.keyboardSkin else KeyboardSkin.Material
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val materialBody = mainKeyboard && skin == KeyboardSkin.Material
+        if (materialBody) {
             val side = if (landscape) 0 else dp(2)
             setPadding(side, dp(if (landscape) 2 else 8), side, 0)
+        } else if (skin == KeyboardSkin.Apple) {
+            setPadding(0, dp(if (landscape) 4 else 6), 0, if (landscape) 0 else dp(2))
         }
-        keyRows = keyLayout.map { row ->
-            val keyViews = row.map(::createKeyView)
+        keyRows = keyLayout.mapIndexed { rowIndex, row ->
+            val geometry = keyRowGeometry(
+                skin, rowIndex, keyLayout.size, landscape, resources.displayMetrics.density,
+                startsWithShift = row.firstOrNull() is CapsKey
+            )
+            val keyViews = row.map { createKeyView(it, geometry) }
             // The phone Pinyin layout uses equal-width letters and centers the nine-key row.
             constraintLayout Row@{
                 isMotionEventSplittingEnabled = true
@@ -142,7 +149,7 @@ abstract class BaseKeyboard(
         }
         keyRows.forEachIndexed { index, row ->
             add(row, lParams {
-                if (fullKeyboard) verticalWeight = if (index == keyRows.lastIndex) 238f else 254f
+                if (materialBody) verticalWeight = if (index == keyRows.lastIndex) 238f else 254f
                 if (index == 0) topOfParent()
                 else below(keyRows[index - 1])
                 if (index == keyRows.size - 1) bottomOfParent()
@@ -153,12 +160,11 @@ abstract class BaseKeyboard(
         spaceSwipeMoveCursor.registerOnChangeListener(spaceSwipeChangeListener)
     }
 
-    private fun createKeyView(def: KeyDef): KeyView {
+    private fun createKeyView(def: KeyDef, row: KeyRowGeometry): KeyView {
         return when (def.appearance) {
-            is KeyDef.Appearance.AltText -> AltTextKeyView(context, theme, def.appearance)
-            is KeyDef.Appearance.ImageText -> ImageTextKeyView(context, theme, def.appearance)
-            is KeyDef.Appearance.Text -> TextKeyView(context, theme, def.appearance)
-            is KeyDef.Appearance.Image -> ImageKeyView(context, theme, def.appearance)
+            is KeyDef.Appearance.ImageText -> ImageTextKeyView(context, theme, def.appearance, row)
+            is KeyDef.Appearance.Text -> TextKeyView(context, theme, def.appearance, row)
+            is KeyDef.Appearance.Image -> ImageKeyView(context, theme, def.appearance, row)
         }.apply {
             if (def is EmojiKey) {
                 contentDescription = context.getString(R.string.picker_emoji)
@@ -167,6 +173,9 @@ abstract class BaseKeyboard(
                     AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
                     context.getString(R.string.rime_toggle_ascii)
                 ) { view, _ -> view.performLongClick() }
+            }
+            if (def is LanguageKey) {
+                contentDescription = context.getString(prefs.keyboard.langSwitchKeyBehavior.getValue().stringRes)
             }
             soundEffect = when (def) {
                 is SpaceKey -> InputFeedbacks.SoundEffect.SpaceBar
@@ -178,8 +187,8 @@ abstract class BaseKeyboard(
             val mappedSwipe = if (swipeSymbolDirection == SwipeSymbolDirection.FuyaoKey) {
                 FuyaoKeySwipe.forKey(def)
             } else null
+            showSwipeHints(mappedSwipe)
             if (mappedSwipe != null) {
-                showSwipeHints(mappedSwipe)
                 swipeEnabled = true
                 swipeThresholdX = disabledSwipeThreshold
                 verticalFlick = true

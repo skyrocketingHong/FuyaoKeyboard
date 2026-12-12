@@ -9,6 +9,7 @@ import android.content.Context
 import android.view.View
 import androidx.annotation.Keep
 import androidx.core.view.allViews
+import androidx.core.view.updateLayoutParams
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.core.KeyState
@@ -18,13 +19,14 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
+import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupAction
 
 @SuppressLint("ViewConstructor")
 class TextKeyboard(
     context: Context,
     theme: Theme
-) : BaseKeyboard(context, theme, if (theme.keyboardSkin == KeyboardSkin.Material) MaterialLayout else Layout) {
+) : BaseKeyboard(context, theme, layoutFor(theme.keyboardSkin), mainKeyboard = true) {
 
     enum class CapsState { None, Once, Lock }
 
@@ -88,11 +90,30 @@ class TextKeyboard(
                 ReturnKey()
             )
         )
+
+        // Keep the outer 15% touch targets. Their faces leave extra space next to Z and M.
+        internal val AppleLayout = Layout.dropLast(1) + listOf(
+            listOf(
+                LayoutSwitchKey("123", NumberKeyboard.Name, .1f),
+                TextPickerSwitchKey("#+=", PickerWindow.Key.Symbol, variant = KeyDef.Appearance.Variant.Alternative),
+                EmojiKey(),
+                SymbolKey(",", variant = KeyDef.Appearance.Variant.Alternative),
+                SpaceKey(.3f),
+                LanguageKey("字"),
+                ReturnKey(.2f)
+            )
+        )
+
+        private fun layoutFor(skin: KeyboardSkin) = when (skin) {
+            KeyboardSkin.Classic -> Layout
+            KeyboardSkin.Material -> MaterialLayout
+            KeyboardSkin.Apple -> AppleLayout
+        }
     }
 
     val caps: ImageKeyView by lazy { findViewById(R.id.button_caps) }
     val backspace: ImageKeyView by lazy { findViewById(R.id.button_backspace) }
-    val lang: ImageKeyView by lazy { findViewById(R.id.button_lang) }
+    private val lang: KeyView by lazy { findViewById(R.id.button_lang) }
     val space: TextKeyView by lazy { findViewById(R.id.button_space) }
     val `return`: ImageKeyView by lazy { findViewById(R.id.button_return) }
 
@@ -171,10 +192,14 @@ class TextKeyboard(
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
         space.mainText.text = when {
+            theme.keyboardSkin == KeyboardSkin.Apple -> ime.schemaName.takeIf {
+                it.codePointCount(0, it.length) <= 8
+            }.orEmpty()
             ime.schemaName.isBlank() -> ime.displayName
             theme.keyboardSkin == KeyboardSkin.Classic -> "${ime.displayName} (${ime.schemaName})"
             else -> ime.schemaName
         }
+        (lang as? TextKeyView)?.mainText?.text = if (ime.ascii) "En" else "字"
         if (theme.keyboardSkin == KeyboardSkin.Material) {
             textKeys.firstOrNull { (it.def as? KeyDef.Appearance.Text)?.displayText == "." }
                 ?.mainText?.text = if (ime.ascii) "." else "。"
@@ -240,6 +265,11 @@ class TextKeyboard(
 
     private fun updateLangSwitchKey(visible: Boolean) {
         lang.visibility = if (visible) View.VISIBLE else View.GONE
+        if (theme.keyboardSkin == KeyboardSkin.Apple) {
+            space.updateLayoutParams<LayoutParams> {
+                matchConstraintPercentWidth = space.def.percentWidth + if (visible) 0f else lang.def.percentWidth
+            }
+        }
     }
 
     private fun updateAlphabetKeys() {

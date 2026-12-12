@@ -178,8 +178,14 @@ class EmojiKey : KeyDef(
     )
 )
 
-class LanguageKey : KeyDef(
-    Appearance.Image(
+class LanguageKey(label: String? = null) : KeyDef(
+    if (label != null) Appearance.Text(
+        displayText = label,
+        textSize = 16f,
+        textStyle = Typeface.BOLD,
+        variant = Variant.Alternative,
+        viewId = R.id.button_lang
+    ) else Appearance.Image(
         src = R.drawable.ic_baseline_language_24,
         variant = Variant.AltForeground,
         viewId = R.id.button_lang
@@ -190,11 +196,11 @@ class LanguageKey : KeyDef(
     )
 )
 
-class SpaceKey : KeyDef(
+class SpaceKey(percentWidth: Float = 0f) : KeyDef(
     Appearance.Text(
         displayText = " ",
         textSize = 13f,
-        percentWidth = 0f,
+        percentWidth = percentWidth,
         border = Border.Special,
         viewId = R.id.button_space,
         soundEffect = InputFeedbacks.SoundEffect.SpaceBar
