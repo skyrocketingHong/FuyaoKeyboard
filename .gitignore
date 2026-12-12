@@ -1,18 +1,27 @@
-# Local references and agent files
+# Local references, history archives and tool state
 /reference/
-/AGENTS.md
 .v2c/
 .video_agent/
 
-# IDE and system files
-.DS_Store
-/.idea/*
-!/.idea/codeStyles/
-!/.idea/copyright/
-!/.idea/dictionaries/
+# IDE and editor settings
+.idea/
+.vscode/
 *.iml
+*.ipr
+*.iws
+*.code-workspace
 .navigation/
 captures/
+out/
+
+# Operating system and temporary files
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
 
 # Gradle, Kotlin and native build output
 .gradle/
@@ -22,26 +31,34 @@ build/
 .externalNativeBuild/
 /build-logic/convention/bin/
 /codegen/bin/
+
+# Packages and diagnostics
 *.apk
 *.aar
 *.ap_
 *.aab
+*.apks
 *.dex
 *.class
 *.hprof
 *.log
+*.fuyaokeyboardbackup
 
 # Generated app assets
 /app/src/main/assets/usr/
 /app/src/main/assets/descriptor.json
 
-# Local SDK, environment and signing configuration
+# Machine-specific SDK and environment settings
 local.properties
 /gradle/gradle-daemon-jvm.properties
-signing.properties
 .env
 .env.*
 !.env.example
+
+# Private signing material; keep signing.properties.example tracked
+signing.properties
+keystore.properties
+key.properties
 *.jks
 *.keystore
 *.p12
