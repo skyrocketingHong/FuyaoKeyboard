@@ -1,0 +1,13 @@
+<resources>
+    <string name="voice_npu_model">NPU-Modell</string>
+    <string name="voice_npu_install">NPU-Modell herunterladen</string>
+    <string name="voice_npu_reinstall">NPU-Modell erneut laden</string>
+    <string name="voice_npu_delete">NPU-Modell löschen</string>
+    <string name="voice_npu_delete_warning">Zur NPU-Nutzung ist ein erneuter Download nötig. Das CPU-Modell bleibt erhalten.</string>
+    <string name="voice_delivery">Modellquelle</string>
+    <string name="voice_local_build">Auf dem Gerät kompiliert</string>
+    <string name="voice_chip_download">Download für %1$s</string>
+    <string name="voice_prepare_hint">Mikrofon zum Vorbereiten antippen. %1$s</string>
+    <string name="voice_download_size">Downloadgröße %1$s</string>
+    <string name="voice_delete_warning">Für CPU-Erkennung erneut herunterladen. Andere Modelle bleiben erhalten.</string>
+</resources>

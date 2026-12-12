@@ -8,5 +8,6 @@
         <item>正在辨識</item>
         <item>準備就緒</item>
         <item>等待確認</item>
+        <item>正在解壓縮 NPU 模型</item>
     </string-array>
 </resources>

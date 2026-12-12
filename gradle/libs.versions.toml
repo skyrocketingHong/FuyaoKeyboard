@@ -14,6 +14,7 @@ compose-bom = "2026.12.00"
 miuix = "0.9.5-rc06"
 
 [libraries]
+commons-compress = { module = "org.apache.commons:commons-compress", version = "1.28.0" }
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui-android", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference-android", version.ref = "miuix" }
 miuix-material = { module = "top.yukonga.miuix.kmp:miuix-material-android", version.ref = "miuix" }

@@ -10,7 +10,6 @@
     <string name="voice_rebuild">Перекомпилировать</string>
     <string name="voice_clear">Очистить кэш</string>
     <string name="voice_delete">Удалить модель CPU</string>
-    <string name="voice_delete_warning">Для CPU потребуется повторная загрузка. Модель NPU останется.</string>
     <string name="voice_clear_warning">Потребуется повторная компиляция для NPU. Модель CPU останется.</string>
     <string name="voice_release">Освободить память</string>
     <string name="voice_loaded">Загруженный движок</string>

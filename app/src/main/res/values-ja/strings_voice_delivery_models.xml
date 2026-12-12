@@ -1,0 +1,13 @@
+<resources>
+    <string name="voice_npu_model">NPU モデル</string>
+    <string name="voice_npu_install">NPU モデルをダウンロード</string>
+    <string name="voice_npu_reinstall">NPU モデルを再取得</string>
+    <string name="voice_npu_delete">NPU モデルを削除</string>
+    <string name="voice_npu_delete_warning">NPU の利用には再ダウンロードが必要です。CPU モデルは残ります。</string>
+    <string name="voice_delivery">モデルの提供元</string>
+    <string name="voice_local_build">端末でコンパイル</string>
+    <string name="voice_chip_download">%1$s 用をダウンロード</string>
+    <string name="voice_prepare_hint">マイクをタップしてモデルを準備します。%1$s</string>
+    <string name="voice_download_size">ダウンロード容量 %1$s</string>
+    <string name="voice_delete_warning">CPU 認識には再ダウンロードが必要です。他のモデルは残ります。</string>
+</resources>

@@ -6,6 +6,5 @@
     <string name="voice_elapsed">已用 %1$d 秒</string>
     <string name="voice_settings">语音输入设置</string>
     <string name="voice_permission">请在应用设置中允许使用麦克风，再点麦克风开始听写。</string>
-    <string name="voice_prepare_hint">点麦克风准备模型。使用 CPU 时需下载 228 MiB。</string>
     <string name="voice_fallback">已回退到 CPU。%1$s</string>
 </resources>

@@ -109,7 +109,7 @@ internal object VoiceRuntime {
         }
     }
 
-    suspend fun manage(action: Action, trace: Trace, progress: (Stage, Long) -> Unit): String? = exclusive(trace) {
+    suspend fun manage(action: Action, trace: Trace, progress: ModelProgress): String? = exclusive(trace) {
         val choice = voicePrefs.choice()
         when (action) {
             Action.Release -> unload(Release.Manual)
@@ -126,7 +126,7 @@ internal object VoiceRuntime {
             Action.ClearHistory -> history.save(null)
             Action.Download -> {
                 unload(Release.Switch)
-                files.assets()
+                files.assets(true, progress)
                 fetchCpu(choice, trace, progress)
                 if (choice.device != Device.Cpu) unload(Release.Switch)
                 files.failed = false
@@ -181,11 +181,13 @@ internal object VoiceRuntime {
         }
     }
 
-    private suspend fun fetchCpu(choice: ModelChoice, trace: Trace, progress: (Stage, Long) -> Unit) {
+    private suspend fun fetchCpu(choice: ModelChoice, trace: Trace, progress: ModelProgress) {
         try {
-            files.download({ progress(Stage.Downloading, it) }, {
-                progress(Stage.Checking, 0)
-            }) { cpu, checkStart ->
+            var checkStart = now()
+            files.download({ stage, bytes ->
+                if (stage == Stage.Checking) checkStart = now()
+                progress(stage, bytes)
+            }) { cpu ->
                 trace.mark(Metric.Check, checkStart)
                 progress(Stage.Loading, 0)
                 start(choice, Device.Cpu, cpu, null, trace, Startup.Cold)
@@ -196,7 +198,7 @@ internal object VoiceRuntime {
         }
     }
 
-    private suspend fun cpu(choice: ModelChoice, trace: Trace, install: Boolean, progress: (Stage, Long) -> Unit) {
+    private suspend fun cpu(choice: ModelChoice, trace: Trace, install: Boolean, progress: ModelProgress) {
         try {
             val begin = now()
             if (files.cpu.length() != CPU_BYTES || files.cpu.digest() != CPU_SHA) {
@@ -213,7 +215,7 @@ internal object VoiceRuntime {
         }
     }
 
-    suspend fun load(choice: ModelChoice, trace: Trace, allowPrepare: Boolean, progress: (Stage, Long) -> Unit) {
+    suspend fun load(choice: ModelChoice, trace: Trace, allowPrepare: Boolean, progress: ModelProgress) {
         if (trace.action == Action.Prepare) files.failed = false
         val blocked = files.issue ?: if (files.failed) Problem.Htp else null
         if (choice.device == Device.Auto) trace.record.fallback = blocked
@@ -230,8 +232,7 @@ internal object VoiceRuntime {
         progress(Stage.Checking, 0)
         val begin = now()
         files.cache.sweep()
-        files.staging.deleteRecursively()
-        files.assets()
+        files.assets(allowPrepare, progress)
         if (device == Device.Htp) {
             try {
                 files.verifyQnn()
@@ -239,7 +240,7 @@ internal object VoiceRuntime {
                 trace.mark(Metric.Check, begin)
                 if (binary == null) {
                     if (!allowPrepare) fail(Problem.Integrity)
-                    compile(choice, trace, progress)
+                    prepareGraph(choice, trace, progress)
                 } else {
                     progress(Stage.Loading, 0)
                     try {
@@ -247,7 +248,7 @@ internal object VoiceRuntime {
                     } catch (e: Exception) {
                         currentCoroutineContext().ensureActive()
                         if (!allowPrepare) throw e
-                        compile(choice, trace, progress)
+                        prepareGraph(choice, trace, progress)
                     }
                 }
                 files.failed = false
@@ -255,9 +256,10 @@ internal object VoiceRuntime {
                 unload(Release.Fault)
                 val cause = e.problem(Problem.Htp)
                 if (cause == Problem.Htp || cause == Problem.Integrity) files.failed = true
-                if (choice.device != Device.Auto || (!allowPrepare && files.cpu.length() != CPU_BYTES)) fail(cause)
+                // A failed NPU preparation must not initiate a second, unrequested 228 MiB transfer.
+                if (choice.device != Device.Auto || files.cpu.length() != CPU_BYTES) fail(cause)
                 trace.record.fallback = cause
-                cpu(choice, trace, allowPrepare, progress)
+                cpu(choice, trace, false, progress)
             }
         } else {
             cpu(choice, trace, allowPrepare, progress)
@@ -265,15 +267,19 @@ internal object VoiceRuntime {
         trace.mark(Metric.EngineReady)
     }
 
-    private suspend fun compile(choice: ModelChoice, trace: Trace, progress: (Stage, Long) -> Unit) {
-        files.space(512L shl 20)
-        progress(Stage.Compiling, 0)
+    private suspend fun prepareGraph(choice: ModelChoice, trace: Trace, progress: ModelProgress) {
         files.cache.build(compile = { temp ->
-            start(choice, Device.Htp, files.qnn, temp, trace, Startup.Compile)
+            if (files.universal) {
+                files.space(512L shl 20)
+                progress(Stage.Compiling, 0)
+                start(choice, Device.Htp, files.qnn, temp, trace, Startup.Compile)
+            } else {
+                files.installContext(temp, progress)
+            }
         }, reload = { temp ->
             progress(Stage.Loading, 0)
             start(choice, Device.Htp, files.qnn, temp, trace, Startup.Cold)
-            trace.record.startup = Startup.Compile
+            if (files.universal) trace.record.startup = Startup.Compile
         })
     }
 

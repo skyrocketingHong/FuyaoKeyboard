@@ -8,5 +8,6 @@
         <item>Распознавание</item>
         <item>Готово</item>
         <item>Проверьте текст</item>
+        <item>Распаковка модели NPU</item>
     </string-array>
 </resources>

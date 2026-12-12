@@ -10,7 +10,6 @@
     <string name="voice_rebuild">Recompile on device</string>
     <string name="voice_clear">Clear compiled cache</string>
     <string name="voice_delete">Delete CPU model</string>
-    <string name="voice_delete_warning">CPU recognition will require a new download. The bundled NPU model stays installed.</string>
     <string name="voice_clear_warning">The next NPU use requires compilation. The CPU model stays installed.</string>
     <string name="voice_release">Release memory now</string>
     <string name="voice_loaded">Loaded backend</string>

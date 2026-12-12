@@ -46,7 +46,8 @@
 - 工具栏中间按钮按稳定的功能标识保存顺序和图标选择，调整图标尺寸不改变触控区域。固定预览与输入法共用按钮和预输入框组件，预输入框样式只作用于软键盘。
 - 仅注册原主键盘的 `InputMethodService`。工具栏麦克风和 HyperOS 底栏的 `miui.intent.action.START_IME_VOICE_INPUT` 在当前输入法内打开同一个语音面板，不注册独立语音输入法，不切换输入法或 Rime 子类型。底栏广播使用随主服务注册、注销的非导出接收器。密码框和隐私输入框不打开语音面板。
 - 语音识别只在非导出的 `:inference` 进程内按需加载。sherpa-onnx 的原生错误可能直接退出进程，禁止在键盘进程内初始化。只有 HTP 后端的 `graphExecute` 成功回执才能标记 NPU 已执行。语音提交经 `postRimeJob` 和 `commitLiteral`，队列及编辑器交付均校验同一会话，取消时作废。
-- 听写和设置预览互斥。单路 AudioRecord 分发至识别和频谱，只有可视化允许淘汰旧帧。录音、识别文本和编辑器内容不落盘、不进日志或诊断。语音内置数据使用 `app/src/voice/assets/`，避免被 `src/main/assets/` 的 Rime 描述符收录。模型和编译缓存限于私有免备份目录，缓存重开成功后再原子切换。
+- 听写和设置预览互斥。单路 AudioRecord 分发至识别和频谱，只有可视化允许淘汰旧帧。录音、识别文本和编辑器内容不落盘、不进日志或诊断。语音许可和诊断片段使用 `app/src/voice/assets/`，避免被 `src/main/assets/` 的 Rime 描述符收录。模型和编译缓存限于私有免备份目录，缓存重开成功后再原子切换。
+- 在 `identity` 下区分 `lite` 和 `universal` 两种语音交付方式，沿用同一应用身份。精简包按 SoC 下载固定摘要的官方模型归档，只解出目标 `model.bin`。通用模型包使用内置 `libmodel.so` 本机编译。两种包均按需下载并校验 CPU 模型、VAD 和词表，听写时不联网。
 - 高通 SDK 与通用可执行模型只通过 `voice-native/stage-qnn.py` 校验后进入忽略的 `app/voice-pack/`，随签名 APK 交付，不能在手机上下载执行。核对 AArch64 加载段的 16 KB 对齐和 Hexagon Skel 类型，区分厂商提供的 `libcdsprpc.so`。缺少可选包时保留 CPU 识别和键盘构建。
 - `:alwave` 映射到同级独立仓库 `../AppleLikeWavesKotlin`。频谱算法、Voice Glow 和原始向量只在该库维护。应用负责录音、权限和显示密度。调整分析器时运行 `:alwave:testReleaseUnitTest`，六组逐帧最大绝对误差均须小于 1e-5。发布配置变动后用临时本地 Maven 仓库验证独立消费。
 - 在 `<application>` 下保留布尔元数据 `miui_privacy_input_supported`。HyperOS 设置直接读取默认输入法的应用元数据，缺失整个元数据对象时会闪退。未实现厂商隐私输入模式时明确声明 `false`，不能用服务级元数据代替。
@@ -56,7 +57,7 @@
 - `.fuyaokeyboardbackup` 使用 ZIP 格式，顶层按设备分目录。仅合并经校验的 Rime 用户词库快照，设备名联动本机 `installation.yaml` 的 `installation_id`，回传包只包含本机最新同步目录。
 - HyperOS 私有底栏接口封装在 `HyperOsImeBridge`，可选 RichTap 接口封装在 `HyperOsHaptics`，仅通过反射调用，缺失时回退到 Android 公开能力。键盘与输入法窗口内可绘制的底栏区域共用一层 Android 17 局部模糊、雾面渐变和原创 AGSL 上缘，不另建底条。透明面板的系统模糊、前景裁切和上缘光效共用同一圆弧，避免重复轮廓。磨砂模式只清空系统底栏背景，保留系统按钮及手势。手势区与导航栏重叠时按最大值避让，扣除系统已预留的距离。
 - 不复制超级小爱输入法（`com.xiaomi.type`）的代码、着色器、图片和配置数据；该项目只用于分析机制，着色器与配色自行编写。
-- `miui` 构建维度使用用户指定的小米版百度输入法包名 `com.baidu.input_mi`。此完整包名只用于 `miuiRelease`。目标设备已有同包名且签名不同时使用标准版。系统底栏和材质由运行时探测决定。
+- `miui` 构建维度使用用户指定的小米版百度输入法包名 `com.baidu.input_mi`。此完整包名只用于 `miuiLiteRelease` 和 `miuiUniversalRelease`。目标设备已有同包名且签名不同时使用标准版。系统底栏和材质由运行时探测决定。
 - Rime 用户目录保持 `Android/data/<包名>/files/data/rime`；更新配置时保留 `installation.yaml`、`userdb/` 和所有 `*.userdb/`，合并失败按备份回滚。
 - 不引入项目已有依赖能够覆盖的第三方库；网络请求用 `HttpURLConnection`，JSON 用 `kotlinx-serialization`。
 - 构建变体固定为 release、releaseUnsigned、debug、debugUnsigned；真实签名只放被忽略的 `signing.properties`。默认只执行 Release 构建和 `git diff --check`。Rime、更新器及主题兼容性改动可用 `:app:testFuyaoReleaseUnitTest` 定向验证，无需构建或安装 Debug APK。

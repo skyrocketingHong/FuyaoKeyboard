@@ -10,7 +10,7 @@ import java.util.Locale
 
 internal data class Inventory(
     val cpu: Long, val original: Long, val tokens: Long, val vad: Long, val cache: Long, val temp: Long,
-    val issue: Problem?, val validCache: Boolean, val prepared: Boolean, val htp: Int?,
+    val hasRuntime: Boolean, val download: Long, val issue: Problem?, val validCache: Boolean, val prepared: Boolean, val htp: Int?,
     val records: List<Performance>, val pss: Long, val java: Long, val native: Long
 ) {
     companion object {
@@ -20,7 +20,8 @@ internal data class Inventory(
             fun File.bytes() = walkTopDown().filter { it.isFile }.sumOf { it.length() }
             val cache = files.root.listFiles().orEmpty().filter { it.name.startsWith("graph-") }.sumOf { it.bytes() }
             return Inventory(files.cpu.length(), files.qnn.length(), files.tokens.length(), files.vad.length(),
-                cache, files.staging.bytes(), files.issue ?: if (files.failed) Problem.Htp else null,
+                cache, files.staging.bytes(), files.hasRuntime, files.downloadBytes(voicePrefs.device.getValue()),
+                files.issue ?: if (files.failed) Problem.Htp else null,
                 files.cache.current() != null, files.ready(voicePrefs.device.getValue()), files.htp,
                 VoiceRuntime.history.records.value, Debug.getPss() * 1024, rt.totalMemory() - rt.freeMemory(),
                 Debug.getNativeHeapAllocatedSize())
@@ -42,14 +43,19 @@ internal fun Context.diagnosticRows(info: Inventory, state: EngineState): List<P
         if (info.records.any { it.executed == Device.Htp }) R.string.voice_available else R.string.voice_pending)))
     add("sherpa-onnx" to SHERPA)
     add("ONNX Runtime" to ORT)
-    add("QAIRT SDK" to if (info.original > 0) QAIRT else no)
+    add("QAIRT SDK" to if (info.hasRuntime) QAIRT else no)
     add("QNN HTP" to (state.version.takeIf { state.backend == Device.Htp && it.isNotBlank() } ?: no))
     add(getString(R.string.voice_model) to MODEL)
     add(getString(R.string.voice_backend) to getString(voicePrefs.device.getValue().stringRes))
     add(getString(R.string.voice_loaded) to getString(state.backend?.stringRes ?: R.string.voice_unloaded))
     add(getString(R.string.voice_actual) to (execution?.executed?.let { getString(it.stringRes) } ?: no))
     latest?.fallback?.let { add(getString(R.string.voice_fallback_reason) to problemLabel(it)) }
-    add(getString(R.string.voice_cache) to getString(if (info.validCache) R.string.voice_available else R.string.voice_absent))
+    if (info.hasRuntime && info.htp != null) {
+        add(getString(R.string.voice_delivery) to if (info.original > 0) getString(R.string.voice_local_build)
+            else getString(R.string.voice_chip_download, Build.SOC_MODEL))
+        add(getString(if (info.original > 0) R.string.voice_cache else R.string.voice_npu_model) to
+            getString(if (info.validCache) R.string.voice_available else R.string.voice_absent))
+    }
     if (state.loaded != 0L) add(getString(R.string.voice_last_load) to
         java.text.DateFormat.getDateTimeInstance().format(java.util.Date(state.loaded)))
     state.released?.let { add(getString(R.string.voice_last_release) to modes[3 + it.ordinal]) }

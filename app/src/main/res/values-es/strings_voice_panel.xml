@@ -6,6 +6,5 @@
     <string name="voice_elapsed">%1$d s transcurridos</string>
     <string name="voice_settings">Ajustes de voz</string>
     <string name="voice_permission">Permita el micrófono en los ajustes y vuelva a pulsarlo.</string>
-    <string name="voice_prepare_hint">Pulse el micrófono para preparar. La CPU requiere 228 MiB de descarga.</string>
     <string name="voice_fallback">Se cambió a CPU. %1$s</string>
 </resources>

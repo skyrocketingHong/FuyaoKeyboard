@@ -1,0 +1,13 @@
+<resources>
+    <string name="voice_npu_model">NPU 模型</string>
+    <string name="voice_npu_install">下載 NPU 模型</string>
+    <string name="voice_npu_reinstall">重新下載 NPU 模型</string>
+    <string name="voice_npu_delete">刪除 NPU 模型</string>
+    <string name="voice_npu_delete_warning">刪除後需重新下載才能使用 NPU 辨識。已下載的 CPU 模型會保留。</string>
+    <string name="voice_delivery">模型來源</string>
+    <string name="voice_local_build">本機編譯</string>
+    <string name="voice_chip_download">下載適用於 %1$s 的模型</string>
+    <string name="voice_prepare_hint">點麥克風準備模型。%1$s</string>
+    <string name="voice_download_size">需下載 %1$s</string>
+    <string name="voice_delete_warning">刪除後，使用 CPU 辨識需重新下載。其他模型不受影響。</string>
+</resources>

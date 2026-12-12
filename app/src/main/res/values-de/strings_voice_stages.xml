@@ -8,5 +8,6 @@
         <item>Erkennung</item>
         <item>Bereit</item>
         <item>Diktat prüfen</item>
+        <item>NPU-Modell entpacken</item>
     </string-array>
 </resources>

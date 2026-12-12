@@ -186,14 +186,14 @@ private fun VoicePage(diagnostics: (() -> Unit)? = null) {
                         NoteText(listOf(Language.Mandarin, Language.Cantonese, Language.English, Language.Japanese,
                             Language.Korean).joinToString(", ") { context.getString(it.stringRes) })
                         info.issue?.let { NoteText(context.problemLabel(it)) }
-                        command(R.string.voice_prepare, Action.Prepare, choice.device != Device.Htp || (info.htp != null && info.original > 0),
-                            if (choice.device != Device.Htp && info.cpu == 0L) "CPU 228 MiB" else null)
+                        command(R.string.voice_prepare, Action.Prepare, choice.device != Device.Htp || (info.htp != null && info.hasRuntime),
+                            if (info.download > 0) info.download.mib() else null)
                         command(if (info.cpu > 0) R.string.voice_update else R.string.voice_download, Action.Download,
                             summary = "ONNX / 228 MiB")
-                        if (choice.device != Device.Cpu && info.htp != null && info.original > 0) {
-                            command(R.string.voice_rebuild, Action.Rebuild)
+                        if (choice.device != Device.Cpu && info.htp != null && info.hasRuntime) {
+                            command(if (info.original == 0L) R.string.voice_npu_reinstall else R.string.voice_rebuild, Action.Rebuild)
                         }
-                        if (info.cache > 0) command(R.string.voice_clear, Action.ClearCache)
+                        if (info.cache > 0) command(if (info.original == 0L) R.string.voice_npu_delete else R.string.voice_clear, Action.ClearCache)
                         if (info.cpu > 0) command(R.string.voice_delete, Action.Delete)
                     }
                 }
@@ -258,10 +258,10 @@ private fun VoicePage(diagnostics: (() -> Unit)? = null) {
 
 @Composable private fun Storage(info: Inventory) {
     SettingsGroup {
-        InfoRow("QNN / APK", if (info.original == 0L) stringResource(R.string.voice_absent) else
+        if (info.original > 0L) InfoRow("QNN / APK",
             "${info.original.mib()} (${stringResource(R.string.voice_bundle)})")
         InfoRow("CPU / ONNX", info.cpu.mib())
-        InfoRow(stringResource(R.string.voice_cache), info.cache.mib())
+        InfoRow(stringResource(if (info.original == 0L) R.string.voice_npu_model else R.string.voice_cache), info.cache.mib())
         InfoRow(stringResource(R.string.voice_tokens), info.tokens.mib())
         InfoRow("Silero VAD", info.vad.mib())
         InfoRow(stringResource(R.string.voice_temp), info.temp.mib())

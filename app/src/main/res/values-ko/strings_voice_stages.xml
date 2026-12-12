@@ -8,5 +8,6 @@
         <item>인식 중</item>
         <item>준비됨</item>
         <item>입력 확인</item>
+        <item>NPU 모델 압축 해제 중</item>
     </string-array>
 </resources>

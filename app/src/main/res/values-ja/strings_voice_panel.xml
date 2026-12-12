@@ -6,6 +6,5 @@
     <string name="voice_elapsed">経過 %1$d 秒</string>
     <string name="voice_settings">音声入力設定</string>
     <string name="voice_permission">設定でマイクを許可し、もう一度タップしてください。</string>
-    <string name="voice_prepare_hint">マイクをタップして準備します。CPU では 228 MiB をダウンロードします。</string>
     <string name="voice_fallback">CPU に切り替えました。%1$s</string>
 </resources>

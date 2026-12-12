@@ -8,5 +8,6 @@
         <item>Reconociendo</item>
         <item>Listo</item>
         <item>Revisar dictado</item>
+        <item>Extrayendo modelo NPU</item>
     </string-array>
 </resources>

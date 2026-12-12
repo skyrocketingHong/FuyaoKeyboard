@@ -6,6 +6,5 @@
     <string name="voice_elapsed">%1$d s vergangen</string>
     <string name="voice_settings">Spracheinstellungen</string>
     <string name="voice_permission">Mikrofon in den Einstellungen erlauben und erneut tippen.</string>
-    <string name="voice_prepare_hint">Zur Vorbereitung Mikrofon antippen. CPU-Download 228 MiB.</string>
     <string name="voice_fallback">Auf CPU gewechselt. %1$s</string>
 </resources>

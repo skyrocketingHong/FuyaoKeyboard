@@ -5,7 +5,7 @@
         <item>模型或缓存校验失败，请重新准备</item>
         <item>请检查可用空间和存储权限</item>
         <item>下载失败，请检查网络后重试</item>
-        <item>HTP 执行失败，请在设置中重新编译或选择 CPU</item>
+        <item>HTP 执行失败，请重新准备 NPU 模型或选择 CPU。</item>
         <item>CPU 推理失败，请重新安装模型</item>
         <item>请检查麦克风权限、隐私开关和音频设备</item>
         <item>另一个语音任务正在运行</item>

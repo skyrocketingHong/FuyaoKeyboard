@@ -3,7 +3,6 @@ package ing.fuyaoskyrocket.keyboard.input.voice
 
 import android.content.Context
 import android.os.Build
-import ing.fuyaoskyrocket.keyboard.rime.update.HttpDownloader
 import kotlinx.coroutines.*
 import java.io.File
 import java.nio.file.Files
@@ -15,12 +14,18 @@ internal const val MODEL = "SenseVoice-Small 2024-07-17 INT8 / 10 s"
 internal const val SHERPA = "2.0.3"
 internal const val ORT = "1.28.2"
 internal const val QAIRT = "2.40.0.251030"
-private const val CPU_URL = "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/model.int8.onnx"
+private const val MODEL_URL = "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/"
 private const val QNN_SHA = "020656d600989b45244aa436358486912cef80d2289c6c461c84912c44ffa1ac"
 internal const val CPU_SHA = "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51"
 internal const val CPU_BYTES = 239233841L
 private const val TOKEN_SHA = "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"
 private const val VAD_SHA = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+
+internal val cpuAsset = SpeechAsset(MODEL_URL + "model.int8.onnx", CPU_BYTES, CPU_SHA)
+internal val tokenAsset = SpeechAsset(MODEL_URL + "tokens.txt", 315894, TOKEN_SHA)
+internal val vadAsset = SpeechAsset(
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx", 643854, VAD_SHA
+)
 
 internal enum class Problem { Unsupported, Pack, Integrity, Storage, Network, Htp, Cpu, Audio, Busy, Overflow, Timeout, NoSpeech }
 internal class SpeechFailure(val problem: Problem) : Exception(problem.name)
@@ -132,13 +137,18 @@ internal class ModelFiles(private val context: Context) {
     val staging = File(root, "download")
     val htp = htpFor(Build.SOC_MODEL)
     val abi = Build.SUPPORTED_ABIS.first()
+    val universal = qnn.isFile
+    val contextModel = contextAsset(Build.SOC_MODEL)
+    val hasRuntime = File(libraries, "libQnnHtp.so").isFile
     val issue = when {
         abi != "arm64-v8a" || htp == null -> Problem.Unsupported
-        listOf("model", "QnnHtp", "QnnSystem", "QnnHtpPrepare", "QnnHtpV${htp}Stub", "QnnHtpV${htp}Skel")
+        !universal && contextModel == null -> Problem.Unsupported
+        universal && !File(libraries, "libQnnHtpPrepare.so").isFile -> Problem.Pack
+        listOf("QnnHtp", "QnnSystem", "QnnHtpV${htp}Stub", "QnnHtpV${htp}Skel")
             .any { !File(libraries, "lib$it.so").isFile } -> Problem.Pack
         else -> null
     }
-    val key = listOf(MODEL, QNN_SHA, TOKEN_SHA, Build.SOC_MODEL, abi, htp, QAIRT, SHERPA,
+    val key = listOf(MODEL, if (universal) QNN_SHA else contextModel?.sha, TOKEN_SHA, Build.SOC_MODEL, abi, htp, QAIRT, SHERPA,
         ORT, Build.FINGERPRINT, android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE),
         Build.VERSION.SECURITY_PATCH).joinToString("|").toByteArray().sha256()
     val cache = BinaryCache(root, key)
@@ -149,8 +159,17 @@ internal class ModelFiles(private val context: Context) {
             if (value) failure.writeText(key) else failure.delete()
         }
 
+    fun downloadBytes(device: Device): Long {
+        val shared = (if (vad.length() == vadAsset.bytes) 0 else vadAsset.bytes) +
+            (if (tokens.length() == tokenAsset.bytes) 0 else tokenAsset.bytes)
+        return shared + when (choose(device, issue != null)) {
+            Device.Cpu -> if (cpu.length() == CPU_BYTES) 0 else CPU_BYTES
+            else -> if (universal || cache.current() != null) 0 else contextModel?.bytes ?: 0
+        }
+    }
+
     fun ready(device: Device): Boolean {
-        if (!vad.isFile || !tokens.isFile) return false
+        if (vad.length() != vadAsset.bytes || tokens.length() != tokenAsset.bytes) return false
         return when (choose(device, issue != null || failed)) {
             Device.Cpu -> cpu.length() == CPU_BYTES
             else -> issue == null && cache.current() != null && !failed
@@ -161,37 +180,44 @@ internal class ModelFiles(private val context: Context) {
         if (root.usableSpace < bytes + 32L * 1024 * 1024) fail(Problem.Storage)
     }
 
-    suspend fun assets() {
-        for ((file, expected) in listOf(tokens to TOKEN_SHA, vad to VAD_SHA)) {
-            if (file.isFile && file.digest() == expected) continue
-            val next = File(root, "asset.part")
-            context.assets.open("voice/" + file.name).use { src -> next.outputStream().use { src.copyTo(it) } }
-            if (next.digest() != expected) fail(Problem.Integrity)
-            next.publish(file)
+    suspend fun assets(install: Boolean, progress: ModelProgress) {
+        staging.deleteRecursively()
+        try {
+            for ((file, asset) in listOf(tokens to tokenAsset, vad to vadAsset)) {
+                if (file.length() == asset.bytes && file.digest() == asset.sha) continue
+                if (!install) fail(Problem.Integrity)
+                space(asset.bytes)
+                val next = asset.obtain(staging, progress)
+                currentCoroutineContext().ensureActive()
+                next.publish(file)
+            }
+        } finally {
+            staging.deleteRecursively()
         }
     }
 
     suspend fun verifyQnn() {
         issue?.let { fail(it) }
-        qnn.verify(238261064, QNN_SHA)
+        if (universal) qnn.verify(238261064, QNN_SHA)
     }
 
-    suspend fun download(progress: (Long) -> Unit, checking: () -> Unit, prepare: suspend (File, Long) -> Unit) {
-        staging.deleteRecursively()
+    suspend fun installContext(target: File, progress: ModelProgress) {
+        val asset = contextModel ?: fail(Problem.Unsupported)
+        space(asset.bytes + (400L shl 20))
+        try {
+            val archive = asset.obtain(staging, progress)
+            progress(Stage.Unpacking, 0)
+            unpackContext(archive, asset.url.substringAfterLast('/').removeSuffix(".tar.bz2"), target)
+        } finally {
+            staging.deleteRecursively()
+        }
+    }
+
+    suspend fun download(progress: ModelProgress, prepare: suspend (File) -> Unit) {
         space(CPU_BYTES)
         try {
-            val file = try {
-                HttpDownloader.download(CPU_URL, staging) { bytes, total ->
-                    if (bytes > CPU_BYTES || total > CPU_BYTES) fail(Problem.Integrity)
-                    progress(bytes)
-                }
-            } catch (e: java.io.IOException) {
-                fail(Problem.Network)
-            }
-            checking()
-            val start = now()
-            file.verify(CPU_BYTES, CPU_SHA)
-            prepare(file, start)
+            val file = cpuAsset.obtain(staging, progress)
+            prepare(file)
             currentCoroutineContext().ensureActive()
             file.publish(cpu)
         } finally {

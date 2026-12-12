@@ -10,7 +10,6 @@
     <string name="voice_rebuild">Neu kompilieren</string>
     <string name="voice_clear">Kompilierungscache leeren</string>
     <string name="voice_delete">CPU-Modell löschen</string>
-    <string name="voice_delete_warning">CPU-Erkennung erfordert einen neuen Download. Das NPU-Modell bleibt erhalten.</string>
     <string name="voice_clear_warning">NPU erfordert erneute Kompilierung. CPU-Modell bleibt erhalten.</string>
     <string name="voice_release">Speicher freigeben</string>
     <string name="voice_loaded">Geladenes Backend</string>

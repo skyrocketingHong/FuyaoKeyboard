@@ -10,7 +10,6 @@
     <string name="voice_rebuild">重新编译</string>
     <string name="voice_clear">清除编译缓存</string>
     <string name="voice_delete">删除 CPU 模型</string>
-    <string name="voice_delete_warning">删除后，使用 CPU 识别需重新下载。随应用安装的 NPU 模型会保留。</string>
     <string name="voice_clear_warning">下次使用 NPU 前需要重新编译。CPU 模型会保留。</string>
     <string name="voice_release">立即释放内存</string>
     <string name="voice_loaded">已加载后端</string>

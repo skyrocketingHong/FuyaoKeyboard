@@ -161,12 +161,17 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
             yield() // InputWindowManager installs the title and active window after onAttached.
             render(Stage.Checking)
             try {
-                prepared = withContext(Dispatchers.IO) { VoiceRuntime.files.ready(voicePrefs.device.getValue()) }
+                val device = voicePrefs.device.getValue()
+                val (ready, bytes) = withContext(Dispatchers.IO) {
+                    VoiceRuntime.files.run { ready(device) to downloadBytes(device) }
+                }
+                prepared = ready
                 if (!service.voiceActive()) return@launch windows.attachWindow(KeyboardWindow)
                 when {
                     !prepared -> {
                         render(Stage.Ready)
-                        transcript.setText(R.string.voice_prepare_hint)
+                        val download = if (bytes > 0) context.getString(R.string.voice_download_size, bytes.mib()) else ""
+                        transcript.text = context.getString(R.string.voice_prepare_hint, download)
                     }
                     !service.canRecord() -> {
                         render(Stage.Ready)

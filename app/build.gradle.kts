@@ -29,8 +29,10 @@ android {
     }
 
     // Keep the default app identity separate from the HyperOS-specific identity.
-    flavorDimensions += "identity"
+    flavorDimensions += listOf("identity", "voiceDelivery")
     productFlavors {
+        create("lite") { dimension = "voiceDelivery" }
+        create("universal") { dimension = "voiceDelivery" }
         create("fuyao") {
             dimension = "identity"
             applicationId = "ing.fuyaoskyrocket.keyboard"
@@ -106,17 +108,29 @@ val prepareRimeAssets by tasks.registering(Sync::class) {
 tasks.named("generateDataDescriptor") { dependsOn(prepareRimeAssets) }
 
 extensions.configure<ApplicationAndroidComponentsExtension> {
-    beforeVariants(selector().withName("fuyaoRelease")) { variant ->
+    // A checkout without the optional signed delivery inputs can still build Lite for CPU.
+    val pack = file("voice-pack/jniLibs/arm64-v8a")
+    val hasRuntime = pack.resolve("libQnnHtp.so").isFile
+    val hasModel = pack.resolve("libmodel.so").isFile
+    beforeVariants(selector().withFlavor("voiceDelivery" to "universal")) {
+        it.enable = hasRuntime && hasModel
+    }
+    beforeVariants(selector().withName("fuyaoLiteRelease")) { variant ->
         variant.hostTests.getValue(HostTestBuilder.UNIT_TEST_TYPE).enable = true
     }
 
     onVariants { variant ->
+        val lite = ("voiceDelivery" to "lite") in variant.productFlavors
+        if (lite) {
+            variant.packaging.jniLibs.excludes.addAll("**/libmodel.so", "**/libQnnHtpPrepare.so")
+        }
         val apkDirectory = variant.artifacts.get(SingleArtifact.APK)
         val apkLoader = variant.artifacts.getBuiltArtifactsLoader()
         val variantName = variant.name.replaceFirstChar { it.uppercaseChar() }
         val verify = tasks.register("verify${variantName}NativeLibraries") {
             group = "verification"
             inputs.dir(apkDirectory)
+            inputs.property("hasRuntime", hasRuntime)
             doLast {
                 val apks = checkNotNull(apkLoader.load(apkDirectory.get())) {
                     "Could not read packaged APK metadata for $variantName"
@@ -126,6 +140,20 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
                 for (apk in apks) {
                     val file = File(apk.outputFile)
                     ZipFile(file).use { contents ->
+                        val abi = "lib/arm64-v8a/"
+                        val bundled = listOf("libmodel.so", "libQnnHtpPrepare.so")
+                        check(bundled.all { (contents.getEntry(abi + it) != null) == !lite }) {
+                            "Incorrect voice delivery in ${file.name}"
+                        }
+                        check(contents.entries().asSequence().none {
+                            it.name.endsWith(".onnx") || it.name.endsWith("/model.bin") ||
+                                it.name == "assets/voice/tokens.txt"
+                        }) { "Downloadable model data in ${file.name}" }
+                        if (hasRuntime) {
+                            val qnn = listOf("libQnnHtp.so", "libQnnSystem.so") +
+                                listOf(68, 69, 73, 75, 79, 81).flatMap { listOf("libQnnHtpV${it}Stub.so", "libQnnHtpV${it}Skel.so") }
+                            check(qnn.all { contents.getEntry(abi + it) != null }) { "Incomplete QNN runtime in ${file.name}" }
+                        }
                         check(contents.entries().asSequence().none { it.name.contains("/libFcitx5") }) {
                             "${file.name} still contains the legacy engine"
                         }
@@ -159,6 +187,7 @@ ksp {
 
 dependencies {
     implementation(project(":alwave"))
+    implementation(libs.commons.compress)
     ksp(project(":codegen"))
     implementation(libs.kotlinx.coroutines)
     implementation(libs.kotlinx.serialization.json)
@@ -226,5 +255,14 @@ configurations {
         // remove unwanted splitties libraries...
         exclude(group = "com.louiscad.splitties", module = "splitties-appctx")
         exclude(group = "com.louiscad.splitties", module = "splitties-systemservices")
+    }
+}
+
+
+// Preserve the original identity-level build commands.
+tasks.register("testFuyaoReleaseUnitTest") { dependsOn("testFuyaoLiteReleaseUnitTest") }
+listOf("Fuyao", "Miui").forEach { identity ->
+    tasks.register("assemble${identity}Release") {
+        dependsOn(tasks.matching { it.name == "assemble${identity}LiteRelease" || it.name == "assemble${identity}UniversalRelease" })
     }
 }

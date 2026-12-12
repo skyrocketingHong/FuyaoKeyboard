@@ -10,7 +10,6 @@
     <string name="voice_rebuild">Recompilar</string>
     <string name="voice_clear">Borrar caché compilada</string>
     <string name="voice_delete">Eliminar modelo CPU</string>
-    <string name="voice_delete_warning">La CPU requerirá otra descarga. El modelo NPU se conserva.</string>
     <string name="voice_clear_warning">La NPU requerirá recompilar. Se conserva el modelo CPU.</string>
     <string name="voice_release">Liberar memoria</string>
     <string name="voice_loaded">Motor cargado</string>

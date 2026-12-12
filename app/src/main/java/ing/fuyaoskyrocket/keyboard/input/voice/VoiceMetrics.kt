@@ -11,7 +11,7 @@ internal fun now() = System.nanoTime()
 internal fun elapsed(start: Long) = (now() - start) / 1e6
 internal enum class Startup { Compile, Cold, Hot }
 internal enum class Action { Dictate, Prepare, Download, Rebuild, Probe, Load, Test, Microphone, ClearCache, Delete, Release, ClearHistory }
-internal enum class Stage { Checking, Downloading, Compiling, Loading, Listening, Recognizing, Ready, Confirm }
+internal enum class Stage { Checking, Downloading, Compiling, Loading, Listening, Recognizing, Ready, Confirm, Unpacking }
 internal enum class Release { Idle, Manual, Trim, Switch, Destroy, Fault }
 internal enum class Metric {
     Check, Compile, Init, Vad, RecordReady, EngineReady,

@@ -8,5 +8,6 @@
         <item>Recognizing</item>
         <item>Ready</item>
         <item>Review dictation</item>
+        <item>Extracting NPU model</item>
     </string-array>
 </resources>

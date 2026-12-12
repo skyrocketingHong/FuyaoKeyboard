@@ -5,7 +5,7 @@
         <item>模型或快取驗證失敗，請重新準備</item>
         <item>請檢查可用空間和儲存權限</item>
         <item>下載失敗，請檢查網路後重試</item>
-        <item>HTP 執行失敗，請在設定中重新編譯或選擇 CPU</item>
+        <item>HTP 執行失敗，請重新準備 NPU 模型或選擇 CPU。</item>
         <item>CPU 推論失敗，請重新安裝模型</item>
         <item>請檢查麥克風權限、隱私開關和音訊裝置</item>
         <item>另一個語音工作正在執行</item>

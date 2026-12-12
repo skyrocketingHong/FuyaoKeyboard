@@ -5,7 +5,7 @@
         <item>Model or cache failed verification. Prepare again.</item>
         <item>Check free space and storage access.</item>
         <item>Download failed. Check the network and retry.</item>
-        <item>HTP failed. Recompile in settings or select CPU.</item>
+        <item>HTP failed. Prepare the NPU model again or select CPU.</item>
         <item>CPU inference failed. Reinstall the model.</item>
         <item>Check microphone access, privacy and audio route.</item>
         <item>Another voice task is active.</item>

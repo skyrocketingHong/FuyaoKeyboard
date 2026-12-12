@@ -6,6 +6,5 @@
     <string name="voice_elapsed">Elapsed %1$d s</string>
     <string name="voice_settings">Voice settings</string>
     <string name="voice_permission">Allow microphone access in app settings, then tap the microphone again.</string>
-    <string name="voice_prepare_hint">Tap the microphone to prepare. CPU mode downloads 228 MiB.</string>
     <string name="voice_fallback">Switched to CPU. %1$s</string>
 </resources>

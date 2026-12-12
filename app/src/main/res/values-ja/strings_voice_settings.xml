@@ -10,7 +10,6 @@
     <string name="voice_rebuild">再コンパイル</string>
     <string name="voice_clear">キャッシュを消去</string>
     <string name="voice_delete">CPU モデルを削除</string>
-    <string name="voice_delete_warning">CPU 認識には再ダウンロードが必要です。NPU モデルは残ります。</string>
     <string name="voice_clear_warning">次回は再コンパイルが必要です。CPU モデルは残ります。</string>
     <string name="voice_release">メモリを解放</string>
     <string name="voice_loaded">読込済みのバックエンド</string>
