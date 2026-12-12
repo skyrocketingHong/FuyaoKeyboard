@@ -10,7 +10,7 @@ import androidx.transition.Transition
 import androidx.transition.TransitionManager
 import androidx.transition.TransitionSet
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcaster
 import ing.fuyaoskyrocket.keyboard.input.dependency.UniqueViewComponent
@@ -37,22 +37,20 @@ class InputWindowManager : UniqueViewComponent<InputWindowManager, FrameLayout>(
     private var currentWindow: InputWindow? = null
     private var currentView: View? = null
 
-    private val disableAnimation by AppPrefs.getInstance().advanced.disableAnimation
-
     private fun prepareAnimation(
         exitAnimation: Transition?,
         enterAnimation: Transition?,
         remove: View,
         add: View
     ) {
-        if (disableAnimation)
+        if (!KeyboardMotion.shouldAnimate() ||
+            (enterAnimation == null && exitAnimation == null))
             return
         enterAnimation?.addTarget(add)
         exitAnimation?.addTarget(remove)
         TransitionManager.beginDelayedTransition(view, TransitionSet().apply {
             enterAnimation?.let { addTransition(it) }
             exitAnimation?.let { addTransition(it) }
-            duration = 100
         })
     }
 
