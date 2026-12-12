@@ -15,7 +15,6 @@ import android.view.Gravity
 import android.widget.TextView
 import androidx.core.graphics.withSave
 import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -68,6 +67,7 @@ class AutoScaleTextView @JvmOverloads constructor(
         }
 
     internal var useLetterMetrics = false
+    private var letterHeight = 0
     private var needsMeasureText = true
     private val fontMetrics = Paint.FontMetrics()
     private val textBounds = Rect()
@@ -124,12 +124,14 @@ class AutoScaleTextView @JvmOverloads constructor(
             measuredLocales = paint.textLocales
             val label = text.toString()
             textBounds.setEmpty()
-            paint.getTextBounds(label, 0, label.length, textBounds)
             if (useLetterMetrics) {
-                // Share one scale across the alphabet. Actual ink also covers fallback fonts.
-                textBounds.top = min(textBounds.top, floor(fontMetrics.ascent).toInt())
-                textBounds.bottom = max(textBounds.bottom, ceil(fontMetrics.descent).toInt())
+                // Use the cap height and descender for a common scale, without centering
+                // individual letters on the font's (often asymmetric) extra line space.
+                paint.getTextBounds("Hg", 0, 2, textBounds)
+                letterHeight = textBounds.height()
+                textBounds.setEmpty()
             }
+            paint.getTextBounds(label, 0, label.length, textBounds)
             if (label.codePointCount(0, label.length) > 1) {
                 // Include advance width for strings with spacing and any overhanging glyphs.
                 textBounds.left = min(0, textBounds.left)
@@ -155,12 +157,15 @@ class AutoScaleTextView @JvmOverloads constructor(
         textScaleX = when (scaleMode) {
             Mode.None -> 1f
             Mode.Horizontal -> min(1f, contentWidth / textWidth.coerceAtLeast(1f))
-            Mode.Proportional -> fitLabelScale(contentWidth, contentHeight, textWidth, ink.height().toFloat())
+            Mode.Proportional -> fitLabelScale(contentWidth, contentHeight, textWidth,
+                max(ink.height(), letterHeight).toFloat())
         }
         textScaleY = if (scaleMode == Mode.Proportional) textScaleX else 1f
         baselineX = calculateBaselineX(paddingLeft, contentWidth, ink.left.toFloat(), textWidth, textScaleX)
         // Start with a common font baseline, then keep overhangs and descenders inside the cell.
-        val preferred = calculateBaselineY(
+        val preferred = if (useLetterMetrics) calculateBaselineY(
+            paddingTop, contentHeight, ink.top.toFloat(), ink.height().toFloat(), textScaleY
+        ) else calculateBaselineY(
             paddingTop, contentHeight, fontMetrics.ascent, fontMetrics.descent - fontMetrics.ascent, textScaleY
         )
         baselineY = if (scaleMode == Mode.Proportional)
