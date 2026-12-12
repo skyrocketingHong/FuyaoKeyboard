@@ -25,6 +25,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.utils.WeakHashSet
 import ing.fuyaoskyrocket.keyboard.utils.appContext
 import ing.fuyaoskyrocket.keyboard.utils.clipboardManager
+import java.util.concurrent.atomic.AtomicReference
 import timber.log.Timber
 
 object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
@@ -77,10 +78,16 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
         launch { removeOutdated() }
     }
 
-    var lastEntry: ClipboardEntry? = null
+    private val latest = AtomicReference<ClipboardEntry?>()
+    val lastEntry: ClipboardEntry? get() = latest.get()
+
+    /** A view recreated after a paste must not restore the chip or discard a newer copy. */
+    fun consumeSuggestion(entry: ClipboardEntry) {
+        latest.compareAndSet(entry, null)
+    }
 
     private fun updateLastEntry(entry: ClipboardEntry) {
-        lastEntry = entry
+        latest.set(entry)
         onUpdateListeners.forEach { it.onUpdate(entry) }
     }
 

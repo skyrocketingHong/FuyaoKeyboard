@@ -20,4 +20,5 @@
     <string name="setting_variant">%1$s (%2$s)</string>
     <string name="about_miuix_use">Settings controls, glass edges and scrolling tabs.</string>
     <string name="use_system_font">Use system font</string>
+    <string name="clipboard_extract_numbers">Extract numbers from clipboard text</string>
 </resources>

@@ -101,9 +101,9 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     private val prefs = AppPrefs.getInstance()
 
-    private val clipboardSuggestion = prefs.clipboard.clipboardSuggestion
-    private val clipboardItemTimeout = prefs.clipboard.clipboardItemTimeout
-    private val clipboardMaskSensitive by prefs.clipboard.clipboardMaskSensitive
+    private val clipboardPrefs = prefs.clipboard
+    private val clipboardSuggestionsEnabled
+        get() = clipboardPrefs.clipboardListening.getValue() && clipboardPrefs.clipboardSuggestion.getValue()
     private val expandedCandidateStyle by prefs.keyboard.expandedCandidateStyle
     private val expandToolbarByDefault by prefs.keyboard.expandToolbarByDefault
     private val toolbarNumRowOnPassword by prefs.keyboard.toolbarNumRowOnPassword
@@ -112,7 +112,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     private var clipboardTimeoutJob: Job? = null
 
-    private var isClipboardFresh: Boolean = false
+    private var freshClipboard: ClipboardEntry? = null
     private var isInlineSuggestionPresent: Boolean = false
     private var isCapabilityFlagsPassword: Boolean = false
     private var isKeyboardLayoutNumber: Boolean = false
@@ -124,64 +124,71 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     @Keep
     private val onClipboardUpdateListener =
-        ClipboardManager.OnClipboardUpdateListener {
-            if (!clipboardSuggestion.getValue()) return@OnClipboardUpdateListener
+        ClipboardManager.OnClipboardUpdateListener { entry ->
             service.lifecycleScope.launch {
-                if (it.text.isEmpty()) {
-                    isClipboardFresh = false
-                } else {
-                    idleUi.clipboardUi.text.text = if (it.sensitive && clipboardMaskSensitive) {
-                        ClipboardEntry.BULLET.repeat(min(42, it.text.length))
-                    } else {
-                        it.text.take(42)
-                    }
-                    isClipboardFresh = true
-                    launchClipboardTimeoutJob()
-                }
+                if (!clipboardSuggestionsEnabled || entry !== ClipboardManager.lastEntry) return@launch
+                if (entry.text.isEmpty()) return@launch clearClipboardSuggestion()
+                freshClipboard = entry
+                showClipboardSuggestion(entry)
+                launchClipboardTimeoutJob()
                 evalIdleUiState()
             }
         }
 
+    private fun showClipboardSuggestion(entry: ClipboardEntry) {
+        idleUi.clipboardUi.show(
+            entry,
+            maskSensitive = clipboardPrefs.clipboardMaskSensitive.getValue(),
+            extractNumbers = clipboardPrefs.clipboardExtractNumbers.getValue(),
+            onPaste = { token ->
+                service.postRimeJob { commitLiteral(token) }
+                ClipboardManager.consumeSuggestion(entry)
+                clearClipboardSuggestion()
+            },
+            onEdit = { AppUtil.launchClipboardEdit(context, entry.id, true) }
+        )
+    }
+
+    private fun clearClipboardSuggestion() {
+        clipboardTimeoutJob?.cancel()
+        clipboardTimeoutJob = null
+        freshClipboard = null
+        idleUi.clipboardUi.clear()
+        evalIdleUiState()
+    }
+
     @Keep
     private val onClipboardSuggestionUpdateListener =
-        ManagedPreference.OnChangeListener<Boolean> { _, it ->
-            if (!it) {
-                isClipboardFresh = false
-                evalIdleUiState()
-                clipboardTimeoutJob?.cancel()
-                clipboardTimeoutJob = null
-            }
+        ManagedPreference.OnChangeListener<Boolean> { _, _ ->
+            val entry = freshClipboard ?: return@OnChangeListener
+            if (clipboardSuggestionsEnabled) showClipboardSuggestion(entry)
+            else clearClipboardSuggestion()
         }
 
     @Keep
     private val onClipboardTimeoutUpdateListener =
         ManagedPreference.OnChangeListener<Int> { _, _ ->
-            when (idleUi.currentState) {
-                IdleUi.State.Clipboard -> {
-                    // renew timeout when clipboard suggestion is present
-                    launchClipboardTimeoutJob()
-                }
-                else -> {}
-            }
+            // renew timeout when clipboard suggestion is present
+            if (freshClipboard != null) launchClipboardTimeoutJob()
         }
 
     private fun launchClipboardTimeoutJob() {
         clipboardTimeoutJob?.cancel()
-        val timeout = clipboardItemTimeout.getValue() * 1000L
+        clipboardTimeoutJob = null
+        val timeout = clipboardPrefs.clipboardItemTimeout.getValue() * 1000L
         // never transition to ClipboardTimedOut state when timeout < 0
         if (timeout < 0L) return
+        if (timeout == 0L) return clearClipboardSuggestion()
         clipboardTimeoutJob = service.lifecycleScope.launch {
             delay(timeout)
-            isClipboardFresh = false
-            clipboardTimeoutJob = null
-            evalIdleUiState()
+            clearClipboardSuggestion()
         }
     }
 
     private fun evalIdleUiState(fromUser: Boolean = false) {
         val newState = when {
             numberRowState == NumberRowState.ForceShow -> IdleUi.State.NumberRow
-            isClipboardFresh -> IdleUi.State.Clipboard
+            freshClipboard != null -> IdleUi.State.Clipboard
             isInlineSuggestionPresent -> IdleUi.State.InlineSuggestion
             isCapabilityFlagsPassword && !isKeyboardLayoutNumber && numberRowState != NumberRowState.ForceHide -> IdleUi.State.NumberRow
             /**
@@ -317,23 +324,6 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 moreButton.setOnClickListener { windowManager.attachWindow(StatusAreaWindow()) }
                 voiceButton.setOnClickListener(switchToVoiceInputCallback)
             }
-            clipboardUi.suggestionView.apply {
-                setOnClickListener {
-                    ClipboardManager.lastEntry?.let {
-                        service.postRimeJob { commitLiteral(it.text) }
-                    }
-                    clipboardTimeoutJob?.cancel()
-                    clipboardTimeoutJob = null
-                    isClipboardFresh = false
-                    evalIdleUiState()
-                }
-                setOnLongClickListener {
-                    ClipboardManager.lastEntry?.let {
-                        AppUtil.launchClipboardEdit(context, it.id, true)
-                    }
-                    true
-                }
-            }
             numberRow.apply {
                 onCollapseListener = {
                     numberRowState = NumberRowState.ForceHide
@@ -447,14 +437,17 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     override fun onScopeSetupFinished(scope: DynamicScope) {
         ClipboardManager.lastEntry?.let {
             val now = System.currentTimeMillis()
-            val clipboardTimeout = clipboardItemTimeout.getValue() * 1000L
+            val clipboardTimeout = clipboardPrefs.clipboardItemTimeout.getValue() * 1000L
             if (now - it.timestamp < clipboardTimeout) {
                 onClipboardUpdateListener.onUpdate(it)
             }
         }
         ClipboardManager.addOnUpdateListener(onClipboardUpdateListener)
-        clipboardSuggestion.registerOnChangeListener(onClipboardSuggestionUpdateListener)
-        clipboardItemTimeout.registerOnChangeListener(onClipboardTimeoutUpdateListener)
+        clipboardPrefs.clipboardListening.registerOnChangeListener(onClipboardSuggestionUpdateListener)
+        clipboardPrefs.clipboardSuggestion.registerOnChangeListener(onClipboardSuggestionUpdateListener)
+        clipboardPrefs.clipboardExtractNumbers.registerOnChangeListener(onClipboardSuggestionUpdateListener)
+        clipboardPrefs.clipboardMaskSensitive.registerOnChangeListener(onClipboardSuggestionUpdateListener)
+        clipboardPrefs.clipboardItemTimeout.registerOnChangeListener(onClipboardTimeoutUpdateListener)
     }
 
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {
