@@ -4,8 +4,6 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
-import android.view.View
-import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -33,29 +30,25 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedSettings
+import ing.fuyaoskyrocket.keyboard.data.prefs.NumberSetting
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
+import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.data.theme.GboardPalette
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
-import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
-import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
-import ing.fuyaoskyrocket.keyboard.data.prefs.NumberSetting
-import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
+import ing.fuyaoskyrocket.keyboard.data.theme.ThemePrefs.PunctuationPosition
 import ing.fuyaoskyrocket.keyboard.input.keyboard.SwipeSymbolDirection
-import top.yukonga.miuix.kmp.basic.Text
+import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
-import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 
 @Composable
 internal fun ThemeOptions(openClassic: () -> Unit) {
@@ -151,6 +144,7 @@ internal fun RichSymbolsOptions() {
     val prefs = AppPrefs.getInstance().keyboard
     val theme = ThemeManager.prefs
     rememberPreferenceRevision(prefs)
+    rememberPreferenceRevision(theme)
     val direction = prefs.swipeSymbolDirection.getValue()
     val rich = direction == SwipeSymbolDirection.FuyaoKey
     SettingsGroup {
@@ -175,7 +169,18 @@ internal fun RichSymbolsOptions() {
         }
     }
     if (direction != SwipeSymbolDirection.Disabled) {
-        SectionHeader(stringResource(R.string.symbol_hints))
-        ManagedSettings(theme, theme.managedPreferencesUi.filter { it.key == theme.punctuationPosition.key })
+        if (theme.skin.getValue() == KeyboardSkin.Material) {
+            SettingsGroup {
+                SwitchPreference(
+                    title = stringResource(R.string.symbol_hints),
+                    checked = theme.punctuationPosition.getValue() != PunctuationPosition.None,
+                    onCheckedChange = { show ->
+                        theme.punctuationPosition.setValue(if (show) PunctuationPosition.TopRight else PunctuationPosition.None)
+                    }
+                )
+            }
+        } else {
+            ManagedSettings(theme, theme.managedPreferencesUi.filter { it.key == theme.punctuationPosition.key })
+        }
     }
 }

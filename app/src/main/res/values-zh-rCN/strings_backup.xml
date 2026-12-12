@@ -17,5 +17,5 @@
     <string name="rime_backup_picker_failed">无法打开文件选择器。</string>
     <string name="rime_backup_share_failed">无法打开分享面板。</string>
     <string name="rime_backup_share_again">再次分享</string>
-    <string name="rime_backup_merged_export_failed">词库已合并，导出未完成。请点「备份并分享」重试。</string>
+    <string name="rime_backup_merged_export_failed">词库已合并，导出未完成。请点“备份并分享”重试。</string>
 </resources>

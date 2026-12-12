@@ -71,15 +71,15 @@ internal fun FeedbackOptions(prefs: AppPrefs.Keyboard) {
             }
             if (expanded) {
                 NumberSetting(stringResource(R.string.haptic_press_ms), tuning.pressMs,
-                    KeyHaptics.Light.pressMs, 0, 100, "ms") { prefs.haptics = tuning.copy(pressMs = it) }
+                    KeyHaptics.Light.pressMs, 0, 100, "ms", zeroLabel = R.string.system_default) { prefs.haptics = tuning.copy(pressMs = it) }
                 if (tuning.pressMs > 0) NumberSetting(stringResource(R.string.haptic_press_strength),
-                    tuning.pressAmplitude, KeyHaptics.Light.pressAmplitude, 0, 255) {
+                    tuning.pressAmplitude, KeyHaptics.Light.pressAmplitude, 0, 255, zeroLabel = R.string.default_) {
                     prefs.haptics = tuning.copy(pressAmplitude = it)
                 }
                 NumberSetting(stringResource(R.string.haptic_hold_ms), tuning.holdMs,
-                    KeyHaptics.Light.holdMs, 0, 100, "ms") { prefs.haptics = tuning.copy(holdMs = it) }
+                    KeyHaptics.Light.holdMs, 0, 100, "ms", zeroLabel = R.string.system_default) { prefs.haptics = tuning.copy(holdMs = it) }
                 if (tuning.holdMs > 0) NumberSetting(stringResource(R.string.haptic_hold_strength),
-                    tuning.holdAmplitude, KeyHaptics.Light.holdAmplitude, 0, 255) {
+                    tuning.holdAmplitude, KeyHaptics.Light.holdAmplitude, 0, 255, zeroLabel = R.string.default_) {
                     prefs.haptics = tuning.copy(holdAmplitude = it)
                 }
                 if (engine == HapticEngine.HyperOS && (tuning.pressMs > 0 || tuning.holdMs > 0)) {

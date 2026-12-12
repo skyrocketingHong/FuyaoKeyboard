@@ -153,7 +153,7 @@ object ThemeManager {
         // thus `evaluateActiveTheme()` should be called after updating `monetThemes`
         val updated = evaluateActiveTheme()
         if (activeTheme == updated && (prefs.skin.getValue() != KeyboardSkin.Classic ||
-                prefs.palette(KeyboardSkin.Classic).getValue() == GboardPalette.Dynamic)) {
+                prefs.palette(KeyboardSkin.Classic).getValue() in setOf(GboardPalette.Dynamic, GboardPalette.Frost))) {
             fireChange()
         } else {
             activeTheme = updated

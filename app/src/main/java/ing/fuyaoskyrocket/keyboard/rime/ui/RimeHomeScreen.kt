@@ -383,7 +383,7 @@ private fun Schemas(
                     SchemaStep.Confirm -> R.string.delete
                     SchemaStep.Restore -> R.string.schema_restore
                 }),
-                enabled = editable && if (step == SchemaStep.Restore) (ready?.removedCount ?: 0) > 0
+                enabled = editable && if (step == SchemaStep.Restore) ready.removedCount > 0
                 else chosen.isNotEmpty() && keepOne && eligible.containsAll(chosen),
                 dismiss = { visible = false }
             ) {

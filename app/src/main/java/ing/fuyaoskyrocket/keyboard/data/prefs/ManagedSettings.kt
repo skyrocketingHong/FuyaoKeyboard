@@ -9,7 +9,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,7 +21,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -34,7 +35,9 @@ import ing.fuyaoskyrocket.keyboard.data.theme.ManagedThemePreference
 import ing.fuyaoskyrocket.keyboard.data.theme.ManagedThemePreferenceUi
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
+import ing.fuyaoskyrocket.keyboard.input.keyboard.maxKeyboardSidePaddingDp
 import ing.fuyaoskyrocket.keyboard.utils.InputMethodUtil
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.*
@@ -43,7 +46,6 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.window.WindowDialog
-import kotlin.math.roundToInt
 
 /** A change can also affect a sibling's visibility. Keep one registration per group. */
 @Composable
@@ -91,14 +93,29 @@ fun ManagedSettings(
                         val secondary = provider.managedPreferences.getValue(entry.secondaryKey) as ManagedPreference.PInt
                         val value = remember(secondary, revision) { secondary.getValue() }
                         val title = stringResource(entry.title)
-                        NumberSetting(
-                            settingLabel(title, stringResource(entry.label)), current as Int, entry.defaultValue,
-                            entry.min, entry.max, entry.unit, entry.step, entry.defaultLabel
-                        ) { (preference as ManagedPreference.PInt).setValue(it) }
-                        NumberSetting(
-                            settingLabel(title, stringResource(entry.secondaryLabel)), value, entry.secondaryDefaultValue,
-                            entry.min, entry.max, entry.unit, entry.step, entry.defaultLabel
-                        ) { secondary.setValue(it) }
+                        val height = entry.title == R.string.keyboard_height
+                        val config = LocalConfiguration.current
+                        fun limit(landscape: Boolean): Int {
+                            if (entry.title != R.string.keyboard_side_padding) return entry.max
+                            val w = config.screenWidthDp
+                            val h = config.screenHeightDp
+                            return maxKeyboardSidePaddingDp(if (landscape) maxOf(w, h) else minOf(w, h))
+                                .coerceAtLeast(1)
+                        }
+                        @Composable
+                        fun paired(pref: ManagedPreference.PInt, label: Int, v: Int, max: Int) {
+                            val explicit = pref.sharedPreferences.contains(pref.key)
+                            NumberSetting(
+                                settingLabel(title, stringResource(label)), v, pref.defaultValue,
+                                entry.min, max, entry.unit, entry.step,
+                                if (height && !explicit) R.string.automatic else entry.defaultLabel,
+                                resetAvailable = if (height) explicit else v != pref.defaultValue,
+                                onReset = { pref.sharedPreferences.edit { remove(pref.key) } },
+                                onChange = pref::setValue
+                            )
+                        }
+                        paired(preference as ManagedPreference.PInt, entry.label, current as Int, limit(false))
+                        paired(secondary, entry.secondaryLabel, value, limit(true))
                     }
                     else -> error("Unknown preference type: ${entry.javaClass.simpleName}")
                 }
@@ -276,11 +293,16 @@ private fun formatNumber(value: Int, unit: String) = if (unit.isBlank()) value.t
 @Composable
 internal fun NumberSetting(
     label: String, value: Int, default: Int, min: Int, max: Int,
-    unit: String = "", step: Int = 1, @StringRes defaultLabel: Int? = null, onChange: (Int) -> Unit
+    unit: String = "", step: Int = 1, @StringRes defaultLabel: Int? = null,
+    @StringRes zeroLabel: Int? = null, resetAvailable: Boolean = value != default, onReset: (() -> Unit)? = null,
+    onChange: (Int) -> Unit
 ) {
-    var draft by remember(value) { mutableIntStateOf(value.coerceIn(min, max)) }
-    val display = if (draft == default && defaultLabel != null) stringResource(defaultLabel)
-        else formatNumber(draft, unit)
+    var draft by remember(value, min, max) { mutableIntStateOf(value.coerceIn(min, max)) }
+    val display = when {
+        draft == 0 && zeroLabel != null -> stringResource(zeroLabel)
+        draft == default && defaultLabel != null -> stringResource(defaultLabel)
+        else -> formatNumber(draft, unit)
+    }
     NumericEditor(label, draft, min, max, unit, { draft = it; onChange(it) }) { open ->
         SliderPreference(
             title = label, value = draft.toFloat(), valueText = display,
@@ -288,8 +310,11 @@ internal fun NumberSetting(
             steps = ((max - min) / step - 1).coerceAtLeast(0),
             onValueChange = { draft = it.roundToInt().coerceIn(min, max) },
             onValueChangeFinished = { if (draft != value) onChange(draft) },
-            endActions = if (value == default) null else ({
-                IconButton(onClick = { draft = default; onChange(default) }) {
+            endActions = if (!resetAvailable) null else ({
+                IconButton(onClick = {
+                    draft = default.coerceIn(min, max)
+                    if (onReset != null) onReset() else onChange(draft)
+                }) {
                     Icon(androidx.compose.ui.res.painterResource(R.drawable.gb_key_undo),
                         stringResource(R.string.reset), Modifier.size(20.dp))
                 }

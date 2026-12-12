@@ -39,5 +39,11 @@ internal fun Context.keyboardHeightPx(theme: Theme): Int {
         KeyboardHeightPercentBase.RealSize -> Point().also { display.getRealSize(it) }.y
             .takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
     }
-    return base * size.getValue() / 100
+    return base * size.getValue().coerceIn(10, 90) / 100
+}
+
+/** Leave at least 28 dp per letter on phones, or four-fifths of a very narrow window. */
+internal fun maxKeyboardSidePaddingDp(widthDp: Int): Int {
+    val width = widthDp.coerceAtLeast(0)
+    return ((width - minOf(280, width * 4 / 5)) / 2).coerceIn(0, 300)
 }

@@ -58,9 +58,6 @@ internal fun KeyboardPreview(modifier: Modifier, showCandidates: Boolean) {
                         }
                     }
 
-                    // A sample must not consume or commit keystrokes or change the live vibration receipt.
-                    override fun onInterceptTouchEvent(event: android.view.MotionEvent) = true
-
                     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
                         super.onLayout(changed, l, t, r, b)
                         val w = keyboard.intrinsicWidth

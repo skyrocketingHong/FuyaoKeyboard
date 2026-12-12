@@ -32,6 +32,7 @@ import ing.fuyaoskyrocket.keyboard.input.broadcast.ReturnKeyDrawableComponent
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateComponent
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardHeightPx
+import ing.fuyaoskyrocket.keyboard.input.keyboard.maxKeyboardSidePaddingDp
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
 import ing.fuyaoskyrocket.keyboard.input.picker.emojiPicker
 import ing.fuyaoskyrocket.keyboard.input.picker.emoticonPicker
@@ -153,7 +154,7 @@ class InputView(
                 Configuration.ORIENTATION_LANDSCAPE -> keyboardSidePaddingLandscape
                 else -> keyboardSidePadding
             }.getValue()
-            return dp(value)
+            return dp(value.coerceIn(0, maxKeyboardSidePaddingDp(resources.configuration.screenWidthDp)))
         }
 
     private val keyboardBottomPaddingPx: Int

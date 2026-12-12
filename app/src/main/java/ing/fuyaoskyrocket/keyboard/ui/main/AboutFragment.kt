@@ -14,14 +14,14 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDivider
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
-import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.utils.Const
 import ing.fuyaoskyrocket.keyboard.utils.formatDateTime
 import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import ing.fuyaoskyrocket.keyboard.utils.toast
+import top.yukonga.miuix.kmp.basic.BasicComponent
 
 class AboutFragment : ComposeFragment(R.string.about) {
     @Composable

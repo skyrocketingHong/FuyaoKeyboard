@@ -46,7 +46,6 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             else RemoteInputMode.Automatic
         )
         val ignoreSystemCursor = switch(R.string.ignore_sys_cursor, "ignore_system_cursor", false)
-        val hideKeyConfig = switch(R.string.hide_key_config, "hide_key_config", true)
         val disableAnimation = switch(R.string.disable_animation, "disable_animation", false)
         val vivoKeypressWorkaround = switch(
             R.string.vivo_keypress_workaround,
@@ -410,7 +409,11 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
                 clipboard
             ).forEach { category ->
                 category.managedPreferences.forEach {
-                    it.value.putValueTo(this@edit)
+                    // An unset height selects the orientation-specific automatic layout.
+                    val pref = it.value
+                    if ((pref === keyboard.keyboardHeightPercent || pref === keyboard.keyboardHeightPercentLandscape) &&
+                        !sharedPreferences.contains(pref.key)) remove(pref.key)
+                    else pref.putValueTo(this@edit)
                 }
             }
         }

@@ -11,29 +11,30 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.core.CandidateWord
-import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
-import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.ButtonsBarUi
-import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateItemUi
-import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateMode
-import ing.fuyaoskyrocket.keyboard.input.toolbarCornerInset
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
+import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.core.CandidateWord
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemePrefs.NavbarBackground
+import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardBarColor
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.ButtonsBarUi
+import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateItemUi
+import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateMode
+import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
+import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardHeightPx
+import ing.fuyaoskyrocket.keyboard.input.keyboard.maxKeyboardSidePaddingDp
 import ing.fuyaoskyrocket.keyboard.input.keyboardPanelLayer
 import ing.fuyaoskyrocket.keyboard.input.keyboardPanelRadiusDp
 import ing.fuyaoskyrocket.keyboard.input.roundKeyboardTop
-import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
-import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardHeightPx
+import ing.fuyaoskyrocket.keyboard.input.toolbarCornerInset
 import ing.fuyaoskyrocket.keyboard.utils.navbarFrameHeight
 import splitties.dimensions.dp
 import splitties.views.backgroundColor
@@ -75,7 +76,7 @@ class KeyboardPreviewUi(
                 Configuration.ORIENTATION_LANDSCAPE -> keyboardSidePaddingLandscape
                 else -> keyboardSidePadding
             }
-            return ctx.dp(value)
+            return ctx.dp(value.coerceIn(0, maxKeyboardSidePaddingDp(ctx.resources.configuration.screenWidthDp)))
         }
 
     private val keyboardBottomPaddingPx: Int
@@ -138,6 +139,9 @@ class KeyboardPreviewUi(
     }
 
     override val root = object : FrameLayout(ctx) {
+        // Sample keyboards never dispatch real key presses, including in the classic theme editor.
+        override fun onInterceptTouchEvent(event: android.view.MotionEvent) = true
+
         init {
             add(fakeInputView, lParams())
         }
