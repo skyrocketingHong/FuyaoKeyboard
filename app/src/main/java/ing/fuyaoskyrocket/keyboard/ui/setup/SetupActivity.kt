@@ -10,86 +10,104 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.view.View
-import android.widget.Button
-import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
-import androidx.viewpager2.adapter.FragmentStateAdapter
-import androidx.viewpager2.widget.ViewPager2
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.databinding.ActivitySetupBinding
+import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
+import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
+import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
+import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import ing.fuyaoskyrocket.keyboard.ui.setup.SetupPage.Companion.firstUndonePage
-import ing.fuyaoskyrocket.keyboard.ui.setup.SetupPage.Companion.isLastPage
 import ing.fuyaoskyrocket.keyboard.utils.notificationManager
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class SetupActivity : FragmentActivity() {
 
-    private lateinit var viewPager: ViewPager2
-
-    private lateinit var skipButton: Button
-    private lateinit var prevButton: Button
-    private lateinit var nextButton: Button
+    private var completed by mutableStateOf(emptySet<SetupPage>())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         drawBehindSystemBars()
-        val binding = ActivitySetupBinding.inflate(layoutInflater)
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
-            val sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            binding.root.setPadding(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom)
-            windowInsets
+        refreshSteps()
+        setContent {
+            FuyaoKeyboardTheme { Guide() }
         }
-        setContentView(binding.root)
-        skipButton = binding.skipButton.apply {
-            text = getString(R.string.skip)
-            setOnClickListener { finish() }
-        }
-        prevButton = binding.prevButton.apply {
-            text = getString(R.string.prev)
-            setOnClickListener { viewPager.currentItem -= 1 }
-        }
-        nextButton = binding.nextButton.apply {
-            setOnClickListener {
-                if (viewPager.currentItem != SetupPage.entries.size - 1)
-                    viewPager.currentItem += 1
-                else finish()
-            }
-        }
-        viewPager = binding.viewpager.apply {
-            adapter = Adapter()
-            registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-                override fun onPageSelected(position: Int) = updateButtons()
-            })
-        }
-        // skip to undone page
-        firstUndonePage()?.let { viewPager.currentItem = it.ordinal }
-        updateButtons()
         shown = true
         createNotificationChannel()
     }
 
-    private fun updateButtons() {
-        val allDone = !SetupPage.hasUndonePage()
-        val isFirstPage = viewPager.currentItem == 0
-        val isLastPage = viewPager.currentItem.isLastPage()
+    private fun refreshSteps() {
+        completed = SetupPage.entries.filter { it.isDone() }.toSet()
+    }
 
-        prevButton.visibility = if (isFirstPage) View.GONE else View.VISIBLE
-        skipButton.visibility = if (allDone) View.GONE else View.VISIBLE
-        nextButton.text = getString(if (isLastPage) R.string.done else R.string.next)
-        nextButton.visibility = if (isLastPage && !allDone) View.GONE else View.VISIBLE
+    @Composable
+    private fun Guide() {
+        val pages = SetupPage.entries
+        val pager = rememberPagerState(initialPage = firstUndonePage()?.ordinal ?: 0) { pages.size }
+        val scope = rememberCoroutineScope()
+        val allDone = completed.size == pages.size
+        val current = pager.currentPage
+        fun go(index: Int) {
+            scope.launch {
+                if (KeyboardMotion.shouldAnimate()) pager.animateScrollToPage(index) else pager.scrollToPage(index)
+            }
+        }
+        Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)
+            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+            contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 600.dp).fillMaxSize().padding(20.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MiuixTheme.textStyles.title2)
+                    Text("${current + 1}/${pages.size}", style = MiuixTheme.textStyles.subtitle)
+                }
+                HorizontalPager(pager, modifier = Modifier.weight(1f)) { index ->
+                    val page = pages[index]
+                    val done = page in completed
+                    Column(Modifier.fillMaxSize().settingsScroll()
+                        .verticalScroll(rememberScrollState(), overscrollEffect = null).padding(vertical = 20.dp),
+                        verticalArrangement = Arrangement.Center) {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Text(page.getButtonText(this@SetupActivity).toString(), style = MiuixTheme.textStyles.title3)
+                                Text(page.getHintText(this@SetupActivity).toString(), style = MiuixTheme.textStyles.body1)
+                                if (done) Text(stringResource(R.string.done), color = MiuixTheme.colorScheme.primary)
+                                else TextButton(page.getButtonText(this@SetupActivity).toString(),
+                                    onClick = { page.getButtonAction(this@SetupActivity) },
+                                    modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!allDone) TextButton(stringResource(R.string.skip), onClick = ::finish, modifier = Modifier.weight(1f))
+                    if (current > 0) TextButton(stringResource(R.string.prev), onClick = { go(current - 1) },
+                        modifier = Modifier.weight(1f))
+                    if (current < pages.lastIndex) {
+                        TextButton(stringResource(R.string.next), onClick = { go(current + 1) }, modifier = Modifier.weight(1f))
+                    } else if (allDone) TextButton(stringResource(R.string.done), onClick = ::finish,
+                        modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+                }
+            }
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus) return
-        supportFragmentManager.fragments.forEach {
-            if (it.isVisible) (it as SetupFragment).sync()
-        }
-        updateButtons()
+        if (hasFocus) refreshSteps()
     }
 
     private fun createNotificationChannel() {
@@ -127,17 +145,6 @@ class SetupActivity : FragmentActivity() {
     override fun onResume() {
         notificationManager.cancel(NOTIFY_ID)
         super.onResume()
-    }
-
-    private inner class Adapter : FragmentStateAdapter(this) {
-        override fun getItemCount(): Int = SetupPage.entries.size
-
-        override fun createFragment(position: Int): Fragment =
-            SetupFragment().apply {
-                arguments = Bundle().apply {
-                    putSerializable(SetupFragment.PAGE, SetupPage.valueOf(position))
-                }
-            }
     }
 
     companion object {
