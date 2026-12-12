@@ -112,6 +112,28 @@ FuyaoRime 在 GitHub Releases 提供两种包：全量包 `fuyaorime-YYYYMMDD.zi
 
 本机构建使用 JDK 25.0.1、Gradle 9.9.3、Android SDK 37.1、Build Tools 37.0.0、NDK 28.2.13676358、CMake 3.31.6、Extra CMake Modules 和 GNU gettext。Android SDK 37.1 用于编译，应用要求 Android 17。
 
+### 3.6 Gboard 界面提取
+
+Gboard 18.8.3.1022711984-beta（versionCode 176125046）的界面提取结果保存在本地 `reference/gboard-18.8.3/`，入口是该目录的 `README.md` 和 `preview/index.html`，提取脚本在 `reference/gboard-extract-tools/`。安装包为 `Gboard_18.8.3.1022711984-beta-arm64-v8a_176125046.apks`，含基础包和 xxhdpi 配置分片，基础包的 SHA-256 为 `3334e8dc2c0c6f88d173aeeb2e25304589652356205b3414043dfe6697cc9e97`。
+
+提取内容是七个方面的规格：键盘布局与几何、动画、emoji 与表情键盘、顶部工具栏与候选栏、设置界面、主题与配色、设计令牌与图标。每条结论标注 `EVIDENCED`、`INFERRED` 或未定位。另有一个取齐依赖的 Android 资源包，共 14899 个资源，已通过 `aapt2` 编译和链接。
+
+与 Material 皮肤直接相关的结论：
+
+| 项 | 结论 |
+| --- | --- |
+| 键盘主体高度 | 手机竖屏 197dp（三行）、221dp（四行）；横屏 158dp、181dp |
+| 行高与底行 | 三行各 48dp，底行 45dp；按 762 比 238 分配字母区和底行，行权重 333 |
+| 键宽 | 权重分配。第一行 10 键；第二行 9 键，两端各留 1.5 倍键宽；第三行的 shift 和退格为 1.5 倍键宽；底行权重依次为 150、100、100、300、100、100、150 |
+| 键间留白 | 没有布局间距，由按键背景内缩形成：左右各 2.5dp，下方 10dp |
+| 字体与字号 | 系统族 `sans-serif-medium`；字母键 21dp，功能键 15dp，长按提示 9dp；横屏整体缩放 0.85 |
+| 配色 | 样式表用 Material 3 令牌表达，默认主题跟随壁纸动态取色；25 个主题的颜色已解析为 ARGB |
+| 动效 | 按键按下只变色；插值器为 M3 标准曲线，时长在 50 至 400 毫秒之间 |
+
+尚未覆盖的部分：平板、折叠屏、分屏与悬浮键盘的数值；候选词、工具栏文字和 emoji 单元格的字号；回车键的动作图标和部分工具栏图标，其文件不在已下载的分片里；页面切换动画；长按弹出列表的布局；主设置页各分组内的具体条目。
+
+早先的调研笔记 `reference/research/gboard-material-spec.md` 和 `gboard-report.md` 记录的基础包校验值 `d1f1f1a3…748e` 有误，以本节的值为准。两份笔记保留原样。
+
 ## 四、总体方案
 
 ### 4.1 路线选择
@@ -328,6 +350,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 | P6 键盘皮肤 | `DEVICE_PENDING` | Classic 为默认，Material 3 动态取色，HyperOS 按能力选择系统材质或半透明效果。窗口、圆角和切换的视觉效果待人工验收 |
 | P7 裁剪与 Android 17 | `DEVICE_PENDING` | 保留内置 Rime、ASCII 键盘及剪贴板，移除其他引擎模块与外部插件机制。候选无障碍反馈和按键音待人工验收 |
 | 仓库整理 | `STATIC_DONE` | 主分支保留项目开发记录。参考源码、调研材料和上游历史备份集中到 `reference/`，该目录由 Git 忽略 |
+| Gboard 界面提取 | `STATIC_DONE` | 七份规格和一个 Android 资源包（14899 个资源，`aapt2` 编译与链接通过）保存在 `reference/gboard-18.8.3/`，结论见 3.6 节。视觉效果未在设备上验证，未定位项见该目录的 `README.md` |
 
 27.0 本地执行 `:app:testFuyaoReleaseUnitTest`、`:app:assembleFuyaoRelease` 和 `:app:assembleMiuiRelease`，138 项单元测试通过，两种 Release 均生成 `arm64-v8a` APK。应用的最低与目标 SDK 均为 37，本地 Release 使用开发证书签名。下一步由人工验证首次输入、FuyaoRime 更新和中断恢复，以及 HyperOS 底栏与皮肤效果。
 
@@ -349,7 +372,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 | UU 远程 | `DEVICE_PENDING` | 在远程输入兼容模式下检查手机端提交回执和电脑端实际接收 |
 | 内置方案与备份 | `DEVICE_PENDING` | 内置方案删除及恢复、打开同步包、恢复后分享、电脑端解压和再次同步 |
 
-APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。
+APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。Gboard 的提取结果只保留在本地 `reference/gboard-18.8.3/`，见 3.6 节。
 
 **续做提示词**
 
