@@ -214,7 +214,7 @@ class PickerPageUi(
     private fun onPopupShow(view: KeyView, item: String) {
         if (!popupOnKeyPress) return
         view.updateBounds()
-        onPopupAction(PopupAction.PreviewAction(view.id, item, view.bounds))
+        onPopupAction(PopupAction.PreviewAction(view.id, item, view))
     }
 
     private fun onPopupChangeFocus(viewId: Int, x: Float, y: Float): Boolean {

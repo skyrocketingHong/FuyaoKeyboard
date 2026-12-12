@@ -32,7 +32,7 @@ private val quadrant = Array(HALF_SEGMENTS * 2 + 1) { index ->
     if (index <= HALF_SEGMENTS) Sample(x, y, dx, dy) else Sample(y, x, -dy, -dx)
 }
 
-private fun Path.addCorner(cx: Float, cy: Float, startX: Float, startY: Float) {
+internal fun Path.addCorner(cx: Float, cy: Float, startX: Float, startY: Float) {
     for (i in 1 until quadrant.size) {
         val a = quadrant[i - 1]
         val b = quadrant[i]

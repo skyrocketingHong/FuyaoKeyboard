@@ -363,14 +363,13 @@ abstract class BaseKeyboard(
                         }
                     }
                     is KeyDef.Popup.AltPreview -> {
-                        showsPreview = true
                         val oldOnGestureListener = onGestureListener ?: OnGestureListener.Empty
                         onGestureListener = OnGestureListener { view, event ->
                             view as KeyView
                             if (popupOnKeyPress) {
                                 when (event.type) {
                                     GestureType.Down -> onPopupAction(
-                                        PopupAction.PreviewAction(view.id, it.content, view.bounds)
+                                        PopupAction.PreviewAction(view.id, it.content, view)
                                     )
                                     GestureType.Move -> {
                                         val text = mappedSwipe?.action(event.totalY)?.swipeLabel(context)
@@ -389,14 +388,13 @@ abstract class BaseKeyboard(
                         }
                     }
                     is KeyDef.Popup.Preview -> {
-                        showsPreview = true
                         val oldOnGestureListener = onGestureListener ?: OnGestureListener.Empty
                         onGestureListener = OnGestureListener { view, event ->
                             view as KeyView
                             if (popupOnKeyPress) {
                                 when (event.type) {
                                     GestureType.Down -> onPopupAction(
-                                        PopupAction.PreviewAction(view.id, it.content, view.bounds)
+                                        PopupAction.PreviewAction(view.id, it.content, view)
                                     )
                                     GestureType.Up, GestureType.Cancel -> {
                                         onPopupAction(PopupAction.DismissAction(view.id))

@@ -15,7 +15,7 @@ sealed class PopupAction {
     data class PreviewAction(
         override val viewId: Int,
         val content: String,
-        val bounds: Rect
+        val key: ing.fuyaoskyrocket.keyboard.input.keyboard.KeyView
     ) : PopupAction()
 
     data class PreviewUpdateAction(

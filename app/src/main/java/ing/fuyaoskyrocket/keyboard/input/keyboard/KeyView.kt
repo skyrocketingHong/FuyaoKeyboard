@@ -105,7 +105,6 @@ abstract class KeyView internal constructor(
         theme.isDark -> Color.WHITE.alpha(.09f)
         else -> Color.BLACK.alpha(.07f)
     }
-    internal var showsPreview = false
     internal var previewSurface: Int? = null
         private set
 
@@ -294,15 +293,6 @@ abstract class KeyView internal constructor(
         val pressed = ColorUtils.compositeColors(tint, base)
         if (ColorUtils.calculateContrast(faceInk, pressed) < 4.5) return theme.keyPressHighlightColor
         return tint
-    }
-
-    override fun setPressed(pressed: Boolean) {
-        super.setPressed(pressed)
-        if (!material || !showsPreview) return
-        val preview = pressed && AppPrefs.getInstance().keyboard.popupOnKeyPress.getValue()
-        appearanceView.background?.alpha = if (preview) 0 else 255
-        appearanceView.foreground?.alpha = if (preview) 0 else 255
-        appearanceView.alpha = if (preview) 0.3f else 1f
     }
 
     private var upperHint: View? = null
