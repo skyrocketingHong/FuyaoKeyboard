@@ -10,10 +10,8 @@ import android.content.res.Configuration
 import android.graphics.Point
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
-import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
-import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
 import splitties.dimensions.dp
 
 enum class KeyboardHeightPercentBase(override val stringRes: Int) : ManagedPreferenceEnum {
@@ -21,17 +19,34 @@ enum class KeyboardHeightPercentBase(override val stringRes: Int) : ManagedPrefe
     RealSize(R.string.real_size)
 }
 
+internal val keyboardHeightRange = 10..90
+internal val bottomPaddingRange = 0..100
+internal val bottomInsetOffsetRange = -48..48
+
+internal fun defaultKeyboardHeightPercent(landscape: Boolean) = if (landscape) 41 else 24
+
+internal fun keyboardHeightPx(basePx: Int, percent: Int): Int =
+    basePx * percent.coerceIn(keyboardHeightRange) / 100
+
+internal data class KeyboardSize(
+    val heightPx: Int,
+    val sidePaddingPx: Int,
+    val bottomPaddingPx: Int,
+    val avoidBottomBar: Boolean,
+    val bottomInsetOffsetPx: Int
+)
+
+internal data class KeyboardSizeDraft(val field: ManagedPreference.PInt, val value: Int)
+
 /** Keep settings previews and the real keyboard on the same orientation and dimension rules. */
-internal fun Context.keyboardHeightPx(theme: Theme): Int {
+internal fun Context.keyboardSize(draft: KeyboardSizeDraft? = null): KeyboardSize {
     val prefs = AppPrefs.getInstance()
     val config = resources.configuration
     val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val size = with(prefs.keyboard) { if (landscape) keyboardHeightPercentLandscape else keyboardHeightPercent }
-    // Expand the phone's portrait rows for the Pinyin layout. Preserve explicit user sizing and
-    // the short landscape layout, even if the corresponding editor also requests fullscreen.
-    if (theme.keyboardSkin == KeyboardSkin.Material && config.smallestScreenWidthDp < 600 &&
-        !size.sharedPreferences.contains(size.key)
-    ) return dp(if (landscape) 158 else 221)
+    fun value(portrait: ManagedPreference.PInt, horizontal: ManagedPreference.PInt): Int {
+        val field = if (landscape) horizontal else portrait
+        return if (draft != null && draft.field === field) draft.value else field.getValue()
+    }
 
     @Suppress("DEPRECATION")
     val base = when (prefs.advanced.keyboardHeightPercentBase.getValue()) {
@@ -39,7 +54,19 @@ internal fun Context.keyboardHeightPx(theme: Theme): Int {
         KeyboardHeightPercentBase.RealSize -> Point().also { display.getRealSize(it) }.y
             .takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
     }
-    return base * size.getValue().coerceIn(10, 90) / 100
+    return with(prefs.keyboard) {
+        val ignore = if (landscape) ignoreSystemWindowInsetsLandscape else ignoreSystemWindowInsets
+        val side = value(keyboardSidePadding, keyboardSidePaddingLandscape)
+        val bottom = value(keyboardBottomPadding, keyboardBottomPaddingLandscape)
+        val offset = value(bottomInsetOffset, bottomInsetOffsetLandscape)
+        KeyboardSize(
+            keyboardHeightPx(base, value(keyboardHeightPercent, keyboardHeightPercentLandscape)),
+            dp(side.coerceIn(0, maxKeyboardSidePaddingDp(config.screenWidthDp))),
+            dp(bottom.coerceIn(bottomPaddingRange)),
+            !ignore.getValue(),
+            dp(offset.coerceIn(bottomInsetOffsetRange))
+        )
+    }
 }
 
 /** Leave at least 28 dp per letter on phones, or four-fifths of a very narrow window. */

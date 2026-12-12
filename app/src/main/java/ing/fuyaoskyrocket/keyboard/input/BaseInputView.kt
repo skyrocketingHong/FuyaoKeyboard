@@ -24,8 +24,6 @@ import ing.fuyaoskyrocket.keyboard.daemon.RimeConnection
 import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.data.theme.ThemePrefs
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.utils.item
 import ing.fuyaoskyrocket.keyboard.utils.styledColorOrDefault
@@ -110,28 +108,8 @@ abstract class BaseInputView(
         }
     }
 
-    private val navbarBackground by ThemeManager.prefs.navbarBackground
-    private val ignoreSystemWindowInsets by AppPrefs.getInstance().advanced.ignoreSystemWindowInsets
-
-    protected fun getNavBarBottomInset(windowInsets: WindowInsets): Int {
-        val gestures = WindowInsets.Type.mandatorySystemGestures()
-        val navigation = WindowInsets.Type.navigationBars()
-        val barInset = windowInsets.getInsets(navigation or WindowInsets.Type.captionBar()).bottom
-        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            // HyperOS reports a zero navigation bar inset in some rotations while the gesture
-            // handle still overlaps the keys. Its mandatory touch region cannot be opted out of.
-            val protectedInset = windowInsets.getInsetsIgnoringVisibility(gestures or navigation).bottom
-            return maxOf(barInset, windowInsets.getInsets(gestures).bottom, protectedInset)
-        }
-        val vendorBottomBar = HyperOsImeBridge.isMiuiBottomBarSupported
-        if (!vendorBottomBar &&
-            (ignoreSystemWindowInsets || navbarBackground != ThemePrefs.NavbarBackground.Full)
-        ) {
-            return 0
-        }
-        // The navigation bar and gesture handle can occupy the same pixels.
-        return maxOf(barInset, windowInsets.getInsets(gestures).bottom)
-    }
+    protected fun getNavBarBottomInset(windowInsets: WindowInsets): Int =
+        windowInsets.bottomBarInset(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -148,4 +126,13 @@ abstract class BaseInputView(
         handleEvents = false
         super.onDetachedFromWindow()
     }
+}
+
+/** Geometry stays available to the backdrop and floating candidates even when key avoidance is off. */
+internal fun WindowInsets.bottomBarInset(landscape: Boolean): Int {
+    val bars = WindowInsets.Type.mandatorySystemGestures() or WindowInsets.Type.navigationBars()
+    // The navigation bar and gesture handle can occupy the same pixels.
+    val visible = getInsets(bars or WindowInsets.Type.captionBar()).bottom
+    // HyperOS may report zero for a visible gesture handle in landscape.
+    return if (landscape) maxOf(visible, getInsetsIgnoringVisibility(bars).bottom) else visible
 }

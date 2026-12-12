@@ -161,7 +161,6 @@ open class KeyboardService : LifecycleInputMethodService() {
         prefs.keyboard.preeditHorizontalPadding,
         prefs.keyboard.preeditVerticalPadding,
         prefs.advanced.disableAnimation,
-        prefs.advanced.ignoreSystemWindowInsets,
     )
 
     private fun replaceInputView(theme: Theme): InputView {

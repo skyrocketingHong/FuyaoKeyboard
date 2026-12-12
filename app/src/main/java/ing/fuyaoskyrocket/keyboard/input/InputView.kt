@@ -31,9 +31,9 @@ import ing.fuyaoskyrocket.keyboard.input.broadcast.PreeditEmptyStateComponent
 import ing.fuyaoskyrocket.keyboard.input.broadcast.ReturnKeyDrawableComponent
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateComponent
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener
-import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardHeightPx
-import ing.fuyaoskyrocket.keyboard.input.keyboard.maxKeyboardSidePaddingDp
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSize
+import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardSize
 import ing.fuyaoskyrocket.keyboard.input.picker.emojiPicker
 import ing.fuyaoskyrocket.keyboard.input.picker.emoticonPicker
 import ing.fuyaoskyrocket.keyboard.input.picker.symbolPicker
@@ -131,43 +131,15 @@ class InputView(
 
     private val focusChangeResetKeyboard by keyboardPrefs.focusChangeResetKeyboard
 
-    private val keyboardHeightPercent = keyboardPrefs.keyboardHeightPercent
-    private val keyboardHeightPercentLandscape = keyboardPrefs.keyboardHeightPercentLandscape
-    private val keyboardSidePadding = keyboardPrefs.keyboardSidePadding
-    private val keyboardSidePaddingLandscape = keyboardPrefs.keyboardSidePaddingLandscape
-    private val keyboardBottomPadding = keyboardPrefs.keyboardBottomPadding
-    private val keyboardBottomPaddingLandscape = keyboardPrefs.keyboardBottomPaddingLandscape
-
     private val advancedPrefs = AppPrefs.getInstance().advanced
-    private val keyboardHeightPercentBase = advancedPrefs.keyboardHeightPercentBase
-
-    private val keyboardSizePrefs = listOf(
-        keyboardHeightPercent,
-        keyboardHeightPercentLandscape,
-        keyboardSidePadding,
-        keyboardSidePaddingLandscape,
-        keyboardBottomPadding,
-        keyboardBottomPaddingLandscape,
-        keyboardHeightPercentBase,
-    )
-
-    private val keyboardSidePaddingPx: Int
-        get() {
-            val value = when (resources.configuration.orientation) {
-                Configuration.ORIENTATION_LANDSCAPE -> keyboardSidePaddingLandscape
-                else -> keyboardSidePadding
-            }.getValue()
-            return dp(value.coerceIn(0, maxKeyboardSidePaddingDp(resources.configuration.screenWidthDp)))
-        }
-
-    private val keyboardBottomPaddingPx: Int
-        get() {
-            val value = when (resources.configuration.orientation) {
-                Configuration.ORIENTATION_LANDSCAPE -> keyboardBottomPaddingLandscape
-                else -> keyboardBottomPadding
-            }.getValue()
-            return dp(value)
-        }
+    private lateinit var size: KeyboardSize
+    private val keyboardSizePrefs = with(keyboardPrefs) {
+        listOf(
+            keyboardHeightPercent, keyboardHeightPercentLandscape, advancedPrefs.keyboardHeightPercentBase,
+            keyboardSidePadding, keyboardSidePaddingLandscape, keyboardBottomPadding, keyboardBottomPaddingLandscape,
+            ignoreSystemWindowInsets, ignoreSystemWindowInsetsLandscape, bottomInsetOffset, bottomInsetOffsetLandscape
+        )
+    }
 
     @Keep
     private val onKeyboardSizeChangeListener = ManagedPreferenceProvider.OnChangeListener { key ->
@@ -261,13 +233,14 @@ class InputView(
     }
 
     private fun updateKeyboardSize() {
+        size = context.keyboardSize()
         windowManager.view.updateLayoutParams {
-            height = context.keyboardHeightPx(theme)
+            height = size.heightPx
         }
         bottomPaddingSpace.updateLayoutParams {
-            height = keyboardBottomPaddingPx
+            height = size.bottomPaddingPx
         }
-        val sidePadding = keyboardSidePaddingPx
+        val sidePadding = size.sidePaddingPx
         if (sidePadding == 0) {
             // hide side padding space views when unnecessary
             leftPaddingSpace.visibility = GONE
@@ -321,7 +294,10 @@ class InputView(
             getLocationInWindow(windowLocation)
             (rootView.height - windowLocation[1] - height).coerceAtLeast(0)
         } else 0
-        val remaining = remainingBottomBarInset(dispatchedBottomBarInset, windowInset, gap, landscape)
+        val remaining = remainingBottomBarInset(
+            dispatchedBottomBarInset, windowInset, gap, landscape,
+            size.avoidBottomBar, size.bottomInsetOffsetPx
+        )
         // MIUI may reserve a separate control row above the gesture inset. Only draw
         // where this IME window actually extends below our docked keyboard.
         val vendorLimit = if (gap > windowInset && HyperOsImeBridge.hasVendorBottomArea) keyboardView.height else 0
@@ -429,10 +405,15 @@ internal fun remainingBottomBarInset(
     windowInset: Int,
     spaceBelowView: Int,
     landscape: Boolean = false,
+    avoidBottomBar: Boolean = true,
+    offsetPx: Int = 0,
 ): Int {
+    if (!avoidBottomBar) return 0
     val clearance = spaceBelowView.coerceAtLeast(0)
     // When the panel reaches the bottom edge, a consumed inset cannot have moved
     // the keys above the handle. Protect the root gesture strip in either orientation.
-    return if (landscape || clearance == 0) (maxOf(viewInset, windowInset) - clearance).coerceAtLeast(0)
+    val remaining = if (landscape || clearance == 0) (maxOf(viewInset, windowInset) - clearance).coerceAtLeast(0)
     else minOf(viewInset, (windowInset - clearance).coerceAtLeast(0))
+    // The adjustment applies only to our own spacer, never to system-owned buttons or the backdrop.
+    return (remaining + offsetPx).coerceAtLeast(0)
 }

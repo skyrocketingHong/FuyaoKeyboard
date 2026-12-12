@@ -8,33 +8,38 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.drawable.Drawable
+import android.view.Gravity
 import android.view.View
+import android.view.View.MeasureSpec
+import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
+import ing.fuyaoskyrocket.keyboard.core.FormattedText
+import ing.fuyaoskyrocket.keyboard.core.RimeEvent
+import ing.fuyaoskyrocket.keyboard.core.TextFormatFlag
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.data.theme.ThemePrefs.NavbarBackground
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardBarColor
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.ButtonsBarUi
+import ing.fuyaoskyrocket.keyboard.input.bottomBarInset
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateItemUi
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateMode
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
 import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
-import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardHeightPx
-import ing.fuyaoskyrocket.keyboard.input.keyboard.maxKeyboardSidePaddingDp
+import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardSize
 import ing.fuyaoskyrocket.keyboard.input.keyboardPanelLayer
+import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditStyle
+import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditUi
+import ing.fuyaoskyrocket.keyboard.input.preedit.preeditStyle
 import ing.fuyaoskyrocket.keyboard.input.panelEffects
+import ing.fuyaoskyrocket.keyboard.input.remainingBottomBarInset
 import ing.fuyaoskyrocket.keyboard.input.roundKeyboardTop
-import ing.fuyaoskyrocket.keyboard.utils.navbarFrameHeight
 import splitties.dimensions.dp
 import splitties.views.backgroundColor
 import splitties.views.dsl.constraintlayout.below
@@ -49,11 +54,13 @@ import splitties.views.dsl.core.horizontalMargin
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.view
 
-class KeyboardPreviewUi(
+internal enum class PreviewBar { Default, Candidates }
+
+class KeyboardPreviewUi internal constructor(
     override val ctx: Context,
     val theme: Theme,
-    private val previewBackground: Drawable? = null,
-    private val showCandidates: Boolean = false
+    private var previewBackground: Drawable? = null,
+    private var bar: PreviewBar = PreviewBar.Default
 ) : Ui {
 
     var intrinsicWidth: Int = -1
@@ -65,34 +72,11 @@ class KeyboardPreviewUi(
     private val keyboardPrefs = AppPrefs.getInstance().keyboard
     private var previewTheme = theme
     private var effects = ctx.panelEffects()
-    private val keyboardSidePadding by keyboardPrefs.keyboardSidePadding
-    private val keyboardSidePaddingLandscape by keyboardPrefs.keyboardSidePaddingLandscape
-    private val keyboardBottomPadding by keyboardPrefs.keyboardBottomPadding
-    private val keyboardBottomPaddingLandscape by keyboardPrefs.keyboardBottomPaddingLandscape
-
-    private val keyboardSidePaddingPx: Int
-        get() {
-            val value = when (ctx.resources.configuration.orientation) {
-                Configuration.ORIENTATION_LANDSCAPE -> keyboardSidePaddingLandscape
-                else -> keyboardSidePadding
-            }
-            return ctx.dp(value.coerceIn(0, maxKeyboardSidePaddingDp(ctx.resources.configuration.screenWidthDp)))
-        }
-
-    private val keyboardBottomPaddingPx: Int
-        get() {
-            val value = when (ctx.resources.configuration.orientation) {
-                Configuration.ORIENTATION_LANDSCAPE -> keyboardBottomPaddingLandscape
-                else -> keyboardBottomPadding
-            }
-            return ctx.dp(value)
-        }
-
-    private val navbarBackground = ThemeManager.prefs.navbarBackground
-
-    private val navbarBkgChangeListener = ManagedPreference.OnChangeListener<Any> { _, _ ->
-        recalculateSize()
-    }
+    internal var sizeDraft: KeyboardSizeDraft? = null
+    internal var preeditDraft: PreeditStyle? = null
+    private var preedit: PreeditUi? = null
+    private var lastBottomInset = 0
+    private val landscape get() = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     private val bkg = view(::FrameLayout)
 
@@ -100,33 +84,31 @@ class KeyboardPreviewUi(
     private val fakeKawaiiBar = view(::LinearLayout)
 
     private fun showBar(theme: Theme) {
-        val width = ctx.dp(40)
-        val edge = effects.toolbarInsetPx
+        val width = ctx.dp(44)
+        val rowHeight = ctx.dp(38)
         val open = keyboardPrefs.expandToolbarByDefault.getValue()
         fakeKawaiiBar.apply {
             removeAllViews()
-            setPadding(edge, 0, edge, 0)
+            gravity = android.view.Gravity.CENTER_VERTICAL
             backgroundColor = theme.keyboardBarColor()
             addView(ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme, true).apply {
                 iconRotation = if (open) 90f else -90f
             }, width, barHeight)
-            val middle = if (showCandidates) {
+            val middle = if (bar == PreviewBar.Candidates) {
                 LinearLayout(ctx).apply {
                     val fill = keyboardPrefs.horizontalCandidateStyle.getValue() != HorizontalCandidateMode.NeverFillWidth
                     listOf("你好", "拟好", "你", "好").forEach { text ->
                         val item = CandidateItemUi(ctx, theme)
                         item.updateCandidate(CandidateWord("", text, ""))
-                        addView(item.root, LinearLayout.LayoutParams(ctx.dp(58), barHeight, if (fill) 1f else 0f))
+                        addView(item.root, LinearLayout.LayoutParams(ctx.dp(58), rowHeight, if (fill) 1f else 0f))
                     }
                 }
             } else if (open) ButtonsBarUi(ctx, theme).root else View(ctx)
-            addView(middle, LinearLayout.LayoutParams(0, barHeight, 1f))
-            addView(ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme, true), width, barHeight)
+            addView(middle, LinearLayout.LayoutParams(0, rowHeight, 1f))
+            addView(ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme), width, rowHeight)
         }
     }
 
-    private var keyboardWidth = -1
-    private var keyboardHeight = -1
     private lateinit var fakeKeyboardWindow: TextKeyboard
 
     private val fakeInputView = constraintLayout {
@@ -149,62 +131,96 @@ class KeyboardPreviewUi(
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
             recalculateSize()
-            onSizeMeasured?.invoke(intrinsicWidth, intrinsicHeight)
-            navbarBackground.registerOnChangeListener(navbarBkgChangeListener)
+        }
+
+        override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+            if (rootWindowInsets?.bottomBarInset(landscape) != lastBottomInset) recalculateSize()
+            return insets
         }
 
         override fun onConfigurationChanged(newConfig: Configuration?) {
+            super.onConfigurationChanged(newConfig)
             recalculateSize()
-        }
-
-        override fun onDetachedFromWindow() {
-            navbarBackground.unregisterOnChangeListener(navbarBkgChangeListener)
-            super.onDetachedFromWindow()
         }
     }
 
     var onSizeMeasured: ((Int, Int) -> Unit)? = null
 
-    private fun keyboardWindowAspectRatio(): Pair<Int, Int> {
-        return ctx.resources.displayMetrics.widthPixels to ctx.keyboardHeightPx(previewTheme)
-    }
-
     init {
-        val (w, h) = keyboardWindowAspectRatio()
-        keyboardWidth = w
-        keyboardHeight = h
         setTheme(theme)
     }
 
+    // As in the IME, the preedit bubble floats above the panel and does not share its clip.
+    private fun measurePreedit(sidePadding: Int): Int {
+        if (bar != PreviewBar.Candidates) {
+            preedit?.root?.visibility = View.GONE
+            return 0
+        }
+        val style = preeditDraft ?: keyboardPrefs.preeditStyle(previewTheme)
+        val ui = preedit ?: PreeditUi(ctx, previewTheme).also {
+            it.applyBubbleStyle(style)
+            it.update(RimeEvent.InputPanelEvent.Data(preedit = FormattedText(
+                arrayOf("fu yao ", "pin", " yin"), intArrayOf(0, TextFormatFlag.HighLight.flag, 0), 10
+            )))
+            root.addView(it.root, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START
+            ))
+            preedit = it
+        }
+        ui.applyBubbleStyle(style)
+        val bubble = ui.root
+        bubble.visibility = View.VISIBLE
+        val margin = sidePadding + ctx.dp(8)
+        bubble.updateLayoutParams<FrameLayout.LayoutParams> {
+            marginStart = margin
+            marginEnd = margin
+            topMargin = ctx.dp(4)
+        }
+        bubble.measure(
+            MeasureSpec.makeMeasureSpec((intrinsicWidth - 2 * margin).coerceAtLeast(0), MeasureSpec.AT_MOST),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        )
+        return bubble.measuredHeight + ctx.dp(10)
+    }
+
     fun recalculateSize() {
-        val (w, h) = keyboardWindowAspectRatio()
-        keyboardWidth = w
-        keyboardHeight = h
+        val size = ctx.keyboardSize(sizeDraft)
+        val edge = maxOf(size.sidePaddingPx, effects.toolbarInsetPx)
+        fakeKawaiiBar.setPadding(edge, 0, edge, 0)
         fakeKeyboardWindow.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            height = keyboardHeight
-            horizontalMargin = keyboardSidePaddingPx
+            height = size.heightPx
+            horizontalMargin = size.sidePaddingPx
         }
-        intrinsicWidth = keyboardWidth
-        // KawaiiBar height + WindowManager view height
-        intrinsicHeight = barHeight + keyboardHeight
-        // extra bottom padding
-        intrinsicHeight += keyboardBottomPaddingPx
-        // windowInsets navbar padding
-        if (navbarBackground.getValue() == NavbarBackground.Full) {
-            ViewCompat.getRootWindowInsets(root)?.also {
-                // IME window has different navbar height when system navigation in "gesture navigation" mode
-                // thus the inset from Activity root window is unreliable
-                if (it.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom > 0 ||
-                    // in case navigation hint was hidden ...
-                    it.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom > 0
-                ) {
-                    intrinsicHeight += ctx.navbarFrameHeight()
-                }
-            }
-        }
+        // The settings window reports its own navigation area. It has no vendor IME control row.
+        val inset = root.rootWindowInsets?.bottomBarInset(landscape) ?: 0
+        lastBottomInset = inset
+        val clearance = remainingBottomBarInset(inset, inset, 0, landscape, size.avoidBottomBar, size.bottomInsetOffsetPx)
+        intrinsicWidth = ctx.resources.displayMetrics.widthPixels
+        val bubbleHeight = measurePreedit(size.sidePaddingPx)
+        val panelHeight = barHeight + size.heightPx + size.bottomPaddingPx + clearance
+        intrinsicHeight = panelHeight + bubbleHeight
         fakeInputView.updateLayoutParams<FrameLayout.LayoutParams> {
             width = intrinsicWidth
-            height = intrinsicHeight
+            height = panelHeight
+            topMargin = bubbleHeight
+        }
+        onSizeMeasured?.invoke(intrinsicWidth, intrinsicHeight)
+    }
+
+    internal fun updateLayout(nextBar: PreviewBar) {
+        bar = nextBar
+        showBar(previewTheme)
+        recalculateSize()
+    }
+
+    internal fun updatePanel(wallpaper: Drawable?, nextBar: PreviewBar, rebuild: Boolean) {
+        previewBackground = wallpaper
+        bar = nextBar
+        if (rebuild) {
+            setTheme(ThemeManager.keyboardTheme)
+        } else {
+            replacePanel(null)
+            updateLayout(nextBar)
         }
     }
 
@@ -221,8 +237,11 @@ class KeyboardPreviewUi(
 
     fun setTheme(theme: Theme, background: Drawable? = null) {
         previewTheme = theme
+        preedit?.let { root.removeView(it.root) }
+        preedit = null
         replacePanel(background)
         if (this::fakeKeyboardWindow.isInitialized) {
+            fakeKeyboardWindow.onDetach()
             fakeInputView.removeView(fakeKeyboardWindow)
         }
         showBar(theme)
@@ -231,11 +250,11 @@ class KeyboardPreviewUi(
             it.onInputMethodUpdate(ing.fuyaoskyrocket.keyboard.core.InputMethodEntry("rime", "Rime"))
         }
         fakeInputView.apply {
-            add(fakeKeyboardWindow, lParams(matchConstraints, keyboardHeight) {
+            add(fakeKeyboardWindow, lParams(matchConstraints, 0) {
                 below(fakeKawaiiBar)
-                centerHorizontally(keyboardSidePaddingPx)
+                centerHorizontally()
             })
         }
-        if (root.isAttachedToWindow) recalculateSize()
+        recalculateSize()
     }
 }

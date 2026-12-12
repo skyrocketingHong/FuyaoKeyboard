@@ -24,5 +24,7 @@
     <string name="setting_variant">%1$s（%2$s）</string>
     <string name="about_miuix_use">設定、ガラスの縁、スクロールタブ。</string>
     <string name="use_system_font">システムフォントを使用</string>
+    <string name="auto_avoid_bottom_bar">システムバーを自動的に避ける</string>
+    <string name="bottom_inset_offset">下部の余白を微調整</string>
     <string name="clipboard_extract_numbers">クリップボードから数字を抽出</string>
 </resources>

@@ -21,5 +21,7 @@
     <string name="setting_variant">%1$s (%2$s)</string>
     <string name="about_miuix_use">Settings controls, glass edges and scrolling tabs.</string>
     <string name="use_system_font">Use system font</string>
+    <string name="auto_avoid_bottom_bar">Automatically avoid the system bar</string>
+    <string name="bottom_inset_offset">Bottom inset adjustment</string>
     <string name="clipboard_extract_numbers">Extract numbers from clipboard text</string>
 </resources>

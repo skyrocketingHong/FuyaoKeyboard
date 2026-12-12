@@ -24,5 +24,7 @@
     <string name="setting_variant">%1$s (%2$s)</string>
     <string name="about_miuix_use">Настройки, стеклянные края и вкладки.</string>
     <string name="use_system_font">Использовать системный шрифт</string>
+    <string name="auto_avoid_bottom_bar">Автоматически учитывать системную панель</string>
+    <string name="bottom_inset_offset">Поправка к нижнему отступу</string>
     <string name="clipboard_extract_numbers">Извлекать числа из текста в буфере обмена</string>
 </resources>

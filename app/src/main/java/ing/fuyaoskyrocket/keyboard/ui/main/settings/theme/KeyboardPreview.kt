@@ -8,7 +8,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,13 +18,18 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
+import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
+import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditStyle
 import ing.fuyaoskyrocket.keyboard.ui.compose.ContinuousCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Android 14+ restricts the personal wallpaper. The system default needs no media access. */
 @Composable
-internal fun KeyboardPreview(modifier: Modifier, showCandidates: Boolean) {
+internal fun KeyboardPreview(
+    modifier: Modifier, bar: PreviewBar, sizeDraft: KeyboardSizeDraft?, preeditDraft: PreeditStyle?
+) {
     val context = LocalContext.current
     val wallpaper by produceState<Drawable?>(null, context) {
         value = withContext(Dispatchers.IO) {
@@ -38,45 +42,95 @@ internal fun KeyboardPreview(modifier: Modifier, showCandidates: Boolean) {
     val theme = rememberPreferenceRevision(ThemeManager.prefs)
     val keys = rememberPreferenceRevision(AppPrefs.getInstance().keyboard)
     val candidates = rememberPreferenceRevision(AppPrefs.getInstance().candidates)
-    key(theme, keys, candidates, wallpaper, showCandidates) {
-        AndroidView(
-            modifier = modifier.clip(ContinuousCornerShape(20.dp)),
-            factory = { ctx ->
-                fun sample() = wallpaper?.constantState?.newDrawable(ctx.resources)
-                    ?: ctx.getDrawable(R.drawable.keyboard_preview_background)
-                val keyboard = KeyboardPreviewUi(ctx, ThemeManager.keyboardTheme, sample(), showCandidates)
-                object : FrameLayout(ctx) {
-                    init {
-                        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                        addView(ImageView(ctx).apply {
-                            scaleType = ImageView.ScaleType.CENTER_CROP
-                            setImageDrawable(sample())
-                        })
-                        addView(keyboard.root, LayoutParams(1, 1, Gravity.TOP or Gravity.LEFT))
-                        keyboard.onSizeMeasured = { width, height ->
-                            keyboard.root.layoutParams = LayoutParams(width, height, Gravity.TOP or Gravity.LEFT)
-                        }
-                    }
+    val snapshot = PreviewSnapshot(theme, keys, candidates, wallpaper, bar, sizeDraft, preeditDraft)
+    AndroidView(
+        modifier = modifier.clip(ContinuousCornerShape(20.dp)),
+        factory = { PreviewHost(it, snapshot) },
+        update = { it.refresh(snapshot) }
+    )
+}
 
-                    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-                        super.onLayout(changed, l, t, r, b)
-                        val w = keyboard.intrinsicWidth
-                        val h = keyboard.intrinsicHeight
-                        if (w <= 0 || h <= 0) return
-                        val scale = minOf(width.toFloat() / w, height * .92f / h)
-                        val x = (width - w * scale) / 2
-                        val y = height - h * scale
-                        keyboard.root.apply {
-                            pivotX = 0f
-                            pivotY = 0f
-                            scaleX = scale
-                            scaleY = scale
-                            translationX = x
-                            translationY = y
-                        }
-                    }
-                }
-            }
+private data class PreviewSnapshot(
+    val theme: Int,
+    val keys: Int,
+    val candidates: Int,
+    val wallpaper: Drawable?,
+    val bar: PreviewBar,
+    val sizeDraft: KeyboardSizeDraft?,
+    val preeditDraft: PreeditStyle?
+)
+
+private class PreviewHost(context: android.content.Context, private var snapshot: PreviewSnapshot) : FrameLayout(context) {
+    private fun sample() = snapshot.wallpaper?.constantState?.newDrawable(resources)
+        ?: context.getDrawable(R.drawable.keyboard_preview_background)
+    private fun keyAppearance() = with(ThemeManager.prefs) {
+        val keyboard = AppPrefs.getInstance().keyboard
+        val current = ThemeManager.keyboardTheme
+        listOf(
+            current, current.hasKeyBorders, blurKeyboard.getValue(), keyRadius.getValue(),
+            keyBorderStroke.getValue(), keyShadow.getValue(), keyHorizontalMargin.getValue(),
+            keyHorizontalMarginLandscape.getValue(), keyVerticalMargin.getValue(),
+            keyVerticalMarginLandscape.getValue(), punctuationPosition.getValue(),
+            keyboard.useSystemFont.getValue(), keyboard.keyLabelPercent.getValue(),
+            keyboard.swipeSymbolDirection.getValue(), keyboard.keepLettersUppercase.getValue(),
+            keyboard.expandKeypressArea.getValue(), keyboard.showLangSwitchKey.getValue()
         )
+    }
+
+    private var appearance = keyAppearance()
+    private val image = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        setImageDrawable(sample())
+    }
+    private val keyboard = KeyboardPreviewUi(context, ThemeManager.keyboardTheme, sample(), snapshot.bar)
+
+    init {
+        keyboard.sizeDraft = snapshot.sizeDraft
+        keyboard.preeditDraft = snapshot.preeditDraft
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        addView(image)
+        addView(keyboard.root, LayoutParams(1, 1, Gravity.TOP or Gravity.LEFT))
+        keyboard.onSizeMeasured = { width, height ->
+            val params = keyboard.root.layoutParams
+            if (params.width != width || params.height != height) {
+                params.width = width
+                params.height = height
+                keyboard.root.layoutParams = params
+            }
+        }
+    }
+
+    fun refresh(next: PreviewSnapshot) {
+        if (snapshot == next) return
+        val old = snapshot
+        snapshot = next
+        keyboard.sizeDraft = next.sizeDraft
+        keyboard.preeditDraft = next.preeditDraft
+        if (old.copy(sizeDraft = next.sizeDraft, preeditDraft = next.preeditDraft) == next) {
+            keyboard.recalculateSize()
+            return
+        }
+        if (old.wallpaper !== next.wallpaper) image.setImageDrawable(sample())
+        val updated = keyAppearance()
+        if (updated != appearance || old.theme != next.theme || old.wallpaper !== next.wallpaper) {
+            keyboard.updatePanel(sample(), next.bar, updated != appearance)
+            appearance = updated
+        } else {
+            keyboard.updateLayout(next.bar)
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        val widthPx = keyboard.intrinsicWidth
+        val heightPx = keyboard.intrinsicHeight
+        if (widthPx <= 0 || heightPx <= 0) return
+        val scale = minOf(width.toFloat() / widthPx, height * .92f / heightPx)
+        keyboard.root.pivotX = 0f
+        keyboard.root.pivotY = 0f
+        keyboard.root.scaleX = scale
+        keyboard.root.scaleY = scale
+        keyboard.root.translationX = (width - widthPx * scale) / 2
+        keyboard.root.translationY = height - heightPx * scale
     }
 }

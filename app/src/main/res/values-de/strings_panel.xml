@@ -24,5 +24,7 @@
     <string name="setting_variant">%1$s (%2$s)</string>
     <string name="about_miuix_use">Einstellungen, Glaskanten und Registerkarten.</string>
     <string name="use_system_font">Systemschrift verwenden</string>
+    <string name="auto_avoid_bottom_bar">Systemleiste automatisch aussparen</string>
+    <string name="bottom_inset_offset">Abstand zur Systemleiste anpassen</string>
     <string name="clipboard_extract_numbers">Zahlen aus der Zwischenablage extrahieren</string>
 </resources>

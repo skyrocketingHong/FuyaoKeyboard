@@ -24,5 +24,7 @@
     <string name="setting_variant">%1$s (%2$s)</string>
     <string name="about_miuix_use">Ajustes, bordes de cristal y pestañas.</string>
     <string name="use_system_font">Usar fuente del sistema</string>
+    <string name="auto_avoid_bottom_bar">Evitar la barra del sistema automáticamente</string>
+    <string name="bottom_inset_offset">Ajuste del espacio inferior</string>
     <string name="clipboard_extract_numbers">Extraer números del portapapeles</string>
 </resources>

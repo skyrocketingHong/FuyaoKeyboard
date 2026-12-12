@@ -21,5 +21,7 @@
     <string name="setting_variant">%1$s（%2$s）</string>
     <string name="about_miuix_use">设置控件、玻璃边缘和滚动标签页。</string>
     <string name="use_system_font">使用系统字体</string>
+    <string name="auto_avoid_bottom_bar">自动避让系统底栏</string>
+    <string name="bottom_inset_offset">避让高度微调</string>
     <string name="clipboard_extract_numbers">提取剪贴板中的数字</string>
 </resources>

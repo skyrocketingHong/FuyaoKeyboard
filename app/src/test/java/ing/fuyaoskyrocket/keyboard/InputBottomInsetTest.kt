@@ -6,12 +6,47 @@
 package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.input.bottomBackdropHeight
+import ing.fuyaoskyrocket.keyboard.input.keyboard.defaultKeyboardHeightPercent
+import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardHeightPx
+import ing.fuyaoskyrocket.keyboard.input.panelBackdropHeight
 import ing.fuyaoskyrocket.keyboard.input.remainingBottomBarInset
 import ing.fuyaoskyrocket.keyboard.input.toolbarCornerInset
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class InputBottomInsetTest {
+    @Test
+    fun allSkinsUseTheVisibleHeightPercentAndRespectSavedSizes() {
+        assertEquals(24, defaultKeyboardHeightPercent(landscape = false))
+        assertEquals(41, defaultKeyboardHeightPercent(landscape = true))
+        assertEquals(216, keyboardHeightPx(900, defaultKeyboardHeightPercent(false)))
+        assertEquals(159, keyboardHeightPx(390, defaultKeyboardHeightPercent(true)))
+        assertEquals(270, keyboardHeightPx(900, 30))
+        assertEquals(191, keyboardHeightPx(390, 49))
+        assertEquals(90, keyboardHeightPx(900, 0))
+        assertEquals(810, keyboardHeightPx(900, 100))
+    }
+
+    @Test
+    fun disablingAutomaticAvoidanceDoesNotRemoveTheVendorBackdropOrApplyAnOffset() {
+        for (landscape in listOf(false, true)) {
+            assertEquals(0, remainingBottomBarInset(60, 60, 0, landscape, avoidBottomBar = false))
+            assertEquals(0, remainingBottomBarInset(60, 60, 180, landscape, avoidBottomBar = false, offsetPx = 30))
+            assertEquals(180, bottomBackdropHeight(60, 180, vendorLimit = 700))
+        }
+    }
+
+    @Test
+    fun offsetOnlyAdjustsTheUncoveredSpaceAndCannotMoveKeysOutsideTheWindow() {
+        for (landscape in listOf(false, true)) {
+            assertEquals(44, remainingBottomBarInset(60, 60, 12, landscape, offsetPx = -4))
+            assertEquals(52, remainingBottomBarInset(60, 60, 12, landscape, offsetPx = 4))
+            assertEquals(0, remainingBottomBarInset(60, 60, 12, landscape, offsetPx = -60))
+            assertEquals(4, remainingBottomBarInset(60, 60, 180, landscape, offsetPx = 4))
+            assertEquals(0, remainingBottomBarInset(60, 60, 180, landscape, offsetPx = -4))
+        }
+    }
+
     @Test
     fun sharedGestureAndNavigationAreaIsPaintedOnlyOnce() {
         for (gap in listOf(0, 18, 60)) {
@@ -37,6 +72,15 @@ class InputBottomInsetTest {
         assertEquals(0, remainingBottomBarInset(60, 60, 180))
         assertEquals(0, bottomBackdropHeight(60, 720, vendorLimit = 700))
         assertEquals(0, bottomBackdropHeight(60, 180))
+    }
+
+    @Test
+    fun continuousPanelCannotExtendOutsideTheImeWindow() {
+        assertEquals(880, panelBackdropHeight(120, 700, 180, 1000))
+        assertEquals(740, panelBackdropHeight(120, 700, 180, 860))
+        assertEquals(700, panelBackdropHeight(120, 700, 0, 1000))
+        assertEquals(700, panelBackdropHeight(120, 700, 180, 820))
+        assertEquals(0, panelBackdropHeight(120, 700, 180, 100))
     }
 
     @Test

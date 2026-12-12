@@ -10,12 +10,16 @@ import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.HapticEngine
 import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks.InputFeedbackMode
+import ing.fuyaoskyrocket.keyboard.data.KeyHaptics
+import ing.fuyaoskyrocket.keyboard.input.RemoteInputMode
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedCandidateStyle
 import ing.fuyaoskyrocket.keyboard.input.candidates.floating.FloatingCandidatesMode
 import ing.fuyaoskyrocket.keyboard.input.candidates.floating.FloatingCandidatesOrientation
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateMode
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardHeightPercentBase
+import ing.fuyaoskyrocket.keyboard.input.keyboard.defaultKeyboardHeightPercent
 import ing.fuyaoskyrocket.keyboard.input.keyboard.LangSwitchBehavior
 import ing.fuyaoskyrocket.keyboard.input.keyboard.SpaceLongPressBehavior
 import ing.fuyaoskyrocket.keyboard.input.keyboard.SwipeSymbolDirection
@@ -24,9 +28,6 @@ import ing.fuyaoskyrocket.keyboard.input.popup.EmojiModifier
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditBackground
 import ing.fuyaoskyrocket.keyboard.utils.DeviceUtil
 import ing.fuyaoskyrocket.keyboard.utils.appContext
-import ing.fuyaoskyrocket.keyboard.input.RemoteInputMode
-import ing.fuyaoskyrocket.keyboard.data.HapticEngine
-import ing.fuyaoskyrocket.keyboard.data.KeyHaptics
 
 class AppPrefs(private val sharedPreferences: SharedPreferences) {
 
@@ -53,9 +54,6 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "vivo_keypress_workaround",
             // there's some feedback that this workaround is no longer necessary on Origin OS 4, which based on Android 14
             Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE && DeviceUtil.isVivoOriginOS
-        )
-        val ignoreSystemWindowInsets = switch(
-            R.string.ignore_system_window_insets, "ignore_system_window_insets", false
         )
         val keyboardHeightPercentBase = enumList(
             R.string.keyboard_height_percent_base,
@@ -173,65 +171,21 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val useSystemFont = switch(R.string.use_system_font, "use_system_font", false)
         val keyLabelPercent = int(R.string.key_label_scale, "key_label_scale", 100, 60, 160, "%")
 
-        val keyboardHeightPercent: ManagedPreference.PInt
-        val keyboardHeightPercentLandscape: ManagedPreference.PInt
-
-        init {
-            val (primary, secondary) = twinInt(
-                R.string.keyboard_height,
-                R.string.portrait,
-                "keyboard_height_percent",
-                30,
-                R.string.landscape,
-                "keyboard_height_percent_landscape",
-                49,
-                10,
-                90,
-                "%"
-            )
-            keyboardHeightPercent = primary
-            keyboardHeightPercentLandscape = secondary
-        }
-
-        val keyboardSidePadding: ManagedPreference.PInt
-        val keyboardSidePaddingLandscape: ManagedPreference.PInt
-
-        init {
-            val (primary, secondary) = twinInt(
-                R.string.keyboard_side_padding,
-                R.string.portrait,
-                "keyboard_side_padding",
-                0,
-                R.string.landscape,
-                "keyboard_side_padding_landscape",
-                0,
-                0,
-                300,
-                "dp"
-            )
-            keyboardSidePadding = primary
-            keyboardSidePaddingLandscape = secondary
-        }
-
-        val keyboardBottomPadding: ManagedPreference.PInt
-        val keyboardBottomPaddingLandscape: ManagedPreference.PInt
-
-        init {
-            val (primary, secondary) = twinInt(
-                R.string.keyboard_bottom_padding,
-                R.string.portrait,
-                "keyboard_bottom_padding",
-                0,
-                R.string.landscape,
-                "keyboard_bottom_padding_landscape",
-                0,
-                0,
-                100,
-                "dp"
-            )
-            keyboardBottomPadding = primary
-            keyboardBottomPaddingLandscape = secondary
-        }
+        val keyboardHeightPercent = parameter("keyboard_height_percent", defaultKeyboardHeightPercent(false))
+        val keyboardHeightPercentLandscape = parameter("keyboard_height_percent_landscape", defaultKeyboardHeightPercent(true))
+        val keyboardSidePadding = parameter("keyboard_side_padding", 0)
+        val keyboardSidePaddingLandscape = parameter("keyboard_side_padding_landscape", 0)
+        val keyboardBottomPadding = parameter("keyboard_bottom_padding", 0)
+        val keyboardBottomPaddingLandscape = parameter("keyboard_bottom_padding_landscape", 0)
+        // The legacy flag only applied to portrait. Keep its key and inverted meaning on disk.
+        val ignoreSystemWindowInsets = ManagedPreference.PBool(
+            sharedPreferences, "ignore_system_window_insets", false
+        ).apply { register() }
+        val ignoreSystemWindowInsetsLandscape = ManagedPreference.PBool(
+            sharedPreferences, "ignore_system_window_insets_landscape", false
+        ).apply { register() }
+        val bottomInsetOffset = parameter("bottom_inset_offset", 0)
+        val bottomInsetOffsetLandscape = parameter("bottom_inset_offset_landscape", 0)
 
         val horizontalCandidateStyle = enumList(
             R.string.horizontal_candidate_style,
@@ -409,6 +363,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
                 internal.editorInfoInspector,
                 advanced.remoteInputCompatibility,
                 advanced.ignoreSystemCursor,
+                advanced.keyboardHeightPercentBase,
                 advanced.disableAnimation,
                 advanced.vivoKeypressWorkaround
             ).forEach {
@@ -420,11 +375,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
                 clipboard
             ).forEach { category ->
                 category.managedPreferences.forEach {
-                    // An unset height selects the orientation-specific automatic layout.
-                    val pref = it.value
-                    if ((pref === keyboard.keyboardHeightPercent || pref === keyboard.keyboardHeightPercentLandscape) &&
-                        !sharedPreferences.contains(pref.key)) remove(pref.key)
-                    else pref.putValueTo(this@edit)
+                    it.value.putValueTo(this@edit)
                 }
             }
         }
