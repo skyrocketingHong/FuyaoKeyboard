@@ -4,7 +4,6 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.picker
 
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.View
@@ -111,7 +110,7 @@ class PickerLayout(context: Context, theme: Theme, showNumberPad: Boolean) :
             below(tabsUi.root)
             centerHorizontally()
             bottomOfParent()
-            matchConstraintPercentHeight = if (theme.usesGboardControls) 0.215f else 0.25f
+            matchConstraintPercentHeight = 0.215f
         })
         add(paginationUi.root, lParams(matchConstraints, dp(2)) {
             centerHorizontally()

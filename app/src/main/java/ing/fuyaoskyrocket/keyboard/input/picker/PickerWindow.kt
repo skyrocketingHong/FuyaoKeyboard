@@ -23,7 +23,6 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupAction
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupActionListener
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupComponent
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import ing.fuyaoskyrocket.keyboard.input.wm.EssentialWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
@@ -130,7 +129,6 @@ class PickerWindow(
         }
         val bordered = followKeyBorder && theme.hasKeyBorders
         val layout = when {
-            !theme.usesGboardControls -> density
             key == Key.Emoji -> PickerPageUi.Density.emoji(resources.configuration.fontScale)
             key == Key.Symbol -> PickerPageUi.Density.Symbols
             else -> density

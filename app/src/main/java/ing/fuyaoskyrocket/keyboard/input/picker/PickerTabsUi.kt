@@ -4,16 +4,11 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.picker
 
-import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
-import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
-import android.widget.ImageView
-import android.graphics.drawable.LayerDrawable
-import android.content.res.ColorStateList
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
 import android.view.Gravity
@@ -21,10 +16,14 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyRipple
+import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
+import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
+import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import ing.fuyaoskyrocket.keyboard.utils.pressHighlightDrawable
 import ing.fuyaoskyrocket.keyboard.utils.rippleDrawable
@@ -58,7 +57,7 @@ class PickerTabsUi(
         row.removeAllViews()
         selected = -1
         tabs = categories.mapIndexed { index, category ->
-            val iconTab = theme.usesGboardControls && scrollable && category.icon != 0
+            val iconTab = scrollable && category.icon != 0
             val tab = if (iconTab) ImageView(ctx).apply {
                 contentDescription = ctx.getString(category.title)
                 tooltipText = contentDescription
@@ -91,7 +90,7 @@ class PickerTabsUi(
                 minWidth = ctx.dp(44)
                 setPaddingRelative(ctx.dp(8), 0, ctx.dp(8), 0)
                 if (category.icon != 0) {
-                    val icon = ctx.getDrawable(category.icon)?.mutate()?.apply {
+                    val icon = ctx.getDrawable(theme.keyboardIcon(category.icon))?.mutate()?.apply {
                         setBounds(0, 0, ctx.dp(16), ctx.dp(16))
                         setTint(theme.keyTextColor)
                     }
@@ -100,12 +99,12 @@ class PickerTabsUi(
                 }
                 background = StateListDrawable().apply {
                     addState(intArrayOf(android.R.attr.state_selected), ContinuousRoundRectDrawable(
-                        theme.keyTextColor.alpha(0.12f), ctx.dp(if (theme.usesGboardControls) 18f else 8f)
+                        theme.keyTextColor.alpha(0.12f), ctx.dp(18f)
                     ))
                 }
             }
             tab.apply {
-                foreground = if (theme.hasKeyRipple) rippleDrawable(theme.keyPressHighlightColor)
+                foreground = if (KeyboardMotion.shouldAnimate()) rippleDrawable(theme.keyPressHighlightColor)
                 else pressHighlightDrawable(theme.keyPressHighlightColor)
                 isFocusable = true
                 setOnClickListener { onClick(index) }
