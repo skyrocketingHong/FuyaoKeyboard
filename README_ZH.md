@@ -23,7 +23,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 - **键盘样式与布局**支持经典、Gboard（Material 3）和 Apple 三种样式，各自保存配色，均可选深浅两种“凝霜”配色。Apple 底行默认有七个键，玻璃背景可单独设置。顶部圆角和局部模糊可调，横竖屏可分别设置键盘高度和底部间距。支持系统字体、Noto Emoji 单色表情和按需从 Unicode 更新表情清单。
 - **剪贴板提示**支持粘贴原文，也可按出现顺序提取最多 6 个不同的数字片段，点击即可单独粘贴。敏感内容被遮罩时不显示数字提示。
 - **工具栏与预输入框**可在“键盘设置”中调整。在“工具栏”中选择按钮、顺序、图标和大小，在“候选”中预览并调整拼音预输入框的背景、透明度、圆角、字号和内边距。
-- **语音输入**在 Fuyao Keyboard 内打开。工具栏麦克风和 HyperOS 全面屏优化底栏的“语音输入”共用同一个面板，无需切换输入法。当前只显示占位页，不录音或识别语音。
+- **离线语音输入**采用 SenseVoice-Small INT8，可选高通 QNN HTP 加速或 ONNX Runtime CPU 推理。工具栏和 HyperOS 底栏共用麦克风、确认面板和 [AlwaveKotlin 实时频谱](alwave/README_ZH.md)。
 - **手势与独立语言设置**：字母副键、长按符号和横屏数字布局参考 FuyaoKey v2，支持常用上划输入、选中文本下划复制与粘贴、空格滑动移光标及快捷选词。界面语言跟随 Android 应用语言设置，不与当前 Rime 输入方案绑定。
 - **振动反馈与远程输入兼容**：支持 Android 原生和可选的 HyperOS RichTap 按键振动，提供轻快、柔和、清脆三种预设及自定义调节；内置远程桌面输入兼容模式，默认适配 UU 远程。
 - **跨设备词库备份与合并**：支持通过 `.fuyaokeyboardbackup` 归档与桌面端 Rime 同步目录双向合并用户词库，合并前自动备份本地词库并在异常时恢复。
@@ -59,6 +59,29 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 2. 如需使用 FuyaoRime 配置，打开应用内的 **Rime → 检查更新**，点击 **更新** 完成首次下载与部署。
 3. 本机 Rime 用户配置存放在 `Android/data/<包名>/files/data/rime`。
 
+## 本地离线语音输入
+
+在**键盘设置 → 工具栏 → 语音输入**中选择“准备模型”。隐藏工具栏麦克风后仍可进入设置。设备支持且安装包含高通组件时，首次准备使用通用 10 秒 Android 模型 `libmodel.so` 在本机编译，生成的缓存须重新加载成功后才会启用。准备期间无需录音。CPU 路径按需下载[固定修订的 ONNX 模型](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07)，大小为 239,233,841 字节。“更新 CPU 模型”重新下载并校验该修订。
+
+首次使用时授予麦克风权限，返回后再次点击。模型和权限就绪后，点工具栏麦克风或 HyperOS 底栏的“语音输入”即可开始录音。可自动识别普通话、粤语、英语、日语和韩语。离线模型定期重识别当前语段，生成临时文字。停止后可核对并确认，也可开启停止后自动上屏。取消会丢弃未确认文字。密码框与隐私输入框禁用语音。
+
+自动模式优先使用 HTP，切换到 CPU 时记录原因。需要断网回退时，提前下载 CPU 模型。强制 NPU 时会报告错误。模型数据、编译缓存和最近 20 次匿名指标存放在应用私有的免备份目录。默认空闲 60 秒释放模型，保留缓存。可以分别重新编译、清除缓存或删除 CPU 模型。原始 NPU 模型随签名应用安装。
+
+“语音识别诊断”显示初始化、执行回执、耗时、实时率、推理进程内存与频谱性能。只有 HTP 后端成功返回 `graphExecute` 才记录 NPU 已执行。可使用内置的肯尼迪公开演讲片段做离线对照。点击“测试麦克风”可以单独预览频谱，无需加载识别器。录音只在内存中处理，应用不上传音频或识别文字。
+
+一个 AudioRecord 按实际 48 或 16 kHz 采样率向频谱供数。识别分支将 48 kHz 音频低通滤波并抽取至 16 kHz，使用 Silero VAD 分段。长句每 9.6 秒切分一次，保留 640 ms 重叠。原生 View 和可选 Compose 接口共用 Kotlin 频谱算法和弹簧求解器，详见 [AlwaveKotlin](alwave/README_ZH.md)。
+
+### 构建带高通加速的安装包
+
+新检出目录内置 CPU 运行时，无需专有组件即可构建。要生成支持 NPU 的 APK，按 AI Stack License 使用 [QAIRT 2.40.0.251030](https://k2-fsa.github.io/sherpa/onnx/qnn/download-qnn.html)，并解压[官方通用 Android 模型](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models-qnn/sherpa-onnx-qnn-10-seconds-sense-voice-zh-en-ja-ko-yue-2024-07-17-int8-android-aarch64.tar.bz2)。将 `QNN_SDK_ROOT` 指向 SDK 版本目录，`SENSEVOICE_DIR` 指向模型解压目录。使用 Python 3.11 及以上版本执行以下命令。
+
+```sh
+python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
+./gradlew :app:assembleFuyaoRelease :app:assembleMiuiRelease
+```
+
+脚本逐文件校验 SHA-256，匹配后生成被 Git 忽略的 `app/voice-pack/`。校验失败时检查[固定清单](voice-native/qnn.sha256)对应的 SDK 与模型版本。更换组件或恢复纯 CPU 构建时先移走该目录。高通 SDK 不单独分发。复现语音 JNI 时设置 `ANDROID_NDK`，确保 PATH 可找到 CMake、Ninja，执行 `bash voice-native/rebuild.sh`。脚本只替换 `app/src/main/jniLibs/arm64-v8a/` 内的两个语音库。保留自编译版本时先备份这两个文件。
+
 ## Rime 词库备份与恢复
 
 跨设备同步用户词库时，可以通过 `.fuyaokeyboardbackup` 压缩包在手机与电脑端 Rime 之间双向合并词频：
@@ -91,6 +114,9 @@ app/src/main/cpp/
 ├── rimejni/        librime JNI 桥接与原生日志接入
 ├── prebuilt/       预编译 librime 及第三方静态库
 └── rime/           内置基础方案（朙月拼音、笔画、八股词频等）
+alwave/             独立 Kotlin 频谱分析器、胶囊 View 和 Compose 接口
+voice-native/       sherpa-onnx JNI 源码、构建与 QAIRT 打包工具
+app/src/voice/      Silero VAD、词表、测试片段与许可声明
 build-logic/        Gradle 约定插件与版本管理
 codegen/            KSP 键码映射代码生成
 docs/PLAN.md        调研结论、实施方案与验收记录
@@ -105,7 +131,9 @@ docs/PLAN.md        调研结论、实施方案与验收记录
 - [Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji)：提供可选单色表情样式字体。
 - Gboard 18.8.3 与 [GKME RichTap 文档](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md)：分别作为 Material 3 键盘样式及可选 HyperOS 振动接口的参考资料。
 
-更多设计决策和实现细节见[实施方案](docs/PLAN.md)，完整第三方组件许可可在应用内 **关于 → 项目与资源** 查看。
+更多设计决策和实现细节见[实施方案](docs/PLAN.md)，其他第三方组件许可可在应用内 **关于 → 项目与资源** 查看。
+
+语音依赖包括 [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3)（Apache-2.0）、[ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) 与 [Silero VAD](https://github.com/snakers4/silero-vad)（MIT）、[SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall)（FunASR 模型开源协议 1.1）及可选的高通 QAIRT（AI Stack License）。[随包声明](app/src/voice/assets/voice/licenses/)包含录音来源。[AlwaveKotlin](alwave/LICENSE) 按 MIT 许可移植自 [apple-like-waves](https://github.com/kmgcc/apple-like-waves)。
 
 ## 许可证
 

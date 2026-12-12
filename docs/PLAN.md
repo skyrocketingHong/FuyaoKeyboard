@@ -410,7 +410,7 @@ sequenceDiagram
 
 “候选”标签在固定键盘预览左上方显示带选段和光标的拼音示例。背景可跟随主题，也可选浅色、深色或无背景。透明度范围为 0% 至 100%，默认跟随主题弹层。圆角为 0 至 48 dp，字号为 10 至 32 sp，水平内边距为 0 至 32 dp，垂直内边距为 0 至 20 dp。实体键盘的候选窗口沿用独立配置。
 
-语音功能使用主输入法的 `VoiceInputWindow`。工具栏麦克风与底栏广播共用 `KeyboardService.openVoiceInput()`，仅在软键盘可见、编辑连接有效且不属于密码框时打开。重复点击不叠加面板，点标题栏返回键可回到原键盘。隐藏工具栏麦克风不会禁用系统底栏的入口。已移除独立语音服务、第三方语音输入法选择和跳转设置的按钮。当前保留占位页，不录音、不识别、不提交文本。
+语音功能使用主输入法的 `VoiceInputWindow`。工具栏麦克风与底栏广播共用 `KeyboardService.openVoiceInput()`，仅在软键盘可见、编辑连接有效且不属于密码框时打开。重复点击不叠加面板，点标题栏返回键可回到原键盘。隐藏工具栏麦克风不会禁用系统底栏的入口。已移除独立语音服务、第三方语音输入法选择和跳转设置的按钮。该阶段仅搭建入口，离线听写的后续实现见下节。
 
 | 事项 | 状态 | 结果或人工验收重点 |
 | --- | --- | --- |
@@ -436,6 +436,102 @@ sequenceDiagram
 - `STATIC_DONE` 工具栏与 HyperOS 入口共用语音面板和受编辑器约束的一次性上屏回执。设置及诊断页接入 Miuix、频谱预览与 8 种语言资源。集成阶段 233 项主应用 JVM 测试通过，两个 Release 经 R8、签名、清单、16 KB 对齐和 44 项原有 Rime 资源一致性验证。保留 27.3.0 和 27030000。
 
 - `STATIC_DONE` 新编译的二进制在发布指针切换前仅凭暂存的 `model.bin` 重开图，拒绝空文件、损坏缓存和加载失败的版本。JVM 测试覆盖模拟重开失败时保留原缓存。实际首次编译与跨进程复用待设备核验。
+
+#### 识别、频谱与交付边界
+
+入口、授权和提交由主输入法管理。进入面板保留原有拼音组合，返回同一会话时保留字母键盘大小写。确认后，`postRimeJob` 串行执行 `commitLiteral`，原有组合由 `finishBeforeLiteral` 先处理。原组合与听写文字携带同一编辑器回执，旧会话作废，最终文字仅入队一次。录音器采用单声道 PCM16，优先 48 kHz，回退 16 kHz。识别队列上限 750 个 20 ms 音频块，加载等待超过 12 秒或缓冲耗尽时停止采集并报告错误。可视化单独保留最近两个块。两者在块归还前独占各自的样本数组。
+
+```mermaid
+flowchart LR
+  A["工具栏或 HyperOS 底栏"] --> B["编辑器、权限和模型状态校验"]
+  B -->|首次准备| C["校验、设备编译或下载 CPU 数据"]
+  C -->|明确开始| D["AudioRecord"]
+  B -->|已就绪| D
+  D --> E["AlwaveKotlin 50 次分析/秒"]
+  E --> F["按屏幕帧时钟更新弹簧和胶囊"]
+  D --> G["低通抽取或 16 kHz 直通"]
+  G --> H["Silero VAD 与重叠分段"]
+  H --> I["私有进程中的 SenseVoice"]
+  I --> J["临时预览与最终结果"]
+  J -->|确认或自动上屏| K["Rime 队列与编辑器回执"]
+```
+
+**模型与运行库。** [sherpa-onnx 2.0.3 源码](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3)的 `OfflineSenseVoiceModelQnn` 在目标文件不存在时从库生成图并保存二进制，存在时调用 `contextCreateFromBinary` 和 `graphRetrieve`。使用 C++ 原生配置，避免 AssetManager 入口。编译后只传目标二进制重开。缓存位于 `noBackupFilesDir/speech/graph-*/model.bin`，用 `current` 指针切换。键包含模型标识、版本、摘要、10 秒窗口、INT8、词表、ABI、SoC、HTP、框架、QAIRT、系统构建、安全补丁和页大小。强制 CPU 时不初始化 HTP。自动模式记住失败的环境，回退使用单独的 ONNX 文件；手动准备或重新检测可以重试。Rime 用户目录与备份不含语音数据。
+
+HTP 候选映射为 SM8350 对应 V68，SM8450、SM8475 对应 V69，SM8550 对应 V73，SM8650 对应 V75，SM8750 对应 V79，SM8850 对应 V81。应用检查对应 Stub 和 Skel，设置推理进程的 `ADSP_LIBRARY_PATH`，实际加载由 QNN 和厂商 FastRPC 决定。SDK 和原始模型只在本机暂存，构建新副本时按 [README](../README_ZH.md#构建带高通加速的安装包) 准备。QNN 组件逐文件摘要见 [清单](../voice-native/qnn.sha256)。CPU 模型来自固定修订 `2365baeacb507f821a0c8120fcee3d484dba7a07`，SHA-256 为 `c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51`。Silero VAD 来自 [sherpa-onnx 的模型发布页](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx)，以摘要 `9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6` 固定。模型管理只下载具有固定长度和摘要的普通数据文件，无需解压用户提供的归档。
+
+**诊断口径。** 用单调时钟测量模型校验、编译及保存、冷加载、VAD 初始化、录音和识别器就绪、首次预览、推理、停止至最终结果和编辑器提交。RTF 为含临时识别的累计推理时间除以 VAD 判定为语音的样本时长，关闭 VAD 或使用诊断片段时按输入时长计算。分段数只统计最终段，送入模型的时长累计每次解码，补齐按 10 秒标称窗口折算，固定窗边界重叠为 640 ms。FFT、分析、实际绘制频率和交接耗时按当次采集统计，交接计时从读取音频块至更新 View 目标值。内存读取 Android Debug 的进程 PSS 和原生堆，Java 堆取 Runtime，NPU 独占内存无可靠接口。历史上限 20 次，按模型、后端、编译、冷加载或热复用分组，P95 取升序第 ⌈0.95n⌉ 项。权限拒绝、未准备、取消和无音频时不生成模拟波形。
+
+**独立库。** `SpectrumAnalyzer` 接收单声道 Float 或 PCM16，`step` 支持调用方复用数组。胶囊宽 4 dp、间距 3 dp，最小高度等于基础宽度，最大高度为区域的 90%，增宽上限 14.5%。弹簧播放参数为 0.325 秒、阻尼比 0.83，暂停为 0.60 秒、阻尼比 1。历史按前三帧读取，六段分箱保留跨界频点原始权重。16 kHz 限制到 8 kHz 并保留 81 Hz 首段边界。与上游文档公式有差异时以 Swift 和 Web 源码及原向量为准。
+
+| Swift 原始信号，每组 60 帧 | 6 段最大绝对误差 | 36 段最大绝对误差 |
+| --- | ---: | ---: |
+| log_chirp | 2.883228975e-6 | 6.934158534e-6 |
+| pink_noise | 1.797515869e-7 | 3.622274780e-7 |
+| short_pulse | 1.914235689e-7 | 7.975513151e-7 |
+
+`STATIC_DONE` 本地 Maven 快照为 `ing.fuyaoskyrocket:alwave:0.0.0-SNAPSHOT`。已检查 AAR、Sources JAR、POM 和 Gradle Module Metadata。临时 Android 消费项目编译了 View 与 Compose 示例，另一个不带 Compose 的应用通过 Release R8 与打包。AAR 为 40,815 字节，Sources JAR 为 12,274 字节。未对外发布。
+
+| 变体 | 原 APK 字节 | 本批 APK 字节 | 增加字节 |
+| --- | ---: | ---: | ---: |
+| fuyaoRelease | 15,978,467 | 238,239,648 | 222,261,181 |
+| miuiRelease | 15,978,443 | 238,239,612 | 222,261,169 |
+
+两个包均为本地开发证书签名。每包 21 个原生文件，压缩后通用模型 158,772,308 字节，QNN 库 53,334,112 字节。解压后的全部原生库约 390 MiB，CPU 数据另需约 228 MiB，编译缓存以本机实际生成量为准。离线模型按 1.6 秒间隔生成临时预览，采用 9.6 秒硬切和基于文本前后缀的重叠去重。
+
+#### 人工验收
+
+| 状态 | 项目 | 核对内容 |
+| --- | --- | --- |
+| `DEVICE_PENDING` | 输入入口 | 工具栏、HyperOS 底栏、隐藏工具栏后单独调用底栏、快速重复点击、标题栏返回、Rime 方案与中英文、Shift 和拼音组合、密码框与隐私框。检查三套皮肤、深浅模式、横竖屏、安全区和透明材质 |
+| `DEVICE_PENDING` | NPU 与缓存 | 小米 17 Ultra 首次编译和 model.bin 生成，第二次冷启动、重启应用及手机后命中缓存。60 秒内复用、超时及手动释放、清除缓存、重新编译、低存储、取消、中断恢复。分别用强制 CPU 与 NPU 对相同片段测试，核对 HTP 图执行成功回执，再开启飞行模式听写 |
+| `DEVICE_PENDING` | 听写 | 普通话、粤语、中英混合、日语、韩语、数字、日期、时间和专业术语。连续超过 10 秒和 1 分钟，核对首字、末尾、跨窗漏字与重复。临时结果、手动确认、自动上屏、选区替换、取消不改原拼音、切换输入框和应用后旧结果不能提交 |
+| `DEVICE_PENDING` | 权限与设备 | 拒绝、永久拒绝、系统设置返回、隐私开关、麦克风占用、蓝牙及音频路由切换、后台和隐藏停止采集。诊断测试和听写互斥 |
+| `DEVICE_PENDING` | 频谱 | 与[上游演示](https://kmgcc.github.io/apple-like-waves/)对比形状和真实说话节奏。核对静音收缩、起音弹簧、停止重录连续性、60/90/120 Hz、减少动效、长录音发热与耗电、隐藏后无 FFT 和动画帧循环 |
+| `UNVERIFIED` | 设备结果 | 尚无设备运行记录。不能确认 HTP 是否可访问、编译和加载耗时、识别准确率、实时率、温升与功耗。Android 上的模型下载、权限返回、实际听写与上屏均待人工确认 |
+
+<details>
+<summary>本批 Git 改动文件清单（相对仓库根目录）</summary>
+
+| 目录 | 文件 |
+| --- | --- |
+| `.` | `.gitignore`、`AGENTS.md`、`README.md`、`README_ZH.md`、`build.gradle.kts`、`settings.gradle.kts` |
+| `alwave` | `LICENSE`、`README.md`、`README_ZH.md`、`THIRD_PARTY_NOTICES.md`、`build.gradle.kts`、`gradle.properties`、`settings.gradle.kts` |
+| `alwave/examples` | `Example.kt` |
+| `alwave/src/main` | `AndroidManifest.xml` |
+| `alwave/src/main/kotlin/ing/fuyaoskyrocket/alwave/compose` | `CapsuleSpectrum.kt` |
+| `alwave/src/main/kotlin/ing/fuyaoskyrocket/alwave/core` | `BandLayout.kt`、`RealFFT.kt`、`SpectrumAnalyzer.kt` |
+| `alwave/src/main/kotlin/ing/fuyaoskyrocket/alwave/geometry` | `CapsuleMetrics.kt` |
+| `alwave/src/main/kotlin/ing/fuyaoskyrocket/alwave/physics` | `CapsuleSpringFollower.kt` |
+| `alwave/src/main/kotlin/ing/fuyaoskyrocket/alwave/view` | `Artwork.kt`、`CapsuleSpectrumView.kt` |
+| `alwave/src/main/resources/META-INF` | `alwave-LICENSE` |
+| `alwave/src/test/kotlin` | `GoldenTest.kt`、`SpectrumTest.kt` |
+| `alwave/src/test/resources/golden-vectors` | `log_chirp_36bands.json`、`log_chirp_6bands.json`、`pink_noise_36bands.json`、`pink_noise_6bands.json`、`short_pulse_36bands.json`、`short_pulse_6bands.json` |
+| `app` | `build.gradle.kts`、`proguard-rules.pro` |
+| `app/src/main` | `AndroidManifest.xml` |
+| `app/src/main/aidl/ing/fuyaoskyrocket/keyboard/input/voice` | `IOfflineEngine.aidl` |
+| `app/src/main/java/ing/fuyaoskyrocket/keyboard` | `KeyboardApplication.kt` |
+| `app/src/main/java/ing/fuyaoskyrocket/keyboard/core` | `LiteralTarget.kt`、`RimeApi.kt`、`RimeEngine.kt`、`RimeEvent.kt` |
+| `app/src/main/java/ing/fuyaoskyrocket/keyboard/data/prefs` | `AppPrefs.kt` |
+| `app/src/main/java/ing/fuyaoskyrocket/keyboard/input` | `InputView.kt`、`KeyboardService.kt` |
+| `app/src/main/java/ing/fuyaoskyrocket/keyboard/input/bar` | `KawaiiBarComponent.kt` |
+| `app/src/main/java/ing/fuyaoskyrocket/keyboard/input/keyboard` | `KeyboardWindow.kt` |
+| `app/src/main/java/ing/fuyaoskyrocket/keyboard/input/voice` | `AudioPipeline.kt`、`Microphone.kt`、`ModelFiles.kt`、`OfflineEngineWorker.kt`、`VoiceDiagnostics.kt`、`VoiceInputWindow.kt`、`VoiceMetrics.kt`、`VoicePermissionActivity.kt`、`VoicePreferences.kt`、`VoiceRuntime.kt` |
+| `app/src/main/java/ing/fuyaoskyrocket/keyboard/ui/main` | `MainActivity.kt` |
+| `app/src/main/java/ing/fuyaoskyrocket/keyboard/ui/main/settings` | `SettingsRoute.kt` |
+| `app/src/main/java/ing/fuyaoskyrocket/keyboard/ui/main/settings/behavior` | `KeyboardSettingsFragment.kt`、`VoiceSettingsFragment.kt` |
+| `app/src/main/java/ing/fuyaoskyrocket/keyboard/utils` | `AppUtil.kt` |
+| `app/src/main/jniLibs/arm64-v8a` | `libonnxruntime.so`、`libsherpa-onnx-jni.so` |
+| `app/src/main/res/drawable` | `ic_voice_stop.xml` |
+| `app/src/main/res/values{,-de,-es,-ja,-ko,-ru,-zh-rCN,-zh-rTW}` | `strings_voice.xml`、`strings_voice_delivery.xml`、`strings_voice_input.xml`、`strings_voice_metrics.xml`、`strings_voice_modes.xml`、`strings_voice_panel.xml`、`strings_voice_problems.xml`、`strings_voice_settings.xml`、`strings_voice_stages.xml` |
+| `app/src/test/java/ing/fuyaoskyrocket/keyboard/hyperos` | `ImeManifestTest.kt` |
+| `app/src/test/java/ing/fuyaoskyrocket/keyboard/input/voice` | `AudioTest.kt`、`RuntimeTest.kt`、`SessionTest.kt` |
+| `app/src/voice/assets/voice` | `jfk.pcm`、`silero_vad.onnx`、`tokens.txt` |
+| `app/src/voice/assets/voice/licenses` | `FunASR.txt`、`NOTICE.txt`、`ONNX-Notices.txt`、`ONNX-Runtime.txt`、`Silero.txt`、`eigen-src-COPYING.APACHE.txt`、`eigen-src-COPYING.BSD.txt`、`eigen-src-COPYING.MINPACK.txt`、`eigen-src-COPYING.MPL2.txt`、`eigen-src-COPYING.README.txt`、`eigen-src-LICENSE.txt`、`json-src-LICENSE.MIT.txt`、`kaldi_decoder-src-LICENSE.txt`、`kaldi_hmm_gmm-src-LICENSE.txt`、`kaldi_native_fbank-src-LICENSE.txt`、`kaldi_native_io-src-LICENSE.txt`、`kaldifst-src-LICENSE.txt`、`kissfft-BSD.txt`、`kissfft-src-COPYING.txt`、`openfst-src-COPYING.txt`、`sherpa-onnx.txt`、`simple-sentencepiece-src-LICENSE.txt`、`utf8proc-src-LICENSE.md.txt` |
+| `docs` | `PLAN.md` |
+| `voice-native` | `bridge.cc`、`configure.py`、`qnn.sha256`、`rebuild.sh`、`stage-qnn.py` |
+
+</details>
 
 ### 界面文案
 

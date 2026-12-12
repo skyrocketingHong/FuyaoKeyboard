@@ -23,7 +23,7 @@ FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the 
 - **Classic, Gboard (Material 3) and Apple** remember separate palettes, including light and dark Frost colors. Apple has a seven-key bottom row and its own glass background settings. Adjust top corners, regional blur, keyboard height and bottom spacing. Portrait and landscape have separate sizing controls. System fonts, monochrome Noto Emoji and on-demand Unicode emoji updates are available.
 - **Clipboard suggestions** let you paste the full text or tap one of up to six distinct numbers in order of appearance. Masked sensitive entries never show number suggestions.
 - **Toolbar and preedit settings** let you choose shortcuts, reorder them, switch icons and adjust their size. In the Candidates tab, preview the preedit text and change its background, transparency, corner radius, font size and padding.
-- **Voice input** opens a panel inside Fuyao Keyboard. The toolbar microphone and the HyperOS bottom bar’s Voice input shortcut use the same panel. It currently shows a placeholder without recording audio or recognizing speech.
+- **Offline dictation** uses SenseVoice-Small INT8 with Qualcomm QNN HTP or ONNX Runtime CPU. The toolbar and HyperOS bottom bar share a live [AlwaveKotlin](alwave/README.md) spectrum, microphone and editor-bound confirmation panel.
 - **Gestures and independent app language**: Secondary key labels, long-press symbols, and the landscape number layout draw from FuyaoKey v2, alongside swipe-up symbol shortcuts, swipe-down copy/paste for selected text, and spacebar cursor and candidate gestures. App UI language follows Android's per-app language setting independently of your active Rime schema.
 - **Haptics and remote desktop input**: Supports standard Android haptics and optional HyperOS RichTap feedback with Light, Soft, and Crisp presets plus custom tuning. Includes a remote-input compatibility mode targeting UU Remote by default.
 - **Cross-device dictionary backup and merge**: Exchange `.fuyaokeyboardbackup` archives with a desktop Rime sync directory to merge user dictionaries in both directions, with automatic local backup and rollback if a merge fails or is interrupted.
@@ -59,6 +59,29 @@ This variant uses `com.baidu.input_mi` (the package name of the Xiaomi edition o
 2. To install the FuyaoRime configuration, open **Rime → Check for updates** and tap **Update**.
 3. User Rime configuration files are stored in `Android/data/<package>/files/data/rime`.
 
+## Offline voice input
+
+Open **Keyboard settings → Toolbar → Voice input** even if the toolbar microphone is hidden. Select **Prepare model**. On supported Qualcomm devices with the optional pack, first use compiles the generic 10-second Android `libmodel.so` locally. The app verifies the generated context by reopening it before activation. No microphone is needed for preparation. CPU recognition uses a separate [pinned ONNX model](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07) downloaded on demand (239,233,841 bytes). Refreshing reinstalls this verified revision.
+
+Grant microphone access on use and tap again after returning. Once prepared and authorized, the toolbar microphone or the HyperOS Voice input shortcut starts dictation immediately. Language detection covers Mandarin, Cantonese, English, Japanese and Korean. The offline recognizer periodically decodes the active phrase for provisional text. Stop to review, insert directly or enable automatic insertion on stop. Cancel discards unconfirmed text. Password and private editors are excluded.
+
+Automatic mode prefers HTP and reports CPU fallback. For fallback without connectivity, download the CPU model beforehand. Forced NPU mode reports failures. Model files, generated contexts and the latest 20 numeric measurements live under private no-backup storage. The default idle timeout is 60 seconds. Releasing memory keeps the cache. Recompile and clear-cache operations are separate from deleting the CPU model. The original NPU library is part of the signed application.
+
+**Speech diagnostics** shows initialization, execution receipts, timing, real-time factor, worker memory and spectrum performance. An HTP execution requires a successful `graphExecute` on the HTP provider. A fixed public-domain JFK recording supports offline comparisons. **Test microphone** starts visualization without loading a recognizer. Recorded audio stays in memory. The app does not upload audio or transcripts.
+
+One AudioRecord feeds the spectrum at its actual 48 or 16 kHz rate. A separate path low-pass filters and decimates 48 kHz to 16 kHz, applies Silero VAD and splits long speech at 9.6 seconds with 640 ms of overlap. The optional Compose adapter and native View share the same Kotlin DSP and spring solver. See [AlwaveKotlin](alwave/README.md).
+
+### Building with Qualcomm acceleration
+
+A fresh checkout includes the CPU runtime and builds without the proprietary pack. To build an NPU-capable APK, use [QAIRT 2.40.0.251030](https://k2-fsa.github.io/sherpa/onnx/qnn/download-qnn.html) under its AI Stack License and extract the [official generic Android model](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models-qnn/sherpa-onnx-qnn-10-seconds-sense-voice-zh-en-ja-ko-yue-2024-07-17-int8-android-aarch64.tar.bz2). Set `QNN_SDK_ROOT` to the SDK version directory and `SENSEVOICE_DIR` to the extracted model directory. With Python 3.11+ run
+
+```sh
+python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
+./gradlew :app:assembleFuyaoRelease :app:assembleMiuiRelease
+```
+
+The staging tool validates SHA-256 for each file before creating the ignored `app/voice-pack/` directory. A mismatch means the inputs differ from [the manifest](voice-native/qnn.sha256). Move that directory aside before replacing the pack or returning to CPU-only builds. Do not distribute the SDK separately. To reproduce the JNI bridge, set `ANDROID_NDK`, put CMake and Ninja on PATH and run `bash voice-native/rebuild.sh`. It replaces only the two speech libraries in `app/src/main/jniLibs/arm64-v8a/`. Back up those files beforehand if keeping a local build.
+
 ## Back up and restore Rime dictionaries
 
 You can sync user dictionaries between this keyboard and desktop Rime using `.fuyaokeyboardbackup` archives:
@@ -91,6 +114,9 @@ app/src/main/cpp/
 ├── rimejni/        librime JNI bridge and native logging
 ├── prebuilt/       Prebuilt librime and third-party static libraries
 └── rime/           Bundled base schemas (Luna Pinyin, Stroke, Essay, Prelude)
+alwave/             Independent Kotlin PCM analyzer, capsule View and Compose adapter
+voice-native/       sherpa-onnx JNI source, reproducible build and QAIRT staging
+app/src/voice/      Silero VAD, tokens, test clip and notices
 build-logic/        Gradle convention plugins and version definitions
 codegen/            KSP code generation for key mappings
 docs/PLAN.md        Research notes, implementation plan, and verification log
@@ -105,7 +131,9 @@ docs/PLAN.md        Research notes, implementation plan, and verification log
 - [Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji): Optional monochrome emoji font.
 - Gboard 18.8.3 and [GKME RichTap notes](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md): Reference material for Material 3 keyboard styling and optional HyperOS haptic integration.
 
-See the [implementation plan](docs/PLAN.md) for architecture notes and verification status, and **About → Projects and resources** in the app for full third-party credits and licenses.
+See the [implementation plan](docs/PLAN.md) for architecture notes and verification status, and **About → Projects and resources** in the app for additional third-party credits and licenses.
+
+Voice dependencies include [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3) (Apache-2.0), [ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), [SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) (FunASR Model License 1.1), and optional Qualcomm QAIRT (AI Stack License). [Bundled notices](app/src/voice/assets/voice/licenses/) include recording attribution. [AlwaveKotlin](alwave/LICENSE) ports [apple-like-waves](https://github.com/kmgcc/apple-like-waves) under MIT.
 
 ## License
 
