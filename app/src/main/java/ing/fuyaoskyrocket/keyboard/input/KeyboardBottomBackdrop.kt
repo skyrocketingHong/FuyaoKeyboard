@@ -7,83 +7,95 @@ package ing.fuyaoskyrocket.keyboard.input
 
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
-import ing.fuyaoskyrocket.keyboard.data.theme.keyboardPanelColor
-import ing.fuyaoskyrocket.keyboard.utils.alpha
-import timber.log.Timber
+import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 
 /** Bound extra vendor controls to the space below a docked keyboard in the IME window. */
 internal fun bottomBackdropHeight(bottomInset: Int, gap: Int, vendorLimit: Int = 0): Int =
     if (gap in 1..maxOf(bottomInset, vendorLimit)) gap else 0
 
-/**
- * Usually the keyboard background extends through the gesture inset itself. Some OEMs
- * instead reserve a strip in the IME decor. In that case paint only the gap, below the
- * system's controls, without any extra inset, overlay window or gesture exclusion.
- */
-internal class KeyboardBottomBackdrop(private val input: InputView, private val effects: PanelEffects) {
-    private var strip: FrameLayout? = null
-    private var blurred = false
+internal fun panelBackdropHeight(panelTop: Int, panelHeight: Int, extra: Int, windowHeight: Int): Int {
+    val available = (windowHeight - panelTop).coerceAtLeast(0)
+    val keyboard = panelHeight.coerceIn(0, available)
+    return keyboard + extra.coerceIn(0, available - keyboard)
+}
+
+internal class KeyboardBottomBackdrop(
+    private val input: InputView,
+    private val panel: FrameLayout
+) {
+    private val location = IntArray(2)
     private var requested = 0
-    val height: Int get() = strip?.height ?: 0
+    private var pending = false
+    private var generation = 0
+    private var localParams: ViewGroup.LayoutParams? = null
+    var height = 0
+        private set
 
     private val render = Runnable {
-        removeStrip()
+        pending = false
+        if (!input.isShown || !input.isAttachedToWindow) return@Runnable
         val decor = input.rootView as? FrameLayout ?: return@Runnable
-        if (requested <= 0 || !input.isAttachedToWindow || !input.isShown) return@Runnable
-        val theme = input.theme
-        val layer = FrameLayout(input.context).apply {
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        val keyboard = input.keyboardView
+        keyboard.getLocationInWindow(location)
+        val left = location[0]
+        val top = location[1]
+        if (keyboard.width <= 0 || keyboard.height <= 0 || top < 0) return@Runnable
+        val total = panelBackdropHeight(top, keyboard.height, requested, decor.height)
+        height = (total - keyboard.height).coerceAtLeast(0)
+        if (panel.parent !== decor) {
+            if (height == 0) return@Runnable
+            localParams = panel.layoutParams
+            (panel.parent as? ViewGroup)?.removeView(panel)
+            // The keyboard clips its children. Only the detached backdrop needs its own clip.
+            panel.outlineProvider = keyboard.outlineProvider
+            panel.clipToOutline = keyboard.clipToOutline
+            decor.addView(panel, 0, FrameLayout.LayoutParams(0, 0, Gravity.LEFT or Gravity.TOP))
         }
-        val params = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, requested, Gravity.BOTTOM)
-        // Install at the back so Android keeps drawing and handling its own navigation UI.
-        decor.addView(layer, 0, params)
-        strip = layer
-        if (blurred) runCatching {
-            val surface = HyperPanelSurface(input.context, effects.radiusPx, 0f) {
-                if (strip === layer && layer.getChildAt(0) is HyperPanelSurface) layer.removeViewAt(0)
-            }
-            layer.addView(surface)
-        }.onFailure { Timber.d(it, "Could not extend blur under the gesture inset") }
-        // No second top highlight or repeated background image across the join.
-        layer.addView(View(input.context).apply {
-            setBackgroundColor(theme.keyboardPanelColor(theme.hasKeyBorders).alpha(effects.opacity))
-        })
+        val params = panel.layoutParams as FrameLayout.LayoutParams
+        val xOffset = left - decor.paddingLeft
+        val yOffset = top - decor.paddingTop
+        if (params.width != keyboard.width || params.height != total ||
+            params.leftMargin != xOffset || params.topMargin != yOffset) {
+            params.width = keyboard.width
+            params.height = total
+            params.leftMargin = xOffset
+            params.topMargin = yOffset
+            panel.layoutParams = params
+        }
+        panel.visibility = View.VISIBLE
+        HyperOsImeBridge.recordInputView(keyboard.height, input.navigationInset, height)
     }
 
-    fun update(height: Int) {
-        if (!input.isShown) return
-        if (requested == height) return
-        requested = height
-        input.removeCallbacks(render)
-        if (height > 0 || strip != null) input.post(render)
+    fun show() {
+        generation++
+        panel.visibility = View.VISIBLE
     }
 
-    fun setBlur(value: Boolean) {
-        if (value == blurred) return
-        blurred = value
-        if (requested > 0) {
-            input.removeCallbacks(render)
-            input.post(render)
-        }
+    fun update(extra: Int) {
+        requested = extra
+        if (pending || !input.isShown || (extra == 0 && localParams == null)) return
+        pending = true
+        input.post(render)
     }
 
     fun detach() {
-        requested = 0
-        blurred = false
         input.removeCallbacks(render)
-        // InputView can detach while its ancestors are iterating their children.
-        val old = strip ?: return
-        strip = null
-        old.visibility = View.INVISIBLE
-        val parent = old.parent as? FrameLayout ?: return
-        input.context.mainExecutor.execute { parent.removeView(old) }
-    }
-
-    private fun removeStrip() {
-        val old = strip ?: return
-        strip = null
-        (old.parent as? FrameLayout)?.removeView(old)
+        pending = false
+        height = 0
+        val params = localParams ?: return
+        panel.visibility = View.INVISIBLE
+        val ticket = ++generation
+        input.context.mainExecutor.execute {
+            if (ticket != generation || localParams == null) return@execute
+            (panel.parent as? ViewGroup)?.removeView(panel)
+            localParams = null
+            if (input.isAttachedToWindow) {
+                panel.clipToOutline = false
+                (input.keyboardView as ViewGroup).addView(panel, 0, params)
+                panel.visibility = View.VISIBLE
+            }
+        }
     }
 }

@@ -11,46 +11,73 @@ import android.graphics.Path
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.unit.dp
+import androidx.core.graphics.ColorUtils
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
+import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
 import ing.fuyaoskyrocket.keyboard.utils.addContinuousRoundRect
-import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
-import top.yukonga.miuix.kmp.material.GlassShape
-import top.yukonga.miuix.kmp.material.edgeStroke
+import ing.fuyaoskyrocket.keyboard.utils.continuousRadius
+import kotlin.math.ceil
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** The transparency switch owns blur and the glass rim. Corner clipping stays independent. */
-internal data class PanelEffects(val opacity: Float, val radiusPx: Int) {
+internal data class PanelEffects(
+    val opacity: Float,
+    val radiusPx: Int,
+    val cornerPx: Float,
+    val toolbarInsetPx: Int
+) {
     val transparent: Boolean get() = radiusPx > 0
+}
+
+/** Share the exact two circular arcs supported by Android's RoundedRectBlurRegion with the View clip. */
+internal fun glassPanelRadii(width: Float, height: Float, requested: Float): FloatArray {
+    val r = continuousRadius(width, height, requested)
+    return floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+}
+
+/** Clearance 8 dp below the top, using the same arc as the panel. */
+internal fun toolbarCornerInset(radiusDp: Int, transparent: Boolean = false): Int {
+    if (radiusDp <= 8) return 0
+    if (transparent) return radiusDp - sqrt(16.0 * radiusDp - 64.0).toInt()
+    val y = 1.0 - 8.0 / radiusDp
+    return ceil(radiusDp * (1.0 - sqrt(sqrt(1.0 - y * y * y * y)))).toInt()
 }
 
 internal fun resolvePanelEffects(
     enabled: Boolean,
     opacityPercent: Int,
     blurDp: Int,
-    density: Float
-): PanelEffects = if (enabled) {
-    PanelEffects(
-        opacityPercent.coerceIn(0, 99) / 100f,
-        (blurDp.coerceIn(1, 160) * density).roundToInt().coerceAtLeast(1)
+    density: Float,
+    cornerDp: Int = 0,
+    widthDp: Int = Int.MAX_VALUE
+): PanelEffects {
+    // A narrow window needs room for both 44 dp anchors and at least one toolbar action.
+    // Solve (r - x)² + (r - 8)² = r² for the largest fitting circular corner.
+    val x = ((widthDp - 3 * 44) / 2).coerceAtLeast(0)
+    val limit = if (enabled && x < 96) x + 8 + sqrt(16.0 * x).toInt() else 96
+    val corner = cornerDp.coerceIn(0, minOf(96, limit))
+    return PanelEffects(
+        if (enabled) opacityPercent.coerceIn(0, 99) / 100f else 1f,
+        if (enabled) (blurDp.coerceIn(1, 160) * density).roundToInt().coerceAtLeast(1) else 0,
+        (corner * density).toInt().toFloat(),
+        (toolbarCornerInset(corner, enabled) * density).toInt()
     )
-} else PanelEffects(1f, 0)
+}
 
 internal fun Context.panelEffects(): PanelEffects = with(ThemeManager.prefs) {
     resolvePanelEffects(
         blurKeyboard.getValue(), hyperPanelOpacity.getValue(), hyperBlurRadius.getValue(),
-        resources.displayMetrics.density
+        resources.displayMetrics.density, hyperPanelRadius.getValue(), resources.configuration.screenWidthDp
     )
 }
 
@@ -74,42 +101,43 @@ internal fun Context.keyboardPanelLayer(
         }
     }
 
-    val layer = if (effects.opacity > 0f) {
-        val source = background ?: theme.backgroundDrawable(theme.hasKeyBorders)
-        image(source, effects.transparent && source is BitmapDrawable).apply { alpha = effects.opacity }
-    } else null
-    if (!effects.transparent) return checkNotNull(layer)
-
-    val radius = theme.keyboardPanelRadiusDp.dp
-    val rim = GlassShape(topStart = radius, topEnd = radius, bottomEnd = 0.dp, bottomStart = 0.dp)
-    val stroke = GlassEdgeStrokes.forTheme(isDark = theme.isDark)
+    val source = background ?: theme.backgroundDrawable(theme.hasKeyBorders)
+    if (!effects.transparent) return image(source, false)
+    val dark = theme.isDark
+    val glass = theme.keyboardSkin.panelDefaults
+    val tint = if (source is ColorDrawable) {
+        val base = if (dark) glass.darkBase else glass.lightBase
+        val tone = source.color or android.graphics.Color.BLACK
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(
+            ColorUtils.blendARGB(base, tone, .08f),
+            ColorUtils.blendARGB(base, tone, .03f)
+        ))
+    } else source
     return FrameLayout(this).apply {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         descendantFocusability = FrameLayout.FOCUS_BLOCK_DESCENDANTS
         if (previewBackground != null) addView(image(previewBackground, blur = true))
-        if (layer != null) addView(layer)
-        // Keep the glass rim separate so it survives even when the panel tint is fully transparent.
-        addView(ComposeView(context).apply {
-            isFocusable = false
-            isSaveEnabled = false
-            setContent {
-                Box(Modifier.fillMaxSize().edgeStroke(shape = rim, stroke = stroke))
-            }
-        })
+        if (effects.opacity > 0f) addView(image(tint, tint is BitmapDrawable).apply { alpha = effects.opacity })
+        addView(FrostedGlassOverlayView(context, effects.cornerPx,
+            if (dark) glass.darkEdge else glass.lightEdge))
     }
 }
 
-internal val Theme.keyboardPanelRadiusDp: Int
-    get() = ThemeManager.prefs.hyperPanelRadius.getValue().coerceIn(0, 96)
-
-internal fun View.roundKeyboardTop(radius: Float) {
+internal fun View.roundKeyboardTop(effects: PanelEffects) {
+    val radius = effects.cornerPx
     clipToOutline = radius > 0f
     outlineProvider = if (radius <= 0f) ViewOutlineProvider.BACKGROUND else object : ViewOutlineProvider() {
         private val path = Path()
 
         override fun getOutline(view: View, outline: Outline) {
+            val width = view.width.toFloat()
+            val height = view.height.toFloat()
             path.reset()
-            path.addContinuousRoundRect(0f, 0f, view.width.toFloat(), view.height.toFloat(), radius, topOnly = true)
+            if (effects.transparent) {
+                path.addRoundRect(0f, 0f, width, height, glassPanelRadii(width, height, radius), Path.Direction.CW)
+            } else {
+                path.addContinuousRoundRect(0f, 0f, width, height, radius, topOnly = true)
+            }
             outline.setPath(path)
         }
     }

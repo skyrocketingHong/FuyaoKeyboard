@@ -5,13 +5,40 @@
 
 package ing.fuyaoskyrocket.keyboard.hyperos
 
+import ing.fuyaoskyrocket.keyboard.input.glassPanelRadii
 import ing.fuyaoskyrocket.keyboard.input.resolvePanelEffects
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MaterialLogicTest {
+    @Test
+    fun panelClipAndBlurShareTheSameTopArcsAndSquareBottom() {
+        val panel = resolvePanelEffects(true, 46, 52, 3f, cornerDp = 26, widthDp = 390)
+        assertEquals(78f, panel.cornerPx, 0f)
+        for (height in listOf(720f, 900f)) {
+            assertArrayEquals(floatArrayOf(78f, 78f, 78f, 78f, 0f, 0f, 0f, 0f),
+                glassPanelRadii(1170f, height, panel.cornerPx), 0f)
+        }
+        assertArrayEquals(FloatArray(8), glassPanelRadii(1170f, 720f, 0f), 0f)
+        assertArrayEquals(floatArrayOf(30f, 30f, 30f, 30f, 0f, 0f, 0f, 0f),
+            glassPanelRadii(60f, 180f, panel.cornerPx), 0f)
+    }
+
+    @Test
+    fun glassClearanceFitsNarrowWindowsAndOpaqueCornersKeepTheirOriginalShape() {
+        for (width in 132..420) {
+            val panel = resolvePanelEffects(true, 46, 52, 1f, cornerDp = 96, widthDp = width)
+            assertTrue(width - 2 * panel.toolbarInsetPx >= 3 * 44)
+        }
+        val glass = resolvePanelEffects(true, 46, 52, 1f, cornerDp = 96, widthDp = 360)
+        val opaque = resolvePanelEffects(false, 46, 52, 1f, cornerDp = 96, widthDp = 360)
+        assertEquals(58, glass.toolbarInsetPx)
+        assertEquals(26, opaque.toolbarInsetPx)
+    }
+
     @Test
     fun switchingOffBypassesBothEffectsWithoutErasingCustomValues() {
         val panel = resolvePanelEffects(false, 16, 110, 3f)

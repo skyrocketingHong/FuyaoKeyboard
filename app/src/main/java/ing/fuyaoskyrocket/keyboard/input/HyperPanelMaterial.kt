@@ -16,15 +16,13 @@ import androidx.core.view.doOnLayout
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge.MaterialLevel
-import timber.log.Timber
 import java.util.function.Consumer
+import timber.log.Timber
 
 /** A translucent IME window with a strictly panel-sized Android 17 blur region. */
 internal class HyperPanelMaterial(
     private val host: FrameLayout,
     private val effects: PanelEffects,
-    private val panelRadius: Float,
-    private val onBlurChanged: (Boolean) -> Unit,
 ) {
     private var window: Window? = null
     private var windowManager: WindowManager? = null
@@ -40,7 +38,7 @@ internal class HyperPanelMaterial(
         } else if (surface == null) {
             runCatching {
                 val layer = HyperPanelSurface(
-                    host.context, effects.radiusPx, panelRadius,
+                    host.context, effects.radiusPx, effects.cornerPx,
                     onSubmitted = { record(true) }, onRejected = ::rejectSurface
                 )
                 surface = layer
@@ -100,7 +98,6 @@ internal class HyperPanelMaterial(
     }
 
     private fun record(crossWindow: Boolean, fallbackReason: Int? = null) {
-        onBlurChanged(crossWindow)
         HyperOsImeBridge.recordAppliedMaterial(
             if (crossWindow) MaterialLevel.AndroidGlass else MaterialLevel.GlassOnly, fallbackReason
         )

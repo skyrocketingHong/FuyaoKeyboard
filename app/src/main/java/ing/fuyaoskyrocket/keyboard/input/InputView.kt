@@ -74,7 +74,8 @@ class InputView(
     private var dispatchedBottomBarInset = 0
     private var bottomBarInset = 0
     private val windowLocation = IntArray(2)
-    private val bottomBackdrop = KeyboardBottomBackdrop(this, panelEffects)
+    private val bottomBackdrop: KeyboardBottomBackdrop
+    internal val navigationInset get() = navigationBarSpace.height
 
     private val placeholderOnClickListener = OnClickListener { }
 
@@ -191,14 +192,13 @@ class InputView(
 
         broadcaster.onImeUpdate(rimeConnection.runImmediately { inputMethodEntryCached })
 
-        val panelRadius = dp(theme.keyboardPanelRadiusDp).toFloat()
         val panel = view(::FrameLayout) {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            roundKeyboardTop(panelRadius)
             addView(context.keyboardPanelLayer(theme, effects = panelEffects))
         }
+        bottomBackdrop = KeyboardBottomBackdrop(this, panel)
         panelMaterial = if (panelEffects.transparent) {
-            HyperPanelMaterial(panel, panelEffects, panelRadius, bottomBackdrop::setBlur)
+            HyperPanelMaterial(panel, panelEffects)
         } else null
 
         keyboardView = constraintLayout {
@@ -206,7 +206,7 @@ class InputView(
             // although it should be default for apps targeting Honeycomb (3.0, API 11) and higher,
             // but it's not the case on some devices ... just set it here
             isMotionEventSplittingEnabled = true
-            roundKeyboardTop(panelRadius)
+            roundKeyboardTop(panelEffects)
             add(panel, lParams {
                 centerVertically()
                 centerHorizontally()
@@ -296,7 +296,7 @@ class InputView(
         }
         preedit.view.setPadding(sidePadding, 0, sidePadding, 0)
         // Keep toolbar icons inside the continuous top corners at large radii.
-        val barInset = maxOf(sidePadding, dp(toolbarCornerInset(theme.keyboardPanelRadiusDp)))
+        val barInset = maxOf(sidePadding, panelEffects.toolbarInsetPx)
         kawaiiBar.view.setPadding(barInset, 0, barInset, 0)
     }
 
@@ -336,7 +336,9 @@ class InputView(
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         val panel = panelMaterial
+        if (isVisible) bottomBackdrop.show()
         if (!isVisible) {
+            popup.dismissAll()
             panel?.hide()
             bottomBackdrop.detach()
         } else if (panel == null) {
@@ -409,6 +411,7 @@ class InputView(
     }
 
     override fun onDetachedFromWindow() {
+        popup.dismissAll()
         panelMaterial?.hide()
         bottomBackdrop.detach()
         advancedPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
@@ -432,11 +435,4 @@ internal fun remainingBottomBarInset(
     // the keys above the handle. Protect the root gesture strip in either orientation.
     return if (landscape || clearance == 0) (maxOf(viewInset, windowInset) - clearance).coerceAtLeast(0)
     else minOf(viewInset, (windowInset - clearance).coerceAtLeast(0))
-}
-
-/** Inset to the x⁴ + y⁴ = r⁴ contour 8 dp down the toolbar, in dp. */
-internal fun toolbarCornerInset(radiusDp: Int): Int {
-    if (radiusDp <= 8) return 0
-    val y = 1.0 - 8.0 / radiusDp
-    return kotlin.math.ceil(radiusDp * (1.0 - kotlin.math.sqrt(kotlin.math.sqrt(1.0 - y * y * y * y)))).toInt()
 }

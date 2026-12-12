@@ -32,9 +32,8 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardHeightPx
 import ing.fuyaoskyrocket.keyboard.input.keyboard.maxKeyboardSidePaddingDp
 import ing.fuyaoskyrocket.keyboard.input.keyboardPanelLayer
-import ing.fuyaoskyrocket.keyboard.input.keyboardPanelRadiusDp
+import ing.fuyaoskyrocket.keyboard.input.panelEffects
 import ing.fuyaoskyrocket.keyboard.input.roundKeyboardTop
-import ing.fuyaoskyrocket.keyboard.input.toolbarCornerInset
 import ing.fuyaoskyrocket.keyboard.utils.navbarFrameHeight
 import splitties.dimensions.dp
 import splitties.views.backgroundColor
@@ -65,6 +64,7 @@ class KeyboardPreviewUi(
 
     private val keyboardPrefs = AppPrefs.getInstance().keyboard
     private var previewTheme = theme
+    private var effects = ctx.panelEffects()
     private val keyboardSidePadding by keyboardPrefs.keyboardSidePadding
     private val keyboardSidePaddingLandscape by keyboardPrefs.keyboardSidePaddingLandscape
     private val keyboardBottomPadding by keyboardPrefs.keyboardBottomPadding
@@ -101,7 +101,7 @@ class KeyboardPreviewUi(
 
     private fun showBar(theme: Theme) {
         val width = ctx.dp(40)
-        val edge = ctx.dp(toolbarCornerInset(theme.keyboardPanelRadiusDp))
+        val edge = effects.toolbarInsetPx
         val open = keyboardPrefs.expandToolbarByDefault.getValue()
         fakeKawaiiBar.apply {
             removeAllViews()
@@ -213,13 +213,14 @@ class KeyboardPreviewUi(
     }
 
     private fun replacePanel(background: Drawable?) {
+        effects = ctx.panelEffects()
+        fakeInputView.roundKeyboardTop(effects)
         bkg.removeAllViews()
-        bkg.addView(ctx.keyboardPanelLayer(previewTheme, background, previewBackground = previewBackground))
+        bkg.addView(ctx.keyboardPanelLayer(previewTheme, background, effects, previewBackground))
     }
 
     fun setTheme(theme: Theme, background: Drawable? = null) {
         previewTheme = theme
-        fakeInputView.roundKeyboardTop(ctx.dp(theme.keyboardPanelRadiusDp).toFloat())
         replacePanel(background)
         if (this::fakeKeyboardWindow.isInitialized) {
             fakeInputView.removeView(fakeKeyboardWindow)
