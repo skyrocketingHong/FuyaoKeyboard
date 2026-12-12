@@ -11,13 +11,13 @@ import android.view.Window
 import androidx.annotation.ColorInt
 import androidx.core.view.WindowCompat
 import org.fcitx.fcitx5.android.data.theme.Theme
+import org.fcitx.fcitx5.android.data.theme.hasKeyBorders
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.theme.ThemePrefs.NavbarBackground
 import org.fcitx.fcitx5.android.utils.DeviceUtil
 
 class NavigationBarManager {
 
-    private val keyBorder by ThemeManager.prefs.keyBorder
     private val navbarBackground by ThemeManager.prefs.navbarBackground
 
     private var shouldUpdateNavbarForeground = false
@@ -96,7 +96,7 @@ class NavigationBarManager {
         }
         if (shouldUpdateNavbarBackground) {
             window.setNavbarBackgroundColor(
-                if (!keyBorder && theme is Theme.Builtin) theme.keyboardColor else theme.backgroundColor
+                if (!theme.hasKeyBorders && theme is Theme.Builtin) theme.keyboardColor else theme.backgroundColor
             )
         }
     }

@@ -4,14 +4,21 @@
  */
 package org.fcitx.fcitx5.android.ui.main.settings.behavior
 
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -22,10 +29,12 @@ import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 import org.fcitx.fcitx5.android.data.UserDataManager
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceFragment
+import org.fcitx.fcitx5.android.data.prefs.SettingsAction
+import org.fcitx.fcitx5.android.data.prefs.SettingsDivider
+import org.fcitx.fcitx5.android.data.prefs.SettingsGroup
 import org.fcitx.fcitx5.android.ui.common.withLoadingDialog
 import org.fcitx.fcitx5.android.ui.main.MainViewModel
 import org.fcitx.fcitx5.android.utils.AppUtil
-import org.fcitx.fcitx5.android.utils.addPreference
 import org.fcitx.fcitx5.android.utils.buildDocumentsProviderIntent
 import org.fcitx.fcitx5.android.utils.buildPrimaryStorageIntent
 import org.fcitx.fcitx5.android.utils.formatDateTime
@@ -99,44 +108,53 @@ class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
             }
     }
 
-    override fun onPreferenceUiCreated(screen: PreferenceScreen) {
-        val ctx = requireContext()
-        screen.addPreference(
-            R.string.browse_user_data_dir,
-            onClick = {
+    @Composable
+    override fun ExtraSettings() {
+        val ctx = LocalContext.current
+        var importing by rememberSaveable { mutableStateOf(false) }
+        SettingsGroup {
+            SettingsAction(
+                R.string.browse_user_data_dir,
+                onLongClick = {
+                    try {
+                        ctx.startActivity(buildPrimaryStorageIntent())
+                    } catch (e: Exception) {
+                        ctx.toast(e)
+                    }
+                }
+            ) {
                 try {
                     ctx.startActivity(buildDocumentsProviderIntent())
                 } catch (e: Exception) {
                     ctx.toast(e)
                 }
-            },
-            onLongClick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ({
-                try {
-                    ctx.startActivity(buildPrimaryStorageIntent())
-                } catch (e: Exception) {
-                    ctx.toast(e)
-                }
-            }) else null
-        )
-        screen.addPreference(R.string.export_user_data) {
-            lifecycleScope.withLoadingDialog(ctx) {
-                viewModel.fcitx.runOnReady {
-                    save()
-                }
-                exportTimestamp = System.currentTimeMillis()
-                exportLauncher.launch("fcitx5-android_${iso8601UTCDateTime(exportTimestamp)}.zip")
             }
-        }
-        screen.addPreference(R.string.import_user_data) {
-            AlertDialog.Builder(ctx)
-                .setIconAttribute(android.R.attr.alertDialogIcon)
-                .setTitle(R.string.import_user_data)
-                .setMessage(R.string.confirm_import_user_data)
-                .setPositiveButton(android.R.string.ok) { _, _ ->
-                    importLauncher.launch("application/zip")
+            SettingsDivider()
+            SettingsAction(R.string.export_user_data) {
+                lifecycleScope.withLoadingDialog(ctx) {
+                    viewModel.fcitx.runOnReady { save() }
+                    exportTimestamp = System.currentTimeMillis()
+                    exportLauncher.launch("fcitx5-android_${iso8601UTCDateTime(exportTimestamp)}.zip")
                 }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
+            }
+            SettingsDivider()
+            SettingsAction(R.string.import_user_data) { importing = true }
+        }
+        if (importing) {
+            AlertDialog(
+                onDismissRequest = { importing = false },
+                title = { Text(stringResource(R.string.import_user_data)) },
+                text = { Text(stringResource(R.string.confirm_import_user_data)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        importing = false
+                        importLauncher.launch("application/zip")
+                    }) { Text(stringResource(android.R.string.ok)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { importing = false }) { Text(stringResource(android.R.string.cancel)) }
+                }
+            )
         }
     }
 }

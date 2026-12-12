@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_input_compatibility">リモート入力の互換モード</string>
+    <string name="remote_input_compatibility_summary">変換中の文字をキーボードに表示し、確定した文字だけを送信します。次に入力欄を選ぶと、すべてのアプリに適用されます。</string>
+</resources>

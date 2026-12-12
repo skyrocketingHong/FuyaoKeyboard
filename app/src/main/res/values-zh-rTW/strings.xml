@@ -260,4 +260,5 @@
     <string name="preferred_voice_input">首選語音輸入</string>
     <string name="log_saved_to_downloads">記錄已儲存到下載目錄的 FuyaoKeyboard 資料夾</string>
     <string name="log_save_failed">無法儲存記錄</string>
+    <string name="swipe_fuyao_key">FuyaoKey · 上下滑動</string>
 </resources>

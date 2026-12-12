@@ -8,10 +8,15 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceEnum
 
 enum class SwipeSymbolDirection(override val stringRes: Int): ManagedPreferenceEnum {
+    FuyaoKey(R.string.swipe_fuyao_key),
     Up(R.string.swipe_up),
     Down(R.string.swipe_down),
     Disabled(R.string.disabled);
 
     fun checkY(totalY: Int): Boolean =
-        (this != Disabled) && (totalY != 0) && ((totalY > 0) == (this == Down))
+        when (this) {
+            FuyaoKey, Up -> totalY < 0
+            Down -> totalY > 0
+            Disabled -> false
+        }
 }

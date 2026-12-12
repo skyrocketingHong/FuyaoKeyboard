@@ -38,6 +38,7 @@ import org.fcitx.fcitx5.android.ui.main.settings.rime.RimeHomeFragment
 import org.fcitx.fcitx5.android.ui.main.settings.rime.RimeSchemaFragment
 import org.fcitx.fcitx5.android.ui.main.settings.rime.RimeUpdateFragment
 import org.fcitx.fcitx5.android.ui.main.settings.theme.ThemeFragment
+import org.fcitx.fcitx5.android.ui.main.settings.theme.ThemeListFragment
 import org.fcitx.fcitx5.android.utils.config.ConfigDescriptor
 import org.fcitx.fcitx5.android.utils.parcelable
 import kotlin.reflect.typeOf
@@ -71,6 +72,9 @@ sealed class SettingsRoute : Parcelable {
 
     @Serializable
     data object Theme : SettingsRoute()
+
+    @Serializable
+    data object ClassicThemes : SettingsRoute()
 
     @Serializable
     data object VirtualKeyboard : SettingsRoute()
@@ -183,6 +187,9 @@ sealed class SettingsRoute : Parcelable {
 
             fragment<ThemeFragment, Theme> {
                 label = ctx.getString(R.string.theme)
+            }
+            fragment<ThemeListFragment, ClassicThemes> {
+                label = ctx.getString(R.string.keyboard_skin_classic_themes)
             }
             fragment<KeyboardSettingsFragment, VirtualKeyboard> {
                 label = ctx.getString(R.string.virtual_keyboard)

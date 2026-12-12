@@ -5,7 +5,6 @@
 
 package org.fcitx.fcitx5.android.data.prefs
 
-import androidx.preference.PreferenceScreen
 import org.fcitx.fcitx5.android.utils.WeakHashSet
 
 abstract class ManagedPreferenceProvider {
@@ -16,17 +15,13 @@ abstract class ManagedPreferenceProvider {
 
     private val _managedPreferences: MutableMap<String, ManagedPreference<*>> = mutableMapOf()
 
-    private val _managedPreferencesUi: MutableList<ManagedPreferenceUi<*>> = mutableListOf()
+    private val _managedPreferencesUi: MutableList<ManagedPreferenceUi> = mutableListOf()
 
     val managedPreferences: Map<String, ManagedPreference<*>>
         get() = _managedPreferences
 
-    val managedPreferencesUi: List<ManagedPreferenceUi<*>>
+    val managedPreferencesUi: List<ManagedPreferenceUi>
         get() = _managedPreferencesUi
-
-    open fun createUi(screen: PreferenceScreen) {
-
-    }
 
     private val onChangeListeners = WeakHashSet<OnChangeListener>()
 
@@ -44,7 +39,7 @@ abstract class ManagedPreferenceProvider {
         preference.fireChange()
     }
 
-    fun ManagedPreferenceUi<*>.registerUi() {
+    fun ManagedPreferenceUi.registerUi() {
         _managedPreferencesUi.add(this)
     }
 

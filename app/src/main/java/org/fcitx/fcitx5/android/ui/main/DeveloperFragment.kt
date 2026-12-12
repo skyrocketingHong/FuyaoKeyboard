@@ -4,26 +4,50 @@
  */
 package org.fcitx.fcitx5.android.ui.main
 
-import android.os.Bundle
 import android.os.Debug
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
-import androidx.appcompat.app.AlertDialog
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.fcitx.fcitx5.android.FcitxApplication
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.data.DataManager
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 import org.fcitx.fcitx5.android.data.clipboard.ClipboardManager
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
-import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
-import org.fcitx.fcitx5.android.ui.main.modified.MySwitchPreference
+import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
+import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceUi
+import org.fcitx.fcitx5.android.data.prefs.ManagedSettings
+import org.fcitx.fcitx5.android.data.prefs.SettingsAction
+import org.fcitx.fcitx5.android.data.prefs.SettingsDivider
+import org.fcitx.fcitx5.android.data.prefs.SettingsGroup
+import org.fcitx.fcitx5.android.ui.compose.ComposeFragment
+import org.fcitx.fcitx5.android.ui.compose.FuyaoScreen
+import org.fcitx.fcitx5.android.ui.compose.SectionHeader
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
-import org.fcitx.fcitx5.android.utils.addCategory
-import org.fcitx.fcitx5.android.utils.addPreference
 import org.fcitx.fcitx5.android.utils.iso8601UTCDateTime
 import org.fcitx.fcitx5.android.utils.navigateWithAnim
 import org.fcitx.fcitx5.android.utils.setupForest
@@ -31,123 +55,124 @@ import org.fcitx.fcitx5.android.utils.startActivity
 import org.fcitx.fcitx5.android.utils.toast
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 
-class DeveloperFragment : PaddingPreferenceFragment() {
-
-    private lateinit var hprofFile: File
-    private lateinit var launcher: ActivityResultLauncher<String>
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        launcher = registerForActivityResult(CreateDocument("application/octet-stream")) { uri ->
-            if (uri == null) {
-                hprofFile.delete()
-                return@registerForActivityResult
-            }
-            val ctx = requireContext()
-            lifecycleScope.launch {
-                try {
-                    withContext(Dispatchers.IO) {
-                        ctx.contentResolver.openOutputStream(uri)!!.use { o ->
-                            hprofFile.inputStream().use { i -> i.copyTo(o) }
-                        }
+class DeveloperFragment : ComposeFragment() {
+    // Ask for the destination first so no temporary file has to survive the picker or a rotation.
+    private val heapDump = registerForActivityResult(CreateDocument("application/octet-stream")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val application = FcitxApplication.getInstance()
+        application.coroutineScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val temp = File.createTempFile("heap-", ".hprof", application.cacheDir)
+                    try {
+                        Debug.dumpHprofData(temp.absolutePath)
+                        val stream = application.contentResolver.openOutputStream(uri)
+                            ?: throw IOException(application.getString(R.string.log_save_failed))
+                        stream.use { output -> temp.inputStream().use { it.copyTo(output) } }
+                    } finally {
+                        temp.delete()
                     }
-                } catch (e: Exception) {
-                    ctx.toast(e)
-                } finally {
-                    withContext(NonCancellable) {
-                        withContext(Dispatchers.IO) {
-                            hprofFile.delete()
-                        }
+                }
+                application.toast(R.string.done)
+            } catch (error: Exception) {
+                application.toast(error)
+            }
+        }
+    }
+
+    @Composable
+    override fun Content() {
+        val prefs = AppPrefs.getInstance().internal
+        val controls = remember {
+            listOf(
+                ManagedPreferenceUi.Switch(R.string.verbose_log, prefs.verboseLog.key, false),
+                ManagedPreferenceUi.Switch(R.string.editor_info_inspector, prefs.editorInfoInspector.key, false)
+            )
+        }
+        DisposableEffect(prefs) {
+            val listener = ManagedPreference.OnChangeListener<Boolean> { _, verbose ->
+                Timber.setupForest(verbose)
+                FcitxDaemon.getFirstConnectionOrNull()?.runIfReady { setLogRule(verbose) }
+            }
+            prefs.verboseLog.registerOnChangeListener(listener)
+            onDispose { prefs.verboseLog.unregisterOnChangeListener(listener) }
+        }
+        FuyaoScreen {
+            Column(
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+                    .widthIn(max = 700.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SettingsGroup {
+                    SettingsAction(R.string.real_time_logs) { startActivity<LogActivity>() }
+                    SettingsDivider()
+                    SettingsAction(R.string.capture_heap_dump) {
+                        val ctx = requireContext()
+                        val timestamp = iso8601UTCDateTime().replace(':', '_')
+                        runCatching { heapDump.launch("${ctx.packageName}_$timestamp.hprof") }
+                            .onFailure { ctx.toast(it) }
+                    }
+                }
+                ManagedSettings(prefs, controls)
+                SectionHeader(stringResource(R.string.settings_engine_tools))
+                SettingsGroup {
+                    SettingsAction(R.string.input_methods) { navigateWithAnim(SettingsRoute.InputMethodList) }
+                    SettingsDivider()
+                    SettingsAction(R.string.global_options) { navigateWithAnim(SettingsRoute.GlobalConfig) }
+                    SettingsDivider()
+                    SettingsAction(R.string.addons) { navigateWithAnim(SettingsRoute.AddonList) }
+                }
+                SettingsGroup {
+                    ConfirmAction(R.string.restart_fcitx_instance, R.string.restart_fcitx_instance_confirm) {
+                        FcitxDaemon.restartFcitx()
+                    }
+                    SettingsDivider()
+                    ConfirmAction(R.string.delete_and_sync_data, R.string.delete_and_sync_data_message, R.string.synced) {
+                        withContext(Dispatchers.IO) { DataManager.deleteAndSync() }
+                    }
+                    SettingsDivider()
+                    ConfirmAction(R.string.clear_clb_db, R.string.clear_clp_db_confirm) {
+                        withContext(Dispatchers.IO) { ClipboardManager.nukeTable() }
                     }
                 }
             }
         }
     }
 
-    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
-            addPreference(R.string.real_time_logs) {
-                startActivity<LogActivity>()
-            }
-            addPreference(MySwitchPreference(context).apply {
-                key = AppPrefs.getInstance().internal.verboseLog.key
-                setTitle(R.string.verbose_log)
-                setDefaultValue(false)
-                isIconSpaceReserved = false
-                isSingleLineTitle = false
-                setOnPreferenceChangeListener { _, newValue ->
-                    val verbose = (newValue as? Boolean) == true
-                    Timber.setupForest(verbose)
-                    FcitxDaemon.getFirstConnectionOrNull()?.runIfReady {
-                        setLogRule(verbose)
-                    }
-                    true
-                }
-            })
-            addPreference(MySwitchPreference(context).apply {
-                key = AppPrefs.getInstance().internal.editorInfoInspector.key
-                setTitle(R.string.editor_info_inspector)
-                setDefaultValue(false)
-                isIconSpaceReserved = false
-                isSingleLineTitle = false
-            })
-            addPreference(R.string.restart_fcitx_instance) {
-                AlertDialog.Builder(context)
-                    .setTitle(R.string.restart_fcitx_instance)
-                    .setMessage(R.string.restart_fcitx_instance_confirm)
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(android.R.string.ok) { _, _ ->
-                        lifecycleScope.launch {
-                            FcitxDaemon.restartFcitx()
-                            context.toast(R.string.done)
+    @Composable
+    private fun ConfirmAction(
+        @StringRes title: Int,
+        @StringRes message: Int,
+        @StringRes success: Int = R.string.done,
+        action: suspend () -> Unit
+    ) {
+        var confirming by rememberSaveable { mutableStateOf(false) }
+        SettingsAction(title) { confirming = true }
+        if (!confirming) return
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(title)) },
+            text = { Text(stringResource(message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirming = false
+                    val ctx = requireContext().applicationContext
+                    lifecycleScope.launch {
+                        try {
+                            action()
+                            ctx.toast(success)
+                        } catch (error: Exception) {
+                            ctx.toast(error)
                         }
                     }
-                    .show()
+                }) { Text(stringResource(android.R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }) { Text(stringResource(android.R.string.cancel)) }
             }
-            addPreference(R.string.delete_and_sync_data) {
-                AlertDialog.Builder(context)
-                    .setTitle(R.string.delete_and_sync_data)
-                    .setMessage(R.string.delete_and_sync_data_message)
-                    .setPositiveButton(android.R.string.ok) { _, _ ->
-                        lifecycleScope.launch {
-                            withContext(Dispatchers.IO) {
-                                DataManager.deleteAndSync()
-                            }
-                            context.toast(R.string.synced)
-                        }
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show()
-            }
-            addPreference(R.string.clear_clb_db) {
-                AlertDialog.Builder(context)
-                    .setTitle(R.string.clear_clb_db)
-                    .setMessage(R.string.clear_clp_db_confirm)
-                    .setPositiveButton(android.R.string.ok) { _, _ ->
-                        lifecycleScope.launch {
-                            withContext(Dispatchers.IO) {
-                                ClipboardManager.nukeTable()
-                            }
-                            context.toast(R.string.done)
-                        }
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show()
-            }
-            addPreference(R.string.capture_heap_dump) {
-                val fileName = "${context.packageName}_${iso8601UTCDateTime()}.hprof"
-                hprofFile = context.cacheDir.resolve(fileName)
-                System.gc()
-                Debug.dumpHprofData(hprofFile.absolutePath)
-                launcher.launch(fileName)
-            }
-            addCategory(R.string.settings_engine_tools) {
-                addPreference(R.string.input_methods) { navigateWithAnim(SettingsRoute.InputMethodList) }
-                addPreference(R.string.global_options) { navigateWithAnim(SettingsRoute.GlobalConfig) }
-                addPreference(R.string.addons) { navigateWithAnim(SettingsRoute.AddonList) }
-            }
-        }
+        )
     }
-
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rounded_keyboard_panel">Rounded keyboard corners</string>
+    <string name="material_palette">Keyboard colors</string>
+    <string name="hyper_blur_radius">Blur radius</string>
+    <string name="hyper_panel_opacity">Panel opacity</string>
+    <string name="hyper_panel_radius">Top corner radius</string>
+</resources>

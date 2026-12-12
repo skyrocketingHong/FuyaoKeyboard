@@ -11,6 +11,19 @@ import org.junit.Test
 
 class InputBottomInsetTest {
     @Test
+    fun landscapeReservesRootGestureSpaceWhenTheInputFrameConsumesTheInset() {
+        assertEquals(30, remainingBottomBarInset(0, 30, 0, landscape = true))
+        assertEquals(16, remainingBottomBarInset(0, 30, 14, landscape = true))
+        assertEquals(0, remainingBottomBarInset(30, 30, 40, landscape = true))
+    }
+
+    @Test
+    fun landscapeUsesTheLargerReportedInsetWithoutAddingThem() {
+        assertEquals(32, remainingBottomBarInset(32, 20, 0, landscape = true))
+        assertEquals(32, remainingBottomBarInset(20, 32, 0, landscape = true))
+    }
+
+    @Test
     fun reservesAnOverlayingNavigationBar() {
         assertEquals(24, remainingBottomBarInset(24, 24, 0))
     }

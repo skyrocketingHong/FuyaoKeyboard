@@ -5,6 +5,7 @@
 
 package org.fcitx.fcitx5.android.input.keyboard
 
+import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -98,6 +99,9 @@ class CommonKeyActionListener :
                     commitAndReset()
                     service.lifecycleScope.launch { service.commitText(action.text) }
                 }
+                KeyAction.Copy -> service.currentInputConnection?.performContextMenuAction(android.R.id.copy)
+                KeyAction.Paste -> service.currentInputConnection?.performContextMenuAction(android.R.id.paste)
+                KeyAction.Tab -> service.sendDownUpKeyEvents(KeyEvent.KEYCODE_TAB)
                 is LangSwitchAction -> {
                     when (langSwitchKeyBehavior) {
                         LangSwitchBehavior.Enumerate -> {

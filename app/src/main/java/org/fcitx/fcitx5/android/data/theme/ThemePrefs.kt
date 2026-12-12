@@ -23,12 +23,10 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         title: Int,
         key: String,
         defaultValue: Theme,
-        @StringRes
-        summary: Int? = null,
         enableUiOn: (() -> Boolean)? = null
     ): ManagedThemePreference {
         val pref = ManagedThemePreference(sharedPreferences, key, defaultValue)
-        val ui = ManagedThemePreferenceUi(title, key, defaultValue, summary, enableUiOn)
+        val ui = ManagedThemePreferenceUi(title, key, enableUiOn)
         pref.register()
         ui.registerUi()
         return pref
@@ -37,6 +35,30 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
     val skin = enumList(R.string.keyboard_skin, "keyboard_skin", KeyboardSkin.Classic)
 
     private fun useClassicSkin() = skin.getValue() == KeyboardSkin.Classic
+    private fun useMaterialSkin() = skin.getValue() == KeyboardSkin.Material
+    private fun useHyperSkin() = skin.getValue() == KeyboardSkin.Hyper
+
+    val classicRoundedPanel = switch(
+        R.string.rounded_keyboard_panel, "classic_rounded_panel", false, enableUiOn = ::useClassicSkin
+    )
+    val materialPalette = enumList(
+        R.string.material_palette, "material_palette", GboardPalette.Dynamic, ::useMaterialSkin
+    )
+    val materialKeyBorders = switch(
+        R.string.key_border, "material_key_borders", true, enableUiOn = ::useMaterialSkin
+    )
+    val materialRoundedPanel = switch(
+        R.string.rounded_keyboard_panel, "material_rounded_panel", false, enableUiOn = ::useMaterialSkin
+    )
+    val hyperBlurRadius = int(
+        R.string.hyper_blur_radius, "hyper_blur_radius", 32, 0, 80, "dp", enableUiOn = ::useHyperSkin
+    )
+    val hyperPanelOpacity = int(
+        R.string.hyper_panel_opacity, "hyper_panel_opacity", 78, 78, 100, "%", enableUiOn = ::useHyperSkin
+    )
+    val hyperPanelRadius = int(
+        R.string.hyper_panel_radius, "hyper_panel_radius", 16, 0, 36, "dp", enableUiOn = ::useHyperSkin
+    )
 
     val keyBorder = switch(
         R.string.key_border, "key_border", false, enableUiOn = ::useClassicSkin

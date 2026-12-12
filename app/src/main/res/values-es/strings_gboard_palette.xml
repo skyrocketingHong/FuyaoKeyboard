@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gboard_palette_dynamic">Color dinámico</string>
+    <string name="gboard_palette_material_light">Material claro</string>
+    <string name="gboard_palette_material_dark">Material oscuro</string>
+    <string name="gboard_palette_google_blue_light">Azul de Google claro</string>
+    <string name="gboard_palette_google_blue_dark">Azul de Google oscuro</string>
+    <string name="gboard_palette_black">Negro</string>
+    <string name="gboard_palette_blue">Azul</string>
+    <string name="gboard_palette_blue_grey">Azul grisáceo</string>
+    <string name="gboard_palette_brown">Marrón</string>
+    <string name="gboard_palette_cyan">Cian</string>
+    <string name="gboard_palette_deep_purple">Morado oscuro</string>
+    <string name="gboard_palette_green">Verde</string>
+    <string name="gboard_palette_light_pink">Rosa claro</string>
+    <string name="gboard_palette_pink">Rosa</string>
+    <string name="gboard_palette_red">Rojo</string>
+    <string name="gboard_palette_sand">Arena</string>
+    <string name="gboard_palette_teal">Verde azulado</string>
+</resources>

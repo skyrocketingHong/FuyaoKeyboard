@@ -17,14 +17,15 @@
     <string name="hyperos_diag_hidden_methods">Hidden blur methods present (of 8)</string>
     <string name="hyperos_diag_cross_window_blur">Cross-window blur enabled</string>
     <string name="hyperos_diag_material_level">Detected material capability</string>
-    <string name="hyperos_diag_material_applied">Last keyboard material</string>
+    <string name="hyperos_diag_material_applied">Last keyboard material request</string>
     <string name="hyperos_diag_material_unused">Keyboard has not opened</string>
     <string name="hyperos_diag_material_reason">Fallback reason</string>
     <string name="hyperos_diag_material_rejected">The system did not enable vendor blur</string>
-    <string name="hyperos_diag_material_full_window">Window blur would cover the editor</string>
+    <string name="hyperos_diag_material_full_window">Panel blur is unavailable and full-window blur would cover the editor</string>
     <string name="hyperos_diag_material_blur_unavailable">Cross-window blur is unavailable</string>
     <string name="hyperos_diag_nav_bar_inset">Navigation bar inset (bottom)</string>
     <string name="hyperos_diag_gesture_inset">Mandatory system gesture inset (bottom)</string>
     <string name="hyperos_diag_tappable_inset">Tappable element inset (bottom)</string>
     <string name="hyperos_diag_input_view">Keyboard panel height / bottom inset</string>
+    <string name="hyperos_diag_material_disabled">Blur radius is set to zero</string>
 </resources>

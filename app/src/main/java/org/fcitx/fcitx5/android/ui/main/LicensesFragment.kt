@@ -4,68 +4,125 @@
  */
 package org.fcitx.fcitx5.android.ui.main
 
-import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
-import android.os.Bundle
-import androidx.lifecycle.lifecycleScope
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.License
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.R
-import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
-import org.fcitx.fcitx5.android.utils.addPreference
+import org.fcitx.fcitx5.android.data.prefs.SettingsDivider
+import org.fcitx.fcitx5.android.ui.compose.ComposeFragment
+import org.fcitx.fcitx5.android.ui.compose.FuyaoScreen
+import org.fcitx.fcitx5.android.ui.compose.NoteText
+import org.fcitx.fcitx5.android.ui.compose.ProgressRow
+import org.fcitx.fcitx5.android.utils.toast
 
-class LicensesFragment : PaddingPreferenceFragment() {
-
-    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        lifecycleScope.launch {
-            preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
-                val jsonString = resources.openRawResource(R.raw.aboutlibraries)
-                    .bufferedReader()
-                    .use { it.readText() }
-                Libs.Builder()
-                    .withJson(jsonString)
-                    .build()
-                    .libraries
-                    .sortedBy {
-                        if (it.tag == "native") it.uniqueId.uppercase() else it.uniqueId.lowercase()
+class LicensesFragment : ComposeFragment() {
+    @Composable
+    override fun Content() {
+        val rawResources = resources
+        val result by produceState<Result<Libs>?>(null, rawResources) {
+            value = withContext(Dispatchers.IO) {
+                runCatching {
+                    val data = rawResources.openRawResource(R.raw.aboutlibraries)
+                        .bufferedReader().use { it.readText() }
+                    Libs.Builder().withJson(data).build()
+                }
+            }
+        }
+        FuyaoScreen {
+            val loaded = result
+            if (loaded == null) {
+                ProgressRow(stringResource(R.string.loading))
+                return@FuyaoScreen
+            }
+            val libraries = loaded.getOrNull()?.libraries ?: run {
+                NoteText(stringResource(R.string._not_available_))
+                return@FuyaoScreen
+            }
+            var choosing by rememberSaveable { mutableStateOf<String?>(null) }
+            val sorted = remember(libraries) {
+                libraries.sortedBy {
+                    if (it.tag == "native") it.uniqueId.uppercase() else it.uniqueId.lowercase()
+                }
+            }
+            LazyColumn(
+                modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 700.dp).fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                itemsIndexed(sorted, key = { _, entry -> entry.uniqueId }) { index, entry ->
+                    if (index != 0) SettingsDivider()
+                    val links = entry.licenses.filter { !it.url.isNullOrBlank() }
+                    val row = if (links.isEmpty()) Modifier else Modifier.clickable(role = Role.Button) {
+                        if (links.size == 1) showLicense(links.first()) else choosing = entry.uniqueId
                     }
-                    .forEach {
-                        addPreference(
-                            title = "${it.uniqueId}:${it.artifactVersion}",
-                            summary = it.licenses.joinToString { l -> l.spdxId ?: l.name }
-                        ) {
-                            showLicenseDialog(it.uniqueId, it.licenses)
+                    ListItem(
+                        headlineContent = { Text(listOfNotNull(entry.uniqueId, entry.artifactVersion).joinToString(":")) },
+                        supportingContent = {
+                            Text(entry.licenses.joinToString { it.spdxId ?: it.name })
+                        },
+                        modifier = row,
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                    )
+                }
+            }
+            val selected = choosing?.let { id -> sorted.firstOrNull { it.uniqueId == id } }
+            if (selected != null) {
+                AlertDialog(
+                    onDismissRequest = { choosing = null },
+                    title = { Text(selected.uniqueId) },
+                    text = {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            selected.licenses.forEach { license ->
+                                TextButton(
+                                    enabled = !license.url.isNullOrBlank(),
+                                    onClick = {
+                                        choosing = null
+                                        showLicense(license)
+                                    }
+                                ) { Text(license.spdxId ?: license.name) }
+                            }
                         }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { choosing = null }) { Text(stringResource(android.R.string.cancel)) }
                     }
+                )
             }
         }
     }
 
-    private fun showLicenseDialog(uniqueId: String, licenses: Set<License>): Boolean {
-        when (licenses.size) {
-            0 -> {}
-            1 -> showLicenseContent(licenses.first())
-            else -> {
-                val licenseArray = licenses.toTypedArray()
-                val licenseNames = licenseArray.map { it.spdxId ?: it.name }.toTypedArray()
-                AlertDialog.Builder(context)
-                    .setTitle(uniqueId)
-                    .setItems(licenseNames) { _, idx ->
-                        showLicenseContent(licenseArray[idx])
-                    }
-                    .setPositiveButton(android.R.string.cancel, null)
-                    .show()
-            }
-        }
-        return true
+    private fun showLicense(license: License) {
+        val url = license.url?.takeIf { it.isNotBlank() } ?: return
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            .onFailure { requireContext().toast(it) }
     }
-
-    private fun showLicenseContent(license: License) {
-        if (license.url?.isNotBlank() == true) {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(license.url)))
-        }
-    }
-
 }

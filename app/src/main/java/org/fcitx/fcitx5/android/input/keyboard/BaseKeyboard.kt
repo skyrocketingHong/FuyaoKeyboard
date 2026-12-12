@@ -151,6 +151,21 @@ abstract class BaseKeyboard(
                 is ReturnKey -> InputFeedbacks.SoundEffect.Return
                 else -> InputFeedbacks.SoundEffect.Standard
             }
+            val mappedSwipe = if (swipeSymbolDirection == SwipeSymbolDirection.FuyaoKey) {
+                FuyaoKeySwipe.forKey(def)
+            } else null
+            if (mappedSwipe != null) {
+                showSwipeHints(mappedSwipe)
+                swipeEnabled = true
+                swipeThresholdX = disabledSwipeThreshold
+                swipeThresholdY = dp(24f)
+                onGestureListener = OnGestureListener { _, event ->
+                    if (event.type != GestureType.Up || event.consumed) return@OnGestureListener false
+                    val action = mappedSwipe.action(event.totalY) ?: return@OnGestureListener false
+                    onAction(action, KeyActionListener.Source.Popup)
+                    true
+                }
+            }
             if (def is SpaceKey) {
                 spaceKeys.add(this)
                 swipeEnabled = spaceSwipeMoveCursor.getValue()
@@ -219,6 +234,7 @@ abstract class BaseKeyboard(
                         }
                     }
                     is KeyDef.Behavior.Swipe -> {
+                        if (mappedSwipe != null) return@forEach
                         swipeEnabled = true
                         swipeThresholdX = disabledSwipeThreshold
                         swipeThresholdY = inputSwipeThreshold
@@ -302,8 +318,8 @@ abstract class BaseKeyboard(
                                         PopupAction.PreviewAction(view.id, it.content, view.bounds)
                                     )
                                     GestureType.Move -> {
-                                        val triggered = swipeSymbolDirection.checkY(event.totalY)
-                                        val text = if (triggered) it.alternative else it.content
+                                        val text = mappedSwipe?.action(event.totalY)?.swipeLabel(context)
+                                            ?: if (swipeSymbolDirection.checkY(event.totalY)) it.alternative else it.content
                                         onPopupAction(
                                             PopupAction.PreviewUpdateAction(view.id, text)
                                         )

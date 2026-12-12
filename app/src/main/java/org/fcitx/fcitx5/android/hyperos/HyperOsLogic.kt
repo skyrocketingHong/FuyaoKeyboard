@@ -31,12 +31,6 @@ internal fun leadingInt(value: String?): Int? =
 /** Same spellings as `SystemProperties.getBoolean()`. */
 internal fun isTruthy(value: String?): Boolean = value?.lowercase()?.trim() in TRUTHY
 
-/** Number of `View` methods the material recipe calls. */
-internal const val RECIPE_VIEW_METHOD_COUNT = 8
-
-/** Lowest `persist.sys.advanced_visual_release` that ships the keyboard material. */
-internal const val MIN_ADVANCED_VISUAL_RELEASE = 6
-
 /** Lowest `ro.mi.os.version.code` that has `setMiBackgroundBlendColors`. */
 internal const val MIN_BLEND_COLOR_OS_VERSION_CODE = 3
 
@@ -45,14 +39,9 @@ private const val MAX_BACKGROUND_BLUR_RADIUS = 400
 
 internal data class MaterialProbes(
     val isHyperOs: Boolean,
-    val blurSupported: Boolean = false,
-    val blurSettingEnabled: Boolean = false,
-    /** `persist.sys.advanced_visual_release`, `null` when it is not set. */
-    val advancedVisualRelease: Int? = null,
-    /** How many of the recipe's [RECIPE_VIEW_METHOD_COUNT] `View` methods resolve. */
-    val hiddenViewMethodCount: Int = 0,
-    /** Whether the static `InputMethodServiceInjector.setHyperMaterialEnabled` resolves. */
-    val hyperMaterialSetterPresent: Boolean = false,
+    val blurSupported: Boolean? = null,
+    val blurSettingEnabled: Boolean? = null,
+    val vendorBlurMethodsPresent: Boolean = false,
     /** `null` when the WindowManager could not be asked. */
     val crossWindowBlurEnabled: Boolean? = null,
 )
@@ -65,18 +54,18 @@ internal data class MaterialProbes(
  * supporting the MIUI bottom bar, so the blur probes alone decide the first two levels.
  */
 internal fun decideMaterialLevel(probes: MaterialProbes): MaterialLevel = when {
-    probes.blurSupported && probes.blurSettingEnabled &&
-        (probes.advancedVisualRelease ?: 0) >= MIN_ADVANCED_VISUAL_RELEASE &&
-        probes.hiddenViewMethodCount >= RECIPE_VIEW_METHOD_COUNT &&
-        probes.hyperMaterialSetterPresent -> MaterialLevel.SystemMaterial
+    // Some builds provide the core blur methods without the newer color effects or advanced
+    // visual property. An explicit system opt-out takes precedence over a successful lookup.
+    probes.vendorBlurMethodsPresent && probes.blurSupported != false &&
+        probes.blurSettingEnabled != false -> MaterialLevel.SystemMaterial
     probes.crossWindowBlurEnabled == true -> MaterialLevel.AospBlur
     // HyperOS without any real blur still gets the translucent panel of the skin
     probes.isHyperOs -> MaterialLevel.Approximate
     else -> MaterialLevel.None
 }
 
-internal fun backgroundBlurRadius(density: Float): Int =
-    (20 * density + 0.5f).toInt().coerceIn(MIN_BACKGROUND_BLUR_RADIUS, MAX_BACKGROUND_BLUR_RADIUS)
+internal fun backgroundBlurRadius(density: Float, radiusDp: Int): Int =
+    (radiusDp * density + 0.5f).toInt().coerceIn(MIN_BACKGROUND_BLUR_RADIUS, MAX_BACKGROUND_BLUR_RADIUS)
 
 // 0xFF000000 and 0x66000000
 private const val OPAQUE_ALPHA = -0x1000000

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gboard_palette_dynamic">ダイナミック カラー</string>
+    <string name="gboard_palette_material_light">Material ライト</string>
+    <string name="gboard_palette_material_dark">Material ダーク</string>
+    <string name="gboard_palette_google_blue_light">Google ブルー ライト</string>
+    <string name="gboard_palette_google_blue_dark">Google ブルー ダーク</string>
+    <string name="gboard_palette_black">ブラック</string>
+    <string name="gboard_palette_blue">ブルー</string>
+    <string name="gboard_palette_blue_grey">ブルーグレー</string>
+    <string name="gboard_palette_brown">ブラウン</string>
+    <string name="gboard_palette_cyan">シアン</string>
+    <string name="gboard_palette_deep_purple">ディープパープル</string>
+    <string name="gboard_palette_green">グリーン</string>
+    <string name="gboard_palette_light_pink">ライトピンク</string>
+    <string name="gboard_palette_pink">ピンク</string>
+    <string name="gboard_palette_red">レッド</string>
+    <string name="gboard_palette_sand">サンド</string>
+    <string name="gboard_palette_teal">ティール</string>
+</resources>

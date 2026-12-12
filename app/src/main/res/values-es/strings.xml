@@ -101,4 +101,5 @@
     <string name="grant_permission">Otorgar permiso</string>
         <string name="log_saved_to_downloads">Registro guardado en Descargas/FuyaoKeyboard</string>
     <string name="log_save_failed">No se pudo guardar el registro</string>
+    <string name="swipe_fuyao_key">FuyaoKey · Deslizar hacia arriba y abajo</string>
 </resources>

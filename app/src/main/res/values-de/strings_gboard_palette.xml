@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gboard_palette_dynamic">Dynamische Farben</string>
+    <string name="gboard_palette_material_light">Material Hell</string>
+    <string name="gboard_palette_material_dark">Material Dunkel</string>
+    <string name="gboard_palette_google_blue_light">Google Blau Hell</string>
+    <string name="gboard_palette_google_blue_dark">Google Blau Dunkel</string>
+    <string name="gboard_palette_black">Schwarz</string>
+    <string name="gboard_palette_blue">Blau</string>
+    <string name="gboard_palette_blue_grey">Blaugrau</string>
+    <string name="gboard_palette_brown">Braun</string>
+    <string name="gboard_palette_cyan">Cyan</string>
+    <string name="gboard_palette_deep_purple">Dunkelviolett</string>
+    <string name="gboard_palette_green">Grün</string>
+    <string name="gboard_palette_light_pink">Hellrosa</string>
+    <string name="gboard_palette_pink">Rosa</string>
+    <string name="gboard_palette_red">Rot</string>
+    <string name="gboard_palette_sand">Sand</string>
+    <string name="gboard_palette_teal">Blaugrün</string>
+</resources>

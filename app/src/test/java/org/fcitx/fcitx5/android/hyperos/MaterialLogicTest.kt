@@ -15,9 +15,7 @@ class MaterialLogicTest {
         isHyperOs = true,
         blurSupported = true,
         blurSettingEnabled = true,
-        advancedVisualRelease = MIN_ADVANCED_VISUAL_RELEASE,
-        hiddenViewMethodCount = RECIPE_VIEW_METHOD_COUNT,
-        hyperMaterialSetterPresent = true,
+        vendorBlurMethodsPresent = true,
     )
 
     @Test
@@ -44,10 +42,10 @@ class MaterialLogicTest {
     }
 
     @Test
-    fun everyConditionHolds() {
+    fun optionalVisualPropertiesDoNotGateTheCoreBlurMethods() {
         Assert.assertEquals(MaterialLevel.SystemMaterial, decideMaterialLevel(systemMaterial))
-        val newer = systemMaterial.copy(advancedVisualRelease = MIN_ADVANCED_VISUAL_RELEASE + 1)
-        Assert.assertEquals(MaterialLevel.SystemMaterial, decideMaterialLevel(newer))
+        val unknown = systemMaterial.copy(blurSupported = null, blurSettingEnabled = null)
+        Assert.assertEquals(MaterialLevel.SystemMaterial, decideMaterialLevel(unknown))
     }
 
     @Test
@@ -55,10 +53,7 @@ class MaterialLogicTest {
         listOf(
             systemMaterial.copy(blurSupported = false),
             systemMaterial.copy(blurSettingEnabled = false),
-            systemMaterial.copy(advancedVisualRelease = MIN_ADVANCED_VISUAL_RELEASE - 1),
-            systemMaterial.copy(advancedVisualRelease = null),
-            systemMaterial.copy(hiddenViewMethodCount = RECIPE_VIEW_METHOD_COUNT - 1),
-            systemMaterial.copy(hyperMaterialSetterPresent = false),
+            systemMaterial.copy(vendorBlurMethodsPresent = false),
         ).forEach { probes ->
             val withBlur = probes.copy(crossWindowBlurEnabled = true)
             Assert.assertEquals(MaterialLevel.AospBlur, decideMaterialLevel(withBlur))
@@ -80,9 +75,10 @@ class MaterialLogicTest {
 
     @Test
     fun blurRadiusFollowsDensityAndStaysInBounds() {
-        Assert.assertEquals(60, backgroundBlurRadius(3f))
-        Assert.assertEquals(61, backgroundBlurRadius(3.05f))
-        Assert.assertEquals(400, backgroundBlurRadius(30f))
-        Assert.assertEquals(0, backgroundBlurRadius(-1f))
+        Assert.assertEquals(96, backgroundBlurRadius(3f, 32))
+        Assert.assertEquals(61, backgroundBlurRadius(3.05f, 20))
+        Assert.assertEquals(400, backgroundBlurRadius(30f, 80))
+        Assert.assertEquals(0, backgroundBlurRadius(-1f, 20))
+        Assert.assertEquals(0, backgroundBlurRadius(3f, 0))
     }
 }

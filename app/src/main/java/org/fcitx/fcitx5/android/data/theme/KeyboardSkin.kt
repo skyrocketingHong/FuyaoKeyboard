@@ -7,29 +7,25 @@ package org.fcitx.fcitx5.android.data.theme
 
 import android.graphics.Color
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceEnum
 import org.fcitx.fcitx5.android.utils.alpha
-import org.fcitx.fcitx5.android.utils.appContext
 
 enum class KeyboardSkin(
     override val stringRes: Int,
     val keyRadiusDp: Int,
-    val panelRadiusDp: Int = 0,
 ) : ManagedPreferenceEnum {
     Classic(R.string.keyboard_skin_classic, keyRadiusDp = 0),
     Material(R.string.keyboard_skin_material, keyRadiusDp = 6),
-    Hyper(R.string.keyboard_skin_hyper, keyRadiusDp = 10, panelRadiusDp = 16);
+    Hyper(R.string.keyboard_skin_hyper, keyRadiusDp = 10);
 
-    fun resolve(classicTheme: Theme, dynamicTheme: Theme.Monet): Theme = when (this) {
+    fun resolve(
+        classicTheme: Theme,
+        dynamicTheme: Theme.Monet,
+        prefs: ThemePrefs,
+    ): Theme = when (this) {
         Classic -> classicTheme
-        Material -> dynamicTheme.copy(
-            skin = Material,
-            altKeyTextColor = appContext.getColor(
-                if (dynamicTheme.isDark) android.R.color.system_on_secondary_container_dark
-                else android.R.color.system_on_secondary_container_light
-            ),
-            spaceBarColor = dynamicTheme.barColor,
-        )
+        Material -> prefs.materialPalette.getValue().resolve(dynamicTheme, prefs.materialKeyBorders.getValue())
         Hyper -> {
             val colors = if (dynamicTheme.isDark) HyperColors.Dark else HyperColors.Light
             dynamicTheme.copy(
@@ -83,6 +79,24 @@ enum class KeyboardSkin(
 
 val Theme.keyboardSkin: KeyboardSkin
     get() = (this as? Theme.Monet)?.skin ?: KeyboardSkin.Classic
+
+val Theme.hasKeyBorders: Boolean
+    get() = when (keyboardSkin) {
+        KeyboardSkin.Classic -> ThemeManager.prefs.keyBorder.getValue()
+        KeyboardSkin.Material -> ThemeManager.prefs.materialKeyBorders.getValue()
+        KeyboardSkin.Hyper -> true
+    }
+
+internal val Theme.hasKeyRipple: Boolean
+    get() = keyboardSkin != KeyboardSkin.Classic || ThemeManager.prefs.keyRippleEffect.getValue()
+
+/** Values edited on the Classic page must never leak into the other skins. */
+internal fun Theme.classicDimension(preference: ManagedPreference.PInt): Int =
+    if (keyboardSkin == KeyboardSkin.Classic) preference.getValue() else preference.defaultValue
+
+internal fun Theme.keyVerticalMarginDp(landscape: Boolean): Int = with(ThemeManager.prefs) {
+    classicDimension(if (landscape) keyVerticalMarginLandscape else keyVerticalMargin)
+}
 
 fun Theme.keyboardBarColor(classicKeyBorders: Boolean): Int = when (keyboardSkin) {
     KeyboardSkin.Classic -> if (classicKeyBorders) Color.TRANSPARENT else barColor

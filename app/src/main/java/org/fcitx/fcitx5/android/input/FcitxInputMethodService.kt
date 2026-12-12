@@ -47,6 +47,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.core.CapabilityFlag
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.FcitxAPI
 import org.fcitx.fcitx5.android.core.FcitxEvent
@@ -64,6 +65,7 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
 import org.fcitx.fcitx5.android.data.theme.KeyboardSkin
 import org.fcitx.fcitx5.android.data.theme.Theme
+import org.fcitx.fcitx5.android.data.theme.hasKeyBorders
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.theme.keyboardPanelColor
 import org.fcitx.fcitx5.android.data.theme.keyboardSkin
@@ -125,6 +127,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     private var capabilityFlags = CapabilityFlags.DefaultFlags
+    private var remoteInput = false
 
     private val selection = CursorTracker()
 
@@ -149,6 +152,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private val recreateInputViewPrefs: Array<ManagedPreference<*>> = arrayOf(
         prefs.keyboard.expandKeypressArea,
+        prefs.keyboard.swipeSymbolDirection,
         prefs.advanced.disableAnimation,
         prefs.advanced.ignoreSystemWindowInsets,
     )
@@ -183,7 +187,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private fun updateBottomBarColor(theme: Theme) {
         if (HyperOsImeBridge.isMiuiBottomBarSupported) {
             HyperOsImeBridge.updateBottomBarColor(
-                theme.keyboardPanelColor(ThemeManager.prefs.keyBorder.getValue()),
+                theme.keyboardPanelColor(theme.hasKeyBorders),
                 theme.isDark,
                 transparent = inputDeviceMgr.isVirtualKeyboard && theme.keyboardSkin == KeyboardSkin.Hyper,
             )
@@ -322,7 +326,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 }
             }
             is FcitxEvent.ClientPreeditEvent -> {
-                updateComposingText(event.data)
+                if (!remoteInput) updateComposingText(event.data)
             }
             is FcitxEvent.DeleteSurroundingEvent -> {
                 val (before, after) = event.data
@@ -443,6 +447,20 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     fun commitText(text: String, cursor: Int = -1, selectedSuggestion: Boolean = false) {
+        if (remoteInput) {
+            val sensitive = capabilityFlags.has(CapabilityFlag.Password) ||
+                    capabilityFlags.has(CapabilityFlag.Sensitive)
+            val connection = currentInputConnection
+            if (connection == null) {
+                if (!sensitive) Timber.i("RemoteInput: no input connection")
+                return
+            }
+            val inputType = currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL
+            val sent = connection.commitRemoteText(inputType, text, sensitive)
+            val start = selection.latest.start
+            if (sent && start >= 0) selection.resetTo(start + text.length)
+            return
+        }
         val ic = currentInputConnection ?: return
         val attribute = if (selectedSuggestion) selectedSuggestionAttribute else null
         // when composing text equals commit content, finish composing text as-is
@@ -762,7 +780,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         // right cursor position, try to workaround this would simply introduce more bugs.
         selection.resetTo(attribute.initialSelStart, attribute.initialSelEnd)
         resetComposingState()
-        val flags = CapabilityFlags.fromEditorInfo(attribute)
+        // Keep one transport for the whole editing session, including an active Rime composition.
+        remoteInput = prefs.advanced.remoteInputCompatibility.getValue()
+        val editorFlags = CapabilityFlags.fromEditorInfo(attribute)
+        val flags = if (remoteInput) editorFlags.forRemoteInput() else editorFlags
         capabilityFlags = flags
         // EditorInfo may change between onStartInput and onStartInputView
         inputDeviceMgr.notifyOnStartInput(attribute)
@@ -891,6 +912,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         newComposingEnd: Int,
         updateIndex: Int
     ) {
+        if (remoteInput) {
+            // A remote client can echo a stale cursor while Rime is composing the next word.
+            selection.resetTo(newSelStart, newSelEnd)
+            return
+        }
         if (selection.consume(newSelStart, newSelEnd)) {
             // try restore composing range in case it was dropped by InputFilter
             // but only when prediction matches, since InputFilter can also change editor content
@@ -1083,7 +1109,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         decorLocationUpdated = false
         inputDeviceMgr.onFinishInputView()
         currentInputConnection?.apply {
-            finishComposingText()
+            if (!remoteInput) finishComposingText()
             monitorCursorAnchor(false)
         }
         resetComposingState()
@@ -1100,6 +1126,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             focus(false)
         }
         capabilityFlags = CapabilityFlags.DefaultFlags
+        remoteInput = false
     }
 
     override fun onUnbindInput() {

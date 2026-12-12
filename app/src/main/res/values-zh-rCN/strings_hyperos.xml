@@ -11,14 +11,15 @@
     <string name="hyperos_diag_hidden_methods">已找到的隐藏模糊方法（共 8 个）</string>
     <string name="hyperos_diag_cross_window_blur">已启用跨窗口模糊</string>
     <string name="hyperos_diag_material_level">检测到的材质能力</string>
-    <string name="hyperos_diag_material_applied">上次键盘使用的材质</string>
+    <string name="hyperos_diag_material_applied">最近一次键盘材质请求</string>
     <string name="hyperos_diag_material_unused">键盘尚未打开</string>
     <string name="hyperos_diag_material_reason">降级原因</string>
     <string name="hyperos_diag_material_rejected">系统未启用厂商模糊</string>
-    <string name="hyperos_diag_material_full_window">窗口模糊会覆盖输入区域</string>
+    <string name="hyperos_diag_material_full_window">系统未提供局部模糊，全窗口模糊会覆盖编辑区</string>
     <string name="hyperos_diag_material_blur_unavailable">跨窗口模糊不可用</string>
     <string name="hyperos_diag_nav_bar_inset">导航栏 inset（底部）</string>
     <string name="hyperos_diag_gesture_inset">强制系统手势 inset（底部）</string>
     <string name="hyperos_diag_tappable_inset">可点击元素 inset（底部）</string>
     <string name="hyperos_diag_input_view">键盘面板高度和底部留白</string>
+    <string name="hyperos_diag_material_disabled">模糊半径设为 0</string>
 </resources>

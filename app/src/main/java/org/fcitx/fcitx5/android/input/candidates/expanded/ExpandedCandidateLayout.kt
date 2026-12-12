@@ -11,7 +11,8 @@ import android.view.Gravity
 import androidx.constraintlayout.widget.ConstraintLayout
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.Theme
-import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.data.theme.hasKeyBorders
+import org.fcitx.fcitx5.android.data.theme.keyVerticalMarginDp
 import org.fcitx.fcitx5.android.data.theme.keyboardBarColor
 import org.fcitx.fcitx5.android.input.keyboard.BackspaceKey
 import org.fcitx.fcitx5.android.input.keyboard.BaseKeyboard
@@ -83,10 +84,6 @@ class ExpandedCandidateLayout(context: Context, theme: Theme) : ConstraintLayout
         }
     }
 
-    private val keyBorder by ThemeManager.prefs.keyBorder
-    private val keyVerticalMargin by ThemeManager.prefs.keyVerticalMargin
-    private val keyVerticalMarginLandscape by ThemeManager.prefs.keyVerticalMarginLandscape
-
     val recyclerView = recyclerView {
         // disable item cross-fade animation
         itemAnimator = null
@@ -123,10 +120,10 @@ class ExpandedCandidateLayout(context: Context, theme: Theme) : ConstraintLayout
         id = R.id.expanded_candidate_view
 
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val inset = dp(if (landscape) keyVerticalMarginLandscape else keyVerticalMargin)
+        val inset = dp(theme.keyVerticalMarginDp(landscape))
         tabsContainer.background =
             singleSideBorderDrawable(dp(1), theme.dividerColor, Gravity.RIGHT, inset)
-        if (!keyBorder) {
+        if (!theme.hasKeyBorders) {
             backgroundColor = theme.keyboardBarColor(classicKeyBorders = false)
             embeddedKeyboard.background =
                 singleSideBorderDrawable(dp(1), theme.dividerColor, Gravity.LEFT, inset)

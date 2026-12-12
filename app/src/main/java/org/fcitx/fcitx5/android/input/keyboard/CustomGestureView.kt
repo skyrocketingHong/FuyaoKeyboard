@@ -240,6 +240,8 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
+                // Release preview state without committing the canceled swipe.
+                gestureConsumed = true
                 dispatchGestureEvent(GestureType.Up, event.x, event.y)
                 cancelGestures()
                 return true

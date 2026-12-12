@@ -25,7 +25,7 @@ import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
 import org.fcitx.fcitx5.android.data.theme.KeyboardSkin
 import org.fcitx.fcitx5.android.data.theme.Theme
-import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.data.theme.hasKeyBorders
 import org.fcitx.fcitx5.android.data.theme.keyboardSkin
 import org.fcitx.fcitx5.android.hyperos.HyperOsImeBridge
 import org.fcitx.fcitx5.android.input.bar.KawaiiBarComponent
@@ -76,7 +76,6 @@ class InputView(
     theme: Theme
 ) : BaseInputView(service, fcitx, theme) {
 
-    private val keyBorder by ThemeManager.prefs.keyBorder
     private var hyperPanelMaterial: HyperPanelMaterial? = null
     private var dispatchedBottomBarInset = 0
     private var bottomBarInset = 0
@@ -223,19 +222,33 @@ class InputView(
         broadcaster.onImeUpdate(fcitx.runImmediately { inputMethodEntryCached })
 
         val hyperSkin = theme.keyboardSkin == KeyboardSkin.Hyper
-        if (!hyperSkin) customBackground.imageDrawable = theme.backgroundDrawable(keyBorder)
+        val panelRadius = dp(theme.keyboardPanelRadiusDp).toFloat()
+        val blurHost = if (hyperSkin) view(::View) {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            roundKeyboardTop(panelRadius)
+        } else null
+        if (blurHost != null) {
+            hyperPanelMaterial = HyperPanelMaterial(blurHost, customBackground, theme, panelRadius)
+        } else {
+            customBackground.imageDrawable = theme.backgroundDrawable(theme.hasKeyBorders)
+        }
 
         keyboardView = constraintLayout {
             // allow MotionEvent to be delivered to keyboard while pressing on padding views.
             // although it should be default for apps targeting Honeycomb (3.0, API 11) and higher,
             // but it's not the case on some devices ... just set it here
             isMotionEventSplittingEnabled = true
-            if (!hyperSkin) {
-                add(customBackground, lParams {
+            roundKeyboardTop(panelRadius)
+            if (blurHost != null) {
+                add(blurHost, lParams {
                     centerVertically()
                     centerHorizontally()
                 })
             }
+            add(customBackground, lParams {
+                centerVertically()
+                centerHorizontally()
+            })
             add(kawaiiBar.view, lParams(matchParent, dp(KawaiiBarComponent.HEIGHT)) {
                 topOfParent()
                 centerHorizontally()
@@ -266,11 +279,9 @@ class InputView(
                 bottomOfParent()
             })
         }
-        if (hyperSkin) hyperPanelMaterial = HyperPanelMaterial(keyboardView, theme)
-
         updateKeyboardSize()
 
-        add(preedit.ui.root, lParams(matchParent, wrapContent) {
+        add(preedit.view, lParams(matchParent, wrapContent) {
             above(keyboardView)
             centerHorizontally()
         })
@@ -321,7 +332,7 @@ class InputView(
                 endToStartOf(rightPaddingSpace)
             }
         }
-        preedit.ui.root.setPadding(sidePadding, 0, sidePadding, 0)
+        preedit.view.setPadding(sidePadding, 0, sidePadding, 0)
         kawaiiBar.view.setPadding(sidePadding, 0, sidePadding, 0)
     }
 
@@ -338,12 +349,13 @@ class InputView(
     }
 
     private fun updateBottomBarInset() {
-        val remaining = if (dispatchedBottomBarInset > 0 && height > 0) {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val remaining = if ((dispatchedBottomBarInset > 0 || landscape) && height > 0) {
             getLocationOnScreen(screenLocation)
             val spaceBelowView = context.windowManager.currentWindowMetrics.bounds.bottom -
                     (screenLocation[1] + height)
             val windowInset = rootWindowInsets?.let(::getNavBarBottomInset) ?: dispatchedBottomBarInset
-            remainingBottomBarInset(dispatchedBottomBarInset, windowInset, spaceBelowView)
+            remainingBottomBarInset(dispatchedBottomBarInset, windowInset, spaceBelowView, landscape)
         } else dispatchedBottomBarInset
         if (remaining != bottomBarInset) {
             bottomBarInset = remaining
@@ -432,5 +444,15 @@ class InputView(
 }
 
 /** Reserve only the part of the window inset that still lies inside the input view. */
-internal fun remainingBottomBarInset(viewInset: Int, windowInset: Int, spaceBelowView: Int): Int =
-    minOf(viewInset, (windowInset - spaceBelowView.coerceAtLeast(0)).coerceAtLeast(0))
+internal fun remainingBottomBarInset(
+    viewInset: Int,
+    windowInset: Int,
+    spaceBelowView: Int,
+    landscape: Boolean = false,
+): Int {
+    val clearance = spaceBelowView.coerceAtLeast(0)
+    // In landscape the input frame may have consumed the gesture inset without moving the
+    // panel. Use the root's protected area and subtract only the space actually below us.
+    return if (landscape) (maxOf(viewInset, windowInset) - clearance).coerceAtLeast(0)
+    else minOf(viewInset, (windowInset - clearance).coerceAtLeast(0))
+}

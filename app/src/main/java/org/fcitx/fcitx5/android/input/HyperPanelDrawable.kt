@@ -15,7 +15,12 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RuntimeShader
 import android.graphics.drawable.Drawable
+import android.view.View
+import android.view.ViewOutlineProvider
+import org.fcitx.fcitx5.android.data.theme.KeyboardSkin
 import org.fcitx.fcitx5.android.data.theme.Theme
+import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.data.theme.keyboardSkin
 import org.fcitx.fcitx5.android.hyperos.HyperOsImeBridge.MaterialLevel
 import org.fcitx.fcitx5.android.utils.alpha
 import timber.log.Timber
@@ -47,7 +52,9 @@ internal class HyperPanelDrawable(
             invalidateSelf()
         }
 
-    private val tint = theme.backgroundColor.alpha(0.78f)
+    private val tint = theme.backgroundColor.alpha(
+        ThemeManager.prefs.hyperPanelOpacity.getValue().coerceIn(78, 100) / 100f
+    )
     private var opacity = 255
 
     init {
@@ -127,3 +134,26 @@ internal class HyperPanelDrawable(
 
 internal fun topCornerRadii(radius: Float): FloatArray =
     floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+
+internal val Theme.keyboardPanelRadiusDp: Int
+    get() = with(ThemeManager.prefs) {
+        when (keyboardSkin) {
+            KeyboardSkin.Hyper -> hyperPanelRadius.getValue().coerceIn(0, 36)
+            KeyboardSkin.Classic -> if (classicRoundedPanel.getValue()) 16 else 0
+            KeyboardSkin.Material -> if (materialRoundedPanel.getValue()) 16 else 0
+        }
+    }
+
+internal fun View.roundKeyboardTop(radius: Float) {
+    clipToOutline = radius > 0f
+    outlineProvider = if (radius <= 0f) ViewOutlineProvider.BACKGROUND else object : ViewOutlineProvider() {
+        private val path = Path()
+        private val radii = topCornerRadii(radius)
+
+        override fun getOutline(view: View, outline: Outline) {
+            path.reset()
+            path.addRoundRect(0f, 0f, view.width.toFloat(), view.height.toFloat(), radii, Path.Direction.CW)
+            outline.setPath(path)
+        }
+    }
+}

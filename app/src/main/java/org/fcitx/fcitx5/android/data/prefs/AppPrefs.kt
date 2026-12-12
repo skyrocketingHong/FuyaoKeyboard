@@ -39,6 +39,10 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
     }
 
     inner class Advanced : ManagedPreferenceCategory(R.string.advanced, sharedPreferences) {
+        val remoteInputCompatibility = switch(
+            R.string.remote_input_compatibility, "remote_input_compatibility", false,
+            summary = R.string.remote_input_compatibility_summary
+        )
         val ignoreSystemCursor = switch(R.string.ignore_sys_cursor, "ignore_system_cursor", false)
         val hideKeyConfig = switch(R.string.hide_key_config, "hide_key_config", true)
         val disableAnimation = switch(R.string.disable_animation, "disable_animation", false)
@@ -159,7 +163,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val swipeSymbolDirection = enumList(
             R.string.swipe_symbol_behavior,
             "swipe_symbol_behavior",
-            SwipeSymbolDirection.Down
+            SwipeSymbolDirection.FuyaoKey
         )
         val longPressDelay = int(
             R.string.keyboard_long_press_delay,

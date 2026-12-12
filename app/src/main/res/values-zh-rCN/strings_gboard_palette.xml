@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gboard_palette_dynamic">动态取色</string>
+    <string name="gboard_palette_material_light">Material 浅色</string>
+    <string name="gboard_palette_material_dark">Material 深色</string>
+    <string name="gboard_palette_google_blue_light">Google 蓝 · 浅色</string>
+    <string name="gboard_palette_google_blue_dark">Google 蓝 · 深色</string>
+    <string name="gboard_palette_black">黑色</string>
+    <string name="gboard_palette_blue">蓝色</string>
+    <string name="gboard_palette_blue_grey">蓝灰</string>
+    <string name="gboard_palette_brown">棕色</string>
+    <string name="gboard_palette_cyan">青色</string>
+    <string name="gboard_palette_deep_purple">深紫</string>
+    <string name="gboard_palette_green">绿色</string>
+    <string name="gboard_palette_light_pink">浅粉</string>
+    <string name="gboard_palette_pink">粉色</string>
+    <string name="gboard_palette_red">红色</string>
+    <string name="gboard_palette_sand">沙色</string>
+    <string name="gboard_palette_teal">青绿</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rounded_keyboard_panel">Abgerundete obere Ecken</string>
+    <string name="material_palette">Tastaturfarben</string>
+    <string name="hyper_blur_radius">Unschärferadius</string>
+    <string name="hyper_panel_opacity">Deckkraft</string>
+    <string name="hyper_panel_radius">Oberer Eckenradius</string>
+</resources>

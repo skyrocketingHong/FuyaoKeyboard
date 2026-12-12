@@ -77,4 +77,5 @@
     <string name="input_method_options">입력기 옵션</string>
         <string name="log_saved_to_downloads">로그를 다운로드의 FuyaoKeyboard 폴더에 저장했습니다</string>
     <string name="log_save_failed">로그를 저장할 수 없습니다</string>
+    <string name="swipe_fuyao_key">FuyaoKey · 위아래로 스와이프</string>
 </resources>

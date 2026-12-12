@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_input_compatibility">원격 입력 호환 모드</string>
+    <string name="remote_input_compatibility_summary">조합 중인 글자는 키보드에 표시하고 확정한 글자만 보냅니다. 다음에 입력란을 선택하면 모든 앱에 적용됩니다.</string>
+</resources>

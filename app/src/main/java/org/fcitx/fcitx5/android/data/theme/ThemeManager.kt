@@ -69,7 +69,7 @@ object ThemeManager {
     private var isDarkMode = false
 
     val keyboardTheme: Theme
-        get() = prefs.skin.getValue().resolve(activeTheme, monetThemes[if (isDarkMode) 1 else 0])
+        get() = prefs.skin.getValue().resolve(activeTheme, monetThemes[if (isDarkMode) 1 else 0], prefs)
 
     private val onChangeListeners = WeakHashSet<OnThemeChangeListener>()
 

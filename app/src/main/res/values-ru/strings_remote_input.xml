@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_input_compatibility">Совместимость с удалённым вводом</string>
+    <string name="remote_input_compatibility_summary">Показывать набираемый текст на клавиатуре и отправлять только подтверждённый. Действует во всех приложениях со следующего выбора поля ввода.</string>
+</resources>

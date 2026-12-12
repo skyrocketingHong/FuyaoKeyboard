@@ -4,129 +4,191 @@
  */
 package org.fcitx.fcitx5.android.ui.main.settings.theme
 
-import android.os.Build
-import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import android.view.ViewOutlineProvider
-import androidx.annotation.Keep
-import androidx.fragment.app.Fragment
-import androidx.lifecycle.lifecycleScope
-import androidx.viewpager2.adapter.FragmentStateAdapter
-import androidx.viewpager2.widget.ViewPager2
-import com.google.android.material.tabs.TabLayout
-import com.google.android.material.tabs.TabLayoutMediator
-import kotlinx.coroutines.launch
+import android.widget.FrameLayout
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
+import org.fcitx.fcitx5.android.data.prefs.ManagedSettings
+import org.fcitx.fcitx5.android.data.theme.GboardPalette
 import org.fcitx.fcitx5.android.data.theme.KeyboardSkin
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
-import splitties.dimensions.dp
-import splitties.resources.styledColor
-import splitties.views.backgroundColor
-import splitties.views.dsl.constraintlayout.below
-import splitties.views.dsl.constraintlayout.bottomOfParent
-import splitties.views.dsl.constraintlayout.centerHorizontally
-import splitties.views.dsl.constraintlayout.constraintLayout
-import splitties.views.dsl.constraintlayout.endOfParent
-import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.startOfParent
-import splitties.views.dsl.constraintlayout.topOfParent
-import splitties.views.dsl.core.add
-import splitties.views.dsl.core.matchParent
-import splitties.views.dsl.core.wrapContent
+import org.fcitx.fcitx5.android.ui.compose.ComposeFragment
+import org.fcitx.fcitx5.android.ui.compose.FuyaoScreen
+import org.fcitx.fcitx5.android.ui.compose.SectionHeader
+import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
+import org.fcitx.fcitx5.android.utils.navigateWithAnim
 
-class ThemeFragment : Fragment() {
+class ThemeFragment : ComposeFragment() {
+    private val prefs = ThemeManager.prefs
 
-    private lateinit var previewUi: KeyboardPreviewUi
-
-    private lateinit var tabLayout: TabLayout
-
-    private lateinit var viewPager: ViewPager2
-
-    @Keep
-    private val onThemeChangeListener = ThemeManager.OnThemeChangeListener {
-        lifecycleScope.launch {
-            previewUi.setTheme(ThemeManager.keyboardTheme)
+    @Composable
+    override fun Content() {
+        var revision by remember { mutableIntStateOf(0) }
+        DisposableEffect(prefs) {
+            val listener = ManagedPreferenceProvider.OnChangeListener { revision++ }
+            prefs.registerOnChangeListener(listener)
+            onDispose { prefs.unregisterOnChangeListener(listener) }
+        }
+        val skin = remember(revision) { prefs.skin.getValue() }
+        val selectedPalette = remember(revision) { prefs.materialPalette.getValue() }
+        val options = remember(revision) {
+            prefs.managedPreferencesUi.filter {
+                it.key != prefs.skin.key && it.key != prefs.materialPalette.key &&
+                    it.key != prefs.navbarBackground.key && it.isEnabled() &&
+                    (skin == KeyboardSkin.Classic || it.key !in classicOnly)
+            }
+        }
+        FuyaoScreen {
+            Column(
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+                    .widthIn(max = 700.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                key(revision) { KeyboardPreview() }
+                Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Column(Modifier.selectableGroup()) {
+                        KeyboardSkin.entries.forEach { value ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().selectable(
+                                    selected = value == skin, role = Role.RadioButton,
+                                    onClick = { prefs.skin.setValue(value) }
+                                ).padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                RadioButton(selected = value == skin, onClick = null)
+                                Text(stringResource(value.stringRes), style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                }
+                when (skin) {
+                    KeyboardSkin.Classic -> ThemeAction(R.string.keyboard_skin_classic_themes, SettingsRoute.ClassicThemes)
+                    KeyboardSkin.Material -> PaletteOptions(selectedPalette)
+                    KeyboardSkin.Hyper -> ThemeAction(R.string.rime_hyperos_diagnostics, SettingsRoute.HyperOsDiagnostics)
+                }
+                ManagedSettings(prefs, entries = options)
+            }
         }
     }
 
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View = with(requireContext()) {
-        previewUi = KeyboardPreviewUi(this, ThemeManager.keyboardTheme)
-        ThemeManager.addOnChangedListener(onThemeChangeListener)
-        val preview = previewUi.root.apply {
-            scaleX = 0.5f
-            scaleY = 0.5f
-            outlineProvider = ViewOutlineProvider.BOUNDS
-            elevation = dp(4f)
-        }
+    private val classicOnly = setOf(
+        prefs.keyHorizontalMargin.key, prefs.keyVerticalMargin.key,
+        prefs.textEditingButtonRadius.key, prefs.clipboardEntryRadius.key
+    )
 
-        tabLayout = TabLayout(this)
-
-        viewPager = ViewPager2(this).apply {
-            adapter = object : FragmentStateAdapter(this@ThemeFragment) {
-                override fun getItemCount() = 2
-                override fun createFragment(position: Int): Fragment = when (position) {
-                    0 -> ThemeListFragment()
-                    else -> ThemeSettingsFragment()
-                }
-            }
-            if (ThemeManager.prefs.skin.getValue() != KeyboardSkin.Classic) {
-                setCurrentItem(1, false)
-            }
-        }
-
-        TabLayoutMediator(tabLayout, viewPager) { tab, position ->
-            tab.text = getString(
-                when (position) {
-                    0 -> R.string.keyboard_skin_classic_themes
-                    else -> R.string.configure
-                }
+    @Composable
+    private fun ThemeAction(title: Int, route: SettingsRoute) {
+        Surface(shape = RoundedCornerShape(20.dp)) {
+            ListItem(
+                headlineContent = { Text(stringResource(title)) },
+                trailingContent = { Icon(painterResource(R.drawable.ic_baseline_keyboard_arrow_right_24), null) },
+                modifier = Modifier.clickable(role = Role.Button) { navigateWithAnim(route) },
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
             )
-        }.attach()
-
-        val previewWrapper = constraintLayout {
-            add(preview, lParams(wrapContent, wrapContent) {
-                topOfParent(dp(-52))
-                startOfParent()
-                endOfParent()
-            })
-            add(tabLayout, lParams(matchParent, wrapContent) {
-                centerHorizontally()
-                bottomOfParent()
-            })
-            backgroundColor = styledColor(android.R.attr.colorPrimary)
-            elevation = dp(4f)
         }
+    }
 
-        constraintLayout {
-            add(previewWrapper, lParams(height = wrapContent) {
-                topOfParent()
-                startOfParent()
-                endOfParent()
-            })
-            add(viewPager, lParams {
-                below(previewWrapper)
-                startOfParent()
-                endOfParent()
-                bottomOfParent()
-            })
+    @Composable
+    private fun PaletteOptions(current: GboardPalette) {
+        SectionHeader(stringResource(R.string.material_palette)) {
+            Text(stringResource(current.stringRes), style = MaterialTheme.typography.bodyMedium)
         }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            GboardPalette.entries.forEach { item ->
+                val label = stringResource(item.stringRes)
+                val chosen = current == item
+                val fill = item.swatchColor?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
+                Box(
+                    modifier = Modifier.size(52.dp)
+                        .selectable(chosen, role = Role.RadioButton, onClick = { prefs.materialPalette.setValue(item) })
+                        .semantics { contentDescription = label }.padding(4.dp)
+                        .then(if (chosen) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
+                        .padding(5.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                        .background(fill, CircleShape)
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun KeyboardPreview() {
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(164.dp),
+            factory = { context ->
+                val preview = KeyboardPreviewUi(context, ThemeManager.keyboardTheme)
+                FrameLayout(context).apply {
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    addView(preview.root)
+                    addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                        val w = preview.intrinsicWidth
+                        val h = preview.intrinsicHeight
+                        if (w > 0 && h > 0) {
+                            val scale = minOf(width.toFloat() / w, height.toFloat() / h)
+                            preview.root.pivotX = 0f
+                            preview.root.pivotY = 0f
+                            preview.root.scaleX = scale
+                            preview.root.scaleY = scale
+                            preview.root.translationX = (width - w * scale) / 2
+                            preview.root.translationY = (height - h * scale) / 2
+                        }
+                    }
+                    preview.onSizeMeasured = { w, h ->
+                        preview.root.layoutParams = FrameLayout.LayoutParams(w, h)
+                    }
+                }
+            }
+        )
     }
 
     override fun onStop() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            ThemeManager.syncToDeviceEncryptedStorage()
-        }
+        ThemeManager.syncToDeviceEncryptedStorage()
         super.onStop()
-    }
-
-    override fun onDestroy() {
-        ThemeManager.removeOnChangedListener(onThemeChangeListener)
-        super.onDestroy()
     }
 }

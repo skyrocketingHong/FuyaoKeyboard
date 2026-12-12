@@ -17,7 +17,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.fcitx.fcitx5.android.data.theme.Theme
-import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.data.theme.hasKeyRipple
 import org.fcitx.fcitx5.android.utils.alpha
 import org.fcitx.fcitx5.android.utils.pressHighlightDrawable
 import org.fcitx.fcitx5.android.utils.rippleDrawable
@@ -29,8 +29,6 @@ class PickerTabsUi(
     private val theme: Theme,
     private val scrollable: Boolean = true
 ) : Ui {
-
-    private val keyRipple by ThemeManager.prefs.keyRippleEffect
 
     private val row = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -77,7 +75,7 @@ class PickerTabsUi(
                         setColor(theme.keyTextColor.alpha(0.12f))
                     })
                 }
-                foreground = if (keyRipple) rippleDrawable(theme.keyPressHighlightColor)
+                foreground = if (theme.hasKeyRipple) rippleDrawable(theme.keyPressHighlightColor)
                 else pressHighlightDrawable(theme.keyPressHighlightColor)
                 isFocusable = true
                 setOnClickListener { onClick(index) }

@@ -4,47 +4,46 @@
  */
 package org.fcitx.fcitx5.android.data.prefs
 
-import android.os.Build
-import android.os.Bundle
-import androidx.annotation.CallSuper
-import androidx.lifecycle.lifecycleScope
-import androidx.preference.Preference
-import androidx.preference.PreferenceScreen
-import kotlinx.coroutines.launch
-import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.fcitx.fcitx5.android.ui.compose.ComposeFragment
+import org.fcitx.fcitx5.android.ui.compose.FuyaoScreen
 
 abstract class ManagedPreferenceFragment(private val preferenceProvider: ManagedPreferenceProvider) :
-    PaddingPreferenceFragment() {
+    ComposeFragment() {
 
-    private val evaluator = ManagedPreferenceVisibilityEvaluator(preferenceProvider) {
-        lifecycleScope.launch {
-            it.forEach { (key, enable) ->
-                findPreference<Preference>(key)?.isEnabled = enable
+    @Composable
+    override fun Content() {
+        FuyaoScreen {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .widthIn(max = 700.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                ManagedSettings(preferenceProvider)
+                ExtraSettings()
             }
         }
     }
 
-    open fun onPreferenceUiCreated(screen: PreferenceScreen) {}
-
-    @CallSuper
-    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        evaluator.evaluateVisibility()
-        preferenceScreen =
-            preferenceManager.createPreferenceScreen(preferenceManager.context).also { screen ->
-                preferenceProvider.createUi(screen)
-                onPreferenceUiCreated(screen)
-            }
-    }
+    @Composable
+    protected open fun ExtraSettings() {}
 
     override fun onStop() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            AppPrefs.getInstance().syncToDeviceEncryptedStorage()
-        }
+        AppPrefs.getInstance().syncToDeviceEncryptedStorage()
         super.onStop()
-    }
-
-    override fun onDestroy() {
-        evaluator.destroy()
-        super.onDestroy()
     }
 }

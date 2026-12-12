@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_input_compatibility">遠端輸入相容模式</string>
+    <string name="remote_input_compatibility_summary">在鍵盤內顯示組字內容，只送出已確認的文字。下次進入輸入欄位時對所有應用程式生效。</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rounded_keyboard_panel">키보드 위쪽 모서리 둥글게</string>
+    <string name="material_palette">키보드 색상</string>
+    <string name="hyper_blur_radius">흐림 반경</string>
+    <string name="hyper_panel_opacity">패널 불투명도</string>
+    <string name="hyper_panel_radius">위쪽 모서리 반경</string>
+</resources>

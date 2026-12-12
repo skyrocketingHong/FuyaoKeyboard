@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gboard_palette_dynamic">Динамические цвета</string>
+    <string name="gboard_palette_material_light">Material, светлая</string>
+    <string name="gboard_palette_material_dark">Material, тёмная</string>
+    <string name="gboard_palette_google_blue_light">Синяя Google, светлая</string>
+    <string name="gboard_palette_google_blue_dark">Синяя Google, тёмная</string>
+    <string name="gboard_palette_black">Чёрный</string>
+    <string name="gboard_palette_blue">Синий</string>
+    <string name="gboard_palette_blue_grey">Серо-синий</string>
+    <string name="gboard_palette_brown">Коричневый</string>
+    <string name="gboard_palette_cyan">Голубой</string>
+    <string name="gboard_palette_deep_purple">Тёмно-фиолетовый</string>
+    <string name="gboard_palette_green">Зелёный</string>
+    <string name="gboard_palette_light_pink">Светло-розовый</string>
+    <string name="gboard_palette_pink">Розовый</string>
+    <string name="gboard_palette_red">Красный</string>
+    <string name="gboard_palette_sand">Песочный</string>
+    <string name="gboard_palette_teal">Бирюзовый</string>
+</resources>

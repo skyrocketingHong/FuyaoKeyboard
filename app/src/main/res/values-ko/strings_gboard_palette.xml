@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gboard_palette_dynamic">동적 색상</string>
+    <string name="gboard_palette_material_light">Material 밝게</string>
+    <string name="gboard_palette_material_dark">Material 어둡게</string>
+    <string name="gboard_palette_google_blue_light">Google 블루 밝게</string>
+    <string name="gboard_palette_google_blue_dark">Google 블루 어둡게</string>
+    <string name="gboard_palette_black">검정</string>
+    <string name="gboard_palette_blue">파랑</string>
+    <string name="gboard_palette_blue_grey">청회색</string>
+    <string name="gboard_palette_brown">갈색</string>
+    <string name="gboard_palette_cyan">시안</string>
+    <string name="gboard_palette_deep_purple">진보라</string>
+    <string name="gboard_palette_green">초록</string>
+    <string name="gboard_palette_light_pink">연분홍</string>
+    <string name="gboard_palette_pink">분홍</string>
+    <string name="gboard_palette_red">빨강</string>
+    <string name="gboard_palette_sand">모래색</string>
+    <string name="gboard_palette_teal">청록</string>
+</resources>

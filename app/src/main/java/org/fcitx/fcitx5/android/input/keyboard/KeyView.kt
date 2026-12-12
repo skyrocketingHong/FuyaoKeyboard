@@ -27,6 +27,10 @@ import androidx.core.view.updateLayoutParams
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.KeyboardSkin
 import org.fcitx.fcitx5.android.data.theme.Theme
+import org.fcitx.fcitx5.android.data.theme.classicDimension
+import org.fcitx.fcitx5.android.data.theme.hasKeyBorders
+import org.fcitx.fcitx5.android.data.theme.hasKeyRipple
+import org.fcitx.fcitx5.android.data.theme.keyVerticalMarginDp
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.theme.ThemePrefs.PunctuationPosition
 import org.fcitx.fcitx5.android.data.theme.keyboardSkin
@@ -68,9 +72,9 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
 
     init {
         val prefs = ThemeManager.prefs
-        bordered = !classicSkin || prefs.keyBorder.getValue()
+        bordered = theme.hasKeyBorders
         borderStroke = classicSkin && prefs.keyBorderStroke.getValue()
-        rippled = !classicSkin || prefs.keyRippleEffect.getValue()
+        rippled = theme.hasKeyRipple
         val radiusDp = when {
             classicSkin -> prefs.keyRadius.getValue()
             skin == KeyboardSkin.Material && def.viewId == R.id.button_space -> 16
@@ -81,10 +85,8 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val hMarginPref =
             if (landscape) prefs.keyHorizontalMarginLandscape else prefs.keyHorizontalMargin
-        val vMarginPref =
-            if (landscape) prefs.keyVerticalMarginLandscape else prefs.keyVerticalMargin
-        hMargin = if (def.margin) dp(hMarginPref.getValue()) else 0
-        vMargin = if (def.margin) dp(vMarginPref.getValue()) else 0
+        hMargin = if (def.margin) dp(theme.classicDimension(hMarginPref)) else 0
+        vMargin = if (def.margin) dp(theme.keyVerticalMarginDp(landscape)) else 0
     }
 
     private val cachedLocation = intArrayOf(0, 0)
@@ -158,6 +160,68 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
             }
         }
         add(appearanceView, lParams(matchParent, matchParent))
+    }
+
+    internal fun showSwipeHints(swipe: FuyaoKeySwipe) {
+        val position = ThemeManager.prefs.punctuationPosition.getValue()
+        if (position == PunctuationPosition.None) return
+        if (this is AltTextKeyView) useSwipeHints()
+        val compact = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+                position == PunctuationPosition.TopRight || this is ImageTextKeyView || this is ImageKeyView
+        val hintHeight = dp(11)
+        fun badge(action: KeyAction, top: Boolean): View {
+            val icon = when (action) {
+                KeyAction.Copy -> R.drawable.ic_baseline_content_copy_24
+                KeyAction.Paste -> R.drawable.ic_baseline_content_paste_24
+                KeyAction.Tab -> R.drawable.ic_baseline_keyboard_tab_24
+                else -> null
+            }
+            val hint = if (icon != null) {
+                imageView {
+                    configure(theme, icon, Variant.AltForeground)
+                    contentDescription = action.swipeLabel(context)
+                }
+            } else {
+                view(::AutoScaleTextView) {
+                    text = action.swipeLabel(context)
+                    setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10f)
+                    setTextColor(theme.altKeyTextColor)
+                    scaleMode = AutoScaleTextView.Mode.Proportional
+                    gravity = android.view.Gravity.CENTER
+                }
+            }
+            appearanceView.apply {
+                add(hint, lParams(hintHeight, hintHeight) {
+                    if (compact) {
+                        rightToRight = parentId
+                        rightMargin = hMargin + dp(3)
+                    } else {
+                        centerHorizontally()
+                    }
+                    if (top) {
+                        topToTop = parentId
+                        topMargin = vMargin + dp(1)
+                    } else {
+                        bottomToBottom = parentId
+                        bottomMargin = vMargin + dp(1)
+                    }
+                })
+            }
+            return hint
+        }
+        val upper = badge(swipe.up, true)
+        if (swipe.down == swipe.up) return
+        val lower = badge(swipe.down, false)
+        if (!compact && this is TextKeyView) {
+            mainText.scaleMode = AutoScaleTextView.Mode.Proportional
+            mainText.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                topToTop = unset
+                bottomToBottom = unset
+                topToBottom = upper.existingOrNewId
+                bottomToTop = lower.existingOrNewId
+                height = 0
+            }
+        }
     }
 
     private fun setupPressHighlight(mask: Drawable? = null) {
@@ -371,7 +435,15 @@ class AltTextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.AltText)
         altText.visibility = View.GONE
     }
 
+    private var usingSwipeHints = false
+
+    internal fun useSwipeHints() {
+        usingSwipeHints = true
+        applyNoAltTextPosition()
+    }
+
     private fun applyLayout(orientation: Int) {
+        if (usingSwipeHints) return
         when (ThemeManager.prefs.punctuationPosition.getValue()) {
             PunctuationPosition.Bottom -> when (orientation) {
                 Configuration.ORIENTATION_LANDSCAPE -> applyTopRightAltTextPosition()

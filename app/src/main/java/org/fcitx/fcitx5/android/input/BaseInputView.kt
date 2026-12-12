@@ -5,6 +5,7 @@
 
 package org.fcitx.fcitx5.android.input
 
+import android.content.res.Configuration
 import android.view.View
 import android.view.WindowInsets
 import android.widget.PopupMenu
@@ -112,17 +113,24 @@ abstract class BaseInputView(
     private val ignoreSystemWindowInsets by AppPrefs.getInstance().advanced.ignoreSystemWindowInsets
 
     protected fun getNavBarBottomInset(windowInsets: WindowInsets): Int {
+        val gestures = WindowInsets.Type.mandatorySystemGestures()
+        val navigation = WindowInsets.Type.navigationBars()
+        val barInset = windowInsets.getInsets(navigation or WindowInsets.Type.captionBar()).bottom
+        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            // HyperOS reports a zero navigation bar inset in some rotations while the gesture
+            // handle still overlaps the keys. Its mandatory touch region cannot be opted out of.
+            val protectedInset = windowInsets.getInsetsIgnoringVisibility(gestures or navigation).bottom
+            return maxOf(barInset, windowInsets.getInsets(gestures).bottom, protectedInset)
+        }
         val vendorBottomBar = HyperOsImeBridge.isMiuiBottomBarSupported
         if (!vendorBottomBar &&
             (ignoreSystemWindowInsets || navbarBackground != ThemePrefs.NavbarBackground.Full)
         ) {
             return 0
         }
-        val barTypes = WindowInsets.Type.navigationBars() or WindowInsets.Type.captionBar()
-        val barInset = windowInsets.getInsets(barTypes).bottom
         // HyperOS can put the bottom bar outside the IME's frame and report zero insets.
         return if (barInset > 0 || vendorBottomBar) barInset
-        else windowInsets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom
+        else windowInsets.getInsets(gestures).bottom
     }
 
     override fun onAttachedToWindow() {

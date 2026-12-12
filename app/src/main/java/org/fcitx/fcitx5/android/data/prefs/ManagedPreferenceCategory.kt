@@ -6,7 +6,6 @@ package org.fcitx.fcitx5.android.data.prefs
 
 import android.content.SharedPreferences
 import androidx.annotation.StringRes
-import androidx.preference.PreferenceScreen
 
 abstract class ManagedPreferenceCategory(
     @StringRes val title: Int,
@@ -42,7 +41,7 @@ abstract class ManagedPreferenceCategory(
     ): ManagedPreference.PStringLike<T> {
         val pref = ManagedPreference.PStringLike(sharedPreferences, key, defaultValue, codec)
         val ui = ManagedPreferenceUi.StringList(
-            title, key, defaultValue, codec, entryValues, entryLabels, enableUiOn
+            title, key, entryValues, entryLabels, enableUiOn
         )
         pref.register()
         ui.registerUi()
@@ -72,7 +71,7 @@ abstract class ManagedPreferenceCategory(
         enableUiOn: (() -> Boolean)? = null
     ): ManagedPreference.PString {
         val pref = ManagedPreference.PString(sharedPreferences, key, defaultValue)
-        val ui = ManagedPreferenceUi.VoiceInputList(title, key, defaultValue, enableUiOn)
+        val ui = ManagedPreferenceUi.VoiceInputList(title, key, enableUiOn)
         pref.register()
         ui.registerUi()
         return pref
@@ -143,14 +142,5 @@ abstract class ManagedPreferenceCategory(
         secondary.register()
         ui.registerUi()
         return primary to secondary
-    }
-
-    override fun createUi(screen: PreferenceScreen) {
-        val ctx = screen.context
-        managedPreferencesUi.forEach {
-            screen.addPreference(it.createUi(ctx).apply {
-                isEnabled = it.isEnabled()
-            })
-        }
     }
 }

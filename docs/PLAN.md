@@ -243,14 +243,14 @@ sequenceDiagram
 
 | 皮肤 | 配色 | 面板 |
 | --- | --- | --- |
-| Material | 自主布局与 Material 3 色彩角色，支持系统动态取色 | 不透明，铺满窗口 |
+| Gboard · Material 3 | 动态取色及 16 套固定配色，独立设置按键边框 | 可选顶部圆角 |
 | Hyper | 取自键盘面板的浅深两套材质配色 | 面板全宽贴底，仅上角圆润，叠加边缘高光 |
-| Classic | fcitx5 原有主题 | 沿用，保持已有主题兼容 |
+| Classic | 保留经典主题库、自定义图片及键帽选项 | 可选顶部圆角 |
 
 Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 
 1. **系统材质**。`setHyperMaterialEnabled(true)` 加 `View#setMiSelfBlur` 等隐藏方法，能力探测通过后才启用。
-2. **AOSP 窗口背景模糊**。`Window.setBackgroundBlurRadius`。SDK 文档要求窗口为半透明浮动窗口，模糊区域跟随窗口背景的轮廓和圆角，省电模式等场景下会被系统关闭；当前全高窗口跳过 AOSP 背景模糊，避免模糊键盘外的编辑区。
+2. **系统合成器的面板模糊**。系统允许跨窗口模糊时，尝试将背景模糊限制在键盘面板范围内，避免模糊键盘外的编辑区。反射访问受限时回退到近似渲染。
 3. **近似渲染**。半透明面板、细噪点与边缘高光。
 
 面板使用上圆角轮廓。底部避让空间位于同一背景内，并扣除系统已经预留的高度。清单中声明 `PROPERTY_MIUI_SMOOTH_CORNER_ENABLED`，该属性对第三方输入法窗口是否生效需实测。边缘高光使用项目自己的绘制逻辑。
@@ -285,7 +285,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 | --- | --- | --- | --- |
 | HyperOS 版安装和底栏 | `miui` Release 使用 `com.baidu.input_mi`，目标设备上该包名的占用和底栏效果待确认 | 真机安装并打开诊断页，检查底栏和键盘高度 | 该包名冲突时使用标准版 |
 | 系统材质对第三方输入法放行 | 接口可反射调用，白名单规则未知 | 诊断页读取各开关与白名单结果 | 降级到 AOSP 模糊或近似渲染 |
-| AOSP 背景模糊 | 当前全高 IME 窗口使用半透明降级效果，避免模糊编辑区 | 诊断页查看材质级别与跨窗口模糊开关 | 使用半透明面板 |
+| AOSP 背景模糊 | 面板级合成器能力受系统限制 | 诊断页查看材质级别与跨窗口模糊开关 | 使用半透明面板 |
 | 上游在 targetSdk 37 下的行为 | 上游 targetSdk 为 36，未验证 | P1 后在真机回归键盘、候选和剪贴板 | 逐项修复 |
 | 构建依赖解析 | 本机已具备 Extra CMake Modules 和 Gradle 9.9.3 | 按 README 执行 Release 构建 | 默认仓库不可达时可在本机按需通过 `-I` 注入可用镜像 |
 | 按键音可用 | Android 17 收紧后台音频，输入法进程是否受限未知 | 真机测试按键音 | 按键音降级为默认关闭的可选项 |
@@ -326,7 +326,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 | P4 配置更新 | `DEVICE_PENDING` | 支持 FuyaoRime、通用日期标签发布源及本地 ZIP 和目录。失败回滚、进程退出后的配置恢复有 JVM 测试。已校验 20261211 全量包与 20261210 至 20261211 增量包，Android 下载和部署待人工验收 |
 | P5 HyperOS 适配 | `DEVICE_PENDING` | 目标设备的内置输入法占用 `com.xiaomi.type`，27.0.1 改用 `com.baidu.input_mi`。安装与底栏效果待人工验收 |
 | P6 键盘皮肤 | `DEVICE_PENDING` | Classic 为默认，Material 3 动态取色，HyperOS 按能力选择系统材质或半透明效果。窗口、圆角和切换的视觉效果待人工验收 |
-| P7 裁剪与 Android 17 | `DEVICE_PENDING` | 保留内置 Rime、ASCII 键盘、拼写建议及剪贴板，移除其他引擎模块与外部插件机制。候选无障碍反馈和按键音待人工验收 |
+| P7 裁剪与 Android 17 | `DEVICE_PENDING` | 保留内置 Rime、ASCII 键盘及剪贴板，移除其他引擎模块与外部插件机制。候选无障碍反馈和按键音待人工验收 |
 | 仓库整理 | `STATIC_DONE` | 主分支保留项目开发记录。参考源码、调研材料和上游历史备份集中到 `reference/`，该目录由 Git 忽略 |
 
 27.0 本地执行 `:app:testFuyaoReleaseUnitTest`、`:app:assembleFuyaoRelease` 和 `:app:assembleMiuiRelease`，138 项单元测试通过，两种 Release 均生成 `arm64-v8a` APK。应用的最低与目标 SDK 均为 37，本地 Release 使用开发证书签名。下一步由人工验证首次输入、FuyaoRime 更新和中断恢复，以及 HyperOS 底栏与皮肤效果。
@@ -338,6 +338,16 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 27.0.3 调整键盘与系统底栏衔接、HyperOS 半透明面板及 Material 3 键帽。设置首页按 Rime、键盘和应用分组，底层选项移入引擎维护。界面语言使用 Android 应用语言设置，独立于 Rime 输入方案。Emoji 和符号使用分类网格，字母副键、声调与数字长按变体以及横屏数字布局参考 [FuyaoKey v2](https://github.com/skyrocketingHong/FuyaoRime/tree/3446dd5/skins/hamster/v2)。日志页支持截图及保存到「下载/FuyaoKeyboard」，Rime 查询失败时在页面上显示原因与重试操作。真机材质、输入和 Rime 入口仍待验收。
 
 27.0.4 修复设置和 Rime 管理页共用的 `ComposeFragment` 渲染入口。真机日志中的 `StackOverflowError` 对应 `ComposeView.Content()` 重入。渲染入口已显式调用 Fragment 的 `Content()`，页面打开效果待真机复测。
+
+27.1（正式版本 `27.1.0`）新增 Rime 设备同步归档，文件后缀为 `.fuyaokeyboardbackup`。本机名称对应 `installation.yaml` 的 `installation_id`。文件打开后先确认，校验压缩包和快照，再关闭 Rime 会话，备份受影响的 LevelDB 目录并调用 librime 合并各设备词库。合并成功后重新同步本机，打包本机目录并调用系统分享。合并失败或进程中断时按本机备份恢复。操作说明见 [Rime 词库备份与恢复](../README_ZH.md#rime-词库备份与恢复)。
+
+两种 Release 通过构建和原生库检查，162 项 JVM 测试通过。实际归档包含 8 个设备目录和 11 份词库快照，已验证解包与元数据校验。5 份文件名为 `fuyao_rime.userdb.txt`、内部库名为 `rime_ice` 的旧快照在暂存目录中转换为 `fuyao_rime`。
+
+| 本轮项目 | 状态 | 验收重点 |
+| --- | --- | --- |
+| 键盘和设置 | `DEVICE_PENDING` | Material 3 页面、三类皮肤独立选项、预编辑框、横屏手势区、元书 v2 上下划和高级材质的实际模糊 |
+| UU 远程 | `DEVICE_PENDING` | 在远程输入兼容模式下检查手机端提交回执和电脑端实际接收 |
+| 内置方案与备份 | `DEVICE_PENDING` | 内置方案删除及恢复、打开同步包、恢复后分享、电脑端解压和再次同步 |
 
 APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。
 

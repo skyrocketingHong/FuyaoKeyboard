@@ -7,6 +7,7 @@ package org.fcitx.fcitx5.android.hyperos
 
 import android.content.Context
 import android.graphics.Point
+import android.graphics.drawable.Drawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
@@ -98,19 +99,18 @@ object HyperOsImeBridge {
     }
 
     /** Enables the panel blur on `view` with the system material. Returns false when unsupported. */
-    fun applySystemMaterial(view: View, panelColor: Int): Boolean {
-        val level = materialLevel
-        if (level != MaterialLevel.SystemMaterial || probeBlurWhitelist(view, view.context.packageName) == false) {
+    fun applySystemMaterial(view: View, panelColor: Int, radiusPx: Int): Boolean {
+        if (radiusPx <= 0 || !view.isAttachedToWindow || !view.isHardwareAccelerated ||
+            probeBlurWhitelist(view, view.context.packageName) == false
+        ) {
             return false
         }
-        val applied = call(setPassWindowBlurEnabled.value, view, true) &&
-            call(setMiBlurWinType.value, view, WIN_TYPE_SHOWING) &&
-            call(setMixEffectEnabled.value, view, false) &&
-            call(setMiBackgroundBlurMode.value, view, 1) &&
-            call(setMiBackgroundBlurRadius.value, view, backgroundBlurRadius(view.resources.displayMetrics.density)) &&
-            call(setMiViewBlurMode.value, view, 1) &&
-            call(setMiBackgroundBlurType.value, view, 0) &&
-            call(setHyperMaterialEnabled.value, null, true)
+        call(setPassWindowBlurEnabled.value, view, true)
+        call(setMiBlurWinType.value, view, WIN_TYPE_SHOWING)
+        call(setMixEffectEnabled.value, view, false)
+        val applied = call(setMiBackgroundBlurMode.value, view, 1) &&
+            call(setMiBackgroundBlurRadius.value, view, radiusPx) &&
+            call(setMiViewBlurMode.value, view, 1)
         if (!applied) {
             resetSystemMaterial(view)
             return false
@@ -120,10 +120,47 @@ object HyperOsImeBridge {
             val colors = arrayListOf(Point(panelColor, 1))
             call(setMiBackgroundBlendColors.value, view, colors)
         }
+        call(setMiBackgroundBlurType.value, view, 0)
+        call(setHyperMaterialEnabled.value, null, true)
+        val enabled = runCatching { getPassWindowBlurEnabled.value?.invoke(view) as? Boolean }.getOrNull()
+        if (enabled == false) {
+            resetSystemMaterial(view)
+            return false
+        }
 
         materialized.remove(view)?.cancelWindowTypeSwitch()
         materialized[view] = MaterialState(view).also { it.scheduleWindowTypeSwitch() }
         return true
+    }
+
+    /**
+     * Use the same compositor drawable as Window.setBackgroundBlurRadius, scoped to one
+     * keyboard-sized view. Window blur itself would cover the entire full-height IME window.
+     * Not every Android release exposes these framework methods to third-party applications.
+     */
+    fun applyPanelBlur(view: View, radiusPx: Int, topCornerPx: Float): Boolean {
+        if (!view.isAttachedToWindow || !view.isHardwareAccelerated || radiusPx <= 0) return false
+        return runCatching {
+            val root = getViewRootImpl.value?.invoke(view) ?: return false
+            val factory = findMethod(root.javaClass, "createBackgroundBlurDrawable") ?: return false
+            val blur = factory.invoke(root) as? Drawable ?: return false
+            val setRadius = findMethod(blur.javaClass, "setBlurRadius", INT_TYPE)
+            val float = java.lang.Float.TYPE
+            val setCorners = findMethod(blur.javaClass, "setCornerRadius", float, float, float, float)
+            if (!call(setRadius, blur, radiusPx)) {
+                blur.setVisible(false, false)
+                return false
+            }
+            call(setCorners, blur, topCornerPx, topCornerPx, 0f, 0f)
+            view.background = blur
+            true
+        }.onFailure { Timber.d(it, "Could not request panel-scoped cross-window blur") }.getOrDefault(false)
+    }
+
+    fun clearPanelBlur(view: View) {
+        val blur = view.background ?: return
+        blur.setVisible(false, false)
+        view.background = null
     }
 
     /** Undoes [applySystemMaterial] on `view`. Call on the main thread. */
@@ -211,7 +248,7 @@ object HyperOsImeBridge {
             ),
             Diagnostic(
                 R.string.hyperos_diag_hidden_methods,
-                probes.material.hiddenViewMethodCount.toString()
+                recipeViewMethods.count { it.value != null }.toString()
             ),
             Diagnostic(
                 R.string.hyperos_diag_cross_window_blur,
@@ -319,12 +356,10 @@ object HyperOsImeBridge {
         return Probes(
             material = MaterialProbes(
                 isHyperOs = isHyperOs,
-                blurSupported = isTruthy(systemProperty(PROP_BACKGROUND_BLUR_SUPPORTED)),
-                blurSettingEnabled = leadingInt(blurSetting) == 1,
-                advancedVisualRelease = leadingInt(systemProperty(PROP_ADVANCED_VISUAL_RELEASE)),
-                // resolved lazily and absent on other devices, so no device check is needed here
-                hiddenViewMethodCount = recipeViewMethods.count { it.value != null },
-                hyperMaterialSetterPresent = setHyperMaterialEnabled.value != null,
+                blurSupported = systemProperty(PROP_BACKGROUND_BLUR_SUPPORTED)?.let(::isTruthy),
+                blurSettingEnabled = leadingInt(blurSetting)?.let { it == 1 },
+                vendorBlurMethodsPresent = setMiBackgroundBlurMode.value != null &&
+                    setMiBackgroundBlurRadius.value != null && setMiViewBlurMode.value != null,
                 crossWindowBlurEnabled = context?.let { isCrossWindowBlurEnabled(it) },
             ),
             blurSetting = blurSetting,
@@ -402,6 +437,8 @@ object HyperOsImeBridge {
 
     private val setPassWindowBlurEnabled =
         viewMethod("setPassWindowBlurEnabled", BOOLEAN_TYPE)
+    private val getPassWindowBlurEnabled = viewMethod("getPassWindowBlurEnabled")
+    private val getViewRootImpl = viewMethod("getViewRootImpl")
     private val setMiBlurWinType = viewMethod("setMiBlurWinType", INT_TYPE)
     private val setMixEffectEnabled = viewMethod("setMixEffectEnabled", BOOLEAN_TYPE)
     private val setMiBackgroundBlurMode =

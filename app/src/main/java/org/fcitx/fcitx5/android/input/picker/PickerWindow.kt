@@ -9,7 +9,7 @@ import androidx.core.content.ContextCompat
 import androidx.transition.Transition
 import androidx.viewpager2.widget.ViewPager2
 import org.fcitx.fcitx5.android.R
-import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.data.theme.hasKeyBorders
 import org.fcitx.fcitx5.android.input.broadcast.ReturnKeyDrawableComponent
 import org.fcitx.fcitx5.android.input.dependency.theme
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener
@@ -46,7 +46,6 @@ class PickerWindow(
     private val popup: PopupComponent by manager.must()
     private val returnKeyDrawable: ReturnKeyDrawableComponent by manager.must()
 
-    private val keyBorder by ThemeManager.prefs.keyBorder
 
     private lateinit var pickerLayout: PickerLayout
     private lateinit var pickerPagesAdapter: PickerPagesAdapter
@@ -105,7 +104,7 @@ class PickerWindow(
 
     override fun onCreateView() = PickerLayout(context, theme, showNumberPad = key == Key.Symbol).apply {
         pickerLayout = this
-        val bordered = followKeyBorder && keyBorder
+        val bordered = followKeyBorder && theme.hasKeyBorders
         pickerPagesAdapter = PickerPagesAdapter(
             theme, keyActionListener, popupActionListener, data,
             density, key.name, bordered, policy
