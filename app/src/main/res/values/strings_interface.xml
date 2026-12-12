@@ -1,0 +1,26 @@
+<resources>
+    <string name="popup_preview_summary">Preview characters above the key. Turn off for press highlights only.</string>
+    <string name="palette_adaptive">Adaptive and frost</string>
+    <string name="palette_modern">Modern light and dark</string>
+    <string name="palette_solid">Solid and classic</string>
+    <string name="radius_preset">%1$d dp</string>
+    <string name="theme_export_hint">Touch and hold a custom or dynamic theme to export it.</string>
+    <string name="library_native">Native libraries</string>
+    <string name="library_third_party">Other libraries</string>
+    <string name="rime_files_hint">Browse the user directory and edit text files.</string>
+    <string name="rime_updates_hint">Check versions, manage sources or import a local configuration.</string>
+    <string name="rime_diagnostics_hint">Check keyboard materials, bottom controls and gesture insets.</string>
+    <string name="rime_edit_patch">Edit custom configuration</string>
+    <string name="rime_pending_save">Unsaved changes</string>
+    <string name="rime_remove_confirm">Remove this source from the list. Installed files will stay on this device.</string>
+    <string name="rime_remove_action">Remove source</string>
+    <string name="rime_local_import">Local import</string>
+    <string name="rime_replace_warning">Matching Rime configuration files will be replaced and redeployed. User dictionaries will be kept.</string>
+    <string name="rime_directory_label">Folder</string>
+    <string name="rime_text_label">Editable text</string>
+    <string name="rime_readonly_label">Read-only</string>
+    <string name="diagnostics_system">System and app</string>
+    <string name="diagnostics_panel">Keyboard and bottom bar</string>
+    <string name="schema_delete_action">Delete schemas</string>
+    <string name="rime_switch_to">Switch to this schema</string>
+</resources>

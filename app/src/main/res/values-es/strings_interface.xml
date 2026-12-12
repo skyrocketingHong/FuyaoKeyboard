@@ -1,0 +1,27 @@
+<resources>
+    <string name="popup_on_key_press">Vista previa de teclas</string>
+    <string name="popup_preview_summary">Muestra el carácter sobre la tecla. Si se desactiva, solo cambia el color de la tecla.</string>
+    <string name="palette_adaptive">Dinámico y escarcha</string>
+    <string name="palette_modern">Moderno claro y oscuro</string>
+    <string name="palette_solid">Colores sólidos y clásicos</string>
+    <string name="radius_preset">%1$d dp</string>
+    <string name="theme_export_hint">Mantén pulsado un tema personalizado o dinámico para exportarlo.</string>
+    <string name="library_native">Bibliotecas nativas</string>
+    <string name="library_third_party">Otras bibliotecas</string>
+    <string name="rime_files_hint">Explora el directorio de usuario y edita archivos de texto.</string>
+    <string name="rime_updates_hint">Consulta la versión, administra fuentes o importa la configuración local.</string>
+    <string name="rime_diagnostics_hint">Comprueba el material, la barra inferior y la zona de gestos.</string>
+    <string name="rime_edit_patch">Editar configuración</string>
+    <string name="rime_pending_save">Cambios sin guardar</string>
+    <string name="rime_remove_confirm">La fuente se quitará de la lista. Se conservarán los archivos instalados.</string>
+    <string name="rime_remove_action">Quitar fuente</string>
+    <string name="rime_local_import">Importación local</string>
+    <string name="rime_replace_warning">Se sobrescribirán los archivos de configuración de Rime con el mismo nombre y se volverán a desplegar. Se conservarán los diccionarios de usuario.</string>
+    <string name="rime_directory_label">Carpeta</string>
+    <string name="rime_text_label">Texto editable</string>
+    <string name="rime_readonly_label">Solo lectura</string>
+    <string name="diagnostics_system">Sistema y aplicación</string>
+    <string name="diagnostics_panel">Teclado y barra inferior</string>
+    <string name="schema_delete_action">Eliminar esquemas</string>
+    <string name="rime_switch_to">Usar este esquema</string>
+</resources>

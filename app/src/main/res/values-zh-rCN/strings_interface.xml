@@ -1,0 +1,26 @@
+<resources>
+    <string name="popup_preview_summary">按下字符键时，从键面向上弹出放大预览。关闭后只显示按键变色。</string>
+    <string name="palette_adaptive">动态与凝霜</string>
+    <string name="palette_modern">现代浅色与深色</string>
+    <string name="palette_solid">纯色与经典</string>
+    <string name="radius_preset">%1$d dp</string>
+    <string name="theme_export_hint">长按自定义主题或动态主题可导出。</string>
+    <string name="library_native">原生库</string>
+    <string name="library_third_party">其他第三方库</string>
+    <string name="rime_files_hint">浏览用户目录，编辑文本配置。</string>
+    <string name="rime_updates_hint">检查版本、管理配置源或导入本地配置。</string>
+    <string name="rime_diagnostics_hint">查看键盘材质、底栏和手势区信息。</string>
+    <string name="rime_edit_patch">编辑自定义配置</string>
+    <string name="rime_pending_save">未保存修改</string>
+    <string name="rime_remove_confirm">将从来源列表移除该配置源，保留本机已安装的配置。</string>
+    <string name="rime_remove_action">移除来源</string>
+    <string name="rime_local_import">本地导入</string>
+    <string name="rime_replace_warning">将覆盖 Rime 用户目录中的同名配置文件并重新部署，保留用户词库。</string>
+    <string name="rime_directory_label">文件夹</string>
+    <string name="rime_text_label">可编辑文本</string>
+    <string name="rime_readonly_label">只读文件</string>
+    <string name="diagnostics_system">系统与应用</string>
+    <string name="diagnostics_panel">键盘与底栏</string>
+    <string name="schema_delete_action">删除方案</string>
+    <string name="rime_switch_to">切换为此方案</string>
+</resources>

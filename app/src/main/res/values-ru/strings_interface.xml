@@ -1,0 +1,26 @@
+<resources>
+    <string name="popup_preview_summary">Показывать увеличенный символ над клавишей. При отключении меняется только цвет клавиши.</string>
+    <string name="palette_adaptive">Динамические и иней</string>
+    <string name="palette_modern">Современные светлые и тёмные</string>
+    <string name="palette_solid">Однотонные и классические</string>
+    <string name="radius_preset">%1$d dp</string>
+    <string name="theme_export_hint">Для экспорта удерживайте пользовательскую или динамическую тему.</string>
+    <string name="library_native">Нативные библиотеки</string>
+    <string name="library_third_party">Другие библиотеки</string>
+    <string name="rime_files_hint">Просмотр каталога пользователя и правка текстовых файлов.</string>
+    <string name="rime_updates_hint">Проверка версии, управление источниками и импорт настроек.</string>
+    <string name="rime_diagnostics_hint">Проверка материала, нижней панели и области жестов.</string>
+    <string name="rime_edit_patch">Изменить настройки</string>
+    <string name="rime_pending_save">Несохранённые изменения</string>
+    <string name="rime_remove_confirm">Источник будет удалён из списка. Установленные файлы сохранятся.</string>
+    <string name="rime_remove_action">Удалить источник</string>
+    <string name="rime_local_import">Локальный импорт</string>
+    <string name="rime_replace_warning">Одноимённые файлы настроек Rime будут заменены и применены заново. Пользовательские словари сохранятся.</string>
+    <string name="rime_directory_label">Папка</string>
+    <string name="rime_text_label">Редактируемый текст</string>
+    <string name="rime_readonly_label">Только чтение</string>
+    <string name="diagnostics_system">Система и приложение</string>
+    <string name="diagnostics_panel">Клавиатура и нижняя панель</string>
+    <string name="schema_delete_action">Удалить схемы</string>
+    <string name="rime_switch_to">Выбрать схему</string>
+</resources>

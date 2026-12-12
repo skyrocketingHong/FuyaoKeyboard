@@ -1,0 +1,27 @@
+<resources>
+    <string name="popup_on_key_press">Tastenvorschau</string>
+    <string name="popup_preview_summary">Zeigt das Zeichen über der Taste an. Ohne Vorschau ändert sich nur die Tastenfarbe.</string>
+    <string name="palette_adaptive">Dynamisch und Frost</string>
+    <string name="palette_modern">Modern hell und dunkel</string>
+    <string name="palette_solid">Einfarbig und klassisch</string>
+    <string name="radius_preset">%1$d dp</string>
+    <string name="theme_export_hint">Zum Exportieren ein eigenes oder dynamisches Design gedrückt halten.</string>
+    <string name="library_native">Native Bibliotheken</string>
+    <string name="library_third_party">Weitere Bibliotheken</string>
+    <string name="rime_files_hint">Benutzerordner durchsuchen und Textdateien bearbeiten.</string>
+    <string name="rime_updates_hint">Version prüfen, Quellen verwalten und lokale Einstellungen importieren.</string>
+    <string name="rime_diagnostics_hint">Material, untere Leiste und Gestenbereich prüfen.</string>
+    <string name="rime_edit_patch">Konfiguration bearbeiten</string>
+    <string name="rime_pending_save">Ungespeicherte Änderungen</string>
+    <string name="rime_remove_confirm">Die Quelle wird aus der Liste entfernt. Installierte Dateien bleiben erhalten.</string>
+    <string name="rime_remove_action">Quelle entfernen</string>
+    <string name="rime_local_import">Lokaler Import</string>
+    <string name="rime_replace_warning">Gleichnamige Rime-Konfigurationen werden überschrieben und neu bereitgestellt. Wörterbücher bleiben erhalten.</string>
+    <string name="rime_directory_label">Ordner</string>
+    <string name="rime_text_label">Bearbeitbarer Text</string>
+    <string name="rime_readonly_label">Schreibgeschützt</string>
+    <string name="diagnostics_system">System und App</string>
+    <string name="diagnostics_panel">Tastatur und untere Leiste</string>
+    <string name="schema_delete_action">Schemata löschen</string>
+    <string name="rime_switch_to">Schema verwenden</string>
+</resources>

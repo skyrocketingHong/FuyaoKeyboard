@@ -1,0 +1,26 @@
+<resources>
+    <string name="popup_preview_summary">文字キーを押すと拡大して表示します。オフにするとキーの色だけが変わります。</string>
+    <string name="palette_adaptive">動的カラーと霜</string>
+    <string name="palette_modern">モダン（明・暗）</string>
+    <string name="palette_solid">単色とクラシック</string>
+    <string name="radius_preset">%1$d dp</string>
+    <string name="theme_export_hint">カスタムテーマまたは動的テーマを長押ししてエクスポートします。</string>
+    <string name="library_native">ネイティブライブラリ</string>
+    <string name="library_third_party">その他の外部ライブラリ</string>
+    <string name="rime_files_hint">ユーザーディレクトリで設定ファイルを編集します。</string>
+    <string name="rime_updates_hint">バージョンの確認、配布元の管理、ローカル設定のインポート。</string>
+    <string name="rime_diagnostics_hint">キーボードの質感、下部バー、ジェスチャー領域を確認します。</string>
+    <string name="rime_edit_patch">カスタム設定を編集</string>
+    <string name="rime_pending_save">未保存の変更</string>
+    <string name="rime_remove_confirm">一覧から配布元を削除します。インストール済みの設定は保持されます。</string>
+    <string name="rime_remove_action">配布元を削除</string>
+    <string name="rime_local_import">ローカルからインポート</string>
+    <string name="rime_replace_warning">Rime の同名設定ファイルを上書きして再配備します。ユーザー辞書は保持されます。</string>
+    <string name="rime_directory_label">フォルダ</string>
+    <string name="rime_text_label">編集可能なテキスト</string>
+    <string name="rime_readonly_label">読み取り専用</string>
+    <string name="diagnostics_system">システムとアプリ</string>
+    <string name="diagnostics_panel">キーボードと下部バー</string>
+    <string name="schema_delete_action">スキーマを削除</string>
+    <string name="rime_switch_to">このスキーマに切り替え</string>
+</resources>
