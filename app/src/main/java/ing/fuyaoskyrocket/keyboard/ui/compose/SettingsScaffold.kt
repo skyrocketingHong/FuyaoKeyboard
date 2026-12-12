@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,11 +19,24 @@ import ing.fuyaoskyrocket.keyboard.R
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+private val LocalScrollBehavior = staticCompositionLocalOf<ScrollBehavior?> { null }
+
+@Composable
+internal fun Modifier.settingsScroll(): Modifier {
+    val behavior = LocalScrollBehavior.current
+    return scrollEndHaptic().overScrollVertical(onOffsetChanged = { offset ->
+        behavior?.state?.overscrollOffset = offset
+    })
+}
 
 internal data class PageHeader(
     val title: String,
@@ -36,6 +50,7 @@ internal val LocalPageHeader = staticCompositionLocalOf { PageHeader("", null) }
 internal fun SettingsScaffold(
     modifier: Modifier = Modifier,
     fixedTitle: Boolean = false,
+    actions: @Composable RowScope.() -> Unit = LocalPageHeader.current.actions,
     content: @Composable (PaddingValues) -> Unit
 ) {
     val header = LocalPageHeader.current
@@ -46,7 +61,7 @@ internal fun SettingsScaffold(
     val backdrop = rememberLayerBackdrop(backgroundColor = surface)
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        contentWindowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
         topBar = {
             GlassTopAppBar(
                 title = header.title,
@@ -55,7 +70,7 @@ internal fun SettingsScaffold(
                 backdrop = backdrop,
                 progressiveBlur = !fixedTitle,
                 bandOverhang = 6.dp,
-                actions = header.actions,
+                actions = actions,
                 navigationIcon = {
                     header.back?.let { back ->
                         GlassIconButton(onClick = back) {
@@ -73,7 +88,7 @@ internal fun SettingsScaffold(
     ) { insets ->
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(surface)
             .nestedScroll(behavior.nestedScrollConnection)) {
-            content(insets)
+            CompositionLocalProvider(LocalScrollBehavior provides behavior) { content(insets) }
         }
     }
 }
@@ -85,7 +100,7 @@ internal fun SettingsScreen(content: @Composable ColumnScope.() -> Unit) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
                 modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .settingsScroll().verticalScroll(rememberScrollState(), overscrollEffect = null)
                     .padding(insets).consumeWindowInsets(insets).padding(top = 8.dp),
                 content = content
             )

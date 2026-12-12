@@ -13,10 +13,15 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
-import top.yukonga.miuix.kmp.theme.ColorSchemeMode
-import androidx.compose.ui.platform.LocalContext
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private val keyboardShapes = Shapes().run {
@@ -43,7 +48,42 @@ fun FuyaoKeyboardTheme(content: @Composable () -> Unit) {
         if (isSystemInDarkTheme()) dynamicDarkColorScheme(context)
         else dynamicLightColorScheme(context)
     val controller = remember { ThemeController(ColorSchemeMode.MonetSystem) }
+    val colors = controller.currentColors()
+    val readable = remember(colors, colors.surface, colors.primary) { colors.withReadableRoles() }
     MaterialTheme(colorScheme = colorScheme, shapes = keyboardShapes) {
-        MiuixTheme(controller = controller, content = content)
+        MiuixTheme(colors = readable) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides MiuixTheme.colorScheme.onSurface,
+                content = content
+            )
+        }
     }
+}
+
+private fun Colors.withReadableRoles(): Colors {
+    fun contrast(foreground: Color, background: Color): Float {
+        val ink = foreground.compositeOver(background).luminance()
+        val base = background.luminance()
+        return (maxOf(ink, base) + .05f) / (minOf(ink, base) + .05f)
+    }
+
+    fun readable(color: Color, base: Color, other: Color = base, threshold: Float = 4.5f): Color {
+        val target = if (contrast(Color.Black, base) > contrast(Color.White, base)) Color.Black else Color.White
+        for (step in 0..20) {
+            val ink = if (step == 0) color else lerp(color, target, step / 20f)
+            if (contrast(ink, base) >= threshold && contrast(ink, other) >= threshold) return ink
+        }
+        return target
+    }
+
+    val accent = readable(primary, surfaceContainer, surface)
+    val danger = readable(error, surfaceContainer, surface)
+    return copy(
+        primary = accent, onPrimary = readable(onPrimary, accent),
+        error = danger, onError = readable(onError, danger),
+        onSurface = readable(onSurface, surface),
+        onSurfaceContainer = readable(onSurfaceContainer, surfaceContainer),
+        onSurfaceVariantSummary = readable(onSurfaceVariantSummary, surfaceContainer, surface),
+        onSurfaceVariantActions = readable(onSurfaceVariantActions, surfaceContainer, surface, 3f)
+    )
 }
