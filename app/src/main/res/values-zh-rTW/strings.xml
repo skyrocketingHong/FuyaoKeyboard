@@ -232,7 +232,6 @@
     <string name="status_area">狀態區</string>
     <string name="expand_candidates_list">展開選字列表</string>
     <string name="hide_candidates_list">隱藏選字列表</string>
-    <string name="switch_to_voice_input">切換到語音輸入</string>
     <string name="hide_keyboard">隱藏鍵盤</string>
     <string name="private_mode">隱私模式（點擊以切換工具欄）</string>
     <string name="hide_toolbar">隱藏工具列</string>
@@ -257,7 +256,6 @@
     <string name="emoji_skin_tone_type_5">🏾 中等深膚色 (Type-5)</string>
     <string name="emoji_skin_tone_type_6">🏿 深膚色 (Type-6)</string>
     <string name="hide_unsupported_emojis">隱藏不支援的表情</string>
-    <string name="preferred_voice_input">首選語音輸入</string>
     <string name="log_saved_to_downloads">記錄已儲存到下載目錄的 FuyaoKeyboard 資料夾</string>
     <string name="log_save_failed">無法儲存記錄</string>
     <string name="swipe_fuyao_key">豐富符號</string>

@@ -33,13 +33,6 @@ abstract class ManagedPreferenceUi(
         enableUiOn: (() -> Boolean)? = null
     ) : ManagedPreferenceUi(key, enableUiOn)
 
-    class VoiceInputList(
-        @StringRes
-        val title: Int,
-        key: String,
-        enableUiOn: (() -> Boolean)? = null
-    ) : ManagedPreferenceUi(key, enableUiOn)
-
     class EditTextInt(
         @StringRes
         val title: Int,

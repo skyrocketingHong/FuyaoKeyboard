@@ -5,11 +5,6 @@
 package ing.fuyaoskyrocket.keyboard.data.prefs
 
 import androidx.annotation.StringRes
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import kotlinx.coroutines.flow.first
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -28,7 +23,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,15 +35,15 @@ import ing.fuyaoskyrocket.keyboard.data.theme.ManagedThemePreference
 import ing.fuyaoskyrocket.keyboard.data.theme.ManagedThemePreferenceUi
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.utils.InputMethodUtil
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
 /** A change can also affect a sibling's visibility. Keep one registration per group. */
@@ -78,8 +74,6 @@ fun ManagedSettings(
                 when (entry) {
                     is ManagedPreferenceUi.Switch -> SwitchRow(entry, preference as ManagedPreference.PBool, current as Boolean)
                     is ManagedPreferenceUi.StringList<*> -> EnumRow(entry, preference, current)
-                    is ManagedPreferenceUi.VoiceInputList ->
-                        VoiceInputRow(entry, preference as ManagedPreference.PString, current as String)
                     is ManagedThemePreferenceUi -> {
                         val themes = ThemeManager.getAllThemes()
                         ChoiceRow(entry.title, themes.map { it.name },
@@ -183,29 +177,6 @@ private fun <T : Any> EnumRow(entry: ManagedPreferenceUi.StringList<T>, preferen
     ChoiceRow(entry.title, entry.entryLabels.map { stringResource(it) }, entry.entryValues.indexOfFirst { it == current }) {
         bound.setValue(entry.entryValues[it])
     }
-}
-
-@Composable
-private fun VoiceInputRow(
-    entry: ManagedPreferenceUi.VoiceInputList,
-    preference: ManagedPreference.PString,
-    current: String
-) {
-    val context = LocalContext.current
-    val options by produceState<List<Pair<String, String>>>(emptyList(), context) {
-        value = withContext(Dispatchers.IO) {
-            InputMethodUtil.listVoiceInputMethods().mapNotNull { (info, _) ->
-                try {
-                    info.id to info.loadLabel(context.packageManager).toString()
-                } catch (_: RuntimeException) {
-                    null // A package may disappear between listing and resolving its label.
-                }
-            }
-        }
-    }
-    val labels = listOf(stringResource(R.string.system_default)) + options.map { it.second }
-    val values = listOf("") + options.map { it.first }
-    ChoiceRow(entry.title, labels, values.indexOf(current)) { preference.setValue(values[it]) }
 }
 
 @Composable

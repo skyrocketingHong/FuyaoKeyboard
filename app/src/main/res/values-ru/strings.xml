@@ -232,7 +232,6 @@
     <string name="status_area">Область состояния</string>
     <string name="expand_candidates_list">Развернуть список кандидатов</string>
     <string name="hide_candidates_list">Скрыть список кандидатов</string>
-    <string name="switch_to_voice_input">Переключиться на голосовой ввод</string>
     <string name="hide_keyboard">Скрыть клавиатуру</string>
     <string name="private_mode">Приватный режим (нажмите, чтобы переключить панель инструментов)</string>
     <string name="hide_toolbar">Скрыть панель инструментов</string>
@@ -258,7 +257,6 @@
     <string name="emoji_skin_tone_type_6">🏿 Type-6</string>
     <string name="hide_unsupported_emojis">Скрыть неподдерживаемые эмодзи</string>
     <string name="key_border_stroke">Включить обводку для границы клавиши</string>
-    <string name="preferred_voice_input">Предпочтительный голосовой ввод</string>
     <string name="edit_text_playground">Тестовое поле EditText</string>
         <string name="log_saved_to_downloads">Журнал сохранён в папку Downloads/FuyaoKeyboard</string>
     <string name="log_save_failed">Не удалось сохранить журнал</string>

@@ -10,8 +10,9 @@ import android.content.Intent
 import android.provider.Settings
 import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodSubtype
+import android.widget.Toast
 import ing.fuyaoskyrocket.keyboard.BuildConfig
-import ing.fuyaoskyrocket.keyboard.input.KeyboardService
+import ing.fuyaoskyrocket.keyboard.R
 import org.fcitx.fcitx5.android.input.FcitxInputMethodService
 import timber.log.Timber
 
@@ -57,37 +58,23 @@ object InputMethodUtil {
         null
     }
 
-    fun startSettingsActivity(context: Context) =
-        context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        })
-
-    fun showPicker() = appContext.inputMethodManager.showInputMethodPicker()
-
-    fun listVoiceInputMethods(): List<Pair<InputMethodInfo, InputMethodSubtype>> =
-        enabledMethods().mapNotNull { info ->
-            // This keyboard only registers Rime and ASCII. Never inspect our own dynamic subtypes.
-            if (info.packageName == BuildConfig.APPLICATION_ID) return@mapNotNull null
-            try {
-                info.firstVoiceSubtype()?.let { info to it }
-            } catch (error: RuntimeException) {
-                // A malformed external subtype must not break settings or the active keyboard.
-                Timber.w(error, "Ignoring unreadable input method subtype")
-                null
-            }
+    fun startSettingsActivity(context: Context) {
+        try {
+            context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+        } catch (error: RuntimeException) {
+            Timber.w(error, "Input method settings unavailable")
+            Toast.makeText(context, R.string.ime_settings_unavailable, Toast.LENGTH_SHORT).show()
         }
-
-    fun findVoiceSubtype(id: String): Pair<String, InputMethodSubtype>? {
-        val voices = listVoiceInputMethods()
-        val choice = voices.firstOrNull { it.first.id == id } ?: voices.firstOrNull() ?: return null
-        return choice.first.id to choice.second
     }
 
-    fun switchInputMethod(service: KeyboardService, id: String, subtype: InputMethodSubtype) {
+    fun showPicker() {
         try {
-            service.switchInputMethod(id, subtype)
+            appContext.inputMethodManager.showInputMethodPicker()
         } catch (error: RuntimeException) {
-            Timber.w(error, "Voice input method is no longer available")
+            Timber.w(error, "Input method picker unavailable")
+            startSettingsActivity(appContext)
         }
     }
 }

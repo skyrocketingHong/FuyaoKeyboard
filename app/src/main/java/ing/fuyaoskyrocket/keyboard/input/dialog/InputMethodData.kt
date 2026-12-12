@@ -6,6 +6,7 @@ package ing.fuyaoskyrocket.keyboard.input.dialog
 
 import android.content.Context
 import ing.fuyaoskyrocket.keyboard.core.RimeApi
+import ing.fuyaoskyrocket.keyboard.utils.InputMethodUtil
 import ing.fuyaoskyrocket.keyboard.utils.inputMethodManager
 
 data class InputMethodData(
@@ -19,7 +20,8 @@ data class InputMethodData(
                 .map { InputMethodData(it.uniqueName, it.displayName, false) }
                 .toMutableList()
             enabled += context.inputMethodManager.enabledInputMethodList
-                .filter { it.packageName != context.packageName }
+                .filterNotNull()
+                .filterNot { it.id == InputMethodUtil.componentName }
                 .map {
                     val label = it.loadLabel(context.packageManager).toString()
                     InputMethodData(it.id, label, true)
