@@ -170,7 +170,7 @@
     <string name="delete_all_except_pinned">删除所有未置顶条目？置顶条目会保留，提示消失后将无法撤销。</string>
     <string name="num_items_deleted">已删除 %1$d 项</string>
     <string name="delete_theme">删除主题</string>
-    <string name="delete_theme_msg">确定要删除主题“%1$s”吗？</string>
+    <string name="delete_theme_msg">将移除主题“%1$s”及其自定义背景，删除后无法恢复。</string>
     <string name="capture_heap_dump">捕获堆内存转储</string>
     <string name="edit_theme">编辑主题</string>
     <string name="show_voice_input_button">显示语音输入按钮</string>

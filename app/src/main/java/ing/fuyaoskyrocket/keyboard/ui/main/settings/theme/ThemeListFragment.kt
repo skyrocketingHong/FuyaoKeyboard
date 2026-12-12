@@ -66,6 +66,7 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.ContinuousCornerShape
 import ing.fuyaoskyrocket.keyboard.ui.compose.ProgressRow
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
+import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import ing.fuyaoskyrocket.keyboard.utils.parcelable
 import ing.fuyaoskyrocket.keyboard.utils.queryFileName
 import ing.fuyaoskyrocket.keyboard.utils.toast
@@ -191,7 +192,8 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(132.dp),
-                    modifier = Modifier.widthIn(max = 900.dp).fillMaxSize(),
+                    modifier = Modifier.widthIn(max = 900.dp).fillMaxSize().settingsScroll(),
+                    overscrollEffect = null,
                     contentPadding = PaddingValues(
                         start = insets.calculateStartPadding(LocalLayoutDirection.current) + 12.dp,
                         top = insets.calculateTopPadding(),
@@ -201,6 +203,10 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (themes.any { it is Theme.Custom || it is Theme.Monet }) item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(stringResource(R.string.theme_export_hint), Modifier.padding(top = 8.dp),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2)
+                    }
                     if (loading) item(span = { GridItemSpan(maxLineSpan) }) {
                         ProgressRow(stringResource(R.string.loading))
                     }
@@ -336,59 +342,65 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
     private fun ThemeTile(theme: Theme, indicator: Int?, modifier: Modifier) {
         val shape = ContinuousCornerShape(16.dp)
         val colors = MiuixTheme.colorScheme
-        Box(
-            Modifier.fillMaxWidth().height(100.dp).clip(shape)
-                .border(if (indicator == null) 1.dp else 3.dp,
-                    if (indicator == null) colors.dividerLine else colors.primary, shape)
-                .background(Color(theme.keyboardColor))
-                .then(modifier)
-                .semantics { contentDescription = theme.name; selected = indicator != null }
-        ) {
-            if (theme is Theme.Custom && theme.backgroundImage != null) {
-                val drawable by produceState<android.graphics.drawable.Drawable?>(null, theme, imageRevision) {
-                    value = withContext(Dispatchers.IO) { theme.backgroundDrawable() }
-                }
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
-                    update = { it.setImageDrawable(drawable) }
-                )
-            }
-            Box(Modifier.fillMaxWidth().height(18.dp).background(Color(theme.barColor)))
-            Column(
-                Modifier.align(Alignment.BottomCenter).padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+        val badge = colors.surfaceContainer.copy(alpha = .9f)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(
+                Modifier.fillMaxWidth().height(100.dp).clip(shape)
+                    .border(if (indicator == null) 1.dp else 3.dp,
+                        if (indicator == null) colors.dividerLine else colors.primary, shape)
+                    .background(Color(theme.keyboardColor))
+                    .then(modifier)
+                    .semantics { contentDescription = theme.name; selected = indicator != null }
             ) {
-                repeat(2) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        repeat(8) {
-                            Box(Modifier.weight(1f).height(9.dp).background(Color(theme.keyBackgroundColor), ContinuousCornerShape(2.dp)))
+                if (theme is Theme.Custom && theme.backgroundImage != null) {
+                    val drawable by produceState<android.graphics.drawable.Drawable?>(null, theme, imageRevision) {
+                        value = withContext(Dispatchers.IO) { theme.backgroundDrawable() }
+                    }
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
+                        update = { it.setImageDrawable(drawable) }
+                    )
+                }
+                Box(Modifier.fillMaxWidth().height(18.dp).background(Color(theme.barColor)))
+                Column(
+                    Modifier.align(Alignment.BottomCenter).padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    repeat(2) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            repeat(8) {
+                                Box(Modifier.weight(1f).height(9.dp).background(Color(theme.keyBackgroundColor), ContinuousCornerShape(2.dp)))
+                            }
                         }
                     }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.weight(1f).height(10.dp).background(Color(theme.spaceBarColor), ContinuousCornerShape(5.dp)))
+                        Box(Modifier.size(22.dp, 10.dp).background(Color(theme.accentKeyBackgroundColor), ContinuousCornerShape(5.dp)))
+                    }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.weight(1f).height(10.dp).background(Color(theme.spaceBarColor), ContinuousCornerShape(5.dp)))
-                    Box(Modifier.size(22.dp, 10.dp).background(Color(theme.accentKeyBackgroundColor), ContinuousCornerShape(5.dp)))
+                if (theme is Theme.Monet) Icon(
+                    painterResource(R.drawable.ic_baseline_auto_awesome_24), null,
+                    Modifier.padding(6.dp).background(badge, ContinuousCornerShape(12.dp)).padding(5.dp).size(18.dp),
+                    tint = colors.onSurface
+                )
+                if (theme is Theme.Custom) IconButton(
+                    onClick = { imageLauncher.launch(theme) }, enabled = !loading,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp), backgroundColor = badge
+                ) {
+                    Icon(painterResource(R.drawable.gb_key_edit), stringResource(R.string.edit_theme),
+                        tint = colors.onSurface)
+                }
+                if (indicator != null) Box(
+                    modifier = Modifier.align(Alignment.Center).size(36.dp)
+                        .background(colors.primary, ContinuousCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(painterResource(indicator), null, Modifier.size(24.dp), tint = colors.onPrimary)
                 }
             }
-            if (theme is Theme.Monet) Icon(
-                painterResource(R.drawable.ic_baseline_auto_awesome_24), null,
-                Modifier.padding(6.dp).size(18.dp), tint = Color(theme.keyTextColor)
-            )
-            if (theme is Theme.Custom) IconButton(
-                onClick = { imageLauncher.launch(theme) }, enabled = !loading,
-                modifier = Modifier.align(Alignment.TopEnd)
-            ) {
-                Icon(painterResource(R.drawable.gb_key_edit), stringResource(R.string.edit_theme),
-                    tint = Color(theme.keyTextColor))
-            }
-            if (indicator != null) Box(
-                modifier = Modifier.align(Alignment.Center).size(36.dp)
-                    .background(colors.primary, ContinuousCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(painterResource(indicator), null, Modifier.size(24.dp), tint = colors.onPrimary)
-            }
+            Text(theme.name, Modifier.padding(horizontal = 4.dp), style = MiuixTheme.textStyles.body1,
+                color = colors.onSurface)
         }
     }
 }
