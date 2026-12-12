@@ -337,6 +337,8 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 
 27.0.3 调整键盘与系统底栏衔接、HyperOS 半透明面板及 Material 3 键帽。设置首页按 Rime、键盘和应用分组，底层选项移入引擎维护。界面语言使用 Android 应用语言设置，独立于 Rime 输入方案。Emoji 和符号使用分类网格，字母副键、声调与数字长按变体以及横屏数字布局参考 [FuyaoKey v2](https://github.com/skyrocketingHong/FuyaoRime/tree/3446dd5/skins/hamster/v2)。日志页支持截图及保存到「下载/FuyaoKeyboard」，Rime 查询失败时在页面上显示原因与重试操作。真机材质、输入和 Rime 入口仍待验收。
 
+27.0.4 修复设置和 Rime 管理页共用的 `ComposeFragment` 渲染入口。真机日志中的 `StackOverflowError` 对应 `ComposeView.Content()` 重入。渲染入口已显式调用 Fragment 的 `Content()`，页面打开效果待真机复测。
+
 APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。
 
 **续做提示词**

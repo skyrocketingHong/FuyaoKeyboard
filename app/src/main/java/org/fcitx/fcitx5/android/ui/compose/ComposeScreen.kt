@@ -75,7 +75,7 @@ abstract class ComposeFragment : Fragment() {
     ): View = ComposeView(requireContext()).apply {
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         setContent {
-            FuyaoKeyboardTheme { Content() }
+            FuyaoKeyboardTheme { this@ComposeFragment.Content() }
         }
     }
 
