@@ -1,12 +1,12 @@
 # FuyaoKeyboard 实施方案
 
-状态：P0 至 P7 的实现与本地构建验证见第八节。真机输入、更新和 HyperOS 效果由人工验收。更新日期：2026-12-12。
+状态：P0 至 P7 的实现与本地构建验证见第八节。真机输入、更新和 HyperOS 效果由人工验收。更新日期：2026-12-13。
 
 ## 一、结论
 
-1. 安卓前端派生自 fcitx5-android，输入引擎仅使用 librime。主设置和主题页面使用 Compose 与 Miuix，Rime 编辑及管理沿用专用组件。
+1. 安卓前端派生自 fcitx5-android，输入引擎仅使用 librime。首次引导、设置、主题、Rime 管理和编辑页面使用 Compose 与 Miuix。
 2. 27.2 由 Kotlin 串行调度 JNI，直接链接预编译的 librime 1.16.1。默认标准版和 HyperOS 版的应用标识分别为 `ing.fuyaoskyrocket.keyboard` 和 `com.baidu.input_mi`。
-3. 透明键盘通过 Android 17 请求局部模糊，Miuix 绘制玻璃边缘。底部手势区绘制范围受输入法窗口边界限制。实际效果见第八节的人工验收项。
+3. 透明键盘通过 Android 17 请求局部模糊，叠加雾面渐变和原创 AGSL 上缘光效。键盘主体与窗口内可绘制的底栏区域共用一层背景。实际效果见第八节的人工验收项。
 
 ## 二、需求与落地方式
 
@@ -16,7 +16,7 @@
 | Rime 方案查看与管理 | 新增 Rime 管理模块：方案列表、方案详情、启用与排序、切换、配置文件浏览与编辑 | 管理页的操作与引擎行为同步 |
 | 直接部署与更新 Rime 规则 | 配置源抽象，首批实现 FuyaoRime Release 源，在应用内完成下载、合并和重部署 | 全量安装与增量更新各验证一次 |
 | HyperOS 安装兼容与全面屏适配 | `identity` 构建维度使用独立包名。输入法探测底栏并调整窗口边距 | 安装时避开内置输入法的包名冲突。底栏与键盘高度待实机确认 |
-| 键盘样式及背景 | 经典和 Gboard 分别记住颜色。透明、顶部圆角与丰富符号适用于两者 | 校验主题迁移、底栏按钮对比度及预览 |
+| 键盘样式及背景 | 经典、Gboard 和 Apple 分别保存配色，均支持透明背景、顶部圆角和丰富符号 | 校验主题迁移、底栏按钮对比度及预览 |
 | Kotlin 与最新 Android 特性，Android 17 以上 | minSdk 和 targetSdk 为 37，compileSdk 为 37.2；设置控件使用 Compose 与 Miuix；跟进 Android 17 行为变化 | Release 构建通过，并在 Android 17 设备上运行 |
 
 ## 三、调研结论
@@ -45,6 +45,10 @@
 “全面屏优化”指 MIUI 底栏。开启后，输入法窗口的可用区域延伸到屏幕底部（含导航栏），系统在底部叠加 MIUI 底栏。前提是系统属性 `ro.miui.support_miui_ime_bottom` 为 `1`。
 
 判定在输入法进程内完成。系统的 `InputMethodModuleManager.loadDex` 把 `InputMethodBottomManager` 加载进输入法进程，由 `sIsImeSupport` 和 `isImeSupport()` 决定是否添加底栏。
+
+在 HyperOS 4（Android 17）上核对了系统框架和底栏模块 `com.miui.phrase` 5.7.8。左右底栏功能设为 `voice_input` 时，`InputMethodBottomManager.MiuiVoiceInputListener` 通过当前输入法服务向该输入法包发送 `miui.intent.action.START_IME_VOICE_INPUT`。小爱输入法也在主服务内接收此广播。底栏的“小爱输入”是另一项功能，走助手回调。
+
+系统设置的 `InputMethodFunctionSelectUtils.isSupportedPrivacyInputMode` 按默认输入法包名读取 `ApplicationInfo.metaData`，未判断对象是否为空。为此，应用清单在 `<application>` 下声明布尔值 `miui_privacy_input_supported=false`。这项声明反映当前未接入厂商隐私输入模式的状态，不修改系统开关。
 
 [HyperOS-IME-Unlock](https://github.com/Yizhou147/HyperOS-IME-Unlock)（提交 `05e1d8e`，版本 1.2）是 LSPosed 模块，作用域为输入法应用自身。它写入 `sIsImeSupport` 并让 `isImeSupport()` 恒为 true，另外修复了几类输入法的底栏布局问题。模块对以下包名跳过钩子，视为系统原生支持：`com.iflytek.inputmethod.miui`、`com.sohu.inputmethod.sogou.xiaomi`、`com.baidu.input_mi`、`com.miui.catcherpatch`、`com.xiaomi.type`。测试环境包含 HyperOS 4.0.0.27 Beta（Android 17）。
 
@@ -231,7 +235,7 @@ sequenceDiagram
 输入法侧需要配合系统的底栏行为：
 
 - 输入法窗口保持 edge-to-edge。
-- 导航栏和强制手势区取较大值，扣除窗口下方已有空间。输入法窗口内的底部空隙用同一主题背景补绘，系统手势和白条仍由系统处理。
+- 导航栏和强制手势区取较大值，扣除窗口下方已有空间。窗口内另有底栏空隙时，将原面板移到输入法窗口内容后方，按键盘在窗口中的实际位置和可绘制高度延伸。键盘布局、系统按钮和手势区域不随背景移动，不另建模糊底条。
 - 调用 `customizeBottomViewColor` 让底栏配色跟随键盘，调用 `setMiuiPhraseThemeFollowInputMethod` 同步明暗。
 
 这些调用全部封装在 `HyperOsImeBridge` 中，以反射实现，系统不支持时静默跳过。系统按实际运行的包名判定可用能力。
@@ -242,16 +246,19 @@ sequenceDiagram
 
 | 标签 | 内容 |
 | --- | --- |
-| 主题 | 经典或 Gboard（Material 3）。分别保存配色，凝霜为配色。经典的阴影、按键描边和间距独立设置 |
-| 背景 | “透明键盘”控制 Android 17 局部模糊和 Miuix 玻璃描边。顶部圆角独立 |
-| 布局 | 按键字号、系统字体、横竖屏高度、边距和常用操作。主字、上下副标及长标签根据实际可用宽高排布 |
+| 主题 | 经典、Gboard（Material 3）和 Apple 分别保存配色，均可选择凝霜。经典的阴影、描边、涟漪和间距独立设置。“按键弹出气泡”开关对三种样式生效 |
+| 背景 | “透明键盘”控制 Android 17 局部模糊、雾面渐变和上缘光效。顶部圆角独立，支持 0、16、24、32 dp 快选和手动输入 |
+| 布局 | 按键字号、系统字体和常用操作。横竖屏分别设置高度、两侧边距、自动避让系统底栏、避让高度微调及底部边距。主字、上下副标及长标签按实际可用宽高排布 |
+| 工具栏 | 选择中间按钮、排序、更换图标和调整图标大小。可设置默认展开和密码输入时显示数字行。麦克风在当前键盘内打开语音面板 |
 | 丰富符号 | 上下划、符号标注、长按和空格手势。C 下划复制选区，V 下划粘贴。隐私输入框禁止读取选区 |
-| 候选 | 候选条、展开方式和物理键盘的候选窗口 |
+| 候选 | 软键盘预输入框的背景、透明度、圆角、字号与内边距，候选条、展开方式和物理键盘的候选窗口 |
 | 反馈 | 振动方式、手感、轻触及长按测试、高级微调、按键音。分别记录试振和实际按键的请求，回执不包含输入内容 |
 
-仅对键盘所在区域调用 `SurfaceView.setBlurRegions`，普通圆角由合成器处理，按键和可见上缘使用 G3 近似曲线。Miuix 的 `GlassShape` 和 `edgeStroke` 绘制边缘，设置页通过 `layerBackdrop` 和 `GlassTopAppBar` 采样同窗口背景。设备关闭跨窗口模糊时保留底色和边缘。应用已移除依赖 HyperOS 白名单的私有模糊调用。
+三种按键样式共用顶栏、候选、编辑、剪贴板、选择器和弹层。顶栏外高 40 dp，内部 38 dp 居中，左右锚点宽 44 dp。输入动效由 `KeyboardMotion` 同时检查应用和系统开关。气泡取键面可见范围，用一条闭合曲线连接底座和预览头，边缘键只调整预览头位置。气泡展开 60 ms，松手后停留 45 ms、回收 70 ms。关闭预览时仍可长按多选。上述交互参数是本项目的实现选择。
 
-底栏配色单独调用 `customizeBottomViewColor`，可见性判断与配色请求分开。透明背景仍保留主次图标色。仅补绘输入法窗口内的空隙，系统处理底栏点击和手势。诊断页分别记录请求颜色、手势高度、补绘高度及模糊结果。
+仅对连续面板调用一次区域设置接口 `SurfaceView.setBlurRegions`，尺寸改变时更新。透明面板的模糊区域、前景裁切和原创 AGSL 上缘光效采用相同的两段圆弧，底角保持直角。不透明面板保留四次超椭圆轮廓。设备关闭跨窗口模糊时保留底色和可用的边缘光效。预览复用同一面板，使用本地壁纸样本和 `RenderEffect`，不采集其他应用画面。设置页通过 `layerBackdrop` 和 `GlassTopAppBar` 采样同窗口内容。数值输入使用页内弹窗，页面安全区不包含输入法高度，表单单独避让输入法。
+
+底栏配色单独调用 `customizeBottomViewColor`，可见性判断与配色请求分开。透明键盘只请求清空系统底栏背景，保留主次图标色。诊断页分别记录请求颜色、手势高度、背景延伸高度及模糊提交结果。
 
 ### 4.8 Kotlin 与 Android 17
 
@@ -274,7 +281,7 @@ sequenceDiagram
 | 项 | 现状 | 验证方式 | 不成立时的退路 |
 | --- | --- | --- | --- |
 | HyperOS 版安装和底栏 | `miui` Release 使用 `com.baidu.input_mi`，目标设备上该包名的占用和底栏效果待确认 | 真机安装并打开诊断页，检查底栏和键盘高度 | 该包名冲突时使用标准版 |
-| Miuix 玻璃边缘 | 仅绘制在键盘面板上 | 查看圆角、透明度和按键对比度 | 关闭透明键盘 |
+| AGSL 玻璃边缘 | 仅在连续面板上缘绘制 | 查看零圆角、大圆角、明暗背景和键帽可读性 | 着色器不可用时保留雾面底色 |
 | AOSP 背景模糊 | 面板级合成器能力受系统限制 | 诊断页查看材质级别与跨窗口模糊开关 | 使用半透明面板 |
 | 上游在 targetSdk 37 下的行为 | 上游 targetSdk 为 36，未验证 | P1 后在真机回归键盘、候选和剪贴板 | 逐项修复 |
 | 构建依赖解析 | Android SDK 37.2 和 Gradle 9.9.3 | 按 README 执行 Release 构建 | 默认仓库不可达时可在本机按需通过 `-I` 注入可用镜像 |
@@ -303,7 +310,7 @@ sequenceDiagram
 
 1. 本地项目使用 FuyaoKeyboard、Fuyao Keyboard 和 `ing.fuyaoskyrocket.keyboard`，仓库目录为 `Keyboard`。
 2. `miui` Release 使用 `com.baidu.input_mi`。该包名在目标设备上的占用情况、HyperOS 底栏和材质效果待真机确认。
-3. GitHub 仓库的地址与可见性尚未指定。当前提交和 APK 均在本地。
+3. 源码仓库为 [skyrocketingHong/FuyaoKeyboard](https://github.com/skyrocketingHong/FuyaoKeyboard)，主分支为 `main`。源码推送与 APK 发布分开进行。
 
 ## 八、状态台账与续做提示词
 
@@ -317,7 +324,7 @@ sequenceDiagram
 | P5 HyperOS 适配 | `DEVICE_PENDING` | 目标设备的内置输入法占用 `com.xiaomi.type`，27.0.1 改用 `com.baidu.input_mi`。安装与底栏效果待人工验收 |
 | P6 键盘皮肤 | `DEVICE_PENDING` | 缺省为 Gboard（Material 3）动态取色，保留已有选择。窗口、圆角和切换的视觉效果待人工验收 |
 | P7 裁剪与 Android 17 | `DEVICE_PENDING` | 保留内置 Rime、ASCII 键盘及剪贴板，移除其他引擎模块与外部插件机制。候选无障碍反馈和按键音待人工验收 |
-| 仓库整理 | `STATIC_DONE` | 主分支保留项目开发记录。参考源码、调研材料和上游历史备份集中到 `reference/`，该目录由 Git 忽略 |
+| 仓库整理 | `STATIC_DONE` | 主分支保留 27 个项目提交，已从历史移除上游 IDE、Nix 和 Transifex 配置。逐提交核对源码树，保留旧版 `lib/`、`plugin/` 和 `.gitmodules`。根目录 `AGENTS.md` 纳入 Git 管理；编辑器配置、本地 SDK、签名材料和 `reference/` 下的参考资料与历史备份不入库 |
 | Gboard 界面提取 | `STATIC_DONE` | 七份规格和一个 Android 资源包（14899 个资源，`aapt2` 编译与链接通过）保存在 `reference/gboard-18.8.3/`，结论见 3.6 节。视觉效果未在设备上验证，未定位项见该目录的 `README.md` |
 
 27.0 本地执行 `:app:testFuyaoReleaseUnitTest`、`:app:assembleFuyaoRelease` 和 `:app:assembleMiuiRelease`，138 项单元测试通过，两种 Release 均生成 `arm64-v8a` APK。应用的最低与目标 SDK 均为 37，本地 Release 使用开发证书签名。下一步由人工验证首次输入、FuyaoRime 更新和中断恢复，以及 HyperOS 底栏与皮肤效果。
@@ -340,6 +347,80 @@ sequenceDiagram
 
 方案管理将其他用户方案、内置方案和引擎详情折叠。批量删除保留可用方案并保护依赖，在维护锁内一次部署。独立用户方案可从本机恢复，卸载会移除恢复区。表情库仅通过手动操作读取 Unicode 官方清单。已在主机解析 Emoji 18.0 的 1923 个基础序列和 1660 个同色肤色变体。样式可选系统与 Noto Emoji 单色，发送字符保持不变。
 
+### 27.3 界面与输入交互调整（2026-12-12）
+
+| 事项 | 状态 | 结果或人工验收重点 |
+| --- | --- | --- |
+| 集成验证 | `STATIC_DONE` | 按本批要求保持 `27.3.0`。标准版 Release 单元测试 196 项通过，含新增的窗口可绘制高度和边缘气泡定位测试。标准版和 HyperOS 版 Release 构建通过 |
+| 键盘与弹层 | `DEVICE_PENDING` | 对比经典、Material、凝霜、动态及自定义图片。检查顶栏裁切、候选、编辑、剪贴板、选择器、快打连按、边缘键、上下划、关闭气泡后长按及关闭动画 |
+| 连续磨砂背景 | `DEVICE_PENDING` | 横竖屏分别检查键盘到底栏的连续性、零圆角与大圆角高光、系统按钮和手势。关闭系统模糊后检查降级；窗口外区域不延伸 |
+| 应用页面 | `DEVICE_PENDING` | 检查深浅模式与动态取色下的文字和图标，滑杆手输焦点与预览稳定性，主题亮度、首次引导、Rime 方案管理、编辑器未保存提示、配置覆盖确认和词库分享 |
+
+### 27.3 三套皮肤与剪贴板数字提示（2026-12-12）
+
+本批沿用 `27.3.0`，对外显示 27.3。首次使用仍为 Gboard 动态取色。切换样式后，经典、Gboard 和 Apple 分别读取 `classic_palette`、`material_palette` 和 `apple_palette`。Gboard 的 25 套配色包括 22 套静态色、共用一个入口的动态浅色和深色，以及无背景。无背景配色关闭模糊时保留 65% 黑色遮罩，以便在亮底上辨认白字。凝霜是项目另加的配色。
+
+| 默认参数 | 经典和 Gboard | Apple |
+| --- | --- | --- |
+| 透明键盘 | 默认关闭，沿用共享背景偏好 | 默认开启，背景偏好使用 `apple_` 前缀 |
+| 透明度、模糊半径、顶部圆角 | 42%、44 dp、0 dp | 54%、52 dp、26 dp |
+| 面板基色与上缘强度（深色、浅色） | `#121417`、`#F4F6F9`，0.16、0.34 | `#16181C`、`#F2F4F7`，0.18、0.40 |
+| 深色键帽不透明度（字母和空格、功能、回车） | 白色 19%、白色 11%、强调色 92% | 白色 17%、白色 15%、白色 31% |
+| 浅色键帽不透明度（同上） | 白色 83%、`#DCE2EA` 69%、强调色 92% | 白色 86%、`#CDD4DE` 67%、强调色 92% |
+
+字母按可见字形居中，上下副标默认使用 9.25 dp 和 9 dp。副标不透明度从 52% 起，按键面估算值提高至满足 4.5:1 对比度所需的下限。透明模式以中性面板基色估算，深色字母键上的副标约为 56%，浅色约为 54%。应用无法读取实时模糊后的底图，实际对比度需在不同背景下核验。
+
+界面透明度等于 100% 减去存储的面板不透明度。旧版自动写入的背景值与手动设置无法区分，升级时保留已写入值，可在“背景”中逐项复位。三种样式统一按竖屏 24%、横屏 41% 计算主体高度，已保存的高度优先。Apple 竖屏主体上留 6 dp、下留 2 dp，行间距 11 dp，按键圆角 9 dp。按 210 dp 主体计算，每行键面高约 42.25 dp。字母键间距 6 dp，第三行两侧功能键向内各多留 6 dp。间距只影响可见键面，保留完整触控区。
+
+“布局”保留原竖屏键 `ignore_system_window_insets` 的反向语义。开启自动避让时，先扣除系统已经预留的高度，再微调 -48 至 48 dp，最低为 0。关闭后只保留独立底部边距（0 至 100 dp，默认 0）。设置预览使用当前方向及设置窗口的实际底栏高度，HyperOS 仅在输入法窗口提供的按钮行以真机为准。
+
+| 事项 | 状态 | 结果或人工验收重点 |
+| --- | --- | --- |
+| 单测与打包 | `STATIC_DONE` | `:app:testFuyaoReleaseUnitTest` 通过 211 项，含三种皮肤、Apple 键位、行距、字形与副标、底部避让、偏好迁移及数字提取。`:app:assembleFuyaoRelease`、`:app:assembleMiuiRelease` 均成功。两个 arm64-v8a APK 的版本码均为 27030000，开发证书签名验证和 16 KB 对齐检查通过 |
+| 三种样式与材质 | `DEVICE_PENDING` | 切换独立配色、深浅模式和透明开关。检查彩色及亮底上的主字和副标、按下反馈、上缘柔光、关闭系统模糊后的表现及经典阴影开关 |
+| Apple 键位与副标 | `DEVICE_PENDING` | 逐键验证 123、#+=、表情、逗号、空格、字或 En、回车或搜索。隐藏语言键后空格应占 40%。检查横屏、小高度、大字号、系统字体、C 和 V 下划、Shift 与长按 |
+| 剪贴板 | `DEVICE_PENDING` | 复制含 5 和 15 的混排文本，检查横滑、粘贴原文、长按编辑、粘贴单个数字和提示消失。验证敏感遮罩、纯数字及关闭提取时没有数字提示 |
+| HyperOS 底栏 | `DEVICE_PENDING` | 横竖屏分别验证系统占位、开关、正负微调、手输、复位与设置预览。检查底行到按钮行的距离、背景连续性及手势响应 |
+
+<details>
+<summary>本批改动文件清单</summary>
+
+主体源码相对 `app/src/main/java/ing/fuyaoskyrocket/keyboard/`，测试相对 `app/src/test/java/ing/fuyaoskyrocket/keyboard/`。
+
+| 目录 | 文件 |
+| --- | --- |
+| `data/theme` | `KeyboardSkin.kt`、`ThemePrefs.kt`、`GboardPalette.kt` |
+| `data/prefs` | `AppPrefs.kt`、`ManagedSettings.kt` |
+| `data/clipboard` | `ClipboardManager.kt`、`ClipboardNumberExtractor.kt` |
+| `input` | `AutoScaleTextView.kt`、`BaseInputView.kt`、`FrostedGlassOverlayView.kt`、`HyperPanelLayer.kt`、`InputView.kt`、`KeyboardService.kt` |
+| `input/keyboard` | `BaseKeyboard.kt`、`KeyDefPreset.kt`、`KeyDrawable.kt`、`KeyLabelLayout.kt`、`KeyRowGeometry.kt`、`KeyView.kt`、`KeyboardHeightPercentBase.kt`、`NumberKeyboard.kt`、`TextKeyboard.kt` |
+| `input/bar` | `KawaiiBarComponent.kt`、`ui/idle/ClipboardSuggestionUi.kt` |
+| `input` 下的其他组件 | `editing/TextEditingButton.kt`、`popup/KeyPopupBubbleDrawable.kt`、`popup/PopupEntryUi.kt`、`preedit/PreeditComponent.kt` |
+| `ui/main/settings` | `behavior/KeyboardSettingsFragment.kt`、`theme/CustomThemeActivity.kt`、`theme/KeyboardAppearance.kt`、`theme/KeyboardPreview.kt`、`theme/KeyboardPreviewUi.kt` |
+| `utils` | `ContinuousRoundRect.kt` |
+| `app/src/main/res` | `drawable/ic_clipboard_number.xml`、默认和简体中文的 `strings_keyboard_skin.xml`、默认及 de、es、ja、ko、ru、zh-rCN、zh-rTW 的 `strings_panel.xml` |
+| 测试 | `ClipboardNumberExtractorTest.kt`、`InputBottomInsetTest.kt`、`KeyLabelFitTest.kt`、`KeyboardSkinTest.kt`、`PanelPreferencesTest.kt` |
+| 仓库根目录 | `AGENTS.md`、`docs/PLAN.md`、`README.md`、`README_ZH.md` |
+
+</details>
+
+### 27.3 工具栏、预输入框与语音入口（2026-12-12）
+
+工具栏左右两端保留展开和收键盘操作。中间可选择剪贴板、文本编辑、主题、设置、状态区域、语音输入、表情、符号和输入法选择器。每项有两种图标，已启用的按钮可上下移动。图标大小为 16 至 32 dp，默认 24 dp。首次读取兼容旧版隐藏语音按钮的设置。密码框隐藏麦克风，全部隐藏时左侧按钮直接打开状态区域。
+
+“候选”标签在固定键盘预览左上方显示带选段和光标的拼音示例。背景可跟随主题，也可选浅色、深色或无背景。透明度范围为 0% 至 100%，默认跟随主题弹层。圆角为 0 至 48 dp，字号为 10 至 32 sp，水平内边距为 0 至 32 dp，垂直内边距为 0 至 20 dp。实体键盘的候选窗口沿用独立配置。
+
+语音功能使用主输入法的 `VoiceInputWindow`。工具栏麦克风与底栏广播共用 `KeyboardService.openVoiceInput()`，仅在软键盘可见、编辑连接有效且不属于密码框时打开。重复点击不叠加面板，点标题栏返回键可回到原键盘。隐藏工具栏麦克风不会禁用系统底栏的入口。已移除独立语音服务、第三方语音输入法选择和跳转设置的按钮。当前保留占位页，不录音、不识别、不提交文本。
+
+| 事项 | 状态 | 结果或人工验收重点 |
+| --- | --- | --- |
+| 单测与构建 | `STATIC_DONE` | 沿用 `27.3.0`。标准版 Release 的 219 项 JVM 测试通过，含单服务及应用元数据回归测试。两种 Release 构建成功。两个 APK 均只注册原键盘服务，包含厂商隐私元数据和底栏语音广播标识，未声明 `RECORD_AUDIO`。开发证书签名、16 KB 对齐和八种语言资源检查通过 |
+| 工具栏与预输入框 | `DEVICE_PENDING` | 验证按钮增删、排序、更换图标、横滑、复位、密码输入与重启保存。检查长拼音、选段、光标、系统大字与无背景模式，比较固定预览和实际输入 |
+| 面板上角 | `DEVICE_PENDING` | 用彩色图标和明暗交界处作底图，检查 0、26 和 96 dp 下左右角是否有第二条轮廓。横竖屏分别检查系统模糊关闭、底栏出现与消失 |
+| 系统设置闪退定位 | `STATIC_DONE` | 2026 年 12 月 12 日 23:05 和 23:07 的崩溃日志分别记录 6 次和 9 次系统设置异常，均在读取默认输入法的隐私模式元数据时发生空指针。已对照设备设置模块与原 APK，并检查修复包中的应用级布尔声明 |
+| 语音入口与系统设置复测 | `DEVICE_PENDING` | 覆盖安装后检查系统列表只保留 Fuyao Keyboard。将其设为当前输入法，多次进入“管理系统输入法”。对比工具栏和底栏麦克风，验证原输入法和中英文状态不变、重复点击、返回、密码框及隐藏工具栏按钮后的行为 |
+| 27.3 源码推送 | `STATIC_DONE` | 2026 年 12 月 13 日，32 个代码提交已分批推送至 `origin/main`，末次代码提交为 `05ea77f8`。各提交通过标准版 Release 单测，最终源码通过 219 项测试。版本保留 `27.3.0`，本批未发布 APK |
+
 ### 界面文案
 
 标题直接说明对象或动作，状态与说明分行，版本号、来源、时间和错误原因各有对应位置。统计数量和方向用括号补充。文案不使用中点拼接，中文使用弯引号和全角标点。输入法实际提供的标点、外部方案名和原文不改写。删除前列出对象、后果、限制和可恢复范围。
@@ -350,8 +431,8 @@ sequenceDiagram
 | 振动 | `DEVICE_PENDING` | 默认 Android 原生，按系统开关使用轻快预设。分别试按、长按、松手、连按以及 RichTap 不可用时的回退。接口和 HE 1.0 四点曲线参考 [GKME](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md) |
 | 安装与部署 | `DEVICE_PENDING` | 以同一签名覆盖 27.2 后核对系统输入法选择、设置、词库和首次部署期间的首批按键 |
 | 设置导航 | `DEVICE_PENDING` | Fragment 1.9.1 配合属性动画和系统预测性返回，检查返回取消、未保存修改、横屏挖孔及键盘遮挡 |
-| 高级材质 | `DEVICE_PENDING` | 核对 Android 17 局部模糊、Miuix 玻璃边缘和底栏两个图标。导航栏与强制手势各 60 px 时只避让一次，系统栏已占位时不重复增加高度 |
-| 键盘和设置 | `DEVICE_PENDING` | 系统设置冷启动及返回、六个标签、按键字号和副标、系统字体、下划复制粘贴、剪贴板和表情更新 |
+| 高级材质 | `DEVICE_PENDING` | 核对 Android 17 局部模糊、AGSL 玻璃边缘和底栏两个图标。导航栏与强制手势各 60 px 时只避让一次，系统栏已占位时不重复增加高度 |
+| 键盘和设置 | `DEVICE_PENDING` | 系统设置冷启动及返回、七个标签、按键字号和副标、系统字体、下划复制粘贴、剪贴板和表情更新 |
 | UU 远程 | `DEVICE_PENDING` | 默认精确匹配 `com.netease.uuremote`，保留原全局开启状态。分别核对中文、ASCII、回车及手机端和远端回执 |
 | 内置方案与备份 | `DEVICE_PENDING` | 批量删除及恢复、打开同步包、恢复后分享、电脑端解压和再次同步 |
 
@@ -360,5 +441,5 @@ APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManife
 **续做提示词**
 
 ```text
-在 /Volumes/Thunderbolt 5 SSD (2TB)/Code/GitHub/Keyboard 中工作。先读 AGENTS.md 和 docs/PLAN.md，核对 git status、Release 构建记录和第八节的待验收项。修改前确认反馈对应的真实设备、变体和版本。按任务授权更新台账及本地提交。
+在 FuyaoKeyboard 的 Git 根目录工作。先读 AGENTS.md 和 docs/PLAN.md，核对 git status、Release 构建记录和第八节的待验收项。修改前确认反馈对应的真实设备、变体和版本。按任务授权更新台账及本地提交。
 ```
