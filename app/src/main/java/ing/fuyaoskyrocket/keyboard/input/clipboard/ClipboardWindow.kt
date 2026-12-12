@@ -4,12 +4,12 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
+import android.app.Dialog
 import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
-import android.app.Dialog
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.annotation.Keep
+import androidx.compose.ui.res.stringResource
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import androidx.paging.Pager
@@ -19,15 +19,12 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.google.android.material.snackbar.BaseTransientBottomBar.BaseCallback
 import com.google.android.material.snackbar.Snackbar
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
-import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import ing.fuyaoskyrocket.keyboard.input.clipboard.ClipboardStateMachine.BooleanKey.ClipboardDbEmpty
 import ing.fuyaoskyrocket.keyboard.input.clipboard.ClipboardStateMachine.BooleanKey.ClipboardListeningEnabled
@@ -41,8 +38,11 @@ import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
+import ing.fuyaoskyrocket.keyboard.ui.compose.hostedDialog
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import ing.fuyaoskyrocket.keyboard.utils.EventStateMachine
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
 import splitties.views.dsl.core.withTheme
@@ -81,7 +81,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
     private val adapter: ClipboardAdapter by lazy {
         object : ClipboardAdapter(
             theme,
-            context.dp(if (theme.usesGboardControls) 14f else ThemeManager.prefs.clipboardEntryRadius.getValue().toFloat()),
+            context.dp(14f),
             clipboardMaskSensitive
         ) {
             override fun onPin(id: Int) {
@@ -174,16 +174,16 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
     private var deleteDialog: Dialog? = null
 
     private fun promptDeleteAll(skipPinned: Boolean) {
-        deleteDialog = MaterialAlertDialogBuilder(context.withTheme(R.style.Theme_KeyboardAppTheme))
-            .setTitle(if (skipPinned) R.string.delete_all_except_pinned else R.string.delete_all_pinned_items)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.delete) { _, _ ->
+        val summary = if (skipPinned) R.string.delete_all_except_pinned else R.string.delete_all_pinned_items
+        deleteDialog = context.hostedDialog(R.string.clipboard, summary) { close ->
+            DialogButtons(stringResource(R.string.delete_all), true, close, destructive = true) {
+                close()
                 service.lifecycleScope.launch {
                     val ids = ClipboardManager.deleteAll(skipPinned)
                     if (ids.isNotEmpty()) showUndoSnackbar(*ids)
                 }
             }
-            .create().also(service::showDialog)
+        }.also(service::showDialog)
     }
 
     private val pendingDeleteIds = arrayListOf<Int>()

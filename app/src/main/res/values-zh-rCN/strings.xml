@@ -151,7 +151,7 @@
     <string name="editor_info_inspector">编辑器信息（EditorInfo） 检查器</string>
     <string name="default_">默认</string>
     <string name="saving">保存中</string>
-    <string name="delete_all_pinned_items">要删除所有置顶条目吗？</string>
+    <string name="delete_all_pinned_items">删除所有置顶条目？提示消失后将无法撤销。</string>
     <string name="vivo_keypress_workaround">解决 vivo Origin OS 按键检测问题</string>
     <string name="notification_permission_message">没有发送通知的权限，我们无法在一些耗时操作完成时通知您。</string>
     <string name="notification_permission_title">没有通知权限</string>
@@ -167,7 +167,7 @@
     <string name="horizontal_candidate_auto_fill">按需填充宽度</string>
     <string name="horizontal_candidate_always_fill">总是填充宽度</string>
     <string name="inline_suggestions">显示内嵌自动填充建议</string>
-    <string name="delete_all_except_pinned">要删除所有未置顶条目吗？</string>
+    <string name="delete_all_except_pinned">删除所有未置顶条目？置顶条目会保留，提示消失后将无法撤销。</string>
     <string name="num_items_deleted">已删除 %1$d 项</string>
     <string name="delete_theme">删除主题</string>
     <string name="delete_theme_msg">确定要删除主题“%1$s”吗？</string>

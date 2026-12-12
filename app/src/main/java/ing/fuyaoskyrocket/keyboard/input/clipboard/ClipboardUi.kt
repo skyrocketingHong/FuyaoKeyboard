@@ -10,8 +10,8 @@ import android.widget.ViewAnimator
 import androidx.transition.Fade
 import androidx.transition.TransitionManager
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import splitties.dimensions.dp
 import splitties.views.dsl.coordinatorlayout.coordinatorLayout
@@ -43,7 +43,6 @@ class ClipboardUi(override val ctx: Context, private val theme: Theme) : Ui {
         add(enableUi.root, lParams(matchParent, matchParent))
     }
 
-    private val disableAnimation by AppPrefs.getInstance().advanced.disableAnimation
 
     override val root = coordinatorLayout {
         add(viewAnimator, defaultLParams(matchParent, matchParent))
@@ -54,7 +53,7 @@ class ClipboardUi(override val ctx: Context, private val theme: Theme) : Ui {
     }
 
     val extension = horizontalLayout {
-        add(deleteAllButton, lParams(dp(40), dp(40)))
+        add(deleteAllButton, lParams(dp(44), android.view.ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     private fun setDeleteButtonShown(enabled: Boolean) {
@@ -63,8 +62,8 @@ class ClipboardUi(override val ctx: Context, private val theme: Theme) : Ui {
 
     fun switchUiByState(state: ClipboardStateMachine.State) {
         Timber.d("Switch clipboard to $state")
-        if (!disableAnimation)
-            TransitionManager.beginDelayedTransition(root, Fade().apply { duration = 150L })
+        if (KeyboardMotion.shouldAnimate())
+            TransitionManager.beginDelayedTransition(root, Fade().apply { duration = 150L; interpolator = KeyboardMotion.STANDARD_DECELERATE })
         when (state) {
             ClipboardStateMachine.State.Normal -> {
                 viewAnimator.displayedChild = 0
