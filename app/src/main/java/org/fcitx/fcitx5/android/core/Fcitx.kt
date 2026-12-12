@@ -226,11 +226,15 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
     }
 
     override suspend fun rimeGetAvailableSchemas(): List<RimeSchemaInfo> = withFcitxContext {
-        RimeNative.getAvailableSchemas().mapNotNull { RimeSchemaInfo.fromRow(it) }
+        val rows = checkNotNull(RimeNative.getAvailableSchemas()) { "Failed to read available Rime schemas" }
+        rows.mapNotNull { RimeSchemaInfo.fromRow(it) }
     }
 
     override suspend fun rimeGetSelectedSchemas(): List<String> =
-        withFcitxContext { RimeNative.getSelectedSchemas().toList() }
+        withFcitxContext {
+            val schemas = checkNotNull(RimeNative.getSelectedSchemas()) { "Failed to read enabled Rime schemas" }
+            schemas.toList()
+        }
 
     override suspend fun rimeSetSelectedSchemas(ids: List<String>): Boolean =
         withFcitxContext { RimeNative.setSelectedSchemas(ids.toTypedArray()) }

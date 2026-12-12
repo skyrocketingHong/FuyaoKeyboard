@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Process
+import android.util.AtomicFile
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
@@ -29,6 +30,7 @@ import org.fcitx.fcitx5.android.utils.setupForest
 import org.fcitx.fcitx5.android.utils.startActivity
 import org.fcitx.fcitx5.android.utils.userManager
 import timber.log.Timber
+import java.io.File
 import kotlin.system.exitProcess
 
 class FcitxApplication : Application() {
@@ -102,17 +104,27 @@ class FcitxApplication : Application() {
                     // continuous crashes within 10 seconds, maybe in a crash loop. just bail
                     exitProcess(10)
                 }
+                val truncated = e.stackTraceToString().let {
+                    if (it.length > MAX_STACKTRACE_SIZE)
+                        it.take(MAX_STACKTRACE_SIZE) + "<truncated>"
+                    else
+                        it
+                }
+                val saved = runCatching {
+                    val trace = crashTraceFile(ctx)
+                    val output = trace.startWrite()
+                    try {
+                        output.write(truncated.encodeToByteArray())
+                        trace.finishWrite(output)
+                    } catch (error: Exception) {
+                        trace.failWrite(output)
+                        throw error
+                    }
+                }.isSuccess
                 startActivity<LogActivity> {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                     putExtra(LogActivity.FROM_CRASH, true)
-                    // avoid transaction overflow
-                    val truncated = e.stackTraceToString().let {
-                        if (it.length > MAX_STACKTRACE_SIZE)
-                            it.take(MAX_STACKTRACE_SIZE) + "<truncated>"
-                        else
-                            it
-                    }
-                    putExtra(LogActivity.CRASH_STACK_TRACE, truncated)
+                    if (!saved) putExtra(LogActivity.CRASH_STACK_TRACE, truncated)
                 }
                 exitProcess(10)
             }
@@ -165,6 +177,13 @@ class FcitxApplication : Application() {
 
         fun getLastPid() = lastPid
         private const val MAX_STACKTRACE_SIZE = 128000
+
+        fun readCrashStackTrace(): String? =
+            runCatching { crashTraceFile(getInstance().directBootAwareContext).readFully().decodeToString() }
+                .getOrNull()
+
+        private fun crashTraceFile(context: Context): AtomicFile =
+            AtomicFile(File(context.noBackupFilesDir, "last-crash.txt"))
 
         const val ACTION_RESTART_FCITX_INSTANCE =
             "${BuildConfig.APPLICATION_ID}.action.RESTART_FCITX_INSTANCE"

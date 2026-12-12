@@ -260,4 +260,6 @@
     <string name="key_border_stroke">Включить обводку для границы клавиши</string>
     <string name="preferred_voice_input">Предпочтительный голосовой ввод</string>
     <string name="edit_text_playground">Тестовое поле EditText</string>
-    </resources>
+        <string name="log_saved_to_downloads">Журнал сохранён в папку Downloads/FuyaoKeyboard</string>
+    <string name="log_save_failed">Не удалось сохранить журнал</string>
+</resources>

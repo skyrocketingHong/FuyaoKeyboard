@@ -38,6 +38,9 @@ internal suspend inline fun <T> runSafely(block: suspend () -> T): Result<T> = t
 } catch (e: Exception) {
     Timber.e(e)
     Result.failure(e)
+} catch (e: LinkageError) {
+    Timber.e(e)
+    Result.failure(e)
 }
 
 /**

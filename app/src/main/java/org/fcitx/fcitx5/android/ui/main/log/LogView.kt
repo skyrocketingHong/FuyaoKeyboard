@@ -56,7 +56,7 @@ class LogView @JvmOverloads constructor(context: Context, attributeSet: Attribut
         logcat.initLogFlow()
         logcat.logFlow.onEach {
             val color = styledColor(
-                when (it.first()) {
+                when (it.firstOrNull()) {
                     'V' -> R.attr.colorLogVerbose
                     'D' -> R.attr.colorLogDebug
                     'I' -> R.attr.colorLogInfo

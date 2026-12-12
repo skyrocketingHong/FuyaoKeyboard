@@ -258,4 +258,6 @@
     <string name="emoji_skin_tone_type_6">🏿 深膚色 (Type-6)</string>
     <string name="hide_unsupported_emojis">隱藏不支援的表情</string>
     <string name="preferred_voice_input">首選語音輸入</string>
+    <string name="log_saved_to_downloads">記錄已儲存到下載目錄的 FuyaoKeyboard 資料夾</string>
+    <string name="log_save_failed">無法儲存記錄</string>
 </resources>

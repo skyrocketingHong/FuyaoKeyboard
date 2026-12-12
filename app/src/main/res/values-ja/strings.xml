@@ -196,4 +196,6 @@
     <string name="flip_horizontally">左右反転</string>
     <string name="flip_vertically">上下反転</string>
     <string name="crop">切り取り</string>
-    </resources>
+        <string name="log_saved_to_downloads">ログをダウンロード内の FuyaoKeyboard フォルダに保存しました</string>
+    <string name="log_save_failed">ログを保存できませんでした</string>
+</resources>

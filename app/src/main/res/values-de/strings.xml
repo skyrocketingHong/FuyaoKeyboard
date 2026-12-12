@@ -128,4 +128,6 @@
     <string name="following_system_settings">Wie Systemeinstellungen</string>
     <string name="button_sound">Ton bei Tastendruck</string>
     <string name="button_sound_volume">Ton Tastendruck Lautstärke</string>
-    </resources>
+        <string name="log_saved_to_downloads">Protokoll in Downloads/FuyaoKeyboard gespeichert</string>
+    <string name="log_save_failed">Das Protokoll konnte nicht gespeichert werden</string>
+</resources>

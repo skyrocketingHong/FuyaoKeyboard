@@ -4,19 +4,20 @@
  */
 package org.fcitx.fcitx5.android.ui.main
 
+import android.content.ContentValues
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import android.view.Menu
 import android.view.ViewGroup
-import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,35 +32,63 @@ import org.fcitx.fcitx5.android.utils.item
 import org.fcitx.fcitx5.android.utils.toast
 import splitties.resources.styledColor
 import splitties.views.topPadding
+import java.io.IOException
 
 class LogActivity : AppCompatActivity() {
 
     private var fromCrash = false
 
-    private lateinit var launcher: ActivityResultLauncher<String>
     private lateinit var logView: LogView
 
-    private fun registerLauncher() {
-        launcher = registerForActivityResult(CreateDocument("text/plain")) { uri ->
-            if (uri == null) return@registerForActivityResult
-            lifecycleScope.launch {
-                runCatching {
-                    withContext(Dispatchers.IO) {
-                        contentResolver.openOutputStream(uri)!!.use { stream ->
-                            stream.bufferedWriter().use { writer ->
-                                writer.write(DeviceInfo.get(this@LogActivity))
-                                writer.write(logView.currentLog)
-                            }
-                        }
-                    }
-                }.let { toast(it) }
+    private fun exportLog() {
+        lifecycleScope.launch {
+            try {
+                val deviceInfo = DeviceInfo.get(this@LogActivity)
+                val log = logView.currentLog
+                val fileName = "$packageName-${iso8601UTCDateTime().replace(':', '_')}.txt"
+                withContext(Dispatchers.IO) {
+                    saveToDownloads(fileName, deviceInfo, log)
+                }
+                toast(R.string.log_saved_to_downloads)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(e)
             }
+        }
+    }
+
+    private fun saveToDownloads(fileName: String, deviceInfo: String, log: String) {
+        val resolver = contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/FuyaoKeyboard")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val downloads = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val uri = resolver.insert(downloads, values) ?: throw IOException(getString(R.string.log_save_failed))
+        try {
+            val stream = resolver.openOutputStream(uri) ?: throw IOException(getString(R.string.log_save_failed))
+            stream.bufferedWriter().use { writer ->
+                writer.write(deviceInfo)
+                writer.write(log)
+            }
+            val completed = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            if (resolver.update(uri, completed, null, null) == 0) {
+                throw IOException(getString(R.string.log_save_failed))
+            }
+        } catch (error: Exception) {
+            runCatching { resolver.delete(uri, null, null) }
+            throw error
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
         val binding = ActivityLogBinding.inflate(layoutInflater)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
@@ -85,14 +114,14 @@ class LogActivity : AppCompatActivity() {
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
             logView.append("--------- Crash stacktrace")
-            logView.append(intent.getStringExtra(CRASH_STACK_TRACE) ?: "<empty>")
+            val trace = intent.getStringExtra(CRASH_STACK_TRACE) ?: FcitxApplication.readCrashStackTrace()
+            logView.append(trace ?: "<empty>")
             logView.setLogcat(Logcat(FcitxApplication.getLastPid()))
         } else {
             supportActionBar!!.setDisplayHomeAsUpEnabled(true)
             supportActionBar!!.setTitle(R.string.real_time_logs)
             logView.setLogcat(Logcat())
         }
-        registerLauncher()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -103,7 +132,7 @@ class LogActivity : AppCompatActivity() {
             }
         }
         menu.item(R.string.export, R.drawable.ic_baseline_save_24, iconTint, true) {
-            launcher.launch("$packageName-${iso8601UTCDateTime()}.txt")
+            exportLog()
         }
         return true
     }

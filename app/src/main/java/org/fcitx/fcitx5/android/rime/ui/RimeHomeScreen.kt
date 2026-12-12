@@ -185,7 +185,9 @@ private fun EngineStatus(
         )
 
         loading -> ProgressRow(stringResource(R.string.rime_loading_engine))
-        loadFailure != null -> NoteText(stringResource(R.string.rime_status_failed, loadFailure))
+        loadFailure != null && engine !is RimeEngineState.Failed -> FailureMessage(
+            stringResource(R.string.rime_status_failed, loadFailure), onRetry
+        )
     }
 }
 

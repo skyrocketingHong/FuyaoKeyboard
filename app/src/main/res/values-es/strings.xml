@@ -99,4 +99,6 @@
     <string name="restart_notify_msg">Se reinició la aplicación; pulse aquí para abrir</string>
     <string name="i_do_not_need_it">No lo necesito</string>
     <string name="grant_permission">Otorgar permiso</string>
-    </resources>
+        <string name="log_saved_to_downloads">Registro guardado en Descargas/FuyaoKeyboard</string>
+    <string name="log_save_failed">No se pudo guardar el registro</string>
+</resources>

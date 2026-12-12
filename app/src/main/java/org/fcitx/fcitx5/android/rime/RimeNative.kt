@@ -38,13 +38,13 @@ object RimeNative {
     @JvmStatic
     external fun getDirectories(): Array<String>?
 
-    /** Rows of `[schemaId, name, version, author, description, location]`, empty when unavailable. */
+    /** Rows of `[schemaId, name, version, author, description, location]`, null on native failure. */
     @JvmStatic
-    external fun getAvailableSchemas(): Array<Array<String?>>
+    external fun getAvailableSchemas(): Array<Array<String?>>?
 
-    /** The enabled schema ids in their saved order. */
+    /** The enabled schema ids in their saved order, or null on native failure. */
     @JvmStatic
-    external fun getSelectedSchemas(): Array<String>
+    external fun getSelectedSchemas(): Array<String>?
 
     /** Writes the ordered schema list to default.custom.yaml. Returns the save result. */
     @JvmStatic
