@@ -18,6 +18,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "FuyaoKeyboard"
 
-include(":lib:fcitx5")
 include(":codegen")
 include(":app")

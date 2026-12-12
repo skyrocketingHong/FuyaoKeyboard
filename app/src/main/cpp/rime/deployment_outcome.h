@@ -6,7 +6,7 @@
 #ifndef FUYAOKEYBOARD_DEPLOYMENT_OUTCOME_H
 #define FUYAOKEYBOARD_DEPLOYMENT_OUTCOME_H
 
-// Shared by the addon and JNI. The order matches RimeDeploymentOutcome in Kotlin.
+// The order matches RimeDeploymentOutcome in Kotlin.
 enum class RimeDeploymentOutcome : int {
     Pending,
     Success,

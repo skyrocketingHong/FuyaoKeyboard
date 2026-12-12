@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="remote_input_compatibility">远程输入兼容模式</string>
-    <string name="remote_input_compatibility_summary">在键盘内显示预编辑内容，仅提交已确认的文字。下次进入输入框时对所有应用生效。</string>
+    <string name="remote_input_automatic">自动（仅 UU 远程）</string>
+    <string name="remote_input_always">所有应用</string>
 </resources>

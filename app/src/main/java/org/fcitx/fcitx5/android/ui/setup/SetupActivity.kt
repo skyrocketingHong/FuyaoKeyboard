@@ -39,7 +39,7 @@ class SetupActivity : FragmentActivity() {
         enableEdgeToEdge()
         val binding = ActivitySetupBinding.inflate(layoutInflater)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
-            val sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             binding.root.setPadding(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom)
             windowInsets
         }

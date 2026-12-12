@@ -10,7 +10,7 @@
         <item name="colorLogVerbose">@color/grey_400</item>
     </style>
 
-    <style name="Theme.DialogTheme" parent="@android:style/Theme.DeviceDefault.Dialog" />
+    <style name="Theme.DialogTheme" parent="Theme.Material3.DayNight.Dialog" />
 
-    <style name="InputViewSnackbarTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar" />
+    <style name="InputViewSnackbarTheme" parent="Theme.Material3.DayNight.NoActionBar" />
 </resources>

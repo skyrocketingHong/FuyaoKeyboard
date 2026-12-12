@@ -19,6 +19,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FuyaoKeySwipeTest {
+    @Test fun verticalFlickUsesFinalDisplacementAndRejectsHorizontalPaging() {
+        assertEquals(-1, FuyaoKeySwipe.direction(3f, -18f, 18f))
+        assertEquals(1, FuyaoKeySwipe.direction(-2f, 22f, 18f))
+        assertEquals(0, FuyaoKeySwipe.direction(1f, -5f, 18f))
+        assertEquals(0, FuyaoKeySwipe.direction(45f, -20f, 18f))
+        assertEquals(KeyAction.CommitAction("《"), FuyaoKeySwipe.punctuation("，")?.up)
+        assertEquals(KeyAction.FcitxKeyAction("+"), FuyaoKeySwipe.punctuation("=")?.up)
+        assertNull(FuyaoKeySwipe.punctuation("。")?.down)
+    }
+
     @Test
     fun distinguishesRimeCharactersFromLiteralPunctuation() {
         val letter = checkNotNull(FuyaoKeySwipe.forKey(AlphabetKey("Q", "1")))
@@ -39,7 +49,8 @@ class FuyaoKeySwipeTest {
             assertEquals(KeyAction.FcitxKeyAction("零壹贰叁肆伍陆柒捌玖"[digit].toString()), swipe.action(-1))
             assertEquals(KeyAction.FcitxKeyAction(('０' + digit).toString()), swipe.action(1))
         }
-        assertNull(FuyaoKeySwipe.forKey(NumPadKey("+", 0xffab)))
+        assertEquals(KeyAction.FcitxKeyAction("="), FuyaoKeySwipe.forKey(NumPadKey("+", 0xffab))?.up)
+        assertNull(FuyaoKeySwipe.forKey(NumPadKey("/", 0xffaf)))
     }
 
     @Test

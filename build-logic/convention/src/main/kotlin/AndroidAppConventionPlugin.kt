@@ -149,15 +149,6 @@ class AndroidAppConventionPlugin : AndroidBaseConventionPlugin() {
                     }
                 }
             }
-            // Make data descriptor depend on fcitx component if have
-            // Since we are using finalizeDsl, there is no need to do afterEvaluate
-            finalizeDsl {
-                target.tasks.findByName(DataDescriptorPlugin.TASK)?.also { dataDescriptorTask ->
-                    FcitxComponentPlugin.DEPENDENT_TASKS
-                        .mapNotNull { taskName -> target.tasks.findByName(taskName) }
-                        .forEach { componentTask -> dataDescriptorTask.dependsOn(componentTask) }
-                }
-            }
         }
 
         target.pluginManager.apply(target.libs.plugins.aboutlibraries.get().pluginId)

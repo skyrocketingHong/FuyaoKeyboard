@@ -12,7 +12,7 @@
 
     <style name="Theme.InputViewTheme" parent="@android:style/Theme.DeviceDefault.Settings" />
 
-    <style name="Theme.DialogTheme" parent="@android:style/Theme.DeviceDefault.Light.Dialog" />
+    <style name="Theme.DialogTheme" parent="Theme.Material3.DayNight.Dialog" />
 
-    <style name="InputViewSnackbarTheme" parent="Theme.MaterialComponents.Light.NoActionBar" />
+    <style name="InputViewSnackbarTheme" parent="Theme.Material3.Light.NoActionBar" />
 </resources>

@@ -4,28 +4,53 @@
  */
 package org.fcitx.fcitx5.android.rime
 
-/**
- * JNI bindings to librime, which is linked into the fcitx5 rime addon.
- *
- * Every function must be called on the fcitx thread: the addon and librime are
- * loaded there, and librime is not thread-safe. Use [org.fcitx.fcitx5.android.core.FcitxAPI],
- * whose `rime*` functions dispatch to that thread.
- *
- * Nothing here initializes or finalizes librime. The rime addon owns its lifecycle.
- */
-object RimeNative {
+import androidx.annotation.Keep
+import org.fcitx.fcitx5.android.core.CandidateWord
 
-    /** Whether librime is loaded into the process (its symbols can be resolved). */
-    @JvmStatic
-    external fun isLibrimeLoaded(): Boolean
+/** A single, consistent read of the current commit, preedit, schema and candidate menu. */
+@Keep
+class RimeFrame(
+    val commit: String,
+    val preedit: String,
+    val cursorBytes: Int,
+    val schemaId: String,
+    val schemaName: String,
+    val ascii: Boolean,
+    val highlighted: Int,
+    val hasPrevious: Boolean,
+    val hasNext: Boolean,
+    val candidates: Array<CandidateWord>,
+    val handled: Boolean
+)
 
-    /** Whether the fcitx5 rime addon instance exists. */
-    @JvmStatic
-    external fun isEngineLoaded(): Boolean
+/** Direct bindings to the prebuilt librime. Only the serial engine dispatcher may call these. */
+internal object RimeNative {
 
-    /** Loads the rime addon on demand. False when the addon is disabled or unavailable. */
-    @JvmStatic
-    external fun ensureEngine(): Boolean
+    init {
+        System.loadLibrary("fuyao-rime")
+    }
+
+    @JvmStatic external fun start(user: String, shared: String, verbose: Boolean): Boolean
+    @JvmStatic external fun stop()
+    @JvmStatic external fun isEngineLoaded(): Boolean
+    @JvmStatic external fun deploy(full: Boolean)
+    @JvmStatic external fun sync()
+    @JvmStatic external fun closeDictionaries(): Boolean
+    @JvmStatic external fun setClient(packageName: String)
+    @JvmStatic external fun snapshot(paged: Boolean): RimeFrame?
+    @JvmStatic external fun processKey(key: Int, modifiers: Int, paged: Boolean): RimeFrame?
+    @JvmStatic external fun clearComposition()
+    @JvmStatic external fun commitComposition(): Boolean
+    @JvmStatic external fun setCaret(position: Int)
+    @JvmStatic external fun changePage(backward: Boolean)
+    @JvmStatic external fun candidates(offset: Int, limit: Int): Array<CandidateWord>?
+    @JvmStatic external fun selectCandidate(index: Int, paged: Boolean): Boolean
+    @JvmStatic external fun deleteCandidate(index: Int, paged: Boolean)
+    @JvmStatic external fun setOption(name: String, value: Boolean)
+    @JvmStatic external fun getOption(name: String): Boolean
+    @JvmStatic external fun switchSchema(schema: String): Boolean
+    @JvmStatic external fun getSwitches(schema: String): Array<Array<String>>?
+    @JvmStatic external fun getEnabledSchemas(): Array<Array<String>>?
 
     /** librime version, or null when its API is unavailable. */
     @JvmStatic
@@ -77,7 +102,4 @@ object RimeNative {
 
     @JvmStatic
     external fun getDeploymentOutcome(): Int
-
-    @JvmStatic
-    external fun setWorkspaceBusy(busy: Boolean)
 }

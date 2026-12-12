@@ -5,6 +5,7 @@
 
 package org.fcitx.fcitx5.android.input.candidates.horizontal
 
+import org.fcitx.fcitx5.android.input.usesGboardControls
 import android.annotation.SuppressLint
 import android.view.ViewGroup
 import androidx.annotation.CallSuper
@@ -39,7 +40,8 @@ open class HorizontalCandidateViewAdapter(val theme: Theme) :
         notifyDataSetChanged()
     }
 
-    override fun getItemCount() = candidates.size
+    // Keep the complete array for indexing and for the expanded Rime candidate page.
+    override fun getItemCount() = if (theme.usesGboardControls) minOf(9, candidates.size) else candidates.size
 
     override fun getItemId(position: Int) = candidates.getOrNull(position).hashCode().toLong()
 

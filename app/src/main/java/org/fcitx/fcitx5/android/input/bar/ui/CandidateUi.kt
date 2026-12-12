@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.bar.ui
 
+import org.fcitx.fcitx5.android.input.usesGboardControls
 import android.content.Context
 import android.view.View
 import org.fcitx.fcitx5.android.R
@@ -26,7 +27,7 @@ class CandidateUi(override val ctx: Context, theme: Theme, private val horizonta
     }
 
     override val root = ctx.constraintLayout {
-        add(expandButton, lParams(dp(40)) {
+        add(expandButton, lParams(dp(if (theme.usesGboardControls) 42 else 40)) {
             centerVertically()
             endOfParent()
         })

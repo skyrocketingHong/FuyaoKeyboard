@@ -70,7 +70,7 @@ private enum class RimeDeploymentOutcome { Pending, Success, NoChanges, Failed }
  * The Rime management core, shared by the settings UI and the IME in one process.
  *
  * Operations are serialized: one runs at a time and [busy] is true while it does.
- * Everything that touches librime runs on the fcitx thread.
+ * Everything that touches librime runs on the engine dispatcher.
  */
 object RimeRepository {
 
@@ -80,10 +80,10 @@ object RimeRepository {
     private const val STDERR_DRAIN_DELAY_MS = 300L
     private const val MAINTENANCE_TIMEOUT_MS = 10 * 60 * 1000L
 
-    private const val ENGINE_UNAVAILABLE = "The Rime addon is disabled or cannot be loaded"
+    private const val ENGINE_UNAVAILABLE = "Could not initialize librime"
     private const val API_UNAVAILABLE = "The librime API is unavailable"
 
-    /** Rime user directory: `<externalFilesDir>/data/rime`. Resolved like fcitx's data home. */
+    /** Rime user directory: `<externalFilesDir>/data/rime`. */
     val rimeDir: File = FcitxApplication.getInstance().directBootAwareContext.let { context ->
         File(context.getExternalFilesDir(null) ?: context.filesDir, "data/rime")
     }
@@ -110,7 +110,7 @@ object RimeRepository {
     private val _deploymentLog = MutableStateFlow("")
     val deploymentLog: StateFlow<String> = _deploymentLog.asStateFlow()
 
-    // lazy: reading rimeDir or files must not start fcitx. The connection is never closed.
+    // lazy: reading rimeDir or files must not start librime. The connection is never closed.
     private val connection: FcitxConnection by lazy {
         FcitxDaemon.connect(RimeRepository::class.java.name)
     }
@@ -122,7 +122,7 @@ object RimeRepository {
     @Volatile
     private var deployCycle: CompletableDeferred<RimeDeployState.Finished>? = null
 
-    /** Loads the rime addon on demand. Returns true when the engine is loaded. */
+    /** Starts librime if needed. Returns true when the engine is loaded. */
     suspend fun ensureEngine(): Boolean = guarded { ensureEngineLoaded(connection) }
 
     /** Re-reads engine status, the schema lists and the current schema. */
@@ -485,7 +485,7 @@ object RimeRepository {
         if (!result.success) throw IOException(result.errors.joinToString("\n"))
     }
 
-    /** Makes sure the rime addon is loaded and [engine] is up to date. Returns true when it is. */
+    /** Makes sure librime is initialized and [engine] is up to date. Returns true when it is. */
     private suspend fun ensureEngineLoaded(api: FcitxConnection): Boolean {
         if (_engine.value is RimeEngineState.Ready && api.runOnReady { rimeIsEngineLoaded() }) {
             return true

@@ -11,7 +11,6 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.popup.PopupAction
-import splitties.views.imageResource
 
 @SuppressLint("ViewConstructor")
 class NumberKeyboard(
@@ -94,7 +93,7 @@ class NumberKeyboard(
     val `return`: ImageKeyView by lazy { findViewById(R.id.button_return) }
 
     override fun onReturnDrawableUpdate(returnDrawable: Int) {
-        `return`.img.imageResource = returnDrawable
+        `return`.setIcon(returnDrawable)
     }
 
     override fun onPopupAction(action: PopupAction) {

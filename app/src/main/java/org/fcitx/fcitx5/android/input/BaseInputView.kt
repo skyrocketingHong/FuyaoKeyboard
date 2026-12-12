@@ -128,9 +128,8 @@ abstract class BaseInputView(
         ) {
             return 0
         }
-        // HyperOS can put the bottom bar outside the IME's frame and report zero insets.
-        return if (barInset > 0 || vendorBottomBar) barInset
-        else windowInsets.getInsets(gestures).bottom
+        // The navigation bar and gesture handle can occupy the same pixels.
+        return maxOf(barInset, windowInsets.getInsets(gestures).bottom)
     }
 
     override fun onAttachedToWindow() {

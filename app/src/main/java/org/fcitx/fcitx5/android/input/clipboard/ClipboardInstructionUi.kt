@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.clipboard
 
+import org.fcitx.fcitx5.android.input.keyboardIcon
 import android.content.Context
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.Theme
@@ -38,7 +39,7 @@ sealed class ClipboardInstructionUi(override val ctx: Context, protected val the
 
         val enableButton = androidStyles.button.borderless {
             setText(R.string.clipboard_enable)
-            setTextColor(theme.accentKeyBackgroundColor)
+            setTextColor(theme.genericActiveBackgroundColor)
         }
 
         override val root = constraintLayout {
@@ -57,7 +58,7 @@ sealed class ClipboardInstructionUi(override val ctx: Context, protected val the
     class Empty(ctx: Context, theme: Theme) : ClipboardInstructionUi(ctx, theme) {
 
         private val icon = imageView {
-            imageDrawable = drawable(R.drawable.ic_baseline_content_paste_24)!!.apply {
+            imageDrawable = drawable(theme.keyboardIcon(R.drawable.ic_baseline_content_paste_24))!!.mutate().apply {
                 setTint(theme.altKeyTextColor)
             }
         }

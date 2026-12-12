@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gboard_palette_material3_light">Material 3 浅色</string>
+    <string name="gboard_palette_material3_dark">Material 3 深色</string>
+    <string name="gboard_palette_holo_blue">Holo 蓝</string>
+    <string name="gboard_palette_holo_white">Holo 白</string>
+    <string name="gboard_palette_android_xr_light">Android XR 浅色</string>
+    <string name="gboard_palette_android_xr_dark">Android XR 深色</string>
+</resources>

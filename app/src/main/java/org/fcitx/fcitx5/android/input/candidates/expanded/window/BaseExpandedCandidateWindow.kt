@@ -15,8 +15,6 @@ import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import org.fcitx.fcitx5.android.core.CandidateAction
-import org.fcitx.fcitx5.android.core.FcitxEvent
 import org.fcitx.fcitx5.android.daemon.launchOnReady
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.bar.ExpandButtonStateMachine.BooleanKey.ExpandedCandidatesEmpty
@@ -26,7 +24,6 @@ import org.fcitx.fcitx5.android.input.bar.KawaiiBarComponent
 import org.fcitx.fcitx5.android.input.broadcast.InputBroadcastReceiver
 import org.fcitx.fcitx5.android.input.broadcast.ReturnKeyDrawableComponent
 import org.fcitx.fcitx5.android.input.candidates.CandidateViewHolder
-import org.fcitx.fcitx5.android.input.candidates.expanded.CandidateTabActionsAdapter
 import org.fcitx.fcitx5.android.input.candidates.expanded.CandidatesPagingSource
 import org.fcitx.fcitx5.android.input.candidates.expanded.ExpandedCandidateLayout
 import org.fcitx.fcitx5.android.input.candidates.expanded.PagingCandidateViewAdapter
@@ -43,7 +40,6 @@ import org.fcitx.fcitx5.android.input.wm.InputWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
-import splitties.views.recyclerview.verticalLayoutManager
 import kotlin.math.max
 
 abstract class BaseExpandedCandidateWindow<T : BaseExpandedCandidateWindow<T>> :
@@ -75,16 +71,7 @@ abstract class BaseExpandedCandidateWindow<T : BaseExpandedCandidateWindow<T>> :
     abstract fun onCreateCandidateLayout(): ExpandedCandidateLayout
 
     final override fun onCreateView(): View {
-        candidateLayout = onCreateCandidateLayout().apply {
-            scrollableTabs.apply {
-                adapter = tabsAdapter
-                layoutManager = verticalLayoutManager()
-            }
-            pinnedTabs.apply {
-                adapter = pinnedTabsAdapter
-                layoutManager = verticalLayoutManager()
-            }
-        }
+        candidateLayout = onCreateCandidateLayout()
         return candidateLayout
     }
 
@@ -101,34 +88,6 @@ abstract class BaseExpandedCandidateWindow<T : BaseExpandedCandidateWindow<T>> :
 
     abstract val adapter: PagingCandidateViewAdapter
     abstract val layoutManager: RecyclerView.LayoutManager
-
-    val tabsAdapter by lazy {
-        object : CandidateTabActionsAdapter(theme, false) {
-            override fun onTriggerTabAction(id: Int) {
-                fcitx.launchOnReady { it.triggerCandidateListTabAction(id) }
-            }
-        }
-    }
-
-    val pinnedTabsAdapter by lazy {
-        object : CandidateTabActionsAdapter(theme, true) {
-            override fun onTriggerTabAction(id: Int) {
-                fcitx.launchOnReady { it.triggerCandidateListTabAction(id) }
-            }
-        }
-    }
-
-    private fun updateTabs(newTabs: Array<CandidateAction>) {
-        val tabs = newTabs.takeWhile { !it.isSeparator }
-        val pinnedTabs = newTabs.drop(tabs.size + 1).filter { !it.isSeparator }
-        if (tabs.isEmpty() && pinnedTabs.isEmpty()) {
-            candidateLayout.tabsContainer.visibility = View.GONE
-        } else {
-            candidateLayout.tabsContainer.visibility = View.VISIBLE
-        }
-        tabsAdapter.updateTabs(tabs)
-        pinnedTabsAdapter.updateTabs(pinnedTabs)
-    }
 
     private var offsetJob: Job? = null
 
@@ -159,7 +118,6 @@ abstract class BaseExpandedCandidateWindow<T : BaseExpandedCandidateWindow<T>> :
             it.onReturnDrawableUpdate(returnKeyDrawable.resourceId)
             it.keyActionListener = keyActionListener
         }
-        updateTabs(fcitx.runImmediately { inputPanelCached.tabs })
         offsetJob = service.lifecycleScope.launch {
             horizontalCandidate.expandedCandidateOffset.collect {
                 if (it <= 0) {
@@ -208,8 +166,5 @@ abstract class BaseExpandedCandidateWindow<T : BaseExpandedCandidateWindow<T>> :
         }
     }
 
-    override fun onInputPanelUpdate(data: FcitxEvent.InputPanelEvent.Data) {
-        updateTabs(data.tabs)
-    }
 
 }

@@ -32,7 +32,8 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         return pref
     }
 
-    val skin = enumList(R.string.keyboard_skin, "keyboard_skin", KeyboardSkin.Classic)
+    // The persisted enum names are unchanged. Defaults apply only to new or invalid values.
+    val skin = enumList(R.string.keyboard_skin, "keyboard_skin", KeyboardSkin.Material)
 
     private fun useClassicSkin() = skin.getValue() == KeyboardSkin.Classic
     private fun useMaterialSkin() = skin.getValue() == KeyboardSkin.Material
@@ -45,7 +46,7 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         R.string.material_palette, "material_palette", GboardPalette.Dynamic, ::useMaterialSkin
     )
     val materialKeyBorders = switch(
-        R.string.key_border, "material_key_borders", true, enableUiOn = ::useMaterialSkin
+        R.string.key_border, "material_key_borders", false, enableUiOn = ::useMaterialSkin
     )
     val materialRoundedPanel = switch(
         R.string.rounded_keyboard_panel, "material_rounded_panel", false, enableUiOn = ::useMaterialSkin

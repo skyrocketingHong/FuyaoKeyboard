@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -52,7 +52,7 @@ import kotlinx.coroutines.flow.Flow
 /**
  * A [Fragment] whose view is a single composition in [FuyaoKeyboardTheme], disposed together with
  * the view lifecycle. The activity draws the toolbar with the destination title and pads the
- * status bar and the left and right navigation bars; a screen adds what is left with
+ * status bar and toolbar cutouts; a screen adds what is left with
  * [FuyaoScreen].
  */
 abstract class ComposeFragment : Fragment() {
@@ -108,12 +108,12 @@ fun FuyaoScreen(
     bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val navigationBar = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+    val safeArea = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
     Surface(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(navigationBar)
+                .windowInsetsPadding(safeArea)
                 .imePadding()
         ) {
             Box(

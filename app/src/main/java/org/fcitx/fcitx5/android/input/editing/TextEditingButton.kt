@@ -5,6 +5,11 @@
 
 package org.fcitx.fcitx5.android.input.editing
 
+import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.input.keyboardIcon
+import org.fcitx.fcitx5.android.input.usesGboardControls
+import android.util.TypedValue
+import android.graphics.Typeface
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
@@ -47,7 +52,13 @@ class TextEditingButton(
     private val lineWidth = max(1, dp(1) / 2)
 
     init {
-        if (bordered) {
+        if (theme.usesGboardControls) {
+            background = modernFace()
+            foreground = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), face(theme.keyPressHighlightColor))
+            }
+            setPadding(0, 0, 0, 0)
+        } else if (bordered) {
             val bkgColor = if (altStyle) theme.altKeyBackgroundColor else theme.keyBackgroundColor
             background = shadowedKeyBackgroundDrawable(
                 bkgColor, theme.keyShadowColor,
@@ -74,7 +85,17 @@ class TextEditingButton(
         }
     }
 
+    private fun face(color: Int) = insetRadiusDrawable(dp(3), dp(3), dp(14f), color)
+
+    private fun modernFace() = face(if (altStyle) theme.altKeyBackgroundColor else theme.keyBackgroundColor)
+
     val textView = textView {
+        if (theme.usesGboardControls) {
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
+            isSingleLine = true
+            isDuplicateParentStateEnabled = true
+        }
         isClickable = false
         isFocusable = false
         background = null
@@ -84,19 +105,36 @@ class TextEditingButton(
     val imageView = imageView {
         isClickable = false
         isFocusable = false
-        imageTintList = ColorStateList.valueOf(theme.altKeyTextColor)
+        imageTintList = ColorStateList.valueOf(
+            if (theme.usesGboardControls && !altStyle) theme.keyTextColor else theme.altKeyTextColor
+        )
     }
 
     fun setText(id: Int) {
+        if (theme.usesGboardControls && altStyle) {
+            val actionIcon = when (id) {
+                android.R.string.cut -> R.drawable.gb_key_cut
+                android.R.string.copy -> R.drawable.gb_key_copy
+                android.R.string.paste -> R.drawable.gb_key_paste
+                android.R.string.selectAll -> R.drawable.gb_key_select_all
+                else -> null
+            }
+            if (actionIcon != null) {
+                contentDescription = context.getString(id)
+                setIcon(actionIcon)
+                return
+            }
+        }
         textView.setText(id)
         removeView(imageView)
         add(textView, lParams(wrapContent, wrapContent, gravityCenter))
     }
 
     fun setIcon(@DrawableRes icon: Int) {
-        imageView.imageResource = icon
+        imageView.imageResource = theme.keyboardIcon(icon)
         removeView(textView)
-        add(imageView, lParams(wrapContent, wrapContent, gravityCenter))
+        val size = if (theme.usesGboardControls) dp(23) else wrapContent
+        add(imageView, lParams(size, size, gravityCenter))
     }
 
     fun enableActivatedState() {
@@ -122,7 +160,12 @@ class TextEditingButton(
                 theme.altKeyTextColor
             )
         )
-        background = if (bordered) {
+        background = if (theme.usesGboardControls) {
+            StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_activated), face(theme.genericActiveBackgroundColor))
+                addState(intArrayOf(), modernFace())
+            }
+        } else if (bordered) {
             StateListDrawable().apply {
                 addState(
                     intArrayOf(android.R.attr.state_activated),

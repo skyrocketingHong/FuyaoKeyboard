@@ -4,6 +4,12 @@
  */
 package org.fcitx.fcitx5.android.input.picker
 
+import org.fcitx.fcitx5.android.utils.ContinuousRoundRectDrawable
+import org.fcitx.fcitx5.android.input.keyboardIcon
+import org.fcitx.fcitx5.android.input.usesGboardControls
+import android.widget.ImageView
+import android.graphics.drawable.LayerDrawable
+import android.content.res.ColorStateList
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -44,14 +50,36 @@ class PickerTabsUi(
 
     override val root: View = scroll ?: row
 
-    private var tabs = emptyList<TextView>()
+    private var tabs = emptyList<View>()
     private var selected = -1
 
     fun setTabs(categories: List<PickerData.Category>, onClick: (Int) -> Unit) {
         row.removeAllViews()
         selected = -1
         tabs = categories.mapIndexed { index, category ->
-            TextView(ctx).apply {
+            val iconTab = theme.usesGboardControls && scrollable && category.icon != 0
+            val tab = if (iconTab) ImageView(ctx).apply {
+                contentDescription = ctx.getString(category.title)
+                tooltipText = contentDescription
+                setImageResource(theme.keyboardIcon(category.icon))
+                imageTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
+                    intArrayOf(theme.accentKeyTextColor, theme.keyTextColor)
+                )
+                minimumWidth = ctx.dp(36)
+                setPadding(ctx.dp(8), 0, ctx.dp(8), 0)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                background = StateListDrawable().apply {
+                    val indicator = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(theme.accentKeyBackgroundColor)
+                    }
+                    addState(intArrayOf(android.R.attr.state_selected), LayerDrawable(arrayOf(indicator)).apply {
+                        setLayerSize(0, ctx.dp(28), ctx.dp(28))
+                        setLayerGravity(0, Gravity.CENTER)
+                    })
+                }
+            } else TextView(ctx).apply {
                 setText(category.title)
                 setTextColor(theme.keyTextColor)
                 setTypeface(typeface, Typeface.NORMAL)
@@ -70,23 +98,28 @@ class PickerTabsUi(
                     compoundDrawablePadding = ctx.dp(4)
                 }
                 background = StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_selected), GradientDrawable().apply {
-                        cornerRadius = ctx.dp(8).toFloat()
-                        setColor(theme.keyTextColor.alpha(0.12f))
-                    })
+                    addState(intArrayOf(android.R.attr.state_selected), ContinuousRoundRectDrawable(
+                        theme.keyTextColor.alpha(0.12f), ctx.dp(if (theme.usesGboardControls) 18f else 8f)
+                    ))
                 }
+            }
+            tab.apply {
                 foreground = if (theme.hasKeyRipple) rippleDrawable(theme.keyPressHighlightColor)
                 else pressHighlightDrawable(theme.keyPressHighlightColor)
                 isFocusable = true
                 setOnClickListener { onClick(index) }
-                val params = if (scrollable) {
+                val params = if (iconTab) {
+                    LinearLayout.LayoutParams(ctx.dp(36), MATCH_PARENT)
+                } else if (scrollable) {
                     LinearLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT)
                 } else {
                     LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
                 }
                 row.addView(this, params.apply {
-                    marginStart = ctx.dp(2)
-                    marginEnd = ctx.dp(2)
+                    if (!iconTab) {
+                        marginStart = ctx.dp(2)
+                        marginEnd = ctx.dp(2)
+                    }
                 })
             }
         }
@@ -111,8 +144,8 @@ class PickerTabsUi(
         }
     }
 
-    private fun updateSelection(tab: TextView, active: Boolean) {
+    private fun updateSelection(tab: View, active: Boolean) {
         tab.isSelected = active
-        tab.setTypeface(tab.typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
+        if (tab is TextView) tab.setTypeface(tab.typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
     }
 }

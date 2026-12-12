@@ -100,7 +100,7 @@ internal fun Theme.keyVerticalMarginDp(landscape: Boolean): Int = with(ThemeMana
 
 fun Theme.keyboardBarColor(classicKeyBorders: Boolean): Int = when (keyboardSkin) {
     KeyboardSkin.Classic -> if (classicKeyBorders) Color.TRANSPARENT else barColor
-    KeyboardSkin.Material,
+    KeyboardSkin.Material -> barColor
     KeyboardSkin.Hyper -> Color.TRANSPARENT
 }
 

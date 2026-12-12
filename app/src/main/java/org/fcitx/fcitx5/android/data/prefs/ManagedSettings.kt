@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -64,6 +63,7 @@ import org.fcitx.fcitx5.android.data.theme.ManagedThemePreference
 import org.fcitx.fcitx5.android.data.theme.ManagedThemePreferenceUi
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.ui.compose.ContinuousCornerShape
 import org.fcitx.fcitx5.android.utils.InputMethodUtil
 import kotlin.math.roundToInt
 
@@ -127,7 +127,7 @@ fun ManagedSettings(
 internal fun SettingsGroup(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = ContinuousCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column { content() }
@@ -373,7 +373,7 @@ private fun SliderRow(
 }
 
 @Composable
-private fun SettingSlider(
+internal fun SettingSlider(
     label: String,
     valueLabel: String,
     value: Int,

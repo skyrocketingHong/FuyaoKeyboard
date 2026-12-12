@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.popup
 
+import org.fcitx.fcitx5.android.input.keyboardIcon
 import android.content.Context
 import android.graphics.Rect
 import android.graphics.drawable.InsetDrawable
@@ -66,7 +67,7 @@ class PopupMenuUi(
             contentDescription = ctx.getString(it.label)
             background = inactiveBackground
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            imageDrawable = drawable(it.icon)!!.apply {
+            imageDrawable = drawable(theme.keyboardIcon(it.icon))!!.mutate().apply {
                 setTint(theme.accentKeyTextColor)
             }
         }

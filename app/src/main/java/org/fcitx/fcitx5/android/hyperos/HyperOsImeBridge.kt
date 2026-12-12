@@ -7,7 +7,6 @@ package org.fcitx.fcitx5.android.hyperos
 
 import android.content.Context
 import android.graphics.Point
-import android.graphics.drawable.Drawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
@@ -133,36 +132,6 @@ object HyperOsImeBridge {
         return true
     }
 
-    /**
-     * Use the same compositor drawable as Window.setBackgroundBlurRadius, scoped to one
-     * keyboard-sized view. Window blur itself would cover the entire full-height IME window.
-     * Not every Android release exposes these framework methods to third-party applications.
-     */
-    fun applyPanelBlur(view: View, radiusPx: Int, topCornerPx: Float): Boolean {
-        if (!view.isAttachedToWindow || !view.isHardwareAccelerated || radiusPx <= 0) return false
-        return runCatching {
-            val root = getViewRootImpl.value?.invoke(view) ?: return false
-            val factory = findMethod(root.javaClass, "createBackgroundBlurDrawable") ?: return false
-            val blur = factory.invoke(root) as? Drawable ?: return false
-            val setRadius = findMethod(blur.javaClass, "setBlurRadius", INT_TYPE)
-            val float = java.lang.Float.TYPE
-            val setCorners = findMethod(blur.javaClass, "setCornerRadius", float, float, float, float)
-            if (!call(setRadius, blur, radiusPx)) {
-                blur.setVisible(false, false)
-                return false
-            }
-            call(setCorners, blur, topCornerPx, topCornerPx, 0f, 0f)
-            view.background = blur
-            true
-        }.onFailure { Timber.d(it, "Could not request panel-scoped cross-window blur") }.getOrDefault(false)
-    }
-
-    fun clearPanelBlur(view: View) {
-        val blur = view.background ?: return
-        blur.setVisible(false, false)
-        view.background = null
-    }
-
     /** Undoes [applySystemMaterial] on `view`. Call on the main thread. */
     fun clearSystemMaterial(view: View) {
         val state = materialized.remove(view) ?: return
@@ -194,8 +163,8 @@ object HyperOsImeBridge {
      * Records the input view geometry, for diagnostics. [bottomPaddingPx] is the space the input view
      * keeps free below the keyboard for the system bar.
      */
-    fun recordInputView(heightPx: Int, bottomPaddingPx: Int) {
-        recordedGeometry = RecordedGeometry(heightPx, bottomPaddingPx)
+    fun recordInputView(heightPx: Int, bottomPaddingPx: Int, bottomBackdropPx: Int) {
+        recordedGeometry = RecordedGeometry(heightPx, bottomPaddingPx, bottomBackdropPx)
     }
 
     /** Records a view of the IME window (decor view), used for reflection probes that need a View. */
@@ -262,6 +231,7 @@ object HyperOsImeBridge {
                 R.string.hyperos_diag_input_view,
                 formatPxPair(geometry?.heightPx, geometry?.bottomPaddingPx)
             ),
+            Diagnostic(R.string.hyperos_diag_bottom_backdrop, formatPx(geometry?.bottomBackdropPx)),
         )
     }
 
@@ -288,7 +258,7 @@ object HyperOsImeBridge {
         val tappableElementBottomPx: Int,
     )
 
-    private class RecordedGeometry(val heightPx: Int, val bottomPaddingPx: Int)
+    private class RecordedGeometry(val heightPx: Int, val bottomPaddingPx: Int, val bottomBackdropPx: Int)
 
     /** Views that got the system material. Only touched on the main thread. */
     private val materialized = WeakHashMap<View, MaterialState>()
@@ -358,6 +328,7 @@ object HyperOsImeBridge {
                 isHyperOs = isHyperOs,
                 blurSupported = systemProperty(PROP_BACKGROUND_BLUR_SUPPORTED)?.let(::isTruthy),
                 blurSettingEnabled = leadingInt(blurSetting)?.let { it == 1 },
+                vendorBlurWhitelisted = lastBlurWhitelist,
                 vendorBlurMethodsPresent = setMiBackgroundBlurMode.value != null &&
                     setMiBackgroundBlurRadius.value != null && setMiViewBlurMode.value != null,
                 crossWindowBlurEnabled = context?.let { isCrossWindowBlurEnabled(it) },
@@ -438,7 +409,6 @@ object HyperOsImeBridge {
     private val setPassWindowBlurEnabled =
         viewMethod("setPassWindowBlurEnabled", BOOLEAN_TYPE)
     private val getPassWindowBlurEnabled = viewMethod("getPassWindowBlurEnabled")
-    private val getViewRootImpl = viewMethod("getViewRootImpl")
     private val setMiBlurWinType = viewMethod("setMiBlurWinType", INT_TYPE)
     private val setMixEffectEnabled = viewMethod("setMixEffectEnabled", BOOLEAN_TYPE)
     private val setMiBackgroundBlurMode =

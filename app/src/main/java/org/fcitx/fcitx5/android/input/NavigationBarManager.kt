@@ -24,10 +24,9 @@ class NavigationBarManager {
     private var shouldUpdateNavbarBackground = false
 
     private fun Window.useSystemNavbarBackground(enabled: Boolean) {
-        // 35+ enforces edge to edge and we must draw behind navbar
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            WindowCompat.setDecorFitsSystemWindows(this, enabled)
-        }
+        // An IME uses a SoftInputWindow. Unlike an activity it can still fit its content
+        // above the navigation bar on devices targeting Android 15 and later.
+        WindowCompat.setDecorFitsSystemWindows(this, enabled)
     }
 
     private fun Window.setNavbarBackgroundColor(@ColorInt color: Int) {

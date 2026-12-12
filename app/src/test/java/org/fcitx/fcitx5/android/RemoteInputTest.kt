@@ -6,6 +6,7 @@
 package org.fcitx.fcitx5.android
 
 import android.text.InputType
+import org.fcitx.fcitx5.android.input.RemoteInputMode
 import org.fcitx.fcitx5.android.core.CapabilityFlag
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.input.forRemoteInput
@@ -15,6 +16,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RemoteInputTest {
+    @Test fun targetsOnlyTheVerifiedUuPackageUnlessOverridden() {
+        assertTrue(RemoteInputMode.Automatic.appliesTo("com.netease.uuremote"))
+        assertFalse(RemoteInputMode.Automatic.appliesTo("com.netease.uuremote.preview"))
+        assertFalse(RemoteInputMode.Automatic.appliesTo(null))
+        assertTrue(RemoteInputMode.Always.appliesTo("com.example"))
+        assertFalse(RemoteInputMode.Disabled.appliesTo("com.netease.uuremote"))
+    }
+
     @Test
     fun keepsSensitiveFlagsAndMovesPreeditIntoTheKeyboard() {
         val flags = CapabilityFlags(

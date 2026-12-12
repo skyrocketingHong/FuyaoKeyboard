@@ -5,11 +5,31 @@
 
 package org.fcitx.fcitx5.android
 
+import org.fcitx.fcitx5.android.input.bottomBackdropHeight
 import org.fcitx.fcitx5.android.input.remainingBottomBarInset
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class InputBottomInsetTest {
+    @Test
+    fun sharedGestureAndNavigationAreaIsPaintedOnlyOnce() {
+        for (gap in listOf(0, 18, 60)) {
+            val inner = remainingBottomBarInset(60, 60, gap, landscape = true)
+            val outer = bottomBackdropHeight(60, gap)
+            assertEquals(60, inner + outer)
+            assertEquals(gap, outer)
+        }
+    }
+
+    @Test
+    fun extensionIsLimitedToANavigationStripInsideTheWindow() {
+        assertEquals(0, bottomBackdropHeight(0, 60))
+        assertEquals(0, bottomBackdropHeight(60, -1))
+        assertEquals(0, bottomBackdropHeight(60, 220))
+        assertEquals(0, remainingBottomBarInset(0, 60, 60))
+        assertEquals(60, bottomBackdropHeight(60, 60))
+    }
+
     @Test
     fun landscapeReservesRootGestureSpaceWhenTheInputFrameConsumesTheInset() {
         assertEquals(30, remainingBottomBarInset(0, 30, 0, landscape = true))
@@ -26,6 +46,7 @@ class InputBottomInsetTest {
     @Test
     fun reservesAnOverlayingNavigationBar() {
         assertEquals(24, remainingBottomBarInset(24, 24, 0))
+        assertEquals(60, remainingBottomBarInset(0, 60, 0))
     }
 
     @Test

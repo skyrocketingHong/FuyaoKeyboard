@@ -5,6 +5,7 @@
 
 package org.fcitx.fcitx5.android.input.candidates.horizontal
 
+import org.fcitx.fcitx5.android.input.usesGboardControls
 import android.content.res.Configuration
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.RectShape
@@ -91,6 +92,11 @@ class HorizontalCandidateComponent :
                 holder.itemView.updateLayoutParams<FlexboxLayoutManager.LayoutParams> {
                     minWidth = layoutMinWidth
                     flexGrow = layoutFlexGrow
+                    if (theme.usesGboardControls) {
+                        // Gboard's preferred width share for the best suggestion is 40%.
+                        maxWidth = if (position == 0 && itemCount > 1 && view.width > 0)
+                            maxOf(minWidth, (view.width * .4f).toInt()) else Int.MAX_VALUE
+                    }
                 }
                 holder.itemView.setOnClickListener {
                     fcitx.launchOnReady { it.select(holder.idx) }

@@ -67,6 +67,12 @@ open class PreeditUi(
         view.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
+    fun clear() {
+        visible = false
+        updateTextView(upView, "", false)
+        updateTextView(downView, "", false)
+    }
+
     fun update(inputPanel: FcitxEvent.InputPanelEvent.Data) {
         val activeBkg = theme.genericActiveBackgroundColor
         val upString: SpannedString
@@ -89,8 +95,7 @@ open class PreeditUi(
         val hasDown = downString.isNotEmpty()
         visible = hasUp || hasDown
         if (!visible) {
-            updateTextView(upView, "", false)
-            updateTextView(downView, "", false)
+            clear()
             return
         }
         val upStringWithCursor = if (upCursor < 0 || upCursor == upString.length) {

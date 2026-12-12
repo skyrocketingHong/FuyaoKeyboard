@@ -27,7 +27,7 @@ value class KeySym(val sym: Int) {
                 charCode != KeyCharacterMap.HEX_INPUT.code &&
                 charCode != KeyCharacterMap.PICKER_DIALOG_INPUT.code
             ) {
-                return KeySym(charCode)
+                if (Character.isValidCodePoint(charCode)) return RimeKeys.symbol(charCode)
             }
             return KeySym(FcitxKeyMapping.keyCodeToSym(event.keyCode) ?: return null)
         }

@@ -12,6 +12,7 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
+import android.widget.FrameLayout
 import androidx.core.view.doOnLayout
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.Theme
@@ -24,10 +25,11 @@ import timber.log.Timber
 import java.util.function.Consumer
 
 internal class HyperPanelMaterial(
-    private val host: View,
+    private val host: FrameLayout,
     tintLayer: View,
     theme: Theme,
     private val panelRadius: Float,
+    private val onMaterialChanged: (MaterialLevel) -> Unit,
 ) {
     private val density = host.resources.displayMetrics.density
     private val radiusPx = backgroundBlurRadius(density, ThemeManager.prefs.hyperBlurRadius.getValue())
@@ -38,19 +40,34 @@ internal class HyperPanelMaterial(
     private var originalWindowBackground: Drawable? = null
     private var originalWindowFormat = PixelFormat.UNKNOWN
     private var vendorMaterialRejected = false
+    private var surface: HyperPanelSurface? = null
 
     private val blurListener = Consumer<Boolean> { enabled ->
         if (windowManager == null || !host.isAttachedToWindow) return@Consumer
         if (!enabled) {
-            HyperOsImeBridge.clearPanelBlur(host)
+            clearSurface()
             recordFallback()
-        } else if (drawable.level != MaterialLevel.AospBlur) {
-            if (HyperOsImeBridge.applyPanelBlur(host, radiusPx, panelRadius)) {
+        } else if (surface == null) {
+            runCatching {
+                val layer = HyperPanelSurface(host.context, radiusPx, panelRadius, ::rejectSurface)
+                surface = layer
+                host.addView(layer)
                 recordMaterial(MaterialLevel.AospBlur)
-            } else {
-                recordMaterial(MaterialLevel.Approximate, R.string.hyperos_diag_material_full_window)
+            }.onFailure {
+                Timber.d(it, "Could not attach the keyboard blur surface")
+                rejectSurface()
             }
         }
+    }
+
+    private fun rejectSurface() {
+        clearSurface()
+        recordMaterial(MaterialLevel.Approximate, R.string.hyperos_diag_material_region_rejected)
+    }
+
+    private fun clearSurface() {
+        surface?.let(host::removeView)
+        surface = null
     }
 
     init {
@@ -102,9 +119,10 @@ internal class HyperPanelMaterial(
     fun hide() {
         val target = window ?: return
         window = null
-        windowManager?.removeCrossWindowBlurEnabledListener(blurListener)
+        runCatching { windowManager?.removeCrossWindowBlurEnabledListener(blurListener) }
+            .onFailure { Timber.d(it, "Could not detach the blur listener") }
         windowManager = null
-        HyperOsImeBridge.clearPanelBlur(host)
+        clearSurface()
         HyperOsImeBridge.clearSystemMaterial(host)
         target.setBackgroundDrawable(originalWindowBackground)
         target.setFormat(originalWindowFormat)
@@ -122,6 +140,7 @@ internal class HyperPanelMaterial(
 
     private fun recordMaterial(level: MaterialLevel, fallbackReason: Int? = null) {
         drawable.level = level
+        onMaterialChanged(level)
         HyperOsImeBridge.recordAppliedMaterial(level, fallbackReason)
     }
 }

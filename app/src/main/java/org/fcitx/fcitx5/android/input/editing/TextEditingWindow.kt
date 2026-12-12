@@ -51,6 +51,12 @@ class TextEditingWindow : InputWindow.ExtendedInputWindow<TextEditingWindow>(),
                 }
             }
 
+            undoButton?.setOnClickListener {
+                service.sendCombinationKeyEvents(KeyEvent.KEYCODE_Z, ctrl = true)
+            }
+            redoButton?.setOnClickListener {
+                service.sendCombinationKeyEvents(KeyEvent.KEYCODE_Z, ctrl = true, shift = true)
+            }
             leftButton.onClickWithRepeating { sendDirectionKey(KeyEvent.KEYCODE_DPAD_LEFT) }
 
             upButton.onClickWithRepeating { sendDirectionKey(KeyEvent.KEYCODE_DPAD_UP) }

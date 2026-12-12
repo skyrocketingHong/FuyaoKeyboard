@@ -30,6 +30,7 @@ import org.fcitx.fcitx5.android.input.HyperPanelDrawable
 import org.fcitx.fcitx5.android.input.keyboardPanelRadiusDp
 import org.fcitx.fcitx5.android.input.roundKeyboardTop
 import org.fcitx.fcitx5.android.input.keyboard.TextKeyboard
+import org.fcitx.fcitx5.android.input.keyboard.keyboardHeightPx
 import org.fcitx.fcitx5.android.utils.navbarFrameHeight
 import splitties.dimensions.dp
 import splitties.views.backgroundColor
@@ -56,8 +57,7 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
         private set
 
     private val keyboardPrefs = AppPrefs.getInstance().keyboard
-    private val keyboardHeightPercent by keyboardPrefs.keyboardHeightPercent
-    private val keyboardHeightPercentLandscape by keyboardPrefs.keyboardHeightPercentLandscape
+    private var previewTheme = theme
     private val keyboardSidePadding by keyboardPrefs.keyboardSidePadding
     private val keyboardSidePaddingLandscape by keyboardPrefs.keyboardSidePaddingLandscape
     private val keyboardBottomPadding by keyboardPrefs.keyboardBottomPadding
@@ -132,15 +132,7 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
     var onSizeMeasured: ((Int, Int) -> Unit)? = null
 
     private fun keyboardWindowAspectRatio(): Pair<Int, Int> {
-        val resources = ctx.resources
-        val displayMetrics = resources.displayMetrics
-        val w = displayMetrics.widthPixels
-        val h = displayMetrics.heightPixels
-        val hPercent = when (resources.configuration.orientation) {
-            Configuration.ORIENTATION_LANDSCAPE -> keyboardHeightPercentLandscape
-            else -> keyboardHeightPercent
-        }
-        return w to (h * hPercent / 100)
+        return ctx.resources.displayMetrics.widthPixels to ctx.keyboardHeightPx(previewTheme)
     }
 
     init {
@@ -187,6 +179,7 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
     }
 
     fun setTheme(theme: Theme, background: Drawable? = null) {
+        previewTheme = theme
         val skin = theme.keyboardSkin
         val previewHyper = skin == KeyboardSkin.Hyper && background == null
         val panelRadius = ctx.dp(theme.keyboardPanelRadiusDp).toFloat()
@@ -211,5 +204,6 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
                 centerHorizontally(keyboardSidePaddingPx)
             })
         }
+        if (root.isAttachedToWindow) recalculateSize()
     }
 }

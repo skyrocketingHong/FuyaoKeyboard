@@ -14,18 +14,15 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.Menu
-import android.view.ViewGroup
-import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.graphics.drawable.DrawerArrowDrawable
-import androidx.appcompat.widget.Toolbar
+import com.google.android.material.appbar.MaterialToolbar
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updateLayoutParams
 import com.canhub.cropper.CropImageOptions
 import com.canhub.cropper.CropImageView
 import kotlinx.parcelize.IgnoredOnParcel
@@ -118,7 +115,7 @@ class CropImageActivity : AppCompatActivity() {
     private lateinit var cropOption: CropOption
 
     private lateinit var root: ConstraintLayout
-    private lateinit var toolbar: Toolbar
+    private lateinit var toolbar: MaterialToolbar
     private lateinit var cropView: CropImageView
 
     private lateinit var sourceImageUri: Uri
@@ -140,19 +137,14 @@ class CropImageActivity : AppCompatActivity() {
         setupRootView()
         setContentView(root)
         setupCropView(cropOption)
-        onBackPressedDispatcher.addCallback {
-            setResult(RESULT_CANCELED)
-            finish()
-        }
         toolbar.setNavigationOnClickListener {
             onBackPressedDispatcher.onBackPressed()
         }
     }
 
     private fun setupRootView() {
-        toolbar = view(::Toolbar) {
-            backgroundColor = styledColor(android.R.attr.colorPrimary)
-            elevation = dp(4f)
+        toolbar = view(::MaterialToolbar) {
+            backgroundColor = styledColor(com.google.android.material.R.attr.colorSurface)
             navigationIcon = DrawerArrowDrawable(context).apply { progress = 1f }
             setupToolbarMenu(menu)
         }
@@ -169,14 +161,11 @@ class CropImageActivity : AppCompatActivity() {
             })
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
-            val statusBars = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars())
-            val navBars = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                leftMargin = navBars.left
-                rightMargin = navBars.right
-                bottomMargin = navBars.bottom
-            }
-            toolbar.topPadding = statusBars.top
+            val bars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            root.setPadding(bars.left, 0, bars.right, bars.bottom)
+            toolbar.topPadding = bars.top
             windowInsets
         }
     }

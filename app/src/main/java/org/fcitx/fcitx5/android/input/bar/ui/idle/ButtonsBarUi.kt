@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.bar.ui.idle
 
+import org.fcitx.fcitx5.android.input.usesGboardControls
 import android.content.Context
 import androidx.annotation.DrawableRes
 import com.google.android.flexbox.AlignItems
@@ -24,8 +25,11 @@ class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
     }
 
     private fun toolButton(@DrawableRes icon: Int) = ToolButton(ctx, icon, theme).also {
-        val size = ctx.dp(40)
-        root.addView(it, FlexboxLayout.LayoutParams(size, size))
+        val modern = theme.usesGboardControls
+        val width = ctx.dp(if (modern) 52 else 40)
+        val height = ctx.dp(if (modern) 38 else 40)
+        if (modern) it.alpha = 0.6f
+        root.addView(it, FlexboxLayout.LayoutParams(width, height))
     }
 
     val undoButton = toolButton(R.drawable.ic_baseline_undo_24).apply {

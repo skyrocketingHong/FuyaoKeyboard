@@ -9,7 +9,6 @@ import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
-import org.fcitx.fcitx5.android.core.FcitxAPI
 import org.fcitx.fcitx5.android.daemon.launchOnReady
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.broadcast.PreeditEmptyStateComponent
@@ -64,20 +63,6 @@ class CommonKeyActionListener :
     private var backspaceSwipeState = Stopped
 
     // there should be a new fcitx API for this
-    private suspend fun FcitxAPI.commitAndReset() {
-        if (inputMethodEntryCached.languageCode.startsWith("zh")) {
-            // Chinese: select 1st candidate, except prediction candidates
-            if (clientPreeditCached.isNotEmpty() || inputPanelCached.preedit.isNotEmpty()) {
-                // preedit not empty, maybe there are candidates to select ...
-                select(0)
-            }
-        } else {
-            // Other languages: commit preedit as-is
-            service.finishComposing()
-        }
-        reset()
-    }
-
     private fun showInputMethodPicker() {
         fcitx.launchOnReady {
             service.lifecycleScope.launch {
@@ -95,13 +80,12 @@ class CommonKeyActionListener :
                 is SymAction -> service.postFcitxJob {
                     sendKey(action.sym, action.states)
                 }
-                is CommitAction -> service.postFcitxJob {
-                    commitAndReset()
-                    service.lifecycleScope.launch { service.commitText(action.text) }
-                }
+                is CommitAction -> service.postFcitxJob { commitLiteral(action.text) }
                 KeyAction.Copy -> service.currentInputConnection?.performContextMenuAction(android.R.id.copy)
                 KeyAction.Paste -> service.currentInputConnection?.performContextMenuAction(android.R.id.paste)
-                KeyAction.Tab -> service.sendDownUpKeyEvents(KeyEvent.KEYCODE_TAB)
+                KeyAction.SecondCandidate -> service.postFcitxJob { selectOnCurrentPage(1) }
+                KeyAction.Enter -> service.postFcitxJob { sendEditorKey(KeyEvent.KEYCODE_ENTER) }
+                KeyAction.Tab -> service.postFcitxJob { sendEditorKey(KeyEvent.KEYCODE_TAB) }
                 is LangSwitchAction -> {
                     when (langSwitchKeyBehavior) {
                         LangSwitchBehavior.Enumerate -> {

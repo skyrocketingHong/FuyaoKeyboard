@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.clipboard
 
+import org.fcitx.fcitx5.android.input.keyboardIcon
 import android.os.Build
 import android.view.ViewGroup
 import android.widget.PopupMenu
@@ -104,17 +105,17 @@ abstract class ClipboardAdapter(
                         onUnpin(entry.id)
                     }
                 } else {
-                    menu.item(R.string.pin, R.drawable.ic_baseline_push_pin_24, iconTint) {
+                    menu.item(R.string.pin, theme.keyboardIcon(R.drawable.ic_baseline_push_pin_24), iconTint) {
                         onPin(entry.id)
                     }
                 }
-                menu.item(R.string.edit, R.drawable.ic_baseline_edit_24, iconTint) {
+                menu.item(R.string.edit, theme.keyboardIcon(R.drawable.ic_baseline_edit_24), iconTint) {
                     onEdit(entry.id)
                 }
-                menu.item(R.string.share, R.drawable.ic_baseline_share_24, iconTint) {
+                menu.item(R.string.share, theme.keyboardIcon(R.drawable.ic_baseline_share_24), iconTint) {
                     onShare(entry)
                 }
-                menu.item(R.string.delete, R.drawable.ic_baseline_delete_24, iconTint) {
+                menu.item(R.string.delete, theme.keyboardIcon(R.drawable.ic_baseline_delete_24), iconTint) {
                     onDelete(entry.id)
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !DeviceUtil.isSamsungOneUI && !DeviceUtil.isFlyme) {

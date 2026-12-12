@@ -15,11 +15,12 @@
     <string name="hyperos_diag_material_unused">键盘尚未打开</string>
     <string name="hyperos_diag_material_reason">降级原因</string>
     <string name="hyperos_diag_material_rejected">系统未启用厂商模糊</string>
-    <string name="hyperos_diag_material_full_window">系统未提供局部模糊，全窗口模糊会覆盖编辑区</string>
+    <string name="hyperos_diag_material_region_rejected">Android 无法创建键盘局部模糊区域</string>
     <string name="hyperos_diag_material_blur_unavailable">跨窗口模糊不可用</string>
     <string name="hyperos_diag_nav_bar_inset">导航栏 inset（底部）</string>
     <string name="hyperos_diag_gesture_inset">强制系统手势 inset（底部）</string>
     <string name="hyperos_diag_tappable_inset">可点击元素 inset（底部）</string>
-    <string name="hyperos_diag_input_view">键盘面板高度和底部留白</string>
+    <string name="hyperos_diag_input_view">键盘面板高度和内部手势留白</string>
+    <string name="hyperos_diag_bottom_backdrop">面板外底栏补绘高度</string>
     <string name="hyperos_diag_material_disabled">模糊半径设为 0</string>
 </resources>

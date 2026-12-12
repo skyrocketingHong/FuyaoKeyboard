@@ -4,10 +4,11 @@
  */
 package org.fcitx.fcitx5.android.input.clipboard
 
+import org.fcitx.fcitx5.android.utils.ContinuousRoundRectDrawable
+import org.fcitx.fcitx5.android.input.keyboardIcon
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.view.View
@@ -43,7 +44,7 @@ class ClipboardEntryUi(override val ctx: Context, private val theme: Theme, radi
     }
 
     val pin = imageView {
-        imageDrawable = drawable(R.drawable.ic_baseline_push_pin_24)!!.apply {
+        imageDrawable = drawable(theme.keyboardIcon(R.drawable.ic_baseline_push_pin_24))!!.mutate().apply {
             setTint(theme.altKeyTextColor)
             setAlpha(0.3f)
         }
@@ -64,15 +65,9 @@ class ClipboardEntryUi(override val ctx: Context, private val theme: Theme, radi
         minimumHeight = dp(30)
         foreground = RippleDrawable(
             ColorStateList.valueOf(theme.keyPressHighlightColor), null,
-            GradientDrawable().apply {
-                cornerRadius = radius
-                setColor(Color.WHITE)
-            }
+            ContinuousRoundRectDrawable(Color.WHITE, radius)
         )
-        background = GradientDrawable().apply {
-            cornerRadius = radius
-            setColor(theme.clipboardEntryColor)
-        }
+        background = ContinuousRoundRectDrawable(theme.clipboardEntryColor, radius)
         add(layout, lParams(matchParent, matchParent))
     }
 

@@ -59,40 +59,10 @@ sealed class FcitxEvent<T>(open val data: T) {
         override val eventType = EventType.InputPanel
 
         data class Data(
-            val preedit: FormattedText,
-            val auxUp: FormattedText,
-            val auxDown: FormattedText,
-            val tabs: Array<CandidateAction>
-        ) {
-            constructor() : this(
-                FormattedText.Empty,
-                FormattedText.Empty,
-                FormattedText.Empty,
-                emptyArray()
-            )
-
-            override fun equals(other: Any?): Boolean {
-                if (this === other) return true
-                if (javaClass != other?.javaClass) return false
-
-                other as Data
-
-                if (preedit != other.preedit) return false
-                if (auxUp != other.auxUp) return false
-                if (auxDown != other.auxDown) return false
-                if (!tabs.contentEquals(other.tabs)) return false
-
-                return true
-            }
-
-            override fun hashCode(): Int {
-                var result = preedit.hashCode()
-                result = 31 * result + auxUp.hashCode()
-                result = 31 * result + auxDown.hashCode()
-                result = 31 * result + tabs.contentHashCode()
-                return result
-            }
-        }
+            val preedit: FormattedText = FormattedText.Empty,
+            val auxUp: FormattedText = FormattedText.Empty,
+            val auxDown: FormattedText = FormattedText.Empty
+        )
     }
 
     data class ReadyEvent(override val data: Unit = Unit) : FcitxEvent<Unit>(data) {
@@ -100,6 +70,11 @@ sealed class FcitxEvent<T>(open val data: T) {
         override val eventType = EventType.Ready
 
         override fun toString(): String = "ReadyEvent"
+    }
+
+    /** A literal editor key, delivered after any pending Rime commit. */
+    data class EditorKeyEvent(override val data: Int) : FcitxEvent<Int>(data) {
+        override val eventType = EventType.EditorKey
     }
 
     data class KeyEvent(override val data: Data) : FcitxEvent<KeyEvent.Data>(data) {
@@ -257,83 +232,12 @@ sealed class FcitxEvent<T>(open val data: T) {
         InputPanel,
         Ready,
         Key,
+        EditorKey,
         Change,
         StatusArea,
         DeleteSurrounding,
         PagedCandidate,
         SwitchInputMethod,
         Unknown
-    }
-
-    companion object {
-
-        private val Types = EventType.entries.toTypedArray()
-
-        @Suppress("UNCHECKED_CAST")
-        fun create(type: Int, params: Array<Any>) =
-            when (Types[type]) {
-                EventType.Candidate -> CandidateListEvent(
-                    CandidateListEvent.Data(
-                        params[0] as Int,
-                        params[1] as Array<CandidateWord>
-                    )
-                )
-                EventType.Commit -> CommitStringEvent(
-                    CommitStringEvent.Data(
-                        params[0] as String,
-                        params[1] as Int,
-                        params[2] as Boolean
-                    )
-                )
-                EventType.ClientPreedit -> ClientPreeditEvent(params[0] as FormattedText)
-                EventType.InputPanel -> InputPanelEvent(
-                    InputPanelEvent.Data(
-                        params[0] as FormattedText,
-                        params[1] as FormattedText,
-                        params[2] as FormattedText,
-                        params[3] as Array<CandidateAction>
-                    )
-                )
-                EventType.Ready -> ReadyEvent()
-                EventType.Key -> KeyEvent(
-                    KeyEvent.Data(
-                        KeySym(params[0] as Int),
-                        KeyStates.of(params[1] as Int),
-                        params[2] as Int,
-                        params[3] as Boolean,
-                        params[4] as Int
-                    )
-                )
-                EventType.Change -> IMChangeEvent(params[0] as InputMethodEntry)
-                EventType.StatusArea -> StatusAreaEvent(
-                    StatusAreaEvent.Data(
-                        params[0] as Array<Action>,
-                        params[1] as InputMethodEntry
-                    )
-                )
-                EventType.DeleteSurrounding -> (params[0] as IntArray).let {
-                    DeleteSurroundingEvent(DeleteSurroundingEvent.Data(it[0], it[1]))
-                }
-                EventType.PagedCandidate -> if (params.isEmpty()) {
-                    PagedCandidateEvent(PagedCandidateEvent.Data.Empty)
-                } else {
-                    PagedCandidateEvent(
-                        PagedCandidateEvent.Data(
-                            params[0] as Array<CandidateWord>,
-                            params[1] as Int,
-                            PagedCandidateEvent.LayoutHint.of(params[2] as Int),
-                            params[3] as Boolean,
-                            params[4] as Boolean
-                        )
-                    )
-                }
-                EventType.SwitchInputMethod -> SwitchInputMethodEvent(
-                    SwitchInputMethodEvent.Data(
-                        SwitchInputMethodEvent.Reason.of(params[0] as Int),
-                        params[1] as String
-                    )
-                )
-                else -> UnknownEvent(params)
-            }
     }
 }

@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.bar.ui.idle
 
+import org.fcitx.fcitx5.android.input.keyboardIcon
 import android.content.Context
 import android.text.TextUtils
 import org.fcitx.fcitx5.android.R
@@ -34,7 +35,7 @@ import splitties.views.imageDrawable
 class ClipboardSuggestionUi(override val ctx: Context, private val theme: Theme) : Ui {
 
     private val icon = imageView {
-        imageDrawable = drawable(R.drawable.ic_clipboard)!!.apply {
+        imageDrawable = drawable(theme.keyboardIcon(R.drawable.ic_clipboard))!!.mutate().apply {
             setTint(theme.altKeyTextColor)
         }
     }

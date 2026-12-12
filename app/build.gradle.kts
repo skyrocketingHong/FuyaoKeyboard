@@ -9,7 +9,6 @@ plugins {
     id("org.fcitx.fcitx5.android.native-app-convention")
     id("org.fcitx.fcitx5.android.build-metadata")
     id("org.fcitx.fcitx5.android.data-descriptor")
-    id("org.fcitx.fcitx5.android.fcitx-component")
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.compiler)
@@ -23,18 +22,7 @@ android {
         @Suppress("UnstableApiUsage")
         externalNativeBuild {
             cmake {
-                targets(
-                    // jni
-                    "native-lib",
-                    // copy fcitx5 built-in addon libraries
-                    "copy-fcitx5-modules",
-                    // android specific modules
-                    "androidfrontend",
-                    "androidkeyboard",
-                    "androidnotification",
-                    // rime addon, built as part of the app
-                    "rime"
-                )
+                targets("fuyao-rime")
             }
         }
     }
@@ -93,14 +81,20 @@ generateDataDescriptor {
     symlinks.put("usr/share/rime-data/opencc", "usr/share/opencc")
 }
 
-fcitxComponent {
-    includeLibs = listOf("fcitx5")
-    excludePaths = listOf(
-        "addon/quickphrase.conf", "addon/spell.conf", "addon/unicode.conf",
-        "data/quickphrase.d", "spell", "unicode"
-    ).map { "usr/share/fcitx5/$it" }
-    installPrebuiltAssets = true
+// Stage only data consumed by librime. Sync removes stale Fcitx assets from existing checkouts.
+val prepareRimeAssets by tasks.registering(Sync::class) {
+    into("src/main/assets/usr")
+    into("share/rime-data") {
+        from("src/main/cpp/rime") { include("default.yaml") }
+        from("src/main/cpp/rime/rime-essay") { include("essay.txt") }
+        from(listOf("rime-prelude", "rime-luna-pinyin", "rime-stroke").map { "src/main/cpp/rime/$it" }) {
+            include("*.yaml")
+        }
+    }
+    from("src/main/cpp/prebuilt/opencc/data") { into("share/opencc") }
 }
+
+tasks.named("generateDataDescriptor") { dependsOn(prepareRimeAssets) }
 
 extensions.configure<ApplicationAndroidComponentsExtension> {
     beforeVariants(selector().withName("fuyaoRelease")) { variant ->
@@ -119,14 +113,20 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
                     "Could not read packaged APK metadata for $variantName"
                 }.elements
                 check(apks.isNotEmpty()) { "No packaged APKs for $variantName" }
-                val required = listOf("libFcitx5Core.so", "libFcitx5Config.so", "libFcitx5Utils.so", "librime.so")
+                val required = listOf("libc++_shared.so")
                 for (apk in apks) {
                     val file = File(apk.outputFile)
                     ZipFile(file).use { contents ->
+                        check(contents.entries().asSequence().none { it.name.contains("/libFcitx5") }) {
+                            "${file.name} still contains the legacy engine"
+                        }
+                        for (asset in listOf("rime-data/default.yaml", "rime-data/luna_pinyin.schema.yaml", "opencc/t2s.json")) {
+                            check(contents.getEntry("assets/usr/share/$asset") != null) { "${file.name} is missing $asset" }
+                        }
                         val entries = contents.entries().asSequence().filter {
-                            it.name.startsWith("lib/") && it.name.endsWith("/libnative-lib.so")
+                            it.name.startsWith("lib/") && it.name.endsWith("/libfuyao-rime.so")
                         }.toList()
-                        check(entries.isNotEmpty()) { "${file.name} is missing libnative-lib.so" }
+                        check(entries.isNotEmpty()) { "${file.name} is missing libfuyao-rime.so" }
                         for (entry in entries) {
                             val directory = entry.name.substringBeforeLast('/')
                             val missing = required.filter { contents.getEntry("$directory/$it") == null }
@@ -150,7 +150,6 @@ ksp {
 
 dependencies {
     ksp(project(":codegen"))
-    implementation(project(":lib:fcitx5"))
     implementation(libs.kotlinx.coroutines)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.activity)
@@ -176,7 +175,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.androidx.paging)
-    implementation(libs.androidx.preference)
+    implementation(libs.androidx.fragment)
     implementation(libs.androidx.recyclerview)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.room.runtime)

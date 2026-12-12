@@ -1,649 +1,492 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
  * SPDX-FileCopyrightText: Copyright 2021-2024 Fcitx5 for Android Contributors
+ * SPDX-FileCopyrightText: Copyright 2026 FuyaoKeyboard Contributors
  */
 package org.fcitx.fcitx5.android.core
 
 import android.content.Context
-import android.os.Build
-import androidx.annotation.Keep
-import androidx.core.content.ContextCompat
-import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.FcitxApplication
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.data.DataManager
-import org.fcitx.fcitx5.android.data.clipboard.ClipboardManager
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import org.fcitx.fcitx5.android.rime.BundledSchemas
 import org.fcitx.fcitx5.android.rime.RimeConfigLeaf
 import org.fcitx.fcitx5.android.rime.RimeDirectories
+import org.fcitx.fcitx5.android.rime.RimeFrame
+import org.fcitx.fcitx5.android.rime.RimeMenu
 import org.fcitx.fcitx5.android.rime.RimeNative
 import org.fcitx.fcitx5.android.rime.RimeRepository
 import org.fcitx.fcitx5.android.rime.RimeSchemaInfo
 import org.fcitx.fcitx5.android.rime.backup.RimeBackups
 import org.fcitx.fcitx5.android.rime.backup.UserDictionaryTransaction
 import org.fcitx.fcitx5.android.rime.update.RimeUpdateService
-import org.fcitx.fcitx5.android.utils.ImmutableGraph
-import org.fcitx.fcitx5.android.utils.Locales
-import org.fcitx.fcitx5.android.utils.appContext
-import org.fcitx.fcitx5.android.utils.toast
 import timber.log.Timber
 import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 
-/**
- * Do not use this class directly, accessing fcitx via daemon instead
- */
+/** One serial librime owner shared by the IME and settings. */
 class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
-
+    private val dispatcher = Executors.newSingleThreadExecutor { Thread(it, "rime-main") }.asCoroutineDispatcher()
+    // A slow UI collector may suspend emit(). Do not let a second job enter the same session then.
+    private val sessionLock = Mutex()
     private val lifecycleRegistry = FcitxLifecycleRegistry()
+    override val lifecycle: FcitxLifecycle get() = lifecycleRegistry
+    override val isReady get() = lifecycle.currentState == FcitxLifecycle.State.READY
 
-    override val eventFlow = eventFlow_.asSharedFlow()
-
-    override val isReady
-        get() = lifecycle.currentState == FcitxLifecycle.State.READY
-
-    override var inputMethodEntryCached =
-        InputMethodEntry(context.getString(R.string._not_available_))
+    // Back pressure preserves commits and forwarded keys even if the main thread lags.
+    private val events = MutableSharedFlow<FcitxEvent<*>>(extraBufferCapacity = 64)
+    override val eventFlow = events.asSharedFlow()
+    private val menu = RimeMenu(context)
+    private val chinese = InputMethodEntry("rime", "Rime", "fcitx-rime", "Rime", "中", "zh", "rime", false)
+    private val english = InputMethodEntry("keyboard-us", context.getString(R.string.rime_ascii_mode),
+        "fcitx_rime_latin", "English", "A", "en", "rime", false)
+    @Volatile override var inputMethodEntryCached = chinese
         private set
-
-    override var statusAreaActionsCached: Array<Action> = emptyArray()
+    @Volatile override var statusAreaActionsCached: Array<Action> = emptyArray()
         private set
-
-    override var clientPreeditCached = FormattedText.Empty
+    @Volatile override var inputPanelCached = FcitxEvent.InputPanelEvent.Data()
         private set
+    // Composition belongs to the keyboard's preedit panel, including remote and TYPE_NULL editors.
+    override val clientPreeditCached = FormattedText.Empty
 
-    override var inputPanelCached = FcitxEvent.InputPanelEvent.Data()
-        private set
+    private var clientUid: Int? = null
+    private var bypass = false
+    private var paged = false
+    private var workspaceBusy = false
+    private var schema = ""
+    private var ascii = false
+    private var restoreMode = false
+    private var hasCandidates = false
+    @Volatile private var verbose = AppPrefs.getInstance().internal.verboseLog.getValue()
 
-    // TODO: custom log rule
-    override fun setLogRule(verbose: Boolean) {
-        setupLogStream(verbose)
+    private suspend inline fun <T> onEngine(crossinline block: suspend () -> T): T =
+        withContext(dispatcher) { sessionLock.withLock { block() } }
+
+    private fun initialize(): Boolean {
+        if (RimeNative.isEngineLoaded()) return true
+        val user = RimeRepository.rimeDir
+        if (!user.isDirectory && !user.mkdirs()) return false
+        val shared = DataManager.dataDir.resolve(BundledSchemas.ASSET_DIR)
+        return RimeNative.start(user.absolutePath, shared.absolutePath, verbose)
     }
 
-    // the computation is delayed to the first call of [getAddonReverseDependencies]
-    private var addonGraph: ImmutableGraph<String, FcitxAPI.AddonDep>? = null
-
-    private val addonReverseDependencies =
-        mutableMapOf<String, List<Pair<String, FcitxAPI.AddonDep>>>()
-
-    override fun getAddonReverseDependencies(addon: String) =
-        (addonGraph ?: run { computeAddonGraph().also { addonGraph = it } }).let { graph ->
-            addonReverseDependencies.computeIfAbsent(addon)
-            {
-                graph.bfs(it) { level, _, dep ->
-                    // stop when the direct child is an optional dependency
-                    dep == FcitxAPI.AddonDep.Required
-                            || (level == 1 && dep == FcitxAPI.AddonDep.Optional)
+    fun start() {
+        if (lifecycle.currentState != FcitxLifecycle.State.STOPPED) return
+        lifecycleRegistry.postEvent(FcitxLifecycle.Event.ON_START)
+        lifecycle.lifecycleScope.launch(dispatcher) {
+            val application = FcitxApplication.getInstance()
+            var recovered = false
+            try {
+                DataManager.sync()
+                if (!application.isDirectBootMode) {
+                    val external = application.getExternalFilesDir(null) ?: application.filesDir
+                    UserDictionaryTransaction.recover(external.resolve("data/rime"), RimeBackups.workspace)
+                    recovered = RimeUpdateService.recoverInterruptedUpdate(external)
+                }
+                if (!initialize()) Timber.e("Could not initialize librime")
+            } catch (error: Exception) {
+                Timber.e(error, "Could not prepare Rime data")
+            }
+            // An unavailable engine still allows direct input and recovery from settings.
+            lifecycleRegistry.postEvent(FcitxLifecycle.Event.ON_READY)
+            events.emit(FcitxEvent.ReadyEvent())
+            lifecycle.launchWhenReady {
+                SubtypeManager.syncWith(enabledIme())
+                if (recovered && !RimeRepository.deploy().success) {
+                    Timber.e("Could not redeploy the restored Rime configuration")
                 }
             }
         }
-
-    override fun translate(str: String, domain: String) = getFcitxTranslation(domain, str)
-
-    override suspend fun save() = withFcitxContext { saveFcitxState() }
-    override suspend fun reloadConfig() = RimeRepository.withIdleEngine {
-        withFcitxContext { reloadFcitxConfig() }
     }
 
-    override suspend fun sendKey(
-        key: String,
-        states: UInt,
-        code: Int,
-        up: Boolean,
-        timestamp: Int
-    ) =
-        withFcitxContext { sendKeyToFcitxString(key, states.toInt(), code, up, timestamp) }
-
-    override suspend fun sendKey(c: Char, states: UInt, code: Int, up: Boolean, timestamp: Int) =
-        withFcitxContext { sendKeyToFcitxChar(c, states.toInt(), code, up, timestamp) }
-
-    override suspend fun sendKey(sym: Int, states: UInt, code: Int, up: Boolean, timestamp: Int) =
-        withFcitxContext { sendKeySymToFcitx(sym, states.toInt(), code, up, timestamp) }
-
-    override suspend fun sendKey(
-        sym: KeySym,
-        states: KeyStates,
-        code: Int,
-        up: Boolean,
-        timestamp: Int
-    ) =
-        withFcitxContext { sendKeySymToFcitx(sym.sym, states.toInt(), code, up, timestamp) }
-
-    override suspend fun select(idx: Int): Boolean = withFcitxContext { selectCandidate(idx) }
-    override suspend fun isEmpty(): Boolean = withFcitxContext { isInputPanelEmpty() }
-    override suspend fun reset() = withFcitxContext { resetInputContext() }
-    override suspend fun moveCursor(position: Int) = withFcitxContext { repositionCursor(position) }
-    override suspend fun availableIme() =
-        withFcitxContext { availableInputMethods() ?: emptyArray() }
-
-    override suspend fun enabledIme() =
-        withFcitxContext { listInputMethods() ?: emptyArray() }
-
-    override suspend fun setEnabledIme(array: Array<String>) =
-        withFcitxContext { setEnabledInputMethods(array) }
-
-    override suspend fun toggleIme() = withFcitxContext { toggleInputMethod() }
-    override suspend fun activateIme(ime: String) = withFcitxContext { setInputMethod(ime) }
-    override suspend fun enumerateIme(forward: Boolean) =
-        withFcitxContext { nextInputMethod(forward) }
-
-    override suspend fun currentIme() =
-        withFcitxContext { inputMethodStatus() ?: inputMethodEntryCached }
-
-    override suspend fun getGlobalConfig() = withFcitxContext {
-        getFcitxGlobalConfig() ?: RawConfig()
+    fun stop() {
+        if (!isReady) return
+        lifecycleRegistry.postEvent(FcitxLifecycle.Event.ON_STOP)
+        runBlocking(dispatcher) {
+            RimeNative.stop()
+            clearMenu()
+            inputPanelCached = FcitxEvent.InputPanelEvent.Data()
+            hasCandidates = false
+            workspaceBusy = false
+            bypass = false
+            restoreMode = true
+            clientUid = null
+        }
+        lifecycleRegistry.postEvent(FcitxLifecycle.Event.ON_STOPPED)
     }
 
-    override suspend fun setGlobalConfig(config: RawConfig) = withFcitxContext {
-        setFcitxGlobalConfig(config)
+    override fun setLogRule(verbose: Boolean) {
+        this.verbose = verbose
     }
 
-    override suspend fun getAddonConfig(addon: String) = withFcitxContext {
-        getFcitxAddonConfig(addon) ?: RawConfig()
-    }
-
-    override suspend fun setAddonConfig(addon: String, config: RawConfig) {
-        if (addon == "rime") {
-            RimeRepository.withIdleEngine {
-                withFcitxContext { setFcitxAddonConfig(addon, config) }
-            }
-        } else {
-            withFcitxContext { setFcitxAddonConfig(addon, config) }
+    override suspend fun save() = onEngine {
+        if (!workspaceBusy && !RimeRepository.busy.value && RimeNative.isEngineLoaded() &&
+            !RimeNative.isMaintenanceMode()) {
+            prepareMaintenance()
+            RimeNative.sync()
         }
     }
 
-    override suspend fun getAddonSubConfig(addon: String, path: String) = withFcitxContext {
-        getFcitxAddonSubConfig(addon, path) ?: RawConfig()
+    override suspend fun reloadConfig() {
+        RimeRepository.deploy(full = false)
     }
 
-    override suspend fun setAddonSubConfig(addon: String, path: String, config: RawConfig) =
-        withFcitxContext { setFcitxAddonSubConfig(addon, path, config) }
+    private fun canInput(): Boolean = !workspaceBusy && !bypass &&
+            RimeNative.isEngineLoaded() && !RimeNative.isMaintenanceMode()
 
-    override suspend fun getImConfig(key: String) = withFcitxContext {
-        getFcitxInputMethodConfig(key) ?: RawConfig()
+    private fun restoreAsciiMode() {
+        if (restoreMode) {
+            RimeNative.setOption("ascii_mode", ascii)
+            restoreMode = false
+        }
     }
 
-    override suspend fun setImConfig(key: String, config: RawConfig) = withFcitxContext {
-        setFcitxInputMethodConfig(key, config)
+    override suspend fun sendKey(key: String, states: UInt, code: Int, up: Boolean, timestamp: Int) {
+        if (key.isEmpty()) return
+        if (key.codePointCount(0, key.length) > 1) {
+            if (!up) commitLiteral(key)
+            return
+        }
+        sendKey(RimeKeys.symbol(key.codePointAt(0)), KeyStates(states), code, up, timestamp)
     }
 
-    override suspend fun addons() = withFcitxContext { getFcitxAddons() ?: emptyArray() }
-    override suspend fun setAddonState(name: Array<String>, state: BooleanArray) =
-        withFcitxContext { setFcitxAddonState(name, state) }
+    override suspend fun sendKey(c: Char, states: UInt, code: Int, up: Boolean, timestamp: Int) =
+        sendKey(RimeKeys.symbol(c.code), KeyStates(states), code, up, timestamp)
 
-    private suspend fun setClipboard(string: String, password: Boolean = false) =
-        withFcitxContext { setFcitxClipboard(string, password) }
+    override suspend fun sendKey(sym: Int, states: UInt, code: Int, up: Boolean, timestamp: Int) =
+        sendKey(KeySym(sym), KeyStates(states), code, up, timestamp)
 
-    override suspend fun focus(focus: Boolean) = withFcitxContext { focusInputContext(focus) }
-    override suspend fun focusOutIn() = withFcitxContext { focusInputContextOutIn() }
-    override suspend fun activate(uid: Int, pkgName: String) =
-        withFcitxContext { activateInputContext(uid, pkgName) }
+    override suspend fun sendKey(sym: KeySym, states: KeyStates, code: Int, up: Boolean, timestamp: Int) =
+        onEngine {
+            var handled = false
+            if (!bypass && !workspaceBusy) {
+                if (restoreMode && canInput()) restoreAsciiMode()
+                // In the normal typing path one JNI call processes the key and returns its output.
+                val frame = RimeNative.processKey(sym.sym, RimeKeys.modifiers(states, up), paged)
+                handled = frame?.handled == true
+                refresh(frame = frame)
+            }
+            if (!handled && (!states.virtual || !up)) {
+                val unicode = RimeKeys.unicode(sym)
+                if (states.virtual && unicode > 0) finishBeforeLiteral()
+                events.emit(FcitxEvent.KeyEvent(
+                    FcitxEvent.KeyEvent.Data(sym, states, unicode, up, timestamp)
+                ))
+            }
+        }
 
-    override suspend fun deactivate(uid: Int) = withFcitxContext { deactivateInputContext(uid) }
-    override suspend fun setCapFlags(flags: CapabilityFlags) =
-        withFcitxContext { setCapabilityFlags(flags.toLong()) }
+    override suspend fun commitLiteral(text: String) = onEngine {
+        finishBeforeLiteral()
+        commit(text)
+    }
 
-    override suspend fun statusArea(): Array<Action> =
-        withFcitxContext { getFcitxStatusAreaActions() ?: emptyArray() }
+    override suspend fun sendEditorKey(keyCode: Int) = onEngine {
+        finishBeforeLiteral()
+        events.emit(FcitxEvent.EditorKeyEvent(keyCode))
+    }
 
-    override suspend fun activateAction(id: Int) =
-        withFcitxContext { activateUserInterfaceAction(id) }
+    private suspend fun finishBeforeLiteral() {
+        val preedit = inputPanelCached.preedit
+        if (preedit.isEmpty()) return
+        if (canInput()) {
+            if (RimeNative.commitComposition()) {
+                refresh()
+            } else {
+                // Some schemas have preedit but no candidate (e.g. partial codes).
+                commit(preedit.toString())
+                clearComposition()
+            }
+        } else clearPanel()
+    }
 
-    override suspend fun getCandidates(offset: Int, limit: Int): Array<CandidateWord> =
-        withFcitxContext { getFcitxCandidates(offset, limit) ?: emptyArray() }
+    private suspend fun commit(text: String, selected: Boolean = false) {
+        events.emit(FcitxEvent.CommitStringEvent(FcitxEvent.CommitStringEvent.Data(text, -1, selected)))
+    }
 
-    override suspend fun getCandidateActions(idx: Int): Array<CandidateAction> =
-        withFcitxContext { getFcitxCandidateActions(idx) ?: emptyArray() }
+    private suspend fun refresh(selected: Boolean = false, frame: RimeFrame? = RimeNative.snapshot(paged)) {
+        if (frame == null) {
+            clearPanel()
+            return
+        }
+        if (frame.commit.isNotEmpty()) commit(frame.commit, selected)
+        updateMode(frame)
+        val preedit = if (frame.preedit.isEmpty()) FormattedText.Empty else
+            FormattedText.fromByteCursor(arrayOf(frame.preedit), intArrayOf(0), frame.cursorBytes)
+        updatePanel(preedit)
+        if (frame.candidates.isEmpty() && !hasCandidates) return
+        hasCandidates = frame.candidates.isNotEmpty()
+        if (paged) {
+            events.emit(FcitxEvent.PagedCandidateEvent(FcitxEvent.PagedCandidateEvent.Data(
+                frame.candidates, frame.highlighted, FcitxEvent.PagedCandidateEvent.LayoutHint.NotSet,
+                frame.hasPrevious, frame.hasNext
+            )))
+        } else {
+            events.emit(FcitxEvent.CandidateListEvent(FcitxEvent.CandidateListEvent.Data(
+                if (frame.hasNext) -1 else frame.candidates.size, frame.candidates
+            )))
+        }
+    }
 
-    override suspend fun triggerCandidateAction(idx: Int, actionIdx: Int) =
-        withFcitxContext { triggerFcitxCandidateAction(idx, actionIdx) }
+    private suspend fun updatePanel(preedit: FormattedText) {
+        if (inputPanelCached.preedit == preedit) return
+        inputPanelCached = FcitxEvent.InputPanelEvent.Data(preedit)
+        events.emit(FcitxEvent.InputPanelEvent(inputPanelCached))
+    }
 
-    override suspend fun setCandidatePagingMode(mode: Int) =
-        withFcitxContext { setFcitxCandidatePagingMode(mode) }
+    private suspend fun clearPanel() {
+        updatePanel(FormattedText.Empty)
+        if (hasCandidates) {
+            hasCandidates = false
+            events.emit(FcitxEvent.CandidateListEvent(FcitxEvent.CandidateListEvent.Data(0)))
+            events.emit(FcitxEvent.PagedCandidateEvent(FcitxEvent.PagedCandidateEvent.Data.Empty))
+        }
+    }
 
-    override suspend fun offsetCandidatePage(delta: Int) =
-        withFcitxContext { offsetFcitxCandidatePage(delta) }
+    private suspend fun clearComposition() {
+        if (canInput()) RimeNative.clearComposition()
+        clearPanel()
+    }
 
-    override suspend fun triggerCandidateListTabAction(id: Int) =
-        withFcitxContext { triggerFcitxCandidateListTabAction(id) }
+    private fun clearMenu() {
+        schema = ""
+        menu.clear()
+        statusAreaActionsCached = emptyArray()
+    }
+
+    private suspend fun prepareMaintenance() {
+        restoreMode = true
+        clearMenu()
+        clearPanel()
+    }
+
+    private suspend fun updateMode(frame: RimeFrame) {
+        if (schema != frame.schemaId) {
+            clearMenu()
+            schema = frame.schemaId
+        }
+        ascii = frame.ascii
+        updateEntry(if (ascii) english else chinese.copy(
+            subMode = InputMethodSubMode(frame.schemaName, frame.schemaName, chinese.icon)
+        ))
+    }
+
+    private suspend fun updateEntry(entry: InputMethodEntry) {
+        if (inputMethodEntryCached == entry) return
+        inputMethodEntryCached = entry
+        events.emit(FcitxEvent.IMChangeEvent(entry))
+    }
+
+    override suspend fun select(idx: Int) = onEngine { selectCandidate(idx, paged) }
+    override suspend fun selectOnCurrentPage(idx: Int) = onEngine { selectCandidate(idx, true) }
+
+    private suspend fun selectCandidate(index: Int, currentPage: Boolean): Boolean {
+        if (index < 0 || !canInput() || !hasCandidates) return false
+        val selected = RimeNative.selectCandidate(index, currentPage)
+        refresh(selected)
+        return selected
+    }
+
+    override suspend fun isEmpty() = onEngine { !hasCandidates && inputPanelCached.preedit.isEmpty() }
+    override suspend fun reset() = onEngine { clearComposition() }
+    override suspend fun moveCursor(position: Int) = onEngine {
+        if (canInput()) {
+            RimeNative.setCaret(position)
+            refresh()
+        }
+    }
+
+    override suspend fun enabledIme() = arrayOf(chinese, english)
+    override suspend fun currentIme() = inputMethodEntryCached
+    override suspend fun toggleIme() = onEngine { setAscii(!ascii) }
+    override suspend fun enumerateIme(forward: Boolean) = toggleIme()
+    override suspend fun activateIme(ime: String) = onEngine { setAscii(ime == english.uniqueName) }
+
+    private suspend fun setAscii(enabled: Boolean) {
+        if (ascii != enabled) clearComposition()
+        ascii = enabled
+        restoreMode = true
+        if (canInput()) {
+            restoreAsciiMode()
+            refresh()
+        } else {
+            updateEntry(if (ascii || bypass) english else chinese)
+        }
+    }
+
+    override suspend fun focus(focus: Boolean) = onEngine {
+        if (!focus) clearComposition()
+        else if (canInput()) {
+            restoreAsciiMode()
+            refresh()
+        }
+    }
+
+    override suspend fun focusOutIn() = reset()
+    override suspend fun activate(uid: Int, pkgName: String) = onEngine {
+        if (uid != clientUid) clearComposition()
+        clientUid = uid
+        RimeNative.setClient(pkgName)
+    }
+
+    override suspend fun deactivate(uid: Int) = onEngine {
+        if (uid == clientUid) {
+            clearComposition()
+            clientUid = null
+            RimeNative.setClient("")
+        }
+    }
+
+    override suspend fun setCapFlags(flags: CapabilityFlags) = onEngine {
+        val direct = RimeKeys.requiresDirectInput(flags)
+        if (direct != bypass) {
+            clearComposition()
+            bypass = direct
+            updateEntry(if (direct || ascii) english else chinese)
+        }
+    }
+
+    private suspend fun refreshMenu(): Array<Action> {
+        if (canInput()) {
+            restoreAsciiMode()
+            refresh()
+            val title = inputMethodEntryCached.subMode.name.ifBlank { inputMethodEntryCached.name }
+            statusAreaActionsCached = menu.build(schema, title, ascii)
+        } else clearMenu()
+        return statusAreaActionsCached
+    }
+
+    override suspend fun statusArea() = onEngine { refreshMenu() }
+    override suspend fun activateAction(id: Int) = onEngine {
+        if (canInput()) {
+            menu.activate(id)
+            events.emit(FcitxEvent.StatusAreaEvent(
+                FcitxEvent.StatusAreaEvent.Data(refreshMenu(), inputMethodEntryCached)
+            ))
+        }
+    }
+
+    override suspend fun getCandidates(offset: Int, limit: Int) = onEngine {
+        if (canInput()) RimeNative.candidates(offset, limit) ?: emptyArray() else emptyArray()
+    }
+
+    override suspend fun getCandidateActions(idx: Int) = onEngine {
+        if (idx >= 0 && hasCandidates && canInput()) arrayOf(CandidateAction(
+            0, context.getString(R.string.rime_forget_candidate), false, "", false, false
+        )) else emptyArray()
+    }
+
+    override suspend fun triggerCandidateAction(idx: Int, actionIdx: Int) = onEngine {
+        if (canInput() && actionIdx == 0) {
+            RimeNative.deleteCandidate(idx, paged)
+            refresh()
+        }
+    }
+
+    override suspend fun setCandidatePagingMode(mode: Int) = onEngine {
+        val next = mode != 0
+        if (paged != next) {
+            clearPanel()
+            paged = next
+            if (canInput()) refresh()
+        }
+    }
+
+    override suspend fun offsetCandidatePage(delta: Int) = onEngine {
+        if (canInput() && delta != 0) {
+            RimeNative.changePage(delta < 0)
+            refresh()
+        }
+    }
 
     override suspend fun rimeIsEngineLoaded(): Boolean =
-        withFcitxContext { RimeNative.isEngineLoaded() }
+        onEngine { RimeNative.isEngineLoaded() }
 
     override suspend fun rimeEnsureEngine(): Boolean =
-        withFcitxContext { RimeNative.ensureEngine() }
+        onEngine { initialize() }
 
     override suspend fun rimeGetVersion(): String? =
-        withFcitxContext { RimeNative.getVersion() }
+        onEngine { RimeNative.getVersion() }
 
     override suspend fun rimeIsMaintenanceMode(): Boolean =
-        withFcitxContext { RimeNative.isMaintenanceMode() }
+        onEngine { RimeNative.isMaintenanceMode() }
 
-    override suspend fun rimeGetDirectories(): RimeDirectories? = withFcitxContext {
+    override suspend fun rimeGetDirectories(): RimeDirectories? = onEngine {
         RimeNative.getDirectories()?.takeIf { it.size >= 2 }
             ?.let { RimeDirectories(userDir = it[0], sharedDir = it[1]) }
     }
 
-    override suspend fun rimeSyncDirectory() = withFcitxContext { RimeNative.getSyncDirectory() }
+    override suspend fun rimeSyncDirectory() = onEngine { RimeNative.getSyncDirectory() }
 
-    override suspend fun rimeRestoreDictionaries(snapshots: List<File>) = withFcitxContext {
+    override suspend fun rimeRestoreDictionaries(snapshots: List<File>) = onEngine {
         check(!RimeNative.isMaintenanceMode())
-        setFcitxAddonSubConfig("rime", "prepare-dictionary-restore", RawConfig())
-        // The entire merge runs as one fcitx job so input cannot reopen the databases in between.
+        prepareMaintenance()
+        check(RimeNative.closeDictionaries())
+        // The entire merge runs as one engine job so input cannot reopen the databases in between.
         UserDictionaryTransaction.merge(RimeRepository.rimeDir, RimeBackups.workspace, snapshots) {
             RimeNative.restoreUserDictionary(it.absolutePath)
         }
     }
 
-    override suspend fun rimeGetAvailableSchemas(): List<RimeSchemaInfo> = withFcitxContext {
+    override suspend fun rimeGetAvailableSchemas(): List<RimeSchemaInfo> = onEngine {
         val rows = checkNotNull(RimeNative.getAvailableSchemas()) { "Failed to read available Rime schemas" }
         rows.mapNotNull { RimeSchemaInfo.fromRow(it) }
     }
 
     override suspend fun rimeGetSelectedSchemas(): List<String> =
-        withFcitxContext {
+        onEngine {
             val schemas = checkNotNull(RimeNative.getSelectedSchemas()) { "Failed to read enabled Rime schemas" }
             schemas.toList()
         }
 
     override suspend fun rimeSetSelectedSchemas(ids: List<String>): Boolean =
-        withFcitxContext { RimeNative.setSelectedSchemas(ids.toTypedArray()) }
+        onEngine { RimeNative.setSelectedSchemas(ids.toTypedArray()) }
 
     override suspend fun rimeGetPreviousSchema(): String? =
-        withFcitxContext { RimeNative.getPreviousSchema() }
+        onEngine { RimeNative.getPreviousSchema() }
 
     override suspend fun rimeSelectSchema(schemaId: String): Boolean =
-        withFcitxContext { RimeNative.selectSchema(schemaId) }
+        onEngine { RimeNative.selectSchema(schemaId) }
 
     override suspend fun rimeGetConfigLeaves(configId: String): List<RimeConfigLeaf>? =
-        withFcitxContext {
+        onEngine {
             RimeNative.getConfigLeaves(configId)?.map { RimeConfigLeaf.fromRow(it) }
         }
 
     override suspend fun rimeReadNativeLog(): String =
-        withFcitxContext { RimeNative.readNativeLog() }
+        onEngine { RimeNative.readNativeLog() }
 
     override suspend fun rimeClearNativeLog() =
-        withFcitxContext { RimeNative.clearNativeLog() }
+        onEngine { RimeNative.clearNativeLog() }
 
     override suspend fun rimeDeploymentOutcome(): Int =
-        withFcitxContext { RimeNative.getDeploymentOutcome() }
+        onEngine { RimeNative.getDeploymentOutcome() }
 
-    override suspend fun rimeSetWorkspaceBusy(busy: Boolean) =
-        withFcitxContext { RimeNative.setWorkspaceBusy(busy) }
-
-    override suspend fun rimeReload() = withFcitxContext {
-        // handing the config back makes the addon re-read its options from disk
-        setFcitxAddonConfig("rime", getFcitxAddonConfig("rime") ?: RawConfig())
+    override suspend fun rimeSetWorkspaceBusy(busy: Boolean) = onEngine {
+        if (busy && !workspaceBusy) clearComposition()
+        workspaceBusy = busy
     }
 
-    override suspend fun rimeDeployFull() = withFcitxContext {
-        setFcitxAddonSubConfig("rime", "deploy", RawConfig())
+    override suspend fun rimeReload() = onEngine {
+        prepareMaintenance()
+        RimeNative.deploy(false)
     }
 
-    override suspend fun rimeSync() = withFcitxContext {
-        // Let just this request through while background saves are excluded by the workspace lock.
-        RimeNative.setWorkspaceBusy(false)
-        try {
-            setFcitxAddonSubConfig("rime", "sync", RawConfig())
-        } finally {
-            RimeNative.setWorkspaceBusy(true)
-        }
+    override suspend fun rimeDeployFull() = onEngine {
+        prepareMaintenance()
+        RimeNative.deploy(true)
     }
 
-    init {
-        if (lifecycle.currentState != FcitxLifecycle.State.STOPPED)
-            throw IllegalAccessException("Fcitx5 has already been created!")
+    override suspend fun rimeSync() = onEngine {
+        prepareMaintenance()
+        RimeNative.sync()
     }
-
-
-    override val lifecycle: FcitxLifecycle
-        get() = lifecycleRegistry
-
-    private companion object JNI {
-
-        /**
-         * called from native-lib
-         */
-        @Suppress("unused")
-        @JvmStatic
-        fun showToast(s: String) {
-            ContextCompat.getMainExecutor(appContext).execute {
-                appContext.toast(s)
-            }
-        }
-
-        private val eventFlow_ =
-            MutableSharedFlow<FcitxEvent<*>>(
-                extraBufferCapacity = 15,
-                onBufferOverflow = BufferOverflow.DROP_OLDEST
-            )
-
-        // we may need to modify the list during iteration
-        // eg. remove the "first run" listener after first ReadyEvent
-        private val fcitxEventHandlers = CopyOnWriteArrayList<(FcitxEvent<*>) -> Unit>()
-
-        init {
-            System.loadLibrary("native-lib")
-        }
-
-        @JvmStatic
-        external fun setupLogStream(verbose: Boolean)
-
-        @JvmStatic
-        external fun startupFcitx(
-            locale: String,
-            appData: String,
-            appLib: String,
-            extData: String,
-            extCache: String
-        )
-
-        @JvmStatic
-        external fun getFcitxTranslation(domain: String, str: String): String
-
-        @JvmStatic
-        external fun exitFcitx()
-
-        @JvmStatic
-        external fun saveFcitxState()
-
-        @JvmStatic
-        external fun reloadFcitxConfig()
-
-        @JvmStatic
-        external fun sendKeyToFcitxString(
-            key: String,
-            state: Int,
-            code: Int,
-            up: Boolean,
-            timestamp: Int
-        )
-
-        @JvmStatic
-        external fun sendKeyToFcitxChar(c: Char, state: Int, code: Int, up: Boolean, timestamp: Int)
-
-        @JvmStatic
-        external fun sendKeySymToFcitx(sym: Int, state: Int, code: Int, up: Boolean, timestamp: Int)
-
-        @JvmStatic
-        external fun selectCandidate(idx: Int): Boolean
-
-        @JvmStatic
-        external fun isInputPanelEmpty(): Boolean
-
-        @JvmStatic
-        external fun resetInputContext()
-
-        @JvmStatic
-        external fun repositionCursor(position: Int)
-
-        @JvmStatic
-        external fun toggleInputMethod()
-
-        @JvmStatic
-        external fun nextInputMethod(forward: Boolean)
-
-        @JvmStatic
-        external fun listInputMethods(): Array<InputMethodEntry>?
-
-        @JvmStatic
-        external fun inputMethodStatus(): InputMethodEntry?
-
-        @JvmStatic
-        external fun setInputMethod(ime: String)
-
-        @JvmStatic
-        external fun availableInputMethods(): Array<InputMethodEntry>?
-
-        @JvmStatic
-        external fun setEnabledInputMethods(array: Array<String>)
-
-        @JvmStatic
-        external fun getFcitxGlobalConfig(): RawConfig?
-
-        @JvmStatic
-        external fun getFcitxAddonConfig(addon: String): RawConfig?
-
-        @JvmStatic
-        external fun getFcitxAddonSubConfig(addon: String, path: String): RawConfig?
-
-        @JvmStatic
-        external fun getFcitxInputMethodConfig(im: String): RawConfig?
-
-        @JvmStatic
-        external fun setFcitxGlobalConfig(config: RawConfig)
-
-        @JvmStatic
-        external fun setFcitxAddonConfig(addon: String, config: RawConfig)
-
-        @JvmStatic
-        external fun setFcitxAddonSubConfig(addon: String, path: String, config: RawConfig)
-
-        @JvmStatic
-        external fun setFcitxInputMethodConfig(im: String, config: RawConfig)
-
-        @JvmStatic
-        external fun getFcitxAddons(): Array<AddonInfo>?
-
-        @JvmStatic
-        external fun setFcitxAddonState(name: Array<String>, state: BooleanArray)
-
-        @JvmStatic
-        external fun setFcitxClipboard(string: String, password: Boolean)
-
-        @JvmStatic
-        external fun focusInputContext(focus: Boolean)
-
-        @JvmStatic
-        external fun focusInputContextOutIn()
-
-        @JvmStatic
-        external fun activateInputContext(uid: Int, pkgName: String)
-
-        @JvmStatic
-        external fun deactivateInputContext(uid: Int)
-
-        @JvmStatic
-        external fun setCapabilityFlags(flags: Long)
-
-        @JvmStatic
-        external fun getFcitxStatusAreaActions(): Array<Action>?
-
-        @JvmStatic
-        external fun activateUserInterfaceAction(id: Int)
-
-        @JvmStatic
-        external fun getFcitxCandidates(offset: Int, limit: Int): Array<CandidateWord>?
-
-        @JvmStatic
-        external fun getFcitxCandidateActions(idx: Int): Array<CandidateAction>?
-
-        @JvmStatic
-        external fun triggerFcitxCandidateAction(idx: Int, actionIdx: Int)
-
-        @JvmStatic
-        external fun setFcitxCandidatePagingMode(mode: Int)
-
-        @JvmStatic
-        external fun offsetFcitxCandidatePage(delta: Int)
-
-        @JvmStatic
-        external fun triggerFcitxCandidateListTabAction(id: Int)
-
-        @JvmStatic
-        external fun loopOnce()
-
-        @JvmStatic
-        external fun scheduleEmpty()
-
-        /**
-         * Called from native-lib
-         */
-        @Suppress("unused")
-        @JvmStatic
-        fun handleFcitxEvent(type: Int, params: Array<Any>) {
-            val event = FcitxEvent.create(type, params)
-            Timber.d("Handling $event")
-            fcitxEventHandlers.forEach { it.invoke(event) }
-            eventFlow_.tryEmit(event)
-        }
-
-        // will be called in fcitx main thread
-        private fun onFirstRun() {
-            Timber.i("onFirstRun")
-        }
-
-        /**
-         * register a [FcitxEvent] handler that will fire before events go into [eventFlow_]
-         */
-        private fun registerFcitxEventHandler(handler: (FcitxEvent<*>) -> Unit) {
-            if (fcitxEventHandlers.contains(handler)) return
-            fcitxEventHandlers.add(handler)
-        }
-
-        private fun unregisterFcitxEventHandler(handler: (FcitxEvent<*>) -> Unit) {
-            fcitxEventHandlers.remove(handler)
-        }
-
-    }
-
-    private val dispatcher = FcitxDispatcher(object : FcitxDispatcher.FcitxController {
-        override fun nativeStartup() {
-            DataManager.sync()
-            val locale = Locales.fcitxLocale
-            val dataDir = DataManager.dataDir.absolutePath
-            val nativeLibDir = context.applicationInfo.nativeLibraryDir
-            val application = FcitxApplication.getInstance()
-            with(application.directBootAwareContext) {
-                val externalData = getExternalFilesDir(null) ?: filesDir
-                if (!application.isDirectBootMode) {
-                    UserDictionaryTransaction.recover(externalData.resolve("data/rime"), RimeBackups.workspace)
-                }
-                val recovered = !application.isDirectBootMode && RimeUpdateService.recoverInterruptedUpdate(externalData)
-                startupFcitx(
-                    locale,
-                    dataDir,
-                    nativeLibDir,
-                    externalData.absolutePath,
-                    (externalCacheDir ?: cacheDir).absolutePath
-                )
-                if (recovered) {
-                    lifecycle.launchWhenReady {
-                        val deployment = RimeRepository.deploy()
-                        if (!deployment.success) Timber.e("Could not redeploy the restored Rime configuration")
-                    }
-                }
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                lifecycle.launchWhenReady {
-                    SubtypeManager.syncWith(enabledIme())
-                }
-            }
-        }
-
-        override fun nativeLoopOnce() {
-            loopOnce()
-        }
-
-        override fun nativeScheduleEmpty() {
-            scheduleEmpty()
-        }
-
-        override fun nativeExit() {
-            exitFcitx()
-        }
-
-    })
-
-    private suspend inline fun <T> withFcitxContext(crossinline block: suspend () -> T): T =
-        withContext(dispatcher) {
-            block()
-        }
-
-    @Keep
-    private val onClipboardUpdate = ClipboardManager.OnClipboardUpdateListener {
-        lifecycle.launchWhenReady { setClipboard(it.text, it.sensitive) }
-    }
-
-    private fun computeAddonGraph() = runBlocking {
-        addons().flatMap { a ->
-            a.dependencies.map {
-                ImmutableGraph.Edge(it, a.uniqueName, FcitxAPI.AddonDep.Required)
-            } + a.optionalDependencies.map {
-                ImmutableGraph.Edge(it, a.uniqueName, FcitxAPI.AddonDep.Optional)
-            }
-        }.let { ImmutableGraph(it) }
-    }
-
-    private var firstRun by AppPrefs.getInstance().internal.firstRun
-
-    private fun handleFirstRunReadyEvent(event: FcitxEvent<*>) {
-        if (event is FcitxEvent.ReadyEvent && firstRun) {
-            firstRun = false
-            // this method runs in same thread with `startupFcitx`
-            // block it will also block fcitx
-            onFirstRun()
-            unregisterFcitxEventHandler(::handleFirstRunReadyEvent)
-        }
-    }
-
-    private fun handleFcitxEvent(event: FcitxEvent<*>) {
-        when (event) {
-            is FcitxEvent.ReadyEvent -> lifecycleRegistry.postEvent(FcitxLifecycle.Event.ON_READY)
-            is FcitxEvent.IMChangeEvent -> inputMethodEntryCached = event.data
-            is FcitxEvent.StatusAreaEvent -> {
-                val (actions, im) = event.data
-                statusAreaActionsCached = actions
-                // Engine subMode update won't trigger IMChangeEvent, but usually updates StatusArea
-                if (im != inputMethodEntryCached) {
-                    inputMethodEntryCached = im
-                    // notify downstream consumers that engine subMode has changed
-                    eventFlow_.tryEmit(FcitxEvent.IMChangeEvent(im))
-                }
-            }
-            is FcitxEvent.ClientPreeditEvent -> clientPreeditCached = event.data
-            is FcitxEvent.InputPanelEvent -> inputPanelCached = event.data
-            else -> {}
-        }
-    }
-
-    fun start() {
-        if (lifecycle.currentState != FcitxLifecycle.State.STOPPED) {
-            Timber.w("Skip starting fcitx: not at stopped state!")
-            return
-        }
-        if (firstRun) {
-            registerFcitxEventHandler(::handleFirstRunReadyEvent)
-        }
-        registerFcitxEventHandler(::handleFcitxEvent)
-        lifecycleRegistry.postEvent(FcitxLifecycle.Event.ON_START)
-        ClipboardManager.addOnUpdateListener(onClipboardUpdate)
-        setupLogStream(AppPrefs.getInstance().internal.verboseLog.getValue())
-        dispatcher.start()
-    }
-
-    fun stop() {
-        if (lifecycle.currentState != FcitxLifecycle.State.READY) {
-            Timber.w("Skip stopping fcitx: not at ready state!")
-            return
-        }
-        lifecycleRegistry.postEvent(FcitxLifecycle.Event.ON_STOP)
-        Timber.i("Fcitx stop()")
-        ClipboardManager.removeOnUpdateListener(onClipboardUpdate)
-        dispatcher.stop().let {
-            if (it.isNotEmpty())
-                Timber.w("${it.size} job(s) didn't get a chance to run!")
-        }
-        lifecycleRegistry.postEvent(FcitxLifecycle.Event.ON_STOPPED)
-        unregisterFcitxEventHandler(::handleFcitxEvent)
-        // clear addon graph
-        addonGraph = null
-        addonReverseDependencies.clear()
-    }
-
 }

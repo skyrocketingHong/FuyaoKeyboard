@@ -6,11 +6,27 @@
 package org.fcitx.fcitx5.android.ui.compose
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val keyboardShapes = Shapes().run {
+    copy(
+        extraSmall = extraSmall.continuous(),
+        small = small.continuous(),
+        medium = medium.continuous(),
+        large = large.continuous(),
+        largeIncreased = largeIncreased.continuous(),
+        extraLarge = extraLarge.continuous(),
+        extraLargeIncreased = extraLargeIncreased.continuous(),
+        extraExtraLarge = extraExtraLarge.continuous(),
+    )
+}
 
 /**
  * The single place that defines Compose colours: the dynamic scheme of the system wallpaper, by
@@ -22,5 +38,5 @@ fun FuyaoKeyboardTheme(content: @Composable () -> Unit) {
     val colorScheme =
         if (isSystemInDarkTheme()) dynamicDarkColorScheme(context)
         else dynamicLightColorScheme(context)
-    MaterialTheme(colorScheme = colorScheme, content = content)
+    MaterialTheme(colorScheme = colorScheme, shapes = keyboardShapes, content = content)
 }

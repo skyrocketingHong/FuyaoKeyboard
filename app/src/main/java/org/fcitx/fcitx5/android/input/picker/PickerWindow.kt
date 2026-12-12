@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.picker
 
+import org.fcitx.fcitx5.android.input.usesGboardControls
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.transition.Transition
@@ -105,9 +106,15 @@ class PickerWindow(
     override fun onCreateView() = PickerLayout(context, theme, showNumberPad = key == Key.Symbol).apply {
         pickerLayout = this
         val bordered = followKeyBorder && theme.hasKeyBorders
+        val layout = when {
+            !theme.usesGboardControls -> density
+            key == Key.Emoji -> PickerPageUi.Density.emoji(resources.configuration.fontScale)
+            key == Key.Symbol -> PickerPageUi.Density.Symbols
+            else -> density
+        }
         pickerPagesAdapter = PickerPagesAdapter(
             theme, keyActionListener, popupActionListener, data,
-            density, key.name, bordered, policy
+            layout, key.name, bordered, policy
         )
         modesUi.setTabs(modes.map { PickerData.Category(it.label) }) { index ->
             val mode = modes[index]

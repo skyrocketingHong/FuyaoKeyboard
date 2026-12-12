@@ -1,0 +1,235 @@
+/*
+ * SPDX-License-Identifier: LGPL-2.1-or-later
+ * SPDX-FileCopyrightText: Copyright 2026 FuyaoKeyboard Contributors
+ */
+
+#include "rime_bridge.h"
+
+using namespace fuyao::jni;
+
+namespace {
+
+constexpr int kFirstBatch = 16;
+using Word = std::array<std::string, 3>;
+
+std::vector<Word> candidates(RimeSessionId id, int offset, int limit) {
+    std::vector<Word> result;
+    if (!id || offset < 0 || limit <= 0) return result;
+    auto *api = rimeApi();
+    RimeCandidateListIterator iter{};
+    if (api->candidate_list_from_index(id, &iter, offset)) {
+        struct EndIterator {
+            RimeCandidateListIterator *value;
+            ~EndIterator() { rimeApi()->candidate_list_end(value); }
+        } guard{&iter};
+        while (static_cast<int>(result.size()) < limit && api->candidate_list_next(&iter)) {
+            result.push_back({"", iter.candidate.text ? iter.candidate.text : "",
+                              iter.candidate.comment ? iter.candidate.comment : ""});
+        }
+    }
+    return result;
+}
+
+std::vector<Word> currentPage(const RimeContext &ctx) {
+    std::vector<Word> result;
+    const auto &menu = ctx.menu;
+    const int keys = menu.select_keys ? static_cast<int>(std::strlen(menu.select_keys)) : 0;
+    for (int i = 0; i < menu.num_candidates; ++i) {
+        const auto &candidate = menu.candidates[i];
+        std::string label;
+        if (ctx.select_labels && ctx.select_labels[i]) label = ctx.select_labels[i];
+        else if (i < keys) label = menu.select_keys[i];
+        else label = std::to_string((i + 1) % 10);
+        result.push_back({label + " ", candidate.text ? candidate.text : "",
+                          candidate.comment ? candidate.comment : ""});
+    }
+    return result;
+}
+
+jobjectArray words(JNIEnv *env, const std::vector<Word> &items) {
+    JRef<jclass> cls(env, env->FindClass("org/fcitx/fcitx5/android/core/CandidateWord"));
+    if (!cls) return nullptr;
+    const auto ctor = env->GetMethodID(cls, "<init>", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
+    if (!ctor) return nullptr;
+    auto result = env->NewObjectArray(static_cast<jsize>(items.size()), cls, nullptr);
+    if (!result) return nullptr;
+    jsize idx = 0;
+    for (const auto &item: items) {
+        JRef<jstring> label(env, fromUtf8(env, item[0]));
+        JRef<jstring> text(env, fromUtf8(env, item[1]));
+        JRef<jstring> comment(env, fromUtf8(env, item[2]));
+        if (env->ExceptionCheck()) return nullptr;
+        JRef<jobject> candidate(env, env->NewObject(cls, ctor, *label, *text, *comment));
+        if (!candidate) return nullptr;
+        env->SetObjectArrayElement(result, idx++, candidate);
+        if (env->ExceptionCheck()) return nullptr;
+    }
+    return result;
+}
+
+// Consume commits and capture the matching menu and preedit on the same engine thread.
+jobject snapshot(JNIEnv *env, RimeSessionId id, bool paged, bool handled = false) {
+    if (!id) return nullptr;
+    auto *api = rimeApi();
+    RIME_STRUCT(RimeCommit, commit);
+    RIME_STRUCT(RimeContext, ctx);
+    RIME_STRUCT(RimeStatus, status);
+    struct Output {
+        RimeCommit *commit = nullptr;
+        RimeContext *context = nullptr;
+        RimeStatus *status = nullptr;
+        ~Output() {
+            if (commit) rimeApi()->free_commit(commit);
+            if (context) rimeApi()->free_context(context);
+            if (status) rimeApi()->free_status(status);
+        }
+    } held;
+    if (api->get_commit(id, &commit)) held.commit = &commit;
+    if (api->get_context(id, &ctx)) held.context = &ctx;
+    if (api->get_status(id, &status)) held.status = &status;
+    JRef<jclass> cls(env, env->FindClass("org/fcitx/fcitx5/android/rime/RimeFrame"));
+    if (!cls) return nullptr;
+    const auto ctor = env->GetMethodID(cls, "<init>",
+        "(Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;ZIZZ"
+        "[Lorg/fcitx/fcitx5/android/core/CandidateWord;Z)V");
+    if (!ctor) return nullptr;
+    JRef<jstring> text(env, fromUtf8(env, commit.text ? commit.text : ""));
+    JRef<jstring> preedit(env, fromUtf8(env, ctx.composition.preedit ? ctx.composition.preedit : ""));
+    JRef<jstring> schema(env, fromUtf8(env, status.schema_id ? status.schema_id : ""));
+    JRef<jstring> name(env, fromUtf8(env, status.schema_name ? status.schema_name : ""));
+    if (env->ExceptionCheck()) return nullptr;
+    std::vector<Word> batch;
+    if (ctx.menu.num_candidates > 0) {
+        batch = paged ? currentPage(ctx) : candidates(id, 0, kFirstBatch + 1);
+    }
+    const bool more = paged ? ctx.menu.num_candidates > 0 && !ctx.menu.is_last_page
+                            : batch.size() > kFirstBatch;
+    if (!paged && more) batch.resize(kFirstBatch);
+    JRef<jobjectArray> items(env, words(env, batch));
+    if (!items) return nullptr;
+    return env->NewObject(cls, ctor, *text, *preedit, ctx.composition.cursor_pos,
+                          *schema, *name, status.is_ascii_mode, ctx.menu.highlighted_candidate_index,
+                          ctx.menu.page_no > 0, more, *items, handled);
+}
+
+} // namespace
+
+extern "C"
+JNIEXPORT jobject JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_snapshot(JNIEnv *env, jclass, jboolean paged) {
+    return rimeGuard("snapshot", static_cast<jobject>(nullptr), [&] {
+        return snapshot(env, fuyao::session(), paged);
+    });
+}
+
+extern "C"
+JNIEXPORT jobject JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_processKey(
+        JNIEnv *env, jclass, jint key, jint modifiers, jboolean paged) {
+    return rimeGuard("processKey", static_cast<jobject>(nullptr), [&]() -> jobject {
+        const auto id = fuyao::session();
+        if (!id) return nullptr;
+        const bool handled = rimeApi()->process_key(id, key, modifiers);
+        return snapshot(env, id, paged, handled);
+    });
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_clearComposition(JNIEnv *, jclass) {
+    rimeGuard("clearComposition", [] {
+        if (auto id = fuyao::session()) rimeApi()->clear_composition(id);
+    });
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_setClient(JNIEnv *env, jclass, jstring name) {
+    rimeGuard("setClient", [&] { fuyao::setClient(toStd(env, name)); });
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_setCaret(JNIEnv *, jclass, jint position) {
+    rimeGuard("setCaret", [=] {
+        if (auto id = fuyao::session()) {
+            const char *input = rimeApi()->get_input(id);
+            if (input && position >= 0) {
+                rimeApi()->set_caret_pos(id, std::min(static_cast<size_t>(position), std::strlen(input)));
+            }
+        }
+    });
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_changePage(JNIEnv *, jclass, jboolean backward) {
+    rimeGuard("changePage", [=] {
+        if (auto id = fuyao::session()) rimeApi()->change_page(id, backward);
+    });
+}
+
+extern "C"
+JNIEXPORT jobjectArray JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_candidates(JNIEnv *env, jclass, jint offset, jint limit) {
+    return rimeGuard("candidates", static_cast<jobjectArray>(nullptr), [&] {
+        return words(env, candidates(fuyao::session(), offset, limit));
+    });
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_selectCandidate(JNIEnv *, jclass, jint index, jboolean paged) {
+    return rimeGuard("selectCandidate", false, [=] {
+        auto id = fuyao::session();
+        if (!id || index < 0) return false;
+        auto select = paged ? rimeApi()->select_candidate_on_current_page : rimeApi()->select_candidate;
+        return select(id, index) != 0;
+    });
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_deleteCandidate(JNIEnv *, jclass, jint index, jboolean paged) {
+    rimeGuard("deleteCandidate", [=] {
+        auto id = fuyao::session();
+        if (!id || index < 0) return;
+        auto forget = paged ? rimeApi()->delete_candidate_on_current_page : rimeApi()->delete_candidate;
+        forget(id, index);
+    });
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_setOption(JNIEnv *env, jclass, jstring name, jboolean value) {
+    rimeGuard("setOption", [&] {
+        if (auto id = fuyao::session()) rimeApi()->set_option(id, toStd(env, name).c_str(), value);
+    });
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_getOption(JNIEnv *env, jclass, jstring name) {
+    return rimeGuard("getOption", false, [&] {
+        auto id = fuyao::session();
+        return id && rimeApi()->get_option(id, toStd(env, name).c_str());
+    });
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_switchSchema(JNIEnv *env, jclass, jstring schema) {
+    return rimeGuard("switchSchema", false, [&] {
+        auto id = fuyao::session();
+        return id && rimeApi()->select_schema(id, toStd(env, schema).c_str());
+    });
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_commitComposition(JNIEnv *, jclass) {
+    return rimeGuard("commitComposition", false, [] {
+        auto id = fuyao::session();
+        return id && rimeApi()->commit_composition(id);
+    });
+}

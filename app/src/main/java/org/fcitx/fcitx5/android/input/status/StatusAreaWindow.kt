@@ -153,11 +153,7 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
                         popup.show()
                     }
                     is StatusAreaEntry.Android -> when (entry.type) {
-                        InputMethod -> fcitx.runImmediately { inputMethodEntryCached }.let {
-                            AppUtil.launchMainToInputMethodConfig(
-                                context, it.uniqueName, it.displayName
-                            )
-                        }
+                        InputMethod -> AppUtil.launchMainToInputMethodList(context)
                         ReloadConfig -> fcitx.launchOnReady { f ->
                             f.reloadConfig()
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

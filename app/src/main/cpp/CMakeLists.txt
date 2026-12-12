@@ -1,63 +1,32 @@
-cmake_minimum_required(VERSION 3.18)
+cmake_minimum_required(VERSION 3.24)
+project(fuyao-keyboard VERSION ${VERSION_NAME} LANGUAGES CXX)
 
-project(fcitx5-android VERSION ${VERSION_NAME})
+set(PREBUILT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/prebuilt")
+set(RIME_DIR "${PREBUILT_DIR}/librime/${ANDROID_ABI}")
 
-# For reproducible build
-add_link_options("LINKER:--hash-style=gnu,--build-id=none")
+# Keep the statically registered Lua, prediction, octagram and levers modules.
+add_library(librime STATIC IMPORTED)
+set_target_properties(librime PROPERTIES
+        IMPORTED_LOCATION "${RIME_DIR}/lib/librime.a"
+        INTERFACE_INCLUDE_DIRECTORIES "${RIME_DIR}/include"
+        )
 
-# prefab dependency
-find_package(fcitx5 REQUIRED CONFIG)
-get_target_property(FCITX5_CMAKE_MODULES fcitx5::cmake INTERFACE_INCLUDE_DIRECTORIES)
-set(CMAKE_MODULE_PATH ${FCITX5_CMAKE_MODULES} ${CMAKE_MODULE_PATH})
-
-find_package(Fcitx5Core MODULE)
-find_package(Fcitx5Module MODULE)
-
-include("${FCITX_INSTALL_CMAKECONFIG_DIR}/Fcitx5Utils/Fcitx5CompilerSettings.cmake")
-
-add_subdirectory(po)
-add_subdirectory(androidfrontend)
-add_subdirectory(androidkeyboard)
-add_subdirectory(androidnotification)
-
-# prebuilt libuv
-set(libuv_DIR "${PREBUILT_DIR}/libuv/${ANDROID_ABI}/lib/cmake/libuv")
-find_package(libuv)
-
-# rime addon, built as part of the app (previously the standalone rime plugin)
-add_subdirectory(rime)
-
-add_library(native-lib SHARED
-        native-lib.cpp
-        androidaddonloader/androidaddonloader.cpp
+add_library(fuyao-rime SHARED
         stderrlog.cpp
         rimejni/rime_jni.cpp
+        rimejni/rime_engine.cpp
+        rimejni/rime_input.cpp
         )
-# public C API of the prebuilt librime, resolved at runtime from librime.so
-target_include_directories(native-lib PRIVATE "${PREBUILT_DIR}/librime/${ANDROID_ABI}/include")
-target_link_libraries(native-lib
-        log
-        libuv::uv_a
-        Fcitx5::Utils
-        Fcitx5::Config
-        Fcitx5::Core
-        Fcitx5::Module::Clipboard
+target_compile_features(fuyao-rime PRIVATE cxx_std_17)
+target_compile_definitions(fuyao-rime PRIVATE FUYAO_VERSION="${VERSION_NAME}")
+target_link_options(fuyao-rime PRIVATE "LINKER:--hash-style=gnu,--build-id=none,--exclude-libs,ALL")
+target_link_libraries(fuyao-rime PRIVATE
+        $<LINK_LIBRARY:WHOLE_ARCHIVE,librime>
+        "${PREBUILT_DIR}/glog/${ANDROID_ABI}/lib/libglog.a"
+        "${PREBUILT_DIR}/leveldb/${ANDROID_ABI}/lib/libleveldb.a"
+        "${PREBUILT_DIR}/lua/${ANDROID_ABI}/lib/liblua_static.a"
+        "${PREBUILT_DIR}/marisa/${ANDROID_ABI}/lib/libmarisa.a"
+        "${PREBUILT_DIR}/opencc/${ANDROID_ABI}/lib/libopencc.a"
+        "${PREBUILT_DIR}/yaml-cpp/${ANDROID_ABI}/lib/libyaml-cpp.a"
+        log icu
         )
-
-# Stage the Prefab libraries explicitly so the APK includes them from spaced checkout paths.
-# VERBATIM: project paths may contain spaces and parentheses
-add_custom_target(copy-fcitx5-modules
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "$<TARGET_FILE:fcitx5::Fcitx5Core>"
-        "$<TARGET_FILE:fcitx5::Fcitx5Config>"
-        "$<TARGET_FILE:fcitx5::Fcitx5Utils>"
-        "$<TARGET_FILE:fcitx5::clipboard>"
-        "$<TARGET_FILE:fcitx5::imselector>"
-        "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}"
-        COMMENT "Copying fcitx5 native libraries to :app"
-        VERBATIM
-        )
-
-# install prebuilt assets
-install(DIRECTORY "${PREBUILT_DIR}/opencc/data/" DESTINATION "${FCITX_INSTALL_DATADIR}/opencc" COMPONENT prebuilt-assets)

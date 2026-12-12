@@ -3,50 +3,17 @@
  * SPDX-FileCopyrightText: Copyright 2026 FuyaoKeyboard Contributors
  */
 
-#include <jni.h>
+#include "rime_bridge.h"
 
-#include <dlfcn.h>
-#include <unistd.h>
-
-#include <rime_api.h>
-#include <rime_levers_api.h>
-#include <fcitx-utils/utf8.h>
-
-#include <android/log.h>
-
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <string>
-#include <string_view>
-#include <vector>
-
-#include "../fcitxinstance.h"
-#include "../jni-utils.h"
-#include "../rime/deployment_outcome.h"
-#include "../stderrlog.h"
+using namespace fuyao::jni;
 
 namespace {
-
-constexpr char kLogTag[] = "rime-native";
 
 constexpr size_t kPathBufferSize = 4096;
 constexpr size_t kStringBufferSize = 64 * 1024;
 
 // Guards against runaway recursion, e.g. a map with an empty key.
 constexpr int kMaxConfigDepth = 128;
-
-using RimeApiFn = rime_api_t *(*)();
-
-// The on-demand addon is unloaded when fcitx restarts, so resolve its current API.
-// Every function in this file is called on the fcitx thread only.
-RimeApi *rimeApi() {
-    const auto getApi = reinterpret_cast<RimeApiFn>(dlsym(RTLD_DEFAULT, "rime_get_api"));
-    return getApi ? getApi() : nullptr;
-}
 
 RimeLeversApi *leversApi(RimeApi *api) {
     if (!RIME_API_AVAILABLE(api, find_module)) {
@@ -57,111 +24,6 @@ RimeLeversApi *leversApi(RimeApi *api) {
         return nullptr;
     }
     return reinterpret_cast<RimeLeversApi *>(module->get_api());
-}
-
-void logFailure(const char *name, const char *what) {
-    __android_log_print(ANDROID_LOG_ERROR, kLogTag, "%s failed: %s", name, what);
-}
-
-// Exceptions must not cross the JNI boundary: log them and hand back `neutral` instead.
-template<typename T, typename Body>
-T rimeGuard(const char *name, T neutral, Body body) {
-    try {
-        return body();
-    } catch (const std::exception &e) {
-        logFailure(name, e.what());
-    } catch (...) {
-        logFailure(name, "unknown error");
-    }
-    return neutral;
-}
-
-template<typename Body>
-void rimeGuard(const char *name, Body body) {
-    try {
-        body();
-    } catch (const std::exception &e) {
-        logFailure(name, e.what());
-    } catch (...) {
-        logFailure(name, "unknown error");
-    }
-}
-
-// ---------------------------------------------------------------- JNI helpers
-
-std::string toStd(JNIEnv *env, jstring string) {
-    if (!string) {
-        return {};
-    }
-    const char *chars = env->GetStringUTFChars(string, nullptr);
-    if (!chars) {
-        return {};
-    }
-    std::string result(chars);
-    env->ReleaseStringUTFChars(string, chars);
-    return result;
-}
-
-// JNI's modified UTF-8 does not accept the four-byte sequences emitted by librime.
-jstring fromUtf8(JNIEnv *env, std::string_view text) {
-    std::u16string result;
-    result.reserve(text.size());
-    const auto end = text.end();
-    for (auto i = text.begin(); i != end;) {
-        uint32_t code;
-        const auto next = fcitx::utf8::getNextChar(i, end, &code);
-        i = next == i ? i + 1 : next;
-        if (!fcitx::utf8::UCS4IsValid(code)) {
-            result.push_back(u'\uFFFD');
-        } else if (code <= 0xFFFF) {
-            result.push_back(static_cast<char16_t>(code));
-        } else {
-            code -= 0x10000;
-            result.push_back(static_cast<char16_t>(0xD800 + (code >> 10)));
-            result.push_back(static_cast<char16_t>(0xDC00 + (code & 0x3FF)));
-        }
-    }
-    return env->NewString(reinterpret_cast<const jchar *>(result.data()),
-                          static_cast<jsize>(result.size()));
-}
-
-jobjectArray newStringArray(JNIEnv *env, jsize size) {
-    return env->NewObjectArray(size, GlobalRef->String, nullptr);
-}
-
-jobjectArray newStringRows(JNIEnv *env, jsize size) {
-    auto rowClass = JRef<jclass>(env, env->FindClass("[Ljava/lang/String;"));
-    return rowClass ? env->NewObjectArray(size, rowClass, nullptr) : nullptr;
-}
-
-// The local references are released as soon as the array owns the strings,
-// so that a large result cannot overflow the local reference table.
-template<size_t N>
-void setStringRow(JNIEnv *env, jobjectArray rows, jsize index, const std::array<std::string, N> &values) {
-    auto row = JRef<jobjectArray>(env, newStringArray(env, static_cast<jsize>(N)));
-    if (!row) {
-        return;
-    }
-    for (size_t i = 0; i < N; i++) {
-        auto value = JRef<jstring>(env, fromUtf8(env, values[i]));
-        if (env->ExceptionCheck()) {
-            return;
-        }
-        env->SetObjectArrayElement(row, static_cast<jsize>(i), value);
-    }
-    env->SetObjectArrayElement(rows, index, row);
-}
-
-// Returns false when a Java exception is pending.
-template<size_t N>
-bool setStringRows(JNIEnv *env, jobjectArray rows, const std::vector<std::array<std::string, N>> &values) {
-    for (size_t i = 0; i < values.size(); i++) {
-        setStringRow(env, rows, static_cast<jsize>(i), values[i]);
-        if (env->ExceptionCheck()) {
-            return false;
-        }
-    }
-    return true;
 }
 
 // ------------------------------------------------------------ librime guards
@@ -480,26 +342,8 @@ Java_org_fcitx_fcitx5_android_rime_RimeNative_restoreUserDictionary(
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_isLibrimeLoaded(JNIEnv * /*env*/, jclass /*clazz*/) {
-    return rimeGuard("isLibrimeLoaded", JNI_FALSE, []() -> jboolean {
-        return rimeApi() ? JNI_TRUE : JNI_FALSE;
-    });
-}
-
-extern "C"
-JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_isEngineLoaded(JNIEnv * /*env*/, jclass /*clazz*/) {
-    return rimeGuard("isEngineLoaded", JNI_FALSE, []() -> jboolean {
-        return fcitxAndroidAddon("rime", false) ? JNI_TRUE : JNI_FALSE;
-    });
-}
-
-extern "C"
-JNIEXPORT jboolean JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_ensureEngine(JNIEnv * /*env*/, jclass /*clazz*/) {
-    return rimeGuard("ensureEngine", JNI_FALSE, []() -> jboolean {
-        return fcitxAndroidAddon("rime", true) ? JNI_TRUE : JNI_FALSE;
-    });
+Java_org_fcitx_fcitx5_android_rime_RimeNative_isEngineLoaded(JNIEnv *, jclass) {
+    return rimeApi() != nullptr;
 }
 
 extern "C"
@@ -742,26 +586,91 @@ JNIEXPORT void JNICALL
 Java_org_fcitx_fcitx5_android_rime_RimeNative_clearNativeLog(JNIEnv * /*env*/, jclass /*clazz*/) {
     rimeGuard("clearNativeLog", [] {
         stderrlog::clear();
-        const auto clear = reinterpret_cast<void (*)()>(
-                dlsym(RTLD_DEFAULT, "fuyao_rime_clear_deployment_outcome"));
-        if (clear) clear();
+        fuyao::clearOutcome();
     });
 }
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_getDeploymentOutcome(JNIEnv * /*env*/, jclass /*clazz*/) {
-    const auto getOutcome = reinterpret_cast<RimeDeploymentOutcome (*)()>(
-            dlsym(RTLD_DEFAULT, "fuyao_rime_deployment_outcome"));
-    return static_cast<jint>(getOutcome ? getOutcome() : RimeDeploymentOutcome::Failed);
+Java_org_fcitx_fcitx5_android_rime_RimeNative_getDeploymentOutcome(JNIEnv *, jclass) {
+    return static_cast<jint>(fuyao::outcome());
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_start(
+        JNIEnv *env, jclass, jstring user, jstring shared, jboolean verbose) {
+    return rimeGuard("start", false, [&] {
+        return fuyao::start(toStd(env, user), toStd(env, shared), verbose);
+    });
 }
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_org_fcitx_fcitx5_android_rime_RimeNative_setWorkspaceBusy(JNIEnv * /*env*/, jclass /*clazz*/, jboolean busy) {
-    const bool locked = busy == JNI_TRUE;
-    fcitxAndroidSetRimeWorkspaceBusy(locked);
-    const auto setBusy = reinterpret_cast<void (*)(bool)>(
-            dlsym(RTLD_DEFAULT, "fuyao_rime_set_workspace_busy"));
-    if (setBusy) setBusy(locked);
+Java_org_fcitx_fcitx5_android_rime_RimeNative_stop(JNIEnv *, jclass) {
+    rimeGuard("stop", fuyao::stop);
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_deploy(JNIEnv *, jclass, jboolean full) {
+    rimeGuard("deploy", [full] { fuyao::deploy(full); });
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_sync(JNIEnv *, jclass) {
+    rimeGuard("sync", fuyao::sync);
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_closeDictionaries(JNIEnv *, jclass) {
+    return rimeGuard("closeDictionaries", false, [] {
+        auto *api = rimeApi();
+        if (!api || api->is_maintenance_mode()) return false;
+        fuyao::releaseSession();
+        api->cleanup_all_sessions();
+        return true;
+    });
+}
+
+extern "C"
+JNIEXPORT jobjectArray JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_getSwitches(JNIEnv *env, jclass, jstring schema) {
+    return rimeGuard("getSwitches", static_cast<jobjectArray>(nullptr), [&]() -> jobjectArray {
+        auto *api = rimeApi();
+        if (!api || api->is_maintenance_mode()) return nullptr;
+        ConfigGuard guard{api};
+        if (!api->schema_open(toStd(env, schema).c_str(), &guard.config)) return nullptr;
+        std::vector<std::array<std::string, 3>> leaves;
+        std::vector<char> buffer(kStringBufferSize + 1, '\0');
+        appendLeaves(api, &guard.config, leaves, buffer, "switches", 0);
+        auto result = newStringRows(env, static_cast<jsize>(leaves.size()));
+        return result && setStringRows(env, result, leaves) ? result : nullptr;
+    });
+}
+
+extern "C"
+JNIEXPORT jobjectArray JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_getEnabledSchemas(JNIEnv *env, jclass) {
+    return rimeGuard("getEnabledSchemas", static_cast<jobjectArray>(nullptr), [&]() -> jobjectArray {
+        auto *api = rimeApi();
+        if (!api || api->is_maintenance_mode()) return nullptr;
+        RimeSchemaList list{};
+        if (!api->get_schema_list(&list)) return nullptr;
+        struct FreeSchemas {
+            RimeSchemaList *value;
+            ~FreeSchemas() { rimeApi()->free_schema_list(value); }
+        } guard{&list};
+        std::vector<std::array<std::string, 2>> rows;
+        for (size_t i = 0; i < list.size; ++i) {
+            const auto &item = list.list[i];
+            if (item.schema_id) {
+                rows.push_back({item.schema_id, item.name ? item.name : item.schema_id});
+            }
+        }
+        auto result = newStringRows(env, static_cast<jsize>(rows.size()));
+        return result && setStringRows(env, result, rows) ? result : nullptr;
+    });
 }

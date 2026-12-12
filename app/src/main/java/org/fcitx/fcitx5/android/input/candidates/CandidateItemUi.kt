@@ -5,6 +5,11 @@
 
 package org.fcitx.fcitx5.android.input.candidates
 
+import splitties.dimensions.dp
+import org.fcitx.fcitx5.android.input.usesGboardControls
+import org.fcitx.fcitx5.android.input.keyboard.insetRadiusDrawable
+import android.graphics.drawable.StateListDrawable
+import android.graphics.Typeface
 import android.content.Context
 import androidx.core.text.buildSpannedString
 import androidx.core.text.color
@@ -25,14 +30,18 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
 
     private val text = view(::AutoScaleTextView) {
         scaleMode = AutoScaleTextView.Mode.Proportional
-        textSize = 20f // sp
+        textSize = if (theme.usesGboardControls) 18f else 20f
+        if (theme.usesGboardControls) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         isSingleLine = true
         gravity = gravityCenter
         setTextColor(theme.candidateTextColor)
     }
 
     override val root = view(::CustomGestureView) {
-        background = pressHighlightDrawable(theme.keyPressHighlightColor)
+        background = if (theme.usesGboardControls) StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed),
+                insetRadiusDrawable(dp(2), dp(3), dp(12f), theme.keyPressHighlightColor))
+        } else pressHighlightDrawable(theme.keyPressHighlightColor)
 
         /**
          * candidate long press feedback is handled by [org.fcitx.fcitx5.android.input.BaseInputView.showCandidateActionMenu]

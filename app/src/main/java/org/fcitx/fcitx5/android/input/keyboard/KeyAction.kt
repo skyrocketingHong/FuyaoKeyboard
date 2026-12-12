@@ -26,6 +26,8 @@ sealed class KeyAction {
     data object Copy : KeyAction()
     data object Paste : KeyAction()
     data object Tab : KeyAction()
+    data object Enter : KeyAction()
+    data object SecondCandidate : KeyAction()
 
     data object LangSwitchAction : KeyAction()
 

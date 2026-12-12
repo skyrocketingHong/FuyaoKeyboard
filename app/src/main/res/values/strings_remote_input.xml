@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="remote_input_compatibility">Remote input compatibility</string>
-    <string name="remote_input_compatibility_summary">Keep composition on the keyboard and send only committed text. Applies to all apps the next time you focus a field.</string>
+    <string name="remote_input_automatic">Automatic (UU Remote)</string>
+    <string name="remote_input_always">All apps</string>
 </resources>

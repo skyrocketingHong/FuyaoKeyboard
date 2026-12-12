@@ -47,9 +47,7 @@ import org.fcitx.fcitx5.android.data.prefs.SettingsGroup
 import org.fcitx.fcitx5.android.ui.compose.ComposeFragment
 import org.fcitx.fcitx5.android.ui.compose.FuyaoScreen
 import org.fcitx.fcitx5.android.ui.compose.SectionHeader
-import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
 import org.fcitx.fcitx5.android.utils.iso8601UTCDateTime
-import org.fcitx.fcitx5.android.utils.navigateWithAnim
 import org.fcitx.fcitx5.android.utils.setupForest
 import org.fcitx.fcitx5.android.utils.startActivity
 import org.fcitx.fcitx5.android.utils.toast
@@ -118,13 +116,6 @@ class DeveloperFragment : ComposeFragment() {
                 }
                 ManagedSettings(prefs, controls)
                 SectionHeader(stringResource(R.string.settings_engine_tools))
-                SettingsGroup {
-                    SettingsAction(R.string.input_methods) { navigateWithAnim(SettingsRoute.InputMethodList) }
-                    SettingsDivider()
-                    SettingsAction(R.string.global_options) { navigateWithAnim(SettingsRoute.GlobalConfig) }
-                    SettingsDivider()
-                    SettingsAction(R.string.addons) { navigateWithAnim(SettingsRoute.AddonList) }
-                }
                 SettingsGroup {
                     ConfirmAction(R.string.restart_fcitx_instance, R.string.restart_fcitx_instance_confirm) {
                         FcitxDaemon.restartFcitx()

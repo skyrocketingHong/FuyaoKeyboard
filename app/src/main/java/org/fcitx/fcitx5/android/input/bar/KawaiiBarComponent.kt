@@ -4,6 +4,10 @@
  */
 package org.fcitx.fcitx5.android.input.bar
 
+import org.fcitx.fcitx5.android.input.usesGboardControls
+import android.view.animation.PathInterpolator
+import android.view.Gravity
+import android.animation.ValueAnimator
 import android.graphics.Color
 import android.os.Build
 import android.util.Size
@@ -405,14 +409,32 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             titleUi.setTitle("")
             titleUi.removeExtension()
         }
+        if (theme.usesGboardControls && !ToolButton.disableAnimation && view.isLaidOut &&
+            ValueAnimator.areAnimatorsEnabled()
+        ) {
+            // Keep only the incoming row clickable. Reverse from its last visible alpha.
+            view.currentView?.animate()?.cancel()
+            new.animate().cancel()
+            if (new.alpha == 1f) new.alpha = 0f
+            val expanding = new === idleUi.root
+            new.animate().alpha(1f)
+                .setDuration(if (expanding) 300L else 150L)
+                .setInterpolator(if (expanding) PathInterpolator(.05f, .7f, .1f, 1f)
+                    else PathInterpolator(.3f, 0f, .8f, .15f))
+                .start()
+        } else {
+            new.animate().cancel()
+            new.alpha = 1f
+        }
         view.displayedChild = index
     }
 
     override val view by lazy {
         ViewAnimator(context).apply {
             backgroundColor = theme.keyboardBarColor(theme.hasKeyBorders)
-            add(idleUi.root, lParams(matchParent, matchParent))
-            add(candidateUi.root, lParams(matchParent, matchParent))
+            val barHeight = if (theme.usesGboardControls) context.dp(38) else matchParent
+            add(idleUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))
+            add(candidateUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))
             add(titleUi.root, lParams(matchParent, matchParent))
         }
     }

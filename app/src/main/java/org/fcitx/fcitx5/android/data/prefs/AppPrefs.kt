@@ -9,7 +9,6 @@ import android.os.Build
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
-import androidx.preference.PreferenceManager
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.InputFeedbacks.InputFeedbackMode
 import org.fcitx.fcitx5.android.input.candidates.expanded.ExpandedCandidateStyle
@@ -24,7 +23,9 @@ import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.popup.EmojiModifier
 import org.fcitx.fcitx5.android.utils.DeviceUtil
 import org.fcitx.fcitx5.android.utils.appContext
-import org.fcitx.fcitx5.android.utils.vibrator
+import org.fcitx.fcitx5.android.input.RemoteInputMode
+import org.fcitx.fcitx5.android.data.HapticEngine
+import org.fcitx.fcitx5.android.data.KeyHaptics
 
 class AppPrefs(private val sharedPreferences: SharedPreferences) {
 
@@ -39,9 +40,10 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
     }
 
     inner class Advanced : ManagedPreferenceCategory(R.string.advanced, sharedPreferences) {
-        val remoteInputCompatibility = switch(
-            R.string.remote_input_compatibility, "remote_input_compatibility", false,
-            summary = R.string.remote_input_compatibility_summary
+        val remoteInputCompatibility = enumList(
+            R.string.remote_input_compatibility, "remote_input_mode",
+            if (sharedPreferences.getBoolean("remote_input_compatibility", false)) RemoteInputMode.Always
+            else RemoteInputMode.Automatic
         )
         val ignoreSystemCursor = switch(R.string.ignore_sys_cursor, "ignore_system_cursor", false)
         val hideKeyConfig = switch(R.string.hide_key_config, "hide_key_config", true)
@@ -76,51 +78,28 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         ) { hapticOnKeyPress.getValue() != InputFeedbackMode.Disabled }
         val hapticOnRepeat = switch(R.string.haptic_on_repeat, "haptic_on_repeat", false)
 
-        val buttonPressVibrationMilliseconds: ManagedPreference.PInt
-        val buttonLongPressVibrationMilliseconds: ManagedPreference.PInt
+        val hapticEngine = enumList(R.string.haptic_engine, "haptic_engine", HapticEngine.Android)
+        private val defaults = if (sharedPreferences.contains("button_vibration_press_milliseconds") ||
+            sharedPreferences.contains("button_vibration_long_press_milliseconds")) KeyHaptics.Default else KeyHaptics.Light
+        private fun parameter(key: String, default: Int) =
+            ManagedPreference.PInt(sharedPreferences, key, default).apply { register() }
 
-        init {
-            val (primary, secondary) = twinInt(
-                R.string.button_vibration_milliseconds,
-                R.string.button_press,
-                "button_vibration_press_milliseconds",
-                0,
-                R.string.button_long_press,
-                "button_vibration_long_press_milliseconds",
-                0,
-                0,
-                100,
-                "ms",
-                defaultLabel = R.string.system_default
-            ) { hapticOnKeyPress.getValue() != InputFeedbackMode.Disabled }
-            buttonPressVibrationMilliseconds = primary
-            buttonLongPressVibrationMilliseconds = secondary
-        }
+        private val pressMs = parameter("button_vibration_press_milliseconds", defaults.pressMs)
+        private val holdMs = parameter("button_vibration_long_press_milliseconds", defaults.holdMs)
+        private val pressLevel = parameter("button_vibration_press_amplitude", defaults.pressAmplitude)
+        private val holdLevel = parameter("button_vibration_long_press_amplitude", defaults.holdAmplitude)
+        private val frequency = parameter("haptic_frequency", defaults.frequency)
 
-        val buttonPressVibrationAmplitude: ManagedPreference.PInt
-        val buttonLongPressVibrationAmplitude: ManagedPreference.PInt
-
-        init {
-            val (primary, secondary) = twinInt(
-                R.string.button_vibration_amplitude,
-                R.string.button_press,
-                "button_vibration_press_amplitude",
-                0,
-                R.string.button_long_press,
-                "button_vibration_long_press_amplitude",
-                0,
-                0,
-                255,
-                defaultLabel = R.string.system_default
-            ) {
-                (hapticOnKeyPress.getValue() != InputFeedbackMode.Disabled)
-                        // hide this if using default duration
-                        && (buttonPressVibrationMilliseconds.getValue() != 0 || buttonLongPressVibrationMilliseconds.getValue() != 0)
-                        && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && appContext.vibrator.hasAmplitudeControl())
+        internal var haptics: KeyHaptics
+            get() = KeyHaptics(pressMs.getValue(), pressLevel.getValue(), holdMs.getValue(),
+                holdLevel.getValue(), frequency.getValue())
+            set(value) = sharedPreferences.edit {
+                putInt(pressMs.key, value.pressMs)
+                putInt(pressLevel.key, value.pressAmplitude)
+                putInt(holdMs.key, value.holdMs)
+                putInt(holdLevel.key, value.holdAmplitude)
+                putInt(frequency.key, value.frequency)
             }
-            buttonPressVibrationAmplitude = primary
-            buttonLongPressVibrationAmplitude = secondary
-        }
 
         val soundOnKeyPress = enumList(
             R.string.button_sound,
@@ -408,11 +387,12 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
     @RequiresApi(Build.VERSION_CODES.N)
     fun syncToDeviceEncryptedStorage() {
         val ctx = appContext.createDeviceProtectedStorageContext()
-        val sp = PreferenceManager.getDefaultSharedPreferences(ctx)
+        val sp = ctx.getSharedPreferences("${ctx.packageName}_preferences", android.content.Context.MODE_PRIVATE)
         sp.edit {
             listOf(
                 internal.verboseLog,
                 internal.editorInfoInspector,
+                advanced.remoteInputCompatibility,
                 advanced.ignoreSystemCursor,
                 advanced.disableAnimation,
                 advanced.vivoKeypressWorkaround

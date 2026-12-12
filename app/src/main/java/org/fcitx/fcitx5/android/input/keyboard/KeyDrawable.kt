@@ -11,14 +11,12 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import androidx.annotation.ColorInt
+import org.fcitx.fcitx5.android.utils.ContinuousRoundRectDrawable
 
 fun radiusDrawable(
     r: Float, @ColorInt
     color: Int = Color.WHITE
-): Drawable = GradientDrawable().apply {
-    setColor(color)
-    cornerRadius = r
-}
+): Drawable = ContinuousRoundRectDrawable(color, r)
 
 fun insetRadiusDrawable(
     hInset: Int,
@@ -68,12 +66,7 @@ fun borderedKeyBackgroundDrawable(
     vMargin: Int
 ): Drawable = LayerDrawable(
     arrayOf(
-        GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = radius
-            setColor(bkgColor)
-            setStroke(strokeWidth, shadowColor)
-        }
+        ContinuousRoundRectDrawable(bkgColor, radius, strokeWidth = strokeWidth, strokeColor = shadowColor)
     )
 ).apply {
     setLayerInset(0, hMargin, vMargin, hMargin, vMargin)

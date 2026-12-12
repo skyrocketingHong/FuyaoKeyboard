@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_ascii_mode">英文直输</string>
+    <string name="rime_forget_candidate">忘记此词</string>
+</resources>

@@ -54,6 +54,7 @@ class MaterialLogicTest {
             systemMaterial.copy(blurSupported = false),
             systemMaterial.copy(blurSettingEnabled = false),
             systemMaterial.copy(vendorBlurMethodsPresent = false),
+            systemMaterial.copy(vendorBlurWhitelisted = false),
         ).forEach { probes ->
             val withBlur = probes.copy(crossWindowBlurEnabled = true)
             Assert.assertEquals(MaterialLevel.AospBlur, decideMaterialLevel(withBlur))

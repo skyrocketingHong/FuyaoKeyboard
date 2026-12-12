@@ -4,6 +4,9 @@
  */
 package org.fcitx.fcitx5.android.input.keyboard
 
+import org.fcitx.fcitx5.android.data.theme.keyboardSkin
+import org.fcitx.fcitx5.android.data.theme.KeyboardSkin
+import android.content.res.Configuration
 import android.content.Context
 import android.graphics.Rect
 import android.view.MotionEvent
@@ -59,7 +62,8 @@ abstract class BaseKeyboard(
     private val spaceKeys = mutableListOf<KeyView>()
     private val spaceSwipeChangeListener = ManagedPreference.OnChangeListener<Boolean> { _, v ->
         spaceKeys.forEach {
-            it.swipeEnabled = v
+            it.swipeEnabled = v || it.verticalFlick
+            it.swipeThresholdX = if (v) selectionSwipeThreshold else disabledSwipeThreshold
         }
     }
 
@@ -79,8 +83,18 @@ abstract class BaseKeyboard(
 
     init {
         isMotionEventSplittingEnabled = true
+        val material = theme.keyboardSkin == KeyboardSkin.Material
+        val fullKeyboard = material && keyLayout.size == 4
+        if (fullKeyboard) {
+            val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val side = if (landscape) 0 else dp(2)
+            setPadding(side, dp(if (landscape) 2 else 8), side, 0)
+        }
         keyRows = keyLayout.map { row ->
             val keyViews = row.map(::createKeyView)
+            // Gboard 0x7f0e03b9 has two 150-unit gaps flanking row C's nine 100-unit keys.
+            val centeredLetters = fullKeyboard && row.size == 9 && row.all { it is AlphabetKey }
+            fun widthOf(key: KeyDef) = if (centeredLetters) 1f / 12f else key.appearance.percentWidth
             constraintLayout Row@{
                 isMotionEventSplittingEnabled = true
                 var totalWidth = 0f
@@ -101,9 +115,9 @@ abstract class BaseKeyboard(
                             rightToLeftOf(keyViews[index + 1])
                         }
                         val def = row[index]
-                        matchConstraintPercentWidth = def.appearance.percentWidth
+                        matchConstraintPercentWidth = widthOf(def)
                     })
-                    row[index].appearance.percentWidth.let {
+                    widthOf(row[index]).let {
                         // 0f means fill remaining space, thus does not need expanding
                         totalWidth += if (it != 0f) it else 1f
                     }
@@ -114,19 +128,20 @@ abstract class BaseKeyboard(
                         updateLayoutParams<LayoutParams> {
                             matchConstraintPercentWidth += free
                         }
-                        layoutMarginLeft = free / (row.first().appearance.percentWidth + free)
+                        layoutMarginLeft = free / (widthOf(row.first()) + free)
                     }
                     keyViews.last().apply {
                         updateLayoutParams<LayoutParams> {
                             matchConstraintPercentWidth += free
                         }
-                        layoutMarginRight = free / (row.last().appearance.percentWidth + free)
+                        layoutMarginRight = free / (widthOf(row.last()) + free)
                     }
                 }
             }
         }
         keyRows.forEachIndexed { index, row ->
             add(row, lParams {
+                if (fullKeyboard) verticalWeight = if (index == keyRows.lastIndex) 238f else 254f
                 if (index == 0) topOfParent()
                 else below(keyRows[index - 1])
                 if (index == keyRows.size - 1) bottomOfParent()
@@ -158,7 +173,8 @@ abstract class BaseKeyboard(
                 showSwipeHints(mappedSwipe)
                 swipeEnabled = true
                 swipeThresholdX = disabledSwipeThreshold
-                swipeThresholdY = dp(24f)
+                verticalFlick = true
+                swipeThresholdY = dp(18f)
                 onGestureListener = OnGestureListener { _, event ->
                     if (event.type != GestureType.Up || event.consumed) return@OnGestureListener false
                     val action = mappedSwipe.action(event.totalY) ?: return@OnGestureListener false
@@ -168,13 +184,21 @@ abstract class BaseKeyboard(
             }
             if (def is SpaceKey) {
                 spaceKeys.add(this)
-                swipeEnabled = spaceSwipeMoveCursor.getValue()
+                verticalFlick = swipeSymbolDirection == SwipeSymbolDirection.FuyaoKey
+                swipeEnabled = spaceSwipeMoveCursor.getValue() || verticalFlick
                 swipeRepeatEnabled = true
-                swipeThresholdX = selectionSwipeThreshold
-                swipeThresholdY = disabledSwipeThreshold
+                swipeThresholdX = if (spaceSwipeMoveCursor.getValue()) selectionSwipeThreshold else disabledSwipeThreshold
+                swipeThresholdY = if (verticalFlick) dp(18f) else disabledSwipeThreshold
                 onGestureListener = OnGestureListener { view, event ->
                     when (event.type) {
-                        GestureType.Move -> when (val count = event.countX) {
+                        GestureType.Up -> {
+                            if (event.consumed || !verticalFlick || event.totalY >= 0) false
+                            else {
+                                onAction(KeyAction.SecondCandidate)
+                                true
+                            }
+                        }
+                        GestureType.Move -> when (val count = if (event.totalY != 0) 0 else event.countX) {
                             0 -> false
                             else -> {
                                 val sym =
@@ -279,6 +303,10 @@ abstract class BaseKeyboard(
                                 GestureType.Move -> {
                                     onPopupChangeFocus(view.id, event.x, event.y)
                                 }
+                                GestureType.Cancel -> {
+                                    onPopupAction(PopupAction.DismissAction(view.id))
+                                    true
+                                }
                                 GestureType.Up -> {
                                     onPopupTrigger(view.id)
                                 }
@@ -301,6 +329,10 @@ abstract class BaseKeyboard(
                                 GestureType.Move -> {
                                     onPopupChangeFocus(view.id, event.x, event.y)
                                 }
+                                GestureType.Cancel -> {
+                                    onPopupAction(PopupAction.DismissAction(view.id))
+                                    true
+                                }
                                 GestureType.Up -> {
                                     onPopupTrigger(view.id)
                                 }
@@ -309,6 +341,7 @@ abstract class BaseKeyboard(
                         }
                     }
                     is KeyDef.Popup.AltPreview -> {
+                        showsPreview = true
                         val oldOnGestureListener = onGestureListener ?: OnGestureListener.Empty
                         onGestureListener = OnGestureListener { view, event ->
                             view as KeyView
@@ -324,7 +357,7 @@ abstract class BaseKeyboard(
                                             PopupAction.PreviewUpdateAction(view.id, text)
                                         )
                                     }
-                                    GestureType.Up -> {
+                                    GestureType.Up, GestureType.Cancel -> {
                                         onPopupAction(PopupAction.DismissAction(view.id))
                                     }
                                 }
@@ -334,6 +367,7 @@ abstract class BaseKeyboard(
                         }
                     }
                     is KeyDef.Popup.Preview -> {
+                        showsPreview = true
                         val oldOnGestureListener = onGestureListener ?: OnGestureListener.Empty
                         onGestureListener = OnGestureListener { view, event ->
                             view as KeyView
@@ -342,10 +376,13 @@ abstract class BaseKeyboard(
                                     GestureType.Down -> onPopupAction(
                                         PopupAction.PreviewAction(view.id, it.content, view.bounds)
                                     )
-                                    GestureType.Up -> {
+                                    GestureType.Up, GestureType.Cancel -> {
                                         onPopupAction(PopupAction.DismissAction(view.id))
                                     }
-                                    else -> {}
+                                    GestureType.Move -> if (mappedSwipe != null) {
+                                        val label = mappedSwipe.action(event.totalY)?.swipeLabel(context) ?: it.content
+                                        onPopupAction(PopupAction.PreviewUpdateAction(view.id, label))
+                                    }
                                 }
                             }
                             // never consume gesture in preview popup

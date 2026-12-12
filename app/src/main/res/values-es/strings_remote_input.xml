@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="remote_input_compatibility">Compatibilidad con la entrada remota</string>
-    <string name="remote_input_compatibility_summary">Mantiene la composición en el teclado y solo envía el texto confirmado. Se aplica a todas las aplicaciones al seleccionar el siguiente campo.</string>
+    <string name="remote_input_automatic">Automático (solo UU Remote)</string>
+    <string name="remote_input_always">Todas las aplicaciones</string>
 </resources>

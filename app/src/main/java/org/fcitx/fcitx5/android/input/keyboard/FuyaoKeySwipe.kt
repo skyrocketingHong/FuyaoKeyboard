@@ -9,7 +9,7 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyAction.CommitAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.FcitxKeyAction
 
 /** FuyaoKey v2 uses Rime for character actions and commits symbol actions literally. */
-internal class FuyaoKeySwipe(val up: KeyAction, val down: KeyAction) {
+internal class FuyaoKeySwipe(val up: KeyAction, val down: KeyAction? = null) {
     fun action(totalY: Int): KeyAction? = when {
         totalY < 0 -> up
         totalY > 0 -> down
@@ -17,6 +17,29 @@ internal class FuyaoKeySwipe(val up: KeyAction, val down: KeyAction) {
     }
 
     companion object {
+        // Resolve a flick from the original contact, including an UP with no intervening MOVE.
+        fun direction(dx: Float, dy: Float, threshold: Float): Int = when {
+            kotlin.math.abs(dy) < threshold || kotlin.math.abs(dx) >= kotlin.math.abs(dy) -> 0
+            dy < 0 -> -1
+            else -> 1
+        }
+
+        fun punctuation(text: String): FuyaoKeySwipe? = when (text) {
+            "-" -> FuyaoKeySwipe(CommitAction("——"))
+            ";" -> FuyaoKeySwipe(FcitxKeyAction(":"))
+            "；" -> FuyaoKeySwipe(CommitAction("："))
+            "，" -> FuyaoKeySwipe(CommitAction("《"))
+            "," -> FuyaoKeySwipe(CommitAction("。"), CommitAction("?"))
+            "。" -> FuyaoKeySwipe(CommitAction("》"))
+            "'" -> FuyaoKeySwipe(FcitxKeyAction("\""))
+            "‘" -> FuyaoKeySwipe(CommitAction("“"))
+            "=" -> FuyaoKeySwipe(FcitxKeyAction("+"))
+            "【" -> FuyaoKeySwipe(CommitAction("「"))
+            "】" -> FuyaoKeySwipe(CommitAction("」"))
+            "+" -> FuyaoKeySwipe(FcitxKeyAction("="))
+            else -> null
+        }
+
         private val lowerSymbols = mapOf(
             "Q" to "\"", "W" to "\\", "E" to "|", "R" to "[", "T" to "]",
             "Y" to "{", "U" to "}", "I" to "<", "O" to ">", "P" to "¥",
@@ -40,9 +63,11 @@ internal class FuyaoKeySwipe(val up: KeyAction, val down: KeyAction) {
                 if (digit in 0..9) FuyaoKeySwipe(
                     FcitxKeyAction("零壹贰叁肆伍陆柒捌玖"[digit].toString()),
                     FcitxKeyAction(('０' + digit).toString())
-                ) else null
+                ) else punctuation((def.appearance as KeyDef.Appearance.Text).displayText)
             }
-            is CommaKey -> FuyaoKeySwipe(CommitAction("。"), CommitAction("?"))
+            is CommaKey -> punctuation(",")
+            is SymbolKey -> punctuation(def.symbol)
+            is ReturnKey -> FuyaoKeySwipe(KeyAction.Enter)
             is CapsKey -> FuyaoKeySwipe(KeyAction.Tab, KeyAction.Tab)
             else -> null
         }
@@ -55,5 +80,6 @@ internal fun KeyAction.swipeLabel(context: Context): String = when (this) {
     KeyAction.Copy -> context.getString(android.R.string.copy)
     KeyAction.Paste -> context.getString(android.R.string.paste)
     KeyAction.Tab -> "⇥"
+    KeyAction.Enter -> "↵"
     else -> error("No swipe label for $this")
 }

@@ -33,11 +33,14 @@ abstract class ManagedPreferenceFragment(private val preferenceProvider: Managed
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                ManagedSettings(preferenceProvider)
+                Preferences()
                 ExtraSettings()
             }
         }
     }
+
+    @Composable
+    protected open fun Preferences() = ManagedSettings(preferenceProvider)
 
     @Composable
     protected open fun ExtraSettings() {}

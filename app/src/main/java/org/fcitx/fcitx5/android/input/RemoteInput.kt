@@ -13,6 +13,20 @@ import org.fcitx.fcitx5.android.core.CapabilityFlag
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.minus
 import timber.log.Timber
+import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceEnum
+
+enum class RemoteInputMode(override val stringRes: Int) : ManagedPreferenceEnum {
+    Automatic(R.string.remote_input_automatic),
+    Always(R.string.remote_input_always),
+    Disabled(R.string.disabled);
+
+    fun appliesTo(editorPackage: String?) = when (this) {
+        Automatic -> editorPackage == "com.netease.uuremote"
+        Always -> true
+        Disabled -> false
+    }
+}
 
 internal fun CapabilityFlags.forRemoteInput() =
     CapabilityFlags(flags - CapabilityFlag.Preedit - CapabilityFlag.CommitStringWithCursor)

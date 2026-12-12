@@ -22,18 +22,18 @@ import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.theme.keyboardSkin
 import org.fcitx.fcitx5.android.hyperos.HyperOsImeBridge.MaterialLevel
+import org.fcitx.fcitx5.android.utils.addContinuousRoundRect
 import org.fcitx.fcitx5.android.utils.alpha
 import timber.log.Timber
 
 internal class HyperPanelDrawable(
     private val theme: Theme,
-    radius: Float,
+    private val radius: Float,
     density: Float,
 ) : Drawable() {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val outlinePath = Path()
-    private val radii = topCornerRadii(radius)
     private val panelShader = runCatching { RuntimeShader(PANEL_SHADER) }
         .onFailure { Timber.d(it, "Could not compile the keyboard panel shader") }
         .getOrNull()
@@ -70,7 +70,7 @@ internal class HyperPanelDrawable(
         val width = bounds.width().toFloat()
         val height = bounds.height().toFloat()
         outlinePath.reset()
-        outlinePath.addRoundRect(0f, 0f, width, height, radii, Path.Direction.CW)
+        outlinePath.addContinuousRoundRect(0f, 0f, width, height, radius, topOnly = true)
         panelShader?.setFloatUniform("size", width, height)
     }
 
@@ -118,7 +118,8 @@ internal class HyperPanelDrawable(
             half4 main(float2 position) {
                 float r = min(radius, min(size.x, size.y) * 0.5);
                 float2 q = abs(position - size * 0.5) - (size * 0.5 - r);
-                float distance = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+                float2 d = max(q, 0.0);
+                float distance = sqrt(sqrt(dot(d * d, d * d))) + min(max(q.x, q.y), 0.0) - r;
                 float rim = smoothstep(-edgeWidth * 1.6, 0.0, distance)
                     * (1.0 - smoothstep(r, r + edgeWidth, position.y));
                 float height = clamp(position.y / max(size.y, 1.0), 0.0, 1.0);
@@ -131,9 +132,6 @@ internal class HyperPanelDrawable(
         """
     }
 }
-
-internal fun topCornerRadii(radius: Float): FloatArray =
-    floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
 
 internal val Theme.keyboardPanelRadiusDp: Int
     get() = with(ThemeManager.prefs) {
@@ -148,11 +146,10 @@ internal fun View.roundKeyboardTop(radius: Float) {
     clipToOutline = radius > 0f
     outlineProvider = if (radius <= 0f) ViewOutlineProvider.BACKGROUND else object : ViewOutlineProvider() {
         private val path = Path()
-        private val radii = topCornerRadii(radius)
 
         override fun getOutline(view: View, outline: Outline) {
             path.reset()
-            path.addRoundRect(0f, 0f, view.width.toFloat(), view.height.toFloat(), radii, Path.Direction.CW)
+            path.addContinuousRoundRect(0f, 0f, view.width.toFloat(), view.height.toFloat(), radius, topOnly = true)
             outline.setPath(path)
         }
     }

@@ -4,6 +4,8 @@
  */
 package org.fcitx.fcitx5.android.input.bar.ui
 
+import android.view.animation.PathInterpolator
+import org.fcitx.fcitx5.android.input.usesGboardControls
 import android.content.Context
 import android.transition.Slide
 import android.transition.TransitionManager
@@ -66,12 +68,14 @@ class IdleUi(
 
     private val menuButtonRotation
         get() = when {
-            inPrivate -> 0f
+            inPrivate || theme.usesGboardControls -> 0f
             currentState == State.Toolbar -> 90f * translateDirection
             else -> -90f * translateDirection
         }
 
-    val menuButton = ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme).apply {
+    private val menuIcon = if (theme.usesGboardControls) R.drawable.gb_key_menu
+        else R.drawable.ic_baseline_expand_more_24
+    val menuButton = ToolButton(ctx, menuIcon, theme).apply {
         iconRotation = menuButtonRotation
     }
 
@@ -98,7 +102,8 @@ class IdleUi(
 
     private val inAnimation by lazy {
         AnimationSet(true).apply {
-            duration = 200L
+            duration = if (theme.usesGboardControls) 300L else 200L
+            if (theme.usesGboardControls) interpolator = PathInterpolator(.05f, .7f, .1f, 1f)
             addAnimation(AlphaAnimation(0f, 1f))
             // 2 stands for Animation.RELATIVE_TO_PARENT
             addAnimation(TranslateAnimation(2, -0.3f * translateDirection, 2, 0f, 0, 0f, 0, 0f))
@@ -107,19 +112,21 @@ class IdleUi(
 
     private val outAnimation by lazy {
         AnimationSet(true).apply {
-            duration = 200L
+            duration = if (theme.usesGboardControls) 150L else 200L
+            if (theme.usesGboardControls) interpolator = PathInterpolator(.3f, 0f, .8f, .15f)
             addAnimation(AlphaAnimation(1f, 0f))
             addAnimation(TranslateAnimation(2, 0f, 2, -0.3f * translateDirection, 0, 0f, 0, 0f))
         }
     }
 
     private val idleBody = constraintLayout {
-        val size = dp(KawaiiBarComponent.HEIGHT)
-        add(menuButton, lParams(size, size) {
+        val size = dp(if (theme.usesGboardControls) 42 else KawaiiBarComponent.HEIGHT)
+        val height = dp(if (theme.usesGboardControls) 38 else KawaiiBarComponent.HEIGHT)
+        add(menuButton, lParams(size, height) {
             startOfParent()
             centerVertically()
         })
-        add(hideKeyboardButton, lParams(size, size) {
+        add(hideKeyboardButton, lParams(size, height) {
             endOfParent()
             centerVertically()
         })
@@ -146,7 +153,7 @@ class IdleUi(
     private fun updateMenuButtonIcon() {
         menuButton.setIcon(
             if (inPrivate) R.drawable.ic_view_private
-            else R.drawable.ic_baseline_expand_more_24
+            else menuIcon
         )
     }
 
@@ -242,6 +249,7 @@ class IdleUi(
             numberRow.popupActionListener = null
             popup.dismissAll()
         }
+        if (state != currentState) menuButton.setHighlighted(state == State.Toolbar)
         currentState = state
         updateMenuButtonContentDescription()
         updateMenuButtonRotation(instant = !fromUser)

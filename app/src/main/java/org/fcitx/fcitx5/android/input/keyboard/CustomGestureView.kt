@@ -24,7 +24,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
 
     enum class SwipeAxis { X, Y }
 
-    enum class GestureType { Down, Move, Up }
+    enum class GestureType { Down, Move, Up, Cancel }
 
     data class Event(
         val type: GestureType,
@@ -67,6 +67,9 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
 
     var swipeEnabled = false
     var swipeRepeatEnabled = false
+    var verticalFlick = false
+    private var touchStartX = 0f
+    private var touchStartY = 0f
     var swipeThresholdX = 24f
     var swipeThresholdY = 24f
 
@@ -153,6 +156,8 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (!isEnabled) return false
+                touchStartX = x
+                touchStartY = y
                 drawableHotspotChanged(x, y)
                 isPressed = true
                 InputFeedbacks.hapticFeedback(this)
@@ -189,7 +194,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
             }
             MotionEvent.ACTION_UP -> {
                 isPressed = false
-                InputFeedbacks.hapticFeedback(this, longPress = true, keyUp = true)
+                InputFeedbacks.hapticFeedback(this, keyUp = true)
                 dispatchGestureEvent(GestureType.Up, event.x, event.y)
                 val shouldPerformClick = !(touchMovedOutside ||
                         longPressTriggered ||
@@ -242,7 +247,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
             MotionEvent.ACTION_CANCEL -> {
                 // Release preview state without committing the canceled swipe.
                 gestureConsumed = true
-                dispatchGestureEvent(GestureType.Up, event.x, event.y)
+                dispatchGestureEvent(GestureType.Cancel, event.x, event.y)
                 cancelGestures()
                 return true
             }
@@ -257,7 +262,10 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         countX: Int = 0,
         countY: Int = 0
     ) {
-        val event = Event(type, gestureConsumed, x, y, countX, countY, swipeTotalX, swipeTotalY)
+        val vertical = if (verticalFlick && !longPressTriggered && !repeatStarted) {
+            FuyaoKeySwipe.direction(x - touchStartX, y - touchStartY, swipeThresholdY)
+        } else swipeTotalY
+        val event = Event(type, gestureConsumed, x, y, countX, countY, swipeTotalX, vertical)
         val consumed = onGestureListener?.onGesture(this, event) ?: return
         if (consumed && !gestureConsumed) {
             gestureConsumed = true

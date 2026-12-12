@@ -37,13 +37,10 @@ object AppUtil {
         launchMainToDest(context, SettingsRoute.VirtualKeyboard)
 
     fun launchMainToInputMethodList(context: Context) =
-        launchMainToDest(context, SettingsRoute.InputMethodList)
+        launchMainToDest(context, SettingsRoute.Rime)
 
     fun launchMainToThemeList(context: Context) =
         launchMainToDest(context, SettingsRoute.Theme)
-
-    fun launchMainToInputMethodConfig(context: Context, uniqueName: String, displayName: String) =
-        launchMainToDest(context, SettingsRoute.InputMethodConfig(displayName, uniqueName))
 
     fun launchClipboardEdit(context: Context, id: Int, lastEntry: Boolean = false) {
         context.startActivity<ClipboardEditActivity> {

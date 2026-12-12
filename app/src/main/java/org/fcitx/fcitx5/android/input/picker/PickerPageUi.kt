@@ -4,6 +4,9 @@
  */
 package org.fcitx.fcitx5.android.input.picker
 
+import kotlin.math.roundToInt
+import org.fcitx.fcitx5.android.input.usesGboardControls
+import android.widget.LinearLayout
 import android.content.Context
 import android.view.Gravity
 import android.view.View
@@ -21,6 +24,9 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyAction.FcitxKeyAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyActionListener
 import org.fcitx.fcitx5.android.input.keyboard.KeyActionListener.Source
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef
+import org.fcitx.fcitx5.android.input.keyboard.FuyaoKeySwipe
+import org.fcitx.fcitx5.android.input.keyboard.SwipeSymbolDirection
+import org.fcitx.fcitx5.android.input.keyboard.swipeLabel
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance.Border
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef.Appearance.Variant
@@ -52,17 +58,25 @@ class PickerPageUi(
     bordered: Boolean = false
 ) : Ui {
 
-    enum class Density(
+    class Density(
         val columnCount: Int,
-        val rowCount: Int,
         val textSize: Float,
-        val autoScale: Boolean
+        val autoScale: Boolean = false,
+        val lastRowCount: Int = columnCount,
     ) {
-        High(8, 3, 21f, false),
-        Medium(7, 3, 24f, false),
-        Low(4, 3, 19f, true);
+        val pageSize = columnCount * 2 + lastRowCount
 
-        val pageSize get() = columnCount * rowCount
+        companion object {
+            val High = Density(8, 21f)
+            val Medium = Density(7, 24f)
+            val Low = Density(4, 19f, autoScale = true)
+            val Symbols = Density(10, 21f, lastRowCount = 7)
+
+            fun emoji(fontScale: Float): Density {
+                val columns = (9f / fontScale.coerceAtLeast(1f)).roundToInt().coerceIn(5, 9)
+                return Density(columns, 23.5f * 9f / columns, autoScale = true)
+            }
+        }
     }
 
     private val popupOnKeyPress by AppPrefs.getInstance().keyboard.popupOnKeyPress
@@ -83,7 +97,7 @@ class PickerPageUi(
             if (density.autoScale) {
                 mainText.apply {
                     scaleMode = AutoScaleTextView.Mode.Proportional
-                    setPadding(hMargin, vMargin, hMargin, vMargin)
+                    if (!theme.usesGboardControls) setPadding(hMargin, vMargin, hMargin, vMargin)
                 }
             }
         }
@@ -98,22 +112,18 @@ class PickerPageUi(
 
     override val root = constraintLayout {
         setPaddingRelative(ctx.dp(4), 0, ctx.dp(4), 0)
-        val columnCount = density.columnCount
-        val rowCount = density.rowCount
-        val keyWidth = 1f / columnCount
-        keyViews.forEachIndexed { i, keyView ->
-            val row = i / columnCount
-            val column = i % columnCount
-            add(keyView, lParams {
-                if (row == 0) topOfParent()
-                else topToBottomOf(keyViews[(row - 1) * columnCount])
-                if (row == rowCount - 1) bottomOfParent()
-                else bottomToTopOf(keyViews[(row + 1) * columnCount])
-                if (column == 0) leftOfParent()
-                else leftToRightOf(keyViews[i - 1])
-                matchConstraintPercentWidth = keyWidth
-            })
+        val rows = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            keyViews.asList().chunked(density.columnCount).forEach { keys ->
+                val row = LinearLayout(ctx).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    weightSum = density.columnCount.toFloat()
+                    keys.forEach { key -> addView(key, LinearLayout.LayoutParams(0, matchParent, 1f)) }
+                }
+                addView(row, LinearLayout.LayoutParams(matchParent, 0, 1f))
+            }
         }
+        add(rows, lParams(matchParent, matchParent))
         add(emptyView, lParams(wrapContent, wrapContent) {
             centerHorizontally()
             centerVertically()
@@ -140,6 +150,11 @@ class PickerPageUi(
                     setOnLongClickListener(null)
                     onGestureListener = null
                 } else {
+                    val swipe = if (policy == SymbolPickerPolicy &&
+                        AppPrefs.getInstance().keyboard.swipeSymbolDirection.getValue() == SwipeSymbolDirection.FuyaoKey
+                    ) FuyaoKeySwipe.punctuation(item) else null
+                    verticalFlick = swipe != null
+                    swipeThresholdY = dp(18f)
                     setOnLongClickListener {
                         val popup = policy.popup(item) ?: return@setOnLongClickListener false
                         onItemLongClick(this, popup)
@@ -152,9 +167,27 @@ class PickerPageUi(
                                 // Let the pager intercept a horizontal swipe.
                                 false
                             }
-                            CustomGestureView.GestureType.Move -> onPopupChangeFocus(id, event.x, event.y)
-                            CustomGestureView.GestureType.Up -> onPopupTrigger(id).also {
+                            CustomGestureView.GestureType.Move -> {
+                                if (onPopupChangeFocus(id, event.x, event.y)) true else {
+                                    if (swipe != null && popupOnKeyPress) {
+                                        val text = swipe.action(event.totalY)?.swipeLabel(context) ?: item
+                                        onPopupAction(PopupAction.PreviewUpdateAction(id, text))
+                                    }
+                                    false
+                                }
+                            }
+                            CustomGestureView.GestureType.Cancel -> {
                                 onPopupAction(PopupAction.DismissAction(id))
+                                true
+                            }
+                            CustomGestureView.GestureType.Up -> {
+                                val selected = onPopupTrigger(id)
+                                onPopupAction(PopupAction.DismissAction(id))
+                                val action = swipe?.action(event.totalY)
+                                if (!selected && !event.consumed && action != null) {
+                                    keyActionListener?.onKeyAction(action, Source.Popup)
+                                    true
+                                } else selected
                             }
                         }
                     }
@@ -192,8 +225,11 @@ class PickerPageUi(
     private fun onPopupTrigger(viewId: Int): Boolean {
         val triggerAction = PopupAction.TriggerAction(viewId)
         onPopupAction(triggerAction)
-        val action = triggerAction.outAction as? FcitxKeyAction ?: return false
-        onItemClick(action.act)
+        when (val action = triggerAction.outAction) {
+            is FcitxKeyAction -> onItemClick(action.act)
+            is CommitAction -> onItemClick(action.text)
+            else -> return false
+        }
         return true
     }
 }

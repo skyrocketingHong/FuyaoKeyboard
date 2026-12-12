@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.picker
 
+import org.fcitx.fcitx5.android.input.usesGboardControls
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.View
@@ -32,7 +33,6 @@ import splitties.views.dsl.constraintlayout.matchConstraints
 import splitties.views.dsl.constraintlayout.topOfParent
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.view
-import splitties.views.imageResource
 
 @SuppressLint("ViewConstructor")
 class PickerLayout(context: Context, theme: Theme, showNumberPad: Boolean) :
@@ -82,7 +82,7 @@ class PickerLayout(context: Context, theme: Theme, showNumberPad: Boolean) :
         }
 
         override fun onReturnDrawableUpdate(returnDrawable: Int) {
-            `return`.img.imageResource = returnDrawable
+            `return`.setIcon(returnDrawable)
         }
     }
 
@@ -111,7 +111,7 @@ class PickerLayout(context: Context, theme: Theme, showNumberPad: Boolean) :
             below(tabsUi.root)
             centerHorizontally()
             bottomOfParent()
-            matchConstraintPercentHeight = 0.25f
+            matchConstraintPercentHeight = if (theme.usesGboardControls) 0.215f else 0.25f
         })
         add(paginationUi.root, lParams(matchConstraints, dp(2)) {
             centerHorizontally()

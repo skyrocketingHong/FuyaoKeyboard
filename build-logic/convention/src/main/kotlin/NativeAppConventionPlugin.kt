@@ -21,9 +21,6 @@ class NativeAppConventionPlugin : NativeBaseConventionPlugin() {
                     useLegacyPackaging = true
                 }
             }
-            buildFeatures {
-                prefab = true
-            }
         }
     }
 

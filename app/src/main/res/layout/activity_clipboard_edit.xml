@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
-    <EditText
+    <com.google.android.material.textfield.TextInputEditText
         android:id="@+id/clipboard_edit_text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -25,11 +25,11 @@
         app:layout_constraintTop_toTopOf="parent">
 
         <requestFocus />
-    </EditText>
+    </com.google.android.material.textfield.TextInputEditText>
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/clipboard_edit_copy"
-        style="?android:attr/buttonBarNeutralButtonStyle"
+        style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
@@ -39,9 +39,9 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/clipboard_edit_cancel"
-        style="?android:attr/buttonBarNegativeButtonStyle"
+        style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
@@ -50,9 +50,9 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toStartOf="@id/clipboard_edit_ok" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/clipboard_edit_ok"
-        style="?android:attr/buttonBarPositiveButtonStyle"
+        style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"

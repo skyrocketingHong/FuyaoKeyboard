@@ -256,6 +256,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             is FcitxEvent.CommitStringEvent -> {
                 commitText(event.data.text, event.data.cursor, event.data.selectedSuggestion)
             }
+            is FcitxEvent.EditorKeyEvent -> sendDownUpKeyEvents(event.data)
             is FcitxEvent.KeyEvent -> event.data.let event@{
                 if (it.states.virtual) {
                     // KeyEvent from virtual keyboard
@@ -483,12 +484,12 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         resetComposingState()
         if (cursor == -1) {
             selection.predict(start + text.length)
-            ic.commitText(text, 1, attribute)
+            if (attribute == null) ic.commitText(text, 1) else ic.commitText(text, 1, attribute)
         } else {
             val target = start + cursor
             selection.predict(target)
             ic.withBatchEdit {
-                commitText(text, 1, attribute)
+                if (attribute == null) commitText(text, 1) else commitText(text, 1, attribute)
                 setSelection(target, target)
             }
         }
@@ -781,7 +782,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         selection.resetTo(attribute.initialSelStart, attribute.initialSelEnd)
         resetComposingState()
         // Keep one transport for the whole editing session, including an active Rime composition.
-        remoteInput = prefs.advanced.remoteInputCompatibility.getValue()
+        remoteInput = prefs.advanced.remoteInputCompatibility.getValue().appliesTo(attribute.packageName)
         val editorFlags = CapabilityFlags.fromEditorInfo(attribute)
         val flags = if (remoteInput) editorFlags.forRemoteInput() else editorFlags
         capabilityFlags = flags

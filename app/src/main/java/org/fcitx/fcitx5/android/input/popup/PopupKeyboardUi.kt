@@ -4,9 +4,10 @@
  */
 package org.fcitx.fcitx5.android.input.popup
 
+import org.fcitx.fcitx5.android.utils.ContinuousRoundRectDrawable
+import org.fcitx.fcitx5.android.input.usesGboardControls
 import android.content.Context
 import android.graphics.Rect
-import android.graphics.drawable.GradientDrawable
 import android.view.ViewOutlineProvider
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.AutoScaleTextView
@@ -72,15 +73,8 @@ class PopupKeyboardUi(
         }
     }
 
-    private val inactiveBackground = GradientDrawable().apply {
-        cornerRadius = radius
-        setColor(theme.popupBackgroundColor)
-    }
-
-    private val focusBackground = GradientDrawable().apply {
-        cornerRadius = radius
-        setColor(theme.genericActiveBackgroundColor)
-    }
+    private val inactiveBackground = ContinuousRoundRectDrawable(theme.popupBackgroundColor, radius)
+    private val focusBackground = ContinuousRoundRectDrawable(theme.genericActiveBackgroundColor, radius)
 
     private val rowCount: Int
     private val columnCount: Int
@@ -127,7 +121,9 @@ class PopupKeyboardUi(
      * Applying only `1.` parts of both X and Y offset, the origin should transform from `o` to `p`.
      * `2.` parts of both offset transform it from `p` to `c`.
      */
-    override val offsetX = ((triggerBounds.width() - keyWidth) / 2) - (keyWidth * focusColumn)
+    override val offsetX = (((triggerBounds.width() - keyWidth) / 2) - (keyWidth * focusColumn))
+        .coerceIn(outerBounds.left - triggerBounds.left,
+            outerBounds.left - triggerBounds.left + (outerBounds.width() - keyWidth * columnCount).coerceAtLeast(0))
     override val offsetY = (triggerBounds.height() - popupHeight) - (keyHeight * (rowCount - 1))
 
     private val columnOrder = createColumnOrder(columnCount, focusColumn)
@@ -162,7 +158,7 @@ class PopupKeyboardUi(
     override val root = verticalLayout root@{
         background = inactiveBackground
         outlineProvider = ViewOutlineProvider.BACKGROUND
-        elevation = dp(2f)
+        elevation = dp(if (theme.usesGboardControls) 4f else 2f)
         // add rows in reverse order, because newly added view shows at bottom
         for (i in rowCount - 1 downTo 0) {
             val order = keyOrders[i]

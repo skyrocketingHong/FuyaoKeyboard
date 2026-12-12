@@ -23,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -59,6 +58,7 @@ import org.fcitx.fcitx5.android.ui.compose.ComposeFragment
 import org.fcitx.fcitx5.android.ui.compose.FuyaoScreen
 import org.fcitx.fcitx5.android.ui.compose.SectionHeader
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
+import org.fcitx.fcitx5.android.ui.compose.ContinuousCornerShape
 import org.fcitx.fcitx5.android.utils.navigateWithAnim
 
 class ThemeFragment : ComposeFragment() {
@@ -88,7 +88,7 @@ class ThemeFragment : ComposeFragment() {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 key(revision) { KeyboardPreview() }
-                Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Surface(shape = ContinuousCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                     Column(Modifier.selectableGroup()) {
                         KeyboardSkin.entries.forEach { value ->
                             Row(
@@ -122,7 +122,7 @@ class ThemeFragment : ComposeFragment() {
 
     @Composable
     private fun ThemeAction(title: Int, route: SettingsRoute) {
-        Surface(shape = RoundedCornerShape(20.dp)) {
+        Surface(shape = ContinuousCornerShape(20.dp)) {
             ListItem(
                 headlineContent = { Text(stringResource(title)) },
                 trailingContent = { Icon(painterResource(R.drawable.ic_baseline_keyboard_arrow_right_24), null) },

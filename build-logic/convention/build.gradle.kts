@@ -24,10 +24,6 @@ gradlePlugin {
             id = "org.fcitx.fcitx5.android.app-convention"
             implementationClass = "AndroidAppConventionPlugin"
         }
-        register("androidLibConvention") {
-            id = "org.fcitx.fcitx5.android.lib-convention"
-            implementationClass = "AndroidLibConventionPlugin"
-        }
         register("buildMetadata") {
             id = "org.fcitx.fcitx5.android.build-metadata"
             implementationClass = "BuildMetadataPlugin"
@@ -36,21 +32,9 @@ gradlePlugin {
             id = "org.fcitx.fcitx5.android.data-descriptor"
             implementationClass = "DataDescriptorPlugin"
         }
-        register("fcitxComponent") {
-            id = "org.fcitx.fcitx5.android.fcitx-component"
-            implementationClass = "FcitxComponentPlugin"
-        }
-        register("fcitxHeaders") {
-            id = "org.fcitx.fcitx5.android.fcitx-headers"
-            implementationClass = "FcitxHeadersPlugin"
-        }
         register("nativeAppConvention") {
             id = "org.fcitx.fcitx5.android.native-app-convention"
             implementationClass = "NativeAppConventionPlugin"
-        }
-        register("nativeLibConvention") {
-            id = "org.fcitx.fcitx5.android.native-lib-convention"
-            implementationClass = "NativeLibConventionPlugin"
         }
     }
 }

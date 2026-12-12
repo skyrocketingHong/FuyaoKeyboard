@@ -5,15 +5,59 @@
 package org.fcitx.fcitx5.android.ui.main.settings.theme
 
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
-import androidx.activity.result.ActivityResultLauncher
+import android.widget.ImageView
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.Keep
-import androidx.appcompat.app.AlertDialog
-import androidx.fragment.app.Fragment
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -21,216 +65,276 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeFilesManager
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
-import org.fcitx.fcitx5.android.ui.common.withLoadingDialog
-import org.fcitx.fcitx5.android.utils.applyNavBarInsetsBottomPadding
-import org.fcitx.fcitx5.android.utils.importErrorDialog
+import org.fcitx.fcitx5.android.ui.compose.ComposeFragment
+import org.fcitx.fcitx5.android.ui.compose.ContinuousCornerShape
+import org.fcitx.fcitx5.android.ui.compose.FuyaoScreen
+import org.fcitx.fcitx5.android.utils.parcelable
 import org.fcitx.fcitx5.android.utils.queryFileName
 import org.fcitx.fcitx5.android.utils.toast
-import splitties.resources.styledDrawable
 import java.util.UUID
 
-class ThemeListFragment : Fragment() {
-
-    private lateinit var imageLauncher: ActivityResultLauncher<Theme.Custom?>
-
-    private lateinit var importLauncher: ActivityResultLauncher<String>
-
-    private lateinit var exportLauncher: ActivityResultLauncher<String>
-
-    private lateinit var themeListAdapter: ThemeListAdapter
-
-    private var followSystemDayNightTheme by ThemeManager.prefs.followSystemDayNightTheme
-
+class ThemeListFragment : ComposeFragment() {
+    private var followSystem by ThemeManager.prefs.followSystemDayNightTheme
     private var beingExported: Theme.Custom? = null
+    private var revision by mutableIntStateOf(0)
+    private var loading by mutableStateOf(false)
+    private var errorMessage by mutableStateOf<String?>(null)
 
-    @Keep
-    private val onThemeChangeListener = ThemeManager.OnThemeChangeListener {
+    private val imageLauncher = registerForActivityResult(CustomThemeActivity.Contract()) { result ->
+        when (result) {
+            null -> return@registerForActivityResult
+            is CustomThemeActivity.BackgroundResult.Created -> {
+                ThemeManager.saveTheme(result.theme)
+                if (!followSystem) ThemeManager.setNormalModeTheme(result.theme)
+            }
+            is CustomThemeActivity.BackgroundResult.Updated -> ThemeManager.saveTheme(result.theme)
+            is CustomThemeActivity.BackgroundResult.Deleted -> ThemeManager.deleteTheme(result.name)
+        }
+        revision++
+    }
+
+    private val importLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val context = requireContext()
+        val resolver = context.contentResolver
+        transfer {
+            val (_, _, migrated) = withContext(Dispatchers.IO) {
+                val name = resolver.queryFileName(uri)
+                require(name == null || name.endsWith(".zip", ignoreCase = true)) {
+                    context.getString(R.string.exception_theme_filename, name)
+                }
+                checkNotNull(resolver.openInputStream(uri)).use { ThemeFilesManager.importTheme(it).getOrThrow() }
+            }
+            ThemeManager.refreshThemes()
+            revision++
+            if (migrated) context.toast(R.string.theme_migrated)
+        }
+    }
+
+    private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val theme = beingExported
+        beingExported = null
+        if (uri == null || theme == null) return@registerForActivityResult
+        val resolver = requireContext().contentResolver
+        transfer {
+            withContext(Dispatchers.IO) {
+                checkNotNull(resolver.openOutputStream(uri)).use { ThemeFilesManager.exportTheme(theme, it).getOrThrow() }
+            }
+        }
+    }
+
+    private fun transfer(operation: suspend () -> Unit) {
         lifecycleScope.launch {
-            updateSelectedThemes(it)
+            loading = true
+            try {
+                operation()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.localizedMessage ?: e.javaClass.simpleName
+            } finally {
+                loading = false
+            }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        imageLauncher = registerForActivityResult(CustomThemeActivity.Contract()) { result ->
-            if (result == null) return@registerForActivityResult
-            when (result) {
-                is CustomThemeActivity.BackgroundResult.Created -> {
-                    val theme = result.theme
-                    themeListAdapter.prependTheme(theme)
-                    ThemeManager.saveTheme(theme)
-                    if (!followSystemDayNightTheme) {
-                        ThemeManager.setNormalModeTheme(theme)
-                    }
-                }
-                is CustomThemeActivity.BackgroundResult.Deleted -> {
-                    val name = result.name
-                    themeListAdapter.removeTheme(name)
-                    ThemeManager.deleteTheme(name)
-                }
-                is CustomThemeActivity.BackgroundResult.Updated -> {
-                    val theme = result.theme
-                    themeListAdapter.replaceTheme(theme)
-                    ThemeManager.saveTheme(theme)
-                }
-            }
-        }
-        importLauncher =
-            registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-                if (uri == null) return@registerForActivityResult
-                val ctx = requireContext()
-                val cr = ctx.contentResolver
-                lifecycleScope.withLoadingDialog(ctx) {
-                    val name = cr.queryFileName(uri) ?: return@withLoadingDialog
-                    val ext = name.substringAfterLast('.')
-                    if (ext != "zip") {
-                        ctx.importErrorDialog(R.string.exception_theme_filename, ext)
-                        return@withLoadingDialog
-                    }
-                    try {
-                        val (newCreated, theme, migrated) = withContext(Dispatchers.IO) {
-                            val inputStream = cr.openInputStream(uri)!!
-                            ThemeFilesManager.importTheme(inputStream).getOrThrow()
-                        }
-                        ThemeManager.refreshThemes()
-                        if (newCreated) {
-                            themeListAdapter.prependTheme(theme)
-                        } else {
-                            themeListAdapter.replaceTheme(theme)
-                        }
-                        if (migrated) {
-                            ctx.toast(R.string.theme_migrated)
-                        }
-                    } catch (e: Exception) {
-                        ctx.importErrorDialog(e)
-                    }
-                }
-            }
-        exportLauncher =
-            registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-                if (uri == null) return@registerForActivityResult
-                val ctx = requireContext()
-                val exported = beingExported ?: return@registerForActivityResult
-                beingExported = null
-                lifecycleScope.withLoadingDialog(requireContext()) {
-                    try {
-                        withContext(Dispatchers.IO) {
-                            val outputStream = ctx.contentResolver.openOutputStream(uri)!!
-                            ThemeFilesManager.exportTheme(exported, outputStream).getOrThrow()
-                        }
-                    } catch (e: Exception) {
-                        ctx.toast(e)
-                    }
-                }
-            }
-    }
-
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        themeListAdapter = object : ThemeListAdapter() {
-            override fun onAddNewTheme() = addTheme()
-            override fun onSelectTheme(theme: Theme) = selectTheme(theme)
-            override fun onEditTheme(theme: Theme.Custom) = editTheme(theme)
-            override fun onExportTheme(theme: Theme.Custom) = exportTheme(theme)
-        }
+        beingExported = savedInstanceState?.parcelable("exportTheme")
         ThemeManager.refreshThemes()
-        themeListAdapter.setThemes(ThemeManager.getAllThemes())
-        updateSelectedThemes()
-        ThemeManager.addOnChangedListener(onThemeChangeListener)
-        return ResponsiveThemeListView(requireContext()).apply {
-            adapter = themeListAdapter
-            applyNavBarInsetsBottomPadding()
-        }
     }
 
-    private fun updateSelectedThemes(activeTheme: Theme? = null) {
-        val active = activeTheme ?: ThemeManager.activeTheme
-        var light: Theme? = null
-        var dark: Theme? = null
-        if (followSystemDayNightTheme) {
-            light = ThemeManager.prefs.lightModeTheme.getValue()
-            dark = ThemeManager.prefs.darkModeTheme.getValue()
-        }
-        themeListAdapter.setSelectedThemes(active, light, dark)
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putParcelable("exportTheme", beingExported)
     }
 
-    private fun addTheme() {
-        val ctx = requireContext()
-        val actions = arrayOf(
-            getString(R.string.choose_image),
-            getString(R.string.import_from_file),
-            getString(R.string.duplicate_builtin_theme)
-        )
-        AlertDialog.Builder(ctx)
-            .setTitle(R.string.new_theme)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setItems(actions) { _, i ->
-                when (i) {
-                    0 -> imageLauncher.launch(null)
-                    1 -> importLauncher.launch("application/zip")
-                    2 -> {
-                        val view = ResponsiveThemeListView(ctx).apply {
-                            // force AlertDialog's customPanel to grow
-                            minimumHeight = Int.MAX_VALUE
+    @Composable
+    override fun Content() {
+        DisposableEffect(Unit) {
+            val listener = ThemeManager.OnThemeChangeListener { revision++ }
+            ThemeManager.addOnChangedListener(listener)
+            onDispose { ThemeManager.removeOnChangedListener(listener) }
+        }
+        var adding by rememberSaveable { mutableStateOf(false) }
+        var duplicating by rememberSaveable { mutableStateOf(false) }
+        var pending by rememberSaveable { mutableStateOf<Theme?>(null) }
+        val themes = remember(revision) { ThemeManager.getAllThemes() }
+        val light = if (followSystem) ThemeManager.prefs.lightModeTheme.getValue().name else null
+        val dark = if (followSystem) ThemeManager.prefs.darkModeTheme.getValue().name else null
+        FuyaoScreen {
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(132.dp),
+                contentPadding = PaddingValues(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Surface(
+                        onClick = { adding = true },
+                        modifier = Modifier.fillMaxWidth().height(100.dp),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(painterResource(R.drawable.ic_baseline_plus_24), null)
+                            Text(stringResource(R.string.new_theme), style = MaterialTheme.typography.labelLarge)
                         }
-                        val dialog = AlertDialog.Builder(ctx)
-                            .setTitle(getString(R.string.duplicate_builtin_theme).removeSuffix("…"))
-                            .setNegativeButton(android.R.string.cancel, null)
-                            .setView(view)
-                            .create()
-                        view.adapter = object :
-                            SimpleThemeListAdapter<Theme.Builtin>(ThemeManager.BuiltinThemes) {
-                            override fun onClick(theme: Theme.Builtin) {
-                                val newTheme =
-                                    theme.deriveCustomNoBackground(UUID.randomUUID().toString())
-                                themeListAdapter.prependTheme(newTheme)
-                                ThemeManager.saveTheme(newTheme)
-                                dialog.dismiss()
-                            }
-                        }
-                        dialog.show()
                     }
+                }
+                items(themes) { theme ->
+                    val indicator = when (theme.name) {
+                        dark -> R.drawable.ic_baseline_dark_mode_24
+                        light -> R.drawable.ic_baseline_light_mode_24
+                        ThemeManager.activeTheme.name -> R.drawable.gb_key_done
+                        else -> null
+                    }
+                    val exportable = theme is Theme.Custom || theme is Theme.Monet
+                    ThemeTile(
+                        theme, indicator, modifier = Modifier.combinedClickable(
+                            enabled = !loading,
+                            onClick = {
+                                if (followSystem) pending = theme else ThemeManager.setNormalModeTheme(theme)
+                            },
+                            onLongClickLabel = stringResource(R.string.export),
+                            onLongClick = if (!exportable) null else ({
+                                beingExported = if (theme is Theme.Monet) theme.toCustom() else theme as Theme.Custom
+                                exportLauncher.launch(theme.name + ".zip")
+                            })
+                        )
+                    )
                 }
             }
-            .show()
-    }
-
-    private fun selectTheme(theme: Theme) {
-        if (followSystemDayNightTheme) {
-            val ctx = requireContext()
-            AlertDialog.Builder(ctx)
-                .setIcon(ctx.styledDrawable(android.R.attr.alertDialogIcon))
-                .setTitle(R.string.configure)
-                .setMessage(R.string.theme_message_follow_system_day_night_mode_enabled)
-                .setPositiveButton(android.R.string.ok, null)
-                .setNegativeButton(R.string.disable_it) { _, _ ->
-                    followSystemDayNightTheme = false
-                    lifecycleScope.launch {
-                        ThemeManager.setNormalModeTheme(theme)
-                        updateSelectedThemes()
+        }
+        if (adding) AlertDialog(
+            onDismissRequest = { adding = false },
+            title = { Text(stringResource(R.string.new_theme)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    listOf(R.string.choose_image, R.string.import_from_file, R.string.duplicate_builtin_theme).forEach { label ->
+                        ListItem(
+                            headlineContent = { Text(stringResource(label)) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clickable {
+                                adding = false
+                                when (label) {
+                                    R.string.choose_image -> imageLauncher.launch(null)
+                                    R.string.import_from_file -> importLauncher.launch("application/zip")
+                                    else -> duplicating = true
+                                }
+                            }
+                        )
                     }
                 }
-                .show()
-            return
+            },
+            confirmButton = { CancelButton { adding = false } }
+        )
+        if (duplicating) AlertDialog(
+            onDismissRequest = { duplicating = false },
+            title = { Text(stringResource(R.string.duplicate_builtin_theme).removeSuffix("…")) },
+            text = {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(104.dp),
+                    modifier = Modifier.heightIn(max = 360.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(ThemeManager.BuiltinThemes) { theme ->
+                        ThemeTile(theme, null, Modifier.clickable {
+                            ThemeManager.saveTheme(theme.deriveCustomNoBackground(UUID.randomUUID().toString()))
+                            revision++
+                            duplicating = false
+                        })
+                    }
+                }
+            },
+            confirmButton = { CancelButton { duplicating = false } }
+        )
+        pending?.let { theme ->
+            AlertDialog(
+                onDismissRequest = { pending = null },
+                title = { Text(stringResource(R.string.configure)) },
+                text = { Text(stringResource(R.string.theme_message_follow_system_day_night_mode_enabled)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        followSystem = false
+                        ThemeManager.setNormalModeTheme(theme)
+                        revision++
+                        pending = null
+                    }) { Text(stringResource(R.string.disable_it)) }
+                },
+                dismissButton = { CancelButton { pending = null } }
+            )
         }
-        ThemeManager.setNormalModeTheme(theme)
+        errorMessage?.let { message ->
+            AlertDialog(
+                onDismissRequest = { errorMessage = null },
+                text = { Text(message) },
+                confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(android.R.string.ok)) } }
+            )
+        }
     }
 
-    private fun editTheme(theme: Theme.Custom) {
-        imageLauncher.launch(theme)
+    @Composable
+    private fun CancelButton(cancel: () -> Unit) {
+        TextButton(onClick = cancel) { Text(stringResource(android.R.string.cancel)) }
     }
 
-    private fun exportTheme(theme: Theme.Custom) {
-        beingExported = theme
-        exportLauncher.launch(theme.name + ".zip")
-    }
-
-    override fun onDestroy() {
-        ThemeManager.removeOnChangedListener(onThemeChangeListener)
-        super.onDestroy()
+    @Composable
+    private fun ThemeTile(theme: Theme, indicator: Int?, modifier: Modifier) {
+        val shape = MaterialTheme.shapes.large
+        val colors = MaterialTheme.colorScheme
+        Box(
+            Modifier.fillMaxWidth().height(100.dp).clip(shape)
+                .border(if (indicator == null) 1.dp else 3.dp,
+                    if (indicator == null) colors.outlineVariant else colors.primary, shape)
+                .background(Color(theme.keyboardColor))
+                .then(modifier)
+                .semantics { contentDescription = theme.name; selected = indicator != null }
+        ) {
+            if (theme is Theme.Custom && theme.backgroundImage != null) {
+                val drawable = remember(theme, revision) { theme.backgroundDrawable() }
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
+                    update = { it.setImageDrawable(drawable) }
+                )
+            }
+            Box(Modifier.fillMaxWidth().height(18.dp).background(Color(theme.barColor)))
+            Column(
+                Modifier.align(Alignment.BottomCenter).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                repeat(2) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        repeat(8) {
+                            Box(Modifier.weight(1f).height(9.dp).background(Color(theme.keyBackgroundColor), ContinuousCornerShape(2.dp)))
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.weight(1f).height(10.dp).background(Color(theme.spaceBarColor), ContinuousCornerShape(5.dp)))
+                    Box(Modifier.size(22.dp, 10.dp).background(Color(theme.accentKeyBackgroundColor), ContinuousCornerShape(5.dp)))
+                }
+            }
+            if (theme is Theme.Monet) Icon(
+                painterResource(R.drawable.ic_baseline_auto_awesome_24), null,
+                Modifier.padding(6.dp).size(18.dp), tint = Color(theme.keyTextColor)
+            )
+            if (theme is Theme.Custom) IconButton(
+                onClick = { imageLauncher.launch(theme) }, modifier = Modifier.align(Alignment.TopEnd)
+            ) {
+                Icon(painterResource(R.drawable.gb_key_edit), stringResource(R.string.edit_theme),
+                    tint = Color(theme.keyTextColor))
+            }
+            if (indicator != null) Surface(
+                modifier = Modifier.align(Alignment.Center).size(36.dp),
+                shape = MaterialTheme.shapes.medium,
+                color = colors.primary
+            ) {
+                Icon(painterResource(indicator), null, Modifier.padding(6.dp))
+            }
+        }
     }
 }

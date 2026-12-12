@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gboard 18.8.3 0x7f0804aa, tinted by the keyboard theme. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:height="24dp"
+    android:width="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M240,560q-33,0-56.5-23.5T160,480t23.5-56.5T240,400t56.5,23.5T320,480t-23.5,56.5T240,560Zm240,0q-33,0-56.5-23.5T400,480t23.5-56.5T480,400t56.5,23.5T560,480t-23.5,56.5T480,560Zm240,0q-33,0-56.5-23.5T640,480t23.5-56.5T720,400t56.5,23.5T800,480t-23.5,56.5T720,560Z"/>
+</vector>

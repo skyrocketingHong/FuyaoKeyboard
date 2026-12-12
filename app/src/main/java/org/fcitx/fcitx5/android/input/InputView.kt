@@ -7,12 +7,12 @@ package org.fcitx.fcitx5.android.input
 
 import android.annotation.SuppressLint
 import android.content.res.Configuration
-import android.graphics.Point
 import android.os.Build
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsResponse
+import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
@@ -34,8 +34,7 @@ import org.fcitx.fcitx5.android.input.broadcast.PreeditEmptyStateComponent
 import org.fcitx.fcitx5.android.input.broadcast.ReturnKeyDrawableComponent
 import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateComponent
 import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener
-import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase.DisplayMetrics
-import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase.RealSize
+import org.fcitx.fcitx5.android.input.keyboard.keyboardHeightPx
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardWindow
 import org.fcitx.fcitx5.android.input.picker.emojiPicker
 import org.fcitx.fcitx5.android.input.picker.emoticonPicker
@@ -44,7 +43,6 @@ import org.fcitx.fcitx5.android.input.popup.PopupComponent
 import org.fcitx.fcitx5.android.input.preedit.PreeditComponent
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
 import org.fcitx.fcitx5.android.utils.unset
-import org.fcitx.fcitx5.android.utils.windowManager
 import org.mechdancer.dependency.DynamicScope
 import org.mechdancer.dependency.manager.wrapToUniqueComponent
 import org.mechdancer.dependency.plusAssign
@@ -67,7 +65,6 @@ import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.view
 import splitties.views.dsl.core.wrapContent
 import splitties.views.imageDrawable
-import timber.log.Timber
 
 @SuppressLint("ViewConstructor")
 class InputView(
@@ -79,7 +76,8 @@ class InputView(
     private var hyperPanelMaterial: HyperPanelMaterial? = null
     private var dispatchedBottomBarInset = 0
     private var bottomBarInset = 0
-    private val screenLocation = IntArray(2)
+    private val windowLocation = IntArray(2)
+    private val bottomBackdrop = KeyboardBottomBackdrop(this)
 
     private val customBackground = imageView {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -158,28 +156,6 @@ class InputView(
         keyboardHeightPercentBase,
     )
 
-    private val keyboardHeightPx: Int
-        get() {
-            val baseType = keyboardHeightPercentBase.getValue()
-            val base = when (baseType) {
-                DisplayMetrics -> resources.displayMetrics.heightPixels
-                RealSize -> Point().also {
-                    @Suppress("DEPRECATION")
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        context.display
-                    } else {
-                        context.windowManager.defaultDisplay
-                    }.getRealSize(it)
-                }.y
-            }
-            val percent = when (resources.configuration.orientation) {
-                Configuration.ORIENTATION_LANDSCAPE -> keyboardHeightPercentLandscape
-                else -> keyboardHeightPercent
-            }.getValue()
-            Timber.d("keyboardHeightPx get(): baseType=${baseType}, base=${base}, percent=${percent}")
-            return base * percent / 100
-        }
-
     private val keyboardSidePaddingPx: Int
         get() {
             val value = when (resources.configuration.orientation) {
@@ -223,12 +199,14 @@ class InputView(
 
         val hyperSkin = theme.keyboardSkin == KeyboardSkin.Hyper
         val panelRadius = dp(theme.keyboardPanelRadiusDp).toFloat()
-        val blurHost = if (hyperSkin) view(::View) {
-            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        val blurHost = if (hyperSkin) view(::FrameLayout) {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             roundKeyboardTop(panelRadius)
         } else null
         if (blurHost != null) {
-            hyperPanelMaterial = HyperPanelMaterial(blurHost, customBackground, theme, panelRadius)
+            hyperPanelMaterial = HyperPanelMaterial(
+                blurHost, customBackground, theme, panelRadius, bottomBackdrop::setMaterial
+            )
         } else {
             customBackground.imageDrawable = theme.backgroundDrawable(theme.hasKeyBorders)
         }
@@ -300,7 +278,7 @@ class InputView(
 
     private fun updateKeyboardSize() {
         windowManager.view.updateLayoutParams {
-            height = keyboardHeightPx
+            height = context.keyboardHeightPx(theme)
         }
         bottomPaddingSpace.updateLayoutParams {
             height = keyboardBottomPaddingPx
@@ -345,18 +323,20 @@ class InputView(
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         updateBottomBarInset()
-        HyperOsImeBridge.recordInputView(keyboardView.height, navigationBarSpace.height)
+        HyperOsImeBridge.recordInputView(keyboardView.height, navigationBarSpace.height, bottomBackdrop.height)
     }
 
     private fun updateBottomBarInset() {
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val remaining = if ((dispatchedBottomBarInset > 0 || landscape) && height > 0) {
-            getLocationOnScreen(screenLocation)
-            val spaceBelowView = context.windowManager.currentWindowMetrics.bounds.bottom -
-                    (screenLocation[1] + height)
-            val windowInset = rootWindowInsets?.let(::getNavBarBottomInset) ?: dispatchedBottomBarInset
-            remainingBottomBarInset(dispatchedBottomBarInset, windowInset, spaceBelowView, landscape)
-        } else dispatchedBottomBarInset
+        val windowInset = rootWindowInsets?.let(::getNavBarBottomInset) ?: dispatchedBottomBarInset
+        // Measure in the IME's own coordinates. Screen bounds can include areas the IME
+        // cannot draw into (multi-window, vendor controls outside the window).
+        val gap = if (height > 0) {
+            getLocationInWindow(windowLocation)
+            (rootView.height - windowLocation[1] - height).coerceAtLeast(0)
+        } else 0
+        val remaining = remainingBottomBarInset(dispatchedBottomBarInset, windowInset, gap, landscape)
+        bottomBackdrop.update(bottomBackdropHeight(windowInset, gap))
         if (remaining != bottomBarInset) {
             bottomBarInset = remaining
             navigationBarSpace.visibility = if (remaining > 0) INVISIBLE else GONE
@@ -369,11 +349,13 @@ class InputView(
         val panel = hyperPanelMaterial
         if (!isVisible) {
             panel?.hide()
+            bottomBackdrop.detach()
         } else if (panel == null) {
             HyperOsImeBridge.recordAppliedMaterial(HyperOsImeBridge.MaterialLevel.None)
         } else {
             service.window?.window?.let(panel::show)
         }
+        if (isVisible) requestApplyInsets()
     }
 
     /**
@@ -434,6 +416,7 @@ class InputView(
 
     override fun onDetachedFromWindow() {
         hyperPanelMaterial?.hide()
+        bottomBackdrop.detach()
         advancedPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         keyboardPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
         // clear DynamicScope, implies that InputView should not be attached again after detached.
@@ -451,8 +434,8 @@ internal fun remainingBottomBarInset(
     landscape: Boolean = false,
 ): Int {
     val clearance = spaceBelowView.coerceAtLeast(0)
-    // In landscape the input frame may have consumed the gesture inset without moving the
-    // panel. Use the root's protected area and subtract only the space actually below us.
-    return if (landscape) (maxOf(viewInset, windowInset) - clearance).coerceAtLeast(0)
+    // When the panel reaches the bottom edge, a consumed inset cannot have moved
+    // the keys above the handle. Protect the root gesture strip in either orientation.
+    return if (landscape || clearance == 0) (maxOf(viewInset, windowInset) - clearance).coerceAtLeast(0)
     else minOf(viewInset, (windowInset - clearance).coerceAtLeast(0))
 }

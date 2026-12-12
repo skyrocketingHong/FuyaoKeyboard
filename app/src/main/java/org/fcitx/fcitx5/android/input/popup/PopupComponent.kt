@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.popup
 
+import org.fcitx.fcitx5.android.input.usesGboardControls
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.view.View
@@ -48,16 +49,17 @@ class PopupComponent :
 
     private val keyBottomMargin by lazy {
         val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        context.dp(theme.keyVerticalMarginDp(landscape))
+        // Material appearance bounds already exclude the 10dp (landscape 6dp) bottom inset.
+        if (theme.keyboardSkin == KeyboardSkin.Material) 0 else context.dp(theme.keyVerticalMarginDp(landscape))
     }
     private val popupWidth by lazy {
-        context.dp(38)
+        context.dp(if (theme.usesGboardControls) 55 else 38)
     }
     private val popupHeight by lazy {
-        context.dp(116)
+        context.dp(if (theme.usesGboardControls) 80 else 116)
     }
     private val popupKeyHeight by lazy {
-        context.dp(48)
+        context.dp(if (theme.usesGboardControls) 55 else 48)
     }
     private val popupRadius by lazy {
         val skin = theme.keyboardSkin
@@ -102,8 +104,9 @@ class PopupComponent :
         }
         popup.root.layoutParams = FrameLayout.LayoutParams(popupWidth, popupHeight).apply {
             // align popup bottom with key border bottom [^1]
-            topMargin = bounds.bottom - popupHeight - keyBottomMargin
-            leftMargin = (bounds.left + bounds.right - popupWidth) / 2
+            topMargin = bounds.bottom - rootBounds.top - popupHeight - keyBottomMargin
+            val centered = bounds.centerX() - rootBounds.left - popupWidth / 2
+            leftMargin = centered.coerceIn(0, (rootBounds.width() - popupWidth).coerceAtLeast(0))
         }
         // make sure that popup.root does not have parent view before adding it under root container
         // it's wired that on some devices it would have a parent view despite it was newly created

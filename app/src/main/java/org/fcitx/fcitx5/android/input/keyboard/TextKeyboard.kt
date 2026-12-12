@@ -17,7 +17,6 @@ import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.popup.PopupAction
-import splitties.views.imageResource
 
 @SuppressLint("ViewConstructor")
 class TextKeyboard(
@@ -152,7 +151,7 @@ class TextKeyboard(
     }
 
     override fun onReturnDrawableUpdate(returnDrawable: Int) {
-        `return`.img.imageResource = returnDrawable
+        `return`.setIcon(returnDrawable)
     }
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
@@ -211,13 +210,12 @@ class TextKeyboard(
     }
 
     private fun updateCapsButtonIcon() {
-        caps.img.apply {
-            imageResource = when (capsState) {
-                CapsState.None -> R.drawable.ic_capslock_none
-                CapsState.Once -> R.drawable.ic_capslock_once
-                CapsState.Lock -> R.drawable.ic_capslock_lock
-            }
-        }
+        caps.isActivated = capsState != CapsState.None
+        caps.setIcon(when (capsState) {
+            CapsState.None -> R.drawable.ic_capslock_none
+            CapsState.Once -> R.drawable.ic_capslock_once
+            CapsState.Lock -> R.drawable.ic_capslock_lock
+        })
     }
 
     private fun updateLangSwitchKey(visible: Boolean) {

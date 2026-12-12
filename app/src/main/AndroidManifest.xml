@@ -27,6 +27,7 @@
     <application
         android:name=".FcitxApplication"
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/full_backup_content"
         android:icon="@mipmap/app_icon"
@@ -35,6 +36,8 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.FcitxAppTheme"
         tools:targetApi="33">
+        <uses-library android:name="richtap-api" android:required="false" />
+
         <!-- declared for HyperOS to read; this app never looks it up -->
         <property
             android:name="android.view.PROPERTY_MIUI_SMOOTH_CORNER_ENABLED"
@@ -60,6 +63,7 @@
             android:exported="false" />
         <activity
             android:name=".ui.main.MainActivity"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true"
             android:launchMode="singleTask">
             <intent-filter>
@@ -125,7 +129,7 @@
             android:launchMode="singleInstance"
             android:taskAffinity=".ui.main.ClipboardEditActivity"
             android:theme="@style/Theme.DialogTheme"
-            android:windowSoftInputMode="stateAlwaysVisible|adjustPan" />
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
 
         <service
             android:name=".input.FcitxInputMethodService"

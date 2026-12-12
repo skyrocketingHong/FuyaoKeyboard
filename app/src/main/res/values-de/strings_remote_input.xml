@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="remote_input_compatibility">Kompatibilität für Remote-Eingabe</string>
-    <string name="remote_input_compatibility_summary">Eingabevorschau auf der Tastatur anzeigen und nur bestätigten Text senden. Gilt ab dem nächsten Eingabefeld in allen Apps.</string>
+    <string name="remote_input_automatic">Automatisch (nur UU Remote)</string>
+    <string name="remote_input_always">Alle Apps</string>
 </resources>

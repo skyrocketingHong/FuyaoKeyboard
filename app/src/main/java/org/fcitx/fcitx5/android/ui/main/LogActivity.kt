@@ -9,13 +9,11 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.view.Menu
-import android.view.ViewGroup
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +29,6 @@ import org.fcitx.fcitx5.android.utils.iso8601UTCDateTime
 import org.fcitx.fcitx5.android.utils.item
 import org.fcitx.fcitx5.android.utils.toast
 import splitties.resources.styledColor
-import splitties.views.topPadding
 import java.io.IOException
 
 class LogActivity : AppCompatActivity() {
@@ -92,14 +89,12 @@ class LogActivity : AppCompatActivity() {
         enableEdgeToEdge()
         val binding = ActivityLogBinding.inflate(layoutInflater)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
-            val statusBars = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars())
-            val navBars = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            binding.root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                leftMargin = navBars.left
-                rightMargin = navBars.right
-            }
-            binding.toolbar.topPadding = statusBars.top
-            binding.logView.setBottomPadding(navBars.bottom)
+            val bars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            binding.toolbar.setPadding(bars.left, bars.top, bars.right, 0)
+            binding.logView.setPadding(bars.left, 0, bars.right, 0)
+            binding.logView.setBottomPadding(bars.bottom)
             windowInsets
         }
         setContentView(binding.root)
@@ -108,7 +103,7 @@ class LogActivity : AppCompatActivity() {
         if (intent.hasExtra(FROM_CRASH)) {
             fromCrash = true
             supportActionBar!!.setTitle(R.string.crash_logs)
-            AlertDialog.Builder(this@LogActivity)
+            MaterialAlertDialogBuilder(this@LogActivity)
                 .setTitle(R.string.app_crash)
                 .setMessage(R.string.app_crash_message)
                 .setPositiveButton(android.R.string.ok, null)

@@ -42,13 +42,14 @@ internal data class MaterialProbes(
     val blurSupported: Boolean? = null,
     val blurSettingEnabled: Boolean? = null,
     val vendorBlurMethodsPresent: Boolean = false,
+    val vendorBlurWhitelisted: Boolean? = null,
     /** `null` when the WindowManager could not be asked. */
     val crossWindowBlurEnabled: Boolean? = null,
 )
 
 /**
- * Whether the system grants the effect is only visible on a device; the cloud-controlled package
- * blacklist and corner whitelist of the system cannot be read and play no part here.
+ * The vendor permission can be queried only after the IME has supplied a view. Only an
+ * explicit denial rules out the vendor branch. Actual compositor output needs device testing.
  *
  * The material does not depend on the bottom-bar property: a device may support the blur without
  * supporting the MIUI bottom bar, so the blur probes alone decide the first two levels.
@@ -56,7 +57,7 @@ internal data class MaterialProbes(
 internal fun decideMaterialLevel(probes: MaterialProbes): MaterialLevel = when {
     // Some builds provide the core blur methods without the newer color effects or advanced
     // visual property. An explicit system opt-out takes precedence over a successful lookup.
-    probes.vendorBlurMethodsPresent && probes.blurSupported != false &&
+    probes.vendorBlurMethodsPresent && probes.vendorBlurWhitelisted != false && probes.blurSupported != false &&
         probes.blurSettingEnabled != false -> MaterialLevel.SystemMaterial
     probes.crossWindowBlurEnabled == true -> MaterialLevel.AospBlur
     // HyperOS without any real blur still gets the translucent panel of the skin

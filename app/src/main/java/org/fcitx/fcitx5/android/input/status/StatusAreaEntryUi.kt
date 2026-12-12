@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.status
 
+import org.fcitx.fcitx5.android.input.keyboardIcon
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.ShapeDrawable
@@ -98,7 +99,7 @@ class StatusAreaEntryUi(override val ctx: Context, private val theme: Theme) : U
         if (entry.icon != 0) {
             icon.visibility = View.VISIBLE
             textIcon.visibility = View.GONE
-            icon.imageDrawable = ctx.drawable(entry.icon)!!.apply {
+            icon.imageDrawable = ctx.drawable(theme.keyboardIcon(entry.icon))!!.mutate().apply {
                 setTint(contentColor)
             }
         } else {

@@ -15,7 +15,6 @@ import android.os.Process
 import android.util.AtomicFile
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import androidx.preference.PreferenceManager
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.plus
@@ -93,7 +92,7 @@ class FcitxApplication : Application() {
         if (!BuildConfig.DEBUG) {
             Thread.setDefaultUncaughtExceptionHandler { _, e ->
                 val crashTime = System.currentTimeMillis()
-                val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(ctx)
+                val sharedPreferences = ctx.getSharedPreferences("${ctx.packageName}_preferences", android.content.Context.MODE_PRIVATE)
                 val lastCrashTimePrefKey = "last_crash_time"
                 val lastCrashTime = sharedPreferences.getLong(lastCrashTimePrefKey, -1L)
                 // make sure it was written to persistent storage
@@ -132,7 +131,7 @@ class FcitxApplication : Application() {
 
         instance = this
         // we don't have AppPrefs available yet
-        val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(ctx)
+        val sharedPrefs = ctx.getSharedPreferences("${ctx.packageName}_preferences", android.content.Context.MODE_PRIVATE)
         Timber.setupForest(verbose = sharedPrefs.getBoolean("verbose_log", false))
 
         Timber.d("isDirectBootMode=$isDirectBootMode")

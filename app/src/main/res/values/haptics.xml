@@ -1,0 +1,24 @@
+<resources>
+    <string name="keys_group">Keys</string>
+    <string name="appearance_group">Appearance</string>
+    <string name="layout_group">Layout</string>
+    <string name="shortcuts_group">Shortcuts</string>
+    <string name="taps_group">Key tap</string>
+    <string name="haptic_engine">Haptic feedback</string>
+    <string name="haptic_android">Android</string>
+    <string name="haptic_hyperos">HyperOS · RichTap</string>
+    <string name="haptic_fallback">RichTap is unavailable. Using Android haptics.</string>
+    <string name="haptic_preset">Key feel</string>
+    <string name="haptic_light">Light</string>
+    <string name="haptic_soft">Soft</string>
+    <string name="haptic_crisp">Crisp</string>
+    <string name="haptic_preview">Try tap</string>
+    <string name="haptic_preview_hold">Try long press</string>
+    <string name="haptic_collapse">Hide controls</string>
+    <string name="haptic_tune">Fine-tune</string>
+    <string name="haptic_frequency">RichTap frequency (HE)</string>
+    <string name="haptic_press_ms">Tap duration</string>
+    <string name="haptic_press_strength">Tap strength</string>
+    <string name="haptic_hold_ms">Long press duration</string>
+    <string name="haptic_hold_strength">Long press strength</string>
+</resources>

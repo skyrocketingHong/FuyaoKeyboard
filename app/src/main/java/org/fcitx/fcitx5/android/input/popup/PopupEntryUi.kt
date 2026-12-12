@@ -4,10 +4,12 @@
  */
 package org.fcitx.fcitx5.android.input.popup
 
+import org.fcitx.fcitx5.android.utils.ContinuousRoundRectDrawable
+import android.util.TypedValue
+import android.graphics.Typeface
+import org.fcitx.fcitx5.android.input.usesGboardControls
 import android.content.Context
-import android.graphics.drawable.GradientDrawable
 import android.view.ViewOutlineProvider
-import android.widget.TextView
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.AutoScaleTextView
 import splitties.dimensions.dp
@@ -26,18 +28,18 @@ class PopupEntryUi(override val ctx: Context, theme: Theme, keyHeight: Int, radi
     var lastShowTime = -1L
 
     val textView = view(::AutoScaleTextView) {
-        textSize = 23f
+        if (theme.usesGboardControls) {
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 28f)
+        } else textSize = 23f
         gravity = gravityCenter
         setTextColor(theme.popupTextColor)
     }
 
     override val root = constraintLayout {
-        background = GradientDrawable().apply {
-            cornerRadius = radius
-            setColor(theme.popupBackgroundColor)
-        }
+        background = ContinuousRoundRectDrawable(theme.popupBackgroundColor, radius)
         outlineProvider = ViewOutlineProvider.BACKGROUND
-        elevation = dp(2f)
+        elevation = dp(if (theme.usesGboardControls) 4f else 2f)
         add(textView, lParams(matchParent, keyHeight) {
             topOfParent()
             centerHorizontally()

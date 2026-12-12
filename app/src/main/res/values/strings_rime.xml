@@ -153,7 +153,7 @@
     <!-- HyperOS diagnostics -->
     <string name="rime_material_level">Material level</string>
     <string name="rime_material_system">System material</string>
-    <string name="rime_material_aosp_blur">AOSP blur</string>
+    <string name="rime_material_aosp_blur">Android region blur</string>
     <string name="rime_material_approximate">Approximate</string>
     <string name="rime_material_none">None</string>
     <string name="rime_copy_all">Copy all</string>
