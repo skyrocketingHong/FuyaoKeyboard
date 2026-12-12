@@ -77,7 +77,6 @@ internal fun ToolbarOptions(preview: (KeyboardSizeDraft?) -> Unit) = with(AppPre
             }
         }
     }
-    Group(null, expandToolbarByDefault, toolbarNumRowOnPassword)
 }
 
 @Composable

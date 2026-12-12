@@ -14,6 +14,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import ing.fuyaoskyrocket.alwave.view.CapsuleSpectrumView
+import ing.fuyaoskyrocket.keyboard.input.voice.SpectrumStyle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
@@ -28,7 +30,8 @@ import kotlinx.coroutines.withContext
 /** Android 14+ restricts the personal wallpaper. The system default needs no media access. */
 @Composable
 internal fun KeyboardPreview(
-    modifier: Modifier, bar: PreviewBar, sizeDraft: KeyboardSizeDraft?, preeditDraft: PreeditStyle?
+    modifier: Modifier, bar: PreviewBar, sizeDraft: KeyboardSizeDraft?, preeditDraft: PreeditStyle?,
+    spectrum: SpectrumStyle, bind: (CapsuleSpectrumView) -> Unit
 ) {
     val context = LocalContext.current
     val wallpaper by produceState<Drawable?>(null, context) {
@@ -46,7 +49,10 @@ internal fun KeyboardPreview(
     AndroidView(
         modifier = modifier.clip(ContinuousCornerShape(20.dp)),
         factory = { PreviewHost(it, snapshot) },
-        update = { it.refresh(snapshot) }
+        update = {
+            it.refresh(snapshot)
+            if (bar == PreviewBar.Spectrum) bind(it.showSpectrum(spectrum))
+        }
     )
 }
 
@@ -99,6 +105,8 @@ private class PreviewHost(context: android.content.Context, private var snapshot
             }
         }
     }
+
+    fun showSpectrum(style: SpectrumStyle) = keyboard.showSpectrum(style)
 
     fun refresh(next: PreviewSnapshot) {
         if (snapshot == next) return

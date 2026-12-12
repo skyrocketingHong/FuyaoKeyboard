@@ -1,0 +1,11 @@
+<resources>
+    <string name="voice_metric_group">Messgruppe</string>
+    <string name="voice_metric_type">Statistik</string>
+    <string name="voice_latest">Letzter Wert</string>
+    <string name="voice_mean">Mittelwert</string>
+    <string name="voice_median">Median</string>
+    <string name="voice_count">Stichprobengröße</string>
+    <string name="voice_p95">P95</string>
+    <string name="voice_speech_segments">Sprachabschnitte</string>
+    <string name="voice_test_result">Erkennungsergebnis</string>
+</resources>

@@ -1,0 +1,11 @@
+<resources>
+    <string name="voice_metric_group">Grupo de sesiones</string>
+    <string name="voice_metric_type">Estadística</string>
+    <string name="voice_latest">Último valor</string>
+    <string name="voice_mean">Media</string>
+    <string name="voice_median">Mediana</string>
+    <string name="voice_count">Muestras</string>
+    <string name="voice_p95">P95</string>
+    <string name="voice_speech_segments">Segmentación de voz</string>
+    <string name="voice_test_result">Resultado</string>
+</resources>

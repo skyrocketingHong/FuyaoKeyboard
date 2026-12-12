@@ -43,21 +43,15 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleLikeWavesKotlin
 ```
 
-在仓库根目录执行以下命令，生成标准 `arm64-v8a` Release 安装包（包名 `ing.fuyaoskyrocket.keyboard`）：
+标准版的包名为 `ing.fuyaoskyrocket.keyboard`。HyperOS 版使用小米版百度输入法的包名 `com.baidu.input_mi`。如果设备已预装同包名输入法，请使用标准版。
 
 ```sh
-./gradlew :app:assembleFuyaoRelease
+./gradlew :app:assembleFuyaoRelease :app:assembleMiuiRelease
 ```
 
-构建产物位于 `app/build/outputs/apk/fuyao/release/`。如需正式签名，将 `signing.properties.example` 复制为 `signing.properties` 并填入证书信息；未配置时本地 Release 会使用开发证书签名。
+以上命令构建两种应用标识下可用的 Release 包。新检出目录默认生成支持 CPU 的精简包。如需高通加速或通用模型包，先按下文准备高通组件。产物位于 `app/build/outputs/apk/<变体>/release/`，变体名分别为 `fuyaoLite`、`fuyaoUniversal`、`miuiLite` 和 `miuiUniversal`。只构建标准版精简包时，可单独执行 `:app:assembleFuyaoLiteRelease` 任务。
 
-如果需要兼容小米 HyperOS 的全面屏底栏，可以构建可选的 HyperOS 变体：
-
-```sh
-./gradlew :app:assembleMiuiRelease
-```
-
-该变体使用小米版百度输入法的包名 `com.baidu.input_mi`。如果手机已预装同包名输入法，请改用标准版。
+如需使用自己的证书签名，将 `signing.properties.example` 复制为 `signing.properties` 并填写签名配置。未配置签名时，本地 Release 使用开发证书。
 
 ### 首次使用
 
@@ -67,19 +61,25 @@ git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleL
 
 ## 本地离线语音输入
 
-在**键盘设置 → 工具栏 → 语音输入**中选择“准备模型”。隐藏工具栏麦克风后仍可进入设置。设备支持且安装包含高通组件时，首次准备使用通用 10 秒 Android 模型 `libmodel.so` 在本机编译，生成的缓存须重新加载成功后才会启用。准备期间无需录音。CPU 路径按需下载[固定修订的 ONNX 模型](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07)，大小为 239,233,841 字节。“更新 CPU 模型”重新下载并校验该修订。
+从设置首页打开**语音输入**，选择识别语言、上屏方式和推理设备，再进入**模型管理**查看所需的下载内容。按键行为、快捷操作和按键反馈集中在**输入与手势**中，**键盘设置**只调整外观。
+
+同一应用标识下，精简包和通用模型包的包名相同，选择其中一种安装即可。**精简包**不含语音模型。首次准备 NPU 时，应用按芯片型号下载[官方 10 秒 HTP 模型](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models-qnn-binary)，校验归档后只提取 `model.bin`，确认 QNN 能打开后再启用。已配置的型号为 SM8350、SM8450、SM8475、SM8550、SM8650、SM8750 和 SM8850。**通用模型包**在签名 APK 中提供 `libmodel.so`，首次准备时由设备编译，重新加载成功后再切换缓存。
+
+两种包都按需下载词表和 Silero VAD。CPU 识别使用独立的[固定版本 INT8 ONNX 模型](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07)，大小为 239,233,841 字节。首次联网准备完成后，即可离线听写。
 
 首次使用时授予麦克风权限，返回后再次点击。模型和权限就绪后，点工具栏麦克风或 HyperOS 底栏的“语音输入”即可开始录音。可自动识别普通话、粤语、英语、日语和韩语。离线模型定期重识别当前语段，生成临时文字。停止后可核对并确认，也可开启停止后自动上屏。取消会丢弃未确认文字。密码框与隐私输入框禁用语音。
 
-自动模式优先使用 HTP，切换到 CPU 时记录原因。需要断网回退时，提前下载 CPU 模型。强制 NPU 时会报告错误。模型数据、编译缓存和最近 20 次匿名指标存放在应用私有的免备份目录。默认空闲 60 秒释放模型，保留缓存。可以分别重新编译、清除缓存或删除 CPU 模型。原始 NPU 模型随签名应用安装。
+自动模式优先使用 HTP，切换到 CPU 时记录原因。需要断网回退时，提前下载 CPU 模型。强制 NPU 时会报告错误。模型数据、编译缓存和最近 20 次匿名指标存放在应用私有的免备份目录。默认空闲 60 秒释放模型，保留缓存。精简包可以删除并重新下载 NPU 模型，通用模型包可以清除缓存或重新编译。两种包都可单独删除 CPU 模型。
 
-“语音识别诊断”显示初始化、执行回执、耗时、实时率、推理进程内存与频谱性能。只有 HTP 后端成功返回 `graphExecute` 才记录 NPU 已执行。可使用内置的肯尼迪公开演讲片段做离线对照。点击“测试麦克风”可以单独预览频谱，无需加载识别器。录音只在内存中处理，应用不上传音频或识别文字。
+“语音识别诊断”显示初始化、执行回执、耗时、实时率、推理进程内存与频谱性能。只有 HTP 后端成功返回 `graphExecute` 才记录 NPU 已执行。可使用内置的肯尼迪公开演讲片段做离线对照。在**键盘设置 → 频谱**中点击“测试麦克风”，可在上方固定预览框查看当前皮肤下的 [Voice Glow](https://libraries.dev/voice) 配色。拖动滑杆时，胶囊样式和声音响应会即时变化。离开频谱页会停止录音，整个预览过程无需加载识别器。录音只在内存中处理，应用不上传音频或识别文字。
 
 一个 AudioRecord 按实际 48 或 16 kHz 采样率向频谱供数。识别分支将 48 kHz 音频低通滤波并抽取至 16 kHz，使用 Silero VAD 分段。长句每 9.6 秒切分一次，保留 640 ms 重叠。原生 View 和可选 Compose 接口共用 Kotlin 频谱算法和弹簧求解器，详见 [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README_ZH.md)。
 
 ### 构建带高通加速的安装包
 
 新检出目录内置 CPU 运行时，无需专有组件即可构建。要生成支持 NPU 的 APK，按 AI Stack License 使用 [QAIRT 2.40.0.251030](https://k2-fsa.github.io/sherpa/onnx/qnn/download-qnn.html)，并解压[官方通用 Android 模型](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models-qnn/sherpa-onnx-qnn-10-seconds-sense-voice-zh-en-ja-ko-yue-2024-07-17-int8-android-aarch64.tar.bz2)。将 `QNN_SDK_ROOT` 指向 SDK 版本目录，`SENSEVOICE_DIR` 指向模型解压目录。使用 Python 3.11 及以上版本执行以下命令。
+
+只构建精简包时，无需下载通用模型，直接执行不带参数的 `python3 voice-native/stage-qnn.py` 即可。需要同时构建两种包时，执行以下命令。
 
 ```sh
 python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
@@ -101,7 +101,7 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
 
 ## 技术栈与架构
 
-- **应用与界面**使用 Kotlin 2.4，面向 Android 17（API 37）。设置与首次引导采用 Jetpack Compose 和 [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06)。三种按键样式共用工具栏、候选栏和各功能面板。可在“键盘设置”的“主题”中单独关闭“按键弹出气泡”。透明键盘在同一背景层叠加局部模糊、雾面渐变和原创 AGSL 边缘效果，仅在输入法窗口可绘制的范围内延伸至 HyperOS 底栏。
+- **应用与界面**使用 Kotlin 2.4，面向 Android 17（API 37）。设置与首次引导采用 Jetpack Compose 和 [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06)。三种按键样式共用工具栏、候选栏和各功能面板。可在“输入与手势”的“按键反馈”中关闭“按键弹出气泡”。透明键盘在同一背景层叠加局部模糊、雾面渐变和原创 AGSL 边缘效果，仅在输入法窗口可绘制的范围内延伸至 HyperOS 底栏。
 - **输入引擎**：单原生库 `libfuyao-rime.so`（C++17 与 JNI），静态链接预编译的 [librime](https://github.com/rime/librime) 1.16.1 及 Lua、OpenCC、LevelDB、marisa、yaml-cpp、glog。按键、候选、部署与同步请求由 Kotlin 层串行调度。
 - **厂商适配**：通过反射按需对接 HyperOS 底栏配色与可选的 RichTap 振动接口，环境不支持时自动回退到 Android 标准能力。
 
@@ -122,7 +122,7 @@ app/src/main/cpp/
 └── rime/           内置基础方案（朙月拼音、笔画、八股词频等）
 ../AppleLikeWavesKotlin/  独立 Kotlin 频谱分析器、胶囊 View 和 Compose 接口
 voice-native/       sherpa-onnx JNI 源码、构建与 QAIRT 打包工具
-app/src/voice/      Silero VAD、词表、测试片段与许可声明
+app/src/voice/      离线诊断片段与许可声明
 build-logic/        Gradle 约定插件与版本管理
 codegen/            KSP 键码映射代码生成
 docs/PLAN.md        调研结论、实施方案与验收记录
@@ -139,7 +139,7 @@ docs/PLAN.md        调研结论、实施方案与验收记录
 
 更多设计决策和实现细节见[实施方案](docs/PLAN.md)，其他第三方组件许可可在应用内 **关于 → 项目与资源** 查看。
 
-语音依赖包括 [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3)（Apache-2.0）、[ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) 与 [Silero VAD](https://github.com/snakers4/silero-vad)（MIT）、[SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall)（FunASR 模型开源协议 1.1）及可选的高通 QAIRT（AI Stack License）。[随包声明](app/src/voice/assets/voice/licenses/)包含录音来源。[AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/LICENSE) 按 MIT 许可移植自 [apple-like-waves](https://github.com/kmgcc/apple-like-waves)。
+[Apache Commons Compress](https://commons.apache.org/proper/commons-compress/)（Apache-2.0）用于读取官方 tar.bz2 归档。语音依赖包括 [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3)（Apache-2.0）、[ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) 与 [Silero VAD](https://github.com/snakers4/silero-vad)（MIT）、[SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall)（FunASR 模型开源协议 1.1）及可选的高通 QAIRT（AI Stack License）。[随包声明](app/src/voice/assets/voice/licenses/)包含录音来源。[AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/LICENSE) 按 MIT 许可移植自 [apple-like-waves](https://github.com/kmgcc/apple-like-waves)。
 
 ## 许可证
 

@@ -51,7 +51,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -74,8 +73,6 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
             }
         }
     }
-    val keyboard = AppPrefs.getInstance().keyboard
-    ManagedSettings(keyboard, keyboard.managedPreferencesUi.filter { it.key == keyboard.popupOnKeyPress.key })
     SectionHeader(stringResource(R.string.panel_colors)) {
         Text(stringResource(current.stringRes), style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
@@ -139,7 +136,7 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
 }
 
 @Composable
-internal fun BackgroundOptions(openDiagnostics: () -> Unit) = with(ThemeManager.prefs) {
+internal fun BackgroundOptions() = with(ThemeManager.prefs) {
     rememberPreferenceRevision(this)
     val transparent = blurKeyboard.getValue()
     SettingsGroup {
@@ -173,40 +170,15 @@ internal fun BackgroundOptions(openDiagnostics: () -> Unit) = with(ThemeManager.
         NumberSetting(stringResource(R.string.hyper_panel_radius), hyperPanelRadius.getValue(),
             hyperPanelRadius.defaultValue, 0, 96, "dp", onChange = hyperPanelRadius::setValue)
     }
-    SettingsGroup {
-        SettingsAction(R.string.rime_hyperos_diagnostics, onClick = openDiagnostics)
-    }
 }
 
 @Composable
-internal fun RichSymbolsOptions() {
+internal fun SymbolLabelOptions() {
     val prefs = AppPrefs.getInstance().keyboard
     val theme = ThemeManager.prefs
     rememberPreferenceRevision(prefs)
     rememberPreferenceRevision(theme)
     val direction = prefs.swipeSymbolDirection.getValue()
-    val rich = direction == SwipeSymbolDirection.FuyaoKey
-    SettingsGroup {
-        SwitchPreference(
-            title = stringResource(R.string.swipe_fuyao_key),
-            summary = stringResource(R.string.swipe_details),
-            checked = rich,
-            onCheckedChange = { on ->
-                prefs.swipeSymbolDirection.setValue(
-                    if (on) SwipeSymbolDirection.FuyaoKey else SwipeSymbolDirection.Disabled
-                )
-            }
-        )
-        if (!rich) {
-            val modes = SwipeSymbolDirection.entries.filterNot { it == SwipeSymbolDirection.FuyaoKey }
-            OverlayDropdownPreference(
-                title = stringResource(R.string.swipe_symbol_behavior),
-                items = modes.map { stringResource(it.stringRes) },
-                selectedIndex = modes.indexOf(direction).coerceAtLeast(0),
-                onSelectedIndexChange = { prefs.swipeSymbolDirection.setValue(modes[it]) }
-            )
-        }
-    }
     if (direction != SwipeSymbolDirection.Disabled) {
         if (theme.skin.getValue() != KeyboardSkin.Classic) {
             SettingsGroup {

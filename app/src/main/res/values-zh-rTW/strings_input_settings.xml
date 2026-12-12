@@ -1,0 +1,23 @@
+<resources>
+    <string name="typing_settings">輸入與手勢</string>
+    <string name="typing_feedback">按鍵回饋</string>
+    <string name="spectrum_tab">頻譜</string>
+    <string name="spectrum_bars">膠囊樣式</string>
+    <string name="spectrum_response">聲音響應</string>
+    <string name="voice_models">模型管理</string>
+    <string name="voice_dictation">聽寫</string>
+    <string name="voice_insert_mode">輸入方式</string>
+    <string name="voice_manual">手動確認</string>
+    <string name="voice_instant">停止錄音後自動輸入</string>
+    <string name="voice_inference">語音辨識</string>
+    <string name="voice_shared_data">共用檔案</string>
+    <string name="voice_memory_group">記憶體管理</string>
+    <string name="voice_install_status">模型狀態</string>
+    <string name="voice_device_info">裝置與執行環境</string>
+    <string name="voice_reference_clip">甘迺迪演講片段，6.8 秒</string>
+    <string name="voice_run_tests">辨識測試</string>
+    <string name="voice_cpu_model">CPU 模型</string>
+    <string name="voice_cpu_refresh">重新下載 CPU 模型</string>
+    <string name="voice_summary_empty">尚無效能記錄</string>
+    <string name="voice_capture_format">錄音格式</string>
+</resources>

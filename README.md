@@ -43,21 +43,15 @@ The spectrum library lives in a separate repository. From the keyboard project r
 git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleLikeWavesKotlin
 ```
 
-Run the following command from the repository root to build the standard `arm64-v8a` Release APK (`ing.fuyaoskyrocket.keyboard`):
+The standard build uses `ing.fuyaoskyrocket.keyboard`. The optional HyperOS identity uses `com.baidu.input_mi`, the Xiaomi edition of Baidu Input Method. Use the standard identity if the preinstalled keyboard already owns that package name.
 
 ```sh
-./gradlew :app:assembleFuyaoRelease
+./gradlew :app:assembleFuyaoRelease :app:assembleMiuiRelease
 ```
 
-The APK is written to `app/build/outputs/apk/fuyao/release/`. To sign releases with your own keystore, copy `signing.properties.example` to `signing.properties` and fill in your credentials; without it, local Release builds use the development certificate.
+The two commands build all available Release packages. A fresh checkout produces Lite with CPU support. To enable Qualcomm acceleration or build Universal, stage the dependencies described below. Outputs are under `app/build/outputs/apk/<variant>/release/`, with `fuyaoLite`, `fuyaoUniversal`, `miuiLite` and `miuiUniversal` as the variant names. To build one, use a task such as `:app:assembleFuyaoLiteRelease`.
 
-For an optional HyperOS identity build compatible with Xiaomi's full-screen bottom bar, run:
-
-```sh
-./gradlew :app:assembleMiuiRelease
-```
-
-This variant uses `com.baidu.input_mi` (the package name of the Xiaomi edition of Baidu Input Method). Use the standard build if that package is already preinstalled on your device.
+Copy `signing.properties.example` to `signing.properties` and configure your own certificate for distribution. Local Release builds fall back to the development certificate when no signing configuration is present.
 
 ### First-time setup
 
@@ -67,19 +61,25 @@ This variant uses `com.baidu.input_mi` (the package name of the Xiaomi edition o
 
 ## Offline voice input
 
-Open **Keyboard settings → Toolbar → Voice input** even if the toolbar microphone is hidden. Select **Prepare model**. On supported Qualcomm devices with the optional pack, first use compiles the generic 10-second Android `libmodel.so` locally. The app verifies the generated context by reopening it before activation. No microphone is needed for preparation. CPU recognition uses a separate [pinned ONNX model](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07) downloaded on demand (239,233,841 bytes). Refreshing reinstalls this verified revision.
+Open **Voice input** from the settings home screen to choose a language, insertion mode and inference device. **Model management** shows the downloads required for that selection. **Typing and gestures** contains key behavior, shortcuts and feedback. **Keyboard settings** controls appearance.
+
+Lite and Universal share a package name within each identity. Install one of them. **Lite** downloads the [official 10-second HTP context](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models-qnn-binary) for the detected chip. The supported model identifiers are SM8350, SM8450, SM8475, SM8550, SM8650, SM8750 and SM8850. The app verifies the archive, extracts just `model.bin` and checks that QNN can open it. **Universal** includes a generic `libmodel.so` in the signed APK. The phone compiles it on first preparation and reopens the result before switching caches.
+
+Both packages download the vocabulary and Silero VAD on demand. CPU recognition uses a separate [pinned INT8 ONNX model](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07) of 239,233,841 bytes. Prepare the required data once while online. The recorder and recognizer then work offline.
 
 Grant microphone access on use and tap again after returning. Once prepared and authorized, the toolbar microphone or the HyperOS Voice input shortcut starts dictation immediately. Language detection covers Mandarin, Cantonese, English, Japanese and Korean. The offline recognizer periodically decodes the active phrase for provisional text. Stop to review, insert directly or enable automatic insertion on stop. Cancel discards unconfirmed text. Password and private editors are excluded.
 
-Automatic mode prefers HTP and reports CPU fallback. For fallback without connectivity, download the CPU model beforehand. Forced NPU mode reports failures. Model files, generated contexts and the latest 20 numeric measurements live under private no-backup storage. The default idle timeout is 60 seconds. Releasing memory keeps the cache. Recompile and clear-cache operations are separate from deleting the CPU model. The original NPU library is part of the signed application.
+Automatic mode prefers HTP and reports CPU fallback. For fallback without connectivity, download the CPU model beforehand. Forced NPU mode reports failures. Model files, generated contexts and the latest 20 numeric measurements live under private no-backup storage. The default idle timeout is 60 seconds. Releasing memory keeps the cache. Lite lets you remove and download the NPU model again. Universal can clear or rebuild its compiled cache. You can remove the CPU model independently in either package.
 
-**Speech diagnostics** shows initialization, execution receipts, timing, real-time factor, worker memory and spectrum performance. An HTP execution requires a successful `graphExecute` on the HTP provider. A fixed public-domain JFK recording supports offline comparisons. **Test microphone** starts visualization without loading a recognizer. Recorded audio stays in memory. The app does not upload audio or transcripts.
+**Speech diagnostics** shows initialization, execution receipts, timing, real-time factor, worker memory and spectrum performance. An HTP execution requires a successful `graphExecute` on the HTP provider. A fixed public-domain JFK recording supports offline comparisons. In **Keyboard settings → Spectrum**, tap **Test microphone** to see the live preview above the controls. The view shares the keyboard palette and [Voice Glow](https://libraries.dev/voice) color field. Capsule geometry and response change as you drag. Leaving the tab stops the microphone. This preview does not load the recognizer. Recorded audio stays in memory. The app does not upload audio or transcripts.
 
 One AudioRecord feeds the spectrum at its actual 48 or 16 kHz rate. A separate path low-pass filters and decimates 48 kHz to 16 kHz, applies Silero VAD and splits long speech at 9.6 seconds with 640 ms of overlap. The optional Compose adapter and native View share the same Kotlin DSP and spring solver. See [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README.md).
 
 ### Building with Qualcomm acceleration
 
 A fresh checkout includes the CPU runtime and builds without the proprietary pack. To build an NPU-capable APK, use [QAIRT 2.40.0.251030](https://k2-fsa.github.io/sherpa/onnx/qnn/download-qnn.html) under its AI Stack License and extract the [official generic Android model](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models-qnn/sherpa-onnx-qnn-10-seconds-sense-voice-zh-en-ja-ko-yue-2024-07-17-int8-android-aarch64.tar.bz2). Set `QNN_SDK_ROOT` to the SDK version directory and `SENSEVOICE_DIR` to the extracted model directory. With Python 3.11+ run
+
+For Lite alone, omit the model download and run `python3 voice-native/stage-qnn.py` without arguments. For both packages, use the following commands.
 
 ```sh
 python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
@@ -101,7 +101,7 @@ To export your phone's current data without importing first, tap **Back up and s
 
 ## Tech stack and architecture
 
-- **App and UI** use Kotlin 2.4 on Android 17 (API 37). Settings and setup use Jetpack Compose and [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06). All three key styles share the toolbar, candidates and panels. Character previews can be turned off independently under Keyboard settings. A single backdrop combines regional blur, a tinted gradient and an original AGSL edge effect. It extends under the HyperOS controls only where the IME can draw.
+- **App and UI** use Kotlin 2.4 on Android 17 (API 37). Settings and setup use Jetpack Compose and [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06). All three key styles share the toolbar, candidates and panels. Key popups can be turned off under Typing and gestures → Key feedback. A single backdrop combines regional blur, a tinted gradient and an original AGSL edge effect. It extends under the HyperOS controls only where the IME can draw.
 - **Input engine**: A single native library (`libfuyao-rime.so`, C++17 and JNI) statically links prebuilt [librime](https://github.com/rime/librime) 1.16.1 together with Lua, OpenCC, LevelDB, marisa, yaml-cpp, and glog. Key events, candidates, deployment, and sync operations are serialized in Kotlin.
 - **System integration**: Optional HyperOS bottom-bar coloring and RichTap haptics are accessed via reflection and fall back cleanly to standard Android APIs when unavailable.
 
@@ -122,7 +122,7 @@ app/src/main/cpp/
 └── rime/           Bundled base schemas (Luna Pinyin, Stroke, Essay, Prelude)
 ../AppleLikeWavesKotlin/  Independent Kotlin PCM analyzer, capsule View and Compose adapter
 voice-native/       sherpa-onnx JNI source, reproducible build and QAIRT staging
-app/src/voice/      Silero VAD, tokens, test clip and notices
+app/src/voice/      Offline diagnostic clip and license notices
 build-logic/        Gradle convention plugins and version definitions
 codegen/            KSP code generation for key mappings
 docs/PLAN.md        Research notes, implementation plan, and verification log
@@ -139,7 +139,7 @@ docs/PLAN.md        Research notes, implementation plan, and verification log
 
 See the [implementation plan](docs/PLAN.md) for architecture notes and verification status, and **About → Projects and resources** in the app for additional third-party credits and licenses.
 
-Voice dependencies include [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3) (Apache-2.0), [ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), [SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) (FunASR Model License 1.1), and optional Qualcomm QAIRT (AI Stack License). [Bundled notices](app/src/voice/assets/voice/licenses/) include recording attribution. [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/LICENSE) ports [apple-like-waves](https://github.com/kmgcc/apple-like-waves) under MIT.
+[Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) (Apache-2.0) reads the official tar.bz2 archives. Voice dependencies include [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3) (Apache-2.0), [ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), [SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) (FunASR Model License 1.1), and optional Qualcomm QAIRT (AI Stack License). [Bundled notices](app/src/voice/assets/voice/licenses/) include recording attribution. [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/LICENSE) ports [apple-like-waves](https://github.com/kmgcc/apple-like-waves) under MIT.
 
 ## License
 

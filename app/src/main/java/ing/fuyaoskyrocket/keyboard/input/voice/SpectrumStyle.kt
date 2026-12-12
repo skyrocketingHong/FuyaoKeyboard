@@ -8,7 +8,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 
-/** The dashboard and IME use one immutable set of geometry and analyzer parameters. */
+/** The fixed preview and IME use one immutable set of geometry and analyzer parameters. */
 internal data class SpectrumStyle(
     val enabled: Boolean, val automatic: Boolean, val bands: Int, val width: Int, val gap: Int,
     val height: Int, val gain: Int, val attack: Int, val gate: Int

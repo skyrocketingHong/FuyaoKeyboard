@@ -25,7 +25,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedSettings
 import ing.fuyaoskyrocket.keyboard.data.prefs.NumberSetting
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
@@ -42,7 +41,12 @@ import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.BackgroundOptions
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.KeyboardPreview
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.PreviewBar
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.RichSymbolsOptions
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.SymbolLabelOptions
+import ing.fuyaoskyrocket.keyboard.input.voice.voicePrefs
+import ing.fuyaoskyrocket.keyboard.input.voice.waveStyle
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedCandidateStyle
+import ing.fuyaoskyrocket.keyboard.input.candidates.floating.FloatingCandidatesMode
+import ing.fuyaoskyrocket.alwave.view.CapsuleSpectrumView
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.ThemeOptions
 import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
@@ -50,8 +54,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 private enum class KeyboardTab(val label: Int) {
     Style(R.string.theme), Background(R.string.tab_background), Layout(R.string.layout_group),
-    Toolbar(R.string.tab_toolbar), Symbols(R.string.swipe_fuyao_key), Candidates(R.string.tab_candidates),
-    Feedback(R.string.tab_feedback)
+    Toolbar(R.string.tab_toolbar), Candidates(R.string.tab_candidates), Spectrum(R.string.spectrum_tab)
 }
 
 class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
@@ -66,7 +69,12 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
         }
         val scrollStates = rememberSaveableStateHolder()
         val app = AppPrefs.getInstance()
+        var wave by remember { mutableStateOf<CapsuleSpectrumView?>(null) }
+        var waveDraft by remember(tab) { mutableStateOf<Pair<ManagedPreference.PInt, Int>?>(null) }
+        val waveRevision = rememberPreferenceRevision(voicePrefs)
+        val style = remember(waveRevision, waveDraft) { voicePrefs.waveStyle(waveDraft) }
         val previewBar = when (tab) {
+            KeyboardTab.Spectrum -> PreviewBar.Spectrum
             KeyboardTab.Toolbar -> PreviewBar.Toolbar
             KeyboardTab.Candidates -> PreviewBar.Candidates
             else -> PreviewBar.Default
@@ -94,37 +102,32 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                     .padding(top = 6.dp, bottom = 12.dp)) {
                                     when (page) {
                                         KeyboardTab.Style -> ThemeOptions { navigateWithAnim(SettingsRoute.ClassicThemes) }
-                                        KeyboardTab.Background -> BackgroundOptions { navigateWithAnim(SettingsRoute.HyperOsDiagnostics) }
+                                        KeyboardTab.Background -> BackgroundOptions()
                                         KeyboardTab.Layout -> with(app.keyboard) {
-                                            Group(R.string.layout_group, useSystemFont, keyLabelPercent, expandKeypressArea)
+                                            Group(R.string.keys_group, useSystemFont, keyLabelPercent, keepLettersUppercase, showLangSwitchKey)
+                                            SymbolLabelOptions()
                                             LayoutSizeOptions(landscape = false) { sizeDraft = it }
                                             LayoutSizeOptions(landscape = true) { sizeDraft = it }
-                                            Group(R.string.keys_group, keepLettersUppercase, showLangSwitchKey,
-                                                langSwitchKeyBehavior, focusChangeResetKeyboard)
                                         }
-                                        KeyboardTab.Toolbar -> {
-                                            SettingsGroup {
-                                                SettingsAction(R.string.voice_input_title) { navigateWithAnim(SettingsRoute.Voice) }
-                                            }
-                                            ToolbarOptions { sizeDraft = it }
-                                        }
-                                        KeyboardTab.Symbols -> {
-                                            RichSymbolsOptions()
-                                            with(app.keyboard) {
-                                                Group(R.string.shortcuts_group, spaceSwipeMoveCursor, spaceKeyLongPressBehavior,
-                                                    longPressDelay)
-                                            }
-                                        }
+                                        KeyboardTab.Toolbar -> ToolbarOptions { sizeDraft = it }
                                         KeyboardTab.Candidates -> {
                                             PreeditOptions { preeditDraft = it }
                                             with(app.keyboard) {
-                                                Group(R.string.tab_candidates, inlineSuggestions, horizontalCandidateStyle,
-                                                    expandedCandidateStyle, expandedCandidateGridSpanCount)
+                                                rememberPreferenceRevision(this)
+                                                val grid = expandedCandidateStyle.getValue() == ExpandedCandidateStyle.Grid
+                                                Group(R.string.tab_candidates, *listOfNotNull(horizontalCandidateStyle,
+                                                    expandedCandidateStyle, expandedCandidateGridSpanCount.takeIf { grid }).toTypedArray())
                                             }
-                                            SectionHeader(stringResource(R.string.candidates_window))
-                                            ManagedSettings(app.candidates)
+                                            val candidates = app.candidates
+                                            rememberPreferenceRevision(candidates)
+                                            if (candidates.mode.getValue() != FloatingCandidatesMode.Disabled) {
+                                                SectionHeader(stringResource(R.string.candidates_window))
+                                                ManagedSettings(candidates, candidates.managedPreferencesUi.filter { it.key != candidates.mode.key })
+                                            }
                                         }
-                                        KeyboardTab.Feedback -> FeedbackOptions(app.keyboard)
+                                        KeyboardTab.Spectrum -> if (tab == KeyboardTab.Spectrum) {
+                                            SpectrumOptions(wave, style) { waveDraft = it }
+                                        }
                                     }
                                 }
                             }
@@ -135,15 +138,15 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                 if (wide) {
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         KeyboardPreview(Modifier.weight(1f).fillMaxHeight().padding(12.dp),
-                            previewBar, sizeDraft, preeditDraft)
+                            previewBar, sizeDraft, preeditDraft, style) { wave = it }
                         Controls(Modifier.weight(1.1f).fillMaxHeight())
                     }
                 } else {
                     Column(Modifier.widthIn(max = 720.dp).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                         KeyboardPreview(
                             Modifier.fillMaxWidth().height(previewHeight).padding(horizontal = 12.dp, vertical = 6.dp),
-                            previewBar, sizeDraft, preeditDraft
-                        )
+                            previewBar, sizeDraft, preeditDraft, style
+                        ) { wave = it }
                         Controls(Modifier.fillMaxWidth().weight(1f))
                     }
                 }

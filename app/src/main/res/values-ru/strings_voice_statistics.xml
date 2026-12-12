@@ -1,0 +1,11 @@
+<resources>
+    <string name="voice_metric_group">Группа сеансов</string>
+    <string name="voice_metric_type">Статистика</string>
+    <string name="voice_latest">Последнее значение</string>
+    <string name="voice_mean">Среднее</string>
+    <string name="voice_median">Медиана</string>
+    <string name="voice_count">Число измерений</string>
+    <string name="voice_p95">P95</string>
+    <string name="voice_speech_segments">Сегментация речи</string>
+    <string name="voice_test_result">Результат распознавания</string>
+</resources>

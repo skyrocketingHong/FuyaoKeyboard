@@ -17,8 +17,11 @@ import ing.fuyaoskyrocket.keyboard.ui.main.LicensesFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.MainFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.AdvancedSettingsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.ClipboardSettingsFragment
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.TypingSettingsFragment
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.FeedbackSettingsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.KeyboardSettingsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.VoiceSettingsFragment
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.VoiceModelsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.VoiceDiagnosticsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.SymbolSettingsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.HyperOsDiagnosticsFragment
@@ -46,10 +49,19 @@ sealed class SettingsRoute : Parcelable {
     data object VirtualKeyboard : SettingsRoute()
 
     @Serializable
+    data object Feedback : SettingsRoute()
+
+    @Serializable
+    data object Typing : SettingsRoute()
+
+    @Serializable
     data object Voice : SettingsRoute()
 
     @Serializable
     data object VoiceDiagnostics : SettingsRoute()
+
+    @Serializable
+    data object VoiceModels : SettingsRoute()
 
     @Serializable
     data object Clipboard : SettingsRoute()
@@ -102,7 +114,10 @@ sealed class SettingsRoute : Parcelable {
 
             fragment<ThemeListFragment, ClassicThemes> {}
             fragment<KeyboardSettingsFragment, VirtualKeyboard> {}
+            fragment<FeedbackSettingsFragment, Feedback> {}
+            fragment<TypingSettingsFragment, Typing> {}
             fragment<VoiceSettingsFragment, Voice> {}
+            fragment<VoiceModelsFragment, VoiceModels> {}
             fragment<VoiceDiagnosticsFragment, VoiceDiagnostics> {}
             fragment<ClipboardSettingsFragment, Clipboard> {}
             fragment<SymbolSettingsFragment, Symbol> {}

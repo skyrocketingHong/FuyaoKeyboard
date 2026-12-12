@@ -1,0 +1,23 @@
+<resources>
+    <string name="typing_settings">Ввод и жесты</string>
+    <string name="typing_feedback">Отклик клавиш</string>
+    <string name="spectrum_tab">Спектр</string>
+    <string name="spectrum_bars">Полосы</string>
+    <string name="spectrum_response">Реакция на звук</string>
+    <string name="voice_models">Управление моделями</string>
+    <string name="voice_dictation">Диктовка</string>
+    <string name="voice_insert_mode">Вставка текста</string>
+    <string name="voice_manual">После подтверждения</string>
+    <string name="voice_instant">После остановки записи</string>
+    <string name="voice_inference">Распознавание речи</string>
+    <string name="voice_shared_data">Общие файлы</string>
+    <string name="voice_memory_group">Память</string>
+    <string name="voice_install_status">Состояние модели</string>
+    <string name="voice_device_info">Устройство и среда</string>
+    <string name="voice_reference_clip">Фрагмент речи Кеннеди, 6,8 с</string>
+    <string name="voice_run_tests">Проверка распознавания</string>
+    <string name="voice_cpu_model">Модель CPU</string>
+    <string name="voice_cpu_refresh">Загрузить модель CPU заново</string>
+    <string name="voice_summary_empty">Нет измерений</string>
+    <string name="voice_capture_format">Формат записи</string>
+</resources>

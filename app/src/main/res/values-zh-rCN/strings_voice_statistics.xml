@@ -1,0 +1,11 @@
+<resources>
+    <string name="voice_metric_group">记录分组</string>
+    <string name="voice_metric_type">统计方式</string>
+    <string name="voice_latest">最近一次</string>
+    <string name="voice_mean">平均值</string>
+    <string name="voice_median">中位数</string>
+    <string name="voice_count">样本数</string>
+    <string name="voice_p95">P95</string>
+    <string name="voice_speech_segments">语音分段</string>
+    <string name="voice_test_result">识别结果</string>
+</resources>

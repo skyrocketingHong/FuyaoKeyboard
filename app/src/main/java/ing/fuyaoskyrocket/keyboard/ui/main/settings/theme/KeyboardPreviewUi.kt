@@ -17,6 +17,8 @@ import android.widget.LinearLayout
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.allViews
 import androidx.core.view.updateLayoutParams
+import ing.fuyaoskyrocket.alwave.view.CapsuleSpectrumView
+import ing.fuyaoskyrocket.keyboard.input.voice.SpectrumStyle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
 import ing.fuyaoskyrocket.keyboard.core.FormattedText
@@ -55,7 +57,7 @@ import splitties.views.dsl.core.horizontalMargin
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.view
 
-internal enum class PreviewBar { Default, Toolbar, Candidates }
+internal enum class PreviewBar { Default, Toolbar, Candidates, Spectrum }
 
 class KeyboardPreviewUi internal constructor(
     override val ctx: Context,
@@ -93,6 +95,17 @@ class KeyboardPreviewUi internal constructor(
             removeAllViews()
             gravity = android.view.Gravity.CENTER_VERTICAL
             backgroundColor = theme.keyboardBarColor()
+            if (bar == PreviewBar.Spectrum) {
+                addView(ToolButton(ctx, R.drawable.gb_key_back, theme), width, rowHeight)
+                addView(android.widget.TextView(ctx).apply {
+                    setText(R.string.voice_input_title)
+                    setTextColor(theme.keyTextColor)
+                    gravity = Gravity.CENTER_VERTICAL
+                    textSize = 16f
+                }, LinearLayout.LayoutParams(0, rowHeight, 1f))
+                addView(ToolButton(ctx, R.drawable.gb_key_preferences, theme), width, rowHeight)
+                return@apply
+            }
             val menu = if (empty) R.drawable.gb_key_features else R.drawable.ic_baseline_expand_more_24
             addView(ToolButton(ctx, menu, theme).apply {
                 if (!empty) iconRotation = if (open) 90f else -90f
@@ -186,6 +199,30 @@ class KeyboardPreviewUi internal constructor(
         return bubble.measuredHeight + ctx.dp(10)
     }
 
+    private var spectrum: CapsuleSpectrumView? = null
+    private var spectrumStyle: SpectrumStyle? = null
+
+    internal fun showSpectrum(style: SpectrumStyle): CapsuleSpectrumView {
+        val wave = spectrum ?: CapsuleSpectrumView(ctx).also { view ->
+            view.isPaused = true
+            spectrum = view
+            fakeInputView.apply {
+                add(view, lParams(matchConstraints, ctx.dp(style.height)) {
+                    below(fakeKawaiiBar)
+                    centerHorizontally()
+                })
+            }
+            view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                spectrumStyle?.applyTo(view, previewTheme)
+            }
+        }
+        val resize = spectrumStyle?.height != style.height || spectrumStyle?.enabled != style.enabled
+        spectrumStyle = style
+        style.applyTo(wave, previewTheme)
+        if (resize) recalculateSize()
+        return wave
+    }
+
     fun recalculateSize() {
         val size = ctx.keyboardSize(sizeDraft)
         val edge = maxOf(size.sidePaddingPx, effects.toolbarInsetPx)
@@ -193,6 +230,19 @@ class KeyboardPreviewUi internal constructor(
         fakeKeyboardWindow.updateLayoutParams<ConstraintLayout.LayoutParams> {
             height = size.heightPx
             horizontalMargin = size.sidePaddingPx
+        }
+        val voice = bar == PreviewBar.Spectrum
+        fakeKeyboardWindow.visibility = if (voice) View.INVISIBLE else View.VISIBLE
+        spectrum?.let { view ->
+            val style = spectrumStyle
+            view.visibility = if (voice && style?.enabled == true) View.VISIBLE else View.GONE
+            if (voice && style != null) {
+                view.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                    horizontalMargin = size.sidePaddingPx + ctx.dp(12)
+                    height = ctx.dp(style.height).coerceAtMost(size.heightPx)
+                    topMargin = (size.heightPx - height) / 2
+                }
+            }
         }
         // The settings window reports its own navigation area. It has no vendor IME control row.
         val inset = root.rootWindowInsets?.bottomBarInset(landscape) ?: 0

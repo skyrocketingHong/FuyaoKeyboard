@@ -47,7 +47,6 @@ internal fun Context.diagnosticRows(info: Inventory, state: EngineState): List<P
     add("QNN HTP" to (state.version.takeIf { state.backend == Device.Htp && it.isNotBlank() } ?: no))
     add(getString(R.string.voice_model) to MODEL)
     add(getString(R.string.voice_backend) to getString(voicePrefs.device.getValue().stringRes))
-    add(getString(R.string.voice_loaded) to getString(state.backend?.stringRes ?: R.string.voice_unloaded))
     add(getString(R.string.voice_actual) to (execution?.executed?.let { getString(it.stringRes) } ?: no))
     latest?.fallback?.let { add(getString(R.string.voice_fallback_reason) to problemLabel(it)) }
     if (info.hasRuntime && info.htp != null) {
@@ -65,13 +64,13 @@ internal fun Context.diagnosticRows(info: Inventory, state: EngineState): List<P
     add("NPU RAM" to no)
     info.records.lastOrNull { it.values.containsKey(Metric.SampleRate) }?.values?.let {
         val rate = it.getValue(Metric.SampleRate).toInt()
-        add("PCM16 / 1 ch" to "$rate Hz")
+        add(getString(R.string.voice_capture_format) to "PCM16 / 1 ch / $rate Hz")
         if (it[Metric.Bands] != null) add("FFT 2048" to "$rate Hz")
     }
     add("ASR" to "16000 Hz")
 }
 
-internal fun Context.metricRows(records: List<Performance>): List<Pair<String, String>> {
+internal fun Context.metricRows(records: List<Performance>, statistic: Int? = null): List<Pair<String, String>> {
     val names = resources.getStringArray(R.array.voice_metrics)
     return Metric.entries.mapNotNull { metric ->
         val data = stats(records.mapNotNull { it.values[metric] })
@@ -84,9 +83,14 @@ internal fun Context.metricRows(records: List<Performance>): List<Pair<String, S
             else -> "ms"
         }
         val label = (names[metric.ordinal] + " " + units).trim()
-        label to data.dropLast(1).joinToString(" / ", postfix = " / ${data.last().toInt()}") {
-            val v = if (units == "MiB") it / 1048576 else it
-            String.format(Locale.ROOT, "%.3f", v).trimEnd('0').trimEnd('.')
+        fun format(value: Double): String {
+            val v = if (units == "MiB") value / 1048576 else value
+            return String.format(Locale.ROOT, "%.3f", v).trimEnd('0').trimEnd('.')
+        }
+        when (statistic) {
+            null -> label to data.dropLast(1).joinToString(" / ", postfix = " / ${data.last().toInt()}", transform = ::format)
+            4 -> names[metric.ordinal] to data.last().toInt().toString()
+            else -> names[metric.ordinal] to "${format(data[statistic])} $units".trim()
         }
     }
 }

@@ -1,0 +1,23 @@
+<resources>
+    <string name="typing_settings">Escritura y gestos</string>
+    <string name="typing_feedback">Respuesta de las teclas</string>
+    <string name="spectrum_tab">Espectro</string>
+    <string name="spectrum_bars">Barras</string>
+    <string name="spectrum_response">Respuesta al sonido</string>
+    <string name="voice_models">Gestión de modelos</string>
+    <string name="voice_dictation">Dictado</string>
+    <string name="voice_insert_mode">Insertar texto</string>
+    <string name="voice_manual">Tras confirmar</string>
+    <string name="voice_instant">Al detener la grabación</string>
+    <string name="voice_inference">Reconocimiento de voz</string>
+    <string name="voice_shared_data">Archivos comunes</string>
+    <string name="voice_memory_group">Memoria</string>
+    <string name="voice_install_status">Estado del modelo</string>
+    <string name="voice_device_info">Dispositivo y entorno</string>
+    <string name="voice_reference_clip">Discurso de Kennedy, 6,8 segundos</string>
+    <string name="voice_run_tests">Pruebas de reconocimiento</string>
+    <string name="voice_cpu_model">Modelo CPU</string>
+    <string name="voice_cpu_refresh">Volver a descargar modelo CPU</string>
+    <string name="voice_summary_empty">Sin mediciones</string>
+    <string name="voice_capture_format">Formato de grabación</string>
+</resources>

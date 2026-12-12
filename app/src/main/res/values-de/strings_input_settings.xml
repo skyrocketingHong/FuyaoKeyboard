@@ -1,0 +1,23 @@
+<resources>
+    <string name="typing_settings">Eingabe und Gesten</string>
+    <string name="typing_feedback">Tastenfeedback</string>
+    <string name="spectrum_tab">Spektrum</string>
+    <string name="spectrum_bars">Balken</string>
+    <string name="spectrum_response">Klangreaktion</string>
+    <string name="voice_models">Modellverwaltung</string>
+    <string name="voice_dictation">Diktat</string>
+    <string name="voice_insert_mode">Text einfügen</string>
+    <string name="voice_manual">Nach Bestätigung</string>
+    <string name="voice_instant">Beim Aufnahmestopp</string>
+    <string name="voice_inference">Spracherkennung</string>
+    <string name="voice_shared_data">Gemeinsame Dateien</string>
+    <string name="voice_memory_group">Arbeitsspeicher</string>
+    <string name="voice_install_status">Modellstatus</string>
+    <string name="voice_device_info">Gerät und Laufzeit</string>
+    <string name="voice_reference_clip">Kennedy-Rede, 6,8 Sekunden</string>
+    <string name="voice_run_tests">Erkennungstests</string>
+    <string name="voice_cpu_model">CPU-Modell</string>
+    <string name="voice_cpu_refresh">CPU-Modell erneut laden</string>
+    <string name="voice_summary_empty">Keine Messungen</string>
+    <string name="voice_capture_format">Aufnahmeformat</string>
+</resources>

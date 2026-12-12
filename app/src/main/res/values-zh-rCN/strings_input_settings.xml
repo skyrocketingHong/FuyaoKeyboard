@@ -1,0 +1,23 @@
+<resources>
+    <string name="typing_settings">输入与手势</string>
+    <string name="typing_feedback">按键反馈</string>
+    <string name="spectrum_tab">频谱</string>
+    <string name="spectrum_bars">胶囊样式</string>
+    <string name="spectrum_response">声音响应</string>
+    <string name="voice_models">模型管理</string>
+    <string name="voice_dictation">听写</string>
+    <string name="voice_insert_mode">上屏方式</string>
+    <string name="voice_manual">手动确认</string>
+    <string name="voice_instant">停止录音后自动上屏</string>
+    <string name="voice_inference">语音识别</string>
+    <string name="voice_shared_data">共用文件</string>
+    <string name="voice_memory_group">内存管理</string>
+    <string name="voice_install_status">模型状态</string>
+    <string name="voice_device_info">设备与运行环境</string>
+    <string name="voice_reference_clip">肯尼迪演讲片段，6.8 秒</string>
+    <string name="voice_run_tests">识别测试</string>
+    <string name="voice_cpu_model">CPU 模型</string>
+    <string name="voice_cpu_refresh">重新下载 CPU 模型</string>
+    <string name="voice_summary_empty">暂无性能记录</string>
+    <string name="voice_capture_format">录音格式</string>
+</resources>

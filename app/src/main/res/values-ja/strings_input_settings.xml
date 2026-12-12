@@ -1,0 +1,23 @@
+<resources>
+    <string name="typing_settings">入力とジェスチャー</string>
+    <string name="typing_feedback">キーのフィードバック</string>
+    <string name="spectrum_tab">スペクトラム</string>
+    <string name="spectrum_bars">バーの形状</string>
+    <string name="spectrum_response">音への反応</string>
+    <string name="voice_models">モデル管理</string>
+    <string name="voice_dictation">音声入力</string>
+    <string name="voice_insert_mode">テキストの入力</string>
+    <string name="voice_manual">確認して入力</string>
+    <string name="voice_instant">録音停止時に自動入力</string>
+    <string name="voice_inference">音声認識</string>
+    <string name="voice_shared_data">共通ファイル</string>
+    <string name="voice_memory_group">メモリ管理</string>
+    <string name="voice_install_status">モデルの状態</string>
+    <string name="voice_device_info">デバイスと実行環境</string>
+    <string name="voice_reference_clip">ケネディ演説の抜粋、6.8 秒</string>
+    <string name="voice_run_tests">認識テスト</string>
+    <string name="voice_cpu_model">CPU モデル</string>
+    <string name="voice_cpu_refresh">CPU モデルを再取得</string>
+    <string name="voice_summary_empty">測定記録なし</string>
+    <string name="voice_capture_format">録音形式</string>
+</resources>

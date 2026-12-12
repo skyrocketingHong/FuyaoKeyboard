@@ -136,8 +136,12 @@ internal object VoiceRuntime {
                     unload(Release.Switch)
                     files.failed = false
                 }
+                if (action == Action.Probe && !files.ready(choice.device)) {
+                    if (choice.device == Device.Htp) files.issue?.let { fail(it) }
+                    return@exclusive null
+                }
                 val request = if (action == Action.Rebuild) choice.copy(device = Device.Htp) else choice
-                load(request, trace, allowPrepare = action in listOf(Action.Prepare, Action.Rebuild, Action.Probe), progress)
+                load(request, trace, allowPrepare = action == Action.Prepare || action == Action.Rebuild, progress)
                 if (action == Action.Test) {
                     val pcm = context.assets.open("voice/jfk.pcm").use { it.readBytes() }
                     val raw = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN)

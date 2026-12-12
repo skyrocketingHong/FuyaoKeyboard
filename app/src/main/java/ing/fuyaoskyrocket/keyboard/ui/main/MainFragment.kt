@@ -47,6 +47,8 @@ class MainFragment : ComposeFragment(R.string.app_name) {
             SectionHeader(stringResource(R.string.settings_group_keyboard))
             SettingsGroup {
                 Destination(R.string.keyboard_settings, R.drawable.gb_key_keyboard, SettingsRoute.VirtualKeyboard, style)
+                Destination(R.string.typing_settings, R.drawable.gb_key_cursor, SettingsRoute.Typing)
+                Destination(R.string.voice_input_title, R.drawable.gb_key_mic, SettingsRoute.Voice)
                 Destination(R.string.emoji_and_symbols, R.drawable.gb_key_emoji, SettingsRoute.Symbol)
                 Destination(R.string.clipboard, R.drawable.gb_key_clipboard, SettingsRoute.Clipboard)
             }

@@ -1,0 +1,11 @@
+<resources>
+    <string name="voice_metric_group">기록 그룹</string>
+    <string name="voice_metric_type">통계 방식</string>
+    <string name="voice_latest">최근</string>
+    <string name="voice_mean">평균</string>
+    <string name="voice_median">중앙값</string>
+    <string name="voice_count">표본 수</string>
+    <string name="voice_p95">P95</string>
+    <string name="voice_speech_segments">음성 분할</string>
+    <string name="voice_test_result">인식 결과</string>
+</resources>
