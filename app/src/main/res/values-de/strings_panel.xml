@@ -27,4 +27,9 @@
     <string name="auto_avoid_bottom_bar">Systemleiste automatisch aussparen</string>
     <string name="bottom_inset_offset">Abstand zur Systemleiste anpassen</string>
     <string name="clipboard_extract_numbers">Zahlen aus der Zwischenablage extrahieren</string>
+    <string name="tab_toolbar">Symbolleiste</string>
+    <string name="toolbar_icon_size">Symbolgröße</string>
+    <string name="toolbar_icons">Schaltflächen</string>
+    <string name="toolbar_icon_choice">%1$s, Symbol %2$d</string>
+    <string name="toolbar_settings">Einstellungen</string>
 </resources>

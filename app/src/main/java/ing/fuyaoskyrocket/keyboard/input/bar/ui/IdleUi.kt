@@ -4,23 +4,17 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
-import android.animation.ValueAnimator
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import android.content.Context
-import android.transition.Slide
-import android.transition.TransitionManager
-import android.transition.TransitionSet
-import android.view.View
 import android.view.Gravity
-import android.view.animation.AlphaAnimation
-import android.view.animation.AnimationSet
-import android.view.animation.TranslateAnimation
+import android.view.View
 import android.widget.Space
 import android.widget.ViewAnimator
+import androidx.transition.Slide
+import androidx.transition.TransitionManager
+import androidx.transition.TransitionSet
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.input.bar.KawaiiBarComponent
+import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.ButtonsBarUi
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.ClipboardSuggestionUi
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.InlineSuggestionsUi
@@ -38,8 +32,8 @@ import splitties.views.dsl.constraintlayout.matchConstraints
 import splitties.views.dsl.constraintlayout.startOfParent
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
-import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.frameLayout
+import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
 import timber.log.Timber
 
@@ -57,8 +51,6 @@ class IdleUi(
     var currentState = State.Empty
         private set
 
-    private val disableAnimation by AppPrefs.getInstance().advanced.disableAnimation
-
     private var inPrivate = false
 
     private val translateDirection by lazy {
@@ -67,24 +59,22 @@ class IdleUi(
 
     private val menuButtonRotation
         get() = when {
-            inPrivate -> 0f
+            inPrivate || !buttonsUi.hasVisibleActions -> 0f
             currentState == State.Toolbar -> 90f * translateDirection
             else -> -90f * translateDirection
         }
 
-    // These two controls use the 27.1 icons, outside the skin-specific Gboard remapping.
+    val buttonsUi = ButtonsBarUi(ctx, theme)
     private val menuIcon = R.drawable.ic_baseline_expand_more_24
-    val menuButton = ToolButton(ctx, menuIcon, theme, originalIcon = true).apply {
+    val menuButton = ToolButton(ctx, menuIcon, theme).apply {
         iconRotation = menuButtonRotation
     }
 
     val hideKeyboardButton = ToolButton(
-        ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme, originalIcon = true
+        ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme
     ).apply { contentDescription = ctx.getString(R.string.hide_keyboard) }
 
     val emptyBar = Space(ctx)
-
-    val buttonsUi = ButtonsBarUi(ctx, theme)
 
     val clipboardUi = ClipboardSuggestionUi(ctx, theme)
 
@@ -101,26 +91,9 @@ class IdleUi(
         add(inlineSuggestionsBar.root, lParams(matchParent, matchParent))
     }
 
-    private val inAnimation by lazy {
-        AnimationSet(true).apply {
-            duration = 200L
-            addAnimation(AlphaAnimation(0f, 1f))
-            // 2 stands for Animation.RELATIVE_TO_PARENT
-            addAnimation(TranslateAnimation(2, -0.3f * translateDirection, 2, 0f, 0, 0f, 0, 0f))
-        }
-    }
-
-    private val outAnimation by lazy {
-        AnimationSet(true).apply {
-            duration = 200L
-            addAnimation(AlphaAnimation(1f, 0f))
-            addAnimation(TranslateAnimation(2, 0f, 2, -0.3f * translateDirection, 0, 0f, 0, 0f))
-        }
-    }
-
     private val idleBody = constraintLayout {
-        val size = dp(if (theme.usesGboardControls) 44 else KawaiiBarComponent.HEIGHT)
-        val height = dp(KawaiiBarComponent.HEIGHT)
+        val size = dp(44)
+        val height = matchParent
         add(menuButton, lParams(size, height) {
             startOfParent()
             centerVertically()
@@ -149,15 +122,24 @@ class IdleUi(
         updateMenuButtonRotation(instant = true)
     }
 
+    fun setPasswordField(password: Boolean) {
+        buttonsUi.setPasswordField(password)
+        updateMenuButtonIcon()
+        updateMenuButtonContentDescription()
+        updateMenuButtonRotation(instant = true)
+    }
+
     private fun updateMenuButtonIcon() {
-        menuButton.setIcon(
-            if (inPrivate) R.drawable.ic_view_private
-            else menuIcon
-        )
+        menuButton.setIcon(when {
+            inPrivate -> R.drawable.ic_view_private
+            !buttonsUi.hasVisibleActions -> R.drawable.gb_key_features
+            else -> menuIcon
+        })
     }
 
     private fun updateMenuButtonContentDescription() {
         menuButton.contentDescription = when {
+            !buttonsUi.hasVisibleActions -> ctx.getString(R.string.status_area)
             inPrivate -> ctx.getString(R.string.private_mode)
             currentState == State.Toolbar -> ctx.getString(R.string.hide_toolbar)
             else -> ctx.getString(R.string.expand_toolbar)
@@ -169,27 +151,44 @@ class IdleUi(
         menuButton.apply {
             iconAnimate().cancel()
             if (targetRotation == iconRotation) return
-            if (!instant && !disableAnimation && ValueAnimator.areAnimatorsEnabled()) {
+            if (!instant && KeyboardMotion.shouldAnimate()) {
                 iconAnimate().setDuration(200L).rotation(targetRotation)
+                    .setInterpolator(KeyboardMotion.EMPHASIZED_DECELERATE).start()
             } else {
                 iconRotation = targetRotation
             }
         }
     }
 
-    private fun clearAnimation() {
-        animator.inAnimation = null
-        animator.outAnimation = null
-    }
-
-    private fun setAnimation() {
-        animator.inAnimation = inAnimation
-        animator.outAnimation = outAnimation
+    private fun switchRow(index: Int, animate: Boolean) {
+        if (animator.displayedChild == index && (index == 0 || currentState != State.Empty)) return
+        val old = animator.currentView ?: return
+        val next = animator.getChildAt(index)
+        val closing = index == 0
+        val target = if (closing) old else next
+        val shift = -ctx.dp(12f) * translateDirection
+        old.animate().cancel()
+        next.animate().cancel()
+        if (!animate) {
+            animator.displayedChild = index
+            next.alpha = 1f
+            next.translationX = 0f
+            return
+        }
+        if (!closing && target !== old) {
+            target.alpha = 0f
+            target.translationX = shift
+            animator.displayedChild = index
+        }
+        target.animate().alpha(if (closing) 0f else 1f).translationX(if (closing) shift else 0f)
+            .setDuration(if (closing) 120L else 180L)
+            .setInterpolator(KeyboardMotion.STANDARD_DECELERATE)
+            .withEndAction { if (closing) animator.displayedChild = index }.start()
     }
 
     private fun enableSlideTransition(inTarget: View, outTarget: View, inGravity: Int, outGravity: Int) {
-        val slideIn = Slide(inGravity).apply { duration = 200L }
-        val slideOut = Slide(outGravity).apply { duration = 200L }
+        val slideIn = Slide(inGravity).apply { duration = 180L; interpolator = KeyboardMotion.STANDARD_DECELERATE }
+        val slideOut = Slide(outGravity).apply { duration = 180L; interpolator = KeyboardMotion.STANDARD_DECELERATE }
         slideIn.addTarget(inTarget)
         slideOut.addTarget(outTarget)
         val set = TransitionSet().apply {
@@ -202,33 +201,25 @@ class IdleUi(
 
     fun updateState(state: State, fromUser: Boolean = false) {
         Timber.d("Switch idle ui to $state")
-        if (
-            !fromUser ||
-            disableAnimation || !ValueAnimator.areAnimatorsEnabled() ||
-            (state == State.InlineSuggestion || currentState == State.InlineSuggestion) ||
-            (state == State.NumberRow || currentState == State.NumberRow)
-        ) {
-            clearAnimation()
-        } else {
-            setAnimation()
-        }
+        val animate = fromUser && KeyboardMotion.shouldAnimate() &&
+            currentState != State.InlineSuggestion && currentState != State.NumberRow
         when (state) {
-            State.Empty -> animator.displayedChild = 0
-            State.Toolbar -> animator.displayedChild = 1
-            State.Clipboard -> animator.displayedChild = 2
-            State.NumberRow -> {}
-            State.InlineSuggestion -> animator.displayedChild = 3
+            State.Empty -> switchRow(0, animate)
+            State.Toolbar -> switchRow(1, animate)
+            State.Clipboard -> switchRow(2, animate)
+            State.NumberRow -> Unit
+            State.InlineSuggestion -> switchRow(3, false)
         }
         if (state == State.NumberRow) {
             numberRow.keyActionListener = commonKeyActionListener.listener
             numberRow.popupActionListener = popup.listener
-            if (fromUser && !disableAnimation && ValueAnimator.areAnimatorsEnabled()) {
+            if (fromUser && KeyboardMotion.shouldAnimate()) {
                 enableSlideTransition(numberRow, idleBody, Gravity.END, Gravity.START)
             }
             numberRow.visibility = View.VISIBLE
             idleBody.visibility = View.GONE
         } else if (currentState == State.NumberRow) {
-            if (fromUser && !disableAnimation && ValueAnimator.areAnimatorsEnabled()) {
+            if (fromUser && KeyboardMotion.shouldAnimate()) {
                 enableSlideTransition(idleBody, numberRow, Gravity.START, Gravity.END)
             }
             idleBody.visibility = View.VISIBLE

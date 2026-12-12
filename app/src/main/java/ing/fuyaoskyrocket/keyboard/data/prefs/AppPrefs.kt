@@ -14,6 +14,7 @@ import ing.fuyaoskyrocket.keyboard.data.HapticEngine
 import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks.InputFeedbackMode
 import ing.fuyaoskyrocket.keyboard.data.KeyHaptics
 import ing.fuyaoskyrocket.keyboard.input.RemoteInputMode
+import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedCandidateStyle
 import ing.fuyaoskyrocket.keyboard.input.candidates.floating.FloatingCandidatesMode
 import ing.fuyaoskyrocket.keyboard.input.candidates.floating.FloatingCandidatesOrientation
@@ -128,6 +129,16 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "keep_keyboard_letters_uppercase",
             false
         )
+
+        val toolbarIconSize = parameter("toolbar_icon_size", 24)
+        internal val toolbarActions = ManagedPreference.PStringLike(
+            sharedPreferences, "toolbar_actions",
+            ToolbarAction.initialActions(sharedPreferences.all["show_voice_input_button"] as? Boolean),
+            ToolbarAction
+        ).apply { register() }
+        internal val toolbarAlternateIcons = ManagedPreference.PStringLike(
+            sharedPreferences, "toolbar_alternate_icons", emptyList(), ToolbarAction
+        ).apply { register() }
 
         val showVoiceInputButton =
             switch(R.string.show_voice_input_button, "show_voice_input_button", true)

@@ -27,4 +27,9 @@
     <string name="auto_avoid_bottom_bar">自動避開系統底部列</string>
     <string name="bottom_inset_offset">避讓高度微調</string>
     <string name="clipboard_extract_numbers">擷取剪貼簿中的數字</string>
+    <string name="tab_toolbar">工具列</string>
+    <string name="toolbar_icon_size">圖示大小</string>
+    <string name="toolbar_icons">工具列按鈕</string>
+    <string name="toolbar_icon_choice">%1$s圖示（%2$d）</string>
+    <string name="toolbar_settings">設定</string>
 </resources>

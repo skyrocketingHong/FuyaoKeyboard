@@ -24,4 +24,9 @@
     <string name="auto_avoid_bottom_bar">Automatically avoid the system bar</string>
     <string name="bottom_inset_offset">Bottom inset adjustment</string>
     <string name="clipboard_extract_numbers">Extract numbers from clipboard text</string>
+    <string name="tab_toolbar">Toolbar</string>
+    <string name="toolbar_icon_size">Icon size</string>
+    <string name="toolbar_icons">Toolbar buttons</string>
+    <string name="toolbar_icon_choice">%1$s icon %2$d</string>
+    <string name="toolbar_settings">Settings</string>
 </resources>

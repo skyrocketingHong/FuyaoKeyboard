@@ -4,8 +4,6 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import android.content.Context
 import android.content.res.ColorStateList
 import android.view.ViewPropertyAnimator
@@ -14,34 +12,30 @@ import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
+import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
+import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import ing.fuyaoskyrocket.keyboard.utils.borderlessRippleDrawable
 import ing.fuyaoskyrocket.keyboard.utils.circlePressHighlightDrawable
 import splitties.dimensions.dp
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.imageView
 import splitties.views.dsl.core.lParams
-import splitties.views.dsl.core.wrapContent
 import splitties.views.gravityCenter
 import splitties.views.imageResource
-import splitties.views.padding
 
 class ToolButton(
     context: Context,
     @DrawableRes icon: Int,
     private val theme: Theme,
-    private val originalIcon: Boolean = false
+    useThemeIcon: Boolean = true,
 ) : CustomGestureView(context) {
-
-    companion object {
-        val disableAnimation by AppPrefs.getInstance().advanced.disableAnimation
-    }
 
     private val image = imageView {
         isClickable = false
         isFocusable = false
-        padding = dp(10)
-        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        scaleType = ImageView.ScaleType.FIT_CENTER
     }
 
     var iconRotation: Float
@@ -51,27 +45,30 @@ class ToolButton(
         }
 
     init {
-        image.imageTintList = ColorStateList.valueOf(
-            if (theme.usesGboardControls) theme.keyTextColor else theme.altKeyTextColor
-        )
-        setIcon(icon)
+        image.imageTintList = ColorStateList.valueOf(theme.keyTextColor)
+        image.imageResource = if (useThemeIcon) theme.keyboardIcon(icon) else icon
         setPressHighlightColor(theme.keyPressHighlightColor)
-        val size = if (theme.usesGboardControls) dp(24) else wrapContent
-        if (theme.usesGboardControls) {
-            image.padding = 0
-            image.scaleType = ImageView.ScaleType.FIT_CENTER
-        }
+        val size = dp(AppPrefs.getInstance().keyboard.toolbarIconSize.getValue().coerceIn(ToolbarAction.iconSizeRange))
         add(image, lParams(size, size, gravityCenter))
+    }
+
+    internal fun resizeIcon(sizeDp: Int) {
+        val size = dp(sizeDp.coerceIn(ToolbarAction.iconSizeRange))
+        val params = image.layoutParams
+        if (params.width == size) return
+        params.width = size
+        params.height = size
+        image.layoutParams = params
     }
 
     fun iconAnimate(): ViewPropertyAnimator = image.animate()
 
     fun setIcon(@DrawableRes icon: Int) {
-        image.imageResource = if (originalIcon) icon else theme.keyboardIcon(icon)
+        image.imageResource = theme.keyboardIcon(icon)
     }
 
     fun setPressHighlightColor(@ColorInt color: Int) {
-        background = if (disableAnimation) {
+        background = if (!KeyboardMotion.shouldAnimate()) {
             circlePressHighlightDrawable(color)
         } else {
             borderlessRippleDrawable(color, dp(20))

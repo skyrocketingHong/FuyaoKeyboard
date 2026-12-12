@@ -107,7 +107,7 @@ private class PreviewHost(context: android.content.Context, private var snapshot
         keyboard.sizeDraft = next.sizeDraft
         keyboard.preeditDraft = next.preeditDraft
         if (old.copy(sizeDraft = next.sizeDraft, preeditDraft = next.preeditDraft) == next) {
-            keyboard.recalculateSize()
+            keyboard.applySizeDraft()
             return
         }
         if (old.wallpaper !== next.wallpaper) image.setImageDrawable(sample())

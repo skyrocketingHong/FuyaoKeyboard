@@ -15,6 +15,7 @@ import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.view.allViews
 import androidx.core.view.updateLayoutParams
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
@@ -54,7 +55,7 @@ import splitties.views.dsl.core.horizontalMargin
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.view
 
-internal enum class PreviewBar { Default, Candidates }
+internal enum class PreviewBar { Default, Toolbar, Candidates }
 
 class KeyboardPreviewUi internal constructor(
     override val ctx: Context,
@@ -86,14 +87,16 @@ class KeyboardPreviewUi internal constructor(
     private fun showBar(theme: Theme) {
         val width = ctx.dp(44)
         val rowHeight = ctx.dp(38)
-        val open = keyboardPrefs.expandToolbarByDefault.getValue()
+        val empty = keyboardPrefs.toolbarActions.getValue().isEmpty()
+        val open = !empty && (bar == PreviewBar.Toolbar || keyboardPrefs.expandToolbarByDefault.getValue())
         fakeKawaiiBar.apply {
             removeAllViews()
             gravity = android.view.Gravity.CENTER_VERTICAL
             backgroundColor = theme.keyboardBarColor()
-            addView(ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme, true).apply {
-                iconRotation = if (open) 90f else -90f
-            }, width, barHeight)
+            val menu = if (empty) R.drawable.gb_key_features else R.drawable.ic_baseline_expand_more_24
+            addView(ToolButton(ctx, menu, theme).apply {
+                if (!empty) iconRotation = if (open) 90f else -90f
+            }, width, rowHeight)
             val middle = if (bar == PreviewBar.Candidates) {
                 LinearLayout(ctx).apply {
                     val fill = keyboardPrefs.horizontalCandidateStyle.getValue() != HorizontalCandidateMode.NeverFillWidth
@@ -205,6 +208,13 @@ class KeyboardPreviewUi internal constructor(
             topMargin = bubbleHeight
         }
         onSizeMeasured?.invoke(intrinsicWidth, intrinsicHeight)
+    }
+
+    internal fun applySizeDraft() {
+        if (bar == PreviewBar.Toolbar) {
+            val size = sizeDraft?.value ?: keyboardPrefs.toolbarIconSize.getValue()
+            fakeKawaiiBar.allViews.filterIsInstance<ToolButton>().forEach { it.resizeIcon(size) }
+        } else recalculateSize()
     }
 
     internal fun updateLayout(nextBar: PreviewBar) {

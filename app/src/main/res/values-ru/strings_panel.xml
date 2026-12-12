@@ -27,4 +27,9 @@
     <string name="auto_avoid_bottom_bar">Автоматически учитывать системную панель</string>
     <string name="bottom_inset_offset">Поправка к нижнему отступу</string>
     <string name="clipboard_extract_numbers">Извлекать числа из текста в буфере обмена</string>
+    <string name="tab_toolbar">Панель инструментов</string>
+    <string name="toolbar_icon_size">Размер значков</string>
+    <string name="toolbar_icons">Кнопки панели</string>
+    <string name="toolbar_icon_choice">%1$s, значок %2$d</string>
+    <string name="toolbar_settings">Настройки</string>
 </resources>

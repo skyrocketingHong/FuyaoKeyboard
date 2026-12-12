@@ -49,7 +49,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 private enum class KeyboardTab(val label: Int) {
     Style(R.string.theme), Background(R.string.tab_background), Layout(R.string.layout_group),
-    Symbols(R.string.swipe_fuyao_key), Candidates(R.string.tab_candidates),
+    Toolbar(R.string.tab_toolbar), Symbols(R.string.swipe_fuyao_key), Candidates(R.string.tab_candidates),
     Feedback(R.string.tab_feedback)
 }
 
@@ -66,6 +66,7 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
         val scrollStates = rememberSaveableStateHolder()
         val app = AppPrefs.getInstance()
         val previewBar = when (tab) {
+            KeyboardTab.Toolbar -> PreviewBar.Toolbar
             KeyboardTab.Candidates -> PreviewBar.Candidates
             else -> PreviewBar.Default
         }
@@ -98,8 +99,10 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                             LayoutSizeOptions(landscape = false) { sizeDraft = it }
                                             LayoutSizeOptions(landscape = true) { sizeDraft = it }
                                             Group(R.string.keys_group, keepLettersUppercase, showLangSwitchKey,
-                                            langSwitchKeyBehavior, expandToolbarByDefault, toolbarNumRowOnPassword,
-                                            showVoiceInputButton, preferredVoiceInput, focusChangeResetKeyboard)
+                                                langSwitchKeyBehavior, focusChangeResetKeyboard)
+                                        }
+                                        KeyboardTab.Toolbar -> {
+                                            ToolbarOptions { sizeDraft = it }
                                         }
                                         KeyboardTab.Symbols -> {
                                             RichSymbolsOptions()
