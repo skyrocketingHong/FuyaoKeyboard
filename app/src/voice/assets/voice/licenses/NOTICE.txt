@@ -1,0 +1,9 @@
+SenseVoice-Small INT8 (2024-07-17), FunAudioLLM / Alibaba Group, converted by k2-fsa.
+https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models-qnn
+Silero VAD, Silero Team, https://github.com/snakers4/silero-vad
+sherpa-onnx v2.0.3, k2-fsa, modified for an Android Binder worker with execution receipts.
+ONNX Runtime 1.28.2, Microsoft.
+jfk.pcm: first 6.8 seconds of John F. Kennedy's 1961 inaugural address, 16 kHz mono PCM16.
+US federal government work, public domain in the US (17 USC 105).
+Source recording: https://github.com/ggml-org/whisper.cpp/blob/master/samples/jfk.wav

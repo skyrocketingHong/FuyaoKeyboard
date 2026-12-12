@@ -41,7 +41,15 @@ android {
         }
     }
 
+    sourceSets["main"].apply {
+        jniLibs.srcDir("voice-pack/jniLibs")
+        assets.srcDir("voice-pack/assets")
+        assets.srcDir("src/voice/assets")
+    }
+    // Qualcomm DSP skels are Hexagon objects and the model digest covers its original bytes.
+    packaging.jniLibs.keepDebugSymbols += setOf("**/libQnn*.so", "**/libmodel.so")
     buildFeatures {
+        aidl = true
         viewBinding = true
         resValues = true
         compose = true
@@ -114,7 +122,7 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
                     "Could not read packaged APK metadata for $variantName"
                 }.elements
                 check(apks.isNotEmpty()) { "No packaged APKs for $variantName" }
-                val required = listOf("libc++_shared.so")
+                val required = listOf("libc++_shared.so", "libsherpa-onnx-jni.so", "libonnxruntime.so")
                 for (apk in apks) {
                     val file = File(apk.outputFile)
                     ZipFile(file).use { contents ->

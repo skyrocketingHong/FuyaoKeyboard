@@ -11,6 +11,8 @@
         android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
         tools:node="remove" />
 
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -37,6 +39,11 @@
         android:theme="@style/Theme.KeyboardAppTheme"
         tools:targetApi="33">
         <uses-library android:name="richtap-api" android:required="false" />
+
+        <uses-native-library android:name="libcdsprpc.so" android:required="false" />
+        <uses-native-library android:name="libadsprpc.so" android:required="false" />
+        <service android:name=".input.voice.OfflineEngineWorker"
+            android:exported="false" android:process=":inference" />
 
         <!-- declared for HyperOS to read; this app never looks it up -->
         <property

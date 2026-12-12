@@ -426,6 +426,9 @@ sequenceDiagram
 - `STATIC_DONE` 独立模块 `:alwave` 完成 Kotlin 频谱、二阶弹簧、胶囊几何、View 和可选 Compose 适配。按上游 `22e4f2a7` 六组原始向量逐帧核对，最大误差为 6.93416e-6。模块 7 项 JVM 测试、独立 Release AAR、Sources JAR、本地 Maven 和临时 Android 消费项目编译通过。
 - `DEVICE_PENDING` 真实麦克风、动态视觉、刷新率和功耗由人工验收。
 
+- `STATIC_DONE` 已用 NDK 28.2、QAIRT 2.40.0.251030 和 ONNX Runtime 1.28.2 构建 sherpa-onnx 2.0.3 窄接口 JNI。私有推理进程承接可能退出进程的原生调用。主机端使用同版本 Python 包、校验后的 CPU INT8 模型和 JFK 公开音频跑通识别与 Silero VAD。Android 运行和 HTP 执行回执待验。
+- `STATIC_DONE` 已在两个 Release 包内核对 16 KB 主机 ELF、独立 Hexagon Skel、通用模型和配套 Stub。Stub 依赖的 `libcdsprpc.so` 由厂商提供，清单声明为可选。语音资源不参与 Rime 数据清单生成。
+
 ### 界面文案
 
 标题直接说明对象或动作，状态与说明分行，版本号、来源、时间和错误原因各有对应位置。统计数量和方向用括号补充。文案不使用中点拼接，中文使用弯引号和全角标点。输入法实际提供的标点、外部方案名和原文不改写。删除前列出对象、后果、限制和可恢复范围。

@@ -65,3 +65,6 @@ key.properties
 *.pfx
 *.pem
 *.key
+
+# Private, application-only Qualcomm binary pack
+/app/voice-pack/

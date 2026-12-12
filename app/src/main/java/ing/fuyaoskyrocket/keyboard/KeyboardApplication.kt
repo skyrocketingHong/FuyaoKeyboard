@@ -82,6 +82,7 @@ class KeyboardApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (getProcessName() == "$packageName:inference") return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !userManager.isUserUnlocked) {
             isDirectBootMode = true
             registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_UNLOCKED))
@@ -162,6 +163,7 @@ class KeyboardApplication : Application() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (getProcessName() == "$packageName:inference") return
         ThemeManager.onSystemPlatteChange(newConfig)
     }
 
