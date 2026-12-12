@@ -21,6 +21,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.SpaceLongPressBehavior
 import ing.fuyaoskyrocket.keyboard.input.keyboard.SwipeSymbolDirection
 import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
 import ing.fuyaoskyrocket.keyboard.input.popup.EmojiModifier
+import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditBackground
 import ing.fuyaoskyrocket.keyboard.utils.DeviceUtil
 import ing.fuyaoskyrocket.keyboard.utils.appContext
 import ing.fuyaoskyrocket.keyboard.input.RemoteInputMode
@@ -262,6 +263,13 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             expandedCandidateGridSpanCountLandscape = secondary
         }
 
+        val preeditBackground = enumList(R.string.preedit_background, "preedit_background", PreeditBackground.Theme)
+        // Until edited, use the current popup material's transparency.
+        val preeditTransparency = parameter("preedit_transparency", -1)
+        val preeditRadius = parameter("preedit_radius", 12)
+        val preeditFontSize = parameter("preedit_font_size", 16)
+        val preeditHorizontalPadding = parameter("preedit_horizontal_padding", 12)
+        val preeditVerticalPadding = parameter("preedit_vertical_padding", 7)
     }
 
     inner class Candidates :

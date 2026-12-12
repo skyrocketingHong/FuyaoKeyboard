@@ -4,17 +4,13 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.preedit
 
-import android.animation.ValueAnimator
-import android.view.animation.PathInterpolator
-import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
-import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
-import androidx.core.graphics.ColorUtils
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
 import ing.fuyaoskyrocket.keyboard.input.dependency.context
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
@@ -31,21 +27,8 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
     private val theme by manager.theme()
 
     private val ui by lazy {
-        PreeditUi(context, theme, setupTextView = {
-            setTextColor(theme.popupTextColor)
-            textSize = 16f
-            includeFontPadding = false
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.START
-        }).apply {
-            root.setPadding(context.dp(12), context.dp(7), context.dp(12), context.dp(7))
-            root.background = ContinuousRoundRectDrawable(
-                ColorUtils.setAlphaComponent(theme.popupBackgroundColor, 255), context.dp(12f),
-                strokeWidth = context.dp(1),
-                strokeColor = ColorUtils.setAlphaComponent(theme.popupTextColor, 32)
-            )
-            root.elevation = context.dp(2f)
-        }
+        val style = AppPrefs.getInstance().keyboard.preeditStyle(theme)
+        PreeditUi(context, theme).apply { applyBubbleStyle(style) }
     }
 
     val view by lazy {
@@ -74,7 +57,6 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
     }
 
     private var showing = false
-    private val easing = PathInterpolator(0.2f, 0f, 0f, 1f)
 
     override fun onInputPanelUpdate(data: RimeEvent.InputPanelEvent.Data) {
         val visible = data.preedit.isNotEmpty() || data.auxUp.isNotEmpty() || data.auxDown.isNotEmpty()
@@ -92,8 +74,7 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
                 ui.clear()
             }
         }
-        if (!panel.isAttachedToWindow || !ValueAnimator.areAnimatorsEnabled() ||
-            AppPrefs.getInstance().advanced.disableAnimation.getValue()) {
+        if (!panel.isAttachedToWindow || !KeyboardMotion.shouldAnimate()) {
             panel.alpha = endAlpha
             panel.translationY = offset
             finish()
@@ -101,6 +82,7 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
         }
         // Keep the outgoing text until the fade finishes. A new composition cancels that cleanup.
         panel.animate().alpha(endAlpha).translationY(offset)
-            .setInterpolator(easing).setDuration(150L).withEndAction { finish() }.start()
+            .setInterpolator(KeyboardMotion.STANDARD_DECELERATE)
+            .setDuration(if (visible) 120L else 90L).withEndAction { finish() }.start()
     }
 }

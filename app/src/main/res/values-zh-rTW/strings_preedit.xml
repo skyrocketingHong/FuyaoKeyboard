@@ -1,0 +1,13 @@
+<resources>
+    <string name="preedit_title">預輸入框</string>
+    <string name="preedit_background">背景</string>
+    <string name="preedit_theme">跟隨鍵盤主題</string>
+    <string name="preedit_light">淺色</string>
+    <string name="preedit_dark">深色</string>
+    <string name="preedit_none">無背景</string>
+    <string name="preedit_transparency">背景透明度</string>
+    <string name="preedit_radius">圓角半徑</string>
+    <string name="preedit_font">字級</string>
+    <string name="preedit_padding_horizontal">水平內距</string>
+    <string name="preedit_padding_vertical">垂直內距</string>
+</resources>

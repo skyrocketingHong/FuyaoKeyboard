@@ -1,0 +1,13 @@
+<resources>
+    <string name="preedit_title">Окно набора текста</string>
+    <string name="preedit_background">Фон</string>
+    <string name="preedit_theme">Тема клавиатуры</string>
+    <string name="preedit_light">Светлый</string>
+    <string name="preedit_dark">Тёмный</string>
+    <string name="preedit_none">Без фона</string>
+    <string name="preedit_transparency">Прозрачность фона</string>
+    <string name="preedit_radius">Радиус скругления</string>
+    <string name="preedit_font">Размер текста</string>
+    <string name="preedit_padding_horizontal">Отступ по горизонтали</string>
+    <string name="preedit_padding_vertical">Отступ по вертикали</string>
+</resources>

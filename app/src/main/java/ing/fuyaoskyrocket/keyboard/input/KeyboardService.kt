@@ -154,6 +154,12 @@ open class KeyboardService : LifecycleInputMethodService() {
         prefs.keyboard.keyLabelPercent,
         prefs.keyboard.langSwitchKeyBehavior,
         prefs.keyboard.useSystemFont,
+        prefs.keyboard.preeditBackground,
+        prefs.keyboard.preeditTransparency,
+        prefs.keyboard.preeditRadius,
+        prefs.keyboard.preeditFontSize,
+        prefs.keyboard.preeditHorizontalPadding,
+        prefs.keyboard.preeditVerticalPadding,
         prefs.advanced.disableAnimation,
         prefs.advanced.ignoreSystemWindowInsets,
     )

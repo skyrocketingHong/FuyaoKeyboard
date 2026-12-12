@@ -1,0 +1,13 @@
+<resources>
+    <string name="preedit_title">Kompositionsfenster</string>
+    <string name="preedit_background">Hintergrund</string>
+    <string name="preedit_theme">Tastaturdesign</string>
+    <string name="preedit_light">Hell</string>
+    <string name="preedit_dark">Dunkel</string>
+    <string name="preedit_none">Ohne Hintergrund</string>
+    <string name="preedit_transparency">Hintergrundtransparenz</string>
+    <string name="preedit_radius">Eckenradius</string>
+    <string name="preedit_font">Schriftgröße</string>
+    <string name="preedit_padding_horizontal">Horizontaler Innenabstand</string>
+    <string name="preedit_padding_vertical">Vertikaler Innenabstand</string>
+</resources>

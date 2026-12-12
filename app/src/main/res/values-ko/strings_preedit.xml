@@ -1,0 +1,13 @@
+<resources>
+    <string name="preedit_title">입력 중인 텍스트</string>
+    <string name="preedit_background">배경</string>
+    <string name="preedit_theme">키보드 테마에 맞춤</string>
+    <string name="preedit_light">밝게</string>
+    <string name="preedit_dark">어둡게</string>
+    <string name="preedit_none">배경 없음</string>
+    <string name="preedit_transparency">배경 투명도</string>
+    <string name="preedit_radius">모서리 반경</string>
+    <string name="preedit_font">글자 크기</string>
+    <string name="preedit_padding_horizontal">가로 안쪽 여백</string>
+    <string name="preedit_padding_vertical">세로 안쪽 여백</string>
+</resources>

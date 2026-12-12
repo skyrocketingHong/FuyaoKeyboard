@@ -1,0 +1,13 @@
+<resources>
+    <string name="preedit_title">Preedit text</string>
+    <string name="preedit_background">Background</string>
+    <string name="preedit_theme">Keyboard theme</string>
+    <string name="preedit_light">Light</string>
+    <string name="preedit_dark">Dark</string>
+    <string name="preedit_none">None</string>
+    <string name="preedit_transparency">Background transparency</string>
+    <string name="preedit_radius">Corner radius</string>
+    <string name="preedit_font">Text size</string>
+    <string name="preedit_padding_horizontal">Horizontal padding</string>
+    <string name="preedit_padding_vertical">Vertical padding</string>
+</resources>

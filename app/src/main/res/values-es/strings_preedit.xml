@@ -1,0 +1,13 @@
+<resources>
+    <string name="preedit_title">Texto en composición</string>
+    <string name="preedit_background">Fondo</string>
+    <string name="preedit_theme">Tema del teclado</string>
+    <string name="preedit_light">Claro</string>
+    <string name="preedit_dark">Oscuro</string>
+    <string name="preedit_none">Sin fondo</string>
+    <string name="preedit_transparency">Transparencia del fondo</string>
+    <string name="preedit_radius">Radio de las esquinas</string>
+    <string name="preedit_font">Tamaño del texto</string>
+    <string name="preedit_padding_horizontal">Margen interior horizontal</string>
+    <string name="preedit_padding_vertical">Margen interior vertical</string>
+</resources>
