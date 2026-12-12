@@ -90,9 +90,9 @@ class PopupKeyboardUi(
     private val focusColumn: Int
 
     init {
-        val keyCount: Float = keys.size.toFloat()
-        rowCount = ceil(keyCount / 5).toInt()
-        columnCount = (keyCount / rowCount).roundToInt()
+        val maxColumns = (outerBounds.width() / keyWidth).coerceIn(1, 6)
+        rowCount = ceil(keys.size.toDouble() / maxColumns).toInt()
+        columnCount = ceil(keys.size.toDouble() / rowCount).toInt()
 
         focusRow = 0
         focusColumn = calcInitialFocusedColumn(columnCount, keyWidth, outerBounds, triggerBounds)
@@ -219,7 +219,8 @@ class PopupKeyboardUi(
 
     override fun onTrigger(): KeyAction? {
         val key = keys.getOrNull(focusedIndex) ?: return null
-        return KeyAction.FcitxKeyAction(key)
+        return if (key.codePointCount(0, key.length) == 1) KeyAction.FcitxKeyAction(key)
+        else KeyAction.CommitAction(key)
     }
 
 }

@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Outline
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RuntimeShader
@@ -21,11 +22,13 @@ import timber.log.Timber
 
 internal class HyperPanelDrawable(
     private val theme: Theme,
-    private val radius: Float,
+    radius: Float,
     density: Float,
 ) : Drawable() {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val outlinePath = Path()
+    private val radii = topCornerRadii(radius)
     private val panelShader = runCatching { RuntimeShader(PANEL_SHADER) }
         .onFailure { Timber.d(it, "Could not compile the keyboard panel shader") }
         .getOrNull()
@@ -44,7 +47,7 @@ internal class HyperPanelDrawable(
             invalidateSelf()
         }
 
-    private var tint = 0
+    private val tint = theme.backgroundColor.alpha(0.78f)
     private var opacity = 255
 
     init {
@@ -52,18 +55,16 @@ internal class HyperPanelDrawable(
     }
 
     private fun updateTint() {
-        val strength = when (level) {
-            MaterialLevel.SystemMaterial -> 0.78f
-            MaterialLevel.AospBlur -> 0.82f
-            MaterialLevel.Approximate, MaterialLevel.None -> 0.94f
-        }
-        tint = theme.backgroundColor.alpha(strength)
         panelShader?.setColorUniform("panelTint", tint)
         panelShader?.setFloatUniform("grainAmount", if (level == MaterialLevel.Approximate) 0.025f else 0f)
     }
 
     override fun onBoundsChange(bounds: Rect) {
-        panelShader?.setFloatUniform("size", bounds.width().toFloat(), bounds.height().toFloat())
+        val width = bounds.width().toFloat()
+        val height = bounds.height().toFloat()
+        outlinePath.reset()
+        outlinePath.addRoundRect(0f, 0f, width, height, radii, Path.Direction.CW)
+        panelShader?.setFloatUniform("size", width, height)
     }
 
     override fun draw(canvas: Canvas) {
@@ -75,11 +76,14 @@ internal class HyperPanelDrawable(
         paint.alpha = Color.alpha(paint.color) * opacity / 255
         canvas.save()
         canvas.translate(rect.left.toFloat(), rect.top.toFloat())
-        canvas.drawRoundRect(0f, 0f, rect.width().toFloat(), rect.height().toFloat(), radius, radius, paint)
+        canvas.drawPath(outlinePath, paint)
         canvas.restore()
     }
 
-    override fun getOutline(outline: Outline) = outline.setRoundRect(bounds, radius)
+    override fun getOutline(outline: Outline) {
+        outline.setPath(outlinePath)
+        outline.offset(bounds.left, bounds.top)
+    }
 
     override fun setAlpha(alpha: Int) {
         opacity = alpha
@@ -108,7 +112,8 @@ internal class HyperPanelDrawable(
                 float r = min(radius, min(size.x, size.y) * 0.5);
                 float2 q = abs(position - size * 0.5) - (size * 0.5 - r);
                 float distance = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-                float rim = smoothstep(-edgeWidth * 1.6, 0.0, distance);
+                float rim = smoothstep(-edgeWidth * 1.6, 0.0, distance)
+                    * (1.0 - smoothstep(r, r + edgeWidth, position.y));
                 float height = clamp(position.y / max(size.y, 1.0), 0.0, 1.0);
                 float grain = fract(sin(dot(floor(position), float2(41.17, 73.39))) * 3191.29) - 0.5;
                 half4 edge = mix(edgeLight, edgeShade, half(height));
@@ -119,3 +124,6 @@ internal class HyperPanelDrawable(
         """
     }
 }
+
+internal fun topCornerRadii(radius: Float): FloatArray =
+    floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)

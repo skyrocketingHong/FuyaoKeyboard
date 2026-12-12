@@ -132,6 +132,7 @@ class PopupComponent :
                 labels = keyboard.items
             }
         }
+        if (keys.isEmpty()) return
         // clear popup preview text         OR create empty popup preview
         showingEntryUi[viewId]?.setText("") ?: showPopup(viewId, "", bounds)
         val keyboardUi = PopupKeyboardUi(

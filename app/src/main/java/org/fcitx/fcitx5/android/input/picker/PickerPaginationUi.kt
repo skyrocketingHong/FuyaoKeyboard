@@ -7,6 +7,7 @@ package org.fcitx.fcitx5.android.input.picker
 import android.content.Context
 import android.view.View
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.utils.alpha
@@ -20,22 +21,25 @@ import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.view
-import kotlin.math.roundToInt
 
 class PickerPaginationUi(override val ctx: Context, val theme: Theme) : Ui {
 
     private val highlight = view(::View) {
         backgroundColor = theme.keyTextColor
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateIndicatorPosition() }
     }
 
     override val root = constraintLayout {
         backgroundColor = theme.keyTextColor.alpha(0.3f)
+        isVisible = false
     }
 
     private var pageCount: Int = 0
+    private var offset = 0f
 
     fun updatePageCount(value: Int) {
         if (pageCount == value) return
+        root.isVisible = value > 1
         if (value <= 1) {
             // there will be only one page : remove highlight
             root.removeView(highlight)
@@ -55,14 +59,17 @@ class PickerPaginationUi(override val ctx: Context, val theme: Theme) : Ui {
             }
         }
         pageCount = value
+        updateIndicatorPosition()
     }
 
     fun updateScrollProgress(current: Int, progress: Float) {
-        if (pageCount <= 1) {
-            return
-        }
-        highlight.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            marginStart = ((current + progress) * highlight.width).roundToInt()
-        }
+        offset = current + progress
+        updateIndicatorPosition()
+    }
+
+    private fun updateIndicatorPosition() {
+        if (pageCount <= 1) return
+        val direction = if (root.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
+        highlight.translationX = direction * offset.coerceIn(0f, pageCount - 1f) * highlight.width
     }
 }

@@ -12,6 +12,7 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.data.theme.keyboardBarColor
 import org.fcitx.fcitx5.android.input.keyboard.BackspaceKey
 import org.fcitx.fcitx5.android.input.keyboard.BaseKeyboard
 import org.fcitx.fcitx5.android.input.keyboard.ImageKeyView
@@ -126,7 +127,7 @@ class ExpandedCandidateLayout(context: Context, theme: Theme) : ConstraintLayout
         tabsContainer.background =
             singleSideBorderDrawable(dp(1), theme.dividerColor, Gravity.RIGHT, inset)
         if (!keyBorder) {
-            backgroundColor = theme.barColor
+            backgroundColor = theme.keyboardBarColor(classicKeyBorders = false)
             embeddedKeyboard.background =
                 singleSideBorderDrawable(dp(1), theme.dividerColor, Gravity.LEFT, inset)
         }

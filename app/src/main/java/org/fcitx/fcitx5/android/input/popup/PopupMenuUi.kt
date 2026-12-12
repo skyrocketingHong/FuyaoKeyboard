@@ -63,6 +63,7 @@ class PopupMenuUi(
 
     private val keyViews = items.map {
         imageView {
+            contentDescription = ctx.getString(it.label)
             background = inactiveBackground
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             imageDrawable = drawable(it.icon)!!.apply {

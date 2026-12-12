@@ -4,16 +4,24 @@
  */
 package org.fcitx.fcitx5.android.input.picker
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import org.fcitx.fcitx5.android.R
 
 object PickerData {
 
-    data class Category(val label: String = "", val icon: Int = 0)
+    data class Category(@StringRes val title: Int, @DrawableRes val icon: Int = 0)
 
-    val RecentlyUsedCategory = Category("⟳", R.drawable.ic_baseline_access_time_24)
+    val RecentlyUsedCategory = Category(R.string.picker_recent, R.drawable.ic_baseline_access_time_24)
 
     val Symbol: List<Pair<Category, Array<String>>> = listOf(
-        Category("1?#", R.drawable.symbol_number_punctuation) to arrayOf(
+        Category(R.string.picker_common_punctuation, R.drawable.symbol_number_punctuation) to arrayOf(
+            "，", "。", "、", "？", "！", "：", "；", "…",
+            "“", "”", "‘", "’", "《", "》", "（", "）",
+            ",", ".", "?", "!", ":", ";", "-", "·",
+            "@", "#", "%", "&", "/", "\\", "—", "～"
+        ),
+        Category(R.string.picker_numbers_and_symbols, R.drawable.ic_number_pad) to arrayOf(
             "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
             "!", "@", "#", "$", "%", "^", "&", "*", "(", ")",
             "'", "\"", "=", "_", "`", ":", ";", "?",
@@ -24,7 +32,7 @@ object PickerData {
             "⁄", "‼", "⁇", "⁈", "⁉", "√", "π", "±", "×", "÷",
             "¶", "∆", "¤", "µ", "‹", "›", "«", "»"
         ),
-        Category("( )", R.drawable.symbol_bracket) to arrayOf(
+        Category(R.string.picker_brackets, R.drawable.symbol_bracket) to arrayOf(
             "(", ")", "[", "]", "{", "}", "（", "）", "［", "］",
             "｛", "｝", "❨", "❩", "❲", "❳", "❴", "❵", "‘", "’",
             "“", "”", "❛", "❜", "❝", "❞", "<", ">",
@@ -32,7 +40,7 @@ object PickerData {
             "「", "」", "『", "』", "︵", "︶", "︷", "︸", "︹", "︺",
             "︻", "︼", "︽", "︾", "︿", "﹀", "﹁", "﹂",
         ),
-        Category("⇄", R.drawable.symbol_arrow) to arrayOf(
+        Category(R.string.picker_arrows, R.drawable.symbol_arrow) to arrayOf(
             "←", "↑", "→", "↓", "↔", "↕", "↖", "↗", "↘", "↙",
             "↚", "↛", "↜", "↝", "↞", "↟", "↠", "↡", "↢", "↣",
             "↤", "↥", "↦", "↧", "↨", "↩", "↪", "↫",
@@ -43,7 +51,7 @@ object PickerData {
             "⇒", "⇓", "⇔", "⇕", "⇖", "⇗", "⇘", "⇙", "⇚", "⇛",
             "⇜", "⇝", "⇞", "⇟", "⇠", "⇡", "⇢", "⇣"
         ),
-        Category("±", R.drawable.symbol_math) to arrayOf(
+        Category(R.string.picker_math, R.drawable.symbol_math) to arrayOf(
             "+", "-", "×", "÷", "±", "∓", "=", "≠", "∼", "≅",
             "<", ">", "≤", "≥", "√", "∛", "≈", "≡", "⁺", "⁻",
             "⊕", "⊗", "%", "‰", "∀", "∂", "∃", "∅",
@@ -57,7 +65,7 @@ object PickerData {
             "Η", "Θ", "Ι", "Κ", "Λ", "Μ", "Ν", "Ξ", "Ο", "Π",
             "Ρ", "Σ", "Τ", "Υ", "Φ", "Χ", "Ψ", "Ω",
         ),
-        Category("①", R.drawable.symbol_ordinal) to arrayOf(
+        Category(R.string.picker_numbering, R.drawable.symbol_ordinal) to arrayOf(
             "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩",
             "⑴", "⑵", "⑶", "⑷", "⑸", "⑹", "⑺", "⑻", "⑼", "⑽",
             "❶", "❷", "❸", "❹", "❺", "❻", "❼", "❽",
@@ -68,7 +76,7 @@ object PickerData {
             "ⅺ", "ⅻ", "ⅼ", "ⅽ", "ⅾ", "ⅿ", "¹", "²", "³", "⁴",
             "₁", "₂", "₃", "₄", "½", "⅓", "⅔", "㊣"
         ),
-        Category("◇", R.drawable.symbol_other) to arrayOf(
+        Category(R.string.picker_shapes, R.drawable.symbol_other) to arrayOf(
             "⚫", "⚪", "●", "○", "■", "□", "⬛", "⬜", "★", "☆",
             "◆", "◇", "▲", "△", "▶", "▷", "▼", "▽", "◀", "◁",
             "◐", "◑", "♀", "♂", "♤", "♡", "♧", "♢",
@@ -82,7 +90,7 @@ object PickerData {
             "❏", "❐", "❑", "❒", "◈", "◉", "◊", "○", "◢", "◣",
             "◤", "◥", "❢", "❣", "❤", "❥", "❦", "❧"
         ),
-        Category("[全]", R.drawable.symbol_fullwidth) to arrayOf(
+        Category(R.string.picker_fullwidth, R.drawable.symbol_fullwidth) to arrayOf(
             "１", "２", "３", "４", "５", "６", "７", "８", "９", "０",
             "！", "＠", "＃", "＄", "％", "＾", "＆", "＊", "（", "）",
             "‘", "’", "＝", "＿", "｀", "：", "；", "？",
@@ -93,7 +101,7 @@ object PickerData {
     )
 
     val Emoji: List<Pair<Category, Array<String>>> = listOf(
-        Category("🙂", R.drawable.ic_baseline_tag_faces_24) to arrayOf(
+        Category(R.string.picker_faces, R.drawable.ic_baseline_tag_faces_24) to arrayOf(
             "😀", "😃", "😄", "😁", "😆", "😅", "🤣", "😂", "🙂", "🙃", "🫠", "😉", "😊",
             "😇", "🥰", "😍", "🤩", "😘", "😗", "☺️", "😚", "😙", "🥲", "😋", "😛", "😜",
             "🤪", "😝", "🤑", "🤗", "🤭", "🫢", "🫣", "🤫", "🤔", "🫡", "🤐", "🤨", "😐",
@@ -108,7 +116,7 @@ object PickerData {
             "💚", "💙", "💜", "🤎", "🖤", "🤍", "🩷", "🩵", "🩶", "💯", "💢", "💥", "💫", "💦", "💨", "🕳️",
             "💣", "💬", "👁️‍🗨️", "🗨️", "🗯️", "💭", "💤",
         ),
-        Category("🧑", R.drawable.ic_baseline_emoji_people_24) to arrayOf(
+        Category(R.string.picker_people, R.drawable.ic_baseline_emoji_people_24) to arrayOf(
             "👋", "🤚", "🖐️", "✋", "🖖", "🫱", "🫲", "🫸", "🫷", "🫳", "🫴", "👌", "🤌", "🤏", "✌️",
             "🤞", "🫰", "🤟", "🤘", "🤙", "👈", "👉", "👆", "🖕", "👇", "☝️", "🫵", "👍",
             "👎", "✊", "👊", "🤛", "🤜", "👏", "🙌", "🫶", "👐", "🤲", "🤝", "🙏", "✍️",
@@ -138,7 +146,7 @@ object PickerData {
             "👨‍👨‍👧‍👦", "👨‍👨‍👦‍👦", "👨‍👨‍👧‍👧", "👩‍👩‍👦", "👩‍👩‍👧", "👩‍👩‍👧‍👦", "👩‍👩‍👦‍👦", "👩‍👩‍👧‍👧", "👨‍👦", "👨‍👦‍👦", "👨‍👧", "👨‍👧‍👦", "👨‍👧‍👧",
             "👩‍👦", "👩‍👦‍👦", "👩‍👧", "👩‍👧‍👦", "👩‍👧‍👧", "🧑‍🧑‍🧒", "🧑‍🧑‍🧒‍🧒", "🧑‍🧒", "🧑‍🧒‍🧒", "🗣️", "👤", "👥", "🫂", "👣"
         ),
-        Category("🌸", R.drawable.ic_baseline_flower_24) to arrayOf(
+        Category(R.string.picker_nature, R.drawable.ic_baseline_flower_24) to arrayOf(
             "🐵", "🐒", "🦍", "🦧", "🐶", "🐕", "🦮", "🐕‍🦺", "🐩", "🐺", "🦊", "🦝", "🐱",
             "🐈", "🐈‍⬛", "🦁", "🐯", "🐅", "🐆", "🐴", "🐎", "🦄", "🦓", "🦌", "🦬", "🐮",
             "🐂", "🐃", "🐄", "🐷", "🐖", "🐗", "🐽", "🐏", "🐑", "🐐", "🐪", "🐫", "🦙",
@@ -152,7 +160,7 @@ object PickerData {
             "🪴", "🌲", "🌳", "🌴", "🪾", "🌵", "🌾", "🌿", "☘️", "🍀", "🍁", "🍂", "🍃", "🪹",
             "🪺"
         ),
-        Category("🎂", R.drawable.ic_baseline_cake_24) to arrayOf(
+        Category(R.string.picker_food, R.drawable.ic_baseline_cake_24) to arrayOf(
             "🍇", "🍈", "🍉", "🍊", "🍋", "🍋‍🟩", "🍌", "🍍", "🥭", "🍎", "🍏", "🍐", "🍑", "🍒",
             "🍓", "🫐", "🥝", "🍅", "🫒", "🥥", "🥑", "🍆", "🥔", "🥕", "🌽", "🌶️", "🫑", "🫛",
             "🥒", "🥬", "🥦", "🧄", "🧅", "🫚", "🫜", "🍄", "🍄‍🟫", "🥜", "🫘", "🌰", "🍞", "🥐", "🥖", "🫓",
@@ -165,7 +173,7 @@ object PickerData {
             "🥂", "🥃", "🫗", "🥤", "🧋", "🧃", "🧉", "🧊", "🥢", "🍽️", "🍴", "🥄", "🔪",
             "🫙", "🏺"
         ),
-        Category("🚘", R.drawable.ic_baseline_directions_car_24) to arrayOf(
+        Category(R.string.picker_travel, R.drawable.ic_baseline_directions_car_24) to arrayOf(
             "🌍", "🌎", "🌏", "🌐", "🗺️", "🗾", "🧭", "🏔️", "⛰️", "🌋", "🗻", "🏕️", "🏖️",
             "🏜️", "🏝️", "🏞️", "🏟️", "🏛️", "🏗️", "🧱", "🪨", "🪵", "🛖", "🏘️", "🏚️", "🏠",
             "🏡", "🏢", "🏣", "🏤", "🏥", "🏦", "🏨", "🏩", "🏪", "🏫", "🏬", "🏭", "🏯",
@@ -184,7 +192,7 @@ object PickerData {
             "🌤️", "🌥️", "🌦️", "🌧️", "🌨️", "🌩️", "🌪️", "🌫️", "🌬️", "🌀", "🌈", "🌂", "☂️",
             "☔", "⛱️", "⚡", "❄️", "☃️", "⛄", "☄️", "🔥", "💧", "🌊"
         ),
-        Category("⚽", R.drawable.ic_baseline_sports_basketball_24) to arrayOf(
+        Category(R.string.picker_activities, R.drawable.ic_baseline_sports_basketball_24) to arrayOf(
             "🎃", "🎄", "🎆", "🎇", "🧨", "✨", "🎈", "🎉", "🎊", "🎋", "🎍", "🎎", "🎏",
             "🎐", "🎑", "🧧", "🎀", "🎁", "🎗️", "🎟️", "🎫", "🎖️", "🏆", "🏅", "🥇", "🥈",
             "🥉", "⚽", "⚾", "🥎", "🏀", "🏐", "🏈", "🏉", "🎾", "🥏", "🎳", "🏏", "🏑",
@@ -193,7 +201,7 @@ object PickerData {
             "🎲", "🧩", "🧸", "🪅", "🪩", "🪆", "♠️", "♥️", "♦️", "♣️", "♟️", "🃏", "🀄",
             "🎴", "🎭", "🖼️", "🎨", "🧵", "🪡", "🧶", "🪢"
         ),
-        Category("💡", R.drawable.ic_baseline_emoji_objects_24) to arrayOf(
+        Category(R.string.picker_objects, R.drawable.ic_baseline_emoji_objects_24) to arrayOf(
             "👓", "🕶️", "🥽", "🥼", "🦺", "👔", "👕", "👖", "🧣", "🧤", "🧥", "🧦", "👗",
             "👘", "🥻", "🩱", "🩲", "🩳", "👙", "👚", "👛", "👜", "👝", "🛍️", "🎒", "🩴",
             "👞", "👟", "🥾", "🥿", "👠", "👡", "🩰", "👢", "👑", "👒", "🎩", "🎓", "🧢",
@@ -215,7 +223,7 @@ object PickerData {
             "🪤", "🪒", "🧴", "🧷", "🧹", "🪏", "🧺", "🧻", "🪣", "🧼", "🫧", "🫟", "🪥", "🪮", "🧽", "🧯",
             "🛒", "🚬", "⚰️", "🪦", "⚱️", "🗿", "🪧", "🪪"
         ),
-        Category("🔣", R.drawable.ic_baseline_emoji_symbols_24) to arrayOf(
+        Category(R.string.picker_symbols, R.drawable.ic_baseline_emoji_symbols_24) to arrayOf(
             "🏧", "🚮", "🚰", "♿", "🚹", "🚺", "🚻", "🚼", "🚾", "🛂", "🛃", "🛄", "🛅",
             "⚠️", "🚸", "⛔", "🚫", "🚳", "🚭", "🚯", "🚱", "🚷", "📵", "🔞", "☢️", "☣️",
             "⬆️", "↗️", "➡️", "↘️", "⬇️", "↙️", "⬅️", "↖️", "↕️", "↔️", "↩️", "↪️", "⤴️", "⤵️",
@@ -234,7 +242,7 @@ object PickerData {
             "🟨", "🟩", "🟦", "🟪", "🟫", "⬛", "⬜", "◼️", "◻️", "◾", "◽", "▪️", "▫️",
             "🔶", "🔷", "🔸", "🔹", "🔺", "🔻", "💠", "🔘", "🔳", "🔲"
         ),
-        Category("🏁", R.drawable.ic_baseline_flag_24) to arrayOf(
+        Category(R.string.picker_flags, R.drawable.ic_baseline_flag_24) to arrayOf(
             "🏁", "🚩", "🎌", "🏴", "🏳️", "🏳️‍🌈", "🏳️‍⚧️", "🏴‍☠️", "🇦🇨", "🇦🇩", "🇦🇪", "🇦🇫", "🇦🇬",
             "🇦🇮", "🇦🇱", "🇦🇲", "🇦🇴", "🇦🇶", "🇦🇷", "🇦🇸", "🇦🇹", "🇦🇺", "🇦🇼", "🇦🇽", "🇦🇿", "🇧🇦",
             "🇧🇧", "🇧🇩", "🇧🇪", "🇧🇫", "🇧🇬", "🇧🇭", "🇧🇮", "🇧🇯", "🇧🇱", "🇧🇲", "🇧🇳", "🇧🇴", "🇧🇶",
@@ -260,7 +268,7 @@ object PickerData {
     )
 
     val Emoticon: List<Pair<Category, Array<String>>> = listOf(
-        Category("(^_^)") to arrayOf(
+        Category(R.string.picker_happy) to arrayOf(
             ":D", ":)", ";)", ":-)",
             "^_^", "(^^)", "(^^♪", "ʕ•ٹ•ʔ",
             "(^o^)", "(^^)/", "(^^)v", "(^_^)",
@@ -279,7 +287,7 @@ object PickerData {
             "(๑•̀ㅂ•́)و✧", "(>ω<)", "(*˘︶˘*).｡.:*♡", "(｡>﹏<｡)",
             "(*>_<*)ﾉ", "(｡>﹏<｡)ﾉﾞ✧*。"
         ),
-        Category("(-_-;)") to arrayOf(
+        Category(R.string.picker_embarrassed) to arrayOf(
             "^^;", "^_^;", "(^^ゞ", "(・・;",
             "(;_;", "(・・;)", "(*_*;", "(ーー;)",
             "(^o^;", "(゜o゜;", "(・。・;", "(^.^;",
@@ -293,13 +301,13 @@ object PickerData {
             "(´∀｀；)", "(´-﹏-`；)", "(ㆀ˘･з･˘)", "(_ _;)m",
             "(_ _;)m", "( •̀ㅁ•́;)", "(； ･`д･´)"
         ),
-        Category("(*_*)") to arrayOf(
+        Category(R.string.picker_surprised) to arrayOf(
             ":-O", ":-|", "(゜゜)", "(@_@)",
             "(*_*)", "(+_+)", "(・o・)", "(゜o゜)",
             "(゜-゜)", "(?_?)", "(ﾟДﾟ)", "( ﾟдﾟ)",
             "＼(◎o◎)／", "(✽ ﾟдﾟ ✽)", "≡≡ﾍ( ´Д`)ﾉ"
         ),
-        Category("(T_T)") to arrayOf(
+        Category(R.string.picker_sad) to arrayOf(
             "(TT)", "(__)", "(;_;", "(´Д⊂ヽ",
             "(T_T)", "(;_;)", "(._.)", "(ToT)",
             "(_ _)", "(/_;)", "(:_;)", "(;O;)",
@@ -313,7 +321,7 @@ object PickerData {
             "(´；ω；｀)ｳｯ…", "｡ﾟ(ﾟ´Д｀ﾟ)ﾟ｡", "(´；ω；｀)ﾌﾞﾜｯ", "(๑´•.̫ • `๑)",
             "(´ . .̫ . `)", "｡･ﾟ･(ﾉД`)･ﾟ･｡", "｡･ﾟ･(ﾉ∀`)･ﾟ･｡", "(´°̥̥̥̥̥̥̥̥ω°̥̥̥̥̥̥̥̥｀)",
         ),
-        Category("(-_-)") to arrayOf(
+        Category(R.string.picker_annoyed) to arrayOf(
             ":(", ":|", ":-(", ":-P",
             "=_=", "(--)", "(｀´）", "(-_-)",
             "(-.-)", "(=_=)", "(︶^︶)", "→_→",
@@ -325,7 +333,7 @@ object PickerData {
             "(；一_一)", "((+_+))", "(# ﾟДﾟ)", "( ´Д｀)=3",
             "(๑`^´๑)۶", "(๑òωó๑)۶",
         ),
-        Category("(･∀･)") to arrayOf(
+        Category(R.string.picker_other) to arrayOf(
             "(⌒▽⌒)", "（￣▽￣）", "(=・ω・=)", "(｀・ω・´)",
             "(〜￣△￣)〜", "(･∀･)", "(°∀°)ﾉ", "(￣3￣)",
             "╮(￣▽￣)╭", "_(:3」∠)_", "( ´_ゝ｀)", "←_←",

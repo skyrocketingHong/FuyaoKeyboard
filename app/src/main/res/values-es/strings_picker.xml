@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="picker_letters">ABC</string>
+    <string name="picker_emoji">Emojis</string>
+    <string name="picker_symbols">Símbolos</string>
+    <string name="picker_emoticons">Emoticonos</string>
+    <string name="picker_number_pad">Teclado numérico</string>
+    <string name="picker_space">Espacio</string>
+    <string name="picker_enter">Intro</string>
+    <string name="picker_recent">Recientes</string>
+    <string name="picker_recent_empty">Sin elementos recientes</string>
+    <string name="picker_common_punctuation">Puntuación</string>
+    <string name="picker_numbers_and_symbols">Números y signos</string>
+    <string name="picker_brackets">Paréntesis</string>
+    <string name="picker_arrows">Flechas</string>
+    <string name="picker_math">Matemáticas</string>
+    <string name="picker_numbering">Numeración</string>
+    <string name="picker_shapes">Formas</string>
+    <string name="picker_fullwidth">Ancho completo</string>
+    <string name="picker_faces">Caras</string>
+    <string name="picker_people">Personas</string>
+    <string name="picker_nature">Naturaleza</string>
+    <string name="picker_food">Comida</string>
+    <string name="picker_travel">Viajes</string>
+    <string name="picker_activities">Actividades</string>
+    <string name="picker_objects">Objetos</string>
+    <string name="picker_flags">Banderas</string>
+    <string name="picker_happy">Alegría</string>
+    <string name="picker_embarrassed">Vergüenza</string>
+    <string name="picker_surprised">Sorpresa</string>
+    <string name="picker_sad">Tristeza</string>
+    <string name="picker_annoyed">Enfado</string>
+    <string name="picker_other">Otros</string>
+</resources>

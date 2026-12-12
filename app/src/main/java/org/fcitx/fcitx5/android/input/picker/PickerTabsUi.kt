@@ -6,130 +6,115 @@ package org.fcitx.fcitx5.android.input.picker
 
 import android.content.Context
 import android.graphics.Typeface
-import androidx.annotation.DrawableRes
-import androidx.core.view.isVisible
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.TextView
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
-import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView
 import org.fcitx.fcitx5.android.utils.alpha
 import org.fcitx.fcitx5.android.utils.pressHighlightDrawable
 import org.fcitx.fcitx5.android.utils.rippleDrawable
-import splitties.resources.drawable
-import splitties.views.dsl.constraintlayout.after
-import splitties.views.dsl.constraintlayout.before
-import splitties.views.dsl.constraintlayout.centerVertically
-import splitties.views.dsl.constraintlayout.constraintLayout
-import splitties.views.dsl.constraintlayout.endOfParent
-import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.startOfParent
+import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
-import splitties.views.dsl.core.add
-import splitties.views.dsl.core.imageView
-import splitties.views.dsl.core.lParams
-import splitties.views.dsl.core.textView
-import splitties.views.dsl.core.view
-import splitties.views.gravityCenter
-import splitties.views.imageDrawable
 
-class PickerTabsUi(override val ctx: Context, val theme: Theme) : Ui {
+class PickerTabsUi(
+    override val ctx: Context,
+    private val theme: Theme,
+    private val scrollable: Boolean = true
+) : Ui {
 
-    companion object {
-        val keyRipple by ThemeManager.prefs.keyRippleEffect
+    private val keyRipple by ThemeManager.prefs.keyRippleEffect
+
+    private val row = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
     }
 
-    inner class TabUi : Ui {
-        override val ctx = this@PickerTabsUi.ctx
+    private val scroll = if (scrollable) HorizontalScrollView(ctx).apply {
+        isFillViewport = true
+        isHorizontalScrollBarEnabled = false
+        isFocusable = false
+        addView(row, MATCH_PARENT, MATCH_PARENT)
+    } else null
 
-        var position: Int = -1
+    override val root: View = scroll ?: row
 
-        val label = textView {
-            textSize = 16f // sp
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(theme.keyTextColor)
-        }
-
-        val icon = imageView()
-
-        override val root = view(::CustomGestureView) {
-            add(label, lParams {
-                gravity = gravityCenter
-            })
-            add(icon, lParams {
-                gravity = gravityCenter
-            })
-            if (keyRipple) {
-                background = rippleDrawable(theme.keyPressHighlightColor)
-            } else {
-                foreground = pressHighlightDrawable(theme.keyPressHighlightColor)
-            }
-            setOnClickListener {
-                onTabClick(this@TabUi)
-            }
-        }
-
-        fun setLabel(str: String) {
-            label.text = str
-            icon.isVisible = false
-            label.isVisible = true
-        }
-
-        fun setIcon(@DrawableRes src: Int) {
-            icon.imageDrawable = ctx.drawable(src)!!.apply {
-                setTint(theme.keyTextColor.alpha(0.5f))
-            }
-            label.isVisible = false
-            icon.isVisible = true
-        }
-
-        fun setActive(active: Boolean) {
-            val color = theme.keyTextColor.alpha(if (active) 1f else 0.5f)
-            label.setTextColor(color)
-            icon.imageDrawable?.setTint(color)
-        }
-    }
-
-    private var tabs: Array<TabUi> = arrayOf()
+    private var tabs = emptyList<TextView>()
     private var selected = -1
 
-    private var onTabClick: (TabUi.(Int) -> Unit)? = null
-
-    override val root = constraintLayout { }
-
-    fun setTabs(categories: List<PickerData.Category>) {
-        tabs.forEach { root.removeView(it.root) }
+    fun setTabs(categories: List<PickerData.Category>, onClick: (Int) -> Unit) {
+        row.removeAllViews()
         selected = -1
-        tabs = Array(categories.size) {
-            val category = categories[it]
-            TabUi().apply {
-                position = it
-                if (category.icon != 0) setIcon(category.icon)
-                else setLabel(category.label)
-                setActive(false)
+        tabs = categories.mapIndexed { index, category ->
+            TextView(ctx).apply {
+                setText(category.title)
+                setTextColor(theme.keyTextColor)
+                setTypeface(typeface, Typeface.NORMAL)
+                textSize = 13f
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                minWidth = ctx.dp(44)
+                setPaddingRelative(ctx.dp(8), 0, ctx.dp(8), 0)
+                if (category.icon != 0) {
+                    val icon = ctx.getDrawable(category.icon)?.mutate()?.apply {
+                        setBounds(0, 0, ctx.dp(16), ctx.dp(16))
+                        setTint(theme.keyTextColor)
+                    }
+                    setCompoundDrawablesRelative(icon, null, null, null)
+                    compoundDrawablePadding = ctx.dp(4)
+                }
+                background = StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_selected), GradientDrawable().apply {
+                        cornerRadius = ctx.dp(8).toFloat()
+                        setColor(theme.keyTextColor.alpha(0.12f))
+                    })
+                }
+                foreground = if (keyRipple) rippleDrawable(theme.keyPressHighlightColor)
+                else pressHighlightDrawable(theme.keyPressHighlightColor)
+                isFocusable = true
+                setOnClickListener { onClick(index) }
+                val params = if (scrollable) {
+                    LinearLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT)
+                } else {
+                    LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
+                }
+                row.addView(this, params.apply {
+                    marginStart = ctx.dp(2)
+                    marginEnd = ctx.dp(2)
+                })
             }
-        }
-        tabs.forEachIndexed { i, tabUi ->
-            root.add(tabUi.root, root.lParams {
-                centerVertically()
-                if (i == 0) startOfParent() else after(tabs[i - 1].root)
-                if (i == tabs.size - 1) endOfParent() else before(tabs[i + 1].root)
-            })
         }
     }
 
     fun activateTab(index: Int) {
-        if (index == selected) return
-        if (selected >= 0) {
-            tabs[selected].setActive(false)
-        }
-        tabs[index].setActive(true)
+        if (index == selected || index !in tabs.indices) return
+        tabs.getOrNull(selected)?.let { updateSelection(it, false) }
+        val tab = tabs[index]
+        updateSelection(tab, true)
         selected = index
+        scroll?.let { viewport ->
+            viewport.post {
+                if (tabs.getOrNull(selected) == tab) {
+                    when {
+                        tab.left < viewport.scrollX -> viewport.scrollTo(tab.left, 0)
+                        tab.right > viewport.scrollX + viewport.width ->
+                            viewport.scrollTo(tab.right - viewport.width, 0)
+                    }
+                }
+            }
+        }
     }
 
-    private fun onTabClick(tabUi: TabUi) {
-        onTabClick?.invoke(tabUi, tabUi.position)
-    }
-
-    fun setOnTabClickListener(listener: (TabUi.(Int) -> Unit)? = null) {
-        onTabClick = listener
+    private fun updateSelection(tab: TextView, active: Boolean) {
+        tab.isSelected = active
+        tab.setTypeface(tab.typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
     }
 }

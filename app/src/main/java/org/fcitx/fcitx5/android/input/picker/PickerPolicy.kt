@@ -8,6 +8,7 @@ package org.fcitx.fcitx5.android.input.picker
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef
 import org.fcitx.fcitx5.android.input.popup.EmojiModifier
+import org.fcitx.fcitx5.android.input.popup.PopupPreset
 
 interface PickerPolicy {
     /**
@@ -37,10 +38,34 @@ interface PickerPolicy {
 class DefaultPickerPolicy : PickerPolicy {
     override fun filter(raw: String) = true
     override fun transform(raw: String) = raw
-    override fun popup(raw: String) =
-        KeyDef.Popup.Keyboard.Preset(label = raw)
+    override fun popup(raw: String): KeyDef.Popup.Keyboard? =
+        if (raw in PopupPreset) KeyDef.Popup.Keyboard.Preset(label = raw) else null
 
     override fun invalidateKey() = Unit
+}
+
+object SymbolPickerPolicy : PickerPolicy by DefaultPickerPolicy() {
+    private val punctuationGroups = listOf(
+        listOf("，", ",", "、", "·"),
+        listOf("。", ".", "．", "…", "……"),
+        listOf("？", "?", "¿", "⁇", "⁈"),
+        listOf("！", "!", "¡", "‼", "⁉"),
+        listOf("：", ":", "；", ";"),
+        listOf("“", "”", "‘", "’", "\"", "'"),
+        listOf("（", "）", "(", ")", "【", "】"),
+        listOf("《", "》", "〈", "〉", "<", ">"),
+        listOf("-", "—", "–", "−", "_")
+    )
+
+    override fun popup(raw: String): KeyDef.Popup.Keyboard? {
+        val variants = punctuationGroups.firstOrNull { raw in it }
+        if (variants == null) {
+            return if (raw in PopupPreset) KeyDef.Popup.Keyboard.Preset(raw) else null
+        }
+        return KeyDef.Popup.Keyboard.Explicit(
+            (listOf(raw) + variants.filterNot { it == raw }).toTypedArray()
+        )
+    }
 }
 
 /**

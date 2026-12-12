@@ -56,7 +56,7 @@ sealed class Theme : Parcelable {
     abstract val genericActiveForegroundColor: Int
 
     open fun backgroundDrawable(keyBorder: Boolean = false): Drawable {
-        return ColorDrawable(if (keyBorder) backgroundColor else keyboardColor)
+        return ColorDrawable(keyboardPanelColor(keyBorder))
     }
 
     @Serializable

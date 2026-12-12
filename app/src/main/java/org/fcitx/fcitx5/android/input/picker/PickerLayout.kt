@@ -6,11 +6,22 @@ package org.fcitx.fcitx5.android.input.picker
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.view.View
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.viewpager2.widget.ViewPager2
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.Theme
-import org.fcitx.fcitx5.android.input.keyboard.*
+import org.fcitx.fcitx5.android.input.keyboard.BackspaceKey
+import org.fcitx.fcitx5.android.input.keyboard.BaseKeyboard
+import org.fcitx.fcitx5.android.input.keyboard.ImageKeyView
+import org.fcitx.fcitx5.android.input.keyboard.ImageLayoutSwitchKey
+import org.fcitx.fcitx5.android.input.keyboard.KeyAction
+import org.fcitx.fcitx5.android.input.keyboard.KeyDef
+import org.fcitx.fcitx5.android.input.keyboard.LayoutSwitchKey
+import org.fcitx.fcitx5.android.input.keyboard.NumberKeyboard
+import org.fcitx.fcitx5.android.input.keyboard.ReturnKey
+import org.fcitx.fcitx5.android.input.keyboard.SpaceKey
+import org.fcitx.fcitx5.android.input.keyboard.TextKeyboard
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.above
 import splitties.views.dsl.constraintlayout.below
@@ -24,46 +35,63 @@ import splitties.views.dsl.core.view
 import splitties.views.imageResource
 
 @SuppressLint("ViewConstructor")
-class PickerLayout(context: Context, theme: Theme, switchKey: KeyDef) :
+class PickerLayout(context: Context, theme: Theme, showNumberPad: Boolean) :
     ConstraintLayout(context) {
 
-    class Keyboard(context: Context, theme: Theme, switchKey: KeyDef) : BaseKeyboard(
+    class Keyboard(context: Context, theme: Theme, showNumberPad: Boolean) : BaseKeyboard(
         context, theme, listOf(
-            listOf(
-                LayoutSwitchKey("ABC", TextKeyboard.Name),
-                PunctuationKey(","),
-                switchKey,
-                SpaceKey(),
-                PunctuationKey("."),
-                ReturnKey()
-            )
+            buildList {
+                add(LayoutSwitchKey(context.getString(R.string.picker_letters), TextKeyboard.Name))
+                if (showNumberPad) {
+                    add(ImageLayoutSwitchKey(
+                        R.drawable.ic_number_pad, NumberKeyboard.Name,
+                        viewId = R.id.picker_number_pad_action
+                    ))
+                }
+                add(PunctuationKey(","))
+                add(SpaceKey())
+                add(PunctuationKey("."))
+                add(BackspaceKey())
+                add(ReturnKey())
+            }
         )
     ) {
 
-        class PunctuationKey(val symbol: String) : KeyDef(
+        class PunctuationKey(symbol: String) : KeyDef(
             Appearance.Text(
                 displayText = symbol,
                 textSize = 23f,
                 percentWidth = 0.1f,
                 variant = Appearance.Variant.Alternative
             ),
-            setOf(
-                Behavior.Press(KeyAction.FcitxKeyAction(symbol))
-            )
+            setOf(Behavior.Press(KeyAction.FcitxKeyAction(symbol))),
+            SymbolPickerPolicy.popup(symbol)?.let { arrayOf<Popup>(it) }
         )
 
         val `return`: ImageKeyView by lazy { findViewById(R.id.button_return) }
+
+        init {
+            findViewById<View>(R.id.picker_number_pad_action)?.contentDescription =
+                context.getString(R.string.picker_number_pad)
+            findViewById<View>(R.id.button_space).contentDescription =
+                context.getString(R.string.picker_space)
+            findViewById<View>(R.id.button_backspace).contentDescription =
+                context.getString(R.string.backspace)
+            findViewById<View>(R.id.button_return).contentDescription =
+                context.getString(R.string.picker_enter)
+        }
 
         override fun onReturnDrawableUpdate(returnDrawable: Int) {
             `return`.img.imageResource = returnDrawable
         }
     }
 
-    val embeddedKeyboard = Keyboard(context, theme, switchKey)
+    val embeddedKeyboard = Keyboard(context, theme, showNumberPad)
 
     val pager = view(::ViewPager2) { }
 
     val tabsUi = PickerTabsUi(context, theme)
+    val modesUi = PickerTabsUi(context, theme, scrollable = false)
 
     val paginationUi = PickerPaginationUi(context, theme)
 
@@ -71,10 +99,16 @@ class PickerLayout(context: Context, theme: Theme, switchKey: KeyDef) :
         add(pager, lParams {
             topOfParent()
             centerHorizontally()
+            above(tabsUi.root)
+        })
+        add(tabsUi.root, lParams {
+            below(pager)
+            centerHorizontally()
             above(embeddedKeyboard)
+            matchConstraintPercentHeight = 0.18f
         })
         add(embeddedKeyboard, lParams {
-            below(pager)
+            below(tabsUi.root)
             centerHorizontally()
             bottomOfParent()
             matchConstraintPercentHeight = 0.25f

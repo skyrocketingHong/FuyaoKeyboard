@@ -40,6 +40,7 @@ class PickerPagesAdapter(
     private fun buildCategories(data: List<Pair<PickerData.Category, Array<String>>>) {
         data.forEach { (cat, arr) ->
             val list = arr.filter(policy::filter)
+            if (list.isEmpty()) return@forEach
             val chunks = list.chunked(density.pageSize)
             categories.add(cat to IntRange(pages.size, pages.size + chunks.size - 1))
             pages.addAll(chunks)
@@ -63,13 +64,15 @@ class PickerPagesAdapter(
     private var lastInvalidateKey = policy.invalidateKey()
 
     @SuppressLint("NotifyDataSetChanged")
-    fun refreshIfNeeded() {
+    fun refreshIfNeeded(): Boolean {
         val newKey = policy.invalidateKey()
         if (lastInvalidateKey != newKey) {
             lastInvalidateKey = newKey
             rebuildCategories()
             notifyDataSetChanged()
+            return true
         }
+        return false
     }
 
     private val recentlyUsed = RecentlyUsed(recentlyUsedFileName, density.pageSize)
@@ -77,7 +80,10 @@ class PickerPagesAdapter(
     fun insertRecent(text: String) {
         if (text.length == 1 && text[0].code.let { it in Digit || it in FullWidthDigit }) return
         recentlyUsed.insert(text)
+        notifyItemChanged(0)
     }
+
+    val firstContentPage get() = categories.getOrNull(1)?.second?.first ?: 0
 
     fun getCategoryList(): List<PickerData.Category> {
         return categories.map { it.first }
@@ -86,6 +92,12 @@ class PickerPagesAdapter(
     fun getCategoryIndexOfPage(page: Int): Int {
         return categories.indexOfFirst { page in it.second }
     }
+
+    fun getCategoryOfPage(page: Int): PickerData.Category? =
+        categories.getOrNull(getCategoryIndexOfPage(page))?.first
+
+    fun getRangeOfCategory(category: PickerData.Category?): IntRange? =
+        categories.firstOrNull { it.first == category }?.second
 
     fun getCategoryRangeOfPage(page: Int): IntRange {
         return categories.find { page in it.second }?.second ?: IntRange(0, 0)

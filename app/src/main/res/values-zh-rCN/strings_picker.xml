@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="picker_letters">字母</string>
+    <string name="picker_emoji">表情</string>
+    <string name="picker_symbols">符号</string>
+    <string name="picker_emoticons">颜文字</string>
+    <string name="picker_number_pad">数字键盘</string>
+    <string name="picker_space">空格</string>
+    <string name="picker_enter">回车</string>
+    <string name="picker_recent">最近使用</string>
+    <string name="picker_recent_empty">暂无最近使用</string>
+    <string name="picker_common_punctuation">常用标点</string>
+    <string name="picker_numbers_and_symbols">数字和符号</string>
+    <string name="picker_brackets">括号</string>
+    <string name="picker_arrows">箭头</string>
+    <string name="picker_math">数学</string>
+    <string name="picker_numbering">序号</string>
+    <string name="picker_shapes">图形</string>
+    <string name="picker_fullwidth">全角</string>
+    <string name="picker_faces">笑脸</string>
+    <string name="picker_people">人物</string>
+    <string name="picker_nature">自然</string>
+    <string name="picker_food">食物</string>
+    <string name="picker_travel">旅行</string>
+    <string name="picker_activities">活动</string>
+    <string name="picker_objects">物品</string>
+    <string name="picker_flags">旗帜</string>
+    <string name="picker_happy">开心</string>
+    <string name="picker_embarrassed">尴尬</string>
+    <string name="picker_surprised">惊讶</string>
+    <string name="picker_sad">伤心</string>
+    <string name="picker_annoyed">烦恼</string>
+    <string name="picker_other">其他</string>
+</resources>

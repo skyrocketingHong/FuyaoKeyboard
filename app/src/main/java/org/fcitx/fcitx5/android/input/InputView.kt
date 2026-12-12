@@ -77,8 +77,10 @@ class InputView(
 ) : BaseInputView(service, fcitx, theme) {
 
     private val keyBorder by ThemeManager.prefs.keyBorder
-    private val panelMargin = dp(theme.keyboardSkin.panelMarginDp)
     private var hyperPanelMaterial: HyperPanelMaterial? = null
+    private var dispatchedBottomBarInset = 0
+    private var bottomBarInset = 0
+    private val screenLocation = IntArray(2)
 
     private val customBackground = imageView {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -94,9 +96,10 @@ class InputView(
         setOnClickListener(placeholderOnClickListener)
     }
     private val bottomPaddingSpace = view(::View) {
-        // height as keyboardBottomPadding
-        // bottomMargin as WindowInsets (Navigation Bar) offset
         setOnClickListener(placeholderOnClickListener)
+    }
+    private val navigationBarSpace = view(::View) {
+        visibility = GONE
     }
 
     private val scope = DynamicScope()
@@ -240,12 +243,12 @@ class InputView(
             add(leftPaddingSpace, lParams {
                 below(kawaiiBar.view)
                 startOfParent()
-                bottomOfParent()
+                above(navigationBarSpace)
             })
             add(rightPaddingSpace, lParams {
                 below(kawaiiBar.view)
                 endOfParent()
-                bottomOfParent()
+                above(navigationBarSpace)
             })
             add(windowManager.view, lParams {
                 below(kawaiiBar.view)
@@ -257,6 +260,9 @@ class InputView(
             add(bottomPaddingSpace, lParams {
                 startToEndOf(leftPaddingSpace)
                 endToStartOf(rightPaddingSpace)
+                above(navigationBarSpace)
+            })
+            add(navigationBarSpace, lParams(matchParent, 0) {
                 bottomOfParent()
             })
         }
@@ -269,8 +275,8 @@ class InputView(
             centerHorizontally()
         })
         add(keyboardView, lParams(0, wrapContent) {
-            centerHorizontally(panelMargin)
-            bottomOfParent(panelMargin)
+            centerHorizontally()
+            bottomOfParent()
         })
         add(popup.root, lParams(matchParent, matchParent) {
             centerVertically()
@@ -320,13 +326,30 @@ class InputView(
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-        val navInset = getNavBarBottomInset(insets)
-        if (hyperPanelMaterial != null) {
-            keyboardView.updateLayoutParams<LayoutParams> { bottomMargin = panelMargin + navInset }
-        } else {
-            bottomPaddingSpace.updateLayoutParams<LayoutParams> { bottomMargin = navInset }
-        }
+        dispatchedBottomBarInset = getNavBarBottomInset(insets)
+        updateBottomBarInset()
         return insets
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        updateBottomBarInset()
+        HyperOsImeBridge.recordInputView(keyboardView.height, navigationBarSpace.height)
+    }
+
+    private fun updateBottomBarInset() {
+        val remaining = if (dispatchedBottomBarInset > 0 && height > 0) {
+            getLocationOnScreen(screenLocation)
+            val spaceBelowView = context.windowManager.currentWindowMetrics.bounds.bottom -
+                    (screenLocation[1] + height)
+            val windowInset = rootWindowInsets?.let(::getNavBarBottomInset) ?: dispatchedBottomBarInset
+            remainingBottomBarInset(dispatchedBottomBarInset, windowInset, spaceBelowView)
+        } else dispatchedBottomBarInset
+        if (remaining != bottomBarInset) {
+            bottomBarInset = remaining
+            navigationBarSpace.visibility = if (remaining > 0) INVISIBLE else GONE
+            navigationBarSpace.updateLayoutParams { height = remaining }
+        }
     }
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
@@ -407,3 +430,7 @@ class InputView(
     }
 
 }
+
+/** Reserve only the part of the window inset that still lies inside the input view. */
+internal fun remainingBottomBarInset(viewInset: Int, windowInset: Int, spaceBelowView: Int): Int =
+    minOf(viewInset, (windowInset - spaceBelowView.coerceAtLeast(0)).coerceAtLeast(0))

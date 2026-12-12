@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="picker_letters">ABC</string>
+    <string name="picker_emoji">Emoji</string>
+    <string name="picker_symbols">Symbole</string>
+    <string name="picker_emoticons">Emoticons</string>
+    <string name="picker_number_pad">Ziffernblock</string>
+    <string name="picker_space">Leerzeichen</string>
+    <string name="picker_enter">Eingabe</string>
+    <string name="picker_recent">Zuletzt verwendet</string>
+    <string name="picker_recent_empty">Zuletzt nichts verwendet</string>
+    <string name="picker_common_punctuation">Satzzeichen</string>
+    <string name="picker_numbers_and_symbols">Ziffern und Zeichen</string>
+    <string name="picker_brackets">Klammern</string>
+    <string name="picker_arrows">Pfeile</string>
+    <string name="picker_math">Mathematik</string>
+    <string name="picker_numbering">Nummerierung</string>
+    <string name="picker_shapes">Formen</string>
+    <string name="picker_fullwidth">Volle Breite</string>
+    <string name="picker_faces">Gesichter</string>
+    <string name="picker_people">Personen</string>
+    <string name="picker_nature">Natur</string>
+    <string name="picker_food">Essen</string>
+    <string name="picker_travel">Reisen</string>
+    <string name="picker_activities">Aktivitäten</string>
+    <string name="picker_objects">Objekte</string>
+    <string name="picker_flags">Flaggen</string>
+    <string name="picker_happy">Fröhlich</string>
+    <string name="picker_embarrassed">Verlegen</string>
+    <string name="picker_surprised">Überrascht</string>
+    <string name="picker_sad">Traurig</string>
+    <string name="picker_annoyed">Genervt</string>
+    <string name="picker_other">Sonstige</string>
+</resources>

@@ -65,6 +65,7 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreferenceProvider
 import org.fcitx.fcitx5.android.data.theme.KeyboardSkin
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
+import org.fcitx.fcitx5.android.data.theme.keyboardPanelColor
 import org.fcitx.fcitx5.android.data.theme.keyboardSkin
 import org.fcitx.fcitx5.android.hyperos.HyperOsImeBridge
 import org.fcitx.fcitx5.android.input.cursor.CursorRange
@@ -120,6 +121,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         window.window?.let {
             navbarMgr.evaluate(it, isVirtualKeyboard)
         }
+        updateBottomBarColor(ThemeManager.keyboardTheme)
     }
 
     private var capabilityFlags = CapabilityFlags.DefaultFlags
@@ -181,9 +183,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private fun updateBottomBarColor(theme: Theme) {
         if (HyperOsImeBridge.isMiuiBottomBarSupported) {
             HyperOsImeBridge.updateBottomBarColor(
-                theme.backgroundColor,
+                theme.keyboardPanelColor(ThemeManager.prefs.keyBorder.getValue()),
                 theme.isDark,
-                transparent = theme.keyboardSkin == KeyboardSkin.Hyper,
+                transparent = inputDeviceMgr.isVirtualKeyboard && theme.keyboardSkin == KeyboardSkin.Hyper,
             )
         }
     }

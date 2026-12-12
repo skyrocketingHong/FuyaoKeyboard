@@ -15,11 +15,10 @@ enum class KeyboardSkin(
     override val stringRes: Int,
     val keyRadiusDp: Int,
     val panelRadiusDp: Int = 0,
-    val panelMarginDp: Int = 0,
 ) : ManagedPreferenceEnum {
     Classic(R.string.keyboard_skin_classic, keyRadiusDp = 0),
-    Material(R.string.keyboard_skin_material, keyRadiusDp = 8),
-    Hyper(R.string.keyboard_skin_hyper, keyRadiusDp = 10, panelRadiusDp = 24, panelMarginDp = 8);
+    Material(R.string.keyboard_skin_material, keyRadiusDp = 6),
+    Hyper(R.string.keyboard_skin_hyper, keyRadiusDp = 10, panelRadiusDp = 16);
 
     fun resolve(classicTheme: Theme, dynamicTheme: Theme.Monet): Theme = when (this) {
         Classic -> classicTheme
@@ -87,6 +86,9 @@ val Theme.keyboardSkin: KeyboardSkin
 
 fun Theme.keyboardBarColor(classicKeyBorders: Boolean): Int = when (keyboardSkin) {
     KeyboardSkin.Classic -> if (classicKeyBorders) Color.TRANSPARENT else barColor
-    KeyboardSkin.Material -> barColor
+    KeyboardSkin.Material,
     KeyboardSkin.Hyper -> Color.TRANSPARENT
 }
+
+fun Theme.keyboardPanelColor(keyBorder: Boolean): Int =
+    if (keyBorder) backgroundColor else keyboardColor

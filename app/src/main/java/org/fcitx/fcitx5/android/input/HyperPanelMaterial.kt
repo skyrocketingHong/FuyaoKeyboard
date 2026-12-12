@@ -6,6 +6,8 @@
 package org.fcitx.fcitx5.android.input
 
 import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.view.View
@@ -26,18 +28,19 @@ import java.util.function.Consumer
 internal class HyperPanelMaterial(private val panel: View, private val theme: Theme) {
     private val radius = panel.context.dp(theme.keyboardSkin.panelRadiusDp).toFloat()
     private val drawable = HyperPanelDrawable(theme, radius, panel.resources.displayMetrics.density)
+    private val transparentBackground = ColorDrawable(Color.TRANSPARENT)
     private var window: Window? = null
     private var windowManager: WindowManager? = null
     private var originalWindowBackground: Drawable? = null
+    private var originalWindowFormat = PixelFormat.UNKNOWN
     private var vendorMaterialRejected = false
 
     private val blurListener = Consumer<Boolean> { enabled ->
         val target = window ?: return@Consumer
         if (enabled && drawable.level != MaterialLevel.AospBlur) {
-            originalWindowBackground = target.decorView.background
             target.setBackgroundDrawable(GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
-                cornerRadius = radius
+                cornerRadii = topCornerRadii(radius)
             })
             target.setBackgroundBlurRadius(backgroundBlurRadius(panel.resources.displayMetrics.density))
         } else if (!enabled) {
@@ -62,9 +65,13 @@ internal class HyperPanelMaterial(private val panel: View, private val theme: Th
         if (this.window === window) return
         hide()
         this.window = window
+        originalWindowBackground = window.decorView.background
+        originalWindowFormat = window.attributes.format
+        window.setBackgroundDrawable(transparentBackground)
+        window.setFormat(PixelFormat.TRANSLUCENT)
         val supported = HyperOsImeBridge.materialLevel
         if (supported == MaterialLevel.SystemMaterial &&
-            HyperOsImeBridge.applySystemMaterial(panel, theme.backgroundColor.alpha(0.18f))
+            HyperOsImeBridge.applySystemMaterial(panel, theme.backgroundColor.alpha(0.12f))
         ) {
             recordMaterial(MaterialLevel.SystemMaterial)
             return
@@ -106,14 +113,16 @@ internal class HyperPanelMaterial(private val panel: View, private val theme: Th
         windowManager = null
         clearAospBlur(target)
         HyperOsImeBridge.clearSystemMaterial(panel)
+        target.setBackgroundDrawable(originalWindowBackground)
+        target.setFormat(originalWindowFormat)
+        originalWindowBackground = null
         drawable.level = MaterialLevel.Approximate
     }
 
     private fun clearAospBlur(window: Window) {
         if (drawable.level != MaterialLevel.AospBlur) return
         window.setBackgroundBlurRadius(0)
-        window.setBackgroundDrawable(originalWindowBackground)
-        originalWindowBackground = null
+        window.setBackgroundDrawable(transparentBackground)
     }
 
     private fun recordMaterial(level: MaterialLevel, fallbackReason: Int? = null) {

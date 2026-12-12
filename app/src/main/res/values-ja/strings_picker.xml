@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="picker_letters">文字</string>
+    <string name="picker_emoji">絵文字</string>
+    <string name="picker_symbols">記号</string>
+    <string name="picker_emoticons">顔文字</string>
+    <string name="picker_number_pad">数字キーボード</string>
+    <string name="picker_space">スペース</string>
+    <string name="picker_enter">改行</string>
+    <string name="picker_recent">最近使った項目</string>
+    <string name="picker_recent_empty">最近使った項目はありません</string>
+    <string name="picker_common_punctuation">句読点</string>
+    <string name="picker_numbers_and_symbols">数字と記号</string>
+    <string name="picker_brackets">括弧</string>
+    <string name="picker_arrows">矢印</string>
+    <string name="picker_math">数学</string>
+    <string name="picker_numbering">番号</string>
+    <string name="picker_shapes">図形</string>
+    <string name="picker_fullwidth">全角</string>
+    <string name="picker_faces">表情</string>
+    <string name="picker_people">人物</string>
+    <string name="picker_nature">自然</string>
+    <string name="picker_food">食べ物</string>
+    <string name="picker_travel">旅行</string>
+    <string name="picker_activities">活動</string>
+    <string name="picker_objects">物</string>
+    <string name="picker_flags">旗</string>
+    <string name="picker_happy">喜び</string>
+    <string name="picker_embarrassed">照れ</string>
+    <string name="picker_surprised">驚き</string>
+    <string name="picker_sad">悲しみ</string>
+    <string name="picker_annoyed">困惑</string>
+    <string name="picker_other">その他</string>
+</resources>

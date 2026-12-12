@@ -6,6 +6,7 @@ package org.fcitx.fcitx5.android.input.keyboard
 
 import android.graphics.Typeface
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import org.fcitx.fcitx5.android.data.InputFeedbacks
 
 open class KeyDef(
@@ -125,7 +126,7 @@ open class KeyDef(
         }
 
         class Menu(val items: Array<Item>) : Popup() {
-            class Item(val label: String, @DrawableRes val icon: Int, val action: KeyAction)
+            class Item(@StringRes val label: Int, @DrawableRes val icon: Int, val action: KeyAction)
         }
     }
 }

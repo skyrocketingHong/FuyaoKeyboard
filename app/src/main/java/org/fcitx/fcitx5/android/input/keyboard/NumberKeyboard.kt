@@ -6,6 +6,7 @@ package org.fcitx.fcitx5.android.input.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
@@ -16,7 +17,10 @@ import splitties.views.imageResource
 class NumberKeyboard(
     context: Context,
     theme: Theme,
-) : BaseKeyboard(context, theme, Layout) {
+) : BaseKeyboard(
+    context, theme,
+    if (context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) LandscapeLayout else Layout
+) {
 
     companion object {
         const val Name = "Number"
@@ -53,19 +57,50 @@ class NumberKeyboard(
                 ReturnKey()
             )
         )
+
+        private const val modeWidth = 0.105f
+        private const val digitWidth = 0.115f
+        private const val symbolWidth = 0.1375f
+
+        private fun digit(value: Int, width: Float = digitWidth) =
+            NumPadKey(value.toString(), 0xffb0 + value, 23f, width)
+
+        private fun symbol(value: String) = SymbolKey(value, symbolWidth)
+
+        // Digit pad on the left and punctuation on the right, as in FuyaoKey v2.
+        private val LandscapeLayout: List<List<KeyDef>> = listOf(
+            listOf(
+                LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name, modeWidth),
+                digit(1), digit(2), digit(3), symbol("@"), symbol("#"), symbol("%"), symbol("&")
+            ),
+            listOf(
+                BackspaceKey(modeWidth),
+                digit(4), digit(5), digit(6), symbol("+"), symbol("-"), symbol("*"), symbol("/")
+            ),
+            listOf(
+                ReturnKey(modeWidth),
+                digit(7), digit(8), digit(9), symbol("("), symbol(")"), symbol("["), symbol("]")
+            ),
+            listOf(
+                LayoutSwitchKey("ABC", TextKeyboard.Name, modeWidth),
+                digit(0, 2 * digitWidth), NumPadKey(".", 0xffae, 23f, digitWidth),
+                symbol(","), symbol("="), symbol("?"), MiniSpaceKey(symbolWidth)
+            )
+        )
     }
 
     val backspace: ImageKeyView by lazy { findViewById(R.id.button_backspace) }
-    val space: TextKeyView by lazy { findViewById(R.id.button_mini_space) }
+    val space: ImageKeyView by lazy { findViewById(R.id.button_mini_space) }
     val `return`: ImageKeyView by lazy { findViewById(R.id.button_return) }
 
     override fun onReturnDrawableUpdate(returnDrawable: Int) {
         `return`.img.imageResource = returnDrawable
     }
 
-    @SuppressLint("MissingSuperCall")
     override fun onPopupAction(action: PopupAction) {
-        // leave empty on purpose to disable popup in NumberKeyboard
+        if (action !is PopupAction.PreviewAction && action !is PopupAction.PreviewUpdateAction) {
+            super.onPopupAction(action)
+        }
     }
 
 }

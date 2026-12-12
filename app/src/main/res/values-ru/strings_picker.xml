@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="picker_letters">АБВ</string>
+    <string name="picker_emoji">Эмодзи</string>
+    <string name="picker_symbols">Символы</string>
+    <string name="picker_emoticons">Кавамодзи</string>
+    <string name="picker_number_pad">Цифровая клавиатура</string>
+    <string name="picker_space">Пробел</string>
+    <string name="picker_enter">Ввод</string>
+    <string name="picker_recent">Недавние</string>
+    <string name="picker_recent_empty">Нет недавних элементов</string>
+    <string name="picker_common_punctuation">Пунктуация</string>
+    <string name="picker_numbers_and_symbols">Цифры и знаки</string>
+    <string name="picker_brackets">Скобки</string>
+    <string name="picker_arrows">Стрелки</string>
+    <string name="picker_math">Математика</string>
+    <string name="picker_numbering">Нумерация</string>
+    <string name="picker_shapes">Фигуры</string>
+    <string name="picker_fullwidth">Полная ширина</string>
+    <string name="picker_faces">Лица</string>
+    <string name="picker_people">Люди</string>
+    <string name="picker_nature">Природа</string>
+    <string name="picker_food">Еда</string>
+    <string name="picker_travel">Путешествия</string>
+    <string name="picker_activities">Занятия</string>
+    <string name="picker_objects">Предметы</string>
+    <string name="picker_flags">Флаги</string>
+    <string name="picker_happy">Радость</string>
+    <string name="picker_embarrassed">Смущение</string>
+    <string name="picker_surprised">Удивление</string>
+    <string name="picker_sad">Грусть</string>
+    <string name="picker_annoyed">Раздражение</string>
+    <string name="picker_other">Прочее</string>
+</resources>

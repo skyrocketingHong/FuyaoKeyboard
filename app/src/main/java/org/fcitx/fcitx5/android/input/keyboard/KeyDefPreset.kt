@@ -161,7 +161,7 @@ class CommaKey(
         Popup.Menu(
             arrayOf(
                 Popup.Menu.Item(
-                    "Emoji",
+                    R.string.picker_emoji,
                     R.drawable.ic_baseline_tag_faces_24,
                     KeyAction.PickerSwitchAction()
                 )
@@ -213,7 +213,7 @@ class ReturnKey(percentWidth: Float = 0.15f) : KeyDef(
         Popup.Menu(
             arrayOf(
                 Popup.Menu.Item(
-                    "Emoji", R.drawable.ic_baseline_tag_faces_24, KeyAction.PickerSwitchAction()
+                    R.string.picker_emoji, R.drawable.ic_baseline_tag_faces_24, KeyAction.PickerSwitchAction()
                 )
             )
         )
@@ -278,10 +278,10 @@ class TextPickerSwitchKey(
     )
 )
 
-class MiniSpaceKey : KeyDef(
+class MiniSpaceKey(percentWidth: Float = 0.15f) : KeyDef(
     Appearance.Image(
         src = R.drawable.ic_baseline_space_bar_24,
-        percentWidth = 0.15f,
+        percentWidth = percentWidth,
         variant = Variant.Alternative,
         viewId = R.id.button_mini_space
     ),
@@ -305,5 +305,6 @@ class NumPadKey(
     ),
     setOf(
         Behavior.Press(KeyAction.SymAction(KeySym(sym), NumLockState))
-    )
+    ),
+    arrayOf(Popup.Keyboard.Preset(displayText))
 )

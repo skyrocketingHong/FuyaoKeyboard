@@ -63,14 +63,20 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
     val hMargin: Int
     val vMargin: Int
 
-    private val classicSkin = theme.keyboardSkin == KeyboardSkin.Classic
+    private val skin = theme.keyboardSkin
+    private val classicSkin = skin == KeyboardSkin.Classic
 
     init {
         val prefs = ThemeManager.prefs
         bordered = !classicSkin || prefs.keyBorder.getValue()
         borderStroke = classicSkin && prefs.keyBorderStroke.getValue()
         rippled = !classicSkin || prefs.keyRippleEffect.getValue()
-        val radiusDp = if (classicSkin) prefs.keyRadius.getValue() else theme.keyboardSkin.keyRadiusDp
+        val radiusDp = when {
+            classicSkin -> prefs.keyRadius.getValue()
+            skin == KeyboardSkin.Material && def.viewId == R.id.button_space -> 16
+            skin == KeyboardSkin.Material && (def.variant == Variant.Accent || def.variant == Variant.Alternative) -> 12
+            else -> skin.keyRadiusDp
+        }
         radius = dp(radiusDp.toFloat())
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val hMarginPref =
