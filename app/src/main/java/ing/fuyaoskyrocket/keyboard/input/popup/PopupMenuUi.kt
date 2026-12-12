@@ -4,16 +4,14 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.popup
 
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import android.content.Context
 import android.graphics.Rect
-import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.ShapeDrawable
-import android.graphics.drawable.shapes.OvalShape
 import android.widget.ImageView
-import androidx.core.graphics.ColorUtils
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
+import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
+import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
+import kotlin.math.floor
 import splitties.dimensions.dp
 import splitties.resources.drawable
 import splitties.views.dsl.core.add
@@ -21,7 +19,6 @@ import splitties.views.dsl.core.horizontalLayout
 import splitties.views.dsl.core.imageView
 import splitties.views.dsl.core.lParams
 import splitties.views.imageDrawable
-import kotlin.math.floor
 
 class PopupMenuUi(
     override val ctx: Context,
@@ -32,31 +29,17 @@ class PopupMenuUi(
     private val items: Array<KeyDef.Popup.Menu.Item>
 ) : PopupContainerUi(ctx, theme, outerBounds, triggerBounds, onDismissSelf) {
 
-    private val keySize = ctx.dp(48)
-
-    private val inactiveBackground = InsetDrawable(
-        ShapeDrawable(OvalShape()).apply {
-            paint.color = theme.accentKeyBackgroundColor
-        },
-        (keySize - ctx.dp(33)) / 2
-    )
-
-    private val activeBackground = InsetDrawable(
-        ShapeDrawable(OvalShape()).apply {
-            paint.color = ColorUtils.compositeColors(
-                theme.keyPressHighlightColor,
-                theme.accentKeyBackgroundColor
-            )
-        },
-        (keySize - ctx.dp(34)) / 2
-    )
+    private val keySize = minOf(ctx.dp(48), outerBounds.width() / items.size).coerceAtLeast(1)
+    private val activeBackground = ContinuousRoundRectDrawable(theme.genericActiveBackgroundColor, ctx.dp(12f))
 
     private val columnCount = items.size
     private val focusColumn =
         calcInitialFocusedColumn(columnCount, keySize, outerBounds, triggerBounds)
 
-    override val offsetX = ((triggerBounds.width() - keySize) / 2) - (keySize * focusColumn)
-    override val offsetY = ctx.dp(-52)
+    override val offsetX = ((triggerBounds.width() - keySize) / 2 - keySize * focusColumn)
+        .coerceIn(outerBounds.left - triggerBounds.left,
+            maxOf(outerBounds.left, outerBounds.right - keySize * columnCount) - triggerBounds.left)
+    override val offsetY = maxOf(outerBounds.top - triggerBounds.top, -keySize - ctx.dp(4))
 
     private val columnOrder = createColumnOrder(columnCount, focusColumn)
 
@@ -65,10 +48,9 @@ class PopupMenuUi(
     private val keyViews = items.map {
         imageView {
             contentDescription = ctx.getString(it.label)
-            background = inactiveBackground
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             imageDrawable = drawable(theme.keyboardIcon(it.icon))!!.mutate().apply {
-                setTint(theme.accentKeyTextColor)
+                setTint(theme.popupTextColor)
             }
         }
     }
@@ -78,6 +60,8 @@ class PopupMenuUi(
     }
 
     override val root = horizontalLayout root@{
+        background = ContinuousRoundRectDrawable(theme.popupBackgroundColor, ctx.dp(12f))
+        elevation = ctx.dp(4f)
         for (i in 0 until columnCount) {
             val view = keyViews[columnOrder[i]]
             add(view, lParams(keySize, keySize))
@@ -87,12 +71,14 @@ class PopupMenuUi(
     private fun markFocus(index: Int) {
         keyViews.getOrNull(index)?.apply {
             background = activeBackground
+            drawable?.setTint(theme.genericActiveForegroundColor)
         }
     }
 
     private fun markInactive(index: Int) {
         keyViews.getOrNull(index)?.apply {
-            background = inactiveBackground
+            background = null
+            drawable?.setTint(theme.popupTextColor)
         }
     }
 

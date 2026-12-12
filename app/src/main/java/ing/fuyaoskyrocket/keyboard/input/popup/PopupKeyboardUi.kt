@@ -4,15 +4,17 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.popup
 
-import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
-import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
-import ing.fuyaoskyrocket.keyboard.input.usesGboardControls
 import android.content.Context
 import android.graphics.Rect
 import android.view.ViewOutlineProvider
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
+import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
@@ -25,9 +27,6 @@ import splitties.views.dsl.core.view
 import splitties.views.gravityCenter
 import splitties.views.gravityEnd
 import splitties.views.gravityStart
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.roundToInt
 
 /**
  * @param ctx [Context]
@@ -65,7 +64,7 @@ class PopupKeyboardUi(
             text = this@PopupKeyUi.text
             scaleMode = AutoScaleTextView.Mode.Proportional
             textSize = 23f
-            setTextColor(theme.keyTextColor)
+            setTextColor(theme.popupTextColor)
         }
 
         override val root = frameLayout {
@@ -126,7 +125,8 @@ class PopupKeyboardUi(
     override val offsetX = (((triggerBounds.width() - keyWidth) / 2) - (keyWidth * focusColumn))
         .coerceIn(outerBounds.left - triggerBounds.left,
             outerBounds.left - triggerBounds.left + (outerBounds.width() - keyWidth * columnCount).coerceAtLeast(0))
-    override val offsetY = (triggerBounds.height() - popupHeight) - (keyHeight * (rowCount - 1))
+    override val offsetY = (triggerBounds.height() - popupHeight - keyHeight * (rowCount - 1))
+        .coerceAtLeast(outerBounds.top - triggerBounds.top)
 
     private val columnOrder = createColumnOrder(columnCount, focusColumn)
 
@@ -162,7 +162,7 @@ class PopupKeyboardUi(
     override val root = verticalLayout root@{
         background = inactiveBackground
         outlineProvider = ViewOutlineProvider.BACKGROUND
-        elevation = dp(if (theme.usesGboardControls) 4f else 2f)
+        elevation = dp(4f)
         // add rows in reverse order, because newly added view shows at bottom
         for (i in rowCount - 1 downTo 0) {
             val order = keyOrders[i]
