@@ -5,7 +5,10 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,9 +19,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigNode
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigValueType
+import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** One node of the configuration as it is shown. */
 internal class ConfigRow(
@@ -89,7 +91,9 @@ internal fun rememberRimeConfigTree(tree: RimeConfigNode.Object?, query: String)
 /** Adds the rows of [tree] to a lazy list; tapping a container row expands or collapses it. */
 internal fun LazyListScope.configTreeItems(tree: RimeConfigTree) {
     items(tree.rows, key = { it.path }) { row ->
-        ConfigTreeRow(row, filtering = tree.filtering, onToggle = tree::toggle)
+        Box(Modifier.padding(horizontal = 12.dp).background(MiuixTheme.colorScheme.surfaceContainer)) {
+            ConfigTreeRow(row, filtering = tree.filtering, onToggle = tree::toggle)
+        }
     }
 }
 
@@ -151,11 +155,12 @@ private fun ConfigTreeRow(row: ConfigRow, filtering: Boolean, onToggle: (String)
     ) {
         if (row.expandable) {
             // the arrow points right at a collapsed container and down at an expanded one
+            val angle = animateFloatAsState(if (row.expanded) 0f else -90f)
             Icon(
                 imageVector = Icons.Default.ArrowDropDown,
                 contentDescription = null,
-                modifier = Modifier.rotate(if (row.expanded) 0f else -90f),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                modifier = Modifier.graphicsLayer { rotationZ = angle.value },
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
         } else {
             Spacer(modifier = Modifier.width(24.dp))
@@ -163,15 +168,15 @@ private fun ConfigTreeRow(row: ConfigRow, filtering: Boolean, onToggle: (String)
         Text(
             text = row.key,
             modifier = Modifier.weight(2f),
-            style = MaterialTheme.typography.bodyMedium
+            style = MiuixTheme.textStyles.body2
         )
         if (value != null) {
             Text(
                 text = value,
                 modifier = Modifier.weight(3f),
-                style = MaterialTheme.typography.bodySmall,
+                style = MiuixTheme.textStyles.footnote1,
                 fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 textAlign = TextAlign.End
             )
         }

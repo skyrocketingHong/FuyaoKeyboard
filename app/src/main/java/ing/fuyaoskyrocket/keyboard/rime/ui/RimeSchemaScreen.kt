@@ -5,20 +5,16 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,13 +28,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigNode
 import ing.fuyaoskyrocket.keyboard.rime.RimeDeployState
 import ing.fuyaoskyrocket.keyboard.rime.RimeEngineState
@@ -50,6 +41,14 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.InfoRow
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
 import ing.fuyaoskyrocket.keyboard.ui.compose.ProgressRow
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
+import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.*
 
 /** The effective configuration of one schema. */
 class RimeSchemaViewModel(private val schemaId: String) : ViewModel() {
@@ -105,26 +104,27 @@ fun RimeSchemaScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var selecting by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
+    val query = rememberTextFieldState()
     val tree = rememberRimeConfigTree(
-        (config as? RimeSchemaViewModel.ConfigState.Ready)?.tree, query
+        (config as? RimeSchemaViewModel.ConfigState.Ready)?.tree, query.text.toString()
     )
 
-    FuyaoScreen(snackbarHostState = snackbarHostState) {
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+    FuyaoScreen(Modifier.imePadding(), snackbarHostState = snackbarHostState) { insets ->
+        LazyColumn(modifier = Modifier.fillMaxSize().settingsScroll(), contentPadding = insets, overscrollEffect = null) {
             if (schema == null) {
                 item { NoteText(stringResource(R.string.rime_schema_not_found, schemaId)) }
             } else {
-                item { SchemaMetadata(schema) }
+                item { SettingsGroup { SchemaMetadata(schema) } }
                 item {
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        FilledTonalButton(
+                        TextButton(stringResource(R.string.rime_edit_patch), onClick = onEditConfig,
+                            modifier = Modifier.weight(1f))
+                        TextButton(
+                            stringResource(R.string.rime_switch_to),
+                            modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary(),
                             onClick = {
                                 selecting = true
                                 scope.launch {
@@ -147,16 +147,10 @@ fun RimeSchemaScreen(
                                 }
                             },
                             enabled = !selecting
-                        ) {
-                            Text(stringResource(R.string.rime_use_this_schema))
-                        }
-                        OutlinedButton(onClick = onEditConfig) {
-                            Text(stringResource(R.string.rime_edit_schema_config, schemaId))
-                        }
+                        )
                     }
                 }
             }
-            item { HorizontalDivider() }
             item { SectionHeader(title = stringResource(R.string.rime_effective_config)) }
             when (val state = config) {
                 RimeSchemaViewModel.ConfigState.Loading ->
@@ -170,15 +164,11 @@ fun RimeSchemaScreen(
 
                 is RimeSchemaViewModel.ConfigState.Ready -> {
                     item {
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            singleLine = true,
-                            label = { Text(stringResource(R.string.rime_search_config)) }
-                        )
+                        SettingsGroup {
+                            TextField(state = query, modifier = Modifier.fillMaxWidth(),
+                                lineLimits = TextFieldLineLimits.SingleLine, useLabelAsPlaceholder = true,
+                                label = stringResource(R.string.rime_search_config))
+                        }
                     }
                     when {
                         tree == null -> Unit

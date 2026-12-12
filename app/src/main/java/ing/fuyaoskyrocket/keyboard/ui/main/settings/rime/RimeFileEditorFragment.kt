@@ -9,21 +9,23 @@ import android.os.Bundle
 import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.Composable
-import ing.fuyaoskyrocket.keyboard.R
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.fragment.findNavController
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
+import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.rime.ui.RimeFileEditorScreen
 import ing.fuyaoskyrocket.keyboard.rime.ui.RimeFileEditorViewModel
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.utils.lazyRoute
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /**
  * [SettingsRoute.RimeFile]: the editor for one text file. The toolbar shows the file name.
@@ -51,7 +53,12 @@ class RimeFileEditorFragment : ComposeFragment(R.string.rime_edit_file) {
         // back is intercepted only while the text differs from the file
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backCallback)
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.state.collect { backCallback.isEnabled = it.modified }
+            viewModel.state.collectLatest { state ->
+                snapshotFlow { state.modified }.collect { modified ->
+                    backCallback.isEnabled = modified
+                    if (!modified) discardRequested.value = false
+                }
+            }
         }
     }
 
@@ -65,7 +72,6 @@ class RimeFileEditorFragment : ComposeFragment(R.string.rime_edit_file) {
         RimeFileEditorScreen(
             state = state,
             discardRequested = confirmDiscard,
-            onTextChange = viewModel::onTextChange,
             onSave = viewModel::save,
             onDiscard = {
                 discardRequested.value = false

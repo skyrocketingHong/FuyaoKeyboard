@@ -10,7 +10,7 @@
     <string name="rime_schema">Rime 方案</string>
     <string name="rime_config_files">配置文件</string>
     <string name="rime_edit_file">编辑文件</string>
-    <string name="rime_updates">更新</string>
+    <string name="rime_updates">配置更新</string>
     <string name="rime_hyperos_diagnostics">HyperOS 诊断</string>
 
     <!-- Shared -->
@@ -37,8 +37,8 @@
     <string name="rime_maintenance_in_progress">进行中</string>
     <string name="rime_maintenance_idle">空闲</string>
 
-    <string name="rime_deploy">部署</string>
-    <string name="rime_sync">同步</string>
+    <string name="rime_deploy">重新部署</string>
+    <string name="rime_sync">同步用户资料</string>
     <string name="rime_check_for_updates">检查更新</string>
     <string name="rime_deploy_failed">部署失败：%1$s</string>
     <string name="rime_sync_failed">同步失败：%1$s</string>
@@ -47,7 +47,7 @@
     <plurals name="rime_schemas_enabled_count">
         <item quantity="other">已启用 %1$d 个方案，共 %2$d 个</item>
     </plurals>
-    <string name="rime_apply">应用</string>
+    <string name="rime_apply">应用更改</string>
     <string name="rime_apply_failed">无法保存方案列表</string>
     <string name="rime_schema_current">当前</string>
     <string name="rime_show_schema">查看详情</string>
@@ -101,8 +101,8 @@
     <string name="rime_file_saved">已保存并部署</string>
     <string name="rime_file_saved_reload_failed">文件已保存，部署失败。详情见 Rime 部署日志。</string>
     <string name="rime_discard_changes_title">放弃更改？</string>
-    <string name="rime_discard_changes_message">此文件有尚未保存的更改。</string>
-    <string name="rime_discard">放弃</string>
+    <string name="rime_discard_changes_message">此文件的未保存修改将丢失，磁盘上的文件保持不变。</string>
+    <string name="rime_discard">放弃更改</string>
     <string name="rime_keep_editing">继续编辑</string>
 
     <!-- Updates -->

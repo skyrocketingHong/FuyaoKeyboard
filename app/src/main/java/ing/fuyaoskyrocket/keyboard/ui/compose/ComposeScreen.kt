@@ -9,14 +9,10 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.compose.runtime.CompositionLocalProvider
-import ing.fuyaoskyrocket.keyboard.ui.main.MainFragment
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -26,12 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +33,11 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
+import ing.fuyaoskyrocket.keyboard.ui.main.MainFragment
 import kotlinx.coroutines.flow.Flow
+import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** A Fragment keeps the existing typed navigation graph and owns its Compose content. */
 abstract class ComposeFragment(@StringRes private val titleResource: Int) : Fragment() {
@@ -81,15 +77,24 @@ fun FuyaoScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState? = null,
     bottomBar: (@Composable () -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
+    actions: @Composable RowScope.() -> Unit = LocalPageHeader.current.actions,
+    content: @Composable (PaddingValues) -> Unit,
 ) {
-    SettingsScaffold(modifier) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets)) {
-            Box(Modifier.fillMaxWidth().weight(1f)) {
-                Column(modifier = Modifier.fillMaxSize(), content = content)
-                snackbarHostState?.let { SnackbarHost(it, Modifier.align(Alignment.BottomCenter)) }
+    SettingsScaffold(modifier, actions = actions) { insets ->
+        val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxSize().padding(
+                start = insets.calculateStartPadding(direction), end = insets.calculateEndPadding(direction)
+            )) {
+                val bottom = insets.calculateBottomPadding()
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    content(PaddingValues(top = insets.calculateTopPadding() + 8.dp, bottom = bottom))
+                    snackbarHostState?.let {
+                        SnackbarHost(it, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom))
+                    }
+                }
+                bottomBar?.invoke()
             }
-            bottomBar?.invoke()
         }
     }
 }
@@ -140,7 +145,7 @@ fun InfoRow(
     onClickLabel: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val valueStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val valueStyle = MiuixTheme.textStyles.body2.copy(color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -153,7 +158,7 @@ fun InfoRow(
             )
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        Text(text = label, modifier = Modifier.weight(2f), style = MaterialTheme.typography.bodyMedium)
+        Text(text = label, modifier = Modifier.weight(2f), style = MiuixTheme.textStyles.body2)
         if (monospace || selectable) {
             SelectionContainer(modifier = Modifier.weight(3f)) {
                 Text(
@@ -176,8 +181,8 @@ fun NoteText(text: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        style = MiuixTheme.textStyles.body2,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
     )
 }
 
@@ -192,6 +197,6 @@ fun ProgressRow(text: String, modifier: Modifier = Modifier) {
     ) {
         CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
         Spacer(modifier = Modifier.width(16.dp))
-        Text(text = text, style = MaterialTheme.typography.bodyMedium)
+        Text(text = text, style = MiuixTheme.textStyles.body2)
     }
 }

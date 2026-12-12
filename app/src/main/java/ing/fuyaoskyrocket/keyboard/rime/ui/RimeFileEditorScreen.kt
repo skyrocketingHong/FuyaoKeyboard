@@ -5,6 +5,7 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,26 +15,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
+import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
+import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoScreen
+import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
+import ing.fuyaoskyrocket.keyboard.ui.compose.ShowMessages
+import ing.fuyaoskyrocket.keyboard.ui.compose.UiMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -43,12 +42,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
-import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoScreen
-import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
-import ing.fuyaoskyrocket.keyboard.ui.compose.ShowMessages
-import ing.fuyaoskyrocket.keyboard.ui.compose.UiMessage
+import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 /** Edits one text file of the Rime user directory. */
 class RimeFileEditorViewModel(val path: String) : ViewModel() {
@@ -56,7 +52,7 @@ class RimeFileEditorViewModel(val path: String) : ViewModel() {
     data class EditorState(
         /** Whether the file has been read; until then there is nothing to show. */
         val loaded: Boolean = false,
-        val text: TextFieldValue = TextFieldValue(),
+        val text: TextFieldState = TextFieldState(),
         val savedText: String = "",
         /** The file does not exist yet; the first save creates it. */
         val isNew: Boolean = false,
@@ -65,7 +61,7 @@ class RimeFileEditorViewModel(val path: String) : ViewModel() {
         val saving: Boolean = false,
     ) {
         val modified: Boolean
-            get() = loaded && readOnly == null && text.text != savedText
+            get() = loaded && readOnly == null && !text.text.contentEquals(savedText)
     }
 
     private val _state = MutableStateFlow(EditorState())
@@ -92,7 +88,7 @@ class RimeFileEditorViewModel(val path: String) : ViewModel() {
                         else -> {
                             val content = files.read(path)
                             EditorState(
-                                loaded = true, text = TextFieldValue(content), savedText = content
+                                loaded = true, text = TextFieldState(content, androidx.compose.ui.text.TextRange.Zero), savedText = content
                             )
                         }
                     }
@@ -107,17 +103,13 @@ class RimeFileEditorViewModel(val path: String) : ViewModel() {
         }
     }
 
-    fun onTextChange(value: TextFieldValue) {
-        _state.value = _state.value.copy(text = value)
-    }
-
     /** Writes the text and reloads the engine. */
     fun save() {
         val current = _state.value
         if (!current.modified || current.saving) return
+        val content = current.text.text.toString()
         _state.value = current.copy(saving = true)
         viewModelScope.launch {
-            val content = current.text.text
             runSafely { RimeRepository.saveFile(path, content) }
                 .onSuccess { result ->
                     // text typed while saving stays unsaved
@@ -138,7 +130,7 @@ class RimeFileEditorViewModel(val path: String) : ViewModel() {
 
     /** Goes back to the content that is stored on disk. */
     fun discardChanges() {
-        _state.value = _state.value.copy(text = TextFieldValue(_state.value.savedText))
+        _state.value = _state.value.copy(text = TextFieldState(_state.value.savedText))
     }
 }
 
@@ -150,7 +142,6 @@ class RimeFileEditorViewModel(val path: String) : ViewModel() {
 fun RimeFileEditorScreen(
     state: RimeFileEditorViewModel.EditorState,
     discardRequested: Boolean,
-    onTextChange: (TextFieldValue) -> Unit,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onKeepEditing: () -> Unit,
@@ -160,56 +151,45 @@ fun RimeFileEditorScreen(
     snackbarHostState.ShowMessages(messages)
 
     FuyaoScreen(
+        modifier = Modifier.imePadding(),
         snackbarHostState = snackbarHostState,
         bottomBar = {
             if (state.loaded && state.readOnly == null) SaveBar(state, onSave)
         }
-    ) {
-        when {
-            !state.loaded -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-
-            // a file that cannot be read as text is only reported, not shown
-            state.readOnly != null -> NoteText(stringResource(state.readOnly.resId, *state.readOnly.args))
-            else -> TextField(
-                value = state.text,
-                onValueChange = onTextChange,
-                modifier = Modifier.fillMaxSize(),
-                textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace),
-                placeholder = if (state.isNew) {
-                    { Text(stringResource(R.string.rime_new_file)) }
-                } else {
-                    null
+    ) { insets ->
+        Box(Modifier.fillMaxSize().padding(insets)) {
+            when {
+                !state.loaded -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
-            )
+
+                // a file that cannot be read as text is only reported, not shown
+                state.readOnly != null -> NoteText(stringResource(state.readOnly.resId, *state.readOnly.args))
+                else -> TextField(
+                    state = state.text,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                    textStyle = MiuixTheme.textStyles.body2.copy(fontFamily = FontFamily.Monospace),
+                    label = if (state.isNew) stringResource(R.string.rime_new_file) else "",
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.MultiLine()
+                )
+            }
         }
     }
-
-    if (discardRequested && state.modified) {
-        AlertDialog(
-            onDismissRequest = onKeepEditing,
-            confirmButton = {
-                TextButton(onClick = onKeepEditing) {
-                    Text(stringResource(R.string.rime_keep_editing))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDiscard) {
-                    Text(stringResource(R.string.rime_discard))
-                }
-            },
-            title = { Text(stringResource(R.string.rime_discard_changes_title)) },
-            text = { Text(stringResource(R.string.rime_discard_changes_message)) }
-        )
+    WindowDialog(
+        show = discardRequested && state.modified, onDismissRequest = onKeepEditing,
+        title = stringResource(R.string.rime_discard_changes_title),
+        summary = stringResource(R.string.rime_discard_changes_message)
+    ) {
+        DialogButtons(stringResource(R.string.rime_discard), !state.saving, onKeepEditing,
+            destructive = true, cancel = stringResource(R.string.rime_keep_editing), accept = onDiscard)
     }
 }
 
 /** Save is the only action of the editor; it is enabled while the text differs from the file. */
 @Composable
 private fun SaveBar(state: RimeFileEditorViewModel.EditorState, onSave: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        HorizontalDivider()
+    Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -221,13 +201,14 @@ private fun SaveBar(state: RimeFileEditorViewModel.EditorState, onSave: () -> Un
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = stringResource(R.string.rime_saving),
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MiuixTheme.textStyles.body2
                 )
             }
+            if (state.modified && !state.saving) Text(stringResource(R.string.rime_pending_save),
+                style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             Spacer(modifier = Modifier.weight(1f))
-            Button(onClick = onSave, enabled = state.modified && !state.saving) {
-                Text(stringResource(R.string.rime_save))
-            }
+            TextButton(stringResource(R.string.rime_save), onClick = onSave, enabled = state.modified && !state.saving,
+                colors = ButtonDefaults.textButtonColorsPrimary())
         }
     }
 }

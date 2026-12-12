@@ -8,12 +8,12 @@ package ing.fuyaoskyrocket.keyboard.rime.ui
 import android.content.ClipData
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,14 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -53,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.rime.RimeDeployState
 import ing.fuyaoskyrocket.keyboard.rime.RimeEngineState
@@ -66,13 +60,15 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
 import ing.fuyaoskyrocket.keyboard.ui.compose.ProgressRow
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.ShowMessages
+import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import ing.fuyaoskyrocket.keyboard.utils.clipboardManager
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.TextButton as DialogButton
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
 /** The position of a disabled schema: it has no place in the enabled order. */
@@ -122,30 +118,34 @@ fun RimeHomeScreen(
                 )
             }
         },
-    ) {
+    ) { insets ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+            modifier = Modifier.fillMaxSize().settingsScroll()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null).padding(insets)
         ) {
-            EngineStatus(
-                engine = engine,
-                maintenance = maintenance || deploy is RimeDeployState.Running,
-                loadFailure = loadFailure,
-                onRetry = viewModel::retry,
-                onCopyUserDirectory = { copy(it, R.string.rime_path_copied) }
-            )
-            Actions(
-                // Deploy and Sync wait until the engine is loaded, the repository is idle and
-                // nothing is deploying
-                engineReady = engine is RimeEngineState.Ready &&
-                    !busy && deploy !is RimeDeployState.Running,
-                onDeploy = viewModel::deploy,
-                onSync = viewModel::sync,
-                onOpenFiles = onOpenFiles,
-                onOpenUpdates = onOpenUpdates,
-                onOpenDiagnostics = onOpenDiagnostics
-            )
+            SettingsGroup {
+                EngineStatus(
+                    engine = engine,
+                    maintenance = maintenance || deploy is RimeDeployState.Running,
+                    loadFailure = loadFailure,
+                    onRetry = viewModel::retry,
+                    onCopyUserDirectory = { copy(it, R.string.rime_path_copied) }
+                )
+                Actions(
+                    // Deploy and Sync wait until the engine is loaded, the repository is idle and
+                    // nothing is deploying
+                    engineReady = engine is RimeEngineState.Ready &&
+                        !busy && deploy !is RimeDeployState.Running,
+                    onDeploy = viewModel::deploy,
+                    onSync = viewModel::sync
+                )
+            }
+            SettingsGroup {
+                SettingsAction(R.string.rime_config_files, summary = stringResource(R.string.rime_files_hint), onClick = onOpenFiles)
+                SettingsAction(R.string.rime_updates, summary = stringResource(R.string.rime_updates_hint), onClick = onOpenUpdates)
+                SettingsAction(R.string.rime_hyperos_diagnostics, summary = stringResource(R.string.rime_diagnostics_hint),
+                    onClick = onOpenDiagnostics)
+            }
             Schemas(
                 state = schemas,
                 pending = pendingSchemas,
@@ -170,22 +170,23 @@ private fun CollapsibleGroup(
     expanded: Boolean,
     onToggle: () -> Unit,
     summary: String? = null,
+    grouped: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    SettingsGroup {
+    val rows: @Composable () -> Unit = {
         BasicComponent(
             title = title, summary = summary, role = Role.Button,
             onClick = onToggle,
             onClickLabel = stringResource(if (expanded) R.string.rime_collapse else R.string.rime_expand),
             endActions = {
-                Icon(
-                    painterResource(if (expanded) R.drawable.gb_key_up else R.drawable.gb_key_down),
-                    contentDescription = null
-                )
+                val angle = animateFloatAsState(if (expanded) 180f else 0f)
+                Icon(painterResource(R.drawable.gb_key_down), contentDescription = null,
+                    modifier = Modifier.graphicsLayer { rotationZ = angle.value })
             }
         )
         AnimatedVisibility(visible = expanded) { Column { content() } }
     }
+    if (grouped) SettingsGroup(rows) else rows()
 }
 
 @Composable
@@ -201,6 +202,7 @@ private fun EngineStatus(
     if (engine is RimeEngineState.Ready) {
         CollapsibleGroup(
             title = stringResource(R.string.schema_count_title, stringResource(R.string.rime_librime_version), engine.version),
+            grouped = false,
             summary = stringResource(if (maintenance) R.string.rime_maintenance_in_progress else R.string.rime_maintenance_idle),
             expanded = expanded, onToggle = { expanded = !expanded }
         ) {
@@ -236,10 +238,10 @@ private fun FailureMessage(text: String, onRetry: () -> Unit) {
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.error
         )
-        DialogButton(stringResource(R.string.rime_retry), onClick = onRetry, modifier = Modifier.padding(top = 8.dp))
+        TextButton(stringResource(R.string.rime_retry), onClick = onRetry, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -248,25 +250,15 @@ private fun Actions(
     engineReady: Boolean,
     onDeploy: () -> Unit,
     onSync: () -> Unit,
-    onOpenFiles: () -> Unit,
-    onOpenUpdates: () -> Unit,
-    onOpenDiagnostics: () -> Unit,
 ) {
-    FlowRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        DialogButton(
-            stringResource(R.string.rime_deploy), onClick = onDeploy, enabled = engineReady,
-            colors = ButtonDefaults.textButtonColorsPrimary()
-        )
-        DialogButton(stringResource(R.string.rime_sync), onClick = onSync, enabled = engineReady)
-        DialogButton(stringResource(R.string.rime_config_files), onClick = onOpenFiles)
-        DialogButton(stringResource(R.string.rime_check_for_updates), onClick = onOpenUpdates)
-        DialogButton(stringResource(R.string.rime_hyperos_diagnostics), onClick = onOpenDiagnostics)
+        TextButton(stringResource(R.string.rime_sync), onClick = onSync,
+            enabled = engineReady, modifier = Modifier.weight(1f))
+        TextButton(stringResource(R.string.rime_deploy), onClick = onDeploy, enabled = engineReady,
+            modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
     }
 }
 
@@ -306,17 +298,20 @@ private fun Schemas(
         visible = true
     }
 
-    val trailing: (@Composable RowScope.() -> Unit)? = if (ready == null) null else {
-        {
+    if (ready != null) {
+        SettingsGroup {
             if (hasPendingChanges) {
-                TextButton(onClick = onApply, enabled = applyEnabled && enabled.isNotEmpty()) {
-                    Text(stringResource(R.string.rime_apply))
-                }
+                TextButton(stringResource(R.string.rime_apply), onClick = onApply,
+                    enabled = applyEnabled && enabled.isNotEmpty(), modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary())
             } else {
-                TextButton(
-                    onClick = { open(SchemaStep.Select) },
-                    enabled = editable && ready.selectAllRemovable().isNotEmpty()
-                ) { Text(stringResource(R.string.schema_batch_delete)) }
+                SettingsAction(R.string.schema_batch_delete,
+                    enabled = editable && ready.selectAllRemovable().isNotEmpty()) { open(SchemaStep.Select) }
+                if (ready.removedCount > 0) {
+                    TextButton(stringResource(R.string.schema_restore_count, ready.removedCount),
+                        onClick = { open(SchemaStep.Restore) }, enabled = editable,
+                        modifier = Modifier.fillMaxWidth())
+                }
             }
         }
     }
@@ -324,7 +319,6 @@ private fun Schemas(
         title = if (ready == null) schemas else stringResource(
             R.string.schema_count_title, stringResource(R.string.schema_enabled_group), enabled.size.toString()
         ),
-        trailing = trailing
     )
     WindowDialog(
         show = visible && ready != null,
@@ -344,7 +338,7 @@ private fun Schemas(
             if (step == SchemaStep.Select && ready != null) {
                 val all = ready.selectAllRemovable()
                 val allChecked = all.isNotEmpty() && chosen.size == all.size
-                DialogButton(
+                TextButton(
                     text = stringResource(if (allChecked) R.string.schema_clear_selection else R.string.schema_select_all),
                     onClick = { chosen = if (allChecked) arrayListOf() else ArrayList(all) },
                     enabled = editable && all.isNotEmpty(),
@@ -380,11 +374,12 @@ private fun Schemas(
             DialogButtons(
                 confirm = stringResource(when (step) {
                     SchemaStep.Select -> R.string.next
-                    SchemaStep.Confirm -> R.string.delete
+                    SchemaStep.Confirm -> R.string.schema_delete_action
                     SchemaStep.Restore -> R.string.schema_restore
                 }),
                 enabled = editable && if (step == SchemaStep.Restore) ready.removedCount > 0
                 else chosen.isNotEmpty() && keepOne && eligible.containsAll(chosen),
+                destructive = step == SchemaStep.Confirm,
                 dismiss = { visible = false }
             ) {
                 when (step) {
@@ -439,15 +434,6 @@ private fun Schemas(
                     expanded = bundledExpanded, onToggle = { bundledExpanded = !bundledExpanded }
                 ) { Rows(bundled, active = false) }
             }
-            if (state.removedCount > 0) {
-                TextButton(
-                    onClick = { open(SchemaStep.Restore) },
-                    enabled = editable,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                ) {
-                    Text(stringResource(R.string.schema_restore_count, state.removedCount))
-                }
-            }
         }
 
         RimeSchemaState.Loading -> ProgressRow(stringResource(R.string.rime_loading))
@@ -473,70 +459,81 @@ private fun SchemaRow(
     onDelete: ((String) -> Unit)?,
     onOpen: (String) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Checkbox(
-            state = ToggleableState(position != DISABLED),
-            enabled = interactive,
-            onClick = { onToggle(schema.schemaId, position == DISABLED) },
-            modifier = Modifier.padding(12.dp).semantics { contentDescription = schema.name }
-        )
-        Column(
+    Column {
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .clickable(onClickLabel = stringResource(R.string.rime_show_schema)) {
-                    onOpen(schema.schemaId)
-                }
-                .padding(vertical = 8.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = schema.name,
-                    modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                if (current) {
+            Checkbox(
+                state = ToggleableState(position != DISABLED),
+                enabled = interactive,
+                onClick = { onToggle(schema.schemaId, position == DISABLED) },
+                modifier = Modifier.padding(12.dp).semantics { contentDescription = schema.name }
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClickLabel = stringResource(R.string.rime_show_schema)) {
+                        onOpen(schema.schemaId)
+                    }
+                    .padding(vertical = 8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = stringResource(R.string.rime_schema_current),
-                        modifier = Modifier.padding(start = 8.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        text = schema.name,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = MiuixTheme.textStyles.body1
+                    )
+                    if (current) {
+                        Text(
+                            text = stringResource(R.string.rime_schema_current),
+                            modifier = Modifier.padding(start = 8.dp),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.primary
+                        )
+                    }
+                }
+                Text(
+                    text = schema.schemaId,
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+            }
+            IconButton(onClick = { onOpen(schema.schemaId) }) {
+                Icon(painterResource(R.drawable.gb_key_right), stringResource(R.string.rime_show_schema))
+            }
+        }
+        if (position != DISABLED || onDelete != null) Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.End
+        ) {
+            if (position != DISABLED) {
+                IconButton(onClick = { onMove(schema.schemaId, -1) }, enabled = interactive && position > 0) {
+                    Icon(
+                        painter = painterResource(R.drawable.gb_key_up),
+                        contentDescription = stringResource(R.string.rime_move_up, schema.name)
+                    )
+                }
+                IconButton(
+                    onClick = { onMove(schema.schemaId, 1) },
+                    enabled = interactive && position < enabledCount - 1
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.gb_key_down),
+                        contentDescription = stringResource(R.string.rime_move_down, schema.name)
                     )
                 }
             }
-            Text(
-                text = schema.schemaId,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        if (position != DISABLED) {
-            IconButton(onClick = { onMove(schema.schemaId, -1) }, enabled = interactive && position > 0) {
-                Icon(
-                    painter = painterResource(R.drawable.gb_key_up),
-                    contentDescription = stringResource(R.string.rime_move_up, schema.name)
-                )
-            }
-            IconButton(
-                onClick = { onMove(schema.schemaId, 1) },
-                enabled = interactive && position < enabledCount - 1
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.gb_key_down),
-                    contentDescription = stringResource(R.string.rime_move_down, schema.name)
-                )
-            }
-        }
-        if (onDelete != null) {
-            IconButton(onClick = { onDelete(schema.schemaId) }) {
-                Icon(
-                    painterResource(R.drawable.gb_key_delete),
-                    contentDescription = stringResource(R.string.schema_delete_one, schema.name)
-                )
+            if (onDelete != null) {
+                IconButton(onClick = { onDelete(schema.schemaId) }) {
+                    Icon(
+                        painterResource(R.drawable.gb_key_delete),
+                        contentDescription = stringResource(R.string.schema_delete_one, schema.name),
+                        tint = MiuixTheme.colorScheme.error
+                    )
+                }
             }
         }
     }
@@ -567,51 +564,48 @@ private fun DeploymentPanel(
 
         RimeDeployState.Idle -> ""
     }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        HorizontalDivider()
-        if (state is RimeDeployState.Running) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = status,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium
-            )
-            if (log.isNotBlank()) {
-                IconButton(onClick = { expanded = !expanded }) {
-                    Icon(
-                        painterResource(if (expanded) R.drawable.gb_key_up else R.drawable.gb_key_down),
-                        stringResource(if (expanded) R.string.rime_collapse else R.string.rime_expand)
+    Column(Modifier.navigationBarsPadding()) {
+        SettingsGroup {
+            if (state is RimeDeployState.Running) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = status,
+                    modifier = Modifier.weight(1f),
+                    style = MiuixTheme.textStyles.body2
+                )
+                if (log.isNotBlank()) {
+                    IconButton(onClick = { expanded = !expanded }) {
+                        Icon(
+                            painterResource(if (expanded) R.drawable.gb_key_up else R.drawable.gb_key_down),
+                            stringResource(if (expanded) R.string.rime_collapse else R.string.rime_expand)
+                        )
+                    }
+                }
+                if (result != null) {
+                    TextButton(stringResource(R.string.rime_copy), onClick = { onCopy(listOf(status, log).joinToString("\n")) })
+                    TextButton(stringResource(R.string.rime_dismiss), onClick = onDismiss)
+                }
+            }
+            AnimatedVisibility(visible = log.isNotBlank() && expanded) {
+                SelectionContainer {
+                    Text(
+                        text = log,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 240.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontFamily = FontFamily.Monospace
                     )
                 }
-            }
-            if (result != null) {
-                TextButton(onClick = { onCopy(listOf(status, log).joinToString("\n")) }) {
-                    Text(stringResource(R.string.rime_copy))
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.rime_dismiss))
-                }
-            }
-        }
-        AnimatedVisibility(visible = log.isNotBlank() && expanded) {
-            SelectionContainer {
-                Text(
-                    text = log,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 240.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace
-                )
             }
         }
     }

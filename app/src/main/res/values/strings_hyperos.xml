@@ -17,9 +17,9 @@
     <string name="hyperos_diag_gesture_inset">Mandatory system gesture inset (bottom)</string>
     <string name="hyperos_diag_tappable_inset">Tappable element inset (bottom)</string>
     <string name="hyperos_diag_input_view">Keyboard panel height / inner gesture inset</string>
-    <string name="hyperos_diag_bottom_backdrop">Bottom background extension outside panel</string>
-    <string name="hyperos_diag_miuix_combined">Android 17 regional blur + Miuix glass rim</string>
-    <string name="hyperos_diag_miuix_local">Miuix glass rim only</string>
+    <string name="hyperos_diag_bottom_backdrop">Backdrop extension below keyboard</string>
+    <string name="hyperos_diag_miuix_combined">Android 17 regional blur and frosted glass</string>
+    <string name="hyperos_diag_miuix_local">Frost tint and edge lighting</string>
     <string name="hyperos_diag_bottom_color">Bottom-bar request (background, icons, secondary)</string>
     <string name="hyperos_diag_color_unavailable">No request accepted</string>
 </resources>

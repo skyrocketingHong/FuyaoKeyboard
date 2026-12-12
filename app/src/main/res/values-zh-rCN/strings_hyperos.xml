@@ -16,9 +16,9 @@
     <string name="hyperos_diag_gesture_inset">强制系统手势 inset（底部）</string>
     <string name="hyperos_diag_tappable_inset">可点击元素 inset（底部）</string>
     <string name="hyperos_diag_input_view">键盘面板高度和内部手势留白</string>
-    <string name="hyperos_diag_bottom_backdrop">面板外底栏补绘高度</string>
-    <string name="hyperos_diag_miuix_combined">Android 17 局部模糊 + Miuix 玻璃描边</string>
-    <string name="hyperos_diag_miuix_local">仅 Miuix 玻璃描边</string>
+    <string name="hyperos_diag_bottom_backdrop">磨砂背景向底栏延伸的高度</string>
+    <string name="hyperos_diag_miuix_combined">Android 17 局部模糊与磨砂玻璃</string>
+    <string name="hyperos_diag_miuix_local">磨砂底色与边缘高光</string>
     <string name="hyperos_diag_bottom_color">底栏配色请求（背景、图标、次级）</string>
     <string name="hyperos_diag_color_unavailable">接口未接受请求</string>
 </resources>
