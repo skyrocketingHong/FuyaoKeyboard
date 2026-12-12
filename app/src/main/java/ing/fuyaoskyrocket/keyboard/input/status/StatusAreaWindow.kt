@@ -11,23 +11,17 @@ import android.widget.Toast
 import androidx.core.text.buildSpannedString
 import androidx.core.text.color
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.Action
 import ing.fuyaoskyrocket.keyboard.daemon.RimeConnection
 import ing.fuyaoskyrocket.keyboard.daemon.launchOnReady
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardBarColor
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
-import ing.fuyaoskyrocket.keyboard.input.dependency.rimeConnection
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
+import ing.fuyaoskyrocket.keyboard.input.dependency.rimeConnection
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import ing.fuyaoskyrocket.keyboard.input.editorinfo.EditorInfoWindow
 import ing.fuyaoskyrocket.keyboard.input.status.StatusAreaEntry.Android.Type.InputMethod
@@ -40,6 +34,11 @@ import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import ing.fuyaoskyrocket.keyboard.utils.DeviceUtil
 import ing.fuyaoskyrocket.keyboard.utils.alpha
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
 import splitties.resources.styledColor
@@ -179,9 +178,7 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
 
     val view by lazy {
         context.recyclerView {
-            if (!theme.hasKeyBorders) {
-                backgroundColor = theme.keyboardBarColor(classicKeyBorders = false)
-            }
+            backgroundColor = theme.keyboardBarColor()
             layoutManager = gridLayoutManager(4)
             adapter = this@StatusAreaWindow.adapter
         }

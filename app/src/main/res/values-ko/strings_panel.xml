@@ -1,4 +1,7 @@
 <resources>
+    <string name="gboard_palette_no_background">배경 없음</string>
+    <string name="keyboard_skin_apple">Apple (iOS)</string>
+    <string name="palette_apple_glass">리퀴드 글라스</string>
     <string name="palette_frost">서리</string>
     <string name="theme_original">기본 색상</string>
     <string name="panel_background">키보드 배경</string>

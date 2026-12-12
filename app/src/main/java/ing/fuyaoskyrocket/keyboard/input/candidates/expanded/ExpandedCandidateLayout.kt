@@ -6,13 +6,10 @@ package ing.fuyaoskyrocket.keyboard.input.candidates.expanded
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.res.Configuration
 import android.view.Gravity
 import androidx.constraintlayout.widget.ConstraintLayout
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
-import ing.fuyaoskyrocket.keyboard.data.theme.keyVerticalMarginDp
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardBarColor
 import ing.fuyaoskyrocket.keyboard.input.keyboard.BackspaceKey
 import ing.fuyaoskyrocket.keyboard.input.keyboard.BaseKeyboard
@@ -95,13 +92,8 @@ class ExpandedCandidateLayout(context: Context, theme: Theme) : ConstraintLayout
     init {
         id = R.id.expanded_candidate_view
 
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val inset = dp(theme.keyVerticalMarginDp(landscape))
-        if (!theme.hasKeyBorders) {
-            backgroundColor = theme.keyboardBarColor(classicKeyBorders = false)
-            embeddedKeyboard.background =
-                singleSideBorderDrawable(dp(1), theme.dividerColor, Gravity.LEFT, inset)
-        }
+        backgroundColor = theme.keyboardBarColor()
+        embeddedKeyboard.background = singleSideBorderDrawable(dp(1), theme.dividerColor, Gravity.LEFT, dp(3))
 
         add(recyclerView, lParams {
             topOfParent()

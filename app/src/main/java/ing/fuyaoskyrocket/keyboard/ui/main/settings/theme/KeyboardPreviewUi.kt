@@ -106,7 +106,7 @@ class KeyboardPreviewUi(
         fakeKawaiiBar.apply {
             removeAllViews()
             setPadding(edge, 0, edge, 0)
-            backgroundColor = theme.keyboardBarColor(theme.hasKeyBorders)
+            backgroundColor = theme.keyboardBarColor()
             addView(ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme, true).apply {
                 iconRotation = if (open) 90f else -90f
             }, width, barHeight)

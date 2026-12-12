@@ -65,7 +65,7 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                     KeyboardTab.Layout -> with(app.keyboard) {
                                         Group(R.string.layout_group, useSystemFont, keyLabelPercent, keyboardHeightPercent,
                                             keyboardSidePadding, keyboardBottomPadding, expandKeypressArea)
-                                        Group(R.string.keys_group, keepLettersUppercase, popupOnKeyPress, showLangSwitchKey,
+                                        Group(R.string.keys_group, keepLettersUppercase, showLangSwitchKey,
                                             langSwitchKeyBehavior, expandToolbarByDefault, toolbarNumRowOnPassword,
                                             showVoiceInputButton, preferredVoiceInput, focusChangeResetKeyboard)
                                     }

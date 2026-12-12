@@ -58,17 +58,33 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
     private fun useClassicSkin() = skin.getValue() == KeyboardSkin.Classic
     private fun useMaterialSkin() = skin.getValue() == KeyboardSkin.Material
 
-    private val classicPalette = enumList(R.string.material_palette, "classic_palette", GboardPalette.Original)
-    private val materialPalette = enumList(R.string.material_palette, "material_palette", GboardPalette.Dynamic)
-    fun palette(style: KeyboardSkin) = if (style == KeyboardSkin.Classic) classicPalette else materialPalette
+    private val classicPalette = enumList(R.string.material_palette, "classic_palette", KeyboardSkin.Classic.defaultPalette)
+    private val materialPalette = enumList(R.string.material_palette, "material_palette", KeyboardSkin.Material.defaultPalette)
+    private val applePalette = enumList(R.string.material_palette, "apple_palette", KeyboardSkin.Apple.defaultPalette)
+    fun palette(style: KeyboardSkin) = when (style) {
+        KeyboardSkin.Classic -> classicPalette
+        KeyboardSkin.Material -> materialPalette
+        KeyboardSkin.Apple -> applePalette
+    }
 
     val materialKeyBorders = switch(
         R.string.key_border, "material_key_borders", true, enableUiOn = ::useMaterialSkin
     )
-    val blurKeyboard = switch(R.string.transparent_keyboard, "transparent_keyboard", false)
-    val hyperBlurRadius = int(R.string.hyper_blur_radius, "hyper_blur_radius", 32, 1, 160, "dp")
-    val hyperPanelOpacity = int(R.string.hyper_panel_opacity, "panel_opacity", 68, 0, 99, "%")
-    val hyperPanelRadius = int(R.string.hyper_panel_radius, "panel_radius", 0, 0, 96, "dp")
+    // Classic and Gboard retain the original shared background controls. Previous builds
+    // also persisted their defaults, so Apple needs its own keys even on first selection.
+    private inner class Panel(prefix: String, defaults: PanelDefaults) {
+        val enabled = switch(R.string.transparent_keyboard, prefix + "transparent_keyboard", defaults.transparent)
+        val blur = int(R.string.hyper_blur_radius, prefix + "hyper_blur_radius", defaults.blurDp, 1, 160, "dp")
+        val opacity = int(R.string.hyper_panel_opacity, prefix + "panel_opacity", defaults.opacity, 0, 99, "%")
+        val radius = int(R.string.hyper_panel_radius, prefix + "panel_radius", defaults.radiusDp, 0, 96, "dp")
+    }
+    private val standardPanel = Panel("", PanelDefaults.Standard)
+    private val applePanel = Panel("apple_", PanelDefaults.Apple)
+    private val panel get() = if (skin.getValue() == KeyboardSkin.Apple) applePanel else standardPanel
+    val blurKeyboard get() = panel.enabled
+    val hyperBlurRadius get() = panel.blur
+    val hyperPanelOpacity get() = panel.opacity
+    val hyperPanelRadius get() = panel.radius
     val keyShadow = switch(R.string.key_shadow, "key_shadow", true, enableUiOn = {
         useClassicSkin() && keyBorder.getValue()
     })
@@ -131,10 +147,10 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
     )
 
     val textEditingButtonRadius =
-        int(R.string.text_editing_button_radius, "text_editing_button_radius", 8, 0, 96, "dp")
+        int(R.string.text_editing_button_radius, "text_editing_button_radius", 8, 0, 96, "dp", enableUiOn = { false })
 
     val clipboardEntryRadius =
-        int(R.string.clipboard_entry_radius, "clipboard_entry_radius", 2, 0, 96, "dp")
+        int(R.string.clipboard_entry_radius, "clipboard_entry_radius", 2, 0, 96, "dp", enableUiOn = { false })
 
     enum class PunctuationPosition(override val stringRes: Int) : ManagedPreferenceEnum {
         None(R.string.punctuation_pos_none),
@@ -222,5 +238,5 @@ internal fun initialPanelSettings(saved: Map<String, *>): InitialPanel {
     val opacity = saved["panel_opacity"] as? Int
         ?: if (frost) saved["hyper_panel_opacity"] as? Int ?: 78 else 100
     val enabled = (saved["blur_keyboard"] as? Boolean ?: frost) || opacity < 100
-    return InitialPanel(enabled, if (opacity >= 100) 68 else opacity.coerceAtLeast(0), radius.coerceIn(0, 96))
+    return InitialPanel(enabled, if (opacity >= 100) PanelDefaults.Standard.opacity else opacity.coerceAtLeast(0), radius.coerceIn(0, 96))
 }

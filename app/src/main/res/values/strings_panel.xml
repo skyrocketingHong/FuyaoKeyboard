@@ -1,4 +1,5 @@
 <resources>
+    <string name="gboard_palette_no_background">No background</string>
     <string name="theme_original">Original colors</string>
     <string name="panel_background">Keyboard background</string>
     <string name="panel_transparency">Transparency</string>

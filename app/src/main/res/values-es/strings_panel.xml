@@ -1,4 +1,7 @@
 <resources>
+    <string name="gboard_palette_no_background">Sin fondo</string>
+    <string name="keyboard_skin_apple">Apple (iOS)</string>
+    <string name="palette_apple_glass">Cristal líquido</string>
     <string name="palette_frost">Escarcha</string>
     <string name="theme_original">Colores originales</string>
     <string name="panel_background">Fondo del teclado</string>

@@ -45,6 +45,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.NumberSetting
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.data.theme.GboardPalette
+import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
@@ -68,7 +69,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -216,7 +217,9 @@ class CustomThemeActivity : AppCompatActivity() {
     @Composable
     private fun SolidColors() {
         // A classic export stores concrete colors. Keep the live wallpaper option in the main color picker.
-        val colors = remember { GboardPalette.entries.filterNot { it == GboardPalette.Dynamic } }
+        val colors = remember {
+            GboardPalette.entries.filter { KeyboardSkin.Classic.supports(it) && it != GboardPalette.Dynamic }
+        }
         SettingsGroup {
             OverlayDropdownPreference(
                 title = stringResource(R.string.material_palette),
@@ -244,17 +247,17 @@ class CustomThemeActivity : AppCompatActivity() {
         val colors = MiuixTheme.colorScheme
         val header = PageHeader(stringResource(R.string.edit_theme), back = ::finish) {
             if (!creating) {
-                IconButton(onClick = { deleting = true }, enabled = !saving) {
+                if (!saving) GlassIconButton(onClick = { deleting = true }) {
                     Icon(
                         painterResource(R.drawable.gb_key_delete), stringResource(R.string.delete_theme),
                         Modifier.size(28.dp), tint = colors.error
                     )
                 }
             }
-            IconButton(onClick = ::save, enabled = draft.ready && !saving) {
+            if (draft.ready && !saving) GlassIconButton(onClick = ::save) {
                 Icon(
                     painterResource(R.drawable.gb_key_done), stringResource(R.string.save),
-                    Modifier.size(28.dp), tint = if (draft.ready && !saving) colors.primary else colors.onSurfaceVariantActions
+                    Modifier.size(28.dp), tint = colors.primary
                 )
             }
         }
@@ -297,7 +300,8 @@ class CustomThemeActivity : AppCompatActivity() {
                         )
                         NumberSetting(
                             label = stringResource(R.string.brightness), value = draft.brightness,
-                            default = 70, min = 0, max = 100, unit = "%"
+                            default = 70, min = 0, max = 100, unit = "%",
+                            onPreview = { if (!saving) filtered?.colorFilter = DarkenColorFilter(100 - it) }
                         ) { brightness ->
                             if (!saving) {
                                 draft.brightness = brightness
@@ -322,7 +326,7 @@ class CustomThemeActivity : AppCompatActivity() {
             title = stringResource(R.string.delete_theme),
             summary = stringResource(R.string.delete_theme_msg, draft.theme.name)
         ) {
-            DialogButtons(stringResource(R.string.delete), !saving, { deleting = false }) {
+            DialogButtons(stringResource(R.string.delete_theme), !saving, { deleting = false }, destructive = true) {
                 deleting = false
                 complete(BackgroundResult.Deleted(draft.theme.name))
             }

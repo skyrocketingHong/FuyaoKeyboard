@@ -4,5 +4,7 @@
     <string name="keyboard_skin_classic">经典</string>
     <string name="keyboard_skin_classic_themes">经典主题</string>
     <string name="keyboard_skin_material">Gboard（Material 3）</string>
+    <string name="keyboard_skin_apple">Apple（iOS）</string>
+    <string name="palette_apple_glass">液态玻璃</string>
     <string name="palette_frost">凝霜</string>
 </resources>

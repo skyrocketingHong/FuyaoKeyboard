@@ -4,19 +4,23 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -43,8 +47,10 @@ import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemePrefs.PunctuationPosition
 import ing.fuyaoskyrocket.keyboard.input.keyboard.SwipeSymbolDirection
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -56,7 +62,7 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
     rememberPreferenceRevision(prefs)
     val skin = prefs.skin.getValue()
     val palette = prefs.palette(skin)
-    val current = palette.getValue()
+    val current = palette.getValue().takeIf(skin::supports) ?: skin.defaultPalette
     SectionHeader(stringResource(R.string.panel_shape))
     SettingsGroup {
         Column(Modifier.selectableGroup()) {
@@ -68,16 +74,33 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
             }
         }
     }
+    val keyboard = AppPrefs.getInstance().keyboard
+    ManagedSettings(keyboard, keyboard.managedPreferencesUi.filter { it.key == keyboard.popupOnKeyPress.key })
     SectionHeader(stringResource(R.string.panel_colors)) {
-        Text(stringResource(current.stringRes), style = MiuixTheme.textStyles.body2)
+        Text(stringResource(current.stringRes), style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
     }
     SettingsGroup {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth().selectableGroup().padding(8.dp),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            GboardPalette.entries.forEach { item ->
-                if (skin != KeyboardSkin.Material || item != GboardPalette.Original) {
+        val outline = if (androidx.compose.foundation.isSystemInDarkTheme()) Color.White.copy(alpha = .18f)
+            else Color.Black.copy(alpha = .14f)
+        val groups = GboardPalette.entries.filter(skin::supports)
+            .groupBy { palette ->
+                when (palette) {
+                    GboardPalette.Original, GboardPalette.Dynamic, GboardPalette.Frost,
+                    GboardPalette.AppleGlass -> R.string.palette_adaptive
+                    GboardPalette.Material3Light, GboardPalette.Material3Dark, GboardPalette.MaterialLight,
+                    GboardPalette.MaterialDark, GboardPalette.GoogleBlueLight, GboardPalette.GoogleBlueDark,
+                    GboardPalette.NoBackground -> R.string.palette_modern
+                    else -> R.string.palette_solid
+                }
+            }
+        groups.forEach { (heading, options) ->
+            Text(stringResource(heading), Modifier.padding(start = 16.dp, top = 10.dp),
+                style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                options.forEach { item ->
                     val selected = current == item
                     val color = item.swatchColor?.let(::Color) ?: MiuixTheme.colorScheme.primary
                     val label = stringResource(item.stringRes)
@@ -85,7 +108,8 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
                         palette.setValue(item)
                     }.semantics { contentDescription = label }.padding(3.dp)
                         .then(if (selected) Modifier.border(2.dp, MiuixTheme.colorScheme.primary, CircleShape)
-                            else Modifier).padding(5.dp).background(color, CircleShape),
+                            else Modifier).padding(5.dp).background(color, CircleShape)
+                        .border(1.dp, outline, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         if (item == GboardPalette.Original || item == GboardPalette.Dynamic) {
@@ -104,11 +128,12 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
     val options = when (skin) {
         KeyboardSkin.Classic -> with(prefs) {
             listOf(keyBorder, keyBorderStroke, keyShadow, keyRippleEffect, keyRadius, keyHorizontalMargin,
-                keyVerticalMargin, textEditingButtonRadius, clipboardEntryRadius) +
+                keyVerticalMargin) +
                 if (current == GboardPalette.Original) listOf(followSystemDayNightTheme, lightModeTheme, darkModeTheme)
                 else emptyList()
         }
-        KeyboardSkin.Material -> listOf(prefs.materialKeyBorders)
+        KeyboardSkin.Material -> if (current == GboardPalette.NoBackground) emptyList() else listOf(prefs.materialKeyBorders)
+        KeyboardSkin.Apple -> emptyList()
     }.map { it.key }
     ManagedSettings(prefs, prefs.managedPreferencesUi.filter { it.key in options })
 }
@@ -123,16 +148,30 @@ internal fun BackgroundOptions(openDiagnostics: () -> Unit) = with(ThemeManager.
             summary = stringResource(R.string.transparent_summary),
             checked = transparent, onCheckedChange = blurKeyboard::setValue
         )
-        if (transparent) {
-            NumberSetting(stringResource(R.string.panel_transparency),
-                100 - hyperPanelOpacity.getValue().coerceIn(0, 99), 32, 1, 100, "%") {
-                hyperPanelOpacity.setValue(100 - it)
+        AnimatedVisibility(transparent, enter = expandVertically(tween(220)), exit = shrinkVertically(tween(160))) {
+            Column {
+                NumberSetting(stringResource(R.string.panel_transparency),
+                    100 - hyperPanelOpacity.getValue().coerceIn(0, 99), 100 - hyperPanelOpacity.defaultValue, 1, 100, "%") {
+                    hyperPanelOpacity.setValue(100 - it)
+                }
+                NumberSetting(stringResource(R.string.hyper_blur_radius), hyperBlurRadius.getValue(),
+                    hyperBlurRadius.defaultValue, 1, 160, "dp", onChange = hyperBlurRadius::setValue)
             }
-            NumberSetting(stringResource(R.string.hyper_blur_radius), hyperBlurRadius.getValue(),
-                32, 1, 160, "dp", onChange = hyperBlurRadius::setValue)
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0, 16, 24, 32).forEach { radius ->
+                TextButton(
+                    text = stringResource(R.string.radius_preset, radius),
+                    onClick = { hyperPanelRadius.setValue(radius) }, modifier = Modifier.weight(1f),
+                    colors = if (hyperPanelRadius.getValue() == radius)
+                        ButtonDefaults.textButtonColorsPrimary()
+                    else ButtonDefaults.textButtonColors()
+                )
+            }
         }
         NumberSetting(stringResource(R.string.hyper_panel_radius), hyperPanelRadius.getValue(),
-            0, 0, 96, "dp", onChange = hyperPanelRadius::setValue)
+            hyperPanelRadius.defaultValue, 0, 96, "dp", onChange = hyperPanelRadius::setValue)
     }
     SettingsGroup {
         SettingsAction(R.string.rime_hyperos_diagnostics, onClick = openDiagnostics)
@@ -169,7 +208,7 @@ internal fun RichSymbolsOptions() {
         }
     }
     if (direction != SwipeSymbolDirection.Disabled) {
-        if (theme.skin.getValue() == KeyboardSkin.Material) {
+        if (theme.skin.getValue() != KeyboardSkin.Classic) {
             SettingsGroup {
                 SwitchPreference(
                     title = stringResource(R.string.symbol_hints),

@@ -4,8 +4,6 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.status
 
-import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.ShapeDrawable
@@ -16,7 +14,9 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
+import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import splitties.dimensions.dp
 import splitties.resources.drawable
 import splitties.views.dsl.constraintlayout.above
@@ -85,6 +85,10 @@ class StatusAreaEntryUi(override val ctx: Context, private val theme: Theme) : U
         }
 
         init {
+            foreground = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed),
+                    ing.fuyaoskyrocket.keyboard.input.keyboard.insetRadiusDrawable(dp(2), dp(2), dp(14f), theme.keyPressHighlightColor))
+            }
             content.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             add(content, lParams(matchParent, matchParent))
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(96))

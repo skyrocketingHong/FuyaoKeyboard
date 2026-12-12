@@ -1,4 +1,7 @@
 <resources>
+    <string name="gboard_palette_no_background">無背景</string>
+    <string name="keyboard_skin_apple">Apple（iOS）</string>
+    <string name="palette_apple_glass">液態玻璃</string>
     <string name="palette_frost">凝霜</string>
     <string name="theme_original">原配色</string>
     <string name="panel_background">鍵盤背景</string>

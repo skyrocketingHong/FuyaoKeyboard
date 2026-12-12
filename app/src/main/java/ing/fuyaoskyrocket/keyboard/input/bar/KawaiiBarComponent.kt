@@ -426,7 +426,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     override val view by lazy {
         ViewAnimator(context).apply {
-            backgroundColor = theme.keyboardBarColor(theme.hasKeyBorders)
+            backgroundColor = theme.keyboardBarColor()
             val barHeight = if (theme.usesGboardControls) context.dp(38) else matchParent
             add(idleUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))
             add(candidateUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))

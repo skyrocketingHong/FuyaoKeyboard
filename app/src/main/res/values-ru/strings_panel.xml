@@ -1,4 +1,7 @@
 <resources>
+    <string name="gboard_palette_no_background">Без фона</string>
+    <string name="keyboard_skin_apple">Apple (iOS)</string>
+    <string name="palette_apple_glass">Жидкое стекло</string>
     <string name="palette_frost">Иней</string>
     <string name="theme_original">Исходные цвета</string>
     <string name="panel_background">Фон клавиатуры</string>

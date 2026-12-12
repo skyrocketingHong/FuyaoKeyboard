@@ -1,4 +1,7 @@
 <resources>
+    <string name="gboard_palette_no_background">背景なし</string>
+    <string name="keyboard_skin_apple">Apple（iOS）</string>
+    <string name="palette_apple_glass">リキッドガラス</string>
     <string name="palette_frost">フロスト</string>
     <string name="theme_original">元の色</string>
     <string name="panel_background">キーボードの背景</string>

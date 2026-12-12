@@ -34,6 +34,7 @@ enum class GboardPalette(
     private val borderlessBar: Long = panel,
 ) : ManagedPreferenceEnum {
     Original(R.string.theme_original),
+    AppleGlass(R.string.palette_apple_glass),
     Frost(R.string.palette_frost),
     Dynamic(R.string.gboard_palette_dynamic),
     Material3Light(R.string.gboard_palette_material3_light,
@@ -130,36 +131,75 @@ enum class GboardPalette(
         0xff1e1f20, 0xff1e1f20, 0xff131314, 0xff004a77, 0xff004a77,
         0xffe3e3e3, 0xffc4c7c5, 0xff37393b, 0xff37393b, 0xff135a84,
         borderedAccent = 0xffa8c7fa, borderedPopup = 0xff131314, borderedActive = 0xff97b5e7
+    ),
+    // no_background has a dark, borderless variant only. Panel, bar and key fills are clear.
+    NoBackground(R.string.gboard_palette_no_background,
+        accent = 0xff5e97f6, label = 0xffffffff, hint = 0xccffffff,
+        space = 0x73ffffff, popup = 0xff3c474c, active = 0xff5e97f6
     );
+
+    internal val pressedKeys: PressedKeys? by lazy {
+        when (this) {
+            Dynamic, Original, Frost, AppleGlass -> null
+            Material3Light -> PressedKeys(0xffdde3ea, 0xffc9cbc9, 0xff0842a0, 0x1f1f1f1f, 0xffdde3ea)
+            Material3Dark -> PressedKeys(0xff484a4c, 0xff575959, 0xffd3e3fd, 0x1fe3e3e3, 0xff575959)
+            GoogleBlueLight -> PressedKeys(0xffe6e6e6, 0x3dffffff, 0xff185abc, 0x19000000, 0x4c000000)
+            GoogleBlueDark -> PressedKeys(0xff5a5e60, 0xff4b4f54, 0xff4285f4, 0x19ffffff, 0x4cffffff)
+            MaterialLight -> PressedKeys(0xfff3f5f6, 0xffd3d6d8, 0xff00a39c, 0x1937474f, 0x4737474f)
+            MaterialDark -> PressedKeys(0xff596367, 0xff596367, 0xff26a69a, 0x1affffff, 0x31ffffff)
+            Blue -> PressedKeys(0xffbcd2ec, 0xffb3cdea, 0xff094cea)
+            Teal -> PressedKeys(0xffb6d4d0, 0xffadceca, 0xff168271)
+            Green -> PressedKeys(0xffc9e3ca, 0xffc2e0c3, 0xff0d250e)
+            Black -> PressedKeys(0xffb6b6b6, 0xffadadad, 0xff26a69a)
+            BlueGrey -> PressedKeys(0xffc5cacc, 0xffbec3c6, 0xff234256)
+            DeepPurple -> PressedKeys(0xffc9c1e3, 0xffc3b9e0, 0xff311b92)
+            Sand -> PressedKeys(0xffc9bdb6, 0xffc9bdb6, 0xffac9f98, 0xffc9bdb6, 0xffc9bdb6)
+            Brown -> PressedKeys(0xffccc4c3, 0xffc6bdbb, 0xff68493b)
+            Pink -> PressedKeys(0xffe7bbce, 0xffe4b3c8, 0xffed0019)
+            Red -> PressedKeys(0xffeec1c1, 0xffecb9b9, 0xffec1310)
+            Cyan -> PressedKeys(0xffe2f7fa, 0xffdbf5f9, 0xff007195)
+            LightPink -> PressedKeys(0xfffdeff4, 0xfffdecf1, 0xffb74868)
+            HoloBlue -> PressedKeys(0xff006699, 0xff006699, 0xff006699, 0xff006699, 0xceffffff)
+            HoloWhite -> PressedKeys(0xffbcbcbc, 0xffb4b4b4, 0xffb4b4b4)
+            AndroidXrLight -> PressedKeys(0xffffffff, 0xffc2e7ff, 0xffaed6f1, 0x1f1f1f1f, 0xffdde3ea, 0xffa8c7fa)
+            AndroidXrDark -> PressedKeys(0xff131314, 0xff004a77, 0xff135a84, 0x1fe3e3e3, 0xff484a4c, 0xffa8c7fa)
+            NoBackground -> PressedKeys(0xa6ffffff, 0xa6ffffff, 0xff4285f4)
+        }
+    }
 
     val swatchColor: Int?
         get() = when (this) {
             Dynamic, Original -> null
-            Frost -> FrostColors.Light.accent
+            Frost -> AdaptiveColors.FrostLight.accent
+            AppleGlass -> AdaptiveColors.AppleLight.accent
             else -> borderedBar.toInt()
         }
 
     fun resolve(dynamicTheme: Theme.Monet, bordered: Boolean): Theme.Monet {
-        if (this == Frost) return frostPalette(dynamicTheme)
+        if (this == Frost || this == AppleGlass) return adaptivePalette(dynamicTheme)
         if (this == Dynamic || this == Original) return dynamicTheme.dynamicPalette()
         val surface = (if (bordered) borderedPanel else panel).toInt()
-        val ink = foreground(surface, label.toInt())
-        val bar = readableSurface((if (bordered) borderedBar else borderlessBar).toInt(), surface, ink)
-        val key = readableSurface(letter.toInt(), surface, ink)
-        val actionKey = readableSurface(function.toInt(), surface, ink)
+        // Without blur the app behind a clear keyboard can be pure white. Use one neutral
+        // scrim for the whole panel and evaluate contrast against that brightest case.
+        val backdrop = if (this == NoBackground) 0xa6000000.toInt() else surface
+        val base = ColorUtils.compositeColors(backdrop, Color.WHITE)
+        val ink = keyboardForeground(base, label.toInt())
+        val bar = readableSurface((if (bordered) borderedBar else borderlessBar).toInt(), base, ink)
+        val key = readableSurface(letter.toInt(), base, ink)
+        val actionKey = readableSurface(function.toInt(), base, ink)
         val primary = (if (bordered) borderedAccent else accent).toInt()
         val popupSurface = (if (bordered) borderedPopup else popup).toInt()
         val selected = (if (bordered) borderedActive else active).toInt()
         val hintInk = hint.toInt().takeIf { color ->
-            ColorUtils.calculateContrast(color, surface) >= 4.5 &&
-                ColorUtils.calculateContrast(color, bar) >= 4.5 &&
-                ColorUtils.calculateContrast(color, key) >= 4.5
+            ColorUtils.calculateContrast(color, base) >= 4.5 &&
+                ColorUtils.calculateContrast(color, ColorUtils.compositeColors(bar, base)) >= 4.5 &&
+                ColorUtils.calculateContrast(color, ColorUtils.compositeColors(key, base)) >= 4.5
         } ?: ink
         return dynamicTheme.copy(
             name = "Gboard-$name",
             skin = KeyboardSkin.Material,
-            isDark = ColorUtils.calculateLuminance(ink) > ColorUtils.calculateLuminance(surface),
-            backgroundColor = surface,
+            isDark = ColorUtils.calculateLuminance(ink) > ColorUtils.calculateLuminance(base),
+            backgroundColor = backdrop,
             barColor = bar,
             keyboardColor = surface,
             keyBackgroundColor = key,
@@ -170,17 +210,19 @@ enum class GboardPalette(
             altKeyBackgroundColor = actionKey,
             altKeyTextColor = ink,
             accentKeyBackgroundColor = primary,
-            accentKeyTextColor = foreground(primary, ink),
+            accentKeyTextColor = keyboardForeground(primary, ink),
             keyPressHighlightColor = ink.alpha(0.12f),
             popupBackgroundColor = popupSurface,
-            popupTextColor = foreground(popupSurface, ink),
-            spaceBarColor = if (bordered) key else readableSurface(
-                ColorUtils.compositeColors(space.toInt(), surface), surface, ink
-            ),
+            popupTextColor = keyboardForeground(popupSurface, ink),
+            spaceBarColor = when {
+                this == NoBackground -> readableSurface(space.toInt(), base, ink)
+                bordered -> key
+                else -> readableSurface(ColorUtils.compositeColors(space.toInt(), base), base, ink)
+            },
             dividerColor = ink.alpha(0.18f),
-            clipboardEntryColor = key,
+            clipboardEntryColor = if (this == NoBackground) popupSurface else key,
             genericActiveBackgroundColor = selected,
-            genericActiveForegroundColor = foreground(selected, ink),
+            genericActiveForegroundColor = keyboardForeground(selected, ink),
         )
     }
 
@@ -214,29 +256,49 @@ enum class GboardPalette(
         )
     }
 
-    private fun foreground(surface: Int, preferred: Int): Int = when {
-        ColorUtils.calculateContrast(preferred, surface) >= 4.5 -> preferred
-        ColorUtils.calculateContrast(Color.WHITE, surface) >= 4.5 -> Color.WHITE
-        else -> Color.BLACK
-    }
-
     // Preserve the supplied surface when possible. Shared labels must remain legible even
     // on presets whose original tinted keys or translucent spacebar have low contrast.
     private fun readableSurface(key: Int, panel: Int, ink: Int): Int {
-        if (ColorUtils.calculateContrast(ink, key) >= 4.5) return key
+        fun readable(fill: Int) = ColorUtils.calculateContrast(ink, ColorUtils.compositeColors(fill, panel)) >= 4.5
+        if (readable(key)) return key
+        val target = if (Color.alpha(key) == 255) panel else key.alpha(0f)
         for (step in 1..9) {
-            val adjusted = ColorUtils.blendARGB(key, panel, step / 10f)
-            if (ColorUtils.calculateContrast(ink, adjusted) >= 4.5) return adjusted
+            val adjusted = ColorUtils.blendARGB(key, target, step / 10f)
+            if (readable(adjusted)) return adjusted
         }
-        return panel
+        return target
     }
 }
 
 
-private fun frostPalette(dynamicTheme: Theme.Monet): Theme.Monet {
-    val colors = if (dynamicTheme.isDark) FrostColors.Dark else FrostColors.Light
+internal class PressedKeys(
+    val letter: Long,
+    val function: Long,
+    val action: Long,
+    val borderless: Long = 0xa6ffffff,
+    val space: Long = 0xceffffff,
+    val borderedAction: Long = action
+)
+
+internal fun keyboardForeground(surface: Int, preferred: Int): Int {
+    val opaque = surface or Color.BLACK
+    return when {
+        ColorUtils.calculateContrast(preferred, opaque) >= 4.5 -> preferred
+        ColorUtils.calculateContrast(Color.WHITE, opaque) >= 4.5 -> Color.WHITE
+        else -> Color.BLACK
+    }
+}
+
+private fun GboardPalette.adaptivePalette(dynamicTheme: Theme.Monet): Theme.Monet {
+    val apple = this == GboardPalette.AppleGlass
+    val colors = when {
+        apple && dynamicTheme.isDark -> AdaptiveColors.AppleDark
+        apple -> AdaptiveColors.AppleLight
+        dynamicTheme.isDark -> AdaptiveColors.FrostDark
+        else -> AdaptiveColors.FrostLight
+    }
     return dynamicTheme.copy(
-        name = "Frost", skin = KeyboardSkin.Material,
+        name = name, skin = if (apple) KeyboardSkin.Apple else KeyboardSkin.Material,
         backgroundColor = colors.panel,
         barColor = colors.panel,
         keyboardColor = colors.panel,
@@ -252,7 +314,7 @@ private fun frostPalette(dynamicTheme: Theme.Monet): Theme.Monet {
         keyPressHighlightColor = colors.text.alpha(0.14f),
         popupBackgroundColor = colors.key,
         popupTextColor = colors.text,
-        spaceBarColor = colors.secondaryKey,
+        spaceBarColor = if (apple) colors.key else colors.secondaryKey,
         dividerColor = colors.divider,
         clipboardEntryColor = colors.key,
         genericActiveBackgroundColor = colors.accent,
@@ -260,7 +322,7 @@ private fun frostPalette(dynamicTheme: Theme.Monet): Theme.Monet {
     )
 }
 
-private data class FrostColors(
+private data class AdaptiveColors(
     val panel: Int,
     val key: Int,
     val secondaryKey: Int,
@@ -271,11 +333,19 @@ private data class FrostColors(
     val divider: Int,
 ) {
     companion object {
-        val Light = FrostColors(
+        val AppleLight = AdaptiveColors(
+            PanelDefaults.Apple.lightBase, 0xffffffff.toInt(), 0xffcdd4de.toInt(), 0xff14161a.toInt(),
+            0xff484d57.toInt(), 0xff005bc4.toInt(), Color.WHITE, 0xffb8bec7.toInt(),
+        )
+        val AppleDark = AdaptiveColors(
+            PanelDefaults.Apple.darkBase, 0xff414348.toInt(), 0xff383a3f.toInt(), Color.WHITE,
+            0xffc6c9d0.toInt(), 0xffadd2ff.toInt(), 0xff002e64.toInt(), 0xff52545c.toInt(),
+        )
+        val FrostLight = AdaptiveColors(
             0xffe7edf2.toInt(), 0xfff7fafc.toInt(), 0xffd5e0e8.toInt(), 0xff182932.toInt(),
             0xff334a57.toInt(), 0xff295867.toInt(), 0xfff5fbff.toInt(), 0xff96aeb7.toInt(),
         )
-        val Dark = FrostColors(
+        val FrostDark = AdaptiveColors(
             0xff1e2931.toInt(), 0xff30414b.toInt(), 0xff3f535f.toInt(), 0xffedf5f8.toInt(),
             0xffc1d4dc.toInt(), 0xff9bd0db.toInt(), 0xff172e34.toInt(), 0xff516a75.toInt(),
         )
