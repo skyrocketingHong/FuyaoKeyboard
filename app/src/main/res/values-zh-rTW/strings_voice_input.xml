@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_input_title">語音輸入</string>
+    <string name="voice_input_placeholder">尚未支援語音辨識</string>
+    <string name="ime_settings_unavailable">無法開啟系統輸入法設定。</string>
+</resources>

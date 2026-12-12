@@ -40,6 +40,7 @@ import ing.fuyaoskyrocket.keyboard.input.picker.symbolPicker
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupComponent
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditComponent
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
+import ing.fuyaoskyrocket.keyboard.input.voice.VoiceInputWindow
 import ing.fuyaoskyrocket.keyboard.utils.unset
 import org.mechdancer.dependency.DynamicScope
 import org.mechdancer.dependency.manager.wrapToUniqueComponent
@@ -102,6 +103,7 @@ class InputView(
     private val kawaiiBar = KawaiiBarComponent()
     private val horizontalCandidate = HorizontalCandidateComponent()
     private val keyboardWindow = KeyboardWindow()
+    private val voiceWindow = VoiceInputWindow()
     private val symbolPicker = symbolPicker()
     private val emojiPicker = emojiPicker()
     private val emoticonPicker = emoticonPicker()
@@ -345,13 +347,18 @@ class InputView(
         if (isVisible) requestApplyInsets()
     }
 
-    /**
-     * called when [InputView] is about to show, or restart
-     */
+    internal fun openVoiceInput() {
+        if (!windowManager.isAttached(voiceWindow)) {
+            popup.dismissAll()
+            windowManager.attachWindow(voiceWindow)
+        }
+    }
+
+    /** Called when [InputView] is about to show or restart. Do not carry voice UI into another editor. */
     fun startInput(info: EditorInfo, capFlags: CapabilityFlags, restarting: Boolean = false) {
         broadcaster.onStartInput(info, capFlags)
         returnKeyDrawable.updateDrawableOnEditorInfo(info)
-        if (focusChangeResetKeyboard || !restarting) {
+        if (focusChangeResetKeyboard || !restarting || windowManager.isAttached(voiceWindow)) {
             windowManager.attachWindow(KeyboardWindow)
         }
     }

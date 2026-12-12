@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_input_title">音声入力</string>
+    <string name="voice_input_placeholder">音声認識はまだ利用できません。</string>
+    <string name="ime_settings_unavailable">入力方法の設定を開けません。</string>
+    <string name="back_to_keyboard">キーボードに戻る</string>
+</resources>

@@ -70,6 +70,7 @@ import ing.fuyaoskyrocket.keyboard.data.theme.keyboardPanelColor
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorRange
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorTracker
+import ing.fuyaoskyrocket.keyboard.input.keyboard.passwordEditor
 import ing.fuyaoskyrocket.keyboard.utils.InputMethodUtil
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import ing.fuyaoskyrocket.keyboard.utils.forceShowSelf
@@ -103,6 +104,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     private lateinit var decorView: View
     private lateinit var contentView: FrameLayout
     private var inputView: InputView? = null
+    private var bottomVoiceShortcut: AutoCloseable? = null
     private var candidatesView: CandidatesView? = null
 
     private val navbarMgr = NavigationBarManager()
@@ -264,6 +266,17 @@ open class KeyboardService : LifecycleInputMethodService() {
         }
         prefs.candidates.registerOnChangeListener(recreateCandidatesViewListener)
         ThemeManager.addOnChangedListener(onThemeChangeListener)
+        bottomVoiceShortcut = HyperOsImeBridge.listenForVoiceInput(this, ::openVoiceInput)
+    }
+
+    internal fun openVoiceInput() {
+        val view = inputView ?: return
+        val editor = currentInputEditorInfo ?: return
+        if (!currentInputStarted || currentInputConnection == null || !isInputViewShown ||
+            !inputDeviceMgr.isVirtualKeyboard || !view.isShown || passwordEditor(editor.inputType) ||
+            capabilityFlags.has(CapabilityFlag.Password)
+        ) return
+        view.openVoiceInput()
     }
 
     private fun handleRimeEvent(event: RimeEvent<*>) {
@@ -1174,6 +1187,8 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onDestroy() {
+        bottomVoiceShortcut?.close()
+        bottomVoiceShortcut = null
         refreshPending = false
         decorView.removeCallbacks(refreshVisibleViews)
         recreateInputViewPrefs.forEach {

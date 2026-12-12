@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_input_title">음성 입력</string>
+    <string name="voice_input_placeholder">아직 음성 인식을 사용할 수 없습니다.</string>
+    <string name="ime_settings_unavailable">키보드 설정을 열 수 없습니다.</string>
+    <string name="back_to_keyboard">키보드로 돌아가기</string>
+</resources>

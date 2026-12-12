@@ -5,7 +5,10 @@
 
 package ing.fuyaoskyrocket.keyboard.hyperos
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -17,6 +20,24 @@ import java.lang.reflect.Modifier
 
 /** Optional vendor bottom-bar hooks. Blur uses public APIs only. */
 object HyperOsImeBridge {
+    private const val START_IME_VOICE_INPUT = "miui.intent.action.START_IME_VOICE_INPUT"
+
+    /** HyperOS loads the bottom bar into the IME process and sends a package-scoped broadcast. */
+    internal fun listenForVoiceInput(context: Context, onRequest: () -> Unit): AutoCloseable? {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == START_IME_VOICE_INPUT && intent.`package` == context.packageName) onRequest()
+            }
+        }
+        return try {
+            context.registerReceiver(receiver, IntentFilter(START_IME_VOICE_INPUT), Context.RECEIVER_NOT_EXPORTED)
+            AutoCloseable { context.unregisterReceiver(receiver) }
+        } catch (error: SecurityException) {
+            Timber.w(error, "HyperOS voice shortcut unavailable")
+            null
+        }
+    }
+
     enum class MaterialLevel { AndroidGlass, GlassOnly, None }
 
     /** `labelRes` is a string resource of this package naming the item; `value` is the measured value. */
