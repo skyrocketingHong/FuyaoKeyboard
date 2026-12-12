@@ -41,7 +41,7 @@ APK 位于 `app/build/outputs/apk/fuyao/release/`。可按 `signing.properties.e
 
 ## 上游
 
-本项目基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 的 `0f4ef1d5` 派生，保留 `upstream` 远程、上游历史、许可证和版权声明。
+本项目基于 [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) 的 `0f4ef1d5` 派生，保留原许可证和版权声明。本地参考源码及旧历史归档统一放在 Git 忽略的 `reference/` 目录。
 
 ## 许可证
 

@@ -81,7 +81,6 @@
     <string name="edited_x">已编辑 %1$s</string>
     <string name="invalid_value">无效的值</string>
     <string name="keyboard_long_press_delay">长按延迟</string>
-    <string name="invalid_quickphrase">快速输入格式无效</string>
     <string name="reset">重置</string>
     <string name="reload_config">重载配置</string>
     <string name="input_method_options">输入法设置</string>
@@ -152,7 +151,6 @@
     <string name="saving">保存中</string>
     <string name="delete_all_pinned_items">要删除所有置顶条目吗？</string>
     <string name="vivo_keypress_workaround">解决 vivo Origin OS 按键检测问题</string>
-    <string name="manage_table_im">管理码表输入法</string>
     <string name="notification_permission_message">没有发送通知的权限，我们无法在一些耗时操作完成时通知您。</string>
     <string name="notification_permission_title">没有通知权限</string>
     <string name="toolbar_num_row_on_password">输入密码时在工具栏上显示数字行</string>

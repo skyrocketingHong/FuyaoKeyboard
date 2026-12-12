@@ -41,7 +41,7 @@ On an Android 17 or later device, enable Fuyao Keyboard and choose it as the inp
 
 ## Upstream
 
-The project derives from [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) at `0f4ef1d5`. The `upstream` remote, original history, license, and copyright notices are preserved.
+The project derives from [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android) at `0f4ef1d5`. The original license and copyright notices are preserved. Local research copies and the archived history live under the ignored `reference/` directory.
 
 ## License
 

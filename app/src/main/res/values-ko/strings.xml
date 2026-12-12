@@ -72,7 +72,6 @@
     <string name="edited_x">%1$s 편집됨</string>
     <string name="invalid_value">잘못된 값</string>
     <string name="keyboard_long_press_delay">키 길게 누름 지연</string>
-    <string name="invalid_quickphrase">상용구의 잘못된 유형</string>
     <string name="reset">재설정</string>
     <string name="reload_config">구성 새로고침</string>
     <string name="input_method_options">입력기 옵션</string>

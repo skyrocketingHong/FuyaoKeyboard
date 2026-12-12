@@ -85,7 +85,6 @@
     <string name="edited_x">Edited %1$s</string>
     <string name="invalid_value">Invalid value</string>
     <string name="keyboard_long_press_delay">Key long press delay</string>
-    <string name="invalid_quickphrase">Invalid quick phrase type</string>
     <string name="reset">Reset</string>
     <string name="reload_config">Reload Config</string>
     <string name="input_method_options">Input Method Options</string>
@@ -156,7 +155,6 @@
     <string name="saving">Saving</string>
     <string name="delete_all_pinned_items">Delete all pinned items?</string>
     <string name="vivo_keypress_workaround">vivo Origin OS keypress workaround</string>
-    <string name="manage_table_im">Manage Table-based Input Methods</string>
     <string name="notification_permission_message">Without the permission to post notifications, we are not able to notify you when some time-consuming operations are done.</string>
     <string name="notification_permission_title">No Notification Permission</string>
     <string name="toolbar_num_row_on_password">Show number row on toolbar when inputting password</string>

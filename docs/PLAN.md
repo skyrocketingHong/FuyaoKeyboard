@@ -118,7 +118,7 @@ FuyaoRime 在 GitHub Releases 提供两种包：全量包 `fuyaorime-YYYYMMDD.zi
 
 采用“派生 fcitx5-android 并做减法”。备选方案是只复用 librime、用 Compose 重写键盘外壳，没有采用：键盘布局、候选栏、输入连接处理和横屏与平板适配是上游多年积累的部分，重写的成本和风险远高于裁剪，而新功能可以先用 Compose 以新增模块实现。
 
-派生时保留上游完整 Git 历史和 `upstream` 远程，方便后续同步修复，也满足许可证对保留声明的要求。
+项目基于 fcitx5-android 的 `0f4ef1d5` 派生。主分支保留 FuyaoKeyboard 的开发记录，导入时的上游历史归档到本地 `reference/`。
 
 ### 4.2 模块结构
 
@@ -265,7 +265,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 - 沿用 LGPL-2.1-or-later。与上游同步最省事，许可证声明无需改动。
 - 依“or-later”条款升级到 AGPL-3.0，与其他 Fuyao 项目一致。变更前须分别核对派生文件与第三方组件的授权条款，并保留版权信息。
 
-本地构建沿用 LGPL-2.1-or-later，保留上游来源、Git 历史、许可证和版权声明。
+本地构建沿用 LGPL-2.1-or-later，保留上游来源、许可证和版权声明。
 
 ## 五、风险与未验证项
 
@@ -286,7 +286,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 
 | 阶段 | 内容 | 验收 |
 | --- | --- | --- |
-| P0 导入基线 | 以完整历史引入 fcitx5-android，建立 `upstream` 远程，保留作者与许可证声明，移除与 Rime 无关的插件模块 | `git log` 可追溯到上游提交，许可证文件完整 |
+| P0 导入基线 | 引入 fcitx5-android，保留代码来源、作者和许可证声明，移除与 Rime 无关的插件模块 | 上游基线可追溯，许可证文件完整 |
 | P1 构建打通 | Rime 插件并入主应用；改 `applicationId`、名称和图标；SDK 提到 37；四变体与 `signing.properties` 签名 | `assembleRelease` 成功；真机用 FuyaoRime 配置打字 |
 | P2 管理内核 | JNI 面、方案与配置仓库、`StateFlow` 状态，配定向单元测试 | 方案列表、切换、部署状态和配置读写的测试通过 |
 | P3 管理界面 | Compose Material 3 的方案页、方案详情、文件浏览与编辑、部署进度与日志 | 构建通过，人工验收 |
@@ -307,7 +307,7 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 
 | 事项 | 状态 | 说明 |
 | --- | --- | --- |
-| P0 导入基线 | `STATIC_DONE` | 保留上游 `0f4ef1d5`、`upstream` 远程与许可声明 |
+| P0 导入基线 | `STATIC_DONE` | 记录上游来源 `0f4ef1d5`，保留使用中的依赖与许可声明 |
 | P1 应用构建 | `STATIC_DONE` | ZCode 在基线完成两种包名乘四种构建类型的八个变体。交付批次重建两种 Release。首个产品版本为 `27.0.0`，界面显示 27.0 |
 | P2 Rime 内核 | `STATIC_DONE` | 方案枚举、方案与会话操作、配置读写、原生部署通知和日志 |
 | P3 管理界面 | `DEVICE_PENDING` | 方案详情、启用排序、配置浏览编辑和部署状态已接入设置，交互待人工验收 |
@@ -315,18 +315,13 @@ Hyper 皮肤按三级降级实现，诊断页显示当前命中的级别：
 | P5 HyperOS 适配 | `DEVICE_PENDING` | 目标设备的内置输入法占用 `com.xiaomi.type`，27.0.1 改用 `com.baidu.input_mi`。安装与底栏效果待人工验收 |
 | P6 键盘皮肤 | `DEVICE_PENDING` | Classic 为默认，Material 3 动态取色，HyperOS 按能力选择系统材质或半透明效果。窗口、圆角和切换的视觉效果待人工验收 |
 | P7 裁剪与 Android 17 | `DEVICE_PENDING` | 保留内置 Rime、ASCII 键盘、拼写建议及剪贴板，移除其他引擎模块与外部插件机制。候选无障碍反馈和按键音待人工验收 |
+| 仓库整理 | `STATIC_DONE` | 主分支保留 7 条项目提交及本次整理记录。参考源码、调研材料和上游历史备份集中到 `reference/`，该目录由 Git 忽略。产品版本沿用 `27.0.1` |
 
 27.0 本地执行 `:app:testFuyaoReleaseUnitTest`、`:app:assembleFuyaoRelease` 和 `:app:assembleMiuiRelease`，138 项单元测试通过，两种 Release 均生成 `arm64-v8a` APK。应用的最低与目标 SDK 均为 37，本地 Release 使用开发证书签名。下一步由人工验证首次输入、FuyaoRime 更新和中断恢复，以及 HyperOS 底栏与皮肤效果。
 
 27.0.1 重建两种 Release，通过 APK 清单、签名和对齐检查。`miuiRelease` 的包名及 Provider 授权标识已更新为 `com.baidu.input_mi` 与 `com.baidu.input_mi.provider`。
 
 APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。
-
-**开始提示词**
-
-```text
-在 /Volumes/Thunderbolt 5 SSD (2TB)/Code/GitHub/Keyboard 中工作。先读 AGENTS.md 和 docs/PLAN.md，按“六、阶段计划”执行 P0：以完整历史引入 fcitx5-android，基线提交 0f4ef1d，建立 upstream 远程，保留作者和许可证声明，移除与 Rime 无关的插件模块。完成后更新 docs/PLAN.md 第八节的状态台账，只做本地提交，不推送。
-```
 
 **续做提示词**
 

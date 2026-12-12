@@ -80,7 +80,6 @@
     <string name="edited_x">%1$s を編集しました</string>
     <string name="invalid_value">無効な値</string>
     <string name="keyboard_long_press_delay">キーの長押しの期間</string>
-    <string name="invalid_quickphrase">無効な値のクイックフレーズ</string>
     <string name="reset">リセット</string>
     <string name="reload_config">設定の再読み込み</string>
     <string name="input_method_options">インプットメソッドのオプション</string>
@@ -147,7 +146,6 @@
     <string name="saving">保存する</string>
     <string name="delete_all_pinned_items">固定されたすべてのアイテムを削除しますか？</string>
     <string name="vivo_keypress_workaround">vivo OriginOSにおけるキー押下時の回避策</string>
-    <string name="manage_table_im">Tableインプットメソッドの管理</string>
     <string name="notification_permission_message">通知の許可がない場合、時間のかかる操作が行われたときに通知することができません。</string>
     <string name="notification_permission_title">通知の権限がありません</string>
     <string name="toolbar_num_row_on_password">パスワード入力時に数字をツールバーに横並びで表示する</string>

@@ -17,8 +17,6 @@ android {
     namespace = "org.fcitx.fcitx5.android"
 
     defaultConfig {
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
         @Suppress("UnstableApiUsage")
         externalNativeBuild {
             cmake {
@@ -164,10 +162,6 @@ dependencies {
     implementation(libs.splitties.views.recyclerview)
     implementation(libs.aboutlibraries.core)
     testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.test.runner)
-    androidTestImplementation(libs.androidx.test.rules)
-    androidTestImplementation(libs.androidx.lifecycle.testing)
-    androidTestImplementation(libs.junit)
 }
 
 configurations {
