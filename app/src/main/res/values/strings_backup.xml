@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_backup_title">Rime dictionary backup</string>
+    <string name="rime_backup_device">This device</string>
+    <string name="rime_backup_device_hint">Rime uses this name as the local sync ID. Give each device a different name.</string>
+    <string name="rime_backup_invalid_name">Enter a short name without path separators.</string>
+    <string name="rime_backup_save_failed">Could not save the device name.</string>
+    <string name="rime_backup_read_failed">Could not read the Rime device name.</string>
+    <string name="rime_backup_invalid_file">Open a .fuyaokeyboardbackup file.</string>
+    <string name="rime_backup_restore_title">Restore user dictionaries?</string>
+    <string name="rime_backup_restore_hint">Rime will merge the device snapshots in this file with your user dictionaries. Local schemas and settings are preserved. After syncing, you can share a new backup of this device only.</string>
+    <string name="rime_backup_confirm">Merge and share</string>
+    <string name="rime_backup_export_hint">Sync and share only the user dictionaries from this device.</string>
+    <string name="rime_backup_export">Back up and share</string>
+    <string name="rime_backup_pick">Open a backup</string>
+    <string name="rime_backup_operation_failed">Could not finish the backup or merge. Check the file and try again.</string>
+    <string name="rime_backup_picker_failed">The file picker is unavailable.</string>
+    <string name="rime_backup_share_failed">Could not open the share sheet.</string>
+    <string name="rime_backup_share_again">Share again</string>
+    <string name="rime_backup_merged_export_failed">Rime merged the dictionaries. Export failed. Use Back up and share to retry.</string>
+</resources>

@@ -19,11 +19,17 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.fcitx.fcitx5.android.FcitxApplication
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.core.data.DataManager
 import org.fcitx.fcitx5.android.daemon.FcitxConnection
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon
+import org.fcitx.fcitx5.android.rime.backup.BackupAfterMergeException
+import org.fcitx.fcitx5.android.rime.backup.RimeSyncArchive
+import org.fcitx.fcitx5.android.rime.backup.localSyncDirectory
+import org.fcitx.fcitx5.android.rime.backup.renameInstallation
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 
 sealed interface RimeEngineState {
     data object Unloaded : RimeEngineState
@@ -37,7 +43,8 @@ sealed interface RimeSchemaState {
     data class Ready(
         val available: List<RimeSchemaInfo>,
         val selected: List<String>,
-        val current: String?
+        val current: String?,
+        val removedBuiltIns: Int
     ) : RimeSchemaState
 
     /** The engine is not loaded, or is deploying. */
@@ -128,10 +135,15 @@ object RimeRepository {
     /** Writes the enabled, ordered schema list (default.custom.yaml), then performs a light reload. */
     suspend fun setSelectedSchemas(ids: List<String>): Boolean = guarded {
         val api = connection
-        if (!ensureEngineLoaded(api)) {
+        if (ids.isEmpty() || !ensureEngineLoaded(api)) {
             false
         } else {
             awaitIdleBeforeChange(api)
+            val removed = DataManager.removedRimeSchemas
+            if (removed.isNotEmpty() && ids.any { it in removed }) {
+                val hidden = removedSchemaIds(removed, api.runOnReady { rimeGetAvailableSchemas() })
+                if (ids.any { it in hidden }) return@guarded false
+            }
             val saved = api.runOnReady { rimeSetSelectedSchemas(ids) }
             if (saved) {
                 requireSuccessfulDeployment(runTrackedDeploy(full = false))
@@ -147,7 +159,9 @@ object RimeRepository {
             false
         } else {
             awaitIdleBeforeChange(api)
-            if (api.runOnReady { rimeGetAvailableSchemas() }.none { it.schemaId == schemaId }) {
+            val available = api.runOnReady { rimeGetAvailableSchemas() }
+            if (available.none { it.schemaId == schemaId } ||
+                schemaId in removedSchemaIds(DataManager.removedRimeSchemas, available)) {
                 return@guarded false
             }
             val enabled = api.runOnReady { rimeGetSelectedSchemas() }
@@ -163,6 +177,71 @@ object RimeRepository {
             }
             selected
         }
+    }
+
+    /** A null ID restores the bundled schemas without changing the user's enabled order. */
+    suspend fun changeBundledSchemas(removeId: String?) = withUpdateDeployment { redeploy ->
+        val api = connection
+        val before = DataManager.removedRimeSchemas
+        val available = api.runOnReady { rimeGetAvailableSchemas() }
+        val selected = api.runOnReady { rimeGetSelectedSchemas() }
+        val updated = if (removeId == null) emptySet() else before + removeId
+        if (before == updated) return@withUpdateDeployment
+        if (removeId != null) {
+            require(available.any { it.schemaId == removeId && it.location == RimeSchemaLocation.SHARED })
+        }
+        val remaining = selected.filterNot { it == removeId }
+        val hidden = removedSchemaIds(updated, available)
+        if (removeId != null && available.none { it.schemaId in remaining && it.schemaId !in hidden }) {
+            throw IOException(FcitxApplication.getInstance().getString(R.string.rime_keep_one_schema))
+        }
+        withContext(NonCancellable + Dispatchers.IO) {
+            val patch = rimeDir.resolve("default.custom.yaml")
+            val changeSelection = selected != remaining
+            if (changeSelection && Files.isSymbolicLink(patch.toPath())) {
+                throw IOException("Cannot replace a linked Rime settings file")
+            }
+            val original = if (changeSelection && patch.exists()) files.read(patch.name) else null
+            try {
+                if (changeSelection && !api.runOnReady { rimeSetSelectedSchemas(remaining) }) {
+                    throw IOException(FcitxApplication.getInstance().getString(R.string.rime_apply_failed))
+                }
+                DataManager.setRemovedRimeSchemas(updated)
+                redeploy()
+                if (removeId != null && removeId in api.runOnReady { rimeGetSelectedSchemas() }) {
+                    throw IOException(FcitxApplication.getInstance().getString(R.string.rime_apply_failed))
+                }
+            } catch (failure: Throwable) {
+                runCatching {
+                    DataManager.setRemovedRimeSchemas(before)
+                    if (changeSelection) {
+                        if (original == null) Files.deleteIfExists(patch.toPath())
+                        else files.write(patch.name, original)
+                    }
+                    redeploy()
+                }.exceptionOrNull()?.let(failure::addSuppressed)
+                throw failure
+            }
+        }
+    }
+
+    /** A sync or imported default patch may reference previously removed built-in schemas. */
+    private suspend fun reconcileRemovedSchemas() {
+        val removed = DataManager.removedRimeSchemas
+        if (removed.isEmpty()) return
+        val api = connection
+        val available = api.runOnReady { rimeGetAvailableSchemas() }
+        val hidden = removedSchemaIds(removed, available)
+        val selected = api.runOnReady { rimeGetSelectedSchemas() }
+        if (selected.none { it in hidden }) return
+        val remaining = selected.filterNot { it in hidden }
+        if (available.none { it.schemaId in remaining }) {
+            throw IOException(FcitxApplication.getInstance().getString(R.string.rime_keep_one_schema))
+        }
+        if (!api.runOnReady { rimeSetSelectedSchemas(remaining) }) {
+            throw IOException(FcitxApplication.getInstance().getString(R.string.rime_apply_failed))
+        }
+        requireSuccessfulDeployment(runTrackedDeploy(full = true))
     }
 
     /**
@@ -190,7 +269,10 @@ object RimeRepository {
         try {
             api.runOnReady { rimeSetWorkspaceBusy(true) }
             awaitIdleBeforeChange(api)
-            action { requireSuccessfulDeployment(runTrackedDeploy(full = true)) }
+            action {
+                requireSuccessfulDeployment(runTrackedDeploy(full = true))
+                reconcileRemovedSchemas()
+            }
         } finally {
             withContext(NonCancellable) { api.runOnReady { rimeSetWorkspaceBusy(false) } }
         }
@@ -205,22 +287,71 @@ object RimeRepository {
         refreshSchemasQuietly(api)
     }
 
-    suspend fun sync() = guarded {
+    suspend fun sync() = withUpdateDeployment {
+        withContext(NonCancellable) { syncLocked(connection) }
+    }
+
+    suspend fun deviceName(): String = withUpdateDeployment {
+        syncDirectory(connection).name
+    }
+
+    /** Capture only the local sync folder, while other updates are still excluded. */
+    suspend fun <T> withDeviceSnapshot(
+        device: String,
+        snapshots: List<File> = emptyList(),
+        afterSync: (File) -> T
+    ): T = withUpdateDeployment {
+        require(RimeSyncArchive.validDeviceName(device))
         val api = connection
-        if (!ensureEngineLoaded(api)) {
-            throw IOException(engineFailure())
-        }
-        awaitIdleBeforeChange(api)
-        withContext(NonCancellable) {
-            api.runOnReady {
-                rimeClearNativeLog()
-                rimeSync()
+        withContext(NonCancellable + Dispatchers.IO) {
+            val current = syncDirectory(api)
+            val installation = "installation.yaml"
+            val original = if (current.name != device) files.read(installation) else null
+            if (original != null) {
+                check(!Files.isSymbolicLink(rimeDir.resolve(installation).toPath()))
+                check(!current.resolveSibling(device).exists()) { "This device name is already in use" }
+                files.write(installation, renameInstallation(original, device))
+                try {
+                    syncLocked(api)
+                    check(syncDirectory(api).name == device) { "Rime did not accept the device name" }
+                } catch (error: Throwable) {
+                    runCatching {
+                        files.write(installation, original)
+                        syncLocked(api)
+                    }.exceptionOrNull()?.let(error::addSuppressed)
+                    throw error
+                }
             }
-            val timedOut = !waitForStartedMaintenance(api)
-            if (timedOut || api.runOnReady { rimeDeploymentOutcome() } != RimeDeploymentOutcome.Success.ordinal) {
-                throw IOException(FcitxApplication.getInstance().getString(R.string.rime_deployment_result_failed))
+            if (snapshots.isNotEmpty()) {
+                api.runOnReady { rimeRestoreDictionaries(snapshots) }
+            }
+            try {
+                if (original == null || snapshots.isNotEmpty()) syncLocked(api)
+                val output = syncDirectory(api)
+                check(output.name == device)
+                afterSync(output)
+            } catch (error: Exception) {
+                if (snapshots.isNotEmpty()) throw BackupAfterMergeException(error)
+                throw error
             }
         }
+    }
+
+    private suspend fun syncDirectory(api: FcitxConnection): File {
+        val path = api.runOnReady { rimeSyncDirectory() } ?: throw IOException(API_UNAVAILABLE)
+        return localSyncDirectory(rimeDir, path)
+    }
+
+    private suspend fun syncLocked(api: FcitxConnection) {
+        api.runOnReady {
+            rimeClearNativeLog()
+            rimeSync()
+        }
+        val timedOut = !waitForStartedMaintenance(api)
+        if (timedOut || api.runOnReady { rimeDeploymentOutcome() } != RimeDeploymentOutcome.Success.ordinal) {
+            throw IOException(FcitxApplication.getInstance().getString(R.string.rime_deployment_result_failed))
+        }
+        reconcileRemovedSchemas()
         refreshLocked(api)
     }
 
@@ -388,7 +519,13 @@ object RimeRepository {
             val available = api.runOnReady { rimeGetAvailableSchemas() }
             val selected = api.runOnReady { rimeGetSelectedSchemas() }
             val current = api.runOnReady { rimeGetPreviousSchema() }
-            _schemas.value = RimeSchemaState.Ready(available, selected, current)
+            val removed = DataManager.removedRimeSchemas
+            val hidden = removedSchemaIds(removed, available)
+            val enabled = selected.filterNot { it in hidden }
+            _schemas.value = RimeSchemaState.Ready(
+                available.filterNot { it.schemaId in hidden }, enabled,
+                if (current != null && current in hidden) enabled.firstOrNull() else current, removed.size
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

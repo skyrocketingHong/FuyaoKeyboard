@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_backup_title">Rime 詞庫備份</string>
+    <string name="rime_backup_device">本機名稱</string>
+    <string name="rime_backup_device_hint">Rime 將此名稱用作同步識別碼。不同裝置請使用不同名稱。</string>
+    <string name="rime_backup_invalid_name">請輸入較短的名稱，避免使用路徑分隔符號。</string>
+    <string name="rime_backup_save_failed">無法儲存本機名稱。</string>
+    <string name="rime_backup_read_failed">無法讀取 Rime 的本機名稱。</string>
+    <string name="rime_backup_invalid_file">請開啟 .fuyaokeyboardbackup 檔案。</string>
+    <string name="rime_backup_restore_title">還原使用者詞庫？</string>
+    <string name="rime_backup_restore_hint">Rime 將合併備份中各裝置的詞庫，保留本機輸入方案和設定。同步後會開啟分享面板，新備份只包含本機同步目錄。</string>
+    <string name="rime_backup_confirm">合併並分享</string>
+    <string name="rime_backup_export_hint">同步使用者詞庫，僅分享本機同步目錄。</string>
+    <string name="rime_backup_export">備份並分享</string>
+    <string name="rime_backup_pick">開啟備份檔案</string>
+    <string name="rime_backup_operation_failed">無法完成備份或合併，請檢查檔案後重試。</string>
+    <string name="rime_backup_picker_failed">無法開啟檔案選擇器。</string>
+    <string name="rime_backup_share_failed">無法開啟分享面板。</string>
+    <string name="rime_backup_share_again">再次分享</string>
+    <string name="rime_backup_merged_export_failed">詞庫已合併，匯出未完成。請重新備份並分享。</string>
+</resources>

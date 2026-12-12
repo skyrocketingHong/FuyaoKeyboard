@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_backup_title">Резервная копия словарей Rime</string>
+    <string name="rime_backup_device">Имя устройства</string>
+    <string name="rime_backup_device_hint">Rime использует имя для синхронизации. Задайте каждому устройству своё имя.</string>
+    <string name="rime_backup_invalid_name">Введите короткое имя без разделителей пути.</string>
+    <string name="rime_backup_save_failed">Не удалось сохранить имя устройства.</string>
+    <string name="rime_backup_read_failed">Не удалось прочитать имя устройства Rime.</string>
+    <string name="rime_backup_invalid_file">Откройте файл .fuyaokeyboardbackup.</string>
+    <string name="rime_backup_restore_title">Восстановить пользовательские словари?</string>
+    <string name="rime_backup_restore_hint">Rime объединит словари всех устройств из копии с местными словарями. Схемы и настройки сохранятся. После синхронизации можно будет поделиться новой копией только этого устройства.</string>
+    <string name="rime_backup_confirm">Объединить и поделиться</string>
+    <string name="rime_backup_export_hint">Синхронизация и отправка словарей только этого устройства.</string>
+    <string name="rime_backup_export">Создать копию и поделиться</string>
+    <string name="rime_backup_pick">Открыть резервную копию</string>
+    <string name="rime_backup_operation_failed">Не удалось завершить копирование или объединение. Проверьте файл и повторите попытку.</string>
+    <string name="rime_backup_picker_failed">Не удалось открыть выбор файла.</string>
+    <string name="rime_backup_share_failed">Не удалось открыть меню отправки.</string>
+    <string name="rime_backup_share_again">Поделиться ещё раз</string>
+    <string name="rime_backup_merged_export_failed">Словари объединены. Повторите создание и отправку резервной копии.</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_delete_built_in">内蔵スキーマ「%1$s」を削除しますか？</string>
+    <string name="rime_delete_built_in_message">削除後に Rime を再デプロイします。個人辞書、カスタムパッチ、他のスキーマに必要なファイルは保持されます。内蔵スキーマは一覧から復元できます。</string>
+    <string name="rime_restore_built_ins">内蔵スキーマを復元</string>
+    <string name="rime_keep_one_schema">利用可能なスキーマを少なくとも 1 つ有効にしてください。</string>
+    <string name="rime_schema_change_failed">内蔵スキーマを変更できませんでした。%1$s</string>
+</resources>

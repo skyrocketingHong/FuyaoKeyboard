@@ -156,7 +156,7 @@ fun extractPackage(zip: File, stagingDir: File): ExtractedPackage {
  * Streams [entry] into [output], which stays open, and returns the number of bytes.
  * @throws InvalidPackageException when the entry cannot be read or differs from its CRC-32 or size
  */
-private fun ZipFile.copyEntry(entry: ZipCentralDirectory.Entry, output: OutputStream): Long {
+internal fun ZipFile.copyEntry(entry: ZipCentralDirectory.Entry, output: OutputStream): Long {
     val jdkEntry = getEntry(entry.name)
         ?: throw InvalidPackageException("Unreadable entry, it is not in the archive: '${entry.name}'")
     val stream = try {

@@ -105,6 +105,14 @@ class RimeViewModel : ViewModel() {
 
     fun sync() = launchAction(R.string.rime_sync_failed) { repository.sync() }
 
+    fun deleteBundledSchema(id: String) = launchAction(R.string.rime_schema_change_failed) {
+        repository.changeBundledSchemas(id)
+    }
+
+    fun restoreBundledSchemas() = launchAction(R.string.rime_schema_change_failed) {
+        repository.changeBundledSchemas(null)
+    }
+
     /**
      * Makes [schemaId] the schema of new sessions.
      * @return false when librime rejected the switch; throws when the engine cannot be reached

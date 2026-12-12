@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_backup_title">Rime-Wörterbuchsicherung</string>
+    <string name="rime_backup_device">Dieses Gerät</string>
+    <string name="rime_backup_device_hint">Rime nutzt den Namen als Synchronisierungs-ID. Verwenden Sie für jedes Gerät einen eigenen Namen.</string>
+    <string name="rime_backup_invalid_name">Geben Sie einen kurzen Namen ohne Pfadtrennzeichen ein.</string>
+    <string name="rime_backup_save_failed">Gerätename konnte nicht gespeichert werden.</string>
+    <string name="rime_backup_read_failed">Rime-Gerätename konnte nicht gelesen werden.</string>
+    <string name="rime_backup_invalid_file">Öffnen Sie eine .fuyaokeyboardbackup-Datei.</string>
+    <string name="rime_backup_restore_title">Benutzerwörterbücher wiederherstellen?</string>
+    <string name="rime_backup_restore_hint">Rime führt die Wörterbücher aller Geräte in der Sicherung zusammen. Lokale Schemas und Einstellungen bleiben erhalten. Danach können Sie eine neue Sicherung für dieses Gerät teilen.</string>
+    <string name="rime_backup_confirm">Zusammenführen und teilen</string>
+    <string name="rime_backup_export_hint">Nur die Benutzerwörterbücher dieses Geräts synchronisieren und teilen.</string>
+    <string name="rime_backup_export">Sichern und teilen</string>
+    <string name="rime_backup_pick">Sicherung öffnen</string>
+    <string name="rime_backup_operation_failed">Sichern oder Zusammenführen fehlgeschlagen. Prüfen Sie die Datei und versuchen Sie es erneut.</string>
+    <string name="rime_backup_picker_failed">Die Dateiauswahl ist nicht verfügbar.</string>
+    <string name="rime_backup_share_failed">Teilen konnte nicht geöffnet werden.</string>
+    <string name="rime_backup_share_again">Erneut teilen</string>
+    <string name="rime_backup_merged_export_failed">Die Wörterbücher wurden zusammengeführt. Bitte erneut sichern und teilen.</string>
+</resources>

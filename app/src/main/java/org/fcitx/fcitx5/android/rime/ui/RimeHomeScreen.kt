@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -38,12 +39,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +60,7 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.rime.RimeDeployState
 import org.fcitx.fcitx5.android.rime.RimeEngineState
 import org.fcitx.fcitx5.android.rime.RimeSchemaInfo
+import org.fcitx.fcitx5.android.rime.RimeSchemaLocation
 import org.fcitx.fcitx5.android.rime.RimeSchemaState
 import org.fcitx.fcitx5.android.ui.compose.FuyaoScreen
 import org.fcitx.fcitx5.android.ui.compose.InfoRow
@@ -90,6 +96,33 @@ fun RimeHomeScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     snackbarHostState.ShowMessages(viewModel.messages)
+    var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val deletion = (schemas as? RimeSchemaState.Ready)?.available?.firstOrNull {
+        it.location == RimeSchemaLocation.SHARED && it.schemaId == deleteId
+    }
+    if (deletion != null) {
+        AlertDialog(
+            onDismissRequest = { deleteId = null },
+            title = { Text(stringResource(R.string.rime_delete_built_in, deletion.name)) },
+            text = { Text(stringResource(R.string.rime_delete_built_in_message)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        deleteId = null
+                        viewModel.deleteBundledSchema(deletion.schemaId)
+                    }
+                ) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteId = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
 
     fun copy(text: String, @StringRes messageId: Int) {
         context.clipboardManager.setPrimaryClip(
@@ -144,6 +177,8 @@ fun RimeHomeScreen(
                 onToggle = viewModel::setSchemaEnabled,
                 onMove = viewModel::moveSchema,
                 onApply = viewModel::applySchemaSelection,
+                onDelete = { deleteId = it },
+                onRestore = viewModel::restoreBundledSchemas,
                 onOpen = onOpenSchema
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -253,6 +288,8 @@ private fun Schemas(
     onToggle: (String, Boolean) -> Unit,
     onMove: (String, Int) -> Unit,
     onApply: () -> Unit,
+    onDelete: (String) -> Unit,
+    onRestore: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
     val schemas = stringResource(R.string.rime_schemas)
@@ -264,7 +301,7 @@ private fun Schemas(
     val apply: (@Composable RowScope.() -> Unit)? =
         if (hasPendingChanges && state is RimeSchemaState.Ready) {
             {
-                TextButton(onClick = onApply, enabled = applyEnabled) {
+                TextButton(onClick = onApply, enabled = applyEnabled && enabled.isNotEmpty()) {
                     Text(stringResource(R.string.rime_apply))
                 }
             }
@@ -283,6 +320,9 @@ private fun Schemas(
     )
     when (state) {
         is RimeSchemaState.Ready -> {
+            if (hasPendingChanges && enabled.isEmpty()) {
+                NoteText(stringResource(R.string.rime_keep_one_schema))
+            }
             enabled.forEachIndexed { index, schema ->
                 SchemaRow(
                     schema = schema,
@@ -291,6 +331,7 @@ private fun Schemas(
                     current = state.current == schema.schemaId,
                     onToggle = onToggle,
                     onMove = onMove,
+                    onDelete = onDelete.takeIf { applyEnabled && !hasPendingChanges },
                     onOpen = onOpen
                 )
             }
@@ -304,9 +345,19 @@ private fun Schemas(
                         current = false,
                         onToggle = onToggle,
                         onMove = onMove,
+                        onDelete = onDelete.takeIf { applyEnabled && !hasPendingChanges },
                         onOpen = onOpen
                     )
                 }
+            if (state.removedBuiltIns > 0) {
+                TextButton(
+                    onClick = onRestore,
+                    enabled = applyEnabled && !hasPendingChanges,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                ) {
+                    Text(stringResource(R.string.rime_restore_built_ins))
+                }
+            }
         }
 
         RimeSchemaState.Loading -> ProgressRow(stringResource(R.string.rime_loading))
@@ -328,6 +379,7 @@ private fun SchemaRow(
     current: Boolean,
     onToggle: (String, Boolean) -> Unit,
     onMove: (String, Int) -> Unit,
+    onDelete: ((String) -> Unit)?,
     onOpen: (String) -> Unit,
 ) {
     Row(
@@ -384,6 +436,17 @@ private fun SchemaRow(
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
                     contentDescription = stringResource(R.string.rime_move_down, schema.name)
+                )
+            }
+        }
+        if (schema.location == RimeSchemaLocation.SHARED) {
+            IconButton(
+                onClick = { onDelete?.invoke(schema.schemaId) },
+                enabled = onDelete != null
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_baseline_delete_24),
+                    contentDescription = stringResource(R.string.rime_delete_built_in, schema.name)
                 )
             }
         }

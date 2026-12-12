@@ -23,12 +23,15 @@ import org.fcitx.fcitx5.android.rime.RimeDirectories
 import org.fcitx.fcitx5.android.rime.RimeNative
 import org.fcitx.fcitx5.android.rime.RimeRepository
 import org.fcitx.fcitx5.android.rime.RimeSchemaInfo
+import org.fcitx.fcitx5.android.rime.backup.RimeBackups
+import org.fcitx.fcitx5.android.rime.backup.UserDictionaryTransaction
 import org.fcitx.fcitx5.android.rime.update.RimeUpdateService
 import org.fcitx.fcitx5.android.utils.ImmutableGraph
 import org.fcitx.fcitx5.android.utils.Locales
 import org.fcitx.fcitx5.android.utils.appContext
 import org.fcitx.fcitx5.android.utils.toast
 import timber.log.Timber
+import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -225,6 +228,17 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
             ?.let { RimeDirectories(userDir = it[0], sharedDir = it[1]) }
     }
 
+    override suspend fun rimeSyncDirectory() = withFcitxContext { RimeNative.getSyncDirectory() }
+
+    override suspend fun rimeRestoreDictionaries(snapshots: List<File>) = withFcitxContext {
+        check(!RimeNative.isMaintenanceMode())
+        setFcitxAddonSubConfig("rime", "prepare-dictionary-restore", RawConfig())
+        // The entire merge runs as one fcitx job so input cannot reopen the databases in between.
+        UserDictionaryTransaction.merge(RimeRepository.rimeDir, RimeBackups.workspace, snapshots) {
+            RimeNative.restoreUserDictionary(it.absolutePath)
+        }
+    }
+
     override suspend fun rimeGetAvailableSchemas(): List<RimeSchemaInfo> = withFcitxContext {
         val rows = checkNotNull(RimeNative.getAvailableSchemas()) { "Failed to read available Rime schemas" }
         rows.mapNotNull { RimeSchemaInfo.fromRow(it) }
@@ -272,7 +286,13 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
     }
 
     override suspend fun rimeSync() = withFcitxContext {
-        setFcitxAddonSubConfig("rime", "sync", RawConfig())
+        // Let just this request through while background saves are excluded by the workspace lock.
+        RimeNative.setWorkspaceBusy(false)
+        try {
+            setFcitxAddonSubConfig("rime", "sync", RawConfig())
+        } finally {
+            RimeNative.setWorkspaceBusy(true)
+        }
     }
 
     init {
@@ -501,6 +521,9 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
             val application = FcitxApplication.getInstance()
             with(application.directBootAwareContext) {
                 val externalData = getExternalFilesDir(null) ?: filesDir
+                if (!application.isDirectBootMode) {
+                    UserDictionaryTransaction.recover(externalData.resolve("data/rime"), RimeBackups.workspace)
+                }
                 val recovered = !application.isDirectBootMode && RimeUpdateService.recoverInterruptedUpdate(externalData)
                 startupFcitx(
                     locale,

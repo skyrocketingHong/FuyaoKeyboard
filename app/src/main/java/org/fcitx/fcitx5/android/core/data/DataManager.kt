@@ -6,6 +6,7 @@ package org.fcitx.fcitx5.android.core.data
 
 import kotlinx.serialization.json.Json
 import org.fcitx.fcitx5.android.BuildConfig
+import org.fcitx.fcitx5.android.rime.BundledSchemas
 import org.fcitx.fcitx5.android.utils.FileUtil
 import org.fcitx.fcitx5.android.utils.appContext
 import java.io.File
@@ -18,6 +19,21 @@ object DataManager {
     private val json = Json { prettyPrint = true }
 
     val dataDir: File = appContext.createDeviceProtectedStorageContext().dataDir
+
+    private val builtIns by lazy {
+        val assets = appContext.assets
+        val ids = assets.list(BundledSchemas.ASSET_DIR).orEmpty()
+            .filter { it.endsWith(".schema.yaml") }
+            .map { it.removeSuffix(".schema.yaml") }
+            .toSet()
+        BundledSchemas(dataDir, ids) { name ->
+            assets.open("${BundledSchemas.ASSET_DIR}/$name").bufferedReader().use { it.readText() }
+        }
+    }
+
+    val removedRimeSchemas: Set<String> get() = builtIns.removed
+
+    fun setRemovedRimeSchemas(ids: Set<String>) = lock.withLock { builtIns.replaceRemoved(ids) }
 
     fun sync() = lock.withLock {
         val marker = dataDir.resolve(BuildConfig.DATA_DESCRIPTOR_NAME)
@@ -52,6 +68,7 @@ object DataManager {
                 }
             marker.writeText(json.encodeToString(current))
         }
+        builtIns.synchronize()
 
         // Remove packaged assets from installations that used credential protected storage.
         val oldDataDir = appContext.dataDir

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_delete_built_in">¿Eliminar el esquema integrado «%1$s»?</string>
+    <string name="rime_delete_built_in_message">Se volverá a desplegar Rime. Se conservarán los diccionarios personales, los parches y los archivos necesarios para otros esquemas. Puedes restaurar los esquemas integrados desde esta lista.</string>
+    <string name="rime_restore_built_ins">Restaurar esquemas integrados</string>
+    <string name="rime_keep_one_schema">Mantén activado al menos un esquema disponible.</string>
+    <string name="rime_schema_change_failed">No se pudieron modificar los esquemas integrados: %1$s</string>
+</resources>

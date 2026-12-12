@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import org.fcitx.fcitx5.android.rime.RimeConfigLeaf
 import org.fcitx.fcitx5.android.rime.RimeDirectories
 import org.fcitx.fcitx5.android.rime.RimeSchemaInfo
+import java.io.File
 
 /**
  * API of fcitx that hides lifecycle stuffs from [Fcitx]
@@ -125,6 +126,10 @@ interface FcitxAPI {
 
     /** librime's user and shared data directories, or null when unavailable. */
     suspend fun rimeGetDirectories(): RimeDirectories?
+
+    suspend fun rimeSyncDirectory(): String?
+
+    suspend fun rimeRestoreDictionaries(snapshots: List<File>)
 
     /** Every schema librime can find, whether enabled or not. */
     suspend fun rimeGetAvailableSchemas(): List<RimeSchemaInfo>

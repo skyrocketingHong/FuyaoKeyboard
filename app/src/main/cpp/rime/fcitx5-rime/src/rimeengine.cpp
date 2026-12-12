@@ -365,6 +365,10 @@ void RimeEngine::setSubConfig(const std::string &path,
         deploy();
     } else if (path == "sync") {
         sync(/*userTriggered=*/true);
+    } else if (path == "prepare-dictionary-restore") {
+        // Close userdb handles before the Android host takes a rollback copy.
+        releaseAllSession(true);
+        api_->cleanup_all_sessions();
     }
 }
 

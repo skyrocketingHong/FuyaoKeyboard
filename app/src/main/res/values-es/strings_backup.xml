@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_backup_title">Copia de diccionarios de Rime</string>
+    <string name="rime_backup_device">Este dispositivo</string>
+    <string name="rime_backup_device_hint">Rime usa este nombre como identificador de sincronización. Elige uno distinto para cada dispositivo.</string>
+    <string name="rime_backup_invalid_name">Escribe un nombre corto sin separadores de ruta.</string>
+    <string name="rime_backup_save_failed">No se pudo guardar el nombre.</string>
+    <string name="rime_backup_read_failed">No se pudo leer el nombre del dispositivo de Rime.</string>
+    <string name="rime_backup_invalid_file">Abre un archivo .fuyaokeyboardbackup.</string>
+    <string name="rime_backup_restore_title">¿Restaurar diccionarios de usuario?</string>
+    <string name="rime_backup_restore_hint">Rime combinará las copias de todos los dispositivos con tus diccionarios y conservará los esquemas y ajustes locales. Después podrás compartir una nueva copia de este dispositivo.</string>
+    <string name="rime_backup_confirm">Combinar y compartir</string>
+    <string name="rime_backup_export_hint">Sincroniza y comparte solo los diccionarios de este dispositivo.</string>
+    <string name="rime_backup_export">Crear copia y compartir</string>
+    <string name="rime_backup_pick">Abrir copia</string>
+    <string name="rime_backup_operation_failed">No se pudo completar la copia o la combinación. Comprueba el archivo e inténtalo de nuevo.</string>
+    <string name="rime_backup_picker_failed">El selector de archivos no está disponible.</string>
+    <string name="rime_backup_share_failed">No se pudo abrir el panel para compartir.</string>
+    <string name="rime_backup_share_again">Volver a compartir</string>
+    <string name="rime_backup_merged_export_failed">Se han combinado los diccionarios. Vuelve a hacer una copia y compártela.</string>
+</resources>

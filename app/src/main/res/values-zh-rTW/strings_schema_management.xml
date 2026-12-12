@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_delete_built_in">刪除內建方案「%1$s」？</string>
+    <string name="rime_delete_built_in_message">刪除後將重新部署 Rime。個人詞庫、自訂補丁與其他方案需要的檔案會保留。可在方案清單還原內建方案。</string>
+    <string name="rime_restore_built_ins">還原內建方案</string>
+    <string name="rime_keep_one_schema">請至少保留一個已啟用的可用方案。</string>
+    <string name="rime_schema_change_failed">內建方案修改失敗，%1$s</string>
+</resources>

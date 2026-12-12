@@ -456,6 +456,29 @@ void appendLeaves(
 } // namespace
 
 extern "C"
+JNIEXPORT jstring JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_getSyncDirectory(JNIEnv *env, jclass) {
+    return rimeGuard("getSyncDirectory", static_cast<jstring>(nullptr), [env]() -> jstring {
+        auto *api = rimeApi();
+        if (!api || !RIME_API_AVAILABLE(api, get_user_data_sync_dir)) return nullptr;
+        return fromUtf8(env, readSecureDir(api->get_user_data_sync_dir));
+    });
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_org_fcitx_fcitx5_android_rime_RimeNative_restoreUserDictionary(
+        JNIEnv *env, jclass, jstring snapshot) {
+    return rimeGuard("restoreUserDictionary", JNI_FALSE, [env, snapshot]() -> jboolean {
+        auto *api = rimeApi();
+        auto *levers = api ? leversApi(api) : nullptr;
+        if (!levers || !RIME_API_AVAILABLE(levers, restore_user_dict) ||
+            api->is_maintenance_mode()) return JNI_FALSE;
+        return levers->restore_user_dict(toStd(env, snapshot).c_str()) ? JNI_TRUE : JNI_FALSE;
+    });
+}
+
+extern "C"
 JNIEXPORT jboolean JNICALL
 Java_org_fcitx_fcitx5_android_rime_RimeNative_isLibrimeLoaded(JNIEnv * /*env*/, jclass /*clazz*/) {
     return rimeGuard("isLibrimeLoaded", JNI_FALSE, []() -> jboolean {

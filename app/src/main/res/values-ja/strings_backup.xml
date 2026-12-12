@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_backup_title">Rime 辞書のバックアップ</string>
+    <string name="rime_backup_device">この端末の名前</string>
+    <string name="rime_backup_device_hint">Rime の同期 ID として使用します。端末ごとに別の名前を指定してください。</string>
+    <string name="rime_backup_invalid_name">パス区切り文字を含まない短い名前を入力してください。</string>
+    <string name="rime_backup_save_failed">端末名を保存できませんでした。</string>
+    <string name="rime_backup_read_failed">Rime の端末名を読み込めませんでした。</string>
+    <string name="rime_backup_invalid_file">.fuyaokeyboardbackup ファイルを開いてください。</string>
+    <string name="rime_backup_restore_title">ユーザー辞書を復元しますか？</string>
+    <string name="rime_backup_restore_hint">Rime は各端末の辞書をこの端末の辞書と統合し、入力スキームと設定を保持します。同期後、この端末の新しいバックアップのみを共有できます。</string>
+    <string name="rime_backup_confirm">統合して共有</string>
+    <string name="rime_backup_export_hint">この端末のユーザー辞書のみを同期して共有します。</string>
+    <string name="rime_backup_export">バックアップして共有</string>
+    <string name="rime_backup_pick">バックアップを開く</string>
+    <string name="rime_backup_operation_failed">バックアップまたは統合に失敗しました。ファイルを確認して再試行してください。</string>
+    <string name="rime_backup_picker_failed">ファイルを選択できません。</string>
+    <string name="rime_backup_share_failed">共有パネルを開けませんでした。</string>
+    <string name="rime_backup_share_again">もう一度共有</string>
+    <string name="rime_backup_merged_export_failed">辞書を統合しました。もう一度バックアップして共有してください。</string>
+</resources>
