@@ -1,0 +1,13 @@
+<resources>
+    <string-array name="voice_modes">
+        <item>컴파일</item>
+        <item>콜드 로드</item>
+        <item>재사용</item>
+        <item>유휴 시간 초과</item>
+        <item>수동</item>
+        <item>메모리 부족</item>
+        <item>모델 변경</item>
+        <item>서비스 종료</item>
+        <item>오류</item>
+    </string-array>
+</resources>

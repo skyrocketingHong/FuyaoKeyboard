@@ -43,7 +43,12 @@ sealed class RimeEvent<T>(open val data: T) {
 
         override val eventType = EventType.Commit
 
-        data class Data(val text: String, val cursor: Int, val selectedSuggestion: Boolean)
+        data class Data(
+            val text: String, val cursor: Int, val selectedSuggestion: Boolean,
+            val target: LiteralTarget? = null, val last: Boolean = false
+        ) {
+            override fun toString() = "CommitString(length=${text.length})"
+        }
     }
 
     data class ClientPreeditEvent(override val data: FormattedText) :

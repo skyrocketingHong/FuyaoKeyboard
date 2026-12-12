@@ -71,7 +71,7 @@ open class MainActivity : AppCompatActivity() {
             }
             Intent.ACTION_RUN -> {
                 val route = runCatching { intent.parcelable<SettingsRoute>(EXTRA_SETTINGS_ROUTE) }.getOrNull() ?: return
-                if (route !in listOf(SettingsRoute.VirtualKeyboard, SettingsRoute.Rime)) return
+                if (route !in listOf(SettingsRoute.VirtualKeyboard, SettingsRoute.Rime, SettingsRoute.Voice)) return
                 // A toolbar shortcut may originate in our own editor. Preserve its draft.
                 if (navController.currentDestination?.hasRoute<SettingsRoute.RimeFile>() != true) {
                     navController.popBackStack(SettingsRoute.Index, false)

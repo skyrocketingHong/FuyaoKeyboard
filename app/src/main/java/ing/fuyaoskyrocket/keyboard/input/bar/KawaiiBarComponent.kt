@@ -57,7 +57,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyActionListener
-import ing.fuyaoskyrocket.keyboard.input.keyboard.passwordEditor
+import ing.fuyaoskyrocket.keyboard.input.keyboard.protectedEditor
 import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupComponent
 import ing.fuyaoskyrocket.keyboard.input.status.StatusAreaWindow
@@ -453,7 +453,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             idleUi.privateMode(info.imeOptions.hasFlag(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING))
         }
         passwordField = capFlags.has(CapabilityFlag.Password)
-        idleUi.setPasswordField(passwordField || passwordEditor(info.inputType))
+        idleUi.setPasswordField(passwordField || capFlags.has(CapabilityFlag.Sensitive) || protectedEditor(info.inputType, info.imeOptions))
         isInlineSuggestionPresent = false
         numberRowState = NumberRowState.Auto
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -468,6 +468,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     override fun onCandidateUpdate(data: CandidateListEvent.Data) {
         barStateMachine.push(CandidatesUpdated, CandidateEmpty to data.candidates.isEmpty())
+    }
+
+    internal fun updateTitle(window: InputWindow, text: String) {
+        if (windowManager.isAttached(window)) titleUi.setTitle(text)
     }
 
     override fun onWindowAttached(window: InputWindow) {

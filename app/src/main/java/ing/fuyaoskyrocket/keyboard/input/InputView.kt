@@ -314,6 +314,7 @@ class InputView(
         val panel = panelMaterial
         if (isVisible) bottomBackdrop.show()
         if (!isVisible) {
+            closeVoiceInput()
             popup.dismissAll()
             panel?.hide()
             bottomBackdrop.detach()
@@ -323,6 +324,10 @@ class InputView(
             service.window?.window?.let(panel::show)
         }
         if (isVisible) requestApplyInsets()
+    }
+
+    internal fun closeVoiceInput() {
+        if (windowManager.isAttached(voiceWindow)) windowManager.attachWindow(KeyboardWindow)
     }
 
     internal fun openVoiceInput() {
@@ -387,6 +392,7 @@ class InputView(
     }
 
     override fun onDetachedFromWindow() {
+        closeVoiceInput()
         popup.dismissAll()
         panelMaterial?.hide()
         bottomBackdrop.detach()

@@ -39,7 +39,7 @@ interface RimeApi {
 
     suspend fun sendKey(sym: KeySym, states: KeyStates, code: Int = 0, up: Boolean = false, timestamp: Int = -1)
 
-    suspend fun commitLiteral(text: String)
+    suspend fun commitLiteral(text: String, target: LiteralTarget? = null)
     suspend fun sendEditorKey(keyCode: Int)
     suspend fun select(idx: Int): Boolean
     /** Gestures select relative to the active Rime page, independent of candidate layout. */

@@ -1,0 +1,37 @@
+<resources>
+    <string-array name="voice_metrics">
+        <item>검증</item>
+        <item>컴파일 및 저장</item>
+        <item>콜드 로드</item>
+        <item>VAD 초기화</item>
+        <item>녹음 준비</item>
+        <item>인식 준비</item>
+        <item>녹음 시간</item>
+        <item>음성 시간</item>
+        <item>입력 시간</item>
+        <item>구간 수</item>
+        <item>첫 미리보기</item>
+        <item>첫 추론</item>
+        <item>마지막 추론</item>
+        <item>총 추론</item>
+        <item>중지 후 결과</item>
+        <item>입력</item>
+        <item>전체 시간</item>
+        <item>RTF</item>
+        <item>패딩</item>
+        <item>중첩</item>
+        <item>샘플링 속도</item>
+        <item>밴드 수</item>
+        <item>평균 FFT</item>
+        <item>평균 분석</item>
+        <item>분석 FPS</item>
+        <item>그리기 FPS</item>
+        <item>누락 프레임</item>
+        <item>버퍼 초과</item>
+        <item>읽기부터 표시</item>
+        <item>로드 전 PSS</item>
+        <item>로드 후 PSS</item>
+        <item>PSS 변화</item>
+        <item>네이티브 힙</item>
+    </string-array>
+</resources>

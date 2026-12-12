@@ -1,0 +1,12 @@
+<resources>
+    <string-array name="voice_stages">
+        <item>Проверка модели</item>
+        <item>Загрузка</item>
+        <item>Компиляция на устройстве</item>
+        <item>Инициализация</item>
+        <item>Слушаю</item>
+        <item>Распознавание</item>
+        <item>Готово</item>
+        <item>Проверьте текст</item>
+    </string-array>
+</resources>

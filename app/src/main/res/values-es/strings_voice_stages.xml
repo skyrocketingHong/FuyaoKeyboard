@@ -1,0 +1,12 @@
+<resources>
+    <string-array name="voice_stages">
+        <item>Verificando modelo</item>
+        <item>Descargando</item>
+        <item>Compilando en el dispositivo</item>
+        <item>Cargando</item>
+        <item>Escuchando</item>
+        <item>Reconociendo</item>
+        <item>Listo</item>
+        <item>Revisar dictado</item>
+    </string-array>
+</resources>

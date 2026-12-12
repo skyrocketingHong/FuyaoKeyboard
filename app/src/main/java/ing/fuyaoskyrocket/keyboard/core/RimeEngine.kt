@@ -183,9 +183,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             }
         }
 
-    override suspend fun commitLiteral(text: String) = onEngine {
-        finishBeforeLiteral()
-        commit(text)
+    override suspend fun commitLiteral(text: String, target: LiteralTarget?) = onEngine {
+        if (target != null && !target.enqueue()) return@onEngine
+        finishBeforeLiteral(target)
+        commit(text, target = target, last = true)
     }
 
     override suspend fun sendEditorKey(keyCode: Int) = onEngine {
@@ -193,30 +194,34 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         events.emit(RimeEvent.EditorKeyEvent(keyCode))
     }
 
-    private suspend fun finishBeforeLiteral() {
+    private suspend fun finishBeforeLiteral(target: LiteralTarget? = null) {
         val preedit = inputPanelCached.preedit
         if (preedit.isEmpty()) return
         if (canInput()) {
             if (RimeNative.commitComposition()) {
-                refresh()
+                refresh(target = target)
             } else {
                 // Some schemas have preedit but no candidate (e.g. partial codes).
-                commit(preedit.toString())
+                commit(preedit.toString(), target = target)
                 clearComposition()
             }
         } else clearPanel()
     }
 
-    private suspend fun commit(text: String, selected: Boolean = false) {
-        events.emit(RimeEvent.CommitStringEvent(RimeEvent.CommitStringEvent.Data(text, -1, selected)))
+    private suspend fun commit(
+        text: String, selected: Boolean = false, target: LiteralTarget? = null, last: Boolean = false
+    ) {
+        events.emit(RimeEvent.CommitStringEvent(RimeEvent.CommitStringEvent.Data(text, -1, selected, target, last)))
     }
 
-    private suspend fun refresh(selected: Boolean = false, frame: RimeFrame? = RimeNative.snapshot(paged)) {
+    private suspend fun refresh(
+        selected: Boolean = false, frame: RimeFrame? = RimeNative.snapshot(paged), target: LiteralTarget? = null
+    ) {
         if (frame == null) {
             clearPanel()
             return
         }
-        if (frame.commit.isNotEmpty()) commit(frame.commit, selected)
+        if (frame.commit.isNotEmpty()) commit(frame.commit, selected, target)
         updateMode(frame)
         val preedit = if (frame.preedit.isEmpty()) FormattedText.Empty else
             FormattedText.fromByteCursor(arrayOf(frame.preedit), intArrayOf(0), frame.cursorBytes)

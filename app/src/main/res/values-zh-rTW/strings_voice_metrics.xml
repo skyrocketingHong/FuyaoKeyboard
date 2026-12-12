@@ -1,0 +1,37 @@
+<resources>
+    <string-array name="voice_metrics">
+        <item>完整性驗證</item>
+        <item>編譯及快取產生</item>
+        <item>冷載入</item>
+        <item>VAD 初始化</item>
+        <item>錄音就緒</item>
+        <item>辨識器就緒</item>
+        <item>錄音時長</item>
+        <item>有效語音</item>
+        <item>送入模型</item>
+        <item>分段數</item>
+        <item>首個暫時結果</item>
+        <item>首次推論</item>
+        <item>末段推論</item>
+        <item>累計推論</item>
+        <item>停止至最終結果</item>
+        <item>提交</item>
+        <item>端到端</item>
+        <item>RTF</item>
+        <item>視窗補齊</item>
+        <item>跨段重疊</item>
+        <item>取樣率</item>
+        <item>頻段數</item>
+        <item>平均 FFT</item>
+        <item>平均頻譜分析</item>
+        <item>分析幀率</item>
+        <item>繪製幀率</item>
+        <item>丟棄畫面</item>
+        <item>錄音溢出</item>
+        <item>讀取至顯示</item>
+        <item>載入前 PSS</item>
+        <item>載入後 PSS</item>
+        <item>PSS 變化</item>
+        <item>原生堆積</item>
+    </string-array>
+</resources>

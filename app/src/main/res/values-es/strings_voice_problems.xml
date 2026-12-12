@@ -1,0 +1,16 @@
+<resources>
+    <string-array name="voice_problems">
+        <item>HTP o ABI no compatible</item>
+        <item>Faltan componentes QNN</item>
+        <item>Vuelva a preparar el modelo o la caché</item>
+        <item>Revise el espacio y los permisos</item>
+        <item>Compruebe la red y vuelva a intentar</item>
+        <item>Error de HTP. Recompile o elija CPU.</item>
+        <item>Error de CPU. Reinstale el modelo.</item>
+        <item>Compruebe el micrófono y los permisos</item>
+        <item>Otra tarea de voz está activa</item>
+        <item>Búfer lleno. Se detuvo la grabación.</item>
+        <item>Tiempo de carga agotado</item>
+        <item>No se detectó voz</item>
+    </string-array>
+</resources>

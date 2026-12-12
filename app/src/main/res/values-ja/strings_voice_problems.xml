@@ -1,0 +1,16 @@
+<resources>
+    <string-array name="voice_problems">
+        <item>HTP または ABI が非対応です</item>
+        <item>QNN がありません</item>
+        <item>モデルかキャッシュを再準備してください</item>
+        <item>空き容量と権限を確認してください</item>
+        <item>ネットワークを確認して再試行してください</item>
+        <item>HTP エラー。設定で再コンパイルするか CPU を選択してください</item>
+        <item>CPU エラー。モデルを再インストールしてください</item>
+        <item>マイクの権限と接続を確認してください</item>
+        <item>別の音声処理が実行中です</item>
+        <item>バッファが一杯のため録音を停止しました</item>
+        <item>読み込みがタイムアウトしました</item>
+        <item>音声が検出されません</item>
+    </string-array>
+</resources>

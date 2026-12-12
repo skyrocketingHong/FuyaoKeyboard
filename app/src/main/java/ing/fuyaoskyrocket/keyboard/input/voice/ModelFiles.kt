@@ -173,7 +173,7 @@ internal class ModelFiles(private val context: Context) {
         qnn.verify(238261064, QNN_SHA)
     }
 
-    suspend fun download(progress: (Long) -> Unit, prepare: suspend (File) -> Unit) {
+    suspend fun download(progress: (Long) -> Unit, checking: () -> Unit, prepare: suspend (File, Long) -> Unit) {
         staging.deleteRecursively()
         space(CPU_BYTES)
         try {
@@ -185,8 +185,10 @@ internal class ModelFiles(private val context: Context) {
             } catch (e: java.io.IOException) {
                 fail(Problem.Network)
             }
+            checking()
+            val start = now()
             file.verify(CPU_BYTES, CPU_SHA)
-            prepare(file)
+            prepare(file, start)
             currentCoroutineContext().ensureActive()
             file.publish(cpu)
         } finally {

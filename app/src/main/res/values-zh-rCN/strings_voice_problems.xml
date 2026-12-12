@@ -1,0 +1,16 @@
+<resources>
+    <string-array name="voice_problems">
+        <item>此芯片或 ABI 暂不支持 HTP</item>
+        <item>安装包缺少 QNN 组件</item>
+        <item>模型或缓存校验失败，请重新准备</item>
+        <item>请检查可用空间和存储权限</item>
+        <item>下载失败，请检查网络后重试</item>
+        <item>HTP 执行失败，请在设置中重新编译或选择 CPU</item>
+        <item>CPU 推理失败，请重新安装模型</item>
+        <item>请检查麦克风权限、隐私开关和音频设备</item>
+        <item>另一个语音任务正在运行</item>
+        <item>录音缓冲已满，已停止录音</item>
+        <item>模型加载超时</item>
+        <item>未检测到语音</item>
+    </string-array>
+</resources>

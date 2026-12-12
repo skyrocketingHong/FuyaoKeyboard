@@ -1,0 +1,16 @@
+<resources>
+    <string-array name="voice_problems">
+        <item>HTP oder ABI nicht unterstützt</item>
+        <item>QNN-Komponenten fehlen</item>
+        <item>Modell oder Cache erneut vorbereiten</item>
+        <item>Speicherplatz und Zugriff prüfen</item>
+        <item>Netzwerk prüfen und erneut versuchen</item>
+        <item>HTP-Fehler. Neu kompilieren oder CPU wählen.</item>
+        <item>CPU-Fehler. Modell erneut installieren.</item>
+        <item>Mikrofonzugriff und Audiogerät prüfen</item>
+        <item>Andere Sprachaufgabe aktiv</item>
+        <item>Puffer voll. Aufnahme beendet.</item>
+        <item>Zeitüberschreitung beim Laden</item>
+        <item>Keine Sprache erkannt</item>
+    </string-array>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string-array name="voice_modes">
+        <item>コンパイル</item>
+        <item>コールド読込</item>
+        <item>再利用</item>
+        <item>待機時間経過</item>
+        <item>手動</item>
+        <item>メモリ不足</item>
+        <item>モデル変更</item>
+        <item>サービス終了</item>
+        <item>エラー</item>
+    </string-array>
+</resources>

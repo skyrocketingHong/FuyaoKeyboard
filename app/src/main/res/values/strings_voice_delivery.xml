@@ -1,0 +1,3 @@
+<resources>
+    <string name="voice_delivery_failed">The editor did not confirm insertion.</string>
+</resources>

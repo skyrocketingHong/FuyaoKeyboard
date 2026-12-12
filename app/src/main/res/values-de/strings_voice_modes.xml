@@ -1,0 +1,13 @@
+<resources>
+    <string-array name="voice_modes">
+        <item>Kompilierung</item>
+        <item>Kaltstart</item>
+        <item>Wiederverwendung</item>
+        <item>Inaktivität</item>
+        <item>Manuell</item>
+        <item>Speichermangel</item>
+        <item>Modellwechsel</item>
+        <item>Dienst beendet</item>
+        <item>Fehler</item>
+    </string-array>
+</resources>

@@ -1,0 +1,11 @@
+<resources>
+    <string name="voice_confirm">Вставить</string>
+    <string name="voice_stop">Остановить запись</string>
+    <string name="voice_again">Записать заново</string>
+    <string name="voice_prepare">Подготовить модель</string>
+    <string name="voice_elapsed">Прошло %1$d с</string>
+    <string name="voice_settings">Настройки речи</string>
+    <string name="voice_permission">Разрешите микрофон в настройках и нажмите ещё раз.</string>
+    <string name="voice_prepare_hint">Нажмите микрофон для подготовки. Для CPU нужна загрузка 228 МиБ.</string>
+    <string name="voice_fallback">Используется CPU. %1$s</string>
+</resources>

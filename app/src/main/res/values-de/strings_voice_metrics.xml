@@ -1,0 +1,37 @@
+<resources>
+    <string-array name="voice_metrics">
+        <item>Prüfung</item>
+        <item>Kompilieren und speichern</item>
+        <item>Kaltstart</item>
+        <item>VAD-Start</item>
+        <item>Aufnahme bereit</item>
+        <item>Erkennung bereit</item>
+        <item>Aufnahme</item>
+        <item>Sprache</item>
+        <item>Eingabedauer</item>
+        <item>Segmente</item>
+        <item>Erste Vorschau</item>
+        <item>Erste Inferenz</item>
+        <item>Letzte Inferenz</item>
+        <item>Gesamtinferenz</item>
+        <item>Stopp bis Ergebnis</item>
+        <item>Einfügen</item>
+        <item>Gesamtdauer</item>
+        <item>RTF</item>
+        <item>Auffüllung</item>
+        <item>Überlappung</item>
+        <item>Abtastrate</item>
+        <item>Bänder</item>
+        <item>Mittlere FFT</item>
+        <item>Mittlere Analyse</item>
+        <item>Analyse-FPS</item>
+        <item>Bildrate</item>
+        <item>Verworfene Bilder</item>
+        <item>Überläufe</item>
+        <item>Lesen bis Anzeige</item>
+        <item>PSS vorher</item>
+        <item>PSS danach</item>
+        <item>PSS-Differenz</item>
+        <item>Nativer Heap</item>
+    </string-array>
+</resources>

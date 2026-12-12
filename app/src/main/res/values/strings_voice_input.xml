@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="voice_input_title">Voice input</string>
-    <string name="voice_input_placeholder">Speech recognition is not available yet.</string>
     <string name="ime_settings_unavailable">Unable to open keyboard settings.</string>
 </resources>

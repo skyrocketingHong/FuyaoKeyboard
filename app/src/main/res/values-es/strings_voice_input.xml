@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="voice_input_title">Entrada por voz</string>
-    <string name="voice_input_placeholder">El reconocimiento de voz aún no está disponible.</string>
     <string name="ime_settings_unavailable">No se han podido abrir los ajustes del teclado.</string>
     <string name="back_to_keyboard">Volver al teclado</string>
 </resources>

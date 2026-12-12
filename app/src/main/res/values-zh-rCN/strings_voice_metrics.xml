@@ -1,0 +1,37 @@
+<resources>
+    <string-array name="voice_metrics">
+        <item>完整性校验</item>
+        <item>编译及缓存生成</item>
+        <item>冷加载</item>
+        <item>VAD 初始化</item>
+        <item>录音就绪</item>
+        <item>识别器就绪</item>
+        <item>录音时长</item>
+        <item>有效语音</item>
+        <item>送入模型</item>
+        <item>分段数</item>
+        <item>首个临时结果</item>
+        <item>首次推理</item>
+        <item>末段推理</item>
+        <item>累计推理</item>
+        <item>停止至最终结果</item>
+        <item>提交</item>
+        <item>端到端</item>
+        <item>RTF</item>
+        <item>窗口补齐</item>
+        <item>跨段重叠</item>
+        <item>采样率</item>
+        <item>频段数</item>
+        <item>平均 FFT</item>
+        <item>平均频谱分析</item>
+        <item>分析帧率</item>
+        <item>绘制帧率</item>
+        <item>丢弃画面</item>
+        <item>录音溢出</item>
+        <item>采集读取至界面更新</item>
+        <item>加载前 PSS</item>
+        <item>加载后 PSS</item>
+        <item>PSS 变化</item>
+        <item>原生堆</item>
+    </string-array>
+</resources>

@@ -66,6 +66,7 @@ internal class Microphone(
                     analysis.queue.cancel()
                     speech?.queue?.close()
                     withContext(NonCancellable + Dispatchers.Main.immediate) {
+                        view.update(FloatArray(0))
                         view.isPaused = true
                         view.onDrawFrame = null
                     }
@@ -165,9 +166,12 @@ internal class Microphone(
                 if (used != block.size) continue
                 end += used
                 sendSpeech(speech, block, used, end, lastRead)
-                if (voicePrefs.spectrum.getValue()) analysis.send(block, used, end, lastRead)
+                if (speech == null || voicePrefs.spectrum.getValue()) analysis.send(block, used, end, lastRead)
                 used = 0
             }
+            // Include the last samples already captured by the audio server at the stop tap.
+            val pending = record.read(block, used, block.size - used, AudioRecord.READ_NON_BLOCKING)
+            if (pending > 0) used += pending
             if (used > 0) {
                 end += used
                 sendSpeech(speech, block, used, end, lastRead)
@@ -218,10 +222,8 @@ internal class Microphone(
                 trace.analysisCount++
                 withContext(Dispatchers.Main.immediate) {
                     if (!finished && !stopping) {
-                        if (view.isPaused) {
-                            view.onDrawFrame = { trace.draws++ }
-                            view.isPaused = false
-                        }
+                        if (view.onDrawFrame == null) view.onDrawFrame = { trace.draws++ }
+                        view.isPaused = false
                         view.update(targets)
                     }
                     trace.latencyNs += now() - stamp

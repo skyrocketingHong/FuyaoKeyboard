@@ -1,0 +1,16 @@
+<resources>
+    <string-array name="voice_problems">
+        <item>Unsupported HTP or ABI</item>
+        <item>QNN pack missing. Check the installed build.</item>
+        <item>Model or cache failed verification. Prepare again.</item>
+        <item>Check free space and storage access.</item>
+        <item>Download failed. Check the network and retry.</item>
+        <item>HTP failed. Recompile in settings or select CPU.</item>
+        <item>CPU inference failed. Reinstall the model.</item>
+        <item>Check microphone access, privacy and audio route.</item>
+        <item>Another voice task is active.</item>
+        <item>Audio buffer full. Recording stopped.</item>
+        <item>Model loading timed out.</item>
+        <item>No speech detected.</item>
+    </string-array>
+</resources>

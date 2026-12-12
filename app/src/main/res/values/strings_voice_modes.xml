@@ -1,0 +1,13 @@
+<resources>
+    <string-array name="voice_modes">
+        <item>Compilation</item>
+        <item>Cold load</item>
+        <item>Hot reuse</item>
+        <item>Idle</item>
+        <item>Manual</item>
+        <item>Memory pressure</item>
+        <item>Changed model</item>
+        <item>Service destroyed</item>
+        <item>Error</item>
+    </string-array>
+</resources>

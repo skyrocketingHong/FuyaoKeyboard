@@ -1,0 +1,37 @@
+<resources>
+    <string-array name="voice_metrics">
+        <item>検証</item>
+        <item>コンパイルと保存</item>
+        <item>コールド読込</item>
+        <item>VAD 初期化</item>
+        <item>録音準備</item>
+        <item>認識準備</item>
+        <item>録音時間</item>
+        <item>音声時間</item>
+        <item>入力時間</item>
+        <item>区間数</item>
+        <item>初回プレビュー</item>
+        <item>初回推論</item>
+        <item>最終推論</item>
+        <item>合計推論</item>
+        <item>停止から確定</item>
+        <item>入力時間</item>
+        <item>全体時間</item>
+        <item>RTF</item>
+        <item>パディング</item>
+        <item>重複</item>
+        <item>サンプルレート</item>
+        <item>バンド数</item>
+        <item>平均 FFT</item>
+        <item>平均分析</item>
+        <item>分析 FPS</item>
+        <item>描画 FPS</item>
+        <item>ドロップ</item>
+        <item>オーバーフロー</item>
+        <item>読取から表示</item>
+        <item>読込前 PSS</item>
+        <item>読込後 PSS</item>
+        <item>PSS 差分</item>
+        <item>ネイティブヒープ</item>
+    </string-array>
+</resources>

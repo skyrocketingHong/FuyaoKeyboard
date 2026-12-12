@@ -25,6 +25,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedSettings
 import ing.fuyaoskyrocket.keyboard.data.prefs.NumberSetting
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
@@ -102,6 +103,9 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                                 langSwitchKeyBehavior, focusChangeResetKeyboard)
                                         }
                                         KeyboardTab.Toolbar -> {
+                                            SettingsGroup {
+                                                SettingsAction(R.string.voice_input_title) { navigateWithAnim(SettingsRoute.Voice) }
+                                            }
                                             ToolbarOptions { sizeDraft = it }
                                         }
                                         KeyboardTab.Symbols -> {

@@ -1,0 +1,11 @@
+<resources>
+    <string name="voice_confirm">確認</string>
+    <string name="voice_stop">停止錄音</string>
+    <string name="voice_again">重新錄音</string>
+    <string name="voice_prepare">準備模型</string>
+    <string name="voice_elapsed">已用 %1$d 秒</string>
+    <string name="voice_settings">語音輸入設定</string>
+    <string name="voice_permission">請在應用程式設定中允許使用麥克風，再點一下麥克風。</string>
+    <string name="voice_prepare_hint">點麥克風準備模型。使用 CPU 時需下載 228 MiB。</string>
+    <string name="voice_fallback">已改用 CPU。%1$s</string>
+</resources>

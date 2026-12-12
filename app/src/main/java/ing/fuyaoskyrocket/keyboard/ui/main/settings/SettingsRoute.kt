@@ -18,6 +18,8 @@ import ing.fuyaoskyrocket.keyboard.ui.main.MainFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.AdvancedSettingsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.ClipboardSettingsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.KeyboardSettingsFragment
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.VoiceSettingsFragment
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.VoiceDiagnosticsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.SymbolSettingsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.HyperOsDiagnosticsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.RimeFileEditorFragment
@@ -42,6 +44,12 @@ sealed class SettingsRoute : Parcelable {
 
     @Serializable
     data object VirtualKeyboard : SettingsRoute()
+
+    @Serializable
+    data object Voice : SettingsRoute()
+
+    @Serializable
+    data object VoiceDiagnostics : SettingsRoute()
 
     @Serializable
     data object Clipboard : SettingsRoute()
@@ -94,6 +102,8 @@ sealed class SettingsRoute : Parcelable {
 
             fragment<ThemeListFragment, ClassicThemes> {}
             fragment<KeyboardSettingsFragment, VirtualKeyboard> {}
+            fragment<VoiceSettingsFragment, Voice> {}
+            fragment<VoiceDiagnosticsFragment, VoiceDiagnostics> {}
             fragment<ClipboardSettingsFragment, Clipboard> {}
             fragment<SymbolSettingsFragment, Symbol> {}
             fragment<AdvancedSettingsFragment, Advanced> {}

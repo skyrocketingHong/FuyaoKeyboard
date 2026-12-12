@@ -1,0 +1,13 @@
+<resources>
+    <string-array name="voice_modes">
+        <item>Компиляция</item>
+        <item>Холодная загрузка</item>
+        <item>Повторное использование</item>
+        <item>Простой</item>
+        <item>Вручную</item>
+        <item>Нехватка памяти</item>
+        <item>Смена модели</item>
+        <item>Остановка службы</item>
+        <item>Ошибка</item>
+    </string-array>
+</resources>

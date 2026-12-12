@@ -1,0 +1,37 @@
+<resources>
+    <string-array name="voice_metrics">
+        <item>Проверка</item>
+        <item>Компиляция и запись</item>
+        <item>Холодная загрузка</item>
+        <item>Запуск VAD</item>
+        <item>Готовность записи</item>
+        <item>Готовность модели</item>
+        <item>Запись</item>
+        <item>Речь</item>
+        <item>Обработано</item>
+        <item>Сегменты</item>
+        <item>Первый вариант</item>
+        <item>Первый расчёт</item>
+        <item>Последний расчёт</item>
+        <item>Всего вычислений</item>
+        <item>От остановки до текста</item>
+        <item>Вставка</item>
+        <item>Общее время</item>
+        <item>RTF</item>
+        <item>Дополнение</item>
+        <item>Перекрытие</item>
+        <item>Частота</item>
+        <item>Полосы</item>
+        <item>Среднее FFT</item>
+        <item>Средний анализ</item>
+        <item>Частота анализа</item>
+        <item>Частота отрисовки</item>
+        <item>Пропуски</item>
+        <item>Переполнения</item>
+        <item>Чтение до экрана</item>
+        <item>PSS до</item>
+        <item>PSS после</item>
+        <item>Разница PSS</item>
+        <item>Нативная память</item>
+    </string-array>
+</resources>

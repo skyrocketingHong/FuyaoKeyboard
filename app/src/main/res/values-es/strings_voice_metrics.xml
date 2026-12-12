@@ -1,0 +1,37 @@
+<resources>
+    <string-array name="voice_metrics">
+        <item>Verificación</item>
+        <item>Compilación y guardado</item>
+        <item>Carga en frío</item>
+        <item>Inicio VAD</item>
+        <item>Grabación lista</item>
+        <item>Reconocedor listo</item>
+        <item>Grabación</item>
+        <item>Voz</item>
+        <item>Audio procesado</item>
+        <item>Segmentos</item>
+        <item>Primer avance</item>
+        <item>Primera inferencia</item>
+        <item>Última inferencia</item>
+        <item>Inferencia total</item>
+        <item>Fin a resultado</item>
+        <item>Inserción</item>
+        <item>Tiempo total</item>
+        <item>RTF</item>
+        <item>Relleno</item>
+        <item>Solapamiento</item>
+        <item>Muestreo</item>
+        <item>Bandas</item>
+        <item>FFT media</item>
+        <item>Análisis medio</item>
+        <item>FPS análisis</item>
+        <item>FPS dibujo</item>
+        <item>Cuadros omitidos</item>
+        <item>Desbordamientos</item>
+        <item>Lectura a pantalla</item>
+        <item>PSS antes</item>
+        <item>PSS después</item>
+        <item>Cambio PSS</item>
+        <item>Memoria nativa</item>
+    </string-array>
+</resources>

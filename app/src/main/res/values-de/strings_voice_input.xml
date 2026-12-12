@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="voice_input_title">Spracheingabe</string>
-    <string name="voice_input_placeholder">Spracherkennung ist noch nicht verfügbar.</string>
     <string name="ime_settings_unavailable">Tastatureinstellungen konnten nicht geöffnet werden.</string>
     <string name="back_to_keyboard">Zurück zur Tastatur</string>
 </resources>

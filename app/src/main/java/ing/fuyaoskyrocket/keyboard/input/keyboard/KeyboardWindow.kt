@@ -151,12 +151,15 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         currentKeyboard?.onReturnDrawableUpdate(resourceId)
     }
 
+    internal var resumeAfterVoice = false
+
     override fun onAttached() {
         currentKeyboard?.let {
             it.keyActionListener = keyActionListener
             it.popupActionListener = popupActionListener
-            it.onAttach()
+            if (!resumeAfterVoice || it !is TextKeyboard) it.onAttach()
         }
+        resumeAfterVoice = false
         notifyBarLayoutChanged()
     }
 

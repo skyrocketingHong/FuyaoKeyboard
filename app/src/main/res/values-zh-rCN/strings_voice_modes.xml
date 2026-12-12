@@ -1,0 +1,13 @@
+<resources>
+    <string-array name="voice_modes">
+        <item>首次编译或重编译</item>
+        <item>冷加载</item>
+        <item>热复用</item>
+        <item>空闲超时</item>
+        <item>手动释放</item>
+        <item>内存压力</item>
+        <item>切换模型</item>
+        <item>服务销毁</item>
+        <item>发生错误</item>
+    </string-array>
+</resources>

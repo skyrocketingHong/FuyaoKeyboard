@@ -1,0 +1,12 @@
+<resources>
+    <string-array name="voice_stages">
+        <item>正在驗證模型</item>
+        <item>正在下載</item>
+        <item>正在裝置上編譯</item>
+        <item>正在載入</item>
+        <item>正在聆聽</item>
+        <item>正在辨識</item>
+        <item>準備就緒</item>
+        <item>等待確認</item>
+    </string-array>
+</resources>

@@ -1,0 +1,12 @@
+<resources>
+    <string-array name="voice_stages">
+        <item>Modell prüfen</item>
+        <item>Download läuft</item>
+        <item>Kompilieren auf dem Gerät</item>
+        <item>Laden</item>
+        <item>Aufnahme</item>
+        <item>Erkennung</item>
+        <item>Bereit</item>
+        <item>Diktat prüfen</item>
+    </string-array>
+</resources>

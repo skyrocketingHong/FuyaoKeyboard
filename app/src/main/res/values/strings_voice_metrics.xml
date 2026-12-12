@@ -1,0 +1,37 @@
+<resources>
+    <string-array name="voice_metrics">
+        <item>Verification</item>
+        <item>Compile and save</item>
+        <item>Cold load</item>
+        <item>VAD init</item>
+        <item>Recorder ready</item>
+        <item>Recognizer ready</item>
+        <item>Recorded</item>
+        <item>Speech</item>
+        <item>Decoded audio</item>
+        <item>Segments</item>
+        <item>First preview</item>
+        <item>First inference</item>
+        <item>Last inference</item>
+        <item>Total inference</item>
+        <item>Stop to final</item>
+        <item>Commit</item>
+        <item>End to end</item>
+        <item>RTF</item>
+        <item>Window padding</item>
+        <item>Overlap</item>
+        <item>Sample rate</item>
+        <item>Bands</item>
+        <item>Mean FFT</item>
+        <item>Mean analysis</item>
+        <item>Analysis FPS</item>
+        <item>Draw FPS</item>
+        <item>Dropped frames</item>
+        <item>Overflows</item>
+        <item>Read to update</item>
+        <item>PSS before</item>
+        <item>PSS after</item>
+        <item>PSS change</item>
+        <item>Native heap</item>
+    </string-array>
+</resources>

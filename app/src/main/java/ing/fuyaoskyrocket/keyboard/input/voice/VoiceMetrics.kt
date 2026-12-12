@@ -92,9 +92,22 @@ internal class VoiceHistory(private val root: File) {
         Json.decodeFromString<List<Performance>>(file.readText()).takeLast(20)
     }.getOrDefault(emptyList()))
 
+    fun update(trace: Trace, since: Long) {
+        if (records.value.none { it === trace.record }) return
+        trace.mark(Metric.Commit, since)
+        trace.mark(Metric.Total)
+        File(root, "performance.part").apply { writeText(Json.encodeToString(records.value)) }.publish(file)
+    }
+
     fun save(report: Performance?) {
         val next = if (report == null) emptyList() else (records.value + report).takeLast(20)
         records.value = next
         File(root, "performance.part").apply { writeText(Json.encodeToString(next)) }.publish(file)
     }
 }
+
+internal fun android.content.Context.problemLabel(problem: Problem) =
+    resources.getStringArray(ing.fuyaoskyrocket.keyboard.R.array.voice_problems)[problem.ordinal]
+
+internal fun android.content.Context.fallbackLabel(problem: Problem) =
+    getString(ing.fuyaoskyrocket.keyboard.R.string.voice_fallback, problemLabel(problem))

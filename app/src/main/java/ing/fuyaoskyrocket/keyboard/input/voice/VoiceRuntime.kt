@@ -39,6 +39,10 @@ internal object VoiceRuntime {
         scope.launch { lock.withLock { unload(reason) } }
     }
 
+    fun submitted(trace: Trace, since: Long) {
+        scope.launch { lock.withLock { runCatching { history.update(trace, since) } } }
+    }
+
     fun reschedule() {
         scope.launch { lock.withLock { schedule(status.value.idle) } }
     }
@@ -46,11 +50,12 @@ internal object VoiceRuntime {
     private fun unload(reason: Release) {
         timer?.cancel()
         timer = null
+        val released = if (connection != null || reason != Release.Switch) reason else status.value.released
         connection?.close()
         connection = null
         engine = null
         configuration = null
-        status.value = EngineState(released = reason, loaded = status.value.loaded)
+        status.value = EngineState(released = released, loaded = status.value.loaded)
     }
 
     private fun schedule(idle: Long = now()) {
@@ -83,7 +88,8 @@ internal object VoiceRuntime {
                 if (usesModel) {
                     if (connection?.alive == false) unload(Release.Fault) else schedule()
                 }
-                if (trace.action.ordinal <= Action.Microphone.ordinal && owner?.isActive == true) {
+                if (trace.action !in setOf(Action.Release, Action.ClearCache, Action.Delete, Action.ClearHistory) &&
+                    owner?.isActive == true) {
                     runCatching { history.save(trace.finish()) }
                 }
             } finally {
@@ -157,7 +163,7 @@ internal object VoiceRuntime {
             engine = api
             connection = link
             configuration = choice
-            status.value = EngineState(device, build, System.currentTimeMillis())
+            status.value = EngineState(device, build, System.currentTimeMillis(), released = status.value.released)
         } catch (e: Throwable) {
             link.close()
             throw e
@@ -165,18 +171,28 @@ internal object VoiceRuntime {
     }
 
     private suspend fun fetchCpu(choice: ModelChoice, trace: Trace, progress: (Stage, Long) -> Unit) {
-        files.download({ progress(Stage.Downloading, it) }) { cpu ->
-            progress(Stage.Loading, 0)
-            start(choice, Device.Cpu, cpu, null, trace, Startup.Cold)
+        try {
+            files.download({ progress(Stage.Downloading, it) }, {
+                progress(Stage.Checking, 0)
+            }) { cpu, checkStart ->
+                trace.mark(Metric.Check, checkStart)
+                progress(Stage.Loading, 0)
+                start(choice, Device.Cpu, cpu, null, trace, Startup.Cold)
+            }
+        } catch (e: Exception) {
+            unload(Release.Fault)
+            fail(e.problem(Problem.Cpu))
         }
     }
 
     private suspend fun cpu(choice: ModelChoice, trace: Trace, install: Boolean, progress: (Stage, Long) -> Unit) {
         try {
+            val begin = now()
             if (files.cpu.length() != CPU_BYTES || files.cpu.digest() != CPU_SHA) {
                 if (!install) fail(Problem.Integrity)
                 fetchCpu(choice, trace, progress)
             } else {
+                trace.mark(Metric.Check, begin)
                 progress(Stage.Loading, 0)
                 start(choice, Device.Cpu, files.cpu, null, trace, Startup.Cold)
             }

@@ -70,7 +70,11 @@ import ing.fuyaoskyrocket.keyboard.data.theme.keyboardPanelColor
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorRange
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorTracker
-import ing.fuyaoskyrocket.keyboard.input.keyboard.passwordEditor
+import ing.fuyaoskyrocket.keyboard.input.keyboard.protectedEditor
+import ing.fuyaoskyrocket.keyboard.core.LiteralTarget
+import ing.fuyaoskyrocket.keyboard.input.voice.Release
+import ing.fuyaoskyrocket.keyboard.input.voice.VoiceRuntime
+import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.utils.InputMethodUtil
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import ing.fuyaoskyrocket.keyboard.utils.forceShowSelf
@@ -280,14 +284,58 @@ open class KeyboardService : LifecycleInputMethodService() {
         bottomVoiceShortcut = HyperOsImeBridge.listenForVoiceInput(this, ::openVoiceInput)
     }
 
+    private var voiceTarget: LiteralTarget? = null
+    private var voiceConnection: android.view.inputmethod.InputConnection? = null
+
+    private fun voiceAllowed(): Boolean {
+        val editor = currentInputEditorInfo ?: return false
+        return currentInputStarted && currentInputConnection != null && isInputViewShown &&
+            inputDeviceMgr.isVirtualKeyboard && inputView?.isShown == true &&
+            !KeyboardApplication.getInstance().isDirectBootMode &&
+            !protectedEditor(editor.inputType, editor.imeOptions) &&
+            !capabilityFlags.has(CapabilityFlag.Password) && !capabilityFlags.has(CapabilityFlag.Sensitive)
+    }
+
     internal fun openVoiceInput() {
-        val view = inputView ?: return
-        val editor = currentInputEditorInfo ?: return
-        if (!currentInputStarted || currentInputConnection == null || !isInputViewShown ||
-            !inputDeviceMgr.isVirtualKeyboard || !view.isShown || passwordEditor(editor.inputType) ||
-            capabilityFlags.has(CapabilityFlag.Password)
-        ) return
-        view.openVoiceInput()
+        if (!voiceAllowed() || voiceTarget != null) return
+        voiceConnection = currentInputConnection
+        voiceTarget = LiteralTarget()
+        inputView?.openVoiceInput()
+    }
+
+    internal fun hasVoiceTarget() = voiceTarget != null
+
+    internal fun voiceActive() = voiceTarget?.valid == true && voiceAllowed() &&
+        voiceConnection === currentInputConnection
+
+    internal fun endVoice() {
+        voiceTarget?.complete(false)
+        voiceTarget = null
+        voiceConnection = null
+    }
+
+    internal suspend fun submitVoice(text: String): Boolean {
+        val target = voiceTarget ?: return false
+        if (text.isBlank() || !voiceActive()) return false
+        postRimeJob { commitLiteral(text, target) }.invokeOnCompletion {
+            if (it != null) target.complete(false)
+        }
+        return target.await()
+    }
+
+    private fun closeVoice() {
+        endVoice()
+        inputView?.closeVoiceInput()
+    }
+
+    override fun onWindowHidden() {
+        closeVoice()
+        super.onWindowHidden()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) VoiceRuntime.release(Release.Trim)
     }
 
     private fun handleRimeEvent(event: RimeEvent<*>) {
@@ -295,7 +343,14 @@ open class KeyboardService : LifecycleInputMethodService() {
         if (!currentInputStarted || currentInputConnection == null) return
         when (event) {
             is RimeEvent.CommitStringEvent -> {
-                commitText(event.data.text, event.data.cursor, event.data.selectedSuggestion)
+                val data = event.data
+                val target = data.target
+                if (target != null && (target !== voiceTarget || !voiceActive())) {
+                    target.complete(false)
+                    return
+                }
+                val sent = deliverText(data.text, data.cursor, data.selectedSuggestion)
+                if (!sent || data.last) target?.complete(sent)
             }
             is RimeEvent.EditorKeyEvent -> sendDownUpKeyEvents(event.data)
             is RimeEvent.KeyEvent -> event.data.let event@{
@@ -502,35 +557,40 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     fun commitText(text: String, cursor: Int = -1, selectedSuggestion: Boolean = false) {
+        deliverText(text, cursor, selectedSuggestion)
+    }
+
+    private fun deliverText(text: String, cursor: Int, selectedSuggestion: Boolean): Boolean {
         if (remoteInput) {
             val sensitive = capabilityFlags.has(CapabilityFlag.Password) ||
                     capabilityFlags.has(CapabilityFlag.Sensitive)
             val connection = currentInputConnection
             if (connection == null) {
                 if (!sensitive) Timber.i("RemoteInput: no input connection")
-                return
+                return false
             }
             val inputType = currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL
             val sent = connection.commitRemoteText(inputType, text, sensitive)
             val start = selection.latest.start
             if (sent && start >= 0) selection.resetTo(start + text.length)
-            return
+            return sent
         }
-        val ic = currentInputConnection ?: return
+        val ic = currentInputConnection ?: return false
         val attribute = if (selectedSuggestion) selectedSuggestionAttribute else null
         // when composing text equals commit content, finish composing text as-is
         if (attribute == null && composing.isNotEmpty() && composingText.toString() == text) {
             val c = if (cursor == -1) text.length else cursor
             val target = composing.start + c
             resetComposingState()
+            var sent = false
             ic.withBatchEdit {
                 if (selection.current.start != target) {
                     selection.predict(target)
                     ic.setSelection(target, target)
                 }
-                ic.finishComposingText()
+                sent = ic.finishComposingText()
             }
-            return
+            return sent
         }
         // committed text should replace composing (if any), replace selected range (if any),
         // or simply prepend before cursor
@@ -538,14 +598,16 @@ open class KeyboardService : LifecycleInputMethodService() {
         resetComposingState()
         if (cursor == -1) {
             selection.predict(start + text.length)
-            if (attribute == null) ic.commitText(text, 1) else ic.commitText(text, 1, attribute)
+            return if (attribute == null) ic.commitText(text, 1) else ic.commitText(text, 1, attribute)
         } else {
             val target = start + cursor
             selection.predict(target)
+            var sent = false
             ic.withBatchEdit {
-                if (attribute == null) commitText(text, 1) else commitText(text, 1, attribute)
+                sent = if (attribute == null) commitText(text, 1) else commitText(text, 1, attribute)
                 setSelection(target, target)
             }
+            return sent
         }
     }
 
@@ -828,6 +890,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        closeVoice()
         // update selection as soon as possible
         // sometimes when restarting input, onUpdateSelection happens before onStartInput, and
         // initialSel{Start,End} is outdated. but it's the client app's responsibility to send
@@ -862,6 +925,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        closeVoice()
         if (refreshPending) replaceInputViews(ThemeManager.keyboardTheme)
         Timber.d("onStartInputView: restarting=$restarting")
         postRimeJob {
@@ -1161,6 +1225,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        closeVoice()
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
         decorLocationUpdated = false
         inputDeviceMgr.onFinishInputView()
@@ -1177,6 +1242,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
+        closeVoice()
         Timber.d("onFinishInput")
         postRimeJob {
             focus(false)
@@ -1186,6 +1252,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onUnbindInput() {
+        closeVoice()
         cachedKeyEvents.evictAll()
         cachedKeyEventIndex = 0
         cursorUpdateIndex = 0
@@ -1198,6 +1265,8 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onDestroy() {
+        closeVoice()
+        VoiceRuntime.release(Release.Destroy)
         bottomVoiceShortcut?.close()
         bottomVoiceShortcut = null
         refreshPending = false

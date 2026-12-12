@@ -1,0 +1,3 @@
+<resources>
+    <string name="voice_delivery_failed">入力先から応答がありません</string>
+</resources>

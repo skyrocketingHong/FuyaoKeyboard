@@ -2,32 +2,289 @@
 package ing.fuyaoskyrocket.keyboard.input.voice
 
 import android.view.Gravity
-import android.widget.TextView
+import android.view.View
+import android.view.ViewGroup.LayoutParams.*
+import android.widget.*
+import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
+import ing.fuyaoskyrocket.alwave.view.CapsuleSpectrumView
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
+import ing.fuyaoskyrocket.keyboard.input.bar.KawaiiBarComponent
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
+import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
+import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
+import ing.fuyaoskyrocket.keyboard.utils.AppUtil
+import kotlinx.coroutines.*
+import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
 
-/** Placeholder hosted by the current keyboard. The title bar returns to the existing keyboard window. */
 internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWindow>() {
     private val theme by manager.theme()
+    private val service by manager.inputMethodService()
+    private val windows: InputWindowManager by manager.must()
+    private val bar: KawaiiBarComponent by manager.must()
+    private lateinit var transcript: TextView
+    private lateinit var scroll: ScrollView
+    private lateinit var wave: CapsuleSpectrumView
+    private lateinit var mic: ToolButton
+    private lateinit var accept: TextView
+    private lateinit var spinner: ProgressBar
+    private var scope: CoroutineScope? = null
+    private var audio: Microphone? = null
+    private var trace: Trace? = null
+    private var result = ""
+    private var prepared = false
+    private var submitOnStop = false
+    @Volatile private var phase = Stage.Checking
+    @Volatile private var progress = 0L
+    private var activeJob: Job? = null
 
     override val title get() = context.getString(R.string.voice_input_title)
-    override fun onCreateView() = TextView(context).apply {
+
+    private fun label() = TextView(context).apply {
         applyKeyboardFont()
+        setTextColor(this@VoiceInputWindow.theme.keyTextColor)
         gravity = Gravity.CENTER
         textSize = 16f
-        setPadding(dp(12), 0, dp(12), 0)
-        setText(R.string.voice_input_placeholder)
-        val ink = this@VoiceInputWindow.theme.keyTextColor
-        setTextColor(ink)
-        val mic = context.getDrawable(R.drawable.gb_key_mic)?.mutate()
-        mic?.setTint(ink)
-        setCompoundDrawablesWithIntrinsicBounds(null, mic, null, null)
-        compoundDrawablePadding = dp(6)
     }
 
-    override fun onAttached() = Unit
-    override fun onDetached() = Unit
+    private fun button(id: Int, action: () -> Unit) = label().apply {
+        setText(id)
+        isFocusable = true
+        val attr = android.util.TypedValue()
+        context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, attr, true)
+        setBackgroundResource(attr.resourceId)
+        setOnClickListener { action() }
+    }
+
+    override fun onCreateView(): View {
+        transcript = label().apply {
+            textSize = 18f
+            setPadding(dp(12), 0, dp(12), 0)
+            isSaveEnabled = false
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        }
+        scroll = ScrollView(context).apply {
+            isFillViewport = true
+            addView(transcript, MATCH_PARENT, WRAP_CONTENT)
+        }
+        wave = CapsuleSpectrumView(context).apply {
+            color = this@VoiceInputWindow.theme.keyTextColor
+            isPaused = true
+            addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
+                configureWave((r - l) / resources.displayMetrics.density)
+            }
+        }
+        spinner = ProgressBar(context).apply { isIndeterminate = true }
+        mic = ToolButton(context, R.drawable.gb_key_mic, theme, false).apply {
+            resizeIcon(30)
+            isFocusable = true
+            setOnClickListener {
+                when {
+                    audio != null -> stop(false)
+                    !prepared -> prepare()
+                    !service.canRecord() -> service.requestVoicePermission()
+                    else -> record(now())
+                }
+            }
+        }
+        accept = button(R.string.voice_confirm) {
+            if (audio != null) stop(true) else submit()
+        }
+        val controls = LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            addView(button(android.R.string.cancel) { windows.attachWindow(KeyboardWindow) },
+                LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+            addView(mic, dp(64), MATCH_PARENT)
+            addView(accept, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+        }
+        val feedback = FrameLayout(context).apply {
+            addView(wave, MATCH_PARENT, MATCH_PARENT)
+            addView(spinner, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
+        }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, dp(12), 0)
+            addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(feedback, MATCH_PARENT, dp(voicePrefs.height.getValue().coerceIn(24, 96)))
+            addView(controls, MATCH_PARENT, dp(48))
+            addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ ->
+                val available = (b - t - dp(48)).coerceAtLeast(0)
+                val h = minOf(dp(voicePrefs.height.getValue().coerceIn(24, 96)), available / 2)
+                if (feedback.layoutParams.height != h) feedback.layoutParams = feedback.layoutParams.apply { height = h }
+            }
+        }
+    }
+
+    override fun onCreateBarExtension() = ToolButton(context, R.drawable.gb_key_preferences, theme, false).apply {
+        contentDescription = context.getString(R.string.voice_settings)
+        minimumWidth = dp(48)
+        setOnClickListener {
+            windows.attachWindow(KeyboardWindow)
+            AppUtil.launchMainToVoice(context)
+        }
+    }
+
+    private fun render(stage: Stage) {
+        phase = stage
+        val listening = stage == Stage.Listening
+        val ready = stage == Stage.Ready || stage == Stage.Confirm
+        val preparing = !listening && !ready && stage != Stage.Recognizing
+        spinner.isVisible = preparing && audio == null
+        wave.isVisible = !spinner.isVisible && voicePrefs.spectrum.getValue()
+        mic.setIcon(if (listening) R.drawable.ic_voice_stop else R.drawable.gb_key_mic)
+        mic.contentDescription = context.getString(when {
+            listening -> R.string.voice_stop
+            !prepared -> R.string.voice_prepare
+            result.isNotEmpty() -> R.string.voice_again
+            else -> R.string.voice_input_title
+        })
+        mic.isEnabled = listening || ready
+        mic.alpha = if (mic.isEnabled) 1f else .45f
+        accept.isEnabled = listening || stage == Stage.Confirm
+        accept.alpha = if (accept.isEnabled) 1f else .45f
+        bar.updateTitle(this, context.resources.getStringArray(R.array.voice_stages)[stage.ordinal])
+    }
+
+    override fun onAttached() {
+        val start = now()
+        val session = CoroutineScope(service.lifecycleScope.coroutineContext + SupervisorJob(service.lifecycleScope.coroutineContext.job))
+        scope = session
+        prepared = false
+        activeJob = session.launch {
+            yield() // InputWindowManager installs the title and active window after onAttached.
+            render(Stage.Checking)
+            try {
+                prepared = withContext(Dispatchers.IO) { VoiceRuntime.files.ready(voicePrefs.device.getValue()) }
+                if (!service.voiceActive()) return@launch windows.attachWindow(KeyboardWindow)
+                when {
+                    !prepared -> {
+                        render(Stage.Ready)
+                        transcript.setText(R.string.voice_prepare_hint)
+                    }
+                    !service.canRecord() -> {
+                        render(Stage.Ready)
+                        transcript.setText(R.string.voice_permission)
+                        service.requestVoicePermission()
+                    }
+                    else -> record(start)
+                }
+            } catch (e: Exception) { showFailure(e) }
+        }
+    }
+
+    private fun prepare() {
+        if (activeJob?.isActive == true || !service.voiceActive()) return
+        render(Stage.Checking)
+        val start = now()
+        progress = 0
+        activeJob = scope?.launch {
+            val ticker = launch {
+                while (isActive) {
+                    transcript.text = context.getString(R.string.voice_elapsed, (elapsed(start) / 1000).toInt()) +
+                        if (phase == Stage.Downloading) "  ${progress / 1048576} MiB" else ""
+                    delay(500)
+                }
+            }
+            try {
+                val trace = Trace(Action.Prepare, voicePrefs.choice(), start)
+                VoiceRuntime.manage(Action.Prepare, trace) { stage, bytes ->
+                    progress = bytes
+                    if (stage != phase) launch { render(stage) }
+                }
+                prepared = true
+                transcript.text = trace.record.fallback?.let { context.fallbackLabel(it) }.orEmpty()
+                render(Stage.Ready)
+            } catch (e: Exception) { showFailure(e) }
+            finally { ticker.cancel() }
+        }
+    }
+
+    private fun record(start: Long) {
+        if (audio != null || !service.voiceActive()) return
+        submitOnStop = false
+        result = ""
+        transcript.text = ""
+        trace = null
+        val choice = voicePrefs.choice()
+        val measure = Trace(Action.Dictate, choice, start)
+        val input = Microphone(service, wave, measure)
+        audio = input
+        render(Stage.Loading)
+        activeJob = scope?.launch {
+            try {
+                result = VoiceRuntime.exclusive(measure) {
+                    input.run(choice, { stage ->
+                        launch { if (audio === input && phase != Stage.Recognizing) render(stage) }
+                    }) { words, interim ->
+                        launch {
+                            if (audio === input) {
+                                transcript.text = words
+                                transcript.alpha = if (interim) .82f else 1f
+                                scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+                            }
+                        }
+                    }
+                }
+                audio = null
+                trace = measure
+                transcript.text = result
+                transcript.alpha = 1f
+                render(Stage.Confirm)
+                if (submitOnStop || voicePrefs.autoCommit.getValue()) submit()
+            } catch (e: Exception) {
+                audio = null
+                showFailure(e)
+            }
+        }
+    }
+
+    private fun stop(confirm: Boolean) {
+        submitOnStop = confirm
+        audio?.stop()
+        render(Stage.Recognizing)
+    }
+
+    private fun submit() {
+        if (phase != Stage.Confirm || result.isEmpty() || !service.voiceActive()) return
+        render(Stage.Recognizing)
+        scope?.launch {
+            val start = now()
+            val sent = withTimeoutOrNull(5000) { service.submitVoice(result) } == true
+            if (sent) {
+                trace?.let { VoiceRuntime.submitted(it, start) }
+                windows.attachWindow(KeyboardWindow)
+            } else {
+                Toast.makeText(context, R.string.voice_delivery_failed, Toast.LENGTH_SHORT).show()
+                service.endVoice()
+                windows.attachWindow(KeyboardWindow)
+            }
+        }
+    }
+
+    private fun showFailure(e: Exception) {
+        val problem = e.problem(Problem.Audio)
+        if (problem in listOf(Problem.Htp, Problem.Cpu, Problem.Integrity)) prepared = false
+        transcript.alpha = 1f
+        transcript.text = context.problemLabel(problem)
+        render(Stage.Ready)
+    }
+
+    override fun onDetached() {
+        (windows.getEssentialWindow(KeyboardWindow) as KeyboardWindow).resumeAfterVoice = service.hasVoiceTarget()
+        service.endVoice()
+        audio?.stop()
+        scope?.cancel()
+        scope = null
+        audio = null
+        activeJob = null
+        wave.reset()
+        result = ""
+        trace = null
+        transcript.text = ""
+    }
 }
