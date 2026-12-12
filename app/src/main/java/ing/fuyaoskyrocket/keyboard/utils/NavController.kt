@@ -7,15 +7,16 @@ package ing.fuyaoskyrocket.keyboard.utils
 
 import androidx.navigation.NavController
 import androidx.navigation.navOptions
-import androidx.navigation.ui.R
+import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 
 fun <T : Any> NavController.navigateWithAnim(route: T) {
     navigate(route, navOptions {
-        anim {
-            enter = R.animator.nav_default_enter_anim
-            exit = R.animator.nav_default_exit_anim
-            popEnter = R.animator.nav_default_pop_enter_anim
-            popExit = R.animator.nav_default_pop_exit_anim
+        if (KeyboardMotion.shouldAnimate()) anim {
+            enter = R.animator.settings_enter_anim
+            exit = R.animator.settings_exit_anim
+            popEnter = R.animator.settings_pop_enter_anim
+            popExit = R.animator.settings_pop_exit_anim
         }
     })
 }
