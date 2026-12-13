@@ -187,7 +187,7 @@ internal fun SymbolLabelOptions() {
     rememberPreferenceRevision(theme)
     val direction = prefs.swipeSymbolDirection.getValue()
     if (direction != SwipeSymbolDirection.Disabled) {
-        if (theme.skin.getValue() != KeyboardSkin.Classic) {
+        if (direction == SwipeSymbolDirection.FuyaoKey || theme.skin.getValue() != KeyboardSkin.Classic) {
             SettingsGroup {
                 SwitchPreference(
                     title = stringResource(R.string.symbol_hints),

@@ -257,7 +257,7 @@ internal class KeyFaceView(
 
     private var upperHint: AutoScaleTextView? = null
     private var lowerHint: AutoScaleTextView? = null
-    private var preferCorner = false
+    private var classicHintPosition: PunctuationPosition? = null
     private var appliedLayout: HintLayout? = null
 
     // Check light caps over black even at zero panel opacity. Include the pressed overlay.
@@ -294,16 +294,6 @@ internal class KeyFaceView(
         if (swipe == null && def !is KeyDef.Appearance.AltText) return
         val position = ThemeManager.prefs.punctuationPosition.getValue()
         if (position == PunctuationPosition.None) return
-        if (classicSkin) {
-            // Upstream uses a single bold alternate label. Fuyao swipes remain on the key.
-            val letter = def as? KeyDef.Appearance.AltText ?: return
-            val label = swipe?.up?.swipeLabel(context) ?: letter.altText
-            preferCorner = landscape || position == PunctuationPosition.TopRight
-            val ink = if (glass) hintColor() else theme.altKeyTextColor
-            if (preferCorner) upperHint = addHint(label, true, ink)
-            else lowerHint = addHint(label, false, ink)
-            return
-        }
         if (swipe != null) {
             val ink = hintColor()
             upperHint = addHint(swipe.up.swipeLabel(context), true, ink)
@@ -311,6 +301,14 @@ internal class KeyFaceView(
             return
         }
         val text = (def as KeyDef.Appearance.AltText).altText
+        if (classicSkin) {
+            // Only the original single alternate follows Classic's position preference.
+            classicHintPosition = if (landscape) PunctuationPosition.TopRight else position
+            val ink = if (glass) hintColor() else theme.altKeyTextColor
+            if (classicHintPosition == PunctuationPosition.TopRight) upperHint = addHint(text, true, ink)
+            else lowerHint = addHint(text, false, ink)
+            return
+        }
         if (text.singleOrNull()?.isDigit() != true &&
             AppPrefs.getInstance().keyboard.swipeSymbolDirection.getValue() == SwipeSymbolDirection.Disabled
         ) return
@@ -350,9 +348,9 @@ internal class KeyFaceView(
         if (upperHint != null || lowerHint != null) {
             val bottom = if (castsShadow) maxOf(vMargin, dp(1)) else vMargin
             val lineHeight = label?.paint?.fontSpacing ?: dp(24f)
-            val layout = if (classicSkin) classicHintLayout(
+            val layout = if (classicHintPosition != null) classicHintLayout(
                 width - 2 * hMargin, height - vMargin - bottom,
-                resources.displayMetrics.density, hintScale, preferCorner
+                resources.displayMetrics.density, hintScale, classicHintPosition == PunctuationPosition.TopRight
             ) else hintLayout(
                 width - 2 * hMargin, height - vMargin - bottom,
                 lineHeight, resources.displayMetrics.density, hintScale
@@ -400,7 +398,7 @@ internal class KeyFaceView(
         val side = hMargin + layout.labelHorizontalInset
         val vertical = layout.labelVerticalInset
         label?.let { mainText ->
-            val top = if (classicSkin) vMargin else vMargin + vertical
+            val top = if (classicHintPosition == PunctuationPosition.Bottom) vMargin else vMargin + vertical
             mainText.setPadding(side, top, side, bottom + vertical)
         }
         icon?.updateLayoutParams<ConstraintLayout.LayoutParams> {
