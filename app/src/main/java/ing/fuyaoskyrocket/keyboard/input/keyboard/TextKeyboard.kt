@@ -97,10 +97,12 @@ class TextKeyboard(
     }
 
     override fun onReturnDrawableUpdate(returnDrawable: Int) {
+        super.onReturnDrawableUpdate(returnDrawable)
         `return`.setIcon(returnDrawable)
     }
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
+        super.onInputMethodUpdate(ime)
         space.showSpaceLabel(ime)
         (lang as? TextKeyView)?.mainText?.text = when {
             ime.ascii -> "En"

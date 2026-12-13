@@ -9,7 +9,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.CommitAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.CharacterAction
 
 /** FuyaoKey v2 uses Rime for character actions and commits symbol actions literally. */
-internal class FuyaoKeySwipe(val up: KeyAction, val down: KeyAction? = null) {
+internal data class FuyaoKeySwipe(val up: KeyAction, val down: KeyAction? = null) {
     fun action(totalY: Int): KeyAction? = when {
         totalY < 0 -> up
         totalY > 0 -> down
@@ -24,7 +24,7 @@ internal class FuyaoKeySwipe(val up: KeyAction, val down: KeyAction? = null) {
             else -> 1
         }
 
-        fun punctuation(text: String): FuyaoKeySwipe? = when (text) {
+        fun punctuation(text: String, profile: InputProfile = InputProfile.Simplified): FuyaoKeySwipe? = when (text) {
             "-" -> FuyaoKeySwipe(CommitAction("——"))
             ";" -> FuyaoKeySwipe(CharacterAction(":"))
             "；" -> FuyaoKeySwipe(CommitAction("："))
@@ -38,7 +38,7 @@ internal class FuyaoKeySwipe(val up: KeyAction, val down: KeyAction? = null) {
             "】" -> FuyaoKeySwipe(CommitAction("」"))
             "+" -> FuyaoKeySwipe(CharacterAction("="))
             else -> null
-        }
+        }?.localized(profile)
 
         private val lowerSymbols = mapOf(
             "Q" to "\"", "W" to "\\", "E" to "|", "R" to "[", "T" to "]",
@@ -48,7 +48,28 @@ internal class FuyaoKeySwipe(val up: KeyAction, val down: KeyAction? = null) {
             "Z" to "—", "X" to "×", "B" to "÷", "N" to "±", "M" to "°"
         )
 
-        fun forKey(def: KeyDef): FuyaoKeySwipe? = when (def) {
+        private val english = mapOf(
+            "“" to "\"", "”" to "'", "、" to ",", "…" to "...", "。" to ".", "——" to "--",
+            "《" to "<", "》" to ">", "：" to ":", "「" to "[", "」" to "]",
+            "¥" to "$", "·" to "`", "—" to "-", "×" to "*", "÷" to "/", "±" to "+/-", "°" to "~"
+        )
+
+        private fun KeyAction.inEnglish(): KeyAction {
+            val text = when (this) {
+                is CharacterAction -> act
+                is CommitAction -> text
+                else -> return this
+            }
+            return english[text]?.let(::CommitAction) ?: this
+        }
+
+        private fun FuyaoKeySwipe.localized(profile: InputProfile): FuyaoKeySwipe =
+            if (profile == InputProfile.English) FuyaoKeySwipe(up.inEnglish(), down?.inEnglish()) else this
+
+        fun forKey(def: KeyDef, profile: InputProfile = InputProfile.Simplified, enterIsLiteral: Boolean = false): FuyaoKeySwipe? =
+            mapping(def, profile, enterIsLiteral)?.localized(profile)
+
+        private fun mapping(def: KeyDef, profile: InputProfile, enterIsLiteral: Boolean): FuyaoKeySwipe? = when (def) {
             is AlphabetKey -> {
                 val up = if (def.character == "X") CommitAction(".") else CharacterAction(def.punctuation)
                 val down = when (def.character) {
@@ -60,13 +81,15 @@ internal class FuyaoKeySwipe(val up: KeyAction, val down: KeyAction? = null) {
             }
             is NumPadKey -> {
                 val digit = def.sym - 0xffb0
-                if (digit in 0..9) FuyaoKeySwipe(
+                if (digit in 0..9 && profile == InputProfile.English) {
+                    FuyaoKeySwipe(CommitAction(")!@#$%^&*("[digit].toString()))
+                } else if (digit in 0..9) FuyaoKeySwipe(
                     CharacterAction("零壹贰叁肆伍陆柒捌玖"[digit].toString()),
                     CharacterAction(('０' + digit).toString())
                 ) else punctuation((def.appearance as KeyDef.Appearance.Text).displayText)
             }
             is SymbolKey -> punctuation(def.symbol)
-            is ReturnKey -> FuyaoKeySwipe(KeyAction.Enter)
+            is ReturnKey -> if (enterIsLiteral) null else FuyaoKeySwipe(KeyAction.Enter)
             is CapsKey -> FuyaoKeySwipe(KeyAction.Tab, KeyAction.Tab)
             else -> null
         }

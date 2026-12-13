@@ -75,6 +75,9 @@ abstract class BaseKeyboard(
     private val disabledSwipeThreshold = dp(800f)
 
     private val keyRows: List<ConstraintLayout>
+    private val swipeUpdates = mutableListOf<() -> Unit>()
+    private var profile = InputProfile.Simplified
+    private var enterIsLiteral = true
 
     init {
         isMotionEventSplittingEnabled = true
@@ -146,18 +149,25 @@ abstract class BaseKeyboard(
                 is ReturnKey -> InputFeedbacks.SoundEffect.Return
                 else -> InputFeedbacks.SoundEffect.Standard
             }
-            val mappedSwipe = if (swipeSymbolDirection == SwipeSymbolDirection.FuyaoKey) {
-                FuyaoKeySwipe.forKey(def)
-            } else null
+            val rich = swipeSymbolDirection == SwipeSymbolDirection.FuyaoKey
+            var mappedSwipe = if (rich) FuyaoKeySwipe.forKey(def, profile, enterIsLiteral) else null
             face.showSwipeHints(mappedSwipe)
-            if (mappedSwipe != null) {
+            if (rich && (mappedSwipe != null || def is ReturnKey)) {
+                swipeUpdates.add {
+                    val next = FuyaoKeySwipe.forKey(def, profile, enterIsLiteral)
+                    if (next != mappedSwipe) {
+                        mappedSwipe = next
+                        face.showSwipeHints(next)
+                        verticalFlick = next != null
+                    }
+                }
                 swipeEnabled = true
                 swipeThresholdX = disabledSwipeThreshold
-                verticalFlick = true
+                verticalFlick = mappedSwipe != null
                 swipeThresholdY = dp(18f)
                 onGestureListener = OnGestureListener { _, event ->
                     if (event.type != GestureType.Up || event.consumed) return@OnGestureListener false
-                    val action = mappedSwipe.action(event.totalY) ?: return@OnGestureListener false
+                    val action = mappedSwipe?.action(event.totalY) ?: return@OnGestureListener false
                     onAction(action, KeyActionListener.Source.Popup)
                     true
                 }
@@ -358,7 +368,7 @@ abstract class BaseKeyboard(
                                         onPopupAction(PopupAction.DismissAction(view.id))
                                     }
                                     GestureType.Move -> if (mappedSwipe != null) {
-                                        val label = mappedSwipe.action(event.totalY)?.swipeLabel(context) ?: it.content
+                                        val label = mappedSwipe?.action(event.totalY)?.swipeLabel(context) ?: it.content
                                         onPopupAction(PopupAction.PreviewUpdateAction(view.id, label))
                                     }
                                 }
@@ -406,11 +416,19 @@ abstract class BaseKeyboard(
     }
 
     open fun onReturnDrawableUpdate(@DrawableRes returnDrawable: Int) {
-        // do nothing by default
+        val literal = returnDrawable == R.drawable.ic_baseline_keyboard_return_24
+        if (literal != enterIsLiteral) {
+            enterIsLiteral = literal
+            swipeUpdates.forEach { it() }
+        }
     }
 
     open fun onInputMethodUpdate(ime: InputMethodEntry) {
-        // do nothing by default
+        val next = ime.profile()
+        if (next != profile) {
+            profile = next
+            swipeUpdates.forEach { it() }
+        }
     }
 
     open fun onDetach() {

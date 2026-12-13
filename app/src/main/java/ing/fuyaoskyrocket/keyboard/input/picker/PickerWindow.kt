@@ -24,6 +24,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
+import ing.fuyaoskyrocket.keyboard.input.keyboard.profile
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupComponent
 import ing.fuyaoskyrocket.keyboard.input.wm.EssentialWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
@@ -58,6 +59,7 @@ class PickerWindow(
     private var refresh: Job? = null
     private var search: EmojiSearch? = null
     private lateinit var layout: PickerLayout
+    private val gridCells by lazy { cells() }
 
     override fun enterAnimation(lastWindow: InputWindow): Transition? = null
     override fun exitAnimation(nextWindow: InputWindow): Transition? = null
@@ -84,7 +86,7 @@ class PickerWindow(
     private fun cells() = PickerCells(theme, key, policy, popupPreview, popup.listener, ::commit)
 
     override fun onCreateView(): View {
-        layout = PickerLayout(context, theme, key, rows, cells(), ::switch) {
+        layout = PickerLayout(context, theme, key, rows, gridCells, ::switch) {
             dispatch(KeyAction.SymAction(KeySym(KeySymMapping.KeySym_BackSpace)))
         }
         if (key == Key.Emoji) {
@@ -123,11 +125,16 @@ class PickerWindow(
     }
 
     override fun onImeUpdate(ime: InputMethodEntry) {
-        if (::layout.isInitialized) layout.setAscii(ime.ascii)
+        if (!::layout.isInitialized) return
+        layout.setAscii(ime.ascii)
+        if (key == Key.Symbol && gridCells.profile != ime.profile()) {
+            gridCells.profile = ime.profile()
+            gridCells.notifyItemRangeChanged(0, gridCells.itemCount)
+        }
     }
 
     override fun onAttached() {
-        layout.setAscii(rime.runImmediately { inputMethodEntryCached }.ascii)
+        onImeUpdate(rime.runImmediately { inputMethodEntryCached })
         refreshCatalog()
         if (key == Key.Emoji) {
             refresh = service.lifecycleScope.launch {

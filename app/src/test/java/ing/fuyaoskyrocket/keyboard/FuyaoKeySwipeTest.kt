@@ -6,6 +6,10 @@ package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.input.keyboard.AlphabetKey
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CapsKey
+import ing.fuyaoskyrocket.keyboard.input.keyboard.InputProfile
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardLayouts
+import ing.fuyaoskyrocket.keyboard.input.keyboard.LangSwitchBehavior
+import ing.fuyaoskyrocket.keyboard.input.keyboard.ReturnKey
 import ing.fuyaoskyrocket.keyboard.input.keyboard.FuyaoKeySwipe
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.SymbolKey
@@ -18,6 +22,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FuyaoKeySwipeTest {
+    @Test fun englishSwipesUseAsciiAndLiteralReturnDoesNotRepeatItself() {
+        val rows = KeyboardLayouts.letters(LangSwitchBehavior.ToggleActivate, true) +
+            KeyboardLayouts.numbers(false) + KeyboardLayouts.numbers(true)
+        for (key in rows.flatten()) {
+            val swipe = FuyaoKeySwipe.forKey(key, InputProfile.English) ?: continue
+            for (action in listOf(swipe.up, swipe.down)) {
+                when (action) {
+                    is KeyAction.CharacterAction -> assertTrue(action.act.all { it.code < 128 })
+                    is KeyAction.CommitAction -> assertTrue(action.text.all { it.code < 128 })
+                    else -> Unit
+                }
+            }
+        }
+        assertEquals(KeyAction.CommitAction("."), FuyaoKeySwipe.forKey(SymbolKey(","), InputProfile.English)?.up)
+        assertNull(FuyaoKeySwipe.forKey(ReturnKey(), enterIsLiteral = true))
+        assertEquals(KeyAction.Enter, FuyaoKeySwipe.forKey(ReturnKey(), enterIsLiteral = false)?.up)
+    }
+
     @Test fun verticalFlickUsesFinalDisplacementAndRejectsHorizontalPaging() {
         assertEquals(-1, FuyaoKeySwipe.direction(3f, -18f, 18f))
         assertEquals(1, FuyaoKeySwipe.direction(-2f, 22f, 18f))

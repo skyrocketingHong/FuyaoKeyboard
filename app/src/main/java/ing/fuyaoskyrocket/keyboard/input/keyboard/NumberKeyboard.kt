@@ -31,6 +31,7 @@ class NumberKeyboard(
     val `return`: ImageKeyView by lazy { findViewById(R.id.button_return) }
 
     override fun onReturnDrawableUpdate(returnDrawable: Int) {
+        super.onReturnDrawableUpdate(returnDrawable)
         `return`.setIcon(returnDrawable)
     }
 

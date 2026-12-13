@@ -291,6 +291,20 @@ internal class KeyFaceView(
     }
 
     internal fun showSwipeHints(swipe: FuyaoKeySwipe?) {
+        if (upperHint != null || lowerHint != null) {
+            upperHint?.let(::removeView)
+            lowerHint?.let(::removeView)
+            upperHint = null
+            lowerHint = null
+            appliedLayout = null
+            label?.let(::setLabelPadding)
+            icon?.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                leftMargin = hMargin
+                rightMargin = hMargin
+                topMargin = vMargin + dp(1)
+                bottomMargin = topMargin
+            }
+        }
         if (swipe == null && def !is KeyDef.Appearance.AltText) return
         val position = ThemeManager.prefs.punctuationPosition.getValue()
         if (position == PunctuationPosition.None) return

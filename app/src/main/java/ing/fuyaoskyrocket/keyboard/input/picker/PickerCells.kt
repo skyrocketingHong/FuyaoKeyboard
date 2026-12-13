@@ -23,6 +23,7 @@ internal class PickerCells(
 ) : RecyclerView.Adapter<PickerCells.Holder>() {
     private var values: List<String?> = emptyList()
     private var recentCount = 0
+    internal var profile = InputProfile.Simplified
     private val prefs = AppPrefs.getInstance().keyboard
     private val appearance = KeyDef.Appearance.Text(
         displayText = "", textSize = pickerBaseSize(key),
@@ -76,7 +77,7 @@ internal class PickerCells(
         setOnClickListener { if (holder.bindingAdapterPosition != RecyclerView.NO_POSITION) commit(label) }
         val swipe = if (policy == SymbolPickerPolicy &&
             prefs.swipeSymbolDirection.getValue() == SwipeSymbolDirection.FuyaoKey
-        ) FuyaoKeySwipe.punctuation(raw) else null
+        ) FuyaoKeySwipe.punctuation(raw, profile) else null
         verticalFlick = swipe != null
         swipeEnabled = true
         swipeThresholdY = dp(18f)
