@@ -198,4 +198,7 @@
         <string name="log_saved_to_downloads">ログをダウンロード内の FuyaoKeyboard フォルダに保存しました</string>
     <string name="log_save_failed">ログを保存できませんでした</string>
     <string name="swipe_fuyao_key">追加記号</string>
+    <string name="automatic">自動</string>
+    <string name="button_up_haptic_feedback">キーを離したときに振動</string>
+    <string name="haptic_on_repeat">キーのリピート時に振動</string>
 </resources>

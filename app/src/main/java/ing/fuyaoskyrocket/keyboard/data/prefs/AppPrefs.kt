@@ -18,6 +18,7 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.HapticEngine
 import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks.InputFeedbackMode
 import ing.fuyaoskyrocket.keyboard.data.KeyHaptics
+import ing.fuyaoskyrocket.keyboard.data.RichTapPreset
 import ing.fuyaoskyrocket.keyboard.input.RemoteInputMode
 import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedCandidateStyle
@@ -115,12 +116,19 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             if (!sharedPreferences.contains(pressMs.key)) value = androidPulse.value
         }
 
-        private val currentPulse get() =
-            if (hapticEngine.getValue() == HapticEngine.RichTap) richTapPulse else androidPulse
+        internal val richTapPreset = enumList(R.string.haptic_preset, "richtap_preset",
+            RichTapPreset.matching(richTapPulse.value))
 
         internal var haptics: KeyHaptics
-            get() = currentPulse.value
-            set(value) { currentPulse.value = value }
+            get() = if (hapticEngine.getValue() == HapticEngine.RichTap)
+                richTapPreset.getValue().tuning ?: richTapPulse.value
+            else androidPulse.value
+            set(value) {
+                if (hapticEngine.getValue() == HapticEngine.RichTap) {
+                    richTapPulse.value = value
+                    richTapPreset.setValue(RichTapPreset.Custom)
+                } else androidPulse.value = value
+            }
 
         val soundOnKeyPress = enumList(
             R.string.button_sound,

@@ -78,4 +78,14 @@
         <string name="log_saved_to_downloads">로그를 다운로드의 FuyaoKeyboard 폴더에 저장했습니다</string>
     <string name="log_save_failed">로그를 저장할 수 없습니다</string>
     <string name="swipe_fuyao_key">확장 기호</string>
+    <string name="automatic">자동</string>
+    <string name="button_up_haptic_feedback">키를 뗄 때 진동</string>
+    <string name="haptic_on_repeat">키 반복 시 진동</string>
+    <string name="button_haptic_feedback">키를 누를 때 진동</string>
+    <string name="system_default">시스템 기본값</string>
+    <string name="enabled">사용</string>
+    <string name="following_system_settings">시스템 설정 따르기</string>
+    <string name="disabled">사용 안 함</string>
+    <string name="button_sound">키 입력 소리</string>
+    <string name="button_sound_volume">키 입력 음량</string>
 </resources>

@@ -20,6 +20,17 @@ enum class HapticEngine(override val stringRes: Int) : ManagedPreferenceEnum {
     }
 }
 
+internal enum class RichTapPreset(override val stringRes: Int, val tuning: KeyHaptics?) : ManagedPreferenceEnum {
+    Light(R.string.haptic_light, KeyHaptics.Light),
+    Soft(R.string.haptic_soft, KeyHaptics.Soft),
+    Crisp(R.string.haptic_crisp, KeyHaptics.Crisp),
+    Custom(R.string.haptic_custom, null);
+
+    companion object {
+        fun matching(value: KeyHaptics) = entries.firstOrNull { it.tuning == value } ?: Custom
+    }
+}
+
 internal enum class KeyFeedbackEvent { Press, Hold, Release, Repeat }
 
 /** Keyboard and preview receipts describe the request only. No key or editor data is retained. */

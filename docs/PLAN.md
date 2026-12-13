@@ -754,6 +754,8 @@ Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp
 
 - `STATIC_DONE` 只读复核 HyperOS 4 的框架。键盘标志取自 `MiuiHapticFeedbackConstants.FLAG_MIUI_HAPTIC_KEYBOARD`（本机为 268435478），与 MIUIX 的 268435479、属性 `7,2` 和 Android 公开效果编号分开。线性马达路径把触控属性传给 Vibrator，`always=false` 保留系统检查。自定义强度按百分比除以 100 传递，`USAGE_PHYSICAL_EMULATION` 是厂商原因字符串。本机 `sys.haptic.infinitelevel=true`，RichTap 没有触控属性重载。
 - `STATIC_DONE` 系统预设和 RichTap 分开探测，输入法与反馈页共用应用上下文和缓存。构造参数 `onceOnly=true` 不注册监听。本机厂商 `release()` 内部会取消振动，最后一个使用者退出时只释放应用引用。
+- `STATIC_DONE` 自动模式按小米键盘预设、Android View、设备明确支持的预定义效果、短单次脉冲顺序请求。RichTap 仅在主动选择时尝试。旧 `Android` 与 `HyperOS` 选择分别保留为自定义脉冲与 RichTap。松手与重复默认关闭，开启后分别保留至少 40 ms 和 100 ms 的反馈间隔，独立按下不受限。前两批各通过 291 项 JVM 测试和标准 Lite Release 构建。
+- `STATIC_DONE` 按键反馈页按引擎和设备能力显示可调参数。自定义强度分按下和长按，均默认 50%。试振和按键共用路由，分别展示请求回执、降级原因和可用接口。八种语言的触感和共用设置资源已核对，291 项 JVM 测试和标准 Lite Release 构建通过。
 
 ### 表情预览随字体刷新（2026-12-13）
 

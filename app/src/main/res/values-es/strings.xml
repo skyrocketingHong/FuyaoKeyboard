@@ -102,4 +102,7 @@
         <string name="log_saved_to_downloads">Registro guardado en Descargas/FuyaoKeyboard</string>
     <string name="log_save_failed">No se pudo guardar el registro</string>
     <string name="swipe_fuyao_key">Símbolos extra</string>
+    <string name="automatic">Automático</string>
+    <string name="button_up_haptic_feedback">Vibrar al soltar la tecla</string>
+    <string name="haptic_on_repeat">Vibrar al repetir la tecla</string>
 </resources>

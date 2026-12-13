@@ -63,9 +63,21 @@ object InputFeedbacks {
             appContext.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() }
         }.getOrNull()
     }
-    internal val hasAmplitudeControl by lazy { runCatching { vibrator?.hasAmplitudeControl() == true }.getOrDefault(false) }
+    private val hasAmplitudeControl by lazy { runCatching { vibrator?.hasAmplitudeControl() == true }.getOrDefault(false) }
     private val touch get() = HyperOsHaptics.touch
     private val timing = KeyPulseTiming()
+
+    internal data class Capabilities(
+        val linear: Boolean, val touchApi: Boolean, val keyboardId: Int?, val intensity: Boolean,
+        val richTap: Boolean, val vibrator: Boolean, val amplitude: Boolean
+    ) {
+        val native get() = touchApi && keyboardId != null
+    }
+
+    internal fun capabilities() = with(HyperOsHaptics.system) {
+        Capabilities(linear, hasTouchApi, keyboardId, supportsIntensity,
+            HyperOsHaptics.richTap.available, vibrator != null, hasAmplitudeControl)
+    }
 
     internal fun acquireHaptics() {
         if (!HyperOsHaptics.acquire()) return
