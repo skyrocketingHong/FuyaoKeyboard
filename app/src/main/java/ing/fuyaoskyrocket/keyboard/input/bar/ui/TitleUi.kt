@@ -5,7 +5,6 @@
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
 import android.content.Context
-import android.graphics.Typeface
 import android.view.View
 import androidx.core.view.isVisible
 import ing.fuyaoskyrocket.keyboard.R
@@ -37,7 +36,7 @@ class TitleUi(override val ctx: Context, theme: Theme) : Ui {
     }
 
     private val titleText = textView {
-        applyKeyboardFont(KeyboardWeight.Title) { typeface = Typeface.defaultFromStyle(Typeface.BOLD) }
+        applyKeyboardFont(KeyboardWeight.Title)
         setTextColor(theme.keyTextColor)
         gravity = gravityVerticalCenter
         textSize = 16f

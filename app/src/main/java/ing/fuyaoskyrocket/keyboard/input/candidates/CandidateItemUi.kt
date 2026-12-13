@@ -6,7 +6,6 @@
 package ing.fuyaoskyrocket.keyboard.input.candidates
 
 import android.content.Context
-import android.graphics.Typeface
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.view.View
@@ -21,7 +20,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
-import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
 import ing.fuyaoskyrocket.keyboard.input.keyboard.insetRadiusDrawable
@@ -48,9 +46,7 @@ class CandidateItemUi internal constructor(
     private val text = view(::AutoScaleTextView) {
         scaleMode = AutoScaleTextView.Mode.Proportional
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, style.font.toFloat())
-        applyKeyboardFont(KeyboardWeight.Regular) {
-            typeface = Typeface.create(Typeface.SANS_SERIF, 450, false)
-        }
+        applyKeyboardFont(skinWeight = 450)
         isSingleLine = true
         gravity = gravityCenter
         setTextColor(theme.candidateTextColor)

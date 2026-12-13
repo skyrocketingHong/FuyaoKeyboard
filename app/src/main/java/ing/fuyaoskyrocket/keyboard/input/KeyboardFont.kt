@@ -4,63 +4,54 @@ package ing.fuyaoskyrocket.keyboard.input
 import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.Paint
 import android.graphics.Typeface
-import android.graphics.text.TextRunShaper
+import android.graphics.fonts.FontFamily
+import android.graphics.fonts.FontStyle
+import android.graphics.fonts.SystemFonts
 import android.os.LocaleList
 import android.provider.Settings
 import android.widget.TextView
 import androidx.annotation.MainThread
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import kotlin.math.roundToInt
 
-/** The platform adjustment, an already weighted default and the vendor slider are alternatives. */
-internal fun resolveKeyboardWeight(
-    adjustment: Int, defaultWeight: Int, axisWeight: Int?, miuiScale: Int?
-): Int = when {
-    adjustment != Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED && adjustment != 0 ->
-        400 + adjustment.coerceIn(-399, 600)
-    axisWeight != null && axisWeight in 1..1000 && axisWeight != 400 -> axisWeight
-    defaultWeight in 1..1000 && defaultWeight != 400 -> defaultWeight
-    // Approximate a 0..100 slider around its neutral midpoint when no actual weight is exposed.
-    miuiScale != null && miuiScale in 0..100 -> 400 + (miuiScale - 50) * 4
-    else -> 400
-}
-
-internal enum class KeyboardWeight(private val increment: Int) {
-    Regular(0), Medium(100), Title(150);
-
-    fun resolve(normal: Int) = (normal + increment).coerceIn(1, 1000)
+/** Logical weights. TextView and the device font manager apply accessibility and vendor adjustments. */
+internal enum class KeyboardWeight(val system: Int, val skin: Int = system) {
+    Regular(400), Medium(500), Title(550, 700)
 }
 
 internal data class KeyboardSystemFont(
-    val base: Typeface,
-    val weight: Int,
-    val adjustment: Int,
+    private val faces: Map<KeyboardWeight, Typeface>,
     val locales: LocaleList,
-    val configuredLocales: LocaleList
-)
+    val configuredLocales: LocaleList,
+    val adjustment: Int,
+    val nightMode: Int,
+    val vendorScale: Int?
+) {
+    operator fun get(role: KeyboardWeight) = faces.getValue(role)
+}
 
-// Probe a constant sample, never editor text. A fallback CJK font can carry a different
-// wght axis than the nominal weight reported by the default Latin family.
-private fun renderedWeight(base: Typeface, locales: LocaleList): Int? = runCatching {
-    val paint = Paint().apply {
-        typeface = base
-        textLocales = locales
-    }
-    val glyphs = TextRunShaper.shapeTextRun("字A", 0, 2, 0, 2, 0f, 0f, false, paint)
-    for (i in 0 until glyphs.glyphCount()) {
-        val font = glyphs.getFont(i)
-        val override = glyphs.getWeightOverride(i).takeIf { it in 1f..1000f }
-        val axis = font.axes?.firstOrNull { it.tag == "wght" }?.styleValue
-        val weight = (override ?: axis)?.roundToInt() ?: font.style.weight
-        if (weight in 1..1000 && weight != 400) return@runCatching weight
-    }
-    null
-}.getOrNull()
+internal fun isRobotoFace(name: String) = name.startsWith("Roboto-") || name.startsWith("RobotoStatic-") ||
+    name.startsWith("Roboto[") || name == "Roboto.ttf"
 
-// Snapshot once per keyboard, not once per key. The service and preview independently
-// compare their last rendered snapshot when their window becomes active again.
+// HyperOS may replace named sans-serif faces with the selected theme font. For skin
+// typography use the platform's Roboto family, keeping Android's fallback for missing glyphs.
+private val skinBase by lazy {
+    runCatching {
+        val fonts = SystemFonts.getAvailableFonts().filter { font ->
+            val name = font.file?.name ?: return@filter false
+            font.style.slant == FontStyle.FONT_SLANT_UPRIGHT && isRobotoFace(name)
+        }
+        val regular = fonts.firstOrNull { it.style.weight == 400 } ?: return@runCatching null
+        val builder = FontFamily.Builder(regular)
+        val family = builder.buildVariableFamily() ?: run {
+            fonts.distinctBy { it.style.weight }.filter { it.style.weight != 400 }.forEach(builder::addFont)
+            builder.build()
+        }
+        Typeface.CustomFallbackBuilder(family).setSystemFallback("sans-serif").build()
+    }.getOrNull() ?: Typeface.SANS_SERIF
+}
+
+// The service and preview independently compare their last rendered snapshot on return.
 private var cachedFont: KeyboardSystemFont? = null
 
 @MainThread
@@ -70,46 +61,32 @@ internal fun keyboardSystemFont(context: Context, refresh: Boolean = false): Key
         return null
     }
     val config = context.resources.configuration
-    val adjustment = config.fontWeightAdjustment.takeUnless {
-        it == Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED
-    } ?: 0
+    val night = config.uiMode and Configuration.UI_MODE_NIGHT_MASK
     cachedFont?.let {
-        if (!refresh && it.adjustment == adjustment && it.configuredLocales == config.locales) return it
+        if (!refresh && it.adjustment == config.fontWeightAdjustment &&
+            it.nightMode == night && it.configuredLocales == config.locales
+        ) return it
     }
     val locales = runCatching { context.getSystemService(LocaleManager::class.java)?.systemLocales }
         .getOrNull()?.takeUnless { it.isEmpty } ?: config.locales.takeUnless { it.isEmpty } ?: LocaleList.getDefault()
-    val base = Typeface.DEFAULT
+    // A slider change invalidates the window. Its value is not an OpenType weight.
     val scale = runCatching {
         Settings.System.getInt(context.contentResolver, "key_miui_font_weight_scale", -1)
     }.getOrNull()
-    val weight = resolveKeyboardWeight(adjustment, base.weight, renderedWeight(base, locales), scale)
-    return KeyboardSystemFont(base, weight, adjustment, locales, config.locales).also { cachedFont = it }
+    val faces = KeyboardWeight.entries.associateWith { Typeface.create(Typeface.SANS_SERIF, it.system, false) }
+    return KeyboardSystemFont(faces, locales, config.locales, config.fontWeightAdjustment, night, scale)
+        .also { cachedFont = it }
 }
 
 @MainThread
 internal fun TextView.applyKeyboardFont(
     role: KeyboardWeight = KeyboardWeight.Regular,
-    skinStyle: TextView.() -> Unit = {}
+    skinWeight: Int = role.skin
 ) {
     val system = keyboardSystemFont(context)
-    if (system == null) {
-        skinStyle()
-        return
+    typeface = system?.get(role) ?: Typeface.create(skinBase, skinWeight, false)
+    if (system != null) {
+        textLocales = system.locales
+        setFallbackLineSpacing(true)
     }
-    val weight = role.resolve(system.weight)
-    val italic = typeface?.isItalic == true
-    // Android 17 TextView.setTypeface adds the configuration adjustment to its paint,
-    // while getTypeface returns the original. Compensate once and verify the actual paint.
-    val requested = (weight - system.adjustment.coerceIn(-999, 999)).coerceIn(1, 1000)
-    typeface = Typeface.create(system.base, requested, italic)
-    if (paint.typeface?.weight != weight) {
-        paint.typeface = Typeface.create(system.base, weight, italic)
-    }
-    // Paint applies an absolute axis override without TextView's second adjustment.
-    // Static fonts keep the weight selected by Typeface.create.
-    runCatching { paint.fontVariationOverride = "'wght' $weight" }
-    textLocales = system.locales
-    setFallbackLineSpacing(true)
-    requestLayout()
-    invalidate()
 }

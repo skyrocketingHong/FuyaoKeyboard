@@ -217,7 +217,7 @@ class KeyboardPreviewUi internal constructor(
             if (bar == PreviewBar.Spectrum) {
                 addView(ToolButton(ctx, R.drawable.gb_key_back, theme), width, rowHeight)
                 addView(android.widget.TextView(ctx).apply {
-                    applyKeyboardFont(KeyboardWeight.Title) { typeface = android.graphics.Typeface.DEFAULT_BOLD }
+                    applyKeyboardFont(KeyboardWeight.Title)
                     setText(R.string.voice_input_title)
                     setTextColor(theme.keyTextColor)
                     gravity = Gravity.CENTER_VERTICAL

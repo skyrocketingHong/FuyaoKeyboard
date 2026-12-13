@@ -8,7 +8,6 @@ package ing.fuyaoskyrocket.keyboard.input
 import android.content.res.Configuration
 import android.text.style.LocaleSpan
 import android.text.style.TypefaceSpan
-import android.graphics.Typeface
 import android.view.View
 import android.view.WindowInsets
 import android.widget.PopupMenu
@@ -93,7 +92,7 @@ abstract class BaseInputView(
                     )) {
                         val system = keyboardSystemFont(context)
                         if (system != null) {
-                            val font = Typeface.create(system.base, KeyboardWeight.Title.resolve(system.weight), false)
+                            val font = system[KeyboardWeight.Title]
                             inSpans(LocaleSpan(system.locales), TypefaceSpan(font)) { append(text) }
                         } else {
                             bold { append(text) }

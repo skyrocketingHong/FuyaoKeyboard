@@ -6,7 +6,6 @@ package ing.fuyaoskyrocket.keyboard.input.picker
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
@@ -83,7 +82,7 @@ class PickerTabsUi(
             } else TextView(ctx).apply {
                 setText(category.title)
                 setTextColor(theme.keyTextColor)
-                applyKeyboardFont { setTypeface(typeface, Typeface.NORMAL) }
+                applyKeyboardFont()
                 textSize = 13f
                 gravity = Gravity.CENTER
                 maxLines = 1
@@ -147,8 +146,9 @@ class PickerTabsUi(
 
     private fun updateSelection(tab: View, active: Boolean) {
         tab.isSelected = active
-        if (tab is TextView) tab.applyKeyboardFont(if (active) KeyboardWeight.Medium else KeyboardWeight.Regular) {
-            setTypeface(typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
-        }
+        if (tab is TextView) tab.applyKeyboardFont(
+            if (active) KeyboardWeight.Medium else KeyboardWeight.Regular,
+            skinWeight = if (active) 700 else 400
+        )
     }
 }

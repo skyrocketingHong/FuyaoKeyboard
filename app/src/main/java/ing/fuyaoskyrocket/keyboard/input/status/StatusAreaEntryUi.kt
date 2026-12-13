@@ -5,7 +5,6 @@
 package ing.fuyaoskyrocket.keyboard.input.status
 
 import android.content.Context
-import android.graphics.Typeface
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.OvalShape
 import android.util.TypedValue
@@ -52,7 +51,7 @@ class StatusAreaEntryUi(override val ctx: Context, private val theme: Theme) : U
 
     val textIcon = view(::AutoScaleTextView) {
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f)
-        applyKeyboardFont(KeyboardWeight.Title) { typeface = Typeface.create(typeface, 600, false) }
+        applyKeyboardFont(KeyboardWeight.Title, skinWeight = 600)
         scaleMode = AutoScaleTextView.Mode.Proportional
         gravity = gravityCenter
     }

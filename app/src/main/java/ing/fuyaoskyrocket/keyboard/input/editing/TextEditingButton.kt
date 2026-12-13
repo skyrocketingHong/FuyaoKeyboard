@@ -10,7 +10,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import androidx.annotation.DrawableRes
@@ -55,9 +54,7 @@ class TextEditingButton(
     ))
 
     val textView = textView {
-        applyKeyboardFont(KeyboardWeight.Medium) {
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        }
+        applyKeyboardFont(KeyboardWeight.Medium)
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f * AppPrefs.getInstance().keyboard.labelScale)
         isSingleLine = true
         isDuplicateParentStateEnabled = true

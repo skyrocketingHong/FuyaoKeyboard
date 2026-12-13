@@ -327,7 +327,7 @@ internal class KeyFaceView(
 
     private fun addHint(label: String, top: Boolean, ink: Int): AutoScaleTextView {
         val hint = view(::AutoScaleTextView) {
-            applyKeyboardFont { if (classicSkin) setTypeface(typeface, Typeface.BOLD) }
+            applyKeyboardFont(skinWeight = if (classicSkin) 700 else 400)
             text = label
             textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, hintBase(top) * hintScale)
@@ -450,16 +450,14 @@ internal class KeyFaceView(
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, size * if (def.displayText.isEmpty()) prefs.pickerScale else prefs.labelScale)
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
         val function = def.textStyle == Typeface.BOLD || def.variant == Variant.Alternative
-        applyKeyboardFont(if (function) KeyboardWeight.Medium else KeyboardWeight.Regular) {
-            if (skin != KeyboardSkin.Classic) {
-                val weight = when {
-                    skin == KeyboardSkin.Apple -> if (function) 500 else 420
-                    function -> 600
-                    else -> 500
-                }
-                typeface = Typeface.create(Typeface.SANS_SERIF, weight, false)
-            } else setTypeface(typeface, def.textStyle)
-        }
+        applyKeyboardFont(
+            if (function) KeyboardWeight.Medium else KeyboardWeight.Regular,
+            skinWeight = when (skin) {
+                KeyboardSkin.Classic -> if (def.textStyle == Typeface.BOLD) 700 else 400
+                KeyboardSkin.Apple -> if (function) 500 else 420
+                KeyboardSkin.Material -> if (function) 600 else 500
+            }
+        )
         if (skin == KeyboardSkin.Apple && def.viewId == R.id.button_space) {
             gravity = Gravity.END or Gravity.BOTTOM
             setTextColor(faceInk.alpha(.74f))

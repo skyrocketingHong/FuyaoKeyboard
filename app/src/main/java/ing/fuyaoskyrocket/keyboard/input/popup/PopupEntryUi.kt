@@ -11,7 +11,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 
 import android.content.Context
 import android.graphics.Rect
-import android.graphics.Typeface
 import android.util.TypedValue
 import android.widget.FrameLayout
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
@@ -67,9 +66,7 @@ internal class PopupEntryUi(override val ctx: Context, private val theme: Theme)
         cancelRetraction()
         lastShow = SystemClock.uptimeMillis()
         val classic = key.face.skin == KeyboardSkin.Classic
-        label.applyKeyboardFont(if (classic) KeyboardWeight.Regular else KeyboardWeight.Medium) {
-            typeface = if (classic) Typeface.DEFAULT else Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        }
+        label.applyKeyboardFont(if (classic) KeyboardWeight.Regular else KeyboardWeight.Medium)
         label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, (if (classic) 23f else 28f) * AppPrefs.getInstance().keyboard.labelScale)
         if (classic) {
             val width = minOf(ctx.dp(38), outer.width())
