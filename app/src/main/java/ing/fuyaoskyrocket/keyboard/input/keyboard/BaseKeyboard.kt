@@ -68,8 +68,9 @@ abstract class BaseKeyboard(
 
     var popupActionListener: PopupActionListener? = null
 
-    private val selectionSwipeThreshold = dp(10f)
-    private val inputSwipeThreshold = dp(36f)
+    private val selectionSwipeThreshold = dp(prefs.keyboard.cursorThreshold.getValue().coerceIn(4, 32).toFloat())
+    private val inputSwipeThreshold = dp(prefs.keyboard.symbolThreshold.getValue().coerceIn(8, 64).toFloat())
+    private val richSwipeThreshold = dp(prefs.keyboard.richThreshold.getValue().coerceIn(8, 48).toFloat())
 
     // a rather large threshold effectively disables swipe of the direction
     private val disabledSwipeThreshold = dp(800f)
@@ -164,7 +165,7 @@ abstract class BaseKeyboard(
                 swipeEnabled = true
                 swipeThresholdX = disabledSwipeThreshold
                 verticalFlick = mappedSwipe != null
-                swipeThresholdY = dp(18f)
+                swipeThresholdY = richSwipeThreshold
                 onGestureListener = OnGestureListener { _, event ->
                     if (event.type != GestureType.Up || event.consumed) return@OnGestureListener false
                     val action = mappedSwipe?.action(event.totalY) ?: return@OnGestureListener false
@@ -178,7 +179,7 @@ abstract class BaseKeyboard(
                 swipeEnabled = spaceSwipeMoveCursor.getValue() || verticalFlick
                 swipeRepeatEnabled = true
                 swipeThresholdX = if (spaceSwipeMoveCursor.getValue()) selectionSwipeThreshold else disabledSwipeThreshold
-                swipeThresholdY = if (verticalFlick) dp(18f) else disabledSwipeThreshold
+                swipeThresholdY = if (verticalFlick) richSwipeThreshold else disabledSwipeThreshold
                 onGestureListener = OnGestureListener { view, event ->
                     when (event.type) {
                         GestureType.Up -> {

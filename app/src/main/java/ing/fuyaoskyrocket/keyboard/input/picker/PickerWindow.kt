@@ -52,7 +52,11 @@ class PickerWindow(
     private val windows: InputWindowManager by manager.must()
     private val common: CommonKeyActionListener by manager.must()
     private val popup: PopupComponent by manager.must()
-    private val rows by lazy { pickerRows(key, context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) }
+    private val rows by lazy {
+        val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val fields = ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs.getInstance().keyboard.gridRows
+        pickerRows(key, landscape, (if (landscape) fields.second else fields.first).getValue())
+    }
     private val recent by lazy { RecentlyUsed(key.name, 36) }
     private var groups = emptyList<Pair<PickerData.Category, List<String>>>()
     private var loaded: Any? = null

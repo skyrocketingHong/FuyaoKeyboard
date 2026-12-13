@@ -41,4 +41,12 @@
     <string name="skin_letter_weight">Letter weight</string>
     <string name="skin_function_weight">Function key text weight</string>
     <string name="skin_rim">Key edge highlights</string>
+    <string name="dock_icon_size">Bottom bar icon size</string>
+    <string name="dock_side">Bottom bar side padding</string>
+    <string name="dock_height">Bottom bar height</string>
+    <string name="picker_cell_width">Symbol and emoji width</string>
+    <string name="picker_rows">Symbol and emoji rows</string>
+    <string name="rich_swipe_distance">Rich symbol swipe distance</string>
+    <string name="symbol_swipe_distance">Symbol swipe distance</string>
+    <string name="cursor_swipe_distance">Cursor step distance</string>
 </resources>

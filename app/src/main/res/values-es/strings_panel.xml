@@ -44,4 +44,12 @@
     <string name="skin_letter_weight">Grosor de las letras</string>
     <string name="skin_function_weight">Grosor del texto de función</string>
     <string name="skin_rim">Brillo de bordes</string>
+    <string name="dock_icon_size">Iconos de la barra inferior</string>
+    <string name="dock_side">Margen de la barra inferior</string>
+    <string name="dock_height">Altura de la barra inferior</string>
+    <string name="picker_cell_width">Ancho de símbolos y emojis</string>
+    <string name="picker_rows">Filas de símbolos y emojis</string>
+    <string name="rich_swipe_distance">Deslizamiento de símbolos ampliados</string>
+    <string name="symbol_swipe_distance">Deslizamiento de símbolos</string>
+    <string name="cursor_swipe_distance">Distancia por paso del cursor</string>
 </resources>

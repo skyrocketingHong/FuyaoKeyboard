@@ -44,4 +44,12 @@
     <string name="skin_letter_weight">Толщина букв</string>
     <string name="skin_function_weight">Толщина подписей клавиш</string>
     <string name="skin_rim">Блики на краях клавиш</string>
+    <string name="dock_icon_size">Значки нижней панели</string>
+    <string name="dock_side">Отступы нижней панели</string>
+    <string name="dock_height">Высота нижней панели</string>
+    <string name="picker_cell_width">Ширина символов и эмодзи</string>
+    <string name="picker_rows">Ряды символов и эмодзи</string>
+    <string name="rich_swipe_distance">Свайп дополнительных символов</string>
+    <string name="symbol_swipe_distance">Свайп символов</string>
+    <string name="cursor_swipe_distance">Шаг перемещения курсора</string>
 </resources>

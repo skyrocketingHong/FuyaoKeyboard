@@ -44,4 +44,12 @@
     <string name="skin_letter_weight">문자 키 굵기</string>
     <string name="skin_function_weight">기능 키 글자 굵기</string>
     <string name="skin_rim">키 가장자리 강조</string>
+    <string name="dock_icon_size">하단 표시줄 아이콘 크기</string>
+    <string name="dock_side">하단 표시줄 좌우 여백</string>
+    <string name="dock_height">하단 표시줄 높이</string>
+    <string name="picker_cell_width">기호와 이모지 너비</string>
+    <string name="picker_rows">기호와 이모지 행 수</string>
+    <string name="rich_swipe_distance">확장 기호 스와이프 거리</string>
+    <string name="symbol_swipe_distance">기호 스와이프 거리</string>
+    <string name="cursor_swipe_distance">커서 이동 간격</string>
 </resources>

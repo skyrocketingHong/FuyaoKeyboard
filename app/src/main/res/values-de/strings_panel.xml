@@ -44,4 +44,12 @@
     <string name="skin_letter_weight">Schriftstärke der Buchstaben</string>
     <string name="skin_function_weight">Schriftstärke der Funktionstasten</string>
     <string name="skin_rim">Glanz an Tastenkanten</string>
+    <string name="dock_icon_size">Symbolgröße der unteren Leiste</string>
+    <string name="dock_side">Seitenabstand der unteren Leiste</string>
+    <string name="dock_height">Höhe der unteren Leiste</string>
+    <string name="picker_cell_width">Breite von Symbolen und Emoji</string>
+    <string name="picker_rows">Symbol- und Emoji-Zeilen</string>
+    <string name="rich_swipe_distance">Wischweg für erweiterte Symbole</string>
+    <string name="symbol_swipe_distance">Wischweg für Symbole</string>
+    <string name="cursor_swipe_distance">Abstand pro Cursorschritt</string>
 </resources>

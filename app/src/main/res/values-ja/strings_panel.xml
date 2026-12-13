@@ -44,4 +44,12 @@
     <string name="skin_letter_weight">文字キーの太さ</string>
     <string name="skin_function_weight">機能キーの太さ</string>
     <string name="skin_rim">キーの縁の光沢</string>
+    <string name="dock_icon_size">下部バーのアイコンサイズ</string>
+    <string name="dock_side">下部バーの左右余白</string>
+    <string name="dock_height">下部バーの高さ</string>
+    <string name="picker_cell_width">記号と絵文字の幅</string>
+    <string name="picker_rows">記号と絵文字の行数</string>
+    <string name="rich_swipe_distance">拡張記号のフリック距離</string>
+    <string name="symbol_swipe_distance">記号のフリック距離</string>
+    <string name="cursor_swipe_distance">カーソルの移動間隔</string>
 </resources>

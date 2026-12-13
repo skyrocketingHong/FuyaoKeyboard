@@ -14,7 +14,8 @@ class TypingSettingsFragment : ComposeFragment(R.string.typing_settings) {
         SettingsScreen {
             with(app.keyboard) {
                 Group(R.string.keys_group, expandKeypressArea, langSwitchKeyBehavior, focusChangeResetKeyboard)
-                Group(R.string.shortcuts_group, swipeSymbolDirection, spaceSwipeMoveCursor,
+                Group(R.string.shortcuts_group, swipeSymbolDirection, richThreshold, symbolThreshold,
+                    spaceSwipeMoveCursor, cursorThreshold,
                     spaceKeyLongPressBehavior, longPressDelay)
                 Group(R.string.tab_toolbar, expandToolbarByDefault, toolbarNumRowOnPassword)
                 Group(R.string.tab_candidates, inlineSuggestions)

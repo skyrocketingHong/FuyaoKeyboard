@@ -41,4 +41,12 @@
     <string name="skin_letter_weight">主键字重</string>
     <string name="skin_function_weight">功能键字重</string>
     <string name="skin_rim">键帽边缘高光</string>
+    <string name="dock_icon_size">底栏图标大小</string>
+    <string name="dock_side">底栏左右留白</string>
+    <string name="dock_height">底栏高度</string>
+    <string name="picker_cell_width">符号与表情格宽</string>
+    <string name="picker_rows">符号与表情行数</string>
+    <string name="rich_swipe_distance">丰富符号划动距离</string>
+    <string name="symbol_swipe_distance">符号划动距离</string>
+    <string name="cursor_swipe_distance">光标移动步距</string>
 </resources>

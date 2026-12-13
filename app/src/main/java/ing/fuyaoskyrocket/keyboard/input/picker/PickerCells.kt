@@ -45,7 +45,7 @@ internal class PickerCells(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val width = when (key) {
-            PickerWindow.Key.Symbol, PickerWindow.Key.Emoji -> parent.dp(44)
+            PickerWindow.Key.Symbol, PickerWindow.Key.Emoji -> parent.dp(prefs.gridWidth.getValue().coerceIn(44, 72))
             PickerWindow.Key.Emoticon -> (parent.width / 3).coerceIn(parent.dp(98), parent.dp(172))
         }
         return Holder(TextKeyView(parent.context, theme, appearance).apply {
@@ -80,7 +80,7 @@ internal class PickerCells(
         ) FuyaoKeySwipe.punctuation(raw, profile) else null
         verticalFlick = swipe != null
         swipeEnabled = true
-        swipeThresholdY = dp(18f)
+        swipeThresholdY = dp(prefs.richThreshold.getValue().coerceIn(8, 48).toFloat())
         setOnLongClickListener {
             val options = policy.popup(raw) ?: return@setOnLongClickListener false
             parent.requestDisallowInterceptTouchEvent(true)

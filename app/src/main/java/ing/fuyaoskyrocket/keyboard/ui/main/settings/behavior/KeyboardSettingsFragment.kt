@@ -150,7 +150,10 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                                 contentPadding = PaddingValues(horizontal = 12.dp)
                                             )
                                             Group(R.string.keys_group, useSystemFont, keyLabelPercent, keyHintPercent,
-                                                pickerItemScale, keepLettersUppercase, showLangSwitchKey, customDock,
+                                                keepLettersUppercase, showLangSwitchKey, preview = { sizeDraft = it })
+                                            Group(R.string.picker_symbols, pickerItemScale, gridWidth, gridRows.first,
+                                                preview = { sizeDraft = it })
+                                            Group(null, customDock, dockIconSize, dockSide, dockHeight.first,
                                                 preview = { sizeDraft = it })
                                             SymbolLabelOptions()
                                             LayoutSizeOptions(landscape = false) { sizeDraft = it }

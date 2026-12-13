@@ -10,20 +10,29 @@ import android.widget.FrameLayout
 import androidx.core.view.updateLayoutParams
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import splitties.dimensions.dp
 
 /** The panel owns the background and the navigation inset. This layer draws only controls. */
 internal class KeyboardDock(context: Context, private val theme: Theme, private val service: KeyboardService? = null) : FrameLayout(context) {
-    val rowHeight = dp(if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 44 else 48)
+    private val prefs = AppPrefs.getInstance().keyboard
+    private val heightPref = prefs.dockHeight.let {
+        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) it.second else it.first
+    }
+    var rowHeight = dp(heightPref.getValue().coerceIn(44, 80))
+        private set
+    private var side = dp(prefs.dockSide.getValue().coerceIn(0, 72))
     private fun button(icon: Int, label: Int, gravity: Int, action: () -> Unit) =
         ToolButton(context, icon, theme, useThemeIcon = false).apply {
             contentDescription = context.getString(label)
-            resizeIcon(27)
+            resizeIcon(prefs.dockIconSize.getValue().coerceIn(16, 32))
             if (service != null) setOnClickListener { action() }
             this@KeyboardDock.addView(this, LayoutParams(dp(56), LayoutParams.MATCH_PARENT,
-                gravity or Gravity.CENTER_VERTICAL).apply { setMargins(dp(12), 0, dp(12), 0) })
+                gravity or Gravity.CENTER_VERTICAL))
         }
 
     private val languages = button(R.drawable.gb_key_globe, R.string.keyboard_languages, Gravity.LEFT) {
@@ -31,6 +40,22 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
     }
     private val voice = button(R.drawable.gb_key_mic, R.string.voice_input_title, Gravity.RIGHT) {
         service?.openVoiceInput()
+    }
+
+    fun preview(draft: KeyboardSizeDraft?) {
+        fun read(field: ManagedPreference.PInt) = draft?.takeIf { it.field === field }?.value ?: field.getValue()
+        rowHeight = dp(read(heightPref).coerceIn(44, 80))
+        side = dp(read(prefs.dockSide).coerceIn(0, 72))
+        val size = read(prefs.dockIconSize)
+        languages.resizeIcon(size)
+        voice.resizeIcon(size)
+        updateLayoutParams { height = rowHeight }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val x = minOf(side, (MeasureSpec.getSize(widthMeasureSpec) / 2 - dp(56)).coerceAtLeast(0))
+        setPadding(x, 0, x, 0)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     fun setRestricted(restricted: Boolean) {

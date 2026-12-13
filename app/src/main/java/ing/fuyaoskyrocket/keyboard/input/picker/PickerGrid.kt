@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.picker
 
-internal fun pickerRows(key: PickerWindow.Key, landscape: Boolean): Int =
-    (if (key == PickerWindow.Key.Emoticon) 3 else 4) - if (landscape) 1 else 0
+internal fun pickerRows(key: PickerWindow.Key, landscape: Boolean, configured: Int = if (landscape) 3 else 4): Int =
+    (configured.coerceIn(2, 6) - if (key == PickerWindow.Key.Emoticon) 1 else 0).coerceAtLeast(2)
 
 internal fun pickerBaseSize(key: PickerWindow.Key) = when (key) {
     PickerWindow.Key.Emoji -> 23.5f

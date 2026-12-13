@@ -165,6 +165,20 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         ).apply { register() }
 
         val customDock = switch(R.string.keyboard_dock, "keyboard_custom_dock", true)
+        val dockIconSize = int(R.string.dock_icon_size, "dock_icon_size", 27, 16, 32, "dp") { customDock.getValue() }
+        val dockSide = int(R.string.dock_side, "dock_side", 12, 0, 72, "dp") { customDock.getValue() }
+        val dockHeight = twinInt(R.string.dock_height, R.string.portrait, "dock_height", 48,
+            R.string.landscape, "dock_height_landscape", 44, 44, 80, "dp") { customDock.getValue() }
+        val gridWidth = int(R.string.picker_cell_width, "picker_cell_width", 44, 44, 72, "dp")
+        val gridRows = twinInt(R.string.picker_rows, R.string.portrait, "picker_rows", 4,
+            R.string.landscape, "picker_rows_landscape", 3, 2, 6)
+        val richThreshold = int(R.string.rich_swipe_distance, "rich_swipe_distance", 18, 8, 48, "dp") {
+            swipeSymbolDirection.getValue() == SwipeSymbolDirection.FuyaoKey
+        }
+        val symbolThreshold = int(R.string.symbol_swipe_distance, "symbol_swipe_distance", 36, 8, 64, "dp") {
+            swipeSymbolDirection.getValue() in listOf(SwipeSymbolDirection.Up, SwipeSymbolDirection.Down)
+        }
+        val cursorThreshold = int(R.string.cursor_swipe_distance, "cursor_swipe_distance", 10, 4, 32, "dp")
         val toolbarInset = int(R.string.toolbar_inset, "toolbar_inset", 0, 0, 72, "dp")
         val candidateInset = int(R.string.candidate_inset, "candidate_inset", 0, 0, 72, "dp")
         val barHeight = int(R.string.keyboard_bar_height, "keyboard_bar_height", 40, 36, 64, "dp")

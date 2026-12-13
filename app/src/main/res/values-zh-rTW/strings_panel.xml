@@ -44,4 +44,12 @@
     <string name="skin_letter_weight">主鍵字重</string>
     <string name="skin_function_weight">功能鍵字重</string>
     <string name="skin_rim">鍵帽邊緣高光</string>
+    <string name="dock_icon_size">底欄圖示大小</string>
+    <string name="dock_side">底欄左右留白</string>
+    <string name="dock_height">底欄高度</string>
+    <string name="picker_cell_width">符號與表情格寬</string>
+    <string name="picker_rows">符號與表情列數</string>
+    <string name="rich_swipe_distance">豐富符號滑動距離</string>
+    <string name="symbol_swipe_distance">符號滑動距離</string>
+    <string name="cursor_swipe_distance">游標移動步距</string>
 </resources>

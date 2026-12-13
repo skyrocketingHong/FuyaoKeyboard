@@ -413,6 +413,7 @@ class KeyboardPreviewUi internal constructor(
         val bubbleHeight = measurePreedit(size.sidePaddingPx, style)
         val integratedHeight = if (style.integrated) bubbleHeight else 0
         fakeKawaiiBar.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = integratedHeight; height = barHeight }
+        dock?.preview(sizeDraft)
         dock?.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = size.bottomPaddingPx }
         intrinsicHeight = barHeight + size.heightPx + size.bottomPaddingPx + clearance + bubbleHeight +
             (dock?.rowHeight ?: 0)
