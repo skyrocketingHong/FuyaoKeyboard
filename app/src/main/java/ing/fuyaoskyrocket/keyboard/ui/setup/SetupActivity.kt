@@ -27,6 +27,7 @@ import androidx.fragment.app.FragmentActivity
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
+import ing.fuyaoskyrocket.keyboard.ui.compose.centeredPadding
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import ing.fuyaoskyrocket.keyboard.ui.setup.SetupPage.Companion.firstUndonePage
@@ -60,46 +61,47 @@ class SetupActivity : FragmentActivity() {
         val pager = rememberPagerState(initialPage = firstUndonePage()?.ordinal ?: 0) { pages.size }
         val scope = rememberCoroutineScope()
         val allDone = completed.size == pages.size
-        val current = pager.currentPage
         fun go(index: Int) {
             scope.launch {
                 if (KeyboardMotion.shouldAnimate()) pager.animateScrollToPage(index) else pager.scrollToPage(index)
             }
         }
-        Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)
-            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
-            contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 600.dp).fillMaxSize().padding(20.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MiuixTheme.textStyles.title2)
-                    Text("${current + 1}/${pages.size}", style = MiuixTheme.textStyles.subtitle)
-                }
-                HorizontalPager(pager, modifier = Modifier.weight(1f)) { index ->
-                    val page = pages[index]
-                    val done = page in completed
-                    Column(Modifier.fillMaxSize().settingsScroll()
-                        .verticalScroll(rememberScrollState(), overscrollEffect = null).padding(vertical = 20.dp),
-                        verticalArrangement = Arrangement.Center) {
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Text(page.getButtonText(this@SetupActivity).toString(), style = MiuixTheme.textStyles.title3)
-                                Text(page.getHintText(this@SetupActivity).toString(), style = MiuixTheme.textStyles.body1)
-                                if (done) Text(stringResource(R.string.done), color = MiuixTheme.colorScheme.primary)
-                                else TextButton(page.getButtonText(this@SetupActivity).toString(),
-                                    onClick = { page.getButtonAction(this@SetupActivity) },
-                                    modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
-                            }
+        BoxWithConstraints(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+            val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
+            val padding = centeredPadding(safe, maxWidth, 600.dp)
+            val viewport = maxHeight
+            HorizontalPager(pager, modifier = Modifier.fillMaxSize()) { index ->
+                val page = pages[index]
+                val done = page in completed
+                Column(
+                    Modifier.fillMaxSize().settingsScroll()
+                        .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                        .heightIn(min = viewport).padding(padding).padding(20.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MiuixTheme.textStyles.title2)
+                        Text("${index + 1}/${pages.size}", style = MiuixTheme.textStyles.subtitle)
+                    }
+                    Card(Modifier.fillMaxWidth().padding(vertical = 20.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(page.getButtonText(this@SetupActivity).toString(), style = MiuixTheme.textStyles.title3)
+                            Text(page.getHintText(this@SetupActivity).toString(), style = MiuixTheme.textStyles.body1)
+                            if (done) Text(stringResource(R.string.done), color = MiuixTheme.colorScheme.primary)
+                            else TextButton(page.getButtonText(this@SetupActivity).toString(),
+                                onClick = { page.getButtonAction(this@SetupActivity) },
+                                modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
                         }
                     }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (!allDone) TextButton(stringResource(R.string.skip), onClick = ::finish, modifier = Modifier.weight(1f))
-                    if (current > 0) TextButton(stringResource(R.string.prev), onClick = { go(current - 1) },
-                        modifier = Modifier.weight(1f))
-                    if (current < pages.lastIndex) {
-                        TextButton(stringResource(R.string.next), onClick = { go(current + 1) }, modifier = Modifier.weight(1f))
-                    } else if (allDone) TextButton(stringResource(R.string.done), onClick = ::finish,
-                        modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (!allDone) TextButton(stringResource(R.string.skip), onClick = ::finish, modifier = Modifier.weight(1f))
+                        if (index > 0) TextButton(stringResource(R.string.prev), onClick = { go(index - 1) },
+                            modifier = Modifier.weight(1f))
+                        if (index < pages.lastIndex) {
+                            TextButton(stringResource(R.string.next), onClick = { go(index + 1) }, modifier = Modifier.weight(1f))
+                        } else if (allDone) TextButton(stringResource(R.string.done), onClick = ::finish,
+                            modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+                    }
                 }
             }
         }

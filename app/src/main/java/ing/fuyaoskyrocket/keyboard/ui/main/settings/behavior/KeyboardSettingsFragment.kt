@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import ing.fuyaoskyrocket.keyboard.R
@@ -53,6 +54,8 @@ import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditStyle
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
+import ing.fuyaoskyrocket.keyboard.ui.compose.centeredPadding
+import ing.fuyaoskyrocket.keyboard.ui.compose.pageDrag
 import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.BackgroundOptions
@@ -110,16 +113,19 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
             KeyboardTab.Candidates -> if (expandedPreview) PreviewBar.Expanded else PreviewBar.Candidates
             else -> PreviewBar.Default
         }
-        SettingsScaffold(fixedTitle = true) { insets ->
+        val pages = KeyboardTab.entries.map { rememberScrollState() }
+        val active = pages[tab.ordinal]
+        SettingsScaffold(fixedTitle = true, scrollState = active, contentWidth = Dp.Infinity) { insets ->
             val direction = LocalLayoutDirection.current
             val bottom = insets.calculateBottomPadding()
-            BoxWithConstraints(Modifier.fillMaxSize().padding(
-                start = insets.calculateStartPadding(direction), end = insets.calculateEndPadding(direction),
-                top = insets.calculateTopPadding()
-            ).consumeWindowInsets(insets),
-                contentAlignment = Alignment.TopCenter) {
+            BoxWithConstraints(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding())
+                .consumeWindowInsets(insets), contentAlignment = Alignment.TopCenter) {
                 val wide = maxWidth >= 640.dp && (maxWidth > maxHeight || maxWidth >= 900.dp)
-                val previewHeight = ((maxHeight - bottom) * 0.36f).coerceAtMost(284.dp)
+                val safe = if (wide) insets else centeredPadding(insets, maxWidth, 720.dp)
+                val start = safe.calculateStartPadding(direction)
+                val end = safe.calculateEndPadding(direction)
+                val controlsStart = if (wide) 0.dp else start
+                val previewHeight = ((maxHeight - bottom) * 0.36f).coerceIn(0.dp, 284.dp)
                 @Composable
                 fun Controls(modifier: Modifier) {
                     val surface = MiuixTheme.colorScheme.surface
@@ -128,10 +134,10 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                     Box(modifier) {
                         Crossfade(tab, Modifier.fillMaxSize().layerBackdrop(backdrop), animationSpec = tween(140)) { page ->
                             scrollStates.SaveableStateProvider(page.name) {
-                                val scroll = rememberScrollState()
+                                val scroll = pages[page.ordinal]
                                 Column(Modifier.fillMaxSize().settingsScroll()
                                     .verticalScroll(scroll, overscrollEffect = null)
-                                    .padding(top = tabHeight + 6.dp, bottom = bottom + 12.dp)) {
+                                    .padding(start = controlsStart, end = end, top = tabHeight + 6.dp, bottom = bottom + 12.dp)) {
                                     when (page) {
                                         KeyboardTab.Style -> ThemeOptions { navigateWithAnim(SettingsRoute.ClassicThemes) }
                                         KeyboardTab.Background -> BackgroundOptions()
@@ -205,22 +211,23 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                             selectedIndex = tab.ordinal,
                             onSelect = { tab = KeyboardTab.entries[it] },
                             backdrop = null,
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(horizontal = 12.dp)
+                            modifier = Modifier.fillMaxWidth().pageDrag(active),
+                            contentPadding = PaddingValues(start = controlsStart + 12.dp, end = end + 12.dp)
                         )
                     }
                 }
 
                 if (wide) {
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                        KeyboardPreview(Modifier.weight(1f).fillMaxHeight().padding(bottom = bottom).padding(12.dp),
+                        KeyboardPreview(Modifier.weight(1f).fillMaxHeight().pageDrag(active).padding(start = start, bottom = bottom).padding(12.dp),
                             previewBar, sizeDraft, preeditDraft, style, switches) { wave = it }
                         Controls(Modifier.weight(1.1f).fillMaxHeight())
                     }
                 } else {
-                    Column(Modifier.widthIn(max = 720.dp).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                         KeyboardPreview(
-                            Modifier.fillMaxWidth().height(previewHeight).padding(horizontal = 12.dp, vertical = 6.dp),
+                            Modifier.fillMaxWidth().height(previewHeight).pageDrag(active)
+                                .padding(start = start, end = end).padding(horizontal = 12.dp, vertical = 6.dp),
                             previewBar, sizeDraft, preeditDraft, style, switches
                         ) { wave = it }
                         Controls(Modifier.fillMaxWidth().weight(1f))

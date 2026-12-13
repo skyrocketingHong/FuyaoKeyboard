@@ -24,10 +24,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -188,11 +188,13 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
         val light = if (original && followSystem) prefs.lightModeTheme.getValue().name else null
         val dark = if (original && followSystem) prefs.darkModeTheme.getValue().name else null
         val active = if (original && !followSystem) ThemeManager.activeTheme.name else null
-        SettingsScaffold { insets ->
+        val grid = rememberLazyGridState()
+        SettingsScaffold(scrollState = grid, contentWidth = 900.dp) { insets ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(132.dp),
-                    modifier = Modifier.widthIn(max = 900.dp).fillMaxSize().settingsScroll(),
+                    state = grid,
+                    modifier = Modifier.fillMaxSize().settingsScroll(),
                     overscrollEffect = null,
                     contentPadding = PaddingValues(
                         start = insets.calculateStartPadding(LocalLayoutDirection.current) + 12.dp,

@@ -10,7 +10,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,13 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
@@ -76,24 +85,32 @@ abstract class ComposeFragment(@StringRes private val titleResource: Int) : Frag
 fun FuyaoScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState? = null,
+    scrollState: ScrollableState? = null,
     bottomBar: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = LocalPageHeader.current.actions,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    SettingsScaffold(modifier, actions = actions) { insets ->
-        val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxSize().padding(
-                start = insets.calculateStartPadding(direction), end = insets.calculateEndPadding(direction)
-            )) {
-                val bottom = insets.calculateBottomPadding()
-                Box(Modifier.fillMaxWidth().weight(1f)) {
-                    content(PaddingValues(top = insets.calculateTopPadding() + 8.dp, bottom = bottom))
-                    snackbarHostState?.let {
-                        SnackbarHost(it, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom))
-                    }
+    SettingsScaffold(modifier, scrollState = scrollState, actions = actions) { insets ->
+        val direction = LocalLayoutDirection.current
+        val start = insets.calculateStartPadding(direction)
+        val end = insets.calculateEndPadding(direction)
+        var barHeight by remember { mutableIntStateOf(0) }
+        // A visible action bar includes its own navigation inset. Count that area only once.
+        val bottom = maxOf(insets.calculateBottomPadding(), with(LocalDensity.current) { barHeight.toDp() })
+        Box(Modifier.fillMaxSize()) {
+            content(PaddingValues(
+                start = start, end = end, top = insets.calculateTopPadding() + 8.dp, bottom = bottom
+            ))
+            bottomBar?.let { bar ->
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .onSizeChanged { barHeight = it.height }
+                    .background(MiuixTheme.colorScheme.surface).padding(start = start, end = end)) {
+                    bar()
                 }
-                bottomBar?.invoke()
+            }
+            snackbarHostState?.let {
+                SnackbarHost(it, Modifier.align(Alignment.BottomCenter)
+                    .padding(start = start, end = end, bottom = bottom))
             }
         }
     }

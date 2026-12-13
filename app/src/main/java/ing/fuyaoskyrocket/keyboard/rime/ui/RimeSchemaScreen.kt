@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -114,8 +115,9 @@ fun RimeSchemaScreen(
         (config as? RimeSchemaViewModel.ConfigState.Ready)?.tree, query.text.toString()
     )
 
-    FuyaoScreen(Modifier.imePadding(), snackbarHostState = snackbarHostState) { insets ->
-        LazyColumn(modifier = Modifier.fillMaxSize().settingsScroll(), contentPadding = insets, overscrollEffect = null) {
+    val list = rememberLazyListState()
+    FuyaoScreen(Modifier.imePadding(), snackbarHostState = snackbarHostState, scrollState = list) { insets ->
+        LazyColumn(state = list, modifier = Modifier.fillMaxSize().settingsScroll(), contentPadding = insets, overscrollEffect = null) {
             if (schema == null) {
                 item { NoteText(stringResource(R.string.rime_schema_not_found, schemaId)) }
             } else {

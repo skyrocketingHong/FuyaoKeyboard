@@ -105,7 +105,9 @@ fun RimeHomeScreen(
         scope.launch { snackbarHostState.showSnackbar(context.getString(messageId)) }
     }
 
+    val scroll = rememberScrollState()
     FuyaoScreen(
+        scrollState = scroll,
         snackbarHostState = snackbarHostState,
         bottomBar = {
             if (deploy != RimeDeployState.Idle) {
@@ -118,7 +120,6 @@ fun RimeHomeScreen(
             }
         },
     ) { insets ->
-        val scroll = rememberScrollState()
         Column(
             modifier = Modifier.fillMaxSize().settingsScroll()
                 .verticalScroll(scroll, overscrollEffect = null).padding(insets)

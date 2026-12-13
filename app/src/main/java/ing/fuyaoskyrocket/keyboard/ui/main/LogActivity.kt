@@ -97,8 +97,7 @@ class LogActivity : AppCompatActivity() {
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             binding.toolbar.setPadding(bars.left, bars.top, bars.right, 0)
-            binding.logView.setPadding(bars.left, 0, bars.right, 0)
-            binding.logView.setBottomPadding(bars.bottom)
+            binding.logView.setContentInsets(bars.left, bars.right, bars.bottom)
             windowInsets
         }
         setContentView(binding.root)

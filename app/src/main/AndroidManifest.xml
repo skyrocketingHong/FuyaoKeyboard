@@ -70,6 +70,7 @@
             android:parentActivityName=".ui.main.MainActivity" />
         <activity
             android:name=".ui.main.settings.theme.CustomThemeActivity"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize"
             android:exported="false"
             android:label="@string/edit_theme" />

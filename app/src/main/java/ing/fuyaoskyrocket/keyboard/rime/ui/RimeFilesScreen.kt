@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -90,8 +91,9 @@ fun RimeFilesScreen(
     onOpenDirectory: (String) -> Unit,
     onOpenFile: (String) -> Unit,
 ) {
-    FuyaoScreen { insets ->
-        LazyColumn(modifier = Modifier.fillMaxSize().settingsScroll(), contentPadding = insets, overscrollEffect = null) {
+    val list = rememberLazyListState()
+    FuyaoScreen(scrollState = list) { insets ->
+        LazyColumn(state = list, modifier = Modifier.fillMaxSize().settingsScroll(), contentPadding = insets, overscrollEffect = null) {
             item { Breadcrumb(path, onOpenDirectory) }
             when (val current = state) {
                 RimeFilesViewModel.State.Loading -> item { ProgressRow(stringResource(R.string.rime_loading)) }

@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -64,10 +64,12 @@ class LicensesFragment : ComposeFragment(R.string.license) {
         }
         var choosing by rememberSaveable { mutableStateOf<String?>(null) }
         var visible by rememberSaveable { mutableStateOf(false) }
-        SettingsScaffold { insets ->
+        val list = rememberLazyListState()
+        SettingsScaffold(scrollState = list) { insets ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
-                    modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().settingsScroll(),
+                    state = list,
+                    modifier = Modifier.fillMaxSize().settingsScroll(),
                     overscrollEffect = null,
                     contentPadding = insets
                 ) {

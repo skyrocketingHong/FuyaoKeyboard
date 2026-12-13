@@ -92,9 +92,10 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
     val canInstall = !inProgress && !proxyInvalid && selected != null &&
         (updateAvailable || upToDate || (localVersions != null && installed == null))
 
-    FuyaoScreen(Modifier.imePadding()) { insets ->
+    val scroll = rememberScrollState()
+    FuyaoScreen(Modifier.imePadding(), scrollState = scroll) { insets ->
         Column(Modifier.fillMaxSize().settingsScroll()
-            .verticalScroll(rememberScrollState(), overscrollEffect = null).padding(insets)) {
+            .verticalScroll(scroll, overscrollEffect = null).padding(insets)) {
             selected?.let { SectionHeader(it.title) }
             if (selected != null) SettingsGroup {
                 val installedText = when {
@@ -372,9 +373,10 @@ fun FirstInstallScreen(viewModel: UpdateViewModel) {
     val action = stringResource(R.string.rime_download_install)
     var confirm by rememberSaveable { mutableStateOf(false) }
 
-    FuyaoScreen(Modifier.imePadding()) { insets ->
+    val scroll = rememberScrollState()
+    FuyaoScreen(Modifier.imePadding(), scrollState = scroll) { insets ->
         Column(Modifier.fillMaxSize().settingsScroll()
-            .verticalScroll(rememberScrollState(), overscrollEffect = null).padding(insets)) {
+            .verticalScroll(scroll, overscrollEffect = null).padding(insets)) {
             SectionHeader(stringResource(R.string.rime_update_sources))
             SettingsGroup {
                 if (!state.isInProgress) {

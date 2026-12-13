@@ -110,7 +110,8 @@ fun HyperOsDiagnosticsScreen() {
     }
 
     val ready = state as? DiagnosticsState.Ready
-    FuyaoScreen(snackbarHostState = snackbarHostState, actions = {
+    val scroll = rememberScrollState()
+    FuyaoScreen(scrollState = scroll, snackbarHostState = snackbarHostState, actions = {
         GlassIconButton(onClick = { refresh++ }) {
             Icon(Icons.Default.Refresh, stringResource(R.string.rime_refresh))
         }
@@ -119,7 +120,7 @@ fun HyperOsDiagnosticsScreen() {
         }
     }) { insets ->
         Column(Modifier.fillMaxSize().settingsScroll()
-            .verticalScroll(rememberScrollState(), overscrollEffect = null).padding(insets)) {
+            .verticalScroll(scroll, overscrollEffect = null).padding(insets)) {
             when (val current = state) {
                 DiagnosticsState.Loading -> ProgressRow(stringResource(R.string.rime_loading))
                 is DiagnosticsState.Failed -> NoteText(stringResource(R.string.rime_diagnostics_failed, current.message))

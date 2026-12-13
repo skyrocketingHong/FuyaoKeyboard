@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.onEach
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.utils.Logcat
 import splitties.resources.styledColor
-import splitties.views.bottomPadding
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
@@ -37,6 +36,8 @@ class LogView @JvmOverloads constructor(context: Context, attributeSet: Attribut
     }
 
     init {
+        isFillViewport = true
+        rv.clipToPadding = false
         add(rv, lParams(wrapContent, matchParent))
     }
 
@@ -79,8 +80,7 @@ class LogView @JvmOverloads constructor(context: Context, attributeSet: Attribut
         logAdapter.clear()
     }
 
-    fun setBottomPadding(padding: Int) {
-        rv.clipToPadding = false
-        rv.bottomPadding = padding
+    fun setContentInsets(left: Int, right: Int, bottom: Int) {
+        rv.setPadding(left, 0, right, bottom)
     }
 }

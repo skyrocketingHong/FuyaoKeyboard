@@ -22,16 +22,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -39,7 +35,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -53,9 +48,8 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
 import ing.fuyaoskyrocket.keyboard.ui.compose.LocalPageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageHeader
-import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
-import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import ing.fuyaoskyrocket.keyboard.utils.parcelable
 import ing.fuyaoskyrocket.keyboard.utils.queryFileName
 import java.io.File
@@ -215,84 +209,78 @@ private fun BackupScreen(model: RimeBackupViewModel, onClose: () -> Unit) {
     val enabled = loaded && !model.busy
     val header = PageHeader(stringResource(R.string.rime_backup_title), onClose)
     CompositionLocalProvider(LocalPageHeader provides header) {
-        SettingsScaffold(Modifier.imePadding()) { insets ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().settingsScroll()
-                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
-                    .padding(insets).padding(top = 8.dp)) {
-                    SettingsGroup {
-                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            TextField(state = model.deviceName, modifier = Modifier.fillMaxWidth(),
-                                label = stringResource(R.string.rime_backup_device), enabled = enabled,
-                                lineLimits = TextFieldLineLimits.SingleLine)
-                            Text(stringResource(if (loaded && !valid) R.string.rime_backup_invalid_name
-                                else R.string.rime_backup_device_hint), style = MiuixTheme.textStyles.body2,
-                                color = if (loaded && !valid) MiuixTheme.colorScheme.error
-                                    else MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                            if (loaded && model.name.trim() != model.savedName) {
-                                TextButton(stringResource(R.string.save), onClick = model::saveName,
-                                    enabled = enabled && valid, modifier = Modifier.fillMaxWidth())
+        SettingsScreen(Modifier.imePadding()) {
+            SettingsGroup {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextField(state = model.deviceName, modifier = Modifier.fillMaxWidth(),
+                        label = stringResource(R.string.rime_backup_device), enabled = enabled,
+                        lineLimits = TextFieldLineLimits.SingleLine)
+                    Text(stringResource(if (loaded && !valid) R.string.rime_backup_invalid_name
+                        else R.string.rime_backup_device_hint), style = MiuixTheme.textStyles.body2,
+                        color = if (loaded && !valid) MiuixTheme.colorScheme.error
+                            else MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    if (loaded && model.name.trim() != model.savedName) {
+                        TextButton(stringResource(R.string.save), onClick = model::saveName,
+                            enabled = enabled && valid, modifier = Modifier.fillMaxWidth())
+                    }
+                    if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    model.error?.let { Text(stringResource(it), color = MiuixTheme.colorScheme.error) }
+                    if (!loaded && !model.busy) TextButton(stringResource(R.string.rime_retry),
+                        onClick = model::loadName, modifier = Modifier.fillMaxWidth())
+                }
+            }
+            val pending = model.pendingRestore
+            if (pending != null) {
+                SettingsGroup {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.rime_backup_restore_title), style = MiuixTheme.textStyles.title4)
+                        val resolver = LocalContext.current.contentResolver
+                        val filename by produceState<String?>(initialValue = null, key1 = pending) {
+                            value = null
+                            value = withContext(Dispatchers.IO) {
+                                val displayName = if (pending.scheme == "content") {
+                                    runCatching { resolver.queryFileName(pending) }.getOrNull() ?: pending.lastPathSegment
+                                } else pending.lastPathSegment
+                                displayName?.filterNot(Char::isISOControl)
                             }
-                            if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                            model.error?.let { Text(stringResource(it), color = MiuixTheme.colorScheme.error) }
-                            if (!loaded && !model.busy) TextButton(stringResource(R.string.rime_retry),
-                                onClick = model::loadName, modifier = Modifier.fillMaxWidth())
+                        }
+                        filename?.let {
+                            Text(it, style = MiuixTheme.textStyles.body2)
+                        }
+                        val validExtension = filename?.endsWith(".${RimeSyncArchive.EXTENSION}", ignoreCase = true) == true
+                        if (filename != null) {
+                            Text(stringResource(if (validExtension) R.string.rime_backup_restore_hint else R.string.rime_backup_invalid_file))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            TextButton(stringResource(android.R.string.cancel), onClick = model::cancelRestore,
+                                enabled = !model.busy, modifier = Modifier.weight(1f))
+                            TextButton(stringResource(R.string.rime_backup_confirm), onClick = { model.export(pending) },
+                                enabled = enabled && valid && validExtension, modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.textButtonColorsPrimary())
                         }
                     }
-                    val pending = model.pendingRestore
-                    if (pending != null) {
-                        SettingsGroup {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text(stringResource(R.string.rime_backup_restore_title), style = MiuixTheme.textStyles.title4)
-                                val resolver = LocalContext.current.contentResolver
-                                val filename by produceState<String?>(initialValue = null, key1 = pending) {
-                                    value = null
-                                    value = withContext(Dispatchers.IO) {
-                                        val displayName = if (pending.scheme == "content") {
-                                            runCatching { resolver.queryFileName(pending) }.getOrNull() ?: pending.lastPathSegment
-                                        } else pending.lastPathSegment
-                                        displayName?.filterNot(Char::isISOControl)
-                                    }
-                                }
-                                filename?.let {
-                                    Text(it, style = MiuixTheme.textStyles.body2)
-                                }
-                                val validExtension = filename?.endsWith(".${RimeSyncArchive.EXTENSION}", ignoreCase = true) == true
-                                if (filename != null) {
-                                    Text(stringResource(if (validExtension) R.string.rime_backup_restore_hint else R.string.rime_backup_invalid_file))
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    TextButton(stringResource(android.R.string.cancel), onClick = model::cancelRestore,
-                                        enabled = !model.busy, modifier = Modifier.weight(1f))
-                                    TextButton(stringResource(R.string.rime_backup_confirm), onClick = { model.export(pending) },
-                                        enabled = enabled && valid && validExtension, modifier = Modifier.weight(1f),
-                                        colors = ButtonDefaults.textButtonColorsPrimary())
-                                }
-                            }
+                }
+            } else {
+                SettingsGroup {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.rime_backup_export_hint))
+                        TextButton(stringResource(R.string.rime_backup_export), onClick = { model.export() },
+                            enabled = enabled && valid, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.textButtonColorsPrimary())
+                        model.lastExport?.let { file ->
+                            Text(file.name, style = MiuixTheme.textStyles.body2)
+                            TextButton(stringResource(R.string.rime_backup_share_again),
+                                onClick = { model.pendingShare.value = file }, enabled = enabled,
+                                modifier = Modifier.fillMaxWidth())
                         }
-                    } else {
-                        SettingsGroup {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text(stringResource(R.string.rime_backup_export_hint))
-                                TextButton(stringResource(R.string.rime_backup_export), onClick = { model.export() },
-                                    enabled = enabled && valid, modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.textButtonColorsPrimary())
-                                model.lastExport?.let { file ->
-                                    Text(file.name, style = MiuixTheme.textStyles.body2)
-                                    TextButton(stringResource(R.string.rime_backup_share_again),
-                                        onClick = { model.pendingShare.value = file }, enabled = enabled,
-                                        modifier = Modifier.fillMaxWidth())
-                                }
-                            }
-                        }
-                        SettingsGroup {
-                            ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction(R.string.rime_backup_pick, enabled = enabled) {
-                                try {
-                                    picker.launch(arrayOf("*/*"))
-                                } catch (_: Exception) {
-                                    model.reportError(R.string.rime_backup_picker_failed)
-                                }
-                            }
+                    }
+                }
+                SettingsGroup {
+                    ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction(R.string.rime_backup_pick, enabled = enabled) {
+                        try {
+                            picker.launch(arrayOf("*/*"))
+                        } catch (_: Exception) {
+                            model.reportError(R.string.rime_backup_picker_failed)
                         }
                     }
                 }
