@@ -149,11 +149,9 @@ class CandidateItemUi internal constructor(
         }
     }
 
-    internal fun bindLabel(label: String, selected: Boolean) {
+    internal fun bindLabel(label: String, title: String) {
         text.text = label
-        root.isActivated = selected
-        root.isSelected = selected
-        root.contentDescription = label
+        root.contentDescription = title
     }
 
     fun updateCandidate(candidate: CandidateWord, absoluteIndex: Int) {

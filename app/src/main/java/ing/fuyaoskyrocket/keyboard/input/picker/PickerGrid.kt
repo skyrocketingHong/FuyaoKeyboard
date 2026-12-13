@@ -21,6 +21,8 @@ internal class PickerGrid(groups: List<List<String>>, val rows: Int) {
         }
     }
 
+    fun representative(category: Int): String? = cells.getOrNull(starts[category])
+
     fun category(position: Int) = starts.indexOfLast { it <= position }.coerceAtLeast(0)
     fun position(category: Int, offset: Int = 0): Int {
         val start = starts[category]

@@ -36,7 +36,8 @@ class PickerGridTest {
     @Test fun everySymbolCategoryCanBeReachedWithAndWithoutRecents() {
         val categories = PickerData.Symbol
         assertEquals(categories.size, categories.distinctBy { it.first.title }.size)
-        for ((_, items) in categories) {
+        for ((category, items) in categories) {
+            assertTrue(symbolMark(category.title, items.first()) in items)
             assertTrue(items.isNotEmpty())
             assertEquals(items.size, items.distinct().size)
             assertTrue(items.none { it.isBlank() || it.any(Char::isISOControl) })
@@ -47,6 +48,8 @@ class PickerGridTest {
                 val first = grid.position(i + 1)
                 assertEquals(0, first % rows)
                 assertEquals(items.first(), grid.cells[first])
+                assertEquals(items.first(), grid.representative(i + 1))
+                if (i >= 2) assertEquals(i - 1, grid.category(grid.position(i - 1)))
                 assertEquals(i + 1, grid.category(first + items.lastIndex))
             }
         }

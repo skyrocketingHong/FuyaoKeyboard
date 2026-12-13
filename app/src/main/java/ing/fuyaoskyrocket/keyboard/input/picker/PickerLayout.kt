@@ -19,7 +19,9 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.keyboard.NumberKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
@@ -27,6 +29,13 @@ import ing.fuyaoskyrocket.keyboard.input.panelLabel
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import kotlin.math.abs
 import splitties.dimensions.dp
+
+internal fun View.onPickerClick(action: () -> Unit) {
+    setOnClickListener {
+        if (this !is CustomGestureView) InputFeedbacks.hapticFeedback(this)
+        action()
+    }
+}
 
 /** Give FuyaoKey vertical flicks exclusive ownership before horizontal slop is crossed. */
 internal class PickerRecycler(context: Context) : RecyclerView(context) {
@@ -88,7 +97,7 @@ internal class PickerLayout(
     private val progress = GridProgress(context, theme)
     private val recentEmpty = context.panelLabel(theme, context.getString(R.string.picker_recent_empty))
     private val letters = context.panelLabel(theme, "ABC", 15f).apply {
-        setOnClickListener { switch(TextKeyboard.Name) }
+        onPickerClick { switch(TextKeyboard.Name) }
     }
     private val list = PickerRecycler(context).apply {
         layoutManager = manager
@@ -122,6 +131,8 @@ internal class PickerLayout(
     private var grid: PickerGrid? = null
     private var categories = emptyList<PickerData.Category>()
     private var recentEmptyTab = false
+    // A tab jump can leave another category partially visible, especially at either end.
+    private var requestedCategory: Int? = null
     private val backspace = ToolButton(context, R.drawable.ic_baseline_backspace_24, theme).apply {
         contentDescription = context.getString(R.string.backspace)
         repeatEnabled = true
@@ -164,7 +175,7 @@ internal class PickerLayout(
             addView(letters, dp(if (key == PickerWindow.Key.Symbol) 44 else 54), -1)
             if (key == PickerWindow.Key.Symbol) addView(context.panelLabel(theme, "123", 15f).apply {
                 contentDescription = context.getString(R.string.picker_number_pad)
-                setOnClickListener { switch(NumberKeyboard.Name) }
+                onPickerClick { switch(NumberKeyboard.Name) }
             }, dp(44), -1)
             addView(tabs.root, LayoutParams(0, -1, 1f))
             categoriesButton?.let { addView(it, dp(44), -1) }
@@ -173,6 +184,9 @@ internal class PickerLayout(
         content.addView(controls, -1, dp(44))
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = sync()
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING) requestedCategory = null
+            }
         })
         list.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sync() }
     }
@@ -196,17 +210,19 @@ internal class PickerLayout(
     fun display(data: PickerGrid, categories: List<PickerData.Category>, recent: Int) {
         val old = grid
         val first = manager.findFirstVisibleItemPosition().coerceAtLeast(0)
-        val category = old?.category(first) ?: 1.coerceAtMost(categories.lastIndex)
-        val offset = if (old == null) 0 else first - old.starts[category]
-        val left = manager.findViewByPosition(first)?.left ?: 0
+        val category = requestedCategory ?: old?.category(first) ?: 1.coerceAtMost(categories.lastIndex)
+        val offset = if (old == null || requestedCategory != null) 0 else first - old.starts[category]
+        val left = if (requestedCategory != null) 0 else manager.findViewByPosition(first)?.left ?: 0
         grid = data
         (list.adapter as PickerCells).submit(data.cells, recent)
         recentEmptyTab = recent == 0
         if (categories != this.categories) {
             this.categories = categories
-            tabs.setTabs(categories) { index ->
+            requestedCategory = null
+            tabs.setTabs(categories, data) { index ->
                 closeCategories()
                 list.stopScroll()
+                requestedCategory = index
                 val empty = index == 0 && recentEmptyTab
                 recentEmpty.isVisible = empty
                 list.visibility = if (empty) INVISIBLE else VISIBLE
@@ -215,7 +231,7 @@ internal class PickerLayout(
                 tabs.activateTab(index)
             }
         }
-        recentEmpty.isVisible = data.cells.isEmpty()
+        recentEmpty.isVisible = data.cells.isEmpty() || (requestedCategory == 0 && recentEmptyTab)
         list.isVisible = !recentEmpty.isVisible
         progress.isVisible = gridArea.isVisible && list.isVisible
         val target = category.coerceIn(0, categories.lastIndex)
@@ -231,7 +247,7 @@ internal class PickerLayout(
         val columns = (data.cells.size + rows - 1) / rows
         val offset = first / rows * cell.width - cell.left
         val atEnd = !list.canScrollHorizontally(1) && list.canScrollHorizontally(-1)
-        tabs.activateTab(data.category(if (atEnd) data.cells.lastIndex else first))
+        tabs.activateTab(requestedCategory ?: data.category(if (atEnd) data.cells.lastIndex else first))
         progress.update(offset.toFloat(), columns * cell.width.toFloat(), list.width)
     }
 }

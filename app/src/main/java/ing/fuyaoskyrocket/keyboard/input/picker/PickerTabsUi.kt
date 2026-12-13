@@ -7,6 +7,7 @@ package ing.fuyaoskyrocket.keyboard.input.picker
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.StateListDrawable
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -38,12 +39,18 @@ internal class PickerTabsUi(
         it.copy(indexSize = 0, font = minOf(it.font, 15), side = minOf(it.side, 6))
     }
     private val manager = LinearLayoutManager(ctx, RecyclerView.HORIZONTAL, false)
-    val root = RecyclerView(ctx).apply {
+    val root = object : RecyclerView(ctx) {
+        override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN && scrollState == SCROLL_STATE_SETTLING) stopScroll()
+            return super.onInterceptTouchEvent(event)
+        }
+    }.apply {
         layoutManager = manager
         styleStrip()
     }
     private var selected = RecyclerView.NO_POSITION
     private var categories = emptyList<PickerData.Category>()
+    private var marks = emptyList<String>()
     private var choose: (Int) -> Unit = {}
     private var columnWidth = ctx.dp(88)
 
@@ -63,8 +70,11 @@ internal class PickerTabsUi(
         }
     } else null
 
-    fun setTabs(categories: List<PickerData.Category>, onClick: (Int) -> Unit) {
+    fun setTabs(categories: List<PickerData.Category>, data: PickerGrid, onClick: (Int) -> Unit) {
         this.categories = categories
+        if (symbols) marks = categories.mapIndexed { index, category ->
+            if (index == 0) "" else symbolMark(category.title, data.representative(index).orEmpty())
+        }
         choose = onClick
         selected = RecyclerView.NO_POSITION
         root.adapter = Tabs()
@@ -81,9 +91,10 @@ internal class PickerTabsUi(
         if (index == selected || index !in categories.indices) return
         val previous = selected
         selected = index
-        for (adapter in listOfNotNull(root.adapter, overview?.adapter)) {
-            if (previous != RecyclerView.NO_POSITION) adapter.notifyItemChanged(previous)
-            adapter.notifyItemChanged(index)
+        // Do not rebind or invalidate adjacent click targets while the strip is moving.
+        for (list in listOfNotNull(root, overview)) {
+            if (previous >= 0) list.findViewHolderForAdapterPosition(previous)?.itemView?.selectTab(false)
+            list.findViewHolderForAdapterPosition(index)?.itemView?.selectTab(true)
         }
         root.post {
             if (selected != index || root.scrollState == RecyclerView.SCROLL_STATE_DRAGGING) return@post
@@ -99,27 +110,37 @@ internal class PickerTabsUi(
         if (selected >= 0) overview?.scrollToPosition(selected)
     }
 
+    private fun View.selectTab(active: Boolean) {
+        isActivated = active
+        isSelected = active
+    }
+
     private class Holder(view: View, val label: CandidateItemUi? = null) : RecyclerView.ViewHolder(view)
 
     private inner class Tabs(private val expanded: Boolean = false) : RecyclerView.Adapter<Holder>() {
         override fun getItemCount() = categories.size
-        override fun getItemViewType(position: Int) = if (symbols || categories[position].icon == 0) 0 else 1
+        override fun getItemViewType(position: Int) = if (expanded || symbols && position > 0 || categories[position].icon == 0) 0 else 1
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val holder = if (viewType == 1) Holder(icon()) else {
-                val label = CandidateItemUi(ctx, theme, style)
+                val label = CandidateItemUi(ctx, theme,
+                    if (symbols && !expanded) style.copy(font = 19) else style)
                 Holder(label.root, label)
             }
             holder.itemView.apply {
                 isFocusable = true
                 layoutParams = if (expanded) RecyclerView.LayoutParams(MATCH_PARENT, dp(44))
                     else RecyclerView.LayoutParams(WRAP_CONTENT, MATCH_PARENT)
-                setOnClickListener {
+                onPickerClick {
                     val index = holder.bindingAdapterPosition
                     if (index != RecyclerView.NO_POSITION) choose(index)
                 }
             }
             return holder
+        }
+
+        override fun onViewAttachedToWindow(holder: Holder) {
+            holder.itemView.selectTab(holder.bindingAdapterPosition == selected)
         }
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
@@ -130,10 +151,12 @@ internal class PickerTabsUi(
                 view.contentDescription = title
                 view.tooltipText = title
                 view.setImageResource(theme.keyboardIcon(category.icon))
-                view.isSelected = selected == position
             } else {
-                holder.label?.bindLabel(title, position == selected)
+                val label = if (symbols && !expanded) marks[position] else title
+                holder.label?.bindLabel(label, title)
+                view.tooltipText = if (label != title) title else null
             }
+            view.selectTab(position == selected)
             if (!expanded) view.applyStripWidth(root.width - root.paddingStart, itemCount)
         }
     }

@@ -84,6 +84,30 @@ internal fun additionalSymbols() = listOf(
     group(R.string.picker_braille, "", 0x2801..0x28FF)
 )
 
+/** Compact tab labels use an item from the same group. The expanded grid keeps its title. */
+internal fun symbolMark(title: Int, first: String): String = when (title) {
+    R.string.picker_common_punctuation -> "？"
+    R.string.picker_numbers_and_symbols -> "#"
+    R.string.picker_brackets -> "【"
+    R.string.picker_arrows -> "→"
+    R.string.picker_math -> "∑"
+    R.string.picker_fullwidth -> "Ａ"
+    R.string.picker_kana_extended -> "ㇰ"
+    R.string.picker_bopomofo -> "ㄅ"
+    R.string.picker_greek -> "Ω"
+    R.string.picker_latin -> "Æ"
+    R.string.picker_cyrillic -> "Я"
+    R.string.picker_hangul -> "ㅎ"
+    R.string.picker_units -> "℃"
+    R.string.picker_scripts -> "²"
+    R.string.picker_lines -> "╬"
+    R.string.picker_marks -> "※"
+    R.string.picker_music -> "♫"
+    R.string.picker_games -> "♠"
+    R.string.picker_braille -> "⣿"
+    else -> first
+}
+
 /** Display aids must never be saved to recents or sent to the editor. */
 internal inline fun symbolLabel(value: String, hasGlyph: (String) -> Boolean): String {
     if (value.codePointCount(0, value.length) != 1) return value
