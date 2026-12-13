@@ -4,8 +4,6 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
-import android.view.Gravity
-import android.widget.TextView
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -19,11 +17,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiCatalog
@@ -38,7 +34,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -49,29 +44,7 @@ class SymbolSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().
         LaunchedEffect(Unit) { EmojiLibrary.load() }
         val enabled = state.ready && !state.busy
         val catalog = state.catalog
-        val ink = MiuixTheme.colorScheme.onSurfaceContainer.toArgb()
-        SectionHeader(stringResource(R.string.emoji_style))
-        SettingsGroup {
-            AndroidView(
-                factory = { context ->
-                    TextView(context).apply {
-                        gravity = Gravity.CENTER
-                        textSize = 28f
-                        text = "😀  🥳  🐼  🍏  🚀"
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-                update = { it.typeface = state.typeface; it.setTextColor(ink) }
-            )
-            OverlayDropdownPreference(
-                title = stringResource(R.string.emoji_font),
-                summary = stringResource(R.string.emoji_local_only),
-                items = listOf(stringResource(R.string.system_default), stringResource(R.string.emoji_mono)),
-                selectedIndex = if (state.typeface == null) 0 else 1,
-                enabled = enabled,
-                onSelectedIndexChange = { EmojiLibrary.selectMonochrome(it == 1) }
-            )
-        }
+        EmojiFontOptions()
         SectionHeader(stringResource(R.string.emoji_catalog))
         SettingsGroup {
             val version = catalog?.version ?: EmojiCatalog.BUILTIN_VERSION
@@ -98,7 +71,7 @@ class SymbolSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().
             val resources = LocalContext.current.resources
             val license by produceState("", resources) {
                 value = withContext(Dispatchers.IO) {
-                    listOf(R.raw.emoji_licenses, R.raw.cjk_notices).joinToString("\n\n") { id ->
+                    listOf(R.raw.emoji_font_sources, R.raw.emoji_licenses, R.raw.cjk_notices).joinToString("\n\n") { id ->
                         resources.openRawResource(id).bufferedReader().use { it.readText() }
                     }
                 }

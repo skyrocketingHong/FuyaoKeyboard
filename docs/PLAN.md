@@ -711,6 +711,12 @@ Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp
 
 主要改动包括 `input/keyboard/KeyboardLayouts.kt`、`KeyDef.kt`、`BaseKeyboard.kt`、`KeyboardWindow.kt`、`KeyView.kt`、`KeyFaceView.kt`、`ClassicKeyFace.kt`、`GboardProKey.kt`、`data/theme/KeyboardPalette.kt`、`GboardProTheme.kt`、`GboardProSpec.kt`、`ThemePrefs.kt`、`input/bar/ui/ProToolbarDrawable.kt`、`input/popup/PopupEntryUi.kt` 及 `ui/main/settings/theme/` 下的主题设置与预览。
 
+### 在线彩色表情字体（2026-12-13）
+
+- `STATIC_DONE` “表情和符号”保留系统样式和内置 Noto 单色样式。按需下载 [Google Noto 3D Emoji 3.054](https://github.com/googlefonts/noto-emoji/tree/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/3D/fonts) 的 128 像素完整字体和 [Apple Color Emoji 第三方转换版](https://github.com/samuelngs/apple-emoji-ttf/releases/tag/macos-26-20260722-484daf4e) 的 Linux TTF。选择样式与下载分开。表情网格、最近使用、搜索、长按肤色和预览共用选择。两份彩色字体均不打入 APK。
+- `STATIC_DONE` 主机完整下载两份字体，文件大小分别为 147,882,884 和 115,969,256 字节，SHA-256 与 Google Git LFS 指针及 Apple 转换项目的发布摘要一致。HarfBuzz 对 1,923 个内置序列的单字形检查结果为 Google 1,923 个、Apple 1,908 个。Android 选择时独立验证样例字形的来源和彩色像素，缺字回退系统。290 项 JVM 单测、标准 Lite Release 和差异检查通过。
+- `DEVICE_PENDING` 验证手机直连下载、取消与重试、校验、切换、重启离线复用和删除。检查肤色、旗帜、组合表情、缺字回退和发送字符。Apple 字体由第三方转换，使用条件以 Apple 许可为准。
+
 ### 界面文案
 
 标题直接说明对象或动作，状态与说明分行，版本号、来源、时间和错误原因各有对应位置。统计数量和方向用括号补充。文案不使用中点拼接，中文使用弯引号和全角标点。输入法实际提供的标点、外部方案名和原文不改写。删除前列出对象、后果、限制和可恢复范围。

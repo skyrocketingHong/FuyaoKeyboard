@@ -14,6 +14,7 @@ import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.core.KeySym
 import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
 import ing.fuyaoskyrocket.keyboard.data.RecentlyUsed
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiFonts
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.input.PanelSegments
@@ -30,6 +31,7 @@ import ing.fuyaoskyrocket.keyboard.input.wm.EssentialWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.mechdancer.dependency.manager.must
 
@@ -91,6 +93,7 @@ class PickerWindow(
             dispatch(KeyAction.SymAction(KeySym(KeySymMapping.KeySym_BackSpace)))
         }
         if (key == Key.Emoji) {
+            EmojiFonts.load()
             EmojiLibrary.load()
             search = EmojiSearch(context, theme, layout, cells(), ::switchMode) { commit(policy.transform(it)) }
         }
@@ -134,8 +137,10 @@ class PickerWindow(
         refreshCatalog()
         if (key == Key.Emoji) {
             refresh = service.lifecycleScope.launch {
-                EmojiLibrary.state.collect {
-                    if (it.ready && !it.busy && loaded != policy.invalidateKey()) refreshCatalog()
+                combine(EmojiLibrary.state, EmojiFonts.state) { catalog, fonts ->
+                    catalog.catalog to fonts.typeface
+                }.collect {
+                    if (loaded != policy.invalidateKey()) refreshCatalog()
                 }
             }
         }

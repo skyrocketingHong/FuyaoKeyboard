@@ -14,4 +14,14 @@
     <string name="emoji_updated">Данные Unicode проверены и применены.</string>
     <string name="emoji_update_failed">Не удалось применить изменения. Текущие эмодзи доступны.</string>
     <string name="emoji_license">Лицензии на шрифт и данные</string>
+    <string name="emoji_online_fonts">Шрифты для загрузки</string>
+    <string name="emoji_font_download">Скачать</string>
+    <string name="emoji_font_ready">Загружен</string>
+    <string name="emoji_font_failed">Не удалось применить шрифт. Текущий стиль сохранён.</string>
+    <string name="emoji_font_download_failed">Не удалось загрузить или проверить шрифт. Повторите загрузку.</string>
+    <string name="emoji_font_fallback">Не удалось загрузить выбранный шрифт. Используется системный.</string>
+    <string name="emoji_font_no_space">Недостаточно места для загрузки шрифта.</string>
+    <string name="emoji_font_delete">Удалить %1$s?</string>
+    <string name="emoji_font_delete_detail">Для повторного использования понадобится снова скачать шрифт.</string>
+    <string name="emoji_font_delete_active">Клавиатура перейдёт на системный шрифт. Удалённый шрифт можно скачать снова.</string>
 </resources>

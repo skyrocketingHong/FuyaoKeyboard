@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.data.emoji
 
-import android.content.Context
-import android.graphics.Typeface
 import android.os.SystemClock
 import android.util.AtomicFile
 import androidx.annotation.MainThread
@@ -23,15 +21,12 @@ import java.net.URL
 /** The settings screen and IME share one in-process snapshot, including after a rotation. */
 internal object EmojiLibrary {
     private const val SOURCE = "https://www.unicode.org/Public/emoji/latest/emoji-test.txt"
-    private const val MONO = "monochrome"
     private val application get() = KeyboardApplication.getInstance()
     private val storage get() = AtomicFile(File(application.noBackupFilesDir, "emoji-test.txt"))
-    private val preferences get() = application.getSharedPreferences("emoji", Context.MODE_PRIVATE)
     private val groups get() = PickerData.Emoji.map { it.second }
 
     data class State(
         val catalog: EmojiCatalog? = null,
-        val typeface: Typeface? = null,
         val ready: Boolean = false,
         val busy: Boolean = false,
         @StringRes val result: Int? = null
@@ -45,19 +40,11 @@ internal object EmojiLibrary {
         if (state.value.ready || application.isDirectBootMode) return
         runOperation {
             val file = storage
-            val typeface = if (preferences.getBoolean(MONO, false)) application.resources.getFont(R.font.noto_emoji) else null
             val catalog = if (file.baseFile.exists()) {
                 file.openRead().use { EmojiCatalog.parse(EmojiCatalog.readBounded(it), groups) }
             } else null
-            State(catalog, typeface)
+            State(catalog)
         }
-    }
-
-    @MainThread
-    fun selectMonochrome(enabled: Boolean) = runOperation {
-        val font = if (enabled) application.resources.getFont(R.font.noto_emoji) else null
-        check(preferences.edit().putBoolean(MONO, enabled).commit())
-        it.copy(typeface = font)
     }
 
     @MainThread

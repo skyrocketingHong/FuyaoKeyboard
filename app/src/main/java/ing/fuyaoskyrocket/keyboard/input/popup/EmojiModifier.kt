@@ -13,6 +13,7 @@ import android.os.Build
 import android.text.TextPaint
 import androidx.annotation.RequiresApi
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiFonts
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
 
@@ -92,21 +93,16 @@ object EmojiModifier {
         TextPaint()
     }
 
-    private val previewPaint by lazy { TextPaint() }
-
-    // A separate keyboard font can supply glyphs missing from the OS. Keep its choice
-    // out of getPreferredTone so that switching styles cannot change committed text.
-    fun canDisplay(emoji: String): Boolean {
-        val font = EmojiLibrary.state.value.typeface
-        if (font == null) return DefaultTextPaint.hasGlyph(emoji)
-        if (previewPaint.typeface !== font) previewPaint.typeface = font
-        return previewPaint.hasGlyph(emoji)
-    }
+    // Display coverage does not change the Unicode sequence chosen by getPreferredTone.
+    fun canDisplay(emoji: String): Boolean =
+        EmojiFonts.state.value.faceFor(emoji) != null || DefaultTextPaint.hasGlyph(emoji)
 
     private val RGIEmojiSet by lazy {
         @SuppressLint("NewApi")
         UnicodeSet("[:RGI_Emoji:]").freeze()
     }
+
+    internal fun isEmojiSequence(text: String) = RGIEmojiSet.contains(text)
 
     fun isValidEmoji(emoji: String): Boolean {
         // UProperty.RGI_EMOJI is available on 34+

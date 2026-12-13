@@ -14,4 +14,14 @@
     <string name="emoji_updated">已驗證並套用 Unicode 表情資料。</string>
     <string name="emoji_update_failed">操作失敗，仍可使用目前的表情庫。</string>
     <string name="emoji_license">字型與資料授權</string>
+    <string name="emoji_online_fonts">線上字型</string>
+    <string name="emoji_font_download">下載</string>
+    <string name="emoji_font_ready">已下載</string>
+    <string name="emoji_font_failed">無法套用字型，已保留目前樣式。</string>
+    <string name="emoji_font_download_failed">下載或驗證失敗，請重新下載。</string>
+    <string name="emoji_font_fallback">所選字型載入失敗，暫用系統字型。</string>
+    <string name="emoji_font_no_space">儲存空間不足，無法下載字型。</string>
+    <string name="emoji_font_delete">刪除 %1$s？</string>
+    <string name="emoji_font_delete_detail">再次使用時需要重新下載。</string>
+    <string name="emoji_font_delete_active">刪除後將使用系統字型。再次使用此字型需要重新下載。</string>
 </resources>

@@ -14,4 +14,16 @@
     <string name="emoji_updated">Unicode data verified and applied.</string>
     <string name="emoji_update_failed">Could not apply changes. The current emoji remain available.</string>
     <string name="emoji_license">Font and data licenses</string>
+    <string name="emoji_google_3d" translatable="false">Google Noto 3D Emoji</string>
+    <string name="emoji_apple_color" translatable="false">Apple Color Emoji</string>
+    <string name="emoji_online_fonts">Online fonts</string>
+    <string name="emoji_font_download">Download</string>
+    <string name="emoji_font_ready">Downloaded</string>
+    <string name="emoji_font_failed">Cannot apply this font. The current style is unchanged.</string>
+    <string name="emoji_font_download_failed">Download or verification failed. Tap Download to retry.</string>
+    <string name="emoji_font_fallback">The saved font could not be loaded. Using the system font.</string>
+    <string name="emoji_font_no_space">Not enough space to download this font.</string>
+    <string name="emoji_font_delete">Delete %1$s?</string>
+    <string name="emoji_font_delete_detail">You will need to download this font again to use it.</string>
+    <string name="emoji_font_delete_active">The keyboard will switch to the system font. You can download this font again later.</string>
 </resources>

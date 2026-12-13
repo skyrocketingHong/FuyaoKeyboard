@@ -1,0 +1,15 @@
+Google Noto 3D Emoji
+Google LLC, Noto 3D Emoji 3.054, 128 px including flags
+https://github.com/googlefonts/noto-emoji/tree/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/3D/fonts
+SIL Open Font License 1.1 (full text below)
+
+Apple Color Emoji
+Emoji designs and font assets belong to Apple Inc.
+Third-party Linux TTF conversion by samuelngs/apple-emoji-ttf
+https://github.com/samuelngs/apple-emoji-ttf/releases/tag/macos-26-20260722-484daf4e
+The upstream project describes the conversion as educational. Apple Color Emoji
+is not covered by the Noto or Unicode licenses. Check the applicable Apple license
+before using this font on another platform.
+
+Neither color font is included in the application package. Fonts are downloaded
+only when requested, for use inside the keyboard.

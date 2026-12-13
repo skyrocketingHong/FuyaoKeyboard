@@ -14,4 +14,14 @@
     <string name="emoji_updated">Unicode-Daten geprüft und übernommen.</string>
     <string name="emoji_update_failed">Änderungen fehlgeschlagen. Bisherige Emojis bleiben verfügbar.</string>
     <string name="emoji_license">Lizenzen für Schrift und Daten</string>
+    <string name="emoji_online_fonts">Online-Schriftarten</string>
+    <string name="emoji_font_download">Laden</string>
+    <string name="emoji_font_ready">Heruntergeladen</string>
+    <string name="emoji_font_failed">Die Schriftart konnte nicht angewendet werden. Der bisherige Stil bleibt erhalten.</string>
+    <string name="emoji_font_download_failed">Download oder Überprüfung fehlgeschlagen. Bitte erneut laden.</string>
+    <string name="emoji_font_fallback">Die gewählte Schriftart konnte nicht geladen werden. Die Systemschrift wird verwendet.</string>
+    <string name="emoji_font_no_space">Nicht genug Speicherplatz für die Schriftart.</string>
+    <string name="emoji_font_delete">%1$s löschen?</string>
+    <string name="emoji_font_delete_detail">Für die erneute Nutzung muss die Schriftart wieder heruntergeladen werden.</string>
+    <string name="emoji_font_delete_active">Die Tastatur wechselt zur Systemschrift. Du kannst diese Schriftart später erneut laden.</string>
 </resources>
