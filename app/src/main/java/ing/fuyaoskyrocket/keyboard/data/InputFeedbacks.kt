@@ -7,7 +7,6 @@ package ing.fuyaoskyrocket.keyboard.data
 import android.os.SystemClock
 
 import android.media.AudioManager
-import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.provider.Settings
@@ -55,7 +54,10 @@ object InputFeedbacks {
         appContext.getSystemService(VibratorManager::class.java)?.defaultVibrator
     }
     private val hasAmplitudeControl by lazy { vibrator?.hasAmplitudeControl() == true }
-    private val touch by lazy { VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH) }
+    private val touch get() = HyperOsHaptics.touch
+
+    internal fun acquireHaptics() = HyperOsHaptics.acquire()
+    internal fun releaseHaptics() = HyperOsHaptics.release()
 
     private val timing = KeyPulseTiming()
 
@@ -86,7 +88,7 @@ object InputFeedbacks {
         val pulse = prefs.haptics.pulse(longPress, keyUp)
         return pulse.dispatch(
             engine = prefs.hapticEngine.getValue(),
-            richTap = { HyperOsHaptics.play(it, touch) },
+            richTap = { HyperOsHaptics.richTap.play(it, touch) },
             android = { vibrate(it) },
             platform = {
                 val feedback = when {

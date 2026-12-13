@@ -294,6 +294,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     override fun onCreate() {
         rimeConnection = RimeDaemon.connect(javaClass.name)
         super.onCreate()
+        InputFeedbacks.acquireHaptics()
         decorView = window.window!!.decorView
         contentView = decorView.findViewById(android.R.id.content)
         lastKnownConfig = Configuration(resources.configuration)
@@ -1377,6 +1378,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         prefs.candidates.unregisterOnChangeListener(recreateCandidatesViewListener)
         ThemeManager.removeOnChangedListener(onThemeChangeListener)
         super.onDestroy()
+        InputFeedbacks.releaseHaptics()
         // RimeEngine might be used in super.onDestroy()
         RimeDaemon.disconnect(javaClass.name)
     }

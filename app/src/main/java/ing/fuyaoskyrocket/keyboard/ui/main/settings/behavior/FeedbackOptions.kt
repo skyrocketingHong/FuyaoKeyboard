@@ -23,6 +23,10 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 
 @Composable
 internal fun FeedbackOptions(prefs: AppPrefs.Keyboard) {
+    DisposableEffect(Unit) {
+        InputFeedbacks.acquireHaptics()
+        onDispose { InputFeedbacks.releaseHaptics() }
+    }
     rememberPreferenceRevision(prefs)
     val mode = prefs.hapticOnKeyPress.getValue()
     val engine = prefs.hapticEngine.getValue()
