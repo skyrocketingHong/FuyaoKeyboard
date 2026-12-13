@@ -4,6 +4,9 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
+import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
+import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
+
 import android.content.Context
 import android.content.res.ColorStateList
 import android.view.ViewPropertyAnimator
@@ -45,7 +48,9 @@ class ToolButton(
         }
 
     init {
-        image.imageTintList = ColorStateList.valueOf(theme.keyTextColor)
+        image.imageTintList = ColorStateList.valueOf(
+            if (theme.keyboardSkin == KeyboardSkin.Classic) theme.altKeyTextColor else theme.keyTextColor
+        )
         image.imageResource = if (useThemeIcon) theme.keyboardIcon(icon) else icon
         setPressHighlightColor(theme.keyPressHighlightColor)
         val size = dp(AppPrefs.getInstance().keyboard.toolbarIconSize.getValue().coerceIn(ToolbarAction.iconSizeRange))

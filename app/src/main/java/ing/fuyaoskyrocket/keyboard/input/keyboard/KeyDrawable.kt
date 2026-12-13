@@ -20,7 +20,6 @@ import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.LayerDrawable
 import androidx.annotation.ColorInt
 import androidx.core.graphics.ColorUtils
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
@@ -58,17 +57,6 @@ fun insetOvalDrawable(
     hInset, vInset, hInset, vInset
 )
 
-// Monet and the Gboard palettes omit a shadow token. Derive a darker version of the
-// surrounding panel for Classic, preserving an explicit theme color whenever available.
-@get:ColorInt
-internal val Theme.classicKeyEdgeColor: Int
-    get() {
-        if (Color.alpha(keyShadowColor) > 0) return keyShadowColor
-        val base = if (Color.alpha(backgroundColor) == 0 || backgroundColor == Color.BLACK)
-            keyBackgroundColor else backgroundColor
-        return ColorUtils.blendARGB(base, Color.BLACK, if (isDark) 0.38f else 0.20f)
-    }
-
 internal enum class GlassRole { Letter, Function, Action, Popup }
 
 /** Alpha is the contribution above the single blurred panel, independent of panel opacity. */
@@ -97,45 +85,6 @@ internal fun Theme.frostedSurface(surface: Int, role: GlassRole): Int = when {
     !ThemeManager.prefs.blurKeyboard.getValue() -> surface
     keyboardSkin == KeyboardSkin.Apple && !appleGlass -> paletteGlassColor(surface, role)
     else -> glassColor(keyboardSkin, isDark, role, surface)
-}
-
-internal fun Theme.classicKeyBackground(
-    @ColorInt color: Int,
-    radius: Float,
-    edgeWidth: Int,
-    hMargin: Int,
-    vMargin: Int
-): Drawable {
-    val prefs = ThemeManager.prefs
-    val edge = if (prefs.blurKeyboard.getValue()) classicKeyEdgeColor.alpha(.2f) else classicKeyEdgeColor
-    val face = ContinuousRoundRectDrawable(
-        color, radius, strokeColor = edge,
-        strokeWidth = if (prefs.keyBorderStroke.getValue()) edgeWidth else 0
-    )
-    if (!prefs.keyShadow.getValue()) return InsetDrawable(face, hMargin, vMargin, hMargin, vMargin)
-    val bottom = maxOf(edgeWidth, vMargin)
-    val shade = object : InsetDrawable(radiusDrawable(radius, edge), 0) {
-        private val outline = android.graphics.Path()
-
-        override fun onBoundsChange(bounds: android.graphics.Rect) {
-            super.onBoundsChange(bounds)
-            outline.rewind()
-            outline.addContinuousRoundRect(bounds.left.toFloat(), bounds.top - edgeWidth.toFloat(),
-                bounds.right.toFloat(), bounds.bottom - edgeWidth.toFloat(), radius)
-        }
-
-        override fun draw(canvas: Canvas) {
-            if (Color.alpha(color) == 255) return super.draw(canvas)
-            val saved = canvas.save()
-            canvas.clipOutPath(outline)
-            super.draw(canvas)
-            canvas.restoreToCount(saved)
-        }
-    }
-    return LayerDrawable(arrayOf(shade, face)).apply {
-        setLayerInset(0, hMargin, vMargin + edgeWidth, hMargin, bottom - edgeWidth)
-        setLayerInset(1, hMargin, vMargin, hMargin, bottom)
-    }
 }
 
 internal data class CapFill(val top: Int, val bottom: Int)

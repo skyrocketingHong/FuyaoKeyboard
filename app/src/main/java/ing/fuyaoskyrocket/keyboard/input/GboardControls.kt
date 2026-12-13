@@ -4,6 +4,9 @@
  */
 package ing.fuyaoskyrocket.keyboard.input
 
+import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
+import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
+
 import androidx.annotation.DrawableRes
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
@@ -11,6 +14,7 @@ import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 /** Gboard 18.8.3 vectors carry their source IDs in XML. Shift uses 0x7f0805cc–5ce. */
 @DrawableRes
 internal fun Theme.keyboardIcon(@DrawableRes icon: Int): Int {
+    if (keyboardSkin == KeyboardSkin.Classic) return icon
     return when (icon) {
         R.drawable.ic_cursor_move -> R.drawable.gb_key_cursor
         R.drawable.ic_clipboard -> R.drawable.gb_key_clipboard

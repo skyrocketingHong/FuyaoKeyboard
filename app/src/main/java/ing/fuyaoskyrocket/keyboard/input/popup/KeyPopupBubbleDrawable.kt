@@ -11,10 +11,8 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
-import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.input.keyboard.GlassRole
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyView
-import ing.fuyaoskyrocket.keyboard.input.keyboard.classicKeyEdgeColor
 import ing.fuyaoskyrocket.keyboard.input.keyboard.frostedSurface
 import ing.fuyaoskyrocket.keyboard.utils.addCorner
 import ing.fuyaoskyrocket.keyboard.utils.continuousRadius
@@ -27,14 +25,9 @@ internal class KeyPopupBubbleDrawable(
 ) : Drawable() {
     private val path = Path()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val edge = key.theme.classicKeyEdgeColor
-    private val classic = key.skin == KeyboardSkin.Classic
-    private val tapered = !classic && !key.bordered
+    private val tapered = !key.bordered
     private val radius = if (tapered) key.context.dp(10f) else key.radius
     private val headRadius = key.context.dp(12f)
-    private val line = key.context.dp(1f)
-    private val stroke = key.bordered && key.borderStroke
-    private val shadow = key.castsShadow
     private val fill = key.theme.frostedSurface(key.theme.popupBackgroundColor, GlassRole.Popup)
     private var opacity = 255
     private val surface = key.previewSurface?.let { color ->
@@ -74,25 +67,11 @@ internal class KeyPopupBubbleDrawable(
     override fun draw(canvas: Canvas) {
         val layer = if (opacity == 255) null else canvas.saveLayerAlpha(null, opacity)
         paint.style = Paint.Style.FILL
-        if (shadow) {
-            val saved = canvas.save()
-            canvas.clipOutPath(path)
-            canvas.translate(0f, line)
-            paint.color = edge
-            canvas.drawPath(path, paint)
-            canvas.restoreToCount(saved)
-        }
         paint.color = Color.WHITE
         paint.shader = surface
         if (surface == null) paint.color = fill
         canvas.drawPath(path, paint)
         paint.shader = null
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = line
-        if (stroke) {
-            paint.color = edge
-            canvas.drawPath(path, paint)
-        }
         if (layer != null) canvas.restoreToCount(layer)
     }
 

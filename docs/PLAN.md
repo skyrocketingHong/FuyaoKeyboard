@@ -682,6 +682,8 @@ Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp
 
 - `STATIC_DONE` 字母和横竖屏数字键位移入 `KeyboardLayouts.kt`，触控宽度归 `KeyDef` 管理，按键行统一等高。字母底行为数字、符号、表情、逗号、句号、空格、中英、回车，隐藏中英键只扩展空格。正在输入时重建外观保留主键盘类型与大小写。标准 Lite Release 和 277 项共享 JVM 单测通过。
 - `DEVICE_PENDING` 比较三套皮肤的字母、数字、横屏、边缘触控与中英键隐藏。复验切换外观时的数字模式、Shift 锁定和标点提交。
+- `STATIC_DONE` 经典键面按 Fcitx5 for Android `0f4ef1d5` 的无边框、阴影、描边和涟漪规则绘制。核对上游 PixelLight、PixelDark、图标和按键预览框，恢复底部或右上角单副标，保留共享上下划动作。280 项共享 JVM 单测和标准 Lite Release 通过。
+- `DEVICE_PENDING` 核对经典原配色、空格条、圆形回车、按下反馈、边缘矩形预览和横屏副标。
 
 ### 界面文案
 

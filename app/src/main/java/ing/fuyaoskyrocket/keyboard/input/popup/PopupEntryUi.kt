@@ -4,6 +4,9 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.popup
 
+import ing.fuyaoskyrocket.keyboard.input.keyboard.classicRect
+import android.os.SystemClock
+
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 
 import android.content.Context
@@ -26,10 +29,8 @@ import splitties.views.gravityCenter
 internal fun bubbleHeadLeft(center: Int, width: Int, outerLeft: Int, outerRight: Int): Int =
     (center - width / 2).coerceIn(outerLeft, maxOf(outerLeft, outerRight - width))
 
-internal class PopupEntryUi(override val ctx: Context, theme: Theme) : Ui {
+internal class PopupEntryUi(override val ctx: Context, private val theme: Theme) : Ui {
     private val label = view(::AutoScaleTextView) {
-        applyKeyboardFont(KeyboardWeight.Medium) { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 28f * AppPrefs.getInstance().keyboard.labelScale)
         scaleMode = AutoScaleTextView.Mode.Proportional
         gravity = gravityCenter
         setTextColor(theme.popupTextColor)
@@ -38,6 +39,8 @@ internal class PopupEntryUi(override val ctx: Context, theme: Theme) : Ui {
         addView(label)
     }
     private var owner: KeyView? = null
+    private var lastShow = 0L
+    private val finishClassic = Runnable { if (closing) onClosed?.invoke() }
     private var collapsed = 1f
     var closing = false
         private set
@@ -53,6 +56,7 @@ internal class PopupEntryUi(override val ctx: Context, theme: Theme) : Ui {
         closing = false
         onClosed = null
         root.removeCallbacks(retract)
+        root.removeCallbacks(finishClassic)
         root.animate().cancel()
     }
 
@@ -61,18 +65,41 @@ internal class PopupEntryUi(override val ctx: Context, theme: Theme) : Ui {
         if (!resume) clear()
         owner = key
         cancelRetraction()
+        lastShow = SystemClock.uptimeMillis()
+        val classic = key.skin == KeyboardSkin.Classic
+        label.applyKeyboardFont(if (classic) KeyboardWeight.Regular else KeyboardWeight.Medium) {
+            typeface = if (classic) Typeface.DEFAULT else Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, (if (classic) 23f else 28f) * AppPrefs.getInstance().keyboard.labelScale)
+        if (classic) {
+            val width = minOf(ctx.dp(38), outer.width())
+            val height = minOf(ctx.dp(116), face.bottom - outer.top)
+            root.layoutParams = FrameLayout.LayoutParams(width, height).apply {
+                leftMargin = bubbleHeadLeft(face.centerX(), width, outer.left, outer.right) - outer.left
+                topMargin = face.bottom - outer.top - height
+            }
+            root.background = classicRect(theme.popupBackgroundColor, key.radius)
+            root.elevation = ctx.dp(2f)
+            root.alpha = 1f
+            root.scaleX = 1f
+            root.scaleY = 1f
+            root.translationY = 0f
+            label.layoutParams = FrameLayout.LayoutParams(width, minOf(ctx.dp(48), height))
+            label.text = content
+            return
+        }
         val width = maxOf(face.width() + ctx.dp(14), ctx.dp(50)).coerceAtMost(outer.width())
         val head = minOf(ctx.dp(50), maxOf(face.top - outer.top, face.height() / 2))
         val left = bubbleHeadLeft(face.centerX(), width, outer.left, outer.right)
         val top = maxOf(outer.top, face.top - head - ctx.dp(5))
-        val height = face.bottom - top + if (key.castsShadow) ctx.dp(1) else 0
+        val height = face.bottom - top
         face.offset(-left, -top)
         collapsed = (face.width().toFloat() / width).coerceIn(.1f, 1f)
         root.layoutParams = FrameLayout.LayoutParams(width, height).apply {
             leftMargin = left - outer.left
             topMargin = top - outer.top
         }
-        root.elevation = if (key.skin == KeyboardSkin.Classic) 0f else ctx.dp(4f)
+        root.elevation = ctx.dp(4f)
         root.background = KeyPopupBubbleDrawable(key, face, head)
         label.layoutParams = FrameLayout.LayoutParams(width, minOf(head, height))
         label.text = content
@@ -93,7 +120,7 @@ internal class PopupEntryUi(override val ctx: Context, theme: Theme) : Ui {
     fun setText(text: String) {
         if (closing || label.text.toString() == text) return
         label.text = text
-        if (!KeyboardMotion.shouldAnimate()) return
+        if (owner?.skin == KeyboardSkin.Classic || !KeyboardMotion.shouldAnimate()) return
         label.animate().cancel()
         label.scaleX = .92f
         label.scaleY = .92f
@@ -106,7 +133,9 @@ internal class PopupEntryUi(override val ctx: Context, theme: Theme) : Ui {
         closing = true
         if (!KeyboardMotion.shouldAnimate()) return done()
         onClosed = done
-        root.postDelayed(retract, 45L)
+        if (owner?.skin == KeyboardSkin.Classic) {
+            root.postDelayed(finishClassic, (100L - (SystemClock.uptimeMillis() - lastShow)).coerceAtLeast(0))
+        } else root.postDelayed(retract, 45L)
     }
 
     fun clear() {

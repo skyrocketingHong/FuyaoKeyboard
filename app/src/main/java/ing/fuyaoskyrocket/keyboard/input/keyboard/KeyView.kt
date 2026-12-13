@@ -13,16 +13,13 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
-import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.annotation.FloatRange
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -46,11 +43,9 @@ import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance.Border
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance.Variant
 import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
-import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import ing.fuyaoskyrocket.keyboard.utils.styledFloat
 import ing.fuyaoskyrocket.keyboard.utils.unset
-import kotlin.math.min
 import kotlin.math.roundToInt
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.centerInParent
@@ -64,7 +59,6 @@ import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.view
 import splitties.views.dsl.core.wrapContent
 import splitties.views.imageResource
-import splitties.views.padding
 
 abstract class KeyView internal constructor(
     ctx: Context, val theme: Theme, val def: KeyDef.Appearance, row: KeyRowGeometry
@@ -72,8 +66,7 @@ abstract class KeyView internal constructor(
     CustomGestureView(ctx) {
 
     val bordered: Boolean
-    val borderStroke: Boolean
-    val rippled: Boolean
+    private val rippled: Boolean
     val radius: Float
     private val requestedHMargin: Int
     private val requestedVMargin: Int
@@ -122,9 +115,8 @@ abstract class KeyView internal constructor(
         else -> theme.keyTextColor
     }
 
-    internal val castsShadow: Boolean
-        get() = classicSkin && def.border != Border.Off && (bordered || def.border == Border.On) &&
-            ThemeManager.prefs.keyShadow.getValue()
+    private val classicFace: ClassicFace?
+    private val castsShadow get() = classicFace == ClassicFace.Raised
 
     internal val faceBounds: Rect
         get() {
@@ -145,7 +137,8 @@ abstract class KeyView internal constructor(
             skin != theme.keyboardSkin -> true
             else -> skin.hasBorders(prefs)
         }
-        borderStroke = classicSkin && prefs.keyBorderStroke.getValue()
+        classicFace = if (classicSkin) classicFace(def.viewId, def.border, bordered,
+            prefs.keyBorderStroke.getValue(), prefs.keyShadow.getValue()) else null
         rippled = classicSkin && prefs.keyRippleEffect.getValue() && KeyboardMotion.shouldAnimate()
         radius = when {
             classicSkin -> dp(prefs.keyRadius.getValue().toFloat())
@@ -216,33 +209,11 @@ abstract class KeyView internal constructor(
         })
     }
 
-    private fun applyClassicFace() {
-        if ((bordered && def.border != Border.Off) || def.border == Border.On) {
-            val bkgColor = when {
-                def.variant == Variant.Alternative -> theme.altKeyBackgroundColor
-                def.variant == Variant.Accent -> theme.accentKeyBackgroundColor
-                else -> theme.keyBackgroundColor
-            }
-            val fill = theme.frostedSurface(bkgColor, role)
-            previewSurface = fill
-            appearanceView.background = theme.classicKeyBackground(fill, radius, dp(1), hMargin, vMargin)
-            // Insets are accounted for in key labels and badges, not in the host as well.
-            appearanceView.setPadding(0, 0, 0, 0)
-            // foreground: press highlight or ripple
-            setupPressHighlight()
-        } else {
-            // normal press highlight for keys without special background
-            // special background is handled in `onSizeChanged()`
-            if (def.border != Border.Special) {
-                if (def.border != Border.Off && glass) {
-                    val fill = theme.frostedSurface(theme.keyBackgroundColor, role)
-                    previewSurface = fill
-                    appearanceView.background = insetRadiusDrawable(hMargin, vMargin, radius, fill)
-                    appearanceView.padding = 0
-                }
-                setupPressHighlight()
-            }
-        }
+    private fun applyClassicFace(w: Int = width, h: Int = height) {
+        val face = classicFace ?: return
+        val special = face == ClassicFace.Space || face == ClassicFace.Return
+        if (special && (w <= 0 || h <= 0)) return
+        appearanceView.drawClassicKey(face, theme, def.variant, radius, hMargin, vMargin, pressTint, rippled, w, h)
     }
 
     private var capFill: CapFill? = null
@@ -279,7 +250,7 @@ abstract class KeyView internal constructor(
             }
         } else if (color == Color.TRANSPARENT &&
             (def.border == Border.Off || !glass)) null else face(color)
-        appearanceView.padding = 0
+        appearanceView.setPadding(0, 0, 0, 0)
         val lip = if (capFill != null) dp(if (theme.isDark) .75f else .85f).roundToInt() else 0
         setupPressHighlight(InsetDrawable(radiusDrawable(radius, pressedColor(color)), hMargin, 0, hMargin, lip))
     }
@@ -341,6 +312,16 @@ abstract class KeyView internal constructor(
         if (swipe == null && def !is KeyDef.Appearance.AltText) return
         val position = ThemeManager.prefs.punctuationPosition.getValue()
         if (position == PunctuationPosition.None) return
+        if (classicSkin) {
+            // Upstream uses a single bold alternate label. Fuyao swipes remain on the key.
+            val letter = def as? KeyDef.Appearance.AltText ?: return
+            val label = swipe?.up?.swipeLabel(context) ?: letter.altText
+            preferCorner = landscape || position == PunctuationPosition.TopRight
+            val ink = if (glass) hintColor() else theme.altKeyTextColor
+            if (preferCorner) upperHint = addHint(label, true, ink)
+            else lowerHint = addHint(label, false, ink)
+            return
+        }
         if (swipe != null) {
             val ink = hintColor()
             upperHint = addHint(swipe.up.swipeLabel(context), true, ink)
@@ -348,31 +329,28 @@ abstract class KeyView internal constructor(
             return
         }
         val text = (def as KeyDef.Appearance.AltText).altText
-        if (skin != KeyboardSkin.Classic && text.singleOrNull()?.isDigit() != true &&
+        if (text.singleOrNull()?.isDigit() != true &&
             AppPrefs.getInstance().keyboard.swipeSymbolDirection.getValue() == SwipeSymbolDirection.Disabled
         ) return
-        preferCorner = skin == KeyboardSkin.Classic && position == PunctuationPosition.TopRight
-        if (skin == KeyboardSkin.Classic && position == PunctuationPosition.Bottom) {
-            lowerHint = addHint(text, false, hintColor())
-        } else {
-            upperHint = addHint(text, true, hintColor())
-        }
+        upperHint = addHint(text, true, hintColor())
     }
+
+    private fun hintBase(top: Boolean) = if (classicSkin) CLASSIC_HINT_DP else if (top) 9.25f else 9f
 
     internal fun previewSizes(label: Float, hint: Float) {
         hintScale = hint
-        (upperHint as? AutoScaleTextView)?.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 9.25f * hint)
-        (lowerHint as? AutoScaleTextView)?.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 9f * hint)
+        (upperHint as? AutoScaleTextView)?.setTextSize(TypedValue.COMPLEX_UNIT_DIP, hintBase(true) * hint)
+        (lowerHint as? AutoScaleTextView)?.setTextSize(TypedValue.COMPLEX_UNIT_DIP, hintBase(false) * hint)
         if (this is TextKeyView) mainText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, baseSize * label)
         requestLayout()
     }
 
     private fun addHint(label: String, top: Boolean, ink: Int): View {
         val hint = view(::AutoScaleTextView) {
-            applyKeyboardFont()
+            applyKeyboardFont { if (classicSkin) setTypeface(typeface, Typeface.BOLD) }
             text = label
             textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, (if (top) 9.25f else 9f) * hintScale)
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, hintBase(top) * hintScale)
             setTextColor(ink)
             scaleMode = AutoScaleTextView.Mode.Proportional
             gravity = Gravity.CENTER
@@ -398,7 +376,10 @@ abstract class KeyView internal constructor(
         if (upperHint != null || lowerHint != null || this is ImageTextKeyView) {
             val bottom = if (castsShadow) maxOf(vMargin, dp(1)) else vMargin
             val lineHeight = (this as? TextKeyView)?.mainText?.paint?.fontSpacing ?: dp(24f)
-            val layout = hintLayout(
+            val layout = if (classicSkin) classicHintLayout(
+                width - 2 * hMargin, height - vMargin - bottom,
+                resources.displayMetrics.density, hintScale, preferCorner
+            ) else hintLayout(
                 width - 2 * hMargin, height - vMargin - bottom,
                 lineHeight, resources.displayMetrics.density, hintScale,
                 shortcut = this is ImageTextKeyView, preferCorner = preferCorner
@@ -455,7 +436,8 @@ abstract class KeyView internal constructor(
         val side = hMargin + layout.labelHorizontalInset
         val vertical = layout.labelVerticalInset
         if (this is TextKeyView) {
-            mainText.setPadding(side, vMargin + vertical, side, bottom + vertical)
+            val top = if (classicSkin) vMargin else vMargin + vertical
+            mainText.setPadding(side, top, side, bottom + vertical)
         } else if (this is ImageKeyView) {
             img.updateLayoutParams<ConstraintLayout.LayoutParams> {
                 leftMargin = side
@@ -466,39 +448,10 @@ abstract class KeyView internal constructor(
         }
     }
 
-    private fun setupPressHighlight(mask: Drawable? = null) {
-        appearanceView.foreground = if (rippled) {
-            RippleDrawable(
-                ColorStateList.valueOf(pressTint), null,
-                // ripple should be masked with an opaque color
-                mask ?: highlightMaskDrawable(Color.WHITE)
-            )
-        } else if (bordered && borderStroke && !glass) {
-            StateListDrawable().apply {
-                addState(
-                    intArrayOf(android.R.attr.state_pressed),
-                    InsetDrawable(
-                        ContinuousRoundRectDrawable(
-                            Color.TRANSPARENT, radius, strokeWidth = dp(2),
-                            strokeColor = theme.classicKeyEdgeColor
-                        ), hMargin, vMargin, hMargin, vMargin
-                    )
-                )
-            }
-        } else {
-            StateListDrawable().apply {
-                addState(
-                    intArrayOf(android.R.attr.state_pressed),
-                    // use mask drawable as highlight directly
-                    mask ?: highlightMaskDrawable(pressTint)
-                )
-            }
+    private fun setupPressHighlight(mask: Drawable) {
+        appearanceView.foreground = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), mask)
         }
-    }
-
-    private fun highlightMaskDrawable(@ColorInt color: Int): Drawable {
-        return if (bordered || glass) insetRadiusDrawable(hMargin, vMargin, radius, color)
-        else InsetDrawable(ColorDrawable(color), hMargin, vMargin, hMargin, vMargin)
     }
 
     override fun setEnabled(enabled: Boolean) {
@@ -518,41 +471,8 @@ abstract class KeyView internal constructor(
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        if (!classicSkin || bordered) return
-        when (def.viewId) {
-            R.id.button_space -> {
-                val bkgRadius = dp(3f)
-                val minHeight = dp(26)
-                val hInset = dp(10)
-                val vInset = if (h < minHeight) 0 else min((h - minHeight) / 2, dp(16))
-                appearanceView.background = insetRadiusDrawable(
-                    hInset, vInset, bkgRadius, theme.frostedSurface(theme.spaceBarColor, role)
-                )
-                // InsetDrawable sets padding to container view; remove padding to prevent text from bing clipped
-                appearanceView.padding = 0
-                // apply press highlight for background area
-                setupPressHighlight(
-                    insetRadiusDrawable(
-                        hInset, vInset, bkgRadius,
-                        if (rippled) Color.WHITE else pressTint
-                    )
-                )
-            }
-            R.id.button_return -> {
-                val drawableSize = min(min(w, h), dp(35))
-                val hInset = (w - drawableSize) / 2
-                val vInset = (h - drawableSize) / 2
-                appearanceView.background = insetOvalDrawable(
-                    hInset, vInset, theme.frostedSurface(theme.accentKeyBackgroundColor, role)
-                )
-                appearanceView.padding = 0
-                setupPressHighlight(
-                    insetOvalDrawable(
-                        hInset, vInset, if (rippled) Color.WHITE else pressTint
-                    )
-                )
-            }
-        }
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (classicFace == ClassicFace.Space || classicFace == ClassicFace.Return) applyClassicFace(w, h)
     }
 }
 

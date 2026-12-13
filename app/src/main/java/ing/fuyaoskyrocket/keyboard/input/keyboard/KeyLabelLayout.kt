@@ -47,3 +47,17 @@ internal fun hintLayout(
         labelVerticalInset = if (stacked) edge + hintHeight + gap else gap
     )
 }
+
+internal const val CLASSIC_HINT_DP = 10.666667f
+
+/** Fcitx places the alternate below the letter, or in the upper right on short rows. */
+internal fun classicHintLayout(width: Int, height: Int, density: Float, scale: Float, corner: Boolean): HintLayout {
+    fun px(dp: Float) = (dp * density).roundToInt()
+    val w = width.coerceAtLeast(0)
+    val h = height.coerceAtLeast(0)
+    val side = if (corner) minOf(px(4f), w / 6) else 0
+    val edge = if (corner) 0 else minOf(px(2f), h / 8)
+    val hint = minOf(px(CLASSIC_HINT_DP * scale), h * 2 / 5)
+    return HintLayout(!corner, edge, if (corner) minOf(w / 3, hint) else w, hint, side, 0,
+        labelHorizontalInset = 0, labelVerticalInset = if (corner) 0 else hint + edge)
+}

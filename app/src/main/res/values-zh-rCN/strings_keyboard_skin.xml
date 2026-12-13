@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="keyboard_skin">键盘皮肤</string>
-    <string name="keyboard_skin_classic">经典</string>
+    <string name="keyboard_skin_classic">经典（Fcitx5 for Android）</string>
     <string name="keyboard_skin_classic_themes">经典主题</string>
     <string name="keyboard_skin_material">Gboard（Material 3）</string>
     <string name="keyboard_skin_apple">Apple（iOS）</string>

@@ -86,7 +86,7 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
     val hyperPanelOpacity get() = panel.opacity
     val hyperPanelRadius get() = panel.radius
     val keyShadow = switch(R.string.key_shadow, "key_shadow", true, enableUiOn = {
-        useClassicSkin() && keyBorder.getValue()
+        useClassicSkin() && keyBorder.getValue() && !keyBorderStroke.getValue()
     })
 
     val keyBorder = switch(
