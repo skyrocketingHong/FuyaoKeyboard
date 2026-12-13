@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardDao
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardDatabase
+import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardDatabase_Impl
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
@@ -92,8 +93,9 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
     }
 
     fun init(context: Context) {
+        // A missing Room implementation must fail the variant at compile time, before startup.
         clbDb = Room
-            .databaseBuilder(context, ClipboardDatabase::class.java, "clbdb")
+            .databaseBuilder<ClipboardDatabase>(context, "clbdb", factory = ::ClipboardDatabase_Impl)
             // allow wipe the database instead of crashing when downgrade
             .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
             .build()
