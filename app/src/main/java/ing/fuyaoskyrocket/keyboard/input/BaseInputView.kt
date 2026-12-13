@@ -24,6 +24,7 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent
 import ing.fuyaoskyrocket.keyboard.daemon.RimeConnection
 import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
+import ing.fuyaoskyrocket.keyboard.data.KeyFeedbackEvent
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.utils.item
@@ -84,7 +85,7 @@ abstract class BaseInputView(
         candidateActionJob = service.lifecycleScope.launch {
             val actions = rimeConnection.runOnReady { getCandidateActions(idx) }
             if (!view.isAttachedToWindow || actions.isEmpty()) return@launch
-            InputFeedbacks.hapticFeedback(view, longPress = true)
+            InputFeedbacks.hapticFeedback(view, KeyFeedbackEvent.Hold)
             candidateActionMenu = PopupMenu(themedContext, view).apply {
                 menu.add(buildSpannedString {
                     color(context.styledColorOrDefault(

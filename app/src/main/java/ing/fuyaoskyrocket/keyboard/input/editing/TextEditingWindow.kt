@@ -7,8 +7,6 @@ package ing.fuyaoskyrocket.keyboard.input.editing
 import android.view.KeyEvent
 import android.view.View
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
-import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
 import ing.fuyaoskyrocket.keyboard.input.clipboard.ClipboardWindow
@@ -27,8 +25,6 @@ class TextEditingWindow : InputWindow.ExtendedInputWindow<TextEditingWindow>(),
     private val windowManager: InputWindowManager by manager.must()
     private val theme by manager.theme()
 
-    private val hapticOnRepeat by AppPrefs.getInstance().keyboard.hapticOnRepeat
-
     private var hasSelection = false
     private var userSelection = false
 
@@ -41,10 +37,7 @@ class TextEditingWindow : InputWindow.ExtendedInputWindow<TextEditingWindow>(),
             fun CustomGestureView.onClickWithRepeating(block: () -> Unit) {
                 setOnClickListener { block() }
                 repeatEnabled = true
-                onRepeatListener = {
-                    block()
-                    if (hapticOnRepeat) InputFeedbacks.hapticFeedback(this, repeating = true)
-                }
+                onRepeatListener = { block() }
             }
 
             undoButton.setOnClickListener {

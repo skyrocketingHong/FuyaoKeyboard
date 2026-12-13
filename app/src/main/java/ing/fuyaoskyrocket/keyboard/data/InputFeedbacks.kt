@@ -4,8 +4,10 @@
  */
 package ing.fuyaoskyrocket.keyboard.data
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
-
 import android.media.AudioManager
 import android.os.VibrationEffect
 import android.os.VibratorManager
@@ -41,83 +43,120 @@ object InputFeedbacks {
     }
 
     @Suppress("DEPRECATION")
+    private val touchSwitch = Settings.System.HAPTIC_FEEDBACK_ENABLED
+    private const val keyboardSwitch = "keyboard_vibration_enabled"
+    private const val intensitySetting = "haptic_feedback_intensity"
+    private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = syncSystemPrefs()
+    }
+
     fun syncSystemPrefs() {
         systemSoundEffects = systemSetting(Settings.System.SOUND_EFFECTS_ENABLED) == 1
         systemHapticFeedback = systemKeyHapticsEnabled(
-            systemSetting("keyboard_vibration_enabled"),
-            systemSetting(Settings.System.HAPTIC_FEEDBACK_ENABLED)
+            systemSetting(keyboardSwitch), systemSetting(touchSwitch), systemSetting(intensitySetting)
         )
     }
 
     private val keyboardPrefs get() = AppPrefs.getInstance().keyboard
     private val vibrator by lazy {
-        appContext.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        runCatching {
+            appContext.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() }
+        }.getOrNull()
     }
-    private val hasAmplitudeControl by lazy { vibrator?.hasAmplitudeControl() == true }
+    internal val hasAmplitudeControl by lazy { runCatching { vibrator?.hasAmplitudeControl() == true }.getOrDefault(false) }
     private val touch get() = HyperOsHaptics.touch
-
-    internal fun acquireHaptics() = HyperOsHaptics.acquire()
-    internal fun releaseHaptics() = HyperOsHaptics.release()
-
     private val timing = KeyPulseTiming()
 
-    fun hapticFeedback(view: View, longPress: Boolean = false, keyUp: Boolean = false, repeating: Boolean = false) {
+    internal fun acquireHaptics() {
+        if (!HyperOsHaptics.acquire()) return
+        for (key in listOf(keyboardSwitch, touchSwitch, intensitySetting)) {
+            runCatching {
+                appContext.contentResolver.registerContentObserver(Settings.System.getUriFor(key), false, observer)
+            }
+        }
+        syncSystemPrefs()
+    }
+
+    internal fun releaseHaptics() {
+        if (HyperOsHaptics.release()) runCatching { appContext.contentResolver.unregisterContentObserver(observer) }
+    }
+
+    internal fun hapticFeedback(view: View, event: KeyFeedbackEvent = KeyFeedbackEvent.Press) {
         // Do not overwrite the last key-down receipt with a disabled release.
-        if (!view.isShown || keyUp && !keyboardPrefs.hapticOnKeyUp.getValue()) return
+        if (!view.isShown || !view.isAttachedToWindow ||
+            event == KeyFeedbackEvent.Release && !keyboardPrefs.hapticOnKeyUp.getValue() ||
+            event == KeyFeedbackEvent.Repeat && !keyboardPrefs.hapticOnRepeat.getValue()) return
         val now = SystemClock.uptimeMillis()
-        if (timing.overlaps(now, keyUp, repeating)) return
-        val request = play(view, longPress, keyUp)
+        if (timing.suppress(now, event)) return
+        val request = play(view, event)
         timing.record(now, request)
         keyboardRequest.value = request
     }
 
     internal fun preview(view: View, longPress: Boolean): HapticRequest {
         syncSystemPrefs()
-        return play(view, longPress, keyUp = false)
+        return play(view, if (longPress) KeyFeedbackEvent.Hold else KeyFeedbackEvent.Press)
     }
 
-    private fun play(view: View, longPress: Boolean, keyUp: Boolean): HapticRequest {
+    private fun play(view: View, event: KeyFeedbackEvent): HapticRequest {
         val prefs = keyboardPrefs
-        when (prefs.hapticOnKeyPress.getValue()) {
-            InputFeedbackMode.Disabled -> return HapticRequest(HapticRoute.Disabled)
-            InputFeedbackMode.FollowingSystem -> if (!systemHapticFeedback) {
-                return HapticRequest(HapticRoute.SystemDisabled)
-            }
-            InputFeedbackMode.Enabled -> Unit
-        }
-        val pulse = prefs.haptics.pulse(longPress, keyUp)
-        return pulse.dispatch(
-            engine = prefs.hapticEngine.getValue(),
+        val engine = prefs.hapticEngine.getValue()
+        val percent = if (prefs.customIntensity.getValue()) {
+            (if (event == KeyFeedbackEvent.Hold) prefs.holdPercent else prefs.pressPercent)
+                .getValue().coerceIn(0, 100)
+        } else null
+        return dispatchHaptic(
+            engine, prefs.hapticOnKeyPress.getValue(), systemHapticFeedback, event,
+            if (engine == HapticEngine.RichTap || engine == HapticEngine.AndroidCustom) prefs.haptics
+            else KeyHaptics.Light, percent,
+            richTapAvailable = engine == HapticEngine.RichTap && HyperOsHaptics.richTap.available,
             richTap = { HyperOsHaptics.richTap.play(it, touch) },
-            android = { vibrate(it) },
+            native = { strength ->
+                val system = HyperOsHaptics.system
+                if (system.play(strength)) system.keyboardId else null
+            },
             platform = {
-                val feedback = when {
-                    keyUp -> HapticFeedbackConstants.KEYBOARD_RELEASE
-                    longPress -> HapticFeedbackConstants.LONG_PRESS
+                val feedback = when (event) {
+                    KeyFeedbackEvent.Release -> HapticFeedbackConstants.KEYBOARD_RELEASE
+                    KeyFeedbackEvent.Hold -> HapticFeedbackConstants.LONG_PRESS
                     else -> HapticFeedbackConstants.KEYBOARD_PRESS
                 }
-                // Suppress automatic View haptics while allowing this explicit key request.
-                try {
+                // Only bypass this View's automatic-feedback switch, never the global policy.
+                runCatching {
                     view.performHapticFeedback(feedback, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING)
-                } catch (_: RuntimeException) {
-                    false
-                }
-            }
+                }.getOrDefault(false)
+            },
+            predefined = { predefined(event) },
+            android = { vibrate(it) }
         )
     }
 
-    private fun vibrate(pulse: KeyPulse): Boolean {
-        return try {
-            val motor = vibrator ?: return false
-            if (!motor.hasVibrator()) return false
-            val amplitude = if (hasAmplitudeControl && pulse.amplitude > 0) pulse.amplitude
-                else VibrationEffect.DEFAULT_AMPLITUDE
+    private val supportedEffects by lazy {
+        val ids = intArrayOf(VibrationEffect.EFFECT_TICK, VibrationEffect.EFFECT_CLICK)
+        runCatching {
+            val support = vibrator?.areEffectsSupported(*ids)
+            ids.filterIndexed { index, _ -> support?.get(index) == android.os.Vibrator.VIBRATION_EFFECT_SUPPORT_YES }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun predefined(event: KeyFeedbackEvent): Int? {
+        val motor = vibrator ?: return null
+        val id = if (event == KeyFeedbackEvent.Hold) supportedEffects.lastOrNull() else supportedEffects.firstOrNull()
+        if (id == null) return null
+        return runCatching {
+            motor.vibrate(VibrationEffect.createPredefined(id), touch)
+            id
+        }.getOrNull()
+    }
+
+    private fun vibrate(pulse: KeyPulse): KeyPulse? {
+        val motor = vibrator ?: return null
+        return runCatching {
+            val amplitude = if (hasAmplitudeControl) pulse.amplitude else VibrationEffect.DEFAULT_AMPLITUDE
             val effect = VibrationEffect.createOneShot(pulse.duration.toLong(), amplitude)
             motor.vibrate(effect, touch)
-            true
-        } catch (_: RuntimeException) {
-            false
-        }
+            pulse.copy(amplitude = amplitude)
+        }.getOrNull()
     }
 
     enum class SoundEffect {

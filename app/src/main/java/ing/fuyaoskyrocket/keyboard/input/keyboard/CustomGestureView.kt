@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
+import ing.fuyaoskyrocket.keyboard.data.KeyFeedbackEvent
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 
 open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
@@ -103,7 +104,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     override fun setEnabled(enabled: Boolean) {
         super.setEnabled(enabled)
         if (!enabled) {
-            isPressed = false
+            cancelGestures()
         }
     }
 
@@ -116,16 +117,12 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
 
     private fun resetState() {
         touchMovedOutside = false
-        if (longPressEnabled) {
-            longPressTriggered = false
-            longPressJob?.cancel()
-            longPressJob = null
-        }
-        if (repeatEnabled) {
-            repeatStarted = false
-            repeatJob?.cancel()
-            repeatJob = null
-        }
+        longPressTriggered = false
+        longPressJob?.cancel()
+        longPressJob = null
+        repeatStarted = false
+        repeatJob?.cancel()
+        repeatJob = null
         if (swipeEnabled) {
             if (swipeRepeatEnabled) {
                 swipeRepeatTriggered = false
@@ -167,8 +164,9 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                     longPressJob?.cancel()
                     longPressJob = lifecycleScope.launch {
                         delay(longPressDelay.toLong())
+                        if (!isShown || !isEnabled || !isAttachedToWindow) return@launch
                         if (longPressFeedbackEnabled) {
-                            InputFeedbacks.hapticFeedback(this@CustomGestureView, true)
+                            InputFeedbacks.hapticFeedback(this@CustomGestureView, KeyFeedbackEvent.Hold)
                         }
                         longPressTriggered = performLongClick()
                     }
@@ -179,9 +177,11 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                         delay(longPressDelay.toLong())
                         repeatStarted = true
                         var lastTriggerTime: Long
-                        while (isActive && isEnabled) {
+                        while (isActive && isEnabled && isShown && isAttachedToWindow) {
                             lastTriggerTime = SystemClock.uptimeMillis()
-                            onRepeatListener?.invoke(this@CustomGestureView)
+                            val repeat = onRepeatListener ?: break
+                            InputFeedbacks.hapticFeedback(this@CustomGestureView, KeyFeedbackEvent.Repeat)
+                            repeat(this@CustomGestureView)
                             val t = lastTriggerTime + RepeatInterval - SystemClock.uptimeMillis()
                             if (t > 0) delay(t)
                         }
@@ -194,7 +194,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
             }
             MotionEvent.ACTION_UP -> {
                 isPressed = false
-                InputFeedbacks.hapticFeedback(this, keyUp = true)
+                if (!touchMovedOutside && isEnabled) InputFeedbacks.hapticFeedback(this, KeyFeedbackEvent.Release)
                 dispatchGestureEvent(GestureType.Up, event.x, event.y)
                 val shouldPerformClick = !(touchMovedOutside ||
                         longPressTriggered ||
@@ -314,6 +314,16 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
             }
         }
         return count
+    }
+
+    override fun onCancelPendingInputEvents() {
+        super.onCancelPendingInputEvents()
+        cancelGestures()
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelGestures()
+        super.onDetachedFromWindow()
     }
 
     override fun onVisibilityAggregated(isVisible: Boolean) {

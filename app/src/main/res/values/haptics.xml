@@ -5,7 +5,11 @@
     <string name="shortcuts_group">Shortcuts</string>
     <string name="taps_group">Key tap</string>
     <string name="haptic_engine">Vibration engine</string>
-    <string name="haptic_android">Android</string>
+    <string name="haptic_android">Android custom</string>
+    <string name="haptic_native">HyperOS system haptics</string>
+    <string name="haptic_platform">Android system haptics</string>
+    <string name="haptic_predefined">Android predefined effect</string>
+    <string name="haptic_muted">Zero strength</string>
     <string name="haptic_hyperos">HyperOS RichTap</string>
     <string name="haptic_fallback">Android (RichTap unavailable)</string>
     <string name="haptic_preset">Key feel</string>

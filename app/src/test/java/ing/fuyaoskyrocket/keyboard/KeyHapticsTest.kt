@@ -8,7 +8,9 @@ import ing.fuyaoskyrocket.keyboard.data.HapticEngine
 import ing.fuyaoskyrocket.keyboard.data.HapticRoute
 import ing.fuyaoskyrocket.keyboard.data.KeyHaptics
 import ing.fuyaoskyrocket.keyboard.data.KeyPulse
-import ing.fuyaoskyrocket.keyboard.data.dispatch
+import ing.fuyaoskyrocket.keyboard.data.KeyFeedbackEvent
+import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks.InputFeedbackMode
+import ing.fuyaoskyrocket.keyboard.data.dispatchHaptic
 import ing.fuyaoskyrocket.keyboard.data.systemKeyHapticsEnabled
 import org.junit.Assert.*
 import org.junit.Test
@@ -16,54 +18,69 @@ import org.junit.Test
 class KeyHapticsTest {
     @Test fun releasesAndAutoRepeatDoNotExtendAPulseOrDelayANewKey() {
         val timing = KeyPulseTiming()
-        timing.record(100L, HapticRequest(HapticRoute.AndroidFallback, KeyPulse(70, 98, 63)))
-        assertTrue(timing.overlaps(130L, release = true, repeating = false))
-        assertTrue(timing.overlaps(150L, release = false, repeating = true))
-        assertFalse(timing.overlaps(150L, release = false, repeating = false))
-        assertFalse(timing.overlaps(170L, release = false, repeating = true))
-        timing.record(180L, HapticRequest(HapticRoute.Platform))
-        assertFalse(timing.overlaps(181L, release = true, repeating = false))
+        timing.record(100L, HapticRequest(HapticRoute.Android, KeyPulse(70, 98, 63)))
+        assertTrue(timing.suppress(130L, KeyFeedbackEvent.Release))
+        assertTrue(timing.suppress(150L, KeyFeedbackEvent.Repeat))
+        assertFalse(timing.suppress(150L, KeyFeedbackEvent.Press))
+        assertFalse(timing.suppress(170L, KeyFeedbackEvent.Release))
+        assertFalse(timing.suppress(200L, KeyFeedbackEvent.Repeat))
+        timing.record(210L, HapticRequest(HapticRoute.Platform))
+        assertFalse(timing.suppress(211L, KeyFeedbackEvent.Press))
+        assertTrue(timing.suppress(211L, KeyFeedbackEvent.Release))
     }
 
-    @Test fun keyboardSettingOverridesTouchAndMissingSettingsDoNotSuppressKeys() {
+    @Test fun systemOptOutStopsAllFallbacksAndMissingSettingsDoNotSuppressKeys() {
         assertTrue(systemKeyHapticsEnabled(-1, -1))
-        assertTrue(systemKeyHapticsEnabled(1, 0))
+        assertFalse(systemKeyHapticsEnabled(1, 0))
         assertFalse(systemKeyHapticsEnabled(0, 1))
+        assertFalse(systemKeyHapticsEnabled(1, 1, 0))
         assertFalse(systemKeyHapticsEnabled(-1, 0))
         assertTrue(systemKeyHapticsEnabled(-1, 1))
     }
 
+    private val calls = mutableListOf<String>()
+
+    private fun send(
+        engine: HapticEngine,
+        accept: String,
+        percent: Int? = null,
+        richTapAvailable: Boolean = true,
+        tuning: KeyHaptics = KeyHaptics.Light,
+        mode: InputFeedbackMode = InputFeedbackMode.FollowingSystem,
+        systemEnabled: Boolean = true,
+        event: KeyFeedbackEvent = KeyFeedbackEvent.Press
+    ): HapticRequest {
+        calls.clear()
+        fun attempt(name: String): Boolean {
+            calls.add(name)
+            return name == accept
+        }
+        return dispatchHaptic(engine, mode, systemEnabled, event, tuning, percent, richTapAvailable,
+            richTap = { attempt("richTap") },
+            native = { if (attempt("native:$it")) 268435478 else null },
+            platform = { attempt("view") },
+            predefined = { if (attempt("predefined")) 2 else null },
+            android = { pulse -> pulse.takeIf { attempt("android") } })
+    }
+
     @Test fun sendsOneRequestToTheSelectedBackendAndFallsBackOnlyOnRejection() {
-        val pulse = KeyHaptics.Light.pulse(false, false)
-        val calls = mutableListOf<String>()
-        fun send(engine: HapticEngine, acceptRichTap: Boolean) = pulse.dispatch(
-            engine,
-            richTap = { assertEquals(pulse, it); calls.add("richTap"); acceptRichTap },
-            android = { assertEquals(pulse, it); calls.add("android"); true },
-            platform = { error("Duplicated haptic feedback") }
-        )
-        assertEquals(HapticRoute.RichTap, send(HapticEngine.HyperOS, true).route)
+        assertEquals(HapticRoute.RichTap, send(HapticEngine.RichTap, "richTap").route)
         assertEquals(listOf("richTap"), calls)
-        calls.clear()
-        assertEquals(HapticRoute.AndroidFallback, send(HapticEngine.HyperOS, false).route)
-        assertEquals(listOf("richTap", "android"), calls)
-        calls.clear()
-        assertEquals(HapticRoute.Android, send(HapticEngine.Android, true).route)
+        assertEquals(HapticRoute.Platform, send(HapticEngine.RichTap, "view").route)
+        assertEquals(listOf("richTap", "native:null", "view"), calls)
+        assertEquals(HapticRoute.Android, send(HapticEngine.AndroidCustom, "android").route)
         assertEquals(listOf("android"), calls)
     }
 
     @Test fun systemPresetUsesTheViewAndRejectedEffectsReportTheFallback() {
-        val system = KeyHaptics.Default.pulse(false, false).dispatch(
-            HapticEngine.HyperOS, { error("No HE pulse") }, { error("No one-shot") }, { true }
-        )
+        val system = send(HapticEngine.AndroidCustom, "view", tuning = KeyHaptics.Default)
         assertEquals(HapticRoute.Platform, system.route)
         assertNull(system.pulse)
-        val rejected = KeyPulse(7, 125, 60).dispatch(HapticEngine.Android, { false }, { false }, { false })
+        val rejected = send(HapticEngine.RichTap, "none")
         assertEquals(HapticRoute.Unavailable, rejected.route)
-        val minimum = KeyPulse(1, 0, 40).dispatch(HapticEngine.HyperOS, { true }, { false }, { false })
-        assertEquals(KeyPulse(4, 128, 40), minimum.pulse)
+        val minimum = send(HapticEngine.RichTap, "richTap", tuning = KeyHaptics.Light.copy(pressMs = 1))
+        assertEquals(KeyPulse(4, 98, 63), minimum.pulse)
     }
-
 
     @Test fun releaseUsesALighterTapEvenAfterAHold() {
         val feel = KeyHaptics.Light

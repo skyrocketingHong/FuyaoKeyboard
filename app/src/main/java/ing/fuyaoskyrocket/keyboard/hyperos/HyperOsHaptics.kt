@@ -14,15 +14,14 @@ internal object HyperOsHaptics {
     var richTap = RichTapHaptics()
         private set
 
-    fun acquire() {
-        owners++
-    }
+    fun acquire(): Boolean = ++owners == 1
 
-    fun release() {
-        if (--owners != 0) return
+    fun release(): Boolean {
+        if (--owners != 0) return false
         // HyperOS 4 HapticFeedbackUtil.release() calls Vibrator.cancel(). Our onceOnly
         // instance has no observer to unregister. Drop both caches without stopping the motor.
         native = lazy { HyperOsSystemHaptics(appContext.applicationContext) }
         richTap = RichTapHaptics()
+        return true
     }
 }

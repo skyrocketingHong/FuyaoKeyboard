@@ -76,28 +76,51 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         ) { hapticOnKeyPress.getValue() != InputFeedbackMode.Disabled }
         val hapticOnRepeat = switch(R.string.haptic_on_repeat, "haptic_on_repeat", false)
 
-        val hapticEngine = enumList(R.string.haptic_engine, "haptic_engine", HapticEngine.Android)
-        private val defaults = if (sharedPreferences.contains("button_vibration_press_milliseconds") ||
-            sharedPreferences.contains("button_vibration_long_press_milliseconds")) KeyHaptics.Default else KeyHaptics.Light
+        val hapticEngine = list(R.string.haptic_engine, "haptic_engine", HapticEngine.Automatic,
+            object : ManagedPreference.StringLikeCodec<HapticEngine> {
+                override fun decode(raw: String) = HapticEngine.fromStored(raw)
+            }, HapticEngine.entries, HapticEngine.entries.map { it.stringRes })
+
         private fun parameter(key: String, default: Int) =
             ManagedPreference.PInt(sharedPreferences, key, default).apply { register() }
 
-        private val pressMs = parameter("button_vibration_press_milliseconds", defaults.pressMs)
-        private val holdMs = parameter("button_vibration_long_press_milliseconds", defaults.holdMs)
-        private val pressLevel = parameter("button_vibration_press_amplitude", defaults.pressAmplitude)
-        private val holdLevel = parameter("button_vibration_long_press_amplitude", defaults.holdAmplitude)
-        private val frequency = parameter("haptic_frequency", defaults.frequency)
+        internal val customIntensity = ManagedPreference.PBool(sharedPreferences,
+            "haptic_native_custom", false).apply { register() }
+        internal val pressPercent = parameter("haptic_native_press_percent", 50)
+        internal val holdPercent = parameter("haptic_native_hold_percent", 50)
+
+        // Keep the old Android keys. Snapshot the formerly shared values for RichTap
+        // before either editor can change them, including on a fresh installation.
+        private inner class PulsePrefs(prefix: String) {
+            val pressMs = parameter(prefix + "button_vibration_press_milliseconds", KeyHaptics.Light.pressMs)
+            val holdMs = parameter(prefix + "button_vibration_long_press_milliseconds", KeyHaptics.Light.holdMs)
+            val pressLevel = parameter(prefix + "button_vibration_press_amplitude", KeyHaptics.Light.pressAmplitude)
+            val holdLevel = parameter(prefix + "button_vibration_long_press_amplitude", KeyHaptics.Light.holdAmplitude)
+            val frequency = parameter(prefix + "haptic_frequency", KeyHaptics.Light.frequency)
+
+            var value: KeyHaptics
+                get() = KeyHaptics(pressMs.getValue(), pressLevel.getValue(), holdMs.getValue(),
+                    holdLevel.getValue(), frequency.getValue()).bounded()
+                set(value) = sharedPreferences.edit {
+                    putInt(pressMs.key, value.pressMs)
+                    putInt(pressLevel.key, value.pressAmplitude)
+                    putInt(holdMs.key, value.holdMs)
+                    putInt(holdLevel.key, value.holdAmplitude)
+                    putInt(frequency.key, value.frequency)
+                }
+        }
+
+        private val androidPulse = PulsePrefs("")
+        private val richTapPulse = PulsePrefs("richtap_").apply {
+            if (!sharedPreferences.contains(pressMs.key)) value = androidPulse.value
+        }
+
+        private val currentPulse get() =
+            if (hapticEngine.getValue() == HapticEngine.RichTap) richTapPulse else androidPulse
 
         internal var haptics: KeyHaptics
-            get() = KeyHaptics(pressMs.getValue(), pressLevel.getValue(), holdMs.getValue(),
-                holdLevel.getValue(), frequency.getValue())
-            set(value) = sharedPreferences.edit {
-                putInt(pressMs.key, value.pressMs)
-                putInt(pressLevel.key, value.pressAmplitude)
-                putInt(holdMs.key, value.holdMs)
-                putInt(holdLevel.key, value.holdAmplitude)
-                putInt(frequency.key, value.frequency)
-            }
+            get() = currentPulse.value
+            set(value) { currentPulse.value = value }
 
         val soundOnKeyPress = enumList(
             R.string.button_sound,

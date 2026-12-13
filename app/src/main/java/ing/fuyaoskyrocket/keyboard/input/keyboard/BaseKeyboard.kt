@@ -17,6 +17,7 @@ import ing.fuyaoskyrocket.keyboard.core.KeyStates
 import ing.fuyaoskyrocket.keyboard.core.KeySym
 import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
 import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
+import ing.fuyaoskyrocket.keyboard.data.KeyFeedbackEvent
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
@@ -65,7 +66,6 @@ abstract class BaseKeyboard(
         }
     }
 
-    private val hapticOnRepeat by prefs.keyboard.hapticOnRepeat
 
     var popupActionListener: PopupActionListener? = null
 
@@ -185,10 +185,8 @@ abstract class BaseKeyboard(
                                 val sym =
                                     if (count > 0) KeySymMapping.KeySym_Right else KeySymMapping.KeySym_Left
                                 val action = KeyAction.SymAction(KeySym(sym), KeyStates.Virtual)
-                                repeat(count.absoluteValue) {
-                                    onAction(action)
-                                    if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view, repeating = true)
-                                }
+                                repeat(count.absoluteValue) { onAction(action) }
+                                InputFeedbacks.hapticFeedback(view, KeyFeedbackEvent.Repeat)
                                 true
                             }
                         }
@@ -206,7 +204,7 @@ abstract class BaseKeyboard(
                             val count = event.countX
                             if (count != 0) {
                                 onAction(KeyAction.MoveSelectionAction(count))
-                                if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view, repeating = true)
+                                InputFeedbacks.hapticFeedback(view, KeyFeedbackEvent.Repeat)
                                 true
                             } else false
                         }
@@ -237,10 +235,8 @@ abstract class BaseKeyboard(
                     }
                     is KeyDef.Behavior.Repeat -> {
                         repeatEnabled = true
-                        onRepeatListener = { view ->
-                            onAction(it.action)
-                            if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view, repeating = true)
-                        }
+                        val action = it.action
+                        onRepeatListener = { onAction(action) }
                     }
                     is KeyDef.Behavior.Swipe -> {
                         if (mappedSwipe != null) return@forEach

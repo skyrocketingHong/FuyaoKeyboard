@@ -91,7 +91,7 @@ internal fun FeedbackOptions(prefs: AppPrefs.Keyboard) {
                         tuning.holdAmplitude, KeyHaptics.Light.holdAmplitude, 0, 255, zeroLabel = R.string.default_) {
                         prefs.haptics = tuning.copy(holdAmplitude = it)
                     }
-                    if (engine == HapticEngine.HyperOS && (tuning.pressMs > 0 || tuning.holdMs > 0)) {
+                    if (engine == HapticEngine.RichTap && (tuning.pressMs > 0 || tuning.holdMs > 0)) {
                         NumberSetting(stringResource(R.string.haptic_frequency), tuning.frequency,
                             KeyHaptics.Light.frequency, 0, 100) { prefs.haptics = tuning.copy(frequency = it) }
                     }
@@ -108,10 +108,12 @@ private fun Receipt(label: Int, request: HapticRequest) {
     val path = stringResource(when (request.route) {
         HapticRoute.Disabled -> R.string.disabled
         HapticRoute.SystemDisabled -> R.string.haptic_system_disabled
-        HapticRoute.Platform -> R.string.system_default
+        HapticRoute.Muted -> R.string.haptic_muted
+        HapticRoute.HyperOs -> R.string.haptic_native
+        HapticRoute.Predefined -> R.string.haptic_predefined
+        HapticRoute.Platform -> R.string.haptic_platform
         HapticRoute.Android -> R.string.haptic_android
         HapticRoute.RichTap -> R.string.haptic_hyperos
-        HapticRoute.AndroidFallback -> R.string.haptic_fallback
         HapticRoute.Unavailable -> R.string.haptic_unavailable
     })
     val pulse = request.pulse

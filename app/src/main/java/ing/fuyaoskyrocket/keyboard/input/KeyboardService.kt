@@ -415,6 +415,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onWindowHidden() {
+        decorView.cancelPendingInputEvents()
         closeLanguagePicker()
         closeVoice()
         super.onWindowHidden()
@@ -1325,6 +1326,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        decorView.cancelPendingInputEvents()
         closeVoice()
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
         decorLocationUpdated = false
@@ -1342,6 +1344,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
+        decorView.cancelPendingInputEvents()
         closeVoice()
         Timber.d("onFinishInput")
         postRimeJob {
@@ -1352,6 +1355,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onUnbindInput() {
+        decorView.cancelPendingInputEvents()
         closeVoice()
         cachedKeyEvents.evictAll()
         cachedKeyEventIndex = 0
@@ -1365,6 +1369,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onDestroy() {
+        decorView.cancelPendingInputEvents()
         closeVoice()
         VoiceRuntime.release(Release.Destroy)
         closeLanguagePicker()
