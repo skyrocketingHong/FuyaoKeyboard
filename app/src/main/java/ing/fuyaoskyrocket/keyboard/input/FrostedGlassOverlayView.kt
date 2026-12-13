@@ -44,15 +44,19 @@ internal class FrostedGlassOverlayView(context: Context, private val corner: Flo
                 float2 arc = max(delta, float2(0.0));
                 float reach = length(arc);
                 float depth = (radius - reach - min(0.0, max(delta.x, delta.y))) / pixel;
-                float light = arc.y / max(reach, 0.001);
-                // Roll the highlight off gently at the vertical tangent of each corner.
-                light = smoothstep(0.0, 1.0, light);
+                // Direction of the same circular normal used by the blur clip. Extend the
+                // horizontal tangent across the flat top even for subpixel corner radii.
+                float normalY = arc.y / max(reach, 0.001);
+                float light = smoothstep(0.0, 1.0, normalY);
+                light = mix(light, 1.0, smoothstep(0.0, pixel, edge - radius));
                 float flatWeight = smoothstep(0.0, 22.0 * pixel, edge);
                 light = mix(flatWeight, light, smoothstep(0.0, 3.0 * pixel, radius));
                 float side = 1.0 - smoothstep(radius, radius + 12.0 * pixel, point.y);
-                float ridge = exp(-0.95 * (depth - 0.65) * (depth - 0.65));
-                float glow = 1.0 - smoothstep(0.0, 12.0, depth);
-                float shine = strength * light * (ridge + 0.15 * glow);
+                float width = mix(0.78, 0.58, light);
+                float d = (depth - 0.48) / width;
+                float ridge = exp(-0.5 * d * d);
+                float glow = 1.0 - smoothstep(0.0, 9.0, depth);
+                float shine = strength * light * (ridge + 0.12 * glow);
                 float fade = side * smoothstep(-0.4, 0.6, depth);
                 return half4(float4(0.94, 0.98, 1.0, 1.0) * (shine * fade));
             }

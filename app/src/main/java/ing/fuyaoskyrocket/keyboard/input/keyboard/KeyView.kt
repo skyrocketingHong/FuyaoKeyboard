@@ -110,7 +110,8 @@ abstract class KeyView internal constructor(
         private set
 
     internal val faceInk = when {
-        glass && !gridCell && (role != GlassRole.Action || skin == KeyboardSkin.Apple) ->
+        skin == KeyboardSkin.Apple && role == GlassRole.Action -> Color.WHITE
+        glass && !gridCell && role != GlassRole.Action ->
             if (theme.isDark) Color.WHITE else 0xff101216.toInt()
         def.variant == Variant.Alternative || def.variant == Variant.AltForeground -> theme.altKeyTextColor
         def.variant == Variant.Accent -> theme.accentKeyTextColor
@@ -145,7 +146,7 @@ abstract class KeyView internal constructor(
         radius = when {
             classicSkin -> dp(prefs.keyRadius.getValue().toFloat())
             pill -> Float.MAX_VALUE
-            else -> dp(skin.keyRadiusDp.toFloat())
+            else -> dp(skin.keyRadiusDp)
         }
         val hMarginPref =
             if (landscape) prefs.keyHorizontalMarginLandscape else prefs.keyHorizontalMargin
@@ -240,6 +241,8 @@ abstract class KeyView internal constructor(
         }
     }
 
+    private var capFill: CapFill? = null
+
     private fun applyModernFace() {
         val color = when {
             def.viewId == R.id.button_space -> theme.spaceBarColor
@@ -255,13 +258,13 @@ abstract class KeyView internal constructor(
                 active -> tint.alpha(.92f)
                 else -> glassColor(skin, theme.isDark, role, tint)
             }
-            previewSurface = fill
-            if (glass && !theme.isDark && !gridCell) {
-                val cap = ContinuousRoundRectDrawable(fill, radius,
-                    strokeWidth = dp(.5f).roundToInt().coerceAtLeast(1), strokeColor = 0x26526176)
-                return InsetDrawable(cap, hMargin, 0, hMargin, 0)
-            }
-            return insetRadiusDrawable(hMargin, 0, radius, fill)
+            if (gridCell || Color.alpha(fill) == 0) return insetRadiusDrawable(hMargin, 0, radius, fill)
+            val stops = if (skin == KeyboardSkin.Apple && !active && (glass || role == GlassRole.Action))
+                appleCap(theme.isDark, role) else tonalCap(fill)
+            capFill = stops
+            previewSurface = stops.top
+            val cap = GlassKeyCapDrawable(stops, radius, theme.isDark, resources.displayMetrics.density, glass)
+            return InsetDrawable(cap, hMargin, 0, hMargin, 0)
         }
         appearanceView.background = if (def.viewId == R.id.button_caps) {
             StateListDrawable().apply {
@@ -272,10 +275,12 @@ abstract class KeyView internal constructor(
         } else if (color == Color.TRANSPARENT &&
             (def.border == Border.Off || !glass)) null else face(color)
         appearanceView.padding = 0
-        setupPressHighlight(insetRadiusDrawable(hMargin, 0, radius, pressedColor(color)))
+        val lip = if (capFill != null) dp(if (theme.isDark) .75f else .85f).roundToInt() else 0
+        setupPressHighlight(InsetDrawable(radiusDrawable(radius, pressedColor(color)), hMargin, 0, hMargin, lip))
     }
 
     private fun pressedColor(normal: Int): Int {
+        // Composite 9% white over the 22% top stop, reaching 0x4a without a second fill.
         if (glass || gridCell || def.border == Border.Off) return pressTint
         val preset = ThemeManager.prefs.palette(theme.keyboardSkin).getValue().pressedKeys
         val space = def.viewId == R.id.button_space
@@ -316,13 +321,14 @@ abstract class KeyView internal constructor(
             !classicSkin && role != GlassRole.Action && previewSurface != null -> Color.BLACK
             else -> defaults.lightBase
         }
-        val face = previewSurface?.let { ColorUtils.compositeColors(it, panel) } ?: panel
+        val limitingStop = capFill?.let { if (theme.isDark) it.top else it.bottom } ?: previewSurface
+        val face = limitingStop?.let { ColorUtils.compositeColors(it, panel) } ?: panel
         val preferred = if (glass && !theme.isDark && role != GlassRole.Action) Color.BLACK else faceInk
         val ink = keyboardForeground(face, preferred)
-        val pressed = if (glass && !classicSkin) ColorUtils.compositeColors(pressTint, face) else face
+        val pressed = if (!classicSkin) ColorUtils.compositeColors(pressedColor(face), face) else face
         val minimum = maxOf(ColorUtils.calculateMinimumAlpha(ink, face, 4.5f),
             ColorUtils.calculateMinimumAlpha(ink, pressed, 4.5f))
-        return ink.alpha(maxOf(.52f, minimum / 255f))
+        return ink.alpha(if (minimum < 0) 1f else maxOf(.48f, minimum / 255f))
     }
 
     internal fun showSwipeHints(swipe: FuyaoKeySwipe?) {
@@ -574,13 +580,18 @@ open class TextKeyView internal constructor(
         val function = def.textStyle == Typeface.BOLD || def.variant == Variant.Alternative
         applyKeyboardFont(if (function) KeyboardWeight.Medium else KeyboardWeight.Regular) {
             if (skin != KeyboardSkin.Classic) {
-                // Preserve the medium sans-serif skin and a heavier function-key level.
-                val weight = if (function) 600 else 500
+                val weight = when {
+                    skin == KeyboardSkin.Apple -> if (function) 500 else 420
+                    function -> 600
+                    else -> 500
+                }
                 typeface = Typeface.create(Typeface.SANS_SERIF, weight, false)
             } else setTypeface(typeface, def.textStyle)
         }
-        setTextColor(if (skin == KeyboardSkin.Apple && def.viewId == R.id.button_space)
-            faceInk.alpha(.68f) else faceInk)
+        if (skin == KeyboardSkin.Apple && def.viewId == R.id.button_space) {
+            gravity = Gravity.END or Gravity.BOTTOM
+            setTextColor(faceInk.alpha(.74f))
+        } else setTextColor(faceInk)
         if (glass && theme.isDark && def.displayText.isNotEmpty()) {
             // Keep light glyphs distinct over bright wallpaper without darkening the entire key.
             setShadowLayer(dp(.9f), 0f, 0f, 0x8016181c.toInt())
@@ -599,7 +610,7 @@ open class TextKeyView internal constructor(
     internal fun setLabelPadding() {
         val x = if (def.viewId == R.id.button_space) hMargin + dp(5) else hMargin + dp(1)
         val y = if (def.margin) vMargin + dp(1) else 0
-        mainText.setPadding(x, y, x, y)
+        mainText.setPadding(x, y, x, if (skin == KeyboardSkin.Apple && def.viewId == R.id.button_space) dp(4) else y)
     }
 }
 

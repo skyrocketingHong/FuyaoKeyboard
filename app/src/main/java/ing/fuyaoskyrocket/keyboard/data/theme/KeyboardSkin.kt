@@ -12,12 +12,12 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
 
 enum class KeyboardSkin(
     override val stringRes: Int,
-    val keyRadiusDp: Int,
+    val keyRadiusDp: Float,
     val defaultPalette: GboardPalette,
 ) : ManagedPreferenceEnum {
-    Classic(R.string.keyboard_skin_classic, 0, GboardPalette.Original),
-    Material(R.string.keyboard_skin_material, 6, GboardPalette.Dynamic),
-    Apple(R.string.keyboard_skin_apple, 9, GboardPalette.AppleGlass);
+    Classic(R.string.keyboard_skin_classic, 0f, GboardPalette.Original),
+    Material(R.string.keyboard_skin_material, 6f, GboardPalette.Dynamic),
+    Apple(R.string.keyboard_skin_apple, 9.5f, GboardPalette.AppleGlass);
 
     fun supports(palette: GboardPalette) = when (palette) {
         GboardPalette.Original -> this == Classic
@@ -54,7 +54,7 @@ internal enum class PanelDefaults(
     val darkBase: Int, val lightBase: Int, val darkEdge: Float, val lightEdge: Float
 ) {
     Standard(false, 58, 44, 0, 0xff121417.toInt(), 0xfff4f6f9.toInt(), .16f, .34f),
-    Apple(true, 46, 52, 26, 0xff16181c.toInt(), 0xffb1bccb.toInt(), .18f, .34f)
+    Apple(true, 46, 52, 26, 0xff181b20.toInt(), 0xffe8edf3.toInt(), .18f, .38f)
 }
 
 val Theme.keyboardSkin: KeyboardSkin

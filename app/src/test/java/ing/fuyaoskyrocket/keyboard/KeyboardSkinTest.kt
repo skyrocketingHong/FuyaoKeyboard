@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard
 
+import ing.fuyaoskyrocket.keyboard.input.keyboard.appleCap
+import kotlin.math.pow
+
 import ing.fuyaoskyrocket.keyboard.data.theme.GboardPalette
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.input.keyboard.EmojiKey
@@ -45,25 +48,46 @@ class KeyboardSkinTest {
         for (skin in KeyboardSkin.entries) {
             val apple = skin == KeyboardSkin.Apple
             fun color(dark: Boolean, role: GlassRole) = glassColor(skin, dark, role, 0xff005bc4.toInt())
-            assertEquals(if (apple) 0x2bffffff else 0x30ffffff, color(true, GlassRole.Letter))
+            assertEquals(if (apple) 0x38ffffff else 0x30ffffff, color(true, GlassRole.Letter))
             assertEquals(if (apple) 0x26ffffff else 0x1cffffff, color(true, GlassRole.Function))
-            assertEquals(if (apple) 0x4fffffff else 0xeb005bc4.toInt(), color(true, GlassRole.Action))
-            assertEquals(if (apple) 0xe6ffffff.toInt() else 0xd4ffffff.toInt(), color(false, GlassRole.Letter))
-            assertEquals(if (apple) 0xdbffffff.toInt() else 0xb0dce2ea.toInt(), color(false, GlassRole.Function))
-            assertEquals(if (apple) 0xf0e7ecf3.toInt() else 0xeb005bc4.toInt(), color(false, GlassRole.Action))
+            assertEquals(if (apple) 0xff0a84ff.toInt() else 0xeb005bc4.toInt(), color(true, GlassRole.Action))
+            assertEquals(if (apple) 0xf2ffffff.toInt() else 0xd4ffffff.toInt(), color(false, GlassRole.Letter))
+            assertEquals(if (apple) 0xb8dde3ec.toInt() else 0xb0dce2ea.toInt(), color(false, GlassRole.Function))
+            assertEquals(if (apple) 0xff007aff.toInt() else 0xeb005bc4.toInt(), color(false, GlassRole.Action))
         }
     }
 
-    @Test fun appleDaylightCapsSeparateFromWhiteAndIgnoreWallpaperAccent() {
+    @Test fun appleDepthUsesIndependentStopsAndAccent() {
         val skin = KeyboardSkin.Apple
-        val panel = skin.panelDefaults
-        fun red(argb: Int) = argb ushr 16 and 255
-        val whiteBackdrop = 255 - (255 - red(panel.lightBase)) * panel.opacity / 100
+        assertEquals(9.5f, skin.keyRadiusDp, 0f)
+        assertEquals(0xffe8edf3.toInt(), skin.panelDefaults.lightBase)
+        assertEquals(0xff181b20.toInt(), skin.panelDefaults.darkBase)
+        assertEquals(0xe0ffffff.toInt(), appleCap(false, GlassRole.Letter).bottom)
+        assertEquals(0xa3d3dbe6.toInt(), appleCap(false, GlassRole.Function).bottom)
+        assertEquals(0x24ffffff, appleCap(true, GlassRole.Letter).bottom)
+        assertEquals(0x1affffff, appleCap(true, GlassRole.Function).bottom)
         for (role in listOf(GlassRole.Letter, GlassRole.Function, GlassRole.Action)) {
-            val cap = glassColor(skin, false, role, 0xff88ff88.toInt())
-            assertEquals(cap, glassColor(skin, false, role, 0xffff0000.toInt()))
-            if (role != GlassRole.Action) {
-                assertTrue((red(cap) - whiteBackdrop) * (cap ushr 24) / 255 >= 28)
+            assertEquals(glassColor(skin, false, role, 0xff88ff88.toInt()),
+                glassColor(skin, false, role, 0xffff0000.toInt()))
+        }
+    }
+
+    @Test fun hintsCanMeetContrastAtBothEndsEvenWhenPressed() {
+        fun luminance(rgb: List<Double>): Double = rgb.map {
+            if (it <= .04045) it / 12.92 else ((it + .055) / 1.055).pow(2.4)
+        }.zip(listOf(.2126, .7152, .0722)).sumOf { it.first * it.second }
+        for (dark in listOf(false, true)) for (role in listOf(GlassRole.Letter, GlassRole.Function)) {
+            val fill = appleCap(dark, role)
+            val panel = if (dark) KeyboardSkin.Apple.panelDefaults.darkBase else 0
+            for (stop in listOf(fill.top, fill.bottom)) for (pressed in listOf(true, false)) {
+                val alpha = (stop ushr 24) / 255.0
+                val background = listOf(16, 8, 0).map { shift ->
+                    fun channel(argb: Int) = (argb ushr shift and 255) / 255.0
+                    val base = channel(stop) * alpha + channel(panel) * (1 - alpha)
+                    if (!pressed) base else if (dark) base * .91 + .09 else base * .93
+                }
+                val ratio = if (dark) 1.05 / (luminance(background) + .05) else (luminance(background) + .05) / .05
+                assertTrue(ratio >= 4.5)
             }
         }
     }

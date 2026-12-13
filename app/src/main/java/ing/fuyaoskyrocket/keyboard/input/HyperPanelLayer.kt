@@ -110,10 +110,12 @@ internal fun Context.keyboardPanelLayer(
     val tint = if (source is ColorDrawable) {
         val base = if (dark) glass.darkBase else glass.lightBase
         val tone = source.color or Color.BLACK
-        val stops = if (!dark && theme.keyboardSkin != KeyboardSkin.Classic) {
+        val stops = if (theme.keyboardSkin == KeyboardSkin.Apple) {
+            intArrayOf(ColorUtils.blendARGB(base, Color.WHITE, if (dark) .025f else .28f), base,
+                ColorUtils.blendARGB(base, if (dark) Color.BLACK else 0xff526176.toInt(), if (dark) .06f else .025f))
+        } else if (!dark && theme.keyboardSkin != KeyboardSkin.Classic) {
             // Keep the daylight veil neutral even when Monet supplies a saturated accent.
-            val mist = if (theme.keyboardSkin == KeyboardSkin.Apple) base
-                else ColorUtils.blendARGB(base, KeyboardSkin.Apple.panelDefaults.lightBase, .72f)
+            val mist = ColorUtils.blendARGB(base, 0xffb1bccb.toInt(), .72f)
             intArrayOf(ColorUtils.blendARGB(mist, Color.WHITE, .16f), mist,
                 ColorUtils.blendARGB(mist, 0xff526176.toInt(), .08f))
         } else intArrayOf(
