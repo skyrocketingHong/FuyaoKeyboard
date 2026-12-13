@@ -33,4 +33,12 @@
     <string name="candidate_inset">候选条左右留白</string>
     <string name="keyboard_bar_height">工具栏与候选条高度</string>
     <string name="toolbar_slot_width">按钮最小宽度</string>
+    <string name="skin_horizontal">按键横向间距</string>
+    <string name="skin_vertical">按键纵向间距</string>
+    <string name="skin_radius_scale">按键圆角比例</string>
+    <string name="skin_icon_scale">功能键图标大小</string>
+    <string name="skin_key_opacity">键帽不透明度</string>
+    <string name="skin_letter_weight">主键字重</string>
+    <string name="skin_function_weight">功能键字重</string>
+    <string name="skin_rim">键帽边缘高光</string>
 </resources>

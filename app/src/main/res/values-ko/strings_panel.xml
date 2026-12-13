@@ -36,4 +36,12 @@
     <string name="candidate_inset">후보 표시줄 좌우 여백</string>
     <string name="keyboard_bar_height">도구 모음 및 후보 표시줄 높이</string>
     <string name="toolbar_slot_width">버튼 최소 너비</string>
+    <string name="skin_horizontal">키 가로 간격</string>
+    <string name="skin_vertical">키 세로 간격</string>
+    <string name="skin_radius_scale">키 모서리 반경</string>
+    <string name="skin_icon_scale">기능 키 아이콘 크기</string>
+    <string name="skin_key_opacity">키 불투명도</string>
+    <string name="skin_letter_weight">문자 키 굵기</string>
+    <string name="skin_function_weight">기능 키 글자 굵기</string>
+    <string name="skin_rim">키 가장자리 강조</string>
 </resources>

@@ -13,6 +13,7 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.Gravity
@@ -77,7 +78,14 @@ internal class KeyFaceView(
             (def is KeyDef.Appearance.Text && def.textSize == 16f && def.textStyle == Typeface.BOLD))
     private val numberRow = material && !def.margin && !gridCell
     private val proStyle = row.proStyle
-    private val proShape: ProShape? = proStyle?.let { proShape(it, def.proRole()) }
+    private val tuning = row.appearance
+    private val proShape: ProShape? = proStyle?.let {
+        val native = proShape(it, def.proRole())
+        if (tuning == null) native else native.copy(
+            top = native.top * tuning.vertical, bottom = native.bottom * tuning.vertical,
+            round = tuning.radius(native.round, 1f)
+        )
+    }
     val topInset = if (numberRow && landscape) dp(3.5f).roundToInt()
         else row.top + dp(proShape?.top ?: 0f).roundToInt()
     val bottomInset = if (numberRow) (if (landscape) topInset else dp(7))
@@ -134,17 +142,19 @@ internal class KeyFaceView(
         }
         classicFace = if (classicSkin) classicFace(def.viewId, def.border, bordered,
             prefs.keyBorderStroke.getValue(), prefs.keyShadow.getValue()) else null
-        rippled = classicSkin && prefs.keyRippleEffect.getValue() && KeyboardMotion.shouldAnimate()
+        rippled = (if (classicSkin) prefs.keyRippleEffect.getValue() else tuning?.ripple == true) &&
+            KeyboardMotion.shouldAnimate()
         radius = when {
             classicSkin -> dp(prefs.keyRadius.getValue().toFloat())
-            pill -> Float.MAX_VALUE
-            else -> dp(skin.keyRadiusDp)
+            pill && (tuning?.corners ?: 1f) >= 1f -> Float.MAX_VALUE
+            pill -> dp(24f * (tuning?.corners ?: 1f))
+            else -> dp(skin.keyRadiusDp * (tuning?.corners ?: 1f))
         }
         val hMarginPref =
             if (landscape) prefs.keyHorizontalMarginLandscape else prefs.keyHorizontalMargin
         requestedHMargin = when {
-            material -> dp(proShape?.side ?: 2.5f).roundToInt()
-            skin == KeyboardSkin.Apple -> dp(3)
+            material -> dp((proShape?.side ?: 2.5f) * (tuning?.horizontal ?: 1f)).roundToInt()
+            skin == KeyboardSkin.Apple -> dp(3f * (tuning?.horizontal ?: 1f)).roundToInt()
             def.margin -> dp(theme.classicDimension(hMarginPref))
             else -> 0
         }
@@ -152,11 +162,24 @@ internal class KeyFaceView(
         hMargin = requestedHMargin
         vMargin = requestedVMargin
         isDuplicateParentStateEnabled = true
+        drawFace()
+    }
+
+    private fun drawFace() {
         when {
             classicSkin -> applyClassicFace()
             proStyle != null && proShape != null -> applyProFace(proStyle, proShape)
             else -> applyModernFace()
         }
+        if (!classicSkin && rippled) {
+            foreground = RippleDrawable(ColorStateList.valueOf(pressTint), null, insetRadiusDrawable(hMargin, 0, radius))
+        }
+        applyOpacity()
+    }
+
+    private fun applyOpacity() {
+        val opacity = tuning?.opacity ?: return
+        if (opacity < 1f) background?.alpha = (opacity * 255).roundToInt()
     }
 
     private fun applyClassicFace(w: Int = width, h: Int = height) {
@@ -176,7 +199,8 @@ internal class KeyFaceView(
         }
         fun drawable(colors: ProPaints): Drawable = InsetDrawable(
             ProKeyDrawable(colors, shape, radius, resources.displayMetrics.density,
-                style == GboardProStyle.LiquidGlass, theme.isDark), hMargin, 0, hMargin, 0)
+                style == GboardProStyle.LiquidGlass, theme.isDark,
+                shadow = tuning?.shadow == true, showRim = tuning?.rim != false), hMargin, 0, hMargin, 0)
         val colors = proPaints(theme, style, def.proRole(), surface, glass)
         previewSurface = colors.rest.first()
         proPaints = colors
@@ -201,6 +225,7 @@ internal class KeyFaceView(
             else -> theme.keyBackgroundColor
         }
         fun face(tint: Int, active: Boolean = false): Drawable {
+            if (!active && tint == Color.TRANSPARENT && !bordered) return android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
             val fill = when {
                 !glass -> tint
                 active -> tint.alpha(.92f)
@@ -212,7 +237,8 @@ internal class KeyFaceView(
                 appleCap(theme.isDark, role) else tonalCap(fill)
             capFill = stops
             previewSurface = stops.top
-            val cap = GlassKeyCapDrawable(stops, radius, theme.isDark, resources.displayMetrics.density, glass)
+            val cap = GlassKeyCapDrawable(stops, radius, theme.isDark, resources.displayMetrics.density, glass,
+                showShadow = tuning?.shadow != false, showRim = tuning?.rim != false)
             return InsetDrawable(cap, hMargin, 0, hMargin, 0)
         }
         background = if (def.viewId == R.id.button_caps) {
@@ -224,7 +250,7 @@ internal class KeyFaceView(
         } else if (color == Color.TRANSPARENT &&
             (def.border == Border.Off || !glass)) null else face(color)
         setPadding(0, 0, 0, 0)
-        val lip = if (capFill != null) dp(if (theme.isDark) .75f else .85f).roundToInt() else 0
+        val lip = if (capFill != null && tuning?.shadow != false) dp(if (theme.isDark) .75f else .85f).roundToInt() else 0
         setupPressHighlight(InsetDrawable(radiusDrawable(radius, pressedColor(color)), hMargin, 0, hMargin, lip))
     }
 
@@ -364,7 +390,7 @@ internal class KeyFaceView(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val height = MeasureSpec.getSize(heightMeasureSpec)
-        if (classicSkin) fitClassicSpacing(width, height)
+        if (tuning != null || classicSkin) fitSpacing(width, height)
         if (upperHint != null || lowerHint != null) {
             val bottom = if (castsShadow) maxOf(vMargin, dp(1)) else vMargin
             val lineHeight = label?.paint?.fontSpacing ?: dp(24f)
@@ -383,14 +409,14 @@ internal class KeyFaceView(
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
-    private fun fitClassicSpacing(width: Int, height: Int) {
+    private fun fitSpacing(width: Int, height: Int) {
         val x = fitKeyMargin(requestedHMargin, width, dp(16))
         val y = fitKeyMargin(requestedVMargin, height, dp(16))
         if (hMargin == x && vMargin == y) return
         hMargin = x
         vMargin = y
         appliedLayout = null
-        applyClassicFace()
+        drawFace()
         label?.let(::setLabelPadding)
         icon?.updateLayoutParams<ConstraintLayout.LayoutParams> {
             leftMargin = x
@@ -437,7 +463,10 @@ internal class KeyFaceView(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (classicFace == ClassicFace.Space || classicFace == ClassicFace.Return) applyClassicFace(w, h)
+        if (classicFace == ClassicFace.Space || classicFace == ClassicFace.Return) {
+            applyClassicFace(w, h)
+            applyOpacity()
+        }
     }
 
     private var baseSize = 0f
@@ -479,13 +508,12 @@ internal class KeyFaceView(
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, size * if (def.displayText.isEmpty()) prefs.pickerScale else prefs.labelScale)
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
         val function = def.textStyle == Typeface.BOLD || def.variant == Variant.Alternative
+        val weighted = if (classicSkin) def.textStyle == Typeface.BOLD else function
         applyKeyboardFont(
             if (function) KeyboardWeight.Medium else KeyboardWeight.Regular,
-            skinWeight = when (skin) {
-                KeyboardSkin.Classic -> if (def.textStyle == Typeface.BOLD) 700 else 400
-                KeyboardSkin.Apple -> if (function) 500 else 420
-                KeyboardSkin.Material -> if (function) 600 else 500
-            }
+            skinWeight = if (weighted)
+                tuning?.functionWeight ?: skin.design.functionWeight
+            else tuning?.normalWeight ?: skin.design.letterWeight
         )
         if (skin == KeyboardSkin.Apple && def.viewId == R.id.button_space) {
             gravity = Gravity.END or Gravity.BOTTOM
@@ -521,10 +549,15 @@ internal class KeyFaceView(
     }.also { img ->
         val size = when {
             def.viewId == R.id.button_emoji -> emojiIconSize(AppPrefs.getInstance().keyboard.labelScale)
-            !material -> dp(24)
-            landscape -> dp(23f * .85f).roundToInt()
-            resources.configuration.smallestScreenWidthDp >= 600 -> dp(29)
-            else -> dp(23)
+            else -> {
+                val base = when {
+                    !material -> 24f
+                    landscape -> 23f * .85f
+                    resources.configuration.smallestScreenWidthDp >= 600 -> 29f
+                    else -> 23f
+                }
+                dp(base * (tuning?.icons ?: 1f)).roundToInt()
+            }
         }
         add(img, lParams(0, 0) {
             centerInParent()

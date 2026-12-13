@@ -27,8 +27,12 @@ data class ProPaints(val rest: IntArray, val down: IntArray, val rim: IntArray? 
 /** All gradients are prepared on resize, never during a keypress or a frame draw. */
 class ProKeyDrawable(
     private val colors: ProPaints, private val shape: ProShape, private val radius: Float,
-    private val density: Float, private val liquid: Boolean, dark: Boolean
+    private val density: Float, private val liquid: Boolean, dark: Boolean,
+    shadow: Boolean = false, private val showRim: Boolean = true
 ) : Drawable() {
+    private val shadowPaint = if (shadow && colors.rest.first() != Color.TRANSPARENT)
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0x38000000 else 0x1e151e2e } else null
+    private val shadowAlpha = shadowPaint?.alpha ?: 0
     private val box = RectF()
     private val inner = RectF()
     private val glint = RectF()
@@ -55,6 +59,7 @@ class ProKeyDrawable(
 
     override fun onBoundsChange(bounds: Rect) {
         box.set(bounds)
+        if (shadowPaint != null) box.bottom -= density
         if (box.isEmpty) return
         val short = minOf(box.width(), box.height())
         corner = if (shape.round > 0f) short * shape.round else minOf(radius, short / 2)
@@ -81,8 +86,12 @@ class ProKeyDrawable(
 
     override fun draw(canvas: Canvas) {
         if (box.isEmpty) return
+        shadowPaint?.let {
+            canvas.drawRoundRect(box.left, box.bottom - corner, box.right, box.bottom + density,
+                corner, corner, it)
+        }
         canvas.drawRoundRect(box, corner, corner, if (pressed) down else normal)
-        if (colors.rim == null) return
+        if (!showRim || colors.rim == null) return
         if (liquid && !glint.isEmpty) canvas.drawRoundRect(glint, glint.height() / 2, glint.height() / 2, reflection)
         val r = (corner - rim.strokeWidth / 2).coerceAtLeast(0f)
         canvas.drawRoundRect(inner, r, r, rim)
@@ -91,6 +100,7 @@ class ProKeyDrawable(
     override fun setAlpha(alpha: Int) {
         normal.alpha = if (colors.rest.size == 1) Color.alpha(colors.rest[0]) * alpha / 255 else alpha
         down.alpha = if (colors.down.size == 1) Color.alpha(colors.down[0]) * alpha / 255 else alpha
+        shadowPaint?.alpha = shadowAlpha * alpha / 255
         rim.alpha = alpha
         reflection.alpha = alpha
         invalidateSelf()

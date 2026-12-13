@@ -27,9 +27,10 @@ fun appleCap(dark: Boolean, role: GlassRole): CapFill = when {
 /** One cached contour for the face and its two shadow samples. Clip the shadow out of
  * the translucent interior so it never darkens the wallpaper through the cap. */
 class GlassKeyCapDrawable(
-    private val fill: CapFill, private val radius: Float, dark: Boolean, density: Float, glass: Boolean
+    private val fill: CapFill, private val radius: Float, dark: Boolean, density: Float, glass: Boolean,
+    private val showShadow: Boolean = true, private val showRim: Boolean = true
 ) : Drawable() {
-    private val lip = density * if (dark) .75f else .85f
+    private val lip = if (showShadow) density * (if (dark) .75f else .85f) else 0f
     private val face = Path()
     private val rim = Path()
     private val surface = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -64,17 +65,19 @@ class GlassKeyCapDrawable(
     }
 
     override fun draw(canvas: Canvas) {
-        val saved = canvas.save()
-        canvas.clipOutPath(face)
-        canvas.translate(0f, lip)
-        shadow.alpha = shadowAlpha * opacity / 765
-        canvas.drawPath(face, shadow)
-        canvas.translate(0f, -lip * .48f)
-        shadow.alpha = shadowAlpha * opacity * 2 / 765
-        canvas.drawPath(face, shadow)
-        canvas.restoreToCount(saved)
+        if (showShadow) {
+            val saved = canvas.save()
+            canvas.clipOutPath(face)
+            canvas.translate(0f, lip)
+            shadow.alpha = shadowAlpha * opacity / 765
+            canvas.drawPath(face, shadow)
+            canvas.translate(0f, -lip * .48f)
+            shadow.alpha = shadowAlpha * opacity * 2 / 765
+            canvas.drawPath(face, shadow)
+            canvas.restoreToCount(saved)
+        }
         canvas.drawPath(face, surface)
-        canvas.drawPath(rim, edge)
+        if (showRim) canvas.drawPath(rim, edge)
     }
 
     override fun setAlpha(alpha: Int) {

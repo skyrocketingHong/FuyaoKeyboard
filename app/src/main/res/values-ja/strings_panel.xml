@@ -36,4 +36,12 @@
     <string name="candidate_inset">候補欄の左右余白</string>
     <string name="keyboard_bar_height">ツールバーと候補欄の高さ</string>
     <string name="toolbar_slot_width">ボタンの最小幅</string>
+    <string name="skin_horizontal">キーの横間隔</string>
+    <string name="skin_vertical">キーの縦間隔</string>
+    <string name="skin_radius_scale">キーの角丸比率</string>
+    <string name="skin_icon_scale">機能キーのアイコンサイズ</string>
+    <string name="skin_key_opacity">キーの不透明度</string>
+    <string name="skin_letter_weight">文字キーの太さ</string>
+    <string name="skin_function_weight">機能キーの太さ</string>
+    <string name="skin_rim">キーの縁の光沢</string>
 </resources>

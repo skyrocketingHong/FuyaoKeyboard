@@ -33,4 +33,12 @@
     <string name="candidate_inset">Candidate strip side padding</string>
     <string name="keyboard_bar_height">Toolbar and candidate strip height</string>
     <string name="toolbar_slot_width">Minimum button width</string>
+    <string name="skin_horizontal">Horizontal key spacing</string>
+    <string name="skin_vertical">Vertical key spacing</string>
+    <string name="skin_radius_scale">Key corner radius</string>
+    <string name="skin_icon_scale">Function key icon size</string>
+    <string name="skin_key_opacity">Keycap opacity</string>
+    <string name="skin_letter_weight">Letter weight</string>
+    <string name="skin_function_weight">Function key text weight</string>
+    <string name="skin_rim">Key edge highlights</string>
 </resources>

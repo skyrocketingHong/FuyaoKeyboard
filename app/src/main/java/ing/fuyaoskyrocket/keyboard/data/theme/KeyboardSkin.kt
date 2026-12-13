@@ -57,7 +57,7 @@ enum class KeyboardSkin(
         Classic -> prefs.keyBorder.getValue()
         Material -> prefs.materialKeyBorders.getValue() &&
             (!prefs.proStyle.getValue().usesPalette || prefs.palette(this).getValue() != KeyboardPalette.NoBackground)
-        Apple -> prefs.palette(this).getValue() != KeyboardPalette.NoBackground
+        Apple -> prefs.appleKeyBorders.getValue() && prefs.palette(this).getValue() != KeyboardPalette.NoBackground
     }
 }
 

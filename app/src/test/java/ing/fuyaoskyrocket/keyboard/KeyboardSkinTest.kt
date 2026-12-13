@@ -20,6 +20,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.NumberKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.SpaceKey
 import ing.fuyaoskyrocket.keyboard.input.keyboard.glassColor
 import ing.fuyaoskyrocket.keyboard.input.keyboard.keyRowGeometry
+import ing.fuyaoskyrocket.keyboard.input.keyboard.fitRowInsets
 import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -125,6 +126,18 @@ class KeyboardSkinTest {
             val insets = rows.map { it.top + it.bottom }
             assertTrue(insets.max() - insets.min() <= 1)
             assertEquals(if (skin == KeyboardSkin.Apple) 18 else 0, rows[2].groupInset)
+        }
+    }
+
+    @Test fun customSpacingLeavesVisibleFacesInShortRows() {
+        for (skin in KeyboardSkin.entries) for (landscape in listOf(false, true)) {
+            for (scale in listOf(0f, .5f, 1f, 2f)) for (index in 0..3) {
+                val row = keyRowGeometry(skin, index, 4, landscape, 3f, vertical = scale)
+                for (height in listOf(26, 48, 72, 128)) {
+                    val (top, bottom) = fitRowInsets(row.top, row.bottom, height, 48)
+                    assertTrue(height - top - bottom >= minOf(height, 48))
+                }
+            }
         }
     }
 

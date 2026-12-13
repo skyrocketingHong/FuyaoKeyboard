@@ -87,6 +87,7 @@ private class PreviewHost(context: android.content.Context, private var snapshot
         val current = ThemeManager.keyboardTheme
         listOf(
             current, current.hasKeyBorders, blurKeyboard.getValue(), keyRadius.getValue(),
+            keys(skin.getValue()).snapshot(resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE),
             keyBorderStroke.getValue(), keyShadow.getValue(), keyHorizontalMargin.getValue(),
             keyHorizontalMarginLandscape.getValue(), keyVerticalMargin.getValue(),
             keyVerticalMarginLandscape.getValue(), punctuationPosition.getValue(),

@@ -36,4 +36,12 @@
     <string name="candidate_inset">Отступы строки кандидатов</string>
     <string name="keyboard_bar_height">Высота панели и кандидатов</string>
     <string name="toolbar_slot_width">Минимальная ширина кнопки</string>
+    <string name="skin_horizontal">Расстояние по горизонтали</string>
+    <string name="skin_vertical">Расстояние по вертикали</string>
+    <string name="skin_radius_scale">Скругление клавиш</string>
+    <string name="skin_icon_scale">Размер значков клавиш</string>
+    <string name="skin_key_opacity">Непрозрачность клавиш</string>
+    <string name="skin_letter_weight">Толщина букв</string>
+    <string name="skin_function_weight">Толщина подписей клавиш</string>
+    <string name="skin_rim">Блики на краях клавиш</string>
 </resources>

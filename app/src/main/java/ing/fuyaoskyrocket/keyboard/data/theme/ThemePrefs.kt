@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.annotation.StringRes
 import androidx.core.content.edit
 import ing.fuyaoskyrocket.keyboard.BuildConfig
+import ing.fuyaoskyrocket.keyboard.skins.KeyAppearance
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceCategory
@@ -71,6 +72,44 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
     val materialKeyBorders = switch(
         R.string.key_border, "material_key_borders", true, enableUiOn = ::useMaterialSkin
     )
+    val appleKeyBorders = switch(R.string.key_border, "apple_key_borders", true)
+
+    internal inner class KeyOptions(private val type: KeyboardSkin, prefix: String) {
+        private val modern = type != KeyboardSkin.Classic
+        private fun spacing(title: Int, name: String) = if (!modern) null else twinInt(
+            title, R.string.portrait, name, 100, R.string.landscape, name + "_landscape", 100, 0, 200, "%"
+        )
+        private val horizontal = spacing(R.string.skin_horizontal, prefix + "horizontal")
+        private val vertical = spacing(R.string.skin_vertical, prefix + "vertical")
+        private val corners = if (modern) int(R.string.skin_radius_scale, prefix + "corners", 100, 0, 200, "%") else null
+        private val icons = int(R.string.skin_icon_scale, prefix + "icons", 100, 60, 160, "%")
+        private val opacity = int(R.string.skin_key_opacity, prefix + "key_opacity", 100, 0, 100, "%")
+        private val normalWeight = int(R.string.skin_letter_weight, prefix + "letters", type.design.letterWeight, 100, 900, step = 10)
+        private val functionWeight = int(R.string.skin_function_weight, prefix + "functions", type.design.functionWeight, 100, 900, step = 10)
+        private val shadow = if (modern) switch(R.string.key_shadow, prefix + "shadow", type == KeyboardSkin.Apple) else null
+        private val rim = if (modern) switch(R.string.skin_rim, prefix + "rim", true) else null
+        private val ripple = if (modern) switch(R.string.key_ripple_effect, prefix + "ripple", false) else null
+
+        fun fields(system: Boolean) = listOfNotNull(horizontal?.first, vertical?.first, corners, icons, opacity,
+            normalWeight.takeUnless { system }, functionWeight.takeUnless { system }, shadow,
+            rim.takeIf { type == KeyboardSkin.Apple || proStyle.getValue() == GboardProStyle.LiquidGlass ||
+                proStyle.getValue() == GboardProStyle.Glassmorphism }, ripple)
+
+        fun snapshot(landscape: Boolean): KeyAppearance {
+            fun scale(field: ManagedPreference.PInt?) = (field?.getValue() ?: 100).coerceIn(0, 200) / 100f
+            return KeyAppearance(
+                scale(if (landscape) horizontal?.second else horizontal?.first),
+                scale(if (landscape) vertical?.second else vertical?.first),
+                scale(corners), scale(icons).coerceIn(.6f, 1.6f), scale(opacity).coerceAtMost(1f),
+                normalWeight.getValue().coerceIn(100, 900), functionWeight.getValue().coerceIn(100, 900),
+                shadow?.getValue() == true, rim?.getValue() == true, ripple?.getValue() == true
+            )
+        }
+    }
+
+    private val keyOptions = KeyboardSkin.entries.associateWith { KeyOptions(it, "face_" + it.name.lowercase() + "_") }
+    internal fun keys(type: KeyboardSkin) = keyOptions.getValue(type)
+
     // Keep the original keys for Classic. Seed the independent Pro panel once,
     // without overwriting an existing radius or a later explicit zero.
     init {

@@ -36,4 +36,12 @@
     <string name="candidate_inset">Seitlicher Abstand der Vorschlagsleiste</string>
     <string name="keyboard_bar_height">Höhe der Symbol- und Vorschlagsleiste</string>
     <string name="toolbar_slot_width">Minimale Tastenbreite</string>
+    <string name="skin_horizontal">Horizontaler Tastenabstand</string>
+    <string name="skin_vertical">Vertikaler Tastenabstand</string>
+    <string name="skin_radius_scale">Tastenrundung</string>
+    <string name="skin_icon_scale">Symbolgröße der Funktionstasten</string>
+    <string name="skin_key_opacity">Deckkraft der Tasten</string>
+    <string name="skin_letter_weight">Schriftstärke der Buchstaben</string>
+    <string name="skin_function_weight">Schriftstärke der Funktionstasten</string>
+    <string name="skin_rim">Glanz an Tastenkanten</string>
 </resources>

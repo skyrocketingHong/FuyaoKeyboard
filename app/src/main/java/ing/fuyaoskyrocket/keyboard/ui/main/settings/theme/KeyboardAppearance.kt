@@ -137,8 +137,10 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
                 else emptyList()
         }
         KeyboardSkin.Material -> if (pro?.usesPalette == true && current == KeyboardPalette.NoBackground) emptyList() else listOf(prefs.materialKeyBorders)
-        KeyboardSkin.Apple -> emptyList()
-    }.map { it.key }
+        KeyboardSkin.Apple -> if (current == KeyboardPalette.NoBackground) emptyList() else listOf(prefs.appleKeyBorders)
+    }.map { it.key } + prefs.keys(skin).fields(
+        AppPrefs.getInstance().keyboard.useSystemFont.getValue()
+    ).map { it.key }
     ManagedSettings(prefs, prefs.managedPreferencesUi.filter { it.key in options })
 }
 

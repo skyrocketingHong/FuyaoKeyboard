@@ -65,6 +65,11 @@ abstract class KeyView internal constructor(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val targetWidth = MeasureSpec.getSize(widthMeasureSpec)
         val params = face.layoutParams as LayoutParams
+        val minimum = (16 * resources.displayMetrics.density).roundToInt()
+        val height = MeasureSpec.getSize(heightMeasureSpec)
+        val (top, bottom) = fitRowInsets(face.topInset, face.bottomInset, height, minimum)
+        params.topMargin = top
+        params.bottomMargin = bottom
         if (layoutMarginLeft != 0f || layoutMarginRight != 0f) {
             params.leftMargin = (targetWidth * layoutMarginLeft).roundToInt()
             params.rightMargin = (targetWidth * layoutMarginRight).roundToInt()

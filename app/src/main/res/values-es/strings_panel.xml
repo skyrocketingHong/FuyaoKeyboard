@@ -36,4 +36,12 @@
     <string name="candidate_inset">Margen lateral de sugerencias</string>
     <string name="keyboard_bar_height">Altura de la barra y sugerencias</string>
     <string name="toolbar_slot_width">Ancho mínimo del botón</string>
+    <string name="skin_horizontal">Espaciado horizontal</string>
+    <string name="skin_vertical">Espaciado vertical</string>
+    <string name="skin_radius_scale">Redondeo de teclas</string>
+    <string name="skin_icon_scale">Tamaño de iconos de función</string>
+    <string name="skin_key_opacity">Opacidad de teclas</string>
+    <string name="skin_letter_weight">Grosor de las letras</string>
+    <string name="skin_function_weight">Grosor del texto de función</string>
+    <string name="skin_rim">Brillo de bordes</string>
 </resources>
