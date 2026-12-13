@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
 /** Round cumulative boundaries so the last slot always ends at the physical edge. */
 internal fun toolbarSlots(width: Int, middleCount: Int, minimum: Int): IntArray {
     val count = middleCount + 2
-    if (width < minimum * count) return IntArray(count) { minimum }
+    if (middleCount == 0 || width < minimum * count) return IntArray(count) { minimum }
     fun edge(i: Int) = (width.toDouble() * i / count).roundToInt()
     return IntArray(count) { edge(it + 1) - edge(it) }
 }
@@ -31,9 +31,9 @@ internal class ToolbarRow(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
         val slots = toolbarSlots(width, buttons.visibleCount, dp(44))
-        val active = buttons.root.visibility == VISIBLE
-        start.layoutParams.width = if (active) slots.first() else dp(44)
-        end.layoutParams.width = if (active) slots.last() else dp(44)
+        // The animator only swaps the middle content. Both edge slots keep their expanded geometry.
+        start.layoutParams.width = slots.first()
+        end.layoutParams.width = slots.last()
         buttons.setSlots(slots)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }

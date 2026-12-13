@@ -28,12 +28,14 @@ class KeyControlsTest {
         for (count in 0..9) for (width in 90..720) {
             val slots = toolbarSlots(width, count, 44)
             assertEquals(count + 2, slots.size)
-            if (width < slots.size * 44) assertTrue(slots.all { it == 44 })
+            if (count == 0 || width < slots.size * 44) assertTrue(slots.all { it == 44 })
             else {
                 assertEquals(width, slots.sum())
                 assertTrue(slots.min() >= 44 && slots.max() - slots.min() <= 1)
             }
         }
+        // Zero configured actions still leaves the center available for clipboard suggestions.
+        assertArrayEquals(intArrayOf(44, 44), toolbarSlots(360, 0, 44))
         assertArrayEquals(IntArray(6) { 60 }, toolbarSlots(360, 4, 44))
         assertArrayEquals(IntArray(5) { 72 }, toolbarSlots(360, 3, 44))
     }

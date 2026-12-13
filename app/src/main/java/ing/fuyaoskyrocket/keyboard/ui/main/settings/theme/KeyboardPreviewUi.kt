@@ -205,8 +205,6 @@ class KeyboardPreviewUi internal constructor(
         table = null
         val width = ctx.dp(44)
         val rowHeight = ctx.dp(38)
-        val empty = keyboardPrefs.toolbarActions.getValue().isEmpty()
-        val open = !empty && (bar == PreviewBar.Toolbar || keyboardPrefs.expandToolbarByDefault.getValue())
         fakeKawaiiBar.apply {
             removeAllViews()
             gravity = android.view.Gravity.CENTER_VERTICAL
@@ -242,24 +240,20 @@ class KeyboardPreviewUi internal constructor(
                 }
                 return@apply
             }
-            fun menuButton() = ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme).apply {
-                useHeaderStyle()
-                menuState(open, empty, false, false)
-            }
-            if (open && !candidatesVisible) {
-                val buttons = ButtonsBarUi(ctx, theme).apply { updateSwitches(switches) }
-                val start = menuButton()
-                val end = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme)
-                addView(ToolbarRow(ctx, start, buttons.root, end, buttons), LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
-                return@apply
-            }
-            if (!candidatesVisible) addView(menuButton(), width, rowHeight)
             if (candidatesVisible) {
                 addView(candidatePreview(theme), LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
                 return@apply
             }
-            addView(View(ctx), LinearLayout.LayoutParams(0, rowHeight, 1f))
-            addView(ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme), width, rowHeight)
+            val buttons = ButtonsBarUi(ctx, theme).apply { updateSwitches(switches) }
+            val open = buttons.hasVisibleActions &&
+                (bar == PreviewBar.Toolbar || keyboardPrefs.expandToolbarByDefault.getValue())
+            val start = ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme).apply {
+                useHeaderStyle()
+                menuState(open, !buttons.hasVisibleActions, false, false)
+            }
+            val end = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme)
+            buttons.root.visibility = if (open) View.VISIBLE else View.INVISIBLE
+            addView(ToolbarRow(ctx, start, buttons.root, end, buttons), LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
         }
     }
 
