@@ -1,0 +1,7 @@
+<resources>
+    <string name="key_hint_scale">補助文字のサイズ</string>
+    <string name="soft_candidate_font_size">候補の文字サイズ</string>
+    <string name="picker_item_scale">記号と絵文字のサイズ</string>
+    <string name="preview_letters">英字</string>
+    <string name="preview_numbers">数字</string>
+</resources>

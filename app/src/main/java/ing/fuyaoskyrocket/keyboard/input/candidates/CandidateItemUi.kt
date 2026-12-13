@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.input.candidates
 
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.StateListDrawable
@@ -27,11 +29,14 @@ import splitties.views.dsl.core.wrapContent
 import splitties.views.gravityCenter
 import splitties.views.setPaddingDp
 
-class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
+class CandidateItemUi(
+    override val ctx: Context, val theme: Theme,
+    fontSize: Int = AppPrefs.getInstance().keyboard.softCandidateFontSize.getValue()
+) : Ui {
 
     private val text = view(::AutoScaleTextView) {
         scaleMode = AutoScaleTextView.Mode.Proportional
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 18f)
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, fontSize.coerceIn(12, 28).toFloat())
         applyKeyboardFont(KeyboardWeight.Medium) {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }

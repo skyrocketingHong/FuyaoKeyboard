@@ -73,7 +73,9 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
         var waveDraft by remember(tab) { mutableStateOf<Pair<ManagedPreference.PInt, Int>?>(null) }
         val waveRevision = rememberPreferenceRevision(voicePrefs)
         val style = remember(waveRevision, waveDraft) { voicePrefs.waveStyle(waveDraft) }
+        var numeric by rememberSaveable { mutableStateOf(false) }
         val previewBar = when (tab) {
+            KeyboardTab.Layout -> if (numeric) PreviewBar.Numbers else PreviewBar.Letters
             KeyboardTab.Spectrum -> PreviewBar.Spectrum
             KeyboardTab.Toolbar -> PreviewBar.Toolbar
             KeyboardTab.Candidates -> PreviewBar.Candidates
@@ -104,7 +106,16 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                         KeyboardTab.Style -> ThemeOptions { navigateWithAnim(SettingsRoute.ClassicThemes) }
                                         KeyboardTab.Background -> BackgroundOptions()
                                         KeyboardTab.Layout -> with(app.keyboard) {
-                                            Group(R.string.keys_group, useSystemFont, keyLabelPercent, keepLettersUppercase, showLangSwitchKey)
+                                            GlassScrollableTabRow(
+                                                tabs = listOf(stringResource(R.string.preview_letters), stringResource(R.string.preview_numbers)),
+                                                selectedIndex = if (numeric) 1 else 0,
+                                                onSelect = { numeric = it == 1 },
+                                                backdrop = null, modifier = Modifier.fillMaxWidth(),
+                                                contentPadding = PaddingValues(horizontal = 12.dp)
+                                            )
+                                            Group(R.string.keys_group, useSystemFont, keyLabelPercent, keyHintPercent,
+                                                pickerItemScale, keepLettersUppercase, showLangSwitchKey,
+                                                preview = { sizeDraft = it })
                                             SymbolLabelOptions()
                                             LayoutSizeOptions(landscape = false) { sizeDraft = it }
                                             LayoutSizeOptions(landscape = true) { sizeDraft = it }
@@ -115,8 +126,9 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                             with(app.keyboard) {
                                                 rememberPreferenceRevision(this)
                                                 val grid = expandedCandidateStyle.getValue() == ExpandedCandidateStyle.Grid
-                                                Group(R.string.tab_candidates, *listOfNotNull(horizontalCandidateStyle,
-                                                    expandedCandidateStyle, expandedCandidateGridSpanCount.takeIf { grid }).toTypedArray())
+                                                Group(R.string.tab_candidates, *listOfNotNull(softCandidateFontSize, horizontalCandidateStyle,
+                                                    expandedCandidateStyle, expandedCandidateGridSpanCount.takeIf { grid }).toTypedArray(),
+                                                    preview = { sizeDraft = it })
                                             }
                                             val candidates = app.candidates
                                             rememberPreferenceRevision(candidates)
@@ -204,8 +216,12 @@ private fun AppPrefs.Keyboard.LayoutSizeOptions(landscape: Boolean, preview: (Ke
 }
 
 @Composable
-internal fun AppPrefs.Keyboard.Group(title: Int?, vararg fields: ManagedPreference<*>) {
+internal fun AppPrefs.Keyboard.Group(title: Int?, vararg fields: ManagedPreference<*>,
+    preview: ((KeyboardSizeDraft?) -> Unit)? = null
+) {
     if (title != null) SectionHeader(stringResource(title))
     val rows = managedPreferencesUi.associateBy { it.key }
-    ManagedSettings(this, fields.mapNotNull { rows[it.key] })
+    ManagedSettings(this, fields.mapNotNull { rows[it.key] }) { field, value ->
+        preview?.invoke(value?.let { KeyboardSizeDraft(field, it) })
+    }
 }

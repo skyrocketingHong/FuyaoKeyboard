@@ -20,7 +20,7 @@ internal fun hintLayout(
     availableHeight: Int,
     lineHeight: Float,
     density: Float,
-    labelScale: Float,
+    hintScale: Float,
     shortcut: Boolean = false,
     preferCorner: Boolean = false
 ): HintLayout {
@@ -30,7 +30,7 @@ internal fun hintLayout(
     val side = minOf(px(1f), width / 8)
     val innerWidth = width - 2 * side
     val gap = minOf(px(.5f), height / 8)
-    val preferred = px(9f * labelScale)
+    val preferred = px(9f * hintScale)
     // Spend the outer padding before scaling hints. A large font must not force corner
     // placement on a normal row. AutoScaleTextView fits the actual glyphs into each box.
     val center = (lineHeight * .8f).roundToInt().coerceAtMost(height * 11 / 20).coerceAtLeast(px(12f))

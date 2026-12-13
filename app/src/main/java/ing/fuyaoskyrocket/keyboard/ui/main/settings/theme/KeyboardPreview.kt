@@ -77,7 +77,8 @@ private class PreviewHost(context: android.content.Context, private var snapshot
             keyBorderStroke.getValue(), keyShadow.getValue(), keyHorizontalMargin.getValue(),
             keyHorizontalMarginLandscape.getValue(), keyVerticalMargin.getValue(),
             keyVerticalMarginLandscape.getValue(), punctuationPosition.getValue(),
-            keyboard.useSystemFont.getValue(), keyboard.keyLabelPercent.getValue(),
+            keyboard.useSystemFont.getValue(), keyboard.keyLabelPercent.getValue(), keyboard.keyHintPercent.getValue(),
+            keyboard.langSwitchKeyBehavior.getValue(),
             keyboard.swipeSymbolDirection.getValue(), keyboard.keepLettersUppercase.getValue(),
             keyboard.expandKeypressArea.getValue(), keyboard.showLangSwitchKey.getValue()
         )

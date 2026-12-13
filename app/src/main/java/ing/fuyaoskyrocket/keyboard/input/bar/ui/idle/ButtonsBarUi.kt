@@ -26,7 +26,7 @@ class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
 
     // Keep the two edge controls fixed. Only the middle row scrolls in narrow windows.
     override val root = HorizontalScrollView(ctx).apply {
-        isFillViewport = true
+        isFillViewport = false
         isHorizontalScrollBarEnabled = false
         addView(buttons, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
     }
@@ -44,7 +44,7 @@ class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
                 setOnClickListener { onAction?.invoke(action) }
             }
             if (action == ToolbarAction.Voice) voiceButton = button
-            buttons.addView(button, LinearLayout.LayoutParams(ctx.dp(40), LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+            buttons.addView(button, LinearLayout.LayoutParams(ctx.dp(44), LinearLayout.LayoutParams.MATCH_PARENT))
         }
     }
 
@@ -52,5 +52,19 @@ class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
         voiceButton?.visibility = if (password) View.GONE else View.VISIBLE
     }
 
-    val hasVisibleActions get() = buttons.children.any { it.visibility == View.VISIBLE }
+    val visibleCount get() = buttons.children.count { it.visibility == View.VISIBLE }
+    val hasVisibleActions get() = visibleCount > 0
+
+    internal fun setSlots(widths: IntArray) {
+        var index = 1
+        buttons.children.filter { it.visibility == View.VISIBLE }.forEach {
+            val width = widths[index++]
+            if (it.layoutParams.width != width) {
+                it.layoutParams.width = width
+                it.forceLayout()
+                buttons.forceLayout()
+                root.forceLayout()
+            }
+        }
+    }
 }

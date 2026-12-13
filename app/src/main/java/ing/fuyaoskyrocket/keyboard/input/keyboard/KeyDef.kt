@@ -43,7 +43,8 @@ open class KeyDef(
             border: Border = Border.Default,
             margin: Boolean = true,
             viewId: Int = -1,
-            soundEffect: InputFeedbacks.SoundEffect = InputFeedbacks.SoundEffect.Standard
+            soundEffect: InputFeedbacks.SoundEffect = InputFeedbacks.SoundEffect.Standard,
+            val explicitBaseSize: Boolean = false
         ) : Appearance(percentWidth, variant, border, margin, viewId, soundEffect)
 
         class AltText(

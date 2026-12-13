@@ -61,7 +61,8 @@ internal fun rememberPreferenceRevision(provider: ManagedPreferenceProvider): In
 @Composable
 fun ManagedSettings(
     provider: ManagedPreferenceProvider,
-    entries: List<ManagedPreferenceUi> = provider.managedPreferencesUi
+    entries: List<ManagedPreferenceUi> = provider.managedPreferencesUi,
+    previewNumber: ((ManagedPreference.PInt, Int?) -> Unit)? = null
 ) {
     val revision = rememberPreferenceRevision(provider)
     val visible = remember(provider, entries, revision) { entries.filter { it.isEnabled() } }
@@ -84,8 +85,12 @@ fun ManagedSettings(
                         IntegerRow(entry, preference as ManagedPreference.PInt, current as Int)
                     is ManagedPreferenceUi.SeekBarInt -> NumberSetting(
                         stringResource(entry.title), current as Int, entry.defaultValue, entry.min,
-                        entry.max, entry.unit, entry.step, entry.defaultLabel
-                    ) { (preference as ManagedPreference.PInt).setValue(it) }
+                        entry.max, entry.unit, entry.step, entry.defaultLabel,
+                        onPreview = { previewNumber?.invoke(preference as ManagedPreference.PInt, it.takeUnless { it == current }) }
+                    ) {
+                        (preference as ManagedPreference.PInt).setValue(it)
+                        previewNumber?.invoke(preference, null)
+                    }
                     is ManagedPreferenceUi.TwinSeekBarInt -> {
                         val secondary = provider.managedPreferences.getValue(entry.secondaryKey) as ManagedPreference.PInt
                         val value = remember(secondary, revision) { secondary.getValue() }

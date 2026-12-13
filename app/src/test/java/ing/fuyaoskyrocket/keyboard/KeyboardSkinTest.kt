@@ -101,7 +101,7 @@ class KeyboardSkinTest {
         assertEquals(KeyAction.CommitAction("。"), FuyaoKeySwipe.forKey(keys[3])?.up)
         assertEquals(KeyAction.CommitAction("?"), FuyaoKeySwipe.forKey(keys[3])?.down)
         assertTrue(keys[4] is SpaceKey)
-        assertEquals(KeyAction.LangSwitchAction, press(5))
+        assertEquals(KeyAction.ToggleAscii, press(5))
         assertEquals(R.id.button_return, keys[6].appearance.viewId)
     }
 }

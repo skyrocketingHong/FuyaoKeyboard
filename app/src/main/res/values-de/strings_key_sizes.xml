@@ -1,0 +1,7 @@
+<resources>
+    <string name="key_hint_scale">Hinweisgröße</string>
+    <string name="soft_candidate_font_size">Kandidatengröße</string>
+    <string name="picker_item_scale">Symbol- und Emoji-Größe</string>
+    <string name="preview_letters">Buchstaben</string>
+    <string name="preview_numbers">Zahlen</string>
+</resources>

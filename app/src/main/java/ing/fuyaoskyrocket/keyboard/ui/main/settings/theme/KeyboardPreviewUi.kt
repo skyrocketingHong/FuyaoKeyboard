@@ -5,6 +5,13 @@
 
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolbarRow
+import ing.fuyaoskyrocket.keyboard.input.keyboard.NumberKeyboard
+import ing.fuyaoskyrocket.keyboard.input.keyboard.BaseKeyboard
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyView
+import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
+import android.util.TypedValue
+
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
@@ -66,7 +73,7 @@ import splitties.views.dsl.core.horizontalMargin
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.view
 
-internal enum class PreviewBar { Default, Toolbar, Candidates, Spectrum }
+internal enum class PreviewBar { Default, Letters, Numbers, Toolbar, Candidates, Spectrum }
 
 /** Draw the same part of the local wallpaper under both regions, including preview scaling. */
 private class WallpaperBlur(private val source: View) : View(source.context) {
@@ -118,6 +125,9 @@ class KeyboardPreviewUi internal constructor(
     private val barHeight = ctx.dp(40)
     private val fakeKawaiiBar = view(::LinearLayout)
 
+    private fun draft(field: ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference.PInt) =
+        sizeDraft?.takeIf { it.field === field }?.value ?: field.getValue()
+
     private fun showBar(theme: Theme) {
         val width = ctx.dp(44)
         val rowHeight = ctx.dp(38)
@@ -139,7 +149,29 @@ class KeyboardPreviewUi internal constructor(
                 addView(ToolButton(ctx, R.drawable.gb_key_preferences, theme), width, rowHeight)
                 return@apply
             }
+            if (bar == PreviewBar.Letters || bar == PreviewBar.Numbers) {
+                val scale = draft(keyboardPrefs.pickerItemScale) / 100f
+                listOf("？", "…", "😄", "❤️", "(^_^)", "→").forEachIndexed { index, label ->
+                    val size = when (index) { 2, 3 -> 23.5f; 4 -> 19f; else -> 21f }
+                    addView(AutoScaleTextView(ctx).apply {
+                        applyKeyboardFont()
+                        text = label
+                        setTextSize(TypedValue.COMPLEX_UNIT_DIP, size * scale)
+                        scaleMode = AutoScaleTextView.Mode.Proportional
+                        gravity = Gravity.CENTER
+                        setTextColor(theme.keyTextColor)
+                    }, LinearLayout.LayoutParams(0, rowHeight, 1f))
+                }
+                return@apply
+            }
             val menu = if (empty) R.drawable.gb_key_features else R.drawable.ic_baseline_expand_more_24
+            if (open && bar != PreviewBar.Candidates) {
+                val buttons = ButtonsBarUi(ctx, theme)
+                val start = ToolButton(ctx, menu, theme).apply { iconRotation = 90f }
+                val end = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme)
+                addView(ToolbarRow(ctx, start, buttons.root, end, buttons), LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
+                return@apply
+            }
             if (bar != PreviewBar.Candidates) addView(ToolButton(ctx, menu, theme).apply {
                 if (!empty) iconRotation = if (open) 90f else -90f
             }, width, rowHeight)
@@ -147,7 +179,7 @@ class KeyboardPreviewUi internal constructor(
                 LinearLayout(ctx).apply {
                     val sample = listOf("你好", "拟好", "你", "好")
                     sample.forEach { text ->
-                        val item = CandidateItemUi(ctx, theme)
+                        val item = CandidateItemUi(ctx, theme, draft(keyboardPrefs.softCandidateFontSize))
                         item.updateCandidate(CandidateWord("", text, ""))
                         addView(item.root, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, rowHeight))
                     }
@@ -157,13 +189,13 @@ class KeyboardPreviewUi internal constructor(
                         }
                     }
                 }
-            } else if (open) ButtonsBarUi(ctx, theme).root else View(ctx)
+            } else View(ctx)
             addView(middle, LinearLayout.LayoutParams(0, rowHeight, 1f))
             addView(ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme), width, rowHeight)
         }
     }
 
-    private lateinit var fakeKeyboardWindow: TextKeyboard
+    private lateinit var fakeKeyboardWindow: BaseKeyboard
 
     private val fakeInputView = constraintLayout {
         add(bkg, lParams {
@@ -323,11 +355,23 @@ class KeyboardPreviewUi internal constructor(
         if (bar == PreviewBar.Toolbar) {
             val size = sizeDraft?.value ?: keyboardPrefs.toolbarIconSize.getValue()
             fakeKawaiiBar.allViews.filterIsInstance<ToolButton>().forEach { it.resizeIcon(size) }
-        } else recalculateSize()
+        } else {
+            if (bar == PreviewBar.Letters || bar == PreviewBar.Numbers) {
+                val label = draft(keyboardPrefs.keyLabelPercent) / 100f
+                val hint = draft(keyboardPrefs.keyHintPercent) / 100f
+                fakeKeyboardWindow.allViews.filterIsInstance<KeyView>().forEach { it.previewSizes(label, hint) }
+                showBar(previewTheme)
+            } else if (bar == PreviewBar.Candidates) showBar(previewTheme)
+            recalculateSize()
+        }
     }
 
     internal fun updateLayout(nextBar: PreviewBar) {
         bar = nextBar
+        if ((fakeKeyboardWindow is NumberKeyboard) != (bar == PreviewBar.Numbers)) {
+            setTheme(previewTheme)
+            return
+        }
         showBar(previewTheme)
         recalculateSize()
     }
@@ -372,7 +416,7 @@ class KeyboardPreviewUi internal constructor(
             fakeInputView.removeView(fakeKeyboardWindow)
         }
         showBar(theme)
-        fakeKeyboardWindow = TextKeyboard(ctx, theme).also {
+        fakeKeyboardWindow = (if (bar == PreviewBar.Numbers) NumberKeyboard(ctx, theme) else TextKeyboard(ctx, theme)).also {
             it.onAttach()
             it.onInputMethodUpdate(ing.fuyaoskyrocket.keyboard.core.InputMethodEntry("rime", "Rime"))
         }

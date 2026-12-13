@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import android.content.Context
 import android.content.res.ColorStateList
@@ -30,7 +32,7 @@ class ClipboardEntryUi(override val ctx: Context, theme: Theme, radius: Float) :
         applyKeyboardFont()
         minLines = 1
         maxLines = 4
-        textSize = 15f
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f * AppPrefs.getInstance().keyboard.labelScale)
         ellipsize = TextUtils.TruncateAt.END
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         setTextColor(theme.keyTextColor)

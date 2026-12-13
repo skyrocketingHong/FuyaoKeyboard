@@ -85,6 +85,7 @@ class NumberRow(ctx: Context, theme: Theme) : BaseKeyboard(ctx, theme, Layout) {
                     KeyDef.Appearance.Text(
                         displayText = digit,
                         textSize = 21f,
+                        explicitBaseSize = true,
                         border = KeyDef.Appearance.Border.Off,
                         margin = false
                     ),

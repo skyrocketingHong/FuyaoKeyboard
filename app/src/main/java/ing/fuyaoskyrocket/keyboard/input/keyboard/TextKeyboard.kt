@@ -26,7 +26,7 @@ import ing.fuyaoskyrocket.keyboard.input.popup.PopupAction
 class TextKeyboard(
     context: Context,
     theme: Theme
-) : BaseKeyboard(context, theme, layoutFor(theme.keyboardSkin), mainKeyboard = true) {
+) : BaseKeyboard(context, theme, layoutFor(theme.keyboardSkin, AppPrefs.getInstance().keyboard.langSwitchKeyBehavior.getValue()), mainKeyboard = true) {
 
     enum class CapsState { None, Once, Lock }
 
@@ -71,9 +71,9 @@ class TextKeyboard(
             listOf(
                 LayoutSwitchKey("?123", NumberKeyboard.Name),
                 CommaKey(0.1f, KeyDef.Appearance.Variant.Alternative),
-                LanguageKey(),
-                SpaceKey(),
                 SymbolKey(".", 0.1f, KeyDef.Appearance.Variant.Alternative),
+                SpaceKey(),
+                LanguageKey(),
                 ReturnKey()
             )
         )
@@ -84,9 +84,9 @@ class TextKeyboard(
                 LayoutSwitchKey("?123", NumberKeyboard.Name),
                 SymbolKey(",", variant = KeyDef.Appearance.Variant.Alternative),
                 EmojiKey(),
-                LanguageKey(),
-                SpaceKey(),
                 SymbolKey(".", variant = KeyDef.Appearance.Variant.Alternative),
+                SpaceKey(),
+                LanguageKey(),
                 ReturnKey()
             )
         )
@@ -98,16 +98,20 @@ class TextKeyboard(
                 TextPickerSwitchKey("#+=", PickerWindow.Key.Symbol, variant = KeyDef.Appearance.Variant.Alternative),
                 EmojiKey(),
                 SymbolKey(",", variant = KeyDef.Appearance.Variant.Alternative),
-                SpaceKey(.3f),
-                LanguageKey("字"),
+                SpaceKey(appleSpaceWidth(true)),
+                LanguageKey(),
                 ReturnKey(.2f)
             )
         )
 
-        private fun layoutFor(skin: KeyboardSkin) = when (skin) {
-            KeyboardSkin.Classic -> Layout
-            KeyboardSkin.Material -> MaterialLayout
-            KeyboardSkin.Apple -> AppleLayout
+        internal fun layoutFor(skin: KeyboardSkin, behavior: LangSwitchBehavior): List<List<KeyDef>> {
+            val rows = when (skin) {
+                KeyboardSkin.Classic -> Layout
+                KeyboardSkin.Material -> MaterialLayout
+                KeyboardSkin.Apple -> AppleLayout
+            }
+            if (behavior == LangSwitchBehavior.ToggleActivate) return rows
+            return rows.dropLast(1) + listOf(rows.last().map { if (it is LanguageKey) LanguageKey(null) else it })
         }
     }
 
@@ -192,15 +196,14 @@ class TextKeyboard(
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
         space.mainText.text = when {
-            theme.keyboardSkin == KeyboardSkin.Apple -> ime.schemaName.takeIf {
-                it.codePointCount(0, it.length) <= 8
-            }.orEmpty()
+            ime.ascii -> "En"
+            theme.keyboardSkin == KeyboardSkin.Apple -> "拼"
             ime.schemaName.isBlank() -> ime.displayName
             theme.keyboardSkin == KeyboardSkin.Classic -> "${ime.displayName} (${ime.schemaName})"
             else -> ime.schemaName
         }
         (lang as? TextKeyView)?.mainText?.text = if (ime.ascii) "En" else "字"
-        if (theme.keyboardSkin == KeyboardSkin.Material) {
+        if (theme.keyboardSkin != KeyboardSkin.Apple) {
             textKeys.firstOrNull { (it.def as? KeyDef.Appearance.Text)?.displayText == "." }
                 ?.mainText?.text = if (ime.ascii) "." else "。"
         }
@@ -267,7 +270,7 @@ class TextKeyboard(
         lang.visibility = if (visible) View.VISIBLE else View.GONE
         if (theme.keyboardSkin == KeyboardSkin.Apple) {
             space.updateLayoutParams<LayoutParams> {
-                matchConstraintPercentWidth = space.def.percentWidth + if (visible) 0f else lang.def.percentWidth
+                matchConstraintPercentWidth = appleSpaceWidth(visible)
             }
         }
     }

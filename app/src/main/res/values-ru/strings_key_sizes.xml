@@ -1,0 +1,7 @@
+<resources>
+    <string name="key_hint_scale">Размер подсказок</string>
+    <string name="soft_candidate_font_size">Размер кандидатов</string>
+    <string name="picker_item_scale">Размер символов и эмодзи</string>
+    <string name="preview_letters">Буквы</string>
+    <string name="preview_numbers">Цифры</string>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="key_hint_scale">보조 글자 크기</string>
+    <string name="soft_candidate_font_size">후보 글자 크기</string>
+    <string name="picker_item_scale">기호 및 이모지 크기</string>
+    <string name="preview_letters">문자</string>
+    <string name="preview_numbers">숫자</string>
+</resources>

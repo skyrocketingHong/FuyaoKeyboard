@@ -22,14 +22,6 @@ import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.NumberRow
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupComponent
 import splitties.dimensions.dp
-import splitties.views.dsl.constraintlayout.after
-import splitties.views.dsl.constraintlayout.before
-import splitties.views.dsl.constraintlayout.centerVertically
-import splitties.views.dsl.constraintlayout.constraintLayout
-import splitties.views.dsl.constraintlayout.endOfParent
-import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.matchConstraints
-import splitties.views.dsl.constraintlayout.startOfParent
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.frameLayout
@@ -91,23 +83,7 @@ class IdleUi(
         add(inlineSuggestionsBar.root, lParams(matchParent, matchParent))
     }
 
-    private val idleBody = constraintLayout {
-        val size = dp(44)
-        val height = matchParent
-        add(menuButton, lParams(size, height) {
-            startOfParent()
-            centerVertically()
-        })
-        add(hideKeyboardButton, lParams(size, height) {
-            endOfParent()
-            centerVertically()
-        })
-        add(animator, lParams(matchConstraints, matchParent) {
-            after(menuButton)
-            before(hideKeyboardButton)
-            centerVertically()
-        })
-    }
+    private val idleBody = ToolbarRow(ctx, menuButton, animator, hideKeyboardButton, buttonsUi)
 
     override val root = frameLayout {
         add(idleBody, lParams(matchParent, matchParent))

@@ -22,11 +22,14 @@ class SymbolKey(
     val symbol: String,
     percentWidth: Float = 0.1f,
     variant: Variant = Variant.Normal,
-    popup: Array<Popup>? = null
+    popup: Array<Popup>? = null,
+    textSize: Float = 23f,
+    explicitBaseSize: Boolean = false
 ) : KeyDef(
     Appearance.Text(
         displayText = symbol,
-        textSize = 23f,
+        textSize = textSize,
+        explicitBaseSize = explicitBaseSize,
         percentWidth = percentWidth,
         variant = variant
     ),
@@ -178,7 +181,7 @@ class EmojiKey : KeyDef(
     )
 )
 
-class LanguageKey(label: String? = null) : KeyDef(
+class LanguageKey(label: String? = "字") : KeyDef(
     if (label != null) Appearance.Text(
         displayText = label,
         textSize = 16f,
@@ -191,7 +194,7 @@ class LanguageKey(label: String? = null) : KeyDef(
         viewId = R.id.button_lang
     ),
     setOf(
-        Behavior.Press(KeyAction.LangSwitchAction),
+        Behavior.Press(if (label == null) KeyAction.LangSwitchAction else KeyAction.ToggleAscii),
         Behavior.LongPress(KeyAction.ShowInputMethodPickerAction)
     )
 )
@@ -314,6 +317,7 @@ class NumPadKey(
     Appearance.Text(
         displayText,
         textSize = textSize,
+        explicitBaseSize = true,
         percentWidth = percentWidth,
         variant = variant
     ),

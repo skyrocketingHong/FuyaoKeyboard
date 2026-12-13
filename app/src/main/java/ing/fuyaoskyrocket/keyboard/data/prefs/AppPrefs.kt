@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.data.prefs
 
+import ing.fuyaoskyrocket.keyboard.input.keyboard.defaultLanguageKey
+
 import android.content.SharedPreferences
 import android.os.Build
 import androidx.annotation.Keep
@@ -166,7 +168,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             switch(R.string.space_swipe_move_cursor, "space_swipe_move_cursor", true)
         val showLangSwitchKey =
             switch(R.string.show_lang_switch_key, "show_lang_switch_key", false, defaultWhenUnset = {
-                sharedPreferences.getString("keyboard_skin", "Material") != "Material"
+                defaultLanguageKey(sharedPreferences.getString("keyboard_skin", null))
             })
         val langSwitchKeyBehavior = enumList(
             R.string.lang_switch_key_behavior,
@@ -176,6 +178,13 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
 
         val useSystemFont = switch(R.string.use_system_font, "use_system_font", false)
         val keyLabelPercent = int(R.string.key_label_scale, "key_label_scale", 100, 60, 160, "%")
+
+        val keyHintPercent = int(R.string.key_hint_scale, "key_hint_scale", 100, 60, 150, "%")
+        val softCandidateFontSize = int(R.string.soft_candidate_font_size, "soft_candidate_font_size", 18, 12, 28, "dp")
+        val pickerItemScale = int(R.string.picker_item_scale, "picker_item_scale", 100, 70, 140, "%")
+        val labelScale get() = keyLabelPercent.getValue().coerceIn(60, 160) / 100f
+        val hintScale get() = keyHintPercent.getValue().coerceIn(60, 150) / 100f
+        val pickerScale get() = pickerItemScale.getValue().coerceIn(70, 140) / 100f
 
         val keyboardHeightPercent = parameter("keyboard_height_percent", defaultKeyboardHeightPercent(false))
         val keyboardHeightPercentLandscape = parameter("keyboard_height_percent_landscape", defaultKeyboardHeightPercent(true))

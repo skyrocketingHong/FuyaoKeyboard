@@ -1,0 +1,7 @@
+<resources>
+    <string name="key_hint_scale">Tamaño de indicaciones</string>
+    <string name="soft_candidate_font_size">Tamaño de sugerencias</string>
+    <string name="picker_item_scale">Tamaño de símbolos y emojis</string>
+    <string name="preview_letters">Letras</string>
+    <string name="preview_numbers">Números</string>
+</resources>

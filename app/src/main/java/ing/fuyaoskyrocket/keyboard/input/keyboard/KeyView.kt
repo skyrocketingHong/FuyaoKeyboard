@@ -83,7 +83,7 @@ abstract class KeyView internal constructor(
     private val gridCell = def is KeyDef.Appearance.Text && def.displayText.isEmpty()
     internal val skin = row.skin
     private val classicSkin = skin == KeyboardSkin.Classic
-    protected val labelScale = AppPrefs.getInstance().keyboard.keyLabelPercent.getValue().coerceIn(60, 160) / 100f
+    private var hintScale = AppPrefs.getInstance().keyboard.hintScale
     protected val material = skin == KeyboardSkin.Material
     protected val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     private val pill = material && (def.viewId == R.id.button_return ||
@@ -347,12 +347,20 @@ abstract class KeyView internal constructor(
         }
     }
 
+    internal fun previewSizes(label: Float, hint: Float) {
+        hintScale = hint
+        (upperHint as? AutoScaleTextView)?.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 9.25f * hint)
+        (lowerHint as? AutoScaleTextView)?.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 9f * hint)
+        if (this is TextKeyView) mainText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, baseSize * label)
+        requestLayout()
+    }
+
     private fun addHint(label: String, top: Boolean, ink: Int): View {
         val hint = view(::AutoScaleTextView) {
             applyKeyboardFont()
             text = label
             textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, (if (top) 9.25f else 9f) * labelScale)
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, (if (top) 9.25f else 9f) * hintScale)
             setTextColor(ink)
             scaleMode = AutoScaleTextView.Mode.Proportional
             gravity = Gravity.CENTER
@@ -380,7 +388,7 @@ abstract class KeyView internal constructor(
             val lineHeight = (this as? TextKeyView)?.mainText?.paint?.fontSpacing ?: dp(24f)
             val layout = hintLayout(
                 width - 2 * hMargin, height - vMargin - bottom,
-                lineHeight, resources.displayMetrics.density, labelScale,
+                lineHeight, resources.displayMetrics.density, hintScale,
                 shortcut = this is ImageTextKeyView, preferCorner = preferCorner
             )
             if (appliedLayout != layout) {
@@ -541,6 +549,8 @@ open class TextKeyView internal constructor(
     ctx: Context, theme: Theme, def: KeyDef.Appearance.Text,
     row: KeyRowGeometry = KeyRowGeometry(KeyboardSkin.Material)
 ) : KeyView(ctx, theme, def, row) {
+    internal var baseSize = 0f
+        private set
     val mainText = view(::AutoScaleTextView) {
         isClickable = false
         isFocusable = false
@@ -550,15 +560,16 @@ open class TextKeyView internal constructor(
         scaleMode = AutoScaleTextView.Mode.Proportional
         useLetterMetrics = def is KeyDef.Appearance.AltText && def.displayText.singleOrNull()?.isLetter() == true
         val size = when {
-            skin == KeyboardSkin.Classic || def.displayText.isEmpty() -> def.textSize
-            def.textSize >= 30f -> if (landscape) 26f else 30f
+            def.explicitBaseSize || skin == KeyboardSkin.Classic || def.displayText.isEmpty() -> def.textSize
             def.viewId == R.id.button_space -> if (landscape) 10f else 12f
             def.textSize <= 16f -> if (landscape) 13f else 15f
             landscape -> 18f
             resources.configuration.smallestScreenWidthDp >= 600 -> 26f
             else -> 21f
         }
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (def.displayText.isEmpty()) size else size * labelScale)
+        baseSize = size
+        val prefs = AppPrefs.getInstance().keyboard
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, size * if (def.displayText.isEmpty()) prefs.pickerScale else prefs.labelScale)
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
         val function = def.textStyle == Typeface.BOLD || def.variant == Variant.Alternative
         applyKeyboardFont(if (function) KeyboardWeight.Medium else KeyboardWeight.Regular) {

@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.popup
 
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+
 import android.content.Context
 import android.graphics.Rect
 import android.view.ViewOutlineProvider
@@ -63,7 +65,7 @@ class PopupKeyboardUi(
             applyKeyboardFont()
             text = this@PopupKeyUi.text
             scaleMode = AutoScaleTextView.Mode.Proportional
-            textSize = 23f
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 23f * AppPrefs.getInstance().keyboard.labelScale)
             setTextColor(theme.popupTextColor)
         }
 

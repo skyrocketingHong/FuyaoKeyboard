@@ -57,7 +57,6 @@ class CommonKeyActionListener :
     private val kbdPrefs = AppPrefs.getInstance().keyboard
 
     private val spaceKeyLongPressBehavior by kbdPrefs.spaceKeyLongPressBehavior
-    private val langSwitchKeyBehavior by kbdPrefs.langSwitchKeyBehavior
 
     private var backspaceSwipeState = Stopped
 
@@ -86,18 +85,7 @@ class CommonKeyActionListener :
                 KeyAction.Enter -> service.postRimeJob { sendEditorKey(KeyEvent.KEYCODE_ENTER) }
                 KeyAction.Tab -> service.postRimeJob { sendEditorKey(KeyEvent.KEYCODE_TAB) }
                 KeyAction.ToggleAscii -> service.postRimeJob { toggleIme() }
-                is LangSwitchAction -> {
-                    when (langSwitchKeyBehavior) {
-                        LangSwitchBehavior.ToggleActivate -> {
-                            service.postRimeJob {
-                                toggleIme()
-                            }
-                        }
-                        LangSwitchBehavior.NextInputMethodApp -> {
-                            service.switchToNextIME()
-                        }
-                    }
-                }
+                LangSwitchAction -> service.switchToNextIME()
                 is ShowInputMethodPickerAction -> showInputMethodPicker()
                 is MoveSelectionAction -> {
                     when (backspaceSwipeState) {

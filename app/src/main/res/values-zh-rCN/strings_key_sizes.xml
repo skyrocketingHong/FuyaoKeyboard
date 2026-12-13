@@ -1,0 +1,7 @@
+<resources>
+    <string name="key_hint_scale">副标字号</string>
+    <string name="soft_candidate_font_size">候选词字号</string>
+    <string name="picker_item_scale">符号与表情字号</string>
+    <string name="preview_letters">字母</string>
+    <string name="preview_numbers">数字</string>
+</resources>

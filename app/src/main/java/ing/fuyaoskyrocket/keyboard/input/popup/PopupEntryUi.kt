@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.popup
 
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+
 import android.content.Context
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -27,7 +29,7 @@ internal fun bubbleHeadLeft(center: Int, width: Int, outerLeft: Int, outerRight:
 internal class PopupEntryUi(override val ctx: Context, theme: Theme) : Ui {
     private val label = view(::AutoScaleTextView) {
         applyKeyboardFont(KeyboardWeight.Medium) { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 28f)
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 28f * AppPrefs.getInstance().keyboard.labelScale)
         scaleMode = AutoScaleTextView.Mode.Proportional
         gravity = gravityCenter
         setTextColor(theme.popupTextColor)

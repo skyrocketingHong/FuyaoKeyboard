@@ -27,33 +27,33 @@ class NumberKeyboard(
 
         val Layout: List<List<KeyDef>> = listOf(
             listOf(
-                NumPadKey("+", 0xffab, 23f, 0.15f, KeyDef.Appearance.Variant.Alternative),
-                NumPadKey("1", 0xffb1, 30f, 0f),
-                NumPadKey("2", 0xffb2, 30f, 0f),
-                NumPadKey("3", 0xffb3, 30f, 0f),
-                NumPadKey("/", 0xffaf, 23f, 0.15f, KeyDef.Appearance.Variant.Alternative),
+                NumPadKey("+", 0xffab, 20f, 0.15f, KeyDef.Appearance.Variant.Alternative),
+                NumPadKey("1", 0xffb1, 24f, 0f),
+                NumPadKey("2", 0xffb2, 24f, 0f),
+                NumPadKey("3", 0xffb3, 24f, 0f),
+                NumPadKey("/", 0xffaf, 20f, 0.15f, KeyDef.Appearance.Variant.Alternative),
             ),
             listOf(
-                NumPadKey("-", 0xffad, 23f, 0.15f, KeyDef.Appearance.Variant.Alternative),
-                NumPadKey("4", 0xffb4, 30f, 0f),
-                NumPadKey("5", 0xffb5, 30f, 0f),
-                NumPadKey("6", 0xffb6, 30f, 0f),
+                NumPadKey("-", 0xffad, 20f, 0.15f, KeyDef.Appearance.Variant.Alternative),
+                NumPadKey("4", 0xffb4, 24f, 0f),
+                NumPadKey("5", 0xffb5, 24f, 0f),
+                NumPadKey("6", 0xffb6, 24f, 0f),
                 MiniSpaceKey()
             ),
             listOf(
-                NumPadKey("*", 0xffaa, 23f, 0.15f, KeyDef.Appearance.Variant.Alternative),
-                NumPadKey("7", 0xffb7, 30f, 0f),
-                NumPadKey("8", 0xffb8, 30f, 0f),
-                NumPadKey("9", 0xffb9, 30f, 0f),
+                NumPadKey("*", 0xffaa, 20f, 0.15f, KeyDef.Appearance.Variant.Alternative),
+                NumPadKey("7", 0xffb7, 24f, 0f),
+                NumPadKey("8", 0xffb8, 24f, 0f),
+                NumPadKey("9", 0xffb9, 24f, 0f),
                 BackspaceKey()
             ),
             listOf(
                 LayoutSwitchKey("ABC", TextKeyboard.Name),
-                NumPadKey(",", 0xffac, 23f, 0.1f, KeyDef.Appearance.Variant.Alternative),
+                NumPadKey(",", 0xffac, 20f, 0.1f, KeyDef.Appearance.Variant.Alternative),
                 LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name, 0.13333f, KeyDef.Appearance.Variant.AltForeground),
-                NumPadKey("0", 0xffb0, 30f, 0.23334f),
-                NumPadKey("=", 0xffbd, 23f, 0.13333f, KeyDef.Appearance.Variant.AltForeground),
-                NumPadKey(".", 0xffae, 23f, 0.1f, KeyDef.Appearance.Variant.Alternative),
+                NumPadKey("0", 0xffb0, 24f, 0.23334f),
+                NumPadKey("=", 0xffbd, 20f, 0.13333f, KeyDef.Appearance.Variant.AltForeground),
+                NumPadKey(".", 0xffae, 20f, 0.1f, KeyDef.Appearance.Variant.Alternative),
                 ReturnKey()
             )
         )
@@ -63,12 +63,12 @@ class NumberKeyboard(
         private const val symbolWidth = 0.1375f
 
         private fun digit(value: Int, width: Float = digitWidth) =
-            NumPadKey(value.toString(), 0xffb0 + value, 23f, width)
+            NumPadKey(value.toString(), 0xffb0 + value, 20f, width)
 
-        private fun symbol(value: String) = SymbolKey(value, symbolWidth)
+        private fun symbol(value: String) = SymbolKey(value, symbolWidth, textSize = 18f, explicitBaseSize = true)
 
         // Digit pad on the left and punctuation on the right, as in FuyaoKey v2.
-        private val LandscapeLayout: List<List<KeyDef>> = listOf(
+        internal val LandscapeLayout: List<List<KeyDef>> = listOf(
             listOf(
                 LayoutSwitchKey("!?#", PickerWindow.Key.Symbol.name, modeWidth),
                 digit(1), digit(2), digit(3), symbol("@"), symbol("#"), symbol("%"), symbol("&")
@@ -83,7 +83,7 @@ class NumberKeyboard(
             ),
             listOf(
                 LayoutSwitchKey("ABC", TextKeyboard.Name, modeWidth),
-                digit(0, 2 * digitWidth), NumPadKey(".", 0xffae, 23f, digitWidth),
+                digit(0, 2 * digitWidth), NumPadKey(".", 0xffae, 18f, digitWidth),
                 symbol(","), symbol("="), symbol("?"), MiniSpaceKey(symbolWidth)
             )
         )

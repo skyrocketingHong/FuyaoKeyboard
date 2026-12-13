@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.input.editing
 
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
@@ -56,7 +58,7 @@ class TextEditingButton(
         applyKeyboardFont(KeyboardWeight.Medium) {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f * AppPrefs.getInstance().keyboard.labelScale)
         isSingleLine = true
         isDuplicateParentStateEnabled = true
         isClickable = false
