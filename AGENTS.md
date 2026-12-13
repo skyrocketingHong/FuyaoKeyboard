@@ -67,7 +67,7 @@
 - `miui` 构建维度使用用户指定的小米版百度输入法包名 `com.baidu.input_mi`。此完整包名只用于 `miuiLiteRelease` 和 `miuiUniversalRelease`。目标设备已有同包名且签名不同时使用标准版。系统底栏和材质由运行时探测决定。
 - Rime 用户目录保持 `Android/data/<包名>/files/data/rime`；更新配置时保留 `installation.yaml`、`userdb/` 和所有 `*.userdb/`，合并失败按备份回滚。
 - 不引入项目已有依赖能够覆盖的第三方库；网络请求用 `HttpURLConnection`，JSON 用 `kotlinx-serialization`。
-- 构建变体固定为 release、releaseUnsigned、debug、debugUnsigned；真实签名只放被忽略的 `signing.properties`。默认只执行 Release 构建和 `git diff --check`。Rime、更新器及主题兼容性改动可用 `:app:testFuyaoReleaseUnitTest` 定向验证，无需构建或安装 Debug APK。
+- 构建变体固定为 release、releaseUnsigned、debug、debugUnsigned；真实签名只放被忽略的 `signing.properties`。默认只执行 Release 构建和 `git diff --check`。共享 JVM 单测入口 `:app:testFuyaoReleaseUnitTest` 对应 `fuyaoLiteRelease`。小米精简版另用 `:app:assembleMiuiLiteRelease` 构建和校验，核对 APK 包名及同目录 `build-metadata.json` 的源码提交。无需构建或安装 Debug APK。
 - 编译通过不代表真机行为已验证。HyperOS 相关行为用 `STATIC_DONE`、`DEVICE_PENDING`、`UNVERIFIED` 标注，视觉效果和实际输入由人工验收。
 - 按可独立审查的小功能或修复分批开发。每批完成必要验证后立即提交，再开始下一批。使用实际提交时间，不积压到最后集中提交。已获推送授权时逐批推送，默认不推送。创建 Release 和上传安装包分别按授权范围执行。
 
