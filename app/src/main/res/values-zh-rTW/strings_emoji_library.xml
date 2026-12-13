@@ -4,24 +4,22 @@
     <string name="emoji_local_only">僅變更鍵盤上的顯示效果，傳送的字元不變。</string>
     <string name="emoji_mono">Noto Emoji 單色</string>
     <string name="emoji_catalog">表情庫</string>
-    <string name="emoji_check">從 Unicode 更新</string>
-    <string name="emoji_working">正在處理表情庫…</string>
     <string name="emoji_builtin">內建 Emoji %1$s，共 %2$d 項</string>
     <string name="emoji_downloaded">Unicode Emoji %1$s，共 %2$d 項</string>
     <string name="emoji_restore">還原內建表情庫</string>
     <string name="emoji_restored">已還原內建表情庫。</string>
     <string name="emoji_current">已是最新版本。</string>
-    <string name="emoji_updated">已驗證並套用 Unicode 表情資料。</string>
     <string name="emoji_update_failed">操作失敗，仍可使用目前的表情庫。</string>
     <string name="emoji_license">字型與資料授權</string>
     <string name="emoji_online_fonts">線上字型</string>
     <string name="emoji_font_download">下載</string>
     <string name="emoji_font_ready">已下載</string>
     <string name="emoji_font_failed">無法套用字型，已保留目前樣式。</string>
-    <string name="emoji_font_download_failed">下載或驗證失敗，請重新下載。</string>
     <string name="emoji_font_fallback">所選字型載入失敗，暫用系統字型。</string>
     <string name="emoji_font_no_space">儲存空間不足，無法下載字型。</string>
     <string name="emoji_font_delete">刪除 %1$s？</string>
     <string name="emoji_font_delete_detail">再次使用時需要重新下載。</string>
     <string name="emoji_font_delete_active">刪除後將使用系統字型。再次使用此字型需要重新下載。</string>
+    <string name="emoji_applied">已安裝最新版。</string>
+    <string name="emoji_restore_detail">將移除已下載的 Unicode 清單並恢復內建清單，保留已下載的字型。</string>
 </resources>

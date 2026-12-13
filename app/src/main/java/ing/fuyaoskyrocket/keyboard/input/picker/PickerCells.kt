@@ -8,7 +8,7 @@ import android.annotation.SuppressLint
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
-import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiFonts
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.*
@@ -68,7 +68,7 @@ internal class PickerCells(
         val recent = position < recentCount
         val label = if (recent) raw else policy.transform(raw)
         if (policy is EmojiPickerPolicy) {
-            mainText.typeface = EmojiFonts.state.value.faceFor(label) ?: holder.font
+            mainText.typeface = EmojiLibrary.state.value.faceFor(label) ?: holder.font
         }
         mainText.text = label
         isFocusable = true

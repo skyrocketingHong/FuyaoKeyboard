@@ -4,14 +4,11 @@
     <string name="emoji_local_only">Only changes how emoji look on this keyboard.</string>
     <string name="emoji_mono">Noto Emoji (monochrome)</string>
     <string name="emoji_catalog">Emoji library</string>
-    <string name="emoji_check">Update from Unicode</string>
-    <string name="emoji_working">Loading emoji…</string>
     <string name="emoji_builtin">Built-in Emoji %1$s, %2$d entries</string>
     <string name="emoji_downloaded">Unicode Emoji %1$s, %2$d entries</string>
     <string name="emoji_restore">Restore built-in emoji</string>
     <string name="emoji_restored">Built-in emoji restored.</string>
     <string name="emoji_current">Already up to date.</string>
-    <string name="emoji_updated">Unicode data verified and applied.</string>
     <string name="emoji_update_failed">Could not apply changes. The current emoji remain available.</string>
     <string name="emoji_license">Font and data licenses</string>
     <string name="emoji_google_3d" translatable="false">Google Noto 3D Emoji</string>
@@ -20,10 +17,11 @@
     <string name="emoji_font_download">Download</string>
     <string name="emoji_font_ready">Downloaded</string>
     <string name="emoji_font_failed">Cannot apply this font. The current style is unchanged.</string>
-    <string name="emoji_font_download_failed">Download or verification failed. Tap Download to retry.</string>
     <string name="emoji_font_fallback">The saved font could not be loaded. Using the system font.</string>
     <string name="emoji_font_no_space">Not enough space to download this font.</string>
     <string name="emoji_font_delete">Delete %1$s?</string>
     <string name="emoji_font_delete_detail">You will need to download this font again to use it.</string>
     <string name="emoji_font_delete_active">The keyboard will switch to the system font. You can download this font again later.</string>
+    <string name="emoji_applied">Installed the latest version.</string>
+    <string name="emoji_restore_detail">Remove the downloaded Unicode list and use the built-in list. Your fonts will be kept.</string>
 </resources>

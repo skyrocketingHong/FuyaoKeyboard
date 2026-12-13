@@ -4,24 +4,22 @@
     <string name="emoji_local_only">Solo cambia el aspecto en este teclado.</string>
     <string name="emoji_mono">Noto Emoji (monocromo)</string>
     <string name="emoji_catalog">Catálogo de emojis</string>
-    <string name="emoji_check">Actualizar desde Unicode</string>
-    <string name="emoji_working">Cargando emojis…</string>
     <string name="emoji_builtin">Emoji %1$s integrado, %2$d elementos</string>
     <string name="emoji_downloaded">Unicode Emoji %1$s, %2$d elementos</string>
     <string name="emoji_restore">Restaurar emojis originales</string>
     <string name="emoji_restored">Emojis originales restaurados.</string>
     <string name="emoji_current">Ya está actualizado.</string>
-    <string name="emoji_updated">Datos Unicode verificados y aplicados.</string>
     <string name="emoji_update_failed">No se pudo aplicar el cambio. Se conservan los emojis actuales.</string>
     <string name="emoji_license">Licencias de fuente y datos</string>
     <string name="emoji_online_fonts">Fuentes en línea</string>
     <string name="emoji_font_download">Descargar</string>
     <string name="emoji_font_ready">Descargada</string>
     <string name="emoji_font_failed">No se pudo aplicar la fuente. Se mantiene el estilo actual.</string>
-    <string name="emoji_font_download_failed">Error de descarga o verificación. Vuelve a descargar la fuente.</string>
     <string name="emoji_font_fallback">No se pudo cargar la fuente seleccionada. Se usará la del sistema.</string>
     <string name="emoji_font_no_space">No hay suficiente espacio para la fuente.</string>
     <string name="emoji_font_delete">¿Eliminar %1$s?</string>
     <string name="emoji_font_delete_detail">Tendrás que volver a descargar la fuente para usarla.</string>
     <string name="emoji_font_delete_active">Se usará la fuente del sistema. Puedes volver a descargar esta fuente más tarde.</string>
+    <string name="emoji_applied">Se instaló la última versión.</string>
+    <string name="emoji_restore_detail">La lista integrada reemplazará la lista Unicode descargada. Se conservarán las fuentes.</string>
 </resources>

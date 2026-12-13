@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
@@ -186,10 +187,11 @@ internal class EmojiSearch(
         cursor.translationX = if (text.isEmpty()) 0f else
             label.paint.measureText(text).coerceAtMost(label.width.toFloat()) + context.dp(6f)
         val source = catalog
+        val names = EmojiLibrary.state.value.catalog?.names.orEmpty()
         cells.submit(emptyList())
         empty.isVisible = false
         job = layout.findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
-            matches = withContext(Dispatchers.Default) { keywords.search(text, source) }
+            matches = withContext(Dispatchers.Default) { keywords.search(text, source, names) }
             if (confirmPending) {
                 confirmPending = false
                 matches.firstOrNull()?.let(commit)

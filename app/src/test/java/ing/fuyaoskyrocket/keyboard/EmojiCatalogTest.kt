@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiCatalog
+import ing.fuyaoskyrocket.keyboard.input.picker.EmojiKeywords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -13,7 +14,7 @@ class EmojiCatalogTest {
         # Version: 19.0
         # group: Smileys & Emotion
         1F600 ; fully-qualified # 😀 E1.0
-        1F601 ; fully-qualified # 😁 E1.0
+        1F601 ; fully-qualified # 😁 E0.6 beaming face with smiling eyes
         # group: People & Body
         1F469 200D 1F4BB ; fully-qualified # 👩‍💻 E4.0
         1F469 1F3FF 200D 1F4BB ; fully-qualified # 👩🏿‍💻 E4.0
@@ -41,6 +42,7 @@ class EmojiCatalogTest {
     @Test fun preservesSequencesAndKeepsToneVariantsOffTheGrid() {
         val parsed = EmojiCatalog.parse(release.encodeToByteArray(), baseline)
         assertEquals("19.0", parsed.version)
+        assertEquals(listOf("😁"), EmojiKeywords(emptySequence()).search("beam", parsed.groups.first().toList(), parsed.names))
         assertEquals(10, parsed.size)
         assertEquals(listOf("😀", "😁"), parsed.groups.first().toList())
         assertEquals("👩‍💻", parsed.groups[1].single())

@@ -4,24 +4,22 @@
     <string name="emoji_local_only">Ändert nur die Darstellung auf der Tastatur.</string>
     <string name="emoji_mono">Noto Emoji (einfarbig)</string>
     <string name="emoji_catalog">Emoji-Sammlung</string>
-    <string name="emoji_check">Von Unicode aktualisieren</string>
-    <string name="emoji_working">Emojis werden geladen…</string>
     <string name="emoji_builtin">Integrierte Emoji %1$s, %2$d Einträge</string>
     <string name="emoji_downloaded">Unicode Emoji %1$s, %2$d Einträge</string>
     <string name="emoji_restore">Integrierte Emojis wiederherstellen</string>
     <string name="emoji_restored">Integrierte Emojis wiederhergestellt.</string>
     <string name="emoji_current">Bereits aktuell.</string>
-    <string name="emoji_updated">Unicode-Daten geprüft und übernommen.</string>
     <string name="emoji_update_failed">Änderungen fehlgeschlagen. Bisherige Emojis bleiben verfügbar.</string>
     <string name="emoji_license">Lizenzen für Schrift und Daten</string>
     <string name="emoji_online_fonts">Online-Schriftarten</string>
     <string name="emoji_font_download">Laden</string>
     <string name="emoji_font_ready">Heruntergeladen</string>
     <string name="emoji_font_failed">Die Schriftart konnte nicht angewendet werden. Der bisherige Stil bleibt erhalten.</string>
-    <string name="emoji_font_download_failed">Download oder Überprüfung fehlgeschlagen. Bitte erneut laden.</string>
     <string name="emoji_font_fallback">Die gewählte Schriftart konnte nicht geladen werden. Die Systemschrift wird verwendet.</string>
     <string name="emoji_font_no_space">Nicht genug Speicherplatz für die Schriftart.</string>
     <string name="emoji_font_delete">%1$s löschen?</string>
     <string name="emoji_font_delete_detail">Für die erneute Nutzung muss die Schriftart wieder heruntergeladen werden.</string>
     <string name="emoji_font_delete_active">Die Tastatur wechselt zur Systemschrift. Du kannst diese Schriftart später erneut laden.</string>
+    <string name="emoji_applied">Neueste Version installiert.</string>
+    <string name="emoji_restore_detail">Die integrierte Liste ersetzt die geladene Unicode-Liste. Schriftarten bleiben erhalten.</string>
 </resources>

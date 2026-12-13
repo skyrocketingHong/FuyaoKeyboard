@@ -64,9 +64,11 @@ User Rime configuration files are stored in `Android/data/<package>/files/data/r
 
 ## Emoji fonts
 
-Open **Emoji & Symbols → Online fonts** and download [Google Noto 3D Emoji](https://github.com/googlefonts/noto-emoji/tree/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/3D/fonts) (about 148 MB) or [Apple Color Emoji](https://github.com/samuelngs/apple-emoji-ttf/releases/tag/macos-26-20260722-484daf4e) (about 116 MB). Choose the downloaded font under **Emoji style** to preview and use it. The system font and bundled monochrome Noto Emoji are available immediately.
+Open **Emoji & Symbols → Online fonts** to download [monochrome Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji), [Google Noto 3D Emoji](https://github.com/googlefonts/noto-emoji/tree/main/3D/fonts) or [Apple Color Emoji](https://github.com/samuelngs/apple-emoji-ttf/releases/latest). Choose the downloaded font under **Emoji style**. Five samples stay on one line. The system font is available without downloads.
 
-The keyboard downloads each complete font, verifies its size and SHA-256 digest, and stores it privately. Emoji search and input work offline. The selected style changes the keyboard display only. Apps receive the same Unicode text. Removing the active font restores the system default. Apple Color Emoji comes from a third-party conversion project. Check the applicable Apple license before using it.
+Use **Check** for installed fonts and the [Unicode emoji list](https://www.unicode.org/Public/emoji/latest/emoji-test.txt). The keyboard looks up the latest change to each Google font on its default branch and the latest stable Apple conversion release. It shows the version and size before replacing an installed resource and skips unchanged fonts. Failed verification leaves the previous installation in place. Restoring the built-in emoji list keeps your fonts. Removing the active font restores the system default.
+
+Font files stay in private app storage. Search and input work offline. The selected style changes the keyboard display only. Apps receive the same Unicode text. Apple Color Emoji comes from a third-party conversion project. Check the applicable Apple license before using it.
 
 ## Offline voice input
 

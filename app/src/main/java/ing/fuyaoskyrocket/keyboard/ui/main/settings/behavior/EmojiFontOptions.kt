@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,10 +23,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiFont
-import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiFonts
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiCatalog
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiResource
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
@@ -42,13 +41,11 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun EmojiFontOptions() {
-    val state by EmojiFonts.state.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { EmojiFonts.load() }
+internal fun EmojiFontOptions(state: EmojiLibrary.State) {
     val enabled = state.ready && !state.busy
     val choices = state.choices
     val ink = MiuixTheme.colorScheme.onSurfaceContainer.toArgb()
-    var deleting by rememberSaveable { mutableStateOf<EmojiFont?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<EmojiResource?>(null) }
 
     SectionHeader(stringResource(R.string.emoji_style))
     SettingsGroup {
@@ -79,55 +76,104 @@ internal fun EmojiFontOptions() {
         OverlayDropdownPreference(
             title = stringResource(R.string.emoji_font),
             summary = stringResource(R.string.emoji_local_only),
-            items = choices.map { stringResource(it.label) },
+            items = choices.map { stringResource(it?.label ?: R.string.system_default) },
             selectedIndex = choices.indexOf(state.selected),
             enabled = enabled,
-            onSelectedIndexChange = { EmojiFonts.select(choices[it]) }
+            onSelectedIndexChange = { EmojiLibrary.select(choices[it]) }
         )
-        state.error?.let { NoteText(stringResource(it)) }
+        if (state.statusFor == null) state.result?.let { NoteText(stringResource(it)) }
     }
 
     SectionHeader(stringResource(R.string.emoji_online_fonts))
     SettingsGroup {
-        for (font in EmojiFont.online) {
-            val downloading = state.downloading == font
-            val installed = font in state.installed
-            val size = Formatter.formatShortFileSize(LocalContext.current, checkNotNull(font.asset).bytes)
-            val status = when {
-                downloading -> "${state.percent}%"
-                installed -> stringResource(R.string.emoji_font_ready)
-                else -> null
-            }
-            BasicComponent(
-                title = stringResource(font.label),
-                summary = listOfNotNull(size, status).joinToString("  "),
-                endActions = {
-                    if (installed) {
-                        DeleteButton(R.string.delete, enabled) { deleting = font }
-                    } else {
-                        TextButton(
-                            text = stringResource(if (downloading) android.R.string.cancel else R.string.emoji_font_download),
-                            enabled = enabled || downloading && state.percent < 100,
-                            onClick = { if (downloading) EmojiFonts.cancel() else EmojiFonts.download(font) }
-                        )
-                    }
-                }
-            )
+        for (font in EmojiResource.fonts) {
+            UpdateRow(font, state) { deleting = font }
         }
     }
 
-    deleting?.let { font ->
-        OverlayDialog(show = true, title = stringResource(R.string.emoji_font_delete, stringResource(font.label)),
-            onDismissRequest = { deleting = null }) {
+    SectionHeader(stringResource(R.string.emoji_catalog))
+    SettingsGroup {
+        UpdateRow(EmojiResource.Unicode, state) { deleting = EmojiResource.Unicode }
+    }
+
+    state.pending?.let { update ->
+        val size = Formatter.formatShortFileSize(LocalContext.current, update.revision.bytes)
+        OverlayDialog(show = true, title = stringResource(R.string.rime_update_available),
+            onDismissRequest = EmojiLibrary::dismissUpdate) {
             Column {
-                Text(stringResource(if (font == state.selected) R.string.emoji_font_delete_active
-                    else R.string.emoji_font_delete_detail))
+                Text(stringResource(update.source.label))
+                Text("${update.revision.displayVersion}  $size")
                 Spacer(Modifier.height(16.dp))
-                DialogButtons(stringResource(R.string.delete), enabled, { deleting = null }, destructive = true) {
+                DialogButtons(stringResource(R.string.rime_update), enabled, EmojiLibrary::dismissUpdate,
+                    accept = EmojiLibrary::confirmUpdate)
+            }
+        }
+    }
+
+    deleting?.let { source ->
+        val catalog = source == EmojiResource.Unicode
+        val title = if (catalog) stringResource(R.string.emoji_restore)
+            else stringResource(R.string.emoji_font_delete, stringResource(source.label))
+        OverlayDialog(show = true, title = title, onDismissRequest = { deleting = null }) {
+            Column {
+                Text(stringResource(when {
+                    catalog -> R.string.emoji_restore_detail
+                    source == state.selected -> R.string.emoji_font_delete_active
+                    else -> R.string.emoji_font_delete_detail
+                }))
+                Spacer(Modifier.height(16.dp))
+                DialogButtons(stringResource(if (catalog) android.R.string.ok else R.string.delete),
+                    enabled, { deleting = null }, destructive = true) {
                     deleting = null
-                    EmojiFonts.delete(font)
+                    EmojiLibrary.remove(source)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun UpdateRow(source: EmojiResource, state: EmojiLibrary.State, remove: () -> Unit) {
+    val active = source == state.working
+    val enabled = state.ready && !state.busy
+    val installed = state.installed[source]?.revision
+    val catalog = source == EmojiResource.Unicode
+    val local = when {
+        catalog -> state.catalog?.let { stringResource(R.string.emoji_downloaded, it.version, it.size) }
+            ?: stringResource(R.string.emoji_builtin, EmojiCatalog.BUILTIN_VERSION,
+                ing.fuyaoskyrocket.keyboard.input.picker.PickerData.Emoji.sumOf { it.second.size })
+        installed == null -> null
+        else -> {
+            val size = Formatter.formatShortFileSize(LocalContext.current, installed.bytes)
+            val version = if (installed.version == "legacy") stringResource(R.string.emoji_font_ready)
+                else installed.displayVersion
+            "$version  $size"
+        }
+    }
+    val status = when {
+        active && state.percent < 0 -> stringResource(R.string.rime_checking)
+        active -> "${state.percent}%"
+        state.statusFor == source -> state.result?.let { stringResource(it) }
+        else -> null
+    }
+    val action = when {
+        active -> android.R.string.cancel
+        installed != null -> R.string.rime_check
+        catalog -> R.string.rime_update
+        else -> R.string.emoji_font_download
+    }
+    BasicComponent(
+        title = if (catalog) "Unicode Emoji" else stringResource(source.label),
+        summary = listOfNotNull(local, status).joinToString("\n").ifEmpty { null },
+        endActions = {
+            TextButton(
+                text = stringResource(action),
+                enabled = enabled || active && state.percent < 100,
+                onClick = { if (active) EmojiLibrary.cancel() else EmojiLibrary.checkLatest(source) }
+            )
+            if (installed != null) {
+                DeleteButton(if (catalog) R.string.emoji_restore else R.string.delete, enabled, remove)
+            }
+        }
+    )
 }

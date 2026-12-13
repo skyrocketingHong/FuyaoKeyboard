@@ -1,69 +1,112 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard
 
-import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiFont
-import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiFontAsset
-import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiFonts
+import ing.fuyaoskyrocket.keyboard.data.emoji.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.Base64
 
 class EmojiFontTest {
-    @Test fun existingProfilesKeepTheirChoiceAndOnlyInstalledStylesCanBeSelected() {
-        assertEquals(EmojiFont.Monochrome, EmojiFont.saved(null, true))
-        assertEquals(EmojiFont.System, EmojiFont.saved(null, false))
-        assertEquals(EmojiFont.System, EmojiFont.saved("unknown", true))
-        val initial = EmojiFonts.State()
-        assertEquals(listOf(EmojiFont.System, EmojiFont.Monochrome), initial.choices)
-        for (style in EmojiFont.online) {
-            assertEquals(style, EmojiFont.saved(style.id, true))
-            val next = initial.copy(installed = setOf(style))
-            assertEquals(EmojiFont.System, next.selected)
-            assertEquals(initial.choices + style, next.choices)
-        }
+    private val mono = EmojiResource.Monochrome
+    private val google = EmojiResource.Google3D
+    private val apple = EmojiResource.AppleColor
+    private val sha = "a".repeat(64)
+    private val commit = "b".repeat(40)
+
+    @Test fun systemIsTheOnlyBuiltInFontAndTonesRemainIndependent() {
+        assertEquals(mono, EmojiResource.saved(null, true))
+        assertNull(EmojiResource.saved(null, false))
+        assertNull(EmojiResource.saved("unknown", true))
+        assertEquals(listOf(null), EmojiLibrary.State().choices)
+        assertTrue(google.supportsTone("👩🏽‍💻"))
+        assertTrue(apple.supportsTone("👍🏻"))
+        assertFalse(mono.supportsTone("👩🏽‍💻"))
+        assertTrue(mono.supportsTone("👩‍💻"))
     }
 
-    @Test fun colorFacesKeepTheWholeToneAndJoinerSequence() {
-        for (style in EmojiFont.online) {
-            assertTrue(style.supportsTone("👩🏽‍💻"))
-            assertTrue(style.supportsTone("👍🏻"))
+    @Test fun googleReadsTheLastFileCommitAndItsLfsPointer() = runBlocking {
+        val pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:$sha\nsize 12345678\n"
+        val content = Base64.getEncoder().encodeToString(pointer.encodeToByteArray())
+        val update = EmojiUpdates.latest(google, "18.0") { url ->
+            when (url) {
+                "https://api.github.com/repos/googlefonts/noto-emoji/commits?path=3D/fonts/Noto-3D-128.ttf&per_page=1" ->
+                    """[{"sha":"$commit"}]"""
+                "https://api.github.com/repos/googlefonts/noto-emoji/contents/3D/fonts/Noto-3D-128.ttf?ref=$commit" ->
+                    """{"type":"file","path":"3D/fonts/Noto-3D-128.ttf","encoding":"base64","content":"$content","size":134}"""
+                else -> error(url)
+            }.encodeToByteArray()
         }
-        assertFalse(EmojiFont.Monochrome.supportsTone("👩🏽‍💻"))
-        assertTrue(EmojiFont.Monochrome.supportsTone("👩‍💻"))
+        assertEquals(EmojiRevision(commit, 12345678, sha), update.revision)
+        assertTrue(update.url.endsWith("/$commit/3D/fonts/Noto-3D-128.ttf"))
     }
 
-    @Test fun pinnedFilesUseSeparateHttpsUrlsAndExpectedReleaseSizes() {
-        val google = checkNotNull(EmojiFont.Google3D.asset)
-        val apple = checkNotNull(EmojiFont.AppleColor.asset)
-        assertTrue(google.url.startsWith("https://media.githubusercontent.com/media/googlefonts/noto-emoji/"))
-        assertTrue(google.url.endsWith("/3D/fonts/Noto-3D-128.ttf"))
-        assertEquals(147882884L, google.bytes)
-        assertTrue(apple.url.startsWith("https://github.com/samuelngs/apple-emoji-ttf/releases/download/"))
-        assertTrue(apple.url.endsWith("/AppleColorEmoji-Linux.ttf"))
-        assertEquals(115969256L, apple.bytes)
-        for (asset in listOf(google, apple)) {
-            assertTrue(Regex("[a-f0-9]{64}").matches(asset.sha256))
-            assertFalse(asset.url.contains("latest"))
-        }
-    }
-
-    @Test fun incompleteOrDamagedDownloadNeverReplacesAnInstalledFile() {
-        val root = Files.createTempDirectory("emoji-font").toFile()
-        try {
-            val pack = EmojiFontAsset("https://example.test/face.ttf", 3L,
-                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
-            val target = pack.file(root).apply { writeText("old") }
-            val temp = root.resolve("download.part")
-            for (bad in listOf("", "ab", "xyz", "abcd")) {
-                temp.writeText(bad)
-                assertThrows(IllegalStateException::class.java) { runBlocking { pack.publish(temp, target) } }
-                assertEquals("old", target.readText())
+    @Test fun appleUsesOnlyTheMatchingStableReleaseAsset() {
+        fun release(tag: String, digest: String, pre: Boolean = false) = runBlocking {
+            EmojiUpdates.latest(apple, "18.0") { url ->
+                assertEquals("https://api.github.com/repos/samuelngs/apple-emoji-ttf/releases/latest", url)
+                """{"tag_name":"$tag","draft":false,"prerelease":$pre,"assets":[
+                    {"name":"AppleColorEmoji-Windows.ttf"},
+                    {"name":"AppleColorEmoji-Linux.ttf","size":9876543,"digest":"$digest"}]}""".encodeToByteArray()
             }
-            temp.writeText("abc")
-            runBlocking { pack.publish(temp, target) }
-            assertFalse(temp.exists())
-            assertEquals("abc", target.readText())
+        }
+        val latest = release("next-2027", "sha256:$sha")
+        assertTrue(latest.url.endsWith("/next-2027/AppleColorEmoji-Linux.ttf"))
+        assertThrows(IllegalArgumentException::class.java) { release("../old", "sha256:$sha") }
+        assertThrows(IllegalArgumentException::class.java) { release("next", "missing") }
+        assertThrows(IllegalArgumentException::class.java) { release("beta", "sha256:$sha", true) }
+        assertThrows(IllegalArgumentException::class.java) { EmojiRevision("v1", Long.MAX_VALUE, sha) }
+    }
+
+    @Test fun ordinaryGoogleFontUsesTheGitBlobIdentity() = runBlocking {
+        val latest = EmojiUpdates.latest(mono, "18.0") { url ->
+            assertTrue("NotoEmoji%5Bwght%5D.ttf" in url)
+            if ("commits?" in url) """[{"sha":"$commit"}]""".encodeToByteArray()
+            else """{"type":"file","path":"ofl/notoemoji/NotoEmoji[wght].ttf","size":3,"sha":"f2ba8f84ab5c1bce84a7b441cb1959cfc7093b7f"}""".encodeToByteArray()
+        }
+        assertTrue(latest.url.startsWith("https://raw.githubusercontent.com/google/fonts/$commit/"))
+        assertTrue(latest.revision.matches(latest.revision.copy(version = "new")))
+        assertFalse(latest.revision.matches(latest.revision.copy(digest = "c".repeat(40))))
+        val file = Files.createTempFile("emoji-git", ".ttf").toFile()
+        try {
+            file.writeText("abc")
+            val receipt = EmojiReceipt(latest.revision,
+                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+            assertTrue(InstalledEmoji(file, receipt).verified())
+            assertFalse(InstalledEmoji(file, receipt.copy(sha256 = sha)).verified())
+        } finally {
+            file.delete()
+        }
+        Unit
+    }
+
+    @Test fun interruptedOrInvalidReplacementKeepsTheLastCompleteInstallation() {
+        val root = Files.createTempDirectory("emoji-resource").toFile()
+        val source = EmojiResource.Unicode
+        val store = EmojiStore(root, source)
+        fun update(value: String) = EmojiUpdate(source, EmojiRevision("19.0", value.length.toLong(),
+            MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).toHexString()), value.toByteArray())
+        try {
+            val first = runBlocking { store.install(update("abc"), {}) {} }
+            assertTrue(runBlocking { first.verified() })
+            for (bad in listOf("", "ab", "xyz", "abcd")) {
+                val attempt = update("abc").copy(catalogBytes = bad.toByteArray())
+                assertThrows(IllegalStateException::class.java) { runBlocking { store.install(attempt, {}) {} } }
+                assertEquals(first, store.installed())
+            }
+            assertThrows(IllegalStateException::class.java) {
+                runBlocking { store.install(update("def"), {}) { error("glyph check") } }
+            }
+            assertEquals(first, EmojiStore(root, source).installed())
+            val next = runBlocking { store.install(update("def"), {}) {} }
+            assertEquals(next, store.installed())
+            assertFalse(first.file.exists())
+            next.file.writeText("bad")
+            assertFalse(runBlocking { next.verified() })
+            store.delete()
+            assertNull(store.installed())
         } finally {
             root.deleteRecursively()
         }

@@ -282,9 +282,16 @@ sequenceDiagram
 
 底栏配色单独调用 `customizeBottomViewColor`，可见性判断与配色请求分开。透明键盘只请求清空系统底栏背景，保留主次图标色。诊断页分别记录请求颜色、手势高度、背景延伸高度及模糊提交结果。
 
-“表情和符号”中的“在线字体”使用 `data/emoji/EmojiFont.kt` 固定的下载地址、长度和 SHA-256。Google 的[系统说明](https://support.google.com/android/answer/18200796?hl=en)介绍高分辨率位图字体，[图集](https://googlefonts.github.io/noto-emoji-files/)提供单项 PNG。键盘直接下载完整 128 像素字体，包含旗帜，避免逐项联网。Apple 使用第三方项目的 CBDT/CBLC 字体。来源说明在 `res/raw/emoji_font_sources.txt`，随应用内的“字体与数据许可”展示。
+“表情和符号”使用 `EmojiLibrary` 管理三套在线字体和 Unicode 清单。设置中手动触发下载或检查更新，输入、搜索和打开面板都不联网。内置表情清单可离线使用，字体默认跟随系统。五个样例固定单行显示。[Google 的系统说明](https://support.google.com/android/answer/18200796?hl=en)介绍 3D 位图字体，[图集](https://googlefonts.github.io/noto-emoji-files/)提供单项 PNG。键盘使用完整字体，来源与许可见 `res/raw/emoji_font_sources.txt` 和应用内“字体与数据许可”。
 
-`EmojiFonts` 在后台下载与校验，成功后原子写入 `noBackupFilesDir/emoji-fonts`。手动选择或恢复已选字体时重新核验摘要，使用 Android 字体 API 检查示例字形的字体来源和彩色像素。切换样式不更新 Unicode 清单、不改变肤色选择或上屏字符。仅在表情网格、搜索、最近使用、肤色选择、设置预览和无注释的独立表情候选中应用字体。
+| 资源 | 最新版本判据 | 接收检查 |
+| --- | --- | --- |
+| Noto Emoji 单色 | `google/fonts` 默认分支上 `ofl/notoemoji/NotoEmoji[wght].ttf` 的最新提交 | 字节数、Git blob ID、单色字形 |
+| Google Noto 3D | `googlefonts/noto-emoji` 默认分支上 `3D/fonts/Noto-3D-128.ttf` 的最新提交 | LFS 指针中的大小和 SHA-256、彩色字形 |
+| Apple Color Emoji | `samuelngs/apple-emoji-ttf` 最新正式发布的 `AppleColorEmoji-Linux.ttf` | 附件大小和 SHA-256、彩色字形 |
+| Unicode 清单 | `www.unicode.org/Public/emoji/latest/emoji-test.txt` | 最大 2 MiB、版本不倒退、分组、总数、字符序列及内置全集 |
+
+`EmojiUpdates` 在每次请求时解析上游信息，同次传输使用对应版本。内容相同且本地校验成功时跳过替换。Unicode 的检查与应用共用同一份文件，新增名称可用于离线英文搜索。`EmojiStore` 在私有免备份目录内按资源分开保存文件和 SHA-256。新版校验与试加载成功后原子替换当前记录。旧版彩色字体摘要仅用于本地兼容。正在使用的字体更新后直接刷新，其他字体仍由用户选择。字体变更和清单恢复互不影响。
 
 ### 4.8 Kotlin 与 Android 17
 
@@ -724,6 +731,12 @@ Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp
 - `DEVICE_PENDING` 切换字体后核对横排与展开表情候选，滚动复用单元格时检查普通文本、序号和注释。
 - `STATIC_DONE` `EmojiFontOptions` 将五个表情分别放在等宽槽位，预览固定单行 48 dp 高。`AutoScaleTextView` 按字形实际宽高等比缩放。290 项单测和标准 Lite Release 通过。
 - `DEVICE_PENDING` 在窄窗、系统大字体和四种表情样式间切换，核对五个样例同排、无遮挡和面板高度稳定。
+
+### 统一表情资源更新（2026-12-13）
+
+- `STATIC_DONE` 三套字体和 Unicode 清单已接入同一更新流程。移除 APK 内置单色字体，保留系统字体与内置 18.0 清单。旧版单色选择无本地文件时回退系统。旧版彩色字体和 Unicode 清单可在原目录读取。内容摘要变化时显示待更新版本和大小，校验通过后切换当前记录，正在使用的样式同步刷新。
+- `STATIC_DONE` 标准 Lite Release 和 291 项常规单测通过。另以本次获取的 GitHub 响应、Noto 单色文件和 Unicode 原文完成一次独立集成检查。验证三套字体的版本解析、单色文件 Git 标识、Unicode 18.0 的 1,923 个基础序列与英文名称、安装记录重开和摘要校验。该检查使用临时数据，不作为常规测试的网络依赖。
+- `DEVICE_PENDING` 实机检查新装、旧版迁移、检查更新、取消、离线重启、损坏恢复、选中字体更新、Unicode 恢复、表情面板和搜索联动。
 
 ### 界面文案
 

@@ -9,6 +9,7 @@ internal class EmojiCatalog private constructor(
     val version: String,
     val groups: List<Array<String>>,
     val tones: Map<String, Map<String, String>>,
+    val names: Map<String, String>,
 ) {
     val size = groups.sumOf { it.size }
 
@@ -24,14 +25,14 @@ internal class EmojiCatalog private constructor(
         private val scalar = Regex("[0-9A-F]{4,6}")
         private val toneRange = 0x1F3FB..0x1F3FF
 
-        fun readBounded(source: InputStream, checkDeadline: () -> Unit = {}): ByteArray {
+        fun readBounded(source: InputStream, limit: Int = BYTE_LIMIT, checkDeadline: () -> Unit = {}): ByteArray {
             val output = ByteArrayOutputStream()
             val buffer = ByteArray(16 * 1024)
             while (true) {
                 checkDeadline()
                 val count = source.read(buffer)
                 if (count < 0) break
-                require(count > 0 && output.size() + count <= BYTE_LIMIT)
+                require(count > 0 && output.size() + count <= limit)
                 output.write(buffer, 0, count)
             }
             return output.toByteArray()
@@ -55,6 +56,7 @@ internal class EmojiCatalog private constructor(
             val all = hashSetOf<String>()
             val tones = mutableMapOf<String, MutableMap<String, String>>()
             val bases = mutableMapOf<String, String>()
+            val names = mutableMapOf<String, String>()
             var version: String? = null
             var declared: Int? = null
             var group = -1
@@ -106,6 +108,9 @@ internal class EmojiCatalog private constructor(
                         if (modifiers.isEmpty()) {
                             groups[group].add(value)
                             bases[baseKey] = value
+                            // New entries can be searched before the bundled aliases are refreshed.
+                            val name = line.substringAfter('#').trimStart().substringAfter(' ', "").substringAfter(' ', "")
+                            if (name.isNotBlank()) names[value] = name.lowercase()
                         } else if (modifiers.size == 1) {
                             // The five conventional long-press choices use one tone for all people.
                             val base = bases[baseKey] ?: continue
@@ -121,7 +126,7 @@ internal class EmojiCatalog private constructor(
             val ordered = groups.mapIndexed { index, released ->
                 (builtIn[index].toList() + released.filter { it !in baseline }).toTypedArray()
             }
-            return EmojiCatalog(requireNotNull(version), ordered, tones)
+            return EmojiCatalog(requireNotNull(version), ordered, tones, names)
         }
     }
 }

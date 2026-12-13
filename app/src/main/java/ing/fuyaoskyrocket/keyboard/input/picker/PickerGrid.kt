@@ -45,12 +45,13 @@ internal class EmojiKeywords(lines: Sequence<String>) {
 
     operator fun contains(symbol: String) = words.containsKey(key(symbol))
 
-    fun search(query: String, catalog: List<String>): List<String> {
+    fun search(query: String, catalog: List<String>, names: Map<String, String> = emptyMap()): List<String> {
         val tokens = query.trim().lowercase().split(' ').filter { it.isNotBlank() }
         if (tokens.isEmpty()) return catalog
         return catalog.filter { symbol ->
-            val tags = words[key(symbol)] ?: return@filter false
-            tokens.all { it in tags }
+            val tags = words[key(symbol)].orEmpty()
+            val name = names[symbol].orEmpty()
+            tokens.all { it in tags || it in name }
         }
     }
 }

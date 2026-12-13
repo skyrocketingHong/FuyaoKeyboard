@@ -13,7 +13,6 @@ import android.os.Build
 import android.text.TextPaint
 import androidx.annotation.RequiresApi
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiFonts
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
 
@@ -95,7 +94,7 @@ object EmojiModifier {
 
     // Display coverage does not change the Unicode sequence chosen by getPreferredTone.
     fun canDisplay(emoji: String): Boolean =
-        EmojiFonts.state.value.faceFor(emoji) != null || DefaultTextPaint.hasGlyph(emoji)
+        EmojiLibrary.state.value.faceFor(emoji) != null || DefaultTextPaint.hasGlyph(emoji)
 
     private val RGIEmojiSet by lazy {
         @SuppressLint("NewApi")

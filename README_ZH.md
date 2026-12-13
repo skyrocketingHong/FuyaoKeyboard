@@ -64,9 +64,11 @@ git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleL
 
 ## 表情字体
 
-在首页打开 **表情和符号 → 在线字体**，下载 [Google Noto 3D Emoji](https://github.com/googlefonts/noto-emoji/tree/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/3D/fonts)（约 148 MB）或 [Apple Color Emoji](https://github.com/samuelngs/apple-emoji-ttf/releases/tag/macos-26-20260722-484daf4e)（约 116 MB）。下载完成后，在同页的 **表情样式** 里选择字体并查看预览。系统默认和内置 Noto 单色样式可以直接使用。
+在首页打开 **表情和符号 → 在线字体**，下载 [Noto Emoji 单色](https://github.com/google/fonts/tree/main/ofl/notoemoji)、[Google Noto 3D Emoji](https://github.com/googlefonts/noto-emoji/tree/main/3D/fonts) 或 [Apple Color Emoji](https://github.com/samuelngs/apple-emoji-ttf/releases/latest)。下载完成后在“表情样式”中选择，五个样例固定单行预览。未下载时使用系统字体。
 
-应用按整份字体下载，校验文件大小和 SHA-256 后保存在私有目录。表情搜索和输入离线运行。切换样式只影响键盘内的显示，发送的 Unicode 字符保持不变。删除正在使用的字体后会切回系统默认。Apple 字体来自第三方转换项目，使用前请核对 Apple 的许可条款。
+已下载的字体和 [Unicode 表情清单](https://www.unicode.org/Public/emoji/latest/emoji-test.txt) 均可在该页检查更新。Google 字体以默认分支上目标文件的最新提交为准，Apple 字体取最新正式发布。更新前会显示版本和大小，内容未变时跳过字体下载。校验或加载失败时继续使用原资源。恢复内置清单会保留字体，删除当前字体会切回系统默认。
+
+字体保存在应用私有目录，搜索和输入离线运行。切换样式只改变键盘内的显示，发送的 Unicode 字符保持不变。Apple 字体来自第三方转换项目，使用前请核对 Apple 的许可条款。
 
 ## 本地离线语音输入
 

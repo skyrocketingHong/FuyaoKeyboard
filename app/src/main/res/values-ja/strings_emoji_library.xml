@@ -4,24 +4,22 @@
     <string name="emoji_local_only">キーボード上の表示のみ変更します。</string>
     <string name="emoji_mono">Noto Emoji（単色）</string>
     <string name="emoji_catalog">絵文字一覧</string>
-    <string name="emoji_check">Unicode から更新</string>
-    <string name="emoji_working">絵文字を処理中…</string>
     <string name="emoji_builtin">内蔵 Emoji %1$s、%2$d 件</string>
     <string name="emoji_downloaded">Unicode Emoji %1$s、%2$d 件</string>
     <string name="emoji_restore">内蔵の絵文字に戻す</string>
     <string name="emoji_restored">内蔵の絵文字に戻しました。</string>
     <string name="emoji_current">最新です。</string>
-    <string name="emoji_updated">Unicode データを検証して適用しました。</string>
     <string name="emoji_update_failed">変更を適用できません。現在の絵文字は引き続き利用できます。</string>
     <string name="emoji_license">フォントとデータのライセンス</string>
     <string name="emoji_online_fonts">オンラインフォント</string>
     <string name="emoji_font_download">ダウンロード</string>
     <string name="emoji_font_ready">ダウンロード済み</string>
     <string name="emoji_font_failed">フォントを適用できません。現在のスタイルを維持します。</string>
-    <string name="emoji_font_download_failed">ダウンロードまたは検証に失敗しました。もう一度ダウンロードしてください。</string>
     <string name="emoji_font_fallback">選択したフォントを読み込めないため、システムフォントを使用します。</string>
     <string name="emoji_font_no_space">フォントをダウンロードする空き容量がありません。</string>
     <string name="emoji_font_delete">%1$s を削除しますか？</string>
     <string name="emoji_font_delete_detail">再度使用するにはダウンロードが必要です。</string>
     <string name="emoji_font_delete_active">システムフォントに切り替わります。再度使用するにはダウンロードが必要です。</string>
+    <string name="emoji_applied">最新版をインストールしました。</string>
+    <string name="emoji_restore_detail">ダウンロードした Unicode リストを削除し、内蔵リストに戻します。フォントは保持されます。</string>
 </resources>

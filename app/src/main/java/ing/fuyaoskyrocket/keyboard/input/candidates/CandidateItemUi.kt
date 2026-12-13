@@ -16,7 +16,7 @@ import androidx.core.text.color
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
-import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiFonts
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
@@ -117,9 +117,9 @@ class CandidateItemUi internal constructor(
     }
 
     private fun observeFont() {
-        EmojiFonts.load()
+        EmojiLibrary.load()
         fontUpdates = text.findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
-            EmojiFonts.faceChanges.collect { applyEmojiFace() }
+            EmojiLibrary.faceChanges.collect { applyEmojiFace() }
         }
     }
 
@@ -130,7 +130,7 @@ class CandidateItemUi internal constructor(
     }
 
     private fun applyEmojiFace() {
-        text.typeface = emoji?.let { EmojiFonts.state.value.faceFor(it) } ?: normalFont
+        text.typeface = emoji?.let { EmojiLibrary.state.value.faceFor(it) } ?: normalFont
     }
 
     private fun bindFont(word: CandidateWord) {

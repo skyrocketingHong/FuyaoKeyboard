@@ -5,7 +5,6 @@
 
 package ing.fuyaoskyrocket.keyboard.input.picker
 
-import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiFonts
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
@@ -100,6 +99,6 @@ class EmojiPickerPolicy : PickerPolicy {
 
     override fun invalidateKey(): Any {
         val active = EmojiLibrary.state.value
-        return Triple(prefs, active.catalog, EmojiFonts.state.value.typeface)
+        return Triple(prefs, active.catalog, active.typeface)
     }
 }

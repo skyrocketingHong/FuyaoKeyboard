@@ -7,7 +7,7 @@ package ing.fuyaoskyrocket.keyboard.input.popup
 import android.content.Context
 import android.graphics.Rect
 import android.view.ViewOutlineProvider
-import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiFonts
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
@@ -66,7 +66,7 @@ class PopupKeyboardUi(
             val label = this@PopupKeyUi.text
             text = label
             if (EmojiModifier.isEmojiSequence(label) || label.codePoints().anyMatch { it in 0x1F3FB..0x1F3FF }) {
-                EmojiFonts.state.value.faceFor(label)?.let { typeface = it }
+                EmojiLibrary.state.value.faceFor(label)?.let { typeface = it }
             }
             scaleMode = AutoScaleTextView.Mode.Proportional
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 23f * AppPrefs.getInstance().keyboard.labelScale)
