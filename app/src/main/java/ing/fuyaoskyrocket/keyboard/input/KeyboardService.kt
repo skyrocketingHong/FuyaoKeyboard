@@ -893,12 +893,12 @@ open class KeyboardService : LifecycleInputMethodService() {
         return false
     }
 
-    private var searchBack = false
+    private var pickerBack = false
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.repeatCount == 0) searchBack = inputView?.cancelEmojiSearch() == true
-            if (searchBack) return true
+            if (event.repeatCount == 0) pickerBack = inputView?.closePickerOverlay() == true
+            if (pickerBack) return true
         }
         // request to show floating CandidatesView when pressing physical keyboard
         if (inputDeviceMgr.evaluateOnKeyDown(event, this)) {
@@ -911,8 +911,8 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK && searchBack) {
-            searchBack = false
+        if (keyCode == KeyEvent.KEYCODE_BACK && pickerBack) {
+            pickerBack = false
             return true
         }
         return forwardKeyEvent(event) || super.onKeyUp(keyCode, event)

@@ -15,7 +15,6 @@ import ing.fuyaoskyrocket.keyboard.core.KeySym
 import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
 import ing.fuyaoskyrocket.keyboard.data.RecentlyUsed
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.input.PanelSegments
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
@@ -35,9 +34,8 @@ import org.mechdancer.dependency.manager.must
 
 class PickerWindow(
     override val key: Key,
-    private val data: List<Pair<PickerData.Category, Array<String>>>,
+    private val data: () -> List<Pair<PickerData.Category, Array<String>>>,
     private val popupPreview: Boolean = true,
-    private val followKeyBorder: Boolean = true,
     private val policy: PickerPolicy = DefaultPickerPolicy()
 ) : InputWindow.ExtendedInputWindow<PickerWindow>(), EssentialWindow, InputBroadcastReceiver {
     enum class Key(@StringRes val label: Int) : EssentialWindow.Key {
@@ -83,8 +81,7 @@ class PickerWindow(
         windows.attachWindow(KeyboardWindow)
     }
 
-    private fun cells() = PickerCells(theme, key, policy, followKeyBorder && theme.hasKeyBorders,
-        popupPreview, popup.listener, ::commit)
+    private fun cells() = PickerCells(theme, key, policy, popupPreview, popup.listener, ::commit)
 
     override fun onCreateView(): View {
         layout = PickerLayout(context, theme, key, rows, cells(), ::switch) {
@@ -116,7 +113,7 @@ class PickerWindow(
         if (token != loaded) {
             loaded = token
             val updated = if (key == Key.Emoji) EmojiLibrary.state.value.catalog else null
-            groups = data.mapIndexedNotNull { index, (category, source) ->
+            groups = data().mapIndexedNotNull { index, (category, source) ->
                 val values = (updated?.groups?.getOrNull(index) ?: source).filter(policy::filter)
                 if (values.isEmpty()) null else category to values
             }
@@ -141,12 +138,12 @@ class PickerWindow(
         }
     }
 
-    internal fun cancelSearch() = search?.cancel() == true
+    internal fun closeOverlay() = search?.cancel() == true || (::layout.isInitialized && layout.closeCategories())
 
     override fun onDetached() {
         refresh?.cancel()
         refresh = null
-        cancelSearch()
+        closeOverlay()
         popup.dismissAll()
     }
 }

@@ -14,7 +14,9 @@ object PickerData {
 
     val RecentlyUsedCategory = Category(R.string.picker_recent, R.drawable.ic_baseline_access_time_24)
 
-    val Symbol: List<Pair<Category, Array<String>>> = listOf(
+    val Symbol by lazy { commonSymbols() + additionalSymbols() }
+
+    private fun commonSymbols() = listOf(
         Category(R.string.picker_common_punctuation, R.drawable.symbol_number_punctuation) to arrayOf(
             "，", "。", "、", "？", "！", "：", "；", "…",
             "“", "”", "‘", "’", "《", "》", "（", "）",
@@ -39,7 +41,7 @@ object PickerData {
             "〈", "〉", "《", "》", "〔", "〕", "【", "】", "〘", "〙",
             "「", "」", "『", "』", "︵", "︶", "︷", "︸", "︹", "︺",
             "︻", "︼", "︽", "︾", "︿", "﹀", "﹁", "﹂",
-        ),
+        ).withCodePoints(0x2768..0x2775, 0x27E6..0x27EF, 0x2983..0x2998, 0x3008..0x301B, 0xFE35..0xFE44),
         Category(R.string.picker_arrows, R.drawable.symbol_arrow) to arrayOf(
             "←", "↑", "→", "↓", "↔", "↕", "↖", "↗", "↘", "↙",
             "↚", "↛", "↜", "↝", "↞", "↟", "↠", "↡", "↢", "↣",
@@ -50,7 +52,7 @@ object PickerData {
             "⇈", "⇉", "⇊", "⇋", "⇌", "⇍", "⇎", "⇏", "⇐", "⇑",
             "⇒", "⇓", "⇔", "⇕", "⇖", "⇗", "⇘", "⇙", "⇚", "⇛",
             "⇜", "⇝", "⇞", "⇟", "⇠", "⇡", "⇢", "⇣"
-        ),
+        ).withCodePoints(0x2190..0x21FF, 0x27F0..0x27FF, 0x2900..0x297F, 0x2B00..0x2B11, 0x2B30..0x2B4C),
         Category(R.string.picker_math, R.drawable.symbol_math) to arrayOf(
             "+", "-", "×", "÷", "±", "∓", "=", "≠", "∼", "≅",
             "<", ">", "≤", "≥", "√", "∛", "≈", "≡", "⁺", "⁻",
@@ -64,7 +66,7 @@ object PickerData {
             "φ", "χ", "ψ", "ω", "Α", "Β", "Γ", "Δ", "Ε", "Ζ",
             "Η", "Θ", "Ι", "Κ", "Λ", "Μ", "Ν", "Ξ", "Ο", "Π",
             "Ρ", "Σ", "Τ", "Υ", "Φ", "Χ", "Ψ", "Ω",
-        ),
+        ).withCodePoints(0x2200..0x22FF, 0x27C0..0x27E5),
         Category(R.string.picker_numbering, R.drawable.symbol_ordinal) to arrayOf(
             "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩",
             "⑴", "⑵", "⑶", "⑷", "⑸", "⑹", "⑺", "⑻", "⑼", "⑽",
@@ -75,7 +77,8 @@ object PickerData {
             "ⅰ", "ⅱ", "ⅲ", "ⅳ", "ⅴ", "ⅵ", "ⅶ", "ⅷ", "ⅸ", "ⅹ",
             "ⅺ", "ⅻ", "ⅼ", "ⅽ", "ⅾ", "ⅿ", "¹", "²", "³", "⁴",
             "₁", "₂", "₃", "₄", "½", "⅓", "⅔", "㊣"
-        ),
+        ).withCodePoints(0x2460..0x249B, 0x24EA..0x24FF, 0x2776..0x2793,
+            0x3251..0x325F, 0x32B1..0x32BF, 0x2160..0x218B),
         Category(R.string.picker_shapes, R.drawable.symbol_other) to arrayOf(
             "⚫", "⚪", "●", "○", "■", "□", "⬛", "⬜", "★", "☆",
             "◆", "◇", "▲", "△", "▶", "▷", "▼", "▽", "◀", "◁",
@@ -89,7 +92,7 @@ object PickerData {
             "❅", "❆", "❇", "❈", "❉", "❊", "❋", "❌", "❍", "❎",
             "❏", "❐", "❑", "❒", "◈", "◉", "◊", "○", "◢", "◣",
             "◤", "◥", "❢", "❣", "❤", "❥", "❦", "❧"
-        ),
+        ).withCodePoints(0x25A0..0x25FF, 0x2700..0x2767, 0x2794..0x27BF),
         Category(R.string.picker_fullwidth, R.drawable.symbol_fullwidth) to arrayOf(
             "１", "２", "３", "４", "５", "６", "７", "８", "９", "０",
             "！", "＠", "＃", "＄", "％", "＾", "＆", "＊", "（", "）",
@@ -97,7 +100,7 @@ object PickerData {
             "〜", "｜", "＋", "―", "＼", "／", "、", "．", "，", "。",
             "＜", "＞", "ー", "−", "・", "￥", "〒", "々", "仝", "〃",
             "ゝ", "ゞ", "ヽ", "ヾ"
-        )
+        ).withCodePoints(0xFF01..0xFF60, 0xFFE0..0xFFE6)
     )
 
     // Gboard 18.8.3 lists 0x7f13003b–44, in source order. Keep gender variants in

@@ -18,7 +18,7 @@ import splitties.dimensions.dp
 
 internal class PickerCells(
     private val theme: Theme, private val key: PickerWindow.Key, private val policy: PickerPolicy,
-    private val bordered: Boolean, private val preview: Boolean, private val popup: PopupActionListener,
+    private val preview: Boolean, private val popup: PopupActionListener,
     private val commit: (String) -> Unit
 ) : RecyclerView.Adapter<PickerCells.Holder>() {
     private var values: List<String?> = emptyList()
@@ -26,7 +26,7 @@ internal class PickerCells(
     private val prefs = AppPrefs.getInstance().keyboard
     private val appearance = KeyDef.Appearance.Text(
         displayText = "", textSize = pickerBaseSize(key),
-        border = if (bordered) KeyDef.Appearance.Border.On else KeyDef.Appearance.Border.Off
+        border = KeyDef.Appearance.Border.Off
     )
 
     class Holder(val key: TextKeyView) : RecyclerView.ViewHolder(key) {
@@ -44,8 +44,7 @@ internal class PickerCells(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val width = when (key) {
-            PickerWindow.Key.Symbol -> parent.dp(39)
-            PickerWindow.Key.Emoji -> parent.dp(44)
+            PickerWindow.Key.Symbol, PickerWindow.Key.Emoji -> parent.dp(44)
             PickerWindow.Key.Emoticon -> (parent.width / 3).coerceIn(parent.dp(98), parent.dp(172))
         }
         return Holder(TextKeyView(parent.context, theme, appearance).apply {
@@ -70,9 +69,10 @@ internal class PickerCells(
         if (policy is EmojiPickerPolicy) {
             mainText.typeface = EmojiLibrary.state.value.faceFor(label) ?: holder.font
         }
-        mainText.text = label
+        val display = if (key == PickerWindow.Key.Symbol) symbolLabel(label, mainText.paint::hasGlyph) else label
+        mainText.text = display
         isFocusable = true
-        contentDescription = label
+        contentDescription = display
         setOnClickListener { if (holder.bindingAdapterPosition != RecyclerView.NO_POSITION) commit(label) }
         val swipe = if (policy == SymbolPickerPolicy &&
             prefs.swipeSymbolDirection.getValue() == SwipeSymbolDirection.FuyaoKey
@@ -93,7 +93,7 @@ internal class PickerCells(
                 CustomGestureView.GestureType.Down -> {
                     if (preview && prefs.popupOnKeyPress.getValue()) {
                         updateBounds()
-                        popup.onPopupAction(PopupAction.PreviewAction(id, label, this))
+                        popup.onPopupAction(PopupAction.PreviewAction(id, display, this))
                     }
                     false
                 }

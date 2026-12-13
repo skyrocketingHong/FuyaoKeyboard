@@ -70,6 +70,10 @@ On supported HyperOS devices, custom tap and long-press strengths each default t
 
 RichTap is opt-in and offers Light, Soft, Crisp and Custom profiles. If the device cannot explicitly mark RichTap requests as touch feedback, the keyboard tries the HyperOS system preset and continues through the automatic fallback order. **Fine-tune** shows the responses to the preview and the last key request, along with any fallback reason. These responses describe API results. The physical feel depends on the device.
 
+## Symbols
+
+Tap **#+=** to open the borderless symbol grid. Swipe the category strip or tap the arrow next to Backspace to jump to any of 38 categories. The offline collection includes punctuation, math, units, phonetics, scripts, music, games and CJK radicals. Japanese kana include hiragana, katakana, half-width and historical forms. When a glyph is missing, the key shows its Unicode code point. Tapping it inserts the original character.
+
 ## Emoji fonts
 
 Open **Emoji & Symbols → Online fonts** to download [monochrome Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji), [Google Noto 3D Emoji](https://github.com/googlefonts/noto-emoji/tree/main/3D/fonts) or [Apple Color Emoji](https://github.com/samuelngs/apple-emoji-ttf/releases/latest). Choose the downloaded font under **Emoji style**. Five samples stay on one line. The system font is available without downloads.

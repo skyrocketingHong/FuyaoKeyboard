@@ -19,4 +19,10 @@ before using this font on another platform.
 Unicode Emoji
 https://www.unicode.org/Public/emoji/latest/emoji-test.txt
 
+Unicode Character Database 18.0.0 (symbol and kana repertoire)
+https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt
+https://www.unicode.org/Public/18.0.0/ucd/Scripts.txt
+https://www.unicode.org/Public/18.0.0/ucd/ScriptExtensions.txt
+Unicode License v3 (full text below)
+
 The three fonts are downloaded only on request and are not included in the APK.

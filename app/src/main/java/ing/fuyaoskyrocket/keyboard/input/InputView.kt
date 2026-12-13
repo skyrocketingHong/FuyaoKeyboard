@@ -333,7 +333,7 @@ class InputView(
         if (!isVisible) {
             placement?.detach()
             kawaiiBar.releaseCandidates()
-            cancelEmojiSearch()
+            closePickerOverlay()
             closeVoiceInput()
             popup.dismissAll()
             panel?.hide()
@@ -345,10 +345,10 @@ class InputView(
         if (isVisible) requestApplyInsets()
     }
 
-    internal fun cancelEmojiSearch() = emojiPicker.cancelSearch()
+    internal fun closePickerOverlay() = emojiPicker.closeOverlay() || symbolPicker.closeOverlay()
 
     internal fun returnToKeys() {
-        cancelEmojiSearch()
+        closePickerOverlay()
         popup.dismissAll()
         kawaiiBar.releaseCandidates()
         if (!windowManager.isAttached(keyboardWindow)) windowManager.attachWindow(KeyboardWindow)
@@ -375,7 +375,7 @@ class InputView(
 
     /** Called when [InputView] is about to show or restart. Do not carry voice UI into another editor. */
     fun startInput(info: EditorInfo, capFlags: CapabilityFlags, restarting: Boolean = false) {
-        cancelEmojiSearch()
+        closePickerOverlay()
         dock?.setRestricted(protectedEditor(info.inputType, info.imeOptions) ||
             capFlags.has(CapabilityFlag.Password) || capFlags.has(CapabilityFlag.Sensitive))
         broadcaster.onStartInput(info, capFlags)
@@ -433,7 +433,7 @@ class InputView(
 
     override fun onDetachedFromWindow() {
         placement?.detach()
-        cancelEmojiSearch()
+        closePickerOverlay()
         kawaiiBar.releaseCandidates()
         closeVoiceInput()
         popup.dismissAll()

@@ -6,149 +6,150 @@ package ing.fuyaoskyrocket.keyboard.input.picker
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
-import android.text.TextUtils
-import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
-import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
-import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
+import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateItemUi
+import ing.fuyaoskyrocket.keyboard.input.candidates.candidateStyle
+import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.applyStripWidth
+import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.styleStrip
+import ing.fuyaoskyrocket.keyboard.input.keyboard.insetRadiusDrawable
 import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
-import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
+import ing.fuyaoskyrocket.keyboard.input.panelLabel
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import ing.fuyaoskyrocket.keyboard.utils.pressHighlightDrawable
 import ing.fuyaoskyrocket.keyboard.utils.rippleDrawable
 import splitties.dimensions.dp
-import splitties.views.dsl.core.Ui
 
-class PickerTabsUi(
-    override val ctx: Context,
-    private val theme: Theme,
-    private val scrollable: Boolean = true
-) : Ui {
-
-    private val row = LinearLayout(ctx).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
+/** The category strip shares candidate scrolling and selection styling, without Rime indices. */
+internal class PickerTabsUi(
+    private val ctx: Context, private val theme: Theme, private val symbols: Boolean
+) {
+    private val style = AppPrefs.getInstance().keyboard.candidateStyle().let {
+        it.copy(indexSize = 0, font = minOf(it.font, 15), side = minOf(it.side, 6))
     }
+    private val manager = LinearLayoutManager(ctx, RecyclerView.HORIZONTAL, false)
+    val root = RecyclerView(ctx).apply {
+        layoutManager = manager
+        styleStrip()
+    }
+    private var selected = RecyclerView.NO_POSITION
+    private var categories = emptyList<PickerData.Category>()
+    private var choose: (Int) -> Unit = {}
+    private var columnWidth = ctx.dp(88)
 
-    private val scroll = if (scrollable) HorizontalScrollView(ctx).apply {
-        isFillViewport = true
-        isHorizontalScrollBarEnabled = false
-        isFocusable = false
-        addView(row, MATCH_PARENT, MATCH_PARENT)
+    // The grid and the strip share category order, selection and click handling.
+    val overview = if (symbols) object : RecyclerView(ctx) {
+        private val grid = GridLayoutManager(ctx, 1)
+        init {
+            layoutManager = grid
+            itemAnimator = null
+            visibility = GONE
+        }
+
+        override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+            val columns = (MeasureSpec.getSize(widthSpec) / columnWidth).coerceAtLeast(1)
+            grid.spanCount = columns
+            super.onMeasure(widthSpec, heightSpec)
+        }
     } else null
 
-    override val root: View = scroll ?: row
-
-    private var tabs = emptyList<View>()
-    private var selected = -1
-
     fun setTabs(categories: List<PickerData.Category>, onClick: (Int) -> Unit) {
-        row.removeAllViews()
-        selected = -1
-        tabs = categories.mapIndexed { index, category ->
-            val iconTab = scrollable && category.icon != 0
-            val tab = if (iconTab) ImageView(ctx).apply {
-                contentDescription = ctx.getString(category.title)
-                tooltipText = contentDescription
-                setImageResource(theme.keyboardIcon(category.icon))
-                imageTintList = ColorStateList(
-                    arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
-                    intArrayOf(theme.keyTextColor, theme.keyTextColor.alpha(.72f))
-                )
-                minimumWidth = ctx.dp(36)
-                setPadding(ctx.dp(8), 0, ctx.dp(8), 0)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                background = StateListDrawable().apply {
-                    val indicator = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(theme.keyTextColor.alpha(.12f))
-                    }
-                    addState(intArrayOf(android.R.attr.state_selected), LayerDrawable(arrayOf(indicator)).apply {
-                        setLayerSize(0, ctx.dp(32), ctx.dp(32))
-                        setLayerGravity(0, Gravity.CENTER)
-                    })
-                }
-            } else TextView(ctx).apply {
-                setText(category.title)
-                setTextColor(theme.keyTextColor)
-                applyKeyboardFont()
-                textSize = 13f
-                gravity = Gravity.CENTER
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                minWidth = ctx.dp(44)
-                setPaddingRelative(ctx.dp(8), 0, ctx.dp(8), 0)
-                if (category.icon != 0) {
-                    val icon = ctx.getDrawable(theme.keyboardIcon(category.icon))?.mutate()?.apply {
-                        setBounds(0, 0, ctx.dp(16), ctx.dp(16))
-                        setTint(theme.keyTextColor)
-                    }
-                    setCompoundDrawablesRelative(icon, null, null, null)
-                    compoundDrawablePadding = ctx.dp(4)
-                }
-                background = StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_selected), ContinuousRoundRectDrawable(
-                        theme.keyTextColor.alpha(0.12f), ctx.dp(18f)
-                    ))
-                }
-            }
-            tab.apply {
-                foreground = if (KeyboardMotion.shouldAnimate()) rippleDrawable(theme.keyPressHighlightColor)
-                else pressHighlightDrawable(theme.keyPressHighlightColor)
-                isFocusable = true
-                setOnClickListener { onClick(index) }
-                val params = if (iconTab) {
-                    LinearLayout.LayoutParams(ctx.dp(36), MATCH_PARENT)
-                } else if (scrollable) {
-                    LinearLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT)
-                } else {
-                    LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
-                }
-                row.addView(this, params.apply {
-                    if (!iconTab) {
-                        marginStart = ctx.dp(2)
-                        marginEnd = ctx.dp(2)
-                    }
-                })
-            }
+        this.categories = categories
+        choose = onClick
+        selected = RecyclerView.NO_POSITION
+        root.adapter = Tabs()
+        overview?.let {
+            // Keep long translations readable while retaining several columns for shorter titles.
+            val paint = ctx.panelLabel(theme, "", style.font.toFloat()).paint
+            val widest = categories.maxOf { category -> paint.measureText(ctx.getString(category.title)) }
+            columnWidth = (widest.toInt() + ctx.dp(2 * style.side + 4)).coerceIn(ctx.dp(88), ctx.dp(156))
+            it.adapter = Tabs(expanded = true)
         }
     }
 
     fun activateTab(index: Int) {
-        if (index == selected || index !in tabs.indices) return
-        tabs.getOrNull(selected)?.let { updateSelection(it, false) }
-        val tab = tabs[index]
-        updateSelection(tab, true)
+        if (index == selected || index !in categories.indices) return
+        val previous = selected
         selected = index
-        scroll?.let { viewport ->
-            viewport.post {
-                if (tabs.getOrNull(selected) == tab) {
-                    when {
-                        tab.left < viewport.scrollX -> viewport.scrollTo(tab.left, 0)
-                        tab.right > viewport.scrollX + viewport.width ->
-                            viewport.scrollTo(tab.right - viewport.width, 0)
-                    }
-                }
+        for (adapter in listOfNotNull(root.adapter, overview?.adapter)) {
+            if (previous != RecyclerView.NO_POSITION) adapter.notifyItemChanged(previous)
+            adapter.notifyItemChanged(index)
+        }
+        root.post {
+            if (selected != index || root.scrollState == RecyclerView.SCROLL_STATE_DRAGGING) return@post
+            val tab = manager.findViewByPosition(index)
+            if (tab == null || tab.left < root.paddingLeft || tab.right > root.width - root.paddingRight) {
+                root.scrollToPosition(index)
             }
         }
     }
 
-    private fun updateSelection(tab: View, active: Boolean) {
-        tab.isSelected = active
-        if (tab is TextView) tab.applyKeyboardFont(
-            if (active) KeyboardWeight.Medium else KeyboardWeight.Regular,
-            skinWeight = if (active) 700 else 400
+    fun showOverview() {
+        overview?.visibility = View.VISIBLE
+        if (selected >= 0) overview?.scrollToPosition(selected)
+    }
+
+    private class Holder(view: View, val label: CandidateItemUi? = null) : RecyclerView.ViewHolder(view)
+
+    private inner class Tabs(private val expanded: Boolean = false) : RecyclerView.Adapter<Holder>() {
+        override fun getItemCount() = categories.size
+        override fun getItemViewType(position: Int) = if (symbols || categories[position].icon == 0) 0 else 1
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+            val holder = if (viewType == 1) Holder(icon()) else {
+                val label = CandidateItemUi(ctx, theme, style)
+                Holder(label.root, label)
+            }
+            holder.itemView.apply {
+                isFocusable = true
+                layoutParams = if (expanded) RecyclerView.LayoutParams(MATCH_PARENT, dp(44))
+                    else RecyclerView.LayoutParams(WRAP_CONTENT, MATCH_PARENT)
+                setOnClickListener {
+                    val index = holder.bindingAdapterPosition
+                    if (index != RecyclerView.NO_POSITION) choose(index)
+                }
+            }
+            return holder
+        }
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val category = categories[position]
+            val title = ctx.getString(category.title)
+            val view = holder.itemView
+            if (view is ImageView) {
+                view.contentDescription = title
+                view.tooltipText = title
+                view.setImageResource(theme.keyboardIcon(category.icon))
+                view.isSelected = selected == position
+            } else {
+                holder.label?.bindLabel(title, position == selected)
+            }
+            if (!expanded) view.applyStripWidth(root.width - root.paddingStart, itemCount)
+        }
+    }
+
+    private fun icon() = ImageView(ctx).apply {
+        imageTintList = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
+            intArrayOf(theme.keyTextColor, theme.keyTextColor.alpha(.72f))
         )
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_selected),
+                insetRadiusDrawable(ctx.dp(6), ctx.dp(6), Float.MAX_VALUE, theme.keyTextColor.alpha(.12f)))
+        }
+        setPadding(dp(10), 0, dp(10), 0)
+        foreground = if (KeyboardMotion.shouldAnimate()) rippleDrawable(theme.keyPressHighlightColor)
+            else pressHighlightDrawable(theme.keyPressHighlightColor)
     }
 }

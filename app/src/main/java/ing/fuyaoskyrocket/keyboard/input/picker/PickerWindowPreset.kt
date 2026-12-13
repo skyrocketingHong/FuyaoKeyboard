@@ -6,21 +6,19 @@ package ing.fuyaoskyrocket.keyboard.input.picker
 
 fun symbolPicker(): PickerWindow = PickerWindow(
     key = PickerWindow.Key.Symbol,
-    data = PickerData.Symbol,
+    data = { PickerData.Symbol },
     policy = SymbolPickerPolicy
 )
 
 fun emojiPicker(): PickerWindow = PickerWindow(
     key = PickerWindow.Key.Emoji,
-    data = PickerData.Emoji,
+    data = { PickerData.Emoji },
     popupPreview = false,
-    followKeyBorder = false,
     policy = EmojiPickerPolicy()
 )
 
 fun emoticonPicker(): PickerWindow = PickerWindow(
     key = PickerWindow.Key.Emoticon,
-    data = PickerData.Emoticon,
-    popupPreview = false,
-    followKeyBorder = false
+    data = { PickerData.Emoticon },
+    popupPreview = false
 )

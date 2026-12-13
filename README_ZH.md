@@ -70,6 +70,10 @@ git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleL
 
 RichTap 需手动选择，提供轻快、柔和、清脆和自定义手感。设备无法为 RichTap 指定触控用途时，键盘会改用 HyperOS 系统预设，再按自动模式的顺序回退。在“高级微调”中可查看试振与上次按键的接口回执和降级原因。实际手感以设备为准。
 
+## 符号
+
+点按 **#+=** 打开无框符号网格。横滑底部分类条，或点退格键旁的箭头，从 38 个分类中直接选择。离线符号库包含标点、数学、单位、音标、多语种字母、音乐、棋牌和部首等。日文假名涵盖平假名、片假名、半角片假名、扩展假名和变体假名。字体缺字时，按键显示 Unicode 码位，点选仍输入原字符。
+
 ## 表情字体
 
 在首页打开 **表情和符号 → 在线字体**，下载 [Noto Emoji 单色](https://github.com/google/fonts/tree/main/ofl/notoemoji)、[Google Noto 3D Emoji](https://github.com/googlefonts/noto-emoji/tree/main/3D/fonts) 或 [Apple Color Emoji](https://github.com/samuelngs/apple-emoji-ttf/releases/latest)。下载完成后在“表情样式”中选择，五个样例固定单行预览。未下载时使用系统字体。

@@ -13,6 +13,8 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -82,7 +84,7 @@ internal class PickerLayout(
     cells: PickerCells, switch: (String) -> Unit, erase: () -> Unit
 ) : LinearLayout(context) {
     private val manager = GridLayoutManager(context, rows, RecyclerView.HORIZONTAL, false)
-    private val tabs = PickerTabsUi(context, theme)
+    private val tabs = PickerTabsUi(context, theme, key == PickerWindow.Key.Symbol)
     private val progress = GridProgress(context, theme)
     private val recentEmpty = context.panelLabel(theme, context.getString(R.string.picker_recent_empty))
     private val letters = context.panelLabel(theme, "ABC", 15f).apply {
@@ -91,6 +93,30 @@ internal class PickerLayout(
     private val list = PickerRecycler(context).apply {
         layoutManager = manager
         adapter = cells
+    }
+    private val gridArea = FrameLayout(context).apply {
+        addView(list)
+        addView(recentEmpty)
+        recentEmpty.isVisible = false
+    }
+    private var dispatcher: OnBackInvokedDispatcher? = null
+    private val back = OnBackInvokedCallback { closeCategories() }
+    private val categoriesButton = tabs.overview?.let {
+        ToolButton(context, R.drawable.ic_baseline_expand_less_24, theme).apply {
+            contentDescription = context.getString(R.string.picker_categories)
+            setOnClickListener {
+                if (!closeCategories()) {
+                    list.stopScroll()
+                    gridArea.isVisible = false
+                    progress.isVisible = false
+                    tabs.showOverview()
+                    setIcon(R.drawable.ic_baseline_expand_more_24)
+                    contentDescription = context.getString(R.string.picker_hide_categories)
+                    dispatcher = findOnBackInvokedDispatcher()
+                    dispatcher?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, back)
+                }
+            }
+        }
     }
     private val content = LinearLayout(context).apply { orientation = VERTICAL }
     private var grid: PickerGrid? = null
@@ -105,26 +131,43 @@ internal class PickerLayout(
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
-        if (!isVisible) backspace.cancelGestures()
+        if (!isVisible) {
+            backspace.cancelGestures()
+            closeCategories()
+        }
+    }
+
+    fun closeCategories(): Boolean {
+        val overview = tabs.overview ?: return false
+        if (!overview.isVisible) return false
+        dispatcher?.unregisterOnBackInvokedCallback(back)
+        dispatcher = null
+        overview.stopScroll()
+        overview.isVisible = false
+        gridArea.isVisible = true
+        progress.visibility = list.visibility
+        categoriesButton?.apply {
+            setIcon(R.drawable.ic_baseline_expand_less_24)
+            contentDescription = context.getString(R.string.picker_categories)
+        }
+        return true
     }
 
     init {
         orientation = VERTICAL
         addView(content, LayoutParams(-1, -1))
-        content.addView(FrameLayout(context).apply {
-            addView(list)
-            addView(recentEmpty)
-            recentEmpty.isVisible = false
-        }, LayoutParams(-1, 0, 1f))
+        content.addView(gridArea, LayoutParams(-1, 0, 1f))
+        tabs.overview?.let { content.addView(it, LayoutParams(-1, 0, 1f)) }
         content.addView(progress, LayoutParams(-1, dp(3)).apply { setMargins(dp(8), 0, dp(8), dp(2)) })
         val controls = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(letters, dp(54), -1)
+            addView(letters, dp(if (key == PickerWindow.Key.Symbol) 44 else 54), -1)
             if (key == PickerWindow.Key.Symbol) addView(context.panelLabel(theme, "123", 15f).apply {
                 contentDescription = context.getString(R.string.picker_number_pad)
                 setOnClickListener { switch(NumberKeyboard.Name) }
             }, dp(44), -1)
             addView(tabs.root, LayoutParams(0, -1, 1f))
+            categoriesButton?.let { addView(it, dp(44), -1) }
             addView(backspace, dp(48), -1)
         }
         content.addView(controls, -1, dp(44))
@@ -162,6 +205,7 @@ internal class PickerLayout(
         if (categories != this.categories) {
             this.categories = categories
             tabs.setTabs(categories) { index ->
+                closeCategories()
                 list.stopScroll()
                 val empty = index == 0 && recentEmptyTab
                 recentEmpty.isVisible = empty
@@ -173,7 +217,7 @@ internal class PickerLayout(
         }
         recentEmpty.isVisible = data.cells.isEmpty()
         list.isVisible = !recentEmpty.isVisible
-        progress.visibility = list.visibility
+        progress.isVisible = gridArea.isVisible && list.isVisible
         val target = category.coerceIn(0, categories.lastIndex)
         manager.scrollToPositionWithOffset(data.position(target, offset), left)
         tabs.activateTab(target)
@@ -181,7 +225,7 @@ internal class PickerLayout(
 
     private fun sync() {
         val data = grid ?: return
-        if (!list.isVisible) return
+        if (!gridArea.isVisible || !list.isVisible) return
         val first = manager.findFirstVisibleItemPosition()
         val cell = manager.findViewByPosition(first) ?: return
         val columns = (data.cells.size + rows - 1) / rows

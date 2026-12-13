@@ -29,8 +29,50 @@ class PickerGridTest {
     @Test fun keyboardModesChooseTheExpectedRowCount() {
         assertEquals(listOf(4, 4, 3), PickerWindow.Key.entries.map { pickerRows(it, false) })
         assertEquals(listOf(3, 3, 2), PickerWindow.Key.entries.map { pickerRows(it, true) })
-        assertEquals(8, PickerData.Symbol.size)
+        assertEquals(38, PickerData.Symbol.size)
         assertEquals(9, PickerData.Emoji.size)
+    }
+
+    @Test fun everySymbolCategoryCanBeReachedWithAndWithoutRecents() {
+        val categories = PickerData.Symbol
+        assertEquals(categories.size, categories.distinctBy { it.first.title }.size)
+        for ((_, items) in categories) {
+            assertTrue(items.isNotEmpty())
+            assertEquals(items.size, items.distinct().size)
+            assertTrue(items.none { it.isBlank() || it.any(Char::isISOControl) })
+        }
+        for (rows in 3..4) for (recent in listOf(emptyList(), listOf("✓", "きゃ", "𝄞"))) {
+            val grid = PickerGrid(listOf(recent) + categories.map { it.second.asList() }, rows)
+            categories.forEachIndexed { i, (_, items) ->
+                val first = grid.position(i + 1)
+                assertEquals(0, first % rows)
+                assertEquals(items.first(), grid.cells[first])
+                assertEquals(i + 1, grid.category(first + items.lastIndex))
+            }
+        }
+    }
+
+    @Test fun kanaIncludeHistoricAndSmallFormsWithoutSplittingSequences() {
+        val symbols = PickerData.Symbol.flatMap { it.second.asList() }.toSet()
+        for (range in listOf(0x3041..0x3096, 0x3099..0x30FF, 0x31F0..0x31FF, 0x32D0..0x32FE,
+            0x3300..0x3357, 0xFF61..0xFF9F, 0x1AFF0..0x1AFF3, 0x1AFF5..0x1AFFB, 0x1AFFD..0x1AFFE,
+            0x1B000..0x1B128, 0x1B150..0x1B152, 0x1B164..0x1B168, 0x1F200..0x1F202)) {
+            for (point in range) assertTrue(String(Character.toChars(point)) in symbols)
+        }
+        for (point in listOf(0x1B132, 0x1B155, 0x1F213)) assertTrue(String(Character.toChars(point)) in symbols)
+        for (value in listOf("ｶﾞ", "ﾊﾟ", "きゃ", "ヴォ", "ㇷ\u309A", "ǚ", "ㄩ", "∰", "⅞", "㎏", "₿", "𝄞")) {
+            assertTrue(value in symbols)
+            assertEquals(value, SymbolPickerPolicy.transform(value))
+        }
+    }
+
+    @Test fun symbolDisplayHintsNeverReplaceTheOriginalCharacter() {
+        val historic = String(Character.toChars(0x1B002))
+        assertEquals("U+1B002", symbolLabel(historic) { false })
+        assertEquals(historic, symbolLabel(historic) { true })
+        assertEquals("◌\u3099", symbolLabel("\u3099") { true })
+        assertEquals("ｶﾞ", symbolLabel("ｶﾞ") { false })
+        assertEquals(historic, SymbolPickerPolicy.transform(historic))
     }
 
     @Test fun allBuiltinSequencesHaveOfflineKeywords() {
