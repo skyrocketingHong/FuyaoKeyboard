@@ -48,9 +48,23 @@ class KeyboardSkinTest {
             assertEquals(if (apple) 0x2bffffff else 0x30ffffff, color(true, GlassRole.Letter))
             assertEquals(if (apple) 0x26ffffff else 0x1cffffff, color(true, GlassRole.Function))
             assertEquals(if (apple) 0x4fffffff else 0xeb005bc4.toInt(), color(true, GlassRole.Action))
-            assertEquals(if (apple) 0xdbffffff.toInt() else 0xd4ffffff.toInt(), color(false, GlassRole.Letter))
-            assertEquals(if (apple) 0xabcdd4de.toInt() else 0xb0dce2ea.toInt(), color(false, GlassRole.Function))
-            assertEquals(0xeb005bc4.toInt(), color(false, GlassRole.Action))
+            assertEquals(if (apple) 0xe6ffffff.toInt() else 0xd4ffffff.toInt(), color(false, GlassRole.Letter))
+            assertEquals(if (apple) 0xdbffffff.toInt() else 0xb0dce2ea.toInt(), color(false, GlassRole.Function))
+            assertEquals(if (apple) 0xf0e7ecf3.toInt() else 0xeb005bc4.toInt(), color(false, GlassRole.Action))
+        }
+    }
+
+    @Test fun appleDaylightCapsSeparateFromWhiteAndIgnoreWallpaperAccent() {
+        val skin = KeyboardSkin.Apple
+        val panel = skin.panelDefaults
+        fun red(argb: Int) = argb ushr 16 and 255
+        val whiteBackdrop = 255 - (255 - red(panel.lightBase)) * panel.opacity / 100
+        for (role in listOf(GlassRole.Letter, GlassRole.Function, GlassRole.Action)) {
+            val cap = glassColor(skin, false, role, 0xff88ff88.toInt())
+            assertEquals(cap, glassColor(skin, false, role, 0xffff0000.toInt()))
+            if (role != GlassRole.Action) {
+                assertTrue((red(cap) - whiteBackdrop) * (cap ushr 24) / 255 >= 28)
+            }
         }
     }
 

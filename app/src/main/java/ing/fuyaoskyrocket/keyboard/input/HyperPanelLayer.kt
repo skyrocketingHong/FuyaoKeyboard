@@ -6,6 +6,7 @@
 package ing.fuyaoskyrocket.keyboard.input
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Path
 import android.graphics.RenderEffect
@@ -19,6 +20,7 @@ import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.core.graphics.ColorUtils
+import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
@@ -107,11 +109,18 @@ internal fun Context.keyboardPanelLayer(
     val glass = theme.keyboardSkin.panelDefaults
     val tint = if (source is ColorDrawable) {
         val base = if (dark) glass.darkBase else glass.lightBase
-        val tone = source.color or android.graphics.Color.BLACK
-        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(
+        val tone = source.color or Color.BLACK
+        val stops = if (!dark && theme.keyboardSkin != KeyboardSkin.Classic) {
+            // Keep the daylight veil neutral even when Monet supplies a saturated accent.
+            val mist = if (theme.keyboardSkin == KeyboardSkin.Apple) base
+                else ColorUtils.blendARGB(base, KeyboardSkin.Apple.panelDefaults.lightBase, .72f)
+            intArrayOf(ColorUtils.blendARGB(mist, Color.WHITE, .16f), mist,
+                ColorUtils.blendARGB(mist, 0xff526176.toInt(), .08f))
+        } else intArrayOf(
             ColorUtils.blendARGB(base, tone, .08f),
             ColorUtils.blendARGB(base, tone, .03f)
-        ))
+        )
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, stops)
     } else source
     return FrameLayout(this).apply {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS

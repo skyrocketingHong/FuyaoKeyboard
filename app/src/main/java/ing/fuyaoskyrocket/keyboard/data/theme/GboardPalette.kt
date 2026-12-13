@@ -334,7 +334,7 @@ private data class AdaptiveColors(
 ) {
     companion object {
         val AppleLight = AdaptiveColors(
-            PanelDefaults.Apple.lightBase, 0xffffffff.toInt(), 0xffcdd4de.toInt(), 0xff14161a.toInt(),
+            0xffd9dee6.toInt(), Color.WHITE, 0xfff7f9fc.toInt(), 0xff14161a.toInt(),
             0xff484d57.toInt(), 0xff005bc4.toInt(), Color.WHITE, 0xffb8bec7.toInt(),
         )
         val AppleDark = AdaptiveColors(

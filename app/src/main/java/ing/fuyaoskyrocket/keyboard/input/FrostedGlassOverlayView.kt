@@ -45,6 +45,8 @@ internal class FrostedGlassOverlayView(context: Context, private val corner: Flo
                 float reach = length(arc);
                 float depth = (radius - reach - min(0.0, max(delta.x, delta.y))) / pixel;
                 float light = arc.y / max(reach, 0.001);
+                // Roll the highlight off gently at the vertical tangent of each corner.
+                light = smoothstep(0.0, 1.0, light);
                 float flatWeight = smoothstep(0.0, 22.0 * pixel, edge);
                 light = mix(flatWeight, light, smoothstep(0.0, 3.0 * pixel, radius));
                 float side = 1.0 - smoothstep(radius, radius + 12.0 * pixel, point.y);

@@ -54,7 +54,7 @@ internal enum class PanelDefaults(
     val darkBase: Int, val lightBase: Int, val darkEdge: Float, val lightEdge: Float
 ) {
     Standard(false, 58, 44, 0, 0xff121417.toInt(), 0xfff4f6f9.toInt(), .16f, .34f),
-    Apple(true, 46, 52, 26, 0xff16181c.toInt(), 0xfff2f4f7.toInt(), .18f, .40f)
+    Apple(true, 46, 52, 26, 0xff16181c.toInt(), 0xffb1bccb.toInt(), .18f, .34f)
 }
 
 val Theme.keyboardSkin: KeyboardSkin

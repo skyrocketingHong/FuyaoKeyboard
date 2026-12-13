@@ -109,7 +109,7 @@ abstract class KeyView internal constructor(
         private set
 
     internal val faceInk = when {
-        glass && !gridCell && (role != GlassRole.Action || (skin == KeyboardSkin.Apple && theme.isDark)) ->
+        glass && !gridCell && (role != GlassRole.Action || skin == KeyboardSkin.Apple) ->
             if (theme.isDark) Color.WHITE else 0xff101216.toInt()
         def.variant == Variant.Alternative || def.variant == Variant.AltForeground -> theme.altKeyTextColor
         def.variant == Variant.Accent -> theme.accentKeyTextColor
@@ -255,6 +255,11 @@ abstract class KeyView internal constructor(
                 else -> glassColor(skin, theme.isDark, role, tint)
             }
             previewSurface = fill
+            if (glass && !theme.isDark && !gridCell) {
+                val cap = ContinuousRoundRectDrawable(fill, radius,
+                    strokeWidth = dp(.5f).roundToInt().coerceAtLeast(1), strokeColor = 0x26526176)
+                return InsetDrawable(cap, hMargin, 0, hMargin, 0)
+            }
             return insetRadiusDrawable(hMargin, 0, radius, fill)
         }
         appearanceView.background = if (def.viewId == R.id.button_caps) {
@@ -300,20 +305,22 @@ abstract class KeyView internal constructor(
     private var preferCorner = false
     private var appliedLayout: HintLayout? = null
 
-    // Android does not expose the blurred wallpaper. Estimate contrast on the neutral
-    // panel and adjust the hint, never the translucency of the key itself.
+    // Check light caps over black even at zero panel opacity. Include the pressed overlay.
     private fun hintColor(): Int {
         if (!glass && theme.keyboardColor == Color.TRANSPARENT) return theme.candidateCommentColor
         val defaults = theme.keyboardSkin.panelDefaults
         val panel = when {
             !glass -> theme.keyboardPanelColor(bordered) or Color.BLACK
             theme.isDark -> defaults.darkBase
+            !classicSkin && role != GlassRole.Action && previewSurface != null -> Color.BLACK
             else -> defaults.lightBase
         }
         val face = previewSurface?.let { ColorUtils.compositeColors(it, panel) } ?: panel
         val preferred = if (glass && !theme.isDark && role != GlassRole.Action) Color.BLACK else faceInk
         val ink = keyboardForeground(face, preferred)
-        val minimum = ColorUtils.calculateMinimumAlpha(ink, face, 4.5f)
+        val pressed = if (glass && !classicSkin) ColorUtils.compositeColors(pressTint, face) else face
+        val minimum = maxOf(ColorUtils.calculateMinimumAlpha(ink, face, 4.5f),
+            ColorUtils.calculateMinimumAlpha(ink, pressed, 4.5f))
         return ink.alpha(maxOf(.52f, minimum / 255f))
     }
 

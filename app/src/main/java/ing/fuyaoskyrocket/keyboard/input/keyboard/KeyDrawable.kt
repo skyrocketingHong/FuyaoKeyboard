@@ -66,13 +66,17 @@ internal fun glassColor(skin: KeyboardSkin, dark: Boolean, role: GlassRole, surf
     val apple = skin == KeyboardSkin.Apple
     return when (role) {
         GlassRole.Letter -> if (dark) Color.WHITE.alpha(if (apple) .17f else .19f)
-            else Color.WHITE.alpha(if (apple) .86f else .83f)
+            else Color.WHITE.alpha(if (apple) .90f else .83f)
         GlassRole.Function -> when {
             dark -> Color.WHITE.alpha(if (apple) .15f else .11f)
-            apple -> 0xffcdd4de.toInt().alpha(.67f)
+            apple -> Color.WHITE.alpha(.86f)
             else -> 0xffdce2ea.toInt().alpha(.69f)
         }
-        GlassRole.Action -> if (apple && dark) Color.WHITE.alpha(.31f) else surface.alpha(.92f)
+        GlassRole.Action -> when {
+            !apple -> surface.alpha(.92f)
+            dark -> Color.WHITE.alpha(.31f)
+            else -> 0xffe7ecf3.toInt().alpha(.94f)
+        }
         // Popups extend beyond the tinted panel and must carry their own background.
         GlassRole.Popup -> surface.alpha(.94f)
     }
