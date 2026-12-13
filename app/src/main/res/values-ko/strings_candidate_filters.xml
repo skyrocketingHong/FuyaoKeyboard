@@ -1,0 +1,9 @@
+<resources>
+    <string name="filter_all">전체</string>
+    <string name="filter_han">한자</string>
+    <string name="filter_radical">부수</string>
+    <string name="filter_strokes">획수</string>
+    <string name="first_stroke">첫 획</string>
+    <string name="filter_empty">일치 항목 없음</string>
+    <string name="filter_more">더 보기</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="filter_all">すべて</string>
+    <string name="filter_han">単字</string>
+    <string name="filter_radical">部首</string>
+    <string name="filter_strokes">画数</string>
+    <string name="first_stroke">初画</string>
+    <string name="filter_empty">候補なし</string>
+    <string name="filter_more">さらに表示</string>
+</resources>

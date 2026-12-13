@@ -1,0 +1,9 @@
+<resources>
+    <string name="filter_all">Все</string>
+    <string name="filter_han">Знаки</string>
+    <string name="filter_radical">Ключ</string>
+    <string name="filter_strokes">Черты</string>
+    <string name="first_stroke">Начало</string>
+    <string name="filter_empty">Нет совпадений</string>
+    <string name="filter_more">Ещё</string>
+</resources>

@@ -39,7 +39,8 @@ class CandidateItemUi(
     override val ctx: Context, val theme: Theme,
     fontSize: Int = AppPrefs.getInstance().keyboard.softCandidateFontSize.getValue(),
     indexSize: Int = AppPrefs.getInstance().keyboard.candidateIndexFontSize.getValue(),
-    private val showIndex: Boolean = AppPrefs.getInstance().keyboard.showCandidateIndex.getValue()
+    showIndex: Boolean = AppPrefs.getInstance().keyboard.showCandidateIndex.getValue(),
+    compact: Boolean = false
 ) : Ui {
 
     private val text = view(::AutoScaleTextView) {
@@ -56,6 +57,7 @@ class CandidateItemUi(
     private val index = if (!showIndex) null else view(::AutoScaleTextView) {
         applyKeyboardFont()
         fontFeatureSettings = "tnum"
+        if (compact) maxWidth = dp(22)
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, indexSize.coerceIn(8, 18).toFloat())
         setTextColor(theme.candidateTextColor.alpha(.58f))
         gravity = Gravity.CENTER
@@ -64,7 +66,8 @@ class CandidateItemUi(
 
     override val root = view(::CustomGestureView) {
         minimumWidth = dp(44)
-        setPaddingDp(10, 0, 10, 0)
+        val side = if (compact) 3 else 10
+        setPaddingDp(side, 0, side, 0)
         background = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed),
                 insetRadiusDrawable(dp(2), dp(4), dp(10f), theme.keyPressHighlightColor))

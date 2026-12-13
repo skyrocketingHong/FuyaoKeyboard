@@ -1,0 +1,9 @@
+<resources>
+    <string name="filter_all">Alle</string>
+    <string name="filter_han">Zeichen</string>
+    <string name="filter_radical">Radikal</string>
+    <string name="filter_strokes">Striche</string>
+    <string name="first_stroke">Anfang</string>
+    <string name="filter_empty">Keine Treffer</string>
+    <string name="filter_more">Mehr laden</string>
+</resources>

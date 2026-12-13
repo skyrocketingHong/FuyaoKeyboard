@@ -67,8 +67,12 @@ abstract class BaseInputView(
             }
         }
 
-    private fun triggerCandidateAction(idx: Int, actionIdx: Int) {
-        rimeConnection.runIfReady { triggerCandidateAction(idx, actionIdx) }
+    private var candidateActionJob: Job? = null
+    internal fun dismissCandidateActions() {
+        candidateActionJob?.cancel()
+        candidateActionJob = null
+        candidateActionMenu?.dismiss()
+        candidateActionMenu = null
     }
 
     private var candidateActionMenu: PopupMenu? = null
@@ -76,11 +80,10 @@ abstract class BaseInputView(
     val themedContext = context.withTheme(R.style.Theme_InputViewTheme)
 
     fun showCandidateActionMenu(idx: Int, text: String, view: View) {
-        candidateActionMenu?.dismiss()
-        candidateActionMenu = null
-        service.lifecycleScope.launch {
+        dismissCandidateActions()
+        candidateActionJob = service.lifecycleScope.launch {
             val actions = rimeConnection.runOnReady { getCandidateActions(idx) }
-            if (actions.isEmpty()) return@launch
+            if (!view.isAttachedToWindow || actions.isEmpty()) return@launch
             InputFeedbacks.hapticFeedback(view, longPress = true)
             candidateActionMenu = PopupMenu(themedContext, view).apply {
                 menu.add(buildSpannedString {
@@ -100,7 +103,7 @@ abstract class BaseInputView(
                 }
                 actions.forEach { action ->
                     menu.item(action.text) {
-                        triggerCandidateAction(idx, action.id)
+                        service.postRimeJob { triggerCandidateAction(idx, action.id) }
                     }
                 }
                 setOnDismissListener {
@@ -126,6 +129,7 @@ abstract class BaseInputView(
     }
 
     override fun onDetachedFromWindow() {
+        dismissCandidateActions()
         handleEvents = false
         super.onDetachedFromWindow()
     }

@@ -17,13 +17,14 @@ class FlexboxHorizontalDecoration(val drawable: Drawable) : RecyclerView.ItemDec
         parent: RecyclerView,
         state: RecyclerView.State
     ) {
-        outRect.bottom = drawable.intrinsicHeight
+        if (view.tag != false) outRect.bottom = drawable.intrinsicHeight
     }
 
     override fun onDraw(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
         val layoutManager = parent.layoutManager ?: return
         for (i in 0 until layoutManager.childCount) {
             val view = parent.getChildAt(i)
+            if (view.tag == false) continue
             val left = view.left
             val right = view.right
             val top = view.bottom

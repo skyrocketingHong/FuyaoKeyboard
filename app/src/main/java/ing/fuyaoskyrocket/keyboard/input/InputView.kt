@@ -366,6 +366,7 @@ class InputView(
     override fun handleRimeEvent(it: RimeEvent<*>) {
         when (it) {
             is RimeEvent.CandidateListEvent -> {
+                dismissCandidateActions()
                 broadcaster.onCandidateUpdate(it.data)
             }
             is RimeEvent.ClientPreeditEvent -> {

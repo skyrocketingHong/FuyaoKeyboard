@@ -26,6 +26,26 @@ class CandidateUi(override val ctx: Context, theme: Theme, private val horizonta
     internal var drag: CandidateDrag? = null
     private val content = FrameLayout(ctx).apply { addView(horizontalView) }
 
+    private var tabs: View? = null
+
+    fun showTabs(view: View) {
+        tabs = view
+        content.addView(view, FrameLayout.LayoutParams(-1, -1).apply { setMargins(ctx.dp(4), ctx.dp(2), ctx.dp(6), ctx.dp(2)) })
+    }
+
+    fun revealTabs(progress: Float) {
+        val amount = (progress * 3).coerceIn(0f, 1f)
+        horizontalView.alpha = 1f - amount
+        horizontalView.visibility = if (amount == 1f) View.INVISIBLE else View.VISIBLE
+        tabs?.alpha = amount
+    }
+
+    fun removeTabs() {
+        tabs?.let(content::removeView)
+        tabs = null
+        revealTabs(0f)
+    }
+
     override val root: LinearLayout = object : LinearLayout(ctx) {
         override fun dispatchTouchEvent(event: MotionEvent): Boolean =
             drag?.dispatch(event) { super.dispatchTouchEvent(it) } ?: super.dispatchTouchEvent(event)

@@ -22,9 +22,6 @@ import ing.fuyaoskyrocket.keyboard.input.dependency.context
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputView
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
@@ -38,15 +35,13 @@ class HorizontalCandidateComponent :
     private val bar: KawaiiBarComponent by manager.must()
     private var loading: Job? = null
     private var lastOffset: Int? = null
-    private val offsets = MutableSharedFlow<Int>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    val expandedCandidateOffset = offsets.asSharedFlow()
+    internal val canExpand get() = lastOffset?.let { it >= 0 } == true
 
     internal fun refreshExpanded() {
         val offset = expandedOffset(layout.findFirstCompletelyVisibleItemPosition(),
             layout.findLastCompletelyVisibleItemPosition(), adapter.total)
         if (lastOffset == offset) return
         lastOffset = offset
-        offsets.tryEmit(offset)
         bar.expandButtonStateMachine.push(ExpandedCandidatesUpdated, ExpandedCandidatesEmpty to (offset < 0))
     }
 

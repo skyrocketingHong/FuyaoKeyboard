@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.ExpandedCandidateWindow
+
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewConfiguration
-import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
-import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedCandidateStyle
-import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.BaseExpandedCandidateWindow
-import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.FlexboxExpandedCandidateWindow
-import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.GridExpandedCandidateWindow
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateComponent
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
@@ -54,13 +51,11 @@ internal class CandidateReveal(
             strip.view.stopScroll()
             strip.refreshExpanded()
             if (strip.adapter.itemCount == 0 || ui.expandButton.visibility != View.VISIBLE) return false
-            val window: BaseExpandedCandidateWindow<*> = when (AppPrefs.getInstance().keyboard.expandedCandidateStyle.getValue()) {
-                ExpandedCandidateStyle.Grid -> GridExpandedCandidateWindow()
-                ExpandedCandidateStyle.Flexbox -> FlexboxExpandedCandidateWindow()
-            }
+            val window = ExpandedCandidateWindow()
             finish = windows.stageReveal(window, behind = false, ::cancel)
             val layout = window.candidateLayout
             layout.drag = CandidateDrag(config, this) { expanded && !layout.recyclerView.canScrollVertically(-1) }
+            ui.showTabs(layout.tabs)
             window.prepareCandidates()
         }
         render(progress)
@@ -80,6 +75,7 @@ internal class CandidateReveal(
     private fun render(value: Float) {
         progress = value
         ui.expandButton.iconRotation = value * 180f
+        ui.revealTabs(value)
         if (finish == null) return
         // Complementary clips reveal the existing glass exactly once, even mid-drag.
         val cut = (container.height * value).roundToInt()
@@ -121,6 +117,7 @@ internal class CandidateReveal(
         val action = finish
         finish = null
         action?.invoke(commit)
+        if (!open) ui.removeTabs()
     }
 
     fun cancel() {
@@ -131,6 +128,7 @@ internal class CandidateReveal(
     fun detached() {
         cancel()
         expanded = false
+        ui.removeTabs()
         render(0f)
     }
 }

@@ -4,119 +4,99 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.candidates.expanded
 
-import android.view.MotionEvent
-import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateDrag
-
-import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.drawable.ShapeDrawable
+import android.graphics.drawable.shapes.RectShape
 import android.view.Gravity
-import androidx.constraintlayout.widget.ConstraintLayout
+import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import androidx.core.view.isVisible
+import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.input.keyboard.BackspaceKey
-import ing.fuyaoskyrocket.keyboard.input.keyboard.BaseKeyboard
-import ing.fuyaoskyrocket.keyboard.input.keyboard.ImageKeyView
-import ing.fuyaoskyrocket.keyboard.input.keyboard.ImageLayoutSwitchKey
-import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
-import ing.fuyaoskyrocket.keyboard.input.keyboard.ReturnKey
-import ing.fuyaoskyrocket.keyboard.utils.singleSideBorderDrawable
+import ing.fuyaoskyrocket.keyboard.input.PanelSegments
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateDrag
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.decoration.FlexboxHorizontalDecoration
+import ing.fuyaoskyrocket.keyboard.input.panelLabel
+import ing.fuyaoskyrocket.keyboard.utils.alpha
+import kotlin.math.roundToInt
 import splitties.dimensions.dp
-import splitties.views.dsl.constraintlayout.bottomOfParent
-import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.leftOfParent
-import splitties.views.dsl.constraintlayout.leftToRightOf
-import splitties.views.dsl.constraintlayout.rightOfParent
-import splitties.views.dsl.constraintlayout.rightToLeftOf
-import splitties.views.dsl.constraintlayout.topOfParent
-import splitties.views.dsl.core.add
-import splitties.views.dsl.recyclerview.recyclerView
 
-@SuppressLint("ViewConstructor")
-class ExpandedCandidateLayout(context: Context, theme: Theme) : ConstraintLayout(context) {
-
-    class Keyboard(context: Context, theme: Theme) : BaseKeyboard(context, theme, Layout) {
-        companion object {
-            const val UpBtnLabel = "U"
-            const val DownBtnLabel = "D"
-
-            const val UpBtnId = 0xff55
-            const val DownBtnId = 0xff56
-
-            val Layout: List<List<KeyDef>> = listOf(
-                listOf(
-                    ImageLayoutSwitchKey(
-                        R.drawable.ic_baseline_arrow_upward_24,
-                        to = UpBtnLabel,
-                        percentWidth = 1f,
-                        variant = KeyDef.Appearance.Variant.Alternative,
-                        viewId = UpBtnId
-                    )
-                ),
-                listOf(
-                    ImageLayoutSwitchKey(
-                        R.drawable.ic_baseline_arrow_downward_24,
-                        to = DownBtnLabel,
-                        percentWidth = 1f,
-                        variant = KeyDef.Appearance.Variant.Alternative,
-                        viewId = DownBtnId
-                    )
-                ),
-                listOf(BackspaceKey(percentWidth = 1f, KeyDef.Appearance.Variant.Alternative)),
-                listOf(ReturnKey(percentWidth = 1f))
-            )
-        }
-
-        val pageUpBtn: ImageKeyView by lazy { findViewById(UpBtnId) }
-        val pageDnBtn: ImageKeyView by lazy { findViewById(DownBtnId) }
-        val backspace: ImageKeyView by lazy { findViewById(R.id.button_backspace) }
-        val `return`: ImageKeyView by lazy { findViewById(R.id.button_return) }
-
-        override fun onReturnDrawableUpdate(returnDrawable: Int) {
-            `return`.setIcon(returnDrawable)
-        }
+internal class ExpandedCandidateLayout(
+    context: Context, theme: Theme, choose: (CandidateFilter) -> Unit,
+    stroke: (String) -> Unit, erase: () -> Unit, more: () -> Unit
+) : LinearLayout(context) {
+    val tabs = PanelSegments(context, theme, CandidateFilter.entries.map { context.getString(it.label) }) {
+        choose(CandidateFilter.entries[it])
     }
-
-    val recyclerView = recyclerView {
-        // disable item cross-fade animation
+    val recyclerView = RecyclerView(context).apply {
         itemAnimator = null
-        isVerticalScrollBarEnabled = false
+        addItemDecoration(FlexboxHorizontalDecoration(ShapeDrawable(RectShape()).apply {
+            intrinsicHeight = maxOf(1, dp(.5f).roundToInt())
+            paint.color = theme.dividerColor.alpha(.22f)
+        }))
     }
-
-    var pageUpBtn: ImageKeyView
-    var pageDnBtn: ImageKeyView
-
-    val embeddedKeyboard = Keyboard(context, theme).also {
-        pageUpBtn = it.pageUpBtn
-        pageDnBtn = it.pageDnBtn
+    private val empty = context.panelLabel(theme, "", 15f)
+    private val next = context.panelLabel(theme, context.getString(R.string.filter_more)).apply {
+        isVisible = false
+        setOnClickListener { more() }
+    }
+    private val prefixLabel = context.panelLabel(theme, "", 15f).apply {
+        setOnClickListener { stroke("") }
+    }
+    private val strokeBar = LinearLayout(context).apply {
+        addView(prefixLabel, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.55f))
+        for (symbol in STROKES) {
+            addView(context.panelLabel(theme, symbol.toString(), 20f).apply {
+                setOnClickListener { stroke(symbol.toString()) }
+            }, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        }
+        addView(ToolButton(context, R.drawable.ic_baseline_backspace_24, theme).apply {
+            contentDescription = context.getString(R.string.backspace)
+            setOnClickListener { erase() }
+        }, dp(44), LayoutParams.MATCH_PARENT)
     }
 
     init {
+        orientation = VERTICAL
         id = R.id.expanded_candidate_view
-
         isClickable = true
-        embeddedKeyboard.background = singleSideBorderDrawable(dp(1), theme.dividerColor, Gravity.LEFT, dp(3))
-
-        add(recyclerView, lParams {
-            topOfParent()
-            leftOfParent()
-            rightToLeftOf(embeddedKeyboard)
-            bottomOfParent()
-        })
-        add(embeddedKeyboard, lParams {
-            matchConstraintPercentWidth = 0.15f
-            topOfParent()
-            leftToRightOf(recyclerView)
-            rightOfParent()
-            bottomOfParent()
-        })
+        addView(FrameLayout(context).apply {
+            addView(recyclerView)
+            addView(empty, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(32), Gravity.CENTER))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(next, LayoutParams.MATCH_PARENT, dp(38))
+        addView(strokeBar, LayoutParams.MATCH_PARENT, dp(42))
     }
 
-    internal var drag: CandidateDrag? = null
+    fun updateFilter(mode: CandidateFilter, prefix: String) {
+        tabs.select(mode.ordinal)
+        strokeBar.isVisible = mode != CandidateFilter.Emoji
+        prefixLabel.text = if (prefix.isEmpty()) context.getString(R.string.first_stroke)
+            else (if (prefix.length > 6) "…" else "") + prefix.takeLast(6) + " ×"
+        prefixLabel.isEnabled = prefix.isNotEmpty()
+        prefixLabel.contentDescription = if (prefix.isEmpty()) null else "$prefix, " + context.getString(R.string.clear)
+    }
 
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-        drag?.dispatch(event) { super.dispatchTouchEvent(it) } ?: super.dispatchTouchEvent(event)
+    fun status(noResults: Boolean, loading: Boolean, canLoad: Boolean, failed: Boolean = false) {
+        empty.isVisible = noResults && !failed
+        empty.setText(if (loading) R.string.loading else R.string.filter_empty)
+        next.isVisible = !loading && (failed || canLoad)
+        next.setText(if (failed) R.string.rime_retry else R.string.filter_more)
+    }
 
-    fun resetPosition() {
-        recyclerView.scrollToPosition(0)
+    var drag: CandidateDrag? = null
+    private var fromTop = false
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            // Reserve the first row for closing at the top. Other rows can always scroll.
+            fromTop = event.y <= dp(42) && !recyclerView.canScrollVertically(-1)
+        }
+        return if (fromTop) drag?.dispatch(event) { super.dispatchTouchEvent(it) }
+            ?: super.dispatchTouchEvent(event) else super.dispatchTouchEvent(event)
     }
 }

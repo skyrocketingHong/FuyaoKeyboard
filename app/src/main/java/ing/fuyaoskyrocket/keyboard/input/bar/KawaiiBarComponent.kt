@@ -5,7 +5,7 @@
 package ing.fuyaoskyrocket.keyboard.input.bar
 
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateReveal
-import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.BaseExpandedCandidateWindow
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.ExpandedCandidateWindow
 
 import android.os.Build
 import android.util.Size
@@ -468,7 +468,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     override fun onWindowDetached(window: InputWindow) {
-        if (window is BaseExpandedCandidateWindow<*>) reveal.detached()
+        if (window is ExpandedCandidateWindow) reveal.detached()
         barStateMachine.push(WindowDetached)
     }
 

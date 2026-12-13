@@ -1,0 +1,9 @@
+<resources>
+    <string name="filter_all">全部</string>
+    <string name="filter_han">單字</string>
+    <string name="filter_radical">部首</string>
+    <string name="filter_strokes">筆畫</string>
+    <string name="first_stroke">首筆</string>
+    <string name="filter_empty">無符合的候選字</string>
+    <string name="filter_more">載入更多</string>
+</resources>
