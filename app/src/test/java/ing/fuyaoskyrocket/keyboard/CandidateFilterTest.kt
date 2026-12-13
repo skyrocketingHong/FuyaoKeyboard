@@ -31,6 +31,15 @@ class CandidateFilterTest {
         assertEquals(listOf(301, 302, 310), people.words.map { it.index })
     }
 
+    @Test fun unknownRadicalStaysLastEvenWhenItHasTheMostMatches() {
+        val words = listOf("𠀀", "厚", "𠀁", "侯", "𠀂", "候").mapIndexed { i, text ->
+            IndexedValue(i, CandidateWord("", text, ""))
+        }
+        val groups = filterCandidates(words, CandidateFilter.Radical, "", han)
+        assertEquals(listOf("亻", "厂", "?"), groups.map { it.heading })
+        assertEquals(listOf(0, 2, 4), groups.last().words.map { it.index })
+    }
+
     @Test fun narrowingPrefixNeverChangesOriginalIndices() {
         fun indices(mode: CandidateFilter, prefix: String) =
             filterCandidates(samples, mode, prefix, han).flatMap { it.words }.map { it.index }

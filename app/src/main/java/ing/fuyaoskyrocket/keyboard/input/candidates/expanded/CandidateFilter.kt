@@ -84,6 +84,7 @@ internal fun filterCandidates(
             else -> info.count.toString()
         }
     }.map { CandidateGroup(it.key, it.value) }
-    return if (mode == CandidateFilter.Radical) groups.sortedByDescending { it.words.size }
-        else groups.sortedBy { it.heading?.toIntOrNull() ?: Int.MAX_VALUE }
+    return if (mode == CandidateFilter.Radical) {
+        groups.sortedByDescending { if (it.heading == "?") 0 else it.words.size }
+    } else groups.sortedBy { it.heading?.toIntOrNull() ?: Int.MAX_VALUE }
 }
