@@ -6,10 +6,9 @@ package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.input.keyboard.AlphabetKey
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CapsKey
-import ing.fuyaoskyrocket.keyboard.input.keyboard.CommaKey
 import ing.fuyaoskyrocket.keyboard.input.keyboard.FuyaoKeySwipe
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
-import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
+import ing.fuyaoskyrocket.keyboard.input.keyboard.SymbolKey
 import ing.fuyaoskyrocket.keyboard.input.keyboard.NumPadKey
 import ing.fuyaoskyrocket.keyboard.input.keyboard.SwipeSymbolDirection
 import org.junit.Assert.assertEquals
@@ -37,7 +36,7 @@ class FuyaoKeySwipeTest {
         assertNull(letter.action(0))
         val decimal = checkNotNull(FuyaoKeySwipe.forKey(AlphabetKey("X", ".")))
         assertEquals(KeyAction.CommitAction("."), decimal.action(-2))
-        val comma = checkNotNull(FuyaoKeySwipe.forKey(CommaKey(0.1f, KeyDef.Appearance.Variant.Alternative)))
+        val comma = checkNotNull(FuyaoKeySwipe.forKey(SymbolKey(",")))
         assertEquals(KeyAction.CommitAction("。"), comma.action(-1))
         assertEquals(KeyAction.CommitAction("?"), comma.action(1))
     }

@@ -11,7 +11,6 @@ import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
 import ing.fuyaoskyrocket.keyboard.core.KeyState
 import ing.fuyaoskyrocket.keyboard.core.KeyStates
 import ing.fuyaoskyrocket.keyboard.core.KeySym
-import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance.Border
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance.Variant
 import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
@@ -135,40 +134,11 @@ class BackspaceKey(
     Appearance.Image(
         src = R.drawable.ic_baseline_backspace_24,
         variant = variant,
-        viewId = R.id.button_backspace,
-        soundEffect = InputFeedbacks.SoundEffect.Delete
+        viewId = R.id.button_backspace
     ),
     setOf(
         Behavior.Press(KeyAction.SymAction(KeySym(KeySymMapping.KeySym_BackSpace))),
         Behavior.Repeat(KeyAction.SymAction(KeySym(KeySymMapping.KeySym_BackSpace)))
-    ),
-    percentWidth = percentWidth
-)
-
-class CommaKey(
-    percentWidth: Float,
-    variant: Variant,
-) : KeyDef(
-    Appearance.ImageText(
-        displayText = ",",
-        textSize = 23f,
-        variant = variant,
-        src = R.drawable.ic_baseline_tag_faces_24
-    ),
-    setOf(
-        Behavior.Press(KeyAction.CharacterAction(","))
-    ),
-    arrayOf(
-        Popup.Preview(","),
-        Popup.Menu(
-            arrayOf(
-                Popup.Menu.Item(
-                    R.string.picker_emoji,
-                    R.drawable.ic_baseline_tag_faces_24,
-                    KeyAction.PickerSwitchAction()
-                )
-            )
-        )
     ),
     percentWidth = percentWidth
 )
@@ -204,8 +174,7 @@ class SpaceKey(percentWidth: Float = 0f) : KeyDef(
         displayText = " ",
         textSize = 13f,
         border = Border.Special,
-        viewId = R.id.button_space,
-        soundEffect = InputFeedbacks.SoundEffect.SpaceBar
+        viewId = R.id.button_space
     ),
     setOf(
         Behavior.Press(KeyAction.SymAction(KeySym(KeySymMapping.KeySym_space))),
@@ -219,8 +188,7 @@ class ReturnKey(percentWidth: Float = 0.15f) : KeyDef(
         src = R.drawable.ic_baseline_keyboard_return_24,
         variant = Variant.Accent,
         border = Border.Special,
-        viewId = R.id.button_return,
-        soundEffect = InputFeedbacks.SoundEffect.Return
+        viewId = R.id.button_return
     ),
     setOf(
         Behavior.Press(KeyAction.SymAction(KeySym(KeySymMapping.KeySym_Return)))

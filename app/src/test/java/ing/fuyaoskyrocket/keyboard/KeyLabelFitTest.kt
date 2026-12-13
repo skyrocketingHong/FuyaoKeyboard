@@ -63,19 +63,19 @@ class KeyLabelFitTest {
         assertTrue(28f * scale <= narrow.height)
     }
 
-    @Test fun centeredMainAndCornerIconsStayClearOfBothHints() {
+    @Test fun centeredLabelStaysClearOfBothHints() {
         for (height in 0..180) for (width in listOf(0, 43, 96, 144)) {
             for (scale in listOf(.6f, 1f, 1.6f)) {
-                val hints = hintLayout(width, height, 80f * scale, 3f, scale, shortcut = true)
+                val hints = hintLayout(width, height, 80f * scale, 3f, scale)
                 val centerWidth = width - 2 * hints.labelHorizontalInset
                 val centerHeight = height - 2 * hints.labelVerticalInset
                 assertTrue(centerWidth >= 0 && centerHeight >= 0)
                 assertTrue(2 * (hints.height + hints.edge) <= height)
                 if (hints.stacked) {
                     assertTrue(hints.edge + hints.height <= hints.labelVerticalInset)
-                    assertTrue(hints.width + 2 * (hints.shortcutSize + hints.side) <= width)
+                    assertTrue(hints.width + 2 * hints.side <= width)
                 } else {
-                    assertTrue(hints.side + maxOf(hints.width, hints.shortcutSize) <= hints.labelHorizontalInset)
+                    assertTrue(hints.side + hints.width <= hints.labelHorizontalInset)
                 }
                 val fit = fitLabelScale(centerWidth, centerHeight, 70f, 80f)
                 assertTrue(80f * fit <= centerHeight + .001f && 70f * fit <= centerWidth + .001f)

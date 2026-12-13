@@ -65,7 +65,6 @@ internal class FuyaoKeySwipe(val up: KeyAction, val down: KeyAction? = null) {
                     CharacterAction(('０' + digit).toString())
                 ) else punctuation((def.appearance as KeyDef.Appearance.Text).displayText)
             }
-            is CommaKey -> punctuation(",")
             is SymbolKey -> punctuation(def.symbol)
             is ReturnKey -> FuyaoKeySwipe(KeyAction.Enter)
             is CapsKey -> FuyaoKeySwipe(KeyAction.Tab, KeyAction.Tab)

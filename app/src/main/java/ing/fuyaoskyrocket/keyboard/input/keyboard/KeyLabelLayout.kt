@@ -10,7 +10,6 @@ internal data class HintLayout(
     val width: Int,
     val height: Int,
     val side: Int,
-    val shortcutSize: Int,
     val labelHorizontalInset: Int,
     val labelVerticalInset: Int
 )
@@ -21,7 +20,6 @@ internal fun hintLayout(
     lineHeight: Float,
     density: Float,
     hintScale: Float,
-    shortcut: Boolean = false,
     preferCorner: Boolean = false
 ): HintLayout {
     fun px(dp: Float) = (dp * density).roundToInt()
@@ -39,11 +37,10 @@ internal fun hintLayout(
     val room = if (stacked) slot else height / 2
     val hintHeight = minOf(room, preferred)
     val edge = minOf(px(2f), room - hintHeight)
-    val icon = if (shortcut) minOf(hintHeight, innerWidth / 3) else 0
-    val hintWidth = if (stacked) innerWidth - 2 * icon else minOf(innerWidth / 4, hintHeight * 2)
+    val hintWidth = if (stacked) innerWidth else minOf(innerWidth / 4, hintHeight * 2)
     return HintLayout(
-        stacked, edge, hintWidth, hintHeight, side, icon,
-        labelHorizontalInset = if (stacked) side else side + maxOf(icon, hintWidth),
+        stacked, edge, hintWidth, hintHeight, side,
+        labelHorizontalInset = if (stacked) side else side + hintWidth,
         labelVerticalInset = if (stacked) edge + hintHeight + gap else gap
     )
 }
@@ -58,6 +55,6 @@ internal fun classicHintLayout(width: Int, height: Int, density: Float, scale: F
     val side = if (corner) minOf(px(4f), w / 6) else 0
     val edge = if (corner) 0 else minOf(px(2f), h / 8)
     val hint = minOf(px(CLASSIC_HINT_DP * scale), h * 2 / 5)
-    return HintLayout(!corner, edge, if (corner) minOf(w / 3, hint) else w, hint, side, 0,
+    return HintLayout(!corner, edge, if (corner) minOf(w / 3, hint) else w, hint, side,
         labelHorizontalInset = 0, labelVerticalInset = if (corner) 0 else hint + edge)
 }

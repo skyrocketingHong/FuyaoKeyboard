@@ -12,14 +12,14 @@ import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import ing.fuyaoskyrocket.keyboard.input.keyboard.GlassRole
-import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyView
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyFaceView
 import ing.fuyaoskyrocket.keyboard.input.keyboard.frostedSurface
 import ing.fuyaoskyrocket.keyboard.utils.addCorner
 import ing.fuyaoskyrocket.keyboard.utils.continuousRadius
 import splitties.dimensions.dp
 
 internal class KeyPopupBubbleDrawable(
-    key: KeyView,
+    key: KeyFaceView,
     private val base: Rect,
     private val headHeight: Int
 ) : Drawable() {

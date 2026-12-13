@@ -126,7 +126,6 @@ abstract class BaseKeyboard(
 
     private fun createKeyView(def: KeyDef, row: KeyRowGeometry): KeyView {
         return when (def.appearance) {
-            is KeyDef.Appearance.ImageText -> ImageTextKeyView(context, theme, def.appearance, row)
             is KeyDef.Appearance.Text -> TextKeyView(context, theme, def.appearance, row)
             is KeyDef.Appearance.Image -> ImageKeyView(context, theme, def.appearance, row)
         }.apply {
@@ -151,7 +150,7 @@ abstract class BaseKeyboard(
             val mappedSwipe = if (swipeSymbolDirection == SwipeSymbolDirection.FuyaoKey) {
                 FuyaoKeySwipe.forKey(def)
             } else null
-            showSwipeHints(mappedSwipe)
+            face.showSwipeHints(mappedSwipe)
             if (mappedSwipe != null) {
                 swipeEnabled = true
                 swipeThresholdX = disabledSwipeThreshold

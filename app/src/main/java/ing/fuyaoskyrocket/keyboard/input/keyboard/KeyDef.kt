@@ -7,7 +7,6 @@ package ing.fuyaoskyrocket.keyboard.input.keyboard
 import android.graphics.Typeface
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
 
 open class KeyDef(
     val appearance: Appearance,
@@ -20,8 +19,7 @@ open class KeyDef(
         val variant: Variant,
         val border: Border,
         val margin: Boolean,
-        val viewId: Int,
-        val soundEffect: InputFeedbacks.SoundEffect
+        val viewId: Int
     ) {
         enum class Variant {
             Normal, AltForeground, Alternative, Accent
@@ -43,9 +41,8 @@ open class KeyDef(
             border: Border = Border.Default,
             margin: Boolean = true,
             viewId: Int = -1,
-            soundEffect: InputFeedbacks.SoundEffect = InputFeedbacks.SoundEffect.Standard,
             val explicitBaseSize: Boolean = false
-        ) : Appearance(variant, border, margin, viewId, soundEffect)
+        ) : Appearance(variant, border, margin, viewId)
 
         class AltText(
             displayText: String,
@@ -68,25 +65,8 @@ open class KeyDef(
             variant: Variant = Variant.Normal,
             border: Border = Border.Default,
             margin: Boolean = true,
-            viewId: Int = -1,
-            soundEffect: InputFeedbacks.SoundEffect = InputFeedbacks.SoundEffect.Standard
-        ) : Appearance(variant, border, margin, viewId, soundEffect)
-
-        class ImageText(
-            displayText: String,
-            textSize: Float,
-            /**
-             * `Int` constants in [Typeface].
-             * Can be `NORMAL`(default), `BOLD`, `ITALIC` or `BOLD_ITALIC`
-             */
-            textStyle: Int = Typeface.NORMAL,
-            @DrawableRes
-            val src: Int,
-            variant: Variant = Variant.Normal,
-            border: Border = Border.Default,
-            margin: Boolean = true,
             viewId: Int = -1
-        ) : Text(displayText, textSize, textStyle, variant, border, margin, viewId)
+        ) : Appearance(variant, border, margin, viewId)
     }
 
     sealed class Behavior {

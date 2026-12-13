@@ -22,7 +22,6 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.glassColor
 import ing.fuyaoskyrocket.keyboard.input.keyboard.keyRowGeometry
 import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -105,11 +104,17 @@ class KeyboardSkinTest {
         }
     }
 
-    @Test fun rowGapsDoNotAddBottomPaddingOrShortenTheLastFace() {
+    @Test fun visualInsetsPreserveOuterSpacingAndEqualFaceHeights() {
         for (skin in KeyboardSkin.entries) for (landscape in listOf(false, true)) {
             val rows = List(4) { keyRowGeometry(skin, it, 4, landscape, 3f, startsWithShift = it == 2) }
-            assertEquals(0, rows.first().top)
-            assertEquals(0, rows.last().bottom)
+            val leading = when (skin) {
+                KeyboardSkin.Classic -> 0
+                KeyboardSkin.Apple -> if (landscape) 12 else 18
+                KeyboardSkin.Material -> if (landscape) 6 else 24
+            }
+            assertEquals(leading, rows.first().top)
+            assertEquals(if (skin == KeyboardSkin.Apple && !landscape) 6 else 0, rows.last().bottom)
+            assertTrue(rows.all { it.top >= 0 && it.bottom >= 0 })
             val gap = when {
                 skin == KeyboardSkin.Classic -> 0
                 landscape -> 18
@@ -123,6 +128,13 @@ class KeyboardSkinTest {
         }
     }
 
+    @Test fun auxiliaryRowsDoNotInheritMainKeyboardInsets() {
+        val rows = List(4) { keyRowGeometry(KeyboardSkin.Material, it, 4, false, 2.75f, main = false) }
+        assertEquals(0, rows.first().top)
+        assertEquals(0, rows.last().bottom)
+        rows.zipWithNext().forEach { (a, b) -> assertEquals(28, a.bottom + b.top) }
+    }
+
     @Test fun sharedBottomRowKeepsDirectActionsAndFlicks() {
         val rows = KeyboardLayouts.letters(LangSwitchBehavior.ToggleActivate, true)
         assertEquals(listOf(10, 9, 9, 8), rows.map { it.size })
@@ -134,7 +146,7 @@ class KeyboardSkinTest {
         assertEquals(KeyAction.PickerSwitchAction(PickerWindow.Key.Symbol), press(1))
         assertTrue(keys[2] is EmojiKey)
         assertEquals(KeyAction.PickerSwitchAction(PickerWindow.Key.Emoji), press(2))
-        assertFalse(keys[3].appearance is KeyDef.Appearance.ImageText)
+        assertEquals(KeyAction.CharacterAction(","), press(3))
         assertEquals(KeyAction.CommitAction("。"), FuyaoKeySwipe.forKey(keys[3])?.up)
         assertEquals(KeyAction.CommitAction("?"), FuyaoKeySwipe.forKey(keys[3])?.down)
         assertEquals(KeyAction.CharacterAction("."), press(4))

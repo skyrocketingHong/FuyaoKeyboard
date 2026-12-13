@@ -429,7 +429,7 @@ class KeyboardPreviewUi internal constructor(
             if (bar == PreviewBar.Letters || bar == PreviewBar.Numbers) {
                 val label = draft(keyboardPrefs.keyLabelPercent) / 100f
                 val hint = draft(keyboardPrefs.keyHintPercent) / 100f
-                fakeKeyboardWindow.allViews.filterIsInstance<KeyView>().forEach { it.previewSizes(label, hint) }
+                fakeKeyboardWindow.allViews.filterIsInstance<KeyView>().forEach { it.face.previewSizes(label, hint) }
                 showBar(previewTheme)
             } else if (candidatesVisible) showBar(previewTheme)
             recalculateSize()
