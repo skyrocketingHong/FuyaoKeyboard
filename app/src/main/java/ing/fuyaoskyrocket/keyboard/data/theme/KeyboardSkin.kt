@@ -13,24 +13,29 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
 enum class KeyboardSkin(
     override val stringRes: Int,
     val keyRadiusDp: Float,
-    val defaultPalette: GboardPalette,
+    val defaultPalette: KeyboardPalette,
 ) : ManagedPreferenceEnum {
-    Classic(R.string.keyboard_skin_classic, 0f, GboardPalette.Original),
-    Material(R.string.keyboard_skin_material, 6f, GboardPalette.Dynamic),
-    Apple(R.string.keyboard_skin_apple, 9.5f, GboardPalette.AppleGlass);
+    Classic(R.string.keyboard_skin_classic, 0f, KeyboardPalette.Original),
+    Material(R.string.keyboard_skin_material, 6f, KeyboardPalette.Dynamic),
+    Apple(R.string.keyboard_skin_apple, 9.5f, KeyboardPalette.AppleGlass);
 
-    fun supports(palette: GboardPalette) = when (palette) {
-        GboardPalette.Original -> this == Classic
-        GboardPalette.AppleGlass -> this == Apple
-        GboardPalette.NoBackground -> this != Classic
-        else -> true
+    fun supports(palette: KeyboardPalette) = when (palette) {
+        KeyboardPalette.Original -> this == Classic
+        KeyboardPalette.AppleGlass -> this == Apple
+        KeyboardPalette.NoBackground -> this != Classic
+        else -> !palette.proOnly || this == Material
     }
 
-    internal val panelDefaults get() = if (this == Apple) PanelDefaults.Apple else PanelDefaults.Standard
+    internal val panelDefaults get() = when (this) {
+        Classic -> PanelDefaults.Standard
+        Material -> PanelDefaults.GboardPro
+        Apple -> PanelDefaults.Apple
+    }
 
     fun resolve(classicTheme: Theme, dynamicTheme: Theme.Monet, prefs: ThemePrefs): Theme {
         val choice = prefs.palette(this).getValue().takeIf(::supports) ?: defaultPalette
-        if (this == Classic && choice == GboardPalette.Original) {
+        if (this == Material) return resolveGboardPro(dynamicTheme, choice, prefs.proStyle.getValue(), hasBorders(prefs))
+        if (this == Classic && choice == KeyboardPalette.Original) {
             val popup = keyboardForeground(classicTheme.popupBackgroundColor, classicTheme.popupTextColor)
             val active = keyboardForeground(classicTheme.genericActiveBackgroundColor, classicTheme.genericActiveForegroundColor)
             return when (classicTheme) {
@@ -44,8 +49,9 @@ enum class KeyboardSkin(
 
     internal fun hasBorders(prefs: ThemePrefs) = when (this) {
         Classic -> prefs.keyBorder.getValue()
-        Material -> prefs.palette(this).getValue() != GboardPalette.NoBackground && prefs.materialKeyBorders.getValue()
-        Apple -> prefs.palette(this).getValue() != GboardPalette.NoBackground
+        Material -> prefs.materialKeyBorders.getValue() &&
+            (!prefs.proStyle.getValue().usesPalette || prefs.palette(this).getValue() != KeyboardPalette.NoBackground)
+        Apple -> prefs.palette(this).getValue() != KeyboardPalette.NoBackground
     }
 }
 
@@ -54,6 +60,7 @@ internal enum class PanelDefaults(
     val darkBase: Int, val lightBase: Int, val darkEdge: Float, val lightEdge: Float
 ) {
     Standard(false, 58, 44, 0, 0xff121417.toInt(), 0xfff4f6f9.toInt(), .16f, .34f),
+    GboardPro(false, 58, 44, GboardProSpec.TOP_CORNER_RADIUS_DP, 0xff121417.toInt(), 0xfff4f6f9.toInt(), .16f, .34f),
     Apple(true, 46, 52, 26, 0xff181b20.toInt(), 0xffe8edf3.toInt(), .18f, .38f)
 }
 
@@ -62,7 +69,7 @@ val Theme.keyboardSkin: KeyboardSkin
 
 /** Only the dedicated Apple Glass palette overrides the selected surface roles. */
 internal val Theme.appleGlass: Boolean
-    get() = keyboardSkin == KeyboardSkin.Apple && name == GboardPalette.AppleGlass.name
+    get() = keyboardSkin == KeyboardSkin.Apple && name == KeyboardPalette.AppleGlass.name
 
 val Theme.hasKeyBorders: Boolean
     get() = keyboardSkin.hasBorders(ThemeManager.prefs)

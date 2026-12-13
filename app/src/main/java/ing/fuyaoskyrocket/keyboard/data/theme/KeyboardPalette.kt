@@ -15,7 +15,7 @@ import ing.fuyaoskyrocket.keyboard.utils.appContext
  * Gboard 18.8.3, port/06-themes/colors-roles.tsv. The two skin variants share label
  * colors but can change panel, toolbar, action, space and popup surfaces independently.
  */
-enum class GboardPalette(
+enum class KeyboardPalette(
     override val stringRes: Int,
     private val panel: Long = 0,
     private val borderedBar: Long = 0,
@@ -33,6 +33,12 @@ enum class GboardPalette(
     private val borderedActive: Long = active,
     private val borderlessBar: Long = panel,
 ) : ManagedPreferenceEnum {
+    BlushLilac(R.string.pro_lilac),
+    CottonCandy(R.string.pro_candy),
+    SunsetPeach(R.string.pro_peach),
+    FreshMint(R.string.pro_mint),
+    Ocean(R.string.pro_ocean),
+    Amoled(R.string.pro_amoled),
     Original(R.string.theme_original),
     AppleGlass(R.string.palette_apple_glass),
     Frost(R.string.palette_frost),
@@ -140,7 +146,7 @@ enum class GboardPalette(
 
     internal val pressedKeys: PressedKeys? by lazy {
         when (this) {
-            Dynamic, Original, Frost, AppleGlass -> null
+            Dynamic, Original, Frost, AppleGlass, BlushLilac, CottonCandy, SunsetPeach, FreshMint, Ocean, Amoled -> null
             Material3Light -> PressedKeys(0xffdde3ea, 0xffc9cbc9, 0xff0842a0, 0x1f1f1f1f, 0xffdde3ea)
             Material3Dark -> PressedKeys(0xff484a4c, 0xff575959, 0xffd3e3fd, 0x1fe3e3e3, 0xff575959)
             GoogleBlueLight -> PressedKeys(0xffe6e6e6, 0x3dffffff, 0xff185abc, 0x19000000, 0x4c000000)
@@ -167,8 +173,22 @@ enum class GboardPalette(
         }
     }
 
+    internal val proOnly get() = proColors(false) != null
+
+    internal fun proColors(dark: Boolean): ProColors? = with(GboardProSpec) {
+        when (this@KeyboardPalette) {
+            KeyboardPalette.BlushLilac -> if (dark) BlushLilacDark else BlushLilacLight
+            KeyboardPalette.CottonCandy -> if (dark) CottonCandyDark else CottonCandyLight
+            KeyboardPalette.SunsetPeach -> if (dark) SunsetPeachDark else SunsetPeachLight
+            KeyboardPalette.FreshMint -> if (dark) FreshMintDark else FreshMintLight
+            KeyboardPalette.Ocean -> if (dark) OceanDark else OceanLight
+            KeyboardPalette.Amoled -> GboardProSpec.Amoled
+            else -> null
+        }
+    }
+
     val swatchColor: Int?
-        get() = when (this) {
+        get() = proColors(false)?.let { if (this == Amoled) it.panel else it.accent } ?: when (this) {
             Dynamic, Original -> null
             Frost -> AdaptiveColors.FrostLight.accent
             AppleGlass -> AdaptiveColors.AppleLight.accent
@@ -289,8 +309,8 @@ internal fun keyboardForeground(surface: Int, preferred: Int): Int {
     }
 }
 
-private fun GboardPalette.adaptivePalette(dynamicTheme: Theme.Monet): Theme.Monet {
-    val apple = this == GboardPalette.AppleGlass
+private fun KeyboardPalette.adaptivePalette(dynamicTheme: Theme.Monet): Theme.Monet {
+    val apple = this == KeyboardPalette.AppleGlass
     val colors = when {
         apple && dynamicTheme.isDark -> AdaptiveColors.AppleDark
         apple -> AdaptiveColors.AppleLight

@@ -1,0 +1,14 @@
+<resources>
+    <string name="pro_appearance">Gboard Pro-Design</string>
+    <string name="pro_colors">Gboard Pro-Farben</string>
+    <string name="pro_expressive">Material 3 Expressive</string>
+    <string name="pro_liquid">Flüssigglas</string>
+    <string name="pro_glass">Milchglas</string>
+    <string name="pro_nothing">Nothing</string>
+    <string name="pro_lilac">Flieder</string>
+    <string name="pro_candy">Zuckerwatte</string>
+    <string name="pro_peach">Pfirsich</string>
+    <string name="pro_mint">Minze</string>
+    <string name="pro_ocean">Ozean</string>
+    <string name="pro_amoled">AMOLED-Schwarz</string>
+</resources>

@@ -9,7 +9,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.paletteGlassColor
 import ing.fuyaoskyrocket.keyboard.input.keyboard.appleCap
 import kotlin.math.pow
 
-import ing.fuyaoskyrocket.keyboard.data.theme.GboardPalette
+import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardPalette
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.input.keyboard.EmojiKey
 import ing.fuyaoskyrocket.keyboard.input.keyboard.FuyaoKeySwipe
@@ -28,24 +28,24 @@ import org.junit.Test
 
 class KeyboardSkinTest {
     @Test fun palettesAndPanelDefaultsStayIndependent() {
-        assertEquals(GboardPalette.Original, KeyboardSkin.Classic.defaultPalette)
-        assertEquals(GboardPalette.Dynamic, KeyboardSkin.Material.defaultPalette)
-        assertEquals(GboardPalette.AppleGlass, KeyboardSkin.Apple.defaultPalette)
+        assertEquals(KeyboardPalette.Original, KeyboardSkin.Classic.defaultPalette)
+        assertEquals(KeyboardPalette.Dynamic, KeyboardSkin.Material.defaultPalette)
+        assertEquals(KeyboardPalette.AppleGlass, KeyboardSkin.Apple.defaultPalette)
         for (skin in KeyboardSkin.entries) {
             assertTrue(skin.supports(skin.defaultPalette))
-            assertEquals(skin == KeyboardSkin.Classic, skin.supports(GboardPalette.Original))
-            assertEquals(skin == KeyboardSkin.Apple, skin.supports(GboardPalette.AppleGlass))
+            assertEquals(skin == KeyboardSkin.Classic, skin.supports(KeyboardPalette.Original))
+            assertEquals(skin == KeyboardSkin.Apple, skin.supports(KeyboardPalette.AppleGlass))
             val panel = skin.panelDefaults
             val apple = skin == KeyboardSkin.Apple
             assertEquals(apple, panel.transparent)
             assertEquals(if (apple) 54 else 42, 100 - panel.opacity)
             assertEquals(if (apple) 52 else 44, panel.blurDp)
-            assertEquals(if (apple) 26 else 0, panel.radiusDp)
+            assertEquals(when (skin) { KeyboardSkin.Apple -> 26; KeyboardSkin.Material -> 28; else -> 0 }, panel.radiusDp)
         }
         // Dynamic is one choice for the two system color modes. Frost is a local addition.
-        val gboard = GboardPalette.entries.filter(KeyboardSkin.Material::supports) - GboardPalette.Frost
+        val gboard = KeyboardPalette.entries.filter(KeyboardSkin.Material::supports).filterNot { it.proOnly } - KeyboardPalette.Frost
         assertEquals(25, gboard.size + 1)
-        assertTrue(GboardPalette.NoBackground in gboard)
+        assertTrue(KeyboardPalette.NoBackground in gboard)
     }
 
     @Test fun glassRolesKeepTheUnderlyingPanelVisible() {

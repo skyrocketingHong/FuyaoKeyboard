@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.keyboard
 
+import ing.fuyaoskyrocket.keyboard.data.theme.GboardProStyle
+
 import ing.fuyaoskyrocket.keyboard.data.theme.appleGlass
 
 import android.annotation.SuppressLint
@@ -84,8 +86,12 @@ abstract class KeyView internal constructor(
     private val pill = material && (def.viewId == R.id.button_return ||
             (def is KeyDef.Appearance.Text && def.textSize == 16f && def.textStyle == Typeface.BOLD))
     private val numberRow = material && !def.margin && !gridCell
-    private val topInset = if (numberRow && landscape) dp(3.5f).roundToInt() else row.top
-    private val bottomInset = if (numberRow) (if (landscape) topInset else dp(7)) else row.bottom
+    private val proStyle = row.proStyle
+    private val proShape: ProShape? = proStyle?.let { proShape(it, def.proRole()) }
+    private val topInset = if (numberRow && landscape) dp(3.5f).roundToInt()
+        else row.top + dp(proShape?.top ?: 0f).roundToInt()
+    private val bottomInset = if (numberRow) (if (landscape) topInset else dp(7))
+        else row.bottom + dp(proShape?.bottom ?: 0f).roundToInt()
     private val groupInset = if (def.viewId == R.id.button_caps || def.viewId == R.id.button_backspace)
         row.groupInset else 0
     protected val glass = ThemeManager.prefs.blurKeyboard.getValue()
@@ -107,6 +113,10 @@ abstract class KeyView internal constructor(
         private set
 
     internal val faceInk = when {
+        proStyle == GboardProStyle.Nothing -> Color.WHITE
+        proStyle != null && proStyle != GboardProStyle.Expressive -> theme.keyTextColor
+        proStyle != null && role == GlassRole.Action -> theme.accentKeyTextColor
+        proStyle != null -> if (def.variant == Variant.Alternative) theme.altKeyTextColor else theme.keyTextColor
         appleGlass && role == GlassRole.Action -> Color.WHITE
         glass && !gridCell && !paletteCap && role != GlassRole.Action ->
             if (theme.isDark) Color.WHITE else 0xff101216.toInt()
@@ -115,6 +125,8 @@ abstract class KeyView internal constructor(
         else -> theme.keyTextColor
     }
 
+    private var capFill: CapFill? = null
+    private var proPaints: ProPaints? = null
     private val classicFace: ClassicFace?
     private val castsShadow get() = classicFace == ClassicFace.Raised
 
@@ -148,7 +160,7 @@ abstract class KeyView internal constructor(
         val hMarginPref =
             if (landscape) prefs.keyHorizontalMarginLandscape else prefs.keyHorizontalMargin
         requestedHMargin = when {
-            material -> dp(2.5f).roundToInt()
+            material -> dp(proShape?.side ?: 2.5f).roundToInt()
             skin == KeyboardSkin.Apple -> dp(3)
             def.margin -> dp(theme.classicDimension(hMarginPref))
             else -> 0
@@ -200,7 +212,11 @@ abstract class KeyView internal constructor(
             id = def.viewId
         }
         // The touch target spans the full row. Only the key face is inset.
-        if (classicSkin) applyClassicFace() else applyModernFace()
+        when {
+            classicSkin -> applyClassicFace()
+            proStyle != null && proShape != null -> applyProFace(proStyle, proShape)
+            else -> applyModernFace()
+        }
         add(appearanceView, lParams(matchParent, matchParent) {
             topMargin = topInset
             bottomMargin = bottomInset
@@ -216,7 +232,31 @@ abstract class KeyView internal constructor(
         appearanceView.drawClassicKey(face, theme, def.variant, radius, hMargin, vMargin, pressTint, rippled, w, h)
     }
 
-    private var capFill: CapFill? = null
+    private fun applyProFace(style: GboardProStyle, shape: ProShape) {
+        val surface = when {
+            def.viewId == R.id.button_space -> theme.spaceBarColor
+            def.variant == Variant.Accent -> theme.accentKeyBackgroundColor
+            def.border == Border.Off || (!bordered && def.border != Border.On && !pill) -> Color.TRANSPARENT
+            def.variant == Variant.Alternative || pill -> theme.altKeyBackgroundColor
+            else -> theme.keyBackgroundColor
+        }
+        fun drawable(colors: ProPaints): Drawable = InsetDrawable(
+            ProKeyDrawable(colors, shape, radius, resources.displayMetrics.density,
+                style == GboardProStyle.LiquidGlass, theme.isDark), hMargin, 0, hMargin, 0)
+        val colors = proPaints(theme, style, def.proRole(), surface, glass)
+        previewSurface = colors.rest.first()
+        proPaints = colors
+        appearanceView.background = if (def.viewId == R.id.button_caps) {
+            StateListDrawable().apply {
+                val active = theme.genericActiveBackgroundColor
+                addState(intArrayOf(android.R.attr.state_activated), drawable(ProPaints(
+                    intArrayOf(active), intArrayOf(ColorUtils.compositeColors(theme.keyPressHighlightColor, active)))))
+                addState(intArrayOf(), drawable(colors))
+            }
+        } else drawable(colors)
+        appearanceView.setPadding(0, 0, 0, 0)
+    }
+
 
     private fun applyModernFace() {
         val color = when {
@@ -297,6 +337,15 @@ abstract class KeyView internal constructor(
             theme.isDark -> defaults.darkBase
             !classicSkin && role != GlassRole.Action && previewSurface != null -> Color.BLACK
             else -> defaults.lightBase
+        }
+        proPaints?.let { paints ->
+            val bg = theme.keyboardPanelColor(bordered) or Color.BLACK
+            val ink = faceInk or Color.BLACK
+            val required = (paints.rest + paints.down).maxOf { color ->
+                ColorUtils.calculateMinimumAlpha(ink, ColorUtils.compositeColors(color, bg), 4.5f)
+                    .takeIf { it >= 0 } ?: 255
+            }
+            return ink.alpha(maxOf(.64f, required / 255f))
         }
         val limitingStop = capFill?.let { if (theme.isDark) it.top else it.bottom } ?: previewSurface
         val face = limitingStop?.let { ColorUtils.compositeColors(it, panel) } ?: panel

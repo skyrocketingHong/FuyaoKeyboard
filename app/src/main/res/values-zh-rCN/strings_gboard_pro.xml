@@ -1,0 +1,14 @@
+<resources>
+    <string name="pro_appearance">Gboard Pro 外观</string>
+    <string name="pro_colors">Gboard Pro 配色</string>
+    <string name="pro_expressive">Material 3 Expressive</string>
+    <string name="pro_liquid">液态玻璃</string>
+    <string name="pro_glass">磨砂玻璃</string>
+    <string name="pro_nothing">Nothing 黑红</string>
+    <string name="pro_lilac">丁香紫</string>
+    <string name="pro_candy">棉花糖粉</string>
+    <string name="pro_peach">落日蜜桃</string>
+    <string name="pro_mint">薄荷绿</string>
+    <string name="pro_ocean">海洋蓝</string>
+    <string name="pro_amoled">AMOLED 纯黑</string>
+</resources>

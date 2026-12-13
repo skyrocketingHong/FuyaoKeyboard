@@ -41,7 +41,7 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
                 if (old["keyboard_skin"] == "Hyper") {
                     putString("keyboard_skin", KeyboardSkin.Classic.name)
                     val previous = old["glass_palette"] as? String
-                    putString("classic_palette", previous?.takeUnless { it == "Original" } ?: GboardPalette.Frost.name)
+                    putString("classic_palette", previous?.takeUnless { it == "Original" } ?: KeyboardPalette.Frost.name)
                     if (!old.containsKey("key_border")) putBoolean("key_border", true)
                 }
                 putBoolean("transparent_keyboard", panel.blur)
@@ -67,11 +67,25 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
         KeyboardSkin.Apple -> applePalette
     }
 
+    val proStyle = enumList(R.string.pro_appearance, "gboard_pro_style", GboardProStyle.Expressive)
     val materialKeyBorders = switch(
         R.string.key_border, "material_key_borders", true, enableUiOn = ::useMaterialSkin
     )
-    // Classic and Gboard retain the original shared background controls. Previous builds
-    // also persisted their defaults, so Apple needs its own keys even on first selection.
+    // Keep the original keys for Classic. Seed the independent Pro panel once,
+    // without overwriting an existing radius or a later explicit zero.
+    init {
+        val saved = sharedPreferences.all
+        if ("gboard_pro_transparent_keyboard" !in saved) {
+            sharedPreferences.edit {
+                putBoolean("gboard_pro_transparent_keyboard", saved["transparent_keyboard"] == true)
+                for (key in listOf("panel_opacity", "hyper_blur_radius", "panel_radius")) {
+                    val value = saved[key] as? Int ?: continue
+                    if (key == "panel_radius" && value == 0 && saved["keyboard_skin"] != "Material") continue
+                    if ("gboard_pro_$key" !in saved) putInt("gboard_pro_$key", value)
+                }
+            }
+        }
+    }
     private inner class Panel(prefix: String, defaults: PanelDefaults) {
         val enabled = switch(R.string.transparent_keyboard, prefix + "transparent_keyboard", defaults.transparent)
         val blur = int(R.string.hyper_blur_radius, prefix + "hyper_blur_radius", defaults.blurDp, 1, 160, "dp")
@@ -80,7 +94,12 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
     }
     private val standardPanel = Panel("", PanelDefaults.Standard)
     private val applePanel = Panel("apple_", PanelDefaults.Apple)
-    private val panel get() = if (skin.getValue() == KeyboardSkin.Apple) applePanel else standardPanel
+    private val proPanel = Panel("gboard_pro_", PanelDefaults.GboardPro)
+    private val panel get() = when (skin.getValue()) {
+        KeyboardSkin.Classic -> standardPanel
+        KeyboardSkin.Material -> proPanel
+        KeyboardSkin.Apple -> applePanel
+    }
     val blurKeyboard get() = panel.enabled
     val hyperBlurRadius get() = panel.blur
     val hyperPanelOpacity get() = panel.opacity

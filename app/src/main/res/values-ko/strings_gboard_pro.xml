@@ -1,0 +1,14 @@
+<resources>
+    <string name="pro_appearance">Gboard Pro 모양</string>
+    <string name="pro_colors">Gboard Pro 색상</string>
+    <string name="pro_expressive">Material 3 Expressive</string>
+    <string name="pro_liquid">리퀴드 글라스</string>
+    <string name="pro_glass">반투명 유리</string>
+    <string name="pro_nothing">Nothing</string>
+    <string name="pro_lilac">라일락</string>
+    <string name="pro_candy">솜사탕</string>
+    <string name="pro_peach">피치</string>
+    <string name="pro_mint">민트</string>
+    <string name="pro_ocean">오션</string>
+    <string name="pro_amoled">AMOLED 블랙</string>
+</resources>

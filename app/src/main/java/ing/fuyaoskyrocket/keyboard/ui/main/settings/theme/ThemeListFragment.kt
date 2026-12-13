@@ -57,7 +57,7 @@ import androidx.lifecycle.lifecycleScope
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
-import ing.fuyaoskyrocket.keyboard.data.theme.GboardPalette
+import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardPalette
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
@@ -184,7 +184,7 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
         val prefs = ThemeManager.prefs
         // A stored Classic image is not displayed while a palette overrides its colors.
         val original = prefs.skin.getValue() == KeyboardSkin.Classic &&
-            prefs.palette(KeyboardSkin.Classic).getValue() == GboardPalette.Original
+            prefs.palette(KeyboardSkin.Classic).getValue() == KeyboardPalette.Original
         val light = if (original && followSystem) prefs.lightModeTheme.getValue().name else null
         val dark = if (original && followSystem) prefs.darkModeTheme.getValue().name else null
         val active = if (original && !followSystem) ThemeManager.activeTheme.name else null

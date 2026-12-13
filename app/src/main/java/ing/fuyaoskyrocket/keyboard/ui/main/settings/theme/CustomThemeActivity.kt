@@ -44,7 +44,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.NumberSetting
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
-import ing.fuyaoskyrocket.keyboard.data.theme.GboardPalette
+import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardPalette
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
@@ -102,7 +102,7 @@ class CustomThemeActivity : AppCompatActivity() {
     class Draft : ViewModel() {
         lateinit var theme: Theme.Custom
         lateinit var original: Theme.Custom
-        var palette by mutableStateOf(GboardPalette.Original)
+        var palette by mutableStateOf(KeyboardPalette.Original)
         var bitmap: Bitmap? = null
         var cropped = false
         var source: File? = null
@@ -218,7 +218,7 @@ class CustomThemeActivity : AppCompatActivity() {
     private fun SolidColors() {
         // A classic export stores concrete colors. Keep the live wallpaper option in the main color picker.
         val colors = remember {
-            GboardPalette.entries.filter { KeyboardSkin.Classic.supports(it) && it != GboardPalette.Dynamic }
+            KeyboardPalette.entries.filter { KeyboardSkin.Classic.supports(it) && it != KeyboardPalette.Dynamic }
         }
         SettingsGroup {
             OverlayDropdownPreference(
@@ -230,7 +230,7 @@ class CustomThemeActivity : AppCompatActivity() {
                     val choice = colors[index]
                     val original = draft.original
                     draft.palette = choice
-                    draft.theme = if (choice == GboardPalette.Original) original else {
+                    draft.theme = if (choice == KeyboardPalette.Original) original else {
                         val base = if (original.isDark) ThemeMonet.getDark() else ThemeMonet.getLight()
                         choice.resolve(base, ThemeManager.prefs.keyBorder.getValue())
                             .toCustom().copy(name = original.name, keyShadowColor = original.keyShadowColor)

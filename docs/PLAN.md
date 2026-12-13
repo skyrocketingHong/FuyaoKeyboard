@@ -117,6 +117,19 @@ FuyaoRime 在 GitHub Releases 提供两种包：全量包 `fuyaorime-YYYYMMDD.zi
 
 ### 3.6 Gboard 界面提取
 
+当前的 Gboard Pro 外观以 [smartworldarafath/Gboard_Pro 3e352b84](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1) 为来源。该项目由 Arafath Rahman 维护，采用 [GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)。`tools/extract-gboard-pro.py` 检查固定版本 5 个源文件的 Git blob 摘要，提取颜色、尺寸、波形和动画时长到 `data/theme/GboardProSpec.kt`。应用用本项目的 Kotlin 和 Android 绘制组件消费这些数值，不加载上游补丁、反射挂钩、JAR 或 APK。新检出只需已提交的参数表。
+
+| 来源文件 | 采用内容 |
+| --- | --- |
+| `GboardM3Helper.java` | 明暗调色、动态色角色、AMOLED 和 Nothing 基色 |
+| `GboardKeyboardLiquidGlassRuntime.java` | Liquid Glass、Glassmorphism、Nothing 键面内缩、圆角比例、按压和高光 |
+| `GboardExpressiveLookSettings.java` | 默认面板顶部圆角 28 dp |
+| `GboardExpressiveLookRuntime.java`、`M3ExpressiveMotion.java` | 工具栏轮廓与反馈参数。主按键按下时位置和缩放保持不变 |
+
+如需复核，在仓库根目录执行 `python3 tools/extract-gboard-pro.py reference/gboard-pro-3e352b84 --check`。参数目录须包含上述提交中原路径的文件。成功时退出码为 0。若摘要不符，先核对提交和文件完整性。省略 `--check` 才会重新写入生成表。
+
+下列 Gboard 18.8.3 资料保留为基础图标、Expressive 普通键帽和兼容配色的参考。行高与槽位权重仅是历史参考值，当前所有皮肤共用本项目的键位和触控几何。
+
 Gboard 18.8.3.1022711984-beta（versionCode 176125046）的界面提取结果保存在本地 `reference/gboard-18.8.3/`，入口是该目录的 `README.md` 和 `preview/index.html`，提取脚本在 `reference/gboard-extract-tools/`。安装包为 `Gboard_18.8.3.1022711984-beta-arm64-v8a_176125046.apks`，含基础包和 xxhdpi 配置分片，基础包的 SHA-256 为 `3334e8dc2c0c6f88d173aeeb2e25304589652356205b3414043dfe6697cc9e97`。
 
 提取内容是七个方面的规格：键盘布局与几何、动画、emoji 与表情键盘、顶部工具栏与候选栏、设置界面、主题与配色、设计令牌与图标。每条结论标注 `EVIDENCED`、`INFERRED` 或未定位。另有一个取齐依赖的 Android 资源包，共 14899 个资源，已通过 `aapt2` 编译和链接。
@@ -684,6 +697,8 @@ Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp
 - `DEVICE_PENDING` 比较三套皮肤的字母、数字、横屏、边缘触控与中英键隐藏。复验切换外观时的数字模式、Shift 锁定和标点提交。
 - `STATIC_DONE` 经典键面按 Fcitx5 for Android `0f4ef1d5` 的无边框、阴影、描边和涟漪规则绘制。核对上游 PixelLight、PixelDark、图标和按键预览框，恢复底部或右上角单副标，保留共享上下划动作。280 项共享 JVM 单测和标准 Lite Release 通过。
 - `DEVICE_PENDING` 核对经典原配色、空格条、圆形回车、按下反馈、边缘矩形预览和横屏副标。
+- `STATIC_DONE` Gboard Pro 的四种外观、五套明暗配色、动态取色和 AMOLED 纯黑已接入主键盘和设置预览。旧版 Material 偏好继续识别，透明度、模糊和圆角拆分为独立设置。提取数据复核、283 项共享单测、标准 Lite Release 和差异检查通过。
+- `DEVICE_PENDING` 对照原项目的键帽和配色，核对明暗模式、按压状态、透明底色和图标。
 
 ### 界面文案
 

@@ -41,7 +41,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.NumberSetting
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
-import ing.fuyaoskyrocket.keyboard.data.theme.GboardPalette
+import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardPalette
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemePrefs.PunctuationPosition
@@ -73,63 +73,70 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
             }
         }
     }
-    SectionHeader(stringResource(R.string.panel_colors)) {
-        Text(stringResource(current.stringRes), style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    val pro = prefs.proStyle.getValue().takeIf { skin == KeyboardSkin.Material }
+    if (pro != null) {
+        ManagedSettings(prefs, prefs.managedPreferencesUi.filter { it.key == prefs.proStyle.key })
     }
-    SettingsGroup {
-        val outline = if (androidx.compose.foundation.isSystemInDarkTheme()) Color.White.copy(alpha = .18f)
-            else Color.Black.copy(alpha = .14f)
-        val groups = GboardPalette.entries.filter(skin::supports)
-            .groupBy { palette ->
-                when (palette) {
-                    GboardPalette.Original, GboardPalette.Dynamic, GboardPalette.Frost,
-                    GboardPalette.AppleGlass -> R.string.palette_adaptive
-                    GboardPalette.Material3Light, GboardPalette.Material3Dark, GboardPalette.MaterialLight,
-                    GboardPalette.MaterialDark, GboardPalette.GoogleBlueLight, GboardPalette.GoogleBlueDark,
-                    GboardPalette.NoBackground -> R.string.palette_modern
-                    else -> R.string.palette_solid
+    if (pro?.usesPalette != false) {
+        SectionHeader(stringResource(R.string.panel_colors)) {
+            Text(stringResource(current.stringRes), style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        }
+        SettingsGroup {
+            val outline = if (androidx.compose.foundation.isSystemInDarkTheme()) Color.White.copy(alpha = .18f)
+                else Color.Black.copy(alpha = .14f)
+            val groups = KeyboardPalette.entries.filter(skin::supports)
+                .groupBy { palette ->
+                    when {
+                        palette.proOnly -> R.string.pro_colors
+                        palette == KeyboardPalette.Original || palette == KeyboardPalette.Dynamic ||
+                            palette == KeyboardPalette.Frost || palette == KeyboardPalette.AppleGlass -> R.string.palette_adaptive
+                        palette in listOf(KeyboardPalette.Material3Light, KeyboardPalette.Material3Dark, KeyboardPalette.MaterialLight,
+                            KeyboardPalette.MaterialDark, KeyboardPalette.GoogleBlueLight, KeyboardPalette.GoogleBlueDark,
+                            KeyboardPalette.NoBackground) -> R.string.palette_modern
+                        else -> R.string.palette_solid
+                    }
                 }
-            }
-        groups.forEach { (heading, options) ->
-            Text(stringResource(heading), Modifier.padding(start = 16.dp, top = 10.dp),
-                style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                options.forEach { item ->
-                    val selected = current == item
-                    val color = item.swatchColor?.let(::Color) ?: MiuixTheme.colorScheme.primary
-                    val label = stringResource(item.stringRes)
-                    Box(Modifier.size(50.dp).selectable(selected, role = Role.RadioButton) {
-                        palette.setValue(item)
-                    }.semantics { contentDescription = label }.padding(3.dp)
-                        .then(if (selected) Modifier.border(2.dp, MiuixTheme.colorScheme.primary, CircleShape)
-                            else Modifier).padding(5.dp).background(color, CircleShape)
-                        .border(1.dp, outline, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (item == GboardPalette.Original || item == GboardPalette.Dynamic) {
-                            Icon(painterResource(if (item == GboardPalette.Original) R.drawable.gb_key_undo
-                                else R.drawable.gb_key_palette), null, Modifier.size(20.dp),
-                                tint = MiuixTheme.colorScheme.onPrimary)
+            groups.forEach { (heading, options) ->
+                Text(stringResource(heading), Modifier.padding(start = 16.dp, top = 10.dp),
+                    style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    options.forEach { item ->
+                        val selected = current == item
+                        val color = item.swatchColor?.let(::Color) ?: MiuixTheme.colorScheme.primary
+                        val label = stringResource(item.stringRes)
+                        Box(Modifier.size(50.dp).selectable(selected, role = Role.RadioButton) {
+                            palette.setValue(item)
+                        }.semantics { contentDescription = label }.padding(3.dp)
+                            .then(if (selected) Modifier.border(2.dp, MiuixTheme.colorScheme.primary, CircleShape)
+                                else Modifier).padding(5.dp).background(color, CircleShape)
+                            .border(1.dp, outline, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (item == KeyboardPalette.Original || item == KeyboardPalette.Dynamic) {
+                                Icon(painterResource(if (item == KeyboardPalette.Original) R.drawable.gb_key_undo
+                                    else R.drawable.gb_key_palette), null, Modifier.size(20.dp),
+                                    tint = MiuixTheme.colorScheme.onPrimary)
+                            }
                         }
                     }
                 }
             }
-        }
-        if (skin == KeyboardSkin.Classic) {
-            SettingsAction(R.string.keyboard_skin_classic_themes) { openClassic() }
+            if (skin == KeyboardSkin.Classic) {
+                SettingsAction(R.string.keyboard_skin_classic_themes) { openClassic() }
+            }
         }
     }
     val options = when (skin) {
         KeyboardSkin.Classic -> with(prefs) {
             listOf(keyBorder, keyBorderStroke, keyShadow, keyRippleEffect, keyRadius, keyHorizontalMargin,
                 keyVerticalMargin) +
-                if (current == GboardPalette.Original) listOf(followSystemDayNightTheme, lightModeTheme, darkModeTheme)
+                if (current == KeyboardPalette.Original) listOf(followSystemDayNightTheme, lightModeTheme, darkModeTheme)
                 else emptyList()
         }
-        KeyboardSkin.Material -> if (current == GboardPalette.NoBackground) emptyList() else listOf(prefs.materialKeyBorders)
+        KeyboardSkin.Material -> if (pro?.usesPalette == true && current == KeyboardPalette.NoBackground) emptyList() else listOf(prefs.materialKeyBorders)
         KeyboardSkin.Apple -> emptyList()
     }.map { it.key }
     ManagedSettings(prefs, prefs.managedPreferencesUi.filter { it.key in options })

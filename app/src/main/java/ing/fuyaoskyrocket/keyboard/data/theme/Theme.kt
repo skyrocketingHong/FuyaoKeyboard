@@ -288,6 +288,7 @@ sealed class Theme : Parcelable {
         override val genericActiveBackgroundColor: Int,
         override val genericActiveForegroundColor: Int,
         val skin: KeyboardSkin = KeyboardSkin.Classic,
+        val proStyle: GboardProStyle? = null,
     ) : Theme() {
         constructor(
             isDark: Boolean,

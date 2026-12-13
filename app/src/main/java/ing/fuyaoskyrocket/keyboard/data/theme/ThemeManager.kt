@@ -111,7 +111,7 @@ object ThemeManager {
         // which calls `fireChange()`.
         // `activateTheme`'s setter would also trigger `fireChange()` when theme actually changes.
         // write to backing property directly to avoid unnecessary `fireChange()`
-        prefs.palette(KeyboardSkin.Classic).setValue(GboardPalette.Original)
+        prefs.palette(KeyboardSkin.Classic).setValue(KeyboardPalette.Original)
         _activeTheme = theme
         prefs.normalModeTheme.setValue(theme)
         if (prefs.skin.getValue() != KeyboardSkin.Classic) {
@@ -153,7 +153,7 @@ object ThemeManager {
         // thus `evaluateActiveTheme()` should be called after updating `monetThemes`
         val updated = evaluateActiveTheme()
         if (activeTheme == updated && (prefs.skin.getValue() != KeyboardSkin.Classic ||
-                prefs.palette(KeyboardSkin.Classic).getValue() in setOf(GboardPalette.Dynamic, GboardPalette.Frost))) {
+                prefs.palette(KeyboardSkin.Classic).getValue() in setOf(KeyboardPalette.Dynamic, KeyboardPalette.Frost))) {
             fireChange()
         } else {
             activeTheme = updated
