@@ -15,6 +15,7 @@ import androidx.annotation.DrawableRes
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
+import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
 import ing.fuyaoskyrocket.keyboard.input.keyboard.GlassRole
 import ing.fuyaoskyrocket.keyboard.input.keyboard.frostedSurface
@@ -52,7 +53,7 @@ class TextEditingButton(
     ))
 
     val textView = textView {
-        applyKeyboardFont {
+        applyKeyboardFont(KeyboardWeight.Medium) {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)

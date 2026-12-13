@@ -15,6 +15,7 @@ import android.widget.ImageView
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
+import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
 import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import splitties.dimensions.dp
@@ -51,7 +52,7 @@ class StatusAreaEntryUi(override val ctx: Context, private val theme: Theme) : U
 
     val textIcon = view(::AutoScaleTextView) {
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f)
-        applyKeyboardFont { typeface = Typeface.create(typeface, 600, false) }
+        applyKeyboardFont(KeyboardWeight.Title) { typeface = Typeface.create(typeface, 600, false) }
         scaleMode = AutoScaleTextView.Mode.Proportional
         gravity = gravityCenter
     }

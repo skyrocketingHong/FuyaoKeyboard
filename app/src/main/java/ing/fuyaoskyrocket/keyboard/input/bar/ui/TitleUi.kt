@@ -11,6 +11,7 @@ import androidx.core.view.isVisible
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
+import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.after
 import splitties.views.dsl.constraintlayout.bottomOfParent
@@ -36,7 +37,7 @@ class TitleUi(override val ctx: Context, theme: Theme) : Ui {
     }
 
     private val titleText = textView {
-        applyKeyboardFont { typeface = Typeface.defaultFromStyle(Typeface.BOLD) }
+        applyKeyboardFont(KeyboardWeight.Title) { typeface = Typeface.defaultFromStyle(Typeface.BOLD) }
         setTextColor(theme.keyTextColor)
         gravity = gravityVerticalCenter
         textSize = 16f

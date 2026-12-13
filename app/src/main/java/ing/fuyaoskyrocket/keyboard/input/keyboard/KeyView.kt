@@ -39,6 +39,7 @@ import ing.fuyaoskyrocket.keyboard.data.theme.keyboardPanelColor
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
+import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance.Border
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance.Variant
@@ -559,10 +560,11 @@ open class TextKeyView internal constructor(
         }
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (def.displayText.isEmpty()) size else size * labelScale)
         textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
-        applyKeyboardFont {
+        val function = def.textStyle == Typeface.BOLD || def.variant == Variant.Alternative
+        applyKeyboardFont(if (function) KeyboardWeight.Medium else KeyboardWeight.Regular) {
             if (skin != KeyboardSkin.Classic) {
-                // The reference phone uses a lighter weight for letters than for ?123.
-                val weight = if (def.textStyle == Typeface.BOLD) 500 else 400
+                // Preserve the medium sans-serif skin and a heavier function-key level.
+                val weight = if (function) 600 else 500
                 typeface = Typeface.create(Typeface.SANS_SERIF, weight, false)
             } else setTypeface(typeface, def.textStyle)
         }

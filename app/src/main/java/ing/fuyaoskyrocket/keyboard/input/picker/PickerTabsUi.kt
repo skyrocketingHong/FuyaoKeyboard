@@ -22,6 +22,7 @@ import android.widget.TextView
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
+import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
 import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import ing.fuyaoskyrocket.keyboard.utils.alpha
@@ -146,7 +147,7 @@ class PickerTabsUi(
 
     private fun updateSelection(tab: View, active: Boolean) {
         tab.isSelected = active
-        if (tab is TextView) tab.applyKeyboardFont {
+        if (tab is TextView) tab.applyKeyboardFont(if (active) KeyboardWeight.Medium else KeyboardWeight.Regular) {
             setTypeface(typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
         }
     }

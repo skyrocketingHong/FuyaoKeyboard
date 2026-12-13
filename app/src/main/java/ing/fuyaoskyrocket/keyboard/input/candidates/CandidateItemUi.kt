@@ -14,6 +14,7 @@ import ing.fuyaoskyrocket.keyboard.core.CandidateWord
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
+import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
 import ing.fuyaoskyrocket.keyboard.input.keyboard.insetRadiusDrawable
 import splitties.dimensions.dp
@@ -31,7 +32,7 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
     private val text = view(::AutoScaleTextView) {
         scaleMode = AutoScaleTextView.Mode.Proportional
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 18f)
-        applyKeyboardFont {
+        applyKeyboardFont(KeyboardWeight.Medium) {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         isSingleLine = true

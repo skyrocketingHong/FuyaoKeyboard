@@ -7,6 +7,8 @@ package ing.fuyaoskyrocket.keyboard.input
 
 import android.content.res.Configuration
 import android.text.style.LocaleSpan
+import android.text.style.TypefaceSpan
+import android.graphics.Typeface
 import android.view.View
 import android.view.WindowInsets
 import android.widget.PopupMenu
@@ -22,7 +24,6 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent
 import ing.fuyaoskyrocket.keyboard.daemon.RimeConnection
 import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
-import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.utils.item
@@ -86,8 +87,10 @@ abstract class BaseInputView(
                     color(context.styledColorOrDefault(
                         android.R.attr.colorAccent, theme.genericActiveForegroundColor
                     )) {
-                        if (AppPrefs.getInstance().keyboard.useSystemFont.getValue()) {
-                            inSpans(LocaleSpan(keyboardSystemLocales(context))) { append(text) }
+                        val system = keyboardSystemFont(context)
+                        if (system != null) {
+                            val font = Typeface.create(system.base, KeyboardWeight.Title.resolve(system.weight), false)
+                            inSpans(LocaleSpan(system.locales), TypefaceSpan(font)) { append(text) }
                         } else {
                             bold { append(text) }
                         }

@@ -34,6 +34,9 @@ import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardBarColor
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
+import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
+import ing.fuyaoskyrocket.keyboard.input.keyboardSystemFont
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.ButtonsBarUi
 import ing.fuyaoskyrocket.keyboard.input.bottomBarInset
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateItemUi
@@ -101,6 +104,7 @@ class KeyboardPreviewUi internal constructor(
 
     private val keyboardPrefs = AppPrefs.getInstance().keyboard
     private var previewTheme = theme
+    private var renderedFont = keyboardSystemFont(ctx, refresh = true)
     private var effects = ctx.panelEffects()
     internal var sizeDraft: KeyboardSizeDraft? = null
     internal var preeditDraft: PreeditStyle? = null
@@ -126,6 +130,7 @@ class KeyboardPreviewUi internal constructor(
             if (bar == PreviewBar.Spectrum) {
                 addView(ToolButton(ctx, R.drawable.gb_key_back, theme), width, rowHeight)
                 addView(android.widget.TextView(ctx).apply {
+                    applyKeyboardFont(KeyboardWeight.Title) { typeface = android.graphics.Typeface.DEFAULT_BOLD }
                     setText(R.string.voice_input_title)
                     setTextColor(theme.keyTextColor)
                     gravity = Gravity.CENTER_VERTICAL
@@ -180,7 +185,12 @@ class KeyboardPreviewUi internal constructor(
 
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
-            recalculateSize()
+            if (!refreshFont()) recalculateSize()
+        }
+
+        override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+            super.onWindowFocusChanged(hasWindowFocus)
+            if (hasWindowFocus) refreshFont()
         }
 
         override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
@@ -190,8 +200,15 @@ class KeyboardPreviewUi internal constructor(
 
         override fun onConfigurationChanged(newConfig: Configuration?) {
             super.onConfigurationChanged(newConfig)
-            recalculateSize()
+            if (!refreshFont()) recalculateSize()
         }
+    }
+
+    private fun refreshFont(): Boolean {
+        val next = keyboardSystemFont(ctx, refresh = true)
+        if (next == renderedFont) return false
+        setTheme(previewTheme)
+        return true
     }
 
     var onSizeMeasured: ((Int, Int) -> Unit)? = null
@@ -345,6 +362,7 @@ class KeyboardPreviewUi internal constructor(
     }
 
     fun setTheme(theme: Theme, background: Drawable? = null) {
+        renderedFont = keyboardSystemFont(ctx)
         previewTheme = theme
         preedit?.let { (it.parent as? ViewGroup)?.removeView(it) }
         preedit = null

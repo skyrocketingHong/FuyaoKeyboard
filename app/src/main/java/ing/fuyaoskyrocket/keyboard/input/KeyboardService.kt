@@ -198,6 +198,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     private fun replaceInputViews(theme: Theme) {
         val target = window.window ?: return
         refreshPending = false
+        renderedFont = keyboardSystemFont(this, refresh = true)
         navbarMgr.evaluate(target, inputDeviceMgr.isVirtualKeyboard)
         replaceInputView(theme)
         replaceCandidateView(theme)
@@ -215,6 +216,13 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private var refreshPending = false
+    private var renderedFont: KeyboardSystemFont? = null
+
+    private fun refreshKeyboardFont() {
+        if (inputView != null && keyboardSystemFont(this, refresh = true) != renderedFont) {
+            requestViewRefresh()
+        }
+    }
 
     // Preference callbacks can arrive while the framework is replacing the IME decor
     // or before the selected keyboard has ever been shown. Rebuild once after dispatch.
@@ -718,10 +726,12 @@ open class KeyboardService : LifecycleInputMethodService() {
             super.onConfigurationChanged(newConfig)
         }
         lastKnownConfig = Configuration(newConfig)
+        refreshKeyboardFont()
     }
 
     override fun onWindowShown() {
         super.onWindowShown()
+        refreshKeyboardFont()
         highlightColor =
             styledColorOrDefault(android.R.attr.colorAccent, DefaultHighlightColor).alpha(0.4f)
         InputFeedbacks.syncSystemPrefs()

@@ -14,6 +14,7 @@ import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
+import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyView
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
@@ -25,7 +26,7 @@ internal fun bubbleHeadLeft(center: Int, width: Int, outerLeft: Int, outerRight:
 
 internal class PopupEntryUi(override val ctx: Context, theme: Theme) : Ui {
     private val label = view(::AutoScaleTextView) {
-        applyKeyboardFont { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
+        applyKeyboardFont(KeyboardWeight.Medium) { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 28f)
         scaleMode = AutoScaleTextView.Mode.Proportional
         gravity = gravityCenter
