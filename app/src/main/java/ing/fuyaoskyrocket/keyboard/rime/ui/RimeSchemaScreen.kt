@@ -5,6 +5,11 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
+import ing.fuyaoskyrocket.keyboard.input.keyboard.InputProfile
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
@@ -192,6 +197,24 @@ private fun SchemaMetadata(schema: RimeSchemaInfo) {
         else R.string.rime_user_directory
     )
     InfoRow(label = stringResource(R.string.rime_schema_name), value = schema.name.ifBlank { notSet })
+    val keyboard = AppPrefs.getInstance().keyboard
+    rememberPreferenceRevision(keyboard)
+    val profiles = keyboard.schemaProfiles
+    val saved = profiles.getValue()
+    val automatic = InputProfile.resolve(schema.schemaId, schema.name, emptyMap())
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    OverlayDropdownPreference(
+        title = stringResource(R.string.input_profiles),
+        items = listOf(stringResource(R.string.profile_automatic) + " (" + automatic.label(ctx) + ")") +
+            InputProfile.entries.map { it.label(ctx) },
+        selectedIndex = InputProfile.entries.indexOfFirst { it.name == saved[schema.schemaId] } + 1,
+        onSelectedIndexChange = { choice ->
+            val values = profiles.getValue().toMutableMap()
+            if (choice == 0) values.remove(schema.schemaId)
+            else values[schema.schemaId] = InputProfile.entries[choice - 1].name
+            profiles.setValue(values)
+        }
+    )
     InfoRow(
         label = stringResource(R.string.rime_schema_id),
         value = schema.schemaId,

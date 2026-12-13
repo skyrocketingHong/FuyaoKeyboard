@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard
+
+import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge.Shortcut
+import ing.fuyaoskyrocket.keyboard.input.keyboard.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class InputProfileTest {
+    @Test fun nativeButtonsRequireAnExplicitMatchingPackage() {
+        for (item in Shortcut.entries) {
+            assertEquals(item, Shortcut.resolve(item.action, "own", "own"))
+            assertNull(Shortcut.resolve(item.action, null, "own"))
+            assertNull(Shortcut.resolve(item.action, "another", "own"))
+        }
+        assertNull(Shortcut.resolve("unknown", "own", "own"))
+    }
+
+    @Test fun languageAndLayoutFollowTheEnabledSchema() {
+        fun lookup(id: String) = InputProfile.resolve(id, "", emptyMap())
+        assertEquals(InputProfile.Simplified, lookup("rime_ice"))
+        assertEquals(InputProfile.Simplified, lookup("fuyao_rime"))
+        assertEquals(InputProfile.Japanese, lookup("japanese_romaji"))
+        assertEquals(InputProfile.Cantonese, lookup("jyut6ping3"))
+        assertEquals(TextKeyboard.Name, lookup("jyut6ping3").keyboard)
+        assertEquals(TextKeyboard.Name, lookup("japanese").keyboard)
+        assertEquals(NumberKeyboard.Name, lookup("t9").keyboard)
+        assertEquals(InputProfile.Other, lookup("custom"))
+    }
+
+    @Test fun explicitMappingWinsAndInvalidMappingsFallBack() {
+        val saved = mapOf("custom" to "Japanese", "rime_ice" to "unknown")
+        val restored = checkNotNull(InputProfile.decode(InputProfile.encode(saved)))
+        assertEquals(InputProfile.Japanese, InputProfile.resolve("custom", "全拼", restored))
+        assertEquals(InputProfile.Simplified, InputProfile.resolve("rime_ice", "", restored))
+        assertNull(InputProfile.decode("{"))
+    }
+}

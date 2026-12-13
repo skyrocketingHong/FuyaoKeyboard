@@ -1,0 +1,9 @@
+<resources>
+    <string name="input_profiles">Язык и раскладка</string>
+    <string name="keyboard_languages">Сменить язык</string>
+    <string name="profile_automatic">Автоматически</string>
+    <string name="profile_qwerty">QWERTY</string>
+    <string name="profile_romaji">Ромадзи</string>
+    <string name="profile_jyutping">Ютпхин</string>
+    <string name="profile_number">Цифровая клавиатура</string>
+</resources>

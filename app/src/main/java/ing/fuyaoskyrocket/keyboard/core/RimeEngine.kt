@@ -291,7 +291,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
         ascii = frame.ascii
         updateEntry(if (ascii) english else chinese.copy(
-            schemaName = frame.schemaName
+            schemaName = frame.schemaName, schemaId = frame.schemaId
         ))
     }
 
@@ -318,6 +318,25 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             RimeNative.setCaret(position)
             refresh()
         }
+    }
+
+    private fun installedInputs() = RimeNative.getEnabledSchemas().orEmpty().mapNotNull { row ->
+        val id = row.firstOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        chinese.copy(schemaId = id, schemaName = row.getOrNull(1).orEmpty().ifBlank { id })
+    }.distinctBy { it.schemaId }
+
+    override suspend fun inputSchemas() = onEngine {
+        if (canInput()) installedInputs() else emptyList()
+    }
+
+    override suspend fun selectInputSchema(id: String) = onEngine {
+        if (!canInput() || installedInputs().none { it.schemaId == id }) return@onEngine false
+        if (id != schema && !RimeNative.switchSchema(id)) return@onEngine false
+        if (ascii) RimeNative.clearComposition()
+        RimeNative.setOption("ascii_mode", false)
+        restoreMode = false
+        refresh()
+        schema == id && !ascii
     }
 
     override suspend fun enabledIme() = arrayOf(chinese, english)

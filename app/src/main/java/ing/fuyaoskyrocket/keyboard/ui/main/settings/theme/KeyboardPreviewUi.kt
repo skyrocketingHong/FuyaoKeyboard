@@ -482,7 +482,7 @@ class KeyboardPreviewUi internal constructor(
         showBar(theme)
         fakeKeyboardWindow = (if (bar == PreviewBar.Numbers) NumberKeyboard(ctx, theme) else TextKeyboard(ctx, theme)).also {
             it.onAttach()
-            it.onInputMethodUpdate(ing.fuyaoskyrocket.keyboard.core.InputMethodEntry("rime", "Rime"))
+            it.onInputMethodUpdate(ing.fuyaoskyrocket.keyboard.core.InputMethodEntry("rime", "Rime", schemaId = "rime_ice"))
         }
         fakeInputView.apply {
             add(fakeKeyboardWindow, lParams(matchConstraints, 0) {

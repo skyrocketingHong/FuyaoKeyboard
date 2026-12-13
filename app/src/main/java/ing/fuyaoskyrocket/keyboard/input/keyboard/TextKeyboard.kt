@@ -197,12 +197,17 @@ class TextKeyboard(
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
         space.mainText.text = when {
             ime.ascii -> "En"
-            theme.keyboardSkin == KeyboardSkin.Apple -> "拼"
+            theme.keyboardSkin == KeyboardSkin.Apple -> ime.profile().mark
             ime.schemaName.isBlank() -> ime.displayName
             theme.keyboardSkin == KeyboardSkin.Classic -> "${ime.displayName} (${ime.schemaName})"
             else -> ime.schemaName
         }
-        (lang as? TextKeyView)?.mainText?.text = if (ime.ascii) "En" else "字"
+        (lang as? TextKeyView)?.mainText?.text = when {
+            ime.ascii -> "En"
+            ime.profile() == InputProfile.Japanese -> "あ"
+            ime.profile() == InputProfile.Cantonese -> "粵"
+            else -> "字"
+        }
         if (theme.keyboardSkin != KeyboardSkin.Apple) {
             textKeys.firstOrNull { (it.def as? KeyDef.Appearance.Text)?.displayText == "." }
                 ?.mainText?.text = if (ime.ascii) "." else "。"

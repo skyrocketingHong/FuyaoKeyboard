@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.data.prefs
 
+import ing.fuyaoskyrocket.keyboard.input.keyboard.InputProfile
+
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateIndexStyle
 
 
@@ -126,6 +128,10 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "keep_keyboard_letters_uppercase",
             false
         )
+
+        internal val schemaProfiles = ManagedPreference.PStringLike(
+            sharedPreferences, "schema_profiles", emptyMap(), InputProfile
+        ).apply { register() }
 
         val toolbarIconSize = parameter("toolbar_icon_size", 24)
         internal val toolbarActions = ManagedPreference.PStringLike(

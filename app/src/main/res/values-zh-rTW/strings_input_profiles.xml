@@ -1,0 +1,9 @@
+<resources>
+    <string name="input_profiles">輸入語言與鍵位</string>
+    <string name="keyboard_languages">切換語言</string>
+    <string name="profile_automatic">自動偵測</string>
+    <string name="profile_qwerty">26 鍵</string>
+    <string name="profile_romaji">羅馬字</string>
+    <string name="profile_jyutping">粵拼</string>
+    <string name="profile_number">數字鍵盤</string>
+</resources>

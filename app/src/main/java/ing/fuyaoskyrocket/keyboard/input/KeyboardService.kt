@@ -5,6 +5,12 @@
 
 package ing.fuyaoskyrocket.keyboard.input
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+
+import ing.fuyaoskyrocket.keyboard.input.dialog.languagePicker
+import ing.fuyaoskyrocket.keyboard.utils.toast
+
 import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.pm.ActivityInfo
@@ -108,7 +114,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     private lateinit var decorView: View
     private lateinit var contentView: FrameLayout
     private var inputView: InputView? = null
-    private var bottomVoiceShortcut: AutoCloseable? = null
+    private var bottomShortcuts: AutoCloseable? = null
     private var candidatesView: CandidatesView? = null
 
     private val navbarMgr = NavigationBarManager()
@@ -166,6 +172,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         prefs.keyboard.expandedCandidateGridSpanCount, prefs.keyboard.expandedCandidateGridSpanCountLandscape,
         prefs.keyboard.pickerItemScale,
         prefs.keyboard.showLangSwitchKey,
+        prefs.keyboard.schemaProfiles,
         prefs.keyboard.langSwitchKeyBehavior,
         prefs.keyboard.useSystemFont,
         prefs.keyboard.toolbarActions,
@@ -206,6 +213,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private fun replaceInputViews(theme: Theme) {
+        closeLanguagePicker()
         val target = window.window ?: return
         refreshPending = false
         renderedFont = keyboardSystemFont(this, refresh = true)
@@ -301,13 +309,67 @@ open class KeyboardService : LifecycleInputMethodService() {
         }
         prefs.candidates.registerOnChangeListener(recreateCandidatesViewListener)
         ThemeManager.addOnChangedListener(onThemeChangeListener)
-        bottomVoiceShortcut = HyperOsImeBridge.listenForVoiceInput(this, ::openVoiceInput)
+        bottomShortcuts = HyperOsImeBridge.listenForShortcuts(this) { shortcut ->
+            when (shortcut) {
+                HyperOsImeBridge.Shortcut.Voice -> openVoiceInput()
+                HyperOsImeBridge.Shortcut.Language -> openLanguagePicker()
+                HyperOsImeBridge.Shortcut.Keyboard -> if (keyboardShortcutAllowed()) {
+                    closeLanguagePicker()
+                    postRimeJob { toggleIme() }
+                    inputView?.returnToKeys()
+                }
+            }
+        }
+    }
+
+    private var languageMenu: android.widget.PopupWindow? = null
+    private var languageRequest: Job? = null
+
+    private fun keyboardShortcutAllowed() = editorAllowsShortcut() && voiceTarget == null
+
+    private fun closeLanguagePicker() {
+        languageRequest?.cancel()
+        languageRequest = null
+        languageMenu?.dismiss()
+        languageMenu = null
+    }
+
+    internal fun openLanguagePicker() {
+        if (!keyboardShortcutAllowed()) return
+        val host = inputView ?: return
+        val editor = currentInputEditorInfo ?: return
+        val connection = currentInputConnection ?: return
+        closeLanguagePicker()
+        fun valid() = inputView === host && currentInputEditorInfo === editor &&
+            currentInputConnection === connection && keyboardShortcutAllowed()
+        languageRequest = postRimeJob {
+            val entries = inputSchemas() + enabledIme().filter { it.ascii }
+            val current = currentIme()
+            withContext(Dispatchers.Main.immediate) {
+                if (!valid()) return@withContext
+                languageMenu = host.languagePicker(entries, current) { selected ->
+                    if (valid()) postRimeJob select@{
+                        if (!withContext(Dispatchers.Main.immediate) { valid() }) return@select
+                        val success = if (selected.ascii) {
+                            activateIme(selected.uniqueName)
+                            true
+                        } else selectInputSchema(selected.schemaId)
+                        withContext(Dispatchers.Main.immediate) {
+                            if (valid()) {
+                                if (success) host.returnToKeys()
+                                else toast(R.string.rime_operation_failed)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var voiceTarget: LiteralTarget? = null
     private var voiceConnection: android.view.inputmethod.InputConnection? = null
 
-    private fun voiceAllowed(): Boolean {
+    private fun editorAllowsShortcut(): Boolean {
         val editor = currentInputEditorInfo ?: return false
         return currentInputStarted && currentInputConnection != null && isInputViewShown &&
             inputDeviceMgr.isVirtualKeyboard && inputView?.isShown == true &&
@@ -317,7 +379,8 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     internal fun openVoiceInput() {
-        if (!voiceAllowed() || voiceTarget != null) return
+        if (!editorAllowsShortcut() || voiceTarget != null) return
+        closeLanguagePicker()
         voiceConnection = currentInputConnection
         voiceTarget = LiteralTarget()
         inputView?.openVoiceInput()
@@ -325,7 +388,7 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     internal fun hasVoiceTarget() = voiceTarget != null
 
-    internal fun voiceActive() = voiceTarget?.valid == true && voiceAllowed() &&
+    internal fun voiceActive() = voiceTarget?.valid == true && editorAllowsShortcut() &&
         voiceConnection === currentInputConnection
 
     internal fun endVoice() {
@@ -349,6 +412,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onWindowHidden() {
+        closeLanguagePicker()
         closeVoice()
         super.onWindowHidden()
     }
@@ -922,6 +986,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        closeLanguagePicker()
         closeVoice()
         // update selection as soon as possible
         // sometimes when restarting input, onUpdateSelection happens before onStartInput, and
@@ -1299,8 +1364,9 @@ open class KeyboardService : LifecycleInputMethodService() {
     override fun onDestroy() {
         closeVoice()
         VoiceRuntime.release(Release.Destroy)
-        bottomVoiceShortcut?.close()
-        bottomVoiceShortcut = null
+        closeLanguagePicker()
+        bottomShortcuts?.close()
+        bottomShortcuts = null
         refreshPending = false
         decorView.removeCallbacks(refreshVisibleViews)
         recreateInputViewPrefs.forEach {

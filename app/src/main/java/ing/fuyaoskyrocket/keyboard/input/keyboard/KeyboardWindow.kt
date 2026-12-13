@@ -135,15 +135,29 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {
-        val targetLayout = when (info.inputType and InputType.TYPE_MASK_CLASS) {
-            InputType.TYPE_CLASS_NUMBER -> NumberKeyboard.Name
-            InputType.TYPE_CLASS_PHONE -> NumberKeyboard.Name
-            else -> TextKeyboard.Name
+        numericEditor = when (info.inputType and InputType.TYPE_MASK_CLASS) {
+            InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE -> true
+            else -> false
         }
-        switchLayout(targetLayout, remember = false)
+        val ime = rimeConnection.runImmediately { inputMethodEntryCached }
+        profileLayout = layoutForInput(ime, numericEditor)
+        switchLayout(profileLayout, remember = false)
     }
 
+    internal fun useProfileLayout() {
+        val ime = rimeConnection.runImmediately { inputMethodEntryCached }
+        switchLayout(layoutForInput(ime, numericEditor), remember = false)
+    }
+
+    private var numericEditor = false
+    private var profileLayout = TextKeyboard.Name
+
     override fun onImeUpdate(ime: InputMethodEntry) {
+        val next = layoutForInput(ime, numericEditor)
+        if (next != profileLayout) {
+            profileLayout = next
+            switchLayout(next, remember = false)
+        }
         currentKeyboard?.onInputMethodUpdate(ime)
     }
 

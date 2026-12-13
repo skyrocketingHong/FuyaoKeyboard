@@ -1,0 +1,9 @@
+<resources>
+    <string name="input_profiles">Idioma y distribución</string>
+    <string name="keyboard_languages">Cambiar idioma</string>
+    <string name="profile_automatic">Automático</string>
+    <string name="profile_qwerty">QWERTY</string>
+    <string name="profile_romaji">Rōmaji</string>
+    <string name="profile_jyutping">Jyutping</string>
+    <string name="profile_number">Teclado numérico</string>
+</resources>

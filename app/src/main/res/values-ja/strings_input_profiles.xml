@@ -1,0 +1,9 @@
+<resources>
+    <string name="input_profiles">入力言語と配列</string>
+    <string name="keyboard_languages">言語を切り替え</string>
+    <string name="profile_automatic">自動</string>
+    <string name="profile_qwerty">QWERTY</string>
+    <string name="profile_romaji">ローマ字</string>
+    <string name="profile_jyutping">粤拼</string>
+    <string name="profile_number">数字キー</string>
+</resources>

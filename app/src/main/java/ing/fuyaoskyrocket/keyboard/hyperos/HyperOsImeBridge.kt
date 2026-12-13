@@ -20,20 +20,30 @@ import java.lang.reflect.Modifier
 
 /** Optional vendor bottom-bar hooks. Blur uses public APIs only. */
 object HyperOsImeBridge {
-    private const val START_IME_VOICE_INPUT = "miui.intent.action.START_IME_VOICE_INPUT"
+    internal enum class Shortcut(val action: String) {
+        Voice("miui.intent.action.START_IME_VOICE_INPUT"),
+        Keyboard("miui.intent.action.SWITCH_KEYBOARD_TYPE"),
+        Language("miui.intent.action.SWITCH_KEYBOARD_LANGUAGE");
 
-    /** HyperOS loads the bottom bar into the IME process and sends a package-scoped broadcast. */
-    internal fun listenForVoiceInput(context: Context, onRequest: () -> Unit): AutoCloseable? {
+        companion object {
+            fun resolve(action: String?, target: String?, ownPackage: String): Shortcut? =
+                if (target == ownPackage) entries.firstOrNull { it.action == action } else null
+        }
+    }
+
+    /** HyperOS loads the bottom bar in the IME process and addresses this package explicitly. */
+    internal fun listenForShortcuts(context: Context, onRequest: (Shortcut) -> Unit): AutoCloseable? {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == START_IME_VOICE_INPUT && intent.`package` == context.packageName) onRequest()
+                Shortcut.resolve(intent.action, intent.`package`, context.packageName)?.let(onRequest)
             }
         }
         return try {
-            context.registerReceiver(receiver, IntentFilter(START_IME_VOICE_INPUT), Context.RECEIVER_NOT_EXPORTED)
+            val filter = IntentFilter().apply { Shortcut.entries.forEach { addAction(it.action) } }
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
             AutoCloseable { context.unregisterReceiver(receiver) }
         } catch (error: SecurityException) {
-            Timber.w(error, "HyperOS voice shortcut unavailable")
+            Timber.w(error, "HyperOS keyboard shortcuts unavailable")
             null
         }
     }

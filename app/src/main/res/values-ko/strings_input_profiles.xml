@@ -1,0 +1,9 @@
+<resources>
+    <string name="input_profiles">입력 언어 및 배열</string>
+    <string name="keyboard_languages">언어 전환</string>
+    <string name="profile_automatic">자동</string>
+    <string name="profile_qwerty">QWERTY</string>
+    <string name="profile_romaji">로마자</string>
+    <string name="profile_jyutping">윳핑</string>
+    <string name="profile_number">숫자 키패드</string>
+</resources>

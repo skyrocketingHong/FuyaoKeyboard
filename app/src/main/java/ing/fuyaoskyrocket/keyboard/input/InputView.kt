@@ -337,6 +337,14 @@ class InputView(
 
     internal fun cancelEmojiSearch() = emojiPicker.cancelSearch()
 
+    internal fun returnToKeys() {
+        cancelEmojiSearch()
+        popup.dismissAll()
+        kawaiiBar.releaseCandidates()
+        if (!windowManager.isAttached(keyboardWindow)) windowManager.attachWindow(KeyboardWindow)
+        keyboardWindow.useProfileLayout()
+    }
+
     internal fun closeVoiceInput() {
         if (windowManager.isAttached(voiceWindow)) windowManager.attachWindow(KeyboardWindow)
     }

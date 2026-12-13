@@ -50,6 +50,10 @@ interface RimeApi {
     suspend fun reset()
     suspend fun moveCursor(position: Int)
 
+    /** Active Rime session choices, independent of Android's two stable subtypes. */
+    suspend fun inputSchemas(): List<InputMethodEntry>
+    suspend fun selectInputSchema(id: String): Boolean
+
     suspend fun enabledIme(): Array<InputMethodEntry>
 
     suspend fun toggleIme()

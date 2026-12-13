@@ -1,0 +1,9 @@
+<resources>
+    <string name="input_profiles">输入语言与键位</string>
+    <string name="keyboard_languages">切换语言</string>
+    <string name="profile_automatic">自动识别</string>
+    <string name="profile_qwerty">26 键</string>
+    <string name="profile_romaji">罗马音</string>
+    <string name="profile_jyutping">粤拼</string>
+    <string name="profile_number">数字键盘</string>
+</resources>

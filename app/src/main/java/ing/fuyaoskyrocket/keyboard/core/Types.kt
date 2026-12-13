@@ -8,7 +8,8 @@ package ing.fuyaoskyrocket.keyboard.core
 data class InputMethodEntry(
     val uniqueName: String,
     val displayName: String,
-    val schemaName: String = ""
+    val schemaName: String = "",
+    val schemaId: String = ""
 ) {
     val ascii: Boolean get() = uniqueName == "keyboard-us"
 }
