@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui.idle
 
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+
 import android.content.Context
 import android.text.TextUtils
 import android.view.Gravity
@@ -55,7 +57,7 @@ class ClipboardSuggestionUi(override val ctx: Context, private val theme: Theme)
                 text = preview
                 gravity = Gravity.CENTER
                 isSingleLine = true
-                textSize = 14f
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f * AppPrefs.getInstance().keyboard.labelScale)
                 maxWidth = dp(156)
                 ellipsize = TextUtils.TruncateAt.END
                 setTextColor(theme.keyTextColor)

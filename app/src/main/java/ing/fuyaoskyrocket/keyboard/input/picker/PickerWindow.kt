@@ -4,24 +4,27 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.picker
 
+import android.content.res.Configuration
 import android.view.View
 import androidx.annotation.StringRes
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.transition.Transition
-import androidx.viewpager2.widget.ViewPager2
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
+import ing.fuyaoskyrocket.keyboard.core.KeySym
+import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
+import ing.fuyaoskyrocket.keyboard.data.RecentlyUsed
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
-import ing.fuyaoskyrocket.keyboard.input.broadcast.ReturnKeyDrawableComponent
+import ing.fuyaoskyrocket.keyboard.input.PanelSegments
+import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
+import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
+import ing.fuyaoskyrocket.keyboard.input.dependency.rimeConnection
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
-import ing.fuyaoskyrocket.keyboard.input.popup.PopupAction
-import ing.fuyaoskyrocket.keyboard.input.popup.PopupActionListener
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupComponent
 import ing.fuyaoskyrocket.keyboard.input.wm.EssentialWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
@@ -33,12 +36,10 @@ import org.mechdancer.dependency.manager.must
 class PickerWindow(
     override val key: Key,
     private val data: List<Pair<PickerData.Category, Array<String>>>,
-    private val density: PickerPageUi.Density,
     private val popupPreview: Boolean = true,
     private val followKeyBorder: Boolean = true,
     private val policy: PickerPolicy = DefaultPickerPolicy()
-) : InputWindow.ExtendedInputWindow<PickerWindow>(), EssentialWindow {
-
+) : InputWindow.ExtendedInputWindow<PickerWindow>(), EssentialWindow, InputBroadcastReceiver {
     enum class Key(@StringRes val label: Int) : EssentialWindow.Key {
         Symbol(R.string.picker_symbols),
         Emoji(R.string.picker_emoji),
@@ -47,174 +48,105 @@ class PickerWindow(
 
     private val modes = listOf(Key.Emoji, Key.Symbol, Key.Emoticon)
     private val theme by manager.theme()
-    private val windowManager: InputWindowManager by manager.must()
-    private val commonKeyActionListener: CommonKeyActionListener by manager.must()
+    private val service by manager.inputMethodService()
+    private val rime by manager.rimeConnection()
+    private val windows: InputWindowManager by manager.must()
+    private val common: CommonKeyActionListener by manager.must()
     private val popup: PopupComponent by manager.must()
-    private val returnKeyDrawable: ReturnKeyDrawableComponent by manager.must()
-
-
-    private lateinit var pickerLayout: PickerLayout
-    private lateinit var pickerPagesAdapter: PickerPagesAdapter
+    private val rows by lazy { pickerRows(key, context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) }
+    private val recent by lazy { RecentlyUsed(key.name, 36) }
+    private var groups = emptyList<Pair<PickerData.Category, List<String>>>()
+    private var loaded: Any? = null
+    private var refresh: Job? = null
+    private var search: EmojiSearch? = null
+    private lateinit var layout: PickerLayout
 
     override fun enterAnimation(lastWindow: InputWindow): Transition? = null
-
     override fun exitAnimation(nextWindow: InputWindow): Transition? = null
+    override val showTitle = false
 
-    private val keyActionListener = KeyActionListener { it, source ->
-        when (it) {
-            is KeyAction.LayoutSwitchAction -> {
-                // Switch to NumberKeyboard before attaching KeyboardWindow
-                (windowManager.getEssentialWindow(KeyboardWindow) as KeyboardWindow)
-                    .switchLayout(it.act)
-                // The real switchLayout (detachCurrentLayout and attachLayout) in KeyboardWindow is postponed,
-                // so we have to postpone attachWindow as well
-                ContextCompat.getMainExecutor(context).execute {
-                    windowManager.attachWindow(KeyboardWindow)
-                }
-            }
+    private fun dispatch(action: KeyAction) {
+        common.listener.onKeyAction(action, KeyActionListener.Source.Keyboard)
+    }
 
-            is KeyAction.CharacterAction -> {
-                // we want the behavior of CommitAction (commit the character as-is),
-                // but don't want to include it in recently used list
-                commonKeyActionListener.listener.onKeyAction(KeyAction.CommitAction(it.act), source)
-            }
-
-            else -> {
-                if (it is KeyAction.CommitAction) {
-                    pickerPagesAdapter.insertRecent(it.text)
-                }
-                commonKeyActionListener.listener.onKeyAction(it, source)
-            }
+    private fun commit(text: String) {
+        if (!windows.isAttached(this)) return
+        dispatch(KeyAction.CommitAction(text))
+        if (text.singleOrNull()?.isDigit() != true) {
+            recent.insert(text)
+            layout.post { if (windows.isAttached(this)) display() }
         }
     }
 
-    private val popupActionListener: PopupActionListener by lazy {
-        PopupActionListener {
-            when (it) {
-                is PopupAction.PreviewAction -> {
-                    if (!popupPreview) return@PopupActionListener
-                }
-                is PopupAction.ShowKeyboardAction -> {
-                    // prevent ViewPager from consuming swipe gesture when popup keyboard shown
-                    pickerLayout.pager.isUserInputEnabled = false
-                }
-                is PopupAction.DismissAction -> {
-                    // restore ViewPager scrolling
-                    pickerLayout.pager.isUserInputEnabled = true
-                }
-                else -> {}
-            }
-            popup.listener.onPopupAction(it)
-        }
+    private fun switch(name: String) {
+        (windows.getEssentialWindow(KeyboardWindow) as KeyboardWindow).switchLayout(name)
+        windows.attachWindow(KeyboardWindow)
     }
 
-    override fun onCreateView() = PickerLayout(context, theme, showNumberPad = key == Key.Symbol).apply {
-        pickerLayout = this
+    private fun cells() = PickerCells(theme, key, policy, followKeyBorder && theme.hasKeyBorders,
+        popupPreview, popup.listener, ::commit)
+
+    override fun onCreateView(): View {
+        layout = PickerLayout(context, theme, key, rows, cells(), ::switch) {
+            dispatch(KeyAction.SymAction(KeySym(KeySymMapping.KeySym_BackSpace)))
+        }
         if (key == Key.Emoji) {
             EmojiLibrary.load()
-            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                private var refresh: Job? = null
-
-                override fun onViewAttachedToWindow(v: View) {
-                    refresh = v.findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
-                        EmojiLibrary.state.collect { if (it.ready && !it.busy) refreshPages() }
-                    }
-                }
-
-                override fun onViewDetachedFromWindow(v: View) {
-                    refresh?.cancel()
-                    refresh = null
-                }
-            })
+            search = EmojiSearch(context, theme, layout, cells(), ::switchMode) { commit(policy.transform(it)) }
         }
-        val bordered = followKeyBorder && theme.hasKeyBorders
-        val layout = when {
-            key == Key.Emoji -> PickerPageUi.Density.emoji(resources.configuration.fontScale)
-            key == Key.Symbol -> PickerPageUi.Density.Symbols
-            else -> density
-        }
-        pickerPagesAdapter = PickerPagesAdapter(
-            theme, keyActionListener, popupActionListener, data,
-            layout, key.name, bordered, policy
-        )
-        modesUi.setTabs(modes.map { PickerData.Category(it.label) }) { index ->
-            val mode = modes[index]
-            if (mode != key) {
-                keyActionListener.onKeyAction(
-                    KeyAction.PickerSwitchAction(mode), KeyActionListener.Source.Keyboard
-                )
+        return layout
+    }
+
+    private fun switchMode(mode: Key) {
+        if (mode != key) dispatch(KeyAction.PickerSwitchAction(mode))
+    }
+
+    override fun onCreateBarExtension(): View = search?.bar ?: PanelSegments(
+        context, theme, modes.map { context.getString(it.label) }, modes.indexOf(key)
+    ) { switchMode(modes[it]) }
+
+    private fun display() {
+        val items = recent.items.take(recent.limit)
+        val data = PickerGrid(listOf(items) + groups.map { it.second }, rows)
+        layout.display(data, listOf(PickerData.RecentlyUsedCategory) + groups.map { it.first }, items.size)
+    }
+
+    private fun refreshCatalog() {
+        val token = policy.invalidateKey()
+        if (token != loaded) {
+            loaded = token
+            val updated = if (key == Key.Emoji) EmojiLibrary.state.value.catalog else null
+            groups = data.mapIndexedNotNull { index, (category, source) ->
+                val values = (updated?.groups?.getOrNull(index) ?: source).filter(policy::filter)
+                if (values.isEmpty()) null else category to values
             }
+            search?.catalog = groups.flatMap { it.second }
         }
-        modesUi.activateTab(modes.indexOf(key))
-        setCategories()
-        pager.apply {
-            adapter = pickerPagesAdapter
-            selectPage(pickerPagesAdapter.firstContentPage)
-            registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-                override fun onPageScrolled(
-                    position: Int,
-                    positionOffset: Float,
-                    positionOffsetPixels: Int
-                ) {
-                    val range = pickerPagesAdapter.getCategoryRangeOfPage(position)
-                    paginationUi.updatePageCount(range.run { last - first + 1 })
-                    paginationUi.updateScrollProgress(position - range.first, positionOffset)
-                }
-
-                override fun onPageSelected(position: Int) {
-                    tabsUi.activateTab(pickerPagesAdapter.getCategoryIndexOfPage(position))
-                    popup.dismissAll()
-                }
-            })
-        }
+        display()
     }
 
-    private fun setCategories() = with(pickerLayout) {
-        tabsUi.setTabs(pickerPagesAdapter.getCategoryList()) { index ->
-            selectPage(pickerPagesAdapter.getRangeOfCategoryIndex(index).first)
-        }
-    }
-
-    private fun selectPage(page: Int) = with(pickerLayout) {
-        pager.setCurrentItem(page, false)
-        tabsUi.activateTab(pickerPagesAdapter.getCategoryIndexOfPage(page))
-        val range = pickerPagesAdapter.getCategoryRangeOfPage(page)
-        paginationUi.updatePageCount(range.last - range.first + 1)
-        paginationUi.updateScrollProgress(page - range.first, 0f)
-    }
-
-    override fun onCreateBarExtension() = pickerLayout.modesUi.root
-
-    private fun refreshPages() {
-        val page = pickerLayout.pager.currentItem
-        val category = pickerPagesAdapter.getCategoryOfPage(page)
-        val pageOffset = page - pickerPagesAdapter.getCategoryRangeOfPage(page).first
-        if (pickerPagesAdapter.refreshIfNeeded()) {
-            popup.dismissAll()
-            setCategories()
-            val range = pickerPagesAdapter.getRangeOfCategory(category)
-            selectPage(range?.let { (it.first + pageOffset).coerceAtMost(it.last) }
-                ?: pickerPagesAdapter.firstContentPage)
-        }
+    override fun onImeUpdate(ime: InputMethodEntry) {
+        if (::layout.isInitialized) layout.setAscii(ime.ascii)
     }
 
     override fun onAttached() {
-        refreshPages()
-        pickerLayout.embeddedKeyboard.apply {
-            onReturnDrawableUpdate(returnKeyDrawable.resourceId)
-            keyActionListener = this@PickerWindow.keyActionListener
-            popupActionListener = this@PickerWindow.popupActionListener
+        layout.setAscii(rime.runImmediately { inputMethodEntryCached }.ascii)
+        refreshCatalog()
+        if (key == Key.Emoji) {
+            refresh = service.lifecycleScope.launch {
+                EmojiLibrary.state.collect {
+                    if (it.ready && !it.busy && loaded != policy.invalidateKey()) refreshCatalog()
+                }
+            }
         }
     }
+
+    internal fun cancelSearch() = search?.cancel() == true
 
     override fun onDetached() {
+        refresh?.cancel()
+        refresh = null
+        cancelSearch()
         popup.dismissAll()
-        pickerLayout.pager.isUserInputEnabled = true
-        pickerLayout.embeddedKeyboard.apply {
-            keyActionListener = null
-            popupActionListener = null
-        }
     }
-
-    override val showTitle = false
 }

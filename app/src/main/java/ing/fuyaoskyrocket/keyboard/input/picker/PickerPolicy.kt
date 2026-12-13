@@ -28,7 +28,7 @@ interface PickerPolicy {
     fun popup(raw: String): KeyDef.Popup.Keyboard?
 
     /**
-     * Return different value to make the Picker rebuild all pages on attach
+     * Return different value to make the Picker refresh the grid on attach
      */
     fun invalidateKey(): Any
 }

@@ -1,3 +1,7 @@
+emoji_keywords.tsv
+Unicode character names (Unicode-3.0) and FuyaoKeyboard search terms.
+Pinyin aliases use ICU Han-Latin transliteration with manual adjustments.
+
 cjk_meta.bin
 Radicals from the Unicode CLDR Unihan collation in ICU 79 (Unicode-3.0).
 Stroke orders from rime/rime-stroke 1e8fff9, stroke.dict.yaml (LGPL-3.0-or-later).

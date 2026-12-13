@@ -363,7 +363,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     // should be used with setExpandButtonToAttach or setExpandButtonToDetach
     private fun setExpandButtonEnabled(enabled: Boolean) {
-        if (!enabled) reveal.cancel()
+        if (enabled) reveal.bind() else reveal.cancel()
         candidateUi.expandButton.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
     }
 
@@ -401,7 +401,6 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     override val view by lazy {
         ViewAnimator(context).apply {
             backgroundColor = theme.keyboardBarColor()
-            reveal
             val barHeight = context.dp(38)
             add(idleUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))
             add(candidateUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))

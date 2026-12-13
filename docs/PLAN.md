@@ -600,8 +600,55 @@ HTP 候选映射为 SM8350 对应 V68，SM8450、SM8475 对应 V69，SM8550 对�
 | 3 人工验收 | `DEVICE_PENDING` | 检查编号开关、横滑、长按、快划、反向拖动、半途取消、横竖屏切换、候选更新及关闭动画后的触摸响应 |
 | 4 展开筛选 | `STATIC_DONE` | 257 项通过。分段栏取代展开后的横排候选，因此从绝对索引 0 开始，每批最多 300 项。滚至底端或点“加载更多”继续。按词频、单字、部首、总笔画或表情查看，首笔按首字前缀过滤。拼音变化取消过滤和取词，清空笔顺。已验证 20,992 条记录、扩展区单字、重复词、跨页索引及组合表情 |
 | 4 人工验收 | `DEVICE_PENDING` | 各模式点选与长按、快速输入和删除、连续筛选与清空、空结果继续加载、网格与流式切换。筛选栏及列表置顶后的首行上划收起，其他行上划浏览。基本区外的单字仍可选，缺少笔画或部首数据时按 ? 分组 |
+| 5 横滚与搜索 | `STATIC_DONE` | 262 项 JVM 测试通过，0 失败、0 跳过。表情和符号竖屏 4 行、横屏 3 行，颜文字分别 3 行和 2 行。内置 1,923 个序列均有关键词，其中 506 个有中文和拼音别名。8 种语言的 18 个新增资源键一致 |
+| 5 打包 | `STATIC_DONE` | 标准 Lite Release 为 44,109,705 字节，版本 27.0.0，版本码 27000000，开发证书签名、原生库与 16 KB 对齐校验通过。清单保留单输入法服务和隐私元数据。两份离线索引及许可与源码逐字节一致，Rime 共享资源仍为 34 项 |
+| 5 人工验收 | `DEVICE_PENDING` | 核对分类点击与连滚、最近使用、长按肤色、单色字体、标点变体、上下划和长按退格。搜索拼音和英语，检查模拟光标、清空、空结果、回车、系统返回、宿主焦点及切换应用后的搜索串清理 |
 
 汉字索引由 `tools/cjk_meta.cpp` 读取 ICU 79 的 CLDR Unihan 部首分组和 rime-stroke `1e8fff9` 的 `stroke.dict.yaml` 生成。词典只作生成输入，不进入 APK。原数据可从仓库历史 `6b5ef048:app/src/main/cpp/rime/rime-stroke/stroke.dict.yaml` 取得。按 C++17 链接 `icu-i18n` 和 `icu-uc`，以原数据为标准输入，标准输出重定向至 `app/src/main/res/raw/cjk_meta.bin`。每字存部首、笔数及每字节两笔的笔顺，取同一字最后列出的笔顺并据此计数。生成文件 203,908 字节，SHA-256 为 `0af73621cdc2753a59ed1d1b860240e85cd6c6379124af01cfe4ecab18a72fb8`。许可见 `cjk_notices.txt`。
+
+各项设置保存到原有偏好。按键主字按 60% 至 160% 调整，副标独立按 60% 至 150% 调整。符号、表情、颜文字单元格按 70% 至 140% 调整。软候选正文 12 至 28 dp，默认 18 dp，序号默认 11 dp。四组滑杆支持预览、手输和复位，不改硬件键盘的候选字号。
+
+Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp、深色 0.75 dp 的双层底影只画在轮廓外。Apple 回车键用蓝底白图标标明操作，主按键不做位移或缩放。候选条通过间距区分词项，只在展开按钮前保留短线。拖动时上下两块内容互补裁切，松开后用 220 至 260 ms 减速动画完成过渡，关闭动画时直接切换。
+
+表情搜索使用 `res/raw/emoji_keywords.tsv`。每行是空格分隔的表情序列、制表符及搜索词。中文常用词由项目维护，拼音来自 ICU Han-Latin 和人工校正，英文包含 Unicode 字符名。查询只匹配当前可用目录，新增目录项需补充关键词。选择器内按键不会提交搜索串，回车选中第一个匹配项。关闭搜索、隐藏输入法或更换编辑器时取消检索并清空搜索串。
+
+<details>
+<summary>五批改动文件清单</summary>
+
+源码目录相对 `app/src/main/java/ing/fuyaoskyrocket/keyboard/`，测试目录为 `app/src/test/java/ing/fuyaoskyrocket/keyboard/`，其他路径相对仓库根目录。
+
+| 目录 | 文件 |
+| --- | --- |
+| `.` | `AGENTS.md` |
+| `app` | `build.gradle.kts` |
+| `data/prefs` | `AppPrefs.kt`、`ManagedSettings.kt` |
+| `data/theme` | `KeyboardSkin.kt` |
+| `input` | `BaseInputView.kt`、`FrostedGlassOverlayView.kt`、`HyperPanelLayer.kt`、`InputView.kt`、`KeyboardService.kt`、`PanelSegments.kt` |
+| `input/bar` | `KawaiiBarComponent.kt` |
+| `input/bar/ui` | `CandidateDrag.kt`、`CandidateReveal.kt`、`CandidateUi.kt`、`IdleUi.kt`、`ToolbarRow.kt` |
+| `input/bar/ui/idle` | `ButtonsBarUi.kt`、`ClipboardSuggestionUi.kt`、`NumberRow.kt` |
+| `input/candidates` | `CandidateItemUi.kt`、`CandidateViewHolder.kt` |
+| `input/candidates/expanded` | `CandidateFilter.kt`、`CandidatesPagingSource.kt`（移除）、`ExpandedCandidateLayout.kt`、`ExpandedCandidatesAdapter.kt`、`GridPagingCandidateViewAdapter.kt`（移除）、`PagingCandidateViewAdapter.kt`（移除）、`SpanHelper.kt`（移除） |
+| `input/candidates/expanded/decoration` | `FlexboxHorizontalDecoration.kt`、`FlexboxVerticalDecoration.kt`（移除）、`GridDecoration.kt`（移除） |
+| `input/candidates/expanded/window` | `BaseExpandedCandidateWindow.kt`（移除）、`ExpandedCandidateWindow.kt`、`FlexboxExpandedCandidateWindow.kt`（移除）、`GridExpandedCandidateWindow.kt`（移除） |
+| `input/candidates/horizontal` | `HorizontalCandidateComponent.kt` |
+| `input/clipboard` | `ClipboardEntryUi.kt` |
+| `input/editing` | `TextEditingButton.kt` |
+| `input/keyboard` | `CommonKeyActionListener.kt`、`KeyDef.kt`、`KeyDefPreset.kt`、`KeyDrawable.kt`、`KeyLabelLayout.kt`、`KeyView.kt`、`LangSwitchBehavior.kt`、`NumberKeyboard.kt`、`TextKeyboard.kt` |
+| `input/picker` | `EmojiSearch.kt`、`PickerCells.kt`、`PickerGrid.kt`、`PickerLayout.kt`、`PickerPageUi.kt`（移除）、`PickerPagesAdapter.kt`（移除）、`PickerPaginationUi.kt`（移除）、`PickerPolicy.kt`、`PickerTabsUi.kt`、`PickerWindow.kt`、`PickerWindowPreset.kt` |
+| `input/popup` | `PopupEntryUi.kt`、`PopupKeyboardUi.kt` |
+| `input/wm` | `InputWindowManager.kt` |
+| `ui/main/settings/behavior` | `KeyboardSettingsFragment.kt`、`SymbolSettingsFragment.kt` |
+| `ui/main/settings/theme` | `KeyboardPreview.kt`、`KeyboardPreviewUi.kt` |
+| `app/src/main/res/raw` | `cjk_meta.bin`、`cjk_notices.txt`、`emoji_keywords.tsv` |
+| `app/src/main/res/values{,-de,-es,-ja,-ko,-ru,-zh-rCN,-zh-rTW}` | `strings_candidate_filters.xml`、`strings_candidate_index.xml`、`strings_key_sizes.xml`、`strings_picker_search.xml` |
+| `app/src/main/res/values-zh-rCN` | `strings.xml` |
+| `JVM 测试` | `CandidateControlsTest.kt`、`CandidateFilterTest.kt`、`KeyControlsTest.kt`、`KeyboardSkinTest.kt`、`PickerGridTest.kt` |
+| `docs` | `PLAN.md` |
+| `gradle` | `libs.versions.toml` |
+| `tools` | `cjk_meta.cpp` |
+
+</details>
 
 ### 界面文案
 

@@ -81,9 +81,12 @@ internal class ExpandedCandidateWindow :
         filtering?.cancel()
         prefix = ""
         mode = CandidateFilter.All
-        words = emptyList()
+        // Paint the current Rime batch immediately during a drag. The offset-zero
+        // request replaces this snapshot instead of appending duplicate indices.
+        words = horizontal.adapter.strip.words.take(PAGE).mapIndexed { index, word -> IndexedValue(index, word) }
         next = 0
         configure()
+        adapter.submit(listOf(CandidateGroup(null, words)))
         loadMore()
     }
 
@@ -137,7 +140,8 @@ internal class ExpandedCandidateWindow :
             try {
                 val page = rime.runOnReady { getCandidates(offset, PAGE) }
                 ensureActive()
-                words = words + page.mapIndexed { i, word -> IndexedValue(offset + i, word) }
+                val batch = page.mapIndexed { i, word -> IndexedValue(offset + i, word) }
+                words = if (offset == 0) batch else words + batch
                 next = nextCandidatePage(offset, page.size, PAGE, horizontal.adapter.total)
                 filter(reset = false)
             } catch (cancel: CancellationException) {

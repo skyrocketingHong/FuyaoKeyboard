@@ -326,9 +326,9 @@ abstract class KeyView internal constructor(
         val preferred = if (glass && !theme.isDark && role != GlassRole.Action) Color.BLACK else faceInk
         val ink = keyboardForeground(face, preferred)
         val pressed = if (!classicSkin) ColorUtils.compositeColors(pressedColor(face), face) else face
-        val minimum = maxOf(ColorUtils.calculateMinimumAlpha(ink, face, 4.5f),
-            ColorUtils.calculateMinimumAlpha(ink, pressed, 4.5f))
-        return ink.alpha(if (minimum < 0) 1f else maxOf(.48f, minimum / 255f))
+        fun minimumAlpha(background: Int) =
+            ColorUtils.calculateMinimumAlpha(ink, background, 4.5f).takeIf { it >= 0 } ?: 255
+        return ink.alpha(maxOf(.48f, maxOf(minimumAlpha(face), minimumAlpha(pressed)) / 255f))
     }
 
     internal fun showSwipeHints(swipe: FuyaoKeySwipe?) {

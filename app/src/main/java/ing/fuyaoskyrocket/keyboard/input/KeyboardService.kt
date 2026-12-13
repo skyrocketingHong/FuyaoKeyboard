@@ -821,7 +821,13 @@ open class KeyboardService : LifecycleInputMethodService() {
         return false
     }
 
+    private var searchBack = false
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.repeatCount == 0) searchBack = inputView?.cancelEmojiSearch() == true
+            if (searchBack) return true
+        }
         // request to show floating CandidatesView when pressing physical keyboard
         if (inputDeviceMgr.evaluateOnKeyDown(event, this)) {
             postRimeJob {
@@ -833,6 +839,10 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && searchBack) {
+            searchBack = false
+            return true
+        }
         return forwardKeyEvent(event) || super.onKeyUp(keyCode, event)
     }
 

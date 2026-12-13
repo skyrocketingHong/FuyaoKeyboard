@@ -1,0 +1,6 @@
+<resources>
+    <string name="picker_search">搜尋表情</string>
+    <string name="picker_pinyin">拼音</string>
+    <string name="picker_no_result">找不到表情</string>
+    <string name="picker_return">返回</string>
+</resources>

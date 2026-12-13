@@ -1,0 +1,6 @@
+<resources>
+    <string name="picker_search">Поиск эмодзи</string>
+    <string name="picker_pinyin">Пиньинь</string>
+    <string name="picker_no_result">Эмодзи не найдены</string>
+    <string name="picker_return">Назад</string>
+</resources>

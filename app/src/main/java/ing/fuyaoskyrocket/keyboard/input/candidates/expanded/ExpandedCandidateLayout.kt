@@ -81,10 +81,20 @@ internal class ExpandedCandidateLayout(
         prefixLabel.contentDescription = if (prefix.isEmpty()) null else "$prefix, " + context.getString(R.string.clear)
     }
 
+    private val showContinuation = Runnable {
+        if (isAttachedToWindow && !recyclerView.canScrollVertically(1) && !recyclerView.canScrollVertically(-1)) {
+            next.isVisible = true
+        }
+    }
+
     fun status(noResults: Boolean, loading: Boolean, canLoad: Boolean, failed: Boolean = false) {
         empty.isVisible = noResults && !failed
         empty.setText(if (loading) R.string.loading else R.string.filter_empty)
-        next.isVisible = !loading && (failed || canLoad)
+        // Scrollable results prefetch at the end. Sparse filters need a manual
+        // continuation even if no cells in the current batch match.
+        recyclerView.removeCallbacks(showContinuation)
+        next.isVisible = failed
+        if (!loading && !failed && canLoad) recyclerView.post(showContinuation)
         next.setText(if (failed) R.string.rime_retry else R.string.filter_more)
     }
 
@@ -94,7 +104,8 @@ internal class ExpandedCandidateLayout(
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             // Reserve the first row for closing at the top. Other rows can always scroll.
-            fromTop = event.y <= dp(42) && !recyclerView.canScrollVertically(-1)
+            fromTop = !recyclerView.canScrollVertically(-1) && event.y < recyclerView.bottom &&
+                (event.y <= dp(42) || !recyclerView.canScrollVertically(1))
         }
         return if (fromTop) drag?.dispatch(event) { super.dispatchTouchEvent(it) }
             ?: super.dispatchTouchEvent(event) else super.dispatchTouchEvent(event)

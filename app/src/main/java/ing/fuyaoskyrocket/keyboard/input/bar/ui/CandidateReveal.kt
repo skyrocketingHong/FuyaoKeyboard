@@ -28,10 +28,12 @@ internal class CandidateReveal(
     private var anim: ValueAnimator? = null
     private var finish: ((Boolean) -> Unit)? = null
     private var targetOpen = false
+    val canReverse get() = finish != null && progress > 0f && progress < 1f
     var expanded = false
         private set
 
-    init {
+    fun bind() {
+        if (ui.drag != null) return
         ui.drag = CandidateDrag(config, this) { ui.expandButton.visibility == View.VISIBLE }
         ui.expandButton.setOnClickListener {
             val open = if (anim != null) !targetOpen else !expanded
@@ -121,6 +123,7 @@ internal class CandidateReveal(
     }
 
     fun cancel() {
+        if (finish == null) return
         stopAnimation()
         complete(expanded)
     }

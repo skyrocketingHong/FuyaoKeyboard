@@ -5,6 +5,9 @@
 
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
+import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
+import ing.fuyaoskyrocket.keyboard.input.picker.pickerBaseSize
+
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateUi
 
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolbarRow
@@ -154,7 +157,11 @@ class KeyboardPreviewUi internal constructor(
             if (bar == PreviewBar.Letters || bar == PreviewBar.Numbers) {
                 val scale = draft(keyboardPrefs.pickerItemScale) / 100f
                 listOf("？", "…", "😄", "❤️", "(^_^)", "→").forEachIndexed { index, label ->
-                    val size = when (index) { 2, 3 -> 23.5f; 4 -> 19f; else -> 21f }
+                    val size = pickerBaseSize(when (index) {
+                        2, 3 -> PickerWindow.Key.Emoji
+                        4 -> PickerWindow.Key.Emoticon
+                        else -> PickerWindow.Key.Symbol
+                    })
                     addView(AutoScaleTextView(ctx).apply {
                         applyKeyboardFont()
                         text = label

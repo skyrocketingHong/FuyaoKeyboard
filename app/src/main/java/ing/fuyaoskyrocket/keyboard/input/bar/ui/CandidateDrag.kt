@@ -45,7 +45,8 @@ internal class CandidateDrag(
         val dy = event.rawY - y
         if (!captured && !rejected && action == MotionEvent.ACTION_MOVE) {
             val slop = config.scaledTouchSlop
-            if (claimCandidateDrag(dx, dy, slop, reveal.expanded) && eligible() && reveal.begin()) {
+            val close = if (reveal.canReverse) dy < 0f else reveal.expanded
+            if (claimCandidateDrag(dx, dy, slop, close) && eligible() && reveal.begin()) {
                 captured = true
                 val cancel = MotionEvent.obtain(event)
                 cancel.action = MotionEvent.ACTION_CANCEL

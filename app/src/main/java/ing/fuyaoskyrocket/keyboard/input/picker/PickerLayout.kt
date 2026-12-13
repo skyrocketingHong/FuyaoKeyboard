@@ -4,117 +4,190 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.picker
 
-import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
-import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.viewpager2.widget.ViewPager2
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import androidx.core.view.isVisible
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.input.keyboard.BackspaceKey
-import ing.fuyaoskyrocket.keyboard.input.keyboard.BaseKeyboard
-import ing.fuyaoskyrocket.keyboard.input.keyboard.ImageKeyView
-import ing.fuyaoskyrocket.keyboard.input.keyboard.ImageLayoutSwitchKey
-import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
-import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
-import ing.fuyaoskyrocket.keyboard.input.keyboard.LayoutSwitchKey
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.keyboard.NumberKeyboard
-import ing.fuyaoskyrocket.keyboard.input.keyboard.ReturnKey
-import ing.fuyaoskyrocket.keyboard.input.keyboard.SpaceKey
 import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
+import ing.fuyaoskyrocket.keyboard.input.panelLabel
+import ing.fuyaoskyrocket.keyboard.utils.alpha
+import kotlin.math.abs
 import splitties.dimensions.dp
-import splitties.views.dsl.constraintlayout.above
-import splitties.views.dsl.constraintlayout.below
-import splitties.views.dsl.constraintlayout.bottomOfParent
-import splitties.views.dsl.constraintlayout.centerHorizontally
-import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.matchConstraints
-import splitties.views.dsl.constraintlayout.topOfParent
-import splitties.views.dsl.core.add
-import splitties.views.dsl.core.view
 
-@SuppressLint("ViewConstructor")
-class PickerLayout(context: Context, theme: Theme, showNumberPad: Boolean) :
-    ConstraintLayout(context) {
-
-    class Keyboard(context: Context, theme: Theme, showNumberPad: Boolean) : BaseKeyboard(
-        context, theme, listOf(
-            buildList {
-                add(LayoutSwitchKey(context.getString(R.string.picker_letters), TextKeyboard.Name))
-                if (showNumberPad) {
-                    add(ImageLayoutSwitchKey(
-                        R.drawable.ic_number_pad, NumberKeyboard.Name,
-                        viewId = R.id.picker_number_pad_action
-                    ))
-                }
-                add(PunctuationKey(","))
-                add(SpaceKey())
-                add(PunctuationKey("."))
-                add(BackspaceKey())
-                add(ReturnKey())
-            }
-        )
-    ) {
-
-        class PunctuationKey(symbol: String) : KeyDef(
-            Appearance.Text(
-                displayText = symbol,
-                textSize = 23f,
-                percentWidth = 0.1f,
-                variant = Appearance.Variant.Alternative
-            ),
-            setOf(Behavior.Press(KeyAction.CharacterAction(symbol))),
-            SymbolPickerPolicy.popup(symbol)?.let { arrayOf<Popup>(it) }
-        )
-
-        val `return`: ImageKeyView by lazy { findViewById(R.id.button_return) }
-
-        init {
-            findViewById<View>(R.id.picker_number_pad_action)?.contentDescription =
-                context.getString(R.string.picker_number_pad)
-            findViewById<View>(R.id.button_space).contentDescription =
-                context.getString(R.string.picker_space)
-            findViewById<View>(R.id.button_backspace).contentDescription =
-                context.getString(R.string.backspace)
-            findViewById<View>(R.id.button_return).contentDescription =
-                context.getString(R.string.picker_enter)
-        }
-
-        override fun onReturnDrawableUpdate(returnDrawable: Int) {
-            `return`.setIcon(returnDrawable)
-        }
-    }
-
-    val embeddedKeyboard = Keyboard(context, theme, showNumberPad)
-
-    val pager = view(::ViewPager2) { }
-
-    val tabsUi = PickerTabsUi(context, theme)
-    val modesUi = PickerTabsUi(context, theme, scrollable = false)
-
-    val paginationUi = PickerPaginationUi(context, theme)
+/** Give FuyaoKey vertical flicks exclusive ownership before horizontal slop is crossed. */
+internal class PickerRecycler(context: Context) : RecyclerView(context) {
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var startX = 0f
+    private var startY = 0f
+    private var axis = 0
 
     init {
-        add(pager, lParams {
-            topOfParent()
-            centerHorizontally()
-            above(tabsUi.root)
+        layoutDirection = LAYOUT_DIRECTION_LTR
+        itemAnimator = null
+        isFocusable = false
+        setHasFixedSize(true)
+    }
+
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                startX = e.x
+                startY = e.y
+                axis = 0
+            }
+            MotionEvent.ACTION_MOVE -> if (axis == 0) {
+                val dx = abs(e.x - startX)
+                val dy = abs(e.y - startY)
+                if (maxOf(dx, dy) > slop) axis = if (dy > dx) 1 else 2
+            }
+        }
+        if (axis == 1 && e.actionMasked == MotionEvent.ACTION_MOVE) return false
+        return super.onInterceptTouchEvent(e)
+    }
+}
+
+private class GridProgress(context: Context, theme: Theme) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.keyTextColor.alpha(.36f) }
+    private var fraction = 0f
+    private var extent = 0f
+
+    fun update(offset: Float, range: Float, visible: Int) {
+        extent = if (range > visible) visible / range else 0f
+        fraction = (offset / (range - visible).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (extent <= 0f) return
+        val length = maxOf(width * extent, dp(24f)).coerceAtMost(width.toFloat())
+        val x = (width - length) * fraction
+        canvas.drawRoundRect(x, 0f, x + length, height.toFloat(), height.toFloat(), height.toFloat(), paint)
+    }
+}
+
+internal class PickerLayout(
+    context: Context, theme: Theme, private val key: PickerWindow.Key, private val rows: Int,
+    cells: PickerCells, switch: (String) -> Unit, erase: () -> Unit
+) : LinearLayout(context) {
+    private val manager = GridLayoutManager(context, rows, RecyclerView.HORIZONTAL, false)
+    private val tabs = PickerTabsUi(context, theme)
+    private val progress = GridProgress(context, theme)
+    private val recentEmpty = context.panelLabel(theme, context.getString(R.string.picker_recent_empty))
+    private val letters = context.panelLabel(theme, "ABC", 15f).apply {
+        setOnClickListener { switch(TextKeyboard.Name) }
+    }
+    private val list = PickerRecycler(context).apply {
+        layoutManager = manager
+        adapter = cells
+    }
+    private val content = LinearLayout(context).apply { orientation = VERTICAL }
+    private var grid: PickerGrid? = null
+    private var categories = emptyList<PickerData.Category>()
+    private var recentEmptyTab = false
+    private val backspace = ToolButton(context, R.drawable.ic_baseline_backspace_24, theme).apply {
+        contentDescription = context.getString(R.string.backspace)
+        repeatEnabled = true
+        onRepeatListener = { erase() }
+        setOnClickListener { erase() }
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (!isVisible) backspace.cancelGestures()
+    }
+
+    init {
+        orientation = VERTICAL
+        addView(content, LayoutParams(-1, -1))
+        content.addView(FrameLayout(context).apply {
+            addView(list)
+            addView(recentEmpty)
+            recentEmpty.isVisible = false
+        }, LayoutParams(-1, 0, 1f))
+        content.addView(progress, LayoutParams(-1, dp(3)).apply { setMargins(dp(8), 0, dp(8), dp(2)) })
+        val controls = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(letters, dp(54), -1)
+            if (key == PickerWindow.Key.Symbol) addView(context.panelLabel(theme, "123", 15f).apply {
+                contentDescription = context.getString(R.string.picker_number_pad)
+                setOnClickListener { switch(NumberKeyboard.Name) }
+            }, dp(44), -1)
+            addView(tabs.root, LayoutParams(0, -1, 1f))
+            addView(backspace, dp(48), -1)
+        }
+        content.addView(controls, -1, dp(44))
+        list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = sync()
         })
-        add(tabsUi.root, lParams {
-            below(pager)
-            centerHorizontally()
-            above(embeddedKeyboard)
-            matchConstraintPercentHeight = 0.18f
-        })
-        add(embeddedKeyboard, lParams {
-            below(tabsUi.root)
-            centerHorizontally()
-            bottomOfParent()
-            matchConstraintPercentHeight = 0.215f
-        })
-        add(paginationUi.root, lParams(matchConstraints, dp(2)) {
-            centerHorizontally()
-            below(pager, dp(-1))
-        })
+        list.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sync() }
+    }
+
+    fun setAscii(ascii: Boolean) {
+        letters.text = when {
+            ascii -> "ABC"
+            key == PickerWindow.Key.Emoji -> context.getString(R.string.picker_pinyin)
+            else -> context.getString(R.string.picker_return)
+        }
+        letters.contentDescription = context.getString(R.string.back_to_keyboard)
+    }
+
+    fun search(panel: View?) {
+        list.stopScroll()
+        if (childCount > 1) removeViewAt(1)
+        content.isVisible = panel == null
+        if (panel != null) addView(panel, -1, -1)
+    }
+
+    fun display(data: PickerGrid, categories: List<PickerData.Category>, recent: Int) {
+        val old = grid
+        val first = manager.findFirstVisibleItemPosition().coerceAtLeast(0)
+        val category = old?.category(first) ?: 1.coerceAtMost(categories.lastIndex)
+        val offset = if (old == null) 0 else first - old.starts[category]
+        val left = manager.findViewByPosition(first)?.left ?: 0
+        grid = data
+        (list.adapter as PickerCells).submit(data.cells, recent)
+        recentEmptyTab = recent == 0
+        if (categories != this.categories) {
+            this.categories = categories
+            tabs.setTabs(categories) { index ->
+                list.stopScroll()
+                val empty = index == 0 && recentEmptyTab
+                recentEmpty.isVisible = empty
+                list.visibility = if (empty) INVISIBLE else VISIBLE
+                progress.visibility = list.visibility
+                if (!empty) grid?.let { manager.scrollToPositionWithOffset(it.position(index), 0) }
+                tabs.activateTab(index)
+            }
+        }
+        recentEmpty.isVisible = data.cells.isEmpty()
+        list.isVisible = !recentEmpty.isVisible
+        progress.visibility = list.visibility
+        val target = category.coerceIn(0, categories.lastIndex)
+        manager.scrollToPositionWithOffset(data.position(target, offset), left)
+        tabs.activateTab(target)
+    }
+
+    private fun sync() {
+        val data = grid ?: return
+        if (!list.isVisible) return
+        val first = manager.findFirstVisibleItemPosition()
+        val cell = manager.findViewByPosition(first) ?: return
+        val columns = (data.cells.size + rows - 1) / rows
+        val offset = first / rows * cell.width - cell.left
+        val atEnd = !list.canScrollHorizontally(1) && list.canScrollHorizontally(-1)
+        tabs.activateTab(data.category(if (atEnd) data.cells.lastIndex else first))
+        progress.update(offset.toFloat(), columns * cell.width.toFloat(), list.width)
     }
 }

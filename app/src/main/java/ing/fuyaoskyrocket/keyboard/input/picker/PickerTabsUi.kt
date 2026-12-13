@@ -65,7 +65,7 @@ class PickerTabsUi(
                 setImageResource(theme.keyboardIcon(category.icon))
                 imageTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
-                    intArrayOf(theme.accentKeyTextColor, theme.keyTextColor)
+                    intArrayOf(theme.keyTextColor, theme.keyTextColor.alpha(.72f))
                 )
                 minimumWidth = ctx.dp(36)
                 setPadding(ctx.dp(8), 0, ctx.dp(8), 0)
@@ -73,10 +73,10 @@ class PickerTabsUi(
                 background = StateListDrawable().apply {
                     val indicator = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(theme.accentKeyBackgroundColor)
+                        setColor(theme.keyTextColor.alpha(.12f))
                     }
                     addState(intArrayOf(android.R.attr.state_selected), LayerDrawable(arrayOf(indicator)).apply {
-                        setLayerSize(0, ctx.dp(28), ctx.dp(28))
+                        setLayerSize(0, ctx.dp(32), ctx.dp(32))
                         setLayerGravity(0, Gravity.CENTER)
                     })
                 }

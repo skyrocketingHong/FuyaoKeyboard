@@ -7,14 +7,12 @@ package ing.fuyaoskyrocket.keyboard.input.picker
 fun symbolPicker(): PickerWindow = PickerWindow(
     key = PickerWindow.Key.Symbol,
     data = PickerData.Symbol,
-    density = PickerPageUi.Density.High,
     policy = SymbolPickerPolicy
 )
 
 fun emojiPicker(): PickerWindow = PickerWindow(
     key = PickerWindow.Key.Emoji,
     data = PickerData.Emoji,
-    density = PickerPageUi.Density.Medium,
     popupPreview = false,
     followKeyBorder = false,
     policy = EmojiPickerPolicy()
@@ -23,7 +21,6 @@ fun emojiPicker(): PickerWindow = PickerWindow(
 fun emoticonPicker(): PickerWindow = PickerWindow(
     key = PickerWindow.Key.Emoticon,
     data = PickerData.Emoticon,
-    density = PickerPageUi.Density.Low,
     popupPreview = false,
     followKeyBorder = false
 )

@@ -319,6 +319,8 @@ class InputView(
         val panel = panelMaterial
         if (isVisible) bottomBackdrop.show()
         if (!isVisible) {
+            kawaiiBar.releaseCandidates()
+            cancelEmojiSearch()
             closeVoiceInput()
             popup.dismissAll()
             panel?.hide()
@@ -329,6 +331,8 @@ class InputView(
         }
         if (isVisible) requestApplyInsets()
     }
+
+    internal fun cancelEmojiSearch() = emojiPicker.cancelSearch()
 
     internal fun closeVoiceInput() {
         if (windowManager.isAttached(voiceWindow)) windowManager.attachWindow(KeyboardWindow)
@@ -343,6 +347,7 @@ class InputView(
 
     /** Called when [InputView] is about to show or restart. Do not carry voice UI into another editor. */
     fun startInput(info: EditorInfo, capFlags: CapabilityFlags, restarting: Boolean = false) {
+        cancelEmojiSearch()
         broadcaster.onStartInput(info, capFlags)
         returnKeyDrawable.updateDrawableOnEditorInfo(info)
         if (focusChangeResetKeyboard || !restarting || windowManager.isAttached(voiceWindow)) {
@@ -397,6 +402,7 @@ class InputView(
     }
 
     override fun onDetachedFromWindow() {
+        cancelEmojiSearch()
         kawaiiBar.releaseCandidates()
         closeVoiceInput()
         popup.dismissAll()

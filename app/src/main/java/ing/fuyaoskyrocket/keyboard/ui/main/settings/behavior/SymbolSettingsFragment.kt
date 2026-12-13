@@ -98,7 +98,9 @@ class SymbolSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().
             val resources = LocalContext.current.resources
             val license by produceState("", resources) {
                 value = withContext(Dispatchers.IO) {
-                    resources.openRawResource(R.raw.emoji_licenses).bufferedReader().use { it.readText() }
+                    listOf(R.raw.emoji_licenses, R.raw.cjk_notices).joinToString("\n\n") { id ->
+                        resources.openRawResource(id).bufferedReader().use { it.readText() }
+                    }
                 }
             }
             Text(
