@@ -110,21 +110,48 @@ class InputWindowManager : UniqueViewComponent<InputWindowManager, FrameLayout>(
      * [attachWindow] includes the operation done by [addEssentialWindow].
      */
     fun attachWindow(window: InputWindow) {
-        if (window === currentWindow)
-            Timber.d("Skip attaching $window")
-        val newView = if (window is EssentialWindow) {
-            // keep the view for essential windows
-            essentialWindows[window.key]?.second ?: window.onCreateView()
-                .also { essentialWindows[window.key] = window to it }
-        } else {
-            // add the new window to scope, except essential windows (they are always in scope)
-            scope += window
-            window.onCreateView()
+        cancelReveal?.invoke()
+        attach(window, create(window), animate = true)
+    }
+
+    private fun create(window: InputWindow): View {
+        if (window is EssentialWindow) return essentialWindows[window.key]?.second ?: window.onCreateView()
+            .also { essentialWindows[window.key] = window to it }
+        scope += window
+        return window.onCreateView()
+    }
+
+    private var cancelReveal: (() -> Unit)? = null
+
+    /** Keep both live views until the drag settles. Only the committed window receives
+     * onAttached and the window-change broadcast. The keyboard is always the lower layer. */
+    internal fun stageReveal(target: InputWindow, behind: Boolean, cancel: () -> Unit): (Boolean) -> Unit {
+        check(cancelReveal == null)
+        val staged = create(target)
+        val previous = checkNotNull(currentView)
+        view.addView(staged, if (behind) 0 else -1, FrameLayout.LayoutParams(view.matchParent, view.matchParent))
+        cancelReveal = cancel
+        return { commit ->
+            cancelReveal = null
+            previous.clipBounds = null
+            staged.clipBounds = null
+            if (commit) {
+                attach(target, staged, animate = false)
+            } else {
+                view.removeView(staged)
+                if (target !is EssentialWindow) {
+                    target.onDetached()
+                    scope -= target
+                }
+            }
         }
+    }
+
+    private fun attach(window: InputWindow, newView: View, animate: Boolean) {
         if (currentWindow != null) {
             val oldWindow = currentWindow!!
             val oldView = currentView!!
-            prepareAnimation(
+            if (animate) prepareAnimation(
                 oldWindow.exitAnimation(window),
                 window.enterAnimation(oldWindow),
                 oldView,
@@ -145,7 +172,7 @@ class InputWindowManager : UniqueViewComponent<InputWindowManager, FrameLayout>(
         if (window is EssentialWindow)
             window.beforeAttached()
         // add the new window to layout
-        view.apply { add(newView, lParams(matchParent, matchParent)) }
+        if (newView.parent == null) view.apply { add(newView, lParams(matchParent, matchParent)) }
         currentView = newView
         Timber.d("Attach $window")
         // notify the window it was attached

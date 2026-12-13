@@ -4,13 +4,15 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.candidates.expanded
 
+import android.view.MotionEvent
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateDrag
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.Gravity
 import androidx.constraintlayout.widget.ConstraintLayout
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.data.theme.keyboardBarColor
 import ing.fuyaoskyrocket.keyboard.input.keyboard.BackspaceKey
 import ing.fuyaoskyrocket.keyboard.input.keyboard.BaseKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.ImageKeyView
@@ -19,7 +21,6 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
 import ing.fuyaoskyrocket.keyboard.input.keyboard.ReturnKey
 import ing.fuyaoskyrocket.keyboard.utils.singleSideBorderDrawable
 import splitties.dimensions.dp
-import splitties.views.backgroundColor
 import splitties.views.dsl.constraintlayout.bottomOfParent
 import splitties.views.dsl.constraintlayout.lParams
 import splitties.views.dsl.constraintlayout.leftOfParent
@@ -92,7 +93,7 @@ class ExpandedCandidateLayout(context: Context, theme: Theme) : ConstraintLayout
     init {
         id = R.id.expanded_candidate_view
 
-        backgroundColor = theme.keyboardBarColor()
+        isClickable = true
         embeddedKeyboard.background = singleSideBorderDrawable(dp(1), theme.dividerColor, Gravity.LEFT, dp(3))
 
         add(recyclerView, lParams {
@@ -109,6 +110,11 @@ class ExpandedCandidateLayout(context: Context, theme: Theme) : ConstraintLayout
             bottomOfParent()
         })
     }
+
+    internal var drag: CandidateDrag? = null
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        drag?.dispatch(event) { super.dispatchTouchEvent(it) } ?: super.dispatchTouchEvent(event)
 
     fun resetPosition() {
         recyclerView.scrollToPosition(0)

@@ -181,6 +181,10 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
 
         val keyHintPercent = int(R.string.key_hint_scale, "key_hint_scale", 100, 60, 150, "%")
         val softCandidateFontSize = int(R.string.soft_candidate_font_size, "soft_candidate_font_size", 18, 12, 28, "dp")
+        val showCandidateIndex = switch(R.string.show_candidate_index, "show_candidate_index", false)
+        val candidateIndexFontSize = int(R.string.candidate_index_font_size, "candidate_index_font_size", 11, 8, 18, "dp") {
+            showCandidateIndex.getValue()
+        }
         val pickerItemScale = int(R.string.picker_item_scale, "picker_item_scale", 100, 70, 140, "%")
         val labelScale get() = keyLabelPercent.getValue().coerceIn(60, 160) / 100f
         val hintScale get() = keyHintPercent.getValue().coerceIn(60, 150) / 100f

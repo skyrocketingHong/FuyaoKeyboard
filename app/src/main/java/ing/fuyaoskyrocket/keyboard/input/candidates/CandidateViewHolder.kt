@@ -16,10 +16,10 @@ class CandidateViewHolder(val ui: CandidateItemUi) : RecyclerView.ViewHolder(ui.
         private set
 
     fun update(newIndex: Int, newCandidate: CandidateWord) {
-        idx = newIndex
-        if (candidate != newCandidate) {
+        if (idx != newIndex || candidate != newCandidate) {
+            idx = newIndex
             candidate = newCandidate
-            ui.updateCandidate(newCandidate)
+            ui.updateCandidate(newCandidate, newIndex)
         }
     }
 

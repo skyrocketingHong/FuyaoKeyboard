@@ -1,0 +1,4 @@
+<resources>
+    <string name="show_candidate_index">候補番号を表示</string>
+    <string name="candidate_index_font_size">候補番号のサイズ</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="show_candidate_index">Kandidaten nummerieren</string>
+    <string name="candidate_index_font_size">Nummerngröße</string>
+</resources>

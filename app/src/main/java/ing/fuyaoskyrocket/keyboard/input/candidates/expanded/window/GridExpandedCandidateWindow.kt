@@ -15,7 +15,7 @@ import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateViewHolder
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedCandidateLayout
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.GridPagingCandidateViewAdapter
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.SpanHelper
-import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.decoration.GridDecoration
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.decoration.FlexboxHorizontalDecoration
 
 class GridExpandedCandidateWindow :
     BaseExpandedCandidateWindow<GridExpandedCandidateWindow>() {
@@ -54,7 +54,7 @@ class GridExpandedCandidateWindow :
             recyclerView.apply {
                 adapter = this@GridExpandedCandidateWindow.adapter
                 layoutManager = this@GridExpandedCandidateWindow.layoutManager
-                addItemDecoration(GridDecoration(dividerDrawable))
+                addItemDecoration(FlexboxHorizontalDecoration(dividerDrawable))
                 addOnScrollListener(object : RecyclerView.OnScrollListener() {
                     override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                         (recyclerView.layoutManager as GridLayoutManager).apply {

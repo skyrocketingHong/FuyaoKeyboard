@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard
+
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.*
+import ing.fuyaoskyrocket.keyboard.input.candidates.candidateNumber
+import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class CandidateControlsTest {
+    @Test fun indicesAreAbsoluteAndNeverShowAPlaceholder() {
+        assertEquals("", candidateNumber(-1))
+        assertEquals("1", candidateNumber(0))
+        assertEquals("301", candidateNumber(300))
+        assertEquals("2147483648", candidateNumber(Int.MAX_VALUE))
+    }
+
+    @Test fun stripKeepsTouchWidthAndStyle() {
+        for (style in HorizontalCandidateMode.entries) {
+            assertEquals(44, stripMinimum(180, 9, 44, 56, style))
+        }
+        assertEquals(listOf(44, 56, 90), HorizontalCandidateMode.entries.map { stripMinimum(360, 4, 44, 56, it) })
+    }
+
+    @Test fun claimOnlyVerticalMotionInTheRightDirection() {
+        assertFalse(claimCandidateDrag(2f, 8f, 8, false))
+        assertFalse(claimCandidateDrag(16f, 20f, 8, false))
+        assertTrue(claimCandidateDrag(16f, 21f, 8, false))
+        assertFalse(claimCandidateDrag(16f, 21f, 8, true))
+        assertTrue(claimCandidateDrag(1f, -10f, 8, true))
+    }
+
+    @Test fun dragResumesFromCurrentClipAndRespectsVelocity() {
+        assertEquals(.5f, revealProgress(.25f, 50f, 200), 0f)
+        assertEquals(0f, revealProgress(.1f, -500f, 200), 0f)
+        assertEquals(1f, revealProgress(.9f, 40f, 200), 0f)
+        assertFalse(finishExpanded(.27f, 0f, 50, false))
+        assertTrue(finishExpanded(.28f, 0f, 50, false))
+        assertTrue(finishExpanded(.1f, 60f, 50, false))
+        assertFalse(finishExpanded(.9f, -60f, 50, true))
+        assertFalse(finishExpanded(.72f, 0f, 50, true))
+        assertTrue(finishExpanded(.8f, 0f, 50, true))
+    }
+}

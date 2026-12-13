@@ -5,6 +5,9 @@
 
 package ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window
 
+import ing.fuyaoskyrocket.keyboard.utils.alpha
+import kotlin.math.roundToInt
+
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.RectShape
 import android.view.View
@@ -57,14 +60,14 @@ abstract class BaseExpandedCandidateWindow<T : BaseExpandedCandidateWindow<T>> :
 
     protected val disableAnimation get() = !KeyboardMotion.shouldAnimate()
 
-    private lateinit var candidateLayout: ExpandedCandidateLayout
+    internal lateinit var candidateLayout: ExpandedCandidateLayout
 
     protected val dividerDrawable by lazy {
         ShapeDrawable(RectShape()).apply {
-            val intrinsicSize = max(1, context.dp(1))
+            val intrinsicSize = max(1, context.dp(.5f).roundToInt())
             intrinsicWidth = intrinsicSize
             intrinsicHeight = intrinsicSize
-            paint.color = theme.dividerColor
+            paint.color = theme.dividerColor.alpha(.22f)
         }
     }
 
@@ -118,6 +121,9 @@ abstract class BaseExpandedCandidateWindow<T : BaseExpandedCandidateWindow<T>> :
             it.onReturnDrawableUpdate(returnKeyDrawable.resourceId)
             it.keyActionListener = keyActionListener
         }
+    }
+
+    internal fun prepareCandidates() {
         offsetJob = service.lifecycleScope.launch {
             horizontalCandidate.expandedCandidateOffset.collect {
                 if (it < 0) {
@@ -156,7 +162,7 @@ abstract class BaseExpandedCandidateWindow<T : BaseExpandedCandidateWindow<T>> :
     }
 
     override fun onDetached() {
-        bar.expandButtonStateMachine.push(
+        if (windowManager.isAttached(this)) bar.expandButtonStateMachine.push(
             ExpandedCandidatesDetached,
             ExpandedCandidatesEmpty to (horizontalCandidate.expandedCandidateOffset.replayCache.lastOrNull() == -1)
         )
@@ -166,7 +172,7 @@ abstract class BaseExpandedCandidateWindow<T : BaseExpandedCandidateWindow<T>> :
     }
 
     override fun onPreeditEmptyStateUpdate(empty: Boolean) {
-        if (empty) {
+        if (empty && windowManager.isAttached(this)) {
             windowManager.attachWindow(KeyboardWindow)
         }
     }

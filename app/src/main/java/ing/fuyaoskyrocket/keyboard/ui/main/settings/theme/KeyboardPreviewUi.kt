@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateUi
+
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolbarRow
 import ing.fuyaoskyrocket.keyboard.input.keyboard.NumberKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.BaseKeyboard
@@ -175,22 +177,28 @@ class KeyboardPreviewUi internal constructor(
             if (bar != PreviewBar.Candidates) addView(ToolButton(ctx, menu, theme).apply {
                 if (!empty) iconRotation = if (open) 90f else -90f
             }, width, rowHeight)
-            val middle = if (bar == PreviewBar.Candidates) {
-                LinearLayout(ctx).apply {
-                    val sample = listOf("你好", "拟好", "你", "好")
-                    sample.forEach { text ->
-                        val item = CandidateItemUi(ctx, theme, draft(keyboardPrefs.softCandidateFontSize))
-                        item.updateCandidate(CandidateWord("", text, ""))
+            if (bar == PreviewBar.Candidates) {
+                val samples = listOf("你好", "拟好", "你", "好")
+                val strip = LinearLayout(ctx).apply {
+                    setPaddingRelative(dp(8), 0, 0, 0)
+                    samples.forEachIndexed { index, label ->
+                        val item = CandidateItemUi(ctx, theme, draft(keyboardPrefs.softCandidateFontSize),
+                            draft(keyboardPrefs.candidateIndexFontSize))
+                        item.updateCandidate(CandidateWord("", label, ""), index)
                         addView(item.root, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, rowHeight))
                     }
                     addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
                         if (right - left != oldRight - oldLeft) {
-                            for (i in 0 until childCount) getChildAt(i).applyStripWidth(right - left, sample.size)
+                            for (i in 0 until childCount) getChildAt(i).applyStripWidth(right - left - paddingStart, samples.size)
                         }
                     }
                 }
-            } else View(ctx)
-            addView(middle, LinearLayout.LayoutParams(0, rowHeight, 1f))
+                val candidates = CandidateUi(ctx, theme, strip)
+                candidates.expandButton.visibility = View.VISIBLE
+                addView(candidates.root, LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
+                return@apply
+            }
+            addView(View(ctx), LinearLayout.LayoutParams(0, rowHeight, 1f))
             addView(ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme), width, rowHeight)
         }
     }

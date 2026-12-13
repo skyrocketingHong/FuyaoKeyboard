@@ -1,0 +1,4 @@
+<resources>
+    <string name="show_candidate_index">후보 번호 표시</string>
+    <string name="candidate_index_font_size">후보 번호 크기</string>
+</resources>

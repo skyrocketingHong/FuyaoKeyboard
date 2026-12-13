@@ -4,6 +4,9 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar
 
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateReveal
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.BaseExpandedCandidateWindow
+
 import android.os.Build
 import android.util.Size
 import android.view.Gravity
@@ -42,9 +45,6 @@ import ing.fuyaoskyrocket.keyboard.input.bar.ui.IdleUi
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.TitleUi
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
-import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedCandidateStyle
-import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.FlexboxExpandedCandidateWindow
-import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.GridExpandedCandidateWindow
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateComponent
 import ing.fuyaoskyrocket.keyboard.input.clipboard.ClipboardWindow
 import ing.fuyaoskyrocket.keyboard.input.dependency.UniqueViewComponent
@@ -101,7 +101,6 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private val clipboardPrefs = prefs.clipboard
     private val clipboardSuggestionsEnabled
         get() = clipboardPrefs.clipboardListening.getValue() && clipboardPrefs.clipboardSuggestion.getValue()
-    private val expandedCandidateStyle by prefs.keyboard.expandedCandidateStyle
     private val expandToolbarByDefault by prefs.keyboard.expandToolbarByDefault
     private val toolbarNumRowOnPassword by prefs.keyboard.toolbarNumRowOnPassword
 
@@ -204,13 +203,6 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     private val hideKeyboardCallback = View.OnClickListener {
         service.requestHideSelf(0)
-    }
-
-    private val swipeDownExpandCallback = CustomGestureView.OnGestureListener { _, e ->
-        if (e.type == CustomGestureView.GestureType.Up && e.totalY > 0) {
-            service.requestHideSelf(0)
-            true
-        } else false
     }
 
     // Combined gesture: determine primary direction by comparing totalX and totalY.
@@ -329,14 +321,12 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         }
     }
 
-    private val candidateUi by lazy {
-        CandidateUi(context, theme, horizontalCandidate.view).apply {
-            expandButton.apply {
-                swipeEnabled = true
-                swipeThresholdY = dp(HEIGHT.toFloat())
-                onGestureListener = swipeDownExpandCallback
-            }
-        }
+    private val candidateUi by lazy { CandidateUi(context, theme, horizontalCandidate.view) }
+    private val reveal by lazy { CandidateReveal(windowManager, horizontalCandidate, candidateUi) }
+
+    internal fun releaseCandidates() {
+        reveal.cancel()
+        if (reveal.expanded) windowManager.attachWindow(KeyboardWindow)
     }
 
     private val titleUi by lazy {
@@ -363,33 +353,17 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         }
     }
 
-    // set expand candidate button to create expand candidate
     private fun setExpandButtonToAttach() {
-        candidateUi.expandButton.setOnClickListener {
-            horizontalCandidate.view.stopScroll()
-            horizontalCandidate.refreshExpanded()
-            windowManager.attachWindow(
-                when (expandedCandidateStyle) {
-                    ExpandedCandidateStyle.Grid -> GridExpandedCandidateWindow()
-                    ExpandedCandidateStyle.Flexbox -> FlexboxExpandedCandidateWindow()
-                }
-            )
-        }
-        candidateUi.expandButton.setIcon(R.drawable.ic_baseline_expand_more_24)
         candidateUi.expandButton.contentDescription = context.getString(R.string.expand_candidates_list)
     }
 
-    // set expand candidate button to close expand candidate
     private fun setExpandButtonToDetach() {
-        candidateUi.expandButton.setOnClickListener {
-            windowManager.attachWindow(KeyboardWindow)
-        }
-        candidateUi.expandButton.setIcon(R.drawable.ic_baseline_expand_less_24)
         candidateUi.expandButton.contentDescription = context.getString(R.string.hide_candidates_list)
     }
 
     // should be used with setExpandButtonToAttach or setExpandButtonToDetach
     private fun setExpandButtonEnabled(enabled: Boolean) {
+        if (!enabled) reveal.cancel()
         candidateUi.expandButton.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
     }
 
@@ -427,6 +401,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     override val view by lazy {
         ViewAnimator(context).apply {
             backgroundColor = theme.keyboardBarColor()
+            reveal
             val barHeight = context.dp(38)
             add(idleUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))
             add(candidateUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))
@@ -465,10 +440,12 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     override fun onPreeditEmptyStateUpdate(empty: Boolean) {
+        if (empty) reveal.cancel()
         barStateMachine.push(PreeditUpdated, PreeditEmpty to empty)
     }
 
     override fun onCandidateUpdate(data: CandidateListEvent.Data) {
+        reveal.cancel()
         barStateMachine.push(CandidatesUpdated, CandidateEmpty to data.candidates.isEmpty())
     }
 
@@ -491,6 +468,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     override fun onWindowDetached(window: InputWindow) {
+        if (window is BaseExpandedCandidateWindow<*>) reveal.detached()
         barStateMachine.push(WindowDetached)
     }
 

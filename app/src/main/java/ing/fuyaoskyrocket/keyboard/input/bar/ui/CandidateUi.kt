@@ -9,32 +9,32 @@ import android.view.View
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import splitties.dimensions.dp
-import splitties.views.dsl.constraintlayout.before
-import splitties.views.dsl.constraintlayout.centerVertically
-import splitties.views.dsl.constraintlayout.constraintLayout
-import splitties.views.dsl.constraintlayout.endOfParent
-import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.startOfParent
+import android.view.Gravity
+import android.view.MotionEvent
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import ing.fuyaoskyrocket.keyboard.utils.alpha
+import kotlin.math.roundToInt
 import splitties.views.dsl.core.Ui
-import splitties.views.dsl.core.add
-import splitties.views.dsl.core.matchParent
 
 class CandidateUi(override val ctx: Context, theme: Theme, private val horizontalView: View) : Ui {
-
     val expandButton = ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme).apply {
         id = R.id.expand_candidate_btn
         visibility = View.INVISIBLE
     }
 
-    override val root = ctx.constraintLayout {
-        add(expandButton, lParams(dp(44), matchParent) {
-            centerVertically()
-            endOfParent()
-        })
-        add(horizontalView, lParams {
-            centerVertically()
-            startOfParent()
-            before(expandButton)
-        })
+    internal var drag: CandidateDrag? = null
+    private val content = FrameLayout(ctx).apply { addView(horizontalView) }
+
+    override val root: LinearLayout = object : LinearLayout(ctx) {
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+            drag?.dispatch(event) { super.dispatchTouchEvent(it) } ?: super.dispatchTouchEvent(event)
+    }.apply {
+        gravity = Gravity.CENTER_VERTICAL
+        isClickable = true
+        addView(content, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        addView(View(ctx).apply { setBackgroundColor(theme.dividerColor.alpha(.32f)) },
+            maxOf(1, dp(.75f).roundToInt()), dp(18))
+        addView(expandButton, dp(44), LinearLayout.LayoutParams.MATCH_PARENT)
     }
 }

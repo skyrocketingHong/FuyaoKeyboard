@@ -158,6 +158,8 @@ open class KeyboardService : LifecycleInputMethodService() {
         prefs.keyboard.keyLabelPercent,
         prefs.keyboard.keyHintPercent,
         prefs.keyboard.softCandidateFontSize,
+        prefs.keyboard.showCandidateIndex,
+        prefs.keyboard.candidateIndexFontSize,
         prefs.keyboard.pickerItemScale,
         prefs.keyboard.showLangSwitchKey,
         prefs.keyboard.langSwitchKeyBehavior,

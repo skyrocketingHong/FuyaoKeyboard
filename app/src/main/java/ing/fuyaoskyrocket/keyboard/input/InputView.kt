@@ -396,6 +396,7 @@ class InputView(
     }
 
     override fun onDetachedFromWindow() {
+        kawaiiBar.releaseCandidates()
         closeVoiceInput()
         popup.dismissAll()
         panelMaterial?.hide()

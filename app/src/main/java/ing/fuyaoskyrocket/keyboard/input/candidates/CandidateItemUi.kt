@@ -5,6 +5,12 @@
 
 package ing.fuyaoskyrocket.keyboard.input.candidates
 
+import android.view.Gravity
+import android.widget.LinearLayout
+import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
+import ing.fuyaoskyrocket.keyboard.utils.alpha
+import kotlin.math.roundToInt
+
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 
 import android.content.Context
@@ -31,26 +37,43 @@ import splitties.views.setPaddingDp
 
 class CandidateItemUi(
     override val ctx: Context, val theme: Theme,
-    fontSize: Int = AppPrefs.getInstance().keyboard.softCandidateFontSize.getValue()
+    fontSize: Int = AppPrefs.getInstance().keyboard.softCandidateFontSize.getValue(),
+    indexSize: Int = AppPrefs.getInstance().keyboard.candidateIndexFontSize.getValue(),
+    private val showIndex: Boolean = AppPrefs.getInstance().keyboard.showCandidateIndex.getValue()
 ) : Ui {
 
     private val text = view(::AutoScaleTextView) {
         scaleMode = AutoScaleTextView.Mode.Proportional
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, fontSize.coerceIn(12, 28).toFloat())
-        applyKeyboardFont(KeyboardWeight.Medium) {
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        applyKeyboardFont(KeyboardWeight.Regular) {
+            typeface = Typeface.create(Typeface.SANS_SERIF, 450, false)
         }
         isSingleLine = true
         gravity = gravityCenter
         setTextColor(theme.candidateTextColor)
     }
 
+    private val index = if (!showIndex) null else view(::AutoScaleTextView) {
+        applyKeyboardFont()
+        fontFeatureSettings = "tnum"
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, indexSize.coerceIn(8, 18).toFloat())
+        setTextColor(theme.candidateTextColor.alpha(.58f))
+        gravity = Gravity.CENTER
+        scaleMode = AutoScaleTextView.Mode.Proportional
+    }
+
     override val root = view(::CustomGestureView) {
-        minimumWidth = dp(36)
-        setPaddingDp(5, 0, 5, 0)
+        minimumWidth = dp(44)
+        setPaddingDp(10, 0, 10, 0)
         background = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed),
-                insetRadiusDrawable(dp(2), dp(3), dp(12f), theme.keyPressHighlightColor))
+                insetRadiusDrawable(dp(2), dp(4), dp(10f), theme.keyPressHighlightColor))
+            val color = when {
+                !ThemeManager.prefs.blurKeyboard.getValue() -> theme.keyTextColor.alpha(.08f)
+                theme.isDark -> 0x29ffffff
+                else -> 0xd9ffffff.toInt()
+            }
+            addState(intArrayOf(android.R.attr.state_activated), insetRadiusDrawable(dp(2), dp(4), dp(10f), color))
         }
 
         /**
@@ -58,12 +81,21 @@ class CandidateItemUi(
          */
         longPressFeedbackEnabled = false
 
-        add(text, lParams(wrapContent, matchParent) {
+        val labels = LinearLayout(ctx).apply {
+            isBaselineAligned = false
             gravity = gravityCenter
-        })
+            layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
+            index?.let { addView(it, LinearLayout.LayoutParams(wrapContent, matchParent).apply {
+                rightMargin = ctx.dp(2.5f).roundToInt()
+            }) }
+            addView(text, LinearLayout.LayoutParams(wrapContent, matchParent, 1f))
+        }
+        add(labels, lParams(wrapContent, matchParent) { gravity = gravityCenter })
     }
 
-    fun updateCandidate(candidate: CandidateWord) {
+    fun updateCandidate(candidate: CandidateWord, absoluteIndex: Int) {
+        root.isActivated = absoluteIndex == 0
+        index?.text = candidateNumber(absoluteIndex)
         val fg = theme.candidateTextColor
         val altFg = theme.candidateCommentColor
         text.text = buildSpannedString {
@@ -81,3 +113,5 @@ class CandidateItemUi(
         }
     }
 }
+
+internal fun candidateNumber(index: Int) = if (index < 0) "" else (index.toLong() + 1).toString()

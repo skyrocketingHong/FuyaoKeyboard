@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.input.candidates.expanded
 
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+
 import androidx.recyclerview.widget.GridLayoutManager
 import kotlin.math.ceil
 import kotlin.math.max
@@ -23,7 +25,10 @@ class SpanHelper(
 
     private fun getMinSpanSize(position: Int): Int {
         val available = (manager.width - manager.paddingLeft - manager.paddingRight).coerceAtLeast(1)
-        val width = (adapter.measureWidth(position) * 18 + 11) * density
+        val prefs = AppPrefs.getInstance().keyboard
+        val index = if (prefs.showCandidateIndex.getValue())
+            (adapter.offset + position + 1).toString().length * prefs.candidateIndexFontSize.getValue() * .65f + 2.5f else 0f
+        val width = (adapter.measureWidth(position) * prefs.softCandidateFontSize.getValue() + 20 + index) * density
         return max(1, ceil(width * manager.spanCount / available).toInt()).coerceAtMost(manager.spanCount)
     }
 

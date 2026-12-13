@@ -5,8 +5,6 @@
 
 package ing.fuyaoskyrocket.keyboard.input.candidates.horizontal
 
-import android.graphics.drawable.ShapeDrawable
-import android.graphics.drawable.shapes.RectShape
 import android.view.View
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -19,7 +17,6 @@ import ing.fuyaoskyrocket.keyboard.input.bar.ExpandButtonStateMachine.Transition
 import ing.fuyaoskyrocket.keyboard.input.bar.KawaiiBarComponent
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateViewHolder
-import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.decoration.FlexboxVerticalDecoration
 import ing.fuyaoskyrocket.keyboard.input.dependency.UniqueViewComponent
 import ing.fuyaoskyrocket.keyboard.input.dependency.context
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputView
@@ -71,7 +68,7 @@ class HorizontalCandidateComponent :
         object : HorizontalCandidateViewAdapter(theme) {
             override fun onBindViewHolder(holder: CandidateViewHolder, position: Int) {
                 super.onBindViewHolder(holder, position)
-                holder.itemView.applyStripWidth(view.width, itemCount)
+                holder.itemView.applyStripWidth(view.width - view.paddingStart, itemCount)
                 holder.itemView.setOnClickListener {
                     val index = holder.bindingAdapterPosition
                     if (index >= 0) inputView.service.postRimeJob { select(index) }
@@ -94,10 +91,9 @@ class HorizontalCandidateComponent :
             itemAnimator = null
             adapter = this@HorizontalCandidateComponent.adapter
             layoutManager = this@HorizontalCandidateComponent.layout
-            addItemDecoration(FlexboxVerticalDecoration(ShapeDrawable(RectShape()).apply {
-                intrinsicWidth = context.dp(1).coerceAtLeast(1)
-                paint.color = theme.dividerColor
-            }))
+            setPaddingRelative(dp(8), 0, 0, 0)
+            isHorizontalFadingEdgeEnabled = true
+            setFadingEdgeLength(dp(18))
             addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                 refreshExpanded()
                 post { prefetch() }
@@ -129,10 +125,15 @@ class HorizontalCandidateComponent :
 }
 
 internal fun View.applyStripWidth(available: Int, count: Int) {
-    minimumWidth = when (AppPrefs.getInstance().keyboard.horizontalCandidateStyle.getValue()) {
-        HorizontalCandidateMode.NeverFillWidth -> dp(36)
-        HorizontalCandidateMode.AutoFillWidth -> (available / count.coerceAtLeast(1) - dp(1))
-            .coerceIn(dp(36), dp(44))
-        HorizontalCandidateMode.AlwaysFillWidth -> maxOf(dp(36), available / count.coerceAtLeast(1) - dp(1))
+    minimumWidth = stripMinimum(available, count, dp(44), dp(56),
+        AppPrefs.getInstance().keyboard.horizontalCandidateStyle.getValue())
+}
+
+internal fun stripMinimum(width: Int, count: Int, min: Int, autoMax: Int, mode: HorizontalCandidateMode): Int {
+    val slot = width / count.coerceAtLeast(1)
+    return when (mode) {
+        HorizontalCandidateMode.NeverFillWidth -> min
+        HorizontalCandidateMode.AutoFillWidth -> slot.coerceIn(min, autoMax)
+        HorizontalCandidateMode.AlwaysFillWidth -> maxOf(min, slot)
     }
 }

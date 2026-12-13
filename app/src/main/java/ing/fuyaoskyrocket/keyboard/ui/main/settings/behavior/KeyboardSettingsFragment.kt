@@ -126,7 +126,8 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                             with(app.keyboard) {
                                                 rememberPreferenceRevision(this)
                                                 val grid = expandedCandidateStyle.getValue() == ExpandedCandidateStyle.Grid
-                                                Group(R.string.tab_candidates, *listOfNotNull(softCandidateFontSize, horizontalCandidateStyle,
+                                                Group(R.string.tab_candidates, *listOfNotNull(softCandidateFontSize, showCandidateIndex,
+                                                    candidateIndexFontSize, horizontalCandidateStyle,
                                                     expandedCandidateStyle, expandedCandidateGridSpanCount.takeIf { grid }).toTypedArray(),
                                                     preview = { sizeDraft = it })
                                             }

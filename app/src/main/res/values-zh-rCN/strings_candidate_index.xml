@@ -1,0 +1,4 @@
+<resources>
+    <string name="show_candidate_index">显示候选词序号</string>
+    <string name="candidate_index_font_size">候选词序号字号</string>
+</resources>
