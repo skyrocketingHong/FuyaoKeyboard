@@ -43,7 +43,7 @@ class TextEditingWindow : InputWindow.ExtendedInputWindow<TextEditingWindow>(),
                 repeatEnabled = true
                 onRepeatListener = {
                     block()
-                    if (hapticOnRepeat) InputFeedbacks.hapticFeedback(this)
+                    if (hapticOnRepeat) InputFeedbacks.hapticFeedback(this, repeating = true)
                 }
             }
 

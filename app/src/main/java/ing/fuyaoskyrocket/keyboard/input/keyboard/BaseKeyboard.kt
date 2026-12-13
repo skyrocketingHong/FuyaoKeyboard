@@ -220,7 +220,7 @@ abstract class BaseKeyboard(
                                 val action = KeyAction.SymAction(KeySym(sym), KeyStates.Virtual)
                                 repeat(count.absoluteValue) {
                                     onAction(action)
-                                    if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
+                                    if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view, repeating = true)
                                 }
                                 true
                             }
@@ -239,7 +239,7 @@ abstract class BaseKeyboard(
                             val count = event.countX
                             if (count != 0) {
                                 onAction(KeyAction.MoveSelectionAction(count))
-                                if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
+                                if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view, repeating = true)
                                 true
                             } else false
                         }
@@ -272,7 +272,7 @@ abstract class BaseKeyboard(
                         repeatEnabled = true
                         onRepeatListener = { view ->
                             onAction(it.action)
-                            if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
+                            if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view, repeating = true)
                         }
                     }
                     is KeyDef.Behavior.Swipe -> {

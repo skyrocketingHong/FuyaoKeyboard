@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.data
 
+import android.os.SystemClock
+
 import android.media.AudioManager
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
@@ -55,10 +57,16 @@ object InputFeedbacks {
     private val hasAmplitudeControl by lazy { vibrator?.hasAmplitudeControl() == true }
     private val touch by lazy { VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH) }
 
-    fun hapticFeedback(view: View, longPress: Boolean = false, keyUp: Boolean = false) {
+    private val timing = KeyPulseTiming()
+
+    fun hapticFeedback(view: View, longPress: Boolean = false, keyUp: Boolean = false, repeating: Boolean = false) {
         // Do not overwrite the last key-down receipt with a disabled release.
-        if (keyUp && !keyboardPrefs.hapticOnKeyUp.getValue()) return
-        keyboardRequest.value = play(view, longPress, keyUp)
+        if (!view.isShown || keyUp && !keyboardPrefs.hapticOnKeyUp.getValue()) return
+        val now = SystemClock.uptimeMillis()
+        if (timing.overlaps(now, keyUp, repeating)) return
+        val request = play(view, longPress, keyUp)
+        timing.record(now, request)
+        keyboardRequest.value = request
     }
 
     internal fun preview(view: View, longPress: Boolean): HapticRequest {
@@ -78,7 +86,7 @@ object InputFeedbacks {
         val pulse = prefs.haptics.pulse(longPress, keyUp)
         return pulse.dispatch(
             engine = prefs.hapticEngine.getValue(),
-            richTap = { HyperOsHaptics.play(it) },
+            richTap = { HyperOsHaptics.play(it, touch) },
             android = { vibrate(it) },
             platform = {
                 val feedback = when {

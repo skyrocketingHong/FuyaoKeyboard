@@ -82,3 +82,16 @@ internal data class KeyHaptics(
         val Default = KeyHaptics(0, 0, 0, 0, 56)
     }
 }
+
+/** Avoid extending an active tap with a release or auto-repeat. Explicit presses
+ * and long presses always win. Platform presets have no app-defined duration. */
+internal class KeyPulseTiming {
+    private var until = 0L
+
+    fun overlaps(now: Long, release: Boolean, repeating: Boolean): Boolean =
+        (release || repeating) && now < until
+
+    fun record(now: Long, request: HapticRequest) {
+        request.pulse?.let { until = now + it.duration }
+    }
+}

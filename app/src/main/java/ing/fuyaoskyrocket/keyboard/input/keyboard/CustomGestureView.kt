@@ -316,6 +316,11 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         return count
     }
 
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (!isVisible) cancelGestures()
+    }
+
     override fun setOnLongClickListener(l: OnLongClickListener?) {
         longPressEnabled = l != null
         super.setOnLongClickListener(l)

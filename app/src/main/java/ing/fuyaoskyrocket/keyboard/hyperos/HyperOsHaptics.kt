@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.hyperos
 
+import android.os.VibrationAttributes
+
 import ing.fuyaoskyrocket.keyboard.data.KeyPulse
 
 /** Optional richtap-api framework library. Called from the UI thread, in the IME's process. */
@@ -10,8 +12,13 @@ internal object HyperOsHaptics {
         private val player = Class.forName("android.os.HapticPlayer")
         private val create = effect.getMethod("create", String::class.java)
         private val constructor = player.getConstructor(effect)
-        private val start = runCatching { player.getMethod("start") }.getOrElse {
-            player.getMethod("start", Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE)
+        // The no-attributes overload was recorded as MEDIA by HyperOS. Never start a
+        // media vibration for a key, even if that is the only available vendor API.
+        private val start = runCatching {
+            player.getMethod("start", VibrationAttributes::class.java)
+        }.getOrElse {
+            player.getMethod("start", Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE,
+                VibrationAttributes::class.java)
         }
         private val encoded = runCatching { effect.getMethod("encapsulate") }.getOrNull()
         private val effects = if (encoded == null) runCatching { effect.getField("mEffects") }.getOrNull() else null
@@ -31,10 +38,10 @@ internal object HyperOsHaptics {
             return constructor.newInstance(value)
         }
 
-        fun submit(instance: Any, frequency: Int): Boolean {
+        fun submit(instance: Any, frequency: Int, touch: VibrationAttributes): Boolean {
             // HE already carries the intensity. Keep the optional global multiplier at unity.
-            val result = if (start.parameterCount == 0) start.invoke(instance)
-                else start.invoke(instance, 1, 0, 255, frequency)
+            val result = if (start.parameterCount == 1) start.invoke(instance, touch)
+                else start.invoke(instance, 1, 0, 255, frequency, touch)
             return result != false
         }
     }
@@ -42,14 +49,15 @@ internal object HyperOsHaptics {
     private val api by lazy { runCatching { Api() }.getOrNull() }
     private val players = LinkedHashMap<KeyPulse, Any>()
 
-    fun play(pulse: KeyPulse): Boolean {
+    fun play(pulse: KeyPulse, touch: VibrationAttributes): Boolean {
+        if (touch.usage != VibrationAttributes.USAGE_TOUCH) return false
         val methods = api ?: return false
         return runCatching {
             val player = players.getOrPut(pulse) {
                 if (players.size >= 6) players.clear()
                 methods.createPlayer(pulse)
             }
-            methods.submit(player, pulse.frequency)
+            methods.submit(player, pulse.frequency, touch)
         }.getOrDefault(false).also {
             // A bad effect should not disable other presets until the process restarts.
             if (!it) players.remove(pulse)

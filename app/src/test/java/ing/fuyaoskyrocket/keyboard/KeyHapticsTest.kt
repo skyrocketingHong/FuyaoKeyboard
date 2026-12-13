@@ -1,5 +1,8 @@
 package ing.fuyaoskyrocket.keyboard
 
+import ing.fuyaoskyrocket.keyboard.data.KeyPulseTiming
+import ing.fuyaoskyrocket.keyboard.data.HapticRequest
+
 import kotlinx.serialization.json.*
 import ing.fuyaoskyrocket.keyboard.data.HapticEngine
 import ing.fuyaoskyrocket.keyboard.data.HapticRoute
@@ -11,6 +14,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class KeyHapticsTest {
+    @Test fun releasesAndAutoRepeatDoNotExtendAPulseOrDelayANewKey() {
+        val timing = KeyPulseTiming()
+        timing.record(100L, HapticRequest(HapticRoute.AndroidFallback, KeyPulse(70, 98, 63)))
+        assertTrue(timing.overlaps(130L, release = true, repeating = false))
+        assertTrue(timing.overlaps(150L, release = false, repeating = true))
+        assertFalse(timing.overlaps(150L, release = false, repeating = false))
+        assertFalse(timing.overlaps(170L, release = false, repeating = true))
+        timing.record(180L, HapticRequest(HapticRoute.Platform))
+        assertFalse(timing.overlaps(181L, release = true, repeating = false))
+    }
+
     @Test fun keyboardSettingOverridesTouchAndMissingSettingsDoNotSuppressKeys() {
         assertTrue(systemKeyHapticsEnabled(-1, -1))
         assertTrue(systemKeyHapticsEnabled(1, 0))
