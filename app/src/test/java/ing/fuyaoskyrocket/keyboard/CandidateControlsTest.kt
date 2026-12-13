@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard
 
+import ing.fuyaoskyrocket.keyboard.input.candidates.candidateWidth
+
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateIndexStyle
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateStyle
 
@@ -11,6 +13,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CandidateControlsTest {
+    @Test fun longWordsAndNumberedLabelsKeepTheSameInset() {
+        for (ink in listOf(18f, 36f, 72f, 216f)) for (number in listOf(0f, 12f, 34f)) {
+            val width = candidateWidth(ink, number, 10, 2)
+            assertEquals(10f, (width - ink - number) / 2 - 2, 0f)
+        }
+    }
+
     @Test fun numberFormatsFollowAbsoluteIndicesAndLeaveEmptyHoldersBlank() {
         assertEquals(listOf("301", "301.", "(301)"), CandidateIndexStyle.entries.map { it.format(300) })
         assertTrue(CandidateIndexStyle.entries.all { it.format(-1).isEmpty() })

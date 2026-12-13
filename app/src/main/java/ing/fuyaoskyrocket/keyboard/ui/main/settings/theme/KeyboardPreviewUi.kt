@@ -149,7 +149,7 @@ class KeyboardPreviewUi internal constructor(
     private val candidatesVisible get() = bar == PreviewBar.Candidates || bar == PreviewBar.Expanded
     private var table: ExpandedCandidateLayout? = null
     private val samples by lazy {
-        listOf("后面", "后门", "厚", "后", "候", "侯", "后天", "后来", "厚度", "猴", "🐒", "喉",
+        listOf("后来居上", "后面", "厚", "后", "候", "侯", "后天", "后来", "厚度", "猴", "🐒", "喉",
             "后果", "后勤", "后方", "候选词", "后续", "吼", "候车", "后台", "后期", "厚实", "后悔",
             "后退", "后背", "后人", "猴子", "后代", "后排", "厚重", "候鸟", "后边", "后卫", "后院")
             .map { CandidateWord("", it, "") }.toTypedArray()

@@ -65,25 +65,31 @@ class CandidateItemUi internal constructor(
 
     override val root = view(::CustomGestureView) {
         minimumWidth = dp(44)
-        val side = if (compact) minOf(3, style.side) else style.side
-        setPaddingDp(side, 0, side, 0)
-        background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed),
-                insetRadiusDrawable(dp(2), dp(4), dp(style.radius.toFloat()), theme.keyPressHighlightColor))
-            val color = when {
-                !ThemeManager.prefs.blurKeyboard.getValue() -> theme.keyTextColor.alpha(.08f)
-                theme.isDark -> 0x29ffffff
-                else -> 0xd9ffffff.toInt()
-            }
-            addState(intArrayOf(android.R.attr.state_activated), insetRadiusDrawable(dp(2), dp(4), dp(style.radius.toFloat()), color))
-        }
+        setPaddingDp(CANDIDATE_GUTTER_DP, 0, CANDIDATE_GUTTER_DP, 0)
 
         /**
          * candidate long press feedback is handled by [ing.fuyaoskyrocket.keyboard.input.BaseInputView.showCandidateActionMenu]
          */
         longPressFeedbackEnabled = false
 
+        // Keep the 44 dp hit target on the parent. The chip always wraps its own label,
+        // even when the grid or a short single character leaves extra room in the slot.
         val labels = LinearLayout(ctx).apply {
+            isDuplicateParentStateEnabled = true
+            val radius = dp(style.radius.toFloat())
+            val tint = when {
+                !ThemeManager.prefs.blurKeyboard.getValue() -> theme.keyTextColor.alpha(.08f)
+                theme.isDark -> 0x29ffffff
+                else -> 0xd9ffffff.toInt()
+            }
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed),
+                    insetRadiusDrawable(0, ctx.dp(4), radius, theme.keyPressHighlightColor))
+                addState(intArrayOf(android.R.attr.state_activated), insetRadiusDrawable(0, ctx.dp(4), radius, tint))
+            }
+            // InsetDrawable supplies its own padding when installed. Set text insets last.
+            val side = if (compact) minOf(3, style.side) else style.side
+            setPaddingDp(side, 0, side, 0)
             isBaselineAligned = false
             gravity = gravityCenter
             layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR

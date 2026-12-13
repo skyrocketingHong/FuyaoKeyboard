@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.candidates.expanded
 
+import ing.fuyaoskyrocket.keyboard.input.candidates.candidateWidth
+import ing.fuyaoskyrocket.keyboard.input.candidates.CANDIDATE_GUTTER_DP
+
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateStyle
 import ing.fuyaoskyrocket.keyboard.input.candidates.candidateStyle
 
@@ -61,7 +64,8 @@ internal class ExpandedCandidatesAdapter(
                     val word = words[position]
                     val number = if (style.indexSize == 0) 0f else
                         numberPaint.measureText(style.format.format(word.index)) + context.dp(style.gap)
-                    val desired = paint.measureText(word.value.textWithComment()) + 2 * context.dp(style.side) + number
+                    val desired = candidateWidth(paint.measureText(word.value.textWithComment()), number,
+                        context.dp(style.side), context.dp(CANDIDATE_GUTTER_DP))
                     return ceil(desired * columns / width.coerceAtLeast(1)).toInt().coerceIn(1, columns)
                 }
             }

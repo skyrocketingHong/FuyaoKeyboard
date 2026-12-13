@@ -41,3 +41,8 @@ internal fun AppPrefs.Keyboard.candidateStyle(draft: KeyboardSizeDraft? = null):
         read(expandedCandidateGridSpanCount).coerceIn(4, 12), read(expandedCandidateGridSpanCountLandscape).coerceIn(4, 12)
     )
 }
+
+internal const val CANDIDATE_GUTTER_DP = 2
+
+internal fun candidateWidth(text: Float, number: Float, padding: Int, gutter: Int): Float =
+    text + number + 2 * (padding + gutter)
