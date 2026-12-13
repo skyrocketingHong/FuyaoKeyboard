@@ -74,7 +74,8 @@ internal inline fun dispatchHaptic(
     native: (Int?) -> Int?,
     platform: () -> Boolean,
     predefined: () -> Int?,
-    android: (KeyPulse) -> KeyPulse?
+    android: (KeyPulse) -> KeyPulse?,
+    scaled: (Int) -> HapticRequest? = { null }
 ): HapticRequest {
     if (mode == InputFeedbacks.InputFeedbackMode.Disabled) return HapticRequest(HapticRoute.Disabled)
     if (!systemEnabled) return HapticRequest(HapticRoute.SystemDisabled)
@@ -102,6 +103,8 @@ internal inline fun dispatchHaptic(
         // A RichTap fallback never inherits hidden custom intensity settings.
         if (engine != HapticEngine.RichTap && percent != null) {
             if (percent <= 0) return HapticRequest(HapticRoute.Muted)
+            // A vendor preset may acknowledge a request but ignore its scale.
+            scaled(percent.coerceAtMost(100))?.let { return it }
             native(percent)?.let {
                 return HapticRequest(HapticRoute.HyperOs, percent = percent, effectId = it)
             }
@@ -124,6 +127,12 @@ internal inline fun dispatchHaptic(
         }
     }
     return HapticRequest(HapticRoute.Unavailable, fallback = fallback)
+}
+
+internal fun scaledTouchPulse(percent: Int, event: KeyFeedbackEvent): KeyPulse {
+    val amplitude = (percent.coerceIn(0, 100) * 255 + 50) / 100
+    val hold = event == KeyFeedbackEvent.Hold
+    return KeyHaptics(9, amplitude, 16, amplitude, 0).pulse(hold, event == KeyFeedbackEvent.Release)
 }
 
 internal data class KeyPulse(val duration: Int, val amplitude: Int, val frequency: Int) {

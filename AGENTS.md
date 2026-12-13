@@ -68,7 +68,7 @@
 - `.fuyaokeyboardbackup` 使用 ZIP 格式，顶层按设备分目录。仅合并经校验的 Rime 用户词库快照，设备名联动本机 `installation.yaml` 的 `installation_id`，回传包只包含本机最新同步目录。
 - HyperOS 私有底栏接口封装在 `HyperOsImeBridge`，仅通过反射调用，缺失时回退到 Android 公开能力。键盘与输入法窗口内可绘制的底栏区域共用一层 Android 17 局部模糊、雾面渐变和原创 AGSL 上缘，不另建底条。透明面板的系统模糊、前景裁切和上缘光效共用同一圆弧，避免重复轮廓。系统底栏模式保留厂商按钮及手势。自绘底栏左侧切换语言、右侧听写，优先复用当前输入法窗口的按钮区，退出时恢复原按钮，避免重复抬高。手势区与导航栏重叠时按最大值避让，扣除系统已预留的距离。
 - 按键和试振共用 `InputFeedbacks`。自动模式依次尝试 HyperOS 键盘预设、Android View、受支持的 Android 预定义效果和短单次脉冲。每次只允许一个后端受理。系统或用户关闭、强度为零时停止。松手和重复反馈默认关闭，不能延长已有脉冲或限制独立按下。
-- `HyperOsHaptics` 管理共享生命周期。厂商接口仅通过反射调用。`HyperOsSystemHaptics` 读取框架的 `FLAG_MIUI_HAPTIC_KEYBOARD`，不能混用 MIUIX、系统属性和 Android 效果编号。自定义比例独立保存，失败先回到同一预设的系统强度。旧 `HyperOS` 代表 RichTap，旧 `Android` 代表 Android 自定义。
+- `HyperOsHaptics` 管理共享生命周期。厂商接口仅通过反射调用。`HyperOsSystemHaptics` 读取框架的 `FLAG_MIUI_HAPTIC_KEYBOARD`，不能混用 MIUIX、系统属性和 Android 效果编号。自定义比例独立保存，优先使用可缩放的系统触觉基元或支持幅度控制的短脉冲，无法受理时依次尝试厂商比例和系统强度。旧 `HyperOS` 代表 RichTap，旧 `Android` 代表 Android 自定义。
 - 键盘只请求触控反馈。`RichTapHaptics` 仅在主动选择且可显式传递 `USAGE_TOUCH` 时调用，失败转入系统预设。不得全局取消振动。HyperOS 4 的 `HapticFeedbackUtil.release()` 内部会取消振动，使用不注册监听的 `onceOnly` 实例，最后一个使用者退出时清理应用监听和引用。回执只记录请求结果，不记录输入内容。
 - 不复制超级小爱输入法（`com.xiaomi.type`）的代码、着色器、图片和配置数据；该项目只用于分析机制，着色器与配色自行编写。
 - `miui` 构建维度使用用户指定的小米版百度输入法包名 `com.baidu.input_mi`。此完整包名只用于 `miuiLiteRelease` 和 `miuiUniversalRelease`。目标设备已有同包名且签名不同时使用标准版。系统底栏和材质由运行时探测决定。

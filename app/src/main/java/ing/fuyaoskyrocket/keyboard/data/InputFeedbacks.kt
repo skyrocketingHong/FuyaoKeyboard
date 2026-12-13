@@ -75,7 +75,7 @@ object InputFeedbacks {
     }
 
     internal fun capabilities() = with(HyperOsHaptics.system) {
-        Capabilities(linear, hasTouchApi, keyboardId, supportsIntensity,
+        Capabilities(linear, hasTouchApi, keyboardId, supportsIntensity || hasAmplitudeControl || primitives.isNotEmpty(),
             HyperOsHaptics.richTap.available, vibrator != null, hasAmplitudeControl)
     }
 
@@ -134,8 +134,32 @@ object InputFeedbacks {
                 }.getOrDefault(false)
             },
             predefined = { predefined(event) },
-            android = { vibrate(it) }
+            android = { vibrate(it) },
+            scaled = { scaledFeedback(it, event) }
         )
+    }
+
+    private val primitives by lazy {
+        val ids = intArrayOf(VibrationEffect.Composition.PRIMITIVE_TICK, VibrationEffect.Composition.PRIMITIVE_CLICK)
+        runCatching {
+            val support = vibrator?.arePrimitivesSupported(*ids)
+            ids.filterIndexed { index, _ -> support?.get(index) == true }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun scaledFeedback(percent: Int, event: KeyFeedbackEvent): HapticRequest? {
+        val motor = vibrator ?: return null
+        val id = if (event == KeyFeedbackEvent.Hold) primitives.lastOrNull() else primitives.firstOrNull()
+        if (id != null) {
+            val scale = percent / if (event == KeyFeedbackEvent.Release) 200f else 100f
+            val accepted = runCatching {
+                motor.vibrate(VibrationEffect.startComposition().addPrimitive(id, scale).compose(), touch)
+            }.isSuccess
+            if (accepted) return HapticRequest(HapticRoute.Android, percent = percent, effectId = id)
+        }
+        if (!hasAmplitudeControl) return null
+        val pulse = vibrate(scaledTouchPulse(percent, event)) ?: return null
+        return HapticRequest(HapticRoute.Android, pulse, percent)
     }
 
     private val supportedEffects by lazy {

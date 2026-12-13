@@ -43,7 +43,8 @@ class KeyHapticsTest {
         tuning: KeyHaptics = KeyHaptics.Light,
         mode: InputFeedbackMode = InputFeedbackMode.FollowingSystem,
         systemEnabled: Boolean = true,
-        event: KeyFeedbackEvent = KeyFeedbackEvent.Press
+        event: KeyFeedbackEvent = KeyFeedbackEvent.Press,
+        scalable: Boolean = false
     ): HapticRequest {
         calls.clear()
         fun attempt(name: String): Boolean {
@@ -55,7 +56,9 @@ class KeyHapticsTest {
             native = { if (attempt("native:$it")) 268435478 else null },
             platform = { attempt("view") },
             predefined = { if (attempt("predefined")) 2 else null },
-            android = { pulse -> pulse.takeIf { attempt("android") } })
+            android = { pulse -> pulse.takeIf { attempt("android") } },
+            scaled = { level -> if (scalable && attempt("scale:$level"))
+                HapticRequest(HapticRoute.Android, scaledTouchPulse(level, event), level) else null })
     }
 
     @Test fun sendsOneRequestToTheSelectedBackendAndFallsBackOnlyOnRejection() {
@@ -108,6 +111,21 @@ class KeyHapticsTest {
         val result = send(HapticEngine.Automatic, "native:null")
         assertEquals(HapticRequest(HapticRoute.HyperOs, effectId = 268435478), result)
         assertEquals(listOf("native:null"), calls)
+    }
+
+    @Test fun adjustableTouchUsesOneScaledRequestWithoutLayeringThePreset() {
+        for (engine in listOf(HapticEngine.Automatic, HapticEngine.HyperOsSystem)) {
+            val levels = listOf(1, 25, 50, 75, 100).map { level ->
+                val request = send(engine, "scale:$level", percent = level, scalable = true)
+                assertEquals(listOf("scale:$level"), calls)
+                checkNotNull(request.pulse).amplitude
+            }
+            assertEquals(listOf(3, 64, 128, 191, 255), levels)
+            assertEquals(HapticRoute.Muted, send(engine, "none", percent = 0, scalable = true).route)
+            assertTrue(calls.isEmpty())
+            assertEquals(HapticRoute.HyperOs, send(engine, "native:50", percent = 50, scalable = true).route)
+            assertEquals(listOf("scale:50", "native:50"), calls)
+        }
     }
 
     @Test fun customIntensityKeepsThePresetAndFallsBackToSystemStrengthFirst() {
