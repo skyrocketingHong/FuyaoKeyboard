@@ -30,7 +30,6 @@ class SymbolKey(
         displayText = symbol,
         textSize = textSize,
         explicitBaseSize = explicitBaseSize,
-        percentWidth = percentWidth,
         variant = variant
     ),
     setOf(
@@ -39,7 +38,8 @@ class SymbolKey(
     popup ?: arrayOf(
         Popup.Preview(symbol),
         Popup.Keyboard.Preset(symbol)
-    )
+    ),
+    percentWidth = percentWidth
 )
 
 class AlphabetKey(
@@ -100,14 +100,14 @@ class CapsKey : KeyDef(
     Appearance.Image(
         src = R.drawable.ic_capslock_none,
         viewId = R.id.button_caps,
-        percentWidth = 0.15f,
         variant = Variant.Alternative
     ),
     setOf(
         Behavior.Press(KeyAction.CapsAction(false)),
         Behavior.LongPress(KeyAction.CapsAction(true)),
         Behavior.DoubleTap(KeyAction.CapsAction(true))
-    )
+    ),
+    percentWidth = 0.15f
 )
 
 class LayoutSwitchKey(
@@ -120,12 +120,12 @@ class LayoutSwitchKey(
         displayText,
         textSize = 16f,
         textStyle = Typeface.BOLD,
-        percentWidth = percentWidth,
         variant = variant
     ),
     setOf(
         Behavior.Press(KeyAction.LayoutSwitchAction(to))
-    )
+    ),
+    percentWidth = percentWidth
 )
 
 class BackspaceKey(
@@ -134,7 +134,6 @@ class BackspaceKey(
 ) : KeyDef(
     Appearance.Image(
         src = R.drawable.ic_baseline_backspace_24,
-        percentWidth = percentWidth,
         variant = variant,
         viewId = R.id.button_backspace,
         soundEffect = InputFeedbacks.SoundEffect.Delete
@@ -142,7 +141,8 @@ class BackspaceKey(
     setOf(
         Behavior.Press(KeyAction.SymAction(KeySym(KeySymMapping.KeySym_BackSpace))),
         Behavior.Repeat(KeyAction.SymAction(KeySym(KeySymMapping.KeySym_BackSpace)))
-    )
+    ),
+    percentWidth = percentWidth
 )
 
 class CommaKey(
@@ -152,7 +152,6 @@ class CommaKey(
     Appearance.ImageText(
         displayText = ",",
         textSize = 23f,
-        percentWidth = percentWidth,
         variant = variant,
         src = R.drawable.ic_baseline_tag_faces_24
     ),
@@ -170,7 +169,8 @@ class CommaKey(
                 )
             )
         )
-    )
+    ),
+    percentWidth = percentWidth
 )
 
 class EmojiKey : KeyDef(
@@ -203,7 +203,6 @@ class SpaceKey(percentWidth: Float = 0f) : KeyDef(
     Appearance.Text(
         displayText = " ",
         textSize = 13f,
-        percentWidth = percentWidth,
         border = Border.Special,
         viewId = R.id.button_space,
         soundEffect = InputFeedbacks.SoundEffect.SpaceBar
@@ -211,13 +210,13 @@ class SpaceKey(percentWidth: Float = 0f) : KeyDef(
     setOf(
         Behavior.Press(KeyAction.SymAction(KeySym(KeySymMapping.KeySym_space))),
         Behavior.LongPress(KeyAction.SpaceLongPressAction)
-    )
+    ),
+    percentWidth = percentWidth
 )
 
 class ReturnKey(percentWidth: Float = 0.15f) : KeyDef(
     Appearance.Image(
         src = R.drawable.ic_baseline_keyboard_return_24,
-        percentWidth = percentWidth,
         variant = Variant.Accent,
         border = Border.Special,
         viewId = R.id.button_return,
@@ -235,6 +234,7 @@ class ReturnKey(percentWidth: Float = 0.15f) : KeyDef(
             )
         )
     ),
+    percentWidth = percentWidth
 )
 
 class ImageLayoutSwitchKey(
@@ -247,13 +247,13 @@ class ImageLayoutSwitchKey(
 ) : KeyDef(
     Appearance.Image(
         src = icon,
-        percentWidth = percentWidth,
         variant = variant,
         viewId = viewId
     ),
     setOf(
         Behavior.Press(KeyAction.LayoutSwitchAction(to))
-    )
+    ),
+    percentWidth = percentWidth
 )
 
 class ImagePickerSwitchKey(
@@ -266,13 +266,13 @@ class ImagePickerSwitchKey(
 ) : KeyDef(
     Appearance.Image(
         src = icon,
-        percentWidth = percentWidth,
         variant = variant,
         viewId = viewId
     ),
     setOf(
         Behavior.Press(KeyAction.PickerSwitchAction(to))
-    )
+    ),
+    percentWidth = percentWidth
 )
 
 class TextPickerSwitchKey(
@@ -285,26 +285,26 @@ class TextPickerSwitchKey(
     Appearance.Text(
         displayText = text,
         textSize = 16f,
-        percentWidth = percentWidth,
         variant = variant,
         viewId = viewId,
         textStyle = Typeface.BOLD
     ),
     setOf(
         Behavior.Press(KeyAction.PickerSwitchAction(to))
-    )
+    ),
+    percentWidth = percentWidth
 )
 
 class MiniSpaceKey(percentWidth: Float = 0.15f) : KeyDef(
     Appearance.Image(
         src = R.drawable.ic_baseline_space_bar_24,
-        percentWidth = percentWidth,
         variant = Variant.Alternative,
         viewId = R.id.button_mini_space
     ),
     setOf(
         Behavior.Press(KeyAction.SymAction(KeySym(KeySymMapping.KeySym_space)))
-    )
+    ),
+    percentWidth = percentWidth
 )
 
 class NumPadKey(
@@ -318,11 +318,11 @@ class NumPadKey(
         displayText,
         textSize = textSize,
         explicitBaseSize = true,
-        percentWidth = percentWidth,
         variant = variant
     ),
     setOf(
         Behavior.Press(KeyAction.SymAction(KeySym(sym), NumLockState))
     ),
-    arrayOf(Popup.Keyboard.Preset(displayText))
+    arrayOf(Popup.Keyboard.Preset(displayText)),
+    percentWidth = percentWidth
 )

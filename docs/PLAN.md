@@ -678,6 +678,11 @@ Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp
 
 本轮变更涉及 `input/bar`、`input/status`、`input/clipboard`、`input/candidates`、`input/keyboard`、`input/dialog`、`input/KeyboardDock.kt`、`input/InputView.kt`、`input/KeyboardService.kt`、`core`、`hyperos`、`data`、`rime` 和 `ui`。设置和应用内备份入口使用同一导航栈，外部分享和打开归档仍交由原 Activity。自绘底栏的区域由 `KeyboardDock` 和 `DockPlacement` 管理，厂商接口仅由 `HyperOsImeBridge` 读取。输入语言由已启用的方案和英文直输决定，界面语言仍由 Android 管理。
 
+### 统一键位与三套皮肤（2026-12-13）
+
+- `STATIC_DONE` 字母和横竖屏数字键位移入 `KeyboardLayouts.kt`，触控宽度归 `KeyDef` 管理，按键行统一等高。字母底行为数字、符号、表情、逗号、句号、空格、中英、回车，隐藏中英键只扩展空格。正在输入时重建外观保留主键盘类型与大小写。标准 Lite Release 和 277 项共享 JVM 单测通过。
+- `DEVICE_PENDING` 比较三套皮肤的字母、数字、横屏、边缘触控与中英键隐藏。复验切换外观时的数字模式、Shift 锁定和标点提交。
+
 ### 界面文案
 
 标题直接说明对象或动作，状态与说明分行，版本号、来源、时间和错误原因各有对应位置。统计数量和方向用括号补充。文案不使用中点拼接，中文使用弯引号和全角标点。输入法实际提供的标点、外部方案名和原文不改写。删除前列出对象、后果、限制和可恢复范围。

@@ -203,14 +203,14 @@ internal class EmojiSearch(
 
 private fun searchKeys(context: Context): List<List<KeyDef>> {
     fun letter(label: String, text: String = label, width: Float = .1f) = KeyDef(
-        KeyDef.Appearance.Text(label, 18f, percentWidth = width, explicitBaseSize = true),
-        setOf(KeyDef.Behavior.Press(KeyAction.CharacterAction(text)))
+        KeyDef.Appearance.Text(label, 18f, explicitBaseSize = true),
+        setOf(KeyDef.Behavior.Press(KeyAction.CharacterAction(text))), percentWidth = width
     )
     fun row(letters: String) = letters.map { letter(it.toString()) }
     val enter = KeyDef(
-        KeyDef.Appearance.Image(R.drawable.ic_baseline_keyboard_return_24, percentWidth = .2f,
+        KeyDef.Appearance.Image(R.drawable.ic_baseline_keyboard_return_24,
             variant = KeyDef.Appearance.Variant.Accent, viewId = R.id.button_return),
-        setOf(KeyDef.Behavior.Press(KeyAction.Enter))
+        setOf(KeyDef.Behavior.Press(KeyAction.Enter)), percentWidth = .2f
     )
     return listOf(row("qwertyuiop"), row("asdfghjkl"), row("zxcvbnm") + BackspaceKey(.2f),
         listOf(letter(context.getString(R.string.picker_space), " ", .8f), enter))

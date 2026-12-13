@@ -5,14 +5,12 @@
 package ing.fuyaoskyrocket.keyboard.input.keyboard
 
 import android.content.Context
-import android.content.res.Configuration
 import androidx.annotation.CallSuper
 import androidx.annotation.DrawableRes
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.children
-import androidx.core.view.updateLayoutParams
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.core.KeyStates
@@ -21,9 +19,7 @@ import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
 import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
-import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView.GestureType
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView.OnGestureListener
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupAction
@@ -83,26 +79,18 @@ abstract class BaseKeyboard(
 
     init {
         isMotionEventSplittingEnabled = true
-        val skin = if (mainKeyboard) theme.keyboardSkin else KeyboardSkin.Material
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val materialBody = mainKeyboard && skin == KeyboardSkin.Material
-        if (materialBody) {
-            val side = if (landscape) 0 else dp(2)
-            setPadding(side, dp(if (landscape) 2 else 8), side, 0)
-        } else if (skin == KeyboardSkin.Apple) {
-            setPadding(0, dp(if (landscape) 4 else 6), 0, if (landscape) 0 else dp(2))
-        }
+        val faces = KeyboardFaces(context, theme, mainKeyboard)
         keyRows = keyLayout.mapIndexed { rowIndex, row ->
-            val geometry = keyRowGeometry(
-                skin, rowIndex, keyLayout.size, landscape, resources.displayMetrics.density,
-                startsWithShift = row.firstOrNull() is CapsKey
-            )
+            val geometry = faces.row(rowIndex, keyLayout.size, row.firstOrNull() is CapsKey)
+            val slots = touchSlots(row, expandKeypressArea)
             val keyViews = row.map { createKeyView(it, geometry) }
             // The phone Pinyin layout uses equal-width letters and centers the nine-key row.
             constraintLayout Row@{
                 isMotionEventSplittingEnabled = true
-                var totalWidth = 0f
                 keyViews.forEachIndexed { index, view ->
+                    val slot = slots[index]
+                    view.layoutMarginLeft = slot.insetLeft
+                    view.layoutMarginRight = slot.insetRight
                     add(view, lParams {
                         centerVertically()
                         if (index == 0) {
@@ -118,34 +106,14 @@ abstract class BaseKeyboard(
                         } else {
                             rightToLeftOf(keyViews[index + 1])
                         }
-                        val def = row[index]
-                        matchConstraintPercentWidth = def.appearance.percentWidth
+                        matchConstraintPercentWidth = slot.width
                     })
-                    row[index].appearance.percentWidth.let {
-                        // 0f means fill remaining space, thus does not need expanding
-                        totalWidth += if (it != 0f) it else 1f
-                    }
-                }
-                if (expandKeypressArea && totalWidth < 1f) {
-                    val free = (1f - totalWidth) / 2f
-                    keyViews.first().apply {
-                        updateLayoutParams<LayoutParams> {
-                            matchConstraintPercentWidth += free
-                        }
-                        layoutMarginLeft = free / (row.first().appearance.percentWidth + free)
-                    }
-                    keyViews.last().apply {
-                        updateLayoutParams<LayoutParams> {
-                            matchConstraintPercentWidth += free
-                        }
-                        layoutMarginRight = free / (row.last().appearance.percentWidth + free)
-                    }
                 }
             }
         }
         keyRows.forEachIndexed { index, row ->
             add(row, lParams {
-                if (materialBody) verticalWeight = if (index == keyRows.lastIndex) 238f else 254f
+                verticalWeight = 1f
                 if (index == 0) topOfParent()
                 else below(keyRows[index - 1])
                 if (index == keyRows.size - 1) bottomOfParent()

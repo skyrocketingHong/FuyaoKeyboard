@@ -11,5 +11,3 @@ enum class LangSwitchBehavior(override val stringRes: Int) : ManagedPreferenceEn
     ToggleActivate(R.string.rime_toggle_ascii),
     NextInputMethodApp(R.string.lang_switch_behavior_next_ime_app);
 }
-
-internal fun appleSpaceWidth(visible: Boolean) = if (visible) .3f else .4f

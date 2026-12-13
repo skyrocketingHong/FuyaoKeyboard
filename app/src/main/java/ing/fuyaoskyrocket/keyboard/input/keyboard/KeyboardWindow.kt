@@ -134,6 +134,13 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         }
     }
 
+    internal data class KeyState(val layout: String, val caps: TextKeyboard.CapsState)
+    internal fun keyState() = KeyState(currentKeyboardName,
+        (currentKeyboard as? TextKeyboard)?.capsState ?: TextKeyboard.CapsState.None)
+
+    /** Rebind an appearance refresh inside the same editor without changing its input mode. */
+    internal var restoring: KeyState? = null
+
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {
         numericEditor = when (info.inputType and InputType.TYPE_MASK_CLASS) {
             InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE -> true
@@ -141,7 +148,9 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         }
         val ime = rimeConnection.runImmediately { inputMethodEntryCached }
         profileLayout = layoutForInput(ime, numericEditor)
-        switchLayout(profileLayout, remember = false)
+        val saved = restoring
+        switchLayout(saved?.layout ?: profileLayout, remember = false)
+        if (saved != null) (currentKeyboard as? TextKeyboard)?.restoreCaps(saved.caps)
     }
 
     internal fun useProfileLayout() {
@@ -171,7 +180,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         currentKeyboard?.let {
             it.keyActionListener = keyActionListener
             it.popupActionListener = popupActionListener
-            if (!resumeAfterVoice || it !is TextKeyboard) it.onAttach()
+            if (it !is TextKeyboard || (!resumeAfterVoice && restoring == null)) it.onAttach()
         }
         resumeAfterVoice = false
         notifyBarLayoutChanged()

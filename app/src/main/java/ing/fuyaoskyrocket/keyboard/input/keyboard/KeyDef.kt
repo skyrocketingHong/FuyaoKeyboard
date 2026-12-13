@@ -12,10 +12,11 @@ import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
 open class KeyDef(
     val appearance: Appearance,
     val behaviors: Set<Behavior>,
-    val popup: Array<Popup>? = null
+    val popup: Array<Popup>? = null,
+    /** Fraction of the touch row. Zero shares the remaining space. */
+    val percentWidth: Float = .1f
 ) {
     sealed class Appearance(
-        val percentWidth: Float,
         val variant: Variant,
         val border: Border,
         val margin: Boolean,
@@ -38,14 +39,13 @@ open class KeyDef(
              * Can be `NORMAL`(default), `BOLD`, `ITALIC` or `BOLD_ITALIC`
              */
             val textStyle: Int = Typeface.NORMAL,
-            percentWidth: Float = 0.1f,
             variant: Variant = Variant.Normal,
             border: Border = Border.Default,
             margin: Boolean = true,
             viewId: Int = -1,
             soundEffect: InputFeedbacks.SoundEffect = InputFeedbacks.SoundEffect.Standard,
             val explicitBaseSize: Boolean = false
-        ) : Appearance(percentWidth, variant, border, margin, viewId, soundEffect)
+        ) : Appearance(variant, border, margin, viewId, soundEffect)
 
         class AltText(
             displayText: String,
@@ -56,23 +56,21 @@ open class KeyDef(
              * Can be `NORMAL`(default), `BOLD`, `ITALIC` or `BOLD_ITALIC`
              */
             textStyle: Int = Typeface.NORMAL,
-            percentWidth: Float = 0.1f,
             variant: Variant = Variant.Normal,
             border: Border = Border.Default,
             margin: Boolean = true,
             viewId: Int = -1,
-        ) : Text(displayText, textSize, textStyle, percentWidth, variant, border, margin, viewId)
+        ) : Text(displayText, textSize, textStyle, variant, border, margin, viewId)
 
         class Image(
             @DrawableRes
             val src: Int,
-            percentWidth: Float = 0.1f,
             variant: Variant = Variant.Normal,
             border: Border = Border.Default,
             margin: Boolean = true,
             viewId: Int = -1,
             soundEffect: InputFeedbacks.SoundEffect = InputFeedbacks.SoundEffect.Standard
-        ) : Appearance(percentWidth, variant, border, margin, viewId, soundEffect)
+        ) : Appearance(variant, border, margin, viewId, soundEffect)
 
         class ImageText(
             displayText: String,
@@ -84,12 +82,11 @@ open class KeyDef(
             textStyle: Int = Typeface.NORMAL,
             @DrawableRes
             val src: Int,
-            percentWidth: Float = 0.1f,
             variant: Variant = Variant.Normal,
             border: Border = Border.Default,
             margin: Boolean = true,
             viewId: Int = -1
-        ) : Text(displayText, textSize, textStyle, percentWidth, variant, border, margin, viewId)
+        ) : Text(displayText, textSize, textStyle, variant, border, margin, viewId)
     }
 
     sealed class Behavior {

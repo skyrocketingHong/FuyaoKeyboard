@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard
 
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardLayouts
+import ing.fuyaoskyrocket.keyboard.input.keyboard.LangSwitchBehavior
+
 import ing.fuyaoskyrocket.keyboard.input.keyboard.paletteGlassColor
 
 import ing.fuyaoskyrocket.keyboard.input.keyboard.appleCap
@@ -15,7 +18,6 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
 import ing.fuyaoskyrocket.keyboard.input.keyboard.NumberKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.SpaceKey
-import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.glassColor
 import ing.fuyaoskyrocket.keyboard.input.keyboard.keyRowGeometry
 import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
@@ -121,12 +123,12 @@ class KeyboardSkinTest {
         }
     }
 
-    @Test fun appleBottomRowKeepsTheExistingActionsAndFlicks() {
-        val rows = TextKeyboard.AppleLayout
-        assertEquals(listOf(10, 9, 9, 7), rows.map { it.size })
+    @Test fun sharedBottomRowKeepsDirectActionsAndFlicks() {
+        val rows = KeyboardLayouts.letters(LangSwitchBehavior.ToggleActivate, true)
+        assertEquals(listOf(10, 9, 9, 8), rows.map { it.size })
         val keys = rows.last()
-        assertEquals(listOf(.1f, .1f, .1f, .1f, .3f, .1f, .2f), keys.map { it.appearance.percentWidth })
-        assertEquals(1f, keys.sumOf { it.appearance.percentWidth.toDouble() }.toFloat(), .0001f)
+        assertEquals(listOf(.1f, .1f, .1f, .1f, .1f, .25f, .1f, .15f), keys.map { it.percentWidth })
+        assertEquals(1f, keys.sumOf { it.percentWidth.toDouble() }.toFloat(), .0001f)
         fun press(index: Int) = keys[index].behaviors.filterIsInstance<KeyDef.Behavior.Press>().single().action
         assertEquals(KeyAction.LayoutSwitchAction(NumberKeyboard.Name), press(0))
         assertEquals(KeyAction.PickerSwitchAction(PickerWindow.Key.Symbol), press(1))
@@ -135,8 +137,9 @@ class KeyboardSkinTest {
         assertFalse(keys[3].appearance is KeyDef.Appearance.ImageText)
         assertEquals(KeyAction.CommitAction("。"), FuyaoKeySwipe.forKey(keys[3])?.up)
         assertEquals(KeyAction.CommitAction("?"), FuyaoKeySwipe.forKey(keys[3])?.down)
-        assertTrue(keys[4] is SpaceKey)
-        assertEquals(KeyAction.ToggleAscii, press(5))
-        assertEquals(R.id.button_return, keys[6].appearance.viewId)
+        assertEquals(KeyAction.CharacterAction("."), press(4))
+        assertTrue(keys[5] is SpaceKey)
+        assertEquals(KeyAction.ToggleAscii, press(6))
+        assertEquals(R.id.button_return, keys[7].appearance.viewId)
     }
 }

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard
 
-import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.toolbarSlots
 import ing.fuyaoskyrocket.keyboard.input.fitLabelScale
 import ing.fuyaoskyrocket.keyboard.input.keyboard.*
@@ -10,8 +9,8 @@ import org.junit.Test
 
 class KeyControlsTest {
     @Test fun numberPadKeepsExplicitBasesThroughOrdinaryZoom() {
-        for ((rows, digit, operator) in listOf(Triple(NumberKeyboard.Layout, 24f, 20f),
-            Triple(NumberKeyboard.LandscapeLayout, 20f, 18f))) {
+        for ((rows, digit, operator) in listOf(Triple(KeyboardLayouts.numbers(false), 24f, 20f),
+            Triple(KeyboardLayouts.numbers(true), 20f, 18f))) {
             rows.flatten().filter { it is NumPadKey || it is SymbolKey }.forEach {
                 val face = it.appearance as KeyDef.Appearance.Text
                 assertTrue(face.explicitBaseSize)
@@ -40,11 +39,13 @@ class KeyControlsTest {
     }
 
     @Test fun languageKeyMatchesItsActionAndReturnsWidthToSpace() {
-        val keyboard = java.io.File("src/main/java/ing/fuyaoskyrocket/keyboard/data/prefs/AppPrefs.kt").readText()
-        assertTrue(keyboard.contains("show_lang_switch_key\", true)"))
-        assertEquals(.4f, appleSpaceWidth(false), .0001f)
-        for (skin in KeyboardSkin.entries) for (action in LangSwitchBehavior.entries) {
-            val row = TextKeyboard.layoutFor(skin, action).last()
+        for (action in LangSwitchBehavior.entries) {
+            val row = KeyboardLayouts.letters(action, true).last()
+            val hidden = KeyboardLayouts.letters(action, false).last()
+            assertTrue(hidden.none { it is LanguageKey })
+            assertEquals(.35f, hidden.single { it is SpaceKey }.percentWidth, .0001f)
+            assertEquals(row.filterNot { it is LanguageKey || it is SpaceKey }.map { it.percentWidth },
+                hidden.filterNot { it is SpaceKey }.map { it.percentWidth })
             val key = row[row.lastIndex - 1]
             assertTrue(row[row.lastIndex - 2] is SpaceKey && key is LanguageKey)
             assertEquals(action == LangSwitchBehavior.ToggleActivate, key.appearance is KeyDef.Appearance.Text)
@@ -52,5 +53,22 @@ class KeyControlsTest {
             assertEquals(if (action == LangSwitchBehavior.ToggleActivate) KeyAction.ToggleAscii else KeyAction.LangSwitchAction, press.action)
             assertTrue(key.behaviors.any { it is KeyDef.Behavior.LongPress && it.action == KeyAction.ShowInputMethodPickerAction })
         }
+    }
+
+    @Test fun touchWidthsAndEdgeExpansionAreIndependentOfDrawing() {
+        val layout = KeyboardLayouts.letters(LangSwitchBehavior.ToggleActivate, true)
+        val rows = layout + KeyboardLayouts.numbers(false) + KeyboardLayouts.numbers(true)
+        for (row in rows) {
+            val plain = touchSlots(row, false)
+            val expanded = touchSlots(row, true)
+            assertEquals(row.map { it.percentWidth }, plain.map { it.width })
+            for ((slot, key) in expanded.zip(row)) {
+                assertEquals(key.percentWidth, slot.width * (1 - slot.insetLeft - slot.insetRight), .0001f)
+            }
+            if (expanded.none { it.width == 0f })
+                assertEquals(1f, expanded.sumOf { it.width.toDouble() }.toFloat(), .0001f)
+        }
+        assertEquals(.15f, touchSlots(layout[1], true).first().width, .0001f)
+        assertEquals(.1f, touchSlots(layout[1], false).first().width, .0001f)
     }
 }

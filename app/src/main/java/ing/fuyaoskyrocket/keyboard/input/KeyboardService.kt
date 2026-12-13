@@ -247,9 +247,10 @@ open class KeyboardService : LifecycleInputMethodService() {
     // or before the selected keyboard has ever been shown. Rebuild once after dispatch.
     private val refreshVisibleViews = Runnable {
         if (!refreshPending || !isInputViewShown || inputView?.isAttachedToWindow != true) return@Runnable
+        val keys = inputView?.mainKeyState()
         replaceInputViews(ThemeManager.keyboardTheme)
         if (inputDeviceMgr.isVirtualKeyboard && currentInputStarted) {
-            currentInputEditorInfo?.let { inputView?.startInput(it, capabilityFlags, restarting = true) }
+            currentInputEditorInfo?.let { inputView?.refreshKeys(it, capabilityFlags, keys) }
         }
     }
 
