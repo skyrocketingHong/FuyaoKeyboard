@@ -5,7 +5,7 @@
 ## 一、结论
 
 1. 安卓前端派生自 fcitx5-android，输入引擎仅使用 librime。首次引导、设置、主题、Rime 管理和编辑页面使用 Compose 与 Miuix。
-2. 27.2 由 Kotlin 串行调度 JNI，直接链接预编译的 librime 1.16.1。默认标准版和 HyperOS 版的应用标识分别为 `ing.fuyaoskyrocket.keyboard` 和 `com.baidu.input_mi`。
+2. Kotlin 串行调度 JNI，直接链接预编译的 librime 1.16.1。默认标准版和 HyperOS 版的应用标识分别为 `ing.fuyaoskyrocket.keyboard` 和 `com.baidu.input_mi`。
 3. 透明键盘通过 Android 17 请求局部模糊，叠加雾面渐变和原创 AGSL 上缘光效。键盘主体与窗口内可绘制的底栏区域共用一层背景。实际效果见第八节的人工验收项。
 
 ## 二、需求与落地方式
@@ -317,6 +317,8 @@ sequenceDiagram
 
 ## 八、状态台账与续做提示词
 
+当前版本为 `27.0.0`，对外显示 27.0。版本码由 `Versions.kt` 生成，标准精简版 Release 已验证为 27000000。早期构建使用过更高的版本码，Android 通常不允许直接降级覆盖。下文保留各开发阶段的验证记录。
+
 | 事项 | 状态 | 说明 |
 | --- | --- | --- |
 | P0 导入基线 | `STATIC_DONE` | 记录上游来源 `0f4ef1d5`，保留使用中的依赖与许可声明 |
@@ -324,7 +326,7 @@ sequenceDiagram
 | P2 Rime 内核 | `STATIC_DONE` | 方案枚举、方案与会话操作、配置读写、原生部署通知和日志 |
 | P3 管理界面 | `DEVICE_PENDING` | 方案详情、启用排序、配置浏览编辑和部署状态已接入设置，交互待人工验收 |
 | P4 配置更新 | `DEVICE_PENDING` | 支持 FuyaoRime、通用日期标签发布源及本地 ZIP 和目录。失败回滚、进程退出后的配置恢复有 JVM 测试。已校验 20261211 全量包与 20261210 至 20261211 增量包，Android 下载和部署待人工验收 |
-| P5 HyperOS 适配 | `DEVICE_PENDING` | 目标设备的内置输入法占用 `com.xiaomi.type`，27.0.1 改用 `com.baidu.input_mi`。安装与底栏效果待人工验收 |
+| P5 HyperOS 适配 | `DEVICE_PENDING` | 目标设备的内置输入法占用 `com.xiaomi.type`，改用 `com.baidu.input_mi`。安装与底栏效果待人工验收 |
 | P6 键盘皮肤 | `DEVICE_PENDING` | 缺省为 Gboard（Material 3）动态取色，保留已有选择。窗口、圆角和切换的视觉效果待人工验收 |
 | P7 裁剪与 Android 17 | `DEVICE_PENDING` | 保留内置 Rime、ASCII 键盘及剪贴板，移除其他引擎模块与外部插件机制。候选无障碍反馈和按键音待人工验收 |
 | 仓库整理 | `STATIC_DONE` | 主分支保留 27 个项目提交，已从历史移除上游 IDE、Nix 和 Transifex 配置。逐提交核对源码树，保留旧版 `lib/`、`plugin/` 和 `.gitmodules`。根目录 `AGENTS.md` 纳入 Git 管理；编辑器配置、本地 SDK、签名材料和 `reference/` 下的参考资料与历史备份不入库 |
@@ -332,36 +334,36 @@ sequenceDiagram
 
 27.0 本地执行 `:app:testFuyaoReleaseUnitTest`、`:app:assembleFuyaoRelease` 和 `:app:assembleMiuiRelease`，138 项单元测试通过，两种 Release 均生成 `arm64-v8a` APK。应用的最低与目标 SDK 均为 37，本地 Release 使用开发证书签名。下一步由人工验证首次输入、FuyaoRime 更新和中断恢复，以及 HyperOS 底栏与皮肤效果。
 
-27.0.1 重建两种 Release，通过 APK 清单、签名和对齐检查。`miuiRelease` 的包名及 Provider 授权标识已更新为 `com.baidu.input_mi` 与 `com.baidu.input_mi.provider`。
+重建两种 Release，通过 APK 清单、签名和对齐检查。`miuiRelease` 的包名及 Provider 授权标识已更新为 `com.baidu.input_mi` 与 `com.baidu.input_mi.provider`。
 
-27.0.2 整合原生依赖，移除英文拼写词典。修复路径含空格时 AGP 漏打包 Fcitx5 核心库的问题，应用的 `assemble` 会校验 APK 中的 Rime 和 Fcitx5 运行库。
+整合原生依赖，移除英文拼写词典。修复路径含空格时 AGP 漏打包 Fcitx5 核心库的问题，应用的 `assemble` 会校验 APK 中的 Rime 和 Fcitx5 运行库。
 
-27.0.3 调整键盘与系统底栏衔接、HyperOS 半透明面板及 Material 3 键帽。设置首页按 Rime、键盘和应用分组，底层选项移入引擎维护。界面语言使用 Android 应用语言设置，独立于 Rime 输入方案。Emoji 和符号使用分类网格，字母副键、声调与数字长按变体以及横屏数字布局参考 [FuyaoKey v2](https://github.com/skyrocketingHong/FuyaoRime/tree/3446dd5/skins/hamster/v2)。日志页支持截图及保存到“下载/FuyaoKeyboard”，Rime 查询失败时在页面上显示原因与重试操作。真机材质、输入和 Rime 入口仍待验收。
+调整键盘与系统底栏衔接、HyperOS 半透明面板及 Material 3 键帽。设置首页按 Rime、键盘和应用分组，底层选项移入引擎维护。界面语言使用 Android 应用语言设置，独立于 Rime 输入方案。Emoji 和符号使用分类网格，字母副键、声调与数字长按变体以及横屏数字布局参考 [FuyaoKey v2](https://github.com/skyrocketingHong/FuyaoRime/tree/3446dd5/skins/hamster/v2)。日志页支持截图及保存到“下载/FuyaoKeyboard”，Rime 查询失败时在页面上显示原因与重试操作。真机材质、输入和 Rime 入口仍待验收。
 
-27.0.4 修复设置和 Rime 管理页共用的 `ComposeFragment` 渲染入口。真机日志中的 `StackOverflowError` 对应 `ComposeView.Content()` 重入。渲染入口已显式调用 Fragment 的 `Content()`，页面打开效果待真机复测。
+修复设置和 Rime 管理页共用的 `ComposeFragment` 渲染入口。真机日志中的 `StackOverflowError` 对应 `ComposeView.Content()` 重入。渲染入口已显式调用 Fragment 的 `Content()`，页面打开效果待真机复测。
 
-27.1（正式版本 `27.1.0`）新增 Rime 设备同步归档，文件后缀为 `.fuyaokeyboardbackup`。本机名称对应 `installation.yaml` 的 `installation_id`。文件打开后先确认，校验压缩包和快照，再关闭 Rime 会话，备份受影响的 LevelDB 目录并调用 librime 合并各设备词库。合并成功后重新同步本机，打包本机目录并调用系统分享。合并失败或进程中断时按本机备份恢复。操作说明见 [Rime 词库备份与恢复](../README_ZH.md#rime-词库备份与恢复)。
+新增 Rime 设备同步归档，文件后缀为 `.fuyaokeyboardbackup`。本机名称对应 `installation.yaml` 的 `installation_id`。文件打开后先确认，校验压缩包和快照，再关闭 Rime 会话，备份受影响的 LevelDB 目录并调用 librime 合并各设备词库。合并成功后重新同步本机，打包本机目录并调用系统分享。合并失败或进程中断时按本机备份恢复。操作说明见 [Rime 词库备份与恢复](../README_ZH.md#rime-词库备份与恢复)。
 
 两种 Release 通过构建和原生库检查，162 项 JVM 测试通过。实际归档包含 8 个设备目录和 11 份词库快照，已验证解包与元数据校验。5 份文件名为 `fuyao_rime.userdb.txt`、内部库名为 `rime_ice` 的旧快照在暂存目录中转换为 `fuyao_rime`。
 
-27.2（正式版本 `27.2.0`）改为预编译 librime 直连，移除 Fcitx 原生运行库、插件设置和嵌套仓库。标准版与 HyperOS 版均通过 Release 集成，169 项 JVM 测试通过。启动、部署和词库还原使用同一引擎，设置页退出不再触发同步。版本授权只覆盖本批。
+改为预编译 librime 直连，移除 Fcitx 原生运行库、插件设置和嵌套仓库。标准版与 HyperOS 版均通过 Release 集成，169 项 JVM 测试通过。启动、部署和词库还原使用同一引擎，设置页退出不再触发同步。
 
-27.3（正式版本 `27.3.0`）使用 Miuix `0.9.5-rc06`，编译平台 37.2，最低和目标 API 保持 37。标准版和 HyperOS 版已通过 Release 集成及 194 项 JVM 测试。用户从系统输入法列表打开设置时使用独立的 `ImeSettingsActivity`，旧版组件名通过别名保留。系统入口跳过桌面引导，输入法隐藏时延后重建键盘视图。
+使用 Miuix `0.9.5-rc06`，编译平台 37.2，最低和目标 API 保持 37。标准版和 HyperOS 版已通过 Release 集成及 194 项 JVM 测试。用户从系统输入法列表打开设置时使用独立的 `ImeSettingsActivity`，旧版组件名通过别名保留。系统入口跳过桌面引导，输入法隐藏时延后重建键盘视图。
 
 方案管理将其他用户方案、内置方案和引擎详情折叠。批量删除保留可用方案并保护依赖，在维护锁内一次部署。独立用户方案可从本机恢复，卸载会移除恢复区。表情库仅通过手动操作读取 Unicode 官方清单。已在主机解析 Emoji 18.0 的 1923 个基础序列和 1660 个同色肤色变体。样式可选系统与 Noto Emoji 单色，发送字符保持不变。
 
-### 27.3 界面与输入交互调整（2026-12-12）
+### 界面与输入交互调整（2026-12-12）
 
 | 事项 | 状态 | 结果或人工验收重点 |
 | --- | --- | --- |
-| 集成验证 | `STATIC_DONE` | 按本批要求保持 `27.3.0`。标准版 Release 单元测试 196 项通过，含新增的窗口可绘制高度和边缘气泡定位测试。标准版和 HyperOS 版 Release 构建通过 |
+| 集成验证 | `STATIC_DONE` | 标准版 Release 单元测试 196 项通过，含新增的窗口可绘制高度和边缘气泡定位测试。标准版和 HyperOS 版 Release 构建通过 |
 | 键盘与弹层 | `DEVICE_PENDING` | 对比经典、Material、凝霜、动态及自定义图片。检查顶栏裁切、候选、编辑、剪贴板、选择器、快打连按、边缘键、上下划、关闭气泡后长按及关闭动画 |
 | 连续磨砂背景 | `DEVICE_PENDING` | 横竖屏分别检查键盘到底栏的连续性、零圆角与大圆角高光、系统按钮和手势。关闭系统模糊后检查降级；窗口外区域不延伸 |
 | 应用页面 | `DEVICE_PENDING` | 检查深浅模式与动态取色下的文字和图标，滑杆手输焦点与预览稳定性，主题亮度、首次引导、Rime 方案管理、编辑器未保存提示、配置覆盖确认和词库分享 |
 
-### 27.3 三套皮肤与剪贴板数字提示（2026-12-12）
+### 三套皮肤与剪贴板数字提示（2026-12-12）
 
-本批沿用 `27.3.0`，对外显示 27.3。首次使用仍为 Gboard 动态取色。切换样式后，经典、Gboard 和 Apple 分别读取 `classic_palette`、`material_palette` 和 `apple_palette`。Gboard 的 25 套配色包括 22 套静态色、共用一个入口的动态浅色和深色，以及无背景。无背景配色关闭模糊时保留 65% 黑色遮罩，以便在亮底上辨认白字。凝霜是项目另加的配色。
+首次使用仍为 Gboard 动态取色。切换样式后，经典、Gboard 和 Apple 分别读取 `classic_palette`、`material_palette` 和 `apple_palette`。Gboard 的 25 套配色包括 22 套静态色、共用一个入口的动态浅色和深色，以及无背景。无背景配色关闭模糊时保留 65% 黑色遮罩，以便在亮底上辨认白字。凝霜是项目另加的配色。
 
 | 默认参数 | 经典和 Gboard | Apple |
 | --- | --- | --- |
@@ -407,7 +409,7 @@ sequenceDiagram
 
 </details>
 
-### 27.3 工具栏、预输入框与语音入口（2026-12-12）
+### 工具栏、预输入框与语音入口（2026-12-12）
 
 工具栏左右两端保留展开和收键盘操作。中间可选择剪贴板、文本编辑、主题、设置、状态区域、语音输入、表情、符号和输入法选择器。每项有两种图标，已启用的按钮可上下移动。图标大小为 16 至 32 dp，默认 24 dp。首次读取兼容旧版隐藏语音按钮的设置。密码框隐藏麦克风，全部隐藏时左侧按钮直接打开状态区域。
 
@@ -417,12 +419,12 @@ sequenceDiagram
 
 | 事项 | 状态 | 结果或人工验收重点 |
 | --- | --- | --- |
-| 单测与构建 | `STATIC_DONE` | 沿用 `27.3.0`。标准版 Release 的 219 项 JVM 测试通过，含单服务及应用元数据回归测试。两种 Release 构建成功。两个 APK 均只注册原键盘服务，包含厂商隐私元数据和底栏语音广播标识，未声明 `RECORD_AUDIO`。开发证书签名、16 KB 对齐和八种语言资源检查通过 |
+| 单测与构建 | `STATIC_DONE` | 标准版 Release 的 219 项 JVM 测试通过，含单服务及应用元数据回归测试。两种 Release 构建成功。两个 APK 均只注册原键盘服务，包含厂商隐私元数据和底栏语音广播标识，未声明 `RECORD_AUDIO`。开发证书签名、16 KB 对齐和八种语言资源检查通过 |
 | 工具栏与预输入框 | `DEVICE_PENDING` | 验证按钮增删、排序、更换图标、横滑、复位、密码输入与重启保存。检查长拼音、选段、光标、系统大字与无背景模式，比较固定预览和实际输入 |
 | 面板上角 | `DEVICE_PENDING` | 用彩色图标和明暗交界处作底图，检查 0、26 和 96 dp 下左右角是否有第二条轮廓。横竖屏分别检查系统模糊关闭、底栏出现与消失 |
 | 系统设置闪退定位 | `STATIC_DONE` | 2026 年 12 月 12 日 23:05 和 23:07 的崩溃日志分别记录 6 次和 9 次系统设置异常，均在读取默认输入法的隐私模式元数据时发生空指针。已对照设备设置模块与原 APK，并检查修复包中的应用级布尔声明 |
 | 语音入口与系统设置复测 | `DEVICE_PENDING` | 覆盖安装后检查系统列表只保留 Fuyao Keyboard。将其设为当前输入法，多次进入“管理系统输入法”。对比工具栏和底栏麦克风，验证原输入法和中英文状态不变、重复点击、返回、密码框及隐藏工具栏按钮后的行为 |
-| 27.3 源码推送 | `STATIC_DONE` | 本批 32 个代码提交按各自的标准版 Release 单测通过时间记录，末次代码提交为 `129f5f56`。各提交的文件树、作者和说明与调整前一致。最终源码通过 219 项测试，版本保留 `27.3.0`，本批未发布 APK |
+| 源码推送 | `STATIC_DONE` | 本批 32 个代码提交按各自的标准版 Release 单测通过时间记录。各提交的文件树、作者和说明与调整前一致。最终源码通过 219 项测试，本批未发布 APK |
 
 ### 离线语音与 AlwaveKotlin（2026-12-13）
 
@@ -436,7 +438,7 @@ sequenceDiagram
 
 - `STATIC_DONE` 单路 AudioRecord 向识别和频谱供数。音频管线的 5 项 JVM 测试覆盖抗混叠、缓冲所有权、延迟消费、分段与去重、并发和取消。65 秒分段测试使用确定性样本及测试回调，实际连续听写仍待设备验证。
 
-- `STATIC_DONE` 工具栏与 HyperOS 入口共用语音面板和受编辑器约束的一次性上屏回执。设置及诊断页接入 Miuix、频谱预览与 8 种语言资源。集成阶段 233 项主应用 JVM 测试通过，两个 Release 经 R8、签名、清单、16 KB 对齐和 44 项原有 Rime 资源一致性验证。保留 27.3.0 和 27030000。
+- `STATIC_DONE` 工具栏与 HyperOS 入口共用语音面板和受编辑器约束的一次性上屏回执。设置及诊断页接入 Miuix、频谱预览与 8 种语言资源。集成阶段 233 项主应用 JVM 测试通过，两个 Release 经 R8、签名、清单、16 KB 对齐和 44 项原有 Rime 资源一致性验证。
 
 - `STATIC_DONE` 新编译的二进制在发布指针切换前仅凭暂存的 `model.bin` 重开图，拒绝空文件、损坏缓存和加载失败的版本。JVM 测试覆盖模拟重开失败时保留原缓存。实际首次编译与跨进程复用待设备核验。
 
@@ -547,7 +549,7 @@ HTP 候选映射为 SM8350 对应 V68，SM8450、SM8475 对应 V69，SM8550 对�
 - `DEVICE_PENDING` 验证首次下载、飞行模式复用、覆盖切换两种版本及失败恢复。精简包依赖厂商支持对应的预编译图，通用包依赖设备端编译，两条路径都以 HTP 执行回执确认。
 
 - `STATIC_DONE` 设置页按 4.7 节调整。实测构建时 8 种语言的 123 个相关资源键及参数对应。诊断记录可按分组查看最近一次、平均值、中位数、P95 或样本数。模型管理按实际安装包和设备能力选择下载、重新下载或本机编译操作。录音或普通测试不自动触发下载。
-- `STATIC_DONE` 保留 `27.3.0`、对外版本 27.3 和版本码 27030000。主项目 235 项及独立库 9 项 JVM 测试通过。四份 Release 的签名与同身份上一批一致，均只注册原输入法服务，保留应用级隐私元数据及底栏广播。检查了原生库摘要、依赖、16 KB 加载段和 APK 对齐，44 项 Rime 数据与上一批逐字节相同。
+- `STATIC_DONE` 主项目 235 项及独立库 9 项 JVM 测试通过。四份 Release 的签名与同身份上一批一致，均只注册原输入法服务，保留应用级隐私元数据及底栏广播。检查了原生库摘要、依赖、16 KB 加载段和 APK 对齐，44 项 Rime 数据与上一批逐字节相同。
 - `DEVICE_PENDING` 分别核对输入与手势、反馈、语音入口和频谱预览。滑杆拖动、手输和复位均应刷新同一预览，切换标签、离开前台或禁用频谱后麦克风应停止。对比真实听写与固定预览，核验 6 至 36 根胶囊、密度、深浅色和横竖屏。
 - `UNVERIFIED` 这批未运行 Android 应用，暂无各机型对官方预编译图的兼容性及两种安装包切换后的设备实测数据。
 
@@ -558,9 +560,9 @@ HTP 候选映射为 SM8350 对应 V68，SM8450、SM8475 对应 V69，SM8550 对�
 | miuiLiteRelease | 47,988,798 | 19 | 按芯片下载 |
 | miuiUniversalRelease | 237,805,748 | 21 | 本机编译 |
 
-### 27.3 日间玻璃、预输入框、候选与字体（2026-12-13）
+### 日间玻璃、预输入框、候选与字体（2026-12-13）
 
-本批保持 `27.3.0` 和版本码 27030000。每批使用 `:app:testFuyaoReleaseUnitTest`、标准精简版 Release 构建和 `git diff --check` 验证。
+每批使用 `:app:testFuyaoReleaseUnitTest`、标准精简版 Release 构建和 `git diff --check` 验证。
 
 | 事项 | 状态 | 实现与验证 |
 | --- | --- | --- |
@@ -571,7 +573,7 @@ HTP 候选映射为 SM8350 对应 V68，SM8450、SM8475 对应 V69，SM8550 对�
 | 候选横滑与分页 | `STATIC_DONE` | 241 项 JVM 测试通过。候选条保留全部首批数据，接近末尾时按 32 项增量加载。展开使用最后一个完整可见词之后的绝对索引，到末尾后可从头展开。修正展开页漏取单个尾项的问题。软键盘候选左右内边距各 5 dp，基础最小宽度 36 dp，网格按可用宽度分栏。硬件横排在页内滚动，继续向边缘滑动可翻页，保留页内编号和翻页按钮 |
 | 候选验收 | `DEVICE_PENDING` | 验证快速连续输入、长词和重复词、横滑后展开与选词、最后一项、长按、两种展开布局及硬件键盘横竖排、边缘翻页和数字键选词 |
 | 系统字体 | `STATIC_DONE` | 245 项 JVM 测试通过。采用 Android 标准字重调整、实际绘制字重或默认字体字重。均无变化时，只读小米系统设置 `key_miui_font_weight_scale`，按 0 至 100 的范围以 50 为中点估算 200 至 600 的字重。功能键与标题分别比普通字增加 100、150，最高为 1000。配置变化、键盘重新显示及预览恢复焦点时重新读取。关闭后现代皮肤主字和功能键分别使用 500、600 |
-| 版本与打包 | `STATIC_DONE` | `:app:assembleFuyaoRelease` 和 `:app:assembleMiuiRelease` 通过。标准版和 HyperOS 版各生成 Lite 与 Universal 两种 arm64-v8a APK，清单版本均为 27.3、27030000。四包通过原生库、开发证书签名和 16 KB 对齐检查 |
+| 版本与打包 | `STATIC_DONE` | `:app:assembleFuyaoRelease` 和 `:app:assembleMiuiRelease` 通过。标准版和 HyperOS 版各生成 Lite 与 Universal 两种 arm64-v8a APK。四包通过原生库、开发证书签名和 16 KB 对齐检查 |
 | 字体验收 | `DEVICE_PENDING` | HyperOS 下对比 MiSans 默认、最细、最粗及 Android 粗体开关。重新唤起键盘和返回预览时，核对字母、副标、功能键、候选、预输入、弹层、编辑、标题和剪贴板。厂商滑杆映射与实际字形以真机为准 |
 
 ### 界面文案
@@ -582,7 +584,7 @@ HTP 候选映射为 SM8350 对应 V68，SM8450、SM8475 对应 V69，SM8550 对�
 | --- | --- | --- |
 | 构建和命名空间 | `STATIC_DONE` | 两种构建的 JNI 导出、构造器、原生依赖与方案资源一致。兼容入口保留旧输入法组件名 |
 | 振动 | `DEVICE_PENDING` | 默认 Android 原生，按系统开关使用轻快预设。分别试按、长按、松手、连按以及 RichTap 不可用时的回退。接口和 HE 1.0 四点曲线参考 [GKME](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md) |
-| 安装与部署 | `DEVICE_PENDING` | 以同一签名覆盖 27.2 后核对系统输入法选择、设置、词库和首次部署期间的首批按键 |
+| 安装与部署 | `DEVICE_PENDING` | 以同一签名覆盖版本码不高于当前构建的旧包后核对系统输入法选择、设置、词库和首次部署期间的首批按键 |
 | 设置导航 | `DEVICE_PENDING` | Fragment 1.9.1 配合属性动画和系统预测性返回，检查返回取消、未保存修改、横屏挖孔及键盘遮挡 |
 | 高级材质 | `DEVICE_PENDING` | 核对 Android 17 局部模糊、AGSL 玻璃边缘和底栏两个图标。导航栏与强制手势各 60 px 时只避让一次，系统栏已占位时不重复增加高度 |
 | 键盘和设置 | `DEVICE_PENDING` | 系统设置冷启动及返回、七个标签、按键字号和副标、系统字体、下划复制粘贴、剪贴板和表情更新 |
