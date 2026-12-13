@@ -144,7 +144,7 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                                 contentPadding = PaddingValues(horizontal = 12.dp)
                                             )
                                             Group(R.string.keys_group, useSystemFont, keyLabelPercent, keyHintPercent,
-                                                pickerItemScale, keepLettersUppercase, showLangSwitchKey,
+                                                pickerItemScale, keepLettersUppercase, showLangSwitchKey, customDock,
                                                 preview = { sizeDraft = it })
                                             SymbolLabelOptions()
                                             LayoutSizeOptions(landscape = false) { sizeDraft = it }

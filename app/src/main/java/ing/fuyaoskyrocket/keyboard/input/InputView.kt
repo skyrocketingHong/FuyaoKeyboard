@@ -5,6 +5,9 @@
 
 package ing.fuyaoskyrocket.keyboard.input
 
+import ing.fuyaoskyrocket.keyboard.input.keyboard.protectedEditor
+import ing.fuyaoskyrocket.keyboard.core.CapabilityFlag
+
 import org.mechdancer.dependency.plusAssign
 
 import android.annotation.SuppressLint
@@ -86,7 +89,7 @@ class InputView(
     private val rightPaddingSpace = view(::View) {
         setOnClickListener(placeholderOnClickListener)
     }
-    private val bottomPaddingSpace = view(::View) {
+    private val bottomPaddingSpace = view(::FrameLayout) {
         setOnClickListener(placeholderOnClickListener)
     }
     private val navigationBarSpace = view(::View) {
@@ -129,6 +132,8 @@ class InputView(
 
     private val keyboardPrefs = AppPrefs.getInstance().keyboard
 
+    private val dock = if (keyboardPrefs.customDock.getValue()) KeyboardDock(context, theme, service) else null
+    private val placement = dock?.let { DockPlacement(this, bottomPaddingSpace, it) }
     private val focusChangeResetKeyboard by keyboardPrefs.focusChangeResetKeyboard
 
     private val advancedPrefs = AppPrefs.getInstance().advanced
@@ -244,8 +249,11 @@ class InputView(
         windowManager.view.updateLayoutParams {
             height = size.heightPx
         }
+        if (dock != null && dock.parent == null && !HyperOsImeBridge.hasVendorBottomArea) {
+            bottomPaddingSpace.addView(dock, FrameLayout.LayoutParams(-1, dock.rowHeight, android.view.Gravity.BOTTOM))
+        }
         bottomPaddingSpace.updateLayoutParams {
-            height = size.bottomPaddingPx
+            height = size.bottomPaddingPx + (dock?.takeIf { it.parent === bottomPaddingSpace }?.rowHeight ?: 0)
         }
         val sidePadding = size.sidePaddingPx
         if (sidePadding == 0) {
@@ -310,6 +318,7 @@ class InputView(
         // where this IME window actually extends below our docked keyboard.
         val vendorLimit = if (gap > windowInset && HyperOsImeBridge.hasVendorBottomArea) keyboardView.height else 0
         bottomBackdrop.update(bottomBackdropHeight(windowInset, gap, vendorLimit))
+        placement?.update(gap, windowInset, size.bottomPaddingPx)
         if (remaining != bottomBarInset) {
             bottomBarInset = remaining
             navigationBarSpace.visibility = if (remaining > 0) INVISIBLE else GONE
@@ -322,6 +331,7 @@ class InputView(
         val panel = panelMaterial
         if (isVisible) bottomBackdrop.show()
         if (!isVisible) {
+            placement?.detach()
             kawaiiBar.releaseCandidates()
             cancelEmojiSearch()
             closeVoiceInput()
@@ -359,6 +369,8 @@ class InputView(
     /** Called when [InputView] is about to show or restart. Do not carry voice UI into another editor. */
     fun startInput(info: EditorInfo, capFlags: CapabilityFlags, restarting: Boolean = false) {
         cancelEmojiSearch()
+        dock?.setRestricted(protectedEditor(info.inputType, info.imeOptions) ||
+            capFlags.has(CapabilityFlag.Password) || capFlags.has(CapabilityFlag.Sensitive))
         broadcaster.onStartInput(info, capFlags)
         returnKeyDrawable.updateDrawableOnEditorInfo(info)
         if (focusChangeResetKeyboard || !restarting || windowManager.isAttached(voiceWindow)) {
@@ -413,6 +425,7 @@ class InputView(
     }
 
     override fun onDetachedFromWindow() {
+        placement?.detach()
         cancelEmojiSearch()
         kawaiiBar.releaseCandidates()
         closeVoiceInput()

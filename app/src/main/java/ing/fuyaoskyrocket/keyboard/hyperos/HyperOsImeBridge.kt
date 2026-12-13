@@ -5,6 +5,11 @@
 
 package ing.fuyaoskyrocket.keyboard.hyperos
 
+import android.view.View
+import android.view.ViewGroup
+import android.widget.RelativeLayout
+import androidx.core.view.allViews
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -202,6 +207,46 @@ object HyperOsImeBridge {
         }.getOrNull() ?: return false
         bottomManagerClass = clazz
         return true
+    }
+
+    /** Only replace the two controls in our own injected IME window. The vendor
+     * continues to own its reserved height, gesture strip and background. */
+    internal class BottomSlots(val host: RelativeLayout, val left: View, val right: View) {
+        private val leftVisibility = left.visibility
+        private val rightVisibility = right.visibility
+
+        fun mount(row: View, height: Int) {
+            host.addView(row, RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height))
+            left.visibility = View.INVISIBLE
+            right.visibility = View.INVISIBLE
+        }
+
+        fun restore(row: View) {
+            if (row.parent === host) host.removeView(row)
+            if (left.visibility == View.INVISIBLE) left.visibility = leftVisibility
+            if (right.visibility == View.INVISIBLE) right.visibility = rightVisibility
+        }
+    }
+
+    internal fun bottomSlots(input: View): BottomSlots? {
+        if (!hasVendorBottomArea) return null
+        val root = input.rootView
+        // A dynamically loaded bottom module may have a different class loader.
+        val loader = bottomManagerClass?.classLoader ?: root.allViews.firstOrNull {
+            it.javaClass.name == "com.miui.inputmethod.InputMethodBottomView"
+        }?.javaClass?.classLoader ?: return null
+        return runCatching {
+            val owner = Class.forName(BOTTOM_MANAGER_CLASS, false, loader)
+            fun control(name: String) = owner.getDeclaredField(name).apply { isAccessible = true }.get(null) as View
+            val left = control("sLeftLayout")
+            val right = control("sRightLayout")
+            // On HyperOS 4 the background sBottomView is a sibling of the two
+            // buttons. Use their verified common parent, never the background.
+            val host = left.parent as? RelativeLayout ?: return null
+            if (host.rootView !== root || !host.isShown || host.height == 0 ||
+                right.parent !== host || left === right) return null
+            BottomSlots(host, left, right)
+        }.getOrNull()
     }
 
     private val injectors by lazy {

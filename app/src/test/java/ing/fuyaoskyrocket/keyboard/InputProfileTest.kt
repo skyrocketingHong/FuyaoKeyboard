@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard
 
+import ing.fuyaoskyrocket.keyboard.input.dockHeight
+
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge.Shortcut
 import ing.fuyaoskyrocket.keyboard.input.keyboard.*
 import org.junit.Assert.*
 import org.junit.Test
 
 class InputProfileTest {
+    @Test fun customDockDoesNotStackWithReservedVendorSpace() {
+        assertEquals(48, dockHeight(48, 0, 24, false, false))
+        assertEquals(48, dockHeight(48, 24, 24, true, false))
+        assertEquals(0, dockHeight(48, 72, 24, true, false))
+        assertEquals(0, dockHeight(48, 0, 24, true, true))
+    }
+
     @Test fun nativeButtonsRequireAnExplicitMatchingPackage() {
         for (item in Shortcut.entries) {
             assertEquals(item, Shortcut.resolve(item.action, "own", "own"))

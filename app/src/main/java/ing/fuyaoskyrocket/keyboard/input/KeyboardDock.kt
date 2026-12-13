@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard.input
+
+import android.content.Context
+import android.content.res.Configuration
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.core.view.updateLayoutParams
+import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
+import splitties.dimensions.dp
+
+/** The panel owns the background and the navigation inset. This layer draws only controls. */
+internal class KeyboardDock(context: Context, private val theme: Theme, private val service: KeyboardService? = null) : FrameLayout(context) {
+    val rowHeight = dp(if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 44 else 48)
+    private fun button(icon: Int, label: Int, gravity: Int, action: () -> Unit) =
+        ToolButton(context, icon, theme, useThemeIcon = false).apply {
+            contentDescription = context.getString(label)
+            resizeIcon(27)
+            if (service != null) setOnClickListener { action() }
+            this@KeyboardDock.addView(this, LayoutParams(dp(56), LayoutParams.MATCH_PARENT,
+                gravity or Gravity.CENTER_VERTICAL).apply { setMargins(dp(12), 0, dp(12), 0) })
+        }
+
+    private val languages = button(R.drawable.gb_key_globe, R.string.keyboard_languages, Gravity.LEFT) {
+        service?.openLanguagePicker()
+    }
+    private val voice = button(R.drawable.gb_key_mic, R.string.voice_input_title, Gravity.RIGHT) {
+        service?.openVoiceInput()
+    }
+
+    fun setRestricted(restricted: Boolean) {
+        for (button in listOf(languages, voice)) {
+            button.isEnabled = !restricted
+            button.alpha = if (restricted) .38f else 1f
+        }
+    }
+}
+
+internal fun dockHeight(row: Int, gap: Int, nav: Int, vendor: Boolean, mounted: Boolean): Int =
+    if (mounted || vendor && gap - nav >= row / 2) 0 else row
+
+/** Mount after layout, never while a vendor parent is measuring its children. */
+internal class DockPlacement(
+    private val input: InputView, private val spacer: FrameLayout, private val row: KeyboardDock
+) {
+    private var slots: HyperOsImeBridge.BottomSlots? = null
+    private var gap = 0
+    private var nav = 0
+    private var padding = 0
+    private var scheduled = false
+    private val place = Runnable {
+        scheduled = false
+        if (!input.isShown || !input.isAttachedToWindow) return@Runnable
+        if (slots?.host?.let { !it.isShown || it.rootView !== input.rootView || row.parent !== it } == true) {
+            slots?.restore(row)
+            slots = null
+        }
+        val native = slots ?: HyperOsImeBridge.bottomSlots(input)
+        if (native != null && slots == null) {
+            (row.parent as? ViewGroup)?.removeView(row)
+            val clearHeight = (gap - nav).takeIf { it >= input.dp(36) } ?: native.host.height
+            native.mount(row, minOf(row.rowHeight, native.host.height, clearHeight))
+            slots = native
+        }
+        val local = dockHeight(row.rowHeight, gap, nav, HyperOsImeBridge.hasVendorBottomArea, slots != null)
+        if (local > 0 && row.parent == null) {
+            spacer.addView(row, FrameLayout.LayoutParams(-1, local, Gravity.BOTTOM))
+        } else if (local == 0 && row.parent === spacer) spacer.removeView(row)
+        if (spacer.layoutParams.height != padding + local) spacer.updateLayoutParams { height = padding + local }
+    }
+
+    fun update(gap: Int, nav: Int, padding: Int) {
+        this.gap = gap
+        this.nav = nav
+        this.padding = padding
+        if (!scheduled && input.isShown) {
+            scheduled = true
+            input.post(place)
+        }
+    }
+
+    fun detach() {
+        input.removeCallbacks(place)
+        scheduled = false
+        slots?.restore(row)
+        slots = null
+    }
+}

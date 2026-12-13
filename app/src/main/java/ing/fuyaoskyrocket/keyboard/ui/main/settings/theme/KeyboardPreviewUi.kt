@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
+import ing.fuyaoskyrocket.keyboard.input.KeyboardDock
+
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import ing.fuyaoskyrocket.keyboard.input.candidates.candidateStyle
@@ -148,6 +150,7 @@ class KeyboardPreviewUi internal constructor(
 
     private val candidatesVisible get() = bar == PreviewBar.Candidates || bar == PreviewBar.Expanded
     private var table: ExpandedCandidateLayout? = null
+    private var dock: KeyboardDock? = null
     private val samples by lazy {
         listOf("后来居上", "后面", "厚", "后", "候", "侯", "后天", "后来", "厚度", "猴", "🐒", "喉",
             "后果", "后勤", "后方", "候选词", "后续", "吼", "候车", "后台", "后期", "厚实", "后悔",
@@ -406,7 +409,9 @@ class KeyboardPreviewUi internal constructor(
         val bubbleHeight = measurePreedit(size.sidePaddingPx, style)
         val integratedHeight = if (style.integrated) bubbleHeight else 0
         fakeKawaiiBar.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = integratedHeight }
-        intrinsicHeight = barHeight + size.heightPx + size.bottomPaddingPx + clearance + bubbleHeight
+        dock?.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = size.bottomPaddingPx }
+        intrinsicHeight = barHeight + size.heightPx + size.bottomPaddingPx + clearance + bubbleHeight +
+            (dock?.rowHeight ?: 0)
         fakeInputView.updateLayoutParams<FrameLayout.LayoutParams> {
             width = intrinsicWidth
             topMargin = bubbleHeight - integratedHeight
@@ -475,6 +480,8 @@ class KeyboardPreviewUi internal constructor(
         preedit?.let { (it.parent as? ViewGroup)?.removeView(it) }
         preedit = null
         replacePanel(background)
+        dock?.let { fakeInputView.removeView(it) }
+        dock = null
         if (this::fakeKeyboardWindow.isInitialized) {
             fakeKeyboardWindow.onDetach()
             fakeInputView.removeView(fakeKeyboardWindow)
@@ -489,6 +496,14 @@ class KeyboardPreviewUi internal constructor(
                 below(fakeKawaiiBar)
                 centerHorizontally()
             })
+            if (keyboardPrefs.customDock.getValue()) {
+                dock = KeyboardDock(ctx, theme).also { row ->
+                    add(row, lParams(matchConstraints, row.rowHeight) {
+                        below(fakeKeyboardWindow)
+                        centerHorizontally()
+                    })
+                }
+            }
         }
         recalculateSize()
     }

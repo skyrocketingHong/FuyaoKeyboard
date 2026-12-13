@@ -173,6 +173,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         prefs.keyboard.pickerItemScale,
         prefs.keyboard.showLangSwitchKey,
         prefs.keyboard.schemaProfiles,
+        prefs.keyboard.customDock,
         prefs.keyboard.langSwitchKeyBehavior,
         prefs.keyboard.useSystemFont,
         prefs.keyboard.toolbarActions,
