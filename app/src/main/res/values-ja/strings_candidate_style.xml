@@ -1,0 +1,11 @@
+<resources>
+    <string name="candidate_strip_preview">候補バー</string>
+    <string name="candidate_table_preview">展開パネル</string>
+    <string name="candidate_side_padding">左右の余白</string>
+    <string name="candidate_corner">強調の角丸</string>
+    <string name="candidate_row_height">行の高さ</string>
+    <string name="candidate_index_style">番号形式</string>
+    <string name="candidate_index_gap">番号の間隔</string>
+    <string name="candidate_index_offset">番号の上下位置</string>
+    <string name="candidate_index_opacity">番号の不透明度</string>
+</resources>

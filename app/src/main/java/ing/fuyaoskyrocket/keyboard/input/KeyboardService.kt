@@ -160,6 +160,10 @@ open class KeyboardService : LifecycleInputMethodService() {
         prefs.keyboard.softCandidateFontSize,
         prefs.keyboard.showCandidateIndex,
         prefs.keyboard.candidateIndexFontSize,
+        prefs.keyboard.candidateIndexStyle, prefs.keyboard.candidateIndexGap, prefs.keyboard.candidateIndexOffset,
+        prefs.keyboard.candidateIndexOpacity, prefs.keyboard.candidateSidePadding, prefs.keyboard.candidateCorner,
+        prefs.keyboard.candidateRowHeight, prefs.keyboard.horizontalCandidateStyle, prefs.keyboard.expandedCandidateStyle,
+        prefs.keyboard.expandedCandidateGridSpanCount, prefs.keyboard.expandedCandidateGridSpanCountLandscape,
         prefs.keyboard.pickerItemScale,
         prefs.keyboard.showLangSwitchKey,
         prefs.keyboard.langSwitchKeyBehavior,
@@ -780,8 +784,8 @@ open class KeyboardService : LifecycleInputMethodService() {
         if (inputDeviceMgr.isVirtualKeyboard) {
             inputView?.keyboardView?.getLocationInWindow(inputViewLocation)
             outInsets.apply {
-                contentTopInsets = inputViewLocation[1]
-                visibleTopInsets = inputViewLocation[1]
+                contentTopInsets = inputViewLocation[1] + (inputView?.compositionInset ?: 0)
+                visibleTopInsets = contentTopInsets
                 touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
             }
         } else {

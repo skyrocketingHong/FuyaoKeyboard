@@ -86,9 +86,7 @@ class HorizontalCandidateComponent :
             itemAnimator = null
             adapter = this@HorizontalCandidateComponent.adapter
             layoutManager = this@HorizontalCandidateComponent.layout
-            setPaddingRelative(dp(8), 0, 0, 0)
-            isHorizontalFadingEdgeEnabled = true
-            setFadingEdgeLength(dp(18))
+            styleStrip()
             addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                 refreshExpanded()
                 post { prefetch() }
@@ -131,4 +129,11 @@ internal fun stripMinimum(width: Int, count: Int, min: Int, autoMax: Int, mode: 
         HorizontalCandidateMode.AutoFillWidth -> slot.coerceIn(min, autoMax)
         HorizontalCandidateMode.AlwaysFillWidth -> maxOf(min, slot)
     }
+}
+
+internal fun RecyclerView.styleStrip() {
+    setPaddingRelative(dp(8), 0, 0, 0)
+    isHorizontalFadingEdgeEnabled = true
+    setFadingEdgeLength(dp(18))
+    itemAnimator = null
 }

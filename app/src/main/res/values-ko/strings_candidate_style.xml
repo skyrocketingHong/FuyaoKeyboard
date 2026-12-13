@@ -1,0 +1,11 @@
+<resources>
+    <string name="candidate_strip_preview">후보 막대</string>
+    <string name="candidate_table_preview">확장 패널</string>
+    <string name="candidate_side_padding">좌우 여백</string>
+    <string name="candidate_corner">강조 모서리</string>
+    <string name="candidate_row_height">행 높이</string>
+    <string name="candidate_index_style">번호 형식</string>
+    <string name="candidate_index_gap">번호 간격</string>
+    <string name="candidate_index_offset">번호 세로 위치</string>
+    <string name="candidate_index_opacity">번호 불투명도</string>
+</resources>

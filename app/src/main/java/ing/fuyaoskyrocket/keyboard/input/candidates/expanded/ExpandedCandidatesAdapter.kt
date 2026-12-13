@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.candidates.expanded
 
+import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateStyle
+import ing.fuyaoskyrocket.keyboard.input.candidates.candidateStyle
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.View
@@ -14,7 +17,6 @@ import com.google.android.flexbox.FlexboxLayoutManager
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateItemUi
-import ing.fuyaoskyrocket.keyboard.input.candidates.candidateNumber
 import ing.fuyaoskyrocket.keyboard.input.panelLabel
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import kotlin.math.ceil
@@ -24,11 +26,10 @@ import splitties.dimensions.dp
 internal class ExpandedCandidatesAdapter(
     private val theme: Theme, private val mode: CandidateFilter, private val flow: Boolean,
     private val columns: Int, private val onSelect: (IndexedWord) -> Unit,
-    private val onMenu: (IndexedWord, View) -> Unit
+    private val onMenu: (IndexedWord, View) -> Unit,
+    appearance: CandidateStyle = AppPrefs.getInstance().keyboard.candidateStyle()
 ) : RecyclerView.Adapter<ExpandedCandidatesAdapter.Holder>() {
-    private val prefs = AppPrefs.getInstance().keyboard
-    private val size = if (mode == CandidateFilter.Emoji) 27 else prefs.softCandidateFontSize.getValue().coerceIn(12, 28)
-    private val indexSize = if (prefs.showCandidateIndex.getValue()) prefs.candidateIndexFontSize.getValue() else 0
+    private val style = if (mode == CandidateFilter.Emoji) appearance.copy(font = 27) else appearance
     private data class GroupRow(val header: String, val cells: List<IndexedWord>, val last: Boolean)
     private var rows = emptyList<GroupRow>()
     private var words = emptyList<IndexedWord>()
@@ -50,14 +51,17 @@ internal class ExpandedCandidatesAdapter(
         mode.grouped -> LinearLayoutManager(context)
         flow -> FlexboxLayoutManager(context).apply { alignItems = AlignItems.FLEX_START }
         else -> GridLayoutManager(context, columns).apply {
-            val paint = context.panelLabel(theme, "", size.toFloat()).paint
+            val paint = context.panelLabel(theme, "", style.font.toFloat()).paint
+            val numberPaint = context.panelLabel(theme, "", style.indexSize.toFloat()).apply {
+                fontFeatureSettings = "tnum"
+            }.paint
             spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
                 override fun getSpanSize(position: Int): Int {
                     if (mode != CandidateFilter.All) return 1
                     val word = words[position]
-                    val number = if (indexSize == 0) 0f else context.dp(
-                        candidateNumber(word.index).length * indexSize * .65f + 2.5f)
-                    val desired = paint.measureText(word.value.textWithComment()) + context.dp(20) + number
+                    val number = if (style.indexSize == 0) 0f else
+                        numberPaint.measureText(style.format.format(word.index)) + context.dp(style.gap)
+                    val desired = paint.measureText(word.value.textWithComment()) + 2 * context.dp(style.side) + number
                     return ceil(desired * columns / width.coerceAtLeast(1)).toInt().coerceIn(1, columns)
                 }
             }
@@ -71,8 +75,8 @@ internal class ExpandedCandidatesAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val ctx = parent.context
-        val height = ctx.dp(if (mode == CandidateFilter.Emoji) 50 else 42)
-        fun cell() = CandidateItemUi(ctx, theme, size, compact = mode != CandidateFilter.All)
+        val height = ctx.dp(if (mode == CandidateFilter.Emoji) maxOf(50, style.rowHeight) else style.rowHeight)
+        fun cell() = CandidateItemUi(ctx, theme, style, compact = mode != CandidateFilter.All)
         if (!mode.grouped) {
             val ui = cell()
             ui.root.layoutParams = if (flow) FlexboxLayoutManager.LayoutParams(-2, height).apply { flexShrink = 0f }

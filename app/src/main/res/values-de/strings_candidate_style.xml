@@ -1,0 +1,11 @@
+<resources>
+    <string name="candidate_strip_preview">Vorschlagsleiste</string>
+    <string name="candidate_table_preview">Erweiterte Liste</string>
+    <string name="candidate_side_padding">Seitlicher Abstand</string>
+    <string name="candidate_corner">Eckenradius</string>
+    <string name="candidate_row_height">Zeilenhöhe</string>
+    <string name="candidate_index_style">Nummernformat</string>
+    <string name="candidate_index_gap">Nummernabstand</string>
+    <string name="candidate_index_offset">Vertikaler Versatz</string>
+    <string name="candidate_index_opacity">Deckkraft der Nummer</string>
+</resources>

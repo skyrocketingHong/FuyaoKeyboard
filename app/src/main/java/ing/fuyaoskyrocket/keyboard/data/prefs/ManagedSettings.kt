@@ -103,8 +103,12 @@ fun ManagedSettings(
                             NumberSetting(
                                 settingLabel(title, stringResource(label)), v, pref.defaultValue,
                                 entry.min, entry.max, entry.unit, entry.step, entry.defaultLabel,
-                                onReset = { pref.sharedPreferences.edit { remove(pref.key) } },
-                                onChange = pref::setValue
+                                onPreview = { previewNumber?.invoke(pref, it.takeUnless { it == v }) },
+                                onReset = {
+                                    pref.sharedPreferences.edit { remove(pref.key) }
+                                    previewNumber?.invoke(pref, null)
+                                },
+                                onChange = { pref.setValue(it); previewNumber?.invoke(pref, null) }
                             )
                         }
                         paired(preference as ManagedPreference.PInt, entry.label, current as Int)

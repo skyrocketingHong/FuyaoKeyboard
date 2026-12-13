@@ -99,7 +99,8 @@ private class PreviewHost(context: android.content.Context, private var snapshot
         keyboard.preeditDraft = snapshot.preeditDraft
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         addView(image)
-        addView(keyboard.root, LayoutParams(1, 1, Gravity.TOP or Gravity.LEFT))
+        addView(keyboard.root, LayoutParams(keyboard.intrinsicWidth, keyboard.intrinsicHeight,
+            Gravity.TOP or Gravity.LEFT))
         keyboard.onSizeMeasured = { width, height ->
             val params = keyboard.root.layoutParams
             if (params.width != width || params.height != height) {

@@ -40,7 +40,7 @@
     <string name="clipboard_enable">启用剪贴板</string>
     <string name="expanded_candidate_style">展开候选词样式</string>
     <string name="expanded_candidate_style_grid">表格</string>
-    <string name="expanded_candidate_style_flexbox">弹性盒</string>
+    <string name="expanded_candidate_style_flexbox">流式</string>
     <string name="no_more_input_methods">没有输入法可供切换</string>
     <string name="add_more_input_methods">您想添加更多输入法吗？</string>
     <string name="about">关于</string>
@@ -62,7 +62,7 @@
     <string name="license">许可</string>
     <string name="open_source_licenses">开源软件许可</string>
     <string name="licenses_of_third_party_libraries">第三方库许可证</string>
-    <string name="expanded_candidate_grid_span_count">表格样式展开候选词列数</string>
+    <string name="expanded_candidate_grid_span_count">表格列数</string>
     <string name="no_config_options">目前没有可用的配置选项</string>
     <string name="unimplemented_type">⛔ 未实现类型</string>
     <string name="select">选择</string>

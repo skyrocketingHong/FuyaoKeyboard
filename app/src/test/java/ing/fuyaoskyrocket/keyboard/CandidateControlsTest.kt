@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard
 
+import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateIndexStyle
+import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateStyle
+
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.*
 import ing.fuyaoskyrocket.keyboard.input.candidates.candidateNumber
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.*
@@ -8,6 +11,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CandidateControlsTest {
+    @Test fun numberFormatsFollowAbsoluteIndicesAndLeaveEmptyHoldersBlank() {
+        assertEquals(listOf("301", "301.", "(301)"), CandidateIndexStyle.entries.map { it.format(300) })
+        assertTrue(CandidateIndexStyle.entries.all { it.format(-1).isEmpty() })
+    }
+
+    @Test fun gridUsesTheEditedOrientationWithoutShrinkingTouchTargets() {
+        val style = CandidateStyle(18, 10, 10, 42, 11, CandidateIndexStyle.Plain, 3, -2, .58f, 5, 9)
+        assertEquals(5, style.columns(false, 360, 44))
+        assertEquals(9, style.columns(true, 800, 44))
+        assertEquals(3, style.columns(true, 160, 44))
+    }
+
     @Test fun indicesAreAbsoluteAndNeverShowAPlaceholder() {
         assertEquals("", candidateNumber(-1))
         assertEquals("1", candidateNumber(0))

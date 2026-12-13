@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.data.prefs
 
+import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateIndexStyle
+
 
 import android.content.SharedPreferences
 import android.os.Build
@@ -170,10 +172,17 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
 
         val keyHintPercent = int(R.string.key_hint_scale, "key_hint_scale", 100, 60, 150, "%")
         val softCandidateFontSize = int(R.string.soft_candidate_font_size, "soft_candidate_font_size", 18, 12, 28, "dp")
+        val candidateSidePadding = int(R.string.candidate_side_padding, "candidate_side_padding", 10, 2, 20, "dp")
+        val candidateCorner = int(R.string.candidate_corner, "candidate_corner", 10, 0, 20, "dp")
+        val candidateRowHeight = int(R.string.candidate_row_height, "candidate_row_height", 42, 36, 64, "dp")
         val showCandidateIndex = switch(R.string.show_candidate_index, "show_candidate_index", false)
         val candidateIndexFontSize = int(R.string.candidate_index_font_size, "candidate_index_font_size", 11, 8, 18, "dp") {
             showCandidateIndex.getValue()
         }
+        val candidateIndexStyle = enumList(R.string.candidate_index_style, "candidate_index_style", CandidateIndexStyle.Plain)
+        val candidateIndexGap = int(R.string.candidate_index_gap, "candidate_index_gap", 3, 0, 12, "dp")
+        val candidateIndexOffset = int(R.string.candidate_index_offset, "candidate_index_offset", 0, -9, 9, "dp")
+        val candidateIndexOpacity = int(R.string.candidate_index_opacity, "candidate_index_opacity", 58, 35, 100, "%")
         val pickerItemScale = int(R.string.picker_item_scale, "picker_item_scale", 100, 70, 140, "%")
         val labelScale get() = keyLabelPercent.getValue().coerceIn(60, 160) / 100f
         val hintScale get() = keyHintPercent.getValue().coerceIn(60, 150) / 100f

@@ -9,7 +9,6 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.utils.alpha
-import kotlin.math.roundToInt
 
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 
@@ -35,17 +34,15 @@ import splitties.views.dsl.core.wrapContent
 import splitties.views.gravityCenter
 import splitties.views.setPaddingDp
 
-class CandidateItemUi(
+class CandidateItemUi internal constructor(
     override val ctx: Context, val theme: Theme,
-    fontSize: Int = AppPrefs.getInstance().keyboard.softCandidateFontSize.getValue(),
-    indexSize: Int = AppPrefs.getInstance().keyboard.candidateIndexFontSize.getValue(),
-    showIndex: Boolean = AppPrefs.getInstance().keyboard.showCandidateIndex.getValue(),
+    private val style: CandidateStyle = AppPrefs.getInstance().keyboard.candidateStyle(),
     compact: Boolean = false
 ) : Ui {
 
     private val text = view(::AutoScaleTextView) {
         scaleMode = AutoScaleTextView.Mode.Proportional
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, fontSize.coerceIn(12, 28).toFloat())
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, style.font.toFloat())
         applyKeyboardFont(KeyboardWeight.Regular) {
             typeface = Typeface.create(Typeface.SANS_SERIF, 450, false)
         }
@@ -54,29 +51,31 @@ class CandidateItemUi(
         setTextColor(theme.candidateTextColor)
     }
 
-    private val index = if (!showIndex) null else view(::AutoScaleTextView) {
+    private val index = if (style.indexSize == 0) null else view(::AutoScaleTextView) {
         applyKeyboardFont()
         fontFeatureSettings = "tnum"
         if (compact) maxWidth = dp(22)
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, indexSize.coerceIn(8, 18).toFloat())
-        setTextColor(theme.candidateTextColor.alpha(.58f))
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, style.indexSize.toFloat())
+        setTextColor(theme.candidateTextColor.alpha(style.opacity))
+        val shift = dp(style.offset)
+        setPadding(0, maxOf(0, shift * 2), 0, maxOf(0, -shift * 2))
         gravity = Gravity.CENTER
         scaleMode = AutoScaleTextView.Mode.Proportional
     }
 
     override val root = view(::CustomGestureView) {
         minimumWidth = dp(44)
-        val side = if (compact) 3 else 10
+        val side = if (compact) minOf(3, style.side) else style.side
         setPaddingDp(side, 0, side, 0)
         background = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed),
-                insetRadiusDrawable(dp(2), dp(4), dp(10f), theme.keyPressHighlightColor))
+                insetRadiusDrawable(dp(2), dp(4), dp(style.radius.toFloat()), theme.keyPressHighlightColor))
             val color = when {
                 !ThemeManager.prefs.blurKeyboard.getValue() -> theme.keyTextColor.alpha(.08f)
                 theme.isDark -> 0x29ffffff
                 else -> 0xd9ffffff.toInt()
             }
-            addState(intArrayOf(android.R.attr.state_activated), insetRadiusDrawable(dp(2), dp(4), dp(10f), color))
+            addState(intArrayOf(android.R.attr.state_activated), insetRadiusDrawable(dp(2), dp(4), dp(style.radius.toFloat()), color))
         }
 
         /**
@@ -89,7 +88,7 @@ class CandidateItemUi(
             gravity = gravityCenter
             layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
             index?.let { addView(it, LinearLayout.LayoutParams(wrapContent, matchParent).apply {
-                rightMargin = ctx.dp(2.5f).roundToInt()
+                rightMargin = ctx.dp(style.gap)
             }) }
             addView(text, LinearLayout.LayoutParams(wrapContent, matchParent, 1f))
         }
@@ -98,7 +97,7 @@ class CandidateItemUi(
 
     fun updateCandidate(candidate: CandidateWord, absoluteIndex: Int) {
         root.isActivated = absoluteIndex == 0
-        index?.text = candidateNumber(absoluteIndex)
+        index?.text = style.format.format(absoluteIndex)
         val fg = theme.candidateTextColor
         val altFg = theme.candidateCommentColor
         text.text = buildSpannedString {

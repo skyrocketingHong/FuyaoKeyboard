@@ -1,0 +1,11 @@
+<resources>
+    <string name="candidate_strip_preview">候選列</string>
+    <string name="candidate_table_preview">展開面板</string>
+    <string name="candidate_side_padding">候選項左右留白</string>
+    <string name="candidate_corner">高亮圓角</string>
+    <string name="candidate_row_height">展開面板列高</string>
+    <string name="candidate_index_style">序號格式</string>
+    <string name="candidate_index_gap">序號與正文間距</string>
+    <string name="candidate_index_offset">序號垂直偏移</string>
+    <string name="candidate_index_opacity">序號不透明度</string>
+</resources>

@@ -90,6 +90,7 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
         var waveDraft by remember(tab) { mutableStateOf<Pair<ManagedPreference.PInt, Int>?>(null) }
         val waveRevision = rememberPreferenceRevision(voicePrefs)
         val style = remember(waveRevision, waveDraft) { voicePrefs.waveStyle(waveDraft) }
+        var expandedPreview by rememberSaveable { mutableStateOf(false) }
         var numeric by rememberSaveable { mutableStateOf(false) }
         val switches by produceState(emptyList<RimeMenuSwitch>(), tab) {
             if (tab == KeyboardTab.Toolbar || app.keyboard.toolbarActions.getValue().any { it.option != null }) {
@@ -106,7 +107,7 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
             KeyboardTab.Layout -> if (numeric) PreviewBar.Numbers else PreviewBar.Letters
             KeyboardTab.Spectrum -> PreviewBar.Spectrum
             KeyboardTab.Toolbar -> PreviewBar.Toolbar
-            KeyboardTab.Candidates -> PreviewBar.Candidates
+            KeyboardTab.Candidates -> if (expandedPreview) PreviewBar.Expanded else PreviewBar.Candidates
             else -> PreviewBar.Default
         }
         SettingsScaffold(fixedTitle = true) { insets ->
@@ -151,15 +152,29 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                         }
                                         KeyboardTab.Toolbar -> ToolbarOptions(scroll, switches) { sizeDraft = it }
                                         KeyboardTab.Candidates -> {
-                                            PreeditOptions { preeditDraft = it }
+                                            GlassScrollableTabRow(
+                                                tabs = listOf(stringResource(R.string.candidate_strip_preview), stringResource(R.string.candidate_table_preview)),
+                                                selectedIndex = if (expandedPreview) 1 else 0,
+                                                onSelect = { expandedPreview = it == 1 },
+                                                backdrop = null, modifier = Modifier.fillMaxWidth(),
+                                                contentPadding = PaddingValues(horizontal = 12.dp)
+                                            )
                                             with(app.keyboard) {
                                                 rememberPreferenceRevision(this)
                                                 val grid = expandedCandidateStyle.getValue() == ExpandedCandidateStyle.Grid
-                                                Group(R.string.tab_candidates, *listOfNotNull(softCandidateFontSize, showCandidateIndex,
-                                                    candidateIndexFontSize, horizontalCandidateStyle,
-                                                    expandedCandidateStyle, expandedCandidateGridSpanCount.takeIf { grid }).toTypedArray(),
-                                                    preview = { sizeDraft = it })
+                                                val preview: (KeyboardSizeDraft?) -> Unit = { sizeDraft = it }
+                                                Group(R.string.tab_candidates, softCandidateFontSize, candidateSidePadding,
+                                                    candidateCorner, horizontalCandidateStyle, preview = preview)
+                                                Group(R.string.candidate_table_preview, *listOfNotNull(expandedCandidateStyle,
+                                                    candidateRowHeight, expandedCandidateGridSpanCount.takeIf { grid }).toTypedArray(),
+                                                    preview = preview)
+                                                val indexFields = if (showCandidateIndex.getValue()) listOf(
+                                                    candidateIndexStyle, candidateIndexFontSize, candidateIndexGap,
+                                                    candidateIndexOffset, candidateIndexOpacity
+                                                ) else emptyList()
+                                                Group(null, showCandidateIndex, *indexFields.toTypedArray(), preview = preview)
                                             }
+                                            PreeditOptions { preeditDraft = it }
                                             val candidates = app.candidates
                                             rememberPreferenceRevision(candidates)
                                             if (candidates.mode.getValue() != FloatingCandidatesMode.Disabled) {

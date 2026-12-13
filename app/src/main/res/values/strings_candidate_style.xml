@@ -1,0 +1,14 @@
+<resources>
+    <string name="candidate_strip_preview">Candidate bar</string>
+    <string name="candidate_table_preview">Expanded panel</string>
+    <string name="candidate_side_padding">Side padding</string>
+    <string name="candidate_corner">Highlight radius</string>
+    <string name="candidate_row_height">Expanded row height</string>
+    <string name="candidate_index_style">Number format</string>
+    <string name="candidate_index_gap">Number spacing</string>
+    <string name="candidate_index_offset">Number vertical offset</string>
+    <string name="candidate_index_opacity">Number opacity</string>
+    <string name="index_plain" translatable="false">1</string>
+    <string name="index_dot" translatable="false">1.</string>
+    <string name="index_bracket" translatable="false">(1)</string>
+</resources>

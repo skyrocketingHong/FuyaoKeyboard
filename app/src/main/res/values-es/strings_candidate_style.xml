@@ -1,0 +1,11 @@
+<resources>
+    <string name="candidate_strip_preview">Barra de sugerencias</string>
+    <string name="candidate_table_preview">Panel ampliado</string>
+    <string name="candidate_side_padding">Margen lateral</string>
+    <string name="candidate_corner">Radio del resaltado</string>
+    <string name="candidate_row_height">Altura de filas</string>
+    <string name="candidate_index_style">Formato de número</string>
+    <string name="candidate_index_gap">Separación del número</string>
+    <string name="candidate_index_offset">Posición vertical</string>
+    <string name="candidate_index_opacity">Opacidad del número</string>
+</resources>

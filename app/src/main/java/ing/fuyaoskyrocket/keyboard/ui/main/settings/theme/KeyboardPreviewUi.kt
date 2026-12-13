@@ -5,6 +5,17 @@
 
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
+import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.LinearLayoutManager
+import ing.fuyaoskyrocket.keyboard.input.candidates.candidateStyle
+import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateViewAdapter
+import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.styleStrip
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.CandidateGroup
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.CandidateFilter
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedCandidateStyle
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedCandidateLayout
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedCandidatesAdapter
+
 import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
 
 import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
@@ -53,7 +64,6 @@ import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboardSystemFont
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.ButtonsBarUi
 import ing.fuyaoskyrocket.keyboard.input.bottomBarInset
-import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateItemUi
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.applyStripWidth
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
 import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
@@ -80,7 +90,7 @@ import splitties.views.dsl.core.horizontalMargin
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.view
 
-internal enum class PreviewBar { Default, Letters, Numbers, Toolbar, Candidates, Spectrum }
+internal enum class PreviewBar { Default, Letters, Numbers, Toolbar, Candidates, Expanded, Spectrum }
 
 /** Draw the same part of the local wallpaper under both regions, including preview scaling. */
 private class WallpaperBlur(private val source: View) : View(source.context) {
@@ -136,7 +146,60 @@ class KeyboardPreviewUi internal constructor(
     private fun draft(field: ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference.PInt) =
         sizeDraft?.takeIf { it.field === field }?.value ?: field.getValue()
 
+    private val candidatesVisible get() = bar == PreviewBar.Candidates || bar == PreviewBar.Expanded
+    private var table: ExpandedCandidateLayout? = null
+    private val samples by lazy {
+        listOf("后面", "后门", "厚", "后", "候", "侯", "后天", "后来", "厚度", "猴", "🐒", "喉",
+            "后果", "后勤", "后方", "候选词", "后续", "吼", "候车", "后台", "后期", "厚实", "后悔",
+            "后退", "后背", "后人", "猴子", "后代", "后排", "厚重", "候鸟", "后边", "后卫", "后院")
+            .map { CandidateWord("", it, "") }.toTypedArray()
+    }
+
+    private fun candidatePreview(theme: Theme): View {
+        val appearance = keyboardPrefs.candidateStyle(sizeDraft)
+        val strip = RecyclerView(ctx).apply {
+            layoutManager = LinearLayoutManager(ctx, RecyclerView.HORIZONTAL, false)
+            styleStrip()
+        }
+        val header = CandidateUi(ctx, theme, strip)
+        header.expandButton.visibility = View.VISIBLE
+        if (bar == PreviewBar.Expanded) {
+            val panel = ExpandedCandidateLayout(ctx, theme, {}, {}, {}, {})
+            table = panel
+            val flow = keyboardPrefs.expandedCandidateStyle.getValue() == ExpandedCandidateStyle.Flexbox
+            val width = ctx.resources.displayMetrics.widthPixels - 2 * ctx.keyboardSize(sizeDraft).sidePaddingPx
+            val adapter = ExpandedCandidatesAdapter(theme, CandidateFilter.All, flow,
+                appearance.columns(landscape, width, ctx.dp(44)), {}, { _, _ -> }, appearance)
+            panel.recyclerView.layoutManager = adapter.manager(ctx)
+            panel.recyclerView.adapter = adapter
+            adapter.submit(listOf(CandidateGroup(null, samples.withIndex().toList())))
+            panel.status(false, false, false)
+            panel.updateFilter(CandidateFilter.All, "")
+            header.showTabs(panel.tabs)
+            header.revealTabs(1f)
+            header.expandButton.iconRotation = 180f
+            fakeInputView.apply {
+                add(panel, lParams(matchConstraints, 0) {
+                    below(fakeKawaiiBar)
+                    centerHorizontally()
+                })
+            }
+        } else {
+            strip.adapter = object : HorizontalCandidateViewAdapter(theme, appearance) {
+                override fun onBindViewHolder(
+                    holder: ing.fuyaoskyrocket.keyboard.input.candidates.CandidateViewHolder, position: Int
+                ) {
+                    super.onBindViewHolder(holder, position)
+                    holder.itemView.applyStripWidth(strip.width - strip.paddingStart, itemCount)
+                }
+            }.apply { updateCandidates(samples, samples.size) }
+        }
+        return header.root
+    }
+
     private fun showBar(theme: Theme) {
+        table?.let { fakeInputView.removeView(it) }
+        table = null
         val width = ctx.dp(44)
         val rowHeight = ctx.dp(38)
         val empty = keyboardPrefs.toolbarActions.getValue().isEmpty()
@@ -177,35 +240,18 @@ class KeyboardPreviewUi internal constructor(
                 return@apply
             }
             val menu = if (empty) R.drawable.gb_key_features else R.drawable.ic_baseline_expand_more_24
-            if (open && bar != PreviewBar.Candidates) {
+            if (open && !candidatesVisible) {
                 val buttons = ButtonsBarUi(ctx, theme).apply { updateSwitches(switches) }
                 val start = ToolButton(ctx, menu, theme).apply { iconRotation = 90f }
                 val end = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme)
                 addView(ToolbarRow(ctx, start, buttons.root, end, buttons), LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
                 return@apply
             }
-            if (bar != PreviewBar.Candidates) addView(ToolButton(ctx, menu, theme).apply {
+            if (!candidatesVisible) addView(ToolButton(ctx, menu, theme).apply {
                 if (!empty) iconRotation = if (open) 90f else -90f
             }, width, rowHeight)
-            if (bar == PreviewBar.Candidates) {
-                val samples = listOf("你好", "拟好", "你", "好")
-                val strip = LinearLayout(ctx).apply {
-                    setPaddingRelative(dp(8), 0, 0, 0)
-                    samples.forEachIndexed { index, label ->
-                        val item = CandidateItemUi(ctx, theme, draft(keyboardPrefs.softCandidateFontSize),
-                            draft(keyboardPrefs.candidateIndexFontSize))
-                        item.updateCandidate(CandidateWord("", label, ""), index)
-                        addView(item.root, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, rowHeight))
-                    }
-                    addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
-                        if (right - left != oldRight - oldLeft) {
-                            for (i in 0 until childCount) getChildAt(i).applyStripWidth(right - left - paddingStart, samples.size)
-                        }
-                    }
-                }
-                val candidates = CandidateUi(ctx, theme, strip)
-                candidates.expandButton.visibility = View.VISIBLE
-                addView(candidates.root, LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
+            if (candidatesVisible) {
+                addView(candidatePreview(theme), LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
                 return@apply
             }
             addView(View(ctx), LinearLayout.LayoutParams(0, rowHeight, 1f))
@@ -268,14 +314,10 @@ class KeyboardPreviewUi internal constructor(
     }
 
     private fun measurePreedit(sidePadding: Int, style: PreeditStyle): Int {
-        if (bar != PreviewBar.Candidates) {
-            preedit?.visibility = View.GONE
-            return 0
-        }
         val bubble = preedit ?: SoftPreeditView(ctx, previewTheme).also { preedit = it }
         bubble.style(style)
         bubble.ui.update(RimeEvent.InputPanelEvent.Data(preedit = FormattedText(
-            arrayOf("fu yao ", "pin", " yin"), intArrayOf(0, TextFormatFlag.HighLight.flag, 0), 10
+            arrayOf("h", "ou", ""), intArrayOf(0, TextFormatFlag.HighLight.flag, 0), 3
         )))
         bubble.backdrop = if (style.localBlurDp > 0 && previewBackground != null) {
             (bubble.backdrop as? WallpaperBlur ?: WallpaperBlur(previewBackground)).apply {
@@ -290,7 +332,7 @@ class KeyboardPreviewUi internal constructor(
                 startToStart = ConstraintLayout.LayoutParams.PARENT_ID
             }) else root.addView(bubble, FrameLayout.LayoutParams(0, -2, Gravity.TOP or Gravity.START))
         }
-        bubble.visibility = View.VISIBLE
+        bubble.visibility = if (bar == PreviewBar.Spectrum) View.INVISIBLE else View.VISIBLE
         val edge = if (style.integrated) maxOf(sidePadding, effects.toolbarInsetPx) else sidePadding
         val margin = edge + ctx.dp(8)
         val top = ctx.dp(if (style.integrated) 8 else 4)
@@ -339,7 +381,11 @@ class KeyboardPreviewUi internal constructor(
             horizontalMargin = size.sidePaddingPx
         }
         val voice = bar == PreviewBar.Spectrum
-        fakeKeyboardWindow.visibility = if (voice) View.INVISIBLE else View.VISIBLE
+        table?.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            height = size.heightPx
+            horizontalMargin = size.sidePaddingPx
+        }
+        fakeKeyboardWindow.visibility = if (voice || table != null) View.INVISIBLE else View.VISIBLE
         spectrum?.let { view ->
             val style = spectrumStyle
             view.visibility = if (voice && style?.enabled == true) View.VISIBLE else View.GONE
@@ -379,7 +425,7 @@ class KeyboardPreviewUi internal constructor(
                 val hint = draft(keyboardPrefs.keyHintPercent) / 100f
                 fakeKeyboardWindow.allViews.filterIsInstance<KeyView>().forEach { it.previewSizes(label, hint) }
                 showBar(previewTheme)
-            } else if (bar == PreviewBar.Candidates) showBar(previewTheme)
+            } else if (candidatesVisible) showBar(previewTheme)
             recalculateSize()
         }
     }

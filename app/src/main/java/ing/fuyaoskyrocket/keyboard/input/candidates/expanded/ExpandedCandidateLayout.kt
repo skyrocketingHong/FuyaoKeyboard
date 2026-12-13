@@ -105,7 +105,7 @@ internal class ExpandedCandidateLayout(
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             // Reserve the first row for closing at the top. Other rows can always scroll.
             fromTop = !recyclerView.canScrollVertically(-1) && event.y < recyclerView.bottom &&
-                (event.y <= dp(42) || !recyclerView.canScrollVertically(1))
+                (event.y <= (recyclerView.getChildAt(0)?.bottom ?: dp(42)) || !recyclerView.canScrollVertically(1))
         }
         return if (fromTop) drag?.dispatch(event) { super.dispatchTouchEvent(it) }
             ?: super.dispatchTouchEvent(event) else super.dispatchTouchEvent(event)

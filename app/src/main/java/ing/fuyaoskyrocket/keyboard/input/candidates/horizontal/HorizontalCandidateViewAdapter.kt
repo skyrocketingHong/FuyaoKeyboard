@@ -5,6 +5,10 @@
 
 package ing.fuyaoskyrocket.keyboard.input.candidates.horizontal
 
+import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateStyle
+import ing.fuyaoskyrocket.keyboard.input.candidates.candidateStyle
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+
 import android.annotation.SuppressLint
 import android.view.ViewGroup
 import androidx.annotation.CallSuper
@@ -16,7 +20,9 @@ import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateViewHolder
 import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.wrapContent
 
-open class HorizontalCandidateViewAdapter(val theme: Theme) :
+open class HorizontalCandidateViewAdapter internal constructor(
+    val theme: Theme, private val appearance: CandidateStyle = AppPrefs.getInstance().keyboard.candidateStyle()
+) :
     RecyclerView.Adapter<CandidateViewHolder>() {
 
     internal var strip = CandidateStrip(emptyArray(), 0)
@@ -34,7 +40,7 @@ open class HorizontalCandidateViewAdapter(val theme: Theme) :
 
     @CallSuper
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CandidateViewHolder {
-        val ui = CandidateItemUi(parent.context, theme)
+        val ui = CandidateItemUi(parent.context, theme, appearance)
         ui.root.apply { layoutParams = RecyclerView.LayoutParams(wrapContent, matchParent) }
         return CandidateViewHolder(ui)
     }

@@ -1,0 +1,11 @@
+<resources>
+    <string name="candidate_strip_preview">Строка</string>
+    <string name="candidate_table_preview">Панель</string>
+    <string name="candidate_side_padding">Боковой отступ</string>
+    <string name="candidate_corner">Радиус выделения</string>
+    <string name="candidate_row_height">Высота строки</string>
+    <string name="candidate_index_style">Формат номера</string>
+    <string name="candidate_index_gap">Отступ номера</string>
+    <string name="candidate_index_offset">Смещение номера</string>
+    <string name="candidate_index_opacity">Непрозрачность номера</string>
+</resources>

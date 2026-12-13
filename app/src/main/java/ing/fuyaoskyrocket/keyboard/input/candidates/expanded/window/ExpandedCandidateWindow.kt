@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window
 
+import ing.fuyaoskyrocket.keyboard.input.candidates.candidateStyle
+
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import kotlin.math.roundToInt
 
@@ -95,13 +97,13 @@ internal class ExpandedCandidateWindow :
         val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val width = windows.view.width
         val flow = mode == CandidateFilter.All && prefs.expandedCandidateStyle.getValue() == ExpandedCandidateStyle.Flexbox
+        val style = prefs.candidateStyle()
         val columns = when {
             mode.grouped -> ((width - context.dp(46)) / context.dp(52)).coerceIn(1, 6)
-            mode == CandidateFilter.All -> (if (landscape) prefs.expandedCandidateGridSpanCountLandscape
-                else prefs.expandedCandidateGridSpanCount).getValue().coerceIn(1, maxOf(1, width / context.dp(44)))
+            mode == CandidateFilter.All -> style.columns(landscape, width, context.dp(44))
             else -> maxOf(1, width / context.dp(if (mode == CandidateFilter.Emoji) 58 else 50))
         }
-        adapter = ExpandedCandidatesAdapter(theme, mode, flow, columns, ::selectWord, ::showMenu)
+        adapter = ExpandedCandidatesAdapter(theme, mode, flow, columns, ::selectWord, ::showMenu, style)
         list.adapter = null
         list.layoutManager = adapter.manager(context)
         list.adapter = adapter
