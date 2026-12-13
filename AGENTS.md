@@ -28,7 +28,7 @@
 ## 项目档案
 
 - 以包含 `settings.gradle.kts` 且项目名为 `FuyaoKeyboard` 的 Git 根目录为工作目录。当前构建包含 `app`、`alwave`、`codegen` 和组合构建 `build-logic`。
-- 定位：自用安卓输入法，只保留 Rime 一个输入引擎，基于 fcitx5-android 派生，内置方案管理与配置更新，按键样式和透明背景独立设置。
+- 定位：自用安卓输入法，只保留 Rime 一个输入引擎，基于 fcitx5-android 派生，支持方案管理与配置更新，按键样式和透明背景独立设置。
 - 本地构建命名：项目名 `FuyaoKeyboard`，应用名 `Fuyao Keyboard`，默认包名 `ing.fuyaoskyrocket.keyboard`，代码命名空间为 `ing.fuyaoskyrocket.keyboard`。Android 使用包名和服务类名保存输入法选择，保留原服务类作为兼容入口，逻辑放在 `input/KeyboardService.kt`。
 - 上游：`https://github.com/fcitx5-android/fcitx5-android`，基线提交 `0f4ef1d5`。
 - 最低系统和目标系统为 Android 17（API 37）。Miuix 0.9.5-rc06 要求编译平台 37.2。
@@ -36,7 +36,8 @@
 ## 关键约束
 
 - 保留上游来源、许可证和版权声明。上游原始历史在本地归档，主分支保留 FuyaoKeyboard 项目开发记录。
-- JNI 直接链接 `app/src/main/cpp/prebuilt/` 中的 librime，方案、词库、Lua 和 OpenCC 等依赖用普通文件跟踪。改动 JNI 或命名空间后核对两包的 ELF 依赖、导出符号、构造器签名和方案资源。
+- JNI 直接链接 `app/src/main/cpp/prebuilt/` 中的 librime，Lua 和 OpenCC 等依赖用普通文件跟踪。改动 JNI 或命名空间后核对两包的 ELF 依赖、导出符号、构造器签名和共享资源。
+- APK 不预装输入方案、词典和词频表，默认方案列表为空。首次打开且没有可用方案时，先由用户填写来源并下载完整包，再进入设置或启用引导。不要预填来源或以版本标记代替部署检查。空目录允许先安装再启动 librime，至少有一个已启用方案同时具备用户源文件和部署产物才算成功。
 - 首次启动和失败重试都先恢复未完成的词库及配置事务，再打开 Rime。候选点击、按键和标点提交走同一输入队列。离开设置页不触发词库同步。
 - 界面语言使用 Android 的应用语言设置，输入方案在 Rime 中独立管理。字母副键、上下划、长按符号及横屏数字布局参考 FuyaoRime 的 FuyaoKey v2。
 - `ComposeFragment` 在 `ComposeView` 的接收者作用域内显式调用 Fragment 的 `Content()`，避免同名方法递归。

@@ -16,5 +16,4 @@
     <string name="schema_batch_failed">Änderung fehlgeschlagen. %1$s</string>
     <string name="schema_enabled_group">Aktive Schemata</string>
     <string name="schema_user_group">Weitere eigene Schemata</string>
-    <string name="schema_bundled_group">Weitere integrierte Schemata</string>
 </resources>

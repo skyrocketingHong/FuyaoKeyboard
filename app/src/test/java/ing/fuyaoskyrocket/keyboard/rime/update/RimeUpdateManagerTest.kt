@@ -116,6 +116,25 @@ class RimeUpdateManagerTest {
     private fun await(job: Job) = runBlocking { withTimeout(60_000) { job.join() } }
 
     @Test
+    fun firstInstallCanRetryAfterDeploymentRejectsThePackage() {
+        val zip = zipOfText(File(temp.newFolder(), "first.zip"), "fuyao_rime.schema.yaml" to "schema")
+        val source = FakeSource(zip, id = FuyaoRimeReleaseSource.ID)
+        val schema = File(rimeDir, "fuyao_rime.schema.yaml")
+        deployError = IOException("no enabled schema")
+        await(manager.update(source, forceFull = true))
+        assertTrue(manager.state.value is UpdateState.Failed)
+        assertFalse(schema.exists())
+        assertFalse(marker.exists())
+        assertTrue(store.versions.isEmpty())
+
+        await(manager.update(source, forceFull = true))
+        assertEquals(UpdateState.Success(V2, wasDiff = false), manager.state.value)
+        assertEquals(listOf(null to V2, null to V2), source.requests)
+        assertEquals(V2.toString(), marker.readText())
+        assertTrue(schema.isFile)
+    }
+
+    @Test
     fun updateInstallsRecordsTheVersionAndRedeploys() {
         marker.writeText("20261201")
         store.versions["fake"] = V1

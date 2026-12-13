@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="rime_delete_built_in">内蔵スキーマ「%1$s」を削除しますか？</string>
-    <string name="rime_delete_built_in_message">削除後に Rime を再デプロイします。個人辞書、カスタムパッチ、他のスキーマに必要なファイルは保持されます。内蔵スキーマは一覧から復元できます。</string>
-    <string name="rime_restore_built_ins">内蔵スキーマを復元</string>
     <string name="rime_keep_one_schema">利用可能なスキーマを少なくとも 1 つ有効にしてください。</string>
-    <string name="rime_schema_change_failed">内蔵スキーマを変更できませんでした。%1$s</string>
+    <string name="rime_setup_title">入力スキーマのダウンロード</string>
+    <string name="rime_download_install">ダウンロードしてインストール</string>
+    <string name="rime_no_usable_schema">利用できる有効なスキーマがありません。配布元を確認して再試行してください。</string>
+    <string name="rime_source_repo_hint">FuyaoRime、owner/repo または GitHub リポジトリの URL を入力してください。</string>
+    <string name="rime_setup_proxy">プロキシのプレフィックス（任意）</string>
 </resources>

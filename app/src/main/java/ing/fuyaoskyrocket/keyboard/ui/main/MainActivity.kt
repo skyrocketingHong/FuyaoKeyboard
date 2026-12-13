@@ -9,9 +9,16 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.view.inputmethod.InputMethodInfo
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.stringResource
+import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.fragment.NavHostFragment
@@ -19,6 +26,14 @@ import ing.fuyaoskyrocket.keyboard.BuildConfig
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
+import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
+import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
+import ing.fuyaoskyrocket.keyboard.rime.update.UpdateState
+import ing.fuyaoskyrocket.keyboard.rime.update.ui.FirstInstallScreen
+import ing.fuyaoskyrocket.keyboard.rime.update.ui.UpdateViewModel
+import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
+import ing.fuyaoskyrocket.keyboard.ui.compose.LocalPageHeader
+import ing.fuyaoskyrocket.keyboard.ui.compose.PageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import ing.fuyaoskyrocket.keyboard.ui.compose.hostedDialog
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
@@ -26,6 +41,8 @@ import ing.fuyaoskyrocket.keyboard.ui.setup.SetupActivity
 import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import ing.fuyaoskyrocket.keyboard.utils.parcelable
 import ing.fuyaoskyrocket.keyboard.utils.startActivity
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** Android opens this component from the input method list without a launcher category. */
 class ImeSettingsActivity : MainActivity()
@@ -33,22 +50,49 @@ class ImeSettingsActivity : MainActivity()
 open class MainActivity : AppCompatActivity() {
 
     private lateinit var navController: NavController
+    private val installer by viewModels<UpdateViewModel>()
+    private var hasPendingIntent = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         drawBehindSystemBars()
         setContentView(R.layout.activity_main)
-        val host = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
-        navController = host.navController
-        navController.graph = SettingsRoute.createGraph(navController)
-        if (savedInstanceState == null) processIntent(intent)
-        if (this !is ImeSettingsActivity && intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true) checkNotificationPermission()
+        hasPendingIntent = savedInstanceState == null
+        lifecycleScope.launch {
+            val needsInstall = !RimeRepository.hasUsableSchema()
+            findViewById<View>(R.id.schema_check).isVisible = false
+            if (needsInstall) {
+                val install = findViewById<ComposeView>(R.id.schema_install)
+                install.isVisible = true
+                install.setContent {
+                    FuyaoKeyboardTheme {
+                        val title = stringResource(R.string.rime_setup_title)
+                        CompositionLocalProvider(LocalPageHeader provides PageHeader(title, null)) {
+                            FirstInstallScreen(installer)
+                        }
+                    }
+                }
+                RimeUpdateService.manager.state.first { it is UpdateState.Success && RimeRepository.hasUsableSchema() }
+                install.isVisible = false
+                install.disposeComposition()
+            }
+            lifecycle.withResumed {
+                val host = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
+                navController = host.navController
+                navController.graph = SettingsRoute.createGraph(navController)
+                findViewById<View>(R.id.nav_host_fragment).isVisible = true
+                if (hasPendingIntent || needsInstall) processIntent(intent)
+                if (this@MainActivity !is ImeSettingsActivity && intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true) {
+                    checkNotificationPermission()
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        processIntent(intent)
+        if (::navController.isInitialized) processIntent(intent) else hasPendingIntent = true
     }
 
     private fun processIntent(intent: Intent?) {

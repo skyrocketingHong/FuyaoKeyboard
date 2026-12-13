@@ -16,7 +16,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
@@ -33,29 +32,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object RimeUpdateService {
 
-    /** A source of GitHub releases as it is stored. A blank [displayName] shows as `owner/repo`. */
-    @Serializable
-    data class GenericSourceConfig(
-        val displayName: String = "",
-        val owner: String,
-        val repo: String,
-        val assetPattern: String,
-    ) {
-        /** The same id as [GenericReleaseSource.id]. */
-        val id: String
-            get() = "github:$owner/$repo"
-    }
-
     private const val PREFERENCES_NAME = "rime_update"
     private const val KEY_GENERIC_SOURCES = "generic_sources"
     private const val KEY_PROXY_PREFIX = "proxy_prefix"
     private const val KEY_INSTALLED_SOURCE = "installed_source"
     private const val KEY_INSTALLED_VERSION = "installed_version"
-    private const val FUYAO_OWNER = "skyrocketingHong"
-    private const val FUYAO_REPO = "FuyaoRime"
+    private const val KEY_SOURCES = "sources"
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val genericSourcesFormat = ListSerializer(GenericSourceConfig.serializer())
+    private val sourcesFormat = ListSerializer(ReleaseSourceConfig.serializer())
     private val unsafeName = Regex("[^A-Za-z0-9._-]")
     private val startupRecoveryStarted = AtomicBoolean(false)
 
@@ -115,46 +100,28 @@ object RimeUpdateService {
         }
     }
 
-    fun fuyaoSource(): FuyaoRimeReleaseSource =
-        FuyaoRimeReleaseSource(FUYAO_OWNER, FUYAO_REPO, proxyPrefix())
+    val installedSourceId: String? get() = preferences.getString(KEY_INSTALLED_SOURCE, null)
 
-    fun genericSources(): List<GenericReleaseSource> = genericSourceConfigs().map {
-        GenericReleaseSource(
-            it.owner, it.repo, it.assetPattern, proxyPrefix(),
-            it.displayName.ifBlank { "${it.owner}/${it.repo}" }
-        )
+    fun sourceConfigs(): List<ReleaseSourceConfig> {
+        val migrated = preferences.contains(KEY_SOURCES)
+        val stored = preferences.getString(if (migrated) KEY_SOURCES else KEY_GENERIC_SOURCES, null)
+        val configs = if (stored == null) emptyList() else runCatching {
+            json.decodeFromString(sourcesFormat, stored)
+        }.onFailure { Timber.w(it, "The stored Rime update sources cannot be read") }.getOrDefault(emptyList())
+        // Preserve a previously installed source, without populating a fresh installation.
+        if (!migrated && installedSourceId == FuyaoRimeReleaseSource.ID && configs.none { it.isFuyao }) {
+            val name = ReleaseSourceConfig.FUYAO_REPOSITORY
+            return listOf(ReleaseSourceConfig("", name.substringBefore('/'), name.substringAfter('/'), "")) + configs
+        }
+        return configs
     }
 
-    /** The generic sources as they are stored. */
-    fun genericSourceConfigs(): List<GenericSourceConfig> {
-        val stored = preferences.getString(KEY_GENERIC_SOURCES, null) ?: return emptyList()
-        return runCatching { json.decodeFromString(genericSourcesFormat, stored) }
-            .onFailure { Timber.w(it, "The stored Rime update sources cannot be read") }
-            .getOrDefault(emptyList())
-    }
-
-    /** Adds [config]. Returns false when the repository is already a source. */
-    fun addGenericSource(config: GenericSourceConfig): Boolean {
-        val current = genericSourceConfigs()
-        if (current.any { it.id.equals(config.id, ignoreCase = true) }) return false
-        writeGenericSources(current + config)
-        return true
-    }
-
-    fun removeGenericSource(id: String) {
-        writeGenericSources(genericSourceConfigs().filterNot { it.id == id })
-    }
-
-    private fun writeGenericSources(configs: List<GenericSourceConfig>) {
+    fun saveSources(configs: List<ReleaseSourceConfig>) {
         preferences.edit {
-            putString(KEY_GENERIC_SOURCES, json.encodeToString(genericSourcesFormat, configs))
+            putString(KEY_SOURCES, json.encodeToString(sourcesFormat, configs))
+            remove(KEY_GENERIC_SOURCES)
         }
     }
-
-    /** The source with [id], with the proxy prefix that is stored now; null when there is none. */
-    fun source(id: String): RimeConfigSource? =
-        if (id == FuyaoRimeReleaseSource.ID) fuyaoSource()
-        else genericSources().firstOrNull { it.id == id }
 
     /** The stored proxy prefix without trailing slashes, or null when there is none. */
     fun proxyPrefix(): String? =

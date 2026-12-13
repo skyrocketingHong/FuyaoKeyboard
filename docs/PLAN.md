@@ -12,7 +12,7 @@
 
 | 需求 | 落地方式 | 验收口径 |
 | --- | --- | --- |
-| 只保留 Rime 一个引擎 | 保留 Android 前端，单个 JNI 库直接调用 librime | 单一 APK 安装后能用 FuyaoRime 配置输入 |
+| 只保留 Rime 一个引擎 | 保留 Android 前端，单个 JNI 库直接调用 librime | 首次下载并部署 FuyaoRime 后能正常输入 |
 | Rime 方案查看与管理 | 新增 Rime 管理模块：方案列表、方案详情、启用与排序、切换、配置文件浏览与编辑 | 管理页的操作与引擎行为同步 |
 | 直接部署与更新 Rime 规则 | 配置源抽象，首批实现 FuyaoRime Release 源，在应用内完成下载、合并和重部署 | 全量安装与增量更新各验证一次 |
 | HyperOS 安装兼容与全面屏适配 | `identity` 构建维度使用独立包名。输入法探测底栏并调整窗口边距 | 安装时避开内置输入法的包名冲突。底栏与键盘高度待实机确认 |
@@ -154,22 +154,19 @@ flowchart TB
     engine --> bridge["libfuyao-rime.so"]
     bridge --> rime["librime 1.16.1 及静态依赖"]
     rime --> data["用户配置和词库"]
-    rime --> assets["内置方案和 OpenCC 数据"]
+    rime --> assets["通用配置、Prelude 和 OpenCC 数据"]
 ```
 
 ### 4.3 Rime 引擎融合
 
 `app/src/main/cpp/CMakeLists.txt` 编译 JNI 和日志代码，直接静态链接预编译 librime、glog、LevelDB、Lua、marisa、OpenCC、yaml-cpp。保留 Lua、octagram、predict 和 levers 的注册。普通按键在一次 JNI 调用中处理键值并取得提交文本、预编辑和首批候选。状态菜单按需读取方案开关。引擎启动前先恢复未完成的词库合并和配置更新，完成首次部署后再处理排队按键。
 
-原生依赖和默认方案以普通文件跟踪。构建任务 `prepareRimeAssets` 仅打包方案和 OpenCC 数据，`assemble` 验证 JNI、C++ 运行库和关键资源。上游基线与完整参考资料保留在本地 `reference/`。
+原生依赖和共享资源以普通文件跟踪。`prepareRimeAssets` 只打包空方案列表的 `default.yaml`、Prelude 和 OpenCC 数据。`assemble` 验证 JNI、C++ 运行库和共享资源，拒绝包含方案、词典或八股词频表的 APK。上游基线与完整参考资料保留在本地 `reference/`。
 
 | 纳入路径 | 来源与固定提交 |
 | --- | --- |
 | `app/src/main/cpp/prebuilt` | [fcitx5-android/prebuilt](https://github.com/fcitx5-android/prebuilt/tree/3f987c60ae1485a7b2a2cf7db301726af4700f29)，保留静态库、头文件和 OpenCC 数据 |
-| `app/src/main/cpp/rime/rime-essay` | [rime-essay](https://github.com/rime/rime-essay/tree/054920de4f54c9e5994276a96a4fc2a35cb51aa3) |
 | `app/src/main/cpp/rime/rime-prelude` | [rime-prelude](https://github.com/rime/rime-prelude/tree/082425ea0684bca36474415d4a0e8db9b016487e) |
-| `app/src/main/cpp/rime/rime-luna-pinyin` | [rime-luna-pinyin](https://github.com/rime/rime-luna-pinyin/tree/56b934b099dfbeab842320f13aa8b461a6ab3e42) |
-| `app/src/main/cpp/rime/rime-stroke` | [rime-stroke](https://github.com/rime/rime-stroke/tree/1e8fff9b9494ddec23b0cbc526bcfd8171a6fd48) |
 
 ### 4.4 Rime 管理内核
 
@@ -187,7 +184,9 @@ flowchart TB
 
 ### 4.5 配置源与更新
 
-配置源抽象为统一接口，首批实现三类：
+首次进入应用或系统输入法设置时，先等待中断恢复，再核对 librime 的启用列表和用户目录。没有可用方案时显示“下载输入方案”。来源留空，填写 `fuyaorime`、`skyrocketingHong/FuyaoRime` 或对应 GitHub 地址均使用同一个更新源。其他仓库还需填写包含 `{version}` 的资源名称模式。确认后下载完整包，在维护锁内安装。空目录不要求先运行引擎。至少一套已启用方案在用户目录和 `build/` 中都有非空的同名方案文件，才允许完成安装。出错或取消后留在下载页。
+
+后续配置管理支持三种来源。
 
 - **FuyaoRime Release 源**：解析 `releases/latest` 的版本，按 3.5 节的规则选择增量包或全量包，支持与脚本一致的代理前缀。
 - **通用 Release 压缩包源**：给其他 Rime 配置仓库使用。
@@ -202,7 +201,7 @@ sequenceDiagram
     participant D as 更新编排
     participant S as FuyaoRime Release 源
     participant R as Rime 用户目录
-    participant E as RimeCtl
+    participant E as RimeEngine
 
     U->>UI: 点击检查更新
     UI->>D: 启动更新
@@ -213,13 +212,18 @@ sequenceDiagram
     D->>D: 解压到暂存目录并校验
     D->>R: 备份将被覆盖的文件
     D->>R: 合并文件，保留 installation.yaml 与 userdb
-    D->>R: 写入版本标记并刷新 default.custom.yaml 修改时间
-    D->>E: 触发重新部署
-    E-->>D: 部署进度与日志
-    D-->>UI: 结果（成功或已回滚）
+    D->>R: 刷新 default.custom.yaml 修改时间
+    D->>E: 首次启动或重新部署
+    E-->>D: 部署结果、启用列表和日志
+    alt 部署成功且有可用方案
+        D->>R: 写入版本标记并提交事务
+    else 安装或部署失败
+        D->>R: 恢复原文件
+    end
+    D-->>UI: 安装结果
 ```
 
-合并失败或部署失败时按备份回滚，部署状态结束后才恢复文件。安装过程中退出时，应用按事务日志在下次启动时恢复原配置并重新部署。首次配置时，从 Rime 管理页进入更新页面，点击“更新”即可安装 FuyaoRime 全量包。个人词库沿用 FuyaoRime 的做法，通过 Rime 同步快照（`.userdb.txt`）恢复。
+合并失败或部署失败时按备份回滚，部署状态结束后才恢复文件。安装过程中退出时，应用按事务日志在下次启动时恢复原配置并重新部署。个人词库沿用 FuyaoRime 的做法，通过 Rime 同步快照（`.userdb.txt`）恢复。
 
 ### 4.6 包名与 HyperOS 全面屏优化
 
@@ -317,7 +321,7 @@ sequenceDiagram
 
 ## 八、状态台账与续做提示词
 
-当前版本为 `27.0.0`，对外显示 27.0。版本码由 `Versions.kt` 生成，标准精简版 Release 已验证为 27000000。早期构建使用过更高的版本码，Android 通常不允许直接降级覆盖。下文保留各开发阶段的验证记录。
+当前版本为 `27.0.0`，对外显示 27.0。版本码由 `Versions.kt` 生成，标准版和 HyperOS 版的四种 Release 均已验证为 27000000。早期构建使用过更高的版本码，Android 通常不允许直接降级覆盖。下文保留各开发阶段的验证记录。
 
 | 事项 | 状态 | 说明 |
 | --- | --- | --- |
@@ -350,7 +354,7 @@ sequenceDiagram
 
 使用 Miuix `0.9.5-rc06`，编译平台 37.2，最低和目标 API 保持 37。标准版和 HyperOS 版已通过 Release 集成及 194 项 JVM 测试。用户从系统输入法列表打开设置时使用独立的 `ImeSettingsActivity`，旧版组件名通过别名保留。系统入口跳过桌面引导，输入法隐藏时延后重建键盘视图。
 
-方案管理将其他用户方案、内置方案和引擎详情折叠。批量删除保留可用方案并保护依赖，在维护锁内一次部署。独立用户方案可从本机恢复，卸载会移除恢复区。表情库仅通过手动操作读取 Unicode 官方清单。已在主机解析 Emoji 18.0 的 1923 个基础序列和 1660 个同色肤色变体。样式可选系统与 Noto Emoji 单色，发送字符保持不变。
+方案管理将其他用户方案和引擎详情折叠。批量删除保留可用方案并保护依赖，在维护锁内一次部署。独立用户方案可从本机恢复，卸载会移除恢复区。表情库仅通过手动操作读取 Unicode 官方清单。已在主机解析 Emoji 18.0 的 1923 个基础序列和 1660 个同色肤色变体。样式可选系统与 Noto Emoji 单色，发送字符保持不变。
 
 ### 界面与输入交互调整（2026-12-12）
 
@@ -576,6 +580,12 @@ HTP 候选映射为 SM8350 对应 V68，SM8450、SM8475 对应 V69，SM8550 对�
 | 版本与打包 | `STATIC_DONE` | `:app:assembleFuyaoRelease` 和 `:app:assembleMiuiRelease` 通过。标准版和 HyperOS 版各生成 Lite 与 Universal 两种 arm64-v8a APK。四包通过原生库、开发证书签名和 16 KB 对齐检查 |
 | 字体验收 | `DEVICE_PENDING` | HyperOS 下对比 MiSans 默认、最细、最粗及 Android 粗体开关。重新唤起键盘和返回预览时，核对字母、副标、功能键、候选、预输入、弹层、编辑、标题和剪贴板。厂商滑杆映射与实际字形以真机为准 |
 
+### 首次下载输入方案（2026-12-13）
+
+- `STATIC_DONE` 移除朙月拼音及其变体、笔画、配套词典和八股词频表。保留用户方案删除、依赖保护、恢复和旧事务日志兼容。主机校验 FuyaoRime `v20261212` 完整包的 SHA-256 与 GitHub 记录一致，使用项目安装器向空目录写入 97 个文件，其中有 11 套方案。
+- `STATIC_DONE` 标准版 245 项 JVM 测试通过，覆盖来源解析、缓存与源文件检查、首次安装失败回滚及重试、旧版方案删除事务恢复。标准版和 HyperOS 版的 Lite 与 Universal 包均通过构建、签名和 16 KB 对齐检查。四包的 34 项共享资源摘要一致，默认列表为空，APK 与描述符中均无方案、词典或八股词频表。新增文案覆盖 8 种语言。
+- `DEVICE_PENDING` 在空目录下验证手填来源、断网重试、下载取消、旋转与重启、部署完成后进入启用引导，核对实际输入和再次启动时离线复用。已有可用方案时核对系统设置入口、用户词库和增量更新。
+
 ### 界面文案
 
 标题直接说明对象或动作，状态与说明分行，版本号、来源、时间和错误原因各有对应位置。统计数量和方向用括号补充。文案不使用中点拼接，中文使用弯引号和全角标点。输入法实际提供的标点、外部方案名和原文不改写。删除前列出对象、后果、限制和可恢复范围。
@@ -589,7 +599,7 @@ HTP 候选映射为 SM8350 对应 V68，SM8450、SM8475 对应 V69，SM8550 对�
 | 高级材质 | `DEVICE_PENDING` | 核对 Android 17 局部模糊、AGSL 玻璃边缘和底栏两个图标。导航栏与强制手势各 60 px 时只避让一次，系统栏已占位时不重复增加高度 |
 | 键盘和设置 | `DEVICE_PENDING` | 系统设置冷启动及返回、七个标签、按键字号和副标、系统字体、下划复制粘贴、剪贴板和表情更新 |
 | UU 远程 | `DEVICE_PENDING` | 默认精确匹配 `com.netease.uuremote`，保留原全局开启状态。分别核对中文、ASCII、回车及手机端和远端回执 |
-| 内置方案与备份 | `DEVICE_PENDING` | 批量删除及恢复、打开同步包、恢复后分享、电脑端解压和再次同步 |
+| 用户方案与备份 | `DEVICE_PENDING` | 批量删除及恢复、打开同步包、恢复后分享、电脑端解压和再次同步 |
 
 APK 分析使用 `aapt2 dump badging`、`aapt2 dump xmltree --file AndroidManifest.xml` 和 `jadx`，分析对象为 `超级小爱输入法_0.2.1571.b691a20a.apk`（SHA-256 见 3.3 节）。APK 的反编译产物不进入本仓库。Gboard 的完整提取结果留在本地 `reference/gboard-18.8.3/`。键盘采用其中 50 个矢量及 3 个 Shift 位图，使用提取的几何、主题、表情与设置分组。未定位的布局细节按现有控件适配，见 3.6 节。
 

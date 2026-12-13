@@ -31,7 +31,7 @@ class SchemaArchiveTest {
         live.write("recipe.yaml", "install_files: >-\n  t9.schema.yaml\n  pinyin.schema.yaml")
         live.write("default.custom.yaml", "patch:\n  schema_list:\n    - schema: pinyin")
         live.write("t9.custom.yaml", "patch:\n  # pinyin.schema.yaml")
-        assertEquals(setOf("t9", "pinyin"), archive.removable(items, setOf("stroke")))
+        assertEquals(setOf("t9", "pinyin", "stroke"), archive.removable(items))
     }
 
     @Test
@@ -54,7 +54,7 @@ class SchemaArchiveTest {
         databases.resolve("CURRENT").writeText("private")
         var deploys = 0
         val ids = setOf("a", "b")
-        archive.change(emptySet(), ids, false, false, {}, { deploys++ }, { error("unexpected rollback") })
+        archive.change(ids, false, false, { deploys++ }, { error("unexpected rollback") })
         assertEquals(1, deploys)
         assertEquals(ids, archive.archivedIds())
         assertFalse(live.exists("a.schema.yaml"))
@@ -62,7 +62,7 @@ class SchemaArchiveTest {
         assertEquals("patch: {}", live.read("a.custom.yaml"))
         assertEquals("word list", live.read("a.dict.yaml"))
         assertEquals("private", databases.resolve("CURRENT").readText())
-        archive.change(emptySet(), ids, true, false, {}, { deploys++ }, { error("unexpected rollback") })
+        archive.change(ids, true, false, { deploys++ }, { error("unexpected rollback") })
         assertEquals(2, deploys)
         assertTrue(archive.archivedIds().isEmpty())
         assertTrue(live.read("a.schema.yaml").contains("schema_id: a"))
@@ -74,13 +74,10 @@ class SchemaArchiveTest {
         user("a")
         user("b")
         live.write("default.custom.yaml", "old selection")
-        val before = setOf("old_builtin")
-        var removed = before
         var rollbacks = 0
         assertThrows(IOException::class.java) {
             runBlocking {
-                archive.change(before, setOf("a", "b"), false, true, { removed = it }, {
-                    removed = before + "new_builtin"
+                archive.change(setOf("a", "b"), false, true, {
                     live.write("default.custom.yaml", "new selection")
                     live.write("user.yaml", "temporary")
                     throw IOException("deployment failed")
@@ -88,7 +85,6 @@ class SchemaArchiveTest {
             }
         }
         assertEquals(1, rollbacks)
-        assertEquals(before, removed)
         assertTrue(live.exists("a.schema.yaml"))
         assertTrue(live.exists("b.schema.yaml"))
         assertFalse(live.exists("user.yaml"))
@@ -99,28 +95,28 @@ class SchemaArchiveTest {
     @Test
     fun interruptedRollbackRetriesFromTheJournal() {
         user("a")
-        live.write("user.yaml", "old")
-        assertThrows(IOException::class.java) {
-            runBlocking {
-                archive.change(emptySet(), setOf("a"), false, true, { error("interrupted") }, {
-                    live.write("user.yaml", "new")
-                    throw IOException("deploy")
-                }, {})
-            }
-        }
-        assertTrue(archive.recover {})
+        val workspace = RimeFiles(temp.root.resolve("archive"))
+        workspace.write("removed/a.schema.yaml", live.read("a.schema.yaml"))
+        live.rootDir.resolve("a.schema.yaml").delete()
+        workspace.write("user.yaml", "old")
+        live.write("user.yaml", "new")
+        workspace.write("pending.json", """
+            {"root":"${live.rootDir.canonicalPath}","previousBundled":["legacy"],"userIds":["a"],
+             "restoring":false,"originalSettings":{"user.yaml":true}}
+        """.trimIndent())
+        assertTrue(archive.recover())
         assertEquals("old", live.read("user.yaml"))
         assertTrue(live.exists("a.schema.yaml"))
-        assertFalse(archive.recover {})
+        assertFalse(archive.recover())
     }
 
     @Test
     fun restorationCannotOverwriteAnInstalledSchema() {
         user("a")
-        runBlocking { archive.change(emptySet(), setOf("a"), false, false, {}, {}, {}) }
+        runBlocking { archive.change(setOf("a"), false, false, {}, {}) }
         live.write("a.schema.yaml", "new")
         assertThrows(IllegalStateException::class.java) {
-            runBlocking { archive.change(emptySet(), setOf("a"), true, false, {}, {}, {}) }
+            runBlocking { archive.change(setOf("a"), true, false, {}, {}) }
         }
         assertEquals("new", live.read("a.schema.yaml"))
         assertEquals(setOf("a"), archive.archivedIds())
@@ -132,12 +128,12 @@ class SchemaArchiveTest {
         val other = temp.newFile()
         live.rootDir.resolve("a.schema.yaml").delete()
         Files.createSymbolicLink(live.rootDir.resolve("a.schema.yaml").toPath(), other.toPath())
-        assertTrue(archive.removable(listOf(original), emptySet()).isEmpty())
+        assertTrue(archive.removable(listOf(original)).isEmpty())
         assertThrows(IOException::class.java) {
-            runBlocking { archive.change(emptySet(), setOf("a"), false, false, {}, {}, {}) }
+            runBlocking { archive.change(setOf("a"), false, false, {}, {}) }
         }
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { archive.change(emptySet(), setOf("../bad"), false, false, {}, {}, {}) }
+            runBlocking { archive.change(setOf("../bad"), false, false, {}, {}) }
         }
         assertTrue(other.exists())
     }

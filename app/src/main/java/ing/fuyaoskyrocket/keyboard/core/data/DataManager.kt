@@ -6,7 +6,6 @@ package ing.fuyaoskyrocket.keyboard.core.data
 
 import kotlinx.serialization.json.Json
 import ing.fuyaoskyrocket.keyboard.BuildConfig
-import ing.fuyaoskyrocket.keyboard.rime.BundledSchemas
 import ing.fuyaoskyrocket.keyboard.utils.FileUtil
 import ing.fuyaoskyrocket.keyboard.utils.appContext
 import java.io.File
@@ -20,21 +19,7 @@ object DataManager {
 
     val dataDir: File = appContext.createDeviceProtectedStorageContext().dataDir
 
-    private val builtIns by lazy {
-        val assets = appContext.assets
-        val ids = assets.list(BundledSchemas.ASSET_DIR).orEmpty()
-            .filter { it.endsWith(".schema.yaml") }
-            .map { it.removeSuffix(".schema.yaml") }
-            .toSet()
-        BundledSchemas(dataDir, ids) { name ->
-            assets.open("${BundledSchemas.ASSET_DIR}/$name").bufferedReader().use { it.readText() }
-        }
-    }
-
-    internal val packagedRimeSchemas: Set<String> get() = builtIns.packagedIds
-    val removedRimeSchemas: Set<String> get() = builtIns.removed
-
-    fun setRemovedRimeSchemas(ids: Set<String>) = lock.withLock { builtIns.replaceRemoved(ids) }
+    internal val rimeSharedDir: File get() = dataDir.resolve("usr/share/rime-data")
 
     fun sync() = lock.withLock {
         val marker = dataDir.resolve(BuildConfig.DATA_DESCRIPTOR_NAME)
@@ -69,7 +54,6 @@ object DataManager {
                 }
             marker.writeText(json.encodeToString(current))
         }
-        builtIns.synchronize()
 
         // Remove packaged assets from installations that used credential protected storage.
         val oldDataDir = appContext.dataDir

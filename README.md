@@ -5,7 +5,7 @@
 <h1 align="center">FuyaoKeyboard</h1>
 
 <p align="center">
-  A personal Android Rime keyboard derived from fcitx5-android, with built-in schema management and config updates
+  A personal Android Rime keyboard derived from fcitx5-android, with schema management and config updates
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@ FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the 
 
 ## Features
 
-- **Integrated Rime engine and schema management**: Chinese schemas and direct English input share one local Rime session. Browse, reorder, switch, or batch-manage schemas, edit configuration files, and inspect deployment logs directly in the app. Base schemas such as Luna Pinyin and Stroke are bundled, and removing bundled schemas keeps your user dictionaries and patches intact.
+- **Integrated Rime engine and schema management**: Chinese schemas and direct English input share one local Rime session. Browse, reorder, switch, or batch-manage schemas, edit configuration files, and inspect deployment logs directly in the app. The APK ships without input schemas or dictionaries. Removing a standalone schema preserves your user dictionaries and patches.
 - **In-app configuration updates**: Install and update [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) from the built-in updater, which prefers matching incremental packages when available. It also supports other date-tagged GitHub releases as well as local ZIP archives or folders. Updates keep your device identity (`installation.yaml`) and user dictionaries, and roll back automatically on failure.
 - **Classic, Gboard (Material 3) and Apple** remember separate palettes, including light and dark Frost colors. Apple has a seven-key bottom row and its own glass background settings. Adjust top corners, regional blur, keyboard height and bottom spacing. Portrait and landscape have separate sizing controls. System fonts, monochrome Noto Emoji and on-demand Unicode emoji updates are available.
 - **Clipboard suggestions** let you paste the full text or tap one of up to six distinct numbers in order of appearance. Masked sensitive entries never show number suggestions.
@@ -55,9 +55,11 @@ Copy `signing.properties.example` to `signing.properties` and configure your own
 
 ### First-time setup
 
-1. Install the APK, then enable and select **Fuyao Keyboard** in Android's input method settings.
-2. To install the FuyaoRime configuration, open **Rime → Check for updates** and tap **Update**.
-3. User Rime configuration files are stored in `Android/data/<package>/files/data/rime`.
+1. Open **Fuyao Keyboard** after installation. On **Download input schemas**, enter `fuyaorime` in **Repository** or paste the [FuyaoRime repository URL](https://github.com/skyrocketingHong/FuyaoRime). No asset pattern is needed. The proxy prefix is optional.
+2. Tap **Download and install** and confirm the source. The app downloads the full package, validates the files and deploys them. Setup continues once at least one enabled schema is ready. If the download fails, retry on the same screen.
+3. Follow the prompts to enable and select **Fuyao Keyboard** in Android's input method settings. Existing working schemas skip the download. For future updates, additional GitHub sources or local imports, open **Rime → Check for updates**.
+
+User Rime configuration files are stored in `Android/data/<package>/files/data/rime`.
 
 ## Offline voice input
 
@@ -119,7 +121,7 @@ app/src/main/java/ing/fuyaoskyrocket/keyboard/
 app/src/main/cpp/
 ├── rimejni/        librime JNI bridge and native logging
 ├── prebuilt/       Prebuilt librime and third-party static libraries
-└── rime/           Bundled base schemas (Luna Pinyin, Stroke, Essay, Prelude)
+└── rime/           Shared defaults and Prelude punctuation, symbols and key bindings
 ../AppleLikeWavesKotlin/  Independent Kotlin PCM analyzer, capsule View and Compose adapter
 voice-native/       sherpa-onnx JNI source, reproducible build and QAIRT staging
 app/src/voice/      Offline diagnostic clip and license notices

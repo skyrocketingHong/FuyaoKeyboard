@@ -5,7 +5,7 @@
 <h1 align="center">FuyaoKeyboard</h1>
 
 <p align="center">
-  基于 fcitx5-android 派生的个人安卓 Rime 输入法，内置方案管理与配置更新
+  基于 fcitx5-android 派生的个人安卓 Rime 输入法，支持方案管理与配置更新
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 
 ## 主要特性
 
-- **一体化 Rime 引擎与方案管理**：中文输入方案与英文直输共用同一本地 Rime 会话。应用内可直接查看、排序、切换或批量管理方案，编辑配置文件并查看部署日志；内置朙月拼音、笔画等基础方案，删减内置方案时会保留个人词库与补丁。
+- **一体化 Rime 引擎与方案管理**：中文输入方案与英文直输共用同一本地 Rime 会话。应用内可直接查看、排序、切换或批量管理方案，编辑配置文件并查看部署日志。APK 不预装输入方案或词典。删除独立方案时保留个人词库与补丁。
 - **应用内更新配置**：内置更新器支持直接安装与更新 [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)，优先拉取匹配的增量包，也兼容其他带日期标签的 GitHub Release 源及本地 ZIP 或文件夹导入。更新过程保留本机设备标识（`installation.yaml`）与用户词库，失败时自动回滚。
 - **键盘样式与布局**支持经典、Gboard（Material 3）和 Apple 三种样式，各自保存配色，均可选深浅两种“凝霜”配色。Apple 底行默认有七个键，玻璃背景可单独设置。顶部圆角和局部模糊可调，横竖屏可分别设置键盘高度和底部间距。支持系统字体、Noto Emoji 单色表情和按需从 Unicode 更新表情清单。
 - **剪贴板提示**支持粘贴原文，也可按出现顺序提取最多 6 个不同的数字片段，点击即可单独粘贴。敏感内容被遮罩时不显示数字提示。
@@ -55,9 +55,11 @@ git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleL
 
 ### 首次使用
 
-1. 安装 APK 后，在系统输入法设置中启用并切换到 **Fuyao Keyboard**。
-2. 如需使用 FuyaoRime 配置，打开应用内的 **Rime → 检查更新**，点击 **更新** 完成首次下载与部署。
-3. 本机 Rime 用户配置存放在 `Android/data/<包名>/files/data/rime`。
+1. 安装 APK 后打开 **Fuyao Keyboard**。在“下载输入方案”页面的“仓库”栏填写 `fuyaorime`，也可以粘贴 [FuyaoRime 的仓库地址](https://github.com/skyrocketingHong/FuyaoRime)。无需填写资源名称模式，代理前缀可留空。
+2. 点击“下载并安装”，确认来源。应用下载完整包，校验文件并部署。至少有一套可用方案启用后，才能进入下一步。下载失败可在原页面重试。
+3. 按引导在系统输入法设置中启用并切换到 **Fuyao Keyboard**。已有可用方案时无需重新下载。后续可在 **Rime → 检查更新** 中更新配置、添加其他 GitHub 来源或导入本地文件。
+
+本机 Rime 用户配置存放在 `Android/data/<包名>/files/data/rime`。
 
 ## 本地离线语音输入
 
@@ -119,7 +121,7 @@ app/src/main/java/ing/fuyaoskyrocket/keyboard/
 app/src/main/cpp/
 ├── rimejni/        librime JNI 桥接与原生日志接入
 ├── prebuilt/       预编译 librime 及第三方静态库
-└── rime/           内置基础方案（朙月拼音、笔画、八股词频等）
+└── rime/           Rime 通用配置与 Prelude 标点、符号和按键规则
 ../AppleLikeWavesKotlin/  独立 Kotlin 频谱分析器、胶囊 View 和 Compose 接口
 voice-native/       sherpa-onnx JNI 源码、构建与 QAIRT 打包工具
 app/src/voice/      离线诊断片段与许可声明

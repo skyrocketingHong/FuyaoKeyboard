@@ -16,5 +16,4 @@
     <string name="schema_batch_failed">입력 방식 변경 실패. %1$s</string>
     <string name="schema_enabled_group">활성 입력 방식</string>
     <string name="schema_user_group">기타 사용자 입력 방식</string>
-    <string name="schema_bundled_group">기타 내장 입력 방식</string>
 </resources>

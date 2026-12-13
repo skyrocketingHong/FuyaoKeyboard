@@ -17,7 +17,6 @@ internal class SchemaArchive(private val live: RimeFiles, private val workspace:
     @Serializable
     private data class Change(
         val root: String,
-        val previousBundled: Set<String>,
         val userIds: Set<String>,
         val restoring: Boolean,
         val originalSettings: Map<String, Boolean>
@@ -28,15 +27,10 @@ internal class SchemaArchive(private val live: RimeFiles, private val workspace:
         if (file.name.endsWith(SUFFIX) && validId(id) && Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) id else null
     }
 
-    /**
-     * Protect user overrides, linked sources and references in other installed configurations.
-     * The shared base Pinyin and Stroke sources stay installed even when hidden by BundledSchemas.
-     */
-    fun removable(available: List<RimeSchemaInfo>, packaged: Set<String>): Set<String> {
-        val bundled = available.filter { it.location == RimeSchemaLocation.SHARED && it.schemaId in packaged }
-            .mapTo(mutableSetOf()) { it.schemaId }
+    /** Protect linked sources and references in other installed configurations. */
+    fun removable(available: List<RimeSchemaInfo>): Set<String> {
         val users = available.filter { it.location == RimeSchemaLocation.USER && validId(it.schemaId) }
-            .mapTo(mutableSetOf()) { it.schemaId } - packaged - archivedIds()
+            .mapTo(mutableSetOf()) { it.schemaId } - archivedIds()
         val independent = mutableSetOf<String>()
         val referenced = mutableSetOf<String>()
         val configs = live.rootDir.listFiles() ?: return emptySet()
@@ -46,7 +40,7 @@ internal class SchemaArchive(private val live: RimeFiles, private val workspace:
             if (!name.endsWith(".yaml") || name.endsWith(".dict.yaml") || name == "recipe.yaml" ||
                 name == "user.yaml" || name == "installation.yaml") continue
             if (!Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS) || !live.isTextFile(name)) {
-                return bundled.intersect(BundledSchemas.REVERSE_LOOKUP_SOURCES)
+                return emptySet()
             }
             val text = live.read(name)
             val owner = name.removeSuffix(SUFFIX).removeSuffix(".custom.yaml")
@@ -60,20 +54,18 @@ internal class SchemaArchive(private val live: RimeFiles, private val workspace:
                 if (defaults && SELECTION_ENTRY.containsMatchIn(line)) continue
                 for (match in TOKEN.findAll(line.substringBefore(" #"))) {
                     val id = match.value
-                    if (id != owner && (id in users || id in bundled)) referenced += id
+                    if (id != owner && id in users) referenced += id
                 }
             }
         }
-        return (bundled + independent) - (referenced - BundledSchemas.REVERSE_LOOKUP_SOURCES.intersect(bundled))
+        return independent - referenced
     }
 
     /** Call only while the repository has exclusive access to the workspace. */
     suspend fun change(
-        previousBundled: Set<String>,
         userIds: Set<String>,
         restoring: Boolean,
         changeSelection: Boolean,
-        setRemoved: (Set<String>) -> Unit,
         apply: suspend () -> Unit,
         reloadAfterFailure: suspend () -> Unit
     ) {
@@ -88,7 +80,7 @@ internal class SchemaArchive(private val live: RimeFiles, private val workspace:
         val settings = if (changeSelection) SETTINGS.associateWith { name ->
             live.hasRegular(name).also { existed -> if (existed) state.write(name, live.read(name)) }
         } else emptyMap()
-        val change = Change(live.rootDir.canonicalPath, previousBundled, userIds, restoring, settings)
+        val change = Change(live.rootDir.canonicalPath, userIds, restoring, settings)
         state.write(journal, Json.encodeToString(change))
         try {
             for (id in userIds) transfer(id + SUFFIX, source, destination)
@@ -97,7 +89,7 @@ internal class SchemaArchive(private val live: RimeFiles, private val workspace:
             clearSettingsBackup()
         } catch (failure: Throwable) {
             runCatching {
-                recover(setRemoved)
+                recover()
                 reloadAfterFailure()
             }.exceptionOrNull()?.let(failure::addSuppressed)
             throw failure
@@ -105,9 +97,9 @@ internal class SchemaArchive(private val live: RimeFiles, private val workspace:
     }
 
     /** Idempotent after a crash between copying a file and removing the source. */
-    fun recover(setRemoved: (Set<String>) -> Unit): Boolean {
+    fun recover(): Boolean {
         if (!state.hasRegular(journal)) return false
-        val change = Json.decodeFromString<Change>(state.read(journal))
+        val change = journalFormat.decodeFromString<Change>(state.read(journal))
         check(change.root == live.rootDir.canonicalPath && change.userIds.all(::validId))
         check(SETTINGS.containsAll(change.originalSettings.keys))
         val from = if (change.restoring) live else archive
@@ -117,7 +109,6 @@ internal class SchemaArchive(private val live: RimeFiles, private val workspace:
             if (from.hasRegular(name)) transfer(name, from, to)
             else check(to.hasRegular(name)) { "Missing schema backup $name" }
         }
-        setRemoved(change.previousBundled)
         for ((name, existed) in change.originalSettings) {
             val current = live.hasRegular(name)
             if (existed) live.write(name, state.read(name))
@@ -147,6 +138,8 @@ internal class SchemaArchive(private val live: RimeFiles, private val workspace:
     }
 
     private companion object {
+        // Older journals include previousBundled. Only the user files and selection still need recovery.
+        val journalFormat = Json { ignoreUnknownKeys = true }
         const val SUFFIX = ".schema.yaml"
         val SETTINGS = listOf("default.custom.yaml", "user.yaml")
         val TOKEN = Regex("""[\p{L}\p{N}_+-]+""")

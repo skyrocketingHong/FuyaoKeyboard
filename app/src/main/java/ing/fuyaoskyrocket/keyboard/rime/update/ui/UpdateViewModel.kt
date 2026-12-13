@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.rime.update.RimeConfigSource
+import ing.fuyaoskyrocket.keyboard.rime.update.ReleaseSourceConfig
 import ing.fuyaoskyrocket.keyboard.rime.update.RimeReleaseVersion
 import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
 import ing.fuyaoskyrocket.keyboard.rime.update.UpdateState
@@ -26,16 +26,6 @@ import ing.fuyaoskyrocket.keyboard.rime.update.isValidProxyPrefix
  * [RimeUpdateService.manager] and go on when the screen is left.
  */
 class UpdateViewModel : ViewModel() {
-
-    /** A source as the screen lists it. */
-    data class SourceInfo(
-        val id: String,
-        val displayName: String,
-        val builtIn: Boolean,
-        /** `owner/repo` of a generic source. */
-        val repository: String? = null,
-        val assetPattern: String? = null,
-    )
 
     /** What is wrong with the fields of the Add source dialog. */
     data class SourceErrors(
@@ -49,11 +39,13 @@ class UpdateViewModel : ViewModel() {
 
     val state: StateFlow<UpdateState> = service.manager.state
 
-    private val _sources = MutableStateFlow(loadSources())
-    val sources: StateFlow<List<SourceInfo>> = _sources.asStateFlow()
+    private val _sources = MutableStateFlow(service.sourceConfigs())
+    val sources: StateFlow<List<ReleaseSourceConfig>> = _sources.asStateFlow()
 
-    private val _selectedSourceId = MutableStateFlow(_sources.value.first().id)
-    val selectedSourceId: StateFlow<String> = _selectedSourceId.asStateFlow()
+    private val _selectedSourceId = MutableStateFlow(
+        _sources.value.find { it.id == service.installedSourceId }?.id ?: _sources.value.firstOrNull()?.id
+    )
+    val selectedSourceId: StateFlow<String?> = _selectedSourceId.asStateFlow()
 
     /** The source the latest outcome in [state] belongs to; null for a local import. */
     private val _resultSourceId = MutableStateFlow<String?>(null)
@@ -89,7 +81,7 @@ class UpdateViewModel : ViewModel() {
         }
     }
 
-    fun selectSource(id: String) {
+    fun selectSource(id: String?) {
         _selectedSourceId.value = id
     }
 
@@ -136,42 +128,60 @@ class UpdateViewModel : ViewModel() {
         addingSource.value = true
     }
 
-    /** Adds the source from the dialog fields; the dialog stays open while a field is wrong. */
     fun addSource() {
-        val repository = newSourceRepository.value.trim()
-        val assetPattern = newSourceAssetPattern.value.trim()
-        val errors = SourceErrors(
-            repository = !REPOSITORY_PATTERN.matches(repository),
-            assetPattern = !assetPattern.contains("{version}") ||
-                assetPattern.any { it == '/' || it.isWhitespace() },
-        )
-        if (errors.repository || errors.assetPattern) {
-            _sourceErrors.value = errors
-            return
-        }
-        val config = RimeUpdateService.GenericSourceConfig(
-            displayName = newSourceName.value.trim(),
-            owner = repository.substringBefore('/'),
-            repo = repository.substringAfter('/'),
-            assetPattern = assetPattern,
-        )
-        if (!service.addGenericSource(config)) {
+        val config = enteredSource() ?: return
+        if (_sources.value.any { it.id.equals(config.id, ignoreCase = true) }) {
             _sourceErrors.value = SourceErrors(exists = true)
             return
         }
+        saveSources(_sources.value + config)
         addingSource.value = false
-        reloadSources()
         selectSource(config.id)
-        refreshLocalVersions()
+    }
+
+    fun validateSource() = enteredSource() != null
+
+    fun installFirstPackage() {
+        if (state.value.isInProgress) return
+        val config = enteredSource() ?: return
+        val existing = _sources.value.find { it.id.equals(config.id, ignoreCase = true) }
+        val source = existing?.copy(assetPattern = config.assetPattern) ?: config
+        saveSources(_sources.value.filterNot { it == existing } + source)
+        selectSource(source.id)
+        reinstallFullPackage()
+    }
+
+    private fun enteredSource(): ReleaseSourceConfig? {
+        val repository = ReleaseSourceConfig.repositoryOf(newSourceRepository.value)
+        val pattern = newSourceAssetPattern.value.trim()
+        val fuyao = repository == ReleaseSourceConfig.FUYAO_REPOSITORY
+        val errors = SourceErrors(
+            repository = repository == null,
+            assetPattern = repository != null && !fuyao && !ReleaseSourceConfig.acceptsPattern(pattern)
+        )
+        _sourceErrors.value = errors
+        if (repository == null || errors.assetPattern) return null
+        return ReleaseSourceConfig(
+            displayName = newSourceName.value.trim(),
+            owner = repository.substringBefore('/'),
+            repo = repository.substringAfter('/'),
+            assetPattern = if (fuyao) "" else pattern,
+        )
     }
 
     fun removeSource(id: String) {
-        service.removeGenericSource(id)
-        reloadSources()
-        if (_selectedSourceId.value == id) selectSource(_sources.value.first().id)
+        saveSources(_sources.value.filterNot { it.id == id })
+        if (_selectedSourceId.value == id) selectSource(_sources.value.firstOrNull()?.id)
     }
 
-    private fun selectedSource(): RimeConfigSource? = service.source(_selectedSourceId.value)
+    private fun saveSources(sources: List<ReleaseSourceConfig>) {
+        service.saveSources(sources)
+        _sources.value = sources
+        refreshLocalVersions()
+    }
+
+    private fun selectedSource() =
+        _sources.value.find { it.id == _selectedSourceId.value }?.source(service.proxyPrefix())
 
     /** Starts [job] for the selected source unless one is running. */
     private inline fun start(@StringRes failureTitle: Int, job: () -> Job) {
@@ -179,25 +189,6 @@ class UpdateViewModel : ViewModel() {
         _failureTitle.value = failureTitle
         _resultSourceId.value = _selectedSourceId.value
         job()
-    }
-
-    private fun reloadSources() {
-        _sources.value = loadSources()
-    }
-
-    private fun loadSources(): List<SourceInfo> {
-        val fuyao = service.fuyaoSource()
-        val generic = service.genericSourceConfigs().map {
-            val repository = "${it.owner}/${it.repo}"
-            SourceInfo(
-                id = it.id,
-                displayName = it.displayName.ifBlank { repository },
-                builtIn = false,
-                repository = repository,
-                assetPattern = it.assetPattern,
-            )
-        }
-        return listOf(SourceInfo(fuyao.id, fuyao.displayName, builtIn = true)) + generic
     }
 
     private fun refreshLocalVersions() {
@@ -208,9 +199,5 @@ class UpdateViewModel : ViewModel() {
                 }
             }
         }
-    }
-
-    private companion object {
-        val REPOSITORY_PATTERN = Regex("[^\\s/]+/[^\\s/]+")
     }
 }

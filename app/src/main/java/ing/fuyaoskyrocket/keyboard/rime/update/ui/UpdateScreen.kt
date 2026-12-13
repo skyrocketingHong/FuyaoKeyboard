@@ -42,6 +42,7 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
+import ing.fuyaoskyrocket.keyboard.rime.update.ReleaseSourceConfig
 import ing.fuyaoskyrocket.keyboard.rime.update.UpdateState
 import ing.fuyaoskyrocket.keyboard.rime.update.isValidProxyPrefix
 import ing.fuyaoskyrocket.keyboard.rime.update.ui.UpdateViewModel.SourceErrors
@@ -79,13 +80,13 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
     val resultIsForSelected = resultSourceId == selectedId
     val upToDate = resultIsForSelected && state is UpdateState.UpToDate
     val updateAvailable = resultIsForSelected && state is UpdateState.UpdateAvailable
-    val installed = localVersions?.get(selectedId)
+    val installed = selectedId?.let { localVersions?.get(it) }
     val selected = sources.firstOrNull { it.id == selectedId }
     val proxyTrimmed = proxyPrefix.trim()
     val proxyInvalid = proxyTrimmed.isNotEmpty() && !isValidProxyPrefix(proxyTrimmed)
 
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
-    val target = sources.firstOrNull { !it.builtIn && it.id == removing }
+    val target = sources.firstOrNull { it.id == removing }
     var replacing by rememberSaveable(selectedId) { mutableStateOf<String?>(null) }
     val action = stringResource(if (upToDate) R.string.rime_reinstall_full_package else R.string.rime_update)
     val canInstall = !inProgress && !proxyInvalid && selected != null &&
@@ -94,8 +95,8 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
     FuyaoScreen(Modifier.imePadding()) { insets ->
         Column(Modifier.fillMaxSize().settingsScroll()
             .verticalScroll(rememberScrollState(), overscrollEffect = null).padding(insets)) {
-            selected?.let { SectionHeader(it.displayName) }
-            SettingsGroup {
+            selected?.let { SectionHeader(it.title) }
+            if (selected != null) SettingsGroup {
                 val installedText = when {
                     localVersions == null -> stringResource(R.string.rime_loading)
                     installed != null -> installed.toString()
@@ -149,14 +150,14 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
                 sources.forEach { source ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         RadioButtonPreference(
-                            title = source.displayName, modifier = Modifier.weight(1f),
-                            summary = if (source.builtIn) stringResource(R.string.rime_built_in)
-                                else source.repository.orEmpty() + "\n" + source.assetPattern.orEmpty(),
+                            title = source.title, modifier = Modifier.weight(1f),
+                            summary = if (source.isFuyao) source.repository
+                                else source.repository + "\n" + source.assetPattern,
                             selected = source.id == selectedId, enabled = !inProgress,
                             onClick = { viewModel.selectSource(source.id) }
                         )
-                        if (!source.builtIn) IconButton(onClick = { removing = source.id }, enabled = !inProgress) {
-                            Icon(Icons.Default.Delete, stringResource(R.string.rime_remove_source, source.displayName),
+                        IconButton(onClick = { removing = source.id }, enabled = !inProgress) {
+                            Icon(Icons.Default.Delete, stringResource(R.string.rime_remove_source, source.title),
                                 tint = MiuixTheme.colorScheme.error)
                         }
                     }
@@ -174,19 +175,24 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
             }
             SectionHeader(stringResource(R.string.rime_local_import))
             SettingsGroup {
+                if (selected == null) {
+                    UpdateProgress(state, failureTitle)
+                    if (state.canCancel) TextButton(stringResource(R.string.rime_cancel),
+                        onClick = viewModel::cancel, modifier = Modifier.fillMaxWidth())
+                }
                 SettingsAction(R.string.rime_import_zip, enabled = !inProgress, onClick = onPickZip)
                 SettingsAction(R.string.rime_import_directory, enabled = !inProgress, onClick = onPickDirectory)
             }
         }
     }
-    WindowDialog(show = target != null, title = stringResource(R.string.rime_remove_source, target?.displayName.orEmpty()),
+    WindowDialog(show = target != null, title = stringResource(R.string.rime_remove_source, target?.title.orEmpty()),
         summary = stringResource(R.string.rime_remove_confirm), onDismissRequest = { removing = null }) {
         DialogButtons(stringResource(R.string.rime_remove_action), !inProgress, { removing = null }, destructive = true) {
             target?.let { viewModel.removeSource(it.id) }
             removing = null
         }
     }
-    WindowDialog(show = replacing == selectedId && selected != null, title = selected?.displayName,
+    WindowDialog(show = replacing == selectedId && selected != null, title = selected?.title,
         summary = stringResource(R.string.rime_replace_warning), onDismissRequest = { replacing = null }) {
         DialogButtons(action, canInstall, { replacing = null }, destructive = true) {
             replacing = null
@@ -327,14 +333,80 @@ private fun AddSourceDialog(
     WindowDialog(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.rime_add_source)) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SourceField(name, onNameChange, R.string.rime_source_display_name)
-            SourceField(repository, onRepositoryChange, R.string.rime_source_repository, KeyboardType.Uri)
-            Text(stringResource(if (errors.repository) R.string.rime_source_repo_invalid else R.string.rime_source_repo_hint),
-                color = if (errors.repository) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary)
-            SourceField(assetPattern, onAssetPatternChange, R.string.rime_source_asset_pattern, KeyboardType.Ascii)
-            Text(stringResource(if (errors.assetPattern) R.string.rime_source_asset_invalid else R.string.rime_source_date_tags),
-                color = if (errors.assetPattern) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            RepositoryFields(repository, assetPattern, errors, onRepositoryChange, onAssetPatternChange)
             if (errors.exists) Text(stringResource(R.string.rime_source_exists), color = MiuixTheme.colorScheme.error)
             DialogButtons(stringResource(R.string.rime_add), true, onDismiss, accept = onAdd)
+        }
+    }
+}
+
+@Composable
+private fun RepositoryFields(
+    repository: String,
+    assetPattern: String,
+    errors: SourceErrors,
+    onRepositoryChange: (String) -> Unit,
+    onAssetPatternChange: (String) -> Unit,
+) {
+    val normalized = ReleaseSourceConfig.repositoryOf(repository)
+    val invalid = errors.repository && normalized == null
+    SourceField(repository, onRepositoryChange, R.string.rime_source_repository, KeyboardType.Uri)
+    Text(stringResource(if (invalid) R.string.rime_source_repo_invalid else R.string.rime_source_repo_hint),
+        color = if (invalid) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    if (normalized != null && normalized != ReleaseSourceConfig.FUYAO_REPOSITORY) {
+        SourceField(assetPattern, onAssetPatternChange, R.string.rime_source_asset_pattern, KeyboardType.Ascii)
+        val badPattern = errors.assetPattern && !ReleaseSourceConfig.acceptsPattern(assetPattern.trim())
+        Text(stringResource(if (badPattern) R.string.rime_source_asset_invalid else R.string.rime_source_date_tags),
+            color = if (badPattern) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    }
+}
+
+@Composable
+fun FirstInstallScreen(viewModel: UpdateViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val repository by viewModel.newSourceRepository.collectAsStateWithLifecycle()
+    val assetPattern by viewModel.newSourceAssetPattern.collectAsStateWithLifecycle()
+    val errors by viewModel.sourceErrors.collectAsStateWithLifecycle()
+    val proxy by viewModel.proxyPrefix.collectAsStateWithLifecycle()
+    val invalidProxy = proxy.isNotBlank() && !isValidProxyPrefix(proxy.trim())
+    val action = stringResource(R.string.rime_download_install)
+    var confirm by rememberSaveable { mutableStateOf(false) }
+
+    FuyaoScreen(Modifier.imePadding()) { insets ->
+        Column(Modifier.fillMaxSize().settingsScroll()
+            .verticalScroll(rememberScrollState(), overscrollEffect = null).padding(insets)) {
+            SectionHeader(stringResource(R.string.rime_update_sources))
+            SettingsGroup {
+                if (!state.isInProgress) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        RepositoryFields(repository, assetPattern, errors,
+                            { viewModel.newSourceRepository.value = it }, { viewModel.newSourceAssetPattern.value = it })
+                        SourceField(proxy, viewModel::setProxyPrefix, R.string.rime_setup_proxy, KeyboardType.Uri)
+                        if (invalidProxy) Text(stringResource(R.string.rime_proxy_prefix_invalid),
+                            color = MiuixTheme.colorScheme.error)
+                    }
+                }
+                if (state is UpdateState.LocalNewer) {
+                    InfoRow(stringResource(R.string.rime_installed_version), stringResource(R.string.rime_local_newer))
+                } else {
+                    UpdateProgress(state, R.string.rime_update_failed)
+                }
+                if (state.canCancel) {
+                    TextButton(stringResource(R.string.rime_cancel), onClick = viewModel::cancel,
+                        modifier = Modifier.fillMaxWidth().padding(12.dp))
+                } else if (!state.isInProgress) {
+                    TextButton(action, onClick = { confirm = viewModel.validateSource() },
+                        enabled = repository.isNotBlank() && !invalidProxy,
+                        modifier = Modifier.fillMaxWidth().padding(12.dp), colors = ButtonDefaults.textButtonColorsPrimary())
+                }
+            }
+        }
+    }
+    WindowDialog(show = confirm, title = ReleaseSourceConfig.repositoryOf(repository),
+        summary = stringResource(R.string.rime_replace_warning), onDismissRequest = { confirm = false }) {
+        DialogButtons(action, !state.isInProgress && !invalidProxy, { confirm = false }) {
+            confirm = false
+            viewModel.installFirstPackage()
         }
     }
 }

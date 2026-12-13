@@ -7,6 +7,7 @@ package ing.fuyaoskyrocket.keyboard.rime
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.FileTime
 
@@ -48,6 +49,22 @@ class RimeFiles(val rootDir: File) {
                 .thenBy { it.name }
         )
     }
+
+    /** Generated caches and backup folders cannot stand in for an installed source. */
+    internal fun hasSchemaSource(): Boolean = rootDir.listFiles().orEmpty().any {
+        it.name.endsWith(".schema.yaml") && it.name.length > ".schema.yaml".length && it.isSchemaFile()
+    }
+
+    internal fun hasDeployedSchema(enabled: List<String>): Boolean {
+        val build = rootDir.resolve("build")
+        if (!Files.isDirectory(build.toPath(), NOFOLLOW_LINKS)) return false
+        return enabled.any { id ->
+            id.isNotBlank() && '/' !in id && '\\' !in id &&
+                rootDir.resolve("$id.schema.yaml").isSchemaFile() && build.resolve("$id.schema.yaml").isSchemaFile()
+        }
+    }
+
+    private fun File.isSchemaFile() = Files.isRegularFile(toPath(), NOFOLLOW_LINKS) && length() > 0
 
     fun exists(relativePath: String): Boolean = resolve(relativePath).exists()
 

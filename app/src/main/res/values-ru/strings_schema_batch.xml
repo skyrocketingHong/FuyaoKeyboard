@@ -16,5 +16,4 @@
     <string name="schema_batch_failed">Не удалось изменить схемы. %1$s</string>
     <string name="schema_enabled_group">Активные схемы</string>
     <string name="schema_user_group">Другие пользовательские схемы</string>
-    <string name="schema_bundled_group">Другие встроенные схемы</string>
 </resources>

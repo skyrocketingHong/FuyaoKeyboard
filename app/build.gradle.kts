@@ -97,10 +97,7 @@ val prepareRimeAssets by tasks.registering(Sync::class) {
     into("src/main/assets/usr")
     into("share/rime-data") {
         from("src/main/cpp/rime") { include("default.yaml") }
-        from("src/main/cpp/rime/rime-essay") { include("essay.txt") }
-        from(listOf("rime-prelude", "rime-luna-pinyin", "rime-stroke").map { "src/main/cpp/rime/$it" }) {
-            include("*.yaml")
-        }
+        from("src/main/cpp/rime/rime-prelude") { include("*.yaml") }
     }
     from("src/main/cpp/prebuilt/opencc/data") { into("share/opencc") }
 }
@@ -157,7 +154,11 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
                         check(contents.entries().asSequence().none { it.name.contains("/libFcitx5") }) {
                             "${file.name} still contains the legacy engine"
                         }
-                        for (asset in listOf("rime-data/default.yaml", "rime-data/luna_pinyin.schema.yaml", "opencc/t2s.json")) {
+                        check(contents.entries().asSequence().none {
+                            it.name.startsWith("assets/") && (it.name.endsWith(".schema.yaml") ||
+                                it.name.endsWith(".dict.yaml") || it.name.endsWith("/essay.txt"))
+                        }) { "${file.name} contains a bundled Rime schema or dictionary" }
+                        for (asset in listOf("rime-data/default.yaml", "rime-data/punctuation.yaml", "opencc/t2s.json")) {
                             check(contents.getEntry("assets/usr/share/$asset") != null) { "${file.name} is missing $asset" }
                         }
                         val entries = contents.entries().asSequence().filter {

@@ -51,7 +51,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.rime.RimeDeployState
 import ing.fuyaoskyrocket.keyboard.rime.RimeEngineState
 import ing.fuyaoskyrocket.keyboard.rime.RimeSchemaInfo
-import ing.fuyaoskyrocket.keyboard.rime.RimeSchemaLocation
 import ing.fuyaoskyrocket.keyboard.rime.RimeSchemaState
 import ing.fuyaoskyrocket.keyboard.rime.selectAllRemovable
 import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoScreen
@@ -283,7 +282,6 @@ private fun Schemas(
         .orEmpty()
     var visible by rememberSaveable { mutableStateOf(false) }
     var usersExpanded by rememberSaveable { mutableStateOf(false) }
-    var bundledExpanded by rememberSaveable { mutableStateOf(false) }
     var step by rememberSaveable { mutableStateOf(SchemaStep.Select) }
     var chosen by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val ready = state as? RimeSchemaState.Ready
@@ -420,19 +418,12 @@ private fun Schemas(
                 }
             }
             if (enabled.isNotEmpty()) SettingsGroup { Rows(enabled, active = true) }
-            val (user, bundled) = state.available.filterNot { it.schemaId in pending }
-                .partition { it.location == RimeSchemaLocation.USER }
+            val user = state.available.filterNot { it.schemaId in pending }
             if (user.isNotEmpty()) {
                 CollapsibleGroup(
                     stringResource(R.string.schema_count_title, stringResource(R.string.schema_user_group), user.size.toString()),
                     expanded = usersExpanded, onToggle = { usersExpanded = !usersExpanded }
                 ) { Rows(user, active = false) }
-            }
-            if (bundled.isNotEmpty()) {
-                CollapsibleGroup(
-                    stringResource(R.string.schema_count_title, stringResource(R.string.schema_bundled_group), bundled.size.toString()),
-                    expanded = bundledExpanded, onToggle = { bundledExpanded = !bundledExpanded }
-                ) { Rows(bundled, active = false) }
             }
         }
 

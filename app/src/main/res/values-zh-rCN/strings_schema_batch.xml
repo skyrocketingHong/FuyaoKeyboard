@@ -16,5 +16,4 @@
     <string name="schema_batch_failed">方案修改失败，%1$s</string>
     <string name="schema_enabled_group">已启用方案</string>
     <string name="schema_user_group">其他用户方案</string>
-    <string name="schema_bundled_group">其他内置方案</string>
 </resources>

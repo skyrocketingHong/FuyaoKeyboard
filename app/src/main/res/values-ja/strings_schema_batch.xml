@@ -16,5 +16,4 @@
     <string name="schema_batch_failed">方案の変更に失敗しました。%1$s</string>
     <string name="schema_enabled_group">有効な方案</string>
     <string name="schema_user_group">その他のユーザー方案</string>
-    <string name="schema_bundled_group">その他の内蔵方案</string>
 </resources>

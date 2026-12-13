@@ -19,7 +19,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.core.data.DataManager
 import ing.fuyaoskyrocket.keyboard.daemon.RimeConnection
 import ing.fuyaoskyrocket.keyboard.daemon.RimeDaemon
 import ing.fuyaoskyrocket.keyboard.rime.backup.BackupAfterMergeException
@@ -126,6 +125,13 @@ object RimeRepository {
     /** Starts librime if needed. Returns true when the engine is loaded. */
     suspend fun ensureEngine(): Boolean = guarded { ensureEngineLoaded(connection) }
 
+    /** Wait for recovery and any concurrent installation before checking the active configuration. */
+    suspend fun hasUsableSchema(): Boolean = guarded {
+        val api = connection
+        awaitIdleBeforeChange(api)
+        api.runOnReady { rimeHasUsableSchema() }
+    }
+
     /** Re-reads engine status, the schema lists and the current schema. */
     suspend fun refresh() = guarded {
         val api = connection
@@ -140,11 +146,6 @@ object RimeRepository {
             false
         } else {
             awaitIdleBeforeChange(api)
-            val removed = DataManager.removedRimeSchemas
-            if (removed.isNotEmpty() && ids.any { it in removed }) {
-                val hidden = removedSchemaIds(removed, api.runOnReady { rimeGetAvailableSchemas() })
-                if (ids.any { it in hidden }) return@guarded false
-            }
             val saved = api.runOnReady { rimeSetSelectedSchemas(ids) }
             if (saved) {
                 requireSuccessfulDeployment(runTrackedDeploy(full = false))
@@ -161,8 +162,7 @@ object RimeRepository {
         } else {
             awaitIdleBeforeChange(api)
             val available = api.runOnReady { rimeGetAvailableSchemas() }
-            if (available.none { it.schemaId == schemaId } ||
-                schemaId in removedSchemaIds(DataManager.removedRimeSchemas, available)) {
+            if (available.none { it.schemaId == schemaId }) {
                 return@guarded false
             }
             val enabled = api.runOnReady { rimeGetSelectedSchemas() }
@@ -185,7 +185,7 @@ object RimeRepository {
     }
 
     /** Called before opening librime, including an initialization retry after a failed rollback. */
-    internal fun recoverSchemaChange(): Boolean = schemaArchive.recover(DataManager::setRemovedRimeSchemas)
+    internal fun recoverSchemaChange(): Boolean = schemaArchive.recover()
 
     suspend fun removeSchemas(ids: Set<String>) {
         require(ids.isNotEmpty())
@@ -194,29 +194,24 @@ object RimeRepository {
 
     suspend fun restoreSchemas() = changeSchemas(emptySet())
 
-    /** A single lock and deployment cover both user and bundled schema changes. */
-    private suspend fun changeSchemas(remove: Set<String>) = withUpdateDeployment {
+    /** A single lock and deployment cover the batch of user schema changes. */
+    private suspend fun changeSchemas(remove: Set<String>) = withWorkspace {
         val api = connection
         val app = KeyboardApplication.getInstance()
-        val before = DataManager.removedRimeSchemas
         val available = api.runOnReady { rimeGetAvailableSchemas() }
         val selected = api.runOnReady { rimeGetSelectedSchemas() }
         val current = api.runOnReady { rimeGetPreviousSchema() }
         val restoring = remove.isEmpty()
-        val hidden = removedSchemaIds(before, available)
-        val visible = available.filterNot { it.schemaId in hidden }
-        val packaged = DataManager.packagedRimeSchemas
-        val updated = if (restoring) emptySet() else before + remove.intersect(packaged)
-        val remaining = selected.filterNot { it in remove || it in hidden }
-        val fallback = remaining.firstOrNull { id -> visible.any { it.schemaId == id } }
+        val remaining = selected.filterNot { it in remove }
+        val fallback = remaining.firstOrNull { id -> available.any { it.schemaId == id } }
         if (!restoring && fallback == null) throw IOException(app.getString(R.string.rime_keep_one_schema))
 
         withContext(NonCancellable + Dispatchers.IO) {
-            if (!restoring && !schemaArchive.removable(visible, packaged).containsAll(remove)) {
+            if (!restoring && !schemaArchive.removable(available).containsAll(remove)) {
                 throw IOException(app.getString(R.string.schema_protected))
             }
-            val local = if (restoring) schemaArchive.archivedIds() else remove - packaged
-            if (before == updated && local.isEmpty()) return@withContext
+            val local = if (restoring) schemaArchive.archivedIds() else remove
+            if (local.isEmpty()) return@withContext
             if (restoring && local.any { files.exists("$it.schema.yaml") }) {
                 throw IOException(app.getString(R.string.schema_restore_conflict))
             }
@@ -224,9 +219,8 @@ object RimeRepository {
             val switchCurrent = current != null && current in remove
             suspend fun deployOnce() = requireSuccessfulDeployment(runTrackedDeploy(full = true))
             schemaArchive.change(
-                previousBundled = before, userIds = local, restoring = restoring,
+                userIds = local, restoring = restoring,
                 changeSelection = changeSelection || switchCurrent,
-                setRemoved = DataManager::setRemovedRimeSchemas,
                 apply = {
                     if (switchCurrent && !api.runOnReady { rimeSelectSchema(checkNotNull(fallback)) }) {
                         throw IOException(app.getString(R.string.rime_apply_failed))
@@ -234,16 +228,14 @@ object RimeRepository {
                     if (changeSelection && !api.runOnReady { rimeSetSelectedSchemas(remaining) }) {
                         throw IOException(app.getString(R.string.rime_apply_failed))
                     }
-                    DataManager.setRemovedRimeSchemas(updated)
                     deployOnce()
                     val after = api.runOnReady { rimeGetSelectedSchemas() }
                     val installed = api.runOnReady { rimeGetAvailableSchemas() }
-                    val removed = removedSchemaIds(updated, installed)
-                    val expectedOrder = remaining.filter { id -> visible.any { it.schemaId == id } }
-                    if (after.any { it in remove || it in removed } ||
+                    val expectedOrder = remaining.filter { id -> available.any { it.schemaId == id } }
+                    if (after.any { it in remove } ||
                         after.filter { it in expectedOrder } != expectedOrder ||
-                        installed.any { it.schemaId in remove && it.schemaId !in removed } ||
-                        (!restoring && installed.none { it.schemaId in after && it.schemaId !in removed }) ||
+                        installed.any { it.schemaId in remove } ||
+                        (!restoring && installed.none { it.schemaId in after }) ||
                         (restoring && local.any { id -> installed.none { it.schemaId == id } })) {
                         throw IOException(app.getString(R.string.rime_apply_failed))
                     }
@@ -251,25 +243,6 @@ object RimeRepository {
                 reloadAfterFailure = { deployOnce() }
             )
         }
-    }
-
-    /** A sync or imported default patch may reference previously removed built-in schemas. */
-    private suspend fun reconcileRemovedSchemas() {
-        val removed = DataManager.removedRimeSchemas
-        if (removed.isEmpty()) return
-        val api = connection
-        val available = api.runOnReady { rimeGetAvailableSchemas() }
-        val hidden = removedSchemaIds(removed, available)
-        val selected = api.runOnReady { rimeGetSelectedSchemas() }
-        if (selected.none { it in hidden }) return
-        val remaining = selected.filterNot { it in hidden }
-        if (available.none { it.schemaId in remaining }) {
-            throw IOException(KeyboardApplication.getInstance().getString(R.string.rime_keep_one_schema))
-        }
-        if (!api.runOnReady { rimeSetSelectedSchemas(remaining) }) {
-            throw IOException(KeyboardApplication.getInstance().getString(R.string.rime_apply_failed))
-        }
-        requireSuccessfulDeployment(runTrackedDeploy(full = true))
     }
 
     /**
@@ -286,21 +259,30 @@ object RimeRepository {
                 // another caller ran a cycle while this one was waiting for the mutex
                 return@guarded cycle.await()
             }
+            if (full) connection.runOnReady { rimePrepareWorkspace() }
             runTrackedDeploy(full)
         }
     }
 
-    /** Serializes an install and its possible rollback with other Rime operations. */
-    suspend fun <T> withUpdateDeployment(action: suspend (redeploy: suspend () -> Unit) -> T): T = guarded {
+    /** A first install must be able to stage files before librime can start. */
+    suspend fun withUpdateDeployment(action: suspend (redeploy: suspend () -> Unit) -> Unit) =
+        withWorkspace(installing = true) {
+            action {
+                requireSuccessfulDeployment(runTrackedDeploy(full = true))
+                if (!connection.runOnReady { rimeHasUsableSchema() }) {
+                    throw IOException(KeyboardApplication.getInstance().getString(R.string.rime_no_usable_schema))
+                }
+            }
+        }
+
+    private suspend fun <T> withWorkspace(installing: Boolean = false, action: suspend () -> T): T = guarded {
         val api = connection
-        if (!ensureEngineLoaded(api)) throw IOException(engineFailure())
+        if (installing) api.runOnReady { rimePrepareWorkspace() }
+        else if (!ensureEngineLoaded(api)) throw IOException(engineFailure())
         try {
             api.runOnReady { rimeSetWorkspaceBusy(true) }
             awaitIdleBeforeChange(api)
-            action {
-                requireSuccessfulDeployment(runTrackedDeploy(full = true))
-                reconcileRemovedSchemas()
-            }
+            action()
         } finally {
             withContext(NonCancellable) { api.runOnReady { rimeSetWorkspaceBusy(false) } }
         }
@@ -323,18 +305,18 @@ object RimeRepository {
     }
 
     /** Keep the workspace closed to key events until the full application export is complete. */
-    internal suspend fun withUserDataSnapshot(writeArchive: () -> Unit) = withUpdateDeployment {
+    internal suspend fun withUserDataSnapshot(writeArchive: () -> Unit) = withWorkspace {
         withContext(NonCancellable + Dispatchers.IO) {
             syncLocked(connection)
             writeArchive()
         }
     }
 
-    suspend fun sync() = withUpdateDeployment {
+    suspend fun sync() = withWorkspace {
         withContext(NonCancellable) { syncLocked(connection) }
     }
 
-    suspend fun deviceName(): String = withUpdateDeployment {
+    suspend fun deviceName(): String = withWorkspace {
         syncDirectory(connection).name
     }
 
@@ -343,7 +325,7 @@ object RimeRepository {
         device: String,
         snapshots: List<File> = emptyList(),
         afterSync: (File) -> T
-    ): T = withUpdateDeployment {
+    ): T = withWorkspace {
         require(RimeSyncArchive.validDeviceName(device))
         val api = connection
         withContext(NonCancellable + Dispatchers.IO) {
@@ -394,7 +376,6 @@ object RimeRepository {
         if (timedOut || api.runOnReady { rimeDeploymentOutcome() } != RimeDeploymentOutcome.Success.ordinal) {
             throw IOException(KeyboardApplication.getInstance().getString(R.string.rime_deployment_result_failed))
         }
-        reconcileRemovedSchemas()
         refreshLocked(api)
     }
 
@@ -451,7 +432,8 @@ object RimeRepository {
      */
     private suspend fun runDeployCycle(full: Boolean): RimeDeployState.Finished {
         val api = connection
-        if (!ensureEngineLoaded(api)) {
+        // Full installation can start cold. Recovery must precede installation, never run on staged files.
+        if (!full && !ensureEngineLoaded(api)) {
             return RimeDeployState.Finished(full, false, "", listOf(engineFailure()))
         }
         _deploymentLog.value = ""
@@ -475,8 +457,10 @@ object RimeRepository {
         _deploymentLog.value = log
         val outcome = RimeDeploymentOutcome.entries.getOrNull(api.runOnReady { rimeDeploymentOutcome() })
         val context = KeyboardApplication.getInstance()
+        val loaded = api.runOnReady { rimeIsEngineLoaded() }
         val errors = when {
             timedOut -> listOf(context.getString(R.string.rime_deployment_timeout))
+            !loaded -> parseNativeLog(log).errors.ifEmpty { listOf(context.getString(R.string.rime_no_usable_schema)) }
             outcome == RimeDeploymentOutcome.Success -> emptyList()
             outcome == RimeDeploymentOutcome.NoChanges && !full -> parseNativeLog(log).errors
             else -> parseNativeLog(log).errors.ifEmpty {
@@ -484,7 +468,12 @@ object RimeRepository {
             }
         }
         val result = RimeDeployState.Finished(full, success = errors.isEmpty(), log, errors)
-        refreshSchemasQuietly(api)
+        if (loaded) {
+            refreshSchemasQuietly(api)
+        } else {
+            _engine.value = RimeEngineState.Unloaded
+            _schemas.value = RimeSchemaState.Unavailable(errors.first())
+        }
         return result
     }
 
@@ -562,21 +551,17 @@ object RimeRepository {
             val available = api.runOnReady { rimeGetAvailableSchemas() }
             val selected = api.runOnReady { rimeGetSelectedSchemas() }
             val current = api.runOnReady { rimeGetPreviousSchema() }
-            val removed = DataManager.removedRimeSchemas
-            val hidden = removedSchemaIds(removed, available)
-            val enabled = selected.filterNot { it in hidden }
-            val visible = available.filterNot { it.schemaId in hidden }
             _schemas.value = withContext(Dispatchers.IO) {
                 val removable = runCatching {
-                    schemaArchive.removable(visible, DataManager.packagedRimeSchemas)
+                    schemaArchive.removable(available)
                 }.getOrElse {
                     Timber.w(it, "Cannot verify Rime schema dependencies")
                     emptySet()
                 }
                 RimeSchemaState.Ready(
-                    available = visible, selected = enabled,
-                    current = current?.takeIf { it in enabled } ?: enabled.firstOrNull(),
-                    removedCount = removed.size + schemaArchive.archivedIds().size,
+                    available = available, selected = selected,
+                    current = current?.takeIf { it in selected } ?: selected.firstOrNull(),
+                    removedCount = schemaArchive.archivedIds().size,
                     removable = removable
                 )
             }

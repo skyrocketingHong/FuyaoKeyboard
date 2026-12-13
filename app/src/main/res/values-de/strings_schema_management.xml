@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="rime_delete_built_in">Integriertes Schema „%1$s“ löschen?</string>
-    <string name="rime_delete_built_in_message">Rime wird neu eingerichtet. Persönliche Wörterbücher, Anpassungen und von anderen Schemata benötigte Dateien bleiben erhalten. Die integrierten Schemata lassen sich in dieser Liste wiederherstellen.</string>
-    <string name="rime_restore_built_ins">Integrierte Schemata wiederherstellen</string>
     <string name="rime_keep_one_schema">Mindestens ein verfügbares Schema muss aktiviert bleiben.</string>
-    <string name="rime_schema_change_failed">Integrierte Schemata konnten nicht geändert werden: %1$s</string>
+    <string name="rime_setup_title">Eingabeschemata herunterladen</string>
+    <string name="rime_download_install">Herunterladen und installieren</string>
+    <string name="rime_no_usable_schema">Kein verwendbares Schema aktiviert. Prüfe die Quelle und versuche es erneut.</string>
+    <string name="rime_source_repo_hint">FuyaoRime, owner/repo oder eine GitHub-Repository-URL eingeben.</string>
+    <string name="rime_setup_proxy">Proxy-Präfix (optional)</string>
 </resources>

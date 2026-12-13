@@ -75,6 +75,9 @@ interface RimeApi {
 
     suspend fun rimeIsEngineLoaded(): Boolean
 
+    suspend fun rimePrepareWorkspace()
+    suspend fun rimeHasUsableSchema(): Boolean
+
     /** Retries engine initialization if a previous startup failed. */
     suspend fun rimeEnsureEngine(): Boolean
 

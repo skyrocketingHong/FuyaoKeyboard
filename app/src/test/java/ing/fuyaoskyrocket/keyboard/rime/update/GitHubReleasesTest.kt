@@ -5,10 +5,29 @@
 package ing.fuyaoskyrocket.keyboard.rime.update
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GitHubReleasesTest {
+
+    @Test
+    fun manualFuyaoSourceUsesFullAndIncrementalPackagesWithoutAPattern() {
+        val expected = "skyrocketingHong/FuyaoRime"
+        for (input in listOf("fuyaorime", " FuyaoRime ", expected, "https://github.com/$expected.git/")) {
+            assertEquals(expected, ReleaseSourceConfig.repositoryOf(input))
+        }
+        val config = ReleaseSourceConfig(owner = "skyrocketingHong", repo = "FuyaoRime", assetPattern = "")
+        assertTrue(config.source(null) is FuyaoRimeReleaseSource)
+        assertEquals(FuyaoRimeReleaseSource.ID, config.id)
+        assertTrue(config.copy(owner = "other", assetPattern = "rime-{version}.zip").source(null) is GenericReleaseSource)
+        for (input in listOf("", "https://example.com/$expected", "owner/..", "owner/repo?x", "owner/repo/tree")) {
+            assertNull(ReleaseSourceConfig.repositoryOf(input))
+        }
+        assertTrue(ReleaseSourceConfig.acceptsPattern("rime-{version}.zip"))
+        assertFalse(ReleaseSourceConfig.acceptsPattern("other/{version}.zip"))
+    }
 
     @Test
     fun tagIsReadFromTheReleasePageOfTheSameRepository() {

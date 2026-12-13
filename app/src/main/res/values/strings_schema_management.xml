@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="rime_delete_built_in">Delete built-in schema “%1$s”?</string>
-    <string name="rime_delete_built_in_message">Rime will redeploy after removal. Personal dictionaries, patches and files required by other schemas are kept. You can restore built-in schemas from this list.</string>
-    <string name="rime_restore_built_ins">Restore built-in schemas</string>
     <string name="rime_keep_one_schema">Keep at least one available schema enabled.</string>
-    <string name="rime_schema_change_failed">Could not update built-in schemas: %1$s</string>
+    <string name="rime_setup_title">Download input schemas</string>
+    <string name="rime_download_install">Download and install</string>
+    <string name="rime_no_usable_schema">The package has no usable enabled schema. Check the source and try again.</string>
+    <string name="rime_source_repo_hint">Enter FuyaoRime, owner/repo or a GitHub repository URL.</string>
+    <string name="rime_setup_proxy">Proxy prefix (optional)</string>
 </resources>

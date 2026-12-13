@@ -113,7 +113,6 @@
     <string name="rime_hide_details">Hide details</string>
     <string name="rime_source_display_name">Display name (optional)</string>
     <string name="rime_source_repository">Repository</string>
-    <string name="rime_source_repo_hint" translatable="false">owner/repo</string>
     <string name="rime_source_asset_pattern">Asset name pattern</string>
     <string name="rime_source_asset_hint" translatable="false">rime-ice-{version}.zip</string>
     <string name="rime_source_repo_invalid">Enter the repository as owner/repo</string>

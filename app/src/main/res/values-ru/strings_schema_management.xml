@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="rime_delete_built_in">Удалить встроенную схему «%1$s»?</string>
-    <string name="rime_delete_built_in_message">Rime повторно применит конфигурацию. Личные словари, настройки и файлы, нужные другим схемам, сохранятся. Встроенные схемы можно восстановить из этого списка.</string>
-    <string name="rime_restore_built_ins">Восстановить встроенные схемы</string>
     <string name="rime_keep_one_schema">Оставьте включённой хотя бы одну доступную схему.</string>
-    <string name="rime_schema_change_failed">Не удалось изменить встроенные схемы: %1$s</string>
+    <string name="rime_setup_title">Загрузка схем ввода</string>
+    <string name="rime_download_install">Скачать и установить</string>
+    <string name="rime_no_usable_schema">Нет доступных включённых схем. Проверьте источник и повторите попытку.</string>
+    <string name="rime_source_repo_hint">Введите FuyaoRime, owner/repo или адрес репозитория GitHub.</string>
+    <string name="rime_setup_proxy">Префикс прокси (необязательно)</string>
 </resources>

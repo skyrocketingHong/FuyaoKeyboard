@@ -18,7 +18,6 @@ import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.data.DataManager
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.rime.BundledSchemas
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigLeaf
 import ing.fuyaoskyrocket.keyboard.rime.RimeDirectories
 import ing.fuyaoskyrocket.keyboard.rime.RimeFrame
@@ -73,34 +72,45 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     // All attempts, including retries from settings, must finish recovery before opening the DB.
     private var fullDeploymentRequired = false
 
+    private fun prepareWorkspace() {
+        val application = KeyboardApplication.getInstance()
+        DataManager.sync()
+        val user = RimeRepository.rimeDir
+        if (!application.isDirectBootMode) {
+            if (RimeRepository.recoverSchemaChange()) fullDeploymentRequired = true
+            UserDictionaryTransaction.recover(user, RimeBackups.workspace)
+            val external = application.getExternalFilesDir(null) ?: application.filesDir
+            if (RimeUpdateService.recoverInterruptedUpdate(external)) fullDeploymentRequired = true
+        }
+        check(user.isDirectory || user.mkdirs()) { "Cannot create the Rime user directory" }
+    }
+
     private fun initialize(): Boolean {
         if (RimeNative.isEngineLoaded()) return true
         return try {
-            val application = KeyboardApplication.getInstance()
-            DataManager.sync()
-            val user = RimeRepository.rimeDir
-            if (!application.isDirectBootMode) {
-                if (RimeRepository.recoverSchemaChange()) fullDeploymentRequired = true
-                UserDictionaryTransaction.recover(user, RimeBackups.workspace)
-                val external = application.getExternalFilesDir(null) ?: application.filesDir
-                if (RimeUpdateService.recoverInterruptedUpdate(external)) fullDeploymentRequired = true
-            }
-            if (!user.isDirectory && !user.mkdirs()) return false
-            val shared = DataManager.dataDir.resolve(BundledSchemas.ASSET_DIR)
-            val loaded = RimeNative.start(user.absolutePath, shared.absolutePath, verbose, fullDeploymentRequired)
-            if (loaded) fullDeploymentRequired = false
-            loaded
+            prepareWorkspace()
+            // A clean installation still needs direct typing to enter the download source.
+            if (!RimeRepository.files.hasSchemaSource()) return false
+            startEngine(fullDeploymentRequired)
         } catch (error: Exception) {
             Timber.e(error, "Could not prepare Rime data")
             false
         }
     }
 
+    private fun startEngine(full: Boolean): Boolean {
+        val loaded = RimeNative.start(
+            RimeRepository.rimeDir.absolutePath, DataManager.rimeSharedDir.absolutePath, verbose, full
+        )
+        if (loaded) fullDeploymentRequired = false
+        return loaded
+    }
+
     fun start() {
         if (lifecycle.currentState != RimeLifecycle.State.STOPPED) return
         lifecycleRegistry.postEvent(RimeLifecycle.Event.ON_START)
         lifecycle.lifecycleScope.launch(dispatcher) {
-            if (!initialize()) Timber.e("Could not initialize librime")
+            initialize()
             // A failed startup still allows direct input and retry from settings.
             lifecycleRegistry.postEvent(RimeLifecycle.Event.ON_READY)
             events.emit(RimeEvent.ReadyEvent())
@@ -413,6 +423,16 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     override suspend fun rimeIsEngineLoaded(): Boolean =
         onEngine { RimeNative.isEngineLoaded() }
 
+    override suspend fun rimePrepareWorkspace() = onEngine {
+        if (!RimeNative.isEngineLoaded()) prepareWorkspace()
+    }
+
+    override suspend fun rimeHasUsableSchema(): Boolean = onEngine {
+        RimeNative.isEngineLoaded() && RimeRepository.files.hasDeployedSchema(
+            RimeNative.getEnabledSchemas().orEmpty().mapNotNull { it.firstOrNull() }
+        )
+    }
+
     override suspend fun rimeEnsureEngine(): Boolean =
         onEngine { initialize() }
 
@@ -483,9 +503,15 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         RimeNative.deploy(false)
     }
 
-    override suspend fun rimeDeployFull() = onEngine {
+    override suspend fun rimeDeployFull() = onEngine<Unit> {
         prepareMaintenance()
-        RimeNative.deploy(true)
+        if (!RimeRepository.files.hasSchemaSource()) {
+            RimeNative.stop()
+        } else if (RimeNative.isEngineLoaded()) {
+            RimeNative.deploy(true)
+        } else {
+            startEngine(full = true)
+        }
     }
 
     override suspend fun rimeSync() = onEngine {

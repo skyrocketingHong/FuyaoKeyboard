@@ -16,5 +16,4 @@
     <string name="schema_batch_failed">Could not update schemas. %1$s</string>
     <string name="schema_enabled_group">Enabled schemas</string>
     <string name="schema_user_group">Other user schemas</string>
-    <string name="schema_bundled_group">Other built-in schemas</string>
 </resources>

@@ -40,6 +40,25 @@ class RimeFilesTest {
         files = RimeFiles(root.toFile())
     }
 
+    @Test
+    fun onlyEnabledSchemasWithUserSourcesAndDeployedFilesCompleteSetup() {
+        val enabled = listOf("fuyao_rime")
+        files.write("fuyaorime-version.txt", "20261212")
+        files.write("build/fuyao_rime.schema.yaml", "compiled")
+        assertFalse(files.hasSchemaSource())
+        assertFalse(files.hasDeployedSchema(enabled))
+        files.write("fuyao_rime.schema.yaml", "")
+        assertFalse(files.hasDeployedSchema(enabled))
+        files.write("fuyao_rime.schema.yaml", "source")
+        assertTrue(files.hasSchemaSource())
+        assertFalse(files.hasDeployedSchema(listOf("other")))
+        assertTrue(files.hasDeployedSchema(enabled))
+        Files.delete(root.resolve("build/fuyao_rime.schema.yaml"))
+        assertFalse(files.hasDeployedSchema(enabled))
+        Files.createSymbolicLink(root.resolve("build/fuyao_rime.schema.yaml"), root.resolve("fuyao_rime.schema.yaml"))
+        assertFalse(files.hasDeployedSchema(enabled))
+    }
+
     @After
     fun tearDown() {
         deleteRecursively(root)
