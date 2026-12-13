@@ -156,6 +156,7 @@ class InputView(
     val keyboardView: View
 
     /** Integrated preedit grows above the fixed candidate bar without resizing the host editor. */
+    internal fun preeditTouchBounds() = preedit.touchBounds()
     internal val compositionInset get() = if (preedit.style.integrated) kawaiiBar.view.top else 0
 
     init {

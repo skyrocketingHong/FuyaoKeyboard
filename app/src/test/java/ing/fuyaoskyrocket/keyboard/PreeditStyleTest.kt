@@ -9,6 +9,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PreeditStyleTest {
+    @Test fun editsExcludeAuxiliaryTextAndUseRawUtf8Offsets() {
+        val text = "ni hao"
+        assertEquals(2, ing.fuyaoskyrocket.keyboard.input.preedit.preeditHit(text, 5, 2, 4))
+        assertEquals(3, ing.fuyaoskyrocket.keyboard.input.preedit.preeditHit("a😀b", 5, 0, 1))
+        assertEquals(2, ing.fuyaoskyrocket.keyboard.core.rawCaretBytes(text, "nihao", 3))
+        assertEquals(4, ing.fuyaoskyrocket.keyboard.core.rawCaretBytes(text, "nihao", 5))
+        assertEquals(2, ing.fuyaoskyrocket.keyboard.core.rawCaretBytes("你hao", "nihao", 1))
+        assertEquals(7, ing.fuyaoskyrocket.keyboard.core.rawCaretBytes("你😀b", "你😀b", 2))
+    }
+
     @Test fun localBlurOnlyBelongsToFloatingSurfaces() {
         val style = PreeditStyle(PreeditBackground.Light, 16, 18, 16, 14, 8)
         assertEquals(PreeditMode.Floating, style.mode)

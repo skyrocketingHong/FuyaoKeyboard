@@ -41,6 +41,7 @@ internal object RimeNative {
     @JvmStatic external fun processKey(key: Int, modifiers: Int, paged: Boolean): RimeFrame?
     @JvmStatic external fun clearComposition()
     @JvmStatic external fun commitComposition(): Boolean
+    @JvmStatic external fun rawInput(): String?
     @JvmStatic external fun setCaret(position: Int)
     @JvmStatic external fun changePage(backward: Boolean)
     @JvmStatic external fun candidates(offset: Int, limit: Int): Array<CandidateWord>?

@@ -17,6 +17,7 @@ import ing.fuyaoskyrocket.keyboard.input.HyperPanelSurface
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
 import ing.fuyaoskyrocket.keyboard.input.dependency.context
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
+import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
 import org.mechdancer.dependency.Dependent
 import org.mechdancer.dependency.UniqueComponent
 import org.mechdancer.dependency.manager.ManagedHandler
@@ -31,7 +32,30 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
     private val theme by manager.theme()
 
     internal val style by lazy { AppPrefs.getInstance().keyboard.preeditStyle(theme) }
-    private val box by lazy { SoftPreeditView(context, theme).also { it.style(style) } }
+    private val service by manager.inputMethodService()
+    private var moveJob: kotlinx.coroutines.Job? = null
+    private val box by lazy {
+        SoftPreeditView(context, theme).also { box ->
+            box.style(style)
+            box.ui.enableEditing { source, position ->
+                if (!showing) return@enableEditing
+                moveJob?.cancel()
+                moveJob = service.postRimeJob {
+                    if (inputPanelCached.preedit.toString() == source) moveCursor(position)
+                }
+            }
+        }
+    }
+
+    internal fun touchBounds(): android.graphics.Rect? {
+        if (!showing || !box.isShown) return null
+        val rect = android.graphics.Rect()
+        if (!box.getLocalVisibleRect(rect)) return null
+        val origin = IntArray(2)
+        box.getLocationInWindow(origin)
+        rect.offset(origin[0], origin[1])
+        return rect
+    }
     private var progress = 0f
     private var animation: ValueAnimator? = null
 
@@ -43,6 +67,7 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
             }
 
             override fun onDetachedFromWindow() {
+                moveJob?.cancel()
                 stopAnimation()
                 showing = false
                 visibility = GONE
@@ -91,7 +116,7 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
 
     override fun onInputPanelUpdate(data: RimeEvent.InputPanelEvent.Data) {
         val visible = data.preedit.isNotEmpty() || data.auxUp.isNotEmpty() || data.auxDown.isNotEmpty()
-        if (visible) box.ui.update(data)
+        if (visible) box.ui.update(data) else moveJob?.cancel()
         if (visible == showing) return
         showing = visible
         val panel = view

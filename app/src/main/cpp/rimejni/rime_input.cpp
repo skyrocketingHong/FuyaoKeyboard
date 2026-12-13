@@ -149,6 +149,16 @@ Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_setClient(JNIEnv *env, jclass, 
 }
 
 extern "C"
+JNIEXPORT jstring JNICALL
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_rawInput(JNIEnv *env, jclass) {
+    return rimeGuard("rawInput", static_cast<jstring>(nullptr), [&]() -> jstring {
+        const auto id = fuyao::session();
+        const char *input = id ? rimeApi()->get_input(id) : nullptr;
+        return input ? fromUtf8(env, input) : nullptr;
+    });
+}
+
+extern "C"
 JNIEXPORT void JNICALL
 Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_setCaret(JNIEnv *, jclass, jint position) {
     rimeGuard("setCaret", [=] {

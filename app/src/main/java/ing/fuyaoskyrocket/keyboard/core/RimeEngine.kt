@@ -315,7 +315,9 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     override suspend fun reset() = onEngine { clearComposition() }
     override suspend fun moveCursor(position: Int) = onEngine {
         if (canInput()) {
-            RimeNative.setCaret(position)
+            val raw = RimeNative.rawInput() ?: return@onEngine
+            if (raw.isEmpty()) return@onEngine
+            RimeNative.setCaret(rawCaretBytes(inputPanelCached.preedit.toString(), raw, position))
             refresh()
         }
     }

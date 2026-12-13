@@ -13,6 +13,7 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.SpannedString
 import android.text.style.ReplacementSpan
+import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -123,7 +124,33 @@ open class PreeditUi(
         view.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
+    private var source = ""
+    private var prefix = 0
+    private var insertedCursor = -1
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    internal fun enableEditing(move: (String, Int) -> Unit) {
+        var last = -1
+        root.setOnTouchListener { _, event ->
+            if (source.isEmpty() || upView.layout == null) return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> last = -1
+                MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> Unit
+                else -> return@setOnTouchListener true
+            }
+            val x = event.x - upView.left
+            val hit = upView.getOffsetForPosition(x, event.y - upView.top)
+            val offset = preeditHit(source, hit, prefix, insertedCursor)
+            if (last != offset) {
+                last = offset
+                move(source, offset)
+            }
+            true
+        }
+    }
+
     fun clear() {
+        source = ""
         visible = false
         updateTextView(upView, "", false)
         updateTextView(downView, "", false)
@@ -160,6 +187,9 @@ open class PreeditUi(
             insert(caret, "|")
             setSpan(cursorSpan, caret, caret + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
+        source = inputPanel.preedit.toString()
+        prefix = inputPanel.auxUp.length
+        insertedCursor = if (upStringWithCursor.length > upString.length) caret else -1
         updateTextView(upView, upStringWithCursor, hasUp)
         updateTextView(downView, downString, hasDown)
         if (bubbleStyle != null) {
@@ -167,6 +197,11 @@ open class PreeditUi(
             if (hasDown) downView.bringPointIntoView(downString.length)
         }
     }
+}
+
+internal fun preeditHit(source: String, hit: Int, prefix: Int, inserted: Int): Int {
+    val offset = hit - prefix - if (inserted >= 0 && hit > inserted) 1 else 0
+    return source.codePointCount(0, preeditCaret(source, offset.coerceIn(0, source.length)))
 }
 
 internal fun preeditCaret(text: CharSequence, cursor: Int): Int = when {

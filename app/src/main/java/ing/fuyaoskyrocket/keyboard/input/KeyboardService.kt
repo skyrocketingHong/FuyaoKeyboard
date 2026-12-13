@@ -854,7 +854,14 @@ open class KeyboardService : LifecycleInputMethodService() {
             outInsets.apply {
                 contentTopInsets = inputViewLocation[1] + (inputView?.compositionInset ?: 0)
                 visibleTopInsets = contentTopInsets
-                touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
+                val bubble = inputView?.preeditTouchBounds()
+                if (bubble == null) {
+                    touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
+                } else {
+                    touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+                    touchableRegion.set(0, contentTopInsets, decorView.width, decorView.height)
+                    touchableRegion.union(bubble)
+                }
             }
         } else {
             val n = decorView.findViewById<View>(android.R.id.navigationBarBackground)?.height ?: 0
