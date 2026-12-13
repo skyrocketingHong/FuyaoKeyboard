@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
+
 import ing.fuyaoskyrocket.keyboard.ui.compose.ReorderRows
 import androidx.compose.foundation.ScrollState
 
@@ -42,7 +44,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun ToolbarOptions(scroll: ScrollState, preview: (KeyboardSizeDraft?) -> Unit) = with(AppPrefs.getInstance().keyboard) {
+internal fun ToolbarOptions(scroll: ScrollState, switches: List<RimeMenuSwitch>, preview: (KeyboardSizeDraft?) -> Unit) = with(AppPrefs.getInstance().keyboard) {
     rememberPreferenceRevision(this)
     val actions = toolbarActions.getValue()
     val variants = toolbarAlternateIcons.getValue()
@@ -67,33 +69,46 @@ internal fun ToolbarOptions(scroll: ScrollState, preview: (KeyboardSizeDraft?) -
             }
         }
     }
-    SettingsGroup {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+    val options = switches.associateBy { ToolbarAction.option(it.name) }
+    val available = (ToolbarAction.entries + options.keys).distinct().filterNot {
+        it in actions || (it == ToolbarAction.Inspector && !AppPrefs.getInstance().internal.editorInfoInspector.getValue())
+    }
+    @Composable
+    fun title(item: ToolbarAction): String = item.option?.let { name ->
+        options[item]?.states?.joinToString(" / ") ?: name
+    } ?: stringResource(item.label)
+    if (actions.isNotEmpty()) SettingsGroup {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
             val compact = maxWidth < 296.dp || LocalDensity.current.fontScale > 1.25f
-            Column {
-                val hidden = ToolbarAction.entries.filterNot { it in actions }
-                ReorderRows(actions, scroll, true, { stringResource(it.label) }, { item, step ->
-                    val index = actions.indexOf(item)
-                    toolbarActions.setValue(actions.toMutableList().apply { add(index + step, removeAt(index)) })
-                }) { item ->
-                    Column(Modifier.weight(1f)) { ToolbarRow(item, compact, actions, variants) }
+            ReorderRows(actions, scroll, true, { title(it) }, { item, step ->
+                val index = actions.indexOf(item)
+                toolbarActions.setValue(actions.toMutableList().apply { add(index + step, removeAt(index)) })
+            }) { item ->
+                Column(Modifier.weight(1f)) {
+                    ToolbarRow(item, title(item), options[item]?.icon, compact, actions, variants)
                 }
-                hidden.forEach { item -> key(item) { ToolbarRow(item, compact, actions, variants) } }
             }
+        }
+    }
+    if (available.isNotEmpty()) {
+        SectionHeader(stringResource(R.string.toolbar_available))
+        SettingsGroup {
+            available.forEach { item -> key(item) {
+                ToolbarRow(item, title(item), options[item]?.icon, false, actions, variants)
+            } }
         }
     }
 }
 
 @Composable
 private fun AppPrefs.Keyboard.ToolbarRow(
-    item: ToolbarAction, compact: Boolean, actions: List<ToolbarAction>, variants: List<ToolbarAction>
+    item: ToolbarAction, label: String, symbol: String?, compact: Boolean, actions: List<ToolbarAction>, variants: List<ToolbarAction>
 ) {
     val index = actions.indexOf(item)
     val visible = index >= 0
-    val label = stringResource(item.label)
     @Composable
     fun choices() {
-        IconChoices(item, label, item in variants) { alternate ->
+        IconChoices(item, label, symbol, item in variants) { alternate ->
             toolbarAlternateIcons.setValue(if (alternate) variants + item else variants - item)
         }
     }
@@ -108,6 +123,10 @@ private fun AppPrefs.Keyboard.ToolbarRow(
             Text(label, Modifier.weight(1f).padding(vertical = 10.dp), style = MiuixTheme.textStyles.body1)
         }
         if (visible && !compact) choices()
+        if (!visible) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+            if (symbol != null && item !in variants) Text(symbol)
+            else Icon(painterResource(if (item in variants) item.alternate else item.icon), null, Modifier.size(22.dp))
+        }
     }
     if (visible && compact) Row(Modifier.fillMaxWidth()) {
         Spacer(Modifier.weight(1f))
@@ -116,14 +135,19 @@ private fun AppPrefs.Keyboard.ToolbarRow(
 }
 
 @Composable
-private fun IconChoices(item: ToolbarAction, label: String, alternate: Boolean, choose: (Boolean) -> Unit) {
+private fun IconChoices(item: ToolbarAction, label: String, symbol: String?, alternate: Boolean, choose: (Boolean) -> Unit) {
     val colors = MiuixTheme.colorScheme
     Row(Modifier.selectableGroup()) {
         listOf(item.icon, item.alternate).forEachIndexed { index, icon ->
             val selected = (index == 1) == alternate
             Box(Modifier.size(44.dp).selectable(selected, role = Role.RadioButton) { choose(index == 1) },
                 contentAlignment = Alignment.Center) {
-                Icon(painterResource(icon), stringResource(R.string.toolbar_icon_choice, label, index + 1),
+                if (index == 0 && symbol != null) {
+                    Box(Modifier.size(34.dp).then(if (selected) Modifier.background(colors.primary, CircleShape) else Modifier),
+                        contentAlignment = Alignment.Center) {
+                        Text(symbol, color = if (selected) colors.onPrimary else colors.onSurface, maxLines = 1)
+                    }
+                } else Icon(painterResource(icon), stringResource(R.string.toolbar_icon_choice, label, index + 1),
                     Modifier.size(34.dp).then(if (selected) Modifier.background(colors.primary, CircleShape) else Modifier)
                         .padding(6.dp),
                     tint = if (selected) colors.onPrimary else colors.onSurface)

@@ -5,6 +5,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.core
 
+import ing.fuyaoskyrocket.keyboard.rime.schemaSwitches
+
 import android.content.Context
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -375,6 +377,13 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             statusAreaActionsCached = menu.build(schema, title, ascii)
         } else clearMenu()
         return statusAreaActionsCached
+    }
+
+    override suspend fun toolbarSwitches() = onEngine {
+        if (workspaceBusy || !RimeNative.isEngineLoaded() || RimeNative.isMaintenanceMode()) emptyList()
+        else schemaSwitches(schema.ifBlank {
+            RimeNative.getPreviousSchema() ?: RimeNative.getSelectedSchemas()?.firstOrNull().orEmpty()
+        }, ascii)
     }
 
     override suspend fun statusArea() = onEngine { refreshMenu() }

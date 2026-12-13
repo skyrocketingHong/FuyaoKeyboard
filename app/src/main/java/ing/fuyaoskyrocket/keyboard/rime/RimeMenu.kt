@@ -9,7 +9,7 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.Action
 
 /** An empty options list denotes a binary switch. Indexes align with states and optional abbrev. */
-internal data class RimeMenuSwitch(
+data class RimeMenuSwitch(
     val name: String,
     val options: List<String>,
     val states: List<String>,
@@ -46,7 +46,16 @@ internal fun readMenuSwitches(
     }
 }
 
-/** Read schema switches only when the status panel opens, never on the keystroke path. */
+/** The settings list and pinned labels never invalidate the active menu callbacks. */
+internal fun schemaSwitches(schema: String, ascii: Boolean): List<RimeMenuSwitch> {
+    if (schema.isBlank()) return emptyList()
+    val leaves = RimeNative.getSwitches(schema).orEmpty().map { RimeConfigLeaf.fromRow(it) }
+    return readMenuSwitches(leaves) { name ->
+        if (name == "ascii_mode") ascii else RimeNative.getOption(name)
+    }
+}
+
+/** Read the action tree on demand, never on the keystroke path. */
 internal class RimeMenu(private val context: Context) {
     private val handlers = mutableMapOf<Int, () -> Unit>()
     private var nextId = 1
@@ -70,10 +79,7 @@ internal class RimeMenu(private val context: Context) {
 
     fun build(schema: String, title: String, ascii: Boolean): Array<Action> {
         clear()
-        val leaves = RimeNative.getSwitches(schema).orEmpty().map { RimeConfigLeaf.fromRow(it) }
-        val switches = readMenuSwitches(leaves) { name ->
-            if (name == "ascii_mode") ascii else RimeNative.getOption(name)
-        }
+        val switches = schemaSwitches(schema, ascii)
         val choices = buildList {
             if (switches.none { it.name == "ascii_mode" }) {
                 add(action("ascii_mode", context.getString(R.string.rime_ascii_mode), ascii) {

@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
+import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
+
 import android.content.Context
 import android.view.Gravity
 import android.view.View
@@ -93,6 +95,13 @@ class IdleUi(
     fun privateMode(activate: Boolean = true) {
         if (activate == inPrivate) return
         inPrivate = activate
+        updateMenuButtonIcon()
+        updateMenuButtonContentDescription()
+        updateMenuButtonRotation(instant = true)
+    }
+
+    internal fun updateSwitches(switches: List<RimeMenuSwitch>) {
+        buttonsUi.updateSwitches(switches)
         updateMenuButtonIcon()
         updateMenuButtonContentDescription()
         updateMenuButtonRotation(instant = true)

@@ -132,6 +132,10 @@ object RimeRepository {
         api.runOnReady { rimeHasUsableSchema() }
     }
 
+    internal suspend fun toolbarOptions(): List<RimeMenuSwitch> = guarded {
+        if (!ensureEngineLoaded(connection)) emptyList() else connection.runOnReady { toolbarSwitches() }
+    }
+
     /** Re-reads engine status, the schema lists and the current schema. */
     suspend fun refresh() = guarded {
         val api = connection

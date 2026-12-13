@@ -4,6 +4,14 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar
 
+import ing.fuyaoskyrocket.keyboard.core.Action
+import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
+import ing.fuyaoskyrocket.keyboard.input.status.StatusActions
+import ing.fuyaoskyrocket.keyboard.input.clipboard.PhrasesWindow
+import ing.fuyaoskyrocket.keyboard.input.editorinfo.EditorInfoWindow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateReveal
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.ExpandedCandidateWindow
 
@@ -254,16 +262,45 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         } else false
     }
 
-    private fun performToolbarAction(action: ToolbarAction) {
+    private val statusActions by lazy { StatusActions(service) }
+    private var refreshOptions: Job? = null
+
+    private fun refreshPinnedOptions() {
+        if (!idleUi.buttonsUi.needsSwitches) return
+        refreshOptions?.cancel()
+        refreshOptions = service.postRimeJob {
+            val available = toolbarSwitches()
+            withContext(Dispatchers.Main.immediate) {
+                idleUi.updateSwitches(available)
+                evalIdleUiState()
+            }
+        }
+    }
+
+    override fun onImeUpdate(ime: InputMethodEntry) = refreshPinnedOptions()
+    override fun onStatusAreaUpdate(actions: Array<Action>) = refreshPinnedOptions()
+
+    private fun performToolbarAction(action: ToolbarAction, anchor: View) {
+        statusActions.dismiss()
         when (action) {
             ToolbarAction.Clipboard -> windowManager.attachWindow(ClipboardWindow())
             ToolbarAction.Edit -> windowManager.attachWindow(TextEditingWindow())
             ToolbarAction.Palette -> AppUtil.launchMainToThemeList(context)
             ToolbarAction.Settings -> AppUtil.launchMain(context)
-            ToolbarAction.Status -> windowManager.attachWindow(StatusAreaWindow())
+            ToolbarAction.Status -> windowManager.attachWindow(StatusAreaWindow(::performToolbarAction))
             ToolbarAction.Voice -> service.openVoiceInput()
-            ToolbarAction.Emoji, ToolbarAction.Symbols -> {
-                val picker = if (action == ToolbarAction.Emoji) PickerWindow.Key.Emoji else PickerWindow.Key.Symbol
+            ToolbarAction.Phrases -> windowManager.attachWindow(PhrasesWindow())
+            ToolbarAction.Rime -> AppUtil.launchMainToInputMethodList(context)
+            ToolbarAction.Ascii -> service.postRimeJob { toggleIme() }
+            ToolbarAction.Inspector -> if (prefs.internal.editorInfoInspector.getValue())
+                windowManager.attachWindow(EditorInfoWindow())
+            ToolbarAction.Reload, ToolbarAction.Deploy, ToolbarAction.Sync -> statusActions.maintain(action)
+            ToolbarAction.Emoji, ToolbarAction.Symbols, ToolbarAction.Emoticons -> {
+                val picker = when (action) {
+                    ToolbarAction.Emoji -> PickerWindow.Key.Emoji
+                    ToolbarAction.Emoticons -> PickerWindow.Key.Emoticon
+                    else -> PickerWindow.Key.Symbol
+                }
                 commonKeyActionListener.listener.onKeyAction(
                     KeyAction.PickerSwitchAction(picker), KeyActionListener.Source.Keyboard
                 )
@@ -271,6 +308,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             ToolbarAction.InputMethod -> commonKeyActionListener.listener.onKeyAction(
                 KeyAction.ShowInputMethodPickerAction, KeyActionListener.Source.Keyboard
             )
+            else -> statusActions.open(anchor, action)
         }
     }
 
@@ -278,7 +316,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         IdleUi(context, theme, popup, commonKeyActionListener).apply {
             menuButton.setOnClickListener {
                 if (!buttonsUi.hasVisibleActions) {
-                    windowManager.attachWindow(StatusAreaWindow())
+                    windowManager.attachWindow(StatusAreaWindow(::performToolbarAction))
                     return@setOnClickListener
                 }
                 when (idleUi.currentState) {
@@ -301,7 +339,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 }
             }
             menuButton.setOnLongClickListener {
-                windowManager.attachWindow(StatusAreaWindow())
+                windowManager.attachWindow(StatusAreaWindow(::performToolbarAction))
                 true
             }
             hideKeyboardButton.apply {
@@ -428,6 +466,8 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             idleUi.privateMode(info.imeOptions.hasFlag(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING))
         }
+        statusActions.dismiss()
+        refreshPinnedOptions()
         passwordField = capFlags.has(CapabilityFlag.Password)
         idleUi.setPasswordField(passwordField || capFlags.has(CapabilityFlag.Sensitive) || protectedEditor(info.inputType, info.imeOptions))
         isInlineSuggestionPresent = false

@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
+import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
+
 import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
 import ing.fuyaoskyrocket.keyboard.input.picker.pickerBaseSize
 
@@ -105,7 +107,8 @@ class KeyboardPreviewUi internal constructor(
     override val ctx: Context,
     val theme: Theme,
     private val previewBackground: View? = null,
-    private var bar: PreviewBar = PreviewBar.Default
+    private var bar: PreviewBar = PreviewBar.Default,
+    internal var switches: List<RimeMenuSwitch> = emptyList()
 ) : Ui {
 
     var intrinsicWidth: Int = -1
@@ -175,7 +178,7 @@ class KeyboardPreviewUi internal constructor(
             }
             val menu = if (empty) R.drawable.gb_key_features else R.drawable.ic_baseline_expand_more_24
             if (open && bar != PreviewBar.Candidates) {
-                val buttons = ButtonsBarUi(ctx, theme)
+                val buttons = ButtonsBarUi(ctx, theme).apply { updateSwitches(switches) }
                 val start = ToolButton(ctx, menu, theme).apply { iconRotation = 90f }
                 val end = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme)
                 addView(ToolbarRow(ctx, start, buttons.root, end, buttons), LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)

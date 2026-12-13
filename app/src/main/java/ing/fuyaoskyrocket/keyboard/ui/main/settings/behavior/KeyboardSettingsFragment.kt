@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import androidx.compose.runtime.produceState
+import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
+import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
+import kotlinx.coroutines.CancellationException
+
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -86,6 +91,17 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
         val waveRevision = rememberPreferenceRevision(voicePrefs)
         val style = remember(waveRevision, waveDraft) { voicePrefs.waveStyle(waveDraft) }
         var numeric by rememberSaveable { mutableStateOf(false) }
+        val switches by produceState(emptyList<RimeMenuSwitch>(), tab) {
+            if (tab == KeyboardTab.Toolbar || app.keyboard.toolbarActions.getValue().any { it.option != null }) {
+                try {
+                    value = RimeRepository.toolbarOptions()
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    value = emptyList()
+                }
+            }
+        }
         val previewBar = when (tab) {
             KeyboardTab.Layout -> if (numeric) PreviewBar.Numbers else PreviewBar.Letters
             KeyboardTab.Spectrum -> PreviewBar.Spectrum
@@ -133,7 +149,7 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                             LayoutSizeOptions(landscape = false) { sizeDraft = it }
                                             LayoutSizeOptions(landscape = true) { sizeDraft = it }
                                         }
-                                        KeyboardTab.Toolbar -> ToolbarOptions(scroll) { sizeDraft = it }
+                                        KeyboardTab.Toolbar -> ToolbarOptions(scroll, switches) { sizeDraft = it }
                                         KeyboardTab.Candidates -> {
                                             PreeditOptions { preeditDraft = it }
                                             with(app.keyboard) {
@@ -183,14 +199,14 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                 if (wide) {
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         KeyboardPreview(Modifier.weight(1f).fillMaxHeight().padding(bottom = bottom).padding(12.dp),
-                            previewBar, sizeDraft, preeditDraft, style) { wave = it }
+                            previewBar, sizeDraft, preeditDraft, style, switches) { wave = it }
                         Controls(Modifier.weight(1.1f).fillMaxHeight())
                     }
                 } else {
                     Column(Modifier.widthIn(max = 720.dp).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                         KeyboardPreview(
                             Modifier.fillMaxWidth().height(previewHeight).padding(horizontal = 12.dp, vertical = 6.dp),
-                            previewBar, sizeDraft, preeditDraft, style
+                            previewBar, sizeDraft, preeditDraft, style, switches
                         ) { wave = it }
                         Controls(Modifier.fillMaxWidth().weight(1f))
                     }

@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.core
 
+import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
+
 import kotlinx.coroutines.flow.SharedFlow
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigLeaf
 import ing.fuyaoskyrocket.keyboard.rime.RimeDirectories
@@ -61,6 +63,7 @@ interface RimeApi {
     suspend fun deactivate(uid: Int)
     suspend fun setCapFlags(flags: CapabilityFlags)
 
+    suspend fun toolbarSwitches(): List<RimeMenuSwitch>
     suspend fun statusArea(): Array<Action>
 
     suspend fun activateAction(id: Int)

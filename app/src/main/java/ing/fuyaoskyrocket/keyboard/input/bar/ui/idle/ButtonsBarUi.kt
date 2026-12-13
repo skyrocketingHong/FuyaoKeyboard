@@ -4,6 +4,10 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui.idle
 
+import ing.fuyaoskyrocket.keyboard.input.panelLabel
+import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
+import android.util.TypedValue
+
 import android.content.Context
 import android.view.Gravity
 import android.view.View
@@ -31,25 +35,55 @@ class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
         addView(buttons, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
     }
 
-    internal var onAction: ((ToolbarAction) -> Unit)? = null
-    private var voiceButton: ToolButton? = null
+    internal var onAction: ((ToolbarAction, View) -> Unit)? = null
+    private val prefs = AppPrefs.getInstance().keyboard
+    private val alternate = prefs.toolbarAlternateIcons.getValue()
+    private val items = prefs.toolbarActions.getValue().filter {
+        it != ToolbarAction.Inspector || AppPrefs.getInstance().internal.editorInfoInspector.getValue()
+    }
+    val needsSwitches = items.any { it.option != null }
+    private var privateField = false
+    private var switches = emptyMap<String, RimeMenuSwitch>()
 
     init {
-        val prefs = AppPrefs.getInstance().keyboard
-        val alternate = prefs.toolbarAlternateIcons.getValue()
-        for (action in prefs.toolbarActions.getValue()) {
+        for (action in items) {
             val icon = if (action in alternate) action.alternate else action.icon
-            val button = ToolButton(ctx, icon, theme, useThemeIcon = false).apply {
-                contentDescription = ctx.getString(action.label)
-                setOnClickListener { onAction?.invoke(action) }
-            }
-            if (action == ToolbarAction.Voice) voiceButton = button
+            val button = if (action.option != null && action !in alternate) {
+                ctx.panelLabel(theme, "", 16f).apply { setPadding(dp(3), 0, dp(3), 0) }
+            } else ToolButton(ctx, icon, theme, useThemeIcon = false)
+            button.contentDescription = ctx.getString(action.label)
+            button.setOnClickListener { onAction?.invoke(action, it) }
             buttons.addView(button, LinearLayout.LayoutParams(ctx.dp(44), LinearLayout.LayoutParams.MATCH_PARENT))
         }
+        refresh()
+    }
+
+    internal fun updateSwitches(available: List<RimeMenuSwitch>) {
+        switches = available.associateBy { it.name }
+        refresh()
     }
 
     fun setPasswordField(password: Boolean) {
-        voiceButton?.visibility = if (password) View.GONE else View.VISIBLE
+        privateField = password
+        refresh()
+    }
+
+    private fun refresh() {
+        items.forEachIndexed { index, action ->
+            val view = buttons.getChildAt(index)
+            val option = switches[action.option]
+            val hidden = (action.option != null && option == null) ||
+                (privateField && (action == ToolbarAction.Voice || action == ToolbarAction.Phrases ||
+                    action.option != null || action == ToolbarAction.Schema))
+            view.visibility = if (hidden) View.GONE else View.VISIBLE
+            if (option != null) {
+                view.contentDescription = option.label
+                if (view is android.widget.TextView) {
+                    view.text = option.icon
+                    view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, prefs.toolbarIconSize.getValue() * .74f)
+                }
+            }
+        }
     }
 
     val visibleCount get() = buttons.children.count { it.visibility == View.VISIBLE }

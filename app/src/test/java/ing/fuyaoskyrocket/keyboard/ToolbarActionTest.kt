@@ -15,6 +15,14 @@ class ToolbarActionTest {
         assertEquals(original.dropLast(1), ToolbarAction.initialActions(false))
     }
 
+    @Test fun optionShortcutsSurvivePunctuationAndDoNotDuplicateAscii() {
+        val option = ToolbarAction.option("simplification,繁")
+        val items = listOf(ToolbarAction.Rime, option, ToolbarAction.Schema, ToolbarAction.Phrases)
+        assertEquals(items, ToolbarAction.decode(ToolbarAction.encode(items + option)))
+        assertEquals(ToolbarAction.Ascii, ToolbarAction.option("ascii_mode"))
+        assertEquals(listOf(ToolbarAction.Status), ToolbarAction.decode("option:zz,status"))
+    }
+
     @Test fun customizedOrderAndAnEmptyToolbarSurviveReload() {
         val all = ToolbarAction.entries.reversed()
         assertEquals(all, ToolbarAction.decode(ToolbarAction.encode(all)))

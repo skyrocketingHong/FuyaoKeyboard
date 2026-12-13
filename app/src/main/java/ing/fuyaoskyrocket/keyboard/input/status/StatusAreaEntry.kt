@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.status
 
+import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
+
 import androidx.annotation.DrawableRes
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.Action
@@ -14,15 +16,8 @@ sealed class StatusAreaEntry(
     val icon: Int,
     val active: Boolean
 ) {
-    class Android(label: String, icon: Int, val type: Type) :
-        StatusAreaEntry(label, icon, false) {
-        enum class Type {
-            InputMethod,
-            ReloadConfig,
-            Keyboard,
-            ThemeList
-        }
-    }
+    internal class Shortcut(val action: ToolbarAction, label: String) :
+        StatusAreaEntry(label, action.icon, false)
 
     class RimeEngine(val action: Action, label: String, icon: Int, active: Boolean) :
         StatusAreaEntry(label, icon, active)

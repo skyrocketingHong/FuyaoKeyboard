@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
+import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
+
 import android.app.WallpaperManager
 import android.graphics.drawable.Drawable
 import android.view.Gravity
@@ -31,7 +33,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun KeyboardPreview(
     modifier: Modifier, bar: PreviewBar, sizeDraft: KeyboardSizeDraft?, preeditDraft: PreeditStyle?,
-    spectrum: SpectrumStyle, bind: (CapsuleSpectrumView) -> Unit
+    spectrum: SpectrumStyle, switches: List<RimeMenuSwitch>, bind: (CapsuleSpectrumView) -> Unit
 ) {
     val context = LocalContext.current
     val wallpaper by produceState<Drawable?>(null, context) {
@@ -45,7 +47,7 @@ internal fun KeyboardPreview(
     val theme = rememberPreferenceRevision(ThemeManager.prefs)
     val keys = rememberPreferenceRevision(AppPrefs.getInstance().keyboard)
     val candidates = rememberPreferenceRevision(AppPrefs.getInstance().candidates)
-    val snapshot = PreviewSnapshot(theme, keys, candidates, wallpaper, bar, sizeDraft, preeditDraft)
+    val snapshot = PreviewSnapshot(theme, keys, candidates, wallpaper, bar, sizeDraft, preeditDraft, switches)
     AndroidView(
         modifier = modifier.clip(ContinuousCornerShape(20.dp)),
         factory = { PreviewHost(it, snapshot) },
@@ -63,7 +65,8 @@ private data class PreviewSnapshot(
     val wallpaper: Drawable?,
     val bar: PreviewBar,
     val sizeDraft: KeyboardSizeDraft?,
-    val preeditDraft: PreeditStyle?
+    val preeditDraft: PreeditStyle?,
+    val switches: List<RimeMenuSwitch>
 )
 
 private class PreviewHost(context: android.content.Context, private var snapshot: PreviewSnapshot) : FrameLayout(context) {
@@ -89,7 +92,7 @@ private class PreviewHost(context: android.content.Context, private var snapshot
         scaleType = ImageView.ScaleType.CENTER_CROP
         setImageDrawable(sample())
     }
-    private val keyboard = KeyboardPreviewUi(context, ThemeManager.keyboardTheme, image, snapshot.bar)
+    private val keyboard = KeyboardPreviewUi(context, ThemeManager.keyboardTheme, image, snapshot.bar, snapshot.switches)
 
     init {
         keyboard.sizeDraft = snapshot.sizeDraft
@@ -113,6 +116,7 @@ private class PreviewHost(context: android.content.Context, private var snapshot
         if (snapshot == next) return
         val old = snapshot
         snapshot = next
+        keyboard.switches = next.switches
         keyboard.sizeDraft = next.sizeDraft
         keyboard.preeditDraft = next.preeditDraft
         if (old.copy(sizeDraft = next.sizeDraft, preeditDraft = next.preeditDraft) == next) {
