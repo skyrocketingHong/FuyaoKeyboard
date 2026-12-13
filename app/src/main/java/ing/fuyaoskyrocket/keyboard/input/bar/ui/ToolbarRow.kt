@@ -9,12 +9,14 @@ import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.ButtonsBarUi
 import splitties.dimensions.dp
 import kotlin.math.roundToInt
 
-/** Round cumulative boundaries so the last slot always ends at the physical edge. */
+/** Keep both ends fixed and round cumulative boundaries within the scrollable middle. */
 internal fun toolbarSlots(width: Int, middleCount: Int, minimum: Int): IntArray {
-    val count = middleCount + 2
-    if (middleCount == 0 || width < minimum * count) return IntArray(count) { minimum }
-    fun edge(i: Int) = (width.toDouble() * i / count).roundToInt()
-    return IntArray(count) { edge(it + 1) - edge(it) }
+    val slots = IntArray(middleCount + 2) { minimum }
+    val middleWidth = width - 2 * minimum
+    if (middleCount == 0 || middleWidth <= minimum * middleCount) return slots
+    fun edge(i: Int) = (middleWidth.toDouble() * i / middleCount).roundToInt()
+    for (i in 1..middleCount) slots[i] = edge(i) - edge(i - 1)
+    return slots
 }
 
 internal class ToolbarRow(

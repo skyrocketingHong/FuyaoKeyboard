@@ -24,20 +24,22 @@ class KeyControlsTest {
         assertTrue(hintLayout(100, 180, 63f, 3f, .7f).height < hintLayout(100, 180, 63f, 3f, 1.5f).height)
     }
 
-    @Test fun toolbarSharesAllPixelsIncludingAnchors() {
+    @Test fun toolbarPinsBothEndsAndSharesOnlyTheRemainingWidth() {
         for (count in 0..9) for (width in 90..720) {
             val slots = toolbarSlots(width, count, 44)
             assertEquals(count + 2, slots.size)
-            if (count == 0 || width < slots.size * 44) assertTrue(slots.all { it == 44 })
-            else {
-                assertEquals(width, slots.sum())
-                assertTrue(slots.min() >= 44 && slots.max() - slots.min() <= 1)
-            }
+            assertEquals(44, slots.first())
+            assertEquals(44, slots.last())
+            if (count == 0) continue
+            val middle = slots.sliceArray(1..count)
+            assertEquals(maxOf(width - 88, count * 44), middle.sum())
+            assertTrue(middle.min() >= 44 && middle.max() - middle.min() <= 1)
         }
         // Zero configured actions still leaves the center available for clipboard suggestions.
         assertArrayEquals(intArrayOf(44, 44), toolbarSlots(360, 0, 44))
-        assertArrayEquals(IntArray(6) { 60 }, toolbarSlots(360, 4, 44))
-        assertArrayEquals(IntArray(5) { 72 }, toolbarSlots(360, 3, 44))
+        assertArrayEquals(intArrayOf(44, 272, 44), toolbarSlots(360, 1, 44))
+        assertArrayEquals(intArrayOf(44, 68, 68, 68, 68, 44), toolbarSlots(360, 4, 44))
+        assertArrayEquals(intArrayOf(44, 91, 90, 91, 44), toolbarSlots(360, 3, 44))
     }
 
     @Test fun languageKeyMatchesItsActionAndReturnsWidthToSpace() {
