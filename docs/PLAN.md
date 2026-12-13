@@ -758,6 +758,8 @@ Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp
 - `STATIC_DONE` 系统预设和 RichTap 分开探测，输入法与反馈页共用应用上下文和缓存。构造参数 `onceOnly=true` 不注册监听。本机厂商 `release()` 内部会取消振动，最后一个使用者退出时只释放应用引用。
 - `STATIC_DONE` 自动模式按小米键盘预设、Android View、设备明确支持的预定义效果、短单次脉冲顺序请求。RichTap 仅在主动选择时尝试。旧 `Android` 与 `HyperOS` 选择分别保留为自定义脉冲与 RichTap。松手与重复默认关闭，开启后分别保留至少 40 ms 和 100 ms 的反馈间隔，独立按下不受限。前两批各通过 291 项 JVM 测试和标准 Lite Release 构建。
 - `STATIC_DONE` 按键反馈页按引擎和设备能力显示可调参数。自定义强度分按下和长按，均默认 50%。试振和按键共用路由，分别展示请求回执、降级原因和可用接口。八种语言的触感和共用设置资源已核对，291 项 JVM 测试和标准 Lite Release 构建通过。
+- `STATIC_DONE` 304 项 JVM 测试（含 19 项触感测试）及标准、小米两个 Lite Release 构建通过。旧版原生预设标志与 MIUIX 编号的对应关系按调研资料核对，在当前框架中直接请求键盘标志的路径未发现包名限制。框架对部分包名的重映射针对其他入口。振动服务历史不能确认旧版 MEDIA 请求与返回手势丢失的因果关系。
+- `DEVICE_PENDING` 在两种包名下核对私有接口可访问性和系统服务记录，对比小爱输入法普通按键。测试强度 0%、弱、中、强，快速连按、长按和连续删除，松手后立即从左右边缘返回，隐藏键盘后检查残留反馈。在无触控重载与非小米设备上核对降级路径。实际马达执行和手感由人工验收。
 
 ### 表情预览随字体刷新（2026-12-13）
 
@@ -772,7 +774,7 @@ Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp
 | 本轮项目 | 状态 | 验收重点 |
 | --- | --- | --- |
 | 构建和命名空间 | `STATIC_DONE` | 两种构建的 JNI 导出、构造器、原生依赖与方案资源一致。兼容入口保留旧输入法组件名 |
-| 振动 | `DEVICE_PENDING` | 默认 Android 原生，按系统开关使用轻快预设。分别试按、长按、松手、连按以及 RichTap 不可用时的回退。接口和 HE 1.0 四点曲线参考 [GKME](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md) |
+| 振动 | `DEVICE_PENDING` | 默认自动选择系统触感，检查按下、长按、松手、重复和返回手势。可选 RichTap 的接口和 HE 1.0 四点曲线参考 [GKME](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md) |
 | 安装与部署 | `DEVICE_PENDING` | 以同一签名覆盖版本码不高于当前构建的旧包后核对系统输入法选择、设置、词库和首次部署期间的首批按键 |
 | 设置导航 | `DEVICE_PENDING` | Fragment 1.9.1 配合属性动画和系统预测性返回，检查返回取消、未保存修改、横屏挖孔及键盘遮挡 |
 | 高级材质 | `DEVICE_PENDING` | 核对 Android 17 局部模糊、AGSL 玻璃边缘和底栏两个图标。导航栏与强制手势各 60 px 时只避让一次，系统栏已占位时不重复增加高度 |

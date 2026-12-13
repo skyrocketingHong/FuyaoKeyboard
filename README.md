@@ -26,7 +26,7 @@ FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the 
 - **Toolbar and preedit settings** let you choose shortcuts, reorder them, switch icons and adjust their size. In the Candidates tab, preview the preedit text and change its background, transparency, corner radius, font size and padding.
 - **Offline dictation** uses SenseVoice-Small INT8 with Qualcomm QNN HTP or ONNX Runtime CPU. The toolbar and HyperOS bottom bar share a live [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README.md) spectrum, microphone and editor-bound confirmation panel.
 - **Gestures and independent app language**: Secondary key labels, long-press symbols, and the landscape number layout draw from FuyaoKey v2, alongside swipe-up symbol shortcuts, swipe-down copy/paste for selected text, and spacebar cursor and candidate gestures. App UI language follows Android's per-app language setting independently of your active Rime schema.
-- **Haptics and remote desktop input**: Supports standard Android haptics and optional HyperOS RichTap feedback with Light, Soft, and Crisp presets plus custom tuning. Includes a remote-input compatibility mode targeting UU Remote by default.
+- **Haptics and remote desktop input**: Automatically selects the HyperOS keyboard preset or Android haptics, with separate tap and long-press strengths where supported. Remote input compatibility targets UU Remote by default.
 - **Cross-device dictionary backup and merge**: Exchange `.fuyaokeyboardbackup` archives with a desktop Rime sync directory to merge user dictionaries in both directions, with automatic local backup and rollback if a merge fails or is interrupted.
 
 ## Requirements
@@ -61,6 +61,14 @@ Copy `signing.properties.example` to `signing.properties` and configure your own
 3. Follow the prompts to enable and select **Fuyao Keyboard** in Android's input method settings. Existing working schemas skip the download. For future updates, additional GitHub sources or local imports, open **Rime → Check for updates**.
 
 User Rime configuration files are stored in `Android/data/<package>/files/data/rime`.
+
+## Key feedback
+
+Open **Typing and gestures → Key feedback**. New installations follow system vibration settings and use **Automatic**. The keyboard tries the HyperOS keyboard preset first. If the request is declined, it tries Android system haptics, a supported predefined effect, then a short pulse. Release and repeat feedback are off by default.
+
+On supported HyperOS devices, custom tap and long-press strengths each default to 50%. Set either to 0% to silence that event. If a custom request fails, the keyboard tries the same preset at system strength first. Android custom mode offers duration controls and, where supported, amplitude controls. Saved Android and HyperOS selections from earlier versions map to Android custom and HyperOS RichTap respectively.
+
+RichTap is opt-in and offers Light, Soft, Crisp and Custom profiles. If the device cannot explicitly mark RichTap requests as touch feedback, the keyboard tries the HyperOS system preset and continues through the automatic fallback order. **Fine-tune** shows the responses to the preview and the last key request, along with any fallback reason. These responses describe API results. The physical feel depends on the device.
 
 ## Emoji fonts
 
@@ -114,7 +122,7 @@ To export your phone's current data without importing first, tap **Back up and s
 
 - **App and UI** use Kotlin 2.4 on Android 17 (API 37). Settings and setup use Jetpack Compose and [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06). All three key styles share the toolbar, candidates and panels. Key popups can be turned off under Typing and gestures → Key feedback. A single backdrop combines regional blur, a tinted gradient and an original AGSL edge effect. It extends under the HyperOS controls only where the IME can draw.
 - **Input engine**: A single native library (`libfuyao-rime.so`, C++17 and JNI) statically links prebuilt [librime](https://github.com/rime/librime) 1.16.1 together with Lua, OpenCC, LevelDB, marisa, yaml-cpp, and glog. Key events, candidates, deployment, and sync operations are serialized in Kotlin.
-- **System integration**: Optional HyperOS bottom-bar coloring and RichTap haptics are accessed via reflection and fall back cleanly to standard Android APIs when unavailable.
+- **System integration**: HyperOS bottom-bar coloring, native keyboard haptics and RichTap use reflection with public Android APIs as fallbacks.
 
 ## Project structure
 
@@ -125,7 +133,7 @@ app/src/main/java/ing/fuyaoskyrocket/keyboard/
 ├── input/          IME service (KeyboardService), keyboard views, gestures, and remote input
 ├── rime/           Rime JNI wrapper, schema management, online updater, and dictionary backup
 ├── data/           Themes, clipboard, emoji lists, haptics, and preference storage
-├── hyperos/        HyperOS bottom-bar bridge and optional RichTap haptics
+├── hyperos/        HyperOS bottom bar, native haptics and RichTap
 └── ui/             Compose + Miuix settings screens, live preview, and setup flow
 app/src/main/cpp/
 ├── rimejni/        librime JNI bridge and native logging

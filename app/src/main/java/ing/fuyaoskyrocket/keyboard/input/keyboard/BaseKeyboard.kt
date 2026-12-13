@@ -66,7 +66,6 @@ abstract class BaseKeyboard(
         }
     }
 
-
     var popupActionListener: PopupActionListener? = null
 
     private val selectionSwipeThreshold = dp(10f)

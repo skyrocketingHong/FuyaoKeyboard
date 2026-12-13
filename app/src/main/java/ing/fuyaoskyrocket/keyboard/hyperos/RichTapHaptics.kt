@@ -2,24 +2,27 @@
 package ing.fuyaoskyrocket.keyboard.hyperos
 
 import android.os.VibrationAttributes
-
 import ing.fuyaoskyrocket.keyboard.data.KeyPulse
 
 /** Optional richtap-api framework library. Called from the UI thread, in the IME's process. */
 internal class RichTapHaptics {
+    companion object {
+        // The no-attributes overload was recorded as MEDIA by HyperOS. Never start a
+        // media vibration for a key, even if that is the only available vendor API.
+        internal fun touchStart(player: Class<*>) = runCatching {
+            player.getMethod("start", VibrationAttributes::class.java)
+        }.recoverCatching {
+            player.getMethod("start", Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE,
+                VibrationAttributes::class.java)
+        }.getOrNull()?.takeIf { it.returnType == Void.TYPE || it.returnType == java.lang.Boolean.TYPE }
+    }
+
     private class Api {
         private val effect = Class.forName("android.os.DynamicEffect")
         private val player = Class.forName("android.os.HapticPlayer")
         private val create = effect.getMethod("create", String::class.java)
         private val constructor = player.getConstructor(effect)
-        // The no-attributes overload was recorded as MEDIA by HyperOS. Never start a
-        // media vibration for a key, even if that is the only available vendor API.
-        private val start = runCatching {
-            player.getMethod("start", VibrationAttributes::class.java)
-        }.getOrElse {
-            player.getMethod("start", Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE,
-                VibrationAttributes::class.java)
-        }
+        private val start = checkNotNull(touchStart(player))
         private val encoded = runCatching { effect.getMethod("encapsulate") }.getOrNull()
         private val effects = if (encoded == null) runCatching { effect.getField("mEffects") }.getOrNull() else null
 

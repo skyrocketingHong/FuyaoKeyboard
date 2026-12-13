@@ -69,6 +69,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     var swipeEnabled = false
     var swipeRepeatEnabled = false
     var verticalFlick = false
+    private var gestureActive = false
     private var touchStartX = 0f
     private var touchStartY = 0f
     var swipeThresholdX = 24f
@@ -116,6 +117,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     }
 
     private fun resetState() {
+        gestureActive = false
         touchMovedOutside = false
         longPressTriggered = false
         longPressJob?.cancel()
@@ -148,11 +150,14 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        // A late up from a cancelled session must not click or vibrate in the next one.
+        if (!gestureActive && event.actionMasked != MotionEvent.ACTION_DOWN) return false
         val x = event.x
         val y = event.y
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (!isEnabled) return false
+                gestureActive = true
                 touchStartX = x
                 touchStartY = y
                 drawableHotspotChanged(x, y)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.data
 
+import android.view.HapticFeedbackConstants
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
 
@@ -31,7 +32,16 @@ internal enum class RichTapPreset(override val stringRes: Int, val tuning: KeyHa
     }
 }
 
-internal enum class KeyFeedbackEvent { Press, Hold, Release, Repeat }
+internal enum class KeyFeedbackEvent(val viewFeedback: Int) {
+    Press(HapticFeedbackConstants.KEYBOARD_PRESS),
+    Hold(HapticFeedbackConstants.LONG_PRESS),
+    Release(HapticFeedbackConstants.KEYBOARD_RELEASE),
+    Repeat(HapticFeedbackConstants.KEYBOARD_PRESS);
+
+    companion object {
+        fun preview(longPress: Boolean) = if (longPress) Hold else Press
+    }
+}
 
 /** Keyboard and preview receipts describe the request only. No key or editor data is retained. */
 internal enum class HapticRoute {
@@ -57,9 +67,9 @@ internal inline fun dispatchHaptic(
     mode: InputFeedbacks.InputFeedbackMode,
     systemEnabled: Boolean,
     event: KeyFeedbackEvent,
-    tuning: KeyHaptics,
+    tuning: () -> KeyHaptics,
     percent: Int?,
-    richTapAvailable: Boolean,
+    richTapAvailable: () -> Boolean,
     richTap: (KeyPulse) -> Boolean,
     native: (Int?) -> Int?,
     platform: () -> Boolean,
@@ -73,16 +83,16 @@ internal inline fun dispatchHaptic(
     val customPulse = engine == HapticEngine.RichTap || engine == HapticEngine.AndroidCustom
     val hold = event == KeyFeedbackEvent.Hold
     val up = event == KeyFeedbackEvent.Release
-    val pulse = (if (customPulse) tuning else KeyHaptics.Light).pulse(hold, up)
+    val pulse = if (customPulse) tuning().pulse(hold, up) else null
     // A legacy zero duration requests the system preset. Zero strength on a pulse is silence.
-    if (customPulse && pulse.duration > 0) {
+    if (pulse != null && pulse.duration > 0) {
         if (pulse.amplitude == 0) return HapticRequest(HapticRoute.Muted)
         if (engine == HapticEngine.AndroidCustom) {
             android(pulse)?.let { return HapticRequest(HapticRoute.Android, it) }
             fallback = HapticFallback.Custom
         } else {
             val he = pulse.copy(duration = pulse.duration.coerceAtLeast(4))
-            if (richTapAvailable && richTap(he)) return HapticRequest(HapticRoute.RichTap, he)
+            if (richTapAvailable() && richTap(he)) return HapticRequest(HapticRoute.RichTap, he)
             fallback = HapticFallback.RichTap
         }
     }
@@ -108,8 +118,8 @@ internal inline fun dispatchHaptic(
         return HapticRequest(HapticRoute.Predefined, effectId = it, fallback = HapticFallback.Platform)
     }
     // Do not retry a rejected one-shot or apply hidden duration settings in automatic mode.
-    if (engine != HapticEngine.AndroidCustom || pulse.duration == 0) {
-        android(if (pulse.duration > 0) pulse else KeyHaptics.Light.pulse(hold, up))?.let {
+    if (engine != HapticEngine.AndroidCustom || pulse?.duration == 0) {
+        android(KeyHaptics.Light.pulse(hold, up))?.let {
             return HapticRequest(HapticRoute.Android, it, fallback = HapticFallback.Platform)
         }
     }

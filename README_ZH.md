@@ -26,7 +26,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 - **工具栏与预输入框**可在“键盘设置”中调整。在“工具栏”中选择按钮、顺序、图标和大小，在“候选”中预览并调整拼音预输入框的背景、透明度、圆角、字号和内边距。
 - **离线语音输入**采用 SenseVoice-Small INT8，可选高通 QNN HTP 加速或 ONNX Runtime CPU 推理。工具栏和 HyperOS 底栏共用麦克风、确认面板和 [AppleLikeWavesKotlin 实时频谱](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README_ZH.md)。
 - **手势与独立语言设置**：字母副键、长按符号和横屏数字布局参考 FuyaoKey v2，支持常用上划输入、选中文本下划复制与粘贴、空格滑动移光标及快捷选词。界面语言跟随 Android 应用语言设置，不与当前 Rime 输入方案绑定。
-- **振动反馈与远程输入兼容**：支持 Android 原生和可选的 HyperOS RichTap 按键振动，提供轻快、柔和、清脆三种预设及自定义调节；内置远程桌面输入兼容模式，默认适配 UU 远程。
+- **振动反馈与远程输入兼容**：自动选择 HyperOS 键盘预设或 Android 触感，可单独设置按下和长按强度。远程桌面输入兼容模式默认适配 UU 远程。
 - **跨设备词库备份与合并**：支持通过 `.fuyaokeyboardbackup` 归档与桌面端 Rime 同步目录双向合并用户词库，合并前自动备份本地词库并在异常时恢复。
 
 ## 环境要求
@@ -61,6 +61,14 @@ git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleL
 3. 按引导在系统输入法设置中启用并切换到 **Fuyao Keyboard**。已有可用方案时无需重新下载。后续可在 **Rime → 检查更新** 中更新配置、添加其他 GitHub 来源或导入本地文件。
 
 本机 Rime 用户配置存放在 `Android/data/<包名>/files/data/rime`。
+
+## 按键反馈
+
+在“输入与手势”中打开“按键反馈”。新安装默认跟随系统开关，振动方式为“自动”。键盘先请求 HyperOS 系统键盘预设，未受理时依次尝试 Android 系统触感、设备支持的预定义效果和短脉冲。松开和重复按键时的振动默认关闭。
+
+支持自定义强度的 HyperOS 设备可分别调整按下和长按强度，默认均为 50%。设为 0% 会关闭对应反馈。自定义请求未受理时，键盘先尝试同一预设的系统强度。Android 自定义模式可调时长，在支持振幅控制的设备上还可调整强度。旧版保存的 Android 和 HyperOS 方式分别对应 Android 自定义和 HyperOS RichTap。
+
+RichTap 需手动选择，提供轻快、柔和、清脆和自定义手感。设备无法为 RichTap 指定触控用途时，键盘会改用 HyperOS 系统预设，再按自动模式的顺序回退。在“高级微调”中可查看试振与上次按键的接口回执和降级原因。实际手感以设备为准。
 
 ## 表情字体
 
@@ -114,7 +122,7 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
 
 - **应用与界面**使用 Kotlin 2.4，面向 Android 17（API 37）。设置与首次引导采用 Jetpack Compose 和 [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06)。三种按键样式共用工具栏、候选栏和各功能面板。可在“输入与手势”的“按键反馈”中关闭“按键弹出气泡”。透明键盘在同一背景层叠加局部模糊、雾面渐变和原创 AGSL 边缘效果，仅在输入法窗口可绘制的范围内延伸至 HyperOS 底栏。
 - **输入引擎**：单原生库 `libfuyao-rime.so`（C++17 与 JNI），静态链接预编译的 [librime](https://github.com/rime/librime) 1.16.1 及 Lua、OpenCC、LevelDB、marisa、yaml-cpp、glog。按键、候选、部署与同步请求由 Kotlin 层串行调度。
-- **厂商适配**：通过反射按需对接 HyperOS 底栏配色与可选的 RichTap 振动接口，环境不支持时自动回退到 Android 标准能力。
+- **厂商适配**：通过反射按需接入 HyperOS 底栏配色、系统键盘触感和 RichTap。厂商接口不可用时回退到 Android 公开接口。
 
 ## 项目结构
 
@@ -125,7 +133,7 @@ app/src/main/java/ing/fuyaoskyrocket/keyboard/
 ├── input/          输入法服务（KeyboardService）、键盘视图、手势与远程输入适配
 ├── rime/           Rime 原生桥接、方案管理、在线更新与词库备份
 ├── data/           主题配色、剪贴板、表情清单、振动反馈与偏好存储
-├── hyperos/        HyperOS 底栏桥接与可选 RichTap 振动适配
+├── hyperos/        HyperOS 底栏、系统触感与 RichTap 适配
 └── ui/             Compose 与 Miuix 设置页面、实时预览及引导流程
 app/src/main/cpp/
 ├── rimejni/        librime JNI 桥接与原生日志接入

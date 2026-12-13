@@ -107,7 +107,7 @@ object InputFeedbacks {
 
     internal fun preview(view: View, longPress: Boolean): HapticRequest {
         syncSystemPrefs()
-        return play(view, if (longPress) KeyFeedbackEvent.Hold else KeyFeedbackEvent.Press)
+        return play(view, KeyFeedbackEvent.preview(longPress))
     }
 
     private fun play(view: View, event: KeyFeedbackEvent): HapticRequest {
@@ -119,23 +119,18 @@ object InputFeedbacks {
         } else null
         return dispatchHaptic(
             engine, prefs.hapticOnKeyPress.getValue(), systemHapticFeedback, event,
-            if (engine == HapticEngine.RichTap || engine == HapticEngine.AndroidCustom) prefs.haptics
-            else KeyHaptics.Light, percent,
-            richTapAvailable = engine == HapticEngine.RichTap && HyperOsHaptics.richTap.available,
+            tuning = { prefs.haptics },
+            percent = percent,
+            richTapAvailable = { HyperOsHaptics.richTap.available },
             richTap = { HyperOsHaptics.richTap.play(it, touch) },
             native = { strength ->
                 val system = HyperOsHaptics.system
                 if (system.play(strength)) system.keyboardId else null
             },
             platform = {
-                val feedback = when (event) {
-                    KeyFeedbackEvent.Release -> HapticFeedbackConstants.KEYBOARD_RELEASE
-                    KeyFeedbackEvent.Hold -> HapticFeedbackConstants.LONG_PRESS
-                    else -> HapticFeedbackConstants.KEYBOARD_PRESS
-                }
                 // Only bypass this View's automatic-feedback switch, never the global policy.
                 runCatching {
-                    view.performHapticFeedback(feedback, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING)
+                    view.performHapticFeedback(event.viewFeedback, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING)
                 }.getOrDefault(false)
             },
             predefined = { predefined(event) },
