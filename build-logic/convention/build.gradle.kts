@@ -20,6 +20,10 @@ dependencies {
 
 gradlePlugin {
     plugins {
+        register("androidBaseConvention") {
+            id = "ing.fuyaoskyrocket.keyboard.android-base"
+            implementationClass = "AndroidBaseConventionPlugin"
+        }
         register("androidAppConvention") {
             id = "ing.fuyaoskyrocket.keyboard.app-convention"
             implementationClass = "AndroidAppConventionPlugin"

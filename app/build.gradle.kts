@@ -188,6 +188,10 @@ ksp {
 
 dependencies {
     implementation(project(":alwave"))
+    implementation(project(":skins:core"))
+    implementation(project(":skins:classic"))
+    implementation(project(":skins:gboard-pro"))
+    implementation(project(":skins:apple"))
     implementation(libs.commons.compress)
     ksp(project(":codegen"))
     implementation(libs.kotlinx.coroutines)

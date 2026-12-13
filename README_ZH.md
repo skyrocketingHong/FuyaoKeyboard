@@ -156,6 +156,7 @@ app/src/main/cpp/
 ../AppleLikeWavesKotlin/  独立 Kotlin 频谱分析器、胶囊 View 和 Compose 接口
 voice-native/       sherpa-onnx JNI 源码、构建与 QAIRT 打包工具
 app/src/voice/      离线诊断片段与许可声明
+skins/              共用几何与经典、Gboard Pro、Apple 三个独立渲染模块
 build-logic/        Gradle 约定插件与版本管理
 codegen/            KSP 键码映射代码生成
 docs/PLAN.md        调研结论、实施方案与验收记录

@@ -18,11 +18,6 @@ enum class GboardProStyle(override val stringRes: Int) : ManagedPreferenceEnum {
 internal val Theme.proStyle: GboardProStyle?
     get() = (this as? Theme.Monet)?.proStyle
 
-internal data class ProColors(
-    val panel: Int, val key: Int, val secondary: Int, val ink: Int, val minor: Int,
-    val accent: Int, val container: Int, val onContainer: Int, val pressed: Int
-)
-
 /** Resolve system roles once when constructing a skin. Never sample another application. */
 private fun dynamicColors(dark: Boolean, style: GboardProStyle): ProColors {
     val accent = appContext.getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_600)

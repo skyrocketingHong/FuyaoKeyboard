@@ -25,24 +25,15 @@ internal fun keyRowGeometry(
     startsWithShift: Boolean = false, main: Boolean = true
 ): KeyRowGeometry {
     if (skin == KeyboardSkin.Classic || count == 1) return KeyRowGeometry(skin)
-    val gapDp = when {
-        landscape -> 6
-        skin == KeyboardSkin.Apple -> 11
-        else -> 10
-    }
+    val design = skin.design
     fun px(dp: Int) = (dp * density).roundToInt()
-    val apple = skin == KeyboardSkin.Apple
-    val gap = px(gapDp)
-    val leading = when {
-        !main -> 0
-        apple -> px(if (landscape) 4 else 6)
-        else -> px(if (landscape) 2 else 8)
-    }
-    val trailing = if (main && apple && !landscape) px(2) else 0
+    val gap = px(if (landscape) design.landscapeGap else design.gap)
+    val leading = if (!main) 0 else px(if (landscape) design.landscapeTop else design.top)
+    val trailing = if (main && !landscape) px(design.bottom) else 0
     val total = leading + trailing + gap * (count - 1)
     fun share(row: Int) = (total * row.toFloat() / count).roundToInt()
     val offset = leading + index * gap
-    val groupInset = if (apple && startsWithShift) px(6) else 0
+    val groupInset = if (startsWithShift) px(design.shiftInset) else 0
     return KeyRowGeometry(skin, offset - share(index), share(index + 1) - offset, groupInset)
 }
 

@@ -6,18 +6,24 @@
 package ing.fuyaoskyrocket.keyboard.data.theme
 
 import android.graphics.Color
+import ing.fuyaoskyrocket.keyboard.skins.SkinDesign
+import ing.fuyaoskyrocket.keyboard.input.keyboard.appleDesign
+import ing.fuyaoskyrocket.keyboard.input.keyboard.classicDesign
+import ing.fuyaoskyrocket.keyboard.input.keyboard.gboardProDesign
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
 
 enum class KeyboardSkin(
     override val stringRes: Int,
-    val keyRadiusDp: Float,
+    val design: SkinDesign,
     val defaultPalette: KeyboardPalette,
 ) : ManagedPreferenceEnum {
-    Classic(R.string.keyboard_skin_classic, 0f, KeyboardPalette.Original),
-    Material(R.string.keyboard_skin_material, 6f, KeyboardPalette.Dynamic),
-    Apple(R.string.keyboard_skin_apple, 9.5f, KeyboardPalette.AppleGlass);
+    Classic(R.string.keyboard_skin_classic, classicDesign, KeyboardPalette.Original),
+    Material(R.string.keyboard_skin_material, gboardProDesign, KeyboardPalette.Dynamic),
+    Apple(R.string.keyboard_skin_apple, appleDesign, KeyboardPalette.AppleGlass);
+
+    val keyRadiusDp get() = design.radius
 
     fun supports(palette: KeyboardPalette) = when (palette) {
         KeyboardPalette.Original -> this == Classic

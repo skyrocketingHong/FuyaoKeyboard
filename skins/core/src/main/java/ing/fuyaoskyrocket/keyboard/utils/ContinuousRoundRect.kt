@@ -32,7 +32,7 @@ private val quadrant = Array(HALF_SEGMENTS * 2 + 1) { index ->
     if (index <= HALF_SEGMENTS) Sample(x, y, dx, dy) else Sample(y, x, -dy, -dx)
 }
 
-internal fun Path.addCorner(cx: Float, cy: Float, startX: Float, startY: Float) {
+fun Path.addCorner(cx: Float, cy: Float, startX: Float, startY: Float) {
     for (i in 1 until quadrant.size) {
         val a = quadrant[i - 1]
         val b = quadrant[i]
@@ -49,7 +49,7 @@ internal fun Path.addCorner(cx: Float, cy: Float, startX: Float, startY: Float) 
     }
 }
 
-internal fun continuousRadius(width: Float, height: Float, radius: Float): Float =
+fun continuousRadius(width: Float, height: Float, radius: Float): Float =
     minOf(width * .5f, height * .5f, radius).coerceAtLeast(0f)
 
 /** Appends a clockwise closed path. The keyboard panel stays square along its bottom edge. */
@@ -63,7 +63,7 @@ fun Path.addContinuousRoundRect(
 }
 
 /** Independent radii are in physical clockwise order. Callers resolve RTL before drawing. */
-internal fun Path.addContinuousRoundRect(
+fun Path.addContinuousRoundRect(
     left: Float, top: Float, right: Float, bottom: Float,
     topLeft: Float, topRight: Float, bottomRight: Float, bottomLeft: Float,
 ) {

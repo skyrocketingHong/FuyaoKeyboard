@@ -156,6 +156,7 @@ app/src/main/cpp/
 ../AppleLikeWavesKotlin/  Independent Kotlin PCM analyzer, capsule View and Compose adapter
 voice-native/       sherpa-onnx JNI source, reproducible build and QAIRT staging
 app/src/voice/      Offline diagnostic clip and license notices
+skins/              Core geometry and separate Classic, Gboard Pro and Apple renderers
 build-logic/        Gradle convention plugins and version definitions
 codegen/            KSP code generation for key mappings
 docs/PLAN.md        Research notes, implementation plan, and verification log

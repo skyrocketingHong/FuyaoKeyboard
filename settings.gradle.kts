@@ -20,5 +20,6 @@ rootProject.name = "FuyaoKeyboard"
 
 include(":codegen")
 include(":app")
+include(":skins:core", ":skins:classic", ":skins:gboard-pro", ":skins:apple")
 include(":alwave")
 project(":alwave").projectDir = file("../AppleLikeWavesKotlin")

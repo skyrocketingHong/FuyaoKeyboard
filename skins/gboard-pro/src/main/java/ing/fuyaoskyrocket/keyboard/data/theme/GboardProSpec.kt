@@ -3,7 +3,7 @@
 // Source credited to Arafath Rahman, GPL-3.0. See docs/PLAN.md, section 3.6.
 package ing.fuyaoskyrocket.keyboard.data.theme
 
-internal object GboardProSpec {
+object GboardProSpec {
     const val REVISION = "3e352b84eda5d5f50a05cea1da43af9150837db1"
 
     val BlushLilacDark = ProColors(

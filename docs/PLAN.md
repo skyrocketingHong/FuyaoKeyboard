@@ -117,7 +117,7 @@ FuyaoRime 在 GitHub Releases 提供两种包：全量包 `fuyaorime-YYYYMMDD.zi
 
 ### 3.6 Gboard 界面提取
 
-当前的 Gboard Pro 外观以 [smartworldarafath/Gboard_Pro 3e352b84](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1) 为来源。该项目由 Arafath Rahman 维护，采用 [GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)。`tools/extract-gboard-pro.py` 检查固定版本 5 个源文件的 Git blob 摘要，提取颜色、尺寸、波形和动画时长到 `data/theme/GboardProSpec.kt`。应用用本项目的 Kotlin 和 Android 绘制组件消费这些数值，不加载上游补丁、反射挂钩、JAR 或 APK。新检出只需已提交的参数表。
+当前的 Gboard Pro 外观以 [smartworldarafath/Gboard_Pro 3e352b84](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1) 为来源。该项目由 Arafath Rahman 维护，采用 [GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)。`tools/extract-gboard-pro.py` 检查固定版本 5 个源文件的 Git blob 摘要，提取颜色、尺寸、波形和动画时长到 `skins/gboard-pro` 模块内的 `data/theme/GboardProSpec.kt`。应用用本项目的 Kotlin 和 Android 绘制组件消费这些数值，不加载上游补丁、反射挂钩、JAR 或 APK。新检出只需已提交的参数表。
 
 | 来源文件 | 采用内容 |
 | --- | --- |
@@ -806,6 +806,8 @@ Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp
 
 - `STATIC_DONE` 工具栏和候选条分别增加整体左右留白（0 至 72 dp），工具栏支持 44 至 64 dp 的最小按钮宽度，顶栏共用可调高度。窄屏优先保证操作区域，预览使用相同布局。12 项键位及候选条测试通过。
 - `DEVICE_PENDING` 检查窄窗、横屏和圆角面板的留白、滑杆复位与预览。
+
+- `STATIC_DONE` 新增 `:skins:core`、`:skins:classic`、`:skins:gboard-pro` 和 `:skins:apple` 四个 Android 库模块。共用模块提供键面几何与轮廓，各皮肤持有独立默认尺寸和绘制实现，应用继续管理主题映射、手势和键位。Gboard Pro 参数表重新生成并核对，20 项相关测试通过。
 
 ### 界面文案
 
