@@ -165,6 +165,10 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         ).apply { register() }
 
         val customDock = switch(R.string.keyboard_dock, "keyboard_custom_dock", true)
+        val toolbarInset = int(R.string.toolbar_inset, "toolbar_inset", 0, 0, 72, "dp")
+        val candidateInset = int(R.string.candidate_inset, "candidate_inset", 0, 0, 72, "dp")
+        val barHeight = int(R.string.keyboard_bar_height, "keyboard_bar_height", 40, 36, 64, "dp")
+        val toolbarSlotWidth = int(R.string.toolbar_slot_width, "toolbar_slot_width", 44, 44, 64, "dp")
         val toolbarIconSize = parameter("toolbar_icon_size", 24)
         internal val toolbarActions = ManagedPreference.PStringLike(
             sharedPreferences, "toolbar_actions",

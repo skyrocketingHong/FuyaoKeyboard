@@ -169,7 +169,7 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                                 rememberPreferenceRevision(this)
                                                 val grid = expandedCandidateStyle.getValue() == ExpandedCandidateStyle.Grid
                                                 val preview: (KeyboardSizeDraft?) -> Unit = { sizeDraft = it }
-                                                Group(R.string.tab_candidates, softCandidateFontSize, candidateSidePadding,
+                                                Group(R.string.tab_candidates, softCandidateFontSize, candidateInset, candidateSidePadding,
                                                     candidateCorner, horizontalCandidateStyle, preview = preview)
                                                 Group(R.string.candidate_table_preview, *listOfNotNull(expandedCandidateStyle,
                                                     candidateRowHeight, expandedCandidateGridSpanCount.takeIf { grid }).toTypedArray(),

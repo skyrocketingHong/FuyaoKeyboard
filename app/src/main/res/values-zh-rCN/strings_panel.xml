@@ -29,4 +29,8 @@
     <string name="toolbar_icons">工具栏按钮</string>
     <string name="toolbar_icon_choice">%1$s图标（%2$d）</string>
     <string name="toolbar_settings">设置</string>
+    <string name="toolbar_inset">工具栏左右留白</string>
+    <string name="candidate_inset">候选条左右留白</string>
+    <string name="keyboard_bar_height">工具栏与候选条高度</string>
+    <string name="toolbar_slot_width">按钮最小宽度</string>
 </resources>

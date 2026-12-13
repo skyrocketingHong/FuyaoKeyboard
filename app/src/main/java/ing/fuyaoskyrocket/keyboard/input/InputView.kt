@@ -219,7 +219,7 @@ class InputView(
             })
             topRow.addView(kawaiiBar.view, LinearLayout.LayoutParams(0, matchParent, 2f))
             kawaiiBar.onBarChanged = ::updateBar
-            add(topRow, lParams(matchParent, dp(KawaiiBarComponent.HEIGHT)) {
+            add(topRow, lParams(matchParent, dp(KawaiiBarComponent.heightDp)) {
                 if (preedit.style.integrated) below(preedit.view) else topOfParent()
                 centerHorizontally()
             })

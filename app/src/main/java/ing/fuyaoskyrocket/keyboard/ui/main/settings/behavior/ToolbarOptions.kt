@@ -59,6 +59,7 @@ internal fun ToolbarOptions(scroll: ScrollState, switches: List<RimeMenuSwitch>,
             preview(null)
         }
     }
+    Group(null, toolbarInset, toolbarSlotWidth, barHeight, preview = preview)
     SectionHeader(stringResource(R.string.toolbar_icons)) {
         if (actions != ToolbarAction.defaults || variants.isNotEmpty()) {
             IconButton(onClick = {

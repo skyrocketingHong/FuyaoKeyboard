@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.toolbarSlots
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.barSideInset
 import ing.fuyaoskyrocket.keyboard.input.fitLabelScale
 import ing.fuyaoskyrocket.keyboard.input.keyboard.*
 import org.junit.Assert.*
@@ -22,6 +23,15 @@ class KeyControlsTest {
             }
         }
         assertTrue(hintLayout(100, 180, 63f, 3f, .7f).height < hintLayout(100, 180, 63f, 3f, 1.5f).height)
+    }
+
+    @Test fun barInsetsPreserveTheirMinimumContentWidth() {
+        for (width in 0..720) for (reserved in listOf(104, 132, 192)) {
+            val side = barSideInset(width, 72, reserved)
+            assertTrue(side in 0..72)
+            assertTrue(width - 2 * side >= minOf(width, reserved))
+        }
+        assertEquals(16, barSideInset(360, 16, 132))
     }
 
     @Test fun toolbarPinsBothEndsAndSharesOnlyTheRemainingWidth() {

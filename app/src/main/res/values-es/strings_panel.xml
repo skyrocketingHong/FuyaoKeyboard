@@ -32,4 +32,8 @@
     <string name="toolbar_icons">Botones de la barra</string>
     <string name="toolbar_icon_choice">%1$s, icono %2$d</string>
     <string name="toolbar_settings">Ajustes</string>
+    <string name="toolbar_inset">Margen lateral de la barra</string>
+    <string name="candidate_inset">Margen lateral de sugerencias</string>
+    <string name="keyboard_bar_height">Altura de la barra y sugerencias</string>
+    <string name="toolbar_slot_width">Ancho mínimo del botón</string>
 </resources>

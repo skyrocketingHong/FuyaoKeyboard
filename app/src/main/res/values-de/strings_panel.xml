@@ -32,4 +32,8 @@
     <string name="toolbar_icons">Schaltflächen</string>
     <string name="toolbar_icon_choice">%1$s, Symbol %2$d</string>
     <string name="toolbar_settings">Einstellungen</string>
+    <string name="toolbar_inset">Seitlicher Symbolleistenabstand</string>
+    <string name="candidate_inset">Seitlicher Abstand der Vorschlagsleiste</string>
+    <string name="keyboard_bar_height">Höhe der Symbol- und Vorschlagsleiste</string>
+    <string name="toolbar_slot_width">Minimale Tastenbreite</string>
 </resources>

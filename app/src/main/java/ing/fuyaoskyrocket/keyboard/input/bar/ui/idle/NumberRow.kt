@@ -32,7 +32,7 @@ class NumberRow(ctx: Context, theme: Theme) : BaseKeyboard(ctx, theme, Layout) {
             val dir = if (context.resources.configuration.layoutDirection == LAYOUT_DIRECTION_LTR) 1 else -1
             val sx = startEvent.x * dir
             val cx = ev.getX(ev.actionIndex) * dir
-            val shouldCollapse = cx > sx && abs(cx - sx) > dp(KawaiiBarComponent.HEIGHT)
+            val shouldCollapse = cx > sx && abs(cx - sx) > dp(KawaiiBarComponent.heightDp)
             if (shouldCollapse) {
                 Timber.d("NumberRow: intercepted gesture from child keyboard to handle swipe")
                 resetState()

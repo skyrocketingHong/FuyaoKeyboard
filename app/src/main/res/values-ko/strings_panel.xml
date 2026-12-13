@@ -32,4 +32,8 @@
     <string name="toolbar_icons">도구 모음 버튼</string>
     <string name="toolbar_icon_choice">%1$s 아이콘 %2$d</string>
     <string name="toolbar_settings">설정</string>
+    <string name="toolbar_inset">도구 모음 좌우 여백</string>
+    <string name="candidate_inset">후보 표시줄 좌우 여백</string>
+    <string name="keyboard_bar_height">도구 모음 및 후보 표시줄 높이</string>
+    <string name="toolbar_slot_width">버튼 최소 너비</string>
 </resources>

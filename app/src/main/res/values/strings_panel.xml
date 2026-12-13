@@ -29,4 +29,8 @@
     <string name="toolbar_icons">Toolbar buttons</string>
     <string name="toolbar_icon_choice">%1$s icon %2$d</string>
     <string name="toolbar_settings">Settings</string>
+    <string name="toolbar_inset">Toolbar side padding</string>
+    <string name="candidate_inset">Candidate strip side padding</string>
+    <string name="keyboard_bar_height">Toolbar and candidate strip height</string>
+    <string name="toolbar_slot_width">Minimum button width</string>
 </resources>

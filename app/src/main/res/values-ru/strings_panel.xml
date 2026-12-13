@@ -32,4 +32,8 @@
     <string name="toolbar_icons">Кнопки панели</string>
     <string name="toolbar_icon_choice">%1$s, значок %2$d</string>
     <string name="toolbar_settings">Настройки</string>
+    <string name="toolbar_inset">Отступы панели инструментов</string>
+    <string name="candidate_inset">Отступы строки кандидатов</string>
+    <string name="keyboard_bar_height">Высота панели и кандидатов</string>
+    <string name="toolbar_slot_width">Минимальная ширина кнопки</string>
 </resources>

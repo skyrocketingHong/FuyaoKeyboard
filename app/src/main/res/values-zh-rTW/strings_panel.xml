@@ -32,4 +32,8 @@
     <string name="toolbar_icons">工具列按鈕</string>
     <string name="toolbar_icon_choice">%1$s圖示（%2$d）</string>
     <string name="toolbar_settings">設定</string>
+    <string name="toolbar_inset">工具列左右留白</string>
+    <string name="candidate_inset">候選列左右留白</string>
+    <string name="keyboard_bar_height">工具列與候選列高度</string>
+    <string name="toolbar_slot_width">按鈕最小寬度</string>
 </resources>

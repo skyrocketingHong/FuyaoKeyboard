@@ -32,4 +32,8 @@
     <string name="toolbar_icons">ツールバーのボタン</string>
     <string name="toolbar_icon_choice">%1$sのアイコン（%2$d）</string>
     <string name="toolbar_settings">設定</string>
+    <string name="toolbar_inset">ツールバーの左右余白</string>
+    <string name="candidate_inset">候補欄の左右余白</string>
+    <string name="keyboard_bar_height">ツールバーと候補欄の高さ</string>
+    <string name="toolbar_slot_width">ボタンの最小幅</string>
 </resources>

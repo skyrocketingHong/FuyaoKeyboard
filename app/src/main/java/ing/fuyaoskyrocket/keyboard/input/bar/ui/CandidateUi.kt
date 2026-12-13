@@ -8,6 +8,7 @@ import android.content.Context
 import android.view.View
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import splitties.dimensions.dp
 import android.view.Gravity
 import android.view.MotionEvent
@@ -17,7 +18,10 @@ import ing.fuyaoskyrocket.keyboard.utils.alpha
 import kotlin.math.roundToInt
 import splitties.views.dsl.core.Ui
 
-class CandidateUi(override val ctx: Context, theme: Theme, private val horizontalView: View) : Ui {
+class CandidateUi(
+    override val ctx: Context, theme: Theme, private val horizontalView: View,
+    private val inset: Int = AppPrefs.getInstance().keyboard.candidateInset.getValue()
+) : Ui {
     val expandButton = ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme).apply {
         id = R.id.expand_candidate_btn
         visibility = View.INVISIBLE
@@ -47,6 +51,12 @@ class CandidateUi(override val ctx: Context, theme: Theme, private val horizonta
     }
 
     override val root: LinearLayout = object : LinearLayout(ctx) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val side = barSideInset(MeasureSpec.getSize(widthMeasureSpec), dp(inset.coerceIn(0, 72)), dp(104))
+            setPadding(side, 0, side, 0)
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+
         override fun dispatchTouchEvent(event: MotionEvent): Boolean =
             drag?.dispatch(event) { super.dispatchTouchEvent(it) } ?: super.dispatchTouchEvent(event)
     }.apply {

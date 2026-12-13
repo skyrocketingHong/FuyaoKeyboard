@@ -147,7 +147,7 @@ class KeyboardPreviewUi internal constructor(
 
     private val bkg = view(::FrameLayout)
 
-    private val barHeight = ctx.dp(40)
+    private val barHeight get() = ctx.dp(draft(keyboardPrefs.barHeight).coerceIn(36, 64))
     private val fakeKawaiiBar = view(::LinearLayout)
 
     private fun draft(field: ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference.PInt) =
@@ -169,7 +169,7 @@ class KeyboardPreviewUi internal constructor(
             layoutManager = LinearLayoutManager(ctx, RecyclerView.HORIZONTAL, false)
             styleStrip()
         }
-        val header = CandidateUi(ctx, theme, strip)
+        val header = CandidateUi(ctx, theme, strip, draft(keyboardPrefs.candidateInset))
         header.expandButton.visibility = View.VISIBLE
         if (bar == PreviewBar.Expanded) {
             val panel = ExpandedCandidateLayout(ctx, theme, {}, {}, {}, {})
@@ -209,7 +209,7 @@ class KeyboardPreviewUi internal constructor(
         table?.let { fakeInputView.removeView(it) }
         table = null
         val width = ctx.dp(44)
-        val rowHeight = ctx.dp(38)
+        val rowHeight = ctx.dp(draft(keyboardPrefs.barHeight).coerceIn(36, 64) - 2)
         fakeKawaiiBar.apply {
             removeAllViews()
             gravity = android.view.Gravity.CENTER_VERTICAL
@@ -261,7 +261,8 @@ class KeyboardPreviewUi internal constructor(
             }
             val end = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme)
             buttons.root.visibility = if (open) View.VISIBLE else View.INVISIBLE
-            addView(ToolbarRow(ctx, start, buttons.root, end, buttons), LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
+            addView(ToolbarRow(ctx, start, buttons.root, end, buttons,
+                draft(keyboardPrefs.toolbarInset), draft(keyboardPrefs.toolbarSlotWidth)), LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
         }
     }
 
@@ -271,7 +272,7 @@ class KeyboardPreviewUi internal constructor(
         add(bkg, lParams {
             centerInParent()
         })
-        add(fakeKawaiiBar, lParams(height = dp(40)) {
+        add(fakeKawaiiBar, lParams(height = barHeight) {
             topOfParent()
             centerHorizontally()
         })
@@ -411,7 +412,7 @@ class KeyboardPreviewUi internal constructor(
         val style = preeditDraft ?: keyboardPrefs.preeditStyle(previewTheme)
         val bubbleHeight = measurePreedit(size.sidePaddingPx, style)
         val integratedHeight = if (style.integrated) bubbleHeight else 0
-        fakeKawaiiBar.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = integratedHeight }
+        fakeKawaiiBar.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = integratedHeight; height = barHeight }
         dock?.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = size.bottomPaddingPx }
         intrinsicHeight = barHeight + size.heightPx + size.bottomPaddingPx + clearance + bubbleHeight +
             (dock?.rowHeight ?: 0)
@@ -425,7 +426,9 @@ class KeyboardPreviewUi internal constructor(
 
     internal fun applySizeDraft() {
         if (bar == PreviewBar.Toolbar) {
-            val size = sizeDraft?.value ?: keyboardPrefs.toolbarIconSize.getValue()
+            showBar(previewTheme)
+            recalculateSize()
+            val size = draft(keyboardPrefs.toolbarIconSize)
             fakeKawaiiBar.allViews.filterIsInstance<ToolButton>().forEach { it.resizeIcon(size) }
         } else {
             if (bar.showsPickerSamples) {

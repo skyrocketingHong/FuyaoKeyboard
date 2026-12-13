@@ -345,7 +345,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             hideKeyboardButton.apply {
                 setOnClickListener(hideKeyboardCallback)
                 swipeEnabled = true
-                swipeThresholdY = dp(HEIGHT.toFloat())
+                swipeThresholdY = dp(heightDp.toFloat())
                 swipeThresholdX = swipeThresholdY
                 onGestureListener = swipeHideKeyboardCallback
             }
@@ -443,7 +443,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     override val view by lazy {
         ViewAnimator(context).apply {
             backgroundColor = theme.keyboardBarColor()
-            val barHeight = context.dp(38)
+            val barHeight = context.dp(heightDp - 2)
             add(idleUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))
             add(candidateUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))
             add(titleUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))
@@ -516,7 +516,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     private val suggestionSize by lazy {
-        Size(ViewGroup.LayoutParams.WRAP_CONTENT, context.dp(HEIGHT))
+        Size(ViewGroup.LayoutParams.WRAP_CONTENT, context.dp(heightDp))
     }
 
     private val directExecutor by lazy {
@@ -575,7 +575,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     companion object {
-        const val HEIGHT = 40
+        val heightDp get() = AppPrefs.getInstance().keyboard.barHeight.getValue().coerceIn(36, 64)
     }
 
     fun onKeyboardLayoutSwitched(isNumber: Boolean) {
