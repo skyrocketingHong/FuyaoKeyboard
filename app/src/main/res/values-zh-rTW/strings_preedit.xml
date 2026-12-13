@@ -1,4 +1,7 @@
 <resources>
+    <string name="preedit_mode">顯示方式</string>
+    <string name="preedit_floating">懸浮</string>
+    <string name="preedit_integrated">融入主鍵盤</string>
     <string name="preedit_title">預輸入框</string>
     <string name="preedit_background">背景</string>
     <string name="preedit_theme">跟隨鍵盤主題</string>

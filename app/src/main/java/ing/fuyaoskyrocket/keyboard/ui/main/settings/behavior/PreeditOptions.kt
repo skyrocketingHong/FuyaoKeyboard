@@ -14,6 +14,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditBackground
+import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditMode
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditStyle
 import ing.fuyaoskyrocket.keyboard.input.preedit.preeditDefaultTransparency
 import ing.fuyaoskyrocket.keyboard.input.preedit.preeditStyle
@@ -48,14 +49,26 @@ internal fun PreeditOptions(preview: (PreeditStyle?) -> Unit) = with(AppPrefs.ge
     }
     SectionHeader(stringResource(R.string.preedit_title))
     SettingsGroup {
-        val backgrounds = PreeditBackground.entries
+        val modes = PreeditMode.entries
         OverlayDropdownPreference(
-            title = stringResource(R.string.preedit_background),
-            items = backgrounds.map { stringResource(it.stringRes) },
-            selectedIndex = backgrounds.indexOf(style.background),
-            onSelectedIndexChange = { preeditBackground.setValue(backgrounds[it]) }
+            title = stringResource(R.string.preedit_mode),
+            items = modes.map { stringResource(it.stringRes) },
+            selectedIndex = modes.indexOf(style.mode),
+            onSelectedIndexChange = { preview(null); preeditMode.setValue(modes[it]) }
         )
-        if (style.background != PreeditBackground.None) {
+        if (!style.integrated) {
+            val backgrounds = PreeditBackground.entries
+            OverlayDropdownPreference(
+                title = stringResource(R.string.preedit_background),
+                items = backgrounds.map { stringResource(it.stringRes) },
+                selectedIndex = backgrounds.indexOf(style.background),
+                onSelectedIndexChange = { preview(null); preeditBackground.setValue(backgrounds[it]) }
+            )
+        }
+        if (!style.integrated && style.background != PreeditBackground.None) {
+            slider(R.string.hyper_blur_radius, preeditBlurRadius, style.blurDp, PreeditStyle.blurRange) {
+                style.copy(blurDp = it)
+            }
             slider(R.string.preedit_transparency, preeditTransparency, style.transparency,
                 PreeditStyle.transparencyRange, "%", theme.preeditDefaultTransparency()) { style.copy(transparency = it) }
             slider(R.string.preedit_radius, preeditRadius, style.radiusDp, PreeditStyle.radiusRange) { style.copy(radiusDp = it) }

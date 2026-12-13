@@ -163,6 +163,8 @@ open class KeyboardService : LifecycleInputMethodService() {
         prefs.keyboard.toolbarIconSize,
         prefs.keyboard.expandToolbarByDefault,
         prefs.keyboard.toolbarNumRowOnPassword,
+        prefs.keyboard.preeditMode,
+        prefs.keyboard.preeditBlurRadius,
         prefs.keyboard.preeditBackground,
         prefs.keyboard.preeditTransparency,
         prefs.keyboard.preeditRadius,

@@ -4,13 +4,16 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.preedit
 
+import android.animation.ValueAnimator
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
+import androidx.core.animation.doOnEnd
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
+import ing.fuyaoskyrocket.keyboard.input.HyperPanelSurface
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
 import ing.fuyaoskyrocket.keyboard.input.dependency.context
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
@@ -19,6 +22,7 @@ import org.mechdancer.dependency.UniqueComponent
 import org.mechdancer.dependency.manager.ManagedHandler
 import org.mechdancer.dependency.manager.managedHandler
 import splitties.dimensions.dp
+import kotlin.math.roundToInt
 
 class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBroadcastReceiver,
     ManagedHandler by managedHandler() {
@@ -26,63 +30,93 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
     private val context by manager.context()
     private val theme by manager.theme()
 
-    private val ui by lazy {
-        val style = AppPrefs.getInstance().keyboard.preeditStyle(theme)
-        PreeditUi(context, theme).apply { applyBubbleStyle(style) }
-    }
+    internal val style by lazy { AppPrefs.getInstance().keyboard.preeditStyle(theme) }
+    private val box by lazy { SoftPreeditView(context, theme).also { it.style(style) } }
+    private var progress = 0f
+    private var animation: ValueAnimator? = null
 
-    val view by lazy {
-        FrameLayout(context).apply {
-            visibility = View.INVISIBLE
-            alpha = 0f
-            translationY = context.dp(5f)
-            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) = Unit
-                override fun onViewDetachedFromWindow(v: View) {
-                    v.animate().cancel()
-                    v.visibility = View.INVISIBLE
-                    v.alpha = 0f
-                    v.translationY = context.dp(5f)
-                    ui.clear()
-                    showing = false
-                }
-            })
-            addView(ui.root, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.START).apply {
+    val view: FrameLayout by lazy {
+        object : FrameLayout(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                if (style.integrated) setMeasuredDimension(measuredWidth, (measuredHeight * progress).roundToInt())
+            }
+
+            override fun onDetachedFromWindow() {
+                stopAnimation()
+                showing = false
+                visibility = GONE
+                progress = 0f
+                box.ui.clear()
+                super.onDetachedFromWindow()
+            }
+        }.apply {
+            visibility = View.GONE
+            addView(box, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.START).apply {
                 marginStart = context.dp(8)
                 marginEnd = context.dp(8)
-                topMargin = context.dp(4)
-                bottomMargin = context.dp(6)
+                topMargin = context.dp(if (style.integrated) 8 else 4)
+                bottomMargin = context.dp(if (style.integrated) 0 else 6)
             })
         }
     }
 
     private var showing = false
 
+    internal fun enableBlur(enabled: Boolean) {
+        if (style.localBlurDp == 0) return
+        if (!enabled) {
+            box.backdrop = null
+        } else if (box.backdrop == null) {
+            runCatching {
+                box.backdrop = HyperPanelSurface(context, context.dp(style.localBlurDp),
+                    context.dp(style.radiusDp.toFloat()), allCorners = true,
+                    onRejected = { box.backdrop = null })
+            }.onFailure { box.backdrop = null }
+        }
+    }
+
+    private fun stopAnimation() {
+        animation?.removeAllListeners()
+        animation?.cancel()
+        animation = null
+    }
+
+    private fun render(value: Float) {
+        progress = value
+        view.alpha = value
+        if (style.integrated) view.requestLayout()
+        else view.translationY = (1f - value) * context.dp(5f)
+    }
+
     override fun onInputPanelUpdate(data: RimeEvent.InputPanelEvent.Data) {
         val visible = data.preedit.isNotEmpty() || data.auxUp.isNotEmpty() || data.auxDown.isNotEmpty()
-        if (visible) ui.update(data)
+        if (visible) box.ui.update(data)
         if (visible == showing) return
         showing = visible
         val panel = view
-        panel.animate().cancel()
+        stopAnimation()
         val endAlpha = if (visible) 1f else 0f
-        val offset = if (visible) 0f else context.dp(5f)
         if (visible) panel.visibility = View.VISIBLE
         fun finish() {
+            animation = null
             if (!showing) {
-                panel.visibility = View.INVISIBLE
-                ui.clear()
+                panel.visibility = View.GONE
+                box.ui.clear()
             }
         }
         if (!panel.isAttachedToWindow || !KeyboardMotion.shouldAnimate()) {
-            panel.alpha = endAlpha
-            panel.translationY = offset
+            render(endAlpha)
             finish()
             return
         }
         // Keep the outgoing text until the fade finishes. A new composition cancels that cleanup.
-        panel.animate().alpha(endAlpha).translationY(offset)
-            .setInterpolator(KeyboardMotion.STANDARD_DECELERATE)
-            .setDuration(if (visible) 120L else 90L).withEndAction { finish() }.start()
+        animation = ValueAnimator.ofFloat(progress, endAlpha).apply {
+            interpolator = KeyboardMotion.STANDARD_DECELERATE
+            duration = if (visible) 150L else 110L
+            addUpdateListener { render(it.animatedValue as Float) }
+            doOnEnd { finish() }
+            start()
+        }
     }
 }

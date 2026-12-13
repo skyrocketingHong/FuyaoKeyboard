@@ -7,9 +7,14 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardForeground
-import ing.fuyaoskyrocket.keyboard.input.keyboard.GlassRole
-import ing.fuyaoskyrocket.keyboard.input.keyboard.frostedSurface
+import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
+import ing.fuyaoskyrocket.keyboard.data.theme.keyboardPanelColor
 import kotlin.math.roundToInt
+
+enum class PreeditMode(override val stringRes: Int) : ManagedPreferenceEnum {
+    Floating(R.string.preedit_floating),
+    Integrated(R.string.preedit_integrated)
+}
 
 enum class PreeditBackground(override val stringRes: Int) : ManagedPreferenceEnum {
     Theme(R.string.preedit_theme),
@@ -24,9 +29,12 @@ internal data class PreeditStyle(
     val radiusDp: Int,
     val fontSp: Int,
     val horizontalDp: Int,
-    val verticalDp: Int
+    val verticalDp: Int,
+    val mode: PreeditMode = PreeditMode.Floating,
+    val blurDp: Int = 24
 ) {
     companion object {
+        val blurRange = 0..96
         val transparencyRange = 0..100
         val radiusRange = 0..48
         val fontRange = 10..32
@@ -34,20 +42,22 @@ internal data class PreeditStyle(
         val verticalRange = 0..20
     }
 
-    val alpha: Int get() = if (background == PreeditBackground.None) 0
+    val integrated get() = mode == PreeditMode.Integrated
+    val localBlurDp get() = if (integrated || background == PreeditBackground.None) 0 else blurDp.coerceIn(blurRange)
+    val alpha: Int get() = if (integrated || background == PreeditBackground.None) 0
         else ((100 - transparency.coerceIn(transparencyRange)) * 255f / 100).roundToInt()
 
-    fun surface(theme: Theme): Int = when (background) {
+    fun surface(theme: Theme): Int = if (integrated) theme.keyboardPanelColor(theme.hasKeyBorders) else when (background) {
         PreeditBackground.Light -> Color.WHITE
         PreeditBackground.Dark -> 0xff202124.toInt()
         else -> theme.popupBackgroundColor or Color.BLACK
     }
 
-    fun ink(theme: Theme) = keyboardForeground(surface(theme), theme.popupTextColor or Color.BLACK)
+    fun ink(theme: Theme) = keyboardForeground(surface(theme),
+        (if (integrated) theme.candidateTextColor else theme.popupTextColor) or Color.BLACK)
 }
 
-internal fun Theme.preeditDefaultTransparency() =
-    ((255 - Color.alpha(frostedSurface(popupBackgroundColor or Color.BLACK, GlassRole.Popup))) * 100f / 255).roundToInt()
+internal fun Theme.preeditDefaultTransparency() = if (isDark) 12 else 16
 
 internal fun AppPrefs.Keyboard.preeditStyle(theme: Theme) = PreeditStyle(
     preeditBackground.getValue(),
@@ -56,5 +66,7 @@ internal fun AppPrefs.Keyboard.preeditStyle(theme: Theme) = PreeditStyle(
     preeditRadius.getValue().coerceIn(PreeditStyle.radiusRange),
     preeditFontSize.getValue().coerceIn(PreeditStyle.fontRange),
     preeditHorizontalPadding.getValue().coerceIn(PreeditStyle.horizontalRange),
-    preeditVerticalPadding.getValue().coerceIn(PreeditStyle.verticalRange)
+    preeditVerticalPadding.getValue().coerceIn(PreeditStyle.verticalRange),
+    preeditMode.getValue(),
+    preeditBlurRadius.getValue().coerceIn(PreeditStyle.blurRange)
 )

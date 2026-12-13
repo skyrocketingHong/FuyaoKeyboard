@@ -169,8 +169,8 @@ class InputView(
             addView(context.keyboardPanelLayer(theme, effects = panelEffects))
         }
         bottomBackdrop = KeyboardBottomBackdrop(this, panel)
-        panelMaterial = if (panelEffects.transparent) {
-            HyperPanelMaterial(panel, panelEffects)
+        panelMaterial = if (panelEffects.transparent || preedit.style.localBlurDp > 0) {
+            HyperPanelMaterial(panel, panelEffects, preedit::enableBlur)
         } else null
 
         keyboardView = constraintLayout {
@@ -183,8 +183,12 @@ class InputView(
                 centerVertically()
                 centerHorizontally()
             })
-            add(kawaiiBar.view, lParams(matchParent, dp(KawaiiBarComponent.HEIGHT)) {
+            if (preedit.style.integrated) add(preedit.view, lParams(matchParent, wrapContent) {
                 topOfParent()
+                centerHorizontally()
+            })
+            add(kawaiiBar.view, lParams(matchParent, dp(KawaiiBarComponent.HEIGHT)) {
+                if (preedit.style.integrated) below(preedit.view) else topOfParent()
                 centerHorizontally()
             })
             add(leftPaddingSpace, lParams {
@@ -215,7 +219,7 @@ class InputView(
         }
         updateKeyboardSize()
 
-        add(preedit.view, lParams(matchParent, wrapContent) {
+        if (!preedit.style.integrated) add(preedit.view, lParams(matchParent, wrapContent) {
             above(keyboardView)
             centerHorizontally()
         })
@@ -267,9 +271,10 @@ class InputView(
                 endToStartOf(rightPaddingSpace)
             }
         }
-        preedit.view.setPadding(sidePadding, 0, sidePadding, 0)
         // Keep toolbar icons inside the continuous top corners at large radii.
         val barInset = maxOf(sidePadding, panelEffects.toolbarInsetPx)
+        val preeditInset = if (preedit.style.integrated) barInset else sidePadding
+        preedit.view.setPadding(preeditInset, 0, preeditInset, 0)
         kawaiiBar.view.setPadding(barInset, 0, barInset, 0)
     }
 
@@ -318,10 +323,9 @@ class InputView(
             popup.dismissAll()
             panel?.hide()
             bottomBackdrop.detach()
-        } else if (panel == null) {
-            HyperOsImeBridge.recordAppliedMaterial(HyperOsImeBridge.MaterialLevel.None)
         } else {
-            service.window?.window?.let(panel::show)
+            if (!panelEffects.transparent) HyperOsImeBridge.recordAppliedMaterial(HyperOsImeBridge.MaterialLevel.None)
+            if (panel != null) service.window?.window?.let(panel::show)
         }
         if (isVisible) requestApplyInsets()
     }

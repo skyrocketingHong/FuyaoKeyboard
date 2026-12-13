@@ -1,4 +1,7 @@
 <resources>
+    <string name="preedit_mode">표시 방식</string>
+    <string name="preedit_floating">플로팅</string>
+    <string name="preedit_integrated">키보드와 통합</string>
     <string name="preedit_title">입력 중인 텍스트</string>
     <string name="preedit_background">배경</string>
     <string name="preedit_theme">키보드 테마에 맞춤</string>

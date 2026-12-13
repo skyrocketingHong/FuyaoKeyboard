@@ -23,6 +23,7 @@ import timber.log.Timber
 internal class HyperPanelMaterial(
     private val host: FrameLayout,
     private val effects: PanelEffects,
+    private val onBlurEnabled: (Boolean) -> Unit,
 ) {
     private var window: Window? = null
     private var windowManager: WindowManager? = null
@@ -32,6 +33,8 @@ internal class HyperPanelMaterial(
 
     private val blurListener = Consumer<Boolean> { enabled ->
         if (windowManager == null || !host.isAttachedToWindow) return@Consumer
+        onBlurEnabled(enabled)
+        if (!effects.transparent) return@Consumer
         if (!enabled) {
             clearSurface()
             record(false, R.string.hyperos_diag_material_blur_unavailable)
@@ -91,6 +94,7 @@ internal class HyperPanelMaterial(
         runCatching { windowManager?.removeCrossWindowBlurEnabledListener(blurListener) }
             .onFailure { Timber.d(it, "Could not detach the blur listener") }
         windowManager = null
+        onBlurEnabled(false)
         clearSurface()
         target.setBackgroundDrawable(originalWindowBackground)
         target.setFormat(originalWindowFormat)
@@ -98,6 +102,7 @@ internal class HyperPanelMaterial(
     }
 
     private fun record(crossWindow: Boolean, fallbackReason: Int? = null) {
+        if (!effects.transparent) return
         HyperOsImeBridge.recordAppliedMaterial(
             if (crossWindow) MaterialLevel.AndroidGlass else MaterialLevel.GlassOnly, fallbackReason
         )

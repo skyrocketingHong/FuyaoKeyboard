@@ -2,12 +2,26 @@
 package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditBackground
+import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditMode
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditStyle
 import ing.fuyaoskyrocket.keyboard.input.preedit.preeditCaret
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PreeditStyleTest {
+    @Test fun localBlurOnlyBelongsToFloatingSurfaces() {
+        val style = PreeditStyle(PreeditBackground.Light, 16, 18, 16, 14, 8)
+        assertEquals(PreeditMode.Floating, style.mode)
+        assertEquals(24, style.localBlurDp)
+        assertEquals(0, style.copy(blurDp = -1).localBlurDp)
+        assertEquals(96, style.copy(blurDp = 400).localBlurDp)
+        assertEquals(0, style.copy(background = PreeditBackground.None).localBlurDp)
+        val integrated = style.copy(mode = PreeditMode.Integrated)
+        assertEquals(0, integrated.localBlurDp)
+        assertEquals(0, integrated.alpha)
+        assertEquals(style, integrated.copy(mode = PreeditMode.Floating))
+    }
+
     @Test fun opacityFollowsTheSliderAndRemovingTheBackgroundKeepsItsSavedValue() {
         val style = PreeditStyle(PreeditBackground.Theme, 6, 12, 16, 12, 7)
         assertEquals(240, style.alpha)

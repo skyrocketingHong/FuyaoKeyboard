@@ -91,7 +91,7 @@ internal fun Context.keyboardPanelLayer(
     theme: Theme,
     background: Drawable? = null,
     effects: PanelEffects = panelEffects(),
-    previewBackground: Drawable? = null
+    previewBackground: View? = null
 ): View {
     fun image(source: Drawable, blur: Boolean) = ImageView(this).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -125,7 +125,7 @@ internal fun Context.keyboardPanelLayer(
     return FrameLayout(this).apply {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         descendantFocusability = FrameLayout.FOCUS_BLOCK_DESCENDANTS
-        if (previewBackground != null) addView(image(previewBackground, blur = true))
+        if (previewBackground != null) addView(previewBackground)
         if (effects.opacity > 0f) addView(image(tint, tint is BitmapDrawable).apply { alpha = effects.opacity })
         addView(FrostedGlassOverlayView(context, effects.cornerPx,
             if (dark) glass.darkEdge else glass.lightEdge))

@@ -1,4 +1,7 @@
 <resources>
+    <string name="preedit_mode">Darstellung</string>
+    <string name="preedit_floating">Schwebend</string>
+    <string name="preedit_integrated">In Tastatur integriert</string>
     <string name="preedit_title">Kompositionsfenster</string>
     <string name="preedit_background">Hintergrund</string>
     <string name="preedit_theme">Tastaturdesign</string>

@@ -1,4 +1,7 @@
 <resources>
+    <string name="preedit_mode">Style</string>
+    <string name="preedit_floating">Floating</string>
+    <string name="preedit_integrated">Integrated with keyboard</string>
     <string name="preedit_title">Preedit text</string>
     <string name="preedit_background">Background</string>
     <string name="preedit_theme">Keyboard theme</string>

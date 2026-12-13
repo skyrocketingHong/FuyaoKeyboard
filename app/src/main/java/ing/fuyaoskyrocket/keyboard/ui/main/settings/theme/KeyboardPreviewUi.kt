@@ -7,9 +7,14 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.View.MeasureSpec
 import android.view.WindowInsets
 import android.widget.FrameLayout
@@ -38,7 +43,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardSize
 import ing.fuyaoskyrocket.keyboard.input.keyboardPanelLayer
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditStyle
-import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditUi
+import ing.fuyaoskyrocket.keyboard.input.preedit.SoftPreeditView
 import ing.fuyaoskyrocket.keyboard.input.preedit.preeditStyle
 import ing.fuyaoskyrocket.keyboard.input.panelEffects
 import ing.fuyaoskyrocket.keyboard.input.remainingBottomBarInset
@@ -51,6 +56,7 @@ import splitties.views.dsl.constraintlayout.centerInParent
 import splitties.views.dsl.constraintlayout.constraintLayout
 import splitties.views.dsl.constraintlayout.lParams
 import splitties.views.dsl.constraintlayout.matchConstraints
+import splitties.views.dsl.constraintlayout.topOfParent
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.horizontalMargin
@@ -59,10 +65,31 @@ import splitties.views.dsl.core.view
 
 internal enum class PreviewBar { Default, Toolbar, Candidates, Spectrum }
 
+/** Draw the same part of the local wallpaper under both regions, including preview scaling. */
+private class WallpaperBlur(private val source: View) : View(source.context) {
+    private val transform = Matrix()
+    var radius = 0
+        set(value) {
+            if (field == value) return
+            field = value
+            setRenderEffect(RenderEffect.createBlurEffect(value.toFloat(), value.toFloat(), Shader.TileMode.CLAMP))
+        }
+
+    override fun onDraw(canvas: Canvas) {
+        transform.reset()
+        source.transformMatrixToGlobal(transform)
+        transformMatrixToLocal(transform)
+        val save = canvas.save()
+        canvas.concat(transform)
+        source.draw(canvas)
+        canvas.restoreToCount(save)
+    }
+}
+
 class KeyboardPreviewUi internal constructor(
     override val ctx: Context,
     val theme: Theme,
-    private var previewBackground: Drawable? = null,
+    private val previewBackground: View? = null,
     private var bar: PreviewBar = PreviewBar.Default
 ) : Ui {
 
@@ -77,7 +104,8 @@ class KeyboardPreviewUi internal constructor(
     private var effects = ctx.panelEffects()
     internal var sizeDraft: KeyboardSizeDraft? = null
     internal var preeditDraft: PreeditStyle? = null
-    private var preedit: PreeditUi? = null
+    private var preedit: SoftPreeditView? = null
+    private var panelSample: WallpaperBlur? = null
     private var lastBottomInset = 0
     private val landscape get() = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -132,6 +160,7 @@ class KeyboardPreviewUi internal constructor(
             centerInParent()
         })
         add(fakeKawaiiBar, lParams(height = dp(40)) {
+            topOfParent()
             centerHorizontally()
         })
     }
@@ -166,37 +195,43 @@ class KeyboardPreviewUi internal constructor(
         setTheme(theme)
     }
 
-    // As in the IME, the preedit bubble floats above the panel and does not share its clip.
-    private fun measurePreedit(sidePadding: Int): Int {
+    private fun measurePreedit(sidePadding: Int, style: PreeditStyle): Int {
         if (bar != PreviewBar.Candidates) {
-            preedit?.root?.visibility = View.GONE
+            preedit?.visibility = View.GONE
             return 0
         }
-        val style = preeditDraft ?: keyboardPrefs.preeditStyle(previewTheme)
-        val ui = preedit ?: PreeditUi(ctx, previewTheme).also {
-            it.applyBubbleStyle(style)
-            it.update(RimeEvent.InputPanelEvent.Data(preedit = FormattedText(
-                arrayOf("fu yao ", "pin", " yin"), intArrayOf(0, TextFormatFlag.HighLight.flag, 0), 10
-            )))
-            root.addView(it.root, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START
-            ))
-            preedit = it
+        val bubble = preedit ?: SoftPreeditView(ctx, previewTheme).also { preedit = it }
+        bubble.style(style)
+        bubble.ui.update(RimeEvent.InputPanelEvent.Data(preedit = FormattedText(
+            arrayOf("fu yao ", "pin", " yin"), intArrayOf(0, TextFormatFlag.HighLight.flag, 0), 10
+        )))
+        bubble.backdrop = if (style.localBlurDp > 0 && previewBackground != null) {
+            (bubble.backdrop as? WallpaperBlur ?: WallpaperBlur(previewBackground)).apply {
+                radius = ctx.dp(style.localBlurDp)
+            }
+        } else null
+        val host = if (style.integrated) fakeInputView else root
+        if (bubble.parent !== host) {
+            (bubble.parent as? ViewGroup)?.removeView(bubble)
+            if (style.integrated) fakeInputView.addView(bubble, ConstraintLayout.LayoutParams(0, -2).apply {
+                topOfParent()
+                startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            }) else root.addView(bubble, FrameLayout.LayoutParams(0, -2, Gravity.TOP or Gravity.START))
         }
-        ui.applyBubbleStyle(style)
-        val bubble = ui.root
         bubble.visibility = View.VISIBLE
-        val margin = sidePadding + ctx.dp(8)
-        bubble.updateLayoutParams<FrameLayout.LayoutParams> {
-            marginStart = margin
-            marginEnd = margin
-            topMargin = ctx.dp(4)
-        }
+        val edge = if (style.integrated) maxOf(sidePadding, effects.toolbarInsetPx) else sidePadding
+        val margin = edge + ctx.dp(8)
+        val top = ctx.dp(if (style.integrated) 8 else 4)
         bubble.measure(
             MeasureSpec.makeMeasureSpec((intrinsicWidth - 2 * margin).coerceAtLeast(0), MeasureSpec.AT_MOST),
             MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         )
-        return bubble.measuredHeight + ctx.dp(10)
+        bubble.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            width = bubble.measuredWidth
+            marginStart = margin
+            topMargin = top
+        }
+        return bubble.measuredHeight + top + if (style.integrated) 0 else ctx.dp(6)
     }
 
     private var spectrum: CapsuleSpectrumView? = null
@@ -249,13 +284,15 @@ class KeyboardPreviewUi internal constructor(
         lastBottomInset = inset
         val clearance = remainingBottomBarInset(inset, inset, 0, landscape, size.avoidBottomBar, size.bottomInsetOffsetPx)
         intrinsicWidth = ctx.resources.displayMetrics.widthPixels
-        val bubbleHeight = measurePreedit(size.sidePaddingPx)
-        val panelHeight = barHeight + size.heightPx + size.bottomPaddingPx + clearance
-        intrinsicHeight = panelHeight + bubbleHeight
+        val style = preeditDraft ?: keyboardPrefs.preeditStyle(previewTheme)
+        val bubbleHeight = measurePreedit(size.sidePaddingPx, style)
+        val integratedHeight = if (style.integrated) bubbleHeight else 0
+        fakeKawaiiBar.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = integratedHeight }
+        intrinsicHeight = barHeight + size.heightPx + size.bottomPaddingPx + clearance + bubbleHeight
         fakeInputView.updateLayoutParams<FrameLayout.LayoutParams> {
             width = intrinsicWidth
-            height = panelHeight
-            topMargin = bubbleHeight
+            topMargin = bubbleHeight - integratedHeight
+            height = intrinsicHeight - topMargin
         }
         onSizeMeasured?.invoke(intrinsicWidth, intrinsicHeight)
     }
@@ -273,8 +310,12 @@ class KeyboardPreviewUi internal constructor(
         recalculateSize()
     }
 
-    internal fun updatePanel(wallpaper: Drawable?, nextBar: PreviewBar, rebuild: Boolean) {
-        previewBackground = wallpaper
+    internal fun invalidateSamples() {
+        panelSample?.invalidate()
+        preedit?.backdrop?.invalidate()
+    }
+
+    internal fun updatePanel(nextBar: PreviewBar, rebuild: Boolean) {
         bar = nextBar
         if (rebuild) {
             setTheme(ThemeManager.keyboardTheme)
@@ -292,12 +333,15 @@ class KeyboardPreviewUi internal constructor(
         effects = ctx.panelEffects()
         fakeInputView.roundKeyboardTop(effects)
         bkg.removeAllViews()
-        bkg.addView(ctx.keyboardPanelLayer(previewTheme, background, effects, previewBackground))
+        panelSample = previewBackground?.takeIf { effects.transparent }?.let { WallpaperBlur(it).apply {
+            radius = effects.radiusPx
+        } }
+        bkg.addView(ctx.keyboardPanelLayer(previewTheme, background, effects, panelSample))
     }
 
     fun setTheme(theme: Theme, background: Drawable? = null) {
         previewTheme = theme
-        preedit?.let { root.removeView(it.root) }
+        preedit?.let { (it.parent as? ViewGroup)?.removeView(it) }
         preedit = null
         replacePanel(background)
         if (this::fakeKeyboardWindow.isInitialized) {

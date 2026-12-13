@@ -8,6 +8,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.drawable.GradientDrawable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.SpannedString
@@ -20,7 +21,7 @@ import ing.fuyaoskyrocket.keyboard.core.RimeEvent
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardForeground
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
-import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
+import kotlin.math.roundToInt
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
@@ -36,7 +37,7 @@ open class PreeditUi(
 
     // Use the live text paint, including the selected segment's foreground and current font.
     private val cursorSpan = object : ReplacementSpan() {
-        private val width = ctx.dp(1).coerceAtLeast(1)
+        private val width get() = (if (bubbleStyle == null) ctx.dp(1) else ctx.dp(1.5f).roundToInt()).coerceAtLeast(1)
         override fun getSize(
             paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?
         ) = width
@@ -45,7 +46,10 @@ open class PreeditUi(
             canvas: Canvas, text: CharSequence, start: Int, end: Int,
             x: Float, top: Int, y: Int, bottom: Int, paint: Paint
         ) {
+            val original = paint.color
+            if (bubbleStyle != null && original == ink) paint.color = caretColor
             canvas.drawRect(x, y + paint.ascent(), x + width, y + paint.descent(), paint)
+            paint.color = original
         }
     }
 
@@ -69,12 +73,21 @@ open class PreeditUi(
     }
 
     private var bubbleStyle: PreeditStyle? = null
+    private var ink = theme.keyTextColor
+    private var caretColor = ink
+    private var activeBkg = theme.genericActiveBackgroundColor
+    private var activeInk = theme.genericActiveForegroundColor
 
     // The hardware-keyboard candidate window has its own dimensions and never opts in.
     internal fun applyBubbleStyle(style: PreeditStyle) {
         if (style == bubbleStyle) return
         val fill = ColorUtils.setAlphaComponent(style.surface(theme), style.alpha)
-        val ink = style.ink(theme)
+        ink = style.ink(theme)
+        val surface = style.surface(theme) or Color.BLACK
+        val accent = theme.genericActiveBackgroundColor or Color.BLACK
+        caretColor = keyboardForeground(surface, accent)
+        activeBkg = ColorUtils.blendARGB(surface, caretColor, .22f)
+        activeInk = keyboardForeground(activeBkg, ink)
         val opposite = keyboardForeground(ink, Color.WHITE)
         // A translucent bubble sits over arbitrary app content, outside the keyboard panel.
         val shadow = style.alpha == 0 ||
@@ -97,11 +110,12 @@ open class PreeditUi(
         val x = ctx.dp(style.horizontalDp)
         val y = ctx.dp(style.verticalDp)
         root.setPadding(x, y, x, y)
-        root.background = if (style.alpha == 0) null else ContinuousRoundRectDrawable(
-            fill, ctx.dp(style.radiusDp.toFloat()), strokeWidth = ctx.dp(1),
-            strokeColor = ColorUtils.setAlphaComponent(ink, style.alpha / 8)
-        )
-        root.elevation = if (style.alpha == 0) 0f else ctx.dp(2f)
+        root.background = if (style.alpha == 0) null else GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = ctx.dp(style.radiusDp.toFloat())
+            setStroke(ctx.dp(.5f).roundToInt().coerceAtLeast(1),
+                ColorUtils.setAlphaComponent(Color.WHITE, style.alpha / 2))
+        }
     }
 
     private fun updateTextView(view: TextView, str: CharSequence, visible: Boolean) {
@@ -116,23 +130,22 @@ open class PreeditUi(
     }
 
     fun update(inputPanel: RimeEvent.InputPanelEvent.Data) {
-        val activeBkg = theme.genericActiveBackgroundColor
         val upString: SpannedString
         val upCursor: Int
         if (inputPanel.auxUp.isEmpty()) {
-            upString = inputPanel.preedit.toSpannedString(activeBkg, theme.genericActiveForegroundColor)
+            upString = inputPanel.preedit.toSpannedString(activeBkg, activeInk)
             upCursor = inputPanel.preedit.cursor
         } else {
             upString = buildSpannedString {
-                append(inputPanel.auxUp.toSpannedString(activeBkg, theme.genericActiveForegroundColor))
-                append(inputPanel.preedit.toSpannedString(activeBkg, theme.genericActiveForegroundColor))
+                append(inputPanel.auxUp.toSpannedString(activeBkg, activeInk))
+                append(inputPanel.preedit.toSpannedString(activeBkg, activeInk))
             }
             upCursor = inputPanel.preedit.cursor.let {
                 if (it < 0) it
                 else inputPanel.auxUp.length + it
             }
         }
-        val downString = inputPanel.auxDown.toSpannedString(activeBkg, theme.genericActiveForegroundColor)
+        val downString = inputPanel.auxDown.toSpannedString(activeBkg, activeInk)
         val hasUp = upString.isNotEmpty()
         val hasDown = downString.isNotEmpty()
         visible = hasUp || hasDown
@@ -141,7 +154,8 @@ open class PreeditUi(
             return
         }
         val caret = preeditCaret(upString, upCursor)
-        val upStringWithCursor = if (caret == upString.length) upString else SpannableStringBuilder(upString).apply {
+        val showTail = bubbleStyle != null && hasUp && upCursor == upString.length
+        val upStringWithCursor = if (caret == upString.length && !showTail) upString else SpannableStringBuilder(upString).apply {
             // Inserting in a single span buffer keeps selections that cross the caret intact.
             insert(caret, "|")
             setSpan(cursorSpan, caret, caret + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -149,7 +163,7 @@ open class PreeditUi(
         updateTextView(upView, upStringWithCursor, hasUp)
         updateTextView(downView, downString, hasDown)
         if (bubbleStyle != null) {
-            if (hasUp) upView.bringPointIntoView(caret)
+            if (hasUp) upView.bringPointIntoView(if (showTail) caret + 1 else caret)
             if (hasDown) downView.bringPointIntoView(downString.length)
         }
     }

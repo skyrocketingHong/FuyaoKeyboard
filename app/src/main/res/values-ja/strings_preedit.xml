@@ -1,4 +1,7 @@
 <resources>
+    <string name="preedit_mode">表示方法</string>
+    <string name="preedit_floating">フローティング</string>
+    <string name="preedit_integrated">キーボードと一体化</string>
     <string name="preedit_title">未確定文字の表示枠</string>
     <string name="preedit_background">背景</string>
     <string name="preedit_theme">キーボードのテーマに合わせる</string>

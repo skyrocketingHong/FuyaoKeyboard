@@ -88,7 +88,7 @@ private class PreviewHost(context: android.content.Context, private var snapshot
         scaleType = ImageView.ScaleType.CENTER_CROP
         setImageDrawable(sample())
     }
-    private val keyboard = KeyboardPreviewUi(context, ThemeManager.keyboardTheme, sample(), snapshot.bar)
+    private val keyboard = KeyboardPreviewUi(context, ThemeManager.keyboardTheme, image, snapshot.bar)
 
     init {
         keyboard.sizeDraft = snapshot.sizeDraft
@@ -121,7 +121,7 @@ private class PreviewHost(context: android.content.Context, private var snapshot
         if (old.wallpaper !== next.wallpaper) image.setImageDrawable(sample())
         val updated = keyAppearance()
         if (updated != appearance || old.theme != next.theme || old.wallpaper !== next.wallpaper) {
-            keyboard.updatePanel(sample(), next.bar, updated != appearance)
+            keyboard.updatePanel(next.bar, updated != appearance)
             appearance = updated
         } else {
             keyboard.updateLayout(next.bar)
@@ -140,5 +140,6 @@ private class PreviewHost(context: android.content.Context, private var snapshot
         keyboard.root.scaleY = scale
         keyboard.root.translationX = (width - widthPx * scale) / 2
         keyboard.root.translationY = height - heightPx * scale
+        keyboard.invalidateSamples()
     }
 }

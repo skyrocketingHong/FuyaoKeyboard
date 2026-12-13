@@ -1,4 +1,7 @@
 <resources>
+    <string name="preedit_mode">Стиль</string>
+    <string name="preedit_floating">Плавающее окно</string>
+    <string name="preedit_integrated">Встроено в клавиатуру</string>
     <string name="preedit_title">Окно набора текста</string>
     <string name="preedit_background">Фон</string>
     <string name="preedit_theme">Тема клавиатуры</string>
