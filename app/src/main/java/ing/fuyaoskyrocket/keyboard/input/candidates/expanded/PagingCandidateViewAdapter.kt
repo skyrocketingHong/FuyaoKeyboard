@@ -14,16 +14,14 @@ import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateItemUi
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateViewHolder
 
 open class PagingCandidateViewAdapter(val theme: Theme) :
-    PagingDataAdapter<CandidateWord, CandidateViewHolder>(diffCallback) {
+    PagingDataAdapter<IndexedValue<CandidateWord>, CandidateViewHolder>(diffCallback) {
 
     companion object {
-        /**
-         * Always re-bind all [CandidateViewHolder]s every time to make sure `idx` is up-to-date.
-         * [CandidateViewHolder.update] would skip unnecessary UI updates.
-         */
-        private val diffCallback = object : DiffUtil.ItemCallback<CandidateWord>() {
-            override fun areItemsTheSame(oldItem: CandidateWord, newItem: CandidateWord) = false
-            override fun areContentsTheSame(oldItem: CandidateWord, newItem: CandidateWord) = false
+        private val diffCallback = object : DiffUtil.ItemCallback<IndexedValue<CandidateWord>>() {
+            override fun areItemsTheSame(oldItem: IndexedValue<CandidateWord>, newItem: IndexedValue<CandidateWord>) =
+                oldItem.index == newItem.index
+            override fun areContentsTheSame(oldItem: IndexedValue<CandidateWord>, newItem: IndexedValue<CandidateWord>) =
+                oldItem.value == newItem.value
         }
     }
 
@@ -40,7 +38,7 @@ open class PagingCandidateViewAdapter(val theme: Theme) :
     }
 
     override fun onBindViewHolder(holder: CandidateViewHolder, position: Int) {
-        val candidate = getItem(position) ?: CandidateWord.Empty
-        holder.update(position + offset, candidate)
+        val candidate = getItem(position)
+        if (candidate == null) holder.clear() else holder.update(candidate.index, candidate.value)
     }
 }

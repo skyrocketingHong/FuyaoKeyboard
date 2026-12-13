@@ -97,7 +97,12 @@ class CandidatesView(
     private val preeditUi = PreeditUi(ctx, theme, setupTextView)
 
     private val candidatesUi = PagedCandidatesUi(
-        ctx, theme, setupTextView,
+        ctx, theme, {
+            setupTextView()
+            minimumWidth = dp(36)
+            minimumHeight = dp(36)
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        },
         onCandidateClick = { index -> service.postRimeJob { selectOnCurrentPage(index) } },
         onCandidateAction = { index, text, view -> showCandidateActionMenu(index, text, view) },
         onPrevPage = { service.postRimeJob { offsetCandidatePage(-1) } },
@@ -211,7 +216,7 @@ class CandidatesView(
         // invisible by default
         visibility = INVISIBLE
 
-        minWidth = dp(windowMinWidth)
+        minWidth = dp(windowMinWidth).coerceAtMost(resources.displayMetrics.widthPixels)
         padding = dp(windowPadding)
         background = GradientDrawable().apply {
             setColor(theme.backgroundColor)

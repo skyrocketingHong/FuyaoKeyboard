@@ -278,7 +278,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
                 2,
                 R.string.horizontal,
                 "candidates_item_padding_horizontal",
-                4,
+                3,
                 0,
                 64,
                 "dp"

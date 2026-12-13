@@ -8,29 +8,25 @@ import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
 import ing.fuyaoskyrocket.keyboard.daemon.RimeConnection
-import timber.log.Timber
+import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.nextCandidatePage
 
 class CandidatesPagingSource(val rimeConnection: RimeConnection, val total: Int, val offset: Int) :
-    PagingSource<Int, CandidateWord>() {
+    PagingSource<Int, IndexedValue<CandidateWord>>() {
 
-    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, CandidateWord> {
+    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, IndexedValue<CandidateWord>> {
         // use candidate index for key, null means load from beginning (with offset)
         val startIndex = params.key ?: offset
         val pageSize = params.loadSize
-        Timber.d("getCandidates(offset=$startIndex, limit=$pageSize)")
         val candidates = rimeConnection.runOnReady {
             getCandidates(startIndex, pageSize)
         }
-        val prevKey = if (startIndex >= pageSize) startIndex - pageSize else null
-        val nextKey = if (total > 0) {
-            if (startIndex + pageSize + 1 >= total) null else startIndex + pageSize
-        } else {
-            if (candidates.size < pageSize) null else startIndex + pageSize
-        }
-        return LoadResult.Page(candidates.toList(), prevKey, nextKey)
+        val nextKey = nextCandidatePage(startIndex, candidates.size, pageSize, total)
+        // Paging requests a larger refresh than append. Never prepend into the strip or overlap refresh.
+        val items = candidates.mapIndexed { i, word -> IndexedValue(startIndex + i, word) }
+        return LoadResult.Page(items, null, nextKey)
     }
 
     // always reload from beginning
-    override fun getRefreshKey(state: PagingState<Int, CandidateWord>) = null
+    override fun getRefreshKey(state: PagingState<Int, IndexedValue<CandidateWord>>) = null
 
 }

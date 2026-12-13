@@ -5,12 +5,12 @@
 
 package ing.fuyaoskyrocket.keyboard.input.candidates.horizontal
 
-import android.content.res.Configuration
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.RectShape
-import androidx.core.view.updateLayoutParams
+import android.view.View
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.flexbox.FlexboxLayoutManager
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
@@ -20,17 +20,15 @@ import ing.fuyaoskyrocket.keyboard.input.bar.KawaiiBarComponent
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateViewHolder
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.decoration.FlexboxVerticalDecoration
-import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateMode.AlwaysFillWidth
-import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateMode.AutoFillWidth
-import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateMode.NeverFillWidth
 import ing.fuyaoskyrocket.keyboard.input.dependency.UniqueViewComponent
 import ing.fuyaoskyrocket.keyboard.input.dependency.context
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputView
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
-import kotlin.math.max
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
 
@@ -41,160 +39,100 @@ class HorizontalCandidateComponent :
     private val theme by manager.theme()
     private val inputView by manager.inputView()
     private val bar: KawaiiBarComponent by manager.must()
+    private var loading: Job? = null
+    private var lastOffset: Int? = null
+    private val offsets = MutableSharedFlow<Int>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val expandedCandidateOffset = offsets.asSharedFlow()
 
-    private val fillStyle by AppPrefs.getInstance().keyboard.horizontalCandidateStyle
-    private val maxSpanCountPref by lazy {
-        AppPrefs.getInstance().keyboard.run {
-            if (context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT)
-                expandedCandidateGridSpanCount
-            else
-                expandedCandidateGridSpanCountLandscape
-        }
+    internal fun refreshExpanded() {
+        val offset = expandedOffset(layout.findFirstCompletelyVisibleItemPosition(),
+            layout.findLastCompletelyVisibleItemPosition(), adapter.total)
+        if (lastOffset == offset) return
+        lastOffset = offset
+        offsets.tryEmit(offset)
+        bar.expandButtonStateMachine.push(ExpandedCandidatesUpdated, ExpandedCandidatesEmpty to (offset < 0))
     }
 
-    private var layoutMinWidth = 0
-    private var layoutFlexGrow = 1f
-
-    /**
-     * (for [HorizontalCandidateMode.AutoFillWidth] only)
-     * Second layout pass is needed when:
-     * [^1] total candidates count < maxSpanCount && [^2] RecyclerView cannot display all of them
-     * In that case, displayed candidates should be stretched evenly (by setting flexGrow to 1.0f).
-     */
-    private var secondLayoutPassNeeded = false
-    private var secondLayoutPassDone = false
-
-    // Since expanded candidate window is created once the expand button was clicked,
-    // we need to replay the last offset
-    private val _expandedCandidateOffset = MutableSharedFlow<Int>(
-        replay = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST
-    )
-
-    val expandedCandidateOffset = _expandedCandidateOffset.asSharedFlow()
-
-    private fun refreshExpanded(childCount: Int) {
-        _expandedCandidateOffset.tryEmit(childCount)
-        bar.expandButtonStateMachine.push(
-            ExpandedCandidatesUpdated,
-            ExpandedCandidatesEmpty to (adapter.total == childCount)
-        )
+    private fun prefetch() {
+        if (!view.isAttachedToWindow || loading?.isActive == true) return
+        val strip = adapter.strip
+        val offset = strip.requestOffset(layout.findLastVisibleItemPosition()) ?: return
+        val limit = 32
+        loading = inputView.service.lifecycleScope.launch {
+            val page = inputView.rimeConnection.runOnReady { getCandidates(offset, limit) }
+            if (adapter.strip !== strip || !view.isAttachedToWindow) return@launch
+            strip.append(offset, page, limit)
+            if (page.isNotEmpty()) adapter.notifyItemRangeInserted(offset, page.size)
+            else refreshExpanded()
+        }
     }
 
     val adapter: HorizontalCandidateViewAdapter by lazy {
         object : HorizontalCandidateViewAdapter(theme) {
             override fun onBindViewHolder(holder: CandidateViewHolder, position: Int) {
                 super.onBindViewHolder(holder, position)
-                holder.itemView.updateLayoutParams<FlexboxLayoutManager.LayoutParams> {
-                    minWidth = layoutMinWidth
-                    flexGrow = layoutFlexGrow
-                    // Gboard's preferred width share for the best suggestion is 40%.
-                    maxWidth = if (position == 0 && itemCount > 1 && view.width > 0)
-                        maxOf(minWidth, (view.width * .4f).toInt()) else Int.MAX_VALUE
-                }
+                holder.itemView.applyStripWidth(view.width, itemCount)
                 holder.itemView.setOnClickListener {
-                    // Capture the displayed index before RecyclerView can rebind this row.
-                    val index = holder.idx
+                    val index = holder.bindingAdapterPosition
                     if (index >= 0) inputView.service.postRimeJob { select(index) }
                 }
                 holder.itemView.setOnLongClickListener {
-                    inputView.showCandidateActionMenu(holder.idx, holder.candidate.text, holder.ui.root)
+                    val index = holder.bindingAdapterPosition
+                    if (index < 0) return@setOnLongClickListener false
+                    inputView.showCandidateActionMenu(index, holder.candidate.text, holder.ui.root)
                     true
                 }
             }
-
-            override fun onViewRecycled(holder: CandidateViewHolder) {
-                holder.itemView.setOnClickListener(null)
-                holder.itemView.setOnLongClickListener(null)
-                super.onViewRecycled(holder)
-            }
         }
     }
 
-    val layoutManager: FlexboxLayoutManager by lazy {
-        object : FlexboxLayoutManager(context) {
-            override fun canScrollVertically() = false
-            override fun canScrollHorizontally() = false
-            override fun onLayoutCompleted(state: RecyclerView.State) {
-                super.onLayoutCompleted(state)
-                val cnt = this.childCount
-                if (secondLayoutPassNeeded) {
-                    if (cnt < adapter.candidates.size) {
-                        // [^2] RecyclerView can't display all candidates
-                        // update LayoutParams in onLayoutCompleted would trigger another
-                        // onLayoutCompleted, skip the second one to avoid infinite loop
-                        if (secondLayoutPassDone) return
-                        secondLayoutPassDone = true
-                        for (i in 0 until cnt) {
-                            getChildAt(i)!!.updateLayoutParams<LayoutParams> {
-                                flexGrow = 1f
-                            }
-                        }
-                    } else {
-                        secondLayoutPassNeeded = false
-                    }
-                }
-                refreshExpanded(cnt)
-            }
-            // no need to override `generate{,Default}LayoutParams`, because HorizontalCandidateViewAdapter
-            // guarantees ViewHolder's layoutParams to be `FlexboxLayoutManager.LayoutParams`
-        }
-    }
+    private val layout by lazy { LinearLayoutManager(context, RecyclerView.HORIZONTAL, false) }
 
-    private val dividerDrawable by lazy {
-        ShapeDrawable(RectShape()).apply {
-            val intrinsicSize = max(1, context.dp(1))
-            intrinsicWidth = intrinsicSize
-            intrinsicHeight = intrinsicSize
-            paint.color = theme.dividerColor
-        }
-    }
-
-    override val view by lazy {
-        object : RecyclerView(context) {
-            override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-                super.onSizeChanged(w, h, oldw, oldh)
-                if (fillStyle == AutoFillWidth) {
-                    val maxSpanCount = maxSpanCountPref.getValue()
-                    layoutMinWidth = w / maxSpanCount - dividerDrawable.intrinsicWidth
-                }
-            }
-        }.apply {
+    override val view: RecyclerView by lazy {
+        RecyclerView(context).apply {
             id = R.id.candidate_view
             itemAnimator = null
             adapter = this@HorizontalCandidateComponent.adapter
-            layoutManager = this@HorizontalCandidateComponent.layoutManager
-            addItemDecoration(FlexboxVerticalDecoration(dividerDrawable))
+            layoutManager = this@HorizontalCandidateComponent.layout
+            addItemDecoration(FlexboxVerticalDecoration(ShapeDrawable(RectShape()).apply {
+                intrinsicWidth = context.dp(1).coerceAtLeast(1)
+                paint.color = theme.dividerColor
+            }))
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                refreshExpanded()
+                post { prefetch() }
+            }
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    if (dx != 0) prefetch()
+                }
+
+                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) refreshExpanded()
+                }
+            })
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+                override fun onViewDetachedFromWindow(v: View) { loading?.cancel() }
+            })
         }
     }
 
     override fun onCandidateUpdate(data: RimeEvent.CandidateListEvent.Data) {
-        val candidates = data.candidates
-        val total = data.total
-        val maxSpanCount = maxSpanCountPref.getValue()
-        when (fillStyle) {
-            NeverFillWidth -> {
-                layoutMinWidth = 0
-                layoutFlexGrow = 0f
-                secondLayoutPassNeeded = false
-            }
-            AutoFillWidth -> {
-                layoutMinWidth = view.width / maxSpanCount - dividerDrawable.intrinsicWidth
-                layoutFlexGrow = if (candidates.size < maxSpanCount) 0f else 1f
-                // [^1] total candidates count < maxSpanCount
-                secondLayoutPassNeeded = candidates.size < maxSpanCount
-                secondLayoutPassDone = false
-            }
-            AlwaysFillWidth -> {
-                layoutMinWidth = 0
-                layoutFlexGrow = 1f
-                secondLayoutPassNeeded = false
-            }
-        }
-        adapter.updateCandidates(candidates, total)
-        // not sure why empty candidates won't trigger `FlexboxLayoutManager#onLayoutCompleted()`
-        if (candidates.isEmpty()) {
-            refreshExpanded(0)
-        }
+        loading?.cancel()
+        view.stopScroll()
+        lastOffset = null
+        adapter.updateCandidates(data.candidates, data.total)
+        layout.scrollToPositionWithOffset(0, 0)
+        if (data.candidates.isEmpty()) refreshExpanded()
+    }
+}
+
+internal fun View.applyStripWidth(available: Int, count: Int) {
+    minimumWidth = when (AppPrefs.getInstance().keyboard.horizontalCandidateStyle.getValue()) {
+        HorizontalCandidateMode.NeverFillWidth -> dp(36)
+        HorizontalCandidateMode.AutoFillWidth -> (available / count.coerceAtLeast(1) - dp(1))
+            .coerceIn(dp(36), dp(44))
+        HorizontalCandidateMode.AlwaysFillWidth -> maxOf(dp(36), available / count.coerceAtLeast(1) - dp(1))
     }
 }

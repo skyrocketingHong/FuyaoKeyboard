@@ -366,6 +366,8 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     // set expand candidate button to create expand candidate
     private fun setExpandButtonToAttach() {
         candidateUi.expandButton.setOnClickListener {
+            horizontalCandidate.view.stopScroll()
+            horizontalCandidate.refreshExpanded()
             windowManager.attachWindow(
                 when (expandedCandidateStyle) {
                     ExpandedCandidateStyle.Grid -> GridExpandedCandidateWindow()

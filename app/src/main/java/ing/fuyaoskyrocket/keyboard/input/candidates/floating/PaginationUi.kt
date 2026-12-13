@@ -30,7 +30,7 @@ class PaginationUi(override val ctx: Context, val theme: Theme) : Ui {
     private fun createIcon(@DrawableRes icon: Int) = imageView {
         imageTintList = ColorStateList.valueOf(theme.keyTextColor)
         imageDrawable = drawable(icon)
-        scaleType = ImageView.ScaleType.CENTER_CROP
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
         isClickable = true
     }
 
@@ -40,8 +40,8 @@ class PaginationUi(override val ctx: Context, val theme: Theme) : Ui {
     private val disabledAlpha = styledFloat(android.R.attr.disabledAlpha)
 
     override val root = constraintLayout {
-        val w = dp(10)
-        val h = dp(20)
+        val w = dp(32)
+        val h = dp(36)
         add(nextIcon, lParams(w, h) {
             centerVertically()
             endOfParent()
@@ -53,6 +53,8 @@ class PaginationUi(override val ctx: Context, val theme: Theme) : Ui {
     }
 
     fun update(data: RimeEvent.PagedCandidateEvent.Data) {
+        prevIcon.isEnabled = data.hasPrev
+        nextIcon.isEnabled = data.hasNext
         prevIcon.alpha = if (data.hasPrev) 1f else disabledAlpha
         nextIcon.alpha = if (data.hasNext) 1f else disabledAlpha
     }

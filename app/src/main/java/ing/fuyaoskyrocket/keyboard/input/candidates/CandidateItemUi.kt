@@ -24,6 +24,7 @@ import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.view
 import splitties.views.dsl.core.wrapContent
 import splitties.views.gravityCenter
+import splitties.views.setPaddingDp
 
 class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
 
@@ -39,6 +40,8 @@ class CandidateItemUi(override val ctx: Context, val theme: Theme) : Ui {
     }
 
     override val root = view(::CustomGestureView) {
+        minimumWidth = dp(36)
+        setPaddingDp(5, 0, 5, 0)
         background = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed),
                 insetRadiusDrawable(dp(2), dp(3), dp(12f), theme.keyPressHighlightColor))

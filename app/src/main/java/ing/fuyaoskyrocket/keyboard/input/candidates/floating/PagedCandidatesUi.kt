@@ -7,22 +7,21 @@ package ing.fuyaoskyrocket.keyboard.input.candidates.floating
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.TextView
 import androidx.core.view.updateLayoutParams
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.flexbox.AlignItems
-import com.google.android.flexbox.FlexDirection
-import com.google.android.flexbox.FlexWrap
-import com.google.android.flexbox.FlexboxLayoutManager
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent.PagedCandidateEvent.LayoutHint
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import splitties.views.dsl.core.Ui
-import splitties.views.dsl.recyclerview.recyclerView
+import splitties.dimensions.dp
+import kotlin.math.abs
 
 class PagedCandidatesUi(
     override val ctx: Context,
@@ -44,13 +43,6 @@ class PagedCandidatesUi(
     }
 
     private val candidatesAdapter = object : RecyclerView.Adapter<UiHolder>() {
-        init {
-            setHasStableIds(true)
-        }
-
-        override fun getItemId(position: Int): Long =
-            data.candidates.getOrNull(position).hashCode().toLong()
-
         override fun getItemCount() =
             data.candidates.size + (if (data.hasPrev || data.hasNext) 1 else 0)
 
@@ -69,14 +61,18 @@ class PagedCandidatesUi(
                 }
             }.apply {
                 // assign default LayoutParams, otherwise updateLayoutParams won't work
-                ui.root.layoutParams = FlexboxLayoutManager.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+                ui.root.layoutParams = RecyclerView.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
             }
         }
 
         override fun onBindViewHolder(holder: UiHolder, position: Int) {
+            holder.itemView.updateLayoutParams<RecyclerView.LayoutParams> {
+                width = if (isVertical) MATCH_PARENT else WRAP_CONTENT
+            }
             when (holder) {
                 is UiHolder.Candidate -> {
                     val candidate = data.candidates[position]
+                    holder.ui.root.setSingleLine(!isVertical)
                     holder.ui.update(candidate, active = position == data.cursorIndex)
                     holder.ui.root.setOnClickListener {
                         onCandidateClick.invoke(position)
@@ -85,17 +81,9 @@ class PagedCandidatesUi(
                         onCandidateAction.invoke(position, candidate.text, v)
                         true
                     }
-                    holder.ui.root.updateLayoutParams<FlexboxLayoutManager.LayoutParams> {
-                        width = if (isVertical) MATCH_PARENT else WRAP_CONTENT
-                    }
                 }
                 is UiHolder.Pagination -> {
                     holder.ui.update(data)
-                    holder.ui.root.updateLayoutParams<FlexboxLayoutManager.LayoutParams> {
-                        flexGrow = 1f
-                        width = if (isVertical) MATCH_PARENT else WRAP_CONTENT
-                        alignSelf = if (isVertical) AlignItems.STRETCH else AlignItems.CENTER
-                    }
                 }
             }
         }
@@ -108,11 +96,39 @@ class PagedCandidatesUi(
         }
     }
 
-    private val candidatesLayoutManager = FlexboxLayoutManager(ctx).apply {
-        flexWrap = FlexWrap.WRAP
-    }
+    private val candidatesLayoutManager = LinearLayoutManager(ctx, RecyclerView.HORIZONTAL, false)
 
-    override val root = recyclerView {
+    override val root: RecyclerView = object : RecyclerView(ctx) {
+        private var edgeX = 0f
+        private var startY = 0f
+        private var lastX = 0f
+
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (isVertical) return super.dispatchTouchEvent(event)
+            val action = event.actionMasked
+            val x = event.x
+            if (action == MotionEvent.ACTION_DOWN) {
+                startY = event.y
+                edgeX = x
+                lastX = x
+            }
+            val dragging = scrollState == SCROLL_STATE_DRAGGING
+            val handled = super.dispatchTouchEvent(event)
+            if (action == MotionEvent.ACTION_MOVE && x != lastX) {
+                val direction = if (x < lastX) 1 else -1
+                if (canScrollHorizontally(direction) || (edgeX - x) * direction < 0) edgeX = x
+                lastX = x
+            } else if (action == MotionEvent.ACTION_UP && dragging) {
+                // Keep Rime's page-local numeric shortcuts. Only excess drag at an edge changes pages.
+                val drag = (edgeX - x) * if (layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
+                if (abs(drag) > maxOf(ctx.dp(32).toFloat(), abs(event.y - startY))) {
+                    if (drag > 0 && data.hasNext) onNextPage()
+                    if (drag < 0 && data.hasPrev) onPrevPage()
+                }
+            }
+            return handled
+        }
+    }.apply {
         isFocusable = false
         adapter = candidatesAdapter
         layoutManager = candidatesLayoutManager
@@ -125,20 +141,18 @@ class PagedCandidatesUi(
         data: RimeEvent.PagedCandidateEvent.Data,
         orientation: FloatingCandidatesOrientation
     ) {
-        this.data = data
-        this.isVertical = when (orientation) {
+        val vertical = when (orientation) {
             FloatingCandidatesOrientation.Automatic -> data.layoutHint == LayoutHint.Vertical
             else -> orientation == FloatingCandidatesOrientation.Vertical
         }
-        candidatesLayoutManager.apply {
-            if (isVertical) {
-                flexDirection = FlexDirection.COLUMN
-                alignItems = AlignItems.STRETCH
-            } else {
-                flexDirection = FlexDirection.ROW
-                alignItems = AlignItems.BASELINE
-            }
-        }
+        if (this.data == data && isVertical == vertical) return
+        val reset = vertical != isVertical || !this.data.candidates.contentEquals(data.candidates)
+        this.data = data
+        isVertical = vertical
+        root.stopScroll()
+        candidatesLayoutManager.orientation = if (vertical) RecyclerView.VERTICAL else RecyclerView.HORIZONTAL
         candidatesAdapter.notifyDataSetChanged()
+        if (reset) candidatesLayoutManager.scrollToPositionWithOffset(0, 0)
+        else if (data.cursorIndex in data.candidates.indices) root.scrollToPosition(data.cursorIndex)
     }
 }

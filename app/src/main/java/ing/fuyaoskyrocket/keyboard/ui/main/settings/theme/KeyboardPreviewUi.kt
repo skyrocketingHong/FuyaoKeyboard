@@ -37,7 +37,7 @@ import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.ButtonsBarUi
 import ing.fuyaoskyrocket.keyboard.input.bottomBarInset
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateItemUi
-import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateMode
+import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.applyStripWidth
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
 import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardSize
@@ -135,16 +135,21 @@ class KeyboardPreviewUi internal constructor(
                 return@apply
             }
             val menu = if (empty) R.drawable.gb_key_features else R.drawable.ic_baseline_expand_more_24
-            addView(ToolButton(ctx, menu, theme).apply {
+            if (bar != PreviewBar.Candidates) addView(ToolButton(ctx, menu, theme).apply {
                 if (!empty) iconRotation = if (open) 90f else -90f
             }, width, rowHeight)
             val middle = if (bar == PreviewBar.Candidates) {
                 LinearLayout(ctx).apply {
-                    val fill = keyboardPrefs.horizontalCandidateStyle.getValue() != HorizontalCandidateMode.NeverFillWidth
-                    listOf("你好", "拟好", "你", "好").forEach { text ->
+                    val sample = listOf("你好", "拟好", "你", "好")
+                    sample.forEach { text ->
                         val item = CandidateItemUi(ctx, theme)
                         item.updateCandidate(CandidateWord("", text, ""))
-                        addView(item.root, LinearLayout.LayoutParams(ctx.dp(58), rowHeight, if (fill) 1f else 0f))
+                        addView(item.root, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, rowHeight))
+                    }
+                    addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+                        if (right - left != oldRight - oldLeft) {
+                            for (i in 0 until childCount) getChildAt(i).applyStripWidth(right - left, sample.size)
+                        }
                     }
                 }
             } else if (open) ButtonsBarUi(ctx, theme).root else View(ctx)

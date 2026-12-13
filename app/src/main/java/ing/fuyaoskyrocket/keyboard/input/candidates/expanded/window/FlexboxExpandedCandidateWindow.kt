@@ -18,7 +18,6 @@ import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.PagingCandidateView
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.decoration.FlexboxHorizontalDecoration
 import splitties.dimensions.dp
 import splitties.views.dsl.core.wrapContent
-import splitties.views.setPaddingDp
 
 class FlexboxExpandedCandidateWindow :
     BaseExpandedCandidateWindow<FlexboxExpandedCandidateWindow>() {
@@ -28,10 +27,7 @@ class FlexboxExpandedCandidateWindow :
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CandidateViewHolder {
                 return super.onCreateViewHolder(parent, viewType).apply {
                     itemView.apply {
-                        minimumWidth = dp(40)
-                        setPaddingDp(10, 0, 10, 0)
                         layoutParams = FlexboxLayoutManager.LayoutParams(wrapContent, dp(40))
-                            .apply { flexGrow = 1f }
                     }
                 }
             }
@@ -50,7 +46,7 @@ class FlexboxExpandedCandidateWindow :
 
     override val layoutManager by lazy {
         FlexboxLayoutManager(context).apply {
-            justifyContent = JustifyContent.SPACE_AROUND
+            justifyContent = JustifyContent.FLEX_START
             alignItems = AlignItems.FLEX_START
         }
     }
