@@ -1,0 +1,4 @@
+<resources>
+    <string name="sort_handle">拖曳排序「%1$s」</string>
+    <string name="toolbar_available">可加入的按鈕</string>
+</resources>

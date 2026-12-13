@@ -111,8 +111,9 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                     Box(modifier) {
                         Crossfade(tab, Modifier.fillMaxSize().layerBackdrop(backdrop), animationSpec = tween(140)) { page ->
                             scrollStates.SaveableStateProvider(page.name) {
+                                val scroll = rememberScrollState()
                                 Column(Modifier.fillMaxSize().settingsScroll()
-                                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                                    .verticalScroll(scroll, overscrollEffect = null)
                                     .padding(top = tabHeight + 6.dp, bottom = bottom + 12.dp)) {
                                     when (page) {
                                         KeyboardTab.Style -> ThemeOptions { navigateWithAnim(SettingsRoute.ClassicThemes) }
@@ -132,7 +133,7 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                             LayoutSizeOptions(landscape = false) { sizeDraft = it }
                                             LayoutSizeOptions(landscape = true) { sizeDraft = it }
                                         }
-                                        KeyboardTab.Toolbar -> ToolbarOptions { sizeDraft = it }
+                                        KeyboardTab.Toolbar -> ToolbarOptions(scroll) { sizeDraft = it }
                                         KeyboardTab.Candidates -> {
                                             PreeditOptions { preeditDraft = it }
                                             with(app.keyboard) {

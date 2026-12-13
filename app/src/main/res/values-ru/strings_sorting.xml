@@ -1,0 +1,4 @@
+<resources>
+    <string name="sort_handle">Переместить %1$s</string>
+    <string name="toolbar_available">Доступные кнопки</string>
+</resources>

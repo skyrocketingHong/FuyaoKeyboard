@@ -1,0 +1,4 @@
+<resources>
+    <string name="sort_handle">%1$s 순서 변경</string>
+    <string name="toolbar_available">추가 가능한 버튼</string>
+</resources>

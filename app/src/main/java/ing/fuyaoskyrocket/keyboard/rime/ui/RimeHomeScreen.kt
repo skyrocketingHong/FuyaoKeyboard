@@ -5,6 +5,9 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
+import ing.fuyaoskyrocket.keyboard.ui.compose.ReorderRows
+import androidx.compose.foundation.ScrollState
+
 import android.content.ClipData
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -70,9 +73,6 @@ import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
-/** The position of a disabled schema: it has no place in the enabled order. */
-private const val DISABLED = -1
-
 private enum class SchemaStep { Select, Confirm, Restore }
 
 /** The Rime home screen: engine status, actions, schemas and the deployment panel. */
@@ -118,9 +118,10 @@ fun RimeHomeScreen(
             }
         },
     ) { insets ->
+        val scroll = rememberScrollState()
         Column(
             modifier = Modifier.fillMaxSize().settingsScroll()
-                .verticalScroll(rememberScrollState(), overscrollEffect = null).padding(insets)
+                .verticalScroll(scroll, overscrollEffect = null).padding(insets)
         ) {
             SettingsGroup {
                 EngineStatus(
@@ -146,6 +147,7 @@ fun RimeHomeScreen(
                     onClick = onOpenDiagnostics)
             }
             Schemas(
+                scroll = scroll,
                 state = schemas,
                 pending = pendingSchemas,
                 hasPendingChanges = hasPendingChanges,
@@ -264,6 +266,7 @@ private fun Actions(
 /** All available schemas: the enabled ones in their order, then the disabled ones. */
 @Composable
 private fun Schemas(
+    scroll: ScrollState,
     state: RimeSchemaState,
     pending: List<String>,
     hasPendingChanges: Boolean,
@@ -400,30 +403,24 @@ private fun Schemas(
                 NoteText(stringResource(R.string.rime_keep_one_schema))
             }
             @Composable
-            fun Rows(items: List<RimeSchemaInfo>, active: Boolean) {
-                items.forEachIndexed { index, schema ->
-                    val id = schema.schemaId
-                    val canDelete = editable && id in eligible && enabled.any { it.schemaId != id }
-                    SchemaRow(
-                        schema = schema,
-                        position = if (active) index else DISABLED,
-                        enabledCount = enabled.size,
-                        current = state.current == id,
-                        interactive = applyEnabled,
-                        onToggle = onToggle,
-                        onMove = onMove,
-                        onDelete = if (canDelete) { _ -> open(SchemaStep.Confirm, id) } else null,
-                        onOpen = onOpen
-                    )
+            fun Entry(schema: RimeSchemaInfo, active: Boolean) {
+                val id = schema.schemaId
+                val canDelete = editable && id in eligible && enabled.any { it.schemaId != id }
+                SchemaRow(schema, active, state.current == id, applyEnabled, onToggle,
+                    if (canDelete) { _ -> open(SchemaStep.Confirm, id) } else null, onOpen)
+            }
+            if (enabled.isNotEmpty()) SettingsGroup {
+                ReorderRows(enabled, scroll, applyEnabled, { it.name },
+                    { schema, step -> onMove(schema.schemaId, step) }) { schema ->
+                    Entry(schema, true)
                 }
             }
-            if (enabled.isNotEmpty()) SettingsGroup { Rows(enabled, active = true) }
             val user = state.available.filterNot { it.schemaId in pending }
             if (user.isNotEmpty()) {
                 CollapsibleGroup(
                     stringResource(R.string.schema_count_title, stringResource(R.string.schema_user_group), user.size.toString()),
                     expanded = usersExpanded, onToggle = { usersExpanded = !usersExpanded }
-                ) { Rows(user, active = false) }
+                ) { user.forEach { Entry(it, false) } }
             }
         }
 
@@ -434,19 +431,14 @@ private fun Schemas(
     Spacer(modifier = Modifier.height(8.dp))
 }
 
-/**
- * One schema of the list: the checkbox, the name and the id, and for an enabled schema the
- * buttons that move it within the enabled order.
- */
+/** The drag handle belongs to the enabled list. The checkbox only changes membership. */
 @Composable
 private fun SchemaRow(
     schema: RimeSchemaInfo,
-    position: Int,
-    enabledCount: Int,
+    active: Boolean,
     current: Boolean,
     interactive: Boolean,
     onToggle: (String, Boolean) -> Unit,
-    onMove: (String, Int) -> Unit,
     onDelete: ((String) -> Unit)?,
     onOpen: (String) -> Unit,
 ) {
@@ -458,9 +450,9 @@ private fun SchemaRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(
-                state = ToggleableState(position != DISABLED),
+                state = ToggleableState(active),
                 enabled = interactive,
-                onClick = { onToggle(schema.schemaId, position == DISABLED) },
+                onClick = { onToggle(schema.schemaId, !active) },
                 modifier = Modifier.padding(12.dp).semantics { contentDescription = schema.name }
             )
             Column(
@@ -492,31 +484,6 @@ private fun SchemaRow(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
-            IconButton(onClick = { onOpen(schema.schemaId) }) {
-                Icon(painterResource(R.drawable.gb_key_right), stringResource(R.string.rime_show_schema))
-            }
-        }
-        if (position != DISABLED || onDelete != null) Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.End
-        ) {
-            if (position != DISABLED) {
-                IconButton(onClick = { onMove(schema.schemaId, -1) }, enabled = interactive && position > 0) {
-                    Icon(
-                        painter = painterResource(R.drawable.gb_key_up),
-                        contentDescription = stringResource(R.string.rime_move_up, schema.name)
-                    )
-                }
-                IconButton(
-                    onClick = { onMove(schema.schemaId, 1) },
-                    enabled = interactive && position < enabledCount - 1
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.gb_key_down),
-                        contentDescription = stringResource(R.string.rime_move_down, schema.name)
-                    )
-                }
-            }
             if (onDelete != null) {
                 IconButton(onClick = { onDelete(schema.schemaId) }) {
                     Icon(
@@ -525,6 +492,9 @@ private fun SchemaRow(
                         tint = MiuixTheme.colorScheme.error
                     )
                 }
+            }
+            IconButton(onClick = { onOpen(schema.schemaId) }) {
+                Icon(painterResource(R.drawable.gb_key_right), stringResource(R.string.rime_show_schema))
             }
         }
     }

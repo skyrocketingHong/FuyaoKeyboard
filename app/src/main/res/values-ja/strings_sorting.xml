@@ -1,0 +1,4 @@
+<resources>
+    <string name="sort_handle">%1$sを並べ替え</string>
+    <string name="toolbar_available">追加できるボタン</string>
+</resources>

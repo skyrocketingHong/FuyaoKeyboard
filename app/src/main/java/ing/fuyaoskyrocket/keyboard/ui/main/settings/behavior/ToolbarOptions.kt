@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.keyboard.ui.compose.ReorderRows
+import androidx.compose.foundation.ScrollState
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,7 +42,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun ToolbarOptions(preview: (KeyboardSizeDraft?) -> Unit) = with(AppPrefs.getInstance().keyboard) {
+internal fun ToolbarOptions(scroll: ScrollState, preview: (KeyboardSizeDraft?) -> Unit) = with(AppPrefs.getInstance().keyboard) {
     rememberPreferenceRevision(this)
     val actions = toolbarActions.getValue()
     val variants = toolbarAlternateIcons.getValue()
@@ -69,11 +72,13 @@ internal fun ToolbarOptions(preview: (KeyboardSizeDraft?) -> Unit) = with(AppPre
             val compact = maxWidth < 296.dp || LocalDensity.current.fontScale > 1.25f
             Column {
                 val hidden = ToolbarAction.entries.filterNot { it in actions }
-                (actions + hidden).forEach { item ->
-                    key(item) {
-                        ToolbarRow(item, compact, actions, variants)
-                    }
+                ReorderRows(actions, scroll, true, { stringResource(it.label) }, { item, step ->
+                    val index = actions.indexOf(item)
+                    toolbarActions.setValue(actions.toMutableList().apply { add(index + step, removeAt(index)) })
+                }) { item ->
+                    Column(Modifier.weight(1f)) { ToolbarRow(item, compact, actions, variants) }
                 }
+                hidden.forEach { item -> key(item) { ToolbarRow(item, compact, actions, variants) } }
             }
         }
     }
@@ -90,21 +95,6 @@ private fun AppPrefs.Keyboard.ToolbarRow(
     fun choices() {
         IconChoices(item, label, item in variants) { alternate ->
             toolbarAlternateIcons.setValue(if (alternate) variants + item else variants - item)
-        }
-        for (offset in listOf(-1, 1)) {
-            val up = offset < 0
-            IconButton(
-                modifier = Modifier.size(44.dp),
-                enabled = index + offset in actions.indices,
-                onClick = {
-                    val moved = actions.toMutableList()
-                    moved.add(index + offset, moved.removeAt(index))
-                    toolbarActions.setValue(moved)
-                }
-            ) {
-                Icon(painterResource(if (up) R.drawable.gb_key_up else R.drawable.gb_key_down),
-                    stringResource(if (up) R.string.rime_move_up else R.string.rime_move_down, label))
-            }
         }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

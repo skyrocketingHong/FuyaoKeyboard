@@ -1,0 +1,4 @@
+<resources>
+    <string name="sort_handle">Reorder %1$s</string>
+    <string name="toolbar_available">Available buttons</string>
+</resources>

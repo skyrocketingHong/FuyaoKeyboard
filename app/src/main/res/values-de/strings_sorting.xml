@@ -1,0 +1,4 @@
+<resources>
+    <string name="sort_handle">%1$s verschieben</string>
+    <string name="toolbar_available">Verfügbare Tasten</string>
+</resources>
