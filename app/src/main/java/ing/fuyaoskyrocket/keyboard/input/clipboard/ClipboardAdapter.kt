@@ -16,7 +16,7 @@ import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.utils.DeviceUtil
 import ing.fuyaoskyrocket.keyboard.utils.item
-import splitties.resources.styledColor
+import ing.fuyaoskyrocket.keyboard.utils.styledColorOrDefault
 import kotlin.math.min
 
 abstract class ClipboardAdapter(
@@ -92,7 +92,10 @@ abstract class ClipboardAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val entry = getItem(position)
         with(holder.entryUi) {
+            root.cancelGestures()
             root.isEnabled = entry != null
+            pin.isEnabled = entry != null
+            pin.setOnClickListener(null)
             if (entry == null) {
                 setEntry("", false)
                 root.setOnClickListener(null)
@@ -100,13 +103,16 @@ abstract class ClipboardAdapter(
                 return
             }
             setEntry(excerptText(entry.text, entry.sensitive && maskSensitive), entry.pinned)
+            pin.setOnClickListener { if (entry.pinned) onUnpin(entry.id) else onPin(entry.id) }
             root.setOnClickListener {
                 onPaste(entry)
             }
             root.setOnLongClickListener {
+                if (!root.isAttachedToWindow || holder.bindingAdapterPosition == RecyclerView.NO_POSITION)
+                    return@setOnLongClickListener true
                 val popup = PopupMenu(ctx, root)
                 val menu = popup.menu
-                val iconTint = ctx.styledColor(android.R.attr.colorControlNormal)
+                val iconTint = ctx.styledColorOrDefault(android.R.attr.colorControlNormal, theme.keyTextColor)
                 if (entry.pinned) {
                     menu.item(R.string.unpin, R.drawable.ic_outline_push_pin_24, iconTint) {
                         onUnpin(entry.id)
@@ -115,6 +121,9 @@ abstract class ClipboardAdapter(
                     menu.item(R.string.pin, theme.keyboardIcon(R.drawable.ic_baseline_push_pin_24), iconTint) {
                         onPin(entry.id)
                     }
+                }
+                if (!entry.sensitive) menu.item(R.string.phrase_add, R.drawable.gb_key_pin, iconTint) {
+                    onAddPhrase(entry.text)
                 }
                 menu.item(R.string.edit, theme.keyboardIcon(R.drawable.ic_baseline_edit_24), iconTint) {
                     onEdit(entry.id)
@@ -152,6 +161,11 @@ abstract class ClipboardAdapter(
 
     abstract fun onUnpin(id: Int)
 
+    override fun onViewDetachedFromWindow(holder: ViewHolder) {
+        holder.entryUi.root.cancelGestures()
+    }
+
+    abstract fun onAddPhrase(text: String)
     abstract fun onEdit(id: Int)
 
     abstract fun onShare(entry: ClipboardEntry)

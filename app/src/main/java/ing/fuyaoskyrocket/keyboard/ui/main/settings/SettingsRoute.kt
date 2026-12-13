@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.ui.main.settings
 
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.PhrasesFragment
+
 import ing.fuyaoskyrocket.keyboard.rime.backup.RimeBackupFragment
 
 import android.os.Parcelable
@@ -69,6 +71,9 @@ sealed class SettingsRoute : Parcelable {
     data object Clipboard : SettingsRoute()
 
     @Serializable
+    data object Phrases : SettingsRoute()
+
+    @Serializable
     data object Symbol : SettingsRoute()
 
     @Serializable
@@ -125,6 +130,7 @@ sealed class SettingsRoute : Parcelable {
             fragment<VoiceModelsFragment, VoiceModels> {}
             fragment<VoiceDiagnosticsFragment, VoiceDiagnostics> {}
             fragment<ClipboardSettingsFragment, Clipboard> {}
+            fragment<PhrasesFragment, Phrases> {}
             fragment<SymbolSettingsFragment, Symbol> {}
             fragment<AdvancedSettingsFragment, Advanced> {}
             fragment<DeveloperFragment, Developer> {}

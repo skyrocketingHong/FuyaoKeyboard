@@ -1,0 +1,8 @@
+<resources>
+    <string name="phrases">Saved phrases</string>
+    <string name="phrase_add">Add phrase</string>
+    <string name="phrase_delete">Delete this phrase?</string>
+    <string name="phrase_problem">Unable to update saved phrases</string>
+    <string name="phrase_empty">No saved phrases</string>
+    <string name="phrase_exists">Phrase already saved</string>
+</resources>

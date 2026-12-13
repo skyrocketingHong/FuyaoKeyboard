@@ -1,0 +1,8 @@
+<resources>
+    <string name="phrases">Частые фразы</string>
+    <string name="phrase_add">Добавить фразу</string>
+    <string name="phrase_delete">Удалить эту фразу?</string>
+    <string name="phrase_problem">Не удалось сохранить фразы</string>
+    <string name="phrase_empty">Нет сохранённых фраз</string>
+    <string name="phrase_exists">Фраза уже сохранена</string>
+</resources>

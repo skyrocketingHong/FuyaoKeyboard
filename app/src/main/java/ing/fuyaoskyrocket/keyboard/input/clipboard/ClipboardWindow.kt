@@ -4,6 +4,9 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
+import ing.fuyaoskyrocket.keyboard.data.clipboard.SavedPhrases
+import ing.fuyaoskyrocket.keyboard.utils.toast
+
 import android.app.Dialog
 import android.content.Intent
 import android.view.View
@@ -92,6 +95,10 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
                 service.lifecycleScope.launch { ClipboardManager.unpin(id) }
             }
 
+            override fun onAddPhrase(text: String) {
+                service.lifecycleScope.launch { service.toast(SavedPhrases.update(null, text)) }
+            }
+
             override fun onEdit(id: Int) {
                 AppUtil.launchClipboardEdit(context, id)
             }
@@ -161,6 +168,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
             enableUi.enableButton?.setOnClickListener {
                 clipboardEnabledPref.setValue(true)
             }
+            phrasesButton.setOnClickListener { windowManager.attachWindow(PhrasesWindow()) }
             deleteAllButton.setOnClickListener {
                 service.lifecycleScope.launch {
                     promptDeleteAll(ClipboardManager.haveUnpinned())

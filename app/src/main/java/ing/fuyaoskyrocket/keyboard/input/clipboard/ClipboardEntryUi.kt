@@ -26,7 +26,7 @@ import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.imageView
 
 /** Gboard 0x7f0e0060 keeps the pin over the card, independent of the text. */
-class ClipboardEntryUi(override val ctx: Context, theme: Theme, radius: Float) : Ui {
+class ClipboardEntryUi(override val ctx: Context, private val theme: Theme, radius: Float) : Ui {
 
     private val label = MaterialTextView(ctx).apply {
         applyKeyboardFont()
@@ -39,10 +39,10 @@ class ClipboardEntryUi(override val ctx: Context, theme: Theme, radius: Float) :
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    private val pin = imageView {
-        setImageResource(theme.keyboardIcon(R.drawable.ic_baseline_push_pin_24))
+    val pin = imageView {
+        setPadding(dp(11), dp(11), dp(11), dp(11))
         imageTintList = ColorStateList.valueOf(theme.keyTextColor)
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        isFocusable = true
     }
 
     override val root = CustomGestureView(ctx).apply {
@@ -55,16 +55,17 @@ class ClipboardEntryUi(override val ctx: Context, theme: Theme, radius: Float) :
         background = ContinuousRoundRectDrawable(theme.clipboardEntryColor, radius)
         addView(label, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
-        addView(pin, FrameLayout.LayoutParams(dp(16), dp(16), Gravity.TOP or Gravity.END).apply {
-            marginEnd = dp(8)
-            topMargin = dp(8)
-        })
+        addView(pin, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.END))
     }
 
     fun setEntry(text: String, pinned: Boolean) {
         label.text = text
-        label.setPaddingRelative(ctx.dp(12), ctx.dp(10), ctx.dp(if (pinned) 28 else 12), ctx.dp(10))
-        pin.visibility = if (pinned) View.VISIBLE else View.GONE
+        label.setPaddingRelative(ctx.dp(12), ctx.dp(10), ctx.dp(44), ctx.dp(10))
+        pin.setImageResource(if (pinned) theme.keyboardIcon(R.drawable.ic_baseline_push_pin_24)
+            else R.drawable.ic_outline_push_pin_24)
+        pin.alpha = if (pinned) 1f else .58f
+        pin.contentDescription = ctx.getString(if (pinned) R.string.unpin else R.string.pin)
+        pin.isSelected = pinned
         root.contentDescription = text
         root.stateDescription = if (pinned) ctx.getString(R.string.pin) else null
     }

@@ -1,0 +1,8 @@
+<resources>
+    <string name="phrases">常用語</string>
+    <string name="phrase_add">新增常用語</string>
+    <string name="phrase_delete">刪除這條常用語？</string>
+    <string name="phrase_problem">無法更新常用語</string>
+    <string name="phrase_empty">尚無常用語</string>
+    <string name="phrase_exists">常用語已存在</string>
+</resources>

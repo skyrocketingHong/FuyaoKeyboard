@@ -32,7 +32,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import splitties.resources.styledColor
+import ing.fuyaoskyrocket.keyboard.utils.styledColorOrDefault
 import top.yukonga.miuix.kmp.basic.TextButton
 
 class LogActivity : AppCompatActivity() {
@@ -130,7 +130,7 @@ class LogActivity : AppCompatActivity() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        val iconTint = styledColor(android.R.attr.colorControlNormal)
+        val iconTint = styledColorOrDefault(android.R.attr.colorControlNormal, getColor(android.R.color.system_on_surface_light))
         if (!fromCrash) {
             menu.item(R.string.clear, R.drawable.ic_baseline_delete_24, iconTint, true) {
                 logView.clear()

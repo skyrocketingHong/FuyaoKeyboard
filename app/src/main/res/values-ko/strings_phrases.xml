@@ -1,0 +1,8 @@
+<resources>
+    <string name="phrases">자주 쓰는 문구</string>
+    <string name="phrase_add">문구 추가</string>
+    <string name="phrase_delete">이 문구를 삭제할까요?</string>
+    <string name="phrase_problem">문구를 저장할 수 없습니다</string>
+    <string name="phrase_empty">저장한 문구 없음</string>
+    <string name="phrase_exists">이미 저장된 문구입니다</string>
+</resources>

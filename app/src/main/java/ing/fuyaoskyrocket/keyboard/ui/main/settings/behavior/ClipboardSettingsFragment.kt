@@ -4,7 +4,18 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import androidx.compose.runtime.Composable
+import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
+import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
+
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceFragment
 
-class ClipboardSettingsFragment: ManagedPreferenceFragment(AppPrefs.getInstance().clipboard)
+class ClipboardSettingsFragment: ManagedPreferenceFragment(AppPrefs.getInstance().clipboard) {
+    @Composable override fun ExtraSettings() {
+        SettingsGroup { SettingsAction(R.string.phrases) { navigateWithAnim(SettingsRoute.Phrases) } }
+    }
+}

@@ -52,7 +52,12 @@ class ClipboardUi(override val ctx: Context, private val theme: Theme) : Ui {
         contentDescription = ctx.getString(R.string.delete_all)
     }
 
+    val phrasesButton = ToolButton(ctx, R.drawable.ic_baseline_list_alt_24, theme, useThemeIcon = false).apply {
+        contentDescription = ctx.getString(R.string.phrases)
+    }
+
     val extension = horizontalLayout {
+        add(phrasesButton, lParams(dp(44), android.view.ViewGroup.LayoutParams.MATCH_PARENT))
         add(deleteAllButton, lParams(dp(44), android.view.ViewGroup.LayoutParams.MATCH_PARENT))
     }
 

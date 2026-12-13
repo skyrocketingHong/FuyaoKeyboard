@@ -14,7 +14,6 @@ import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
 import androidx.constraintlayout.widget.ConstraintLayout
 import splitties.experimental.InternalSplittiesApi
-import splitties.resources.styledColor
 import splitties.resources.withResolvedThemeAttribute
 import splitties.views.dsl.core.Ui
 
@@ -36,7 +35,15 @@ inline val ConstraintLayout.LayoutParams.unset
 
 @ColorInt
 fun Context.styledColorOrDefault(@AttrRes attrRes: Int, @ColorInt defaultValue: Int) =
-    runCatching { styledColor(attrRes) }.getOrDefault(defaultValue)
+    runCatching {
+        // Android themes can supply an XML color-state list (TYPE_STRING).
+        val attributes = obtainStyledAttributes(intArrayOf(attrRes))
+        try {
+            attributes.getColorStateList(0)?.defaultColor ?: defaultValue
+        } finally {
+            attributes.recycle()
+        }
+    }.getOrDefault(defaultValue)
 
 @Suppress("NOTHING_TO_INLINE")
 inline fun View.styledColorOrDefault(@AttrRes attrRes: Int, @ColorInt defaultValue: Int) =

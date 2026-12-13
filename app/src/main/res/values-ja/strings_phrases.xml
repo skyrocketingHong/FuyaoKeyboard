@@ -1,0 +1,8 @@
+<resources>
+    <string name="phrases">定型文</string>
+    <string name="phrase_add">定型文を追加</string>
+    <string name="phrase_delete">この定型文を削除しますか？</string>
+    <string name="phrase_problem">更新できませんでした</string>
+    <string name="phrase_empty">定型文はありません</string>
+    <string name="phrase_exists">追加済みです</string>
+</resources>

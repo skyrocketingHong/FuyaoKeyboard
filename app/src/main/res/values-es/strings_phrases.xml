@@ -1,0 +1,8 @@
+<resources>
+    <string name="phrases">Frases guardadas</string>
+    <string name="phrase_add">Añadir frase</string>
+    <string name="phrase_delete">¿Eliminar esta frase?</string>
+    <string name="phrase_problem">No se pudo guardar</string>
+    <string name="phrase_empty">Sin frases guardadas</string>
+    <string name="phrase_exists">La frase ya existe</string>
+</resources>

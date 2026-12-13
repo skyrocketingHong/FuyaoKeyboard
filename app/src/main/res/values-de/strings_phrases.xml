@@ -1,0 +1,8 @@
+<resources>
+    <string name="phrases">Textbausteine</string>
+    <string name="phrase_add">Textbaustein hinzufügen</string>
+    <string name="phrase_delete">Diesen Textbaustein löschen?</string>
+    <string name="phrase_problem">Speichern fehlgeschlagen</string>
+    <string name="phrase_empty">Keine Textbausteine</string>
+    <string name="phrase_exists">Bereits gespeichert</string>
+</resources>
