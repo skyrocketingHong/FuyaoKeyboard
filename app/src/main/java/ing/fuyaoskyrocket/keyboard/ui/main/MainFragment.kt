@@ -4,6 +4,10 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -17,13 +21,11 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.rime.backup.RimeBackupActivity
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
-import ing.fuyaoskyrocket.keyboard.utils.startActivity
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -40,9 +42,8 @@ class MainFragment : ComposeFragment(R.string.app_name) {
             SettingsGroup {
                 Destination(R.string.rime_title, R.drawable.ic_status_rime, SettingsRoute.Rime,
                     stringResource(R.string.settings_rime_summary))
-                Destination(R.string.rime_backup_title, R.drawable.ic_baseline_settings_backup_restore_24) {
-                    startActivity<RimeBackupActivity>()
-                }
+                Destination(R.string.rime_backup_title, R.drawable.ic_baseline_settings_backup_restore_24,
+                    SettingsRoute.RimeBackup)
             }
             SectionHeader(stringResource(R.string.settings_group_keyboard))
             SettingsGroup {
@@ -81,7 +82,7 @@ class MainFragment : ComposeFragment(R.string.app_name) {
     ) {
         ArrowPreference(
             title = stringResource(label), summary = summary,
-            startAction = { Icon(painterResource(icon), null, tint = MiuixTheme.colorScheme.primary) },
+            startAction = { Icon(painterResource(icon), null, Modifier.size(24.dp), tint = MiuixTheme.colorScheme.primary) },
             onClick = onClick
         )
     }

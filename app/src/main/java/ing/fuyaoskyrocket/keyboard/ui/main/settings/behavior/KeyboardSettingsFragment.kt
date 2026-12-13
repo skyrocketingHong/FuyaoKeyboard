@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalLayoutDirection
+import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
@@ -82,26 +94,26 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
             else -> PreviewBar.Default
         }
         SettingsScaffold(fixedTitle = true) { insets ->
-            BoxWithConstraints(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets),
+            val direction = LocalLayoutDirection.current
+            val bottom = insets.calculateBottomPadding()
+            BoxWithConstraints(Modifier.fillMaxSize().padding(
+                start = insets.calculateStartPadding(direction), end = insets.calculateEndPadding(direction),
+                top = insets.calculateTopPadding()
+            ).consumeWindowInsets(insets),
                 contentAlignment = Alignment.TopCenter) {
                 val wide = maxWidth >= 640.dp && (maxWidth > maxHeight || maxWidth >= 900.dp)
-                val previewHeight = (maxHeight * 0.36f).coerceAtMost(284.dp)
+                val previewHeight = ((maxHeight - bottom) * 0.36f).coerceAtMost(284.dp)
                 @Composable
                 fun Controls(modifier: Modifier) {
-                    Column(modifier) {
-                        GlassScrollableTabRow(
-                            tabs = KeyboardTab.entries.map { stringResource(it.label) },
-                            selectedIndex = tab.ordinal,
-                            onSelect = { tab = KeyboardTab.entries[it] },
-                            backdrop = null,
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(horizontal = 12.dp)
-                        )
-                        Crossfade(tab, Modifier.weight(1f), animationSpec = tween(140)) { page ->
+                    val surface = MiuixTheme.colorScheme.surface
+                    val backdrop = rememberLayerBackdrop(backgroundColor = surface)
+                    val tabHeight = GlassTabRowDefaults.Height
+                    Box(modifier) {
+                        Crossfade(tab, Modifier.fillMaxSize().layerBackdrop(backdrop), animationSpec = tween(140)) { page ->
                             scrollStates.SaveableStateProvider(page.name) {
                                 Column(Modifier.fillMaxSize().settingsScroll()
                                     .verticalScroll(rememberScrollState(), overscrollEffect = null)
-                                    .padding(top = 6.dp, bottom = 12.dp)) {
+                                    .padding(top = tabHeight + 6.dp, bottom = bottom + 12.dp)) {
                                     when (page) {
                                         KeyboardTab.Style -> ThemeOptions { navigateWithAnim(SettingsRoute.ClassicThemes) }
                                         KeyboardTab.Background -> BackgroundOptions()
@@ -145,12 +157,31 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                 }
                             }
                         }
+                        // Only the scrolling content is sampled. The fixed preview and tabs stay sharp.
+                        Box(Modifier.fillMaxWidth().height(tabHeight + 12.dp)
+                            .progressiveTextureBlur(
+                                backdrop = backdrop, shape = RectangleShape,
+                                gradient = ProgressiveBlur.Top.copy(startFraction = .28f, curve = .6f),
+                                blurRadius = 32f, enabled = true
+                            )
+                            .background(Brush.verticalGradient(
+                                0f to surface, .55f to surface.copy(alpha = .66f),
+                                .82f to surface.copy(alpha = .2f), 1f to Color.Transparent
+                            )))
+                        GlassScrollableTabRow(
+                            tabs = KeyboardTab.entries.map { stringResource(it.label) },
+                            selectedIndex = tab.ordinal,
+                            onSelect = { tab = KeyboardTab.entries[it] },
+                            backdrop = null,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 12.dp)
+                        )
                     }
                 }
 
                 if (wide) {
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                        KeyboardPreview(Modifier.weight(1f).fillMaxHeight().padding(12.dp),
+                        KeyboardPreview(Modifier.weight(1f).fillMaxHeight().padding(bottom = bottom).padding(12.dp),
                             previewBar, sizeDraft, preeditDraft, style) { wave = it }
                         Controls(Modifier.weight(1.1f).fillMaxHeight())
                     }

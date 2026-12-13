@@ -4,6 +4,9 @@
  */
 package ing.fuyaoskyrocket.keyboard.data.prefs
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.Alignment
+
 import androidx.annotation.StringRes
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -290,24 +293,36 @@ internal fun NumberSetting(
     }
     NumericEditor(label, draft, min, max, unit, { draft = it; onChange(it) }) { open ->
         SliderPreference(
-            title = label, value = draft.toFloat(), valueText = display,
-            onClick = open, valueRange = min.toFloat()..max.toFloat(),
+            title = label, value = draft.toFloat(),
+            valueRange = min.toFloat()..max.toFloat(),
             steps = ((max - min) / step - 1).coerceAtLeast(0),
             onValueChange = {
                 draft = it.roundToInt().coerceIn(min, max)
                 onPreview?.invoke(draft)
             },
             onValueChangeFinished = { if (draft != value) onChange(draft) },
-            endActions = if (!resetAvailable) null else ({
-                IconButton(onClick = {
-                    draft = default.coerceIn(min, max)
-                    if (onReset != null) onReset() else onChange(draft)
-                }) {
+            endActions = {
+                // Miuix lays valueText and endActions out in a top-aligned Row.
+                // Own both slots so editing or resetting never changes the row height.
+                val colors = MiuixTheme.colorScheme
+                Box(Modifier.weight(1f, fill = false).sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                    .align(Alignment.CenterVertically).clickable(role = Role.Button, onClick = open),
+                    contentAlignment = Alignment.Center) {
+                    Text(display, style = MiuixTheme.textStyles.body2, color = colors.onSurfaceVariantActions)
+                }
+                IconButton(
+                    modifier = Modifier.size(44.dp).align(Alignment.CenterVertically),
+                    enabled = resetAvailable,
+                    onClick = {
+                        draft = default.coerceIn(min, max)
+                        if (onReset != null) onReset() else onChange(draft)
+                    }
+                ) {
                     Icon(androidx.compose.ui.res.painterResource(R.drawable.gb_key_undo),
                         stringResource(R.string.reset), Modifier.size(20.dp),
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                        tint = if (resetAvailable) colors.onSurfaceVariantActions else colors.disabledOnSecondaryVariant)
                 }
-            })
+            }
         )
     }
 }

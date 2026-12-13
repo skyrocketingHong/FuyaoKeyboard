@@ -4,6 +4,11 @@
  */
 package ing.fuyaoskyrocket.keyboard.rime.backup
 
+import androidx.fragment.app.viewModels as fragmentViewModels
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -41,7 +46,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import ing.fuyaoskyrocket.keyboard.R
@@ -65,6 +69,16 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+class RimeBackupFragment : ComposeFragment(R.string.rime_backup_title) {
+    private val model: RimeBackupViewModel by fragmentViewModels()
+
+    @Composable
+    override fun Content() {
+        BackupScreen(model) { requireActivity().onBackPressedDispatcher.onBackPressed() }
+    }
+}
+
+/** External archive intents keep their own task entry and URI grant. */
 class RimeBackupActivity : ComponentActivity() {
     private val model: RimeBackupViewModel by viewModels()
 
@@ -73,18 +87,6 @@ class RimeBackupActivity : ComponentActivity() {
         drawBehindSystemBars()
         if (savedInstanceState == null) receive(intent)
         setContent { FuyaoKeyboardTheme { BackupScreen(model, ::finish) } }
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                model.pendingShare.filterNotNull().collect { file ->
-                    model.pendingShare.value = null
-                    try {
-                        startActivity(RimeBackups.shareIntent(file))
-                    } catch (_: Exception) {
-                        model.reportError(R.string.rime_backup_share_failed)
-                    }
-                }
-            }
-        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -191,6 +193,20 @@ internal class RimeBackupViewModel : ViewModel() {
 
 @Composable
 private fun BackupScreen(model: RimeBackupViewModel, onClose: () -> Unit) {
+    val owner = LocalLifecycleOwner.current
+    val context = LocalContext.current
+    LaunchedEffect(owner, model) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            model.pendingShare.filterNotNull().collect { file ->
+                model.pendingShare.value = null
+                try {
+                    context.startActivity(RimeBackups.shareIntent(file))
+                } catch (_: Exception) {
+                    model.reportError(R.string.rime_backup_share_failed)
+                }
+            }
+        }
+    }
     val picker = rememberLauncherForActivityResult(OpenDocument()) { uri ->
         if (uri != null) model.select(uri)
     }

@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.ui.main.settings
 
+import ing.fuyaoskyrocket.keyboard.rime.backup.RimeBackupFragment
+
 import android.os.Parcelable
 import androidx.navigation.NavController
 import androidx.navigation.createGraph
@@ -87,6 +89,9 @@ sealed class SettingsRoute : Parcelable {
     data object Rime : SettingsRoute()
 
     @Serializable
+    data object RimeBackup : SettingsRoute()
+
+    @Serializable
     data class RimeSchema(val schemaId: String) : SettingsRoute()
 
     /** A folder of the Rime user directory; [path] is relative to it, empty for its root. */
@@ -129,6 +134,7 @@ sealed class SettingsRoute : Parcelable {
             /* ========== Rime ========== */
 
             fragment<RimeHomeFragment, Rime> {}
+            fragment<RimeBackupFragment, RimeBackup> {}
             fragment<RimeSchemaFragment, RimeSchema> {}
             fragment<RimeFilesFragment, RimeFiles> {}
             fragment<RimeFileEditorFragment, RimeFile> {}
