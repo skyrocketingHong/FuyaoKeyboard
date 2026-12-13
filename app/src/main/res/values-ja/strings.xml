@@ -145,7 +145,6 @@
     <string name="default_">デフォルト</string>
     <string name="saving">保存する</string>
     <string name="delete_all_pinned_items">固定されたすべてのアイテムを削除しますか？</string>
-    <string name="vivo_keypress_workaround">vivo OriginOSにおけるキー押下時の回避策</string>
     <string name="notification_permission_message">通知の許可がない場合、時間のかかる操作が行われたときに通知することができません。</string>
     <string name="notification_permission_title">通知の権限がありません</string>
     <string name="toolbar_num_row_on_password">パスワード入力時に数字をツールバーに横並びで表示する</string>

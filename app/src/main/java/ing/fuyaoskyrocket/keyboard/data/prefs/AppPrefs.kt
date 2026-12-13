@@ -4,7 +4,6 @@
  */
 package ing.fuyaoskyrocket.keyboard.data.prefs
 
-import ing.fuyaoskyrocket.keyboard.input.keyboard.defaultLanguageKey
 
 import android.content.SharedPreferences
 import android.os.Build
@@ -30,7 +29,6 @@ import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
 import ing.fuyaoskyrocket.keyboard.input.popup.EmojiModifier
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditBackground
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditMode
-import ing.fuyaoskyrocket.keyboard.utils.DeviceUtil
 import ing.fuyaoskyrocket.keyboard.utils.appContext
 
 class AppPrefs(private val sharedPreferences: SharedPreferences) {
@@ -53,12 +51,6 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         )
         val ignoreSystemCursor = switch(R.string.ignore_sys_cursor, "ignore_system_cursor", false)
         val disableAnimation = switch(R.string.disable_animation, "disable_animation", false)
-        val vivoKeypressWorkaround = switch(
-            R.string.vivo_keypress_workaround,
-            "vivo_keypress_workaround",
-            // there's some feedback that this workaround is no longer necessary on Origin OS 4, which based on Android 14
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE && DeviceUtil.isVivoOriginOS
-        )
         val keyboardHeightPercentBase = enumList(
             R.string.keyboard_height_percent_base,
             "keyboard_height_percent_base",
@@ -166,10 +158,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         )
         val spaceSwipeMoveCursor =
             switch(R.string.space_swipe_move_cursor, "space_swipe_move_cursor", true)
-        val showLangSwitchKey =
-            switch(R.string.show_lang_switch_key, "show_lang_switch_key", false, defaultWhenUnset = {
-                defaultLanguageKey(sharedPreferences.getString("keyboard_skin", null))
-            })
+        val showLangSwitchKey = switch(R.string.show_lang_switch_key, "show_lang_switch_key", true)
         val langSwitchKeyBehavior = enumList(
             R.string.lang_switch_key_behavior,
             "lang_switch_key_behavior",
@@ -386,8 +375,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
                 advanced.remoteInputCompatibility,
                 advanced.ignoreSystemCursor,
                 advanced.keyboardHeightPercentBase,
-                advanced.disableAnimation,
-                advanced.vivoKeypressWorkaround
+                advanced.disableAnimation
             ).forEach {
                 it.putValueTo(this@edit)
             }

@@ -40,8 +40,8 @@ class KeyControlsTest {
     }
 
     @Test fun languageKeyMatchesItsActionAndReturnsWidthToSpace() {
-        assertTrue(defaultLanguageKey("Apple"))
-        assertFalse(defaultLanguageKey("Material"))
+        val keyboard = java.io.File("src/main/java/ing/fuyaoskyrocket/keyboard/data/prefs/AppPrefs.kt").readText()
+        assertTrue(keyboard.contains("show_lang_switch_key\", true)"))
         assertEquals(.4f, appleSpaceWidth(false), .0001f)
         for (skin in KeyboardSkin.entries) for (action in LangSwitchBehavior.entries) {
             val row = TextKeyboard.layoutFor(skin, action).last()

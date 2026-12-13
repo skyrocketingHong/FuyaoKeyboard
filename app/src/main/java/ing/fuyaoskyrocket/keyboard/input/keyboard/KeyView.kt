@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.keyboard
 
+import ing.fuyaoskyrocket.keyboard.data.theme.appleGlass
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
@@ -101,6 +103,8 @@ abstract class KeyView internal constructor(
             def.displayText.singleOrNull()?.isLetterOrDigit() == true -> GlassRole.Letter
         else -> GlassRole.Function
     }
+    private val appleGlass = skin == KeyboardSkin.Apple && theme.appleGlass
+    private val paletteCap = skin == KeyboardSkin.Apple && !appleGlass
     private val pressTint = when {
         !glass -> theme.keyPressHighlightColor
         theme.isDark -> Color.WHITE.alpha(.09f)
@@ -110,8 +114,8 @@ abstract class KeyView internal constructor(
         private set
 
     internal val faceInk = when {
-        skin == KeyboardSkin.Apple && role == GlassRole.Action -> Color.WHITE
-        glass && !gridCell && role != GlassRole.Action ->
+        appleGlass && role == GlassRole.Action -> Color.WHITE
+        glass && !gridCell && !paletteCap && role != GlassRole.Action ->
             if (theme.isDark) Color.WHITE else 0xff101216.toInt()
         def.variant == Variant.Alternative || def.variant == Variant.AltForeground -> theme.altKeyTextColor
         def.variant == Variant.Accent -> theme.accentKeyTextColor
@@ -256,10 +260,11 @@ abstract class KeyView internal constructor(
             val fill = when {
                 !glass -> tint
                 active -> tint.alpha(.92f)
+                paletteCap -> paletteGlassColor(tint, role)
                 else -> glassColor(skin, theme.isDark, role, tint)
             }
             if (gridCell || Color.alpha(fill) == 0) return insetRadiusDrawable(hMargin, 0, radius, fill)
-            val stops = if (skin == KeyboardSkin.Apple && !active && (glass || role == GlassRole.Action))
+            val stops = if (appleGlass && !active && (glass || role == GlassRole.Action))
                 appleCap(theme.isDark, role) else tonalCap(fill)
             capFill = stops
             previewSurface = stops.top
@@ -317,13 +322,14 @@ abstract class KeyView internal constructor(
         val defaults = theme.keyboardSkin.panelDefaults
         val panel = when {
             !glass -> theme.keyboardPanelColor(bordered) or Color.BLACK
+            paletteCap -> theme.keyboardPanelColor(bordered) or Color.BLACK
             theme.isDark -> defaults.darkBase
             !classicSkin && role != GlassRole.Action && previewSurface != null -> Color.BLACK
             else -> defaults.lightBase
         }
         val limitingStop = capFill?.let { if (theme.isDark) it.top else it.bottom } ?: previewSurface
         val face = limitingStop?.let { ColorUtils.compositeColors(it, panel) } ?: panel
-        val preferred = if (glass && !theme.isDark && role != GlassRole.Action) Color.BLACK else faceInk
+        val preferred = if (glass && !paletteCap && !theme.isDark && role != GlassRole.Action) Color.BLACK else faceInk
         val ink = keyboardForeground(face, preferred)
         val pressed = if (!classicSkin) ColorUtils.compositeColors(pressedColor(face), face) else face
         fun minimumAlpha(background: Int) =

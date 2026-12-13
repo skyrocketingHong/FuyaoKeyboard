@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard
 
+import ing.fuyaoskyrocket.keyboard.input.keyboard.paletteGlassColor
+
 import ing.fuyaoskyrocket.keyboard.input.keyboard.appleCap
 import kotlin.math.pow
 
@@ -55,6 +57,15 @@ class KeyboardSkinTest {
             assertEquals(if (apple) 0xb8dde3ec.toInt() else 0xb0dce2ea.toInt(), color(false, GlassRole.Function))
             assertEquals(if (apple) 0xff007aff.toInt() else 0xeb005bc4.toInt(), color(false, GlassRole.Action))
         }
+    }
+
+    @Test fun applePaletteKeepsTheRequestedColorRolesAndTransparentKeys() {
+        for (color in listOf(0xff7843cb.toInt(), 0xff19a173.toInt(), 0xffda3840.toInt())) {
+            assertEquals(color, paletteGlassColor(color, GlassRole.Action))
+            assertEquals(color and 0xffffff, paletteGlassColor(color, GlassRole.Letter) and 0xffffff)
+            assertEquals(214, paletteGlassColor(color, GlassRole.Function) ushr 24)
+        }
+        assertEquals(0, paletteGlassColor(0, GlassRole.Letter))
     }
 
     @Test fun appleDepthUsesIndependentStopsAndAccent() {

@@ -60,6 +60,10 @@ internal enum class PanelDefaults(
 val Theme.keyboardSkin: KeyboardSkin
     get() = (this as? Theme.Monet)?.skin ?: KeyboardSkin.Classic
 
+/** Only the dedicated Apple Glass palette overrides the selected surface roles. */
+internal val Theme.appleGlass: Boolean
+    get() = keyboardSkin == KeyboardSkin.Apple && name == GboardPalette.AppleGlass.name
+
 val Theme.hasKeyBorders: Boolean
     get() = keyboardSkin.hasBorders(ThemeManager.prefs)
 

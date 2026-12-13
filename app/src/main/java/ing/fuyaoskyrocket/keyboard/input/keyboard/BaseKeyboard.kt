@@ -6,8 +6,6 @@ package ing.fuyaoskyrocket.keyboard.input.keyboard
 
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.Rect
-import android.view.MotionEvent
 import androidx.annotation.CallSuper
 import androidx.annotation.DrawableRes
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -70,8 +68,6 @@ abstract class BaseKeyboard(
             it.swipeThresholdX = if (v) selectionSwipeThreshold else disabledSwipeThreshold
         }
     }
-
-    private val vivoKeypressWorkaround by prefs.advanced.vivoKeypressWorkaround
 
     private val hapticOnRepeat by prefs.keyboard.hapticOnRepeat
 
@@ -414,120 +410,6 @@ abstract class BaseKeyboard(
         }
     }
 
-    private class TouchTarget(val view: KeyView, val hitRect: Rect)
-
-    /**
-     * HashMap of [PointerId (Int)][MotionEvent.getPointerId] to [TouchTarget]
-     * for custom touch event dispatching
-     */
-    private val touchTargets = hashMapOf<Int, TouchTarget>()
-
-    private fun releaseAllTouchTargets() {
-        touchTargets.forEach {
-            val keyView = it.value.view
-            keyView.cancelGestures()
-            onPopupAction(PopupAction.DismissAction(keyView.id))
-        }
-        touchTargets.clear()
-    }
-
-    private fun findTouchTarget(event: MotionEvent, pointerIndex: Int): TouchTarget? {
-        val x0 = event.getX(pointerIndex).roundToInt()
-        val y0 = event.getY(pointerIndex).roundToInt()
-        val rowHitRect = Rect()
-        val row = keyRows.find {
-            it.getHitRect(rowHitRect)
-            rowHitRect.contains(x0, y0)
-        } ?: return null
-        val x1 = x0 - rowHitRect.left
-        val y1 = y0 - rowHitRect.top
-        val keyHitRect = Rect()
-        val key = row.children.filterIsInstance<KeyView>().find {
-            it.getHitRect(keyHitRect)
-            keyHitRect.contains(x1, y1)
-        } ?: return null
-        keyHitRect.offset(rowHitRect.left, rowHitRect.top)
-        return TouchTarget(key, keyHitRect)
-    }
-
-    private fun dispatchMotionEventToTarget(
-        event: MotionEvent,
-        action: Int,
-        pointerIndex: Int,
-        target: TouchTarget
-    ) {
-        val childX = event.getX(pointerIndex) - target.hitRect.left
-        val childY = event.getY(pointerIndex) - target.hitRect.top
-        val e = MotionEvent.obtain(
-            event.downTime, event.eventTime, action,
-            childX, childY, event.getPressure(pointerIndex), event.getSize(pointerIndex),
-            event.metaState, event.xPrecision, event.yPrecision,
-            event.deviceId, event.edgeFlags
-        )
-        target.view.dispatchTouchEvent(e)
-    }
-
-    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-        // intercept ACTION_DOWN and all following events will go to parent's onTouchEvent
-        return if (vivoKeypressWorkaround && ev.actionMasked == MotionEvent.ACTION_DOWN) true
-        else super.onInterceptTouchEvent(ev)
-    }
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (vivoKeypressWorkaround) {
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    releaseAllTouchTargets()
-                    val pid = event.getPointerId(0)
-                    val target = findTouchTarget(event, 0) ?: return false
-                    touchTargets[pid] = target
-                    dispatchMotionEventToTarget(event, MotionEvent.ACTION_DOWN, 0, target)
-                    return true
-                }
-                MotionEvent.ACTION_POINTER_DOWN -> {
-                    val i = event.actionIndex
-                    val pid = event.getPointerId(i)
-                    val target = findTouchTarget(event, i) ?: return true
-                    touchTargets[pid] = target
-                    dispatchMotionEventToTarget(event, MotionEvent.ACTION_DOWN, i, target)
-                    return true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    for (i in 0 until event.pointerCount) {
-                        val pid = event.getPointerId(i)
-                        val target = touchTargets[pid] ?: continue
-                        dispatchMotionEventToTarget(event, MotionEvent.ACTION_MOVE, i, target)
-                    }
-                    return true
-                }
-                MotionEvent.ACTION_POINTER_UP -> {
-                    val i = event.actionIndex
-                    val pid = event.getPointerId(i)
-                    val target = touchTargets[pid] ?: return true
-                    dispatchMotionEventToTarget(event, MotionEvent.ACTION_UP, i, target)
-                    touchTargets.remove(pid)
-                    return true
-                }
-                MotionEvent.ACTION_UP -> {
-                    val pid = event.getPointerId(0)
-                    val target = touchTargets[pid]
-                    if (target == null) {
-                        releaseAllTouchTargets()
-                        return true
-                    }
-                    dispatchMotionEventToTarget(event, MotionEvent.ACTION_UP, 0, target)
-                    touchTargets.remove(pid)
-                    return true
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    releaseAllTouchTargets()
-                    return true
-                }
-            }
-        }
-        return super.onTouchEvent(event)
-    }
-
     @CallSuper
     protected open fun onAction(
         action: KeyAction,
@@ -570,7 +452,9 @@ abstract class BaseKeyboard(
     }
 
     open fun onDetach() {
-        releaseAllTouchTargets()
+        keyRows.forEach { row ->
+            row.children.filterIsInstance<KeyView>().forEach { it.cancelGestures() }
+        }
     }
 
 }

@@ -150,7 +150,6 @@
     <string name="default_">預設</string>
     <string name="saving">正在儲存</string>
     <string name="delete_all_pinned_items">要删除所有置頂項目吗？</string>
-    <string name="vivo_keypress_workaround">解決 vivo Origin OS 按鍵檢測問題</string>
     <string name="notification_permission_message">尚未賦予通知權限，因此無法在耗時較長的操作完成後給您發送通知。</string>
     <string name="notification_permission_title">沒有通知權限</string>
     <string name="toolbar_num_row_on_password">輸入密碼時在工具欄上顯示數字列</string>

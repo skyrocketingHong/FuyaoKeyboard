@@ -152,7 +152,6 @@
     <string name="default_">默认</string>
     <string name="saving">保存中</string>
     <string name="delete_all_pinned_items">删除所有置顶条目？提示消失后将无法撤销。</string>
-    <string name="vivo_keypress_workaround">解决 vivo Origin OS 按键检测问题</string>
     <string name="notification_permission_message">没有发送通知的权限，我们无法在一些耗时操作完成时通知您。</string>
     <string name="notification_permission_title">没有通知权限</string>
     <string name="toolbar_num_row_on_password">输入密码时在工具栏上显示数字行</string>

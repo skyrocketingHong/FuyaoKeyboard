@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.input.keyboard
 
+import ing.fuyaoskyrocket.keyboard.data.theme.appleGlass
+
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -81,8 +83,21 @@ internal fun glassColor(skin: KeyboardSkin, dark: Boolean, role: GlassRole, surf
     }
 }
 
-internal fun Theme.frostedSurface(surface: Int, role: GlassRole): Int =
-    if (ThemeManager.prefs.blurKeyboard.getValue()) glassColor(keyboardSkin, isDark, role, surface) else surface
+internal fun paletteGlassColor(surface: Int, role: GlassRole): Int {
+    val cap = when (role) {
+        GlassRole.Letter -> 230
+        GlassRole.Function -> 214
+        GlassRole.Popup -> 240
+        GlassRole.Action -> 255
+    }
+    return ColorUtils.setAlphaComponent(surface, minOf(surface ushr 24, cap))
+}
+
+internal fun Theme.frostedSurface(surface: Int, role: GlassRole): Int = when {
+    !ThemeManager.prefs.blurKeyboard.getValue() -> surface
+    keyboardSkin == KeyboardSkin.Apple && !appleGlass -> paletteGlassColor(surface, role)
+    else -> glassColor(keyboardSkin, isDark, role, surface)
+}
 
 internal fun Theme.classicKeyBackground(
     @ColorInt color: Int,
