@@ -25,6 +25,17 @@ class InputProfileTest {
         assertNull(Shortcut.resolve("unknown", "own", "own"))
     }
 
+    @Test fun appearanceRefreshPreservesManualModeOnlyForTheSameLayout() {
+        val letters = TextKeyboard.Name
+        val digits = NumberKeyboard.Name
+        val numeric = KeyboardWindow.KeyState(letters, digits, TextKeyboard.CapsState.None)
+        val locked = KeyboardWindow.KeyState(digits, letters, TextKeyboard.CapsState.Lock)
+        assertEquals(digits, numeric.forProfile(letters)?.layout)
+        assertEquals(TextKeyboard.CapsState.Lock, locked.forProfile(digits)?.caps)
+        assertNull(numeric.forProfile(digits))
+        assertNull(locked.forProfile(letters))
+    }
+
     @Test fun languageAndLayoutFollowTheEnabledSchema() {
         fun lookup(id: String) = InputProfile.resolve(id, "", emptyMap())
         assertEquals(InputProfile.Simplified, lookup("rime_ice"))

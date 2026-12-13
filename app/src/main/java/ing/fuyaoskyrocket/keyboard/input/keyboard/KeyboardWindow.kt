@@ -112,34 +112,43 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         }
     }
 
-    fun switchLayout(to: String, remember: Boolean = true) {
+    fun switchLayout(to: String) {
         val target = to.ifEmpty { lastSymbolType }
         ContextCompat.getMainExecutor(service).execute {
             if (keyboards.containsKey(target)) {
-                if (remember && target != TextKeyboard.Name) {
-                    lastSymbolType = target
-                }
-                if (target == currentKeyboardName) return@execute
-                detachCurrentLayout()
-                attachLayout(target)
-                if (windowManager.isAttached(this)) {
-                    notifyBarLayoutChanged()
-                }
+                if (target != TextKeyboard.Name) lastSymbolType = target
+                activateKeyboard(target)
             } else {
-                if (remember) {
-                    lastSymbolType = PickerWindow.Key.Symbol.name
-                }
+                lastSymbolType = PickerWindow.Key.Symbol.name
                 windowManager.attachWindow(PickerWindow.Key.Symbol)
             }
         }
     }
 
-    internal data class KeyState(val layout: String, val caps: TextKeyboard.CapsState)
-    internal fun keyState() = KeyState(currentKeyboardName,
-        (currentKeyboard as? TextKeyboard)?.capsState ?: TextKeyboard.CapsState.None)
+    // Input broadcasts already run on the UI thread. Apply the layout before restoring Shift.
+    private fun activateKeyboard(target: String) {
+        if (target == currentKeyboardName) return
+        detachCurrentLayout()
+        attachLayout(target)
+        if (windowManager.isAttached(this)) notifyBarLayoutChanged()
+    }
 
-    /** Rebind an appearance refresh inside the same editor without changing its input mode. */
-    internal var restoring: KeyState? = null
+    internal data class KeyState(
+        val profileLayout: String, val layout: String, val caps: TextKeyboard.CapsState
+    ) {
+        fun forProfile(next: String) = takeIf { profileLayout == next }
+    }
+
+    internal fun keyState() = KeyState(
+        profileLayout, currentKeyboardName,
+        (currentKeyboard as? TextKeyboard)?.capsState ?: TextKeyboard.CapsState.None
+    )
+
+    internal fun restoreKeys(state: KeyState) {
+        val saved = state.forProfile(profileLayout) ?: return
+        activateKeyboard(saved.layout)
+        (currentKeyboard as? TextKeyboard)?.restoreCaps(saved.caps)
+    }
 
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {
         numericEditor = when (info.inputType and InputType.TYPE_MASK_CLASS) {
@@ -148,14 +157,13 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         }
         val ime = rimeConnection.runImmediately { inputMethodEntryCached }
         profileLayout = layoutForInput(ime, numericEditor)
-        val saved = restoring
-        switchLayout(saved?.layout ?: profileLayout, remember = false)
-        if (saved != null) (currentKeyboard as? TextKeyboard)?.restoreCaps(saved.caps)
+        activateKeyboard(profileLayout)
     }
 
     internal fun useProfileLayout() {
         val ime = rimeConnection.runImmediately { inputMethodEntryCached }
-        switchLayout(layoutForInput(ime, numericEditor), remember = false)
+        profileLayout = layoutForInput(ime, numericEditor)
+        activateKeyboard(profileLayout)
     }
 
     private var numericEditor = false
@@ -165,7 +173,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         val next = layoutForInput(ime, numericEditor)
         if (next != profileLayout) {
             profileLayout = next
-            switchLayout(next, remember = false)
+            activateKeyboard(next)
         }
         currentKeyboard?.onInputMethodUpdate(ime)
     }
@@ -180,7 +188,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         currentKeyboard?.let {
             it.keyActionListener = keyActionListener
             it.popupActionListener = popupActionListener
-            if (it !is TextKeyboard || (!resumeAfterVoice && restoring == null)) it.onAttach()
+            if (it !is TextKeyboard || !resumeAfterVoice) it.onAttach()
         }
         resumeAfterVoice = false
         notifyBarLayoutChanged()

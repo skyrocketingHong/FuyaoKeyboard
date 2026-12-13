@@ -369,12 +369,8 @@ class InputView(
     internal fun mainKeyState() = keyboardWindow.keyState()
 
     internal fun refreshKeys(info: EditorInfo, flags: CapabilityFlags, saved: KeyboardWindow.KeyState?) {
-        keyboardWindow.restoring = saved
-        try {
-            startInput(info, flags, restarting = true)
-        } finally {
-            keyboardWindow.restoring = null
-        }
+        startInput(info, flags, restarting = true)
+        if (saved != null) keyboardWindow.restoreKeys(saved)
     }
 
     /** Called when [InputView] is about to show or restart. Do not carry voice UI into another editor. */
