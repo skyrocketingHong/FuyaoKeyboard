@@ -144,7 +144,7 @@ class BackspaceKey(
 )
 
 class EmojiKey : KeyDef(
-    Appearance.Image(R.drawable.ic_baseline_tag_faces_24, variant = Variant.Normal),
+    Appearance.Image(R.drawable.ic_baseline_tag_faces_24, viewId = R.id.button_emoji),
     setOf(
         Behavior.Press(KeyAction.PickerSwitchAction(PickerWindow.Key.Emoji)),
         Behavior.LongPress(KeyAction.ToggleAscii)

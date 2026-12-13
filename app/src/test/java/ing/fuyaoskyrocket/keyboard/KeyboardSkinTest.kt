@@ -137,21 +137,21 @@ class KeyboardSkinTest {
 
     @Test fun sharedBottomRowKeepsDirectActionsAndFlicks() {
         val rows = KeyboardLayouts.letters(LangSwitchBehavior.ToggleActivate, true)
-        assertEquals(listOf(10, 9, 9, 8), rows.map { it.size })
+        assertEquals(listOf(10, 9, 9, 7), rows.map { it.size })
         val keys = rows.last()
-        assertEquals(listOf(.1f, .1f, .1f, .1f, .1f, .25f, .1f, .15f), keys.map { it.percentWidth })
+        assertEquals(listOf(.1f, .1f, .1f, .1f, .35f, .1f, .15f), keys.map { it.percentWidth })
         assertEquals(1f, keys.sumOf { it.percentWidth.toDouble() }.toFloat(), .0001f)
         fun press(index: Int) = keys[index].behaviors.filterIsInstance<KeyDef.Behavior.Press>().single().action
         assertEquals(KeyAction.LayoutSwitchAction(NumberKeyboard.Name), press(0))
         assertEquals(KeyAction.PickerSwitchAction(PickerWindow.Key.Symbol), press(1))
         assertTrue(keys[2] is EmojiKey)
+        assertEquals(R.id.button_emoji, keys[2].appearance.viewId)
         assertEquals(KeyAction.PickerSwitchAction(PickerWindow.Key.Emoji), press(2))
         assertEquals(KeyAction.CharacterAction(","), press(3))
         assertEquals(KeyAction.CommitAction("。"), FuyaoKeySwipe.forKey(keys[3])?.up)
         assertEquals(KeyAction.CommitAction("?"), FuyaoKeySwipe.forKey(keys[3])?.down)
-        assertEquals(KeyAction.CharacterAction("."), press(4))
-        assertTrue(keys[5] is SpaceKey)
-        assertEquals(KeyAction.ToggleAscii, press(6))
-        assertEquals(R.id.button_return, keys[7].appearance.viewId)
+        assertTrue(keys[4] is SpaceKey)
+        assertEquals(KeyAction.ToggleAscii, press(5))
+        assertEquals(R.id.button_return, keys[6].appearance.viewId)
     }
 }

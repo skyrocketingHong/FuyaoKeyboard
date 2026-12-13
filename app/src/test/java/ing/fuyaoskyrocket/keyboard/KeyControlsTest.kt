@@ -47,7 +47,7 @@ class KeyControlsTest {
             val row = KeyboardLayouts.letters(action, true).last()
             val hidden = KeyboardLayouts.letters(action, false).last()
             assertTrue(hidden.none { it is LanguageKey })
-            assertEquals(.35f, hidden.single { it is SpaceKey }.percentWidth, .0001f)
+            assertEquals(.45f, hidden.single { it is SpaceKey }.percentWidth, .0001f)
             assertEquals(row.filterNot { it is LanguageKey || it is SpaceKey }.map { it.percentWidth },
                 hidden.filterNot { it is SpaceKey }.map { it.percentWidth })
             val key = row[row.lastIndex - 1]

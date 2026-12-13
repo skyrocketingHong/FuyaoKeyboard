@@ -322,6 +322,12 @@ internal class KeyFaceView(
         upperHint?.setTextSize(TypedValue.COMPLEX_UNIT_DIP, hintBase(true) * hint)
         lowerHint?.setTextSize(TypedValue.COMPLEX_UNIT_DIP, hintBase(false) * hint)
         label?.setTextSize(TypedValue.COMPLEX_UNIT_DIP, baseSize * labelScale)
+        if (def.viewId == R.id.button_emoji) {
+            icon?.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                matchConstraintMaxWidth = emojiIconSize(labelScale)
+                matchConstraintMaxHeight = matchConstraintMaxWidth
+            }
+        }
         requestLayout()
     }
 
@@ -429,6 +435,15 @@ internal class KeyFaceView(
         checkNotNull(icon).imageResource = theme.keyboardIcon(iconRes)
     }
 
+    private val functionLabelSize get() = when {
+        classicSkin -> 16f
+        landscape -> 13f
+        else -> 15f
+    }
+
+    // Both smiley vectors use 20/24 of the icon width for the visible face.
+    private fun emojiIconSize(scale: Float) = dp(functionLabelSize * scale * 24f / 20f).roundToInt()
+
     private fun createLabel(def: KeyDef.Appearance.Text) = view(::AutoScaleTextView) {
         isClickable = false
         isFocusable = false
@@ -440,7 +455,7 @@ internal class KeyFaceView(
         val size = when {
             def.explicitBaseSize || skin == KeyboardSkin.Classic || def.displayText.isEmpty() -> def.textSize
             def.viewId == R.id.button_space -> if (landscape) 10f else 12f
-            def.textSize <= 16f -> if (landscape) 13f else 15f
+            def.textSize <= 16f -> functionLabelSize
             landscape -> 18f
             resources.configuration.smallestScreenWidthDp >= 600 -> 26f
             else -> 21f
@@ -491,6 +506,7 @@ internal class KeyFaceView(
         }
     }.also { img ->
         val size = when {
+            def.viewId == R.id.button_emoji -> emojiIconSize(AppPrefs.getInstance().keyboard.labelScale)
             !material -> dp(24)
             landscape -> dp(23f * .85f).roundToInt()
             resources.configuration.smallestScreenWidthDp >= 600 -> dp(29)

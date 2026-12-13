@@ -53,8 +53,7 @@ internal object KeyboardLayouts {
             add(TextPickerSwitchKey("#+=", PickerWindow.Key.Symbol, variant = Variant.Alternative))
             add(EmojiKey())
             add(SymbolKey(",", variant = Variant.Alternative))
-            add(SymbolKey(".", variant = Variant.Alternative))
-            add(SpaceKey(if (showLanguage) .25f else .35f))
+            add(SpaceKey(if (showLanguage) .35f else .45f))
             if (showLanguage) add(LanguageKey(if (behavior == LangSwitchBehavior.ToggleActivate) "字" else null))
             add(ReturnKey(.15f))
         }

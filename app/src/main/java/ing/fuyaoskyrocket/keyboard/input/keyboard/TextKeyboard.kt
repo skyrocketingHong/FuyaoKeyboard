@@ -108,8 +108,6 @@ class TextKeyboard(
             ime.profile() == InputProfile.Cantonese -> "粵"
             else -> "字"
         }
-        textKeys.firstOrNull { (it.def as? KeyDef.Appearance.Text)?.displayText == "." }
-            ?.mainText?.text = if (ime.ascii) "." else "。"
         if (capsState != CapsState.None) {
             switchCapsState()
         }
