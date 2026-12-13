@@ -4,11 +4,13 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
 
 import android.app.WallpaperManager
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
@@ -16,9 +18,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.alwave.view.CapsuleSpectrumView
 import ing.fuyaoskyrocket.keyboard.input.voice.SpectrumStyle
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
@@ -47,7 +51,12 @@ internal fun KeyboardPreview(
     val theme = rememberPreferenceRevision(ThemeManager.prefs)
     val keys = rememberPreferenceRevision(AppPrefs.getInstance().keyboard)
     val candidates = rememberPreferenceRevision(AppPrefs.getInstance().candidates)
-    val snapshot = PreviewSnapshot(theme, keys, candidates, wallpaper, bar, sizeDraft, preeditDraft, switches)
+    val emojiFace = if (bar.showsPickerSamples) {
+        LaunchedEffect(Unit) { EmojiLibrary.load() }
+        val face by EmojiLibrary.faceChanges.collectAsStateWithLifecycle(EmojiLibrary.state.value.typeface)
+        face
+    } else null
+    val snapshot = PreviewSnapshot(theme, keys, candidates, wallpaper, bar, sizeDraft, preeditDraft, switches, emojiFace)
     AndroidView(
         modifier = modifier.clip(ContinuousCornerShape(20.dp)),
         factory = { PreviewHost(it, snapshot) },
@@ -66,7 +75,8 @@ private data class PreviewSnapshot(
     val bar: PreviewBar,
     val sizeDraft: KeyboardSizeDraft?,
     val preeditDraft: PreeditStyle?,
-    val switches: List<RimeMenuSwitch>
+    val switches: List<RimeMenuSwitch>,
+    val emojiFace: Typeface?
 )
 
 private class PreviewHost(context: android.content.Context, private var snapshot: PreviewSnapshot) : FrameLayout(context) {

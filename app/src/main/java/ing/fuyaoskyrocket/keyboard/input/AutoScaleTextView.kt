@@ -9,6 +9,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.os.LocaleList
 import android.util.AttributeSet
 import android.view.Gravity
@@ -83,12 +84,23 @@ class AutoScaleTextView @JvmOverloads constructor(
 
     override fun setText(charSequence: CharSequence?, bufferType: BufferType) {
         if (charSequence == null || !text.contentEquals(charSequence)) {
-            needsMeasureText = true
-            needsCalculateTransform = true
             super.setText(charSequence, bufferType)
-            requestLayout()
-            invalidate()
+            invalidateTextMetrics()
         }
+    }
+
+    override fun setTypeface(tf: Typeface?) {
+        val previous = paint.typeface
+        super.setTypeface(tf)
+        // TextView only requests layout when it owns a Layout. We measure and draw our own glyphs.
+        if (previous !== paint.typeface) invalidateTextMetrics()
+    }
+
+    private fun invalidateTextMetrics() {
+        needsMeasureText = true
+        needsCalculateTransform = true
+        requestLayout()
+        invalidate()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

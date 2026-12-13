@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -27,10 +28,13 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiCatalog
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiResource
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
+import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
+import ing.fuyaoskyrocket.keyboard.input.popup.EmojiModifier
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -45,6 +49,10 @@ internal fun EmojiFontOptions(state: EmojiLibrary.State) {
     val enabled = state.ready && !state.busy
     val choices = state.choices
     val ink = MiuixTheme.colorScheme.onSurfaceContainer.toArgb()
+    val symbols = AppPrefs.getInstance().symbols
+    rememberPreferenceRevision(symbols)
+    val tone = symbols.defaultEmojiSkinTone.getValue()
+    val wave = remember(tone, state.catalog) { EmojiModifier.getPreferredTone("👋", tone) }
     var deleting by rememberSaveable { mutableStateOf<EmojiResource?>(null) }
 
     SectionHeader(stringResource(R.string.emoji_style))
@@ -52,7 +60,8 @@ internal fun EmojiFontOptions(state: EmojiLibrary.State) {
         Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
             // Font-dependent space advances must not reflow the sample or resize the settings group.
             Row(Modifier.widthIn(max = 260.dp).fillMaxWidth()) {
-                for (sample in listOf("😀", "🥳", "🐼", "🍏", "🚀")) {
+                for (sample in listOf("😀", "🥳", "🐼", wave, "🚀")) {
+                    val face = state.faceFor(sample)
                     AndroidView(
                         modifier = Modifier.weight(1f).height(48.dp),
                         factory = { context ->
@@ -61,13 +70,13 @@ internal fun EmojiFontOptions(state: EmojiLibrary.State) {
                                 isSingleLine = true
                                 scaleMode = AutoScaleTextView.Mode.Proportional
                                 textSize = 28f
-                                text = sample
                             }
                         },
                         update = { preview ->
                             preview.setTextColor(ink)
-                            preview.typeface = state.faceFor(sample)
-                            if (preview.typeface == null) preview.applyKeyboardFont()
+                            preview.typeface = face
+                            if (face == null) preview.applyKeyboardFont()
+                            preview.text = sample
                         }
                     )
                 }

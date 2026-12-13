@@ -282,7 +282,7 @@ sequenceDiagram
 
 底栏配色单独调用 `customizeBottomViewColor`，可见性判断与配色请求分开。透明键盘只请求清空系统底栏背景，保留主次图标色。诊断页分别记录请求颜色、手势高度、背景延伸高度及模糊提交结果。
 
-“表情和符号”使用 `EmojiLibrary` 管理三套在线字体和 Unicode 清单。设置中手动触发下载或检查更新，输入、搜索和打开面板都不联网。内置表情清单可离线使用，字体默认跟随系统。五个样例固定单行显示。[Google 的系统说明](https://support.google.com/android/answer/18200796?hl=en)介绍 3D 位图字体，[图集](https://googlefonts.github.io/noto-emoji-files/)提供单项 PNG。键盘使用完整字体，来源与许可见 `res/raw/emoji_font_sources.txt` 和应用内“字体与数据许可”。
+“表情和符号”使用 `EmojiLibrary` 管理三套在线字体和 Unicode 清单。设置中手动触发下载或检查更新，输入、搜索和打开面板都不联网。内置表情清单可离线使用，字体默认跟随系统。五个样例固定单行显示，挥手样例跟随默认肤色。键盘设置的字母和数字预览仅为表情槽位应用表情字体。[Google 的系统说明](https://support.google.com/android/answer/18200796?hl=en)介绍 3D 位图字体，[图集](https://googlefonts.github.io/noto-emoji-files/)提供单项 PNG。键盘使用完整字体，来源与许可见 `res/raw/emoji_font_sources.txt` 和应用内“字体与数据许可”。
 
 | 资源 | 最新版本判据 | 接收检查 |
 | --- | --- | --- |
@@ -749,6 +749,17 @@ Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp
 - `STATIC_DONE` `SettingsScaffold`、`SettingsScreen` 和 `FuyaoScreen` 将设置和 Rime 列表的阅读宽度限制移入内容内边距，短页、横屏留白与标题区可响应纵向拖动。主题网格、许可页、词库备份、引导、日志及键盘设置同步调整。键盘设置保留固定预览，六个标签各自保存滚动位置。
 - `STATIC_DONE` 291 项常规单测及标准、小米两个 Lite Release 构建通过。两包均通过开发签名、16 KB 对齐、原生库、单输入法服务、34 份 Rime 共享资源和 8 种语言表情资源校验。两包都不含三套可下载字体，未包含旧版字体固定下载链接。版本保持 `27.0.0`。
 - `DEVICE_PENDING` 从标题、固定预览、两侧留白和末项以下起滑，检查短页、长页、横竖屏、分屏、三键导航、手势区、键盘弹出和 Rime 部署栏收放。检查首末项可达、固定控件点击、标签横滑及纵向拖动。
+
+### HyperOS 原生按键触感（2026-12-13）
+
+- `STATIC_DONE` 只读复核 HyperOS 4 的框架。键盘标志取自 `MiuiHapticFeedbackConstants.FLAG_MIUI_HAPTIC_KEYBOARD`（本机为 268435478），与 MIUIX 的 268435479、属性 `7,2` 和 Android 公开效果编号分开。线性马达路径把触控属性传给 Vibrator，`always=false` 保留系统检查。自定义强度按百分比除以 100 传递，`USAGE_PHYSICAL_EMULATION` 是厂商原因字符串。本机 `sys.haptic.infinitelevel=true`，RichTap 没有触控属性重载。
+- `STATIC_DONE` 系统预设和 RichTap 分开探测，输入法与反馈页共用应用上下文和缓存。构造参数 `onceOnly=true` 不注册监听。本机厂商 `release()` 内部会取消振动，最后一个使用者退出时只释放应用引用。
+
+### 表情预览随字体刷新（2026-12-13）
+
+- `STATIC_DONE` Android 17 的 `TextView.setTypeface` 在内部文字布局为空时不主动请求重排和重绘。`AutoScaleTextView` 使用自己的字形测量与绘制，现对比换字体前后的 `paint.typeface`，在实际字体变化时作废文字度量和缩放结果。表情外观的五槽单行预览和键盘布局页使用 `EmojiLibrary.State.faceFor`，布局页监听字体加载与变更。默认肤色通过挥手样例预览。
+- `STATIC_DONE` 标准 Lite Release 和 291 项 JVM 单测通过。临时主机测试使用切换前后的控件字节码，模拟无内部布局的 TextView 和不同字宽，七个文本各切换四次。字符不变时，修复前 0/28 次请求重排与重绘，修复后 28/28 次。重复设置相同字体不触发额外刷新。
+- `DEVICE_PENDING` 切换系统、Noto 单色、Google 3D 和 Apple 样式，检查预览即时变化、切回系统、肤色、相同样式更新、窄屏五槽、字母和数字布局预览。
 
 ### 界面文案
 

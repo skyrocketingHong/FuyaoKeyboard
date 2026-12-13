@@ -56,6 +56,7 @@ import ing.fuyaoskyrocket.keyboard.core.CandidateWord
 import ing.fuyaoskyrocket.keyboard.core.FormattedText
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent
 import ing.fuyaoskyrocket.keyboard.core.TextFormatFlag
+import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
@@ -92,7 +93,11 @@ import splitties.views.dsl.core.horizontalMargin
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.view
 
-internal enum class PreviewBar { Default, Letters, Numbers, Toolbar, Candidates, Expanded, Spectrum }
+internal enum class PreviewBar {
+    Default, Letters, Numbers, Toolbar, Candidates, Expanded, Spectrum;
+
+    val showsPickerSamples get() = this == Letters || this == Numbers
+}
 
 /** Draw the same part of the local wallpaper under both regions, including preview scaling. */
 private class WallpaperBlur(private val source: View) : View(source.context) {
@@ -221,18 +226,21 @@ class KeyboardPreviewUi internal constructor(
                 addView(ToolButton(ctx, R.drawable.gb_key_preferences, theme), width, rowHeight)
                 return@apply
             }
-            if (bar == PreviewBar.Letters || bar == PreviewBar.Numbers) {
+            if (bar.showsPickerSamples) {
                 val scale = draft(keyboardPrefs.pickerItemScale) / 100f
                 listOf("？", "…", "😄", "❤️", "(^_^)", "→").forEachIndexed { index, label ->
-                    val size = pickerBaseSize(when (index) {
+                    val kind = when (index) {
                         2, 3 -> PickerWindow.Key.Emoji
                         4 -> PickerWindow.Key.Emoticon
                         else -> PickerWindow.Key.Symbol
-                    })
+                    }
                     addView(AutoScaleTextView(ctx).apply {
                         applyKeyboardFont()
+                        if (kind == PickerWindow.Key.Emoji) {
+                            EmojiLibrary.state.value.faceFor(label)?.let { typeface = it }
+                        }
                         text = label
-                        setTextSize(TypedValue.COMPLEX_UNIT_DIP, size * scale)
+                        setTextSize(TypedValue.COMPLEX_UNIT_DIP, pickerBaseSize(kind) * scale)
                         scaleMode = AutoScaleTextView.Mode.Proportional
                         gravity = Gravity.CENTER
                         setTextColor(theme.keyTextColor)
@@ -420,7 +428,7 @@ class KeyboardPreviewUi internal constructor(
             val size = sizeDraft?.value ?: keyboardPrefs.toolbarIconSize.getValue()
             fakeKawaiiBar.allViews.filterIsInstance<ToolButton>().forEach { it.resizeIcon(size) }
         } else {
-            if (bar == PreviewBar.Letters || bar == PreviewBar.Numbers) {
+            if (bar.showsPickerSamples) {
                 val label = draft(keyboardPrefs.keyLabelPercent) / 100f
                 val hint = draft(keyboardPrefs.keyHintPercent) / 100f
                 fakeKeyboardWindow.allViews.filterIsInstance<KeyView>().forEach { it.face.previewSizes(label, hint) }
