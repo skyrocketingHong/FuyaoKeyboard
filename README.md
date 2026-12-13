@@ -2,6 +2,14 @@
   <a href="README_ZH.md">简体中文</a> | English
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/icon_dark_512.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/icon_light_512.png" />
+    <img src="docs/icon_light_512.png" width="128" height="128" alt="FuyaoKeyboard icon" />
+  </picture>
+</p>
+
 <h1 align="center">FuyaoKeyboard</h1>
 
 <p align="center">
