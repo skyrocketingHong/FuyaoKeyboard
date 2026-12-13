@@ -49,6 +49,7 @@ interface RimeApi {
     suspend fun isEmpty(): Boolean
     suspend fun reset()
     suspend fun moveCursor(position: Int)
+    suspend fun searchWords(input: String): List<String>
 
     /** Active Rime session choices, independent of Android's two stable subtypes. */
     suspend fun inputSchemas(): List<InputMethodEntry>

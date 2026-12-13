@@ -148,6 +148,32 @@ Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_setClient(JNIEnv *env, jclass, 
     rimeGuard("setClient", [&] { fuyao::setClient(toStd(env, name)); });
 }
 
+// A lookup never processes a key on the editor session or consumes its pending commit.
+extern "C"
+JNIEXPORT jobjectArray JNICALL
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_searchWords(
+        JNIEnv *env, jclass, jstring schema, jstring input) {
+    return rimeGuard("searchWords", static_cast<jobjectArray>(nullptr), [&]() -> jobjectArray {
+        auto *api = rimeApi();
+        if (!api || api->is_maintenance_mode() || !RIME_API_AVAILABLE(api, set_input)) return nullptr;
+        const auto id = api->create_session();
+        if (!id) return nullptr;
+        struct ScopedSession {
+            RimeSessionId id;
+            ~ScopedSession() { rimeApi()->destroy_session(id); }
+        } session{id};
+        const auto target = toStd(env, schema);
+        char current[256]{};
+        if (!api->get_current_schema(id, current, sizeof(current)) || target != current) {
+            if (!api->select_schema(id, target.c_str())) return nullptr;
+        }
+        api->set_option(id, "incognito", true);
+        api->set_option(id, "ascii_mode", false);
+        if (!api->set_input(id, toStd(env, input).c_str())) return nullptr;
+        return words(env, candidates(id, 0, 8));
+    });
+}
+
 extern "C"
 JNIEXPORT jstring JNICALL
 Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_rawInput(JNIEnv *env, jclass) {

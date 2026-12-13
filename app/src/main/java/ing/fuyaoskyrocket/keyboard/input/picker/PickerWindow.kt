@@ -91,7 +91,7 @@ class PickerWindow(
         }
         if (key == Key.Emoji) {
             EmojiLibrary.load()
-            search = EmojiSearch(context, theme, layout, cells(), ::switchMode) { commit(policy.transform(it)) }
+            search = EmojiSearch(context, theme, layout, cells(), rime, popup.listener, ::switchMode) { commit(policy.transform(it)) }
         }
         return layout
     }
@@ -127,6 +127,7 @@ class PickerWindow(
     override fun onImeUpdate(ime: InputMethodEntry) {
         if (!::layout.isInitialized) return
         layout.setAscii(ime.ascii)
+        search?.setLanguage(ime)
         if (key == Key.Symbol && gridCells.profile != ime.profile()) {
             gridCells.profile = ime.profile()
             gridCells.notifyItemRangeChanged(0, gridCells.itemCount)

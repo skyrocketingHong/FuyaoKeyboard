@@ -322,6 +322,11 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
     }
 
+    override suspend fun searchWords(input: String) = onEngine {
+        if (!canInput() || schema.isBlank() || input.isBlank() || input.length > 48) emptyList()
+        else RimeNative.searchWords(schema, input).orEmpty().map { it.text }.filter(String::isNotBlank)
+    }
+
     private fun installedInputs() = RimeNative.getEnabledSchemas().orEmpty().mapNotNull { row ->
         val id = row.firstOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
         chinese.copy(schemaId = id, schemaName = row.getOrNull(1).orEmpty().ifBlank { id })

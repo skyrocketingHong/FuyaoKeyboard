@@ -19,6 +19,10 @@ before using this font on another platform.
 Unicode Emoji
 https://www.unicode.org/Public/emoji/latest/emoji-test.txt
 
+Unicode CLDR 48 (localized emoji annotations)
+https://unicode.org/Public/cldr/48/core.zip
+Unicode License v3 (full text below)
+
 Unicode Character Database 18.0.0 (symbol and kana repertoire)
 https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt
 https://www.unicode.org/Public/18.0.0/ucd/Scripts.txt

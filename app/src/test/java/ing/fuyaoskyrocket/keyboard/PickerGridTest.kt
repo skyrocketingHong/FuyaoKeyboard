@@ -86,6 +86,16 @@ class PickerGridTest {
         assertTrue(index.search("流星", catalog).isNotEmpty())
     }
 
+    @Test fun localizedKeywordsFollowTheInputLanguage() {
+        val file = File("src/main/res/raw/emoji_locales.tsv")
+        val catalog = listOf("🚀", "🐒")
+        for ((language, word) in listOf("ja" to "ロケット", "zh-Hant" to "火箭", "yue" to "火箭",
+                "zh-Hans" to "火箭", "en" to "rocket", "de" to "Rakete", "und" to "rocket")) {
+            val local = file.useLines { EmojiKeywords(localizedEmojiLines(it, language)) }
+            assertEquals(listOf("🚀"), local.search(word, catalog))
+        }
+    }
+
     @Test fun multilingualSubstringsUseOnlyAvailableEmoji() {
         val keywords = File("src/main/res/raw/emoji_keywords.tsv").useLines { EmojiKeywords(it) }
         val data = listOf("😂", "🚀", "❤️", "🇨🇳", "🐒", "👍")

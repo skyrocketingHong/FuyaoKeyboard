@@ -18,7 +18,11 @@ import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
+import ing.fuyaoskyrocket.keyboard.core.RimeKeys
 import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
+import ing.fuyaoskyrocket.keyboard.daemon.RimeConnection
+import ing.fuyaoskyrocket.keyboard.input.popup.PopupActionListener
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.input.keyboard.*
@@ -33,10 +37,22 @@ import splitties.dimensions.dp
 /** No EditText or InputConnection. The host remains the IME target while filtering. */
 internal class EmojiSearch(
     private val context: Context, private val theme: Theme, private val layout: PickerLayout,
-    private val cells: PickerCells, switch: (PickerWindow.Key) -> Unit, private val commit: (String) -> Unit
+    private val cells: PickerCells, private val rime: RimeConnection, private val popup: PopupActionListener,
+    private val switch: (PickerWindow.Key) -> Unit, private val commit: (String) -> Unit
 ) {
     companion object {
-        private val keywords by lazy {
+        private var localized: Pair<String, EmojiKeywords>? = null
+
+        @Synchronized
+        private fun keywords(language: String): EmojiKeywords {
+            localized?.takeIf { it.first == language }?.let { return it.second }
+            val index = KeyboardApplication.getInstance().resources.openRawResource(R.raw.emoji_locales)
+                .bufferedReader().useLines { EmojiKeywords(localizedEmojiLines(it, language)) }
+            localized = language to index
+            return index
+        }
+
+        private val aliases by lazy {
             KeyboardApplication.getInstance().resources.openRawResource(R.raw.emoji_keywords)
                 .bufferedReader().useLines { EmojiKeywords(it) }
         }
@@ -113,24 +129,70 @@ internal class EmojiSearch(
         }
     }
     private val empty by lazy { context.panelLabel(theme, context.getString(R.string.picker_no_result)) }
-    private val keyboard by lazy {
-        object : BaseKeyboard(context, theme, searchKeys(context)) {
-            init {
-                keyActionListener = KeyActionListener { action, _ ->
-                    if (!active) return@KeyActionListener
-                    when (action) {
-                        is KeyAction.CharacterAction -> update((query + action.act).take(48))
-                        is KeyAction.SymAction -> if (action.sym.sym == KeySymMapping.KeySym_BackSpace) update(query.dropLast(1))
-                        KeyAction.Enter -> if (job?.isActive == true) confirmPending = true
-                            else matches.firstOrNull()?.let(commit)
-                        else -> Unit
-                    }
-                }
-                findViewById<View>(R.id.button_backspace).contentDescription = context.getString(R.string.backspace)
-                findViewById<View>(R.id.button_return).contentDescription = context.getString(R.string.picker_enter)
-            }
+    private val keys = FrameLayout(context)
+    private var keyboard: BaseKeyboard? = null
+    private var ime = rime.runImmediately { inputMethodEntryCached }
+    private var ascii = ime.ascii
+
+    fun setLanguage(entry: InputMethodEntry) {
+        if (entry == ime) return
+        ime = entry
+        ascii = entry.ascii
+        if (active) {
+            showKeyboard(layoutForInput(ime, false))
+            update(query)
         }
     }
+
+    private fun showKeyboard(name: String) {
+        keyboard?.onDetach()
+        keys.removeAllViews()
+        val entry = if (ascii) InputMethodEntry("keyboard-us", "En")
+            else if (ime.ascii) InputMethodEntry("rime", "Rime") else ime
+        val current = if (name == NumberKeyboard.Name) NumberKeyboard(context, theme) else TextKeyboard(context, theme)
+        keyboard = current
+        current.popupActionListener = popup
+        current.keyActionListener = KeyActionListener { action, _ ->
+            if (active && current === keyboard) handle(action)
+        }
+        keys.addView(current, -1, -1)
+        current.onAttach()
+        current.onInputMethodUpdate(entry)
+        current.onReturnDrawableUpdate(R.drawable.ic_baseline_search_24)
+    }
+
+    // The same keys and gestures as the editor, but no command may escape to its connection.
+    private fun handle(action: KeyAction) {
+        when (action) {
+            is KeyAction.CharacterAction -> append(action.act)
+            is KeyAction.CommitAction -> append(action.text)
+            is KeyAction.SymAction -> when (action.sym.sym) {
+                KeySymMapping.KeySym_BackSpace -> if (query.isNotEmpty()) update(query.substring(0, query.offsetByCodePoints(query.length, -1)))
+                KeySymMapping.KeySym_Return -> confirm()
+                else -> RimeKeys.unicode(action.sym).takeIf { it > 0 }?.let { append(Character.toString(it)) }
+            }
+            KeyAction.Enter -> confirm()
+            KeyAction.ToggleAscii, KeyAction.LangSwitchAction -> {
+                ascii = !ascii
+                showKeyboard(if (ascii) TextKeyboard.Name else ime.profile().keyboard)
+                update(query)
+            }
+            is KeyAction.LayoutSwitchAction -> if (action.act == PickerWindow.Key.Symbol.name)
+                switch(PickerWindow.Key.Symbol) else showKeyboard(action.act)
+            is KeyAction.PickerSwitchAction -> if (action.key == PickerWindow.Key.Symbol)
+                switch(PickerWindow.Key.Symbol) else cancel()
+            else -> Unit
+        }
+    }
+
+    private fun append(value: String) {
+        if (query.length + value.length <= 48) update(query + value)
+    }
+
+    private fun confirm() {
+        if (job?.isActive == true) confirmPending = true else matches.firstOrNull()?.let(commit)
+    }
+
     private val panel by lazy {
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -138,7 +200,7 @@ internal class EmojiSearch(
                 addView(results)
                 addView(empty)
             }, LayoutParams(-1, 0, 1f))
-            addView(keyboard, LayoutParams(-1, 0, 4f))
+            addView(keys, LayoutParams(-1, 0, 4f))
         }
     }
 
@@ -150,7 +212,8 @@ internal class EmojiSearch(
         if (active) return
         active = true
         layout.search(panel)
-        keyboard.onAttach()
+        ascii = ime.ascii
+        showKeyboard(layoutForInput(ime, false))
         dispatcher = bar.findOnBackInvokedDispatcher()
         dispatcher?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, back)
         update("")
@@ -163,7 +226,9 @@ internal class EmojiSearch(
         dispatcher?.unregisterOnBackInvokedCallback(back)
         dispatcher = null
         cursor.removeCallbacks(blink)
-        keyboard.onDetach()
+        keyboard?.onDetach()
+        keys.removeAllViews()
+        keyboard = null
         layout.search(null)
         update("")
         return true
@@ -191,7 +256,28 @@ internal class EmojiSearch(
         cells.submit(emptyList())
         empty.isVisible = false
         job = layout.findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
-            matches = withContext(Dispatchers.Default) { keywords.search(text, source, names) }
+            val language = if (ascii) "en" else when (val profile = ime.profile()) {
+                InputProfile.Numeric -> "zh-Hans"
+                InputProfile.Other -> context.resources.configuration.locales[0].language
+                else -> profile.tag
+            }
+            val terms = if (text.isNotBlank() && !ascii && language != "en") {
+                kotlinx.coroutines.delay(70)
+                rime.runOnReady { searchWords(text) }
+            } else emptyList()
+            matches = withContext(Dispatchers.Default) {
+                if (text.isBlank()) source else {
+                    val local = keywords(language)
+                    val hits = linkedSetOf<String>()
+                    hits.addAll(local.search(text, source))
+                    hits.addAll(aliases.search(text, source, names))
+                    for (term in terms.distinct()) {
+                        hits.addAll(local.search(term, source))
+                        hits.addAll(aliases.search(term, source))
+                    }
+                    hits.toList()
+                }
+            }
             if (confirmPending) {
                 confirmPending = false
                 matches.firstOrNull()?.let(commit)
@@ -203,17 +289,15 @@ internal class EmojiSearch(
     }
 }
 
-private fun searchKeys(context: Context): List<List<KeyDef>> {
-    fun letter(label: String, text: String = label, width: Float = .1f) = KeyDef(
-        KeyDef.Appearance.Text(label, 18f, explicitBaseSize = true),
-        setOf(KeyDef.Behavior.Press(KeyAction.CharacterAction(text))), percentWidth = width
-    )
-    fun row(letters: String) = letters.map { letter(it.toString()) }
-    val enter = KeyDef(
-        KeyDef.Appearance.Image(R.drawable.ic_baseline_keyboard_return_24,
-            variant = KeyDef.Appearance.Variant.Accent, viewId = R.id.button_return),
-        setOf(KeyDef.Behavior.Press(KeyAction.Enter)), percentWidth = .2f
-    )
-    return listOf(row("qwertyuiop"), row("asdfghjkl"), row("zxcvbnm") + BackspaceKey(.2f),
-        listOf(letter(context.getString(R.string.picker_space), " ", .8f), enter))
+internal fun localizedEmojiLines(lines: Sequence<String>, language: String): Sequence<String> = sequence {
+    val rows = lines.iterator()
+    if (!rows.hasNext()) return@sequence
+    val header = rows.next().split('\t')
+    val column = header.indexOf(language).takeIf { it > 0 } ?: header.indexOf("en")
+    if (column < 1) return@sequence
+    for (row in rows) {
+        val fields = row.split('\t')
+        val tags = fields.getOrNull(column).orEmpty()
+        if (tags.isNotBlank()) yield(fields.first() + "\t" + tags)
+    }
 }
