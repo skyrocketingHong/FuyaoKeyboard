@@ -20,4 +20,6 @@
     <string name="voice_cpu_refresh">CPU-Modell erneut laden</string>
     <string name="voice_summary_empty">Keine Messungen</string>
     <string name="voice_capture_format">Aufnahmeformat</string>
+    <string name="space_hold_dictate">Zum Sprechen halten, zum Einfügen loslassen</string>
+    <string name="voice_live">Live-Diktat</string>
 </resources>

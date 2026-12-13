@@ -195,6 +195,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     override fun onDetached() {
+        service.cancelKeyboardDictation()
         currentKeyboard?.let {
             it.onDetach()
             it.keyActionListener = null

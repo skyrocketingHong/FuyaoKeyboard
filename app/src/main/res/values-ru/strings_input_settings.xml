@@ -20,4 +20,6 @@
     <string name="voice_cpu_refresh">Загрузить модель CPU заново</string>
     <string name="voice_summary_empty">Нет измерений</string>
     <string name="voice_capture_format">Формат записи</string>
+    <string name="space_hold_dictate">Удерживайте для записи, отпустите для ввода</string>
+    <string name="voice_live">Диктовка в реальном времени</string>
 </resources>

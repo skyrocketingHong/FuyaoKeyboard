@@ -405,6 +405,9 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         candidateUi.expandButton.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
     }
 
+    internal var onBarChanged: (() -> Unit)? = null
+    internal val idle get() = view.displayedChild == KawaiiBarStateMachine.State.Idle.ordinal
+
     private fun switchUiByState(state: KawaiiBarStateMachine.State) {
         val index = state.ordinal
         if (view.displayedChild == index) return
@@ -434,6 +437,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             new.scaleY = 1f
         }
         view.displayedChild = index
+        onBarChanged?.invoke()
     }
 
     override val view by lazy {

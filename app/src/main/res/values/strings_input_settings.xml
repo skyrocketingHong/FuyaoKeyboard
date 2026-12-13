@@ -20,4 +20,6 @@
     <string name="voice_cpu_refresh">Download CPU model again</string>
     <string name="voice_summary_empty">No measurements yet</string>
     <string name="voice_capture_format">Recording format</string>
+    <string name="space_hold_dictate">Hold to speak, release to insert</string>
+    <string name="voice_live">Live dictation</string>
 </resources>

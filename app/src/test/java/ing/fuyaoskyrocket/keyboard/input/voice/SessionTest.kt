@@ -7,6 +7,18 @@ import org.junit.Test
 import kotlinx.coroutines.runBlocking
 
 class SessionTest {
+    @Test fun liveDictationOnlyDeliversNewConfirmedText() {
+        val transcript = DictationOutput()
+        assertEquals("语音", transcript.pending("语音"))
+        assertEquals("语音输入", transcript.pending("语音输入"))
+        transcript.acknowledge("语音输入")
+        assertEquals("", transcript.pending("语音输入"))
+        assertEquals(" test", transcript.pending("语音输入 test"))
+        transcript.acknowledge("语音输入 test")
+        assertEquals("", transcript.pending("语音输入 test"))
+        assertTrue(runCatching { transcript.pending("替换") }.isFailure)
+    }
+
     @Test fun cancelledBeforeQueue() = runBlocking {
         val target = LiteralTarget()
         target.complete(false)

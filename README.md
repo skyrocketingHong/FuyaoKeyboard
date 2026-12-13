@@ -92,6 +92,8 @@ Font files stay in private app storage. Search and input work offline. The selec
 
 ## Offline voice input
 
+In **Typing and gestures**, choose **Hold to speak, release to insert** for the spacebar. After model setup and microphone permission, hold Space to record and release it to insert the result. Select **Live dictation** in Voice input to keep typing while the microphone is on. The toolbar shows a horizontal spectrum and provisional text. Confirmed phrases are inserted in order. Cancel discards only unsubmitted speech.
+
 Open **Voice input** from the settings home screen to choose a language, insertion mode and inference device. **Model management** shows the downloads required for that selection. **Typing and gestures** contains key behavior, shortcuts and feedback. **Keyboard settings** controls appearance.
 
 Lite and Universal share a package name within each identity. Install one of them. **Lite** downloads the [official 10-second HTP context](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models-qnn-binary) for the detected chip. The supported model identifiers are SM8350, SM8450, SM8475, SM8550, SM8650, SM8750 and SM8850. The app verifies the archive, extracts just `model.bin` and checks that QNN can open it. **Universal** includes a generic `libmodel.so` in the signed APK. The phone compiles it on first preparation and reopens the result before switching caches.

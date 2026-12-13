@@ -20,4 +20,6 @@
     <string name="voice_cpu_refresh">CPU 모델 다시 다운로드</string>
     <string name="voice_summary_empty">측정 기록 없음</string>
     <string name="voice_capture_format">녹음 형식</string>
+    <string name="space_hold_dictate">누르고 말한 후 놓아서 입력</string>
+    <string name="voice_live">실시간 받아쓰기</string>
 </resources>

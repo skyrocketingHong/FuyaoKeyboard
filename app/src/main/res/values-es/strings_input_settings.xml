@@ -20,4 +20,6 @@
     <string name="voice_cpu_refresh">Volver a descargar modelo CPU</string>
     <string name="voice_summary_empty">Sin mediciones</string>
     <string name="voice_capture_format">Formato de grabación</string>
+    <string name="space_hold_dictate">Mantén para hablar y suelta para insertar</string>
+    <string name="voice_live">Dictado en tiempo real</string>
 </resources>

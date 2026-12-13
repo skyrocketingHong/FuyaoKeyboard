@@ -20,4 +20,6 @@
     <string name="voice_cpu_refresh">重新下載 CPU 模型</string>
     <string name="voice_summary_empty">尚無效能記錄</string>
     <string name="voice_capture_format">錄音格式</string>
+    <string name="space_hold_dictate">按住說話，放開輸入</string>
+    <string name="voice_live">即時聽寫</string>
 </resources>

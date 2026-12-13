@@ -129,6 +129,7 @@ class CommonKeyActionListener :
                         windowManager.attachWindow(key)
                     }
                 }
+                is KeyAction.EndSpaceHold -> service.endSpaceHold(action.cancelled)
                 is SpaceLongPressAction -> {
                     when (spaceKeyLongPressBehavior) {
                         SpaceLongPressBehavior.None -> {}
@@ -136,6 +137,7 @@ class CommonKeyActionListener :
                             toggleIme()
                         }
                         SpaceLongPressBehavior.ShowPicker -> showInputMethodPicker()
+                        SpaceLongPressBehavior.Dictate -> service.startSpaceHold()
                     }
                 }
                 else -> {}

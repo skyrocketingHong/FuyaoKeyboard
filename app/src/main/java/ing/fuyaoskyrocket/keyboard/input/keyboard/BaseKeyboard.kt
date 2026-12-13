@@ -238,6 +238,10 @@ abstract class BaseKeyboard(
                     }
                     is KeyDef.Behavior.LongPress -> {
                         setOnLongClickListener { _ ->
+                            if (def is SpaceKey && prefs.keyboard.spaceKeyLongPressBehavior.getValue() == SpaceLongPressBehavior.Dictate) {
+                                if (!hasTouch) return@setOnLongClickListener false
+                                onHoldEnd = { cancelled -> onAction(KeyAction.EndSpaceHold(cancelled)) }
+                            }
                             onAction(it.action)
                             true
                         }

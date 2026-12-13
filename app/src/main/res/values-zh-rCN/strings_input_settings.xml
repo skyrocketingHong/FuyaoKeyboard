@@ -20,4 +20,6 @@
     <string name="voice_cpu_refresh">重新下载 CPU 模型</string>
     <string name="voice_summary_empty">暂无性能记录</string>
     <string name="voice_capture_format">录音格式</string>
+    <string name="space_hold_dictate">按住说话，松开上屏</string>
+    <string name="voice_live">实时听写</string>
 </resources>

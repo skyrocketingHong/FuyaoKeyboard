@@ -31,6 +31,11 @@ internal data class ModelChoice(val device: Device, val language: Language, val 
 internal class VoicePreferences(prefs: SharedPreferences) : ManagedPreferenceCategory(R.string.voice_input_title, prefs) {
     val language = enumList(R.string.voice_language, "voice_language", Language.Auto)
     val normalize = switch(R.string.voice_itn, "voice_itn", true)
+    val live = switch(R.string.voice_live, "voice_live", false)
+    fun setInsertMode(index: Int) = sharedPreferences.edit {
+        putBoolean(live.key, index == 2)
+        putBoolean(autoCommit.key, index == 1)
+    }
     val autoCommit = switch(R.string.voice_auto_commit, "voice_auto_commit", false)
     val continuous = switch(R.string.voice_continuous, "voice_continuous", true)
     val detection = switch(R.string.voice_vad, "voice_vad", true)

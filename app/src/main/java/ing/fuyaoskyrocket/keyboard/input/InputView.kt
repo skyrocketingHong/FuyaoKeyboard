@@ -18,6 +18,8 @@ import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import ing.fuyaoskyrocket.keyboard.input.voice.KeyboardDictation
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import androidx.core.view.updateLayoutParams
@@ -154,10 +156,29 @@ class InputView(
     }
 
     val keyboardView: View
+    private val topRow = view(::LinearLayout) { orientation = LinearLayout.HORIZONTAL }
+    private var dictation: KeyboardDictation? = null
+
+    internal fun showDictation(next: KeyboardDictation?) {
+        dictation?.let { topRow.removeView(it.bar) }
+        dictation = next
+        next?.let { topRow.addView(it.bar, LinearLayout.LayoutParams(0, matchParent, 1f)) }
+        updateBar()
+    }
+
+    private fun updateBar() {
+        val compact = !kawaiiBar.idle
+        kawaiiBar.view.visibility = if (dictation == null || compact) VISIBLE else GONE
+        dictation?.compact(compact)
+    }
+
+    internal fun ensureKeysForVoice() {
+        if (!windowManager.isAttached(keyboardWindow)) windowManager.attachWindow(KeyboardWindow)
+    }
 
     /** Integrated preedit grows above the fixed candidate bar without resizing the host editor. */
     internal fun preeditTouchBounds() = preedit.touchBounds()
-    internal val compositionInset get() = if (preedit.style.integrated) kawaiiBar.view.top else 0
+    internal val compositionInset get() = if (preedit.style.integrated) topRow.top else 0
 
     init {
         // MUST call before any operation
@@ -196,22 +217,24 @@ class InputView(
                 topOfParent()
                 centerHorizontally()
             })
-            add(kawaiiBar.view, lParams(matchParent, dp(KawaiiBarComponent.HEIGHT)) {
+            topRow.addView(kawaiiBar.view, LinearLayout.LayoutParams(0, matchParent, 2f))
+            kawaiiBar.onBarChanged = ::updateBar
+            add(topRow, lParams(matchParent, dp(KawaiiBarComponent.HEIGHT)) {
                 if (preedit.style.integrated) below(preedit.view) else topOfParent()
                 centerHorizontally()
             })
             add(leftPaddingSpace, lParams {
-                below(kawaiiBar.view)
+                below(topRow)
                 startOfParent()
                 above(navigationBarSpace)
             })
             add(rightPaddingSpace, lParams {
-                below(kawaiiBar.view)
+                below(topRow)
                 endOfParent()
                 above(navigationBarSpace)
             })
             add(windowManager.view, lParams {
-                below(kawaiiBar.view)
+                below(topRow)
                 above(bottomPaddingSpace)
                 /**
                  * set start and end constrain in [updateKeyboardSize]
@@ -287,7 +310,7 @@ class InputView(
         val barInset = maxOf(sidePadding, panelEffects.toolbarInsetPx)
         val preeditInset = if (preedit.style.integrated) barInset else sidePadding
         preedit.view.setPadding(preeditInset, 0, preeditInset, 0)
-        kawaiiBar.view.setPadding(barInset, 0, barInset, 0)
+        topRow.setPadding(barInset, 0, barInset, 0)
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
@@ -357,6 +380,7 @@ class InputView(
     }
 
     internal fun closeVoiceInput() {
+        dictation?.cancel()
         if (windowManager.isAttached(voiceWindow)) windowManager.attachWindow(KeyboardWindow)
     }
 
@@ -434,6 +458,7 @@ class InputView(
 
     override fun onDetachedFromWindow() {
         placement?.detach()
+        dictation?.cancel()
         closePickerOverlay()
         kawaiiBar.releaseCandidates()
         closeVoiceInput()

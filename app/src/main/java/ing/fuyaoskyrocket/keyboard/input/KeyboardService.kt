@@ -80,6 +80,10 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.protectedEditor
 import ing.fuyaoskyrocket.keyboard.core.LiteralTarget
 import ing.fuyaoskyrocket.keyboard.input.voice.Release
 import ing.fuyaoskyrocket.keyboard.input.voice.VoiceRuntime
+import ing.fuyaoskyrocket.keyboard.input.voice.KeyboardDictation
+import ing.fuyaoskyrocket.keyboard.input.voice.voicePrefs
+import ing.fuyaoskyrocket.keyboard.input.voice.canRecord
+import ing.fuyaoskyrocket.keyboard.input.voice.requestVoicePermission
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.utils.InputMethodUtil
 import ing.fuyaoskyrocket.keyboard.utils.alpha
@@ -381,12 +385,51 @@ open class KeyboardService : LifecycleInputMethodService() {
             !capabilityFlags.has(CapabilityFlag.Password) && !capabilityFlags.has(CapabilityFlag.Sensitive)
     }
 
+    private var dictation: KeyboardDictation? = null
+
     internal fun openVoiceInput() {
+        val active = dictation
+        if (active != null) {
+            if (!active.hold) active.stop()
+            return
+        }
+        startVoice(hold = false, inline = voicePrefs.live.getValue())
+    }
+
+    internal fun startSpaceHold() = startVoice(hold = true, inline = true)
+
+    internal fun cancelKeyboardDictation() {
+        dictation?.cancel()
+    }
+
+    internal fun endSpaceHold(cancelled: Boolean) {
+        val active = dictation?.takeIf { it.hold } ?: return
+        if (cancelled) active.cancel() else active.stop()
+    }
+
+    private fun startVoice(hold: Boolean, inline: Boolean) {
+        val host = inputView ?: return
         if (!editorAllowsShortcut() || voiceTarget != null) return
         closeLanguagePicker()
+        if (inline && !canRecord()) {
+            requestVoicePermission()
+            return
+        }
+        if (inline) host.ensureKeysForVoice()
         voiceConnection = currentInputConnection
         voiceTarget = LiteralTarget()
-        inputView?.openVoiceInput()
+        if (!inline) return host.openVoiceInput()
+        val session = KeyboardDictation(host, hold) { finished, prepare ->
+            if (dictation === finished) {
+                dictation = null
+                host.showDictation(null)
+                endVoice()
+                if (prepare && host === inputView) startVoice(hold = false, inline = false)
+            }
+        }
+        dictation = session
+        host.showDictation(session)
+        session.start()
     }
 
     internal fun hasVoiceTarget() = voiceTarget != null
@@ -400,16 +443,21 @@ open class KeyboardService : LifecycleInputMethodService() {
         voiceConnection = null
     }
 
-    internal suspend fun submitVoice(text: String): Boolean {
+    internal suspend fun submitVoice(text: String, continuing: Boolean = false): Boolean {
         val target = voiceTarget ?: return false
         if (text.isBlank() || !voiceActive()) return false
         postRimeJob { commitLiteral(text, target) }.invokeOnCompletion {
             if (it != null) target.complete(false)
         }
-        return target.await()
+        val delivered = target.await()
+        if (continuing && delivered && voiceTarget === target && voiceConnection === currentInputConnection) {
+            voiceTarget = LiteralTarget()
+        }
+        return delivered
     }
 
     private fun closeVoice() {
+        dictation?.cancel()
         endVoice()
         inputView?.closeVoiceInput()
     }

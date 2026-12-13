@@ -10,5 +10,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
 enum class SpaceLongPressBehavior(override val stringRes: Int) : ManagedPreferenceEnum {
     None(R.string.space_behavior_none),
     ToggleActivate(R.string.rime_toggle_ascii),
-    ShowPicker(R.string.space_behavior_picker);
+    ShowPicker(R.string.space_behavior_picker),
+    Dictate(R.string.space_hold_dictate);
 }

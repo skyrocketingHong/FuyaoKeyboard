@@ -70,6 +70,14 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     var swipeRepeatEnabled = false
     var verticalFlick = false
     private var gestureActive = false
+    internal val hasTouch get() = gestureActive
+    internal var onHoldEnd: ((cancelled: Boolean) -> Unit)? = null
+
+    private fun finishHold(cancelled: Boolean) {
+        val end = onHoldEnd ?: return
+        onHoldEnd = null
+        end(cancelled)
+    }
     private var touchStartX = 0f
     private var touchStartY = 0f
     var swipeThresholdX = 24f
@@ -139,6 +147,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     }
 
     fun cancelGestures() {
+        finishHold(true)
         isPressed = false
         resetState()
         // reset double tap state on cancel
@@ -200,6 +209,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
             MotionEvent.ACTION_UP -> {
                 isPressed = false
                 if (!touchMovedOutside && isEnabled) InputFeedbacks.hapticFeedback(this, KeyFeedbackEvent.Release)
+                finishHold(false)
                 dispatchGestureEvent(GestureType.Up, event.x, event.y)
                 val shouldPerformClick = !(touchMovedOutside ||
                         longPressTriggered ||
@@ -270,7 +280,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         countX: Int = 0,
         countY: Int = 0
     ) {
-        val vertical = if (verticalFlick && !longPressTriggered && !repeatStarted) {
+        val vertical = if (longPressTriggered) 0 else if (verticalFlick && !repeatStarted) {
             FuyaoKeySwipe.direction(x - touchStartX, y - touchStartY, swipeThresholdY)
         } else swipeTotalY
         val event = Event(type, gestureConsumed, x, y, countX, countY, swipeTotalX, vertical)

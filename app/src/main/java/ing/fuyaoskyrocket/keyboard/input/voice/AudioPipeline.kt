@@ -122,7 +122,7 @@ internal class Dictation(
     windowSize: Int, private val silenceMs: Int, private val threshold: Float, private val continuous: Boolean,
     private val score: ((FloatArray) -> Float)?, private val trace: Trace,
     private val recognize: suspend (FloatArray) -> String,
-    private val display: (String, Boolean) -> Unit
+    private val display: suspend (String, Boolean) -> Unit
 ) {
     private val window = FloatArray(windowSize)
     private val prefix = windowSize - 512

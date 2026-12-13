@@ -39,9 +39,10 @@ class VoiceSettingsFragment : ComposeFragment(R.string.voice_input_title) {
                     )
                     OverlayDropdownPreference(
                         title = stringResource(R.string.voice_insert_mode),
-                        items = listOf(stringResource(R.string.voice_manual), stringResource(R.string.voice_instant)),
-                        selectedIndex = if (autoCommit.getValue()) 1 else 0,
-                        onSelectedIndexChange = { autoCommit.setValue(it == 1) }
+                        items = listOf(stringResource(R.string.voice_manual), stringResource(R.string.voice_instant),
+                            stringResource(R.string.voice_live)),
+                        selectedIndex = if (live.getValue()) 2 else if (autoCommit.getValue()) 1 else 0,
+                        onSelectedIndexChange = ::setInsertMode
                     )
                     SwitchPreference(title = stringResource(R.string.voice_itn),
                         checked = normalize.getValue(), onCheckedChange = normalize::setValue)

@@ -20,4 +20,6 @@
     <string name="voice_cpu_refresh">CPU モデルを再取得</string>
     <string name="voice_summary_empty">測定記録なし</string>
     <string name="voice_capture_format">録音形式</string>
+    <string name="space_hold_dictate">長押しで話し、離して入力</string>
+    <string name="voice_live">リアルタイム音声入力</string>
 </resources>
