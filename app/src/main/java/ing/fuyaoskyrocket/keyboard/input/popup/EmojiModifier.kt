@@ -108,7 +108,7 @@ object EmojiModifier {
         // UProperty.RGI_EMOJI is available on 34+
         // A downloaded catalog can contain qualified emoji newer than the platform ICU.
         if (EmojiLibrary.state.value.catalog == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            if (!RGIEmojiSet.contains(emoji)) return false
+            if (!isEmojiSequence(emoji)) return false
         }
         return DefaultTextPaint.hasGlyph(emoji)
     }

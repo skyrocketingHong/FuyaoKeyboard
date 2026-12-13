@@ -20,6 +20,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -52,6 +54,7 @@ internal object EmojiFonts {
 
     private val mutable = MutableStateFlow(State())
     val state = mutable.asStateFlow()
+    val faceChanges = state.map { it.typeface }.distinctUntilChanged()
     private var job: Job? = null
 
     @MainThread
@@ -71,6 +74,8 @@ internal object EmojiFonts {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                // A later download must not reactivate a missing face before the user selects it.
+                preferences.edit().putString(SELECTED, EmojiFont.System.id).apply()
                 available.copy(error = R.string.emoji_font_fallback)
             }
         }

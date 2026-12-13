@@ -282,6 +282,10 @@ sequenceDiagram
 
 底栏配色单独调用 `customizeBottomViewColor`，可见性判断与配色请求分开。透明键盘只请求清空系统底栏背景，保留主次图标色。诊断页分别记录请求颜色、手势高度、背景延伸高度及模糊提交结果。
 
+“表情和符号”中的“在线字体”使用 `data/emoji/EmojiFont.kt` 固定的下载地址、长度和 SHA-256。Google 的[系统说明](https://support.google.com/android/answer/18200796?hl=en)介绍高分辨率位图字体，[图集](https://googlefonts.github.io/noto-emoji-files/)提供单项 PNG。键盘直接下载完整 128 像素字体，包含旗帜，避免逐项联网。Apple 使用第三方项目的 CBDT/CBLC 字体。来源说明在 `res/raw/emoji_font_sources.txt`，随应用内的“字体与数据许可”展示。
+
+`EmojiFonts` 在后台下载与校验，成功后原子写入 `noBackupFilesDir/emoji-fonts`。手动选择或恢复已选字体时重新核验摘要，使用 Android 字体 API 检查示例字形的字体来源和彩色像素。切换样式不更新 Unicode 清单、不改变肤色选择或上屏字符。仅在表情网格、搜索、最近使用、肤色选择、设置预览和无注释的独立表情候选中应用字体。
+
 ### 4.8 Kotlin 与 Android 17
 
 - minSdk 和 targetSdk 为 37，compileSdk 为 37.2，分批清理按 SDK 版本分支的旧代码。工具链沿用上游版本，减少与上游同步时的冲突。
@@ -716,6 +720,8 @@ Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp
 - `STATIC_DONE` “表情和符号”保留系统样式和内置 Noto 单色样式。按需下载 [Google Noto 3D Emoji 3.054](https://github.com/googlefonts/noto-emoji/tree/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/3D/fonts) 的 128 像素完整字体和 [Apple Color Emoji 第三方转换版](https://github.com/samuelngs/apple-emoji-ttf/releases/tag/macos-26-20260722-484daf4e) 的 Linux TTF。选择样式与下载分开。表情网格、最近使用、搜索、长按肤色和预览共用选择。两份彩色字体均不打入 APK。
 - `STATIC_DONE` 主机完整下载两份字体，文件大小分别为 147,882,884 和 115,969,256 字节，SHA-256 与 Google Git LFS 指针及 Apple 转换项目的发布摘要一致。HarfBuzz 对 1,923 个内置序列的单字形检查结果为 Google 1,923 个、Apple 1,908 个。Android 选择时独立验证样例字形的来源和彩色像素，缺字回退系统。290 项 JVM 单测、标准 Lite Release 和差异检查通过。
 - `DEVICE_PENDING` 验证手机直连下载、取消与重试、校验、切换、重启离线复用和删除。检查肤色、旗帜、组合表情、缺字回退和发送字符。Apple 字体由第三方转换，使用条件以 Apple 许可为准。
+- `STATIC_DONE` `CandidateItemUi` 给无注释的独立表情应用当前字体，换回文字时恢复原字形。候选与网格只监听字体变化，下载进度不触发重排。已同步双语 README 和项目规则。290 项单测、标准与小米 Lite Release、开发签名、16 KB 对齐及 8 种语言资源检查通过。两包均含字体来源与许可、下载地址、摘要及内置单色字体，不含在线字体文件，34 项 Rime 共享资源保持一致。版本保持 `27.0.0`。
+- `DEVICE_PENDING` 切换字体后核对横排与展开表情候选，滚动复用单元格时检查普通文本、序号和注释。
 
 ### 界面文案
 

@@ -63,10 +63,10 @@ class PopupKeyboardUi(
 
         val textView = view(::AutoScaleTextView) {
             applyKeyboardFont()
-            text = this@PopupKeyUi.text
-            if (this@PopupKeyUi.text.codePoints().anyMatch { it in 0x1F3FB..0x1F3FF } ||
-                EmojiModifier.isEmojiSequence(this@PopupKeyUi.text)) {
-                EmojiFonts.state.value.faceFor(this@PopupKeyUi.text)?.let { typeface = it }
+            val label = this@PopupKeyUi.text
+            text = label
+            if (EmojiModifier.isEmojiSequence(label) || label.codePoints().anyMatch { it in 0x1F3FB..0x1F3FF }) {
+                EmojiFonts.state.value.faceFor(label)?.let { typeface = it }
             }
             scaleMode = AutoScaleTextView.Mode.Proportional
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 23f * AppPrefs.getInstance().keyboard.labelScale)

@@ -21,7 +21,7 @@ FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the 
 - **Integrated Rime engine and schema management**: Chinese schemas and direct English input share one local Rime session. Browse, reorder, switch, or batch-manage schemas, edit configuration files, and inspect deployment logs directly in the app. The APK ships without input schemas or dictionaries. Removing a standalone schema preserves your user dictionaries and patches.
 - **In-app configuration updates**: Install and update [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) from the built-in updater, which prefers matching incremental packages when available. It also supports other date-tagged GitHub releases as well as local ZIP archives or folders. Updates keep your device identity (`installation.yaml`) and user dictionaries, and roll back automatically on failure.
 - **Classic, Gboard Pro and Apple** share the same letter and number layouts, touch targets and actions. The letter keyboard has eight keys in the bottom row by default. Hiding the language key gives its space to the spacebar. Switching skins changes styling and motion. Each skin saves its own palette, blur, opacity and top corner radius.
-- **Classic** uses the original Fcitx5 for Android key faces and rectangular previews. **Gboard Pro** offers Material 3 Expressive, Liquid Glass, Glassmorphism and Nothing. Keyboard height and bottom spacing can be adjusted separately for portrait and landscape. System fonts, monochrome Noto Emoji and on-demand Unicode emoji updates are available.
+- **Classic** uses the original Fcitx5 for Android key faces and rectangular previews. **Gboard Pro** offers Material 3 Expressive, Liquid Glass, Glassmorphism and Nothing. Keyboard height and bottom spacing can be adjusted separately for portrait and landscape. System fonts, downloadable color emoji fonts and on-demand Unicode emoji updates are available.
 - **Clipboard suggestions** let you paste the full text or tap one of up to six distinct numbers in order of appearance. Masked sensitive entries never show number suggestions.
 - **Toolbar and preedit settings** let you choose shortcuts, reorder them, switch icons and adjust their size. In the Candidates tab, preview the preedit text and change its background, transparency, corner radius, font size and padding.
 - **Offline dictation** uses SenseVoice-Small INT8 with Qualcomm QNN HTP or ONNX Runtime CPU. The toolbar and HyperOS bottom bar share a live [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README.md) spectrum, microphone and editor-bound confirmation panel.
@@ -61,6 +61,12 @@ Copy `signing.properties.example` to `signing.properties` and configure your own
 3. Follow the prompts to enable and select **Fuyao Keyboard** in Android's input method settings. Existing working schemas skip the download. For future updates, additional GitHub sources or local imports, open **Rime → Check for updates**.
 
 User Rime configuration files are stored in `Android/data/<package>/files/data/rime`.
+
+## Emoji fonts
+
+Open **Emoji & Symbols → Online fonts** and download [Google Noto 3D Emoji](https://github.com/googlefonts/noto-emoji/tree/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/3D/fonts) (about 148 MB) or [Apple Color Emoji](https://github.com/samuelngs/apple-emoji-ttf/releases/tag/macos-26-20260722-484daf4e) (about 116 MB). Choose the downloaded font under **Emoji style** to preview and use it. The system font and bundled monochrome Noto Emoji are available immediately.
+
+The keyboard downloads each complete font, verifies its size and SHA-256 digest, and stores it privately. Emoji search and input work offline. The selected style changes the keyboard display only. Apps receive the same Unicode text. Removing the active font restores the system default. Apple Color Emoji comes from a third-party conversion project. Check the applicable Apple license before using it.
 
 ## Offline voice input
 

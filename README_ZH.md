@@ -21,7 +21,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 - **一体化 Rime 引擎与方案管理**：中文输入方案与英文直输共用同一本地 Rime 会话。应用内可直接查看、排序、切换或批量管理方案，编辑配置文件并查看部署日志。APK 不预装输入方案或词典。删除独立方案时保留个人词库与补丁。
 - **应用内更新配置**：内置更新器支持直接安装与更新 [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)，优先拉取匹配的增量包，也兼容其他带日期标签的 GitHub Release 源及本地 ZIP 或文件夹导入。更新过程保留本机设备标识（`installation.yaml`）与用户词库，失败时自动回滚。
 - **键盘样式与布局**支持经典、Gboard Pro 和 Apple 三套皮肤。切换皮肤只改变样式和动效，字母和数字键盘的键位、触控范围及操作保持一致。字母键盘底行默认有八个键，隐藏中英键后仅扩展空格键。每套皮肤单独保存配色、模糊、透明度和顶部圆角。
-- **经典**沿用 Fcitx5 for Android 的键面和矩形预览框。**Gboard Pro** 提供 Material 3 Expressive、液态玻璃、磨砂玻璃和 Nothing 黑红四种外观。横竖屏可分别设置键盘高度和底部间距。支持系统字体、Noto Emoji 单色表情和按需从 Unicode 更新表情清单。
+- **经典**沿用 Fcitx5 for Android 的键面和矩形预览框。**Gboard Pro** 提供 Material 3 Expressive、液态玻璃、磨砂玻璃和 Nothing 黑红四种外观。横竖屏可分别设置键盘高度和底部间距。支持系统字体，可按需更新 Unicode 表情清单或下载彩色表情字体。
 - **剪贴板提示**支持粘贴原文，也可按出现顺序提取最多 6 个不同的数字片段，点击即可单独粘贴。敏感内容被遮罩时不显示数字提示。
 - **工具栏与预输入框**可在“键盘设置”中调整。在“工具栏”中选择按钮、顺序、图标和大小，在“候选”中预览并调整拼音预输入框的背景、透明度、圆角、字号和内边距。
 - **离线语音输入**采用 SenseVoice-Small INT8，可选高通 QNN HTP 加速或 ONNX Runtime CPU 推理。工具栏和 HyperOS 底栏共用麦克风、确认面板和 [AppleLikeWavesKotlin 实时频谱](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README_ZH.md)。
@@ -61,6 +61,12 @@ git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleL
 3. 按引导在系统输入法设置中启用并切换到 **Fuyao Keyboard**。已有可用方案时无需重新下载。后续可在 **Rime → 检查更新** 中更新配置、添加其他 GitHub 来源或导入本地文件。
 
 本机 Rime 用户配置存放在 `Android/data/<包名>/files/data/rime`。
+
+## 表情字体
+
+在首页打开 **表情和符号 → 在线字体**，下载 [Google Noto 3D Emoji](https://github.com/googlefonts/noto-emoji/tree/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/3D/fonts)（约 148 MB）或 [Apple Color Emoji](https://github.com/samuelngs/apple-emoji-ttf/releases/tag/macos-26-20260722-484daf4e)（约 116 MB）。下载完成后，在同页的 **表情样式** 里选择字体并查看预览。系统默认和内置 Noto 单色样式可以直接使用。
+
+应用按整份字体下载，校验文件大小和 SHA-256 后保存在私有目录。表情搜索和输入离线运行。切换样式只影响键盘内的显示，发送的 Unicode 字符保持不变。删除正在使用的字体后会切回系统默认。Apple 字体来自第三方转换项目，使用前请核对 Apple 的许可条款。
 
 ## 本地离线语音输入
 

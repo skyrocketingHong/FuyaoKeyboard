@@ -137,11 +137,8 @@ class PickerWindow(
         refreshCatalog()
         if (key == Key.Emoji) {
             refresh = service.lifecycleScope.launch {
-                combine(EmojiLibrary.state, EmojiFonts.state) { catalog, fonts ->
-                    catalog.catalog to fonts.typeface
-                }.collect {
-                    if (loaded != policy.invalidateKey()) refreshCatalog()
-                }
+                combine(EmojiLibrary.state, EmojiFonts.faceChanges) { _, _ -> policy.invalidateKey() }
+                    .collect { if (loaded != it) refreshCatalog() }
             }
         }
     }
