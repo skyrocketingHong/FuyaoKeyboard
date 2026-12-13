@@ -51,17 +51,10 @@ class IdleUi(
         if (ctx.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_LTR) 1f else -1f
     }
 
-    private val menuButtonRotation
-        get() = when {
-            inPrivate || !buttonsUi.hasVisibleActions -> 0f
-            currentState == State.Toolbar -> 90f * translateDirection
-            else -> -90f * translateDirection
-        }
-
     val buttonsUi = ButtonsBarUi(ctx, theme)
-    private val menuIcon = R.drawable.ic_baseline_expand_more_24
-    val menuButton = ToolButton(ctx, menuIcon, theme).apply {
-        iconRotation = menuButtonRotation
+    val menuButton = ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme).apply {
+        useHeaderStyle()
+        menuState(false, !buttonsUi.hasVisibleActions, false, false)
     }
 
     val hideKeyboardButton = ToolButton(
@@ -95,31 +88,17 @@ class IdleUi(
     fun privateMode(activate: Boolean = true) {
         if (activate == inPrivate) return
         inPrivate = activate
-        updateMenuButtonIcon()
-        updateMenuButtonContentDescription()
-        updateMenuButtonRotation(instant = true)
+        updateMenuButton()
     }
 
     internal fun updateSwitches(switches: List<RimeMenuSwitch>) {
         buttonsUi.updateSwitches(switches)
-        updateMenuButtonIcon()
-        updateMenuButtonContentDescription()
-        updateMenuButtonRotation(instant = true)
+        updateMenuButton()
     }
 
     fun setPasswordField(password: Boolean) {
         buttonsUi.setPasswordField(password)
-        updateMenuButtonIcon()
-        updateMenuButtonContentDescription()
-        updateMenuButtonRotation(instant = true)
-    }
-
-    private fun updateMenuButtonIcon() {
-        menuButton.setIcon(when {
-            inPrivate -> R.drawable.ic_view_private
-            !buttonsUi.hasVisibleActions -> R.drawable.gb_key_features
-            else -> menuIcon
-        })
+        updateMenuButton()
     }
 
     private fun updateMenuButtonContentDescription() {
@@ -131,18 +110,9 @@ class IdleUi(
         }
     }
 
-    private fun updateMenuButtonRotation(instant: Boolean = false) {
-        val targetRotation = menuButtonRotation
-        menuButton.apply {
-            iconAnimate().cancel()
-            if (targetRotation == iconRotation) return
-            if (!instant && KeyboardMotion.shouldAnimate()) {
-                iconAnimate().setDuration(200L).rotation(targetRotation)
-                    .setInterpolator(KeyboardMotion.EMPHASIZED_DECELERATE).start()
-            } else {
-                iconRotation = targetRotation
-            }
-        }
+    private fun updateMenuButton(animate: Boolean = false) {
+        updateMenuButtonContentDescription()
+        menuButton.menuState(currentState == State.Toolbar, !buttonsUi.hasVisibleActions, inPrivate, animate)
     }
 
     private fun switchRow(index: Int, animate: Boolean) {
@@ -214,7 +184,6 @@ class IdleUi(
             popup.dismissAll()
         }
         currentState = state
-        updateMenuButtonContentDescription()
-        updateMenuButtonRotation(instant = !fromUser)
+        updateMenuButton(animate = fromUser)
     }
 }

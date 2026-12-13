@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard
 
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.toolbarSpring
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.toolbarWave
+import kotlin.math.PI
+
 import ing.fuyaoskyrocket.keyboard.data.theme.*
 import ing.fuyaoskyrocket.keyboard.input.keyboard.*
 import kotlin.math.pow
@@ -8,6 +12,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GboardProTest {
+    @Test fun toolbarShapeMorphsWithoutChangingButtonBounds() {
+        assertEquals(1f, toolbarWave(0.0, 0f, 0f), .00001f)
+        assertEquals(.92f, toolbarWave(PI / 12, 0f, 0f), .00001f)
+        assertEquals(.96f, toolbarWave(PI / 12, 1f, 0f), .00001f)
+        assertEquals(.78f, toolbarWave(0.0, 0f, 1f), .00001f)
+        assertEquals(1f, toolbarWave(PI / 4, 0f, 1f), .00001f)
+        val curve = (0..100).map { toolbarSpring(it / 100f) }
+        assertEquals(0f, curve.first(), 0f)
+        assertEquals(1f, curve.last(), 0f)
+        assertTrue(curve.zipWithNext().all { (a, b) -> a <= b })
+    }
+
     @Test fun extractedPalettesAreIsolatedAndHaveBothColorSchemes() {
         val pro = KeyboardPalette.entries.filter { it.proOnly }
         assertEquals(6, pro.size)

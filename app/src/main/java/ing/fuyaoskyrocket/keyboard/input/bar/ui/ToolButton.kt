@@ -4,6 +4,11 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
+import android.graphics.Color
+import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.theme.proStyle
+import ing.fuyaoskyrocket.keyboard.data.theme.GboardProStyle
+
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
 
@@ -55,6 +60,44 @@ class ToolButton(
         setPressHighlightColor(theme.keyPressHighlightColor)
         val size = dp(AppPrefs.getInstance().keyboard.toolbarIconSize.getValue().coerceIn(ToolbarAction.iconSizeRange))
         add(image, lParams(size, size, gravityCenter))
+    }
+
+    internal fun useHeaderStyle(microphone: Boolean = false) {
+        val style = theme.proStyle ?: return
+        background = ProToolbarDrawable(this, theme, style, microphone)
+        val ink = when (style) {
+            GboardProStyle.Expressive -> theme.accentKeyTextColor
+            GboardProStyle.LiquidGlass -> if (microphone || !theme.isDark) 0xff151b36.toInt() else Color.WHITE
+            else -> theme.keyTextColor
+        }
+        image.imageTintList = ColorStateList.valueOf(ink)
+    }
+
+    internal fun menuState(open: Boolean, empty: Boolean, privateMode: Boolean, animate: Boolean) {
+        val pro = theme.proStyle != null
+        setIcon(when {
+            privateMode -> R.drawable.ic_view_private
+            pro && open -> R.drawable.ic_baseline_arrow_back_24
+            pro || empty -> R.drawable.gb_key_features
+            else -> R.drawable.ic_baseline_expand_more_24
+        })
+        isActivated = open
+        if (!animate) background?.jumpToCurrentState()
+        val direction = if (resources.configuration.layoutDirection == LAYOUT_DIRECTION_RTL) -1f else 1f
+        val angle = when {
+            pro || privateMode || empty -> 0f
+            open -> 90f * direction
+            else -> -90f * direction
+        }
+        iconAnimate().cancel()
+        if (animate && angle != iconRotation && KeyboardMotion.shouldAnimate()) {
+            iconAnimate().rotation(angle).setDuration(200L).setInterpolator(KeyboardMotion.EMPHASIZED_DECELERATE).start()
+        } else iconRotation = angle
+    }
+
+    override fun onDetachedFromWindow() {
+        background?.jumpToCurrentState()
+        super.onDetachedFromWindow()
     }
 
     internal fun resizeIcon(sizeDp: Int) {

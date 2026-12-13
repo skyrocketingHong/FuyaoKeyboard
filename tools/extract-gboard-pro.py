@@ -82,7 +82,10 @@ def extract(src):
                        ("NothingLetter", 3422), ("GlassDarkModifierRim", 3755),
                        ("GlassDarkPressed", 3758), ("GlassDarkLetter", 3759), ("GlassDarkRim", 3760),
                        ("GlassLightModifierRim", 3773), ("GlassLightPressed", 3776),
-                       ("GlassLightLetter", 3777), ("GlassLightRim", 3778)):
+                       ("GlassLightLetter", 3777), ("GlassLightRim", 3778),
+        ("MicOrb", 2837), ("MenuOrbDark", 2844), ("MenuOrbLight", 2845),
+        ("ActiveOrbBlack", 2847), ("ActiveOrbDark", 2849), ("ActiveOrbLight", 2851),
+        ("NothingToolbar", 3483), ("GlassToolbarDark", 3856), ("GlassToolbarLight", 3857)):
         values = hexes(caps, line, line)
         if not values:
             raise ValueError(name)

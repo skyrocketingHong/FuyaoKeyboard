@@ -242,17 +242,18 @@ class KeyboardPreviewUi internal constructor(
                 }
                 return@apply
             }
-            val menu = if (empty) R.drawable.gb_key_features else R.drawable.ic_baseline_expand_more_24
+            fun menuButton() = ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme).apply {
+                useHeaderStyle()
+                menuState(open, empty, false, false)
+            }
             if (open && !candidatesVisible) {
                 val buttons = ButtonsBarUi(ctx, theme).apply { updateSwitches(switches) }
-                val start = ToolButton(ctx, menu, theme).apply { iconRotation = 90f }
+                val start = menuButton()
                 val end = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme)
                 addView(ToolbarRow(ctx, start, buttons.root, end, buttons), LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
                 return@apply
             }
-            if (!candidatesVisible) addView(ToolButton(ctx, menu, theme).apply {
-                if (!empty) iconRotation = if (open) 90f else -90f
-            }, width, rowHeight)
+            if (!candidatesVisible) addView(menuButton(), width, rowHeight)
             if (candidatesVisible) {
                 addView(candidatePreview(theme), LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
                 return@apply
