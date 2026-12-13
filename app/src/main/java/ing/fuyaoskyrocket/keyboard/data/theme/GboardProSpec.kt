@@ -4,6 +4,8 @@
 package ing.fuyaoskyrocket.keyboard.data.theme
 
 internal object GboardProSpec {
+    const val REVISION = "3e352b84eda5d5f50a05cea1da43af9150837db1"
+
     val BlushLilacDark = ProColors(
         0xFF181122.toInt(), 0xFF241C2E.toInt(), 0xFF322840.toInt(),
         0xFFF5EEFF.toInt(), 0xFFCCC2DC.toInt(), 0xFFD0BCFF.toInt(),

@@ -20,7 +20,8 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 
 - **一体化 Rime 引擎与方案管理**：中文输入方案与英文直输共用同一本地 Rime 会话。应用内可直接查看、排序、切换或批量管理方案，编辑配置文件并查看部署日志。APK 不预装输入方案或词典。删除独立方案时保留个人词库与补丁。
 - **应用内更新配置**：内置更新器支持直接安装与更新 [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)，优先拉取匹配的增量包，也兼容其他带日期标签的 GitHub Release 源及本地 ZIP 或文件夹导入。更新过程保留本机设备标识（`installation.yaml`）与用户词库，失败时自动回滚。
-- **键盘样式与布局**支持经典、Gboard（Material 3）和 Apple 三种样式，各自保存配色，均可选深浅两种“凝霜”配色。Apple 底行默认有七个键，玻璃背景可单独设置。顶部圆角和局部模糊可调，横竖屏可分别设置键盘高度和底部间距。支持系统字体、Noto Emoji 单色表情和按需从 Unicode 更新表情清单。
+- **键盘样式与布局**支持经典、Gboard Pro 和 Apple 三套皮肤。切换皮肤只改变样式和动效，字母和数字键盘的键位、触控范围及操作保持一致。字母键盘底行默认有八个键，隐藏中英键后仅扩展空格键。每套皮肤单独保存配色、模糊、透明度和顶部圆角。
+- **经典**沿用 Fcitx5 for Android 的键面和矩形预览框。**Gboard Pro** 提供 Material 3 Expressive、液态玻璃、磨砂玻璃和 Nothing 黑红四种外观。横竖屏可分别设置键盘高度和底部间距。支持系统字体、Noto Emoji 单色表情和按需从 Unicode 更新表情清单。
 - **剪贴板提示**支持粘贴原文，也可按出现顺序提取最多 6 个不同的数字片段，点击即可单独粘贴。敏感内容被遮罩时不显示数字提示。
 - **工具栏与预输入框**可在“键盘设置”中调整。在“工具栏”中选择按钮、顺序、图标和大小，在“候选”中预览并调整拼音预输入框的背景、透明度、圆角、字号和内边距。
 - **离线语音输入**采用 SenseVoice-Small INT8，可选高通 QNN HTP 加速或 ONNX Runtime CPU 推理。工具栏和 HyperOS 底栏共用麦克风、确认面板和 [AppleLikeWavesKotlin 实时频谱](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README_ZH.md)。
@@ -137,7 +138,8 @@ docs/PLAN.md        调研结论、实施方案与验收记录
 - [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)：提供在线配置更新源与 FuyaoKey v2 布局参考。
 - [Miuix](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06)：提供设置页组件与玻璃顶栏。
 - [Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji)：提供可选单色表情样式字体。
-- Gboard 18.8.3 与 [GKME RichTap 文档](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md)：分别作为 Material 3 键盘样式及可选 HyperOS 振动接口的参考资料。
+- Arafath Rahman 的 [Gboard Pro `3e352b84`](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1)（[GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)）提供配色、键帽和工具栏动效参数。[提取脚本](tools/extract-gboard-pro.py) 校验五个源文件并生成 Kotlin 参数表。应用自行绘制皮肤，无需安装或修改 Gboard。
+- Gboard 18.8.3 提供基础图标和兼容配色参考。[GKME RichTap 文档](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md)介绍可选的 HyperOS 振动接口。
 
 更多设计决策和实现细节见[实施方案](docs/PLAN.md)，其他第三方组件许可可在应用内 **关于 → 项目与资源** 查看。
 

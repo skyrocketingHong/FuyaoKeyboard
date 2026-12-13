@@ -16,7 +16,7 @@
 | Rime 方案查看与管理 | 新增 Rime 管理模块：方案列表、方案详情、启用与排序、切换、配置文件浏览与编辑 | 管理页的操作与引擎行为同步 |
 | 直接部署与更新 Rime 规则 | 配置源抽象，首批实现 FuyaoRime Release 源，在应用内完成下载、合并和重部署 | 全量安装与增量更新各验证一次 |
 | HyperOS 安装兼容与全面屏适配 | `identity` 构建维度使用独立包名。输入法探测底栏并调整窗口边距 | 安装时避开内置输入法的包名冲突。底栏与键盘高度待实机确认 |
-| 键盘样式及背景 | 经典、Gboard 和 Apple 分别保存配色，均支持透明背景、顶部圆角和丰富符号 | 校验主题迁移、底栏按钮对比度及预览 |
+| 键盘样式及背景 | 经典、Gboard Pro 和 Apple 共用键位，各自保存配色和背景 | 校验触控位置、输入状态、主题迁移、底栏按钮对比度和预览 |
 | Kotlin 与最新 Android 特性，Android 17 以上 | minSdk 和 targetSdk 为 37，compileSdk 为 37.2；设置控件使用 Compose 与 Miuix；跟进 Android 17 行为变化 | Release 构建通过，并在 Android 17 设备上运行 |
 
 ## 三、调研结论
@@ -263,7 +263,7 @@ sequenceDiagram
 
 | 标签 | 内容 |
 | --- | --- |
-| 主题 | 经典、Gboard（Material 3）和 Apple 分别保存配色，均可选择凝霜。经典的阴影、描边、涟漪和间距独立设置 |
+| 主题 | 经典、Gboard Pro 和 Apple 分别保存配色和背景。经典采用 Fcitx5 for Android 键面，可调阴影、描边、涟漪和间距。Gboard Pro 提供 Expressive、Liquid Glass、Glassmorphism 和 Nothing，后两种使用专属配色 |
 | 背景 | “透明键盘”控制 Android 17 局部模糊、雾面渐变和上缘光效。顶部圆角独立，支持 0、16、24、32 dp 快选和手动输入 |
 | 布局 | 主副字号、选择器字号、系统字体、字母大小写显示、符号标注、中英键和自绘底栏。横竖屏分别设置高度、两侧边距、自动避让系统底栏、避让高度微调及底部边距。主字、上下副标及长标签按实际可用宽高排布 |
 | 工具栏 | 从常规操作和状态区选取中间按钮，拖动六点拉手排序，可更换图标和调整图标大小。麦克风在当前键盘内打开语音面板 |
@@ -274,7 +274,9 @@ sequenceDiagram
 
 首页“语音输入”管理听写、上屏、推理设备、分段和内存策略。模型来源、下载、重编译与删除集中在“模型管理”。诊断页单独提供设备检测、模型加载测试、固定音频识别、匿名统计及复制。页面使用已有偏好键，保留已保存的数值和选择。
 
-三种按键样式共用顶栏、候选、编辑、剪贴板、选择器和弹层。顶栏外高 40 dp，内部 38 dp 居中，展开工具栏时左右锚点与可见按钮等宽，每槽至少 44 dp，空间不足时中间按钮横滚。输入动效由 `KeyboardMotion` 同时检查应用和系统开关。气泡取键面可见范围，用一条闭合曲线连接底座和预览头，边缘键只调整预览头位置。气泡展开 60 ms，松手后停留 45 ms、回收 70 ms。关闭预览时仍可长按多选。上述交互参数是本项目的实现选择。
+`KeyboardLayouts` 按输入方案、屏幕方向和按键偏好提供键位。字母底行依次为数字、符号、表情、逗号、句号、空格、中英和回车。空格占行宽的 25%，隐藏中英键后扩展到 35%。`BaseKeyboard` 分配触控槽并绑定输入动作，`KeyFaceView` 在槽内绘制键面。键面留白、字重和形状不参与触控尺寸计算。设置预览复用相同的键盘和绘制组件。
+
+三种按键样式共用顶栏、候选、编辑、剪贴板、选择器和弹层。顶栏外高 40 dp，内部 38 dp 居中，展开工具栏时左右锚点与可见按钮等宽，每槽至少 44 dp，空间不足时中间按钮横滚。输入动效由 `KeyboardMotion` 同时检查应用和系统开关。经典采用 Fcitx5 for Android 的矩形预览框。Gboard Pro 和 Apple 的气泡取键面可见范围，用一条闭合曲线连接底座和预览头，边缘键只调整预览头位置。气泡展开 60 ms，松手后停留 45 ms、回收 70 ms。关闭预览时仍可长按多选。上述交互参数是本项目的实现选择。
 
 仅对连续面板调用一次区域设置接口 `SurfaceView.setBlurRegions`，尺寸改变时更新。透明面板的模糊区域、前景裁切和原创 AGSL 上缘光效采用相同的两段圆弧，底角保持直角。不透明面板保留四次超椭圆轮廓。设备关闭跨窗口模糊时保留底色和可用的边缘光效。预览复用同一面板，使用本地壁纸样本和 `RenderEffect`，不采集其他应用画面。设置页通过 `layerBackdrop` 和 `GlassTopAppBar` 采样同窗口内容。数值输入使用页内弹窗，页面安全区不包含输入法高度，表单单独避让输入法。
 
@@ -321,7 +323,7 @@ sequenceDiagram
 | P3 管理界面 | Compose Material 3 的方案页、方案详情、文件浏览与编辑、部署进度与日志 | 构建通过，人工验收 |
 | P4 FuyaoRime 更新器 | FuyaoRime Release 源、通用压缩包源、本地导入、备份与回滚、代理前缀、更新后重部署 | 包解析与文件合并规则有单元测试；真机完成一次更新 |
 | P5 HyperOS 适配 | 诊断页、`HyperOsImeBridge`、`identity` 维度、edge-to-edge 与底栏让位、底栏配色同步 | 诊断页输出各项能力状态；人工确认底栏行为 |
-| P6 皮肤 | `KeyboardSkin` 抽象、Material、Hyper 及降级链、皮肤切换界面 | 切换即时生效，降级级别可见；人工验收视觉效果 |
+| P6 皮肤 | 经典、Gboard Pro 和 Apple 使用同一套字母及数字键位 | 切换时保持触控范围和输入行为，人工核对外观与动效 |
 | P7 收尾 | 裁剪内置引擎、接入候选选中的无障碍标注、处理 3.4 节各项、编写文档 | 首个可用版本 27.0.0 的发布准备完成 |
 
 真机相关验收按用户约定由人工完成，台账用 `STATIC_DONE`、`DEVICE_PENDING`、`UNVERIFIED` 标注。
@@ -344,7 +346,7 @@ sequenceDiagram
 | P3 管理界面 | `DEVICE_PENDING` | 方案详情、启用排序、配置浏览编辑和部署状态已接入设置，交互待人工验收 |
 | P4 配置更新 | `DEVICE_PENDING` | 支持 FuyaoRime、通用日期标签发布源及本地 ZIP 和目录。失败回滚、进程退出后的配置恢复有 JVM 测试。已校验 20261211 全量包与 20261210 至 20261211 增量包，Android 下载和部署待人工验收 |
 | P5 HyperOS 适配 | `DEVICE_PENDING` | 目标设备的内置输入法占用 `com.xiaomi.type`，改用 `com.baidu.input_mi`。安装与底栏效果待人工验收 |
-| P6 键盘皮肤 | `DEVICE_PENDING` | 缺省为 Gboard（Material 3）动态取色，保留已有选择。窗口、圆角和切换的视觉效果待人工验收 |
+| P6 键盘皮肤 | `DEVICE_PENDING` | 新装默认 Gboard Pro 的 Material 3 Expressive 和动态取色，升级保留已有选择。核对固定预览、键位、圆角和切换效果 |
 | P7 裁剪与 Android 17 | `DEVICE_PENDING` | 保留内置 Rime、ASCII 键盘及剪贴板，移除其他引擎模块与外部插件机制。候选无障碍反馈和按键音待人工验收 |
 | 仓库整理 | `STATIC_DONE` | 主分支保留 27 个项目提交，已从历史移除上游 IDE、Nix 和 Transifex 配置。逐提交核对源码树，保留旧版 `lib/`、`plugin/` 和 `.gitmodules`。根目录 `AGENTS.md` 纳入 Git 管理；编辑器配置、本地 SDK、签名材料和 `reference/` 下的参考资料与历史备份不入库 |
 | Gboard 界面提取 | `STATIC_DONE` | 七份规格和一个 Android 资源包（14899 个资源，`aapt2` 编译与链接通过）保存在 `reference/gboard-18.8.3/`，结论见 3.6 节。视觉效果未在设备上验证，未定位项见该目录的 `README.md` |
@@ -705,6 +707,9 @@ Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp
 - `DEVICE_PENDING` 分别在自动重置键盘开关打开和关闭时换肤，再将方案键位从 26 键改为数字键位，检查新配置优先。
 - `STATIC_DONE` `KeyView` 保留触控槽和弹窗定位。原有内层视图 `KeyFaceView` 负责绘制、字形测量和按下反馈，不增加视图层级。Apple 和 Expressive 的外缘间距改为键面内缩。移除已由独立表情键取代的逗号角标，保留逗号上下划。286 项共享单测和标准 Lite Release 通过。
 - `DEVICE_PENDING` 检查横竖屏首末行留白、无边框 Shift 激活色、窄屏文字和边缘气泡定位。
+- `STATIC_DONE` 已同步 `AGENTS.md`、双语 README、关于页和本节记录。`tools/extract-gboard-pro.py` 校验通过，8 种语言的 13 条 Gboard Pro 资源键一致。286 项共享单测全部通过。`fuyaoLiteRelease` 和 `miuiLiteRelease` 均通过原生库、开发签名和 16 KB 对齐检查。两包各有一个输入法服务，34 份 Rime 共享资源一致，均包含三个 HyperOS 广播动作和 Gboard Pro 外观资源。版本保持 `27.0.0`，版本码 `27000000`。
+
+主要改动包括 `input/keyboard/KeyboardLayouts.kt`、`KeyDef.kt`、`BaseKeyboard.kt`、`KeyboardWindow.kt`、`KeyView.kt`、`KeyFaceView.kt`、`ClassicKeyFace.kt`、`GboardProKey.kt`、`data/theme/KeyboardPalette.kt`、`GboardProTheme.kt`、`GboardProSpec.kt`、`ThemePrefs.kt`、`input/bar/ui/ProToolbarDrawable.kt`、`input/popup/PopupEntryUi.kt` 及 `ui/main/settings/theme/` 下的主题设置与预览。
 
 ### 界面文案
 

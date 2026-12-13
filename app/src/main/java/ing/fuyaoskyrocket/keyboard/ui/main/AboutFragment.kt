@@ -12,6 +12,7 @@ import ing.fuyaoskyrocket.keyboard.BuildConfig
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
+import ing.fuyaoskyrocket.keyboard.data.theme.GboardProSpec
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
@@ -40,6 +41,9 @@ class AboutFragment : ComposeFragment(R.string.about) {
                 Project(R.string.about_fcitx, R.string.about_fcitx_use, "0f4ef1d5", Const.upstreamRepo)
                 Project(R.string.about_fuyaorime, R.string.about_fuyaorime_use,
                     url = "https://github.com/skyrocketingHong/FuyaoRime")
+                Project(R.string.keyboard_skin_material, R.string.about_gboard_pro_use,
+                    "${GboardProSpec.REVISION.take(8)}  GPL-3.0",
+                    "https://github.com/smartworldarafath/Gboard_Pro/tree/${GboardProSpec.REVISION}")
                 Project(R.string.about_gboard, R.string.about_gboard_use, "18.8.3",
                     "https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin")
                 Project(R.string.about_miuix, R.string.about_miuix_use, BuildConfig.MIUIX_VERSION,

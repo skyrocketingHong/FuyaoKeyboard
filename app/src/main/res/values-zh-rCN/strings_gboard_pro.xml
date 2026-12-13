@@ -11,4 +11,5 @@
     <string name="pro_mint">薄荷绿</string>
     <string name="pro_ocean">海洋蓝</string>
     <string name="pro_amoled">AMOLED 纯黑</string>
+    <string name="about_gboard_pro_use">键帽、配色和工具栏动效参数取自 Arafath Rahman 的项目。</string>
 </resources>
