@@ -1,0 +1,79 @@
+name: Android CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Build both Lite and Universal with the Qualcomm runtime
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  TZ: Asia/Shanghai
+  FULL: ${{ github.ref_type == 'tag' || inputs.full == true }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: Keyboard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: Keyboard
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: skyrocketingHong/AppleLikeWavesKotlin
+          ref: 8f720902b4e3a081d2c2c371e8e1dbb9059d2867
+          path: AppleLikeWavesKotlin
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Install the Android toolchain
+        run: sdkmanager 'platforms;android-37.2' 'build-tools;37.0.0' 'ndk;28.2.13676358' 'cmake;3.31.6'
+      - name: Stage verified QAIRT and SenseVoice components
+        if: env.FULL == 'true'
+        run: bash voice-native/fetch-qnn.sh
+      - name: Test and assemble Release APKs
+        run: |
+          variants=(:app:assembleFuyaoLiteRelease :app:assembleMiuiLiteRelease)
+          if [[ "$FULL" == true ]]; then
+            variants+=(:app:assembleFuyaoUniversalRelease :app:assembleMiuiUniversalRelease)
+          fi
+          ./gradlew --max-workers=3 -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
+            :app:testFuyaoReleaseUnitTest :alwave:testReleaseUnitTest "${variants[@]}"
+      - name: Save test results on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: '*/build/test-results/**/TEST-*.xml'
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Save test builds with the runner's temporary signature
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CI-only-${{ env.FULL == 'true' && 'Lite-Universal' || 'CPU-Lite' }}-${{ github.sha }}
+          path: |
+            Keyboard/app/build/outputs/apk/*/release/*.apk
+            Keyboard/app/build/outputs/apk/*/release/build-metadata.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

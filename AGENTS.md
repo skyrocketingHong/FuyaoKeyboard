@@ -75,6 +75,7 @@
 - Rime 用户目录保持 `Android/data/<包名>/files/data/rime`；更新配置时保留 `installation.yaml`、`userdb/` 和所有 `*.userdb/`，合并失败按备份回滚。
 - 不引入项目已有依赖能够覆盖的第三方库；网络请求用 `HttpURLConnection`，JSON 用 `kotlinx-serialization`。
 - 构建变体固定为 release、releaseUnsigned、debug、debugUnsigned；真实签名只放被忽略的 `signing.properties`。默认只执行 Release 构建和 `git diff --check`。共享 JVM 单测入口 `:app:testFuyaoReleaseUnitTest` 对应 `fuyaoLiteRelease`。小米精简版另用 `:app:assembleMiuiLiteRelease` 构建和校验，核对 APK 包名及同目录 `build-metadata.json` 的源码提交。无需构建或安装 Debug APK。
+- Android CI 将锁定提交的 `AppleLikeWavesKotlin` 检出到键盘仓库同级。PR 和主分支验证两种纯 CPU Lite，版本标签和手动全量构建通过 `voice-native/fetch-qnn.sh` 准备组件并显式构建四种 Release。CI 临时签名产物只用于测试，不能直接发布。
 - 剪贴板数据库在应用启动时打开，Room 构造工厂直接引用 KSP 生成的 `ClipboardDatabase_Impl`。KSP 2.3.13 增量构建曾漏生成部分变体的数据库实现。调整 KSP、Room 或构建维度时，分别核对各变体的实现类、迁移代码和最终 APK，不能只用标准精简版单测判断其他变体。
 - 编译通过不代表真机行为已验证。HyperOS 相关行为用 `STATIC_DONE`、`DEVICE_PENDING`、`UNVERIFIED` 标注，视觉效果和实际输入由人工验收。
 - 按可独立审查的小功能或修复分批开发。每批完成必要验证后立即提交，再开始下一批。使用实际提交时间，不积压到最后集中提交。已获推送授权时逐批推送，默认不推送。创建 Release 和上传安装包分别按授权范围执行。
