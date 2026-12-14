@@ -58,4 +58,7 @@
     <string name="fallback_replace">替换字体</string>
     <string name="fallback_remove">删除本机导入的补充字体？</string>
     <string name="fallback_error">字体更新失败。请选择不超过 128 MiB 的 TTF、OTF 或 TTC 文件。</string>
+    <string name="dock_cycle">切换到下一个键盘</string>
+    <string name="dock_list">键盘列表</string>
+    <string name="dock_manage">管理键盘…</string>
 </resources>

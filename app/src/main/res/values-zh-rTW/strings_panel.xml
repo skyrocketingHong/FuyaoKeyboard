@@ -61,4 +61,7 @@
     <string name="fallback_replace">替換字型</string>
     <string name="fallback_remove">刪除此裝置匯入的補充字型？</string>
     <string name="fallback_error">字型更新失敗。請選擇不超過 128 MiB 的 TTF、OTF 或 TTC 檔案。</string>
+    <string name="dock_cycle">切換到下一個鍵盤</string>
+    <string name="dock_list">鍵盤列表</string>
+    <string name="dock_manage">管理鍵盤…</string>
 </resources>

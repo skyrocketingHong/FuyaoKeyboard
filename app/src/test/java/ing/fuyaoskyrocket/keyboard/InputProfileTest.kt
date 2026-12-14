@@ -2,6 +2,8 @@
 package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.input.dockHeight
+import ing.fuyaoskyrocket.keyboard.input.dialog.nextKeyboard
+import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge.Shortcut
 import ing.fuyaoskyrocket.keyboard.input.keyboard.*
@@ -9,6 +11,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class InputProfileTest {
+    @Test fun globeCyclesInSchemaOrderAndWrapsAfterEnglish() {
+        val a = InputMethodEntry("rime", "Rime", "A", "a")
+        val b = a.copy(schemaId = "b")
+        val english = InputMethodEntry("keyboard-us", "English")
+        val all = listOf(a, b, english)
+        assertEquals(b, nextKeyboard(all, a.copy(schemaName = "changed")))
+        assertEquals(english, nextKeyboard(all, b))
+        assertEquals(a, nextKeyboard(all, english.copy(schemaId = "b")))
+        assertEquals(a, nextKeyboard(all, b.copy(schemaId = "removed")))
+        assertNull(nextKeyboard(emptyList(), a))
+    }
+
     @Test fun customDockDoesNotStackWithReservedVendorSpace() {
         assertEquals(48, dockHeight(48, 0, 24, false, false))
         assertEquals(48, dockHeight(48, 24, 24, true, false))

@@ -35,8 +35,15 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
                 gravity or Gravity.CENTER_VERTICAL))
         }
 
-    private val languages = button(R.drawable.gb_key_globe, R.string.keyboard_languages, Gravity.LEFT) {
-        service?.openLanguagePicker()
+    private val languages = button(R.drawable.ic_dock_globe, R.string.dock_cycle, Gravity.LEFT) {
+        service?.openLanguagePicker(cycle = true)
+    }.apply {
+        if (service != null) {
+            setOnLongClickListener { service.openLanguagePicker(this); true }
+            androidx.core.view.ViewCompat.replaceAccessibilityAction(this,
+                androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                context.getString(R.string.dock_list)) { _, _ -> performLongClick() }
+        }
     }
     private val voice = button(R.drawable.gb_key_mic, R.string.voice_input_title, Gravity.RIGHT) {
         service?.openVoiceInput()

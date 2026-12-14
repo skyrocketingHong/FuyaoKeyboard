@@ -58,4 +58,7 @@
     <string name="fallback_replace">Replace font</string>
     <string name="fallback_remove">Delete the imported font from this device?</string>
     <string name="fallback_error">Could not update the font. Choose a TTF, OTF or TTC file up to 128 MiB.</string>
+    <string name="dock_cycle">Next keyboard</string>
+    <string name="dock_list">Keyboard list</string>
+    <string name="dock_manage">Manage keyboards…</string>
 </resources>

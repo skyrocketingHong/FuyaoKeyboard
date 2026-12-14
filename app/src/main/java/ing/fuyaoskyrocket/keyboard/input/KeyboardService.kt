@@ -9,6 +9,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 
 import ing.fuyaoskyrocket.keyboard.input.dialog.languagePicker
+import ing.fuyaoskyrocket.keyboard.input.dialog.nextKeyboard
+import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.utils.toast
 
 import android.annotation.SuppressLint
@@ -346,7 +348,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         languageMenu = null
     }
 
-    internal fun openLanguagePicker() {
+    internal fun openLanguagePicker(anchor: View? = null, cycle: Boolean = false) {
         if (!keyboardShortcutAllowed()) return
         val host = inputView ?: return
         val editor = currentInputEditorInfo ?: return
@@ -354,28 +356,32 @@ open class KeyboardService : LifecycleInputMethodService() {
         closeLanguagePicker()
         fun valid() = inputView === host && currentInputEditorInfo === editor &&
             currentInputConnection === connection && keyboardShortcutAllowed()
-        languageRequest = postRimeJob {
-            val entries = inputSchemas() + enabledIme().filter { it.ascii }
-            val current = currentIme()
+        suspend fun RimeApi.select(entry: InputMethodEntry) {
+            if (!withContext(Dispatchers.Main.immediate) { valid() }) return
+            val success = if (entry.ascii) {
+                activateIme(entry.uniqueName)
+                currentIme().ascii
+            } else selectInputSchema(entry.schemaId)
             withContext(Dispatchers.Main.immediate) {
-                if (!valid()) return@withContext
-                languageMenu = host.languagePicker(entries, current) { selected ->
-                    if (valid()) postRimeJob select@{
-                        if (!withContext(Dispatchers.Main.immediate) { valid() }) return@select
-                        val success = if (selected.ascii) {
-                            activateIme(selected.uniqueName)
-                            true
-                        } else selectInputSchema(selected.schemaId)
-                        withContext(Dispatchers.Main.immediate) {
-                            if (valid()) {
-                                if (success) host.returnToKeys()
-                                else toast(R.string.rime_operation_failed)
-                            }
-                        }
-                    }
+                if (valid()) {
+                    if (success) host.returnToKeys() else toast(R.string.rime_operation_failed)
                 }
             }
         }
+        val request = postRimeJob {
+            val entries = inputSchemas() + enabledIme().filter { it.ascii }
+            val current = currentIme()
+            if (cycle) {
+                nextKeyboard(entries, current)?.let { select(it) }
+            } else withContext(Dispatchers.Main.immediate) {
+                if (!valid() || anchor?.isShown == false) return@withContext
+                languageMenu = host.languagePicker(entries, current, anchor) { selected ->
+                    if (valid()) postRimeJob { select(selected) }
+                }
+            }
+        }
+        // A second tap must advance again, not cancel the previous queued switch.
+        if (!cycle) languageRequest = request
     }
 
     private var voiceTarget: LiteralTarget? = null

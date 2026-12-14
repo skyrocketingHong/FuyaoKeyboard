@@ -61,4 +61,7 @@
     <string name="fallback_replace">フォントを置換</string>
     <string name="fallback_remove">読み込んだフォントを端末から削除しますか？</string>
     <string name="fallback_error">更新できません。128 MiB 以下の TTF、OTF、TTC を選択してください。</string>
+    <string name="dock_cycle">次のキーボード</string>
+    <string name="dock_list">キーボード一覧</string>
+    <string name="dock_manage">キーボードを管理…</string>
 </resources>

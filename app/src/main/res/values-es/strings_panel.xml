@@ -61,4 +61,7 @@
     <string name="fallback_replace">Cambiar fuente</string>
     <string name="fallback_remove">¿Eliminar del dispositivo la fuente importada?</string>
     <string name="fallback_error">No se pudo actualizar la fuente. Elige un archivo TTF, OTF o TTC de hasta 128 MiB.</string>
+    <string name="dock_cycle">Teclado siguiente</string>
+    <string name="dock_list">Lista de teclados</string>
+    <string name="dock_manage">Gestionar teclados…</string>
 </resources>

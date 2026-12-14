@@ -61,4 +61,7 @@
     <string name="fallback_replace">Schrift ersetzen</string>
     <string name="fallback_remove">Importierte Schrift vom Gerät löschen?</string>
     <string name="fallback_error">Aktualisierung fehlgeschlagen. Eine TTF-, OTF- oder TTC-Datei bis 128 MiB wählen.</string>
+    <string name="dock_cycle">Nächste Tastatur</string>
+    <string name="dock_list">Tastaturliste</string>
+    <string name="dock_manage">Tastaturen verwalten…</string>
 </resources>

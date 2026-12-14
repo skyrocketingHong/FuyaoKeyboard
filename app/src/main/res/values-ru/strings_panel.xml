@@ -61,4 +61,7 @@
     <string name="fallback_replace">Заменить шрифт</string>
     <string name="fallback_remove">Удалить импортированный шрифт с устройства?</string>
     <string name="fallback_error">Не удалось обновить шрифт. Выберите файл TTF, OTF или TTC размером до 128 МиБ.</string>
+    <string name="dock_cycle">Следующая клавиатура</string>
+    <string name="dock_list">Список клавиатур</string>
+    <string name="dock_manage">Управление клавиатурами…</string>
 </resources>
