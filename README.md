@@ -24,6 +24,21 @@
 
 FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the Android frontend from fcitx5-android and links prebuilt librime 1.16.1 directly into the app, removing the need for external engine plugins. Typing, Rime schema management, online config updates, cross-device dictionary merging, and keyboard styling all live in a single APK.
 
+## Download and install
+
+[Download the latest APK](https://github.com/skyrocketingHong/FuyaoKeyboard/releases/latest) | [Changelog](CHANGELOG.md) | [First-time setup](#first-time-setup)
+
+Requires Android 17 (API 37) or later and `arm64-v8a`. Choose **fuyaoLite** for most devices, including phones with Baidu Input Method for Xiaomi already installed. Download one APK from the release page. The source archives cannot be installed.
+
+| Package | Lite, downloads a chip-specific NPU model | Universal, compiles the bundled Qualcomm model on first use |
+| --- | --- | --- |
+| Standard `ing.fuyaoskyrocket.keyboard` | **fuyaoLite** | fuyaoUniversal |
+| HyperOS `com.baidu.input_mi` | miuiLite | miuiUniversal |
+
+The two builds in each row share app data. Install just one. The HyperOS package shares its name with Baidu Input Method for Xiaomi. Use Standard if the signatures conflict. Both builds support on-demand CPU speech models. On first launch, enter `fuyaorime` in **Repository** to download input schemas.
+
+Compare the APK’s SHA-256 with its entry in `SHA256SUMS` on the release page. Download again if they differ. Version 27.0 uses a development certificate. In-place updates require the same package and signature. Test builds above version code `27000000` may block installation. Back up dictionaries and custom configuration before uninstalling.
+
 ## Keyboard preview
 
 <p align="center">
@@ -65,9 +80,15 @@ The standard build uses `ing.fuyaoskyrocket.keyboard`. The optional HyperOS iden
 ./gradlew :app:assembleFuyaoRelease :app:assembleMiuiRelease
 ```
 
-The two commands build all available Release packages. A fresh checkout produces Lite with CPU support. To enable Qualcomm acceleration or build Universal, stage the dependencies described below. Outputs are under `app/build/outputs/apk/<variant>/release/`, with `fuyaoLite`, `fuyaoUniversal`, `miuiLite` and `miuiUniversal` as the variant names. To build one, use a task such as `:app:assembleFuyaoLiteRelease`.
+This command builds all available Release packages. A fresh checkout produces Lite with CPU support. To enable Qualcomm acceleration or build Universal, stage the dependencies described below. Outputs are under `app/build/outputs/apk/<variant>/release/`, with `fuyaoLite`, `fuyaoUniversal`, `miuiLite` and `miuiUniversal` as the variant names. To build one, use a task such as `:app:assembleFuyaoLiteRelease`.
 
 Copy `signing.properties.example` to `signing.properties` and configure your own certificate for distribution. Local Release builds fall back to the development certificate when no signing configuration is present.
+
+### Publishing a release
+
+Only a `vY.M.P` tag push triggers the [Release workflow](.github/workflows/ci.yml). Ordinary commits and pull requests do not run CI. Maintainers add a level-two heading for the display version, such as `## 27.0`, to both changelogs. Commit and push the source, then build all four Release APKs at that commit with the original certificate. Set `ANDROID_HOME` and run `python3 tools/release.py draft` with Python 3.11+ and an authenticated GitHub CLI. The script verifies the four APKs, generates a download table and `SHA256SUMS`, uploads a draft and checks the remote digests.
+
+Once the draft passes verification, push the tag printed by the script, such as `v27.0.0`, at the same commit. CI runs both JVM suites and rebuilds all four variants. The publishing job downloads the locally signed APKs from the draft, verifies their certificate, commit, package names, versions, components and digests, then publishes the release. Failed verification leaves the draft unpublished. Check the tag, signature and assets before retrying. Keep published tags unchanged.
 
 ### First-time setup
 
@@ -116,6 +137,8 @@ Open **Developer** for **Speech diagnostics** and **HyperOS diagnostics**. Hyper
 One AudioRecord feeds the spectrum at its actual 48 or 16 kHz rate. A separate path low-pass filters and decimates 48 kHz to 16 kHz, applies Silero VAD and splits long speech at 9.6 seconds with 640 ms of overlap. The optional Compose adapter and native View share the same Kotlin DSP and spring solver. See [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README.md).
 
 ### Building with Qualcomm acceleration
+
+In a clean checkout, run `bash voice-native/fetch-qnn.sh` to download the SDK and generic model listed below, verify them and stage the files in `app/voice-pack/`. The script cleans up temporary downloads and stops if the staging directory exists. If you have the components locally, follow the manual steps below.
 
 A fresh checkout includes the CPU runtime and builds without the proprietary pack. To build an NPU-capable APK, use [QAIRT 2.40.0.251030](https://k2-fsa.github.io/sherpa/onnx/qnn/download-qnn.html) under its AI Stack License and extract the [official generic Android model](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models-qnn/sherpa-onnx-qnn-10-seconds-sense-voice-zh-en-ja-ko-yue-2024-07-17-int8-android-aarch64.tar.bz2). Set `QNN_SDK_ROOT` to the SDK version directory and `SENSEVOICE_DIR` to the extracted model directory. With Python 3.11+ run
 

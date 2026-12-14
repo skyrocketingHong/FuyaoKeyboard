@@ -24,6 +24,21 @@
 
 FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿用 fcitx5-android 的安卓前端，并直接内置预编译的 librime 1.16.1，不再依赖外部引擎插件。日常输入、Rime 方案管理、在线配置更新、跨设备词库合并以及键盘外观设置都整合在同一个应用中。
 
+## 下载安装
+
+[下载最新版 APK](https://github.com/skyrocketingHong/FuyaoKeyboard/releases/latest) | [更新日志](CHANGELOG_ZH.md) | [首次使用](#首次使用)
+
+需要 Android 17（API 37）及以上和 `arm64-v8a`。大多数设备选 **fuyaoLite**，包括已预装小米版百度输入法的手机。打开发布页，按下表选择一个 APK，源码压缩包无法安装。
+
+| 应用包名 | 精简包，按芯片下载 NPU 模型 | 通用模型包，首次使用时编译内置高通模型 |
+| --- | --- | --- |
+| 标准版 `ing.fuyaoskyrocket.keyboard` | **fuyaoLite** | fuyaoUniversal |
+| HyperOS 版 `com.baidu.input_mi` | miuiLite | miuiUniversal |
+
+同一行的两个包共用应用数据，安装一个即可。HyperOS 版与小米版百度输入法包名相同，签名冲突时请使用标准版。两种包都可按需下载 CPU 语音模型。首次打开需下载输入方案，在“仓库”栏填写 `fuyaorime` 即可。
+
+发布页的 `SHA256SUMS` 列出每个 APK 的 SHA-256。校验值不一致时请重新下载。27.0 使用开发证书，覆盖升级需保持包名和签名一致。早期测试包版本码高于 `27000000` 时可能无法覆盖，请在卸载前备份词库和自定义配置。
+
 ## 界面展示
 
 <p align="center">
@@ -69,6 +84,12 @@ git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleL
 以上命令构建两种应用标识下可用的 Release 包。新检出目录默认生成支持 CPU 的精简包。如需高通加速或通用模型包，先按下文准备高通组件。产物位于 `app/build/outputs/apk/<变体>/release/`，变体名分别为 `fuyaoLite`、`fuyaoUniversal`、`miuiLite` 和 `miuiUniversal`。只构建标准版精简包时，可单独执行 `:app:assembleFuyaoLiteRelease` 任务。
 
 如需使用自己的证书签名，将 `signing.properties.example` 复制为 `signing.properties` 并填写签名配置。未配置签名时，本地 Release 使用开发证书。
+
+### 发布流程
+
+仅推送 `vY.M.P` 版本标签时触发 [Release 工作流](.github/workflows/ci.yml)。普通提交和 PR 不触发 CI。维护者先在两份更新日志中添加对应显示版本的二级标题，例如 `## 27.0`。源代码提交并推送后，在同一提交上用原证书构建四个 Release 包。设置 `ANDROID_HOME`，使用 Python 3.11 及以上版本和已登录的 GitHub CLI 执行 `python3 tools/release.py draft`。脚本校验四个 APK，生成下载表和 `SHA256SUMS`，上传草稿并核对远端摘要。
+
+草稿核验通过后，将脚本提示的标签推送到同一提交，例如 `v27.0.0`。CI 运行两套 JVM 测试并重建四种变体。发布任务从草稿下载本机签名的 APK，复核证书、提交、包名、版本、组件及摘要后公开 Release。验证失败时草稿保持未发布，先核对标签、签名和附件，勿覆盖已发布的标签。
 
 ### 首次使用
 
@@ -117,6 +138,8 @@ RichTap 需手动选择，提供轻快、柔和、清脆和自定义手感。设
 一个 AudioRecord 按实际 48 或 16 kHz 采样率向频谱供数。识别分支将 48 kHz 音频低通滤波并抽取至 16 kHz，使用 Silero VAD 分段。长句每 9.6 秒切分一次，保留 640 ms 重叠。原生 View 和可选 Compose 接口共用 Kotlin 频谱算法和弹簧求解器，详见 [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README_ZH.md)。
 
 ### 构建带高通加速的安装包
+
+新检出目录可执行 `bash voice-native/fetch-qnn.sh` 下载下方指定的 SDK 和通用模型，校验后暂存到 `app/voice-pack/`。脚本会删除临时下载文件，已有暂存目录时停止。如已在本地准备好组件，可使用下方手动流程。
 
 新检出目录内置 CPU 运行时，无需专有组件即可构建。要生成支持 NPU 的 APK，按 AI Stack License 使用 [QAIRT 2.40.0.251030](https://k2-fsa.github.io/sherpa/onnx/qnn/download-qnn.html)，并解压[官方通用 Android 模型](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models-qnn/sherpa-onnx-qnn-10-seconds-sense-voice-zh-en-ja-ko-yue-2024-07-17-int8-android-aarch64.tar.bz2)。将 `QNN_SDK_ROOT` 指向 SDK 版本目录，`SENSEVOICE_DIR` 指向模型解压目录。使用 Python 3.11 及以上版本执行以下命令。
 
