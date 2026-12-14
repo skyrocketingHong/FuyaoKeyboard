@@ -40,7 +40,9 @@ jobs:
       - name: Match the release tag to Versions.kt
         run: python3 tools/release.py check-tag
       - name: Install the Android toolchain
-        run: sdkmanager 'platforms;android-37.2' 'build-tools;37.0.0' 'ndk;28.2.13676358' 'cmake;3.31.6'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            'platforms;android-37.2' 'build-tools;37.0.0' 'ndk;28.2.13676358' 'cmake;3.31.6'
       - name: Stage verified QAIRT and SenseVoice components
         run: bash voice-native/fetch-qnn.sh
       - name: Test and assemble Release APKs
@@ -74,7 +76,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Install APK verification tools
-        run: sdkmanager 'build-tools;37.0.0'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;37.0.0'
       - name: Verify locally signed assets and publish the draft
         env:
           GH_TOKEN: ${{ github.token }}
