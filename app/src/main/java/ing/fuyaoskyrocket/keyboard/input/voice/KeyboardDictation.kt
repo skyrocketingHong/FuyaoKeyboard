@@ -36,6 +36,10 @@ internal class DictationEdit(val previous: String, val end: Int, val phrase: Str
         start >= 0 && end == cursor && previous.contentEquals(before)
 }
 
+/** A live recognition callback is not an explicit request to replace the user's selection. */
+internal fun deferLiveInsertion(hold: Boolean, hasSelection: Boolean, composing: Boolean) =
+    !hold && (hasSelection || composing)
+
 internal class KeyboardDictation(
     private val host: InputView, val hold: Boolean,
     private val finished: (KeyboardDictation, Boolean) -> Unit

@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import ing.fuyaoskyrocket.keyboard.input.dialog.languagePicker
 import ing.fuyaoskyrocket.keyboard.input.dialog.nextKeyboard
 import ing.fuyaoskyrocket.keyboard.input.voice.DictationEdit
+import ing.fuyaoskyrocket.keyboard.input.voice.deferLiveInsertion
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.utils.toast
 
@@ -469,13 +470,17 @@ open class KeyboardService : LifecycleInputMethodService() {
     internal suspend fun submitDictation(edit: DictationEdit, continuing: Boolean): VoiceDelivery {
         val target = voiceTarget ?: return VoiceDelivery.Failed
         if (!voiceActive() || edit.unchanged) return VoiceDelivery.Failed
+        val live = dictation?.hold == false
+        if (liveInsertionBlocked()) {
+            return if (continuing) VoiceDelivery.Deferred else VoiceDelivery.Failed
+        }
         voiceCorrection = edit.takeIf { it.rewrite }
         var deferred = false
         postRimeJob {
             // A keystroke can start composing after recognition but before this queue slot.
-            if (continuing && inputPanelCached.preedit.isNotEmpty()) {
+            if (live && inputPanelCached.preedit.isNotEmpty()) {
                 deferred = true
-                target.complete(true)
+                target.complete(continuing)
             } else commitLiteral(if (edit.rewrite) edit.phrase else edit.append, target)
         }.invokeOnCompletion {
             if (it != null) target.complete(false)
@@ -492,9 +497,12 @@ open class KeyboardService : LifecycleInputMethodService() {
         }
     }
 
+    private fun liveInsertionBlocked() = dictation?.let {
+        deferLiveInsertion(it.hold, selection.latest.isNotEmpty(), composing.isNotEmpty())
+    } == true
+
     private fun correctVoice(edit: DictationEdit): Boolean {
         val ic = currentInputConnection ?: return false
-        if (!selection.latest.isEmpty()) return false
         if (!remoteInput && composing.isEmpty() && edit.start >= 0 && selection.latest.start == edit.end) {
             val snapshot = ic.getSurroundingText(edit.previous.length, 0, 0)
             if (snapshot != null && snapshot.offset >= 0 && snapshot.selectionStart == snapshot.selectionEnd &&
@@ -533,6 +541,11 @@ open class KeyboardService : LifecycleInputMethodService() {
                 val data = event.data
                 val target = data.target
                 if (target != null && (target !== voiceTarget || !voiceActive())) {
+                    target.complete(false)
+                    return
+                }
+                // Selection may have changed while this literal waited for main-thread delivery.
+                if (target != null && liveInsertionBlocked()) {
                     target.complete(false)
                     return
                 }

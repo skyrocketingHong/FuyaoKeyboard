@@ -7,6 +7,13 @@ import org.junit.Test
 import kotlinx.coroutines.runBlocking
 
 class SessionTest {
+    @Test fun liveRecognitionDoesNotConsumeASelectionOrComposition() {
+        assertFalse(deferLiveInsertion(hold = false, hasSelection = false, composing = false))
+        assertTrue(deferLiveInsertion(hold = false, hasSelection = true, composing = false))
+        assertTrue(deferLiveInsertion(hold = false, hasSelection = false, composing = true))
+        assertFalse(deferLiveInsertion(hold = true, hasSelection = true, composing = false))
+    }
+
     @Test fun liveRevisionsAreLimitedToTheLastUneditedPhrase() {
         val output = DictationOutput()
         assertEquals("我", output.edit("我").append)

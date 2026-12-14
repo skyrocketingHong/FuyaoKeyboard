@@ -93,7 +93,7 @@ Font files stay in private app storage. Search and input work offline. The selec
 
 ## Offline voice input
 
-In **Typing and gestures**, choose **Hold to speak, release to insert** for the spacebar. After model setup and microphone permission, hold Space to record and release it to insert the result. Select **Live dictation** in Voice input to keep typing while the microphone is on. The toolbar shows a horizontal spectrum. Interim results go straight into the editor. Corrections apply only to the latest phrase after checking the cursor and original text. Insertion waits during manual composition. Cancel keeps text already inserted.
+In **Typing and gestures**, choose **Hold to speak, release to insert** for the spacebar. After model setup and microphone permission, hold Space to record and release it to insert the result. Select **Live dictation** in Voice input to keep typing while the microphone is on. The toolbar shows a horizontal spectrum. Interim results go straight into the editor. Corrections apply only to the latest phrase after checking the cursor and original text. Insertion pauses while text is selected or you are composing a word. Cancel keeps text already inserted.
 
 Open **Voice input** from the settings home screen to choose a language, insertion mode and inference device. **Model management** shows the downloads required for that selection. **Typing and gestures** contains key behavior, shortcuts and feedback. **Keyboard appearance** controls appearance.
 
