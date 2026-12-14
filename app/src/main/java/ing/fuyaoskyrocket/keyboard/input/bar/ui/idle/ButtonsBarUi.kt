@@ -22,7 +22,7 @@ import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
 
-class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
+class ButtonsBarUi(override val ctx: Context, internal val theme: Theme) : Ui {
     private val buttons = LinearLayout(ctx).apply {
         gravity = Gravity.CENTER_VERTICAL
         orientation = LinearLayout.HORIZONTAL
@@ -91,7 +91,8 @@ class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
     val visibleCount get() = buttons.children.count { it.visibility == View.VISIBLE }
     val hasVisibleActions get() = visibleCount > 0
 
-    internal fun setSlots(widths: IntArray) {
+    internal fun setSlots(widths: IntArray, gutter: Int) {
+        buttons.setPadding(gutter, 0, gutter, 0)
         var index = 1
         buttons.children.filter { it.visibility == View.VISIBLE }.forEach {
             val width = widths[index++]

@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.toolbarSlots
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.middleGutter
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.barSideInset
 import ing.fuyaoskyrocket.keyboard.input.fitLabelScale
 import ing.fuyaoskyrocket.keyboard.input.keyboard.*
@@ -9,6 +10,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class KeyControlsTest {
+    @Test fun toolbarCentersRemainEvenWithFixedEdges() {
+        for (count in 1..9) for (width in 90..720) {
+            val gutter = middleGutter(width, count, 44)
+            val slots = toolbarSlots(width - 2 * gutter, count, 44)
+            if (width < 44 * (count + 2)) {
+                assertEquals(0, gutter)
+                continue
+            }
+            var x = 44 + gutter
+            for (i in 1..count) {
+                assertEquals(22f + i * (width - 44f) / (count + 1), x + slots[i] / 2f, 1f)
+                x += slots[i]
+            }
+            assertEquals(width, x + gutter + 44)
+        }
+    }
+
     @Test fun numberPadKeepsExplicitBasesThroughOrdinaryZoom() {
         for ((rows, digit, operator) in listOf(Triple(KeyboardLayouts.numbers(false), 24f, 20f),
             Triple(KeyboardLayouts.numbers(true), 20f, 18f))) {

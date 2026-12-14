@@ -81,7 +81,9 @@ class ToolButton(
             pro || empty -> R.drawable.gb_key_features
             else -> R.drawable.ic_baseline_expand_more_24
         })
-        isActivated = open
+        // Only the Pro drawable has a separate expanded shape. A platform ripple
+        // interprets activation as a persistent interaction state.
+        isActivated = open && background is ProToolbarDrawable
         if (!animate) background?.jumpToCurrentState()
         val direction = if (resources.configuration.layoutDirection == LAYOUT_DIRECTION_RTL) -1f else 1f
         val angle = when {
@@ -95,9 +97,14 @@ class ToolButton(
         } else iconRotation = angle
     }
 
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (!isVisible) background?.jumpToCurrentState()
+    }
+
     override fun onDetachedFromWindow() {
-        background?.jumpToCurrentState()
         super.onDetachedFromWindow()
+        background?.jumpToCurrentState()
     }
 
     internal fun resizeIcon(sizeDp: Int) {
