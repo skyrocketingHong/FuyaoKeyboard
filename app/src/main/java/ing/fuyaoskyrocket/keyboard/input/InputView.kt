@@ -199,6 +199,13 @@ class InputView(
             addView(context.keyboardPanelLayer(theme, effects = panelEffects))
         }
         bottomBackdrop = KeyboardBottomBackdrop(this, panel)
+        if (preedit.style.integrated) {
+            panel.roundKeyboardTop(panelEffects)
+            preedit.onReveal = { bottomBackdrop.reveal(topRow.top, it) }
+            panel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                bottomBackdrop.reveal(topRow.top, preedit.reveal)
+            }
+        }
         panelMaterial = if (panelEffects.transparent || preedit.style.localBlurDp > 0) {
             HyperPanelMaterial(panel, panelEffects, preedit::enableBlur)
         } else null
@@ -321,6 +328,7 @@ class InputView(
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
+        if (preedit.style.integrated) bottomBackdrop.reveal(topRow.top, preedit.reveal)
         updateBottomBarInset()
         HyperOsImeBridge.recordInputView(keyboardView.height, navigationBarSpace.height, bottomBackdrop.height)
     }

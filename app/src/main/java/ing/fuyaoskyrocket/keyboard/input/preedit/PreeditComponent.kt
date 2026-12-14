@@ -24,7 +24,6 @@ import org.mechdancer.dependency.UniqueComponent
 import org.mechdancer.dependency.manager.ManagedHandler
 import org.mechdancer.dependency.manager.managedHandler
 import splitties.dimensions.dp
-import kotlin.math.roundToInt
 
 class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBroadcastReceiver,
     ManagedHandler by managedHandler() {
@@ -59,6 +58,8 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
     }
     private var progress = 0f
     private var animation: ValueAnimator? = null
+    internal var onReveal: ((Float) -> Unit)? = null
+    internal val reveal get() = progress
 
     val view: FrameLayout by lazy {
         object : FrameLayout(context) {
@@ -69,7 +70,11 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
                 (box.layoutParams as LayoutParams).setMargins(side, context.dp(if (style.integrated) 8 else 4),
                     side, context.dp(if (style.integrated) 0 else 6))
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-                if (style.integrated) setMeasuredDimension(measuredWidth, (measuredHeight * progress).roundToInt())
+            }
+
+            override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+                super.onLayout(changed, left, top, right, bottom)
+                if (style.integrated) box.translationY = (1f - progress) * height
             }
 
             override fun onDetachedFromWindow() {
@@ -106,13 +111,17 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
         animation?.removeAllListeners()
         animation?.cancel()
         animation = null
+        view.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
     }
 
     private fun render(value: Float) {
         progress = value
         view.alpha = value
-        if (style.integrated) view.requestLayout()
-        else view.translationY = (1f - value) * context.dp(5f)
+        if (style.integrated) {
+            // The row clips its child. Only the panel and text move, never the keys or editor.
+            box.translationY = (1f - value) * view.height
+            onReveal?.invoke(value)
+        } else view.translationY = (1f - value) * context.dp(5f)
     }
 
     override fun onInputPanelUpdate(data: RimeEvent.InputPanelEvent.Data) {
@@ -126,19 +135,28 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
         if (visible) panel.visibility = View.VISIBLE
         fun finish() {
             animation = null
+            panel.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
             if (!showing) {
                 panel.visibility = View.GONE
                 box.ui.clear()
             }
         }
-        if (!panel.isAttachedToWindow || !KeyboardMotion.shouldAnimate()) {
+        if (!panel.isAttachedToWindow || !KeyboardMotion.shouldAnimate() || progress == endAlpha) {
             render(endAlpha)
             finish()
             return
         }
         // Keep the outgoing text until the fade finishes. A new composition cancels that cleanup.
+        if (style.integrated) {
+            val display = panel.display
+            val mode = display?.mode
+            panel.requestedFrameRate = display?.supportedModes?.filter {
+                it.physicalWidth == mode?.physicalWidth && it.physicalHeight == mode.physicalHeight
+            }?.maxOfOrNull { it.refreshRate } ?: View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
+        }
         animation = ValueAnimator.ofFloat(progress, endAlpha).apply {
-            interpolator = KeyboardMotion.STANDARD_DECELERATE
+            interpolator = if (style.integrated) android.view.animation.AccelerateDecelerateInterpolator()
+                else KeyboardMotion.STANDARD_DECELERATE
             duration = if (visible) 150L else 110L
             addUpdateListener { render(it.animatedValue as Float) }
             doOnEnd { finish() }

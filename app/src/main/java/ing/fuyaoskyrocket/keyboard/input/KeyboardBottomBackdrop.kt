@@ -33,6 +33,13 @@ internal class KeyboardBottomBackdrop(
     var height = 0
         private set
 
+    // A vendor-mounted backdrop can finish its resize one traversal after the keyboard.
+    // Both are bottom-aligned. Keep their visible top edges in sync during that frame.
+    fun reveal(rowHeight: Int, fraction: Float) {
+        val resizeOffset = if (localParams == null) 0 else panel.height - height - input.keyboardView.height
+        panel.translationY = resizeOffset + rowHeight * (1f - fraction)
+    }
+
     private val render = Runnable {
         pending = false
         if (!input.isShown || !input.isAttachedToWindow) return@Runnable
@@ -92,7 +99,7 @@ internal class KeyboardBottomBackdrop(
             (panel.parent as? ViewGroup)?.removeView(panel)
             localParams = null
             if (input.isAttachedToWindow) {
-                panel.clipToOutline = false
+                panel.clipToOutline = input.keyboardView.clipToOutline
                 (input.keyboardView as ViewGroup).addView(panel, 0, params)
                 panel.visibility = View.VISIBLE
             }
