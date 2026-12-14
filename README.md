@@ -24,6 +24,12 @@
 
 FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the Android frontend from fcitx5-android and links prebuilt librime 1.16.1 directly into the app, removing the need for external engine plugins. Typing, Rime schema management, online config updates, cross-device dictionary merging, and keyboard styling all live in a single APK.
 
+## Keyboard preview
+
+<p align="center">
+  <img src="docs/keyboard-preview.jpg" width="600" alt="FuyaoKeyboard with a translucent QWERTY layout, a toolbar above the keys, and language and microphone buttons below" />
+</p>
+
 ## Features
 
 - **Integrated Rime engine and schema management**: Chinese schemas and direct English input share one local Rime session. Browse, reorder, switch, or batch-manage schemas, edit configuration files, and inspect deployment logs directly in the app. The APK ships without input schemas or dictionaries. Removing a standalone schema preserves your user dictionaries and patches.
