@@ -71,6 +71,8 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     var verticalFlick = false
     private var gestureActive = false
     internal val hasTouch get() = gestureActive
+    internal var dispatchingTouchClick = false
+        private set
     internal var onHoldEnd: ((cancelled: Boolean) -> Unit)? = null
 
     private fun finishHold(cancelled: Boolean) {
@@ -225,11 +227,11 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                             onDoubleTapListener?.invoke(this)
                         } else {
                             maybeDoubleTap = true
-                            performClick()
+                            performTouchClick()
                         }
                         lastClickTime = now
                     } else {
-                        performClick()
+                        performTouchClick()
                     }
                 }
                 return true
@@ -329,6 +331,16 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
             }
         }
         return count
+    }
+
+    // Gesture state is reset before calling listeners, so hasTouch alone cannot identify a tap.
+    private fun performTouchClick() {
+        dispatchingTouchClick = true
+        try {
+            performClick()
+        } finally {
+            dispatchingTouchClick = false
+        }
     }
 
     override fun onCancelPendingInputEvents() {

@@ -12,6 +12,8 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.core.view.updateLayoutParams
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
+import ing.fuyaoskyrocket.keyboard.data.KeyFeedbackEvent
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardForeground
 import ing.fuyaoskyrocket.keyboard.utils.alpha
@@ -35,7 +37,12 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
         ToolButton(context, icon, theme, useThemeIcon = false).apply {
             contentDescription = context.getString(label)
             resizeIcon(prefs.dockIconSize.getValue().coerceIn(16, 32))
-            if (service != null) setOnClickListener { action() }
+            if (service != null) setOnClickListener {
+                if (!isEnabled) return@setOnClickListener
+                // Touch already vibrates on DOWN. Direct and accessibility clicks skip DOWN.
+                if (!dispatchingTouchClick && !hasTouch) InputFeedbacks.hapticFeedback(this)
+                action()
+            }
             this@KeyboardDock.addView(this, LayoutParams(dp(56), LayoutParams.MATCH_PARENT,
                 gravity or Gravity.CENTER_VERTICAL))
         }
@@ -44,7 +51,12 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
         service?.openLanguagePicker(cycle = true)
     }.apply {
         if (service != null) {
-            setOnLongClickListener { service.openLanguagePicker(this); true }
+            setOnLongClickListener {
+                if (!isEnabled) return@setOnLongClickListener false
+                if (!hasTouch) InputFeedbacks.hapticFeedback(this, KeyFeedbackEvent.Hold)
+                service.openLanguagePicker(this)
+                true
+            }
             androidx.core.view.ViewCompat.replaceAccessibilityAction(this,
                 androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
                 context.getString(R.string.dock_list)) { _, _ -> performLongClick() }
