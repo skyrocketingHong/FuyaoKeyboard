@@ -197,6 +197,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
 
     override suspend fun commitLiteral(text: String, target: LiteralTarget?) = onEngine {
         if (target != null && !target.enqueue()) return@onEngine
+        // Decide under the engine lock, before a literal could force the user's candidate to commit.
+        if (target?.deferIfBusy(inputPanelCached.preedit.isNotEmpty()) == true) return@onEngine
         finishBeforeLiteral(target)
         commit(text, target = target, last = true)
     }

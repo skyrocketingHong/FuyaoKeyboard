@@ -474,7 +474,6 @@ class InputView(
 
     override fun onDetachedFromWindow() {
         placement?.detach()
-        dictation?.cancel()
         closePickerOverlay()
         kawaiiBar.releaseCandidates()
         closeVoiceInput()

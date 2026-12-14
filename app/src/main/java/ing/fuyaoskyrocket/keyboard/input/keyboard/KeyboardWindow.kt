@@ -195,7 +195,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     override fun onDetached() {
-        service.cancelKeyboardDictation()
+        // Expanding candidates replaces this panel, not the IME or the live microphone session.
+        service.endSpaceHold(cancelled = true)
         currentKeyboard?.let {
             it.onDetach()
             it.keyActionListener = null

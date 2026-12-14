@@ -50,15 +50,25 @@ class AudioTest {
 
     private val trace get() = Trace(Action.Dictate, ModelChoice(Device.Auto, Language.Auto, true), 0)
 
-    @Test fun liveModePublishesBeforeTheFirstPause() = runBlocking {
-        val results = mutableListOf<Pair<String, Boolean>>()
-        val speech = Dictation(512, 600, .5f, true, null, trace, { "你好" }, live = true) {
-            words, interim -> results.add(words to interim)
+    @Test fun liveModeCommitsAtPauseAndKeepsRecognizingTheNextPhrase() = runBlocking {
+        val output = DictationOutput(hold = false)
+        val inserted = mutableListOf<String>()
+        val sending = async {
+            output.deliver({}) { inserted.add(it); ing.fuyaoskyrocket.keyboard.core.LiteralDelivery.Sent }
         }
-        repeat(10) { speech.accept(FloatArray(512), 512) }
-        assertEquals(listOf("你好" to true), results)
-        assertEquals("你好", speech.finish())
-        assertEquals("你好" to false, results.last())
+        val speech = Dictation(512, 200, .5f, true, { it.last() }, trace,
+            { if (it.size <= 5120) "我门" else "我们" }, live = true, display = output::recognize)
+        repeat(10) { assertTrue(speech.accept(FloatArray(512) { 1f }, 512)) }
+        yield()
+        assertEquals("我门", output.preview)
+        assertTrue(inserted.isEmpty())
+        repeat(7) { assertTrue(speech.accept(FloatArray(512), 512)) }
+        yield()
+        assertEquals(listOf("我们"), inserted)
+        repeat(12) { assertTrue(speech.accept(FloatArray(512) { 1f }, 512)) }
+        output.finish(speech.finish())
+        assertTrue(sending.await())
+        assertEquals(listOf("我们", "我们"), inserted)
     }
 
     @Test fun minuteOfSpeechHasNoTimeLimit() = runBlocking {
