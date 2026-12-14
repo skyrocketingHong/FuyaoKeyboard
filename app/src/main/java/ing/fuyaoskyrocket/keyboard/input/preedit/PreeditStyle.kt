@@ -31,13 +31,15 @@ internal data class PreeditStyle(
     val horizontalDp: Int,
     val verticalDp: Int,
     val mode: PreeditMode = PreeditMode.Floating,
-    val blurDp: Int = 24
+    val blurDp: Int = 24,
+    val insetDp: Int = 8
 ) {
     companion object {
         val blurRange = 0..96
         val transparencyRange = 0..100
         val radiusRange = 0..48
         val fontRange = 10..32
+        val insetRange = 0..72
         val horizontalRange = 0..32
         val verticalRange = 0..20
     }
@@ -68,5 +70,12 @@ internal fun AppPrefs.Keyboard.preeditStyle(theme: Theme) = PreeditStyle(
     preeditHorizontalPadding.getValue().coerceIn(PreeditStyle.horizontalRange),
     preeditVerticalPadding.getValue().coerceIn(PreeditStyle.verticalRange),
     preeditMode.getValue(),
-    preeditBlurRadius.getValue().coerceIn(PreeditStyle.blurRange)
+    preeditBlurRadius.getValue().coerceIn(PreeditStyle.blurRange),
+    preeditInset.getValue().coerceIn(PreeditStyle.insetRange)
 )
+
+/** Leave room for at least one glyph and the caret after the text padding. */
+internal fun PreeditStyle.sideMargin(width: Int, density: Float, scaledFontPx: Float): Int {
+    val reserved = (scaledFontPx + (2 * horizontalDp + 4) * density).roundToInt()
+    return (insetDp * density).roundToInt().coerceIn(0, ((width - reserved) / 2).coerceAtLeast(0))
+}

@@ -297,6 +297,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val preeditTransparency = parameter("preedit_transparency", -1)
         val preeditRadius = parameter("preedit_radius", 18)
         val preeditFontSize = parameter("preedit_font_size", 16)
+        val preeditInset = parameter("preedit_inset", 8)
         val preeditHorizontalPadding = parameter("preedit_horizontal_padding", 14)
         val preeditVerticalPadding = parameter("preedit_vertical_padding", 8)
     }

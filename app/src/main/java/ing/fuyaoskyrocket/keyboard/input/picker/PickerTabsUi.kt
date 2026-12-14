@@ -47,6 +47,7 @@ internal class PickerTabsUi(
     }.apply {
         layoutManager = manager
         styleStrip()
+        setPaddingRelative(dp(8), 0, 0, 0)
     }
     private var selected = RecyclerView.NO_POSITION
     private var categories = emptyList<PickerData.Category>()

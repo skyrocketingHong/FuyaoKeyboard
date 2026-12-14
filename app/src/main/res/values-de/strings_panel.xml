@@ -12,7 +12,7 @@
     <string name="symbol_hints">Symbolbeschriftung</string>
     <string name="swipe_details">Für Symbole nach oben oder unten wischen. Auf C nach unten kopiert, auf V fügt ein.</string>
     <string name="settings_back">Zurück</string>
-    <string name="keyboard_settings">Tastatureinstellungen</string>
+    <string name="keyboard_settings">Tastaturdesign</string>
     <string name="transparent_keyboard">Transparente Tastatur</string>
     <string name="transparent_summary">Hintergrund weichzeichnen und Glaskanten hervorheben.</string>
     <string name="tab_background">Hintergrund</string>
@@ -52,4 +52,8 @@
     <string name="rich_swipe_distance">Wischweg für erweiterte Symbole</string>
     <string name="symbol_swipe_distance">Wischweg für Symbole</string>
     <string name="cursor_swipe_distance">Abstand pro Cursorschritt</string>
+    <string name="tab_keycaps">Tastenkappen</string>
+    <string name="tab_type">Schrift und Beschriftung</string>
+    <string name="tab_candidate_index">Kandidatennummern</string>
+    <string name="preedit_inset">Seitenränder der Voreingabe</string>
 </resources>

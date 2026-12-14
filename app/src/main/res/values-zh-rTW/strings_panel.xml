@@ -12,7 +12,7 @@
     <string name="symbol_hints">符號標註</string>
     <string name="swipe_details">上下滑輸入符號，下滑 C 複製，下滑 V 貼上。</string>
     <string name="settings_back">返回</string>
-    <string name="keyboard_settings">鍵盤設定</string>
+    <string name="keyboard_settings">鍵盤外觀</string>
     <string name="transparent_keyboard">透明鍵盤</string>
     <string name="transparent_summary">開啟後模糊背景，鍵盤四周顯示玻璃高光。</string>
     <string name="tab_background">背景</string>
@@ -52,4 +52,8 @@
     <string name="rich_swipe_distance">豐富符號滑動距離</string>
     <string name="symbol_swipe_distance">符號滑動距離</string>
     <string name="cursor_swipe_distance">游標移動步距</string>
+    <string name="tab_keycaps">鍵帽</string>
+    <string name="tab_type">字型與標註</string>
+    <string name="tab_candidate_index">候選序號</string>
+    <string name="preedit_inset">預輸入框左右留白</string>
 </resources>

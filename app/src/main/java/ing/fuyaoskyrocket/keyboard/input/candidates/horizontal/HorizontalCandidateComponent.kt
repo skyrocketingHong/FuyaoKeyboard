@@ -132,7 +132,6 @@ internal fun stripMinimum(width: Int, count: Int, min: Int, autoMax: Int, mode: 
 }
 
 internal fun RecyclerView.styleStrip() {
-    setPaddingRelative(dp(8), 0, 0, 0)
     isHorizontalFadingEdgeEnabled = true
     setFadingEdgeLength(dp(18))
     itemAnimator = null

@@ -12,7 +12,7 @@
     <string name="symbol_hints">Etiquetas de símbolos</string>
     <string name="swipe_details">Desliza hacia arriba o abajo para escribir símbolos. Desliza hacia abajo en C para copiar o en V para pegar.</string>
     <string name="settings_back">Atrás</string>
-    <string name="keyboard_settings">Ajustes del teclado</string>
+    <string name="keyboard_settings">Aspecto del teclado</string>
     <string name="transparent_keyboard">Teclado transparente</string>
     <string name="transparent_summary">Difumina el fondo y resalta los bordes de cristal.</string>
     <string name="tab_background">Fondo</string>
@@ -52,4 +52,8 @@
     <string name="rich_swipe_distance">Deslizamiento de símbolos ampliados</string>
     <string name="symbol_swipe_distance">Deslizamiento de símbolos</string>
     <string name="cursor_swipe_distance">Distancia por paso del cursor</string>
+    <string name="tab_keycaps">Teclas</string>
+    <string name="tab_type">Fuentes y etiquetas</string>
+    <string name="tab_candidate_index">Números de sugerencias</string>
+    <string name="preedit_inset">Márgenes laterales de preedición</string>
 </resources>

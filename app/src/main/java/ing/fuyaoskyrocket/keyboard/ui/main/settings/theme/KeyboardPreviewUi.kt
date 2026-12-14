@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
+import ing.fuyaoskyrocket.keyboard.input.preedit.sideMargin
+
 import ing.fuyaoskyrocket.keyboard.input.KeyboardDock
 
 import androidx.recyclerview.widget.RecyclerView
@@ -341,7 +343,9 @@ class KeyboardPreviewUi internal constructor(
         }
         bubble.visibility = if (bar == PreviewBar.Spectrum) View.INVISIBLE else View.VISIBLE
         val edge = if (style.integrated) maxOf(sidePadding, effects.toolbarInsetPx) else sidePadding
-        val margin = edge + ctx.dp(8)
+        val metrics = ctx.resources.displayMetrics
+        val margin = edge + style.sideMargin(intrinsicWidth - 2 * edge, metrics.density,
+            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, style.fontSp.toFloat(), metrics))
         val top = ctx.dp(if (style.integrated) 8 else 4)
         bubble.measure(
             MeasureSpec.makeMeasureSpec((intrinsicWidth - 2 * margin).coerceAtLeast(0), MeasureSpec.AT_MOST),

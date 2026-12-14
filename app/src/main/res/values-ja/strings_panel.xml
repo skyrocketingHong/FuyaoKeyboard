@@ -12,7 +12,7 @@
     <string name="symbol_hints">記号の表示</string>
     <string name="swipe_details">上下にスワイプして記号を入力。C を下にスワイプでコピー、V で貼り付け。</string>
     <string name="settings_back">戻る</string>
-    <string name="keyboard_settings">キーボード設定</string>
+    <string name="keyboard_settings">キーボードの外観</string>
     <string name="transparent_keyboard">透明キーボード</string>
     <string name="transparent_summary">背景をぼかし、ガラスの縁を強調します。</string>
     <string name="tab_background">背景</string>
@@ -52,4 +52,8 @@
     <string name="rich_swipe_distance">拡張記号のフリック距離</string>
     <string name="symbol_swipe_distance">記号のフリック距離</string>
     <string name="cursor_swipe_distance">カーソルの移動間隔</string>
+    <string name="tab_keycaps">キーの形状</string>
+    <string name="tab_type">フォントとラベル</string>
+    <string name="tab_candidate_index">候補番号</string>
+    <string name="preedit_inset">入力中の文字列の左右の余白</string>
 </resources>

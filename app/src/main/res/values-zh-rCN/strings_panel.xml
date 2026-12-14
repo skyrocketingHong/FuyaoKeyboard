@@ -9,7 +9,7 @@
     <string name="symbol_hints">符号标注</string>
     <string name="swipe_details">上下划输入符号，下划 C 复制，下划 V 粘贴。</string>
     <string name="settings_back">返回</string>
-    <string name="keyboard_settings">键盘设置</string>
+    <string name="keyboard_settings">键盘外观</string>
     <string name="transparent_keyboard">透明键盘</string>
     <string name="transparent_summary">模糊键盘下方的背景，并为键盘上缘添加柔光。</string>
     <string name="tab_background">背景</string>
@@ -49,4 +49,8 @@
     <string name="rich_swipe_distance">丰富符号划动距离</string>
     <string name="symbol_swipe_distance">符号划动距离</string>
     <string name="cursor_swipe_distance">光标移动步距</string>
+    <string name="tab_keycaps">键帽</string>
+    <string name="tab_type">字体与标注</string>
+    <string name="tab_candidate_index">候选序号</string>
+    <string name="preedit_inset">预输入框左右留白</string>
 </resources>

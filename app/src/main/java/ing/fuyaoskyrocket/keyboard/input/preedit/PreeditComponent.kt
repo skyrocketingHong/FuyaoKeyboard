@@ -7,6 +7,7 @@ package ing.fuyaoskyrocket.keyboard.input.preedit
 import android.animation.ValueAnimator
 import android.view.Gravity
 import android.view.View
+import android.util.TypedValue
 import android.widget.FrameLayout
 import android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
 import androidx.core.animation.doOnEnd
@@ -62,6 +63,11 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
     val view: FrameLayout by lazy {
         object : FrameLayout(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val metrics = resources.displayMetrics
+                val side = style.sideMargin(MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight,
+                    metrics.density, TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, style.fontSp.toFloat(), metrics))
+                (box.layoutParams as LayoutParams).setMargins(side, context.dp(if (style.integrated) 8 else 4),
+                    side, context.dp(if (style.integrated) 0 else 6))
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec)
                 if (style.integrated) setMeasuredDimension(measuredWidth, (measuredHeight * progress).roundToInt())
             }
@@ -77,12 +83,7 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
             }
         }.apply {
             visibility = View.GONE
-            addView(box, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.START).apply {
-                marginStart = context.dp(8)
-                marginEnd = context.dp(8)
-                topMargin = context.dp(if (style.integrated) 8 else 4)
-                bottomMargin = context.dp(if (style.integrated) 0 else 6)
-            })
+            addView(box, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.START))
         }
     }
 

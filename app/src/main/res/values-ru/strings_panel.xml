@@ -12,7 +12,7 @@
     <string name="symbol_hints">Подписи символов</string>
     <string name="swipe_details">Смахните вверх или вниз для ввода символа. Смахните вниз по C для копирования или по V для вставки.</string>
     <string name="settings_back">Назад</string>
-    <string name="keyboard_settings">Настройки клавиатуры</string>
+    <string name="keyboard_settings">Внешний вид клавиатуры</string>
     <string name="transparent_keyboard">Прозрачная клавиатура</string>
     <string name="transparent_summary">Размывает фон и подчёркивает стеклянные края.</string>
     <string name="tab_background">Фон</string>
@@ -52,4 +52,8 @@
     <string name="rich_swipe_distance">Свайп дополнительных символов</string>
     <string name="symbol_swipe_distance">Свайп символов</string>
     <string name="cursor_swipe_distance">Шаг перемещения курсора</string>
+    <string name="tab_keycaps">Клавиши</string>
+    <string name="tab_type">Шрифт и подписи</string>
+    <string name="tab_candidate_index">Номера вариантов</string>
+    <string name="preedit_inset">Боковые поля предввода</string>
 </resources>

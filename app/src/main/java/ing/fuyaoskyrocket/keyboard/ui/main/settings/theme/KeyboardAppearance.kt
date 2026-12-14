@@ -129,14 +129,24 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
             }
         }
     }
+    if (skin == KeyboardSkin.Classic && current == KeyboardPalette.Original) {
+        val dayNight = setOf(prefs.followSystemDayNightTheme.key, prefs.lightModeTheme.key, prefs.darkModeTheme.key)
+        ManagedSettings(prefs, prefs.managedPreferencesUi.filter { it.key in dayNight })
+    }
+}
+
+@Composable
+internal fun KeycapOptions() {
+    val prefs = ThemeManager.prefs
+    rememberPreferenceRevision(prefs)
+    val skin = prefs.skin.getValue()
+    val current = prefs.palette(skin).getValue()
     val options = when (skin) {
         KeyboardSkin.Classic -> with(prefs) {
             listOf(keyBorder, keyBorderStroke, keyShadow, keyRippleEffect, keyRadius, keyHorizontalMargin,
-                keyVerticalMargin) +
-                if (current == KeyboardPalette.Original) listOf(followSystemDayNightTheme, lightModeTheme, darkModeTheme)
-                else emptyList()
+                keyVerticalMargin)
         }
-        KeyboardSkin.Material -> if (pro?.usesPalette == true && current == KeyboardPalette.NoBackground) emptyList() else listOf(prefs.materialKeyBorders)
+        KeyboardSkin.Material -> if (prefs.proStyle.getValue().usesPalette && current == KeyboardPalette.NoBackground) emptyList() else listOf(prefs.materialKeyBorders)
         KeyboardSkin.Apple -> if (current == KeyboardPalette.NoBackground) emptyList() else listOf(prefs.appleKeyBorders)
     }.map { it.key } + prefs.keys(skin).fields(
         AppPrefs.getInstance().keyboard.useSystemFont.getValue()

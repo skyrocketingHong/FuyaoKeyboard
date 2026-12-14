@@ -9,7 +9,7 @@
     <string name="symbol_hints">Symbol labels</string>
     <string name="swipe_details">Swipe up or down for symbols. Swipe down on C to copy or V to paste.</string>
     <string name="settings_back">Back</string>
-    <string name="keyboard_settings">Keyboard settings</string>
+    <string name="keyboard_settings">Keyboard appearance</string>
     <string name="transparent_keyboard">Transparent keyboard</string>
     <string name="transparent_summary">Blur the background and highlight the glass edges.</string>
     <string name="tab_background">Background</string>
@@ -49,4 +49,8 @@
     <string name="rich_swipe_distance">Rich symbol swipe distance</string>
     <string name="symbol_swipe_distance">Symbol swipe distance</string>
     <string name="cursor_swipe_distance">Cursor step distance</string>
+    <string name="tab_keycaps">Keycaps</string>
+    <string name="tab_type">Fonts and labels</string>
+    <string name="tab_candidate_index">Candidate numbers</string>
+    <string name="preedit_inset">Preedit side margins</string>
 </resources>

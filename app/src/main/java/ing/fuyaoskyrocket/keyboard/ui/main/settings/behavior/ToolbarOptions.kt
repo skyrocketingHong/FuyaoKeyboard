@@ -44,10 +44,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun ToolbarOptions(scroll: ScrollState, switches: List<RimeMenuSwitch>, preview: (KeyboardSizeDraft?) -> Unit) = with(AppPrefs.getInstance().keyboard) {
+internal fun ToolbarOptions(preview: (KeyboardSizeDraft?) -> Unit) = with(AppPrefs.getInstance().keyboard) {
     rememberPreferenceRevision(this)
-    val actions = toolbarActions.getValue()
-    val variants = toolbarAlternateIcons.getValue()
     val size = toolbarIconSize.getValue()
     val range = ToolbarAction.iconSizeRange
     SettingsGroup {
@@ -60,6 +58,13 @@ internal fun ToolbarOptions(scroll: ScrollState, switches: List<RimeMenuSwitch>,
         }
     }
     Group(null, toolbarInset, toolbarSlotWidth, barHeight, preview = preview)
+}
+
+@Composable
+internal fun ToolbarButtons(scroll: ScrollState, switches: List<RimeMenuSwitch>) = with(AppPrefs.getInstance().keyboard) {
+    rememberPreferenceRevision(this)
+    val actions = toolbarActions.getValue()
+    val variants = toolbarAlternateIcons.getValue()
     SectionHeader(stringResource(R.string.toolbar_icons)) {
         if (actions != ToolbarAction.defaults || variants.isNotEmpty()) {
             IconButton(onClick = {

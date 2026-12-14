@@ -59,6 +59,7 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.pageDrag
 import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.BackgroundOptions
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.KeycapOptions
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.KeyboardPreview
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.PreviewBar
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.SymbolLabelOptions
@@ -73,14 +74,24 @@ import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 private enum class KeyboardTab(val label: Int) {
-    Style(R.string.theme), Background(R.string.tab_background), Layout(R.string.layout_group),
-    Toolbar(R.string.tab_toolbar), Candidates(R.string.tab_candidates), Spectrum(R.string.spectrum_tab)
+    Style(R.string.theme), Background(R.string.tab_background), Keycaps(R.string.tab_keycaps),
+    Keys(R.string.tab_type), Layout(R.string.layout_group), Dock(R.string.keyboard_dock),
+    Toolbar(R.string.tab_toolbar), Buttons(R.string.toolbar_icons),
+    Preedit(R.string.preedit_title), Candidates(R.string.candidate_strip_preview),
+    Expanded(R.string.candidate_table_preview), Index(R.string.tab_candidate_index),
+    Picker(R.string.emoji_and_symbols), Spectrum(R.string.spectrum_tab), Floating(R.string.candidates_window)
 }
 
 class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
     @Composable
     override fun Content() {
-        var tab by rememberSaveable { mutableStateOf(KeyboardTab.Style) }
+        val app = AppPrefs.getInstance()
+        rememberPreferenceRevision(app.candidates)
+        val tabs = KeyboardTab.entries.filter {
+            it != KeyboardTab.Floating || app.candidates.mode.getValue() != FloatingCandidatesMode.Disabled
+        }
+        var selection by rememberSaveable { mutableStateOf(KeyboardTab.Style) }
+        val tab = selection.takeIf { it in tabs } ?: KeyboardTab.Style
         var sizeDraft by remember(tab, LocalConfiguration.current.orientation) {
             mutableStateOf<KeyboardSizeDraft?>(null)
         }
@@ -88,15 +99,14 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
             mutableStateOf<PreeditStyle?>(null)
         }
         val scrollStates = rememberSaveableStateHolder()
-        val app = AppPrefs.getInstance()
         var wave by remember { mutableStateOf<CapsuleSpectrumView?>(null) }
         var waveDraft by remember(tab) { mutableStateOf<Pair<ManagedPreference.PInt, Int>?>(null) }
         val waveRevision = rememberPreferenceRevision(voicePrefs)
         val style = remember(waveRevision, waveDraft) { voicePrefs.waveStyle(waveDraft) }
         var expandedPreview by rememberSaveable { mutableStateOf(false) }
         var numeric by rememberSaveable { mutableStateOf(false) }
-        val switches by produceState(emptyList<RimeMenuSwitch>(), tab) {
-            if (tab == KeyboardTab.Toolbar || app.keyboard.toolbarActions.getValue().any { it.option != null }) {
+        val switches by produceState(emptyList<RimeMenuSwitch>(), tab == KeyboardTab.Buttons) {
+            if (tab == KeyboardTab.Buttons || app.keyboard.toolbarActions.getValue().any { it.option != null }) {
                 try {
                     value = RimeRepository.toolbarOptions()
                 } catch (cancel: CancellationException) {
@@ -107,10 +117,12 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
             }
         }
         val previewBar = when (tab) {
-            KeyboardTab.Layout -> if (numeric) PreviewBar.Numbers else PreviewBar.Letters
+            KeyboardTab.Keys, KeyboardTab.Picker -> if (numeric) PreviewBar.Numbers else PreviewBar.Letters
             KeyboardTab.Spectrum -> PreviewBar.Spectrum
-            KeyboardTab.Toolbar -> PreviewBar.Toolbar
-            KeyboardTab.Candidates -> if (expandedPreview) PreviewBar.Expanded else PreviewBar.Candidates
+            KeyboardTab.Toolbar, KeyboardTab.Buttons -> PreviewBar.Toolbar
+            KeyboardTab.Preedit, KeyboardTab.Candidates -> PreviewBar.Candidates
+            KeyboardTab.Expanded -> PreviewBar.Expanded
+            KeyboardTab.Index -> if (expandedPreview) PreviewBar.Expanded else PreviewBar.Candidates
             else -> PreviewBar.Default
         }
         val pages = KeyboardTab.entries.map { rememberScrollState() }
@@ -138,10 +150,12 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                 Column(Modifier.fillMaxSize().settingsScroll()
                                     .verticalScroll(scroll, overscrollEffect = null)
                                     .padding(start = controlsStart, end = end, top = tabHeight + 6.dp, bottom = bottom + 12.dp)) {
+                                    val preview: (KeyboardSizeDraft?) -> Unit = { sizeDraft = it }
                                     when (page) {
                                         KeyboardTab.Style -> ThemeOptions { navigateWithAnim(SettingsRoute.ClassicThemes) }
                                         KeyboardTab.Background -> BackgroundOptions()
-                                        KeyboardTab.Layout -> with(app.keyboard) {
+                                        KeyboardTab.Keycaps -> KeycapOptions()
+                                        KeyboardTab.Keys -> with(app.keyboard) {
                                             GlassScrollableTabRow(
                                                 tabs = listOf(stringResource(R.string.preview_letters), stringResource(R.string.preview_numbers)),
                                                 selectedIndex = if (numeric) 1 else 0,
@@ -149,18 +163,34 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                                 backdrop = null, modifier = Modifier.fillMaxWidth(),
                                                 contentPadding = PaddingValues(horizontal = 12.dp)
                                             )
-                                            Group(R.string.keys_group, useSystemFont, keyLabelPercent, keyHintPercent,
-                                                keepLettersUppercase, showLangSwitchKey, preview = { sizeDraft = it })
-                                            Group(R.string.picker_symbols, pickerItemScale, gridWidth, gridRows.first,
-                                                preview = { sizeDraft = it })
-                                            Group(null, customDock, dockIconSize, dockSide, dockHeight.first,
-                                                preview = { sizeDraft = it })
+                                            Group(null, useSystemFont, keyLabelPercent, keyHintPercent, preview = preview)
+                                            Group(R.string.keys_group, keepLettersUppercase, showLangSwitchKey)
                                             SymbolLabelOptions()
-                                            LayoutSizeOptions(landscape = false) { sizeDraft = it }
-                                            LayoutSizeOptions(landscape = true) { sizeDraft = it }
                                         }
-                                        KeyboardTab.Toolbar -> ToolbarOptions(scroll, switches) { sizeDraft = it }
-                                        KeyboardTab.Candidates -> {
+                                        KeyboardTab.Picker -> with(app.keyboard) {
+                                            Group(null, pickerItemScale, gridWidth, gridRows.first, preview = preview)
+                                        }
+                                        KeyboardTab.Dock -> with(app.keyboard) {
+                                            Group(null, customDock, dockIconSize, dockSide, dockHeight.first, preview = preview)
+                                        }
+                                        KeyboardTab.Layout -> with(app.keyboard) {
+                                            LayoutSizeOptions(landscape = false, preview)
+                                            LayoutSizeOptions(landscape = true, preview)
+                                        }
+                                        KeyboardTab.Toolbar -> ToolbarOptions(preview)
+                                        KeyboardTab.Buttons -> ToolbarButtons(scroll, switches)
+                                        KeyboardTab.Preedit -> PreeditOptions { preeditDraft = it }
+                                        KeyboardTab.Candidates -> with(app.keyboard) {
+                                            Group(null, softCandidateFontSize, candidateInset, candidateSidePadding,
+                                                candidateCorner, horizontalCandidateStyle, preview = preview)
+                                        }
+                                        KeyboardTab.Expanded -> with(app.keyboard) {
+                                            rememberPreferenceRevision(this)
+                                            val grid = expandedCandidateStyle.getValue() == ExpandedCandidateStyle.Grid
+                                            Group(null, *listOfNotNull(expandedCandidateStyle, candidateRowHeight,
+                                                expandedCandidateGridSpanCount.takeIf { grid }).toTypedArray(), preview = preview)
+                                        }
+                                        KeyboardTab.Index -> with(app.keyboard) {
                                             GlassScrollableTabRow(
                                                 tabs = listOf(stringResource(R.string.candidate_strip_preview), stringResource(R.string.candidate_table_preview)),
                                                 selectedIndex = if (expandedPreview) 1 else 0,
@@ -168,28 +198,15 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                                 backdrop = null, modifier = Modifier.fillMaxWidth(),
                                                 contentPadding = PaddingValues(horizontal = 12.dp)
                                             )
-                                            with(app.keyboard) {
-                                                rememberPreferenceRevision(this)
-                                                val grid = expandedCandidateStyle.getValue() == ExpandedCandidateStyle.Grid
-                                                val preview: (KeyboardSizeDraft?) -> Unit = { sizeDraft = it }
-                                                Group(R.string.tab_candidates, softCandidateFontSize, candidateInset, candidateSidePadding,
-                                                    candidateCorner, horizontalCandidateStyle, preview = preview)
-                                                Group(R.string.candidate_table_preview, *listOfNotNull(expandedCandidateStyle,
-                                                    candidateRowHeight, expandedCandidateGridSpanCount.takeIf { grid }).toTypedArray(),
-                                                    preview = preview)
-                                                val indexFields = if (showCandidateIndex.getValue()) listOf(
-                                                    candidateIndexStyle, candidateIndexFontSize, candidateIndexGap,
-                                                    candidateIndexOffset, candidateIndexOpacity
-                                                ) else emptyList()
-                                                Group(null, showCandidateIndex, *indexFields.toTypedArray(), preview = preview)
-                                            }
-                                            PreeditOptions { preeditDraft = it }
-                                            val candidates = app.candidates
-                                            rememberPreferenceRevision(candidates)
-                                            if (candidates.mode.getValue() != FloatingCandidatesMode.Disabled) {
-                                                SectionHeader(stringResource(R.string.candidates_window))
-                                                ManagedSettings(candidates, candidates.managedPreferencesUi.filter { it.key != candidates.mode.key })
-                                            }
+                                            rememberPreferenceRevision(this)
+                                            val indexFields = if (showCandidateIndex.getValue()) listOf(
+                                                candidateIndexStyle, candidateIndexFontSize, candidateIndexGap,
+                                                candidateIndexOffset, candidateIndexOpacity
+                                            ) else emptyList()
+                                            Group(null, showCandidateIndex, *indexFields.toTypedArray(), preview = preview)
+                                        }
+                                        KeyboardTab.Floating -> with(app.candidates) {
+                                            ManagedSettings(this, managedPreferencesUi.filter { it.key != mode.key })
                                         }
                                         KeyboardTab.Spectrum -> if (tab == KeyboardTab.Spectrum) {
                                             SpectrumOptions(wave, style) { waveDraft = it }
@@ -210,9 +227,9 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                 .82f to surface.copy(alpha = .2f), 1f to Color.Transparent
                             )))
                         GlassScrollableTabRow(
-                            tabs = KeyboardTab.entries.map { stringResource(it.label) },
-                            selectedIndex = tab.ordinal,
-                            onSelect = { tab = KeyboardTab.entries[it] },
+                            tabs = tabs.map { stringResource(it.label) },
+                            selectedIndex = tabs.indexOf(tab),
+                            onSelect = { selection = tabs[it] },
                             backdrop = null,
                             modifier = Modifier.fillMaxWidth().pageDrag(active),
                             contentPadding = PaddingValues(start = controlsStart + 12.dp, end = end + 12.dp)

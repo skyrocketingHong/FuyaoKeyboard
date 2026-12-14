@@ -194,6 +194,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         prefs.keyboard.preeditTransparency,
         prefs.keyboard.preeditRadius,
         prefs.keyboard.preeditFontSize,
+        prefs.keyboard.preeditInset,
         prefs.keyboard.preeditHorizontalPadding,
         prefs.keyboard.preeditVerticalPadding,
         prefs.advanced.disableAnimation,

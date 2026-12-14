@@ -5,10 +5,20 @@ import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditBackground
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditMode
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditStyle
 import ing.fuyaoskyrocket.keyboard.input.preedit.preeditCaret
+import ing.fuyaoskyrocket.keyboard.input.preedit.sideMargin
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PreeditStyleTest {
+    @Test fun outerMarginIsIndependentOfTextPaddingAndFitsNarrowWindows() {
+        val style = PreeditStyle(PreeditBackground.Theme, 12, 12, 16, 14, 8)
+        for (mode in PreeditMode.entries) {
+            val row = style.copy(mode = mode)
+            assertEquals(16, row.sideMargin(720, 2f, 32f))
+            assertEquals(0, row.copy(insetDp = 0).sideMargin(720, 2f, 32f))
+            assertEquals(4, row.copy(insetDp = 72).sideMargin(56, 1f, 16f))
+        }
+    }
     @Test fun editsExcludeAuxiliaryTextAndUseRawUtf8Offsets() {
         val text = "ni hao"
         assertEquals(2, ing.fuyaoskyrocket.keyboard.input.preedit.preeditHit(text, 5, 2, 4))

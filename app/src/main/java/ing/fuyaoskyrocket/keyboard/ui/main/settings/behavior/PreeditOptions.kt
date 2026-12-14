@@ -74,6 +74,7 @@ internal fun PreeditOptions(preview: (PreeditStyle?) -> Unit) = with(AppPrefs.ge
             slider(R.string.preedit_radius, preeditRadius, style.radiusDp, PreeditStyle.radiusRange) { style.copy(radiusDp = it) }
         }
         slider(R.string.preedit_font, preeditFontSize, style.fontSp, PreeditStyle.fontRange, "sp") { style.copy(fontSp = it) }
+        slider(R.string.preedit_inset, preeditInset, style.insetDp, PreeditStyle.insetRange) { style.copy(insetDp = it) }
         slider(R.string.preedit_padding_horizontal, preeditHorizontalPadding, style.horizontalDp,
             PreeditStyle.horizontalRange) { style.copy(horizontalDp = it) }
         slider(R.string.preedit_padding_vertical, preeditVerticalPadding, style.verticalDp,

@@ -12,7 +12,7 @@
     <string name="symbol_hints">기호 표시</string>
     <string name="swipe_details">위아래로 밀어 기호를 입력합니다. C를 아래로 밀면 복사하고 V는 붙여넣습니다.</string>
     <string name="settings_back">뒤로</string>
-    <string name="keyboard_settings">키보드 설정</string>
+    <string name="keyboard_settings">키보드 모양</string>
     <string name="transparent_keyboard">투명 키보드</string>
     <string name="transparent_summary">배경을 흐리게 하고 유리 테두리를 강조합니다.</string>
     <string name="tab_background">배경</string>
@@ -52,4 +52,8 @@
     <string name="rich_swipe_distance">확장 기호 스와이프 거리</string>
     <string name="symbol_swipe_distance">기호 스와이프 거리</string>
     <string name="cursor_swipe_distance">커서 이동 간격</string>
+    <string name="tab_keycaps">키캡</string>
+    <string name="tab_type">글꼴 및 표시</string>
+    <string name="tab_candidate_index">후보 번호</string>
+    <string name="preedit_inset">입력 중인 글자 영역의 좌우 여백</string>
 </resources>
