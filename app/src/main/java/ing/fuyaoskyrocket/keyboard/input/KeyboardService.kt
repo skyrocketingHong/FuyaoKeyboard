@@ -320,6 +320,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         }
         prefs.candidates.registerOnChangeListener(recreateCandidatesViewListener)
         ThemeManager.addOnChangedListener(onThemeChangeListener)
+        lifecycleScope.launch { KeyboardFallback.face.collect { refreshKeyboardFont() } }
         bottomShortcuts = HyperOsImeBridge.listenForShortcuts(this) { shortcut ->
             when (shortcut) {
                 HyperOsImeBridge.Shortcut.Voice -> openVoiceInput()

@@ -25,7 +25,8 @@ internal data class KeyboardSystemFont(
     val configuredLocales: LocaleList,
     val adjustment: Int,
     val nightMode: Int,
-    val vendorScale: Int?
+    val vendorScale: Int?,
+    val fallback: Typeface?
 ) {
     operator fun get(role: KeyboardWeight) = faces.getValue(role)
 }
@@ -64,7 +65,7 @@ internal fun keyboardSystemFont(context: Context, refresh: Boolean = false): Key
     val night = config.uiMode and Configuration.UI_MODE_NIGHT_MASK
     cachedFont?.let {
         if (!refresh && it.adjustment == config.fontWeightAdjustment &&
-            it.nightMode == night && it.configuredLocales == config.locales
+            it.nightMode == night && it.configuredLocales == config.locales && it.fallback === KeyboardFallback.face.value
         ) return it
     }
     val locales = runCatching { context.getSystemService(LocaleManager::class.java)?.systemLocales }
@@ -74,7 +75,8 @@ internal fun keyboardSystemFont(context: Context, refresh: Boolean = false): Key
         Settings.System.getInt(context.contentResolver, "key_miui_font_weight_scale", -1)
     }.getOrNull()
     val faces = KeyboardWeight.entries.associateWith { Typeface.create(Typeface.SANS_SERIF, it.system, false) }
-    return KeyboardSystemFont(faces, locales, config.locales, config.fontWeightAdjustment, night, scale)
+    return KeyboardSystemFont(faces, locales, config.locales, config.fontWeightAdjustment, night, scale,
+        KeyboardFallback.face.value)
         .also { cachedFont = it }
 }
 
@@ -88,5 +90,13 @@ internal fun TextView.applyKeyboardFont(
     if (system != null) {
         textLocales = system.locales
         setFallbackLineSpacing(true)
+    }
+    if (this is AutoScaleTextView) {
+        fallback = system?.fallback
+    } else if (system?.fallback != null) {
+        filters = filters + android.text.InputFilter { source, start, end, _, _, _ ->
+            paint.withFallback(source.subSequence(start, end), system.fallback)
+        }
+        if (text.isNotEmpty()) text = text
     }
 }

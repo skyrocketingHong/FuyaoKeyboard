@@ -53,4 +53,9 @@
     <string name="tab_type">字体与标注</string>
     <string name="tab_candidate_index">候选序号</string>
     <string name="preedit_inset">预输入框左右留白</string>
+    <string name="fallback_title">系统缺字时使用</string>
+    <string name="fallback_import">导入字体</string>
+    <string name="fallback_replace">替换字体</string>
+    <string name="fallback_remove">删除本机导入的补充字体？</string>
+    <string name="fallback_error">字体更新失败。请选择不超过 128 MiB 的 TTF、OTF 或 TTC 文件。</string>
 </resources>

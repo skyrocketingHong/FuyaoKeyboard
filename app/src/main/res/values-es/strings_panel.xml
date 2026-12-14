@@ -56,4 +56,9 @@
     <string name="tab_type">Fuentes y etiquetas</string>
     <string name="tab_candidate_index">Números de sugerencias</string>
     <string name="preedit_inset">Márgenes laterales de preedición</string>
+    <string name="fallback_title">Para caracteres que faltan en el sistema</string>
+    <string name="fallback_import">Importar fuente</string>
+    <string name="fallback_replace">Cambiar fuente</string>
+    <string name="fallback_remove">¿Eliminar del dispositivo la fuente importada?</string>
+    <string name="fallback_error">No se pudo actualizar la fuente. Elige un archivo TTF, OTF o TTC de hasta 128 MiB.</string>
 </resources>

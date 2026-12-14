@@ -56,4 +56,9 @@
     <string name="tab_type">字型與標註</string>
     <string name="tab_candidate_index">候選序號</string>
     <string name="preedit_inset">預輸入框左右留白</string>
+    <string name="fallback_title">系統缺字時使用</string>
+    <string name="fallback_import">匯入字型</string>
+    <string name="fallback_replace">替換字型</string>
+    <string name="fallback_remove">刪除此裝置匯入的補充字型？</string>
+    <string name="fallback_error">字型更新失敗。請選擇不超過 128 MiB 的 TTF、OTF 或 TTC 檔案。</string>
 </resources>

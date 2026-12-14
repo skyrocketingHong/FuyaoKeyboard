@@ -17,6 +17,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import ing.fuyaoskyrocket.keyboard.input.KeyboardFallback
 import kotlinx.coroutines.plus
 import ing.fuyaoskyrocket.keyboard.daemon.RimeDaemon
 import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
@@ -146,6 +148,7 @@ class KeyboardApplication : Application() {
         }
         ClipboardManager.init(ctx)
         ThemeManager.init(resources.configuration)
+        if (!isDirectBootMode) coroutineScope.launch { KeyboardFallback.load(this@KeyboardApplication) }
         registerReceiver(shutdownReceiver, IntentFilter(Intent.ACTION_SHUTDOWN))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !isDirectBootMode) {
             AppPrefs.getInstance().syncToDeviceEncryptedStorage()

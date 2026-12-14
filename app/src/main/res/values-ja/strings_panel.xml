@@ -56,4 +56,9 @@
     <string name="tab_type">フォントとラベル</string>
     <string name="tab_candidate_index">候補番号</string>
     <string name="preedit_inset">入力中の文字列の左右の余白</string>
+    <string name="fallback_title">システムにない文字のフォント</string>
+    <string name="fallback_import">フォントを読み込む</string>
+    <string name="fallback_replace">フォントを置換</string>
+    <string name="fallback_remove">読み込んだフォントを端末から削除しますか？</string>
+    <string name="fallback_error">更新できません。128 MiB 以下の TTF、OTF、TTC を選択してください。</string>
 </resources>

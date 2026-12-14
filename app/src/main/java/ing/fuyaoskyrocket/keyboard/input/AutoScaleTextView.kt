@@ -11,6 +11,8 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.LocaleList
+import android.text.StaticLayout
+import android.text.Layout
 import android.util.AttributeSet
 import android.view.Gravity
 import android.widget.TextView
@@ -75,6 +77,16 @@ class AutoScaleTextView @JvmOverloads constructor(
     private var measuredFontSize = 0f
     private var measuredTypeface: android.graphics.Typeface? = null
     private var measuredLocales: LocaleList? = null
+    internal var fallback: Typeface? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            invalidateTextMetrics()
+        }
+    private var fallbackLayout: StaticLayout? = null
+
+    internal fun hasKeyboardGlyph(label: String) = paint.hasGlyph(label) ||
+        fallback?.let { Paint(paint).apply { typeface = it }.hasGlyph(label) } == true
 
     private var needsCalculateTransform = true
     private var baselineX = 0.0f
@@ -143,11 +155,24 @@ class AutoScaleTextView @JvmOverloads constructor(
                 letterHeight = textBounds.height()
                 textBounds.setEmpty()
             }
-            paint.getTextBounds(label, 0, label.length, textBounds)
+            fallbackLayout = fallback?.let { paint.withFallback(label, it) }?.let { styled ->
+                val width = ceil(Layout.getDesiredWidth(styled, paint)).toInt().coerceAtLeast(1)
+                StaticLayout.Builder.obtain(styled, 0, styled.length, paint, width)
+                    .setUseLineSpacingFromFallbacks(true).setIncludePad(false).setMaxLines(1).build()
+            }
+            val layout = fallbackLayout
+            if (layout != null) {
+                layout.computeDrawingBoundingBox().roundOut(textBounds)
+                textBounds.offset(0, -layout.getLineBaseline(0))
+                fontMetrics.ascent = min(fontMetrics.ascent, textBounds.top.toFloat())
+                fontMetrics.descent = max(fontMetrics.descent, textBounds.bottom.toFloat())
+                fontMetrics.top = min(fontMetrics.top, fontMetrics.ascent)
+                fontMetrics.bottom = max(fontMetrics.bottom, fontMetrics.descent)
+            } else paint.getTextBounds(label, 0, label.length, textBounds)
             if (label.codePointCount(0, label.length) > 1) {
                 // Include advance width for strings with spacing and any overhanging glyphs.
                 textBounds.left = min(0, textBounds.left)
-                textBounds.right = max(ceil(paint.measureText(label)).toInt(), textBounds.right)
+                textBounds.right = max(layout?.width ?: ceil(paint.measureText(label)).toInt(), textBounds.right)
             }
             needsMeasureText = false
         }
@@ -233,7 +258,12 @@ class AutoScaleTextView @JvmOverloads constructor(
             translate(scrollX.toFloat(), scrollY.toFloat())
             translate(baselineX, baselineY)
             scale(textScaleX, textScaleY)
-            drawText(text.toString(), 0.0f, 0.0f, paint)
+            val layout = fallbackLayout
+            if (layout == null) drawText(text.toString(), 0.0f, 0.0f, paint)
+            else {
+                translate(0f, -layout.getLineBaseline(0).toFloat())
+                layout.draw(this)
+            }
         }
     }
 

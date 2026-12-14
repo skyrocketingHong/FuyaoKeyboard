@@ -56,4 +56,9 @@
     <string name="tab_type">Шрифт и подписи</string>
     <string name="tab_candidate_index">Номера вариантов</string>
     <string name="preedit_inset">Боковые поля предввода</string>
+    <string name="fallback_title">Для отсутствующих в системе знаков</string>
+    <string name="fallback_import">Импорт шрифта</string>
+    <string name="fallback_replace">Заменить шрифт</string>
+    <string name="fallback_remove">Удалить импортированный шрифт с устройства?</string>
+    <string name="fallback_error">Не удалось обновить шрифт. Выберите файл TTF, OTF или TTC размером до 128 МиБ.</string>
 </resources>

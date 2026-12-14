@@ -70,7 +70,7 @@ internal class PickerCells(
         if (policy is EmojiPickerPolicy) {
             mainText.typeface = EmojiLibrary.state.value.faceFor(label) ?: holder.font
         }
-        val display = if (key == PickerWindow.Key.Symbol) symbolLabel(label, mainText.paint::hasGlyph) else label
+        val display = if (key == PickerWindow.Key.Symbol) symbolLabel(label, mainText::hasKeyboardGlyph) else label
         mainText.text = display
         isFocusable = true
         contentDescription = display

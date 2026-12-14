@@ -30,6 +30,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 - **应用内更新配置**：内置更新器支持直接安装与更新 [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)，优先拉取匹配的增量包，也兼容其他带日期标签的 GitHub Release 源及本地 ZIP 或文件夹导入。更新过程保留本机设备标识（`installation.yaml`）与用户词库，失败时自动回滚。
 - **键盘样式与布局**支持经典、Gboard Pro 和 Apple 三套皮肤。切换皮肤只改变样式和动效，字母和数字键盘的键位、触控范围及操作保持一致。字母键盘底行默认有七个键，隐藏中英键后仅扩展空格键。表情键图标随按键字号缩放。每套皮肤单独保存配色、模糊、透明度和顶部圆角。
 - **经典**沿用 Fcitx5 for Android 的键面和矩形预览框。**Gboard Pro** 提供 Material 3 Expressive、液态玻璃、磨砂玻璃和 Nothing 黑红四种外观。横竖屏可分别设置键盘高度和底部间距。支持系统字体，可按需更新 Unicode 表情清单或下载彩色表情字体。
+- 在“键盘外观 → 字体与标注”中开启“使用系统字体”，可导入本地 TTF、OTF 或 TTC 文件。只有系统缺字时才使用补充字体。
 - **剪贴板提示**支持粘贴原文，也可按出现顺序提取最多 6 个不同的数字片段，点击即可单独粘贴。敏感内容被遮罩时不显示数字提示。
 - **键盘外观**将工具栏尺寸和按钮管理分开。在“候选条”和“预输入框”中分别调整左右留白，预览会同步显示字号和内边距的变化。
 - **离线语音输入**采用 SenseVoice-Small INT8，可选高通 QNN HTP 加速或 ONNX Runtime CPU 推理。工具栏和 HyperOS 底栏共用麦克风、确认面板和 [AppleLikeWavesKotlin 实时频谱](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README_ZH.md)。

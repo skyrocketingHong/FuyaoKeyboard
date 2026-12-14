@@ -53,4 +53,9 @@
     <string name="tab_type">Fonts and labels</string>
     <string name="tab_candidate_index">Candidate numbers</string>
     <string name="preedit_inset">Preedit side margins</string>
+    <string name="fallback_title">Fallback for missing system glyphs</string>
+    <string name="fallback_import">Import font</string>
+    <string name="fallback_replace">Replace font</string>
+    <string name="fallback_remove">Delete the imported font from this device?</string>
+    <string name="fallback_error">Could not update the font. Choose a TTF, OTF or TTC file up to 128 MiB.</string>
 </resources>

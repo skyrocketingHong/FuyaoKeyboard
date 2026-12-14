@@ -28,6 +28,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
+import ing.fuyaoskyrocket.keyboard.input.KeyboardFallback
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditStyle
 import ing.fuyaoskyrocket.keyboard.ui.compose.ContinuousCornerShape
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +57,8 @@ internal fun KeyboardPreview(
         val face by EmojiLibrary.faceChanges.collectAsStateWithLifecycle(EmojiLibrary.state.value.typeface)
         face
     } else null
-    val snapshot = PreviewSnapshot(theme, keys, candidates, wallpaper, bar, sizeDraft, preeditDraft, switches, emojiFace)
+    val fallback by KeyboardFallback.face.collectAsStateWithLifecycle()
+    val snapshot = PreviewSnapshot(theme, keys, candidates, wallpaper, bar, sizeDraft, preeditDraft, switches, emojiFace, fallback)
     AndroidView(
         modifier = modifier.clip(ContinuousCornerShape(20.dp)),
         factory = { PreviewHost(it, snapshot) },
@@ -76,7 +78,8 @@ private data class PreviewSnapshot(
     val sizeDraft: KeyboardSizeDraft?,
     val preeditDraft: PreeditStyle?,
     val switches: List<RimeMenuSwitch>,
-    val emojiFace: Typeface?
+    val emojiFace: Typeface?,
+    val fallback: Typeface?
 )
 
 private class PreviewHost(context: android.content.Context, private var snapshot: PreviewSnapshot) : FrameLayout(context) {
@@ -91,7 +94,7 @@ private class PreviewHost(context: android.content.Context, private var snapshot
             keyBorderStroke.getValue(), keyShadow.getValue(), keyHorizontalMargin.getValue(),
             keyHorizontalMarginLandscape.getValue(), keyVerticalMargin.getValue(),
             keyVerticalMarginLandscape.getValue(), punctuationPosition.getValue(),
-            keyboard.useSystemFont.getValue(), keyboard.keyLabelPercent.getValue(), keyboard.keyHintPercent.getValue(),
+            keyboard.useSystemFont.getValue(), snapshot.fallback, keyboard.keyLabelPercent.getValue(), keyboard.keyHintPercent.getValue(),
             keyboard.langSwitchKeyBehavior.getValue(), keyboard.customDock.getValue(),
             keyboard.swipeSymbolDirection.getValue(), keyboard.keepLettersUppercase.getValue(),
             keyboard.expandKeypressArea.getValue(), keyboard.showLangSwitchKey.getValue()

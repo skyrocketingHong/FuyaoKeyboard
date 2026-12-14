@@ -56,4 +56,9 @@
     <string name="tab_type">Schrift und Beschriftung</string>
     <string name="tab_candidate_index">Kandidatennummern</string>
     <string name="preedit_inset">Seitenränder der Voreingabe</string>
+    <string name="fallback_title">Ersatz für fehlende Systemzeichen</string>
+    <string name="fallback_import">Schrift importieren</string>
+    <string name="fallback_replace">Schrift ersetzen</string>
+    <string name="fallback_remove">Importierte Schrift vom Gerät löschen?</string>
+    <string name="fallback_error">Aktualisierung fehlgeschlagen. Eine TTF-, OTF- oder TTC-Datei bis 128 MiB wählen.</string>
 </resources>

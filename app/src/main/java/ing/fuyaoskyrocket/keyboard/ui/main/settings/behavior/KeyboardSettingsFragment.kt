@@ -164,6 +164,8 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                                 contentPadding = PaddingValues(horizontal = 12.dp)
                                             )
                                             Group(null, useSystemFont, keyLabelPercent, keyHintPercent, preview = preview)
+                                            rememberPreferenceRevision(this)
+                                            if (useSystemFont.getValue()) FallbackOptions()
                                             Group(R.string.keys_group, keepLettersUppercase, showLangSwitchKey)
                                             SymbolLabelOptions()
                                         }
