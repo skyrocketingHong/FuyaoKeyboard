@@ -82,7 +82,6 @@ fun RimeHomeScreen(
     onOpenSchema: (String) -> Unit,
     onOpenFiles: () -> Unit,
     onOpenUpdates: () -> Unit,
-    onOpenDiagnostics: () -> Unit,
 ) {
     val engine by viewModel.engine.collectAsStateWithLifecycle()
     val schemas by viewModel.schemas.collectAsStateWithLifecycle()
@@ -144,8 +143,6 @@ fun RimeHomeScreen(
             SettingsGroup {
                 SettingsAction(R.string.rime_config_files, summary = stringResource(R.string.rime_files_hint), onClick = onOpenFiles)
                 SettingsAction(R.string.rime_updates, summary = stringResource(R.string.rime_updates_hint), onClick = onOpenUpdates)
-                SettingsAction(R.string.rime_hyperos_diagnostics, summary = stringResource(R.string.rime_diagnostics_hint),
-                    onClick = onOpenDiagnostics)
             }
             Schemas(
                 scroll = scroll,

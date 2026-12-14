@@ -25,8 +25,7 @@ class RimeHomeFragment : ComposeFragment(R.string.rime_title) {
             viewModel = viewModel,
             onOpenSchema = { navigateWithAnim(SettingsRoute.RimeSchema(it)) },
             onOpenFiles = { navigateWithAnim(SettingsRoute.RimeFiles()) },
-            onOpenUpdates = { navigateWithAnim(SettingsRoute.RimeUpdate) },
-            onOpenDiagnostics = { navigateWithAnim(SettingsRoute.HyperOsDiagnostics) }
+            onOpenUpdates = { navigateWithAnim(SettingsRoute.RimeUpdate) }
         )
     }
 }

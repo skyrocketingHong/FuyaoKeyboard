@@ -32,7 +32,9 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
+import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import ing.fuyaoskyrocket.keyboard.utils.setupForest
 import ing.fuyaoskyrocket.keyboard.utils.startActivity
 import ing.fuyaoskyrocket.keyboard.utils.toast
@@ -90,6 +92,12 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
             value = withContext(Dispatchers.IO) { KeyboardApplication.hasCrashStackTrace() }
         }
         SettingsScreen {
+            SettingsGroup {
+                SettingsAction(R.string.voice_diagnostics) { navigateWithAnim(SettingsRoute.VoiceDiagnostics) }
+                SettingsAction(R.string.rime_hyperos_diagnostics, summary = stringResource(R.string.rime_diagnostics_hint)) {
+                    navigateWithAnim(SettingsRoute.HyperOsDiagnostics)
+                }
+            }
             SettingsGroup {
                 SettingsAction(R.string.real_time_logs) { startActivity<LogActivity>() }
                 if (savedTrace) {

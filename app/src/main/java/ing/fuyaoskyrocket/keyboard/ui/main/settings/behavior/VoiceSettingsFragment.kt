@@ -65,9 +65,6 @@ class VoiceSettingsFragment : ComposeFragment(R.string.voice_input_title) {
                 })
                 SectionHeader(stringResource(R.string.voice_memory_group))
                 ManagedSettings(prefs, managedPreferencesUi.filter { it.key == retention.key || it.key == timeout.key })
-                SettingsGroup {
-                    SettingsAction(R.string.voice_diagnostics) { navigateWithAnim(SettingsRoute.VoiceDiagnostics) }
-                }
             }
         }
     }
