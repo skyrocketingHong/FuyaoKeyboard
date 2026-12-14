@@ -64,4 +64,7 @@
     <string name="dock_cycle">次のキーボード</string>
     <string name="dock_list">キーボード一覧</string>
     <string name="dock_manage">キーボードを管理…</string>
+    <string name="spectrum_live">音声入力バー</string>
+    <string name="spectrum_color">カラー表示</string>
+    <string name="spectrum_thin">細いバー（0.5 dp）</string>
 </resources>

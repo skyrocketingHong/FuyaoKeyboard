@@ -61,4 +61,7 @@
     <string name="dock_cycle">Next keyboard</string>
     <string name="dock_list">Keyboard list</string>
     <string name="dock_manage">Manage keyboards…</string>
+    <string name="spectrum_live">Dictation bar</string>
+    <string name="spectrum_color">Multicolor spectrum</string>
+    <string name="spectrum_thin">Thin capsules (0.5 dp)</string>
 </resources>

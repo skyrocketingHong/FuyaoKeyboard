@@ -64,4 +64,7 @@
     <string name="dock_cycle">Следующая клавиатура</string>
     <string name="dock_list">Список клавиатур</string>
     <string name="dock_manage">Управление клавиатурами…</string>
+    <string name="spectrum_live">Панель диктовки</string>
+    <string name="spectrum_color">Цветной спектр</string>
+    <string name="spectrum_thin">Тонкие полосы (0,5 dp)</string>
 </resources>

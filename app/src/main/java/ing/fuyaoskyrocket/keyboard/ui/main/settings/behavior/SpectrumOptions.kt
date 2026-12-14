@@ -22,19 +22,19 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 @Composable
-internal fun SpectrumOptions(
+internal fun VoicePreferences.Wave.SpectrumOptions(
     view: CapsuleSpectrumView?, style: SpectrumStyle,
     draft: (Pair<ManagedPreference.PInt, Int>?) -> Unit
-) = with(voicePrefs) {
+) {
     SettingsGroup {
         SwitchPreference(title = stringResource(R.string.voice_spectrum), checked = style.enabled,
             onCheckedChange = spectrum::setValue)
         if (style.enabled && view != null) MicrophoneTest(view, style)
     }
-    if (!style.enabled) return@with
+    if (!style.enabled) return
 
     @Composable fun adjust(field: ManagedPreference.PInt) {
-        val ui = managedPreferencesUi.first { it.key == field.key } as ManagedPreferenceUi.SeekBarInt
+        val ui = voicePrefs.managedPreferencesUi.first { it.key == field.key } as ManagedPreferenceUi.SeekBarInt
         val stored = field.getValue()
         NumberSetting(stringResource(ui.title), stored, ui.defaultValue, ui.min, ui.max, ui.unit, ui.step,
             onPreview = { draft(if (it == stored) null else field to it) },
@@ -46,10 +46,14 @@ internal fun SpectrumOptions(
 
     SectionHeader(stringResource(R.string.spectrum_bars))
     SettingsGroup {
+        SwitchPreference(title = stringResource(R.string.spectrum_color), checked = style.color,
+            onCheckedChange = color::setValue)
+        SwitchPreference(title = stringResource(R.string.spectrum_thin), checked = style.thin,
+            onCheckedChange = { draft(null); thin.setValue(it) })
         SwitchPreference(title = stringResource(R.string.voice_auto_bands), checked = style.automatic,
             onCheckedChange = { draft(null); automatic.setValue(it) })
         if (!style.automatic) adjust(bands)
-        adjust(width)
+        if (!style.thin) adjust(width)
         adjust(gap)
         adjust(height)
     }
@@ -60,7 +64,7 @@ internal fun SpectrumOptions(
         adjust(gate)
     }
     TextButton(stringResource(R.string.voice_reset_wave), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        onClick = { draft(null); resetSpectrum() })
+        onClick = { draft(null); reset() })
 }
 
 @Composable

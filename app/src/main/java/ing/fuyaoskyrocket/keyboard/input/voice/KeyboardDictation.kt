@@ -1,21 +1,12 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.voice
 
-import android.view.Gravity
-import android.view.View
-import android.widget.LinearLayout
-import android.widget.LinearLayout.LayoutParams
 import android.widget.Toast
-import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
-import ing.fuyaoskyrocket.alwave.view.CapsuleSpectrumView
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.input.InputView
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService.VoiceDelivery
-import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
-import ing.fuyaoskyrocket.keyboard.input.panelLabel
 import kotlinx.coroutines.*
-import splitties.dimensions.dp
 
 /** Final phrases are immutable. Only the latest provisional phrase can be corrected. */
 internal class DictationOutput {
@@ -53,46 +44,18 @@ internal class KeyboardDictation(
     private val context = host.context
     private val choice = voicePrefs.choice()
     private val trace = Trace(Action.Dictate, choice, now())
-    private val spectrum = voicePrefs.waveStyle()
-    private val wave = CapsuleSpectrumView(context).apply {
-        isPaused = true
-        isVisible = spectrum.enabled
-        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> spectrum.applyTo(this, host.theme) }
+    val bar = DictationBar(context, host.theme).apply {
+        cancelButton.setOnClickListener { cancel() }
+        stopButton.setOnClickListener { stop() }
+        configure(voicePrefs.inlineWave.waveStyle())
     }
-    private val mic = Microphone(service, wave, trace, untilStopped = true, live = !hold)
+    private val mic = Microphone(service, bar.wave, trace, untilStopped = true, live = !hold)
     private val output = DictationOutput()
     private var job: Job? = null
     private var stopping = false
     private var closed = false
-    private var compact = false
 
-    private val cancelButton = ToolButton(context, R.drawable.gb_key_back, host.theme, false).apply {
-        contentDescription = context.getString(android.R.string.cancel)
-        setOnClickListener { cancel() }
-    }
-    private val stopButton = ToolButton(context, R.drawable.ic_voice_stop, host.theme, false).apply {
-        contentDescription = context.getString(R.string.voice_stop)
-        setOnClickListener { stop() }
-    }
-    private val preview = context.panelLabel(host.theme, "", 15f).apply {
-        isSaveEnabled = false
-        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-        isVisible = false
-    }
-    val bar = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        addView(cancelButton, dp(44), -1)
-        addView(wave, LayoutParams(0, -1, 1f))
-        addView(preview, LayoutParams(0, -1, 1.6f))
-        addView(stopButton, dp(44), -1)
-    }
-
-    fun compact(value: Boolean) {
-        compact = value
-        cancelButton.isVisible = !value
-        if (!spectrum.enabled && preview.text.isEmpty()) preview.setText(R.string.voice_live)
-        preview.isVisible = (!value || !spectrum.enabled) && preview.text.isNotEmpty()
-    }
+    fun compact(value: Boolean) = bar.compact(value)
 
     fun start() {
         job = service.lifecycleScope.launch {
@@ -112,9 +75,7 @@ internal class KeyboardDictation(
                             ensureActive()
                             if (closed || !service.voiceActive()) throw CancellationException()
                             val defer = hold || !send(text, continuing = true, interim = interim)
-                            val draft = if (defer) output.pending(text) else ""
-                            preview.text = draft.takeLast(14).trimStart { it.isLowSurrogate() }
-                            compact(compact)
+                            bar.showDraft(if (defer) output.pending(text) else "")
                         }
                     }
                 }
@@ -151,8 +112,8 @@ internal class KeyboardDictation(
     fun stop() {
         if (closed || stopping) return
         stopping = true
-        stopButton.isEnabled = false
-        stopButton.alpha = .45f
+        bar.stopButton.isEnabled = false
+        bar.stopButton.alpha = .45f
         mic.stop()
     }
 
@@ -166,8 +127,8 @@ internal class KeyboardDictation(
     private fun close(prepare: Boolean) {
         if (closed) return
         closed = true
-        preview.text = ""
-        wave.reset()
+        bar.showDraft("")
+        bar.wave.reset()
         finished(this, prepare)
     }
 }

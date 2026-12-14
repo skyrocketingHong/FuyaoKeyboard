@@ -64,4 +64,7 @@
     <string name="dock_cycle">切換到下一個鍵盤</string>
     <string name="dock_list">鍵盤列表</string>
     <string name="dock_manage">管理鍵盤…</string>
+    <string name="spectrum_live">聽寫頻譜</string>
+    <string name="spectrum_color">彩色頻譜</string>
+    <string name="spectrum_thin">細膠囊（0.5 dp）</string>
 </resources>

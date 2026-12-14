@@ -6,6 +6,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AudioTest {
+    @Test fun thinSpectrumKeepsTheConfiguredWidthAndBandCount() {
+        val style = SpectrumStyle(true, true, 12, 3, 2, 28, 100, 100, 100, color = false, thin = true)
+        assertEquals(.5f, style.capsules.width, 0f)
+        assertEquals(3f, style.copy(thin = false).capsules.width, 0f)
+        assertEquals(2f, style.capsules.spacing, 0f)
+        assertEquals(6, style.count(45f))
+        assertEquals(12, style.copy(automatic = false).count(45f))
+    }
+
     @Test fun decimationRejectsAliasingAndPreservesTail() {
         fun rms(hz: Int): Double {
             val pcm = ShortArray(48000) { (30000 * sin(2 * PI * hz * it / 48000)).toInt().toShort() }

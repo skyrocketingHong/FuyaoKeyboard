@@ -76,7 +76,7 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
         }
         wave = CapsuleSpectrumView(context).apply {
             isPaused = true
-            val style = voicePrefs.waveStyle()
+            val style = voicePrefs.panelWave.waveStyle()
             addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                 style.applyTo(this, this@VoiceInputWindow.theme)
             }
@@ -112,11 +112,11 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), 0, dp(12), 0)
             addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            addView(feedback, MATCH_PARENT, dp(voicePrefs.height.getValue().coerceIn(24, 96)))
+            addView(feedback, MATCH_PARENT, dp(voicePrefs.panelWave.height.getValue().coerceIn(24, 96)))
             addView(controls, MATCH_PARENT, dp(48))
             addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ ->
                 val available = (b - t - dp(48)).coerceAtLeast(0)
-                val h = minOf(dp(voicePrefs.height.getValue().coerceIn(24, 96)), available / 2)
+                val h = minOf(dp(voicePrefs.panelWave.height.getValue().coerceIn(24, 96)), available / 2)
                 if (feedback.layoutParams.height != h) feedback.layoutParams = feedback.layoutParams.apply { height = h }
             }
         }
@@ -138,7 +138,7 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
         val ready = stage == Stage.Ready || stage == Stage.Confirm
         val preparing = !listening && !ready && stage != Stage.Recognizing
         spinner.isVisible = preparing && audio == null
-        wave.isVisible = !spinner.isVisible && voicePrefs.spectrum.getValue()
+        wave.isVisible = !spinner.isVisible && voicePrefs.panelWave.spectrum.getValue()
         mic.setIcon(if (listening) R.drawable.ic_voice_stop else R.drawable.gb_key_mic)
         mic.contentDescription = context.getString(when {
             listening -> R.string.voice_stop

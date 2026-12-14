@@ -6,6 +6,7 @@
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
 import ing.fuyaoskyrocket.keyboard.input.preedit.sideMargin
+import ing.fuyaoskyrocket.keyboard.input.voice.DictationBar
 
 import ing.fuyaoskyrocket.keyboard.input.KeyboardDock
 
@@ -96,7 +97,7 @@ import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.view
 
 internal enum class PreviewBar {
-    Default, Letters, Numbers, Toolbar, Candidates, Expanded, Spectrum;
+    Default, Letters, Numbers, Toolbar, Candidates, Expanded, Spectrum, LiveSpectrum;
 
     val showsPickerSamples get() = this == Letters || this == Numbers
 }
@@ -151,6 +152,7 @@ class KeyboardPreviewUi internal constructor(
 
     private val barHeight get() = ctx.dp(draft(keyboardPrefs.barHeight).coerceIn(36, 64))
     private val fakeKawaiiBar = view(::LinearLayout)
+    private var dictationBar: DictationBar? = null
 
     private fun draft(field: ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference.PInt) =
         sizeDraft?.takeIf { it.field === field }?.value ?: field.getValue()
@@ -216,6 +218,13 @@ class KeyboardPreviewUi internal constructor(
             removeAllViews()
             gravity = android.view.Gravity.CENTER_VERTICAL
             backgroundColor = theme.keyboardBarColor()
+            dictationBar = null
+            if (bar == PreviewBar.LiveSpectrum) {
+                val row = DictationBar(ctx, theme)
+                dictationBar = row
+                addView(row, LinearLayout.LayoutParams.MATCH_PARENT, barHeight)
+                return@apply
+            }
             if (bar == PreviewBar.Spectrum) {
                 addView(ToolButton(ctx, R.drawable.gb_key_back, theme), width, rowHeight)
                 addView(android.widget.TextView(ctx).apply {
@@ -341,7 +350,7 @@ class KeyboardPreviewUi internal constructor(
                 startToStart = ConstraintLayout.LayoutParams.PARENT_ID
             }) else root.addView(bubble, FrameLayout.LayoutParams(0, -2, Gravity.TOP or Gravity.START))
         }
-        bubble.visibility = if (bar == PreviewBar.Spectrum) View.INVISIBLE else View.VISIBLE
+        bubble.visibility = if (bar == PreviewBar.Spectrum || bar == PreviewBar.LiveSpectrum) View.INVISIBLE else View.VISIBLE
         val edge = if (style.integrated) maxOf(sidePadding, effects.toolbarInsetPx) else sidePadding
         val metrics = ctx.resources.displayMetrics
         val margin = edge + style.sideMargin(intrinsicWidth - 2 * edge, metrics.density,
@@ -363,6 +372,10 @@ class KeyboardPreviewUi internal constructor(
     private var spectrumStyle: SpectrumStyle? = null
 
     internal fun showSpectrum(style: SpectrumStyle): CapsuleSpectrumView {
+        dictationBar?.let {
+            it.configure(style)
+            return it.wave
+        }
         val wave = spectrum ?: CapsuleSpectrumView(ctx).also { view ->
             view.isPaused = true
             spectrum = view
@@ -414,10 +427,11 @@ class KeyboardPreviewUi internal constructor(
         val clearance = remainingBottomBarInset(inset, inset, 0, landscape, size.avoidBottomBar, size.bottomInsetOffsetPx)
         intrinsicWidth = ctx.resources.displayMetrics.widthPixels
         val style = preeditDraft ?: keyboardPrefs.preeditStyle(previewTheme)
-        val bubbleHeight = measurePreedit(size.sidePaddingPx, style)
+        val bubbleHeight = measurePreedit(size.sidePaddingPx, style).takeUnless { bar == PreviewBar.LiveSpectrum } ?: 0
         val integratedHeight = if (style.integrated) bubbleHeight else 0
         fakeKawaiiBar.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = integratedHeight; height = barHeight }
         dock?.preview(sizeDraft)
+        dock?.recording(bar == PreviewBar.LiveSpectrum || bar == PreviewBar.Spectrum)
         dock?.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = size.bottomPaddingPx }
         intrinsicHeight = barHeight + size.heightPx + size.bottomPaddingPx + clearance + bubbleHeight +
             (dock?.rowHeight ?: 0)

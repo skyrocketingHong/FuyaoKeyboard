@@ -64,4 +64,7 @@
     <string name="dock_cycle">다음 키보드</string>
     <string name="dock_list">키보드 목록</string>
     <string name="dock_manage">키보드 관리…</string>
+    <string name="spectrum_live">받아쓰기 막대</string>
+    <string name="spectrum_color">컬러 스펙트럼</string>
+    <string name="spectrum_thin">가는 막대(0.5 dp)</string>
 </resources>

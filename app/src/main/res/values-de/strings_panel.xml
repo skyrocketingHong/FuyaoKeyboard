@@ -64,4 +64,7 @@
     <string name="dock_cycle">Nächste Tastatur</string>
     <string name="dock_list">Tastaturliste</string>
     <string name="dock_manage">Tastaturen verwalten…</string>
+    <string name="spectrum_live">Diktierleiste</string>
+    <string name="spectrum_color">Mehrfarbiges Spektrum</string>
+    <string name="spectrum_thin">Dünne Balken (0,5 dp)</string>
 </resources>

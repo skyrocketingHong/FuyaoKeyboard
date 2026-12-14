@@ -17,7 +17,7 @@ internal class Microphone(
     private val context: Context, private val view: CapsuleSpectrumView, private val trace: Trace,
     private val untilStopped: Boolean = false, private val live: Boolean = false
 ) {
-    @Volatile var style = voicePrefs.waveStyle()
+    @Volatile var style = (if (untilStopped) voicePrefs.inlineWave else voicePrefs.panelWave).waveStyle()
     @Volatile private var stopping = false
     @Volatile private var engineReady = false
     @Volatile private var finished = false

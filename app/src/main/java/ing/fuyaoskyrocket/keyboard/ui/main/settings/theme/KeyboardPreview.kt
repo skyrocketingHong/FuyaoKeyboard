@@ -64,7 +64,7 @@ internal fun KeyboardPreview(
         factory = { PreviewHost(it, snapshot) },
         update = {
             it.refresh(snapshot)
-            if (bar == PreviewBar.Spectrum) bind(it.showSpectrum(spectrum))
+            if (bar == PreviewBar.Spectrum || bar == PreviewBar.LiveSpectrum) bind(it.showSpectrum(spectrum))
         }
     )
 }

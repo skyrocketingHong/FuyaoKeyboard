@@ -44,18 +44,44 @@ internal class VoicePreferences(prefs: SharedPreferences) : ManagedPreferenceCat
     val device = enumList(R.string.voice_backend, "voice_backend", Device.Auto)
     val retention = enumList(R.string.voice_memory, "voice_memory", Retention.Standard)
     val timeout = int(R.string.voice_idle, "voice_idle", 60, 5, 3600, "s", 30) { retention.getValue() == Retention.Custom }
-    val spectrum = switch(R.string.voice_spectrum, "wave_enabled", true)
-    val automatic = switch(R.string.voice_auto_bands, "wave_auto", true)
-    val bands = int(R.string.voice_bands, "wave_bands", 12, 6, 36) { !automatic.getValue() }
-    val width = int(R.string.voice_width, "wave_width", 4, 1, 12, "dp")
-    val gap = int(R.string.voice_gap, "wave_gap", 3, 0, 12, "dp")
-    val height = int(R.string.voice_height, "wave_height", 56, 24, 96, "dp")
-    val gain = int(R.string.voice_gain, "wave_gain", 100, 0, 400, "%", 5)
-    val attack = int(R.string.voice_attack, "wave_attack", 100, 0, 300, "%", 5)
-    val gate = int(R.string.voice_gate, "wave_gate", 100, 0, 300, "%", 5)
+    inner class Wave(val inline: Boolean) {
+        private val prefix = if (inline) "inline_wave_" else "wave_"
+        val spectrum = switch(R.string.voice_spectrum, prefix + "enabled", true)
+        val color = switch(R.string.spectrum_color, prefix + "color", true)
+        val thin = switch(R.string.spectrum_thin, prefix + "thin", false)
+        val automatic = switch(R.string.voice_auto_bands, prefix + "auto", true)
+        val bands = int(R.string.voice_bands, prefix + "bands", 12, 6, 36) { !automatic.getValue() }
+        val width = int(R.string.voice_width, prefix + "width", if (inline) 2 else 4, 1, 12, "dp")
+        val gap = int(R.string.voice_gap, prefix + "gap", if (inline) 2 else 3, 0, 12, "dp")
+        val height = int(R.string.voice_height, prefix + "height", if (inline) 28 else 56,
+            if (inline) 8 else 24, if (inline) 64 else 96, "dp")
+        val gain = int(R.string.voice_gain, prefix + "gain", 100, 0, 400, "%", 5)
+        val attack = int(R.string.voice_attack, prefix + "attack", 100, 0, 300, "%", 5)
+        val gate = int(R.string.voice_gate, prefix + "gate", 100, 0, 300, "%", 5)
 
-    fun resetSpectrum() = sharedPreferences.edit {
-        managedPreferences.keys.filter { it.startsWith("wave_") }.forEach { remove(it) }
+        fun reset() = sharedPreferences.edit {
+            managedPreferences.keys.filter { it.startsWith(prefix) }.forEach { remove(it) }
+        }
+    }
+
+    val panelWave = Wave(false)
+    val inlineWave = Wave(true)
+
+    init {
+        // Retain explicitly tuned values when separating inline dictation from the voice panel.
+        if (!prefs.contains("separate_inline_spectrum")) {
+            val saved = prefs.all
+            prefs.edit {
+                for ((key, value) in saved) {
+                    if (!key.startsWith("wave_") || "inline_$key" !in managedPreferences) continue
+                    when (value) {
+                        is Boolean -> putBoolean("inline_$key", value)
+                        is Int -> putInt("inline_$key", value)
+                    }
+                }
+                putBoolean("separate_inline_spectrum", true)
+            }
+        }
     }
 
     fun choice() = ModelChoice(device.getValue(), language.getValue(), normalize.getValue())

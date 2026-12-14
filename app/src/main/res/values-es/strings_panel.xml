@@ -64,4 +64,7 @@
     <string name="dock_cycle">Teclado siguiente</string>
     <string name="dock_list">Lista de teclados</string>
     <string name="dock_manage">Gestionar teclados…</string>
+    <string name="spectrum_live">Barra de dictado</string>
+    <string name="spectrum_color">Espectro multicolor</string>
+    <string name="spectrum_thin">Barras finas (0,5 dp)</string>
 </resources>

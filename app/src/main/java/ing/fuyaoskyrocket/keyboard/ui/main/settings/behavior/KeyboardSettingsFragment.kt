@@ -79,7 +79,8 @@ private enum class KeyboardTab(val label: Int) {
     Toolbar(R.string.tab_toolbar), Buttons(R.string.toolbar_icons),
     Preedit(R.string.preedit_title), Candidates(R.string.candidate_strip_preview),
     Expanded(R.string.candidate_table_preview), Index(R.string.tab_candidate_index),
-    Picker(R.string.emoji_and_symbols), Spectrum(R.string.spectrum_tab), Floating(R.string.candidates_window)
+    Picker(R.string.emoji_and_symbols), Spectrum(R.string.spectrum_tab), LiveSpectrum(R.string.spectrum_live),
+    Floating(R.string.candidates_window)
 }
 
 class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
@@ -102,7 +103,8 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
         var wave by remember { mutableStateOf<CapsuleSpectrumView?>(null) }
         var waveDraft by remember(tab) { mutableStateOf<Pair<ManagedPreference.PInt, Int>?>(null) }
         val waveRevision = rememberPreferenceRevision(voicePrefs)
-        val style = remember(waveRevision, waveDraft) { voicePrefs.waveStyle(waveDraft) }
+        val waveFields = if (tab == KeyboardTab.LiveSpectrum) voicePrefs.inlineWave else voicePrefs.panelWave
+        val style = remember(waveRevision, waveDraft, waveFields) { waveFields.waveStyle(waveDraft) }
         var expandedPreview by rememberSaveable { mutableStateOf(false) }
         var numeric by rememberSaveable { mutableStateOf(false) }
         val switches by produceState(emptyList<RimeMenuSwitch>(), tab == KeyboardTab.Buttons) {
@@ -119,6 +121,7 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
         val previewBar = when (tab) {
             KeyboardTab.Keys, KeyboardTab.Picker -> if (numeric) PreviewBar.Numbers else PreviewBar.Letters
             KeyboardTab.Spectrum -> PreviewBar.Spectrum
+            KeyboardTab.LiveSpectrum -> PreviewBar.LiveSpectrum
             KeyboardTab.Toolbar, KeyboardTab.Buttons -> PreviewBar.Toolbar
             KeyboardTab.Preedit, KeyboardTab.Candidates -> PreviewBar.Candidates
             KeyboardTab.Expanded -> PreviewBar.Expanded
@@ -210,8 +213,8 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                         KeyboardTab.Floating -> with(app.candidates) {
                                             ManagedSettings(this, managedPreferencesUi.filter { it.key != mode.key })
                                         }
-                                        KeyboardTab.Spectrum -> if (tab == KeyboardTab.Spectrum) {
-                                            SpectrumOptions(wave, style) { waveDraft = it }
+                                        KeyboardTab.Spectrum, KeyboardTab.LiveSpectrum -> if (tab == page) {
+                                            waveFields.SpectrumOptions(wave, style) { waveDraft = it }
                                         }
                                     }
                                 }
