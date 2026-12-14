@@ -362,6 +362,7 @@ sequenceDiagram
 | P7 裁剪与 Android 17 | `DEVICE_PENDING` | 保留内置 Rime、ASCII 键盘及剪贴板，移除其他引擎模块与外部插件机制。候选无障碍反馈和按键音待人工验收 |
 | 仓库整理 | `STATIC_DONE` | 主分支保留 27 个项目提交，已从历史移除上游 IDE、Nix 和 Transifex 配置。逐提交核对源码树，保留旧版 `lib/`、`plugin/` 和 `.gitmodules`。根目录 `AGENTS.md` 纳入 Git 管理；编辑器配置、本地 SDK、签名材料和 `reference/` 下的参考资料与历史备份不入库 |
 | Gboard 界面提取 | `STATIC_DONE` | 七份规格和一个 Android 资源包（14899 个资源，`aapt2` 编译与链接通过）保存在 `reference/gboard-18.8.3/`，结论见 3.6 节。视觉效果未在设备上验证，未定位项见该目录的 `README.md` |
+| 项目指令分层 | `STATIC_DONE` | 版本冻结、交付与权限约束留在 [根指令](../AGENTS.md)，键面、语音、Rime、资源及 HyperOS 细则按[主题](../agent-guides/topics.md)查阅。 |
 
 27.0 本地执行 `:app:testFuyaoReleaseUnitTest`、`:app:assembleFuyaoRelease` 和 `:app:assembleMiuiRelease`，138 项单元测试通过，两种 Release 均生成 `arm64-v8a` APK。应用的最低与目标 SDK 均为 37，本地 Release 使用开发证书签名。下一步由人工验证首次输入、FuyaoRime 更新和中断恢复，以及 HyperOS 底栏与皮肤效果。
 

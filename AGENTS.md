@@ -1,8 +1,14 @@
 # FuyaoKeyboard 项目约定
 
-本文件是 FuyaoKeyboard 的项目级 Agent 约定文件。任何 Agent 修改本项目前先读取本文件，再读 `docs/PLAN.md`。
+按下列主题先读[专项约定](agent-guides/topics.md)相关二级节，含调用方、测试和构包。APK、CI、变体同时查语音、MIUI 与 Rime。语音识别仅在非导出的 `:inference` 进程按需加载，禁止在键盘进程初始化。保留隐私遮罩和输入串行化。
+- 原生接口、输入方案、Rime 部署与备份
+- 键盘布局、皮肤、候选、工具栏、预览及静态分析
+- 表情、符号、字体与索引
+- 听写、语音包、波形与构建维度
+- 应用设置、导航、引导与系统入口
+- HyperOS、MIUI、Dock、振动与输入法接入
 
-- 任务开始：先读取本文件；`docs/PLAN.md` 记录调研结论、方案、状态台账和续做提示词，按其中的阶段顺序推进。
+- 修改前查 `docs/PLAN.md` 的结论、阶段计划、交付要求及第八节当前状态和待验项，研究与历史按关联主题补读，依阶段顺序推进。
 - 任务结束：若本次任务产生了新的稳定约定或可复用经验，写回本文件；`docs/PLAN.md` 第八节的状态台账同步更新。
 - 根目录 `AGENTS.md` 随项目源码纳入 Git 管理。项目规则使用仓库相对路径，不写入个人目录、凭据或本机专用设置。`.idea/`、`.vscode/`、本地 SDK 和签名配置不入库，保留 `signing.properties.example`。
 - 仅供参考、无需参与构建的源码、调研材料和历史归档统一放在根目录 `reference/`，由 `.gitignore` 排除。新检出目录没有本地参考资料时，以 `docs/PLAN.md` 中已记录的结论为准，不把缺失材料列为构建依赖。
@@ -10,19 +16,10 @@
 ## 版本号与升级规则
 
 - 本项目仅在用户明确要求升级版本或指定目标版本时改号。开发、修复、验证、提交和推送均保持当前版本。此规定优先于上级目录的自动补丁递增规则。
-- 采用三段式 `Y.M.P`：`Y` 为年度标识，`M` 为年度周期内的大版本序号，`P` 为当前大版本下的补丁序号；均为十进制整数，不补前导零。
-- `M` 和 `P` 都须结合项目阶段、成熟度、现有功能、累计未发布改动、实际代码与行为变化、架构和数据格式、兼容性、影响范围、风险及验证结果综合判断；不得仅按代码行数、文件数量、提交数量或 feat/fix 标签机械决定。
-- `Y` 按目标公历年份加 1 的简写确定，例如 2026 年对应 `27`。已有项目先保留当前数值，只有用户明确要求“首段加 1”“年度版本升级”或指定新年度标识时才改变；跨年、重构、拆仓、依赖升级和破坏性变更都不能自行触发首段升级。
-- 用户明确要求年度标识加 1 时，默认 `Y` 加 1，`M`、`P` 归零，例如 `27.3.4 → 28.0.0`；指定目标版本时按指定值执行。未获年度升级授权时，不按日期重算或清零现有计数。
-- 用户已提出升级且判断需要升级 `M` 时，说明当前版本、拟议版本、项目及代码依据、主要变化和影响，并向用户提问。只有得到明确同意后，才将 `M` 加 1、`P` 归零，`Y` 保持不变，例如 `27.2.4 → 27.3.0`。用户已明确要求本次 `M` 加 1 或指定相应目标版本时，视为已确认，不重复提问。
-- 用户未回复或未同意 `M` 升级时，可以继续已授权的开发和验证，但不得提前改动 `M`，也不得把尚未确认的大版本改动改标为补丁发布以绕过确认。
-- 用户明确要求升级且本批属于小修小补时，按补丁升级将 `P` 加 1，例如 `27.2.4 → 27.2.5`。用户指定版本时按指定值执行。
-- 同一发布或交付批次只递增一次版本，按最高级别的实际变化处理；确认升级 `M` 后不再额外增加补丁。普通编辑、单次提交、构建、测试和失败重试不各自触发版本递增；本批次已正确递增的不得重复加号。
-- 仅修改开发文档、注释、格式、测试或 Agent 规则，且不改变产品交付行为时，不自动升级产品版本。数字不逢十进位：`27.2.9 → 27.2.10`，不能因此改变 `M` 或 `Y`。
-- 版本文件使用合法的三段式版本；对外展示在 `P = 0` 时可沿用两段简写，例如 `27.3.0` 显示为 `27.3`；`P > 0` 时必须完整显示三段。新发布的更新日志、Release 名称和发布提交使用一致的对外版本，标签数字部分与正式版本对应；不批量改写已发布历史。
-- 通过项目现有版本命令和单一权威源同步关联版本文件、锁文件、清单及其他派生版本，不分别手改造成不一致。递增 `Y`、`M` 的命令受上述授权条件约束；旧脚本或 CI 若仍强制自动升级、按提交数量派生版本等旧策略，应先说明差异并按当前任务授权调整，不能用旧工具行为代替用户确认。
-- Build Number、Build Train、源码构建标识、平台整数 versionCode、协议和 API 版本、词库或内容数据版本、第三方依赖版本分别按其既有约束维护；不得因产品 `M`、`P` 调整擅自清零构建计数、更换 Build Train 或迁移这些独立编码。
-- 版本调整前核对真实版本及改动归属。交付时说明“原版本 → 新版本”、升级类别、用户授权依据及同步验证结果。未改号时说明版本保持不变。
+
+Verify baseline, batch & repo exceptions. Explicit target wins. Unpadded decimal Y.M.P. New Y=(target year+1)%100. Existing Y changes only by explicit annual/target request. Annual +1 resets M,P. Judge maturity, cumulative unreleased behavior, architecture/data compatibility, impact, risk & checks, never counts/labels.
+M: present reviewable changes, old/new, basis & impact. Ask unless preapproved. Only with approval M+1,P=0. Pending: continue authorized work without bump or patch substitution. Small deliverable fix: P+1 only when upgrade explicitly requested. Highest bump once/batch, higher fields unchanged, 9→10. No bumps for builds, retries, commits or non-product changes.
+Sync manifests/locks via canonical tools. Flag conflicting automation, never bypass approval. Keep build counters/trains, versionCode, protocol/API, content and dependency versions independent. Align new release titles/commits/logs and tags. Display may omit only zero P. Preserve history. Report before/after or unchanged, authority/rationale & verification.
 - 首个本地构建版本为 `27.0.0`（对外 27.0）。版本权威源为 `build-logic/convention/src/main/kotlin/Versions.kt`。
 
 ## 项目档案
@@ -37,42 +34,11 @@
 
 - 保留上游来源、许可证和版权声明。上游原始历史在本地归档，主分支保留 FuyaoKeyboard 项目开发记录。
 - 应用图标由各变体的 `app_icon` 和 `app_icon_round` 别名指向主资源集的 `ic_launcher` 和 `ic_launcher_round`，输入法子类型直接引用 `ic_launcher`。更换图标时同步核对日夜底色、单色层、双语 README 引用的 `docs/icon_*_512.png` 和商店图 `store/play_store_512.png`。
-- JNI 直接链接 `app/src/main/cpp/prebuilt/` 中的 librime，Lua 和 OpenCC 等依赖用普通文件跟踪。改动 JNI 或命名空间后核对两包的 ELF 依赖、导出符号、构造器签名和共享资源。
-- APK 不预装输入方案、词典和词频表，默认方案列表为空。首次打开且没有可用方案时，先由用户填写来源并下载完整包，再进入设置或启用引导。不要预填来源或以版本标记代替部署检查。空目录允许先安装再启动 librime，至少有一个已启用方案同时具备用户源文件和部署产物才算成功。
-- 首次启动和失败重试都先恢复未完成的词库及配置事务，再打开 Rime。候选点击、按键和标点提交走同一输入队列。离开设置页不触发词库同步。
 - 界面语言使用 Android 的应用语言设置。输入语言列表取已启用的 Rime 方案和英文直输，按方案 ID 关联输入语言与键位，优先使用方案详情的手动选择。不同方案不新增 Android 输入法服务。字母副键、上下划、长按符号及横屏数字布局参考 FuyaoRime 的 FuyaoKey v2。
 - 新增、修改或审查 Android 页面、滚动容器、导航栏、固定工具栏或输入框时，主动调用 `edge-to-edge` 技能。检查窗口延伸、完整滚动视口、系统栏与输入法（IME）避让及内容裁切。安全区留白优先放在 `verticalScroll` 内侧或列表的 `contentPadding` 中，避免缩小视口。公共布局问题优先在公共组件中修复。
 - `ComposeFragment` 在 `ComposeView` 的接收者作用域内显式调用 Fragment 的 `Content()`，避免同名方法递归。
-- 经典、Gboard Pro 和 Apple 分别保存配色、透明度、模糊和顶部圆角。`KeyboardSkin.Material` 是 Gboard Pro 的兼容标识。凝霜是配色。专用玻璃色只用于 AppleGlass，其他配色保留各自的面板、键帽、前景和强调色。三套皮肤的尺寸、字重和外观效果分别保存。经典沿用原始键名，Gboard Pro 和 Apple 以各自原始尺寸为缩放基准，共用按键字号与系统字体开关。
-- `KeyboardLayouts` 决定字母与数字行、键序、触控宽度和动作。`BaseKeyboard` 绑定触控与手势，`KeyFaceView` 只在触控槽内绘制和测量键面。皮肤只改变外观与动效。`skins/core` 维护共用尺寸与轮廓，`skins/classic`、`skins/gboard-pro`、`skins/apple` 分别持有皮肤默认值和绘制实现。新增皮肤单独建模块，保持单向依赖，不能依赖 `app`。重建外观时保留输入模式和 Shift 状态，方案键位配置变化时优先采用新配置。设置预览和输入法复用同一套尺寸与渲染规则。
-- 字母键盘底行共用数字、符号、表情、逗号、空格、中英和回车键，不设独立句号键。中英键默认显示，保留手动关闭值，隐藏后仅扩展空格键。表情键图标随“按键字号”缩放，选择器内容沿用“符号与表情字号”。启用“丰富符号”时，三套皮肤按同一份上下划动作对称显示副标，遵循“符号标注”开关。英文丰富符号使用半角，回车主键不再重复提供上划回车。经典的单副标位置只用于普通模式。皮肤的视觉内缩不参与底部避让、微调和布局边距计算。
 - 剪贴板遮罩生效时，先屏蔽敏感内容再处理数字提示。原文和数字均经输入队列提交，清除提示不修改系统剪贴板与历史记录。置顶沿用剪贴板数据库，常用语单独存放在私有免备份目录，禁止将敏感条目保存为常用语。菜单颜色兼容主题颜色状态列表。
-- 工具栏中间按钮按稳定的功能标识保存顺序和图标选择。Rime 动态按钮按选项名绑定，不持久化菜单动作 ID。工具栏和已启用方案共用左侧六点拖动拉手，方案顺序仍需显式应用。工具栏、候选条和预输入框分别设置整体左右留白，避免叠加固定左边距。工具栏和候选条共用高度。工具栏两端按钮固定宽度，默认各 44 dp，展开、收起或中间按钮增减时保持原位。仅中间可见按钮均分剩余宽度，每个至少 44 dp，放不下时只滚动中间区域。没有可见按钮时保留中间提示空间。调整图标尺寸不改变触控区域。固定预览与输入法共用按钮和预输入框组件，预输入框样式只作用于软键盘。
-- 融入式预输入行位于键盘内的候选条上方，随内容计入键盘高度，共用主面板。悬浮框只按内容尺寸提交四角局部模糊，不对整窗请求模糊。预览只采样本地背景。固定预览从首次测量就计入预输入框，宿主避让以候选条上沿为界。预输入的触控只扩展至可见框体，编辑交由 Rime，区分显示字符偏移与原始输入字节偏移。候选条、展开面板及设置预览共用词项与序号样式，先设置背景再应用文字留白，未知部首排在末尾。
-- 软键盘候选条和展开列表使用 Rime 绝对索引。展开时分段栏替代横排候选，从绝对索引 0 取词。筛选和分组保留原索引，候选更新时作废旧分页、筛选任务和长按菜单。硬件键盘保留 Rime 页内编号与选词语义。
-- 离线汉字与表情索引放在 `app/src/main/res/raw/`，标注来源和许可。新增许可须接入“字体与数据许可”并核对 Release 包内容，避免未引用的资源被裁剪。不要把非 Rime 文件放入 `app/src/main/assets/`，以免写入共享数据描述符。
-- 表情、符号和颜文字共用无框连续横滚网格。底部分类复用候选条的横滚、边缘渐隐与触控宽度。符号分类条使用分类内的代表字符，展开目录显示名称，两者共用顺序、选中状态和跳转逻辑。底部按钮共用键盘振动，已有按键反馈的控件不重复触发。符号库按 Unicode 码点补充各类字符，保留多码点组合。缺字码位和组合标记的虚线圆只用于显示，不写入最近使用或上屏。表情搜索复用当前语言的主键盘组件和独立 Rime 查询会话，在面板内编辑，不接管宿主焦点，搜索串不持久化。仅选中的内容经输入队列提交。
-- 三套表情字体和 Unicode 清单共用手动检查、更新、校验和原子切换流程，各自记录版本。字体不打入 APK。Google 字体解析默认分支上目标文件的最新提交，Apple 取最新正式发布，Unicode 取官方最新清单。只在单次下载内锁定已解析的版本，不能把旧提交或发布标签写入下载地址。已安装资源保留更新入口。不得按搜索词、按键或表情序列联网。缺字按完整序列回退，样式不改变上屏内容和默认肤色。预览按等宽槽位固定在一行，复用表情面板的整序列字体选择。自绘文字控件切换字体后，即使字符未变也须按实际绘制字体重新测量和重绘。
-- 三套皮肤的主副标、候选和固定预览共用 `applyKeyboardFont`。开启“使用系统字体”时复用当前窗口的系统字体，保留厂商字体替换和 Android 的字重调整，不从样字或滑杆推算并覆盖 `wght`。可在系统字体之后导入本地补充字体，仅为系统缺字的完整字符簇指定字体，测量、绘制及符号缺字判断保持一致。关闭时使用皮肤字重和设备可用的 Roboto，缺字交给 Android 回退。核对实际绘制值时读取 `paint.typeface`。
 - 仅注册原主键盘的 `InputMethodService`。工具栏麦克风和 HyperOS 底栏的 `miui.intent.action.START_IME_VOICE_INPUT` 在当前输入法内共用语音入口，按上屏方式打开面板或在键盘内听写，不注册独立语音输入法，不切换输入法或 Rime 子类型。底栏广播使用随主服务注册、注销的非导出接收器，校验目标包名。切换键盘对应中英切换，切换语言打开方案列表。密码框和隐私输入框不打开语音面板。
-- 语音识别只在非导出的 `:inference` 进程内按需加载。sherpa-onnx 的原生错误可能直接退出进程，禁止在键盘进程内初始化。只有 HTP 后端的 `graphExecute` 成功回执才能标记 NPU 已执行。语音提交经 `postRimeJob` 和 `commitLiteral`，队列及编辑器交付均校验同一会话，取消时作废。
-- 空格按住听写只在松手后提交整段，取消不提交。实时听写的临时结果仅在工具栏预览，语段处理完成后按顺序追加新内容，不改写已上屏文字。选区或组词未结束时暂存结果，解除后主动补交。打字、展开候选面板、选词和同一输入连接的安全重启不结束听写。手动停止时处理尾段，取消、收起键盘或更换编辑器时作废待提交内容。听写和设置预览互斥。单路 AudioRecord 分发至识别和频谱，只有可视化允许淘汰旧帧。录音、识别文本和编辑器内容不落盘、不进日志或诊断。语音许可和诊断片段使用 `app/src/voice/assets/`，避免被 `src/main/assets/` 的 Rime 描述符收录。模型和编译缓存限于私有免备份目录，缓存重开成功后再原子切换。
-- `identity` 决定包名，`voiceDelivery` 区分 `lite` 和 `universal`，两种语音交付方式沿用同一应用身份。精简包按 SoC 下载固定摘要的官方模型归档，只解出目标 `model.bin`。通用模型包使用内置 `libmodel.so` 本机编译。两种包均按需下载并校验 CPU 模型、VAD 和词表，听写时不联网。
-- 高通 SDK 与通用可执行模型只通过 `voice-native/stage-qnn.py` 校验后进入忽略的 `app/voice-pack/`，随签名 APK 交付，不能在手机上下载执行。核对 AArch64 加载段的 16 KB 对齐和 Hexagon Skel 类型，区分厂商提供的 `libcdsprpc.so`。缺少可选包时保留 CPU 识别和键盘构建。
-- `:alwave` 映射到同级独立仓库 `../AppleLikeWavesKotlin`。频谱算法、Voice Glow 和原始向量只在该库维护。应用负责录音、权限和显示密度。调整分析器时运行 `:alwave:testReleaseUnitTest`，六组逐帧最大绝对误差均须小于 1e-5。发布配置变动后用临时本地 Maven 仓库验证独立消费。
-- 在 `<application>` 下保留布尔元数据 `miui_privacy_input_supported`。HyperOS 设置直接读取默认输入法的应用元数据，缺失整个元数据对象时会闪退。未实现厂商隐私输入模式时明确声明 `false`，不能用服务级元数据代替。
-- 按键预览复用 `popup_on_key_press`。经典使用原版矩形预览框。Gboard Pro 和 Apple 的气泡底座取可见键面，靠边时只移动气泡头。长按多选不依赖气泡。主键本体不做缩放或位移动画，输入动效统一经过 `KeyboardMotion`。
-- “键盘外观”只放外观及其固定预览。按键行为、手势和反馈归入“输入与手势”。首页“语音输入”管理识别和模型，“键盘外观”管理频谱。“语音识别诊断”和“HyperOS 诊断”只从“开发者”进入。语音面板与键盘内听写分别保存频谱参数，预览和对应的录音界面共用渲染组件，只有主动测试才打开预览麦克风，切换标签或离开前台立即停止。
-- 设置页只给页面导航使用前进箭头。互斥选项用单选或下拉，开关表示二态，下载、测试和释放用操作按钮，删除保留确认。滑杆同时提供手动输入、范围校验和复位。数值和复位按钮垂直居中且保留相同高度。设置页滚动视口铺满可用窗口，最大阅读宽度与系统栏避让由滚动内容内边距承担。固定标题和预览的纵向拖动复用正文滚动状态，标签下沿使用渐进模糊。按键及副标按实际可用宽高和字体度量缩放，检查小高度、横屏、系统字体和多码点表情。
-- 系统输入法设置入口与桌面引导分开，页面标题由各 Fragment 持有。界面文案按 `docs/PLAN.md` 的信息分层和中文标点规则编写，不用中点拼接。键盘可输入的符号和外部原文除外。
-- `.fuyaokeyboardbackup` 使用 ZIP 格式，顶层按设备分目录。仅合并经校验的 Rime 用户词库快照，设备名联动本机 `installation.yaml` 的 `installation_id`，回传包只包含本机最新同步目录。
-- HyperOS 私有底栏接口封装在 `HyperOsImeBridge`，仅通过反射调用，缺失时回退到 Android 公开能力。键盘与输入法窗口内可绘制的底栏区域共用一层 Android 17 局部模糊、雾面渐变和原创 AGSL 上缘，不另建底条。透明面板的系统模糊、前景裁切和上缘光效共用同一圆弧，避免重复轮廓。系统底栏模式保留厂商按钮及手势。点按自绘底栏左侧地球键，按启用顺序循环切换 Rime 方案与英文直输，长按显示相同顺序的键盘列表。右侧麦克风控制听写。两侧按钮复用键盘振动，触摸和直接点击不重复反馈。优先复用当前输入法窗口的按钮区，退出时恢复原按钮，避免重复抬高。手势区与导航栏重叠时按最大值避让，扣除系统已预留的距离。
-- 按键和试振共用 `InputFeedbacks`。自动模式依次尝试 HyperOS 键盘预设、Android View、受支持的 Android 预定义效果和短单次脉冲。每次只允许一个后端受理。系统或用户关闭、强度为零时停止。松手和重复反馈默认关闭，不能延长已有脉冲或限制独立按下。
-- `HyperOsHaptics` 管理共享生命周期。厂商接口仅通过反射调用。`HyperOsSystemHaptics` 读取框架的 `FLAG_MIUI_HAPTIC_KEYBOARD`，不能混用 MIUIX、系统属性和 Android 效果编号。自定义比例独立保存，优先使用可缩放的系统触觉基元或支持幅度控制的短脉冲，无法受理时依次尝试厂商比例和系统强度。旧 `HyperOS` 代表 RichTap，旧 `Android` 代表 Android 自定义。
-- 键盘只请求触控反馈。`RichTapHaptics` 仅在主动选择且可显式传递 `USAGE_TOUCH` 时调用，失败转入系统预设。不得全局取消振动。HyperOS 4 的 `HapticFeedbackUtil.release()` 内部会取消振动，使用不注册监听的 `onceOnly` 实例，最后一个使用者退出时清理应用监听和引用。回执只记录请求结果，不记录输入内容。
-- 不复制超级小爱输入法（`com.xiaomi.type`）的代码、着色器、图片和配置数据；该项目只用于分析机制，着色器与配色自行编写。
-- `miui` 构建维度使用用户指定的小米版百度输入法包名 `com.baidu.input_mi`。此完整包名只用于 `miuiLiteRelease` 和 `miuiUniversalRelease`。目标设备已有同包名且签名不同时使用标准版。系统底栏和材质由运行时探测决定。
-- Rime 用户目录保持 `Android/data/<包名>/files/data/rime`；更新配置时保留 `installation.yaml`、`userdb/` 和所有 `*.userdb/`，合并失败按备份回滚。
 - 不引入项目已有依赖能够覆盖的第三方库；网络请求用 `HttpURLConnection`，JSON 用 `kotlinx-serialization`。
 - 构建变体固定为 release、releaseUnsigned、debug、debugUnsigned；真实签名只放被忽略的 `signing.properties`。默认只执行 Release 构建和 `git diff --check`。共享 JVM 单测入口 `:app:testFuyaoReleaseUnitTest` 对应 `fuyaoLiteRelease`。小米精简版另用 `:app:assembleMiuiLiteRelease` 构建和校验，核对 APK 包名及同目录 `build-metadata.json` 的源码提交。无需构建或安装 Debug APK。
 - 仅推送与 `Versions.kt` 一致的 `vY.M.P` 发布标签时运行 CI，普通提交、PR 和分支推送不触发。先准备双语更新日志并在同一提交用原开发证书签署四种 Release，执行 `python3 tools/release.py draft` 校验并上传草稿，核对后再推送标签。私钥保留在本机。
@@ -81,19 +47,4 @@
 - 编译通过不代表真机行为已验证。HyperOS 相关行为用 `STATIC_DONE`、`DEVICE_PENDING`、`UNVERIFIED` 标注，视觉效果和实际输入由人工验收。
 - 按可独立审查的小功能或修复分批开发。每批完成必要验证后立即提交，再开始下一批。使用实际提交时间，不积压到最后集中提交。已获推送授权时逐批推送，默认不推送。创建 Release 和上传安装包分别按授权范围执行。
 
-## 键盘皮肤参考
-
-- 经典键面以 Fcitx5 for Android 的 `0f4ef1d5` 为基准。仅参考外观，不引入上游键位和输入行为。
-- Gboard Pro 的外观数据来自 `smartworldarafath/Gboard_Pro`。版本和五个源文件的 Git blob 摘要固定在 `tools/extract-gboard-pro.py`。用脚本生成 `GboardProSpec.kt`，不手工改表。复核方法见 `docs/PLAN.md` 第 3.6 节。构建不依赖参考源码、补丁或外部 APK。
-- 基础图标、Expressive 普通键帽和兼容配色参考 Gboard 18.8.3。先读 `reference/gboard-18.8.3/README.md` 和对应的 `spec/`，再查 `theme/effective/` 和 `index/names.tsv`。资源包在 `android-res/`，分析工具在 `reference/gboard-extract-tools/`。
-- 提取结果里每条结论带 `EVIDENCED`、`INFERRED` 或未定位。未定位的项不按 Gboard 的名义写成定值；后续补齐时回写规格和 `docs/PLAN.md` 的 3.6 节。
-
-## 安装包静态分析
-
-- 资源名被混淆时按资源 ID 引用，jadx 解码后的文件名带 ID。少数文件保留原名（如 `res/xml/setting_*.xml`），按“类型加原名”查找。
-- 样式父类、值资源别名和未混淆的属性名只在二进制表里有，分别用 `arsc_parents.py`、`arsc_refs.py`、`axml_attrnames.py` 取。
-- 后台子代理在模型额度用尽时会整体失败且不落盘。长分析按领域拆开，在主会话里逐个完成，每完成一块就写入文件。
-
-## 规则维护
-
-- 只记录可公开的项目约定，使用仓库相对路径和脱敏示例。个人设置、真实设备标识、凭据、内部地址及现场运维记录留在仓库外。提交前核对差异及引用文件，保留必要的验证与安全约束。
+Public-safe rules only: relative paths, sanitized examples. Keep personal settings, credentials, device IDs, internal endpoints and ops notes out. Check diff and references before commit. Preserve safety checks.
