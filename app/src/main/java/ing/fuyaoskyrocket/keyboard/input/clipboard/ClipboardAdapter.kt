@@ -4,19 +4,16 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
-import androidx.appcompat.widget.PopupMenu
+import androidx.compose.ui.platform.ComposeView
+import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.utils.DeviceUtil
-import ing.fuyaoskyrocket.keyboard.utils.item
-import ing.fuyaoskyrocket.keyboard.utils.styledColorOrDefault
 import kotlin.math.min
 
 abstract class ClipboardAdapter(
@@ -82,7 +79,14 @@ abstract class ClipboardAdapter(
         }
     }
 
-    private var popupMenu: PopupMenu? = null
+    private var popupMenu: ComposeView? = null
+
+    private fun dismissMenu() {
+        val menu = popupMenu ?: return
+        popupMenu = null
+        (menu.parent as? ViewGroup)?.removeView(menu)
+        menu.disposeComposition()
+    }
 
     class ViewHolder(val entryUi: ClipboardEntryUi) : RecyclerView.ViewHolder(entryUi.root)
 
@@ -92,6 +96,7 @@ abstract class ClipboardAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val entry = getItem(position)
         with(holder.entryUi) {
+            if (popupMenu?.parent === root) dismissMenu()
             root.cancelGestures()
             root.isEnabled = entry != null
             pin.isEnabled = entry != null
@@ -110,39 +115,28 @@ abstract class ClipboardAdapter(
             root.setOnLongClickListener {
                 if (!root.isAttachedToWindow || holder.bindingAdapterPosition == RecyclerView.NO_POSITION)
                     return@setOnLongClickListener true
-                val popup = PopupMenu(ctx, root)
-                val menu = popup.menu
-                val iconTint = ctx.styledColorOrDefault(android.R.attr.colorControlNormal, theme.keyTextColor)
-                if (entry.pinned) {
-                    menu.item(R.string.unpin, R.drawable.ic_outline_push_pin_24, iconTint) {
-                        onUnpin(entry.id)
+                dismissMenu()
+                val anchor = ComposeView(ctx)
+                popupMenu = anchor
+                root.addView(anchor, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                anchor.setContent {
+                    FuyaoKeyboardTheme {
+                        ClipboardMenu(entry.pinned, entry.sensitive, { dismissMenu() }) { action ->
+                            val index = holder.bindingAdapterPosition
+                            if (popupMenu === anchor && index != RecyclerView.NO_POSITION && peek(index) == entry) {
+                                dismissMenu()
+                                when (action) {
+                                    R.string.pin -> onPin(entry.id)
+                                    R.string.unpin -> onUnpin(entry.id)
+                                    R.string.phrase_add -> if (!entry.sensitive) onAddPhrase(entry.text)
+                                    R.string.edit -> onEdit(entry.id)
+                                    R.string.share -> onShare(entry)
+                                    R.string.delete -> onDelete(entry.id)
+                                }
+                            }
+                        }
                     }
-                } else {
-                    menu.item(R.string.pin, theme.keyboardIcon(R.drawable.ic_baseline_push_pin_24), iconTint) {
-                        onPin(entry.id)
-                    }
                 }
-                if (!entry.sensitive) menu.item(R.string.phrase_add, R.drawable.gb_key_pin, iconTint) {
-                    onAddPhrase(entry.text)
-                }
-                menu.item(R.string.edit, theme.keyboardIcon(R.drawable.ic_baseline_edit_24), iconTint) {
-                    onEdit(entry.id)
-                }
-                menu.item(R.string.share, theme.keyboardIcon(R.drawable.ic_baseline_share_24), iconTint) {
-                    onShare(entry)
-                }
-                menu.item(R.string.delete, theme.keyboardIcon(R.drawable.ic_baseline_delete_24), iconTint) {
-                    onDelete(entry.id)
-                }
-                if (!DeviceUtil.isSamsungOneUI && !DeviceUtil.isFlyme) {
-                    popup.setForceShowIcon(true)
-                }
-                popup.setOnDismissListener {
-                    if (it === popupMenu) popupMenu = null
-                }
-                popupMenu?.dismiss()
-                popupMenu = popup
-                popup.show()
                 true
             }
         }
@@ -150,10 +144,7 @@ abstract class ClipboardAdapter(
 
     fun getEntryAt(position: Int) = getItem(position)
 
-    fun onDetached() {
-        popupMenu?.dismiss()
-        popupMenu = null
-    }
+    fun onDetached() = dismissMenu()
 
     abstract fun onPaste(entry: ClipboardEntry)
 
@@ -162,6 +153,7 @@ abstract class ClipboardAdapter(
     abstract fun onUnpin(id: Int)
 
     override fun onViewDetachedFromWindow(holder: ViewHolder) {
+        if (popupMenu?.parent === holder.itemView) dismissMenu()
         holder.entryUi.root.cancelGestures()
     }
 

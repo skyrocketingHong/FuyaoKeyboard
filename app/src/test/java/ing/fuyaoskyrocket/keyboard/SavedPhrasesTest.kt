@@ -6,6 +6,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SavedPhrasesTest {
+    @Test fun firstPhraseCanBeSavedAndReadBack() {
+        val first = revisedPhrases(emptyList(), null, "你好\n👋")
+        val json = kotlinx.serialization.json.Json
+        assertEquals(listOf("你好\n👋"), json.decodeFromString<List<String>>(json.encodeToString(first)))
+    }
+
     @Test fun editingRetainsOrderAndFormatting() {
         val added = revisedPhrases(listOf("a"), null, " b\n")
         assertEquals(listOf(" b\n", "a"), added)

@@ -35,7 +35,7 @@ object AppUtil {
 
     fun launchMainToVoice(context: Context) = launchMainToDest(context, SettingsRoute.Voice)
 
-    fun launchPhrases(context: Context) = launchMainToDest(context, SettingsRoute.Phrases)
+    fun launchPhrases(context: Context, add: Boolean = false) = launchMainToDest(context, SettingsRoute.Phrases(add))
 
     fun launchMainToKeyboard(context: Context) =
         launchMainToDest(context, SettingsRoute.VirtualKeyboard)

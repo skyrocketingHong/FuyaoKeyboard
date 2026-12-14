@@ -35,10 +35,15 @@ internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>() 
     override val title get() = context.getString(R.string.phrases)
     private val list by lazy { RecyclerView(context).apply { layoutManager = LinearLayoutManager(context) } }
     override fun onCreateView() = list
-    override fun onCreateBarExtension() = ToolButton(context, R.drawable.gb_key_edit, theme).apply {
-        minimumWidth = dp(44)
-        contentDescription = context.getString(R.string.edit)
-        setOnClickListener { AppUtil.launchPhrases(context) }
+    override fun onCreateBarExtension() = android.widget.LinearLayout(context).apply {
+        addView(ToolButton(context, R.drawable.ic_baseline_plus_24, theme, false).apply {
+            contentDescription = context.getString(R.string.phrase_add)
+            setOnClickListener { AppUtil.launchPhrases(context, add = true) }
+        }, dp(44), -1)
+        addView(ToolButton(context, R.drawable.gb_key_edit, theme).apply {
+            contentDescription = context.getString(R.string.edit)
+            setOnClickListener { AppUtil.launchPhrases(context) }
+        }, dp(44), -1)
     }
 
     private class Holder(val label: TextView) : RecyclerView.ViewHolder(label)
@@ -50,7 +55,7 @@ internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>() 
                 display(emptyList(), result)
                 return@launch
             }
-            SavedPhrases.items.collect { display(it.orEmpty(), R.string.phrase_empty) }
+            SavedPhrases.items.collect { display(it.orEmpty(), R.string.phrase_add) }
         }
     }
 
@@ -74,7 +79,7 @@ internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>() 
                 holder.label.text = phrase ?: context.getString(empty)
                 holder.label.setOnClickListener {
                     if (phrase == null) {
-                        AppUtil.launchPhrases(context)
+                        AppUtil.launchPhrases(context, add = empty == R.string.phrase_add)
                         return@setOnClickListener
                     }
                     val editor = service.currentInputEditorInfo ?: return@setOnClickListener

@@ -16,6 +16,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceFragment
 
 class ClipboardSettingsFragment: ManagedPreferenceFragment(AppPrefs.getInstance().clipboard) {
     @Composable override fun ExtraSettings() {
-        SettingsGroup { SettingsAction(R.string.phrases) { navigateWithAnim(SettingsRoute.Phrases) } }
+        SettingsGroup { SettingsAction(R.string.phrases) { navigateWithAnim(SettingsRoute.Phrases()) } }
     }
 }

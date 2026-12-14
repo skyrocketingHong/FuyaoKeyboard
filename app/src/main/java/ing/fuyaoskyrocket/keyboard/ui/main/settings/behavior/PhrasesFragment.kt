@@ -2,6 +2,13 @@
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
 import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -20,21 +27,25 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
+import ing.fuyaoskyrocket.keyboard.utils.lazyRoute
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class PhrasesFragment : ComposeFragment(R.string.phrases) {
+    private val route by lazyRoute<SettingsRoute.Phrases>()
     @Composable override fun Content() {
         val items by SavedPhrases.items.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
         var old by rememberSaveable { mutableStateOf<String?>(null) }
-        var editing by rememberSaveable { mutableStateOf(false) }
+        var editing by rememberSaveable { mutableStateOf(route.add) }
         var deleting by rememberSaveable { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
         var error by remember { mutableIntStateOf(0) }
         val draft = rememberTextFieldState()
+        val controller = LocalSoftwareKeyboardController.current
         fun open(text: String?, delete: Boolean = false) {
             old = text
             draft.setTextAndPlaceCursorAtEnd(text.orEmpty())
@@ -43,7 +54,10 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
             editing = !delete
         }
         fun close() {
-            if (!busy) { editing = false; deleting = false }
+            if (busy) return
+            if (editing) controller?.hide()
+            editing = false
+            deleting = false
         }
         fun save(value: String?) {
             if (busy) return
@@ -55,10 +69,36 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
             }
         }
         LaunchedEffect(Unit) { if (SavedPhrases.load() != R.string.done) error = R.string.phrase_problem }
+        BackHandler(enabled = editing || deleting) { close() }
+        if (editing) {
+            val focus = remember { FocusRequester() }
+            val window = LocalWindowInfo.current
+            SettingsScreen(Modifier.imePadding()) {
+                SettingsGroup {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        TextField(state = draft, modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                            label = stringResource(if (old == null) R.string.phrase_add else R.string.edit),
+                            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 5),
+                            readOnly = busy)
+                        if (error != 0) Text(stringResource(error), color = MiuixTheme.colorScheme.error)
+                        Spacer(Modifier.height(16.dp))
+                        DialogButtons(stringResource(R.string.save), !busy && draft.text.isNotBlank(), ::close) {
+                            save(draft.text.toString())
+                        }
+                    }
+                }
+            }
+            LaunchedEffect(window) {
+                withFrameNanos { }
+                snapshotFlow { window.isWindowFocused }.first { it }
+                if (focus.requestFocus()) controller?.show()
+            }
+            return
+        }
         SettingsScreen {
             SettingsGroup {
                 TextButton(stringResource(R.string.phrase_add), onClick = { open(null) },
-                    enabled = items != null, modifier = Modifier.fillMaxWidth())
+                    modifier = Modifier.fillMaxWidth())
                 if (items == null && error != 0) Text(stringResource(error), Modifier.padding(16.dp))
                 items.orEmpty().forEach { phrase ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -75,17 +115,12 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
                     }
                 }
             }
-        }
-        OverlayDialog(show = editing || deleting, onDismissRequest = ::close,
-            title = stringResource(if (deleting) R.string.phrase_delete else if (old == null) R.string.phrase_add else R.string.edit)) {
-            Column {
-                if (deleting) Text(old.orEmpty(), maxLines = 4, overflow = TextOverflow.Ellipsis)
-                else TextField(state = draft, modifier = Modifier.fillMaxWidth(), label = stringResource(R.string.phrases))
-                if (error != 0) Text(stringResource(error), color = MiuixTheme.colorScheme.error)
-                Spacer(Modifier.height(16.dp))
-                DialogButtons(stringResource(if (deleting) R.string.delete else R.string.save),
-                    !busy && (deleting || draft.text.isNotBlank()), ::close, destructive = deleting) {
-                    save(if (deleting) null else draft.text.toString())
+            OverlayDialog(show = deleting, onDismissRequest = ::close, title = stringResource(R.string.phrase_delete)) {
+                Column {
+                    Text(old.orEmpty(), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    if (error != 0) Text(stringResource(error), color = MiuixTheme.colorScheme.error)
+                    Spacer(Modifier.height(16.dp))
+                    DialogButtons(stringResource(R.string.delete), !busy, ::close, destructive = true) { save(null) }
                 }
             }
         }
