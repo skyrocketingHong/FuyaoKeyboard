@@ -41,6 +41,17 @@ class AudioTest {
 
     private val trace get() = Trace(Action.Dictate, ModelChoice(Device.Auto, Language.Auto, true), 0)
 
+    @Test fun liveModePublishesBeforeTheFirstPause() = runBlocking {
+        val results = mutableListOf<Pair<String, Boolean>>()
+        val speech = Dictation(512, 600, .5f, true, null, trace, { "你好" }, live = true) {
+            words, interim -> results.add(words to interim)
+        }
+        repeat(10) { speech.accept(FloatArray(512), 512) }
+        assertEquals(listOf("你好" to true), results)
+        assertEquals("你好", speech.finish())
+        assertEquals("你好" to false, results.last())
+    }
+
     @Test fun minuteOfSpeechHasNoTimeLimit() = runBlocking {
         val durations = mutableListOf<Int>()
         val stats = trace

@@ -7,6 +7,26 @@ import org.junit.Test
 import kotlinx.coroutines.runBlocking
 
 class SessionTest {
+    @Test fun liveRevisionsAreLimitedToTheLastUneditedPhrase() {
+        val output = DictationOutput()
+        assertEquals("我", output.edit("我").append)
+        output.acknowledge("我", true, 6)
+        assertEquals("门", output.edit("我门").append)
+        output.acknowledge("我门", true, 7)
+        val edit = output.edit("我们到了")
+        assertTrue(edit.rewrite)
+        assertEquals(5, edit.start)
+        assertTrue(edit.matches(7, "我门"))
+        assertFalse(edit.matches(8, "我门"))
+        assertFalse(edit.matches(7, "我改"))
+        assertEquals("到了", edit.append)
+        output.acknowledge("我们到了", true, 9)
+        assertTrue(output.edit("我们到了").unchanged)
+        output.acknowledge("我们到了")
+        assertEquals("这里", output.edit("我们到了这里").append)
+        assertEquals("", output.edit("我们到了这里").previous)
+    }
+
     @Test fun liveDictationOnlyDeliversNewConfirmedText() {
         val transcript = DictationOutput()
         assertEquals("语音", transcript.pending("语音"))

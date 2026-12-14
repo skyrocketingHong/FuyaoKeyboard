@@ -3,6 +3,9 @@ package ing.fuyaoskyrocket.keyboard.input
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.widget.ImageView
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -10,6 +13,8 @@ import android.widget.FrameLayout
 import androidx.core.view.updateLayoutParams
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.data.theme.keyboardForeground
+import ing.fuyaoskyrocket.keyboard.utils.alpha
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
@@ -45,8 +50,24 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
                 context.getString(R.string.dock_list)) { _, _ -> performLongClick() }
         }
     }
-    private val voice = button(R.drawable.gb_key_mic, R.string.voice_input_title, Gravity.RIGHT) {
-        service?.openVoiceInput()
+    private val voice = button(R.drawable.ic_dock_microphone, R.string.voice_input_title, Gravity.RIGHT) {
+        service?.toggleDockVoice()
+    }
+    private val disc = ImageView(context).apply {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        setImageDrawable(GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(theme.keyTextColor.alpha(.85f))
+        })
+        visibility = GONE
+        voice.addView(this, 0, LayoutParams(dp(44), dp(44), Gravity.CENTER))
+    }
+
+    fun recording(active: Boolean) {
+        disc.visibility = if (active) VISIBLE else GONE
+        voice.contentDescription = context.getString(if (active) R.string.voice_stop else R.string.voice_input_title)
+        voice.tintIcon(if (active) keyboardForeground(theme.keyTextColor, theme.backgroundColor or Color.BLACK)
+            else theme.keyTextColor)
     }
 
     fun preview(draft: KeyboardSizeDraft?) {

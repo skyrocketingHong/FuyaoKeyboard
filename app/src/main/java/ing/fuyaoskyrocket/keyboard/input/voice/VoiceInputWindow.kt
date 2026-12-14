@@ -13,6 +13,7 @@ import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.bar.KawaiiBarComponent
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
+import ing.fuyaoskyrocket.keyboard.input.dependency.inputView
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
@@ -25,6 +26,7 @@ import splitties.dimensions.dp
 internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWindow>() {
     private val theme by manager.theme()
     private val service by manager.inputMethodService()
+    private val host by manager.inputView()
     private val windows: InputWindowManager by manager.must()
     private val bar: KawaiiBarComponent by manager.must()
     private lateinit var transcript: TextView
@@ -132,6 +134,7 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
     private fun render(stage: Stage) {
         phase = stage
         val listening = stage == Stage.Listening
+        host.showPanelRecording(listening)
         val ready = stage == Stage.Ready || stage == Stage.Confirm
         val preparing = !listening && !ready && stage != Stage.Recognizing
         spinner.isVisible = preparing && audio == null
@@ -250,6 +253,12 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
         }
     }
 
+    fun stopFromDock(): Boolean {
+        if (phase != Stage.Listening || audio == null) return false
+        stop(false)
+        return true
+    }
+
     private fun stop(confirm: Boolean) {
         submitOnStop = confirm
         audio?.stop()
@@ -282,6 +291,7 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
     }
 
     override fun onDetached() {
+        host.showPanelRecording(false)
         (windows.getEssentialWindow(KeyboardWindow) as KeyboardWindow).resumeAfterVoice = service.hasVoiceTarget()
         service.endVoice()
         audio?.stop()

@@ -160,6 +160,7 @@ class InputView(
     private var dictation: KeyboardDictation? = null
 
     internal fun showDictation(next: KeyboardDictation?) {
+        dock?.recording(next != null && !next.hold)
         dictation?.let { topRow.removeView(it.bar) }
         dictation = next
         next?.let { topRow.addView(it.bar, LinearLayout.LayoutParams(0, matchParent, 1f)) }
@@ -398,6 +399,13 @@ class InputView(
             windowManager.attachWindow(voiceWindow)
         }
     }
+
+    internal fun showPanelRecording(listening: Boolean) {
+        dock?.recording(listening)
+    }
+
+    internal fun stopPanelRecording() =
+        windowManager.isAttached(voiceWindow) && voiceWindow.stopFromDock()
 
     internal fun mainKeyState() = keyboardWindow.keyState()
 

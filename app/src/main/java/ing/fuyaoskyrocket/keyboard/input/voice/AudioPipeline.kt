@@ -122,6 +122,7 @@ internal class Dictation(
     windowSize: Int, private val silenceMs: Int, private val threshold: Float, private val continuous: Boolean,
     private val score: ((FloatArray) -> Float)?, private val trace: Trace,
     private val recognize: suspend (FloatArray) -> String,
+    private val live: Boolean = false,
     private val display: suspend (String, Boolean) -> Unit
 ) {
     private val window = FloatArray(windowSize)
@@ -133,6 +134,7 @@ internal class Dictation(
     private var silence = 0
     private var overlap = false
     private var partialAt = 0
+    private var partialInterval = if (live) 512 * 10 else 512 * 50
     private var text = ""
     private var ended = false
 
@@ -164,8 +166,11 @@ internal class Dictation(
             }
             silence >= silenceMs * 16 -> finalizePhrase(false)
             used >= audio.size -> finalizePhrase(true)
-            used - partialAt >= 512 * 50 -> {
+            used - partialAt >= partialInterval -> {
+                val begin = now()
                 val preview = recognize(audio.copyOf(used))
+                // A full offline decode can outlast the next 320 ms of audio on a slower CPU.
+                if (live) partialInterval = maxOf(512 * 10, (elapsed(begin) * 32).toInt().coerceAtMost(audio.size))
                 partialAt = used
                 if (preview.isNotBlank()) {
                     trace.first(Metric.FirstPartial)

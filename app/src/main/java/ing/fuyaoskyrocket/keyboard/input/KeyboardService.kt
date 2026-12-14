@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 
 import ing.fuyaoskyrocket.keyboard.input.dialog.languagePicker
 import ing.fuyaoskyrocket.keyboard.input.dialog.nextKeyboard
+import ing.fuyaoskyrocket.keyboard.input.voice.DictationEdit
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.utils.toast
 
@@ -385,6 +386,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private var voiceTarget: LiteralTarget? = null
+    private var voiceCorrection: DictationEdit? = null
     private var voiceConnection: android.view.inputmethod.InputConnection? = null
 
     private fun editorAllowsShortcut(): Boolean {
@@ -397,6 +399,10 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private var dictation: KeyboardDictation? = null
+
+    internal fun toggleDockVoice() {
+        if (inputView?.stopPanelRecording() != true) openVoiceInput()
+    }
 
     internal fun openVoiceInput() {
         val active = dictation
@@ -449,22 +455,56 @@ open class KeyboardService : LifecycleInputMethodService() {
         voiceConnection === currentInputConnection
 
     internal fun endVoice() {
+        voiceCorrection = null
         voiceTarget?.complete(false)
         voiceTarget = null
         voiceConnection = null
     }
 
-    internal suspend fun submitVoice(text: String, continuing: Boolean = false): Boolean {
-        val target = voiceTarget ?: return false
-        if (text.isBlank() || !voiceActive()) return false
-        postRimeJob { commitLiteral(text, target) }.invokeOnCompletion {
+    internal enum class VoiceDelivery { Sent, Deferred, Failed }
+
+    internal suspend fun submitVoice(text: String) =
+        submitDictation(DictationEdit("", -1, text), false) == VoiceDelivery.Sent
+
+    internal suspend fun submitDictation(edit: DictationEdit, continuing: Boolean): VoiceDelivery {
+        val target = voiceTarget ?: return VoiceDelivery.Failed
+        if (!voiceActive() || edit.unchanged) return VoiceDelivery.Failed
+        voiceCorrection = edit.takeIf { it.rewrite }
+        var deferred = false
+        postRimeJob {
+            // A keystroke can start composing after recognition but before this queue slot.
+            if (continuing && inputPanelCached.preedit.isNotEmpty()) {
+                deferred = true
+                target.complete(true)
+            } else commitLiteral(if (edit.rewrite) edit.phrase else edit.append, target)
+        }.invokeOnCompletion {
             if (it != null) target.complete(false)
         }
         val delivered = target.await()
+        if (voiceTarget === target) voiceCorrection = null
         if (continuing && delivered && voiceTarget === target && voiceConnection === currentInputConnection) {
             voiceTarget = LiteralTarget()
         }
-        return delivered
+        return when {
+            !delivered -> VoiceDelivery.Failed
+            deferred -> VoiceDelivery.Deferred
+            else -> VoiceDelivery.Sent
+        }
+    }
+
+    private fun correctVoice(edit: DictationEdit): Boolean {
+        val ic = currentInputConnection ?: return false
+        if (!selection.latest.isEmpty()) return false
+        if (!remoteInput && composing.isEmpty() && edit.start >= 0 && selection.latest.start == edit.end) {
+            val snapshot = ic.getSurroundingText(edit.previous.length, 0, 0)
+            if (snapshot != null && snapshot.offset >= 0 && snapshot.selectionStart == snapshot.selectionEnd &&
+                edit.matches(snapshot.offset + snapshot.selectionEnd, snapshot.text) && voiceActive()) {
+                val sent = ic.replaceText(edit.start, edit.end, edit.phrase, 1, null)
+                if (sent) selection.predict(edit.start + edit.phrase.length)
+                return sent
+            }
+        }
+        return voiceActive() && (edit.append.isEmpty() || deliverText(edit.append, -1, false))
     }
 
     private fun closeVoice() {
@@ -496,7 +536,9 @@ open class KeyboardService : LifecycleInputMethodService() {
                     target.complete(false)
                     return
                 }
-                val sent = deliverText(data.text, data.cursor, data.selectedSuggestion)
+                val edit = if (target != null && data.last) voiceCorrection else null
+                val sent = if (edit != null) correctVoice(edit)
+                    else deliverText(data.text, data.cursor, data.selectedSuggestion)
                 if (!sent || data.last) target?.complete(sent)
             }
             is RimeEvent.EditorKeyEvent -> sendDownUpKeyEvents(event.data)

@@ -11,20 +11,38 @@ import androidx.lifecycle.lifecycleScope
 import ing.fuyaoskyrocket.alwave.view.CapsuleSpectrumView
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.input.InputView
+import ing.fuyaoskyrocket.keyboard.input.KeyboardService.VoiceDelivery
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.panelLabel
 import kotlinx.coroutines.*
 import splitties.dimensions.dp
 
-/** Each finalized recognition result already contains the preceding phrases.
- * Never replace editor text: the user may have typed or removed it in the meantime. */
+/** Final phrases are immutable. Only the latest provisional phrase can be corrected. */
 internal class DictationOutput {
     private var delivered = ""
+    private var draft = ""
+    private var draftEnd = -1
     fun pending(words: String): String {
         check(words.startsWith(delivered))
         return words.substring(delivered.length)
     }
-    fun acknowledge(words: String) { delivered = words }
+    fun edit(words: String) = DictationEdit(draft, draftEnd, pending(words))
+
+    fun acknowledge(words: String, interim: Boolean = false, cursor: Int = -1) {
+        draft = if (interim) pending(words) else ""
+        draftEnd = if (interim) cursor else -1
+        if (!interim) delivered = words
+    }
+}
+
+internal class DictationEdit(val previous: String, val end: Int, val phrase: String) {
+    val start get() = end - previous.length
+    val rewrite get() = !phrase.startsWith(previous)
+    val unchanged get() = previous == phrase
+    // If the editor no longer owns our original range, only append new characters.
+    val append get() = phrase.drop(previous.length).trimStart { it.isLowSurrogate() }
+    fun matches(cursor: Int, before: CharSequence) =
+        start >= 0 && end == cursor && previous.contentEquals(before)
 }
 
 internal class KeyboardDictation(
@@ -41,7 +59,7 @@ internal class KeyboardDictation(
         isVisible = spectrum.enabled
         addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> spectrum.applyTo(this, host.theme) }
     }
-    private val mic = Microphone(service, wave, trace, untilStopped = true)
+    private val mic = Microphone(service, wave, trace, untilStopped = true, live = !hold)
     private val output = DictationOutput()
     private var job: Job? = null
     private var stopping = false
@@ -93,10 +111,8 @@ internal class KeyboardDictation(
                         withContext(Dispatchers.Main.immediate) {
                             ensureActive()
                             if (closed || !service.voiceActive()) throw CancellationException()
-                            if (!hold && !interim && host.rimeConnection.runImmediately { inputPanelCached.preedit.isEmpty() }) {
-                                send(text, continuing = true)
-                            }
-                            val draft = output.pending(text)
+                            val defer = hold || !send(text, continuing = true, interim = interim)
+                            val draft = if (defer) output.pending(text) else ""
                             preview.text = draft.takeLast(14).trimStart { it.isLowSurrogate() }
                             compact(compact)
                         }
@@ -115,15 +131,21 @@ internal class KeyboardDictation(
         }
     }
 
-    private suspend fun send(words: String, continuing: Boolean) {
-        val delta = output.pending(words)
-        if (delta.isBlank()) return
+    private suspend fun send(words: String, continuing: Boolean, interim: Boolean = false): Boolean {
+        val edit = output.edit(words)
+        if (edit.unchanged) {
+            if (!interim) output.acknowledge(words)
+            return true
+        }
         if (closed || !service.voiceActive()) throw CancellationException()
-        if (withTimeoutOrNull(5000) { service.submitVoice(delta, continuing) } != true) {
+        val inserted = withTimeoutOrNull(5000) { service.submitDictation(edit, continuing) }
+        if (inserted == VoiceDelivery.Deferred) return false
+        if (inserted != VoiceDelivery.Sent) {
             Toast.makeText(context, R.string.voice_delivery_failed, Toast.LENGTH_SHORT).show()
             throw CancellationException()
         }
-        output.acknowledge(words)
+        output.acknowledge(words, interim, service.currentInputSelection.end)
+        return true
     }
 
     fun stop() {

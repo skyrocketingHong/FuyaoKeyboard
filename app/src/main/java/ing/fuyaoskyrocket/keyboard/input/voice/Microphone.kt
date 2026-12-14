@@ -15,7 +15,7 @@ internal fun Context.canRecord() = checkSelfPermission(Manifest.permission.RECOR
 /** A single recording, never restarted. Cancel the owning job to discard, stop to drain. */
 internal class Microphone(
     private val context: Context, private val view: CapsuleSpectrumView, private val trace: Trace,
-    private val untilStopped: Boolean = false
+    private val untilStopped: Boolean = false, private val live: Boolean = false
 ) {
     @Volatile var style = voicePrefs.waveStyle()
     @Volatile private var stopping = false
@@ -82,7 +82,7 @@ internal class Microphone(
                 val utterance = Dictation(size, voicePrefs.silence.getValue().coerceIn(200, 2000),
                     voicePrefs.threshold.getValue().coerceIn(10, 90) / 100f, untilStopped || voicePrefs.continuous.getValue(),
                     if (vad) VoiceRuntime::probability else null, trace,
-                    { VoiceRuntime.decode(it, choice, trace) }, display)
+                    { VoiceRuntime.decode(it, choice, trace) }, live, display)
                 val resampler = SpeechResampler(rate)
                 val buffer = FloatArray(321)
                 try {

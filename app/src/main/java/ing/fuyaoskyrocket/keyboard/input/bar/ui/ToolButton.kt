@@ -118,6 +118,10 @@ class ToolButton(
 
     fun iconAnimate(): ViewPropertyAnimator = image.animate()
 
+    internal fun tintIcon(color: Int) {
+        image.imageTintList = ColorStateList.valueOf(color)
+    }
+
     fun setIcon(@DrawableRes icon: Int) {
         image.imageResource = theme.keyboardIcon(icon)
     }
