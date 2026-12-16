@@ -7,4 +7,5 @@
     <string name="settings_app_language_unavailable">系统未提供应用语言设置。</string>
     <string name="settings_data_and_advanced">数据与高级设置</string>
     <string name="settings_engine_tools">引擎维护</string>
+    <string name="keyboard_about_description">使用 Rime 方案输入，支持自定义键盘布局和离线听写。</string>
 </resources>

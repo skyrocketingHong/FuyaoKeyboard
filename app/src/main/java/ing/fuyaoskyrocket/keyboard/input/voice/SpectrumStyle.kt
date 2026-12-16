@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.voice
 
-import ing.fuyaoskyrocket.alwave.geometry.CapsuleStyle
 import ing.fuyaoskyrocket.alwave.view.CapsuleSpectrumView
-import ing.fuyaoskyrocket.alwave.view.VoiceGlow
+import ing.fuyaoskyrocket.ui.alwave.ALWaveStyle
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
@@ -13,16 +12,15 @@ internal data class SpectrumStyle(
     val enabled: Boolean, val automatic: Boolean, val bands: Int, val width: Int, val gap: Int,
     val height: Int, val gain: Int, val attack: Int, val gate: Int, val color: Boolean, val thin: Boolean
 ) {
-    val capsules get() = CapsuleStyle(if (thin) .5f else width.toFloat(), gap.toFloat())
+    val wave = ALWaveStyle(bands = bands, width = width, thin = thin, gap = gap, height = height,
+        gain = gain, attack = attack, gate = gate, glow = color)
+    val capsules get() = wave.capsules
     fun count(widthDp: Float) = if (automatic) (widthDp / 18f).toInt().coerceIn(6, 36) else bands
 
     fun applyTo(view: CapsuleSpectrumView, theme: Theme) {
-        view.color = theme.keyTextColor
-        if (!color) view.voiceGlow = null
-        else if (view.voiceGlow?.dark != theme.isDark) view.voiceGlow = VoiceGlow(theme.isDark)
-        view.style = capsules
-        view.animationEnabled = KeyboardMotion.shouldAnimate()
-        view.bandCount = count(view.width / view.resources.displayMetrics.density)
+        // Preserve the IME's denser automatic layout and its own skin.
+        wave.applyTo(view, count(view.width / view.resources.displayMetrics.density),
+            theme.isDark, theme.keyTextColor, KeyboardMotion.shouldAnimate())
     }
 }
 

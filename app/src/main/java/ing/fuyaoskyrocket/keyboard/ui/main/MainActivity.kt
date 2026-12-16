@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main
 
+import ing.fuyaoskyrocket.ui.FuyaoSplashScreen
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -31,7 +32,7 @@ import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
 import ing.fuyaoskyrocket.keyboard.rime.update.UpdateState
 import ing.fuyaoskyrocket.keyboard.rime.update.ui.FirstInstallScreen
 import ing.fuyaoskyrocket.keyboard.rime.update.ui.UpdateViewModel
-import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.ui.compose.LocalPageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
@@ -54,6 +55,8 @@ open class MainActivity : AppCompatActivity() {
     private var hasPendingIntent = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val store = getSharedPreferences("app_theme", MODE_PRIVATE)
+        FuyaoSplashScreen(if (savedInstanceState == null) ing.fuyaoskyrocket.ui.LaunchDuration.read(store) else 0)
         super.onCreate(savedInstanceState)
         drawBehindSystemBars()
         setContentView(R.layout.activity_main)
@@ -65,10 +68,12 @@ open class MainActivity : AppCompatActivity() {
                 val install = findViewById<ComposeView>(R.id.schema_install)
                 install.isVisible = true
                 install.setContent {
-                    FuyaoKeyboardTheme {
+                    SettingsTheme {
                         val title = stringResource(R.string.rime_setup_title)
                         CompositionLocalProvider(LocalPageHeader provides PageHeader(title, null)) {
-                            FirstInstallScreen(installer)
+                            ing.fuyaoskyrocket.keyboard.ui.compose.KeyboardPreferences {
+                                FirstInstallScreen(installer) { Content() }
+                            }
                         }
                     }
                 }

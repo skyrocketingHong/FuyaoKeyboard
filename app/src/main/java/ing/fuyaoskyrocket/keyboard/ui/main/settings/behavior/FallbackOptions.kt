@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.AppUiTheme
+import ing.fuyaoskyrocket.ui.component.*
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,10 +20,6 @@ import ing.fuyaoskyrocket.keyboard.input.KeyboardFallback
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun FallbackOptions() {
@@ -53,18 +51,18 @@ internal fun FallbackOptions() {
     SectionHeader(stringResource(R.string.fallback_title))
     SettingsGroup {
         Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(stringResource(if (font == null) R.string.fallback_import else R.string.fallback_replace),
+            FuyaoTextButton(stringResource(if (font == null) R.string.fallback_import else R.string.fallback_replace),
                 modifier = Modifier.weight(1f), enabled = !busy, onClick = {
                     picker.launch(arrayOf("font/*", "application/font-sfnt", "application/x-font-ttf",
                         "application/vnd.ms-opentype", "application/x-font-opentype", "application/octet-stream"))
                 })
-            if (font != null) TextButton(stringResource(R.string.delete), modifier = Modifier.weight(1f),
+            if (font != null) FuyaoTextButton(stringResource(R.string.delete), modifier = Modifier.weight(1f),
                 enabled = !busy, onClick = { removing = true })
         }
-        if (failed) Text(stringResource(R.string.fallback_error), Modifier.padding(16.dp),
-            color = MiuixTheme.colorScheme.error)
+        if (failed) FuyaoText(stringResource(R.string.fallback_error), Modifier.padding(16.dp),
+            color = AppUiTheme.errorText)
     }
-    OverlayDialog(show = removing, title = stringResource(R.string.fallback_remove),
+    FuyaoDialog(show = removing, title = stringResource(R.string.fallback_remove),
         onDismissRequest = { removing = false }) {
         DialogButtons(stringResource(R.string.delete), !busy, { removing = false }, destructive = true) {
             removing = false

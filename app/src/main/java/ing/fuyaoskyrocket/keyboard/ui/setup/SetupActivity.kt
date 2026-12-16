@@ -4,6 +4,17 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.setup
 
+import ing.fuyaoskyrocket.ui.AppUiTheme
+import ing.fuyaoskyrocket.ui.LocalAppMotionEnabled
+import ing.fuyaoskyrocket.ui.app.LocalTabAnimation
+import ing.fuyaoskyrocket.ui.component.FuyaoText
+import ing.fuyaoskyrocket.ui.component.FuyaoTopAppBar
+import ing.fuyaoskyrocket.ui.component.FuyaoScaffold
+import ing.fuyaoskyrocket.ui.component.FuyaoPager
+import ing.fuyaoskyrocket.ui.component.FuyaoPage
+import ing.fuyaoskyrocket.ui.component.FuyaoCard
+import ing.fuyaoskyrocket.ui.component.FuyaoButton
+import ing.fuyaoskyrocket.ui.component.FuyaoTextButton
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -11,14 +22,9 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,15 +32,13 @@ import androidx.core.app.NotificationCompat
 import androidx.fragment.app.FragmentActivity
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
-import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.ui.compose.centeredPadding
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
-import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import ing.fuyaoskyrocket.keyboard.ui.setup.SetupPage.Companion.firstUndonePage
 import ing.fuyaoskyrocket.keyboard.utils.notificationManager
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class SetupActivity : FragmentActivity() {
 
@@ -45,7 +49,7 @@ class SetupActivity : FragmentActivity() {
         drawBehindSystemBars()
         refreshSteps()
         setContent {
-            FuyaoKeyboardTheme { Guide() }
+            SettingsTheme { Guide() }
         }
         shown = true
         createNotificationChannel()
@@ -61,46 +65,46 @@ class SetupActivity : FragmentActivity() {
         val pager = rememberPagerState(initialPage = firstUndonePage()?.ordinal ?: 0) { pages.size }
         val scope = rememberCoroutineScope()
         val allDone = completed.size == pages.size
+        val animate = LocalAppMotionEnabled.current
+        val effect = LocalTabAnimation.current
         fun go(index: Int) {
             scope.launch {
-                if (KeyboardMotion.shouldAnimate()) pager.animateScrollToPage(index) else pager.scrollToPage(index)
+                if (animate && KeyboardMotion.shouldAnimate()) pager.animateScrollToPage(index, animationSpec = effect.spec) else pager.scrollToPage(index)
             }
         }
-        BoxWithConstraints(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
-            val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
-            val padding = centeredPadding(safe, maxWidth, 600.dp)
-            val viewport = maxHeight
-            HorizontalPager(pager, modifier = Modifier.fillMaxSize()) { index ->
-                val page = pages[index]
-                val done = page in completed
-                Column(
-                    Modifier.fillMaxSize().settingsScroll()
-                        .verticalScroll(rememberScrollState(), overscrollEffect = null)
-                        .heightIn(min = viewport).padding(padding).padding(20.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MiuixTheme.textStyles.title2)
-                        Text("${index + 1}/${pages.size}", style = MiuixTheme.textStyles.subtitle)
-                    }
-                    Card(Modifier.fillMaxWidth().padding(vertical = 20.dp)) {
+        FuyaoPager(pager, onSettled = {}) { index ->
+            val page = pages[index]
+            val done = page in completed
+            FuyaoScaffold(safeToRecord = false, topBar = {
+                FuyaoTopAppBar(stringResource(R.string.app_name), actions = {
+                    FuyaoText("${index + 1}/${pages.size}", Modifier.padding(end = 16.dp),
+                        color = AppUiTheme.palette.muted, style = AppUiTheme.textStyles.label)
+                })
+            }) { insets ->
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val padding = centeredPadding(insets, maxWidth, 600.dp)
+                    FuyaoPage(padding = padding) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = AppUiTheme.spacing.paneOuterInset)) {
+                    FuyaoCard(Modifier.fillMaxWidth().padding(vertical = 20.dp)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text(page.getButtonText(this@SetupActivity).toString(), style = MiuixTheme.textStyles.title3)
-                            Text(page.getHintText(this@SetupActivity).toString(), style = MiuixTheme.textStyles.body1)
-                            if (done) Text(stringResource(R.string.done), color = MiuixTheme.colorScheme.primary)
-                            else TextButton(page.getButtonText(this@SetupActivity).toString(),
+                            FuyaoText(page.getButtonText(this@SetupActivity).toString(), style = AppUiTheme.textStyles.itemTitle)
+                            FuyaoText(page.getHintText(this@SetupActivity).toString(), style = AppUiTheme.textStyles.body)
+                            if (done) FuyaoText(stringResource(R.string.done), color = AppUiTheme.palette.accent)
+                            else FuyaoButton(page.getButtonText(this@SetupActivity).toString(),
                                 onClick = { page.getButtonAction(this@SetupActivity) },
-                                modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
+                                modifier = Modifier.fillMaxWidth())
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (!allDone) TextButton(stringResource(R.string.skip), onClick = ::finish, modifier = Modifier.weight(1f))
-                        if (index > 0) TextButton(stringResource(R.string.prev), onClick = { go(index - 1) },
+                        if (!allDone) FuyaoTextButton(stringResource(R.string.skip), onClick = ::finish, modifier = Modifier.weight(1f))
+                        if (index > 0) FuyaoTextButton(stringResource(R.string.prev), onClick = { go(index - 1) },
                             modifier = Modifier.weight(1f))
                         if (index < pages.lastIndex) {
-                            TextButton(stringResource(R.string.next), onClick = { go(index + 1) }, modifier = Modifier.weight(1f))
-                        } else if (allDone) TextButton(stringResource(R.string.done), onClick = ::finish,
-                            modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+                            FuyaoTextButton(stringResource(R.string.next), onClick = { go(index + 1) }, modifier = Modifier.weight(1f))
+                        } else if (allDone) FuyaoButton(stringResource(R.string.done), onClick = ::finish,
+                            modifier = Modifier.weight(1f))
+                    }
+                    }
                     }
                 }
             }

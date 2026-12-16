@@ -32,7 +32,7 @@ FuyaoKeyboard is a personal keyboard for Android 17 and later (`arm64-v8a`). It 
 - **Classic, Gboard Pro, and Apple skins**: All three skins share the same letter and number layouts, touch targets, and gestures, while saving their own colors, blur, opacity, and corner radius. Classic keeps Fcitx5 key faces; Gboard Pro offers Material 3 Expressive, Liquid Glass, Glassmorphism, and Nothing styles; Apple brings an iOS-style layout and glass look. Toolbar, candidate bar, preedit box, and portrait/landscape dimensions can all be adjusted with a live preview.
 - **System fonts, 38-category symbols, and online emoji fonts**: Supports Android system fonts with an optional local TTF/OTF/TTC fallback font used only for missing glyphs. Tap `#+=` for a borderless 38-category offline symbol library (covering punctuation, math, phonetics, CJK radicals, and full Japanese kana), with missing glyphs shown by Unicode code point. Download monochrome Noto Emoji, Google Noto 3D Emoji, or Apple Color Emoji and update the Unicode emoji list in-app.
 - **Everyday gestures and smart clipboard suggestions**: Secondary labels, long-press symbols, and the landscape number row draw from FuyaoKey v2, paired with swipe-up shortcuts, swipe-down copy/paste on selected text, spacebar cursor movement, and a custom bottom-bar globe key (tap to cycle schemas/English, hold to pick from a list). Clipboard suggestions let you paste full text or tap up to 6 distinct numbers extracted in order, hiding numbers automatically on masked sensitive entries.
-- **Offline voice dictation**: Runs SenseVoice-Small INT8 on Qualcomm QNN HTP (NPU) or ONNX Runtime CPU to recognize Mandarin, Cantonese, English, Japanese, and Korean on-device. Hold Space to speak, review speech in a confirmation panel, or turn on live dictation to keep typing and picking candidates while talking, paired with an [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README.md) live spectrum. Audio and transcripts stay on your device; password and private fields are excluded.
+- **Offline voice dictation**: Runs SenseVoice-Small INT8 on Qualcomm QNN HTP (NPU) or ONNX Runtime CPU to recognize Mandarin, Cantonese, English, Japanese, and Korean on-device. Hold Space to speak, review speech in a confirmation panel, or turn on live dictation to keep typing and picking candidates while talking, paired with an [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/b86fbe352684f90484d842d272a73d78c0f9739c/README.md) live spectrum. Audio and transcripts stay on your device; password and private fields are excluded.
 - **Key feedback, HyperOS support, and remote input**: Automatically selects HyperOS keyboard presets or Android system haptics (with optional RichTap profiles and per-event strength where supported), adapts to the HyperOS bottom bar and blur backdrop, follows Android's per-app language independently of your active Rime schema, and defaults remote desktop compatibility to UU Remote.
 
 ## Preview
@@ -44,7 +44,7 @@ FuyaoKeyboard is a personal keyboard for Android 17 and later (`arm64-v8a`). It 
 ## Requirements
 
 - **Device**: Android 17 (API 37) or later on `arm64-v8a`.
-- **Building from source**: Android SDK 37.2, Build Tools 37.0.0, NDK `28.2.13676358`, and CMake `3.31.6`. The repository includes the Gradle 9.9.3 wrapper and prebuilt native static libraries, so no Git submodules are required.
+- **Building from source**: Android SDK platforms 37.0 and 37.2, Build Tools 37.0.0, NDK `28.2.13676358`, and CMake `3.31.6`. The repository includes the Gradle 9.9.3 wrapper and prebuilt native static libraries, so no Git submodules are required.
 
 ## Quick Start
 
@@ -69,10 +69,10 @@ User Rime configuration files live in `Android/data/<package>/files/data/rime`.
 
 ### Build from source
 
-Clone the companion spectrum library once into the adjacent directory, then run Gradle:
+Place FuyaoUI 27.0.0 next to this checkout. Publish its local Maven artifacts before the first build and after library changes. If the artifacts already exist, skip the first command and pass `-PfuyaoRepository=<repository URI>` to the app build.
 
 ```sh
-git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleLikeWavesKotlin
+(cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
 ./gradlew :app:assembleFuyaoLiteRelease
 ```
 
@@ -100,7 +100,7 @@ app/src/main/cpp/
 skins/              Shared geometry plus separate Classic, Gboard Pro, and Apple renderers
 voice-native/       sherpa-onnx JNI source, reproducible build script, and QAIRT staging
 app/src/voice/      Offline diagnostic clip and voice license notices
-../AppleLikeWavesKotlin/  Standalone Kotlin PCM analyzer, capsule View, and Compose adapter
+../FuyaoUI/              Settings, navigation and the Kotlin ALWave spectrum
 build-logic/        Gradle convention plugins and version definitions
 codegen/            KSP code generation for key mappings
 tools/              Release helper, emoji locale builder, and Gboard Pro table extractor
@@ -123,7 +123,7 @@ docs/               User guide, build guide, icons, preview image, and engineeri
 - [Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji): Optional monochrome emoji font.
 - [Gboard Pro (`3e352b84`)](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1) by Arafath Rahman ([GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)): Color, keycap, and toolbar motion parameters extracted into a Kotlin data table via [tools/extract-gboard-pro.py](tools/extract-gboard-pro.py). FuyaoKeyboard draws the skin locally without installing or patching Gboard.
 - Gboard 18.8.3 (base icon and palette references) and [GKME RichTap notes](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md) (optional HyperOS haptics documentation).
-- Voice and archive components: [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) (Apache-2.0), [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3) (Apache-2.0), [ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), [SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) (FunASR Model License 1.1), optional Qualcomm QAIRT (AI Stack License), and [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/LICENSE) (MIT, porting [apple-like-waves](https://github.com/kmgcc/apple-like-waves)).
+- Voice and archive components: [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) (Apache-2.0), [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3) (Apache-2.0), [ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), [SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) (FunASR Model License 1.1), optional Qualcomm QAIRT (AI Stack License), and [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/b86fbe352684f90484d842d272a73d78c0f9739c/LICENSE) (MIT, porting [apple-like-waves](https://github.com/kmgcc/apple-like-waves)).
 
 See [bundled voice notices](app/src/voice/assets/voice/licenses/) for speech dependency and recording attribution, and **About → Projects and resources** in the app for additional third-party licenses.
 

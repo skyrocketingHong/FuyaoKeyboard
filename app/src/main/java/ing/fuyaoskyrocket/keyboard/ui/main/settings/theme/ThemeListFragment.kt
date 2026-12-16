@@ -4,6 +4,9 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
+import androidx.compose.material3.Icon
+import ing.fuyaoskyrocket.ui.AppUiTheme
+import ing.fuyaoskyrocket.ui.component.*
 import android.os.Bundle
 import android.widget.ImageView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -75,13 +78,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes) {
     private var followSystem by ThemeManager.prefs.followSystemDayNightTheme
@@ -206,26 +202,23 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (themes.any { it is Theme.Custom || it is Theme.Monet }) item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text(stringResource(R.string.theme_export_hint), Modifier.padding(top = 8.dp),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary, style = MiuixTheme.textStyles.body2)
+                        FuyaoText(stringResource(R.string.theme_export_hint), Modifier.padding(top = 8.dp),
+                            color = AppUiTheme.palette.muted, style = AppUiTheme.textStyles.body)
                     }
                     if (loading) item(span = { GridItemSpan(maxLineSpan) }) {
                         ProgressRow(stringResource(R.string.loading))
                     }
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
-                            onClick = if (!loading) ({ open(Prompt.Add) }) else null,
-                            showIndication = true
-                        ) {
+                        FuyaoCard(Modifier.fillMaxWidth().heightIn(min = 100.dp)
+                            .clickable(enabled = !loading) { open(Prompt.Add) }) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp).padding(8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Icon(painterResource(R.drawable.ic_baseline_plus_24), null,
-                                    Modifier.size(24.dp), tint = MiuixTheme.colorScheme.primary)
-                                Text(stringResource(R.string.new_theme), style = MiuixTheme.textStyles.body1)
+                                    Modifier.size(24.dp), tint = AppUiTheme.palette.accent)
+                                FuyaoText(stringResource(R.string.new_theme), style = AppUiTheme.textStyles.body)
                             }
                         }
                     }
@@ -268,7 +261,7 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
             Prompt.Error -> errorMessage
             else -> null
         }
-        WindowDialog(
+        FuyaoDialog(
             show = visible,
             title = title,
             summary = summary,
@@ -322,7 +315,7 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                         }
                         close()
                     }
-                    Prompt.Error -> TextButton(
+                    Prompt.Error -> FuyaoTextButton(
                         stringResource(android.R.string.ok), onClick = close, modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -337,19 +330,19 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
 
     @Composable
     private fun CancelButton(cancel: () -> Unit) {
-        TextButton(stringResource(android.R.string.cancel), onClick = cancel, modifier = Modifier.fillMaxWidth())
+        FuyaoTextButton(stringResource(android.R.string.cancel), onClick = cancel, modifier = Modifier.fillMaxWidth())
     }
 
     @Composable
     private fun ThemeTile(theme: Theme, indicator: Int?, modifier: Modifier) {
         val shape = ContinuousCornerShape(16.dp)
-        val colors = MiuixTheme.colorScheme
-        val badge = colors.surfaceContainer.copy(alpha = .9f)
+        val colors = AppUiTheme.palette
+        val badge = colors.secondarySurface.copy(alpha = .9f)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(
                 Modifier.fillMaxWidth().height(100.dp).clip(shape)
                     .border(if (indicator == null) 1.dp else 3.dp,
-                        if (indicator == null) colors.dividerLine else colors.primary, shape)
+                        if (indicator == null) colors.divider else colors.accent, shape)
                     .background(Color(theme.keyboardColor))
                     .then(modifier)
                     .semantics { contentDescription = theme.name; selected = indicator != null }
@@ -384,25 +377,25 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                 if (theme is Theme.Monet) Icon(
                     painterResource(R.drawable.ic_baseline_auto_awesome_24), null,
                     Modifier.padding(6.dp).background(badge, ContinuousCornerShape(12.dp)).padding(5.dp).size(18.dp),
-                    tint = colors.onSurface
+                    tint = colors.foreground
                 )
-                if (theme is Theme.Custom) IconButton(
+                if (theme is Theme.Custom) FuyaoIconButton(
                     onClick = { imageLauncher.launch(theme) }, enabled = !loading,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp), backgroundColor = badge
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(badge, ContinuousCornerShape(24.dp))
                 ) {
                     Icon(painterResource(R.drawable.gb_key_edit), stringResource(R.string.edit_theme),
-                        tint = colors.onSurface)
+                        tint = colors.foreground)
                 }
                 if (indicator != null) Box(
                     modifier = Modifier.align(Alignment.Center).size(36.dp)
-                        .background(colors.primary, ContinuousCornerShape(12.dp)),
+                        .background(colors.accent, ContinuousCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(painterResource(indicator), null, Modifier.size(24.dp), tint = colors.onPrimary)
+                    Icon(painterResource(indicator), null, Modifier.size(24.dp), tint = colors.onAccent)
                 }
             }
-            Text(theme.name, Modifier.padding(horizontal = 4.dp), style = MiuixTheme.textStyles.body1,
-                color = colors.onSurface)
+            FuyaoText(theme.name, Modifier.padding(horizontal = 4.dp), style = AppUiTheme.textStyles.body,
+                color = colors.foreground)
         }
     }
 }

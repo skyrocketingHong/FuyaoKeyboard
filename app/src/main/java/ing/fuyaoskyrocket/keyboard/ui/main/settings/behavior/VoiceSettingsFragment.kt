@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.res.stringResource
 import ing.fuyaoskyrocket.keyboard.R
@@ -9,8 +10,6 @@ import ing.fuyaoskyrocket.keyboard.input.voice.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 class VoiceSettingsFragment : ComposeFragment(R.string.voice_input_title) {
     @Composable override fun Content() {
@@ -31,27 +30,27 @@ class VoiceSettingsFragment : ComposeFragment(R.string.voice_input_title) {
             with(prefs) {
                 SectionHeader(stringResource(R.string.voice_dictation))
                 SettingsGroup {
-                    OverlayDropdownPreference(
+                    FuyaoChoicePreference(
                         title = stringResource(R.string.voice_language),
                         items = Language.entries.map { stringResource(it.stringRes) },
                         selectedIndex = language.getValue().ordinal,
                         onSelectedIndexChange = { language.setValue(Language.entries[it]) }
                     )
-                    OverlayDropdownPreference(
+                    FuyaoChoicePreference(
                         title = stringResource(R.string.voice_insert_mode),
                         items = listOf(stringResource(R.string.voice_manual), stringResource(R.string.voice_instant),
                             stringResource(R.string.voice_live)),
                         selectedIndex = if (live.getValue()) 2 else if (autoCommit.getValue()) 1 else 0,
                         onSelectedIndexChange = ::setInsertMode
                     )
-                    SwitchPreference(title = stringResource(R.string.voice_itn),
-                        checked = normalize.getValue(), onCheckedChange = normalize::setValue)
-                    SwitchPreference(title = stringResource(R.string.voice_continuous),
-                        checked = continuous.getValue(), onCheckedChange = continuous::setValue)
+                    FuyaoSwitchPreference(title = stringResource(R.string.voice_itn),
+                        checked = normalize.getValue(), onChange = normalize::setValue)
+                    FuyaoSwitchPreference(title = stringResource(R.string.voice_continuous),
+                        checked = continuous.getValue(), onChange = continuous::setValue)
                 }
                 SectionHeader(stringResource(R.string.voice_inference))
                 SettingsGroup {
-                    OverlayDropdownPreference(
+                    FuyaoChoicePreference(
                         title = stringResource(R.string.voice_backend),
                         items = Device.entries.map { stringResource(it.stringRes) },
                         selectedIndex = device.getValue().ordinal,

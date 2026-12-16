@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
+import ing.fuyaoskyrocket.ui.component.*
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -33,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -51,7 +50,7 @@ import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeMonet
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemePreset
-import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.ui.compose.LocalPageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
@@ -68,12 +67,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 class CustomThemeActivity : AppCompatActivity() {
 
@@ -156,7 +149,7 @@ class CustomThemeActivity : AppCompatActivity() {
         }
         if (draft.bitmap != null) showImage()
         else if (!creating && draft.theme.backgroundImage != null) loadCrop(null)
-        setContent { FuyaoKeyboardTheme { Editor() } }
+        setContent { SettingsTheme { Editor() } }
     }
 
     private fun loadCrop(result: CropResult.Success?) {
@@ -221,7 +214,7 @@ class CustomThemeActivity : AppCompatActivity() {
             KeyboardPalette.entries.filter { KeyboardSkin.Classic.supports(it) && it != KeyboardPalette.Dynamic }
         }
         SettingsGroup {
-            OverlayDropdownPreference(
+            FuyaoChoicePreference(
                 title = stringResource(R.string.material_palette),
                 items = colors.map { stringResource(it.stringRes) },
                 selectedIndex = colors.indexOf(draft.palette),
@@ -244,25 +237,12 @@ class CustomThemeActivity : AppCompatActivity() {
     @Composable
     private fun Editor() {
         var deleting by rememberSaveable { mutableStateOf(false) }
-        val colors = MiuixTheme.colorScheme
         val header = PageHeader(stringResource(R.string.edit_theme), back = ::finish) {
-            if (!creating) {
-                if (!saving) GlassIconButton(onClick = { deleting = true }) {
-                    Icon(
-                        painterResource(R.drawable.gb_key_delete), stringResource(R.string.delete_theme),
-                        Modifier.size(28.dp), tint = colors.error
-                    )
-                }
-            }
-            if (draft.ready && !saving) GlassIconButton(onClick = ::save) {
-                Icon(
-                    painterResource(R.drawable.gb_key_done), stringResource(R.string.save),
-                    Modifier.size(28.dp), tint = colors.primary
-                )
-            }
+            if (!creating && !saving) FuyaoToolbarAction(AppSymbol.Delete, stringResource(R.string.delete_theme), { deleting = true })
+            if (draft.ready && !saving) FuyaoToolbarAction(AppSymbol.Check, stringResource(R.string.save), ::save)
         }
         CompositionLocalProvider(LocalPageHeader provides header) {
-            SettingsScreen {
+            SettingsScreen(allowSampling = false) {
                 AndroidView(
                     factory = { context ->
                         FrameLayout(context).apply {
@@ -294,9 +274,9 @@ class CustomThemeActivity : AppCompatActivity() {
                     SolidColors()
                 } else if (draft.ready) {
                     SettingsGroup {
-                        SwitchPreference(
+                        FuyaoSwitchPreference(
                             title = stringResource(R.string.dark_keys),
-                            checked = draft.darkKeys, onCheckedChange = ::setDarkKeys, enabled = !saving
+                            checked = draft.darkKeys, onChange = ::setDarkKeys, enabled = !saving
                         )
                         NumberSetting(
                             label = stringResource(R.string.brightness), value = draft.brightness,
@@ -320,7 +300,7 @@ class CustomThemeActivity : AppCompatActivity() {
                 }
             }
         }
-        WindowDialog(
+        FuyaoDialog(
             show = deleting,
             onDismissRequest = { deleting = false },
             title = stringResource(R.string.delete_theme),

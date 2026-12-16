@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main
 
+import ing.fuyaoskyrocket.ui.component.*
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.Intent
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -42,14 +42,12 @@ import androidx.lifecycle.lifecycleScope
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
-import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.utils.clipboardManager
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class ClipboardEditActivity : ComponentActivity() {
     // Keep drafts in memory across rotation without saving clipboard text into a Bundle.
@@ -67,7 +65,7 @@ class ClipboardEditActivity : ComponentActivity() {
         setRecentsScreenshotEnabled(false)
         if (draft.entry == null) loadEntry(intent)
         setContent {
-            FuyaoKeyboardTheme {
+            SettingsTheme {
                 draft.entry?.let { entry -> key(entry.id) { Editor(entry) } }
             }
         }
@@ -98,29 +96,32 @@ class ClipboardEditActivity : ComponentActivity() {
     @Composable
     private fun Editor(entry: ClipboardEntry) {
         val focus = remember { FocusRequester() }
-        Card {
-            Column(
-                Modifier.widthIn(max = 520.dp).fillMaxWidth().imePadding()
-                    .verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(stringResource(R.string.edit_clipboard), style = MiuixTheme.textStyles.title2)
-                TextField(
-                    state = draft.text,
-                    label = stringResource(R.string.clipboard_edit_text_hint), useLabelAsPlaceholder = true,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 8),
-                    readOnly = saving,
-                    keyboardOptions = if (entry.sensitive) KeyboardOptions(keyboardType = KeyboardType.Password)
-                        else KeyboardOptions.Default
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(stringResource(android.R.string.copy), onClick = { save(entry, copy = true) },
-                        enabled = !saving, modifier = Modifier.weight(1f))
-                    TextButton(stringResource(android.R.string.cancel), onClick = ::finish,
-                        enabled = !saving, modifier = Modifier.weight(1f))
-                    TextButton(stringResource(R.string.save), onClick = { save(entry, copy = false) },
-                        enabled = !saving, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+        // Sensitive text is not a blur source. Keep the window and title independent of the draft.
+        FuyaoCard(Modifier.widthIn(max = 520.dp)) {
+            FuyaoSheetViewport(stringResource(R.string.edit_clipboard), 20.dp) { padding ->
+                val scroll = rememberScrollState()
+                Column(
+                    Modifier.fillMaxWidth().FuyaoScrollEdge(padding.calculateTopPadding(), scroll, safe = false)
+                        .verticalScroll(scroll, overscrollEffect = null).padding(padding).padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    FuyaoTextField(
+                        state = draft.text,
+                        label = stringResource(R.string.clipboard_edit_text_hint), useLabelAsPlaceholder = true,
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 8),
+                        readOnly = saving,
+                        keyboardOptions = if (entry.sensitive) KeyboardOptions(keyboardType = KeyboardType.Password)
+                            else KeyboardOptions.Default
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        FuyaoTextButton(stringResource(android.R.string.copy), onClick = { save(entry, copy = true) },
+                            enabled = !saving, modifier = Modifier.weight(1f))
+                        FuyaoTextButton(stringResource(android.R.string.cancel), onClick = ::finish,
+                            enabled = !saving, modifier = Modifier.weight(1f))
+                        FuyaoButton(stringResource(R.string.save), onClick = { save(entry, copy = false) },
+                            enabled = !saving, modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }

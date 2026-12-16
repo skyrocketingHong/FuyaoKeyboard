@@ -5,6 +5,9 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
+import androidx.compose.material3.Icon
+import ing.fuyaoskyrocket.ui.AppUiTheme
+import ing.fuyaoskyrocket.ui.component.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.ReorderRows
 import androidx.compose.foundation.ScrollState
 
@@ -43,7 +46,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,13 +67,9 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.ShowMessages
 import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import ing.fuyaoskyrocket.keyboard.utils.clipboardManager
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.preference.CheckboxPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 
 private enum class SchemaStep { Select, Confirm, Restore }
 
@@ -95,7 +93,7 @@ fun RimeHomeScreen(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = rememberAppSnackbarHostState()
     snackbarHostState.ShowMessages(viewModel.messages)
     fun copy(text: String, @StringRes messageId: Int) {
         context.clipboardManager.setPrimaryClip(
@@ -173,11 +171,10 @@ private fun CollapsibleGroup(
     content: @Composable () -> Unit,
 ) {
     val rows: @Composable () -> Unit = {
-        BasicComponent(
-            title = title, summary = summary, role = Role.Button,
-            onClick = onToggle,
-            onClickLabel = stringResource(if (expanded) R.string.rime_collapse else R.string.rime_expand),
-            endActions = {
+        val toggleLabel = stringResource(if (expanded) R.string.rime_collapse else R.string.rime_expand)
+        FuyaoPreference(
+            title, Modifier.semantics { stateDescription = toggleLabel; role = Role.Button },
+            summary = summary, onClick = onToggle, trailing = {
                 val angle = animateFloatAsState(if (expanded) 180f else 0f)
                 Icon(painterResource(R.drawable.gb_key_down), contentDescription = null,
                     modifier = Modifier.graphicsLayer { rotationZ = angle.value })
@@ -235,12 +232,12 @@ private fun FailureMessage(text: String, onRetry: () -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Text(
+        FuyaoText(
             text = text,
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.error
+            style = AppUiTheme.textStyles.body,
+            color = AppUiTheme.errorText
         )
-        TextButton(stringResource(R.string.rime_retry), onClick = onRetry, modifier = Modifier.padding(top = 8.dp))
+        FuyaoTextButton(stringResource(R.string.rime_retry), onClick = onRetry, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -254,10 +251,10 @@ private fun Actions(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        TextButton(stringResource(R.string.rime_sync), onClick = onSync,
+        FuyaoTextButton(stringResource(R.string.rime_sync), onClick = onSync,
             enabled = engineReady, modifier = Modifier.weight(1f))
-        TextButton(stringResource(R.string.rime_deploy), onClick = onDeploy, enabled = engineReady,
-            modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+        FuyaoButton(stringResource(R.string.rime_deploy), onClick = onDeploy, enabled = engineReady,
+            modifier = Modifier.weight(1f))
     }
 }
 
@@ -300,14 +297,13 @@ private fun Schemas(
     if (ready != null) {
         SettingsGroup {
             if (hasPendingChanges) {
-                TextButton(stringResource(R.string.rime_apply), onClick = onApply,
-                    enabled = applyEnabled && enabled.isNotEmpty(), modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColorsPrimary())
+                FuyaoButton(stringResource(R.string.rime_apply), onClick = onApply,
+                    enabled = applyEnabled && enabled.isNotEmpty(), modifier = Modifier.fillMaxWidth())
             } else {
                 SettingsAction(R.string.schema_batch_delete,
                     enabled = editable && ready.selectAllRemovable().isNotEmpty()) { open(SchemaStep.Select) }
                 if (ready.removedCount > 0) {
-                    TextButton(stringResource(R.string.schema_restore_count, ready.removedCount),
+                    FuyaoTextButton(stringResource(R.string.schema_restore_count, ready.removedCount),
                         onClick = { open(SchemaStep.Restore) }, enabled = editable,
                         modifier = Modifier.fillMaxWidth())
                 }
@@ -319,7 +315,7 @@ private fun Schemas(
             R.string.schema_count_title, stringResource(R.string.schema_enabled_group), enabled.size.toString()
         ),
     )
-    WindowDialog(
+    FuyaoDialog(
         show = visible && ready != null,
         onDismissRequest = { visible = false },
         title = when (step) {
@@ -337,7 +333,7 @@ private fun Schemas(
             if (step == SchemaStep.Select && ready != null) {
                 val all = ready.selectAllRemovable()
                 val allChecked = all.isNotEmpty() && chosen.size == all.size
-                TextButton(
+                FuyaoTextButton(
                     text = stringResource(if (allChecked) R.string.schema_clear_selection else R.string.schema_select_all),
                     onClick = { chosen = if (allChecked) arrayListOf() else ArrayList(all) },
                     enabled = editable && all.isNotEmpty(),
@@ -349,24 +345,24 @@ private fun Schemas(
                         val checked = id in chosen
                         val isProtected = id !in eligible
                         val last = enabled.none { it.schemaId != id && it.schemaId !in chosen }
-                        CheckboxPreference(
+                        val canChange = editable && !isProtected && (checked || !last)
+                        FuyaoPreference(
                             title = item.name.ifEmpty { id },
+                            modifier = Modifier.toggleable(checked, canChange, Role.Checkbox) {
+                                chosen = ArrayList(if (it) chosen + id else chosen - id)
+                            },
                             summary = when {
                                 isProtected -> stringResource(R.string.schema_protected)
                                 !checked && last -> stringResource(R.string.rime_keep_one_schema)
                                 else -> id
                             },
-                            checked = checked,
-                            enabled = editable && !isProtected && (checked || !last),
-                            onCheckedChange = {
-                                chosen = ArrayList(if (it) chosen + id else chosen - id)
-                            }
+                            trailing = { FuyaoCheckbox(checked, null, enabled = canChange) }
                         )
                     }
                 }
             } else if (step == SchemaStep.Confirm) {
                 SelectionContainer(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
-                    Text(matching.joinToString("\n") { it.name.ifEmpty { it.schemaId } })
+                    FuyaoText(matching.joinToString("\n") { it.name.ifEmpty { it.schemaId } })
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -447,10 +443,10 @@ private fun SchemaRow(
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Checkbox(
-                state = ToggleableState(active),
+            FuyaoCheckbox(
+                checked = active,
                 enabled = interactive,
-                onClick = { onToggle(schema.schemaId, !active) },
+                onCheckedChange = { onToggle(schema.schemaId, it) },
                 modifier = Modifier.padding(12.dp).semantics { contentDescription = schema.name }
             )
             Column(
@@ -462,36 +458,36 @@ private fun SchemaRow(
                     .padding(vertical = 8.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
+                    FuyaoText(
                         text = schema.name,
                         modifier = Modifier.weight(1f, fill = false),
-                        style = MiuixTheme.textStyles.body1
+                        style = AppUiTheme.textStyles.body
                     )
                     if (current) {
-                        Text(
+                        FuyaoText(
                             text = stringResource(R.string.rime_schema_current),
                             modifier = Modifier.padding(start = 8.dp),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.primary
+                            style = AppUiTheme.textStyles.metadata,
+                            color = AppUiTheme.palette.accent
                         )
                     }
                 }
-                Text(
+                FuyaoText(
                     text = schema.schemaId,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    style = AppUiTheme.textStyles.body,
+                    color = AppUiTheme.palette.muted
                 )
             }
             if (onDelete != null) {
-                IconButton(onClick = { onDelete(schema.schemaId) }) {
+                FuyaoIconButton(onClick = { onDelete(schema.schemaId) }) {
                     Icon(
                         painterResource(R.drawable.gb_key_delete),
                         contentDescription = stringResource(R.string.schema_delete_one, schema.name),
-                        tint = MiuixTheme.colorScheme.error
+                        tint = AppUiTheme.errorText
                     )
                 }
             }
-            IconButton(onClick = { onOpen(schema.schemaId) }) {
+            FuyaoIconButton(onClick = { onOpen(schema.schemaId) }) {
                 Icon(painterResource(R.drawable.gb_key_right), stringResource(R.string.rime_show_schema))
             }
         }
@@ -523,10 +519,10 @@ private fun DeploymentPanel(
 
         RimeDeployState.Idle -> ""
     }
-    Column(Modifier.navigationBarsPadding()) {
+    Column {
         SettingsGroup {
             if (state is RimeDeployState.Running) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                FuyaoLinearProgress(modifier = Modifier.fillMaxWidth())
             }
             Row(
                 modifier = Modifier
@@ -534,13 +530,13 @@ private fun DeploymentPanel(
                     .padding(start = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                FuyaoText(
                     text = status,
                     modifier = Modifier.weight(1f),
-                    style = MiuixTheme.textStyles.body2
+                    style = AppUiTheme.textStyles.body
                 )
                 if (log.isNotBlank()) {
-                    IconButton(onClick = { expanded = !expanded }) {
+                    FuyaoIconButton(onClick = { expanded = !expanded }) {
                         Icon(
                             painterResource(if (expanded) R.drawable.gb_key_up else R.drawable.gb_key_down),
                             stringResource(if (expanded) R.string.rime_collapse else R.string.rime_expand)
@@ -548,21 +544,20 @@ private fun DeploymentPanel(
                     }
                 }
                 if (result != null) {
-                    TextButton(stringResource(R.string.rime_copy), onClick = { onCopy(listOf(status, log).joinToString("\n")) })
-                    TextButton(stringResource(R.string.rime_dismiss), onClick = onDismiss)
+                    FuyaoTextButton(stringResource(R.string.rime_copy), onClick = { onCopy(listOf(status, log).joinToString("\n")) })
+                    FuyaoTextButton(stringResource(R.string.rime_dismiss), onClick = onDismiss)
                 }
             }
             AnimatedVisibility(visible = log.isNotBlank() && expanded) {
                 SelectionContainer {
-                    Text(
+                    FuyaoText(
                         text = log,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 240.dp)
                             .verticalScroll(rememberScrollState())
                             .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                        style = MiuixTheme.textStyles.footnote1,
-                        fontFamily = FontFamily.Monospace
+                        style = AppUiTheme.textStyles.metadata.copy(fontFamily = FontFamily.Monospace)
                     )
                 }
             }

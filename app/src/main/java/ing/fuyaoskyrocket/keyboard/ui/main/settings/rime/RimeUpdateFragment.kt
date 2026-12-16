@@ -5,6 +5,7 @@
 
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.rime
 
+import ing.fuyaoskyrocket.ui.component.*
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,7 +22,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.rime.update.ui.UpdateScreen
 import ing.fuyaoskyrocket.keyboard.rime.update.ui.UpdateViewModel
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 /** The route `RimeUpdate`: the sources of Rime config packages and their versions. */
 class RimeUpdateFragment : ComposeFragment(R.string.rime_updates) {
@@ -47,7 +47,7 @@ class RimeUpdateFragment : ComposeFragment(R.string.rime_updates) {
             onPickDirectory = { directoryLauncher.launch(null) }
         )
         val action = stringResource(if (folder) R.string.rime_import_directory else R.string.rime_import_zip)
-        WindowDialog(show = pending != null, title = action, onDismissRequest = { pending = null },
+        FuyaoDialog(show = pending != null, title = action, onDismissRequest = { pending = null },
             summary = stringResource(R.string.rime_replace_warning)) {
             DialogButtons(action, !state.isInProgress, { pending = null }, destructive = true) {
                 pending?.let { if (folder) viewModel.importDirectory(it) else viewModel.importZip(it) }

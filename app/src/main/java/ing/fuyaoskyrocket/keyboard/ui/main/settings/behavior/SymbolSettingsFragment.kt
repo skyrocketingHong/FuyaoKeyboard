@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.AppUiTheme
+import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -29,10 +31,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 class SymbolSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().symbols) {
     @Composable
@@ -49,7 +47,7 @@ class SymbolSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().
     private fun License() {
         var show by rememberSaveable { mutableStateOf(false) }
         SettingsAction(R.string.emoji_license) { show = true }
-        WindowDialog(show = show, title = stringResource(R.string.emoji_license), onDismissRequest = { show = false }) {
+        FuyaoDialog(show = show, title = stringResource(R.string.emoji_license), onDismissRequest = { show = false }) {
             val resources = LocalContext.current.resources
             val license by produceState("", resources) {
                 value = withContext(Dispatchers.IO) {
@@ -58,12 +56,12 @@ class SymbolSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().
                     }
                 }
             }
-            Text(
+            FuyaoText(
                 text = license,
-                style = MiuixTheme.textStyles.body2,
+                style = AppUiTheme.textStyles.body,
                 modifier = Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())
             )
-            TextButton(
+            FuyaoTextButton(
                 text = stringResource(android.R.string.ok), onClick = { show = false },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
             )

@@ -5,16 +5,19 @@
 
 package ing.fuyaoskyrocket.keyboard.ui.compose
 
+import ing.fuyaoskyrocket.ui.component.*
+import ing.fuyaoskyrocket.ui.AppUiTheme
+import ing.fuyaoskyrocket.ui.component.FuyaoText
+import ing.fuyaoskyrocket.ui.component.FuyaoSectionHeading
+import ing.fuyaoskyrocket.ui.component.FuyaoCircularProgress
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -28,12 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
@@ -44,9 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import ing.fuyaoskyrocket.keyboard.ui.main.MainFragment
 import kotlinx.coroutines.flow.Flow
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** A Fragment keeps the existing typed navigation graph and owns its Compose content. */
 abstract class ComposeFragment(@StringRes private val titleResource: Int) : Fragment() {
@@ -69,7 +64,7 @@ abstract class ComposeFragment(@StringRes private val titleResource: Int) : Frag
         return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                FuyaoKeyboardTheme {
+                SettingsTheme {
                     val header = PageHeader(pageTitle() ?: label, back)
                     CompositionLocalProvider(LocalPageHeader provides header) {
                         this@ComposeFragment.Content()
@@ -84,33 +79,17 @@ abstract class ComposeFragment(@StringRes private val titleResource: Int) : Frag
 @Composable
 fun FuyaoScreen(
     modifier: Modifier = Modifier,
-    snackbarHostState: SnackbarHostState? = null,
+    snackbarHostState: AppSnackbarHostState? = null,
     scrollState: ScrollableState? = null,
     bottomBar: (@Composable () -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit = LocalPageHeader.current.actions,
+    actions: (@Composable RowScope.() -> Unit)? = LocalPageHeader.current.actions,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    SettingsScaffold(modifier, scrollState = scrollState, actions = actions) { insets ->
-        val direction = LocalLayoutDirection.current
-        val start = insets.calculateStartPadding(direction)
-        val end = insets.calculateEndPadding(direction)
-        var barHeight by remember { mutableIntStateOf(0) }
-        // A visible action bar includes its own navigation inset. Count that area only once.
-        val bottom = maxOf(insets.calculateBottomPadding(), with(LocalDensity.current) { barHeight.toDp() })
+    SettingsScaffold(modifier, scrollState = scrollState, actions = actions, bottomBar = bottomBar) { insets ->
         Box(Modifier.fillMaxSize()) {
-            content(PaddingValues(
-                start = start, end = end, top = insets.calculateTopPadding() + 8.dp, bottom = bottom
-            ))
-            bottomBar?.let { bar ->
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .onSizeChanged { barHeight = it.height }
-                    .background(MiuixTheme.colorScheme.surface).padding(start = start, end = end)) {
-                    bar()
-                }
-            }
+            content(insets)
             snackbarHostState?.let {
-                SnackbarHost(it, Modifier.align(Alignment.BottomCenter)
-                    .padding(start = start, end = end, bottom = bottom))
+                FuyaoSnackbar(it, Modifier.align(Alignment.BottomCenter).padding(insets))
             }
         }
     }
@@ -121,7 +100,7 @@ class UiMessage(@StringRes val resId: Int, vararg val args: Any)
 
 /** Shows every [messages] item as a snackbar while this is composed. */
 @Composable
-fun SnackbarHostState.ShowMessages(messages: Flow<UiMessage>) {
+fun AppSnackbarHostState.ShowMessages(messages: Flow<UiMessage>) {
     val context = LocalContext.current
     LaunchedEffect(this, messages) {
         messages.collect { showSnackbar(context.getString(it.resId, *it.args)) }
@@ -138,14 +117,9 @@ fun SectionHeader(
     modifier: Modifier = Modifier,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    if (trailing == null) SmallTitle(title, modifier = modifier)
-    else Row(
-        modifier.fillMaxWidth().padding(end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        SmallTitle(title, modifier = Modifier.weight(1f))
-        trailing()
-    }
+    val frame = modifier.fillMaxWidth().padding(horizontal = AppUiTheme.spacing.paneOuterInset)
+    if (trailing == null) FuyaoSectionHeading(title, modifier = frame)
+    else FuyaoSectionHeading(title, frame, trailing)
 }
 
 /**
@@ -162,7 +136,7 @@ fun InfoRow(
     onClickLabel: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val valueStyle = MiuixTheme.textStyles.body2.copy(color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    val valueStyle = AppUiTheme.textStyles.body.copy(color = AppUiTheme.palette.muted)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -175,17 +149,17 @@ fun InfoRow(
             )
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        Text(text = label, modifier = Modifier.weight(2f), style = MiuixTheme.textStyles.body2)
+        FuyaoText(text = label, modifier = Modifier.weight(2f), style = AppUiTheme.textStyles.body)
         if (monospace || selectable) {
             SelectionContainer(modifier = Modifier.weight(3f)) {
-                Text(
+                FuyaoText(
                     text = value,
-                    style = valueStyle,
-                    fontFamily = if (monospace) FontFamily.Monospace else null
+                    style = if (monospace) valueStyle.copy(fontFamily = FontFamily.Monospace) else valueStyle,
+                    color = AppUiTheme.palette.muted
                 )
             }
         } else {
-            Text(text = value, modifier = Modifier.weight(3f), style = valueStyle)
+            FuyaoText(text = value, modifier = Modifier.weight(3f), style = valueStyle, color = AppUiTheme.palette.muted)
         }
     }
 }
@@ -193,13 +167,13 @@ fun InfoRow(
 /** A line of secondary text, for a status or a message. */
 @Composable
 fun NoteText(text: String, modifier: Modifier = Modifier) {
-    Text(
+    FuyaoText(
         text = text,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        style = MiuixTheme.textStyles.body2,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+        style = AppUiTheme.textStyles.body,
+        color = AppUiTheme.palette.muted
     )
 }
 
@@ -212,8 +186,8 @@ fun ProgressRow(text: String, modifier: Modifier = Modifier) {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+        FuyaoCircularProgress(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
         Spacer(modifier = Modifier.width(16.dp))
-        Text(text = text, style = MiuixTheme.textStyles.body2)
+        FuyaoText(text = text, style = AppUiTheme.textStyles.body)
     }
 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.component.FuyaoIconButton
+import androidx.compose.material3.Icon
 import android.os.Build
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -14,8 +16,6 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.input.voice.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 
 class VoiceModelsFragment : ComposeFragment(R.string.voice_models) {
     private val tools by viewModels<VoiceTools>()
@@ -94,7 +94,7 @@ class VoiceModelsFragment : ComposeFragment(R.string.voice_models) {
 
 @Composable
 internal fun DeleteButton(label: Int, enabled: Boolean, click: () -> Unit) {
-    IconButton(onClick = click, enabled = enabled, modifier = Modifier.size(48.dp)) {
+    FuyaoIconButton(onClick = click, enabled = enabled, modifier = Modifier.size(48.dp)) {
         Icon(painterResource(R.drawable.ic_baseline_delete_24), stringResource(label), Modifier.size(22.dp))
     }
 }

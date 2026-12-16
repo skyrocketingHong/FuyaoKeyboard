@@ -24,7 +24,7 @@ Sync manifests/locks via canonical tools. Flag conflicting automation, never byp
 
 ## 项目档案
 
-- 以包含 `settings.gradle.kts` 且项目名为 `FuyaoKeyboard` 的 Git 根目录为工作目录。当前构建包含 `app`、`alwave`、`codegen`、`skins` 下的 Android 库和组合构建 `build-logic`。
+- 以包含 `settings.gradle.kts` 且项目名为 `FuyaoKeyboard` 的 Git 根目录为工作目录。当前构建包含 `app`、`codegen`、`skins` 下的 Android 库和组合构建 `build-logic`。界面及频谱通过 [FuyaoUI 本地 Maven 制品](docs/BUILD_ZH.md)接入。
 - 定位：自用安卓输入法，只保留 Rime 一个输入引擎，基于 fcitx5-android 派生，支持方案管理与配置更新，按键样式和透明背景独立设置。
 - 本地构建命名：项目名 `FuyaoKeyboard`，应用名 `Fuyao Keyboard`，默认包名 `ing.fuyaoskyrocket.keyboard`，代码命名空间为 `ing.fuyaoskyrocket.keyboard`。Android 使用包名和服务类名保存输入法选择，保留原服务类作为兼容入口，逻辑放在 `input/KeyboardService.kt`。
 - 上游：`https://github.com/fcitx5-android/fcitx5-android`，基线提交 `0f4ef1d5`。
@@ -42,7 +42,7 @@ Sync manifests/locks via canonical tools. Flag conflicting automation, never byp
 - 不引入项目已有依赖能够覆盖的第三方库；网络请求用 `HttpURLConnection`，JSON 用 `kotlinx-serialization`。
 - 构建变体固定为 release、releaseUnsigned、debug、debugUnsigned；真实签名只放被忽略的 `signing.properties`。默认只执行 Release 构建和 `git diff --check`。共享 JVM 单测入口 `:app:testFuyaoReleaseUnitTest` 对应 `fuyaoLiteRelease`。小米精简版另用 `:app:assembleMiuiLiteRelease` 构建和校验，核对 APK 包名及同目录 `build-metadata.json` 的源码提交。无需构建或安装 Debug APK。
 - 仅推送与 `Versions.kt` 一致的 `vY.M.P` 发布标签时运行 CI，普通提交、PR 和分支推送不触发。先准备双语更新日志并在同一提交用原开发证书签署四种 Release，执行 `python3 tools/release.py draft` 校验并上传草稿，核对后再推送标签。私钥保留在本机。
-- CI 将锁定提交的 `AppleLikeWavesKotlin` 检出到同级，使用 `voice-native/fetch-qnn.sh` 准备校验过的组件并显式构建四包。Ubuntu 构建与发布任务直接调用 `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`，避免依赖 runner 的 `PATH`。仅发布经复核的草稿 APK 和 `SHA256SUMS`，不发布 CI 临时签名的构建产物。
+- CI 使用固定提交的 FuyaoUI 构建本地 Maven 制品，独立检出的 AppleLikeWavesKotlin 只运行上游测试，使用 `voice-native/fetch-qnn.sh` 准备校验过的组件并显式构建四包。Ubuntu 构建与发布任务直接调用 `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`，避免依赖 runner 的 `PATH`。仅发布经复核的草稿 APK 和 `SHA256SUMS`，不发布 CI 临时签名的构建产物。
 - 剪贴板数据库在应用启动时打开，Room 构造工厂直接引用 KSP 生成的 `ClipboardDatabase_Impl`。KSP 2.3.13 增量构建曾漏生成部分变体的数据库实现。调整 KSP、Room 或构建维度时，分别核对各变体的实现类、迁移代码和最终 APK，不能只用标准精简版单测判断其他变体。
 - 编译通过不代表真机行为已验证。HyperOS 相关行为用 `STATIC_DONE`、`DEVICE_PENDING`、`UNVERIFIED` 标注，视觉效果和实际输入由人工验收。
 - 按可独立审查的小功能或修复分批开发。每批完成必要验证后立即提交，再开始下一批。使用实际提交时间，不积压到最后集中提交。已获推送授权时逐批推送，默认不推送。创建 Release 和上传安装包分别按授权范围执行。

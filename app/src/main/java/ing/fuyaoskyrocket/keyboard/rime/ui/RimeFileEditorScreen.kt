@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
+import ing.fuyaoskyrocket.ui.AppUiTheme
+import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -42,9 +43,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 /** Edits one text file of the Rime user directory. */
 class RimeFileEditorViewModel(val path: String) : ViewModel() {
@@ -147,11 +145,10 @@ fun RimeFileEditorScreen(
     onKeepEditing: () -> Unit,
     messages: Flow<UiMessage>,
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = rememberAppSnackbarHostState()
     snackbarHostState.ShowMessages(messages)
 
     FuyaoScreen(
-        modifier = Modifier.imePadding(),
         snackbarHostState = snackbarHostState,
         bottomBar = {
             if (state.loaded && state.readOnly == null) SaveBar(state, onSave)
@@ -160,15 +157,15 @@ fun RimeFileEditorScreen(
         Box(Modifier.fillMaxSize().padding(insets)) {
             when {
                 !state.loaded -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    FuyaoCircularProgress()
                 }
 
                 // a file that cannot be read as text is only reported, not shown
                 state.readOnly != null -> NoteText(stringResource(state.readOnly.resId, *state.readOnly.args))
-                else -> TextField(
+                else -> FuyaoTextField(
                     state = state.text,
                     modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                    textStyle = MiuixTheme.textStyles.body2.copy(fontFamily = FontFamily.Monospace),
+                    textStyle = ing.fuyaoskyrocket.ui.AppUiTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace),
                     label = if (state.isNew) stringResource(R.string.rime_new_file) else "",
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.MultiLine()
@@ -176,7 +173,7 @@ fun RimeFileEditorScreen(
             }
         }
     }
-    WindowDialog(
+    FuyaoDialog(
         show = discardRequested && state.modified, onDismissRequest = onKeepEditing,
         title = stringResource(R.string.rime_discard_changes_title),
         summary = stringResource(R.string.rime_discard_changes_message)
@@ -189,7 +186,7 @@ fun RimeFileEditorScreen(
 /** Save is the only action of the editor; it is enabled while the text differs from the file. */
 @Composable
 private fun SaveBar(state: RimeFileEditorViewModel.EditorState, onSave: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -197,18 +194,17 @@ private fun SaveBar(state: RimeFileEditorViewModel.EditorState, onSave: () -> Un
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (state.saving) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                FuyaoCircularProgress(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(
+                FuyaoText(
                     text = stringResource(R.string.rime_saving),
-                    style = MiuixTheme.textStyles.body2
+                    style = AppUiTheme.textStyles.body
                 )
             }
-            if (state.modified && !state.saving) Text(stringResource(R.string.rime_pending_save),
-                style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            if (state.modified && !state.saving) FuyaoText(stringResource(R.string.rime_pending_save),
+                style = AppUiTheme.textStyles.body, color = AppUiTheme.palette.muted)
             Spacer(modifier = Modifier.weight(1f))
-            TextButton(stringResource(R.string.rime_save), onClick = onSave, enabled = state.modified && !state.saving,
-                colors = ButtonDefaults.textButtonColorsPrimary())
+            FuyaoButton(stringResource(R.string.rime_save), onClick = onSave, enabled = state.modified && !state.saving)
         }
     }
 }

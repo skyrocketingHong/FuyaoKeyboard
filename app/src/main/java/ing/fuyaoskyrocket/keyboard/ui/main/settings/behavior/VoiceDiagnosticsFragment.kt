@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.component.*
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.runtime.*
@@ -15,8 +16,6 @@ import ing.fuyaoskyrocket.keyboard.input.voice.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 
 class VoiceDiagnosticsFragment : ComposeFragment(R.string.voice_diagnostics) {
     private val tools by viewModels<VoiceTools>()
@@ -37,7 +36,7 @@ class VoiceDiagnosticsFragment : ComposeFragment(R.string.voice_diagnostics) {
                 NoteText(stringResource(R.string.voice_reference_clip))
             }
             tools.sample?.let {
-                BasicComponent(title = stringResource(R.string.voice_test_result),
+                FuyaoPreference(title = stringResource(R.string.voice_test_result),
                     summary = it.ifBlank { context.problemLabel(Problem.NoSpeech) })
             }
             VoiceButton(R.string.voice_probe, free) { tools.run(Action.Probe) }
@@ -87,9 +86,9 @@ private fun History(records: List<Performance>) {
     val samples = groups.values.elementAt(group).asReversed()
     val rows = remember(samples, statistic) { context.metricRows(samples, statistic) }
     SettingsGroup {
-        OverlayDropdownPreference(title = stringResource(R.string.voice_metric_group),
+        FuyaoChoicePreference(title = stringResource(R.string.voice_metric_group),
             items = names, selectedIndex = group, onSelectedIndexChange = { group = it })
-        OverlayDropdownPreference(title = stringResource(R.string.voice_metric_type),
+        FuyaoChoicePreference(title = stringResource(R.string.voice_metric_type),
             items = listOf(R.string.voice_latest, R.string.voice_mean, R.string.voice_median, R.string.voice_p95,
                 R.string.voice_count).map { stringResource(it) },
             selectedIndex = statistic, onSelectedIndexChange = { statistic = it })

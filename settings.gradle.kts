@@ -11,6 +11,16 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        exclusiveContent {
+            forRepository {
+                maven {
+                    url = uri(providers.gradleProperty("fuyaoRepository").orNull
+                        ?: rootDir.resolve("../FuyaoUI/build/repository"))
+                }
+            }
+            filter { includeGroup("ing.fuyaoskyrocket.ui") }
+        }
+
         google()
         mavenCentral()
     }
@@ -21,5 +31,3 @@ rootProject.name = "FuyaoKeyboard"
 include(":codegen")
 include(":app")
 include(":skins:core", ":skins:classic", ":skins:gboard-pro", ":skins:apple")
-include(":alwave")
-project(":alwave").projectDir = file("../AppleLikeWavesKotlin")

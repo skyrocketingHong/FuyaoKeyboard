@@ -5,6 +5,9 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
+import ing.fuyaoskyrocket.ui.component.FuyaoText
+import androidx.compose.material3.Icon
+import ing.fuyaoskyrocket.ui.AppUiTheme
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,8 +39,6 @@ import androidx.compose.ui.unit.dp
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigNode
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigValueType
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** One node of the configuration as it is shown. */
 internal class ConfigRow(
@@ -91,7 +92,7 @@ internal fun rememberRimeConfigTree(tree: RimeConfigNode.Object?, query: String)
 /** Adds the rows of [tree] to a lazy list; tapping a container row expands or collapses it. */
 internal fun LazyListScope.configTreeItems(tree: RimeConfigTree) {
     items(tree.rows, key = { it.path }) { row ->
-        Box(Modifier.padding(horizontal = 12.dp).background(MiuixTheme.colorScheme.surfaceContainer)) {
+        Box(Modifier.padding(horizontal = 12.dp).background(AppUiTheme.palette.secondarySurface)) {
             ConfigTreeRow(row, filtering = tree.filtering, onToggle = tree::toggle)
         }
     }
@@ -160,23 +161,22 @@ private fun ConfigTreeRow(row: ConfigRow, filtering: Boolean, onToggle: (String)
                 imageVector = Icons.Default.ArrowDropDown,
                 contentDescription = null,
                 modifier = Modifier.graphicsLayer { rotationZ = angle.value },
-                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                tint = AppUiTheme.palette.muted
             )
         } else {
             Spacer(modifier = Modifier.width(24.dp))
         }
-        Text(
+        FuyaoText(
             text = row.key,
             modifier = Modifier.weight(2f),
-            style = MiuixTheme.textStyles.body2
+            style = AppUiTheme.textStyles.body
         )
         if (value != null) {
-            Text(
+            FuyaoText(
                 text = value,
                 modifier = Modifier.weight(3f),
-                style = MiuixTheme.textStyles.footnote1,
-                fontFamily = FontFamily.Monospace,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = AppUiTheme.textStyles.metadata.copy(fontFamily = FontFamily.Monospace),
+                color = AppUiTheme.palette.muted,
                 textAlign = TextAlign.End
             )
         }

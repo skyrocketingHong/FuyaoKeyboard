@@ -7,4 +7,5 @@
     <string name="settings_app_language_unavailable">Настройки языка приложения в Android недоступны.</string>
     <string name="settings_data_and_advanced">Данные и расширенные настройки</string>
     <string name="settings_engine_tools">Обслуживание движка ввода</string>
+    <string name="keyboard_about_description">Клавиатура Rime с настраиваемыми раскладками и офлайн-диктовкой.</string>
 </resources>

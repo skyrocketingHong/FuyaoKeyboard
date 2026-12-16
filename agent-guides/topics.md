@@ -55,7 +55,7 @@
 - 空格按住听写只在松手后提交整段，取消不提交。实时听写的临时结果仅在工具栏预览，语段处理完成后按顺序追加新内容，不改写已上屏文字。选区或组词未结束时暂存结果，解除后主动补交。打字、展开候选面板、选词和同一输入连接的安全重启不结束听写。手动停止时处理尾段，取消、收起键盘或更换编辑器时作废待提交内容。听写和设置预览互斥。单路 AudioRecord 分发至识别和频谱，只有可视化允许淘汰旧帧。录音、识别文本和编辑器内容不落盘、不进日志或诊断。语音许可和诊断片段使用 `app/src/voice/assets/`，避免被 `src/main/assets/` 的 Rime 描述符收录。模型和编译缓存限于私有免备份目录，缓存重开成功后再原子切换。
 - `identity` 决定包名，`voiceDelivery` 区分 `lite` 和 `universal`，两种语音交付方式沿用同一应用身份。精简包按 SoC 下载固定摘要的官方模型归档，只解出目标 `model.bin`。通用模型包使用内置 `libmodel.so` 本机编译。两种包均按需下载并校验 CPU 模型、VAD 和词表，听写时不联网。
 - 高通 SDK 与通用可执行模型只通过 `voice-native/stage-qnn.py` 校验后进入忽略的 `app/voice-pack/`，随签名 APK 交付，不能在手机上下载执行。核对 AArch64 加载段的 16 KB 对齐和 Hexagon Skel 类型，区分厂商提供的 `libcdsprpc.so`。缺少可选包时保留 CPU 识别和键盘构建。
-- `:alwave` 映射到同级独立仓库 `../AppleLikeWavesKotlin`。频谱算法、Voice Glow 和原始向量只在该库维护。应用负责录音、权限和显示密度。调整分析器时运行 `:alwave:testReleaseUnitTest`，六组逐帧最大绝对误差均须小于 1e-5。发布配置变动后用临时本地 Maven 仓库验证独立消费。
+- 应用通过 `ing.fuyaoskyrocket.ui:alwave` 使用频谱，不重复编入本地模块。频谱算法、Voice Glow 和原始向量在 AppleLikeWavesKotlin 维护，FuyaoUI 固定源码并提供调节控件。应用负责录音、权限和显示密度。调整分析器时在上游运行 `testReleaseUnitTest`，六组逐帧最大绝对误差均须小于 1e-5。更新制品后复核独立消费和打包。
 
 ## 应用设置、导航、引导与系统入口
 

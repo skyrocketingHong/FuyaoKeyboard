@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main
 
+import ing.fuyaoskyrocket.ui.component.*
 import android.os.Debug
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.annotation.StringRes
@@ -44,7 +45,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 class DeveloperFragment : ComposeFragment(R.string.developer) {
     // Ask for the destination first so no temporary file has to survive the picker or a rotation.
@@ -137,7 +137,7 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
     ) {
         var confirming by rememberSaveable { mutableStateOf(false) }
         SettingsAction(title) { confirming = true }
-        WindowDialog(show = confirming, onDismissRequest = { confirming = false },
+        FuyaoDialog(show = confirming, onDismissRequest = { confirming = false },
             title = stringResource(title), summary = stringResource(message)) {
             DialogButtons(stringResource(title), true, { confirming = false },
                 destructive = title != R.string.restart_rime_instance) {

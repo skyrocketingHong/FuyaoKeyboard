@@ -17,12 +17,15 @@
 
 预编译的 `librime` 和第三方静态库已随仓库提交在 `app/src/main/cpp/prebuilt/`，无需初始化 Git 子模块。
 
-## 同级频谱库
+## FuyaoUI 与 ALWave
 
-实时声谱组件作为独立仓库维护。首次检出时，在 FuyaoKeyboard 仓库根目录执行一次以下命令将其放到同级目录（已有该仓库时直接复用）：
+应用界面使用 `liquidglass`，频谱使用 `alwave`。两者共用 `ing.fuyaoskyrocket.ui` 坐标组。FuyaoUI 已包含 AppleLikeWavesKotlin 的固定源码，应用只负责录音、识别和频谱偏好。不要再同时编入独立的 `:alwave` 工程。构建公共库还需要 Android SDK 37.0。
+
+将 FuyaoUI 27.0.0 与本仓库放在同一父目录。首次构建或修改公共库后，先生成本地 Maven 制品，再构建应用。如果已有这组制品，可跳过第一条命令，在应用构建时用 `-PfuyaoRepository=<仓库 URI>` 指定位置。
 
 ```sh
-git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleLikeWavesKotlin
+(cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
+./gradlew :app:assembleFuyaoLiteRelease
 ```
 
 ## 构建变体与常用命令

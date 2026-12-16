@@ -17,12 +17,15 @@ This guide covers building FuyaoKeyboard from source, staging optional Qualcomm 
 
 Prebuilt `librime` and third-party static libraries are checked into `app/src/main/cpp/prebuilt/`, so no Git submodules are needed.
 
-## Companion spectrum library
+## FuyaoUI and ALWave
 
-The live audio spectrum component lives in a separate repository. From the FuyaoKeyboard root directory, clone it once into the adjacent folder (or reuse an existing checkout):
+The app uses `liquidglass` for its UI and `alwave` for the spectrum, both under `ing.fuyaoskyrocket.ui`. FuyaoUI includes a pinned AppleLikeWavesKotlin snapshot. The keyboard owns recording, recognition and spectrum preferences. Do not also include a local `:alwave` project. Building the library requires Android SDK platform 37.0 alongside 37.2.
+
+Place FuyaoUI 27.0.0 next to this checkout. Publish its local Maven artifacts before the first build and after library changes. If the artifacts already exist, skip the first command and pass `-PfuyaoRepository=<repository URI>` to the app build.
 
 ```sh
-git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleLikeWavesKotlin
+(cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
+./gradlew :app:assembleFuyaoLiteRelease
 ```
 
 ## Build variants and commands

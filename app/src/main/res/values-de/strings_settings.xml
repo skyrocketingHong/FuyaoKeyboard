@@ -7,4 +7,5 @@
     <string name="settings_app_language_unavailable">Die App-Spracheinstellungen von Android sind nicht verfügbar.</string>
     <string name="settings_data_and_advanced">Daten und erweiterte Einstellungen</string>
     <string name="settings_engine_tools">Wartung der Eingabe-Engine</string>
+    <string name="keyboard_about_description">Eine Rime-Tastatur mit anpassbaren Layouts und Offline-Diktat.</string>
 </resources>

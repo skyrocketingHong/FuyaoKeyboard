@@ -4,6 +4,9 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
+import androidx.compose.material3.Icon
+import ing.fuyaoskyrocket.ui.AppUiTheme
+import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -47,13 +50,6 @@ import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemePrefs.PunctuationPosition
 import ing.fuyaoskyrocket.keyboard.input.keyboard.SwipeSymbolDirection
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.preference.RadioButtonPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun ThemeOptions(openClassic: () -> Unit) {
@@ -66,10 +62,8 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
     SettingsGroup {
         Column(Modifier.selectableGroup()) {
             KeyboardSkin.entries.forEach { option ->
-                RadioButtonPreference(
-                    title = stringResource(option.stringRes), selected = option == skin,
-                    onClick = { prefs.skin.setValue(option) }
-                )
+                FuyaoChoiceRow(stringResource(option.stringRes), null, option == skin,
+                    { prefs.skin.setValue(option) })
             }
         }
     }
@@ -79,12 +73,11 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
     }
     if (pro?.usesPalette != false) {
         SectionHeader(stringResource(R.string.panel_colors)) {
-            Text(stringResource(current.stringRes), style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            FuyaoText(stringResource(current.stringRes), style = AppUiTheme.textStyles.body,
+                color = AppUiTheme.palette.muted)
         }
         SettingsGroup {
-            val outline = if (androidx.compose.foundation.isSystemInDarkTheme()) Color.White.copy(alpha = .18f)
-                else Color.Black.copy(alpha = .14f)
+            val outline = AppUiTheme.palette.foreground.copy(alpha = .2f)
             val groups = KeyboardPalette.entries.filter(skin::supports)
                 .groupBy { palette ->
                     when {
@@ -98,19 +91,19 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
                     }
                 }
             groups.forEach { (heading, options) ->
-                Text(stringResource(heading), Modifier.padding(start = 16.dp, top = 10.dp),
-                    style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                FuyaoText(stringResource(heading), Modifier.padding(start = 16.dp, top = 10.dp),
+                    style = AppUiTheme.textStyles.body, color = AppUiTheme.palette.muted)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     options.forEach { item ->
                         val selected = current == item
-                        val color = item.swatchColor?.let(::Color) ?: MiuixTheme.colorScheme.primary
+                        val color = item.swatchColor?.let(::Color) ?: AppUiTheme.palette.accent
                         val label = stringResource(item.stringRes)
                         Box(Modifier.size(50.dp).selectable(selected, role = Role.RadioButton) {
                             palette.setValue(item)
                         }.semantics { contentDescription = label }.padding(3.dp)
-                            .then(if (selected) Modifier.border(2.dp, MiuixTheme.colorScheme.primary, CircleShape)
+                            .then(if (selected) Modifier.border(2.dp, AppUiTheme.palette.accent, CircleShape)
                                 else Modifier).padding(5.dp).background(color, CircleShape)
                             .border(1.dp, outline, CircleShape),
                             contentAlignment = Alignment.Center
@@ -118,7 +111,7 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
                             if (item == KeyboardPalette.Original || item == KeyboardPalette.Dynamic) {
                                 Icon(painterResource(if (item == KeyboardPalette.Original) R.drawable.gb_key_undo
                                     else R.drawable.gb_key_palette), null, Modifier.size(20.dp),
-                                    tint = MiuixTheme.colorScheme.onPrimary)
+                                    tint = AppUiTheme.palette.onAccent)
                             }
                         }
                     }
@@ -159,10 +152,10 @@ internal fun BackgroundOptions() = with(ThemeManager.prefs) {
     rememberPreferenceRevision(this)
     val transparent = blurKeyboard.getValue()
     SettingsGroup {
-        SwitchPreference(
+        FuyaoSwitchPreference(
             title = stringResource(R.string.transparent_keyboard),
             summary = stringResource(R.string.transparent_summary),
-            checked = transparent, onCheckedChange = blurKeyboard::setValue
+            checked = transparent, onChange = blurKeyboard::setValue
         )
         AnimatedVisibility(transparent, enter = expandVertically(tween(220)), exit = shrinkVertically(tween(160))) {
             Column {
@@ -177,13 +170,10 @@ internal fun BackgroundOptions() = with(ThemeManager.prefs) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(0, 16, 24, 32).forEach { radius ->
-                TextButton(
-                    text = stringResource(R.string.radius_preset, radius),
-                    onClick = { hyperPanelRadius.setValue(radius) }, modifier = Modifier.weight(1f),
-                    colors = if (hyperPanelRadius.getValue() == radius)
-                        ButtonDefaults.textButtonColorsPrimary()
-                    else ButtonDefaults.textButtonColors()
-                )
+                val name = stringResource(R.string.radius_preset, radius)
+                val select = { hyperPanelRadius.setValue(radius) }
+                if (hyperPanelRadius.getValue() == radius) FuyaoButton(name, select, Modifier.weight(1f))
+                else FuyaoTextButton(name, select, Modifier.weight(1f))
             }
         }
         NumberSetting(stringResource(R.string.hyper_panel_radius), hyperPanelRadius.getValue(),
@@ -201,10 +191,10 @@ internal fun SymbolLabelOptions() {
     if (direction != SwipeSymbolDirection.Disabled) {
         if (direction == SwipeSymbolDirection.FuyaoKey || theme.skin.getValue() != KeyboardSkin.Classic) {
             SettingsGroup {
-                SwitchPreference(
+                FuyaoSwitchPreference(
                     title = stringResource(R.string.symbol_hints),
                     checked = theme.punctuationPosition.getValue() != PunctuationPosition.None,
-                    onCheckedChange = { show ->
+                    onChange = { show ->
                         theme.punctuationPosition.setValue(if (show) PunctuationPosition.TopRight else PunctuationPosition.None)
                     }
                 )

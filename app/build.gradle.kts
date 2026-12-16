@@ -187,7 +187,8 @@ ksp {
 }
 
 dependencies {
-    implementation(project(":alwave"))
+    implementation("ing.fuyaoskyrocket.ui:liquidglass:27.0.0")
+    implementation("ing.fuyaoskyrocket.ui:alwave:27.0.0")
     implementation(project(":skins:core"))
     implementation(project(":skins:classic"))
     implementation(project(":skins:gboard-pro"))

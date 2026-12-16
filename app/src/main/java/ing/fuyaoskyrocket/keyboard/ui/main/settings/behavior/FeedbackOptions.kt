@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -15,9 +16,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.*
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 
 @Composable
 internal fun FeedbackOptions(prefs: AppPrefs.Keyboard) {
@@ -41,7 +39,7 @@ internal fun FeedbackOptions(prefs: AppPrefs.Keyboard) {
     val keyboard by InputFeedbacks.lastKeyboardRequest.collectAsStateWithLifecycle()
 
     SettingsGroup {
-        OverlayDropdownPreference(
+        FuyaoChoicePreference(
             title = stringResource(R.string.button_haptic_feedback),
             items = InputFeedbacks.InputFeedbackMode.entries.map { stringResource(it.stringRes) },
             selectedIndex = mode.ordinal,
@@ -49,7 +47,7 @@ internal fun FeedbackOptions(prefs: AppPrefs.Keyboard) {
         )
         AnimatedVisibility(enabled) {
             Column(Modifier.animateContentSize(tween(180))) {
-                OverlayDropdownPreference(
+                FuyaoChoicePreference(
                     title = stringResource(R.string.haptic_engine),
                     items = HapticEngine.entries.map { stringResource(it.stringRes) },
                     selectedIndex = engine.ordinal,
@@ -60,21 +58,21 @@ internal fun FeedbackOptions(prefs: AppPrefs.Keyboard) {
                         HapticEngine.Automatic, HapticEngine.HyperOsSystem -> when {
                             capabilities.intensity -> NativeStrength(prefs, custom, press, hold)
                             engine == HapticEngine.HyperOsSystem && !capabilities.native ->
-                                BasicComponent(title = stringResource(R.string.haptic_no_native))
-                            capabilities.native -> BasicComponent(title = stringResource(R.string.haptic_no_intensity))
+                                FuyaoPreference(title = stringResource(R.string.haptic_no_native))
+                            capabilities.native -> FuyaoPreference(title = stringResource(R.string.haptic_no_intensity))
                         }
                         HapticEngine.RichTap -> if (capabilities.richTap) {
-                            OverlayDropdownPreference(
+                            FuyaoChoicePreference(
                                 title = stringResource(R.string.haptic_preset),
                                 items = RichTapPreset.entries.map { stringResource(it.stringRes) },
                                 selectedIndex = preset.ordinal,
                                 onSelectedIndexChange = { prefs.richTapPreset.setValue(RichTapPreset.entries[it]) }
                             )
                             PulseControls(prefs, tuning, richTap = true, amplitude = true)
-                        } else BasicComponent(title = stringResource(R.string.haptic_no_richtap))
+                        } else FuyaoPreference(title = stringResource(R.string.haptic_no_richtap))
                         HapticEngine.AndroidCustom -> if (capabilities.vibrator) {
                             PulseControls(prefs, tuning, richTap = false, amplitude = capabilities.amplitude)
-                        } else BasicComponent(title = stringResource(R.string.haptic_no_custom))
+                        } else FuyaoPreference(title = stringResource(R.string.haptic_no_custom))
                         HapticEngine.AndroidSystem -> Unit
                     }
                 }
@@ -85,12 +83,12 @@ internal fun FeedbackOptions(prefs: AppPrefs.Keyboard) {
         prefs.Group(null, prefs.hapticOnKeyUp, prefs.hapticOnRepeat)
         SettingsGroup {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(stringResource(R.string.haptic_preview), modifier = Modifier.weight(1f),
+                FuyaoTextButton(stringResource(R.string.haptic_preview), modifier = Modifier.weight(1f),
                     onClick = { preview = InputFeedbacks.preview(view, false) })
-                TextButton(stringResource(R.string.haptic_preview_hold), modifier = Modifier.weight(1f),
+                FuyaoTextButton(stringResource(R.string.haptic_preview_hold), modifier = Modifier.weight(1f),
                     onClick = { preview = InputFeedbacks.preview(view, true) })
             }
-            TextButton(stringResource(if (expanded) R.string.haptic_collapse else R.string.haptic_tune),
+            FuyaoTextButton(stringResource(if (expanded) R.string.haptic_collapse else R.string.haptic_tune),
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 onClick = { expanded = !expanded })
             AnimatedVisibility(expanded) {
@@ -107,7 +105,7 @@ internal fun FeedbackOptions(prefs: AppPrefs.Keyboard) {
 
 @Composable
 private fun NativeStrength(prefs: AppPrefs.Keyboard, custom: Boolean, press: Int, hold: Int) {
-    OverlayDropdownPreference(
+    FuyaoChoicePreference(
         title = stringResource(R.string.haptic_strength),
         items = listOf(stringResource(R.string.following_system_settings), stringResource(R.string.haptic_custom)),
         selectedIndex = if (custom) 1 else 0,
@@ -158,7 +156,7 @@ private fun CapabilitySummary(caps: InputFeedbacks.Capabilities) {
         stringResource(R.string.haptic_native_strength) to status(caps.intensity),
         "RichTap (USAGE_TOUCH)" to status(caps.richTap)
     ).joinToString("\n") { (name, value) -> "$name  $value" }
-    BasicComponent(title = stringResource(R.string.haptic_capabilities), summary = summary)
+    FuyaoPreference(title = stringResource(R.string.haptic_capabilities), summary = summary)
 }
 
 @Composable
@@ -193,5 +191,5 @@ private fun Receipt(label: Int, request: HapticRequest) {
         lines += listOfNotNull(request.effectId?.let { "ID $it" }, "USAGE_TOUCH").joinToString("   ")
     }
     if (reason != null) lines += stringResource(reason)
-    BasicComponent(title = stringResource(label), summary = lines.joinToString("\n"))
+    FuyaoPreference(title = stringResource(label), summary = lines.joinToString("\n"))
 }

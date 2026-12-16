@@ -5,10 +5,10 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
+import ing.fuyaoskyrocket.ui.component.*
 import ing.fuyaoskyrocket.keyboard.input.keyboard.InputProfile
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +54,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.*
 
 /** The effective configuration of one schema. */
 class RimeSchemaViewModel(private val schemaId: String) : ViewModel() {
@@ -108,7 +107,7 @@ fun RimeSchemaScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = rememberAppSnackbarHostState()
     var selecting by rememberSaveable { mutableStateOf(false) }
     val query = rememberTextFieldState()
     val tree = rememberRimeConfigTree(
@@ -116,7 +115,7 @@ fun RimeSchemaScreen(
     )
 
     val list = rememberLazyListState()
-    FuyaoScreen(Modifier.imePadding(), snackbarHostState = snackbarHostState, scrollState = list) { insets ->
+    FuyaoScreen(snackbarHostState = snackbarHostState, scrollState = list) { insets ->
         LazyColumn(state = list, modifier = Modifier.fillMaxSize().settingsScroll(), contentPadding = insets, overscrollEffect = null) {
             if (schema == null) {
                 item { NoteText(stringResource(R.string.rime_schema_not_found, schemaId)) }
@@ -127,11 +126,11 @@ fun RimeSchemaScreen(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        TextButton(stringResource(R.string.rime_edit_patch), onClick = onEditConfig,
+                        FuyaoTextButton(stringResource(R.string.rime_edit_patch), onClick = onEditConfig,
                             modifier = Modifier.weight(1f))
-                        TextButton(
+                        FuyaoButton(
                             stringResource(R.string.rime_switch_to),
-                            modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary(),
+                            modifier = Modifier.weight(1f),
                             onClick = {
                                 selecting = true
                                 scope.launch {
@@ -172,7 +171,7 @@ fun RimeSchemaScreen(
                 is RimeSchemaViewModel.ConfigState.Ready -> {
                     item {
                         SettingsGroup {
-                            TextField(state = query, modifier = Modifier.fillMaxWidth(),
+                            FuyaoTextField(state = query, modifier = Modifier.fillMaxWidth(),
                                 lineLimits = TextFieldLineLimits.SingleLine, useLabelAsPlaceholder = true,
                                 label = stringResource(R.string.rime_search_config))
                         }
@@ -205,7 +204,7 @@ private fun SchemaMetadata(schema: RimeSchemaInfo) {
     val saved = profiles.getValue()
     val automatic = InputProfile.resolve(schema.schemaId, schema.name, emptyMap())
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    OverlayDropdownPreference(
+    FuyaoChoicePreference(
         title = stringResource(R.string.input_profiles),
         items = listOf(stringResource(R.string.profile_automatic) + " (" + automatic.label(ctx) + ")") +
             InputProfile.entries.map { it.label(ctx) },

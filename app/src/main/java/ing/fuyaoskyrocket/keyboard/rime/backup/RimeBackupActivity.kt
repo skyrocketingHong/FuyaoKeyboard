@@ -4,6 +4,12 @@
  */
 package ing.fuyaoskyrocket.keyboard.rime.backup
 
+import ing.fuyaoskyrocket.ui.component.FuyaoLinearProgress
+import ing.fuyaoskyrocket.ui.component.FuyaoTextField
+import ing.fuyaoskyrocket.ui.component.FuyaoTextButton
+import ing.fuyaoskyrocket.ui.component.FuyaoText
+import ing.fuyaoskyrocket.ui.component.FuyaoButton
+import ing.fuyaoskyrocket.ui.AppUiTheme
 import androidx.fragment.app.viewModels as fragmentViewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -45,7 +51,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
-import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.ui.compose.LocalPageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
@@ -60,8 +66,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class RimeBackupFragment : ComposeFragment(R.string.rime_backup_title) {
     private val model: RimeBackupViewModel by fragmentViewModels()
@@ -80,7 +84,7 @@ class RimeBackupActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         drawBehindSystemBars()
         if (savedInstanceState == null) receive(intent)
-        setContent { FuyaoKeyboardTheme { BackupScreen(model, ::finish) } }
+        setContent { SettingsTheme { BackupScreen(model, ::finish) } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -209,23 +213,23 @@ private fun BackupScreen(model: RimeBackupViewModel, onClose: () -> Unit) {
     val enabled = loaded && !model.busy
     val header = PageHeader(stringResource(R.string.rime_backup_title), onClose)
     CompositionLocalProvider(LocalPageHeader provides header) {
-        SettingsScreen(Modifier.imePadding()) {
+        SettingsScreen() {
             SettingsGroup {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextField(state = model.deviceName, modifier = Modifier.fillMaxWidth(),
+                    FuyaoTextField(state = model.deviceName, modifier = Modifier.fillMaxWidth(),
                         label = stringResource(R.string.rime_backup_device), enabled = enabled,
                         lineLimits = TextFieldLineLimits.SingleLine)
-                    Text(stringResource(if (loaded && !valid) R.string.rime_backup_invalid_name
-                        else R.string.rime_backup_device_hint), style = MiuixTheme.textStyles.body2,
-                        color = if (loaded && !valid) MiuixTheme.colorScheme.error
-                            else MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    FuyaoText(stringResource(if (loaded && !valid) R.string.rime_backup_invalid_name
+                        else R.string.rime_backup_device_hint), style = AppUiTheme.textStyles.body,
+                        color = if (loaded && !valid) AppUiTheme.errorText
+                            else AppUiTheme.palette.muted)
                     if (loaded && model.name.trim() != model.savedName) {
-                        TextButton(stringResource(R.string.save), onClick = model::saveName,
+                        FuyaoTextButton(stringResource(R.string.save), onClick = model::saveName,
                             enabled = enabled && valid, modifier = Modifier.fillMaxWidth())
                     }
-                    if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    model.error?.let { Text(stringResource(it), color = MiuixTheme.colorScheme.error) }
-                    if (!loaded && !model.busy) TextButton(stringResource(R.string.rime_retry),
+                    if (model.busy) FuyaoLinearProgress(Modifier.fillMaxWidth())
+                    model.error?.let { FuyaoText(stringResource(it), color = AppUiTheme.errorText) }
+                    if (!loaded && !model.busy) FuyaoTextButton(stringResource(R.string.rime_retry),
                         onClick = model::loadName, modifier = Modifier.fillMaxWidth())
                 }
             }
@@ -233,7 +237,7 @@ private fun BackupScreen(model: RimeBackupViewModel, onClose: () -> Unit) {
             if (pending != null) {
                 SettingsGroup {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.rime_backup_restore_title), style = MiuixTheme.textStyles.title4)
+                        FuyaoText(stringResource(R.string.rime_backup_restore_title), style = AppUiTheme.textStyles.itemTitle)
                         val resolver = LocalContext.current.contentResolver
                         val filename by produceState<String?>(initialValue = null, key1 = pending) {
                             value = null
@@ -245,31 +249,29 @@ private fun BackupScreen(model: RimeBackupViewModel, onClose: () -> Unit) {
                             }
                         }
                         filename?.let {
-                            Text(it, style = MiuixTheme.textStyles.body2)
+                            FuyaoText(it, style = AppUiTheme.textStyles.body)
                         }
                         val validExtension = filename?.endsWith(".${RimeSyncArchive.EXTENSION}", ignoreCase = true) == true
                         if (filename != null) {
-                            Text(stringResource(if (validExtension) R.string.rime_backup_restore_hint else R.string.rime_backup_invalid_file))
+                            FuyaoText(stringResource(if (validExtension) R.string.rime_backup_restore_hint else R.string.rime_backup_invalid_file))
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            TextButton(stringResource(android.R.string.cancel), onClick = model::cancelRestore,
+                            FuyaoTextButton(stringResource(android.R.string.cancel), onClick = model::cancelRestore,
                                 enabled = !model.busy, modifier = Modifier.weight(1f))
-                            TextButton(stringResource(R.string.rime_backup_confirm), onClick = { model.export(pending) },
-                                enabled = enabled && valid && validExtension, modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.textButtonColorsPrimary())
+                            FuyaoButton(stringResource(R.string.rime_backup_confirm), onClick = { model.export(pending) },
+                                enabled = enabled && valid && validExtension, modifier = Modifier.weight(1f))
                         }
                     }
                 }
             } else {
                 SettingsGroup {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.rime_backup_export_hint))
-                        TextButton(stringResource(R.string.rime_backup_export), onClick = { model.export() },
-                            enabled = enabled && valid, modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.textButtonColorsPrimary())
+                        FuyaoText(stringResource(R.string.rime_backup_export_hint))
+                        FuyaoButton(stringResource(R.string.rime_backup_export), onClick = { model.export() },
+                            enabled = enabled && valid, modifier = Modifier.fillMaxWidth())
                         model.lastExport?.let { file ->
-                            Text(file.name, style = MiuixTheme.textStyles.body2)
-                            TextButton(stringResource(R.string.rime_backup_share_again),
+                            FuyaoText(file.name, style = AppUiTheme.textStyles.body)
+                            FuyaoTextButton(stringResource(R.string.rime_backup_share_again),
                                 onClick = { model.pendingShare.value = file }, enabled = enabled,
                                 modifier = Modifier.fillMaxWidth())
                         }

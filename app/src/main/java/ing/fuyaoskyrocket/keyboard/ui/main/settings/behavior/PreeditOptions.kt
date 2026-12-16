@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
@@ -19,7 +20,6 @@ import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditStyle
 import ing.fuyaoskyrocket.keyboard.input.preedit.preeditDefaultTransparency
 import ing.fuyaoskyrocket.keyboard.input.preedit.preeditStyle
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 
 @Composable
 internal fun PreeditOptions(preview: (PreeditStyle?) -> Unit) = with(AppPrefs.getInstance().keyboard) {
@@ -50,7 +50,7 @@ internal fun PreeditOptions(preview: (PreeditStyle?) -> Unit) = with(AppPrefs.ge
     SectionHeader(stringResource(R.string.preedit_title))
     SettingsGroup {
         val modes = PreeditMode.entries
-        OverlayDropdownPreference(
+        FuyaoChoicePreference(
             title = stringResource(R.string.preedit_mode),
             items = modes.map { stringResource(it.stringRes) },
             selectedIndex = modes.indexOf(style.mode),
@@ -58,7 +58,7 @@ internal fun PreeditOptions(preview: (PreeditStyle?) -> Unit) = with(AppPrefs.ge
         )
         if (!style.integrated) {
             val backgrounds = PreeditBackground.entries
-            OverlayDropdownPreference(
+            FuyaoChoicePreference(
                 title = stringResource(R.string.preedit_background),
                 items = backgrounds.map { stringResource(it.stringRes) },
                 selectedIndex = backgrounds.indexOf(style.background),

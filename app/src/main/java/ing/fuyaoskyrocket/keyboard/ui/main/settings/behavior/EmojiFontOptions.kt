@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.AppUiTheme
+import ing.fuyaoskyrocket.ui.component.*
 import android.text.format.Formatter
 import android.view.Gravity
 import androidx.compose.foundation.layout.Box
@@ -37,18 +39,12 @@ import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.popup.EmojiModifier
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun EmojiFontOptions(state: EmojiLibrary.State) {
     val enabled = state.ready && !state.busy
     val choices = state.choices
-    val ink = MiuixTheme.colorScheme.onSurfaceContainer.toArgb()
+    val ink = AppUiTheme.palette.secondaryContent.toArgb()
     val symbols = AppPrefs.getInstance().symbols
     rememberPreferenceRevision(symbols)
     val tone = symbols.defaultEmojiSkinTone.getValue()
@@ -82,7 +78,7 @@ internal fun EmojiFontOptions(state: EmojiLibrary.State) {
                 }
             }
         }
-        OverlayDropdownPreference(
+        FuyaoChoicePreference(
             title = stringResource(R.string.emoji_font),
             summary = stringResource(R.string.emoji_local_only),
             items = choices.map { stringResource(it?.label ?: R.string.system_default) },
@@ -107,11 +103,11 @@ internal fun EmojiFontOptions(state: EmojiLibrary.State) {
 
     state.pending?.let { update ->
         val size = Formatter.formatShortFileSize(LocalContext.current, update.revision.bytes)
-        OverlayDialog(show = true, title = stringResource(R.string.rime_update_available),
+        FuyaoDialog(show = true, title = stringResource(R.string.rime_update_available),
             onDismissRequest = EmojiLibrary::dismissUpdate) {
             Column {
-                Text(stringResource(update.source.label))
-                Text("${update.revision.displayVersion}  $size")
+                FuyaoText(stringResource(update.source.label))
+                FuyaoText("${update.revision.displayVersion}  $size")
                 Spacer(Modifier.height(16.dp))
                 DialogButtons(stringResource(R.string.rime_update), enabled, EmojiLibrary::dismissUpdate,
                     accept = EmojiLibrary::confirmUpdate)
@@ -123,9 +119,9 @@ internal fun EmojiFontOptions(state: EmojiLibrary.State) {
         val catalog = source == EmojiResource.Unicode
         val title = if (catalog) stringResource(R.string.emoji_restore)
             else stringResource(R.string.emoji_font_delete, stringResource(source.label))
-        OverlayDialog(show = true, title = title, onDismissRequest = { deleting = null }) {
+        FuyaoDialog(show = true, title = title, onDismissRequest = { deleting = null }) {
             Column {
-                Text(stringResource(when {
+                FuyaoText(stringResource(when {
                     catalog -> R.string.emoji_restore_detail
                     source == state.selected -> R.string.emoji_font_delete_active
                     else -> R.string.emoji_font_delete_detail
@@ -171,17 +167,19 @@ private fun UpdateRow(source: EmojiResource, state: EmojiLibrary.State, remove: 
         catalog -> R.string.rime_update
         else -> R.string.emoji_font_download
     }
-    BasicComponent(
+    FuyaoPreference(
         title = if (catalog) "Unicode Emoji" else stringResource(source.label),
         summary = listOfNotNull(local, status).joinToString("\n").ifEmpty { null },
-        endActions = {
-            TextButton(
-                text = stringResource(action),
-                enabled = enabled || active && state.percent < 100,
-                onClick = { if (active) EmojiLibrary.cancel() else EmojiLibrary.checkLatest(source) }
-            )
-            if (installed != null) {
-                DeleteButton(if (catalog) R.string.emoji_restore else R.string.delete, enabled, remove)
+        trailing = {
+            Row {
+                FuyaoTextButton(
+                    text = stringResource(action),
+                    enabled = enabled || active && state.percent < 100,
+                    onClick = { if (active) EmojiLibrary.cancel() else EmojiLibrary.checkLatest(source) }
+                )
+                if (installed != null) {
+                    DeleteButton(if (catalog) R.string.emoji_restore else R.string.delete, enabled, remove)
+                }
             }
         }
     )

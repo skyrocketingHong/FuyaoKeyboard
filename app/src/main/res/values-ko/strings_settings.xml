@@ -7,4 +7,5 @@
     <string name="settings_app_language_unavailable">Android 앱 언어 설정을 열 수 없습니다.</string>
     <string name="settings_data_and_advanced">데이터 및 고급 설정</string>
     <string name="settings_engine_tools">입력 엔진 관리</string>
+    <string name="keyboard_about_description">레이아웃을 조정하고 오프라인 음성 입력을 사용할 수 있는 Rime 키보드입니다.</string>
 </resources>

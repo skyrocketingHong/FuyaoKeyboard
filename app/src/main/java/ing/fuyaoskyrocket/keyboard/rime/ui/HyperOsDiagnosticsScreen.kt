@@ -5,6 +5,7 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
+import ing.fuyaoskyrocket.ui.component.*
 import android.content.ClipData
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,7 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
@@ -43,8 +43,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.glass.GlassIconButton
 
 /** What the bridge reports about HyperOS: the material level and every diagnostic line. */
 private sealed interface DiagnosticsState {
@@ -68,7 +66,7 @@ private fun materialLevelLabel(level: MaterialLevel): Int = when (level) {
 fun HyperOsDiagnosticsScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = rememberAppSnackbarHostState()
     var refresh by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf<DiagnosticsState>(DiagnosticsState.Loading) }
 
@@ -112,12 +110,10 @@ fun HyperOsDiagnosticsScreen() {
     val ready = state as? DiagnosticsState.Ready
     val scroll = rememberScrollState()
     FuyaoScreen(scrollState = scroll, snackbarHostState = snackbarHostState, actions = {
-        GlassIconButton(onClick = { refresh++ }) {
-            Icon(Icons.Default.Refresh, stringResource(R.string.rime_refresh))
-        }
-        if (ready != null) GlassIconButton(onClick = { copyAll(ready) }) {
-            Icon(painterResource(R.drawable.gb_key_copy), stringResource(R.string.rime_copy_all))
-        }
+        FuyaoToolbarAction(AppSymbol.Refresh, stringResource(R.string.rime_refresh), { refresh++ })
+        if (ready != null) FuyaoToolbarAction(
+            androidx.compose.ui.graphics.vector.ImageVector.vectorResource(R.drawable.gb_key_copy),
+            stringResource(R.string.rime_copy_all), { copyAll(ready) })
     }) { insets ->
         Column(Modifier.fillMaxSize().settingsScroll()
             .verticalScroll(scroll, overscrollEffect = null).padding(insets)) {
@@ -126,7 +122,7 @@ fun HyperOsDiagnosticsScreen() {
                 is DiagnosticsState.Failed -> NoteText(stringResource(R.string.rime_diagnostics_failed, current.message))
                 is DiagnosticsState.Ready -> {
                     SettingsGroup {
-                        BasicComponent(title = current.appliedLabel,
+                        FuyaoPreference(title = current.appliedLabel,
                             summary = stringResource(R.string.hyperos_diag_material_applied))
                     }
                     val systemLabels = setOf(R.string.hyperos_diag_hyperos_version, R.string.hyperos_diag_android_version,

@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.component.*
+import ing.fuyaoskyrocket.ui.FuyaoTabs
+import ing.fuyaoskyrocket.ui.LocalAppMotionEnabled
+import ing.fuyaoskyrocket.ui.app.LocalTabAnimation
+import ing.fuyaoskyrocket.ui.component.FuyaoPager
+import ing.fuyaoskyrocket.ui.component.FuyaoScrollEdge
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.produceState
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
 import kotlinx.coroutines.CancellationException
 
-import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalLayoutDirection
-import top.yukonga.miuix.kmp.blur.ProgressiveBlur
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -56,7 +56,6 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
 import ing.fuyaoskyrocket.keyboard.ui.compose.centeredPadding
 import ing.fuyaoskyrocket.keyboard.ui.compose.pageDrag
-import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.BackgroundOptions
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.KeycapOptions
@@ -70,8 +69,6 @@ import ing.fuyaoskyrocket.keyboard.input.candidates.floating.FloatingCandidatesM
 import ing.fuyaoskyrocket.alwave.view.CapsuleSpectrumView
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.ThemeOptions
 import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
-import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 private enum class KeyboardTab(val label: Int) {
     Style(R.string.theme), Background(R.string.tab_background), Keycaps(R.string.tab_keycaps),
@@ -92,7 +89,11 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
             it != KeyboardTab.Floating || app.candidates.mode.getValue() != FloatingCandidatesMode.Disabled
         }
         var selection by rememberSaveable { mutableStateOf(KeyboardTab.Style) }
-        val tab = selection.takeIf { it in tabs } ?: KeyboardTab.Style
+        val pager = rememberPagerState(initialPage = tabs.indexOf(selection).coerceAtLeast(0)) { tabs.size }
+        val tab = tabs.getOrElse(pager.settledPage) { KeyboardTab.Style }
+        val scope = rememberCoroutineScope()
+        val motion = LocalAppMotionEnabled.current
+        val animation = LocalTabAnimation.current
         var sizeDraft by remember(tab, LocalConfiguration.current.orientation) {
             mutableStateOf<KeyboardSizeDraft?>(null)
         }
@@ -130,7 +131,7 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
         }
         val pages = KeyboardTab.entries.map { rememberScrollState() }
         val active = pages[tab.ordinal]
-        SettingsScaffold(fixedTitle = true, scrollState = active, contentWidth = Dp.Infinity) { insets ->
+        SettingsScaffold(fixedPreview = true, scrollState = active, contentWidth = Dp.Infinity) { insets ->
             val direction = LocalLayoutDirection.current
             val bottom = insets.calculateBottomPadding()
             BoxWithConstraints(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding())
@@ -143,14 +144,15 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                 val previewHeight = ((maxHeight - bottom) * 0.36f).coerceIn(0.dp, 284.dp)
                 @Composable
                 fun Controls(modifier: Modifier) {
-                    val surface = MiuixTheme.colorScheme.surface
-                    val backdrop = rememberLayerBackdrop(backgroundColor = surface)
-                    val tabHeight = GlassTabRowDefaults.Height
+                    val density = LocalDensity.current
+                    var barPixels by remember { mutableIntStateOf(0) }
+                    val tabHeight = if (barPixels == 0) 48.dp else with(density) { barPixels.toDp() }
                     Box(modifier) {
-                        Crossfade(tab, Modifier.fillMaxSize().layerBackdrop(backdrop), animationSpec = tween(140)) { page ->
+                        FuyaoPager(pager, onSettled = { index -> tabs.getOrNull(index)?.let { selection = it } }) { index ->
+                            val page = tabs[index]
                             scrollStates.SaveableStateProvider(page.name) {
                                 val scroll = pages[page.ordinal]
-                                Column(Modifier.fillMaxSize().settingsScroll()
+                                Column(Modifier.fillMaxSize().FuyaoScrollEdge(tabHeight, scroll)
                                     .verticalScroll(scroll, overscrollEffect = null)
                                     .padding(start = controlsStart, end = end, top = tabHeight + 6.dp, bottom = bottom + 12.dp)) {
                                     val preview: (KeyboardSizeDraft?) -> Unit = { sizeDraft = it }
@@ -159,12 +161,11 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                         KeyboardTab.Background -> BackgroundOptions()
                                         KeyboardTab.Keycaps -> KeycapOptions()
                                         KeyboardTab.Keys -> with(app.keyboard) {
-                                            GlassScrollableTabRow(
-                                                tabs = listOf(stringResource(R.string.preview_letters), stringResource(R.string.preview_numbers)),
-                                                selectedIndex = if (numeric) 1 else 0,
+                                            FuyaoTabs(
+                                                titles = listOf(stringResource(R.string.preview_letters), stringResource(R.string.preview_numbers)),
+                                                selected = if (numeric) 1 else 0,
                                                 onSelect = { numeric = it == 1 },
-                                                backdrop = null, modifier = Modifier.fillMaxWidth(),
-                                                contentPadding = PaddingValues(horizontal = 12.dp)
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
                                             )
                                             Group(null, useSystemFont, keyLabelPercent, keyHintPercent, preview = preview)
                                             rememberPreferenceRevision(this)
@@ -196,12 +197,11 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                                 expandedCandidateGridSpanCount.takeIf { grid }).toTypedArray(), preview = preview)
                                         }
                                         KeyboardTab.Index -> with(app.keyboard) {
-                                            GlassScrollableTabRow(
-                                                tabs = listOf(stringResource(R.string.candidate_strip_preview), stringResource(R.string.candidate_table_preview)),
-                                                selectedIndex = if (expandedPreview) 1 else 0,
+                                            FuyaoTabs(
+                                                titles = listOf(stringResource(R.string.candidate_strip_preview), stringResource(R.string.candidate_table_preview)),
+                                                selected = if (expandedPreview) 1 else 0,
                                                 onSelect = { expandedPreview = it == 1 },
-                                                backdrop = null, modifier = Modifier.fillMaxWidth(),
-                                                contentPadding = PaddingValues(horizontal = 12.dp)
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
                                             )
                                             rememberPreferenceRevision(this)
                                             val indexFields = if (showCandidateIndex.getValue()) listOf(
@@ -220,25 +220,15 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                 }
                             }
                         }
-                        // Only the scrolling content is sampled. The fixed preview and tabs stay sharp.
-                        Box(Modifier.fillMaxWidth().height(tabHeight + 12.dp)
-                            .progressiveTextureBlur(
-                                backdrop = backdrop, shape = RectangleShape,
-                                gradient = ProgressiveBlur.Top.copy(startFraction = .28f, curve = .6f),
-                                blurRadius = 32f, enabled = true
-                            )
-                            .background(Brush.verticalGradient(
-                                0f to surface, .55f to surface.copy(alpha = .66f),
-                                .82f to surface.copy(alpha = .2f), 1f to Color.Transparent
-                            )))
-                        GlassScrollableTabRow(
-                            tabs = tabs.map { stringResource(it.label) },
-                            selectedIndex = tabs.indexOf(tab),
-                            onSelect = { selection = tabs[it] },
-                            backdrop = null,
-                            modifier = Modifier.fillMaxWidth().pageDrag(active),
-                            contentPadding = PaddingValues(start = controlsStart + 12.dp, end = end + 12.dp)
-                        )
+                        FuyaoTabs(tabs.map { stringResource(it.label) }, pager.currentPage.coerceIn(tabs.indices),
+                            { index ->
+                                scope.launch {
+                                    if (motion) pager.animateScrollToPage(index, animationSpec = animation.spec)
+                                    else pager.scrollToPage(index)
+                                }
+                            }, Modifier.fillMaxWidth().pageDrag(active)
+                                .padding(start = controlsStart + 12.dp, end = end + 12.dp)
+                                .onSizeChanged { barPixels = it.height })
                     }
                 }
 
@@ -298,9 +288,9 @@ private fun AppPrefs.Keyboard.LayoutSizeOptions(landscape: Boolean, preview: (Ke
             keyboardHeightRange, "%")
         slider(R.string.keyboard_side_padding, if (landscape) keyboardSidePaddingLandscape else keyboardSidePadding,
             0..maxKeyboardSidePaddingDp(width).coerceAtLeast(1))
-        SwitchPreference(
+        FuyaoSwitchPreference(
             title = stringResource(R.string.auto_avoid_bottom_bar),
-            checked = avoid, onCheckedChange = { ignore.setValue(!it) }
+            checked = avoid, onChange = { ignore.setValue(!it) }
         )
         if (avoid) {
             slider(R.string.bottom_inset_offset, if (landscape) bottomInsetOffsetLandscape else bottomInsetOffset,

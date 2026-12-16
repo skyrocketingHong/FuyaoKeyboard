@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main
 
+import ing.fuyaoskyrocket.ui.component.FuyaoTextButton
 import android.content.ContentValues
 import android.os.Bundle
 import android.os.Environment
@@ -33,7 +34,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ing.fuyaoskyrocket.keyboard.utils.styledColorOrDefault
-import top.yukonga.miuix.kmp.basic.TextButton
 
 class LogActivity : AppCompatActivity() {
 
@@ -115,7 +115,7 @@ class LogActivity : AppCompatActivity() {
             fromCrash = true
             supportActionBar!!.setTitle(R.string.crash_logs)
             hostedDialog(R.string.app_crash, R.string.app_crash_message) { close ->
-                TextButton(stringResource(android.R.string.ok), onClick = close, modifier = Modifier.fillMaxWidth())
+                FuyaoTextButton(stringResource(android.R.string.ok), onClick = close, modifier = Modifier.fillMaxWidth())
             }.show()
             logView.append("--------- Crash stacktrace")
             val trace = intent.getStringExtra(CRASH_STACK_TRACE) ?: KeyboardApplication.readCrashStackTrace()

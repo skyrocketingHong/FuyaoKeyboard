@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.component.FuyaoText
+import ing.fuyaoskyrocket.ui.component.FuyaoIconButton
+import ing.fuyaoskyrocket.ui.component.FuyaoCheckbox
+import androidx.compose.material3.Icon
+import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
 
 import ing.fuyaoskyrocket.keyboard.ui.compose.ReorderRows
@@ -27,7 +32,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
@@ -37,11 +41,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
-import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun ToolbarOptions(preview: (KeyboardSizeDraft?) -> Unit) = with(AppPrefs.getInstance().keyboard) {
@@ -67,7 +66,7 @@ internal fun ToolbarButtons(scroll: ScrollState, switches: List<RimeMenuSwitch>)
     val variants = toolbarAlternateIcons.getValue()
     SectionHeader(stringResource(R.string.toolbar_icons)) {
         if (actions != ToolbarAction.defaults || variants.isNotEmpty()) {
-            IconButton(onClick = {
+            FuyaoIconButton(onClick = {
                 toolbarActions.setValue(ToolbarAction.defaults)
                 toolbarAlternateIcons.setValue(emptyList())
             }) {
@@ -125,12 +124,12 @@ private fun AppPrefs.Keyboard.ToolbarRow(
             },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Checkbox(state = ToggleableState(visible), onClick = null, modifier = Modifier.padding(12.dp))
-            Text(label, Modifier.weight(1f).padding(vertical = 10.dp), style = MiuixTheme.textStyles.body1)
+            FuyaoCheckbox(visible, null, Modifier.padding(horizontal = 12.dp))
+            FuyaoText(label, Modifier.weight(1f).padding(vertical = 10.dp), style = AppUiTheme.textStyles.body)
         }
         if (visible && !compact) choices()
         if (!visible) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-            if (symbol != null && item !in variants) Text(symbol)
+            if (symbol != null && item !in variants) FuyaoText(symbol)
             else Icon(painterResource(if (item in variants) item.alternate else item.icon), null, Modifier.size(22.dp))
         }
     }
@@ -142,21 +141,21 @@ private fun AppPrefs.Keyboard.ToolbarRow(
 
 @Composable
 private fun IconChoices(item: ToolbarAction, label: String, symbol: String?, alternate: Boolean, choose: (Boolean) -> Unit) {
-    val colors = MiuixTheme.colorScheme
+    val colors = AppUiTheme.palette
     Row(Modifier.selectableGroup()) {
         listOf(item.icon, item.alternate).forEachIndexed { index, icon ->
             val selected = (index == 1) == alternate
             Box(Modifier.size(44.dp).selectable(selected, role = Role.RadioButton) { choose(index == 1) },
                 contentAlignment = Alignment.Center) {
                 if (index == 0 && symbol != null) {
-                    Box(Modifier.size(34.dp).then(if (selected) Modifier.background(colors.primary, CircleShape) else Modifier),
+                    Box(Modifier.size(34.dp).then(if (selected) Modifier.background(colors.accent, CircleShape) else Modifier),
                         contentAlignment = Alignment.Center) {
-                        Text(symbol, color = if (selected) colors.onPrimary else colors.onSurface, maxLines = 1)
+                        FuyaoText(symbol, color = if (selected) colors.onAccent else colors.foreground, maxLines = 1)
                     }
                 } else Icon(painterResource(icon), stringResource(R.string.toolbar_icon_choice, label, index + 1),
-                    Modifier.size(34.dp).then(if (selected) Modifier.background(colors.primary, CircleShape) else Modifier)
+                    Modifier.size(34.dp).then(if (selected) Modifier.background(colors.accent, CircleShape) else Modifier)
                         .padding(6.dp),
-                    tint = if (selected) colors.onPrimary else colors.onSurface)
+                    tint = if (selected) colors.onAccent else colors.foreground)
             }
         }
     }

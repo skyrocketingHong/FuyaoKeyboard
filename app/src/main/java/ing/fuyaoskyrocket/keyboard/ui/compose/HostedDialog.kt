@@ -1,5 +1,6 @@
 package ing.fuyaoskyrocket.keyboard.ui.compose
 
+import ing.fuyaoskyrocket.ui.component.FuyaoDialog
 import android.content.Context
 import androidx.activity.ComponentDialog
 import androidx.annotation.StringRes
@@ -8,11 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.stringResource
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 
 internal fun Context.hostedDialog(
     @StringRes title: Int,
@@ -22,13 +20,11 @@ internal fun Context.hostedDialog(
     val dialog = ComponentDialog(this, android.R.style.Theme_Translucent_NoTitleBar)
     dialog.setContentView(ComposeView(dialog.context).apply {
         setContent {
-            FuyaoKeyboardTheme {
+            SettingsTheme {
                 var visible by remember { mutableStateOf(true) }
-                Scaffold(containerColor = Color.Transparent) {
-                    OverlayDialog(show = visible, title = stringResource(title), summary = stringResource(summary),
-                        onDismissRequest = { visible = false }, onDismissFinished = { dialog.dismiss() }) {
-                        actions { visible = false }
-                    }
+                FuyaoDialog(show = visible, title = stringResource(title), summary = stringResource(summary),
+                    onDismissRequest = { visible = false }, onDismissFinished = { dialog.dismiss() }) {
+                    actions { visible = false }
                 }
             }
         }

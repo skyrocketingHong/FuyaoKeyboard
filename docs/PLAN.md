@@ -1,10 +1,10 @@
 # FuyaoKeyboard 实施方案
 
-状态：P0 至 P7 的实现与本地构建验证见第八节。真机输入、更新和 HyperOS 效果由人工验收。更新日期：2026-12-14。
+状态：P0 至 P7 的实现与本地构建验证见第八节。真机输入、更新和 HyperOS 效果由人工验收。更新日期：2026-12-16。
 
 ## 一、结论
 
-1. 安卓前端派生自 fcitx5-android，输入引擎仅使用 librime。首次引导、设置、主题、Rime 管理和编辑页面使用 Compose 与 Miuix。
+1. 安卓前端派生自 fcitx5-android，输入引擎仅使用 librime。首次引导和应用设置通过 FuyaoUI 接入 Compose，键盘皮肤、输入服务与 Rime 方案独立管理。
 2. Kotlin 串行调度 JNI，直接链接预编译的 librime 1.16.1。默认标准版和 HyperOS 版的应用标识分别为 `ing.fuyaoskyrocket.keyboard` 和 `com.baidu.input_mi`。
 3. 透明键盘通过 Android 17 请求局部模糊，叠加雾面渐变和原创 AGSL 上缘光效。键盘主体与窗口内可绘制的底栏区域共用一层背景。实际效果见第八节的人工验收项。
 
@@ -872,6 +872,11 @@ Apple 玻璃键面用渐变和内沿高光区分键面与背景。浅色 0.85 dp
 - `STATIC_DONE` `v27.0.0` 指向 `d8620900`。本机 335 项测试通过，同一提交的四个开发证书签名 APK 和 `SHA256SUMS` 已上传草稿，GitHub 返回的五项摘要均与本地一致。草稿保留，由维护者自行发布。
 - `UNVERIFIED` 维护者提供的日志显示 `sdkmanager: command not found`（退出码 127）。构建与发布步骤改用 Ubuntu 镜像内的 SDK 工具完整路径。修复仅在主分支，原标签及其工作流不变，修复后的托管执行待验证。
 - `DEVICE_PENDING` 人工验收安装升级、首次方案部署、HyperOS 底栏和不同芯片上的听写。
+
+### FuyaoUI 接入（2026-12-16）
+
+- `STATIC_DONE` 应用设置、界面语言、主题、导航、关于及开源许可使用 FuyaoUI。应用保留三套键盘皮肤、输入方案、录音权限和推理进程。频谱改由同版本的 `alwave` 制品提供。构建方式见[构建指南](BUILD_ZH.md)。
+- `DEVICE_PENDING` 主分支构建需复核系统设置入口、重启、频谱预览与实际听写。切换应用语言及主题后检查输入法身份、剪贴板和方案选择。
 
 ### 界面文案
 

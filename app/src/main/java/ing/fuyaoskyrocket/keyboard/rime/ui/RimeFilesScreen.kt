@@ -5,6 +5,10 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
+import ing.fuyaoskyrocket.ui.component.FuyaoText
+import ing.fuyaoskyrocket.ui.component.FuyaoCard
+import androidx.compose.material3.Icon
+import ing.fuyaoskyrocket.ui.AppUiTheme
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -45,8 +49,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** The content of one folder of the Rime user directory. */
 class RimeFilesViewModel(val path: String) : ViewModel() {
@@ -104,7 +106,7 @@ fun RimeFilesScreen(
                     item { NoteText(stringResource(R.string.rime_files_empty)) }
                 } else {
                     items(current.entries, key = { it.info.relativePath }) { entry ->
-                        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)) {
+                        FuyaoCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)) {
                             FileRow(entry, onOpenDirectory, onOpenFile)
                         }
                     }
@@ -130,11 +132,11 @@ private fun Breadcrumb(path: String, onOpenDirectory: (String) -> Unit) {
             onOpenDirectory = onOpenDirectory
         )
         segments.forEachIndexed { index, segment ->
-            Text(
+            FuyaoText(
                 text = "›",
                 modifier = Modifier.padding(vertical = 8.dp),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                style = AppUiTheme.textStyles.body,
+                color = AppUiTheme.palette.muted
             )
             Crumb(
                 label = segment,
@@ -149,7 +151,7 @@ private fun Breadcrumb(path: String, onOpenDirectory: (String) -> Unit) {
 @Composable
 private fun Crumb(label: String, path: String, current: Boolean, onOpenDirectory: (String) -> Unit) {
     val open: () -> Unit = { onOpenDirectory(path) }
-    Text(
+    FuyaoText(
         text = label,
         modifier = Modifier
             .clip(ing.fuyaoskyrocket.keyboard.ui.compose.ContinuousCornerShape(10.dp))
@@ -158,8 +160,8 @@ private fun Crumb(label: String, path: String, current: Boolean, onOpenDirectory
                 else Modifier.clickable(onClickLabel = stringResource(R.string.rime_open_folder, label), onClick = open)
             )
             .padding(horizontal = 8.dp, vertical = 8.dp),
-        style = MiuixTheme.textStyles.body2,
-        color = if (current) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.primary
+        style = AppUiTheme.textStyles.body,
+        color = if (current) AppUiTheme.palette.foreground else AppUiTheme.palette.accent
     )
 }
 
@@ -200,21 +202,21 @@ private fun FileRow(
             entry.isText -> R.drawable.gb_key_edit
             else -> R.drawable.gb_key_shift_caps_lock
         }
-        Icon(painterResource(icon), null, Modifier.size(24.dp), tint = MiuixTheme.colorScheme.onSurface)
+        Icon(painterResource(icon), null, Modifier.size(24.dp), tint = AppUiTheme.palette.foreground)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = info.name, style = MiuixTheme.textStyles.body1)
-            Text(
+            FuyaoText(text = info.name, style = AppUiTheme.textStyles.body)
+            FuyaoText(
                 text = listOfNotNull(stringResource(kind), details).joinToString("\n"),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                style = AppUiTheme.textStyles.body,
+                color = AppUiTheme.palette.muted
             )
         }
         if (info.isDirectory) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                tint = AppUiTheme.palette.muted
             )
         }
     }

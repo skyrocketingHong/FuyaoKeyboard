@@ -32,7 +32,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备（`arm64-v8a`）的个�
 - **经典、Gboard Pro 与 Apple 三套皮肤**：三套皮肤共用相同的字母和数字键位、触控区和手势，但各自独立保存配色、模糊、透明度和圆角。经典沿用 Fcitx5 键面，Gboard Pro 提供 Material 3 Expressive、液态玻璃、磨砂玻璃和 Nothing 黑红四种外观，Apple 提供 iOS 风格的键位和玻璃质感。工具栏、候选条、预输入框和横竖屏高度都带实时预览。
 - **系统字体、38 类离线符号与在线表情字体**：支持使用系统字体，并可导入本地 TTF、OTF 或 TTC 文件专门补全系统缺字。点按 `#+=` 可打开 38 个分类的无框离线符号库（覆盖标点、数学、音标、汉字部首和完整日文假名），缺字时显示 Unicode 码位且点选仍输入原字符。应用内可按需下载单色 Noto Emoji、Google Noto 3D Emoji 或 Apple Color Emoji，并更新 Unicode 表情清单。
 - **实用手势与剪贴板数字提取**：字母副键、长按符号和横屏数字布局参考 FuyaoKey v2，支持上划输入符号、选中文本后下划复制或粘贴、空格滑动移光标，以及自绘底栏地球键（单击循环切换已启用方案和英文直输，长按从列表选择）。剪贴板提示支持粘贴原文，也能按顺序提取最多 6 个不同的数字单独粘贴，敏感条目被遮罩时会自动隐藏数字提示。
-- **本地离线语音与实时听写**：采用 SenseVoice-Small INT8，支持高通 QNN HTP（NPU）或 ONNX Runtime CPU 推理，可离线自动识别普通话、粤语、英语、日语和韩语。支持按住空格说话、确认面板校对，以及边打字边说话的实时听写，搭配 [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README_ZH.md) 实时声谱。录音和识别结果只在手机本地处理，密码框和隐私输入框禁用语音。
+- **本地离线语音与实时听写**：采用 SenseVoice-Small INT8，支持高通 QNN HTP（NPU）或 ONNX Runtime CPU 推理，可离线自动识别普通话、粤语、英语、日语和韩语。支持按住空格说话、确认面板校对，以及边打字边说话的实时听写，搭配 [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/b86fbe352684f90484d842d272a73d78c0f9739c/README_ZH.md) 实时声谱。录音和识别结果只在手机本地处理，密码框和隐私输入框禁用语音。
 - **按键反馈、HyperOS 适配与远程输入**：自动选用 HyperOS 键盘触感预设或 Android 系统触感（支持可选 RichTap 手感和按事件调强度），适配 HyperOS 底栏配色和模糊背景，应用界面语言跟随 Android 应用语言设置、与当前输入方案解耦，远程桌面输入兼容默认适配 UU 远程。
 
 ## 界面展示
@@ -44,7 +44,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备（`arm64-v8a`）的个�
 ## 环境要求
 
 - **运行设备**：Android 17（API 37）及以上，`arm64-v8a` 架构。
-- **从源码构建**：Android SDK 37.2、Build Tools 37.0.0、NDK `28.2.13676358`、CMake `3.31.6`。仓库自带 Gradle 9.9.3 Wrapper 和预编译原生静态库，无需初始化 Git 子模块。
+- **从源码构建**：Android SDK 37.0、37.2、Build Tools 37.0.0、NDK `28.2.13676358`、CMake `3.31.6`。仓库自带 Gradle 9.9.3 Wrapper 和预编译原生静态库，无需初始化 Git 子模块。
 
 ## 快速开始
 
@@ -69,10 +69,10 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备（`arm64-v8a`）的个�
 
 ### 本地构建
 
-先在仓库根目录把同级频谱库克隆到相邻目录，再用 Gradle 构建：
+将 FuyaoUI 27.0.0 与本仓库放在同一父目录。首次构建或修改公共库后，先生成本地 Maven 制品，再构建应用。如果已有这组制品，可跳过第一条命令，在应用构建时用 `-PfuyaoRepository=<仓库 URI>` 指定位置。
 
 ```sh
-git clone https://github.com/skyrocketingHong/AppleLikeWavesKotlin.git ../AppleLikeWavesKotlin
+(cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
 ./gradlew :app:assembleFuyaoLiteRelease
 ```
 
@@ -100,7 +100,7 @@ app/src/main/cpp/
 skins/              共用几何与经典、Gboard Pro、Apple 三个独立渲染模块
 voice-native/       sherpa-onnx JNI 源码、构建脚本与 QAIRT 打包工具
 app/src/voice/      离线诊断片段与语音许可声明
-../AppleLikeWavesKotlin/  独立 Kotlin 频谱分析器、胶囊 View 和 Compose 接口
+../FuyaoUI/              应用界面、导航及 Kotlin ALWave 频谱
 build-logic/        Gradle 约定插件与版本管理
 codegen/            KSP 键码映射代码生成
 tools/              发布脚本、表情词表生成与 Gboard Pro 参数提取工具
@@ -123,7 +123,7 @@ docs/               使用指南、构建指南、图标、预览图与实施方
 - [Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji)：可选单色表情字体。
 - Arafath Rahman 的 [Gboard Pro（`3e352b84`）](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1)（[GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)）：配色、键帽和工具栏动效参数来源，通过 [tools/extract-gboard-pro.py](tools/extract-gboard-pro.py) 提取为 Kotlin 参数表。应用自行绘制皮肤，无需安装或修改 Gboard。
 - Gboard 18.8.3（基础图标和配色参考）与 [GKME RichTap 文档](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md)（可选 HyperOS 振动接口参考）。
-- 语音与归档组件：[Apache Commons Compress](https://commons.apache.org/proper/commons-compress/)（Apache-2.0）、[sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3)（Apache-2.0）、[ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) 与 [Silero VAD](https://github.com/snakers4/silero-vad)（MIT）、[SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall)（FunASR 模型开源协议 1.1）、可选高通 QAIRT（AI Stack License），以及按 MIT 许可移植自 [apple-like-waves](https://github.com/kmgcc/apple-like-waves) 的 [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/LICENSE)。
+- 语音与归档组件：[Apache Commons Compress](https://commons.apache.org/proper/commons-compress/)（Apache-2.0）、[sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3)（Apache-2.0）、[ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) 与 [Silero VAD](https://github.com/snakers4/silero-vad)（MIT）、[SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall)（FunASR 模型开源协议 1.1）、可选高通 QAIRT（AI Stack License），以及按 MIT 许可移植自 [apple-like-waves](https://github.com/kmgcc/apple-like-waves) 的 [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/b86fbe352684f90484d842d272a73d78c0f9739c/LICENSE)。
 
 语音组件与内置诊断录音的归属见[随包许可声明](app/src/voice/assets/voice/licenses/)，更多第三方组件许可可在应用内 **关于 → 项目与资源** 查看。
 

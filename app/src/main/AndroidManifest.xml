@@ -78,7 +78,7 @@
             android:name=".ui.main.CropImageActivity"
             android:exported="false" />
         <activity
-            android:name=".ui.main.MainActivity"
+            android:name=".ui.main.MainActivity" android:theme="@style/Theme.Fuyao.Starting"
             android:windowSoftInputMode="adjustResize"
             android:exported="true"
             android:launchMode="singleTask">
@@ -95,7 +95,7 @@
         <!-- Settings opens an explicit component with MAIN or IME_LANGUAGE_SETTINGS.
              Keep both component names independent of the launcher intent filters. -->
         <activity
-            android:name=".ui.main.ImeSettingsActivity"
+            android:name=".ui.main.ImeSettingsActivity" android:theme="@style/Theme.Fuyao.Starting"
             android:exported="true"
             android:taskAffinity="${applicationId}.settings"
             android:configChanges="keyboardHidden|keyboard"

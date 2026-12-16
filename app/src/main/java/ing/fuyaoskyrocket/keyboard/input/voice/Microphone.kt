@@ -206,9 +206,7 @@ internal class Microphone(
                 dsp.pushSamples(block.samples, 0, block.length)
                 pipe.recycle(block)
                 val settings = style
-                dsp.inputGain = settings.gain / 100.0
-                dsp.reactivity = settings.attack / 100.0
-                dsp.noiseGateScale = settings.gate / 100.0
+                settings.wave.tune(dsp)
                 val begin = now()
                 dsp.step(dt, targets)
                 trace.analysisNs += now() - begin

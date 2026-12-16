@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
@@ -18,8 +19,6 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 @Composable
 internal fun VoicePreferences.Wave.SpectrumOptions(
@@ -27,8 +26,8 @@ internal fun VoicePreferences.Wave.SpectrumOptions(
     draft: (Pair<ManagedPreference.PInt, Int>?) -> Unit
 ) {
     SettingsGroup {
-        SwitchPreference(title = stringResource(R.string.voice_spectrum), checked = style.enabled,
-            onCheckedChange = spectrum::setValue)
+        FuyaoSwitchPreference(title = stringResource(R.string.voice_spectrum), checked = style.enabled,
+            onChange = spectrum::setValue)
         if (style.enabled && view != null) MicrophoneTest(view, style)
     }
     if (!style.enabled) return
@@ -46,12 +45,12 @@ internal fun VoicePreferences.Wave.SpectrumOptions(
 
     SectionHeader(stringResource(R.string.spectrum_bars))
     SettingsGroup {
-        SwitchPreference(title = stringResource(R.string.spectrum_color), checked = style.color,
-            onCheckedChange = color::setValue)
-        SwitchPreference(title = stringResource(R.string.spectrum_thin), checked = style.thin,
-            onCheckedChange = { draft(null); thin.setValue(it) })
-        SwitchPreference(title = stringResource(R.string.voice_auto_bands), checked = style.automatic,
-            onCheckedChange = { draft(null); automatic.setValue(it) })
+        FuyaoSwitchPreference(title = stringResource(R.string.spectrum_color), checked = style.color,
+            onChange = color::setValue)
+        FuyaoSwitchPreference(title = stringResource(R.string.spectrum_thin), checked = style.thin,
+            onChange = { draft(null); thin.setValue(it) })
+        FuyaoSwitchPreference(title = stringResource(R.string.voice_auto_bands), checked = style.automatic,
+            onChange = { draft(null); automatic.setValue(it) })
         if (!style.automatic) adjust(bands)
         if (!style.thin) adjust(width)
         adjust(gap)
@@ -63,7 +62,7 @@ internal fun VoicePreferences.Wave.SpectrumOptions(
         adjust(attack)
         adjust(gate)
     }
-    TextButton(stringResource(R.string.voice_reset_wave), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    FuyaoTextButton(stringResource(R.string.voice_reset_wave), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
         onClick = { draft(null); reset() })
 }
 
@@ -81,7 +80,7 @@ private fun MicrophoneTest(view: CapsuleSpectrumView, style: SpectrumStyle) {
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { job?.cancel() }
 
-    TextButton(
+    FuyaoTextButton(
         stringResource(if (input != null) R.string.voice_stop else R.string.voice_test_mic),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         enabled = input != null || busy == null,

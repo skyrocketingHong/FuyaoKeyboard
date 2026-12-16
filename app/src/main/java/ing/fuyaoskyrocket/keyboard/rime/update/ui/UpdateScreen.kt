@@ -5,6 +5,9 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.update.ui
 
+import ing.fuyaoskyrocket.ui.AppUiTheme
+import ing.fuyaoskyrocket.ui.component.*
+import androidx.compose.foundation.layout.Spacer
 import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
@@ -51,10 +54,7 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.InfoRow
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import kotlinx.coroutines.flow.drop
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.preference.RadioButtonPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
+import androidx.compose.material3.LinearProgressIndicator
 
 /**
  * The Updates screen: the sources, the proxy prefix, the versions of the selected source and the
@@ -93,7 +93,7 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
         (updateAvailable || upToDate || (localVersions != null && installed == null))
 
     val scroll = rememberScrollState()
-    FuyaoScreen(Modifier.imePadding(), scrollState = scroll) { insets ->
+    FuyaoScreen(scrollState = scroll) { insets ->
         Column(Modifier.fillMaxSize().settingsScroll()
             .verticalScroll(scroll, overscrollEffect = null).padding(insets)) {
             selected?.let { SectionHeader(it.title) }
@@ -138,28 +138,28 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
                 }
                 UpdateProgress(state, failureTitle)
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(stringResource(R.string.rime_check), onClick = viewModel::check,
+                    FuyaoTextButton(stringResource(R.string.rime_check), onClick = viewModel::check,
                         enabled = !inProgress && !proxyInvalid, modifier = Modifier.weight(1f))
-                    TextButton(action, onClick = { replacing = selectedId }, enabled = canInstall,
-                        modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+                    FuyaoButton(action, onClick = { replacing = selectedId }, enabled = canInstall,
+                        modifier = Modifier.weight(1f))
                 }
-                if (state.canCancel) TextButton(stringResource(R.string.rime_cancel),
+                if (state.canCancel) FuyaoTextButton(stringResource(R.string.rime_cancel),
                     onClick = viewModel::cancel, modifier = Modifier.fillMaxWidth())
             }
             SectionHeader(stringResource(R.string.rime_update_sources))
             SettingsGroup {
                 sources.forEach { source ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButtonPreference(
+                        FuyaoPreference(
                             title = source.title, modifier = Modifier.weight(1f),
                             summary = if (source.isFuyao) source.repository
                                 else source.repository + "\n" + source.assetPattern,
-                            selected = source.id == selectedId, enabled = !inProgress,
-                            onClick = { viewModel.selectSource(source.id) }
+                            leading = { FuyaoRadioButton(source.id == selectedId, null, enabled = !inProgress) },
+                            onClick = if (inProgress) null else ({ viewModel.selectSource(source.id) })
                         )
-                        IconButton(onClick = { removing = source.id }, enabled = !inProgress) {
-                            Icon(Icons.Default.Delete, stringResource(R.string.rime_remove_source, source.title),
-                                tint = MiuixTheme.colorScheme.error)
+                        FuyaoIconButton(onClick = { removing = source.id }, enabled = !inProgress) {
+                            FuyaoIcon(Icons.Default.Delete, stringResource(R.string.rime_remove_source, source.title),
+                                tint = AppUiTheme.errorText)
                         }
                     }
                 }
@@ -170,15 +170,15 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     SourceField(proxyPrefix, viewModel::setProxyPrefix, R.string.rime_proxy_prefix_placeholder,
                         KeyboardType.Uri)
-                    if (proxyInvalid) Text(stringResource(R.string.rime_proxy_prefix_invalid),
-                        color = MiuixTheme.colorScheme.error)
+                    if (proxyInvalid) FuyaoText(stringResource(R.string.rime_proxy_prefix_invalid),
+                        color = AppUiTheme.errorText)
                 }
             }
             SectionHeader(stringResource(R.string.rime_local_import))
             SettingsGroup {
                 if (selected == null) {
                     UpdateProgress(state, failureTitle)
-                    if (state.canCancel) TextButton(stringResource(R.string.rime_cancel),
+                    if (state.canCancel) FuyaoTextButton(stringResource(R.string.rime_cancel),
                         onClick = viewModel::cancel, modifier = Modifier.fillMaxWidth())
                 }
                 SettingsAction(R.string.rime_import_zip, enabled = !inProgress, onClick = onPickZip)
@@ -186,14 +186,14 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
             }
         }
     }
-    WindowDialog(show = target != null, title = stringResource(R.string.rime_remove_source, target?.title.orEmpty()),
+    FuyaoDialog(show = target != null, title = stringResource(R.string.rime_remove_source, target?.title.orEmpty()),
         summary = stringResource(R.string.rime_remove_confirm), onDismissRequest = { removing = null }) {
         DialogButtons(stringResource(R.string.rime_remove_action), !inProgress, { removing = null }, destructive = true) {
             target?.let { viewModel.removeSource(it.id) }
             removing = null
         }
     }
-    WindowDialog(show = replacing == selectedId && selected != null, title = selected?.title,
+    FuyaoDialog(show = replacing == selectedId && selected != null, title = selected?.title,
         summary = stringResource(R.string.rime_replace_warning), onDismissRequest = { replacing = null }) {
         DialogButtons(action, canInstall, { replacing = null }, destructive = true) {
             replacing = null
@@ -264,14 +264,14 @@ private fun UpdateProgress(state: UpdateState, failureTitle: Int?) {
 private fun StatusLine(text: String, progress: Float? = null) {
     Column(modifier = Modifier.fillMaxWidth()) {
         if (progress == null) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            FuyaoLinearProgress(modifier = Modifier.fillMaxWidth())
         } else {
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
         }
-        Text(
+        FuyaoText(
             text = text,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            style = MiuixTheme.textStyles.body2
+            style = AppUiTheme.textStyles.body
         )
     }
 }
@@ -285,32 +285,31 @@ private fun ResultRow(title: String, isError: Boolean, message: String?, details
             .fillMaxWidth()
             .padding(start = 16.dp, top = 12.dp, end = 16.dp)
     ) {
-        Text(
+        FuyaoText(
             text = title,
-            style = MiuixTheme.textStyles.body1,
-            color = if (isError) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface
+            style = AppUiTheme.textStyles.itemTitle,
+            color = if (isError) AppUiTheme.errorText else AppUiTheme.palette.foreground
         )
         if (message != null) {
-            Text(
+            FuyaoText(
                 text = message,
                 modifier = Modifier.padding(top = 4.dp),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                style = AppUiTheme.textStyles.body,
+                color = AppUiTheme.palette.muted
             )
         }
         if (details != null) {
-            TextButton(stringResource(if (showDetails) R.string.rime_hide_details else R.string.rime_details),
+            FuyaoTextButton(stringResource(if (showDetails) R.string.rime_hide_details else R.string.rime_details),
                 onClick = { showDetails = !showDetails }, modifier = Modifier.padding(top = 4.dp))
             AnimatedVisibility(showDetails) {
                 SelectionContainer {
-                    Text(
+                    FuyaoText(
                         text = details,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 240.dp)
                             .verticalScroll(rememberScrollState()),
-                        style = MiuixTheme.textStyles.footnote1,
-                        fontFamily = FontFamily.Monospace
+                        style = AppUiTheme.textStyles.metadata.copy(fontFamily = FontFamily.Monospace)
                     )
                 }
             }
@@ -331,11 +330,11 @@ private fun AddSourceDialog(
     onAdd: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    WindowDialog(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.rime_add_source)) {
+    FuyaoDialog(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.rime_add_source)) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SourceField(name, onNameChange, R.string.rime_source_display_name)
             RepositoryFields(repository, assetPattern, errors, onRepositoryChange, onAssetPatternChange)
-            if (errors.exists) Text(stringResource(R.string.rime_source_exists), color = MiuixTheme.colorScheme.error)
+            if (errors.exists) FuyaoText(stringResource(R.string.rime_source_exists), color = AppUiTheme.errorText)
             DialogButtons(stringResource(R.string.rime_add), true, onDismiss, accept = onAdd)
         }
     }
@@ -352,18 +351,18 @@ private fun RepositoryFields(
     val normalized = ReleaseSourceConfig.repositoryOf(repository)
     val invalid = errors.repository && normalized == null
     SourceField(repository, onRepositoryChange, R.string.rime_source_repository, KeyboardType.Uri)
-    Text(stringResource(if (invalid) R.string.rime_source_repo_invalid else R.string.rime_source_repo_hint),
-        color = if (invalid) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    FuyaoText(stringResource(if (invalid) R.string.rime_source_repo_invalid else R.string.rime_source_repo_hint),
+        color = if (invalid) AppUiTheme.errorText else AppUiTheme.palette.muted)
     if (normalized != null && normalized != ReleaseSourceConfig.FUYAO_REPOSITORY) {
         SourceField(assetPattern, onAssetPatternChange, R.string.rime_source_asset_pattern, KeyboardType.Ascii)
         val badPattern = errors.assetPattern && !ReleaseSourceConfig.acceptsPattern(assetPattern.trim())
-        Text(stringResource(if (badPattern) R.string.rime_source_asset_invalid else R.string.rime_source_date_tags),
-            color = if (badPattern) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        FuyaoText(stringResource(if (badPattern) R.string.rime_source_asset_invalid else R.string.rime_source_date_tags),
+            color = if (badPattern) AppUiTheme.errorText else AppUiTheme.palette.muted)
     }
 }
 
 @Composable
-fun FirstInstallScreen(viewModel: UpdateViewModel) {
+fun FirstInstallScreen(viewModel: UpdateViewModel, preferences: @Composable () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val repository by viewModel.newSourceRepository.collectAsStateWithLifecycle()
     val assetPattern by viewModel.newSourceAssetPattern.collectAsStateWithLifecycle()
@@ -374,18 +373,17 @@ fun FirstInstallScreen(viewModel: UpdateViewModel) {
     var confirm by rememberSaveable { mutableStateOf(false) }
 
     val scroll = rememberScrollState()
-    FuyaoScreen(Modifier.imePadding(), scrollState = scroll) { insets ->
+    FuyaoScreen(scrollState = scroll) { insets ->
         Column(Modifier.fillMaxSize().settingsScroll()
             .verticalScroll(scroll, overscrollEffect = null).padding(insets)) {
-            SectionHeader(stringResource(R.string.rime_update_sources))
-            SettingsGroup {
+            FuyaoSettingsGroup(stringResource(R.string.rime_update_sources)) {
                 if (!state.isInProgress) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         RepositoryFields(repository, assetPattern, errors,
                             { viewModel.newSourceRepository.value = it }, { viewModel.newSourceAssetPattern.value = it })
                         SourceField(proxy, viewModel::setProxyPrefix, R.string.rime_setup_proxy, KeyboardType.Uri)
-                        if (invalidProxy) Text(stringResource(R.string.rime_proxy_prefix_invalid),
-                            color = MiuixTheme.colorScheme.error)
+                        if (invalidProxy) FuyaoText(stringResource(R.string.rime_proxy_prefix_invalid),
+                            color = AppUiTheme.errorText)
                     }
                 }
                 if (state is UpdateState.LocalNewer) {
@@ -394,23 +392,23 @@ fun FirstInstallScreen(viewModel: UpdateViewModel) {
                     UpdateProgress(state, R.string.rime_update_failed)
                 }
                 if (state.canCancel) {
-                    TextButton(stringResource(R.string.rime_cancel), onClick = viewModel::cancel,
+                    FuyaoTextButton(stringResource(R.string.rime_cancel), onClick = viewModel::cancel,
                         modifier = Modifier.fillMaxWidth().padding(12.dp))
                 } else if (!state.isInProgress) {
-                    TextButton(action, onClick = { confirm = viewModel.validateSource() },
+                    FuyaoButton(action, onClick = { confirm = viewModel.validateSource() },
                         enabled = repository.isNotBlank() && !invalidProxy,
-                        modifier = Modifier.fillMaxWidth().padding(12.dp), colors = ButtonDefaults.textButtonColorsPrimary())
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
                 }
             }
+            preferences()
+            Spacer(Modifier.height(12.dp))
         }
     }
-    WindowDialog(show = confirm, title = ReleaseSourceConfig.repositoryOf(repository),
-        summary = stringResource(R.string.rime_replace_warning), onDismissRequest = { confirm = false }) {
-        DialogButtons(action, !state.isInProgress && !invalidProxy, { confirm = false }) {
+    FuyaoConfirmDialog(confirm, ReleaseSourceConfig.repositoryOf(repository) ?: action,
+        stringResource(R.string.rime_replace_warning), action, stringResource(android.R.string.cancel), {
             confirm = false
-            viewModel.installFirstPackage()
-        }
-    }
+            if (!state.isInProgress && !invalidProxy && viewModel.validateSource()) viewModel.installFirstPackage()
+        }, { confirm = false })
 }
 
 @Composable
@@ -420,7 +418,7 @@ private fun SourceField(value: String, change: (String) -> Unit, label: Int, typ
     LaunchedEffect(state) {
         snapshotFlow { state.text.toString() }.drop(1).collect { update(it) }
     }
-    TextField(state = state, label = stringResource(label), useLabelAsPlaceholder = true,
+    FuyaoTextField(state = state, label = stringResource(label), useLabelAsPlaceholder = true,
         modifier = Modifier.fillMaxWidth(), lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(keyboardType = type))
 }

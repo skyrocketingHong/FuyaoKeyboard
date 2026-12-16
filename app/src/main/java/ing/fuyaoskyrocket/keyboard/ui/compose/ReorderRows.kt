@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.compose
 
+import ing.fuyaoskyrocket.ui.AppUiTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -26,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import ing.fuyaoskyrocket.keyboard.R
 import kotlin.math.abs
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Cross adjacent row centres. Wrapped labels may make each row a different height. */
 internal fun reorderTarget(heights: IntArray, start: Int, distance: Float): Int {
@@ -77,7 +77,7 @@ internal fun <T : Any> ReorderRows(
             }
         }
     }
-    val colors = MiuixTheme.colorScheme
+    val colors = AppUiTheme.palette
     Column(Modifier.fillMaxWidth().onGloballyPositioned { coordinates = it }) {
         items.forEachIndexed { index, item -> key(item) {
             val active = index == from
@@ -94,9 +94,9 @@ internal fun <T : Any> ReorderRows(
             Row(Modifier.fillMaxWidth().onSizeChanged { heights[index] = it.height }
                 .zIndex(if (active) 1f else 0f)
                 .graphicsLayer { translationY = offset }
-                .then(if (active) Modifier.background(colors.surfaceContainer) else Modifier),
+                .then(if (active) Modifier.background(colors.secondarySurface) else Modifier),
                 verticalAlignment = Alignment.CenterVertically) {
-                val ink = if (active) colors.primary else colors.onSurfaceVariantActions
+                val ink = if (active) colors.accent else colors.muted
                 Canvas(Modifier.size(44.dp).semantics {
                     contentDescription = description
                     if (enabled) customActions = buildList {

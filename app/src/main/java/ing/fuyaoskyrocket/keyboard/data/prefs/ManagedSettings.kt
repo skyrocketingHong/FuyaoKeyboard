@@ -4,8 +4,13 @@
  */
 package ing.fuyaoskyrocket.keyboard.data.prefs
 
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.Alignment
+import ing.fuyaoskyrocket.ui.AppUiTheme
+import ing.fuyaoskyrocket.ui.component.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import ing.fuyaoskyrocket.ui.component.FuyaoSwitchPreference
+import ing.fuyaoskyrocket.ui.component.FuyaoChoicePreference
+import ing.fuyaoskyrocket.ui.component.AppPreferenceOption
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.combinedClickable
@@ -41,13 +46,7 @@ import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 /** A change can also affect a sibling's visibility. Keep one registration per group. */
 @Composable
@@ -123,14 +122,14 @@ fun ManagedSettings(
 
 @Composable
 internal fun SettingsGroup(content: @Composable () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+    FuyaoSettingsGroup("") {
         content()
     }
 }
 
 @Composable
 internal fun SettingsDivider() {
-    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+    FuyaoDivider(Modifier.padding(horizontal = 16.dp))
 }
 
 @Composable
@@ -144,18 +143,18 @@ internal fun SettingsAction(
     val modifier = if (onLongClick == null) Modifier else Modifier.combinedClickable(
         enabled = enabled, role = Role.Button, onLongClick = onLongClick, onClick = onClick
     )
-    ArrowPreference(
-        title = stringResource(title), summary = summary, enabled = enabled,
-        modifier = modifier, onClick = if (onLongClick == null) onClick else null
-    )
+    if (enabled && onLongClick == null) FuyaoNavigationPreference(stringResource(title), onClick, summary)
+    else FuyaoPreference(stringResource(title), modifier, summary = summary,
+        titleColor = if (enabled) AppUiTheme.palette.foreground else AppUiTheme.palette.muted,
+        trailing = { AppSymbolIcon(AppSymbol.Forward, null) })
 }
 
 @Composable
 private fun SwitchRow(entry: ManagedPreferenceUi.Switch, preference: ManagedPreference.PBool, checked: Boolean) {
     var reset by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(entry.title)
-    SwitchPreference(
-        checked = checked, onCheckedChange = preference::setValue, title = title,
+    FuyaoSwitchPreference(
+        checked = checked, onChange = preference::setValue, title = title,
         summary = entry.summary?.let { stringResource(it) },
         modifier = Modifier.pointerInput(entry.key) {
             // Observe the press without consuming a normal tap intended for SwitchPreference.
@@ -171,15 +170,11 @@ private fun SwitchRow(entry: ManagedPreferenceUi.Switch, preference: ManagedPref
             }
         }
     )
-    WindowDialog(
-        show = reset, onDismissRequest = { reset = false }, title = title,
-        summary = stringResource(R.string.whether_reset_switch_preference)
-    ) {
-        DialogButtons(stringResource(R.string.reset), true, { reset = false }) {
+    FuyaoConfirmDialog(reset, title, stringResource(R.string.whether_reset_switch_preference),
+        stringResource(R.string.reset), stringResource(android.R.string.cancel), {
             preference.sharedPreferences.edit { remove(entry.key) }
             reset = false
-        }
-    }
+        }, { reset = false })
 }
 
 @Composable
@@ -194,9 +189,10 @@ private fun <T : Any> EnumRow(entry: ManagedPreferenceUi.StringList<T>, preferen
 @Composable
 private fun ChoiceRow(@StringRes title: Int, labels: List<String>, selected: Int, choose: (Int) -> Unit) {
     if (labels.isEmpty()) return
-    OverlayDropdownPreference(
-        title = stringResource(title), items = labels, selectedIndex = selected.coerceIn(labels.indices),
-        onSelectedIndexChange = { index -> if (index in labels.indices) choose(index) }
+    FuyaoChoicePreference(
+        title = stringResource(title), selected = selected.coerceIn(labels.indices),
+        options = labels.mapIndexed { index, text -> AppPreferenceOption(index, text) },
+        onSelected = { index, _ -> if (index in labels.indices) choose(index) }
     )
 }
 
@@ -229,7 +225,7 @@ private fun NumericEditor(
         controller?.hide()
         visible = false
     }
-    OverlayDialog(show = visible, onDismissRequest = ::close, title = title) {
+    FuyaoDialog(show = visible, onDismissRequest = ::close, title = title) {
         val input = parseSettingNumber(state.text.toString(), min, max)
         val focus = remember { FocusRequester() }
         val window = LocalWindowInfo.current
@@ -247,7 +243,7 @@ private fun NumericEditor(
         }
         Column(Modifier.verticalScroll(rememberScrollState())) {
             val range = "$min–$max $unit".trimEnd()
-            TextField(
+            FuyaoTextField(
                 state = state, modifier = Modifier.focusRequester(focus).fillMaxWidth(),
                 label = range, lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(
@@ -255,8 +251,8 @@ private fun NumericEditor(
                 ),
                 onKeyboardAction = { confirm() }
             )
-            if (input == null) Text(stringResource(R.string.number_range_error, range),
-                color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.error)
+            if (input == null) FuyaoText(stringResource(R.string.number_range_error, range),
+                color = AppUiTheme.errorText)
             Spacer(Modifier.height(16.dp))
             DialogButtons(stringResource(android.R.string.ok), input != null, ::close, accept = ::confirm)
         }
@@ -270,11 +266,10 @@ internal fun DialogButtons(
     accept: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        TextButton(cancel, onClick = dismiss, modifier = Modifier.weight(1f))
-        TextButton(confirm, onClick = accept, enabled = enabled, modifier = Modifier.weight(1f),
-            colors = if (destructive) ButtonDefaults.textButtonColors(
-                color = MiuixTheme.colorScheme.error, textColor = MiuixTheme.colorScheme.onError
-            ) else ButtonDefaults.textButtonColorsPrimary())
+        FuyaoTextButton(cancel, onClick = dismiss, modifier = Modifier.weight(1f))
+        if (destructive) TextButton(confirm, onClick = accept, enabled = enabled, modifier = Modifier.weight(1f),
+            colors = ButtonDefaults.textButtonColors(color = AppUiTheme.palette.error, textColor = AppUiTheme.palette.onError))
+        else FuyaoButton(confirm, accept, Modifier.weight(1f), enabled = enabled)
     }
 }
 
@@ -296,37 +291,24 @@ internal fun NumberSetting(
         else -> formatNumber(draft, unit)
     }
     NumericEditor(label, draft, min, max, unit, { draft = it; onChange(it) }) { open ->
-        SliderPreference(
-            title = label, value = draft.toFloat(),
-            valueRange = min.toFloat()..max.toFloat(),
+        FuyaoSliderPreference(
+            title = label, value = draft.toFloat(), display = display, valueRange = min.toFloat()..max.toFloat(),
             steps = ((max - min) / step - 1).coerceAtLeast(0),
-            onValueChange = {
+            onChange = {
                 draft = it.roundToInt().coerceIn(min, max)
                 onPreview?.invoke(draft)
             },
             onValueChangeFinished = { if (draft != value) onChange(draft) },
-            endActions = {
-                // Miuix lays valueText and endActions out in a top-aligned Row.
-                // Own both slots so editing or resetting never changes the row height.
-                val colors = MiuixTheme.colorScheme
-                Box(Modifier.weight(1f, fill = false).sizeIn(minWidth = 44.dp, minHeight = 44.dp)
-                    .align(Alignment.CenterVertically).clickable(role = Role.Button, onClick = open),
-                    contentAlignment = Alignment.Center) {
-                    Text(display, style = MiuixTheme.textStyles.body2, color = colors.onSurfaceVariantActions)
+            onEdit = open,
+            actions = {
+                FuyaoIconButton({
+                    draft = default.coerceIn(min, max)
+                    if (onReset != null) onReset() else onChange(draft)
+                }, Modifier.size(48.dp), enabled = resetAvailable) {
+                    FuyaoIcon(ImageVector.vectorResource(R.drawable.gb_key_undo),
+                        stringResource(R.string.reset), Modifier.size(20.dp))
                 }
-                IconButton(
-                    modifier = Modifier.size(44.dp).align(Alignment.CenterVertically),
-                    enabled = resetAvailable,
-                    onClick = {
-                        draft = default.coerceIn(min, max)
-                        if (onReset != null) onReset() else onChange(draft)
-                    }
-                ) {
-                    Icon(androidx.compose.ui.res.painterResource(R.drawable.gb_key_undo),
-                        stringResource(R.string.reset), Modifier.size(20.dp),
-                        tint = if (resetAvailable) colors.onSurfaceVariantActions else colors.disabledOnSecondaryVariant)
-                }
-            }
+            },
         )
     }
 }

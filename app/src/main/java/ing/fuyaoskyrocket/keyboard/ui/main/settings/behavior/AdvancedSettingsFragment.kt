@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.component.*
 import android.os.Bundle
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,7 +37,6 @@ import ing.fuyaoskyrocket.keyboard.utils.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().advanced) {
 
@@ -129,7 +129,7 @@ class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
             }
             SettingsAction(R.string.import_user_data) { importing = true }
         }
-        WindowDialog(show = importing, onDismissRequest = { importing = false },
+        FuyaoDialog(show = importing, onDismissRequest = { importing = false },
             title = stringResource(R.string.import_user_data), summary = stringResource(R.string.confirm_import_user_data)) {
             DialogButtons(stringResource(R.string.import_user_data), true, { importing = false }, destructive = true) {
                 importing = false

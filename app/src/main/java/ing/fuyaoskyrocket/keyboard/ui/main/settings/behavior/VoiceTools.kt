@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -14,9 +15,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.*
 import ing.fuyaoskyrocket.keyboard.input.voice.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
 import kotlinx.coroutines.*
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 /** Retains an explicit preparation or diagnostic operation across configuration changes. */
 internal class VoiceTools : ViewModel() {
@@ -109,9 +107,9 @@ internal fun VoiceTools.Page(content: @Composable ColumnScope.(Inventory, Boolea
         }
         val stageName = context.resources.getStringArray(R.array.voice_stages)[stage.ordinal]
         val amount = if (stage == Stage.Downloading) "  ${bytes.mib()}" else ""
-        WindowDialog(show = true, title = stageName, onDismissRequest = { cancel() }) {
+        FuyaoDialog(show = true, title = stageName, onDismissRequest = { cancel() }) {
             ProgressRow(stringResource(R.string.voice_elapsed, seconds) + amount)
-            TextButton(stringResource(android.R.string.cancel), onClick = { cancel() }, modifier = Modifier.fillMaxWidth())
+            FuyaoTextButton(stringResource(android.R.string.cancel), onClick = { cancel() }, modifier = Modifier.fillMaxWidth())
         }
     }
     confirm?.let { action ->
@@ -122,7 +120,7 @@ internal fun VoiceTools.Page(content: @Composable ColumnScope.(Inventory, Boolea
             } else R.string.voice_clear to R.string.voice_clear_warning
             else -> R.string.voice_erase to R.string.voice_erase_warning
         }
-        WindowDialog(show = true, title = stringResource(label), summary = stringResource(warning),
+        FuyaoDialog(show = true, title = stringResource(label), summary = stringResource(warning),
             onDismissRequest = { confirm = null }) {
             DialogButtons(stringResource(label), free, { confirm = null }, destructive = true) {
                 confirm = null
@@ -134,9 +132,9 @@ internal fun VoiceTools.Page(content: @Composable ColumnScope.(Inventory, Boolea
 
 @Composable
 internal fun VoiceButton(label: Int, enabled: Boolean, primary: Boolean = false, action: () -> Unit) {
-    TextButton(stringResource(label), onClick = action, enabled = enabled,
-        colors = if (primary) ButtonDefaults.textButtonColorsPrimary() else ButtonDefaults.textButtonColors(),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+    val modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    if (primary) FuyaoButton(stringResource(label), action, modifier, enabled)
+    else FuyaoTextButton(stringResource(label), action, modifier, enabled)
 }
 
 @Composable
