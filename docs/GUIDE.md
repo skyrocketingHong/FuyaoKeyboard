@@ -1,0 +1,167 @@
+<p align="center">
+  English | <a href="GUIDE_ZH.md">简体中文</a>
+</p>
+
+# FuyaoKeyboard User Guide
+
+[Back to README](../README.md) | [Build & Release Guide](BUILD.md) | [Changelog](../CHANGELOG.md)
+
+This guide covers installing and upgrading APKs, setting up Rime schemas, customizing skins and fonts, using gestures and offline dictation, tuning haptics, and syncing user dictionaries with desktop Rime.
+
+## Choosing an APK and upgrading
+
+FuyaoKeyboard requires Android 17 (API 37) or later and an `arm64-v8a` device. Pick one `.apk` from [GitHub Releases](https://github.com/skyrocketingHong/FuyaoKeyboard/releases/latest) (source archives cannot be installed):
+
+| Package | Lite (downloads a chip-specific NPU model) | Universal (compiles the bundled Qualcomm model on first use) |
+| --- | --- | --- |
+| Standard `ing.fuyaoskyrocket.keyboard` | **fuyaoLite** | fuyaoUniversal |
+| HyperOS `com.baidu.input_mi` | miuiLite | miuiUniversal |
+
+- **Standard vs. HyperOS**: Most devices should use **fuyaoLite**, including Xiaomi phones that already ship Baidu Input Method for Xiaomi. The HyperOS package reuses `com.baidu.input_mi`; if the preinstalled keyboard has a different signature and blocks installation, use Standard instead.
+- **Lite vs. Universal**: The two editions in each row share the same package name and app data—install only one. **Lite** keeps the APK smaller and downloads a chip-specific NPU model on supported Snapdragon devices. **Universal** includes a generic Qualcomm model inside the APK and compiles it on your phone during setup. Both editions support on-demand CPU speech models.
+- **Checksum and upgrades**: Compare your downloaded APK's SHA-256 against `SHA256SUMS` on the release page and redownload if they differ. Version 27.0 is signed with a development certificate (`versionCode` `27000000`). In-place upgrades require the same package name and signature. Earlier test builds with a version code above `27000000` may block installation; export your dictionaries and back up custom configurations before uninstalling.
+
+## First-time setup and Rime config updates
+
+The APK ships without input schemas or dictionaries so you can manage them independently.
+
+1. Open **Fuyao Keyboard** after installation. On **Download input schemas**, enter `fuyaorime` in **Repository** or paste the [FuyaoRime repository URL](https://github.com/skyrocketingHong/FuyaoRime). No asset pattern is required, and the proxy prefix is optional.
+2. Tap **Download and install** and confirm the source. The app downloads the full archive, validates its files, and deploys them. Setup proceeds once at least one enabled schema is ready; if a download fails, retry on the same screen.
+3. Follow the prompts to enable and select **Fuyao Keyboard** in Android's input method settings. If working schemas already exist on the device, setup skips the download.
+
+For ongoing updates, open **Rime → Check for updates**:
+
+- **FuyaoRime updates**: The updater automatically prefers a matching incremental diff package when available and falls back to a full package otherwise.
+- **Other sources**: You can add other date-tagged GitHub release repositories or import local ZIP archives and folders.
+- **Data safety**: Updates preserve your device identity (`installation.yaml`) and user dictionaries, and roll back automatically if anything fails. Removing a standalone schema also keeps your user dictionaries and patches.
+- **Storage path**: User Rime configuration files live in `Android/data/<package>/files/data/rime`.
+
+## Skins, appearance, fonts, and custom bottom bar
+
+### Skins and layout
+
+**Classic**, **Gboard Pro**, and **Apple** share the same letter and number layouts, touch targets, and gestures—switching skins changes styling and motion only.
+
+- **Shared layout**: The letter keyboard has seven keys on the bottom row by default; hiding the language key gives that width to the spacebar. The emoji key icon scales with key labels.
+- **Independent presets**: Each skin saves its own palette, blur, opacity, and top corner radius.
+  - **Classic** uses the original Fcitx5 for Android key faces and rectangular popups.
+  - **Gboard Pro** provides four looks: Material 3 Expressive, Liquid Glass, Glassmorphism, and Nothing.
+  - **Apple** provides an iOS-style layout and glass appearance.
+- **Translucent backdrop**: On translucent themes, a single backdrop combines regional blur, a tinted gradient, and an original AGSL edge effect, extending under the HyperOS bottom controls only where the IME window can draw.
+
+### Keyboard appearance and live preview
+
+Open **Keyboard appearance** to adjust layout and styling with a live preview:
+
+- Toolbar sizing is separate from toolbar button selection and ordering.
+- Candidate bar and preedit box side margins can be adjusted independently.
+- Keyboard height and bottom spacing are configured separately for portrait and landscape.
+- Text padding and font size changes appear immediately in the live preview.
+
+### System fonts and fallback font
+
+To use Android's system font on keys and candidates, open **Keyboard appearance → Fonts and labels** and enable **Use system font**. You can also import a local TTF, OTF, or TTC file; the imported font is used only as a fallback for glyphs missing from the system font.
+
+### Custom bottom bar and app language
+
+- **Globe key**: On the custom bottom bar, tap the globe key to cycle through enabled Rime schemas and direct English input. Hold it to choose a keyboard from the list.
+- **Independent app language**: Settings and UI language follow Android's per-app language setting independently of your active Rime input schema.
+
+## Gestures, clipboard, symbols, and emoji fonts
+
+### Typing and gestures
+
+Open **Typing and gestures** to configure key behavior, shortcuts, and key feedback:
+
+- Secondary key labels, long-press symbols, and the landscape number layout follow FuyaoKey v2.
+- Swipe up on keys for mapped symbol shortcuts; swipe down on selected text to copy or paste.
+- Slide on the spacebar to move the cursor or navigate candidates, and optionally turn off key popups under **Typing and gestures → Key feedback**.
+
+### Clipboard suggestions
+
+When clipboard suggestions appear, you can paste the full text or tap any of up to 6 distinct numbers extracted in order of appearance. Entries masked as sensitive never show number suggestions and cannot be saved as custom phrases.
+
+### Offline symbol library
+
+Tap **#+=** to open the borderless symbol grid. Swipe the bottom category strip or tap the arrow next to Backspace to jump directly to any of 38 offline categories, including punctuation, math, units, phonetics, scripts, music, games, CJK radicals, and Japanese kana (hiragana, katakana, half-width, and historical forms). If the active font lacks a glyph, the key displays its Unicode code point and still inserts the original character when tapped.
+
+### Online emoji fonts and Unicode list
+
+Open **Emoji & Symbols → Online fonts** to download optional emoji fonts:
+
+- [Monochrome Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji)
+- [Google Noto 3D Emoji](https://github.com/googlefonts/noto-emoji/tree/main/3D/fonts)
+- [Apple Color Emoji](https://github.com/samuelngs/apple-emoji-ttf/releases/latest) (from a third-party conversion project; check the applicable Apple license before using it)
+
+Select a downloaded font under **Emoji style** (five samples stay on one line; the system font works without downloads). Tap **Check** to look for updates to installed fonts and the [Unicode emoji list](https://www.unicode.org/Public/emoji/latest/emoji-test.txt):
+
+- Google fonts check the latest commit on the default branch; Apple Color Emoji checks the latest stable release.
+- The app displays version and file size before replacing an installed resource, skips unchanged fonts, and keeps the previous installation if verification or loading fails.
+- Restoring the built-in emoji list keeps downloaded fonts; removing the active font reverts to the system default.
+- Font files stay in private app storage, search and input run offline, and switching styles only affects how emoji look inside the keyboard—apps always receive standard Unicode text.
+
+## Offline voice input and live dictation
+
+FuyaoKeyboard runs SenseVoice-Small INT8 entirely on-device, automatically detecting Mandarin, Cantonese, English, Japanese, and Korean. Audio is processed in memory and neither audio nor transcripts are uploaded. Password and private editors are excluded from voice input.
+
+### Ways to dictate
+
+1. **Hold Space to speak**: Under **Typing and gestures**, set spacebar long-press to **Hold to speak, release to insert**. Hold Space to record and release to insert the recognized text.
+2. **Live dictation (type while speaking)**: Under **Voice input**, set insertion mode to **Live dictation**, then tap the toolbar microphone or HyperOS bottom-bar voice button. The toolbar displays a horizontal spectrum and interim text while each completed phrase inserts automatically. You can keep typing, expand candidates, and pick words without stopping dictation; pending phrases wait until composition ends and any text selection collapses. Tap **Stop** to finish the last phrase, or **Cancel** / hide the keyboard to discard pending speech.
+3. **Confirmation panel**: Use the confirmation panel to review recognized text before inserting, or enable automatic insertion on stop. **Cancel** discards unconfirmed text.
+
+On first use, grant microphone permission and tap the microphone button again after returning.
+
+### Preparing models (Lite, Universal, and CPU)
+
+Open **Voice input** to select recognition language, insertion mode, and inference device, then open **Model management** to download the required files once while online:
+
+- **Lite**: Downloads the [official 10-second HTP context](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models-qnn-binary) matching your Snapdragon chip (`SM8350`, `SM8450`, `SM8475`, `SM8550`, `SM8650`, `SM8750`, or `SM8850`), verifies the archive, extracts only `model.bin`, and confirms QNN can open it before activation.
+- **Universal**: Uses the generic `libmodel.so` bundled in the signed APK, compiles it on your phone during first preparation, and reopens the compiled cache before switching over.
+- **Shared and CPU files**: Both editions download the vocabulary and Silero VAD on demand. CPU recognition uses a separate [pinned INT8 ONNX model](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07) (239,233,841 bytes).
+
+Once prepared, dictation works completely offline.
+
+### Inference device, cache, and spectrum styling
+
+- **Automatic vs. Forced NPU**: Automatic mode prefers Qualcomm QNN HTP and records the reason if it falls back to CPU. Download the CPU model beforehand if you want fallback without network access. Forced NPU reports errors directly instead of falling back.
+- **Storage and memory**: Model files, compiled caches, and the latest 20 numeric metrics live in private no-backup storage. The recognizer releases memory after 60 seconds of idle time by default while keeping compiled caches intact. Lite lets you delete and redownload the NPU model; Universal lets you clear or rebuild its cache; both let you remove the CPU model independently.
+- **Spectrum appearance**: Under **Keyboard appearance**, **Spectrum** styles the voice panel and **Dictation bar** styles inline dictation. Both support [Voice Glow](https://libraries.dev/voice) color waves or a single keyboard text color, plus thin 0.5 dp capsules. Tap **Test microphone** to preview adjustments live without loading the recognizer (leaving the tab stops recording).
+- **Audio pipeline**: A single `AudioRecord` feeds the spectrum at its native 48 or 16 kHz rate. A parallel branch low-pass filters and decimates 48 kHz audio to 16 kHz, applies Silero VAD, and splits long utterances at 9.6 seconds with 640 ms overlap. Both the native View and optional Compose adapter share the Kotlin DSP and spring solver from [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/8f720902b4e3a081d2c2c371e8e1dbb9059d2867/README.md).
+
+## Key feedback, HyperOS, and diagnostics
+
+### Key feedback and haptics
+
+Open **Typing and gestures → Key feedback**. Fresh installations follow system vibration settings and use **Automatic**:
+
+1. Requests the HyperOS system keyboard preset first.
+2. If declined, falls back through Android system haptics, a supported predefined effect, and finally a short pulse.
+3. Release and repeat feedback are off by default.
+
+Custom strength and RichTap options:
+
+- **HyperOS custom strength**: On supported devices, tap and long-press each default to 50% (set either to 0% to mute that event). If a custom request is rejected, the keyboard tries the same preset at system strength first.
+- **Android custom mode**: Lets you adjust duration and, where supported, amplitude. Saved Android and HyperOS choices from earlier builds map to Android custom and HyperOS RichTap respectively.
+- **RichTap (opt-in)**: Offers Light, Soft, Crisp, and Custom profiles. If the device cannot explicitly tag RichTap requests as touch feedback, the keyboard falls back to the HyperOS system preset and then the automatic fallback chain.
+- **Fine-tune**: Displays API responses for preview taps and the last real key press, along with any fallback reason. Responses reflect API results; actual feel depends on the hardware motor.
+
+### Developer diagnostics and remote desktop input
+
+Open **Developer** in Settings for:
+
+- **Speech diagnostics**: Shows initialization status, execution receipts (HTP execution is recorded only after a successful `graphExecute` on the HTP provider), timing, real-time factor, worker memory, and spectrum metrics, plus a built-in public-domain JFK audio clip for repeatable offline comparisons.
+- **HyperOS diagnostics**: Inspects keyboard backdrop materials, bottom controls, and gesture insets.
+
+For remote desktop input, compatibility mode targets UU Remote (`com.netease.uuremote`) by default.
+
+## Cross-device Rime dictionary backup and merge
+
+You can merge user dictionaries in both directions between FuyaoKeyboard and desktop Rime using `.fuyaokeyboardbackup` archives:
+
+1. **Name this device**: Open **Rime dictionary backup** from the settings home screen and enter a unique device name (for example, `MyPhone`). Saving updates `installation_id` in your local `installation.yaml`.
+2. **Pack your desktop sync folder**: Run Rime's user data sync on your computer, zip one or more device folders from its sync directory so each device folder sits directly at the archive root (for example, `Laptop/fuyao_rime.userdb.txt`), and rename the extension from `.zip` to `.fuyaokeyboardbackup`.
+3. **Merge on your phone**: Open the `.fuyaokeyboardbackup` file from a file manager, or tap **Open a backup** in **Rime dictionary backup**. Verify the filename and device name, then tap **Merge and share**. The app validates the archive and merges each device's `*.userdb.txt` snapshots into local dictionaries while preserving your local schemas, settings, and device ID.
+4. **Sync back to desktop**: After merging, the app packages this phone's latest sync snapshot and opens the Android share sheet. Transfer it back to your computer, extract it into your Rime sync directory alongside the existing device folders, and run desktop sync once more.
+
+To export your phone's dictionaries without importing first, tap **Back up and share**. Affected local dictionaries are backed up before every merge and restored automatically if an error or unexpected exit occurs.
