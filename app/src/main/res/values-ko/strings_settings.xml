@@ -8,4 +8,6 @@
     <string name="settings_data_and_advanced">데이터 및 고급 설정</string>
     <string name="settings_engine_tools">입력 엔진 관리</string>
     <string name="keyboard_about_description">레이아웃을 조정하고 오프라인 음성 입력을 사용할 수 있는 Rime 키보드입니다.</string>
+    <string name="about_offline_voice">인식 모델을 다운로드하면 오프라인으로 받아쓸 수 있습니다.</string>
+    <string name="about_input_languages">앱 언어는 설정 화면에만 적용됩니다. 입력 언어는 Rime에서 관리하세요.</string>
 </resources>

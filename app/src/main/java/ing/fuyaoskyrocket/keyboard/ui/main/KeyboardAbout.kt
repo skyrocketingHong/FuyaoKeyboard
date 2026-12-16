@@ -21,7 +21,7 @@ import ing.fuyaoskyrocket.keyboard.utils.formatDateTime
 import ing.fuyaoskyrocket.ui.R as UiR
 import ing.fuyaoskyrocket.ui.app.About
 import ing.fuyaoskyrocket.ui.app.AppRow
-import ing.fuyaoskyrocket.ui.app.AppSection
+import ing.fuyaoskyrocket.ui.app.Credit
 import ing.fuyaoskyrocket.ui.app.LibraryNotice
 import ing.fuyaoskyrocket.ui.app.License
 
@@ -34,33 +34,37 @@ internal fun keyboardAbout(): About {
     val thirdParty = stringResource(R.string.library_third_party)
     val buildTime = remember(resources.configuration.locales) { formatDateTime(BuildConfig.BUILD_TIME) }
     @Composable
-    fun reference(name: Int, description: Int, url: String, version: String? = null): AppRow.Link {
+    fun reference(name: Int, description: Int, url: String, version: String? = null): Credit {
         val summary = listOfNotNull(version, stringResource(description)).joinToString("\n")
-        return AppRow.Link(url, stringResource(name), url, summary)
+        return Credit(stringResource(name), summary, url)
     }
     return About(
         description = stringResource(R.string.keyboard_about_description),
         author = "扶摇skyrocketing",
         projectUrl = "https://github.com/skyrocketingHong/FuyaoKeyboard",
-        sections = listOf(
-            AppSection(stringResource(UiR.string.fuyao_build_info), listOf(
-                AppRow.Info("commit", stringResource(R.string.build_git_hash), BuildConfig.BUILD_GIT_HASH, true),
-                AppRow.Info("date", stringResource(R.string.build_time), buildTime, true),
-            )),
-            AppSection(stringResource(R.string.about_projects), listOf(
-                reference(R.string.about_librime, R.string.about_librime_use, "https://github.com/rime/librime", "1.16.1"),
-                reference(R.string.about_fcitx, R.string.about_fcitx_use, Const.upstreamRepo, "0f4ef1d5"),
-                reference(R.string.about_fuyaorime, R.string.about_fuyaorime_use, "https://github.com/skyrocketingHong/FuyaoRime"),
-                reference(R.string.keyboard_skin_material, R.string.about_gboard_pro_use,
-                    "https://github.com/smartworldarafath/Gboard_Pro/tree/${GboardProSpec.REVISION}",
-                    "${GboardProSpec.REVISION.take(8)}  GPL-3.0"),
-                reference(R.string.about_gboard, R.string.about_gboard_use,
-                    "https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin", "18.8.3"),
-                reference(R.string.about_miuix, R.string.about_miuix_use,
-                    "https://github.com/compose-miuix-ui/miuix", BuildConfig.MIUIX_VERSION),
-                reference(R.string.about_richtap, R.string.about_richtap_use,
-                    "https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md"),
-            )),
+        features = listOf(
+            AppRow.Info("rime", stringResource(R.string.rime_title), stringResource(R.string.settings_rime_summary)),
+            AppRow.Info("voice", stringResource(R.string.voice_input_title), stringResource(R.string.about_offline_voice)),
+        ),
+        usage = listOf(AppRow.Info("languages", stringResource(R.string.settings_app_language),
+            stringResource(R.string.about_input_languages))),
+        buildInfo = listOf(
+            AppRow.Info("commit", stringResource(R.string.build_git_hash), BuildConfig.BUILD_GIT_HASH, true),
+            AppRow.Info("date", stringResource(R.string.build_time), buildTime, true),
+        ),
+        credits = listOf(
+            reference(R.string.about_librime, R.string.about_librime_use, "https://github.com/rime/librime", "1.16.1"),
+            reference(R.string.about_fcitx, R.string.about_fcitx_use, Const.upstreamRepo, "0f4ef1d5"),
+            reference(R.string.about_fuyaorime, R.string.about_fuyaorime_use, "https://github.com/skyrocketingHong/FuyaoRime"),
+            reference(R.string.keyboard_skin_material, R.string.about_gboard_pro_use,
+                "https://github.com/smartworldarafath/Gboard_Pro/tree/${GboardProSpec.REVISION}",
+                "${GboardProSpec.REVISION.take(8)}  GPL-3.0"),
+            reference(R.string.about_gboard, R.string.about_gboard_use,
+                "https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin", "18.8.3"),
+            reference(R.string.about_miuix, R.string.about_miuix_use,
+                "https://github.com/compose-miuix-ui/miuix", BuildConfig.MIUIX_VERSION),
+            reference(R.string.about_richtap, R.string.about_richtap_use,
+                "https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md"),
         ),
         licenses = ing.fuyaoskyrocket.ui.alwave.alWaveLicenses + listOf(
             License("SenseVoice", "FunASR", "voice/licenses/FunASR.txt"),

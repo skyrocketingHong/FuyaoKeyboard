@@ -8,4 +8,6 @@
     <string name="settings_data_and_advanced">Данные и расширенные настройки</string>
     <string name="settings_engine_tools">Обслуживание движка ввода</string>
     <string name="keyboard_about_description">Клавиатура Rime с настраиваемыми раскладками и офлайн-диктовкой.</string>
+    <string name="about_offline_voice">Скачайте модель распознавания, чтобы диктовать без подключения к сети.</string>
+    <string name="about_input_languages">Язык приложения меняет только интерфейс. Языки ввода настраиваются в Rime.</string>
 </resources>

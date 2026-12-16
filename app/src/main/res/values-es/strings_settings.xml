@@ -8,4 +8,6 @@
     <string name="settings_data_and_advanced">Datos y ajustes avanzados</string>
     <string name="settings_engine_tools">Mantenimiento del motor de entrada</string>
     <string name="keyboard_about_description">Teclado Rime con diseños configurables y dictado sin conexión.</string>
+    <string name="about_offline_voice">Descarga un modelo de reconocimiento para dictar sin conexión.</string>
+    <string name="about_input_languages">El idioma de la aplicación solo cambia la interfaz. Configura los idiomas de escritura en Rime.</string>
 </resources>

@@ -8,4 +8,6 @@
     <string name="settings_data_and_advanced">データと詳細設定</string>
     <string name="settings_engine_tools">入力エンジンの管理</string>
     <string name="keyboard_about_description">配列のカスタマイズとオフライン音声入力に対応した Rime キーボード。</string>
+    <string name="about_offline_voice">認識モデルをダウンロードすると、オフラインで音声入力できます。</string>
+    <string name="about_input_languages">アプリの言語は設定画面だけに適用されます。入力言語は Rime で管理します。</string>
 </resources>

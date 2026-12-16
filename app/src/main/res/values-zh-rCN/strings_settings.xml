@@ -8,4 +8,6 @@
     <string name="settings_data_and_advanced">数据与高级设置</string>
     <string name="settings_engine_tools">引擎维护</string>
     <string name="keyboard_about_description">使用 Rime 方案输入，支持自定义键盘布局和离线听写。</string>
+    <string name="about_offline_voice">下载识别模型后即可离线听写。</string>
+    <string name="about_input_languages">界面语言只影响设置页。输入语言请在 Rime 方案中管理。</string>
 </resources>

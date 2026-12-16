@@ -8,4 +8,6 @@
     <string name="settings_data_and_advanced">Daten und erweiterte Einstellungen</string>
     <string name="settings_engine_tools">Wartung der Eingabe-Engine</string>
     <string name="keyboard_about_description">Eine Rime-Tastatur mit anpassbaren Layouts und Offline-Diktat.</string>
+    <string name="about_offline_voice">Nach dem Herunterladen eines Modells funktioniert das Diktieren offline.</string>
+    <string name="about_input_languages">Die App-Sprache ändert nur die Oberfläche. Eingabesprachen werden in Rime verwaltet.</string>
 </resources>

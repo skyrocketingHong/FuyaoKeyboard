@@ -8,4 +8,6 @@
     <string name="settings_data_and_advanced">Data and advanced settings</string>
     <string name="settings_engine_tools">Engine maintenance</string>
     <string name="keyboard_about_description">A Rime keyboard with configurable layouts and offline dictation.</string>
+    <string name="about_offline_voice">Download a recognition model once, then dictate offline.</string>
+    <string name="about_input_languages">Change the interface language here. Manage input languages in Rime settings.</string>
 </resources>
