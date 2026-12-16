@@ -94,19 +94,9 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
 
 `stage-qnn.py` 会在生成 `app/voice-pack/` 前逐文件核对 [`voice-native/qnn.sha256`](../voice-native/qnn.sha256) 中的校验值。更换组件或恢复纯 CPU 构建时，先移走 `app/voice-pack/` 目录。不要单独分发高通 SDK。
 
-### 复现编译语音 JNI 库
+### 语音原生库
 
-如需重新编译 `app/src/main/jniLibs/arm64-v8a/` 中的语音原生库：
-
-1. 设置环境变量 `ANDROID_NDK`，并确保 `cmake` 和 `ninja` 在 `PATH` 中可用。
-2. 如需保留现有自编译库，先备份 `app/src/main/jniLibs/arm64-v8a/` 中的两个语音 `.so` 文件。
-3. 执行：
-
-```sh
-bash voice-native/rebuild.sh
-```
-
-脚本只替换 `app/src/main/jniLibs/arm64-v8a/` 内的两个语音库。
+`voice-native/rebuild.sh` 按固定摘要验证 sherpa-onnx 和 ONNX Runtime。使用 NDK 28.2.13676358、CMake 和 Ninja。通过 `ANDROID_NDK` 设置 NDK 目录。默认重建四种 ABI 的 JNI 桥和 ONNX 运行库，覆盖 `app/src/main/jniLibs/<ABI>/` 下的对应文件。可在命令后指定架构，例如 `bash voice-native/rebuild.sh x86_64`。只有 arm64 构建需要 `QNN_SDK_ROOT`。其他架构只使用 CPU 识别。
 
 ## 测试与核验
 
@@ -128,20 +118,10 @@ bash voice-native/rebuild.sh
   git diff --check
   ```
 
-## 发布流程与 CI
+## 打包与 GitHub Release
 
-只有推送 `vY.M.P` 格式的版本标签时才会触发 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)。普通提交、分支推送和 PR 不会触发 CI。
+`1A` 后接构建序号，例如 `1A1`。版本码从 `27000001` 开始，保留原有 `27000000` 的升级路径。营销版本来自 `Versions.kt`。保留仓库根目录的 `.build-counter`。同一次 Gradle 调用共用编号，按 `output-metadata.json` 选择文件。每个变体生成四种 ABI 和通用包，QNN 库只进入包含 arm64 的 APK。
 
-1. 在 [`CHANGELOG.md`](../CHANGELOG.md) 和 [`CHANGELOG_ZH.md`](../CHANGELOG_ZH.md) 中添加对应显示版本的二级标题（例如 `## 27.0`）。
-2. 提交并推送源码修改。
-3. 在同一提交上用原签名证书构建全部四个 Release 包（`fuyaoLite`、`fuyaoUniversal`、`miuiLite`、`miuiUniversal`），私钥始终保留在本机。
-4. 设置 `ANDROID_HOME`，使用 Python 3.11 及以上版本和已登录的 GitHub CLI（`gh`）执行草稿脚本：
+发布前暂存已核验的语音包，在同一提交执行 `./gradlew :app:assembleRelease :app:assembleDebug`。两种身份、两种模型、两类签名和五种架构组合共 40 个文件。Debug 有单独的包名、证书、角标和异常报告。未签名类型用于自行签名，不作为发布附件。
 
-   ```sh
-   python3 tools/release.py draft
-   ```
-
-   脚本会校验四个 APK、生成下载表和 `SHA256SUMS`、上传 GitHub Release 草稿并核对远端摘要。
-5. 草稿核验通过后，在同一提交上推送脚本打印的标签（例如 `v27.0.0`）。
-
-CI 会运行两套 JVM 测试、重建全部四种变体，再从草稿下载本机签名的 APK，复核证书、源码提交、包名、版本、组件和摘要后公开 Release。验证失败时草稿保持未发布状态，请核对标签、签名和附件后再重试，不要覆盖已发布的标签。
+按照 FuyaoUI 的 `docs/Integration_ZH.md` 为仓库配置两套签名。另在本地环境设置 `RELEASE_CERT_SHA256` 和 `DEBUG_CERT_SHA256`，两者必须与正式和开发证书分别匹配。运行 `python3 tools/release.py check` 做本地核验。获得发布授权后，更新双语日志，用 `python3 tools/release.py draft` 上传已签名草稿并复核摘要。只有同一提交的 `vY.M.P` 标签触发发布。工作流检查应用版本、提交、两种签名、原生组件与草稿摘要后才公开。手动运行只生成工作流产物。

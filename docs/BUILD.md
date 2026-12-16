@@ -94,19 +94,9 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
 
 `stage-qnn.py` validates every file's SHA-256 against [`voice-native/qnn.sha256`](../voice-native/qnn.sha256) before writing `app/voice-pack/`. Move `app/voice-pack/` aside before switching versions or returning to CPU-only builds. Do not redistribute the Qualcomm SDK separately.
 
-### Rebuilding the speech JNI bridge
+### Native speech libraries
 
-To reproduce the prebuilt speech native libraries in `app/src/main/jniLibs/arm64-v8a/`:
-
-1. Set `ANDROID_NDK` and ensure `cmake` and `ninja` are on your `PATH`.
-2. Back up the two existing speech `.so` files if you want to keep a local build.
-3. Run:
-
-```sh
-bash voice-native/rebuild.sh
-```
-
-The script replaces only the two speech JNI libraries under `app/src/main/jniLibs/arm64-v8a/`.
+`voice-native/rebuild.sh` verifies pinned archives for sherpa-onnx and ONNX Runtime. Use NDK 28.2.13676358, CMake and Ninja. Set `ANDROID_NDK` to your NDK directory. The script replaces the JNI bridge and ONNX Runtime in `app/src/main/jniLibs/<ABI>/` for all four ABIs by default. To rebuild a subset, run a command such as `bash voice-native/rebuild.sh x86_64`. Only arm64 needs `QNN_SDK_ROOT`. All other architectures use CPU recognition.
 
 ## Testing and verification
 
@@ -128,20 +118,10 @@ The script replaces only the two speech JNI libraries under `app/src/main/jniLib
   git diff --check
   ```
 
-## Publishing a release
+## Packaging and GitHub Releases
 
-Only pushing a `vY.M.P` version tag triggers [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). Regular commits, branch pushes, and pull requests do not run CI.
+Build names use `1A` followed by the sequence, starting at `1A1`. The first version code is `27000001` to allow updates from `27000000`. The marketing version comes from `Versions.kt`. Preserve the root `.build-counter`. One Gradle invocation shares a sequence across all outputs. Use `output-metadata.json` to select files. Each variant has four ABI splits and one universal APK. Only APKs containing arm64 carry QNN libraries.
 
-1. Add a level-two heading for the display version (for example, `## 27.0`) to both [`CHANGELOG.md`](../CHANGELOG.md) and [`CHANGELOG_ZH.md`](../CHANGELOG_ZH.md).
-2. Commit and push the source changes.
-3. Build all four Release APKs (`fuyaoLite`, `fuyaoUniversal`, `miuiLite`, `miuiUniversal`) at that exact commit using the original signing certificate (private keys stay local).
-4. Set `ANDROID_HOME` and run the draft helper with Python 3.11+ and an authenticated GitHub CLI (`gh`):
+Stage the verified voice package before release and run `./gradlew :app:assembleRelease :app:assembleDebug` on one commit. Two identities, two model flavors, two signed build types and five ABI choices yield 40 files. Debug uses a separate ID and key, a ribbon and an error dialog. Unsigned artifacts stay out of GitHub Releases.
 
-   ```sh
-   python3 tools/release.py draft
-   ```
-
-   The script verifies all four APKs, generates the download table and `SHA256SUMS`, uploads a GitHub Release draft, and verifies the remote digests.
-5. Once the draft passes verification, push the tag printed by the script (such as `v27.0.0`) at the same commit.
-
-CI runs both JVM test suites, rebuilds all four variants, downloads the locally signed APKs from the draft, verifies their signing certificate, source commit, package names, versions, native components, and digests, and then publishes the release. If verification fails, the draft stays unpublished—check the tag, signature, and assets before retrying, and never rewrite published tags.
+Follow FuyaoUI’s `docs/Integration.md` to configure both signing identities. Set local `RELEASE_CERT_SHA256` and `DEBUG_CERT_SHA256` to their distinct certificate fingerprints. Run `python3 tools/release.py check` locally. With release authorization, update the bilingual changelogs and run `python3 tools/release.py draft` to upload a signed draft and verify its digests. Only a matching `vY.M.P` tag on the same commit triggers publication. The workflow verifies the version, commit, signatures, native components and draft hashes. Manual runs produce workflow artifacts only.

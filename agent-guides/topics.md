@@ -33,9 +33,9 @@
 ### 键盘皮肤参考
 
 - 经典键面以 Fcitx5 for Android 的 `0f4ef1d5` 为基准。仅参考外观，不引入上游键位和输入行为。
-- Gboard Pro 的外观数据来自 `smartworldarafath/Gboard_Pro`。版本和五个源文件的 Git blob 摘要固定在 `tools/extract-gboard-pro.py`。用脚本生成 `GboardProSpec.kt`，不手工改表。复核方法见 `docs/PLAN.md` 第 3.6 节。构建不依赖参考源码、补丁或外部 APK。
+- Gboard Pro 的外观数据来自 `smartworldarafath/Gboard_Pro`。版本和五个源文件的 Git blob 摘要固定在 `tools/extract-gboard-pro.py`。用脚本生成 `GboardProSpec.kt`，不手工改表。复核时运行 `tools/extract-gboard-pro.py <源码目录> --check`。构建不依赖参考源码、补丁或外部 APK。
 - 基础图标、Expressive 普通键帽和兼容配色参考 Gboard 18.8.3。先读 `reference/gboard-18.8.3/README.md` 和对应的 `spec/`，再查 `theme/effective/` 和 `index/names.tsv`。资源包在 `android-res/`，分析工具在 `reference/gboard-extract-tools/`。
-- 提取结果里每条结论带 `EVIDENCED`、`INFERRED` 或未定位。未定位的项不按 Gboard 的名义写成定值；后续补齐时回写规格和 `docs/PLAN.md` 的 3.6 节。
+- 提取结果里每条结论带 `EVIDENCED`、`INFERRED` 或未定位。未定位的项不按 Gboard 的名义写成定值；后续补齐时回写规格。
 
 ### 安装包静态分析
 
@@ -54,6 +54,7 @@
 - 语音识别只在非导出的 `:inference` 进程内按需加载。sherpa-onnx 的原生错误可能直接退出进程，禁止在键盘进程内初始化。只有 HTP 后端的 `graphExecute` 成功回执才能标记 NPU 已执行。语音提交经 `postRimeJob` 和 `commitLiteral`，队列及编辑器交付均校验同一会话，取消时作废。
 - 空格按住听写只在松手后提交整段，取消不提交。实时听写的临时结果仅在工具栏预览，语段处理完成后按顺序追加新内容，不改写已上屏文字。选区或组词未结束时暂存结果，解除后主动补交。打字、展开候选面板、选词和同一输入连接的安全重启不结束听写。手动停止时处理尾段，取消、收起键盘或更换编辑器时作废待提交内容。听写和设置预览互斥。单路 AudioRecord 分发至识别和频谱，只有可视化允许淘汰旧帧。录音、识别文本和编辑器内容不落盘、不进日志或诊断。语音许可和诊断片段使用 `app/src/voice/assets/`，避免被 `src/main/assets/` 的 Rime 描述符收录。模型和编译缓存限于私有免备份目录，缓存重开成功后再原子切换。
 - `identity` 决定包名，`voiceDelivery` 区分 `lite` 和 `universal`，两种语音交付方式沿用同一应用身份。精简包按 SoC 下载固定摘要的官方模型归档，只解出目标 `model.bin`。通用模型包使用内置 `libmodel.so` 本机编译。两种包均按需下载并校验 CPU 模型、VAD 和词表，听写时不联网。
+- CPU 语音桥和 ONNX Runtime 覆盖 arm64-v8a、armeabi-v7a、x86 和 x86_64。QNN 只装入 arm64-v8a。逐个核对 APK 的原生库架构和 Room 生成类，不能用只有目录的 APK 代替真实架构包。
 - 高通 SDK 与通用可执行模型只通过 `voice-native/stage-qnn.py` 校验后进入忽略的 `app/voice-pack/`，随签名 APK 交付，不能在手机上下载执行。核对 AArch64 加载段的 16 KB 对齐和 Hexagon Skel 类型，区分厂商提供的 `libcdsprpc.so`。缺少可选包时保留 CPU 识别和键盘构建。
 - 应用通过 `ing.fuyaoskyrocket.ui:alwave` 使用频谱，不重复编入本地模块。频谱算法、Voice Glow 和原始向量在 AppleLikeWavesKotlin 维护，FuyaoUI 固定源码并提供调节控件。应用负责录音、权限和显示密度。调整分析器时在上游运行 `testReleaseUnitTest`，六组逐帧最大绝对误差均须小于 1e-5。更新制品后复核独立消费和打包。
 
@@ -61,7 +62,7 @@
 
 - “键盘外观”只放外观及其固定预览。按键行为、手势和反馈归入“输入与手势”。首页“语音输入”管理识别和模型，“键盘外观”管理频谱。“语音识别诊断”和“HyperOS 诊断”只从“开发者”进入。语音面板与键盘内听写分别保存频谱参数，预览和对应的录音界面共用渲染组件，只有主动测试才打开预览麦克风，切换标签或离开前台立即停止。
 - 设置页只给页面导航使用前进箭头。互斥选项用单选或下拉，开关表示二态，下载、测试和释放用操作按钮，删除保留确认。滑杆同时提供手动输入、范围校验和复位。数值和复位按钮垂直居中且保留相同高度。设置页滚动视口铺满可用窗口，最大阅读宽度与系统栏避让由滚动内容内边距承担。固定标题和预览的纵向拖动复用正文滚动状态，标签下沿使用渐进模糊。按键及副标按实际可用宽高和字体度量缩放，检查小高度、横屏、系统字体和多码点表情。
-- 系统输入法设置入口与桌面引导分开，页面标题由各 Fragment 持有。界面文案按 `docs/PLAN.md` 的信息分层和中文标点规则编写，不用中点拼接。键盘可输入的符号和外部原文除外。
+- 系统输入法设置入口与桌面引导分开，页面标题由各 Fragment 持有。界面文案按用途分组，状态与说明分行，不用中点拼接。键盘可输入的符号和外部原文除外。
 
 ## HyperOS、MIUI、Dock、振动与输入法接入
 

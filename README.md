@@ -23,7 +23,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-LGPL--2.1--or--later-blue" alt="LGPL-2.1-or-later license"></a>
 </p>
 
-FuyaoKeyboard is a personal keyboard for Android 17 and later (`arm64-v8a`). It builds on the Android frontend from fcitx5-android and compiles prebuilt `librime` 1.16.1 directly into the app, so you do not need a separate Rime plugin APK. Everyday typing, Rime schema management, in-app config updates, cross-device dictionary sync, customizable keyboard skins, and offline voice dictation all live in one app.
+FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the Android frontend from fcitx5-android and compiles prebuilt `librime` 1.16.1 directly into the app, so you do not need a separate Rime plugin APK. Everyday typing, Rime schema management, in-app config updates, cross-device dictionary sync, customizable keyboard skins, and offline voice dictation all live in one app.
 
 ## Features
 
@@ -43,7 +43,7 @@ FuyaoKeyboard is a personal keyboard for Android 17 and later (`arm64-v8a`). It 
 
 ## Requirements
 
-- **Device**: Android 17 (API 37) or later on `arm64-v8a`.
+- **Device**: Android 17 (API 37) or later.
 - **Building from source**: Android SDK platforms 37.0 and 37.2, Build Tools 37.0.0, NDK `28.2.13676358`, and CMake `3.31.6`. The repository includes the Gradle 9.9.3 wrapper and prebuilt native static libraries, so no Git submodules are required.
 
 ## Quick Start
@@ -66,6 +66,8 @@ Pick **fuyaoLite** for most phones, including Xiaomi devices that already ship B
 3. Follow the prompts to enable and select **Fuyao Keyboard** in Android's input method settings.
 
 User Rime configuration files live in `Android/data/<package>/files/data/rime`.
+
+Choose the signed Release APK for your ABI or the `universal` APK for all four ABIs. Supported architectures are `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64`. The `fuyaoUniversal` and `miuiUniversal` flavors refer to model delivery. Qualcomm acceleration requires a supported arm64 device. Other architectures use the CPU. Signed Debug uses a separate application ID and a DEBUG ribbon.
 
 ### Build from source
 
@@ -112,7 +114,6 @@ docs/               User guide, build guide, icons, preview image, and engineeri
 - [User Guide](docs/GUIDE.md) — APK selection and upgrades, Rime config updates, skins and fonts, gestures, symbols and online emoji fonts, offline dictation, haptics and HyperOS diagnostics, and desktop dictionary sync.
 - [Build & Release Guide](docs/BUILD.md) — Build variants, signing setup, Qualcomm QNN NPU staging, JNI rebuilds, tests, and tag-based release publishing.
 - [Changelog](CHANGELOG.md) — Version history and net changes.
-- [Implementation Plan](docs/PLAN.md) — Architecture research notes and verification ledger (in Chinese).
 
 ## Upstream and Acknowledgements
 

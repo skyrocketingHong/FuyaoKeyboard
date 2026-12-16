@@ -23,7 +23,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-LGPL--2.1--or--later-blue" alt="LGPL-2.1-or-later 许可证"></a>
 </p>
 
-FuyaoKeyboard 是一款面向 Android 17 及以上设备（`arm64-v8a`）的个人输入法，沿用 fcitx5-android 的安卓前端，并把预编译的 `librime` 1.16.1 直接编译进应用里，不用再单独装 Rime 插件包。日常打字、Rime 方案管理、应用内更新配置、跨设备词库合并、键盘换肤和离线语音听写都整合在同一个 APK 中。
+FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿用 fcitx5-android 的安卓前端，并把预编译的 `librime` 1.16.1 直接编译进应用里，不用再单独装 Rime 插件包。日常打字、Rime 方案管理、应用内更新配置、跨设备词库合并、键盘换肤和离线语音听写都整合在同一个 APK 中。
 
 ## 主要特性
 
@@ -43,7 +43,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备（`arm64-v8a`）的个�
 
 ## 环境要求
 
-- **运行设备**：Android 17（API 37）及以上，`arm64-v8a` 架构。
+- **运行设备**：Android 17（API 37）及以上 架构。
 - **从源码构建**：Android SDK 37.0、37.2、Build Tools 37.0.0、NDK `28.2.13676358`、CMake `3.31.6`。仓库自带 Gradle 9.9.3 Wrapper 和预编译原生静态库，无需初始化 Git 子模块。
 
 ## 快速开始
@@ -66,6 +66,8 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备（`arm64-v8a`）的个�
 3. 按引导在系统输入法设置中启用并切换到 **Fuyao Keyboard**。
 
 本机 Rime 用户配置存放在 `Android/data/<包名>/files/data/rime`。
+
+优先选择与设备架构匹配的签名 Release。可选 `arm64-v8a`、`armeabi-v7a`、`x86`、`x86_64` 和 `universal`。文件名里的 `universal` 表示全架构包，`fuyaoUniversal` 和 `miuiUniversal` 表示包含通用语音模型的交付方式。高通加速需要支持的 arm64 设备，其他架构使用 CPU。签名 Debug 使用独立包名和调试角标。
 
 ### 本地构建
 
@@ -112,7 +114,6 @@ docs/               使用指南、构建指南、图标、预览图与实施方
 - [使用指南](docs/GUIDE_ZH.md)：选包与升级、Rime 配置更新、皮肤与字体、手势、符号与在线表情字体、离线语音听写、按键反馈与 HyperOS 诊断、跨设备词库合并。
 - [构建与发布指南](docs/BUILD_ZH.md)：构建变体说明、签名配置、高通 NPU 组件打包、JNI 复现编译、单测与标签发布流程。
 - [更新日志](CHANGELOG_ZH.md)：版本更新记录。
-- [实施方案](docs/PLAN.md)：架构调研结论与验收台账。
 
 ## 上游项目与致谢
 
