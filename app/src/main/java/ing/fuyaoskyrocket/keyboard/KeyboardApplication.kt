@@ -82,9 +82,12 @@ class KeyboardApplication : Application() {
             applicationContext
         }
 
+    private fun isWorkerProcess() = getProcessName() == "$packageName:inference" ||
+        (BuildConfig.DEBUG && getProcessName() == "$packageName:fuyao_error")
+
     override fun onCreate() {
         super.onCreate()
-        if (getProcessName() == "$packageName:inference") return
+        if (isWorkerProcess()) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !userManager.isUserUnlocked) {
             isDirectBootMode = true
             registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_UNLOCKED))
@@ -166,7 +169,7 @@ class KeyboardApplication : Application() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (getProcessName() == "$packageName:inference") return
+        if (isWorkerProcess()) return
         ThemeManager.onSystemPlatteChange(newConfig)
     }
 

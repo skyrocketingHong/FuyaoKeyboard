@@ -13,9 +13,6 @@ import org.gradle.kotlin.dsl.register
 open class NativeBaseConventionPlugin : Plugin<Project> {
 
     override fun apply(target: Project) {
-        val isBuildingBundle = target.rootProject.gradle.startParameter.taskNames.any {
-            it.startsWith("${target.path}:bundle")
-        }
         target.extensions.configure<CommonExtension> {
             ndkVersion = target.ndkVersion
             defaultConfig.apply {
@@ -34,18 +31,6 @@ open class NativeBaseConventionPlugin : Plugin<Project> {
                 cmake {
                     version = target.cmakeVersion
                     path("src/main/cpp/CMakeLists.txt")
-                }
-            }
-            // split apks should be disabled when building bundle
-            // https://issuetracker.google.com/issues/402800800
-            if (!isBuildingBundle) {
-                splits.abi {
-                    isEnable = true
-                    isUniversalApk = false
-                    reset()
-                    (target.buildAbiOverride?.split(",") ?: Versions.supportedABIs).forEach {
-                        include(it)
-                    }
                 }
             }
         }

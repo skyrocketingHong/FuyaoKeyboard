@@ -41,6 +41,7 @@ internal fun keyboardAbout(): About {
     return About(
         description = stringResource(R.string.keyboard_about_description),
         author = "扶摇skyrocketing",
+        version = BuildConfig.MARKETING_VERSION,
         projectUrl = "https://github.com/skyrocketingHong/FuyaoKeyboard",
         features = listOf(
             AppRow.Info("rime", stringResource(R.string.rime_title), stringResource(R.string.settings_rime_summary)),

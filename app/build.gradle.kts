@@ -13,12 +13,22 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
+    id("ing.fuyaoskyrocket.ui.apk") version "27.0.0"
+}
+
+fuyaoApk {
+    marketingVersion.set(Versions.displayVersionName)
+    train.set("1A")
+    codeBase.set(270)
+    // Installed 27.0 binaries use 27000000. Keep the first train above that value.
+    sequenceWidth.set(5)
 }
 
 android {
     namespace = "ing.fuyaoskyrocket.keyboard"
 
     defaultConfig {
+        buildConfigField("String", "MARKETING_VERSION", "\"${Versions.displayVersionName}\"")
         buildConfigField("String", "MIUIX_VERSION", "\"${libs.versions.miuix.get()}\"")
         @Suppress("UnstableApiUsage")
         externalNativeBuild {
@@ -139,14 +149,15 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
                     ZipFile(file).use { contents ->
                         val abi = "lib/arm64-v8a/"
                         val bundled = listOf("libmodel.so", "libQnnHtpPrepare.so")
-                        check(bundled.all { (contents.getEntry(abi + it) != null) == !lite }) {
+                        val arm64 = contents.getEntry(abi + "libfuyao-rime.so") != null
+                        check(bundled.all { (contents.getEntry(abi + it) != null) == (!lite && arm64) }) {
                             "Incorrect voice delivery in ${file.name}"
                         }
                         check(contents.entries().asSequence().none {
                             it.name.endsWith(".onnx") || it.name.endsWith("/model.bin") ||
                                 it.name == "assets/voice/tokens.txt"
                         }) { "Downloadable model data in ${file.name}" }
-                        if (hasRuntime) {
+                        if (hasRuntime && arm64) {
                             val qnn = listOf("libQnnHtp.so", "libQnnSystem.so") +
                                 listOf(68, 69, 73, 75, 79, 81).flatMap { listOf("libQnnHtpV${it}Stub.so", "libQnnHtpV${it}Skel.so") }
                             check(qnn.all { contents.getEntry(abi + it) != null }) { "Incomplete QNN runtime in ${file.name}" }
@@ -164,7 +175,11 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
                         val entries = contents.entries().asSequence().filter {
                             it.name.startsWith("lib/") && it.name.endsWith("/libfuyao-rime.so")
                         }.toList()
-                        check(entries.isNotEmpty()) { "${file.name} is missing libfuyao-rime.so" }
+                        val split = apk.filters.firstOrNull { it.filterType.name == "ABI" }?.identifier
+                        val expected = split?.let { setOf(it) } ?: Versions.supportedABIs
+                        check(entries.map { it.name.split('/')[1] }.toSet() == expected) {
+                            "Unexpected Rime architectures in ${file.name}"
+                        }
                         for (entry in entries) {
                             val directory = entry.name.substringBeforeLast('/')
                             val missing = required.filter { contents.getEntry("$directory/$it") == null }
@@ -187,6 +202,8 @@ ksp {
 }
 
 dependencies {
+    debugImplementation("ing.fuyaoskyrocket.ui:diagnostics:27.0.0")
+    add("debugUnsignedImplementation", "ing.fuyaoskyrocket.ui:diagnostics:27.0.0")
     implementation("ing.fuyaoskyrocket.ui:liquidglass:27.0.0")
     implementation("ing.fuyaoskyrocket.ui:alwave:27.0.0")
     implementation(project(":skins:core"))

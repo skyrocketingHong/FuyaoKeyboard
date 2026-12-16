@@ -68,3 +68,5 @@ key.properties
 
 # Private, application-only Qualcomm binary pack
 /app/voice-pack/
+.build-counter
+__pycache__/

@@ -32,11 +32,5 @@ object Versions {
             }
         }
 
-    val supportedABIs = setOf("arm64-v8a")
-    const val fallbackABI = "arm64-v8a"
-
-    fun calculateVersionCode(abi: String = fallbackABI): Int {
-        val (year, major, patch) = baseVersionName.split('.').map { it.toInt() }
-        return year * 1_000_000 + major * 10_000 + patch
-    }
+    val supportedABIs = setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 }

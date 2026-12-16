@@ -35,9 +35,8 @@ class AndroidAppConventionPlugin : AndroidBaseConventionPlugin() {
         target.extensions.configure<ApplicationExtension> {
             defaultConfig {
                 targetSdk = Versions.targetSdk
-                versionCode = Versions.calculateVersionCode()
-                // users see the public version, e.g. 27.0 for 27.0.0
-                versionName = Versions.displayVersionName
+                versionCode = 27_000_001
+                versionName = "1A1"
             }
             buildTypes {
                 release {
@@ -130,15 +129,6 @@ class AndroidAppConventionPlugin : AndroidBaseConventionPlugin() {
 
         target.extensions.configure<ApplicationAndroidComponentsExtension> {
             onVariants { v ->
-                // FuyaoKeyboard-<version>-<flavor>-<release|debug>[-unsigned].apk
-                val buildType = v.buildType.orEmpty()
-                val unsignedSuffix = if (buildType.endsWith("Unsigned")) "-unsigned" else ""
-                v.outputs.forEach { output ->
-                    val versionName = output.versionName.get()
-                    output.outputFileName.set(
-                        "FuyaoKeyboard-$versionName-${v.flavorName}-${buildType.removeSuffix("Unsigned")}$unsignedSuffix.apk"
-                    )
-                }
                 val variantName = v.name.capitalized()
                 // Evaluation should be delayed as we need be able to see other tasks
                 target.afterEvaluate {

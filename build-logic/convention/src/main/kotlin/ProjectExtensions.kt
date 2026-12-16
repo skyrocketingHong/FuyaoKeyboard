@@ -57,9 +57,6 @@ val Project.buildTimestamp
         System.currentTimeMillis().toString()
     }
 
-val Project.buildAbiOverride: String?
-    get() = epn("BUILD_ABI", "buildABI")
-
 val Project.signKeyBase64: String?
     get() = epn("SIGN_KEY_BASE64", "signKeyBase64")
 
