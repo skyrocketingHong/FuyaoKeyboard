@@ -6,12 +6,12 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import shutil
 import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "skyrocketingHong/FuyaoKeyboard"
-CERT = "128026509b3d91c3a9b94ab9b81de00970c5190d48f565c4c5e06083be788962"
 IDENTITIES = {"fuyao": "ing.fuyaoskyrocket.keyboard", "miui": "com.baidu.input_mi"}
 VERSIONS = (ROOT / "build-logic/convention/src/main/kotlin/Versions.kt").read_text()
 VERSION = re.search(r'const val baseVersionName = "(\d+\.\d+\.\d+)"', VERSIONS)[1]
@@ -20,7 +20,9 @@ TAG = f"v{VERSION}"
 TITLE = f"FuyaoKeyboard {DISPLAY}"
 VARIANTS = {identity + mode: package for identity, package in IDENTITIES.items()
             for mode in ("Lite", "Universal")}
-FILES = {v: f"FuyaoKeyboard-{DISPLAY}-{v}-release.apk" for v in VARIANTS}
+ABIS = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64", "universal")
+BUILDS = ("release", "debug")
+OUTPUTS = tuple((v, k, abi) for v in VARIANTS for k in BUILDS for abi in ABIS)
 SUMS = "SHA256SUMS"
 
 
@@ -38,34 +40,53 @@ def sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def check_apk(apk, variant, commit):
+def filename(key, sequence):
+    variant, kind, abi = key
+    package = VARIANTS[variant] + (".debug" if kind == "debug" else "")
+    return f"FuyaoKeyboard-{package}-{DISPLAY}-1A{sequence}-{abi}-{variant}{kind.title()}.apk"
+
+
+def check_apk(apk, key, commit, sequence):
+    variant, kind, abi = key
     tools = Path(os.environ["ANDROID_HOME"]) / "build-tools" / re.search(
         r'const val defaultBuildTools = "([^"]+)"', VERSIONS)[1]
     signing = output(tools / "apksigner", "verify", "--print-certs", apk)
-    require(set(re.findall(r"certificate SHA-256 digest: ([a-f0-9]+)", signing)) == {CERT},
-            f"Unexpected signing certificate in {apk.name}")
+    expected = os.environ.get(kind.upper() + "_CERT_SHA256", "").lower().replace(":", "")
+    require(re.fullmatch("[a-f0-9]{64}", expected) and
+            set(re.findall(r"certificate SHA-256 digest: ([a-f0-9]+)", signing)) == {expected},
+            f"Unexpected {kind} signing certificate in {apk.name}")
     subprocess.run([tools / "zipalign", "-c", "-P", "16", "4", apk], check=True)
     info = output(tools / "aapt2", "dump", "badging", apk)
-    package = VARIANTS[variant]
+    debug = kind == "debug"
+    package = VARIANTS[variant] + (".debug" if debug else "")
     sdk = dict(re.findall(r"const val (minSdk|targetSdk) = (\d+)", VERSIONS))
-    require(info.startswith(f"package: name='{package}' ") and f"versionName='{DISPLAY}'" in info
-            and all(f"{key}Version:'{sdk[key]}'" in info.splitlines() for key in ("minSdk", "targetSdk"))
-            and "native-code: 'arm64-v8a'" in info.splitlines() and "application-debuggable" not in info,
-            f"Wrong package, version, ABI or build type in {apk.name}")
+    version = f"1A{sequence}" + ("-debug" if debug else "")
+    require(info.startswith(f"package: name='{package}' ") and f"versionName='{version}'" in info
+            and all(f"{k}Version:'{sdk[k]}'" in info.splitlines() for k in ("minSdk", "targetSdk"))
+            and ("application-debuggable" in info) == debug, f"Wrong package, version or build type in {apk.name}")
+    code = int(re.search(r"versionCode='(\d+)'", info)[1])
+    require(code == int(f"270{sequence:05d}"), "Unexpected version code")
     with zipfile.ZipFile(apk) as contents:
         require(any(commit.encode() in contents.read(name) for name in contents.namelist()
                     if name.endswith(".dex")), f"Missing source commit in {apk.name}")
+        abis = set(ABIS[:-1]) if abi == "universal" else {abi}
+        require({n.split("/")[1] for n in contents.namelist() if n.startswith("lib/") and n.endswith(".so")}
+                == abis, f"Unexpected ABI in {apk.name}")
+        for arch in abis:
+            for lib in ("fuyao-rime", "onnxruntime", "sherpa-onnx-jni", "c++_shared"):
+                require(f"lib/{arch}/lib{lib}.so" in contents.namelist(), f"Missing {arch} {lib}")
         for line in (ROOT / "voice-native/qnn.sha256").read_text().splitlines():
             digest, source = line.split()
             name = Path(source).name
             entry = ("lib/arm64-v8a/" if name.endswith(".so") else "assets/voice/") + name
-            if variant.endswith("Lite") and name in ("libmodel.so", "libQnnHtpPrepare.so"):
+            if (name.endswith(".so") and "arm64-v8a" not in abis) or (
+                    variant.endswith("Lite") and name in ("libmodel.so", "libQnnHtpPrepare.so")):
                 require(entry not in contents.namelist(), f"Unexpected {name} in {apk.name}")
                 continue
             with contents.open(entry) as stream:
                 require(hashlib.file_digest(stream, "sha256").hexdigest() == digest,
                         f"Incorrect {name} in {apk.name}")
-    return int(re.search(r"versionCode='(\d+)'", info)[1])
+    return code
 
 
 def changelog(name):
@@ -79,42 +100,36 @@ def notes(apks):
     base = f"https://github.com/{REPO}/releases/download/{TAG}"
     docs = f"https://github.com/{REPO}/blob/{TAG}"
     rows = [
-        "## 下载 APK / Downloads",
-        "",
-        "**Android 17+ (arm64-v8a)**  |  推荐标准精简版 / Recommended **fuyaoLite**",
-        "",
-        "| 版本 / Edition | 精简包 / Lite | 通用模型包 / Universal |",
-        "| --- | --- | --- |",
+        "## 下载 APK / Downloads", "",
+        "**Android 17+**  |  推荐精简版 / Recommended **fuyaoLite Release**", "",
+        "| 版本 / Edition | ABI | Release | Debug |",
+        "| --- | --- | --- | --- |",
     ]
-    for identity, label in [("fuyao", "标准版 / Standard"), ("miui", "HyperOS")]:
-        links = []
-        for mode in ("Lite", "Universal"):
-            variant = identity + mode
-            apk = apks[variant]
-            links.append(f"[{variant}]({base}/{apk.name}) ({apk.stat().st_size / 2**20:.1f} MiB)")
-        rows.append(f"| {label} | {' | '.join(links)} |")
+    for variant in VARIANTS:
+        for abi in ABIS:
+            links = []
+            for kind in BUILDS:
+                apk = apks[variant, kind, abi]
+                links.append(f"[{kind.title()}]({base}/{apk.name}) ({apk.stat().st_size / 2**20:.1f} MiB)")
+            rows.append(f"| {variant} | {abi} | {' | '.join(links)} |")
     rows.extend(["", f"[SHA256SUMS]({base}/{SUMS}) | [安装指南]({docs}/README_ZH.md#首次使用) | "
                  f"[Setup]({docs}/README.md#first-time-setup)", "", "## 简体中文", "",
                  changelog("CHANGELOG_ZH.md"), "", "## English", "", changelog("CHANGELOG.md")])
     return "\n".join(rows)
 
 
-def verify(apks, commit, local):
+def verify(apks, commit, sequence):
+    require(sequence > 0 and set(apks) == set(OUTPUTS), "Missing or mixed build outputs")
+    pins = {os.environ.get(k.upper() + "_CERT_SHA256", "").replace(":", "").lower() for k in BUILDS}
+    require(len(pins) == 2 and all(re.fullmatch("[0-9a-f]{64}", p) for p in pins),
+            "Configure separate RELEASE_CERT_SHA256 and DEBUG_CERT_SHA256")
     codes = set()
-    for variant, apk in apks.items():
-        code = check_apk(apk, variant, commit)
-        codes.add(code)
-        if local:
-            build = json.loads((apk.parent / "build-metadata.json").read_text())
-            output_info = json.loads((apk.parent / "output-metadata.json").read_text())
-            require(build["commitHash"] == commit and build["versionName"] == VERSION
-                    and output_info["elements"][0]["versionCode"] == code,
-                    f"Stale Gradle output for {variant}")
-        else:
-            require(str(code) == os.environ["RELEASE_CODE"], f"Wrong version code for {variant}")
-        print(f"Verified {apk.name} ({code})")
+    for key in OUTPUTS:
+        apk = apks[key]
+        require(apk.name == filename(key, sequence), "Unexpected attachment name")
+        codes.add(check_apk(apk, key, commit, sequence))
     require(len(codes) == 1, "Mixed version codes")
-    return "".join(f"{sha256(apk)}  {apk.name}\n" for apk in apks.values())
+    return "".join(f"{sha256(apks[k])}  {apks[k].name}\n" for k in OUTPUTS)
 
 
 def find_release():
@@ -134,11 +149,29 @@ def check_draft(release, commit, files):
 
 
 def prepare(commit, upload):
-    apks = {v: ROOT / "app/build/outputs/apk" / v / "release" / name for v, name in FILES.items()}
     directory = ROOT / "build" / "release" / TAG
     directory.mkdir(parents=True, exist_ok=True)
+    apks = {}
+    sequence = None
+    for variant in VARIANTS:
+        for kind in BUILDS:
+            base = ROOT / "app/build/outputs/apk" / variant / kind
+            build = json.loads((base / "build-metadata.json").read_text())
+            require(build["commitHash"] == commit and build["versionName"] == VERSION, "Stale build metadata")
+            for item in json.loads((base / "output-metadata.json").read_text())["elements"]:
+                abi = next((f["value"] for f in item["filters"] if f["filterType"] == "ABI"), "universal")
+                key = variant, kind, abi
+                match = re.fullmatch(r"1A([1-9][0-9]*)" + ("-debug" if kind == "debug" else ""), item["versionName"])
+                require(match and key in OUTPUTS and key not in apks, "Unexpected variant or version")
+                sequence = sequence or int(match[1])
+                require(sequence == int(match[1]) and item["versionCode"] == int(f"270{sequence:05d}"),
+                        "Build both signed types and all flavors in a single Gradle invocation")
+                source = base / item["outputFile"]
+                require(source.parent == base and not source.is_symlink(), "Unexpected Gradle path")
+                apks[key] = directory / filename(key, sequence)
+                shutil.copyfile(source, apks[key])
     sums = directory / SUMS
-    sums.write_text(verify(apks, commit, local=True))
+    sums.write_text(verify(apks, commit, sequence))
     body = directory / "release.md"
     body.write_text(notes(apks) + "\n")
     if not upload:
@@ -159,17 +192,21 @@ def publish(commit):
             "No matching draft for this tag")
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        apks = {v: folder / name for v, name in FILES.items()}
+        sequences = {int(match[1]) for asset in release["assets"]
+                     if (match := re.search(r"-1A([1-9][0-9]*)-", asset["name"]))}
+        require(len(sequences) == 1, "Draft must contain one build sequence")
+        sequence = sequences.pop()
+        apks = {key: folder / filename(key, sequence) for key in OUTPUTS}
         sums = folder / SUMS
         files = [*apks.values(), sums]
         require({a["name"] for a in release["assets"]} == {p.name for p in files},
-                "Expected four signed APKs and SHA256SUMS")
+                "Expected all signed Release and Debug APKs and SHA256SUMS")
         for path in files:
             asset = next(a for a in release["assets"] if a["name"] == path.name)
             with path.open("wb") as dest:
                 subprocess.run(["gh", "api", f"repos/{REPO}/releases/assets/{asset['id']}",
                                 "-H", "Accept: application/octet-stream"], stdout=dest, check=True)
-        require(sums.read_text() == verify(apks, commit, local=False), "Incorrect SHA256SUMS")
+        require(sums.read_text() == verify(apks, commit, sequence), "Incorrect SHA256SUMS")
         current = find_release()
         check_draft(current, commit, files)
         require(current["id"] == release["id"], "Draft was replaced")
