@@ -149,8 +149,8 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
         updateItemCount()
     }
 
-    suspend fun realDelete() {
-        clbDao.realDelete()
+    suspend fun realDelete(vararg ids: Int) {
+        clbDao.realDelete(*ids)
     }
 
     suspend fun nukeTable() {

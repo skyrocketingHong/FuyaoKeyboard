@@ -4,9 +4,7 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import kotlinx.coroutines.flow.first
@@ -17,7 +15,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import ing.fuyaoskyrocket.keyboard.ui.compose.ClipboardEditor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,7 +31,6 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.utils.lazyRoute
 import kotlinx.coroutines.launch
-import androidx.compose.material3.Icon
 
 class PhrasesFragment : ComposeFragment(R.string.phrases) {
     private val route by lazyRoute<SettingsRoute.Phrases>()
@@ -75,15 +74,10 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
             SettingsScreen(allowSampling = false) {
                 SettingsGroup {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                        FuyaoTextField(state = draft, modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                            label = stringResource(if (old == null) R.string.phrase_add else R.string.edit),
-                            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 5),
-                            readOnly = busy)
-                        if (error != 0) FuyaoText(stringResource(error), color = ing.fuyaoskyrocket.ui.AppUiTheme.errorText)
-                        Spacer(Modifier.height(16.dp))
-                        DialogButtons(stringResource(R.string.save), !busy && draft.text.isNotBlank(), ::close) {
-                            save(draft.text.toString())
-                        }
+                        ClipboardEditor(
+                            draft, stringResource(if (old == null) R.string.phrase_add else R.string.edit), focus, busy,
+                            cancel = ::close, save = { save(draft.text.toString()) }, error = error
+                        )
                     }
                 }
             }
@@ -105,10 +99,10 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
                             open(phrase)
                         }.padding(vertical = 14.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
                         FuyaoIconButton(onClick = { open(phrase) }) {
-                            Icon(painterResource(R.drawable.ic_ms_edit), stringResource(R.string.edit))
+                            FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_edit), stringResource(R.string.edit))
                         }
                         FuyaoIconButton(onClick = { open(phrase, true) }) {
-                            Icon(painterResource(R.drawable.ic_ms_delete), stringResource(R.string.delete),
+                            FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_delete), stringResource(R.string.delete),
                                 tint = ing.fuyaoskyrocket.ui.AppUiTheme.errorText)
                         }
                     }

@@ -4,24 +4,21 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
-import android.view.ContextThemeWrapper
 import android.view.ViewGroup
-import androidx.compose.ui.platform.ComposeView
-import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
+import androidx.recyclerview.widget.RecyclerView
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.RecyclerView
-import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import kotlin.math.min
 
-abstract class ClipboardAdapter(
+internal class ClipboardAdapter(
     private val theme: Theme,
-    private val entryRadius: Float,
-    private val maskSensitive: Boolean
-) : PagingDataAdapter<ClipboardEntry, ClipboardAdapter.ViewHolder>(diffCallback) {
-
+    private val maskSensitive: Boolean,
+    private val paste: (ClipboardEntry) -> Unit,
+    private val togglePin: (ClipboardEntry) -> Unit,
+    private val menu: (ClipboardEntry) -> Unit
+) : PagingDataAdapter<ClipboardEntry, TextCardHolder>(diffCallback) {
     companion object {
         private val diffCallback = object : DiffUtil.ItemCallback<ClipboardEntry>() {
             override fun areItemsTheSame(
@@ -40,7 +37,7 @@ abstract class ClipboardAdapter(
         }
 
         /**
-         * excerpt text to show on ClipboardEntryUi, to reduce render time of very long text
+         * excerpt text to show on the keyboard, to reduce render time of very long text
          * @param str text to excerpt
          * @param mask mask text content with "•"
          * @param lines max output lines
@@ -79,89 +76,20 @@ abstract class ClipboardAdapter(
         }
     }
 
-    private var popupMenu: ComposeView? = null
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = TextCardHolder(parent)
 
-    private fun dismissMenu() {
-        val menu = popupMenu ?: return
-        popupMenu = null
-        (menu.parent as? ViewGroup)?.removeView(menu)
-        menu.disposeComposition()
-    }
-
-    class ViewHolder(val entryUi: ClipboardEntryUi) : RecyclerView.ViewHolder(entryUi.root)
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
-        ViewHolder(ClipboardEntryUi(ContextThemeWrapper(parent.context, R.style.Theme_KeyboardAppTheme), theme, entryRadius))
-
-    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val entry = getItem(position)
-        with(holder.entryUi) {
-            if (popupMenu?.parent === root) dismissMenu()
-            root.cancelGestures()
-            root.isEnabled = entry != null
-            pin.isEnabled = entry != null
-            pin.setOnClickListener(null)
-            if (entry == null) {
-                setEntry("", false)
-                root.setOnClickListener(null)
-                root.setOnLongClickListener(null)
-                return
-            }
-            setEntry(excerptText(entry.text, entry.sensitive && maskSensitive), entry.pinned)
-            pin.setOnClickListener { if (entry.pinned) onUnpin(entry.id) else onPin(entry.id) }
-            root.setOnClickListener {
-                onPaste(entry)
-            }
-            root.setOnLongClickListener {
-                if (!root.isAttachedToWindow || holder.bindingAdapterPosition == RecyclerView.NO_POSITION)
-                    return@setOnLongClickListener true
-                dismissMenu()
-                val anchor = ComposeView(ctx)
-                popupMenu = anchor
-                root.addView(anchor, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                anchor.setContent {
-                    FuyaoKeyboardTheme {
-                        ClipboardMenu(entry.pinned, entry.sensitive, { dismissMenu() }) { action ->
-                            val index = holder.bindingAdapterPosition
-                            if (popupMenu === anchor && index != RecyclerView.NO_POSITION && peek(index) == entry) {
-                                dismissMenu()
-                                when (action) {
-                                    R.string.pin -> onPin(entry.id)
-                                    R.string.unpin -> onUnpin(entry.id)
-                                    R.string.phrase_add -> if (!entry.sensitive) onAddPhrase(entry.text)
-                                    R.string.edit -> onEdit(entry.id)
-                                    R.string.share -> onShare(entry)
-                                    R.string.delete -> onDelete(entry.id)
-                                }
-                            }
-                        }
-                    }
-                }
-                true
-            }
+    override fun onBindViewHolder(holder: TextCardHolder, position: Int) {
+        val entry = getItem(position) ?: return holder.clear()
+        fun current(action: (ClipboardEntry) -> Unit) {
+            val index = holder.bindingAdapterPosition
+            if (index != RecyclerView.NO_POSITION && peek(index) == entry) action(entry)
         }
+        holder.bind(
+            entry.id, excerptText(entry.text, entry.sensitive && maskSensitive), theme,
+            paste = { current(paste) }, longPress = { current(menu) },
+            pinned = entry.pinned, togglePin = { current(togglePin) }
+        )
     }
 
-    fun getEntryAt(position: Int) = getItem(position)
-
-    fun onDetached() = dismissMenu()
-
-    abstract fun onPaste(entry: ClipboardEntry)
-
-    abstract fun onPin(id: Int)
-
-    abstract fun onUnpin(id: Int)
-
-    override fun onViewDetachedFromWindow(holder: ViewHolder) {
-        if (popupMenu?.parent === holder.itemView) dismissMenu()
-        holder.entryUi.root.cancelGestures()
-    }
-
-    abstract fun onAddPhrase(text: String)
-    abstract fun onEdit(id: Int)
-
-    abstract fun onShare(entry: ClipboardEntry)
-
-    abstract fun onDelete(id: Int)
-
+    override fun onViewRecycled(holder: TextCardHolder) = holder.clear()
 }

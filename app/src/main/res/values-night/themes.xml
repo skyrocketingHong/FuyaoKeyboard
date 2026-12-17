@@ -5,5 +5,4 @@
 
     <style name="Theme.DialogTheme" parent="Theme.Material3.DayNight.Dialog" />
 
-    <style name="InputViewSnackbarTheme" parent="Theme.Material3.DayNight.NoActionBar" />
 </resources>
