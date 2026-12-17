@@ -1,35 +1,42 @@
+English | [简体中文](./CHANGELOG_ZH.md)
+
 # Changelog
 
-English | [简体中文](CHANGELOG_ZH.md)
+Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## 27.1
+## 27.1 (2026-12-17)
 
-### Interface, navigation and icons
+Fuyao Keyboard `27.1` (product version `27.1.0`, display version `27.1`, shared `1A` build train) for Android 17 (API 37) and later across `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`.
 
-- Integrated the shared FuyaoUI settings shell, navigation, launch theme and Kotlin `ALWave` spectrum, and aligned crash reports, log actions, microphone prompts and import error dialogs with the shared theme.
-- Unified keyboard and settings icons on Material Symbols Rounded and rebalanced launcher, store and README icon visual scale.
-- Consolidated project credits, font data notices and native component licenses into the shared About screen with a single build revision and timestamp matching APK receipts.
-- Fixed compact title pinning in settings and routed live preview drags to the active keyboard tab.
+### Added
 
-### Smart clipboard segmentation and panel interactions
+- **Smart clipboard segmentation and multi-select paste**: Upgraded clipboard suggestions to offline segmentation that prioritizes links, email addresses, numbers (preserving leading zeros in codes and keeping numbers inside links intact), and Chinese nouns. Added the **Split text** panel with tap toggling, sideways swipe range selection, hold-and-drag across rows, automatic edge scrolling, and reversible drag shrinking or deselection, preserving original order and whitespace between adjacent selections.
+- **Anchored card menus and dual-edge progressive blur**: Long-pressing a clipboard history or saved phrase card opens an animated single-line menu beside it (Copy, Edit, Share, and confirmed Delete). Vertical IME lists now blur both top and bottom scroll edges so content scrolls smoothly beneath fixed titles and custom dock controls.
+- **User data transfer progress and category validation**: Added step, percentage, and processed byte count progress when exporting user data. Backup imports now validate archive structure, package name, file sizes, and CRC in private cache before listing verified categories (settings, databases, Rime, and themes) for selective restore while disabling failed categories.
+- **Four-ABI support and dual-signed delivery**: Expanded prebuilt Rime and offline CPU speech libraries to `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64` alongside `universal` multi-ABI APKs. Adopted shared `1A` build numbering with separately signed Release APKs and Debug APKs carrying a separate application ID, DEBUG ribbon, and crash diagnostics.
 
-- Upgraded clipboard suggestions to offline **Smart clipboard segmentation**, prioritizing links, email addresses, numbers (preserving leading zeros in codes and keeping numbers inside links intact) and Chinese nouns. The previous number extraction setting carries over automatically; entries marked sensitive are never segmented or saved as phrases.
-- Added the **Split text** multi-select panel with tap toggling, sideways swipe range selection, hold-and-drag across rows, automatic edge scrolling and reversible drag shrinking or deselection, preserving original order and whitespace between adjacent selections.
-- Aligned clipboard history and saved phrase panels, editors and cards with the shared UI and active keyboard skin. Long-pressing a card opens an animated single-line anchored menu beside it (Copy, Edit, Share and confirmed Delete) within a single attached IME window, and history cleanup now preserves pending undo batches.
-- Added progressive blur on both scroll edges of vertical IME lists, letting content scroll beneath fixed titles and custom dock controls while reserving stable widths for title actions.
+### Changed
 
-### User data transfer
+- **FuyaoUI and Kotlin ALWave integration**: Migrated settings scaffolding, navigation, launch theme, and live speech spectrum to shared FuyaoUI modules (`liquidglass`, `alwave`, `diagnostics`), unifying theme presentation for logs, crash reports, microphone prompts, and import errors.
+- **Unified icon system and visual balance**: Standardized keyboard and settings icons on Material Symbols Rounded and rebalanced launcher, store, and README icon visual scale.
+- **Consolidated About screen and build receipts**: Merged project credits, font data notices, and native licenses into the shared About screen using a single build revision and timestamp shared with APK metadata receipts.
+- **Clipboard and phrase visual alignment**: Aligned clipboard history, split-text cards, and saved phrase editors with FuyaoUI and the active keyboard skin; upgrading carries over the previous number extraction preference into **Smart clipboard segmentation**.
 
-- Added step-by-step progress, percentage and processed byte counts when exporting user data.
-- Validated backup archive structure, package name, file sizes and CRC in private cache before import, listing verified categories (settings, databases, Rime and themes) for selective restore while disabling failed categories.
+### Fixed
 
-### Four-ABI support and signed delivery
+- **Clipboard menus and undo retention**: Consolidated IME card menus and delete confirmations into a single attached window and preserved pending undo batches during history cleanup.
+- **Settings title pinning and preview routing**: Fixed compact title pinning in settings, routed live preview drags to the active keyboard tab, and reserved stable widths for fixed panel title actions.
+- **Build order and release CI**: Ordered generated keyboard assets before copy checks, fixed `sdkmanager` invocation on Ubuntu runners, and wired tag-triggered publishing to verify reviewed signed drafts.
 
-- Expanded prebuilt Rime and offline CPU speech libraries to `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64`, alongside `universal` multi-ABI APKs. Qualcomm QNN NPU libraries and the bundled generic model are included only in packages containing `arm64-v8a`.
-- Adopted shared `1A` build numbering (version codes `270xxxxx`, upgrading cleanly above `27.0`'s `27000000`) with separately signed Release APKs and Debug APKs carrying a separate application ID, DEBUG ribbon and crash diagnostics.
-- On most devices, pick the signed **fuyaoLite Release** APK for your ABI (or `universal` for all four ABIs); `universal` in the ABI column means all architectures, whereas `fuyaoUniversal` and `miuiUniversal` refer to the bundled Qualcomm speech model. In-place upgrades require the same package name and signing certificate; if moving from an earlier development-signed build, back up via **Export user data** or **Rime dictionary backup** before reinstalling.
+### Compatibility and limitations
 
-## 27.0
+- Requires Android 17 (API 37) or later across `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`. Qualcomm QNN HTP (NPU) runtime libraries and the bundled generic model ship only inside APKs that include `arm64-v8a`; other architectures use on-device CPU speech recognition.
+- On most devices, pick the signed **fuyaoLite Release** APK matching your ABI (or `universal` for all four ABIs). In filenames, `universal` denotes the multi-ABI split, whereas `fuyaoUniversal` and `miuiUniversal` denote the bundled Qualcomm speech model edition.
+- Version codes increment under `270xxxxx` (above `27.0`'s `27000000`), and Release and Debug packages use separate signing certificates and application IDs. In-place upgrades require the same package name and signature; if migrating from an earlier development-signed build, back up via **Export user data** or **Rime dictionary backup** before reinstalling.
+- Clipboard entries marked sensitive are never segmented offline and cannot be saved as phrases; password and private input fields do not open the voice panel.
+- Local Release builds fall back to the Android debug certificate unless `signing.properties` is configured. GitHub Releases publish only reviewed signed Release and Debug APKs with `SHA256SUMS`; unsigned variants are excluded.
+
+## 27.0 (2026-12-14)
 
 ### Choose an APK
 
