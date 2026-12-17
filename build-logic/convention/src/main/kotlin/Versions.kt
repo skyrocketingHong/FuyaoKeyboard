@@ -19,7 +19,7 @@ object Versions {
 
     // Product version in Y.M.P form: Y is the year tag, M the major and P the patch.
     // NOTE: change baseVersionName to bump version name and version code
-    const val baseVersionName = "27.0.0"
+    const val baseVersionName = "27.1.0"
 
     // Version shown to users: the patch segment is dropped while it is 0.
     val displayVersionName: String

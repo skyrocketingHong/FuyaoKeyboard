@@ -19,7 +19,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Android-17%2B-3DDC84?logo=android&amp;logoColor=white" alt="Android 17 及以上">
   <img src="https://img.shields.io/badge/Engine-librime%201.16.1-4F6B00" alt="librime 1.16.1">
-  <img src="https://img.shields.io/badge/version-27.0-blue" alt="版本 27.0">
+  <img src="https://img.shields.io/badge/version-27.1-blue" alt="版本 27.1">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-LGPL--2.1--or--later-blue" alt="LGPL-2.1-or-later 许可证"></a>
 </p>
 

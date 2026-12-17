@@ -10,7 +10,7 @@ This guide covers installing and upgrading APKs, setting up Rime schemas, custom
 
 ## Choosing an APK and upgrading
 
-FuyaoKeyboard requires Android 17 (API 37) or later and an `arm64-v8a` device. Pick one `.apk` from [GitHub Releases](https://github.com/skyrocketingHong/FuyaoKeyboard/releases/latest) (source archives cannot be installed):
+FuyaoKeyboard requires Android 17 (API 37) or later and supports `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64` (plus `universal` multi-ABI APKs). Pick one `.apk` from [GitHub Releases](https://github.com/skyrocketingHong/FuyaoKeyboard/releases/latest) (source archives cannot be installed):
 
 | Package | Lite (downloads a chip-specific NPU model) | Universal (compiles the bundled Qualcomm model on first use) |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ FuyaoKeyboard requires Android 17 (API 37) or later and an `arm64-v8a` device. P
 
 - **Standard vs. HyperOS**: Most devices should use **fuyaoLite**, including Xiaomi phones that already ship Baidu Input Method for Xiaomi. The HyperOS package reuses `com.baidu.input_mi`; if the preinstalled keyboard has a different signature and blocks installation, use Standard instead.
 - **Lite vs. Universal**: The two editions in each row share the same package name and app data—install only one. **Lite** keeps the APK smaller and downloads a chip-specific NPU model on supported Snapdragon devices. **Universal** includes a generic Qualcomm model inside the APK and compiles it on your phone during setup. Both editions support on-demand CPU speech models.
-- **Checksum and upgrades**: Compare your downloaded APK's SHA-256 against `SHA256SUMS` on the release page and redownload if they differ. Version 27.0 is signed with a development certificate (`versionCode` `27000000`). In-place upgrades require the same package name and signature. Earlier test builds with a version code above `27000000` may block installation; export your dictionaries and back up custom configurations before uninstalling.
+- **Checksum and upgrades**: Compare your downloaded APK's SHA-256 against `SHA256SUMS` on the release page and redownload if they differ. Release and Debug builds use separate signing certificates and application IDs, with `1A` build numbers (`versionCode` `270xxxxx`, above 27.0's `27000000`). In-place upgrades require the same package name and signature. If moving from an earlier development-signed build or a build with a higher version code, back up via **Export user data** or **Rime dictionary backup** before uninstalling.
 
 ## First-time setup and Rime config updates
 

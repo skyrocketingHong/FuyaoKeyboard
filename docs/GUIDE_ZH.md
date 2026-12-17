@@ -10,7 +10,7 @@
 
 ## 选择安装包与升级
 
-FuyaoKeyboard 要求 Android 17（API 37）及以上系统和 `arm64-v8a` 设备。前往 [GitHub Releases](https://github.com/skyrocketingHong/FuyaoKeyboard/releases/latest) 选择一个 `.apk` 下载安装（源码压缩包不能直接安装）：
+FuyaoKeyboard 要求 Android 17（API 37）及以上系统，支持 `arm64-v8a`、`armeabi-v7a`、`x86` 和 `x86_64` 架构（并提供 `universal` 全架构包）。前往 [GitHub Releases](https://github.com/skyrocketingHong/FuyaoKeyboard/releases/latest) 选择一个 `.apk` 下载安装（源码压缩包不能直接安装）：
 
 | 应用包名 | 精简包（按芯片下载 NPU 模型） | 通用模型包（首次使用时在本机编译内置高通模型） |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ FuyaoKeyboard 要求 Android 17（API 37）及以上系统和 `arm64-v8a` 设备
 
 - **标准版与 HyperOS 版**：绝大多数手机直接选 **fuyaoLite**，包括已预装小米版百度输入法的设备。HyperOS 版沿用小米版百度输入法的包名 `com.baidu.input_mi`；如果本机预装了同包名应用导致签名冲突，请改用标准版。
 - **精简包与通用模型包**：同一行的两个包共用包名和应用数据，装一个即可。**精简包（Lite）**体积更小，在支持的骁龙设备上按芯片型号联网下载 NPU 模型；**通用模型包（Universal）**在 APK 中自带高通通用模型，首次准备时在手机上现场编译。两种包都支持按需下载 CPU 语音模型。
-- **校验与升级**：下载后可将 APK 的 SHA-256 与发布页的 `SHA256SUMS` 比对，不一致请重新下载。27.0 使用开发证书签名（`versionCode` 为 `27000000`），覆盖升级需要包名和签名一致。早期测试包如果版本码高于 `27000000` 可能无法直接覆盖，卸载前请先备份词库和自定义配置。
+- **校验与升级**：下载后可将 APK 的 SHA-256 与发布页的 `SHA256SUMS` 比对，不一致请重新下载。正式 Release 与 Debug 安装包分别使用独立证书和包名，采用 `1A` 构建编号（`versionCode` 为 `270xxxxx`，高于 27.0 的 `27000000`）。覆盖升级要求包名和签名一致；若从旧版开发证书签名包或版本码更高的测试包迁移，请先通过“导出用户数据”或“Rime 词库备份”备份后再卸载重装。
 
 ## 首次配置与 Rime 方案更新
 
