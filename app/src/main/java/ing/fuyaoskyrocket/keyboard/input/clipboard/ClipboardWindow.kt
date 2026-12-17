@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
 
-class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
+class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrollsUnderTitle = true) {
     private val service by manager.inputMethodService()
     private val windows: InputWindowManager by manager.must()
     private val theme by manager.theme()
@@ -106,7 +106,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
                 key(adapter) {
-                    TextPanelBody(adapter, theme, message, R.drawable.ic_ms_assignment,
+                    TextPanelBody(adapter, theme, message, R.drawable.ic_ms_assignment, titleInsetPx,
                         onGrid = { allowSwipe(it, adapter) }, action = if (listening) null else R.string.clipboard_enable
                     ) { prefs.clipboardListening.setValue(true) }
                 }

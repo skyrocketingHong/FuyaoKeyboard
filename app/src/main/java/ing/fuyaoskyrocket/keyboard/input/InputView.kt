@@ -105,7 +105,7 @@ class InputView(
     private val preeditEmptyState = PreeditEmptyStateComponent()
     private val preedit = PreeditComponent()
     private val commonKeyActionListener = CommonKeyActionListener()
-    private val windowManager = InputWindowManager()
+    private val windowManager = InputWindowManager(context.dp(KawaiiBarComponent.heightDp))
     private val kawaiiBar = KawaiiBarComponent()
     private val horizontalCandidate = HorizontalCandidateComponent()
     private val keyboardWindow = KeyboardWindow()
@@ -227,7 +227,7 @@ class InputView(
             })
             topRow.addView(kawaiiBar.view, LinearLayout.LayoutParams(0, matchParent, 2f))
             kawaiiBar.onBarChanged = ::updateBar
-            add(topRow, lParams(matchParent, dp(KawaiiBarComponent.heightDp)) {
+            add(topRow, lParams(matchParent, windowManager.barHeightPx) {
                 if (preedit.style.integrated) below(preedit.view) else topOfParent()
                 centerHorizontally()
             })
@@ -242,12 +242,16 @@ class InputView(
                 above(navigationBarSpace)
             })
             add(windowManager.view, lParams {
-                below(topRow)
+                topToTop = topRow.id
                 above(bottomPaddingSpace)
                 /**
                  * set start and end constrain in [updateKeyboardSize]
                  */
             })
+            // Scrolling panels continue under the header. The header owns touches in its band.
+            topRow.bringToFront()
+            topRow.isClickable = true
+            topRow.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             add(bottomPaddingSpace, lParams {
                 startToEndOf(leftPaddingSpace)
                 endToStartOf(rightPaddingSpace)
@@ -279,7 +283,7 @@ class InputView(
     private fun updateKeyboardSize() {
         size = context.keyboardSize()
         windowManager.view.updateLayoutParams {
-            height = size.heightPx
+            height = size.heightPx + windowManager.barHeightPx
         }
         if (dock != null && dock.parent == null && !HyperOsImeBridge.hasVendorBottomArea) {
             bottomPaddingSpace.addView(dock, FrameLayout.LayoutParams(-1, dock.rowHeight, android.view.Gravity.BOTTOM))

@@ -5,62 +5,44 @@
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
 import android.content.Context
+import android.text.TextUtils
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.view.isVisible
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
+import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import splitties.dimensions.dp
-import splitties.views.dsl.constraintlayout.after
-import splitties.views.dsl.constraintlayout.bottomOfParent
-import splitties.views.dsl.constraintlayout.centerHorizontally
-import splitties.views.dsl.constraintlayout.centerVertically
-import splitties.views.dsl.constraintlayout.constraintLayout
-import splitties.views.dsl.constraintlayout.endOfParent
-import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.matchConstraints
-import splitties.views.dsl.constraintlayout.startOfParent
-import splitties.views.dsl.constraintlayout.topOfParent
 import splitties.views.dsl.core.Ui
-import splitties.views.dsl.core.add
-import splitties.views.dsl.core.matchParent
-import splitties.views.dsl.core.textView
-import splitties.views.dsl.core.wrapContent
-import splitties.views.gravityVerticalCenter
 
 class TitleUi(override val ctx: Context, theme: Theme) : Ui {
-
     private val backButton = ToolButton(ctx, R.drawable.ic_ms_arrow_back, theme).apply {
         contentDescription = ctx.getString(R.string.back_to_keyboard)
     }
-
-    private val titleText = textView {
+    private val titleText = TextView(ctx).apply {
         applyKeyboardFont(KeyboardWeight.Title)
         setTextColor(theme.keyTextColor)
-        gravity = gravityVerticalCenter
+        gravity = Gravity.CENTER_VERTICAL
         textSize = 16f
+        isSingleLine = true
+        ellipsize = TextUtils.TruncateAt.END
+        setPaddingRelative(dp(6), 0, dp(6), 0)
     }
-
     private var extension: View? = null
 
-    override val root = constraintLayout {
-        add(backButton, lParams(dp(44), matchParent) {
-            topOfParent()
-            startOfParent()
-            bottomOfParent()
-        })
-        add(titleText, lParams(wrapContent, matchParent) {
-            topOfParent()
-            after(backButton, dp(8))
-            bottomOfParent()
-        })
+    override val root = LinearLayout(ctx).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(backButton, dp(44), MATCH_PARENT)
+        addView(titleText, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
     }
 
     fun setReturnButtonOnClickListener(block: () -> Unit) {
-        backButton.setOnClickListener {
-            block()
-        }
+        backButton.setOnClickListener { block() }
     }
 
     fun setTitle(title: String) {
@@ -68,28 +50,18 @@ class TitleUi(override val ctx: Context, theme: Theme) : Ui {
     }
 
     fun addExtension(view: View, showTitle: Boolean) {
-        if (extension != null) {
-            throw IllegalStateException("TitleBar extension is already present")
-        }
+        check(extension == null) { "TitleBar extension is already present" }
         backButton.isVisible = showTitle
         titleText.isVisible = showTitle
+        if (showTitle) view.minimumWidth = maxOf(view.minimumWidth, ctx.dp(44))
         extension = view
-        root.run {
-            add(view, lParams(matchConstraints, matchParent) {
-                centerVertically()
-                if (showTitle) {
-                    endOfParent(dp(5))
-                } else {
-                    centerHorizontally()
-                }
-            })
-        }
+        root.addView(view, if (showTitle) WRAP_CONTENT else MATCH_PARENT, MATCH_PARENT)
     }
 
     fun removeExtension() {
-        extension?.let {
-            root.removeView(it)
-            extension = null
-        }
+        extension?.let(root::removeView)
+        extension = null
+        backButton.isVisible = true
+        titleText.isVisible = true
     }
 }

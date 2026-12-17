@@ -418,6 +418,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         if (view.displayedChild == index) return
         val new = view.getChildAt(index)
         if (new != titleUi.root) {
+            view.backgroundColor = theme.keyboardBarColor()
             titleUi.setReturnButtonOnClickListener { }
             titleUi.setTitle("")
             titleUi.removeExtension()
@@ -504,6 +505,8 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     override fun onWindowAttached(window: InputWindow) {
         when (window) {
             is InputWindow.ExtendedInputWindow<*> -> {
+                view.backgroundColor = if (window.scrollsUnderTitle) android.graphics.Color.TRANSPARENT
+                    else theme.keyboardBarColor()
                 titleUi.setTitle(window.title)
                 window.onCreateBarExtension()?.let { titleUi.addExtension(it, window.showTitle) }
                 titleUi.setReturnButtonOnClickListener {

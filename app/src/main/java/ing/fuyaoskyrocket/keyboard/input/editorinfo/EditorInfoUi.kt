@@ -17,7 +17,7 @@ import splitties.views.dsl.core.wrapInHorizontalScrollView
 import splitties.views.dsl.core.wrapInScrollView
 import splitties.views.setPaddingDp
 
-class EditorInfoUi(override val ctx: Context, private val theme: Theme) : Ui {
+class EditorInfoUi(override val ctx: Context, private val theme: Theme, titleInsetPx: Int) : Ui {
 
     private fun createTextView(str: String) = textView {
         applyKeyboardFont()
@@ -40,7 +40,7 @@ class EditorInfoUi(override val ctx: Context, private val theme: Theme) : Ui {
     override val root = table
         .wrapInHorizontalScrollView()
         .wrapInScrollView {
-            keyboardScrollEdge()
+            keyboardScrollEdge(titleInsetPx)
             isFillViewport = true
         }
 

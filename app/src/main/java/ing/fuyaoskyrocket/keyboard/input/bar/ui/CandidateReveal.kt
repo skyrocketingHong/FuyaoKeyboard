@@ -45,7 +45,7 @@ internal class CandidateReveal(
         stopAnimation()
         origin = progress
         if (finish != null) return true
-        if (container.height <= 0) return false
+        if (windows.bodyHeight <= 0) return false
         if (expanded) {
             finish = windows.stageReveal(keyboard, behind = true, ::cancel)
         } else {
@@ -65,7 +65,7 @@ internal class CandidateReveal(
     }
 
     fun move(dy: Float) {
-        if (finish != null && KeyboardMotion.shouldAnimate()) render(revealProgress(origin, dy, container.height))
+        if (finish != null && KeyboardMotion.shouldAnimate()) render(revealProgress(origin, dy, windows.bodyHeight))
     }
 
     fun release(velocity: Float, fling: Int) {
@@ -80,8 +80,8 @@ internal class CandidateReveal(
         ui.revealTabs(value)
         if (finish == null) return
         // Complementary clips reveal the existing glass exactly once, even mid-drag.
-        val cut = (container.height * value).roundToInt()
-        container.getChildAt(0).clipBounds = Rect(0, cut, container.width, container.height)
+        val cut = (windows.bodyHeight * value).roundToInt()
+        container.getChildAt(0).clipBounds = Rect(0, cut, container.width, windows.bodyHeight)
         container.getChildAt(1).clipBounds = Rect(0, 0, container.width, cut)
     }
 
@@ -95,7 +95,7 @@ internal class CandidateReveal(
             return
         }
         anim = ValueAnimator.ofFloat(progress, end).apply {
-            duration = 260L - (abs(velocity) / container.height.coerceAtLeast(1) * 10).toLong().coerceAtMost(40)
+            duration = 260L - (abs(velocity) / windows.bodyHeight.coerceAtLeast(1) * 10).toLong().coerceAtMost(40)
             interpolator = KeyboardMotion.EMPHASIZED_DECELERATE
             addUpdateListener { render(it.animatedValue as Float) }
             addListener(object : AnimatorListenerAdapter() {

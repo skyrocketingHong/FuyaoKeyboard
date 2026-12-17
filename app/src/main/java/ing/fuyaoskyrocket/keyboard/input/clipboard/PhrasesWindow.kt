@@ -20,7 +20,7 @@ import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
 
-internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>() {
+internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>(scrollsUnderTitle = true) {
     private val service by manager.inputMethodService()
     private val windows: InputWindowManager by manager.must()
     private val theme by manager.theme()
@@ -59,7 +59,7 @@ internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>() 
             items?.isEmpty() == true -> R.string.phrase_empty
             else -> null
         }
-        TextPanelBody(phrases, theme, message, R.drawable.ic_ms_chat_bubble,
+        TextPanelBody(phrases, theme, message, R.drawable.ic_ms_chat_bubble, titleInsetPx,
             action = if (failed) R.string.phrases else R.string.phrase_add) { AppUtil.launchPhrases(context, add = !failed) }
     }
 

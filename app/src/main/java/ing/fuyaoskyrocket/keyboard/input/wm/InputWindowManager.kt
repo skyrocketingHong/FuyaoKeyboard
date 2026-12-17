@@ -19,13 +19,11 @@ import org.mechdancer.dependency.DynamicScope
 import org.mechdancer.dependency.manager.must
 import org.mechdancer.dependency.minusAssign
 import org.mechdancer.dependency.plusAssign
-import splitties.views.dsl.core.add
 import splitties.views.dsl.core.frameLayout
-import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
 import timber.log.Timber
 
-class InputWindowManager : UniqueViewComponent<InputWindowManager, FrameLayout>(),
+class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<InputWindowManager, FrameLayout>(),
     InputBroadcastReceiver {
 
     private val context by manager.context()
@@ -114,7 +112,16 @@ class InputWindowManager : UniqueViewComponent<InputWindowManager, FrameLayout>(
         attach(window, create(window), animate = true)
     }
 
+    internal val bodyHeight get() = (view.height - barHeightPx).coerceAtLeast(0)
+
+    private fun panelParams(window: InputWindow) = FrameLayout.LayoutParams(view.matchParent, view.matchParent).apply {
+        topMargin = barHeightPx - ((window as? InputWindow.ExtendedInputWindow<*>)?.titleInsetPx ?: 0)
+    }
+
     private fun create(window: InputWindow): View {
+        if (window is InputWindow.ExtendedInputWindow<*> && window.scrollsUnderTitle) {
+            window.titleInsetPx = barHeightPx
+        }
         if (window is EssentialWindow) return essentialWindows[window.key]?.second ?: window.onCreateView()
             .also { essentialWindows[window.key] = window to it }
         scope += window
@@ -129,7 +136,7 @@ class InputWindowManager : UniqueViewComponent<InputWindowManager, FrameLayout>(
         check(cancelReveal == null)
         val staged = create(target)
         val previous = checkNotNull(currentView)
-        view.addView(staged, if (behind) 0 else -1, FrameLayout.LayoutParams(view.matchParent, view.matchParent))
+        view.addView(staged, if (behind) 0 else -1, panelParams(target))
         cancelReveal = cancel
         return { commit ->
             cancelReveal = null
@@ -172,7 +179,7 @@ class InputWindowManager : UniqueViewComponent<InputWindowManager, FrameLayout>(
         if (window is EssentialWindow)
             window.beforeAttached()
         // add the new window to layout
-        if (newView.parent == null) view.apply { add(newView, lParams(matchParent, matchParent)) }
+        if (newView.parent == null) view.addView(newView, panelParams(window))
         currentView = newView
         Timber.d("Attach $window")
         // notify the window it was attached

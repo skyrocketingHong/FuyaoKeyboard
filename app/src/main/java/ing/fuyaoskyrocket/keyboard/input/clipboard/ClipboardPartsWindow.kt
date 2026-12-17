@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -31,7 +32,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.pasteClipboardText
 /** Only the current panel owns the text and selection. Never save either to instance state. */
 internal class ClipboardPartsWindow(
     private val entry: ClipboardEntry, private val consumed: () -> Unit = {}
-) : InputWindow.ExtendedInputWindow<ClipboardPartsWindow>() {
+) : InputWindow.ExtendedInputWindow<ClipboardPartsWindow>(scrollsUnderTitle = true) {
     private val service by manager.inputMethodService()
     private val windows: InputWindowManager by manager.must()
     override val title get() = context.getString(R.string.clipboard_split)
@@ -40,7 +41,7 @@ internal class ClipboardPartsWindow(
         val parts by produceState<List<ClipboardPart>?>(null) {
             value = withContext(Dispatchers.Default) { splitClipboard(entry.text, entry.sensitive) }
         }
-        FuyaoSurface(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
             val ready = parts
             if (ready == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FuyaoText(stringResource(R.string.loading)) }
@@ -55,11 +56,12 @@ internal class ClipboardPartsWindow(
         var selection by remember { mutableStateOf(BitSet()) }
         val result = remember(selection) { selectedText(entry.text, parts, selection) }
         Column(Modifier.fillMaxSize()) {
+            val inset = with(LocalDensity.current) { titleInsetPx.toDp() }
             val list = rememberLazyListState()
             LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth().FuyaoScrollEdge(0.dp, list),
+                modifier = Modifier.weight(1f).fillMaxWidth().FuyaoScrollEdge(inset, list),
                 state = list, overscrollEffect = null,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = inset + 6.dp, bottom = 6.dp)
             ) {
                 // Bound the amount of layout work even for a long paragraph without line breaks.
                 items((parts.size + 23) / 24) { group ->

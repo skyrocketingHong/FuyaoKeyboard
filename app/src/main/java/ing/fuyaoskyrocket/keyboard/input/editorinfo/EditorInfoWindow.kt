@@ -18,7 +18,7 @@ import splitties.views.dsl.core.add
 import splitties.views.dsl.core.horizontalLayout
 import splitties.views.dsl.core.lParams
 
-class EditorInfoWindow : InputWindow.ExtendedInputWindow<EditorInfoWindow>() {
+class EditorInfoWindow : InputWindow.ExtendedInputWindow<EditorInfoWindow>(scrollsUnderTitle = true) {
 
     private val service: KeyboardService by manager.inputMethodService()
     private val theme by manager.theme()
@@ -36,7 +36,7 @@ class EditorInfoWindow : InputWindow.ExtendedInputWindow<EditorInfoWindow>() {
     }
 
     private val ui by lazy {
-        EditorInfoUi(context, theme)
+        EditorInfoUi(context, theme, titleInsetPx)
     }
 
     override val title by lazy {

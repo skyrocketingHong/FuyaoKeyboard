@@ -23,7 +23,7 @@ import splitties.views.dsl.recyclerview.recyclerView
 import splitties.views.recyclerview.gridLayoutManager
 
 internal class StatusAreaWindow(private val launch: (ToolbarAction, View) -> Unit) :
-    InputWindow.ExtendedInputWindow<StatusAreaWindow>(), InputBroadcastReceiver {
+    InputWindow.ExtendedInputWindow<StatusAreaWindow>(scrollsUnderTitle = true), InputBroadcastReceiver {
     private val service by manager.inputMethodService()
     private val theme by manager.theme()
     private val commands by lazy { StatusActions(service) }
@@ -50,7 +50,7 @@ internal class StatusAreaWindow(private val launch: (ToolbarAction, View) -> Uni
     }
 
     override fun onCreateView() = context.recyclerView {
-        keyboardScrollEdge()
+        keyboardScrollEdge(titleInsetPx)
         backgroundColor = theme.keyboardBarColor()
         layoutManager = gridLayoutManager(4)
         adapter = this@StatusAreaWindow.adapter

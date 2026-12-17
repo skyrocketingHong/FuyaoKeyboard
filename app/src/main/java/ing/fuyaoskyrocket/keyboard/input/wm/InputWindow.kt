@@ -100,9 +100,12 @@ sealed class InputWindow : Dependent {
         override fun toString(): String = javaClass.name
     }
 
-    abstract class ExtendedInputWindow<T : ExtendedInputWindow<T>> : IUniqueComponent<T>,
+    abstract class ExtendedInputWindow<T : ExtendedInputWindow<T>>(
+        internal val scrollsUnderTitle: Boolean = false
+    ) : IUniqueComponent<T>,
         InputWindow() {
 
+        internal var titleInsetPx = 0
         open val showTitle: Boolean = true
 
         open val title: String = ""

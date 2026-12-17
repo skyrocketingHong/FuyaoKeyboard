@@ -24,7 +24,7 @@ import kotlinx.coroutines.*
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
 
-internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWindow>() {
+internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWindow>(scrollsUnderTitle = true) {
     private val theme by manager.theme()
     private val service by manager.inputMethodService()
     private val host by manager.inputView()
@@ -72,7 +72,7 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         }
         scroll = ScrollView(context).apply {
-            keyboardScrollEdge()
+            keyboardScrollEdge(titleInsetPx)
             isFillViewport = true
             addView(transcript, MATCH_PARENT, WRAP_CONTENT)
         }

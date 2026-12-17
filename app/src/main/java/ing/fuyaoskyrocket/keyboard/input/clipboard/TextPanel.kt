@@ -43,10 +43,10 @@ internal fun Context.textPanel(content: @Composable () -> Unit) = ComposeView(th
     setContent { FuyaoKeyboardTheme(content) }
 }
 
-internal fun Context.textGrid() = RecyclerView(this).apply {
-    keyboardScrollEdge()
+internal fun Context.textGrid(titleInsetPx: Int) = RecyclerView(this).apply {
     clipToPadding = false
     setPadding(dp(6), dp(2), dp(6), dp(8))
+    keyboardScrollEdge(titleInsetPx)
     addItemDecoration(SpacesItemDecoration(dp(4)))
     val grid = StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL)
     layoutManager = grid
@@ -58,20 +58,21 @@ internal fun Context.textGrid() = RecyclerView(this).apply {
 
 @Composable
 internal fun TextPanelBody(
-    adapter: RecyclerView.Adapter<*>, theme: Theme, emptyMessage: Int?, icon: Int,
+    adapter: RecyclerView.Adapter<*>, theme: Theme, emptyMessage: Int?, icon: Int, titleInsetPx: Int,
     onGrid: (RecyclerView) -> Unit = {}, action: Int? = null, onAction: () -> Unit = {}
 ) {
     if (emptyMessage == null) {
         AndroidView(
-            factory = { ctx -> ctx.textGrid().also { it.adapter = adapter; onGrid(it) } },
+            factory = { ctx -> ctx.textGrid(titleInsetPx).also { it.adapter = adapter; onGrid(it) } },
             modifier = Modifier.fillMaxSize(),
             onRelease = { it.adapter = null }
         )
         return
     }
+    val inset = with(androidx.compose.ui.platform.LocalDensity.current) { titleInsetPx.toDp() }
     val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxSize().FuyaoScrollEdge(0.dp, scroll).verticalScroll(scroll, overscrollEffect = null)
+        Modifier.fillMaxSize().FuyaoScrollEdge(inset, scroll).verticalScroll(scroll, overscrollEffect = null).padding(top = inset)
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
