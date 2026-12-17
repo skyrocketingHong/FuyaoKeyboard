@@ -113,6 +113,8 @@ val prepareRimeAssets by tasks.registering(Sync::class) {
 }
 
 tasks.named("generateDataDescriptor") { dependsOn(prepareRimeAssets) }
+// The shared copy lint scans packaged JSON, including the generated asset index.
+tasks.named("lintFuyaoCopy") { dependsOn("generateDataDescriptor") }
 
 extensions.configure<ApplicationAndroidComponentsExtension> {
     // A checkout without the optional signed delivery inputs can still build Lite for CPU.
