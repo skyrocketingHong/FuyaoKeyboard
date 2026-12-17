@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <attr name="colorLogFatal" format="color" />
-    <attr name="colorLogError" format="color" />
-    <attr name="colorLogWarning" format="color" />
-    <attr name="colorLogInfo" format="color" />
-    <attr name="colorLogDebug" format="color" />
-    <attr name="colorLogVerbose" format="color" />
-</resources>

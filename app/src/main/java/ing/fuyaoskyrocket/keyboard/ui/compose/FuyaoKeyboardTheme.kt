@@ -10,6 +10,7 @@ import ing.fuyaoskyrocket.ui.*
 import ing.fuyaoskyrocket.ui.app.*
 import ing.fuyaoskyrocket.ui.glass.FuyaoGlassNavigation
 import ing.fuyaoskyrocket.keyboard.ui.main.keyboardAbout
+import ing.fuyaoskyrocket.keyboard.utils.userManager
 import ing.fuyaoskyrocket.ui.FuyaoStyle
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -70,7 +71,14 @@ private val settingsCatalog = ThemeCatalog(default = FuyaoStyle.MIUIX)
 private val defaults = Appearance(style = FuyaoStyle.MIUIX, blur = true, systemFont = false, glass = true)
 
 @Composable
-private fun settingsStore() = LocalContext.current.getSharedPreferences("app_theme", 0)
+private fun settingsStore(): android.content.SharedPreferences {
+    val context = LocalContext.current
+    // The crash log and clipboard editor are also available before first unlock.
+    return remember(context) {
+        val storage = if (context.userManager.isUserUnlocked) context else context.createDeviceProtectedStorageContext()
+        storage.getSharedPreferences("app_theme", 0)
+    }
+}
 
 /** System UI and preferences use the shared theme. The IME and its keycap preview
  * retain the selected keyboard skin and the existing renderer. */
