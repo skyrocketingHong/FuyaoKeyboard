@@ -14,7 +14,7 @@ import androidx.compose.ui.res.stringResource
 
 internal fun Context.hostedDialog(
     @StringRes title: Int,
-    @StringRes summary: Int,
+    @StringRes summary: Int? = null,
     actions: @Composable (close: () -> Unit) -> Unit
 ): ComponentDialog {
     val dialog = ComponentDialog(this, android.R.style.Theme_Translucent_NoTitleBar)
@@ -22,7 +22,7 @@ internal fun Context.hostedDialog(
         setContent {
             SettingsTheme {
                 var visible by remember { mutableStateOf(true) }
-                FuyaoDialog(show = visible, title = stringResource(title), summary = stringResource(summary),
+                FuyaoDialog(show = visible, title = stringResource(title), summary = summary?.let { stringResource(it) },
                     onDismissRequest = { visible = false }, onDismissFinished = { dialog.dismiss() }) {
                     actions { visible = false }
                 }

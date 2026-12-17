@@ -2,32 +2,64 @@
 package ing.fuyaoskyrocket.keyboard.input.voice
 
 import android.Manifest
-import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.*
+import androidx.compose.ui.res.stringResource
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
+import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
+import ing.fuyaoskyrocket.ui.component.FuyaoDialog
 
 /** This screen never starts a recorder. Returning requires an explicit tap in the current editor. */
-class VoicePermissionActivity : Activity() {
+class VoicePermissionActivity : ComponentActivity() {
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted || canRecord() || shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+            finish()
+        } else showSettingsPrompt()
+    }
+    private var prompting = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (canRecord()) return finish()
-        if (savedInstanceState == null) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+        drawBehindSystemBars()
+        if (savedInstanceState == null) permission.launch(Manifest.permission.RECORD_AUDIO)
+        else if (savedInstanceState.getBoolean("prompting")) showSettingsPrompt()
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, results)
-        if (canRecord() || shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) return finish()
-        AlertDialog.Builder(this).setMessage(R.string.voice_permission)
-            .setPositiveButton(R.string.voice_settings) { _, _ ->
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("prompting", prompting)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun showSettingsPrompt() {
+        prompting = true
+        setContent {
+            SettingsTheme {
+                var visible by remember { mutableStateOf(true) }
+                FuyaoDialog(
+                    visible = visible,
+                    title = stringResource(R.string.voice_input_title),
+                    message = stringResource(R.string.voice_permission),
+                    confirmText = stringResource(R.string.voice_settings),
+                    onConfirm = {
+                        visible = false
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                        finish()
+                    },
+                    dismissText = stringResource(android.R.string.cancel),
+                    onDismiss = { visible = false },
+                    onDismissFinished = { finish() },
+                )
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .setOnDismissListener { finish() }.show()
+        }
     }
 }
 
