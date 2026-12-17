@@ -9,6 +9,7 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.Action
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardBarColor
+import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
@@ -49,6 +50,7 @@ internal class StatusAreaWindow(private val launch: (ToolbarAction, View) -> Uni
     }
 
     override fun onCreateView() = context.recyclerView {
+        keyboardScrollEdge()
         backgroundColor = theme.keyboardBarColor()
         layoutManager = gridLayoutManager(4)
         adapter = this@StatusAreaWindow.adapter

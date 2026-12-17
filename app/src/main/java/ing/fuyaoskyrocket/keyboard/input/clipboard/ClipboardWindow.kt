@@ -145,11 +145,16 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
         host.window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
         host.setContentView(host.context.textPanel {
             FuyaoCard(Modifier.widthIn(max = 440.dp).fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().background(AppUiTheme.palette.surface)
-                    .verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FuyaoText(title, style = AppUiTheme.textStyles.itemTitle)
-                    content(host::dismiss)
+                val scroll = rememberScrollState()
+                Column(Modifier.fillMaxWidth().background(AppUiTheme.palette.surface)) {
+                    FuyaoText(title, Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        style = AppUiTheme.textStyles.itemTitle)
+                    Column(Modifier.fillMaxWidth().FuyaoScrollEdge(0.dp, scroll)
+                        .verticalScroll(scroll, overscrollEffect = null)
+                        .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        content(host::dismiss)
+                    }
                 }
             }
         })

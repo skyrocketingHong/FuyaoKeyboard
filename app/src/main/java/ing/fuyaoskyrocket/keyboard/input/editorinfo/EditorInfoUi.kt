@@ -5,6 +5,7 @@
 package ing.fuyaoskyrocket.keyboard.input.editorinfo
 
 import android.content.Context
+import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import android.widget.TableLayout
 import android.widget.TableRow
@@ -38,7 +39,10 @@ class EditorInfoUi(override val ctx: Context, private val theme: Theme) : Ui {
 
     override val root = table
         .wrapInHorizontalScrollView()
-        .wrapInScrollView { isFillViewport = true }
+        .wrapInScrollView {
+            keyboardScrollEdge()
+            isFillViewport = true
+        }
 
     fun setValues(values: Map<String, String>) {
         table.apply {

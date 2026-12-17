@@ -30,6 +30,7 @@ import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
 import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
@@ -43,6 +44,7 @@ internal fun Context.textPanel(content: @Composable () -> Unit) = ComposeView(th
 }
 
 internal fun Context.textGrid() = RecyclerView(this).apply {
+    keyboardScrollEdge()
     clipToPadding = false
     setPadding(dp(6), dp(2), dp(6), dp(8))
     addItemDecoration(SpacesItemDecoration(dp(4)))
@@ -67,8 +69,10 @@ internal fun TextPanelBody(
         )
         return
     }
+    val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+        Modifier.fillMaxSize().FuyaoScrollEdge(0.dp, scroll).verticalScroll(scroll, overscrollEffect = null)
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

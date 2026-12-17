@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent.PagedCandidateEvent.LayoutHint
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import splitties.views.dsl.core.Ui
 import splitties.dimensions.dp
 import kotlin.math.abs
@@ -130,6 +131,7 @@ class PagedCandidatesUi(
         }
     }.apply {
         isFocusable = false
+        keyboardScrollEdge()
         adapter = candidatesAdapter
         layoutManager = candidatesLayoutManager
         overScrollMode = View.OVER_SCROLL_NEVER

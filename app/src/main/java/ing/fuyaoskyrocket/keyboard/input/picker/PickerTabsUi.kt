@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateItemUi
 import ing.fuyaoskyrocket.keyboard.input.candidates.candidateStyle
@@ -58,6 +59,7 @@ internal class PickerTabsUi(
     val overview = if (symbols) object : RecyclerView(ctx) {
         private val grid = GridLayoutManager(ctx, 1)
         init {
+            keyboardScrollEdge()
             layoutManager = grid
             itemAnimator = null
             visibility = GONE

@@ -10,6 +10,7 @@ import androidx.appcompat.app.AlertDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.RimeApi
+import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 
@@ -31,6 +32,6 @@ object InputMethodPickerDialog {
                 else service.postRimeJob { activateIme(entry.uniqueName) }
             }
             .setNeutralButton(R.string.rime_title) { _, _ -> AppUtil.launchMainToInputMethodList(context) }
-            .create()
+            .create().also { it.listView?.keyboardScrollEdge() }
     }
 }

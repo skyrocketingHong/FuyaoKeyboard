@@ -3,6 +3,7 @@ package ing.fuyaoskyrocket.keyboard.input.clipboard
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +55,12 @@ internal class ClipboardPartsWindow(
         var selection by remember { mutableStateOf(BitSet()) }
         val result = remember(selection) { selectedText(entry.text, parts, selection) }
         Column(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+            val list = rememberLazyListState()
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth().FuyaoScrollEdge(0.dp, list),
+                state = list, overscrollEffect = null,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            ) {
                 // Bound the amount of layout work even for a long paragraph without line breaks.
                 items((parts.size + 23) / 24) { group ->
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -17,6 +17,7 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.input.PanelSegments
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateDrag
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
@@ -34,6 +35,7 @@ internal class ExpandedCandidateLayout(
         choose(CandidateFilter.entries[it])
     }
     val recyclerView = RecyclerView(context).apply {
+        keyboardScrollEdge()
         itemAnimator = null
         addItemDecoration(FlexboxHorizontalDecoration(ShapeDrawable(RectShape()).apply {
             intrinsicHeight = maxOf(1, dp(.5f).roundToInt())

@@ -9,6 +9,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import ing.fuyaoskyrocket.alwave.view.CapsuleSpectrumView
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.bar.KawaiiBarComponent
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
@@ -71,6 +72,7 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         }
         scroll = ScrollView(context).apply {
+            keyboardScrollEdge()
             isFillViewport = true
             addView(transcript, MATCH_PARENT, WRAP_CONTENT)
         }

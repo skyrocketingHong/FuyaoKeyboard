@@ -17,6 +17,7 @@ import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
+import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.input.HyperPanelSurface
 import ing.fuyaoskyrocket.keyboard.input.InputView
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
@@ -59,6 +60,7 @@ internal fun InputView.languagePicker(
         setPadding(dp(8), dp(8), dp(8), dp(8))
     }
     val scroll = ScrollView(context).apply {
+        keyboardScrollEdge()
         isVerticalScrollBarEnabled = false
         addView(rows)
         background = GradientDrawable().apply {
