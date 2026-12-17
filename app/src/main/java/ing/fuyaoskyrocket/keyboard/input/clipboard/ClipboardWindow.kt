@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -51,7 +52,7 @@ import kotlinx.coroutines.launch
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
 
-class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrollsUnderTitle = true) {
+class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrollsUnderTitle = true, scrollsUnderDock = true) {
     private val service by manager.inputMethodService()
     private val host by manager.inputView()
     private val windows: InputWindowManager by manager.must()
@@ -103,15 +104,18 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
             else -> null
         }
         SideEffect { deleteAll.visibility = if (message == null) View.VISIBLE else View.INVISIBLE }
-        Column(Modifier.fillMaxSize()) {
+        val dock = windows.dockInsetPx
+        val showUndo = pending.isNotEmpty()
+        val reserved = if (showUndo) dock else 0
+        Column(Modifier.fillMaxSize().padding(bottom = with(LocalDensity.current) { reserved.toDp() })) {
             Box(Modifier.weight(1f)) {
                 key(adapter) {
-                    TextPanelBody(adapter, theme, message, R.drawable.ic_ms_assignment, titleInsetPx,
+                    TextPanelBody(adapter, theme, message, R.drawable.ic_ms_assignment, titleInsetPx, dock - reserved,
                         onGrid = { allowSwipe(it, adapter) }, action = if (listening) null else R.string.clipboard_enable
                     ) { prefs.clipboardListening.setValue(true) }
                 }
             }
-            if (pending.isNotEmpty()) UndoBar()
+            if (showUndo) UndoBar()
         }
     }
 

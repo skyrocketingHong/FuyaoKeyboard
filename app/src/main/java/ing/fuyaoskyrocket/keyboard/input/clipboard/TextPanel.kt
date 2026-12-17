@@ -59,21 +59,28 @@ internal fun Context.textGrid(titleInsetPx: Int) = RecyclerView(this).apply {
 
 @Composable
 internal fun TextPanelBody(
-    adapter: RecyclerView.Adapter<*>, theme: Theme, emptyMessage: Int?, icon: Int, titleInsetPx: Int,
+    adapter: RecyclerView.Adapter<*>, theme: Theme, emptyMessage: Int?, icon: Int, titleInsetPx: Int, dockInsetPx: Int,
     onGrid: (RecyclerView) -> Unit = {}, action: Int? = null, onAction: () -> Unit = {}
 ) {
     if (emptyMessage == null) {
         AndroidView(
             factory = { ctx -> ctx.textGrid(titleInsetPx).also { it.adapter = adapter; onGrid(it) } },
             modifier = Modifier.fillMaxSize(),
+            update = { grid ->
+                val bottom = grid.dp(8) + dockInsetPx
+                if (grid.paddingBottom != bottom) {
+                    grid.setPadding(grid.paddingLeft, grid.paddingTop, grid.paddingRight, bottom)
+                }
+            },
             onRelease = { it.adapter = null }
         )
         return
     }
     val inset = with(androidx.compose.ui.platform.LocalDensity.current) { titleInsetPx.toDp() }
+    val dock = with(androidx.compose.ui.platform.LocalDensity.current) { dockInsetPx.toDp() }
     val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxSize().FuyaoScrollEdge(inset, scroll).verticalScroll(scroll, overscrollEffect = null).padding(top = inset)
+        Modifier.fillMaxSize().padding(bottom = dock).FuyaoScrollEdge(inset, scroll).verticalScroll(scroll, overscrollEffect = null).padding(top = inset)
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally

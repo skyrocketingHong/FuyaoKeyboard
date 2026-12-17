@@ -245,7 +245,7 @@ class InputView(
             })
             add(windowManager.view, lParams {
                 topToTop = topRow.id
-                above(bottomPaddingSpace)
+                bottomOfParent()
                 /**
                  * set start and end constrain in [updateKeyboardSize]
                  */
@@ -289,15 +289,13 @@ class InputView(
 
     private fun updateKeyboardSize() {
         size = context.keyboardSize()
-        windowManager.view.updateLayoutParams {
-            height = size.heightPx + windowManager.barHeightPx
-        }
         if (dock != null && dock.parent == null && !HyperOsImeBridge.hasVendorBottomArea) {
             bottomPaddingSpace.addView(dock, FrameLayout.LayoutParams(-1, dock.rowHeight, android.view.Gravity.BOTTOM))
         }
         bottomPaddingSpace.updateLayoutParams {
             height = size.bottomPaddingPx + (dock?.takeIf { it.parent === bottomPaddingSpace }?.rowHeight ?: 0)
         }
+        windowManager.resize(size.heightPx, bottomPaddingSpace.layoutParams.height + bottomBarInset)
         val sidePadding = size.sidePaddingPx
         if (sidePadding == 0) {
             // hide side padding space views when unnecessary
@@ -363,6 +361,8 @@ class InputView(
         val vendorLimit = if (gap > windowInset && HyperOsImeBridge.hasVendorBottomArea) keyboardView.height else 0
         bottomBackdrop.update(bottomBackdropHeight(windowInset, gap, vendorLimit))
         placement?.update(gap, windowInset, size.bottomPaddingPx)
+        // HyperOS can move the dock between the local spacer and its own controls after layout.
+        windowManager.resize(size.heightPx, bottomPaddingSpace.layoutParams.height + remaining)
         if (remaining != bottomBarInset) {
             bottomBarInset = remaining
             navigationBarSpace.visibility = if (remaining > 0) INVISIBLE else GONE

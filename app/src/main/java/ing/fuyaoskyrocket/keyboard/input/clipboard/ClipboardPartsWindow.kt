@@ -4,18 +4,23 @@ package ing.fuyaoskyrocket.keyboard.input.clipboard
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ing.fuyaoskyrocket.ui.AppUiTheme
@@ -37,7 +42,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.pasteClipboardText
 /** Only the current panel owns the text and selection. Never save either to instance state. */
 internal class ClipboardPartsWindow(
     private val entry: ClipboardEntry, private val consumed: () -> Unit = {}
-) : InputWindow.ExtendedInputWindow<ClipboardPartsWindow>(scrollsUnderTitle = true) {
+) : InputWindow.ExtendedInputWindow<ClipboardPartsWindow>(scrollsUnderTitle = true, scrollsUnderDock = true) {
     private val theme by manager.theme()
     private val service by manager.inputMethodService()
     private val windows: InputWindowManager by manager.must()
@@ -61,17 +66,23 @@ internal class ClipboardPartsWindow(
     private fun Picker(parts: List<ClipboardPart>) {
         var selection by remember { mutableStateOf(BitSet()) }
         val result = remember(selection) { selectedText(entry.text, parts, selection) }
-        Column(Modifier.fillMaxSize()) {
-            val inset = with(LocalDensity.current) { titleInsetPx.toDp() }
+        Box(Modifier.fillMaxSize()) {
+            val density = LocalDensity.current
+            val inset = with(density) { titleInsetPx.toDp() }
+            val dock = with(density) { windows.dockInsetPx.toDp() }
+            var controlsPx by remember { mutableIntStateOf(with(density) { 56.dp.roundToPx() }) }
+            val footerPx = windows.dockInsetPx + controlsPx
+            val footer = with(density) { footerPx.toDp() }
             val list = rememberLazyListState()
             val drag = remember { WordSelection() }
             LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth()
-                    .then(drag.gestures(list, titleInsetPx, 0, { selection }) { selection = it })
-                    .FuyaoScrollEdge(inset, list),
+                modifier = Modifier.fillMaxSize()
+                    .then(drag.gestures(list, titleInsetPx, footerPx, { selection }) { selection = it })
+                    .FuyaoScrollEdge(inset, list)
+                    .bottomScrollEdge(footer, list),
                 state = list, overscrollEffect = null,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = inset + 8.dp, bottom = 8.dp)
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = inset + 8.dp, bottom = footer + 8.dp)
             ) {
                 // Bound the amount of layout work even for a long paragraph without line breaks.
                 items((parts.size + 23) / 24) { group ->
@@ -89,8 +100,14 @@ internal class ClipboardPartsWindow(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = dock)
+                    .onSizeChanged { controlsPx = it.height }
+                    // Keep taps between the two controls off the words scrolling behind them.
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+                    .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 val all = selection.cardinality() == parts.size
                 FuyaoTextButton(stringResource(if (all) R.string.clear else android.R.string.selectAll),
                     onClick = { selection = BitSet().apply { if (!all) set(0, parts.size) } })
@@ -129,3 +146,20 @@ internal class ClipboardPartsWindow(
     override fun onAttached() = Unit
     override fun onDetached() = Unit
 }
+
+// Mirror only the draw layers. The list, selection coordinates and accessibility order stay upright.
+// The distance overload avoids installing a second overscroll or haptic handler.
+@Composable
+private fun Modifier.bottomScrollEdge(footer: Dp, list: LazyListState): Modifier =
+    graphicsLayer { scaleY = -1f }
+        .FuyaoScrollEdge(footer, distancePx = {
+            val layout = list.layoutInfo
+            val last = layout.visibleItemsInfo.lastOrNull()
+            when {
+                !list.canScrollForward || last == null -> 0f
+                last.index < layout.totalItemsCount - 1 -> Float.MAX_VALUE
+                else -> (last.offset + last.size + layout.afterContentPadding - layout.viewportEndOffset)
+                    .coerceAtLeast(0).toFloat()
+            }
+        })
+        .graphicsLayer { scaleY = -1f }

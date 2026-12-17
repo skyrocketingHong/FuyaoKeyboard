@@ -101,7 +101,8 @@ sealed class InputWindow : Dependent {
     }
 
     abstract class ExtendedInputWindow<T : ExtendedInputWindow<T>>(
-        internal val scrollsUnderTitle: Boolean = false
+        internal val scrollsUnderTitle: Boolean = false,
+        internal val scrollsUnderDock: Boolean = false
     ) : IUniqueComponent<T>,
         InputWindow() {
 

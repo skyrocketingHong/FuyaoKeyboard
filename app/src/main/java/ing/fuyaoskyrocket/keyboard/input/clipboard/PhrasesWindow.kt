@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
 
-internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>(scrollsUnderTitle = true) {
+internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>(scrollsUnderTitle = true, scrollsUnderDock = true) {
     private val service by manager.inputMethodService()
     private val host by manager.inputView()
     private val windows: InputWindowManager by manager.must()
@@ -86,7 +86,7 @@ internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>(sc
             items?.isEmpty() == true -> R.string.phrase_empty
             else -> null
         }
-        TextPanelBody(phrases, theme, message, R.drawable.ic_ms_chat_bubble, titleInsetPx,
+        TextPanelBody(phrases, theme, message, R.drawable.ic_ms_chat_bubble, titleInsetPx, windows.dockInsetPx,
             action = if (failed) R.string.phrases else R.string.phrase_add) { AppUtil.launchPhrases(context, add = !failed) }
     }
 

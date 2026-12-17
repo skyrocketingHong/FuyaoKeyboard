@@ -4,8 +4,14 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.wm
 
+import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.view.children
+import androidx.core.view.updateLayoutParams
 import androidx.transition.Transition
 import androidx.transition.TransitionManager
 import androidx.transition.TransitionSet
@@ -19,7 +25,6 @@ import org.mechdancer.dependency.DynamicScope
 import org.mechdancer.dependency.manager.must
 import org.mechdancer.dependency.minusAssign
 import org.mechdancer.dependency.plusAssign
-import splitties.views.dsl.core.frameLayout
 import splitties.views.dsl.core.matchParent
 import timber.log.Timber
 
@@ -112,10 +117,28 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
         attach(window, create(window), animate = true)
     }
 
-    internal val bodyHeight get() = (view.height - barHeightPx).coerceAtLeast(0)
+    internal var dockInsetPx by mutableIntStateOf(0)
+        private set
+    internal val bodyHeight get() = (view.height - barHeightPx - dockInsetPx).coerceAtLeast(0)
+
+    // The host spans the keyboard and its local bottom padding. Only scrolling text panels
+    // use that extra space; keys and the candidate reveal keep the original body height.
+    internal fun resize(body: Int, dock: Int) {
+        val total = body + barHeightPx + dock
+        if (view.layoutParams.height != total) view.updateLayoutParams { height = total }
+        if (dockInsetPx == dock) return
+        dockInsetPx = dock
+        for (child in view.children) {
+            val underDock = child === currentView &&
+                (currentWindow as? InputWindow.ExtendedInputWindow<*>)?.scrollsUnderDock == true
+            child.updateLayoutParams<FrameLayout.LayoutParams> { bottomMargin = if (underDock) 0 else dock }
+        }
+    }
 
     private fun panelParams(window: InputWindow) = FrameLayout.LayoutParams(view.matchParent, view.matchParent).apply {
-        topMargin = barHeightPx - ((window as? InputWindow.ExtendedInputWindow<*>)?.titleInsetPx ?: 0)
+        val panel = window as? InputWindow.ExtendedInputWindow<*>
+        topMargin = barHeightPx - (panel?.titleInsetPx ?: 0)
+        bottomMargin = if (panel?.scrollsUnderDock == true) 0 else dockInsetPx
     }
 
     private fun create(window: InputWindow): View {
@@ -189,7 +212,17 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
         broadcaster.onWindowAttached(window)
     }
 
-    override val view: FrameLayout by lazy { context.frameLayout(R.id.input_window) }
+    override val view: FrameLayout by lazy {
+        object : FrameLayout(context) {
+            init { id = R.id.input_window }
+
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                // The underlap is visual only. Gestures already begun on the list may continue.
+                if (event.actionMasked == MotionEvent.ACTION_DOWN && event.y >= height - dockInsetPx) return false
+                return super.dispatchTouchEvent(event)
+            }
+        }
+    }
 
     override fun onScopeSetupFinished(scope: DynamicScope) {
         this.scope = scope
