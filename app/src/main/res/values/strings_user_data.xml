@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transfer_settings">Settings and recent items</string>
+    <string name="transfer_databases">Databases, including clipboard history</string>
+    <string name="transfer_external">Rime, themes and other files</string>
+    <string name="transfer_recent">Recent items (legacy)</string>
+    <string name="transfer_choose">Choose data from the %1$s backup. Importing overwrites matching local files and restarts the app.</string>
+    <string name="transfer_damaged">Verification failed. This category cannot be imported.</string>
+    <string name="transfer_saved">Backup saved (%1$s).</string>
+    <string name="transfer_sync">Sync Rime</string>
+    <string name="transfer_scan">Scan files</string>
+    <string name="transfer_pack">Compress files</string>
+    <string name="transfer_save">Save backup</string>
+    <string name="transfer_read">Read backup</string>
+    <string name="transfer_check">Verify files</string>
+    <string name="transfer_stop">Stop Rime</string>
+    <string name="transfer_restore">Restore selected files</string>
+    <string name="transfer_invalid">Cannot verify this backup. Check the ZIP file and available space.</string>
+    <string name="transfer_restore_failed">Import failed. Original files were kept or restored. Check available space.</string>
+    <string name="transfer_rollback_failed">Import failed and some original files could not be restored. Keep your backup.</string>
+    <string name="transfer_engine_failed">Rime could not finish this step. Wait for deployment to finish and retry.</string>
+    <string name="transfer_io_failed">Transfer failed. Check file access and free space, then retry.</string>
+</resources>

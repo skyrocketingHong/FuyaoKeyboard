@@ -155,6 +155,14 @@ Open **Developer** in Settings for:
 
 For remote desktop input, compatibility mode targets UU Remote (`com.netease.uuremote`) by default.
 
+## Importing and exporting user data
+
+Open **Data and advanced settings** on the settings home screen, tap **Export user data**, and choose a destination. The app syncs Rime, scans files, compresses them and saves the ZIP. The progress bar shows the current step, with a percentage and byte counts when the total is known. Wait for the save confirmation before moving the file. Keep the unencrypted backup private because it may include clipboard history.
+
+Tap **Import user data** and choose a backup ZIP from the same package name. The app checks the archive structure, package name, file sizes and CRC in its private cache before listing available categories. Verified categories are selected by default. You can deselect settings, databases, or the group containing Rime, themes and other files. Older backups may list recent items separately. Failed categories are disabled. An invalid archive structure or package mismatch stops the import. You can cancel before confirming. Confirmation overwrites matching files in the selected categories and restarts the app.
+
+Allow space for the backup and its extracted contents. Only single-volume ZIP32 archives are supported. To merge only your dictionaries across devices, use **Rime dictionary backup** below.
+
 ## Cross-device Rime dictionary backup and merge
 
 You can merge user dictionaries in both directions between FuyaoKeyboard and desktop Rime using `.fuyaokeyboardbackup` archives:

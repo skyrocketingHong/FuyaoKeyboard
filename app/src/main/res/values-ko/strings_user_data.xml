@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transfer_settings">설정 및 최근 사용 항목</string>
+    <string name="transfer_databases">데이터베이스(클립보드 기록 포함)</string>
+    <string name="transfer_external">Rime, 테마 및 기타 파일</string>
+    <string name="transfer_recent">최근 사용 항목(이전 버전)</string>
+    <string name="transfer_choose">%1$s 백업에서 가져올 데이터를 선택하세요. 선택한 유형의 같은 이름을 가진 파일을 덮어쓰고 앱을 다시 시작합니다.</string>
+    <string name="transfer_damaged">확인에 실패하여 이 항목을 가져올 수 없습니다.</string>
+    <string name="transfer_saved">백업을 저장했습니다(%1$s).</string>
+    <string name="transfer_sync">Rime 사전 동기화</string>
+    <string name="transfer_scan">파일 검색</string>
+    <string name="transfer_pack">파일 압축</string>
+    <string name="transfer_save">백업 저장</string>
+    <string name="transfer_read">백업 읽기</string>
+    <string name="transfer_check">파일 확인</string>
+    <string name="transfer_stop">Rime 중지</string>
+    <string name="transfer_restore">선택한 파일 쓰기</string>
+    <string name="transfer_invalid">백업을 확인할 수 없습니다. ZIP 파일과 남은 공간을 확인하세요.</string>
+    <string name="transfer_restore_failed">가져오지 못했습니다. 원본 파일을 유지하거나 복원했습니다. 남은 공간을 확인하세요.</string>
+    <string name="transfer_rollback_failed">일부 원본 파일을 복원하지 못했습니다. 백업을 보관하세요.</string>
+    <string name="transfer_engine_failed">Rime 작업에 실패했습니다. 배포가 끝나면 다시 시도하세요.</string>
+    <string name="transfer_io_failed">전송하지 못했습니다. 파일 권한과 남은 공간을 확인하고 다시 시도하세요.</string>
+    <string name="export_user_data">사용자 데이터 내보내기</string>
+    <string name="import_user_data">사용자 데이터 가져오기</string>
+    <string name="exception_user_data_package_name_mismatch">다른 앱의 사용자 데이터입니다.</string>
+    <string name="user_data_imported">%1$s 사용자 데이터를 가져왔습니다. 앱을 다시 시작합니다…</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transfer_settings">Ajustes y elementos recientes</string>
+    <string name="transfer_databases">Bases de datos con historial del portapapeles</string>
+    <string name="transfer_external">Rime, temas y otros archivos</string>
+    <string name="transfer_recent">Elementos recientes (versión anterior)</string>
+    <string name="transfer_choose">Elige los datos de la copia del %1$s. La importación sobrescribirá los archivos del mismo nombre en las categorías elegidas y reiniciará la aplicación.</string>
+    <string name="transfer_damaged">Error de verificación. No se puede importar esta categoría.</string>
+    <string name="transfer_saved">Copia guardada (%1$s).</string>
+    <string name="transfer_sync">Sincronizar Rime</string>
+    <string name="transfer_scan">Buscar archivos</string>
+    <string name="transfer_pack">Comprimir archivos</string>
+    <string name="transfer_save">Guardar copia</string>
+    <string name="transfer_read">Leer copia</string>
+    <string name="transfer_check">Verificar archivos</string>
+    <string name="transfer_stop">Detener Rime</string>
+    <string name="transfer_restore">Escribir archivos seleccionados</string>
+    <string name="transfer_invalid">No se pudo verificar la copia. Comprueba el ZIP y el espacio libre.</string>
+    <string name="transfer_restore_failed">Error al importar. Los originales se conservaron o se restauraron. Comprueba el espacio libre.</string>
+    <string name="transfer_rollback_failed">No se pudieron restaurar algunos archivos originales. Conserva la copia de seguridad.</string>
+    <string name="transfer_engine_failed">Rime no pudo completar este paso. Espera a que termine la implementación y vuelve a intentarlo.</string>
+    <string name="transfer_io_failed">Error de transferencia. Comprueba los permisos y el espacio libre e inténtalo de nuevo.</string>
+    <string name="exception_user_data_package_name_mismatch">Los datos pertenecen a otra aplicación.</string>
+    <string name="user_data_imported">Se importaron los datos del %1$s. Reiniciando la aplicación…</string>
+</resources>

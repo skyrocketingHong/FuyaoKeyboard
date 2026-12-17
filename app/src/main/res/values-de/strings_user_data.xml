@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transfer_settings">Einstellungen und zuletzt verwendete Elemente</string>
+    <string name="transfer_databases">Datenbanken mit Zwischenablageverlauf</string>
+    <string name="transfer_external">Rime, Designs und weitere Dateien</string>
+    <string name="transfer_recent">Zuletzt verwendete Elemente (ältere Version)</string>
+    <string name="transfer_choose">Daten aus der Sicherung vom %1$s wählen. Der Import überschreibt gleichnamige Dateien der gewählten Kategorien und startet die App neu.</string>
+    <string name="transfer_damaged">Prüfung fehlgeschlagen. Diese Kategorie kann nicht importiert werden.</string>
+    <string name="transfer_saved">Sicherung gespeichert (%1$s).</string>
+    <string name="transfer_sync">Rime synchronisieren</string>
+    <string name="transfer_scan">Dateien erfassen</string>
+    <string name="transfer_pack">Dateien komprimieren</string>
+    <string name="transfer_save">Sicherung speichern</string>
+    <string name="transfer_read">Sicherung lesen</string>
+    <string name="transfer_check">Dateien prüfen</string>
+    <string name="transfer_stop">Rime anhalten</string>
+    <string name="transfer_restore">Ausgewählte Dateien schreiben</string>
+    <string name="transfer_invalid">Sicherung nicht prüfbar. ZIP-Datei und freien Speicher prüfen.</string>
+    <string name="transfer_restore_failed">Import fehlgeschlagen. Originale wurden beibehalten oder wiederhergestellt. Freien Speicher prüfen.</string>
+    <string name="transfer_rollback_failed">Einige Originale konnten nicht wiederhergestellt werden. Sicherung aufbewahren.</string>
+    <string name="transfer_engine_failed">Rime konnte den Schritt nicht abschließen. Nach der Bereitstellung erneut versuchen.</string>
+    <string name="transfer_io_failed">Übertragung fehlgeschlagen. Dateizugriff und freien Speicher prüfen und erneut versuchen.</string>
+    <string name="export_user_data">Benutzerdaten exportieren</string>
+    <string name="import_user_data">Benutzerdaten importieren</string>
+    <string name="exception_user_data_package_name_mismatch">Diese Daten gehören zu einer anderen App.</string>
+    <string name="user_data_imported">Daten vom %1$s importiert. Die App startet neu…</string>
+</resources>

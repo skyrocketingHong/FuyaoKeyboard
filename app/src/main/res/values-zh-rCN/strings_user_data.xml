@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transfer_settings">应用设置和最近使用记录</string>
+    <string name="transfer_databases">数据库（含剪贴板历史）</string>
+    <string name="transfer_external">Rime、主题及其他文件</string>
+    <string name="transfer_recent">最近使用记录（旧版）</string>
+    <string name="transfer_choose">请选择要从 %1$s 的备份中导入的数据。导入将覆盖所选类别中的同名文件并重启应用。</string>
+    <string name="transfer_damaged">校验失败，无法导入此类别。</string>
+    <string name="transfer_saved">备份已保存（%1$s）。</string>
+    <string name="transfer_sync">同步 Rime 词库</string>
+    <string name="transfer_scan">扫描文件</string>
+    <string name="transfer_pack">压缩文件</string>
+    <string name="transfer_save">保存备份</string>
+    <string name="transfer_read">读取备份</string>
+    <string name="transfer_check">校验文件</string>
+    <string name="transfer_stop">停止 Rime</string>
+    <string name="transfer_restore">写入所选文件</string>
+    <string name="transfer_invalid">无法校验备份，请检查 ZIP 文件和剩余空间。</string>
+    <string name="transfer_restore_failed">导入失败，原文件已保留或恢复。请检查剩余空间。</string>
+    <string name="transfer_rollback_failed">导入失败，部分原文件未能恢复。请保留备份。</string>
+    <string name="transfer_engine_failed">Rime 未能完成此步骤，请等待部署结束后重试。</string>
+    <string name="transfer_io_failed">传输失败，请检查文件访问权限和剩余空间后重试。</string>
+</resources>

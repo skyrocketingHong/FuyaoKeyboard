@@ -4,108 +4,35 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
-import ing.fuyaoskyrocket.ui.component.*
-import android.os.Bundle
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.lifecycleScope
-import ing.fuyaoskyrocket.keyboard.KeyboardApplication
+import androidx.fragment.app.viewModels
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.data.UserDataManager
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceFragment
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
-import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
-import ing.fuyaoskyrocket.keyboard.ui.common.withLoadingDialog
-import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import ing.fuyaoskyrocket.keyboard.utils.buildDocumentsProviderIntent
 import ing.fuyaoskyrocket.keyboard.utils.buildPrimaryStorageIntent
-import ing.fuyaoskyrocket.keyboard.utils.formatDateTime
-import ing.fuyaoskyrocket.keyboard.utils.importErrorDialog
 import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
-import ing.fuyaoskyrocket.keyboard.utils.queryFileName
 import ing.fuyaoskyrocket.keyboard.utils.toast
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().advanced) {
-
-    private var exportTimestamp = System.currentTimeMillis()
-
-    private lateinit var exportLauncher: ActivityResultLauncher<String>
-
-    private lateinit var importLauncher: ActivityResultLauncher<String>
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        importLauncher =
-            registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-                if (uri == null) return@registerForActivityResult
-                val ctx = requireContext()
-                val cr = ctx.contentResolver
-                lifecycleScope.withLoadingDialog(ctx) {
-                    val name = cr.queryFileName(uri) ?: return@withLoadingDialog
-                    if (!name.endsWith(".zip")) {
-                        ctx.importErrorDialog(R.string.exception_user_data_filename, name)
-                        return@withLoadingDialog
-                    }
-                    try {
-                        val app = KeyboardApplication.getInstance()
-                        RimeRepository.importUserData {
-                            val input = cr.openInputStream(uri) ?: error("Cannot open archive")
-                            val metadata = UserDataManager.import(input).getOrThrow()
-                            // Once the preferences and databases have changed, rotation must not
-                            // cancel the required restart or re-open them in the old process.
-                            app.coroutineScope.launch {
-                                try {
-                                    AppUtil.showRestartNotification(app)
-                                    app.toast(app.getString(R.string.user_data_imported, formatDateTime(metadata.exportTime)))
-                                    delay(400L)
-                                } finally {
-                                    AppUtil.exit()
-                                }
-                            }
-                        }
-                    } catch (e: Exception) {
-                        if (e is CancellationException) throw e
-                        ctx.importErrorDialog(e)
-                    }
-                }
-            }
-        exportLauncher =
-            registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-                if (uri == null) return@registerForActivityResult
-                val ctx = requireContext()
-                lifecycleScope.withLoadingDialog(ctx) {
-                    try {
-                        RimeRepository.withUserDataSnapshot {
-                            val output = ctx.contentResolver.openOutputStream(uri) ?: error("Cannot open export file")
-                            UserDataManager.export(output, exportTimestamp).getOrThrow()
-                        }
-                    } catch (_: CancellationException) {
-                        // noop: allow coroutine cancellation
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                        ctx.toast(e)
-                    }
-                }
-            }
+    private val model: UserDataViewModel by viewModels()
+    private val importLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let(model::inspect)
+    }
+    private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let(model::export)
     }
 
     @Composable
     override fun ExtraSettings() {
         val ctx = LocalContext.current
-        var importing by rememberSaveable { mutableStateOf(false) }
+        val transfer by model.state.collectAsState()
         SettingsGroup {
             SettingsAction(
                 R.string.browse_user_data_dir,
@@ -123,18 +50,14 @@ class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
                     ctx.toast(e)
                 }
             }
-            SettingsAction(R.string.export_user_data) {
-                exportTimestamp = System.currentTimeMillis()
-                exportLauncher.launch("FuyaoKeyboard_${iso8601UTCDateTime(exportTimestamp)}.zip")
+            SettingsAction(R.string.export_user_data, enabled = transfer == null) {
+                model.exportTimestamp = System.currentTimeMillis()
+                exportLauncher.launch("FuyaoKeyboard_${iso8601UTCDateTime(model.exportTimestamp)}.zip")
             }
-            SettingsAction(R.string.import_user_data) { importing = true }
-        }
-        FuyaoDialog(show = importing, onDismissRequest = { importing = false },
-            title = stringResource(R.string.import_user_data), summary = stringResource(R.string.confirm_import_user_data)) {
-            DialogButtons(stringResource(R.string.import_user_data), true, { importing = false }, destructive = true) {
-                importing = false
+            SettingsAction(R.string.import_user_data, enabled = transfer == null) {
                 importLauncher.launch("application/zip")
             }
         }
+        UserDataDialog(transfer, model)
     }
 }

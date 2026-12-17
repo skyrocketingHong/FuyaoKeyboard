@@ -295,7 +295,7 @@ object RimeRepository {
     /** Stop only after startup and any pending maintenance have released the user directory.
      * A successful full restore schedules process exit, so never await a stopped engine in finally.
      */
-    internal suspend fun importUserData(restore: () -> Unit) = guarded {
+    internal suspend fun importUserData(restore: suspend () -> Unit) = guarded {
         awaitIdleBeforeChange(connection)
         withContext(NonCancellable + Dispatchers.IO) {
             RimeDaemon.stopRime()
@@ -309,7 +309,7 @@ object RimeRepository {
     }
 
     /** Keep the workspace closed to key events until the full application export is complete. */
-    internal suspend fun withUserDataSnapshot(writeArchive: () -> Unit) = withWorkspace {
+    internal suspend fun withUserDataSnapshot(writeArchive: suspend () -> Unit) = withWorkspace {
         withContext(NonCancellable + Dispatchers.IO) {
             syncLocked(connection)
             writeArchive()

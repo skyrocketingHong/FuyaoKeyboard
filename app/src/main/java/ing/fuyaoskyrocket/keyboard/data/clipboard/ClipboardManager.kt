@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import ing.fuyaoskyrocket.keyboard.data.CLIPBOARD_DB
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardDao
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardDatabase
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardDatabase_Impl
@@ -41,6 +42,9 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
     private val clipboardManager = appContext.clipboardManager
 
     private val mutex = Mutex()
+
+    /** Keep background clipboard capture out of the database while its files are copied or replaced. */
+    internal suspend fun withStableHistory(action: () -> Unit) = mutex.withLock { action() }
 
     var itemCount: Int = 0
         private set
@@ -95,7 +99,7 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
     fun init(context: Context) {
         // A missing Room implementation must fail the variant at compile time, before startup.
         clbDb = Room
-            .databaseBuilder<ClipboardDatabase>(context, "clbdb", factory = ::ClipboardDatabase_Impl)
+            .databaseBuilder<ClipboardDatabase>(context, CLIPBOARD_DB, factory = ::ClipboardDatabase_Impl)
             // allow wipe the database instead of crashing when downgrade
             .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
             .build()

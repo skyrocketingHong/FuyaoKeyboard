@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transfer_settings">設定と最近使った項目</string>
+    <string name="transfer_databases">データベース（クリップボード履歴を含む）</string>
+    <string name="transfer_external">Rime、テーマとその他のファイル</string>
+    <string name="transfer_recent">最近使った項目（旧版）</string>
+    <string name="transfer_choose">%1$s のバックアップから取り込むデータを選択してください。選択した種類の同名ファイルを上書きし、アプリを再起動します。</string>
+    <string name="transfer_damaged">検証に失敗したため、この種類は取り込めません。</string>
+    <string name="transfer_saved">バックアップを保存しました（%1$s）。</string>
+    <string name="transfer_sync">Rime 辞書を同期</string>
+    <string name="transfer_scan">ファイルを検索</string>
+    <string name="transfer_pack">ファイルを圧縮</string>
+    <string name="transfer_save">バックアップを保存</string>
+    <string name="transfer_read">バックアップを読み込み</string>
+    <string name="transfer_check">ファイルを検証</string>
+    <string name="transfer_stop">Rime を停止</string>
+    <string name="transfer_restore">選択したファイルを書き込み</string>
+    <string name="transfer_invalid">バックアップを検証できません。ZIP ファイルと空き容量を確認してください。</string>
+    <string name="transfer_restore_failed">取り込みに失敗しました。元のファイルは保持または復元されました。空き容量を確認してください。</string>
+    <string name="transfer_rollback_failed">元のファイルの一部を復元できませんでした。バックアップを保管してください。</string>
+    <string name="transfer_engine_failed">Rime の処理が失敗しました。配備完了後にもう一度お試しください。</string>
+    <string name="transfer_io_failed">転送に失敗しました。アクセス権限と空き容量を確認してください。</string>
+</resources>
