@@ -31,6 +31,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceProvider
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.input.bar.KawaiiBarComponent
+import ing.fuyaoskyrocket.keyboard.input.clipboard.TextCardMenu
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcaster
 import ing.fuyaoskyrocket.keyboard.input.broadcast.PreeditEmptyStateComponent
 import ing.fuyaoskyrocket.keyboard.input.broadcast.ReturnKeyDrawableComponent
@@ -106,6 +107,7 @@ class InputView(
     private val preedit = PreeditComponent()
     private val commonKeyActionListener = CommonKeyActionListener()
     private val windowManager = InputWindowManager(context.dp(KawaiiBarComponent.heightDp))
+    internal val cardMenu = TextCardMenu(context, windowManager.barHeightPx)
     private val kawaiiBar = KawaiiBarComponent()
     private val horizontalCandidate = HorizontalCandidateComponent()
     private val keyboardWindow = KeyboardWindow()
@@ -252,6 +254,11 @@ class InputView(
             topRow.bringToFront()
             topRow.isClickable = true
             topRow.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            add(cardMenu, lParams {
+                topToTop = topRow.id
+                above(bottomPaddingSpace)
+                centerHorizontally()
+            })
             add(bottomPaddingSpace, lParams {
                 startToEndOf(leftPaddingSpace)
                 endToStartOf(rightPaddingSpace)
@@ -382,7 +389,7 @@ class InputView(
         if (isVisible) requestApplyInsets()
     }
 
-    internal fun closePickerOverlay() = emojiPicker.closeOverlay() || symbolPicker.closeOverlay()
+    internal fun closePickerOverlay() = cardMenu.dismiss() || emojiPicker.closeOverlay() || symbolPicker.closeOverlay()
 
     internal fun returnToKeys() {
         closePickerOverlay()

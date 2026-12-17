@@ -69,7 +69,7 @@ sealed class SettingsRoute : Parcelable {
     data object Clipboard : SettingsRoute()
 
     @Serializable
-    data class Phrases(val add: Boolean = false) : SettingsRoute()
+    data class Phrases(val add: Boolean = false, val editKey: String? = null) : SettingsRoute()
 
     @Serializable
     data object Symbol : SettingsRoute()

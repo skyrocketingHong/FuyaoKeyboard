@@ -66,7 +66,18 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
                 if (result == R.string.done) close() else error = result
             }
         }
-        LaunchedEffect(Unit) { if (SavedPhrases.load() != R.string.done) error = R.string.phrase_problem }
+        var pendingEdit by rememberSaveable { mutableStateOf(route.editKey) }
+        LaunchedEffect(Unit) {
+            if (SavedPhrases.load() != R.string.done) {
+                error = R.string.phrase_problem
+                return@LaunchedEffect
+            }
+            pendingEdit?.let { key ->
+                pendingEdit = null
+                val phrase = SavedPhrases.items.value?.firstOrNull { SavedPhrases.editKey(it) == key }
+                if (phrase != null) open(phrase) else error = R.string.phrase_problem
+            }
+        }
         BackHandler(enabled = editing || deleting) { close() }
         if (editing) {
             val focus = remember { FocusRequester() }
@@ -92,7 +103,7 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
             SettingsGroup {
                 FuyaoTextButton(stringResource(R.string.phrase_add), onClick = { open(null) },
                     modifier = Modifier.fillMaxWidth())
-                if (items == null && error != 0) FuyaoText(stringResource(error), Modifier.padding(16.dp))
+                if (!deleting && error != 0) FuyaoText(stringResource(error), Modifier.padding(16.dp))
                 items.orEmpty().forEach { phrase ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         FuyaoText(phrase, Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.edit)) {

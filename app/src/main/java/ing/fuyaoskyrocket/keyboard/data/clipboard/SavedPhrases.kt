@@ -24,6 +24,10 @@ internal object SavedPhrases {
         Json.decodeFromString<List<String>>(storage.readFully().decodeToString(throwOnInvalidSequence = true))
         else emptyList()).also { current.value = it }
 
+    // A private phrase must not appear in a navigation URL or depend on a mutable row index.
+    fun editKey(phrase: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(phrase.encodeToByteArray()).toHexString()
+
     suspend fun load() = update(null, null)
 
     suspend fun update(old: String?, new: String?): Int = withContext(Dispatchers.IO) {

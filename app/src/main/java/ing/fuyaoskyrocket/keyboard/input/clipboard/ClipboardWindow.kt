@@ -5,7 +5,6 @@
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
 import android.app.Dialog
-import android.content.Intent
 import android.graphics.drawable.ColorDrawable
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.background
@@ -37,6 +36,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
+import ing.fuyaoskyrocket.keyboard.input.dependency.inputView
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
 import ing.fuyaoskyrocket.keyboard.input.keyboard.pasteClipboardText
@@ -54,6 +54,7 @@ import splitties.dimensions.dp
 
 class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrollsUnderTitle = true) {
     private val service by manager.inputMethodService()
+    private val host by manager.inputView()
     private val windows: InputWindowManager by manager.must()
     private val theme by manager.theme()
     private val prefs = AppPrefs.getInstance().clipboard
@@ -162,26 +163,30 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
         service.showDialog(host)
     }
 
-    private fun showMenu(entry: ClipboardEntry) {
-        showClipboardDialog { close ->
-            ClipboardMenu(entry.pinned, entry.sensitive, prefs.clipboardSegmentation.getValue()) { action ->
-                close()
-                service.lifecycleScope.launch {
-                    // The history can change while the menu is open.
-                    if (ClipboardManager.get(entry.id) != entry || !attached || !prefs.clipboardListening.getValue()) return@launch
-                    when (action) {
-                        R.string.pin, R.string.unpin -> togglePin(entry)
-                        R.string.phrase_add -> if (!entry.sensitive) service.toast(SavedPhrases.update(null, entry.text))
-                        R.string.clipboard_split -> if (!entry.sensitive && prefs.clipboardSegmentation.getValue()) {
-                            windows.attachWindow(ClipboardPartsWindow(entry))
-                        }
-                        R.string.edit -> AppUtil.launchClipboardEdit(context, entry.id)
-                        R.string.share -> {
-                            val target = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, entry.text)
-                            service.startActivity(Intent.createChooser(target, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
-                        R.string.delete -> delete(entry.id)
+    private fun showMenu(target: View, entry: ClipboardEntry) {
+        val actions = buildList {
+            add(if (entry.pinned) R.string.unpin else R.string.pin)
+            if (!entry.sensitive) {
+                if (prefs.clipboardSegmentation.getValue()) add(R.string.clipboard_split)
+                add(R.string.phrase_add)
+            }
+            add(R.string.edit)
+            add(R.string.share)
+            add(R.string.delete)
+        }
+        host.cardMenu.show(target, actions) { action ->
+            service.lifecycleScope.launch {
+                // The history can change while the menu is open.
+                if (ClipboardManager.get(entry.id) != entry || !attached || !prefs.clipboardListening.getValue()) return@launch
+                when (action) {
+                    R.string.pin, R.string.unpin -> togglePin(entry)
+                    R.string.phrase_add -> if (!entry.sensitive) service.toast(SavedPhrases.update(null, entry.text))
+                    R.string.clipboard_split -> if (!entry.sensitive && prefs.clipboardSegmentation.getValue()) {
+                        windows.attachWindow(ClipboardPartsWindow(entry))
                     }
+                    R.string.edit -> AppUtil.launchClipboardEdit(context, entry.id)
+                    R.string.share -> service.sharePanelText(entry.text)
+                    R.string.delete -> delete(entry.id)
                 }
             }
         }
@@ -241,6 +246,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
 
     override fun onDetached() {
         attached = false
+        host.cardMenu.dismiss()
         dialog?.dismiss()
         dialog = null
         finishDeletion(false)

@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
+import android.content.ClipData
+import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.compose.runtime.*
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.DiffUtil
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.clipboard.SavedPhrases
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
+import ing.fuyaoskyrocket.keyboard.input.dependency.inputView
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
 import ing.fuyaoskyrocket.keyboard.input.keyboard.pasteClipboardText
@@ -17,11 +21,15 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.protectedEditor
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
+import ing.fuyaoskyrocket.keyboard.utils.clipboardManager
+import ing.fuyaoskyrocket.keyboard.utils.toast
+import kotlinx.coroutines.launch
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
 
 internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>(scrollsUnderTitle = true) {
     private val service by manager.inputMethodService()
+    private val host by manager.inputView()
     private val windows: InputWindowManager by manager.must()
     private val theme by manager.theme()
     override val title get() = context.getString(R.string.phrases)
@@ -34,12 +42,31 @@ internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>(sc
 
         override fun onBindViewHolder(holder: TextCardHolder, position: Int) {
             val phrase = getItem(position)
-            holder.bind(phrase, ClipboardAdapter.excerptText(phrase), theme, paste = {
-                if (currentList.getOrNull(holder.bindingAdapterPosition) == phrase) paste(phrase)
-            })
+            fun current() = currentList.getOrNull(holder.bindingAdapterPosition) == phrase
+            holder.bind(phrase, ClipboardAdapter.excerptText(phrase), theme,
+                paste = { if (current()) paste(phrase) },
+                longPress = { if (current()) showMenu(holder.itemView, phrase) })
         }
 
         override fun onViewRecycled(holder: TextCardHolder) = holder.clear()
+    }
+
+    private fun showMenu(target: View, phrase: String) {
+        val editor = service.currentInputEditorInfo ?: return
+        if (protectedEditor(editor.inputType, editor.imeOptions)) return
+        val actions = listOf(android.R.string.copy, R.string.edit, R.string.share, R.string.delete)
+        host.cardMenu.show(target, actions, confirmDelete = true) { action ->
+            if (!windows.isAttached(this) || phrase !in SavedPhrases.items.value.orEmpty()) return@show
+            when (action) {
+                android.R.string.copy -> context.clipboardManager.setPrimaryClip(ClipData.newPlainText("", phrase))
+                R.string.edit -> AppUtil.launchPhrases(context, editKey = SavedPhrases.editKey(phrase))
+                R.string.share -> service.sharePanelText(phrase)
+                R.string.delete -> service.lifecycleScope.launch {
+                    val result = SavedPhrases.update(phrase, null)
+                    if (result != R.string.done) service.toast(result)
+                }
+            }
+        }
     }
 
     private fun paste(phrase: String) {
@@ -75,5 +102,5 @@ internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>(sc
     }
 
     override fun onAttached() = Unit
-    override fun onDetached() = Unit
+    override fun onDetached() { host.cardMenu.dismiss() }
 }

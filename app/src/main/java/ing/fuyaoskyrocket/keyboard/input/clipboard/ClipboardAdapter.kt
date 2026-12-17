@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import androidx.paging.PagingDataAdapter
@@ -17,7 +18,7 @@ internal class ClipboardAdapter(
     private val maskSensitive: Boolean,
     private val paste: (ClipboardEntry) -> Unit,
     private val togglePin: (ClipboardEntry) -> Unit,
-    private val menu: (ClipboardEntry) -> Unit
+    private val menu: (View, ClipboardEntry) -> Unit
 ) : PagingDataAdapter<ClipboardEntry, TextCardHolder>(diffCallback) {
     companion object {
         private val diffCallback = object : DiffUtil.ItemCallback<ClipboardEntry>() {
@@ -86,7 +87,7 @@ internal class ClipboardAdapter(
         }
         holder.bind(
             entry.id, excerptText(entry.text, entry.sensitive && maskSensitive), theme,
-            paste = { current(paste) }, longPress = { current(menu) },
+            paste = { current(paste) }, longPress = { current { menu(holder.itemView, it) } },
             pinned = entry.pinned, togglePin = { current(togglePin) }
         )
     }

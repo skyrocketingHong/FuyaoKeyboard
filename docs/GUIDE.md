@@ -85,7 +85,9 @@ Tap **Split text** on the suggestion bar or hold a history card and choose **Spl
 
 Segmentation runs offline and inherits the previous number extraction setting. Entries marked sensitive are never segmented or saved as phrases.
 
-Clipboard history and saved phrases share the same card layout. Tap a card to paste. Tap the pin on a history card to pin or unpin it, or swipe to delete and use **Undo** to restore it. Clearing clipboard history leaves saved phrases intact.
+Tap a clipboard or phrase card to paste its full text. Hold a card to open its menu beside it. For saved phrases, choose Copy, Edit, Share or Delete. Deleting a phrase requires confirmation in the menu. Tap outside the menu or press Back to close it.
+
+Tap the pin on a history card to pin or unpin it, or swipe to delete and use **Undo** to restore it. Clearing clipboard history leaves saved phrases intact.
 
 ### Offline symbol library
 
