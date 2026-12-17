@@ -29,6 +29,7 @@ import androidx.paging.PagingConfig
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
 import ing.fuyaoskyrocket.keyboard.data.clipboard.SavedPhrases
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
@@ -153,7 +154,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
                 Column(Modifier.fillMaxWidth().background(AppUiTheme.palette.surface)) {
                     FuyaoText(title, Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                         style = AppUiTheme.textStyles.itemTitle)
-                    Column(Modifier.fillMaxWidth().FuyaoScrollEdge(0.dp, scroll)
+                    Column(Modifier.fillMaxWidth().keyboardScrollEdge(scroll)
                         .verticalScroll(scroll, overscrollEffect = null)
                         .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {

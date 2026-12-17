@@ -9,7 +9,23 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.AbsListView
 import android.widget.ScrollView
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.recyclerview.widget.RecyclerView
+import ing.fuyaoskyrocket.ui.LocalAppearance
+import ing.fuyaoskyrocket.ui.component.FuyaoScrollEdge
 import ing.fuyaoskyrocket.keyboard.ui.compose.appearanceStore
 import ing.fuyaoskyrocket.keyboard.ui.compose.keyboardAppearance
 import ing.fuyaoskyrocket.ui.edgeStrength
@@ -34,7 +50,7 @@ private class KeyboardScrollEdge(private val view: ViewGroup, private val titleI
     private var footer = 0
     private var width = 0
     private var height = 0
-    private var shader: RuntimeShader? = null
+    private var filter: KeyboardEdgeFilter? = null
 
     override fun onViewAttachedToWindow(v: View) {
         if (!v.isHardwareAccelerated) return
@@ -52,7 +68,7 @@ private class KeyboardScrollEdge(private val view: ViewGroup, private val titleI
         if (appliedTop != 0f || appliedBottom != 0f) v.setRenderEffect(null)
         appliedTop = 0f
         appliedBottom = 0f
-        shader = null
+        filter = null
     }
 
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
@@ -121,16 +137,8 @@ private class KeyboardScrollEdge(private val view: ViewGroup, private val titleI
             view.setRenderEffect(null)
         } else {
             try {
-                val filter = shader ?: RuntimeShader(EDGE).also { shader = it }
-                filter.setFloatUniform("insets", titleInsetPx.toFloat(), footer.toFloat())
-                filter.setFloatUniform("radii", top, bottom)
-                filter.setFloatUniform("band", minOf(32f * density, (height - titleInsetPx - footer).coerceAtLeast(1) * .5f))
-                filter.setFloatUniform("bounds", width.toFloat(), height.toFloat())
-                filter.setFloatUniform("axis", 1f, 0f)
-                val horizontal = RenderEffect.createRuntimeShaderEffect(filter, "child")
-                filter.setFloatUniform("axis", 0f, 1f)
-                val vertical = RenderEffect.createRuntimeShaderEffect(filter, "child")
-                view.setRenderEffect(RenderEffect.createChainEffect(vertical, horizontal))
+                val effect = filter ?: KeyboardEdgeFilter().also { filter = it }
+                view.setRenderEffect(effect.create(width, height, titleInsetPx, footer, density, top, bottom))
             } catch (error: RuntimeException) {
                 Timber.w(error, "Keyboard scroll blur unavailable")
                 view.setRenderEffect(null)
@@ -144,6 +152,75 @@ private class KeyboardScrollEdge(private val view: ViewGroup, private val titleI
         appliedTop = top
         appliedBottom = bottom
         return true
+    }
+}
+
+// Keep FuyaoUI's overscroll and haptics once per viewport. The IME owns the shorter blur band.
+@Composable
+internal fun Modifier.keyboardScrollEdge(state: ScrollState, titlePx: Int = 0): Modifier =
+    keyboardEdges(titlePx, 0, { state.value.toFloat() }, { 0f })
+        .FuyaoScrollEdge(0.dp, state, safe = false)
+
+@Composable
+internal fun Modifier.keyboardScrollEdge(state: LazyListState, titlePx: Int, footerPx: Int): Modifier =
+    keyboardEdges(titlePx, footerPx, {
+        if (state.firstVisibleItemIndex > 0) Float.MAX_VALUE else state.firstVisibleItemScrollOffset.toFloat()
+    }, {
+        val layout = state.layoutInfo
+        val last = layout.visibleItemsInfo.lastOrNull()
+        when {
+            !state.canScrollForward || last == null -> 0f
+            last.index < layout.totalItemsCount - 1 -> Float.MAX_VALUE
+            else -> (last.offset + last.size + layout.afterContentPadding - layout.viewportEndOffset)
+                .coerceAtLeast(0).toFloat()
+        }
+    }).FuyaoScrollEdge(0.dp, state, safe = false)
+
+@Composable
+private fun Modifier.keyboardEdges(
+    titlePx: Int, footerPx: Int, topDistance: () -> Float, bottomDistance: () -> Float
+): Modifier {
+    val appearance = LocalAppearance.current
+    val enabled = appearance.style.effects && appearance.blur && LocalView.current.isHardwareAccelerated
+    val failed = remember(enabled) { mutableStateOf(false) }
+    if (!enabled || failed.value) return if (titlePx == 0 && footerPx == 0) this else drawWithContent {
+        clipRect(top = titlePx.toFloat(), bottom = size.height - footerPx) { this@drawWithContent.drawContent() }
+    }
+    val filter = remember { lazy(LazyThreadSafetyMode.NONE) { KeyboardEdgeFilter() } }
+    val density = LocalDensity.current.density
+    val radius = appearance.edgeRadius * density
+    // Once the scroll passes the activation distance the effect stays unchanged.
+    val top = remember(topDistance, radius, density) {
+        derivedStateOf { radius * edgeStrength(topDistance(), 24f * density, 0f) }
+    }
+    val bottom = remember(bottomDistance, radius, density) {
+        derivedStateOf { radius * edgeStrength(bottomDistance(), 24f * density, 0f) }
+    }
+    return graphicsLayer {
+        renderEffect = if (size.isEmpty() || (top.value == 0f && bottom.value == 0f)) null else try {
+            filter.value.create(size.width.toInt(), size.height.toInt(), titlePx, footerPx,
+                density, top.value, bottom.value).asComposeRenderEffect()
+        } catch (error: RuntimeException) {
+            Timber.w(error, "Keyboard scroll blur unavailable")
+            failed.value = true
+            null
+        }
+    }
+}
+
+private class KeyboardEdgeFilter {
+    private val filter = RuntimeShader(EDGE)
+
+    fun create(width: Int, height: Int, title: Int, footer: Int, density: Float, top: Float, bottom: Float): RenderEffect {
+        filter.setFloatUniform("insets", title.toFloat(), footer.toFloat())
+        filter.setFloatUniform("radii", top, bottom)
+        filter.setFloatUniform("band", minOf(16f * density, (height - title - footer).coerceAtLeast(1) * .5f))
+        filter.setFloatUniform("bounds", width.toFloat(), height.toFloat())
+        filter.setFloatUniform("axis", 1f, 0f)
+        val horizontal = RenderEffect.createRuntimeShaderEffect(filter, "child")
+        filter.setFloatUniform("axis", 0f, 1f)
+        val vertical = RenderEffect.createRuntimeShaderEffect(filter, "child")
+        return RenderEffect.createChainEffect(vertical, horizontal)
     }
 
     // Separable tent kernel. The radius reaches zero at the lower edge, with no surface tint.

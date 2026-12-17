@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.ui.compose.appearanceStore
 import ing.fuyaoskyrocket.keyboard.ui.compose.keyboardAppearance
@@ -161,7 +162,7 @@ private fun AnchoredActions(
         FuyaoSurface(Modifier.shadow(8.dp, shape), shape = shape) {
             Crossfade(confirming, animationSpec = tween(if (motion) 140 else 0), label = "menu actions") { deleting ->
                 val scroll = rememberScrollState()
-                Column(Modifier.fillMaxWidth().FuyaoScrollEdge(0.dp, scroll)
+                Column(Modifier.fillMaxWidth().keyboardScrollEdge(scroll)
                     .verticalScroll(scroll, overscrollEffect = null).padding(6.dp)) {
                     if (deleting) {
                         FuyaoText(stringResource(R.string.phrase_delete), Modifier.padding(10.dp))

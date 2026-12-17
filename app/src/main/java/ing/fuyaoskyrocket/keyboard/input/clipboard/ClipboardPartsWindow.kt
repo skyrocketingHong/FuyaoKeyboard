@@ -4,7 +4,6 @@ package ing.fuyaoskyrocket.keyboard.input.clipboard
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -12,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -20,11 +18,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.data.clipboard.*
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
@@ -78,8 +76,7 @@ internal class ClipboardPartsWindow(
             LazyColumn(
                 modifier = Modifier.fillMaxSize()
                     .then(drag.gestures(list, titleInsetPx, footerPx, { selection }) { selection = it })
-                    .FuyaoScrollEdge(inset, list)
-                    .bottomScrollEdge(footer, list),
+                    .keyboardScrollEdge(list, titleInsetPx, footerPx),
                 state = list, overscrollEffect = null,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = inset + 8.dp, bottom = footer + 8.dp)
@@ -146,20 +143,3 @@ internal class ClipboardPartsWindow(
     override fun onAttached() = Unit
     override fun onDetached() = Unit
 }
-
-// Mirror only the draw layers. The list, selection coordinates and accessibility order stay upright.
-// The distance overload avoids installing a second overscroll or haptic handler.
-@Composable
-private fun Modifier.bottomScrollEdge(footer: Dp, list: LazyListState): Modifier =
-    graphicsLayer { scaleY = -1f }
-        .FuyaoScrollEdge(footer, distancePx = {
-            val layout = list.layoutInfo
-            val last = layout.visibleItemsInfo.lastOrNull()
-            when {
-                !list.canScrollForward || last == null -> 0f
-                last.index < layout.totalItemsCount - 1 -> Float.MAX_VALUE
-                else -> (last.offset + last.size + layout.afterContentPadding - layout.viewportEndOffset)
-                    .coerceAtLeast(0).toFloat()
-            }
-        })
-        .graphicsLayer { scaleY = -1f }

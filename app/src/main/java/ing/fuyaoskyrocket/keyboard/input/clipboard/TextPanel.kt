@@ -80,7 +80,7 @@ internal fun TextPanelBody(
     val dock = with(androidx.compose.ui.platform.LocalDensity.current) { dockInsetPx.toDp() }
     val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxSize().padding(bottom = dock).FuyaoScrollEdge(inset, scroll).verticalScroll(scroll, overscrollEffect = null).padding(top = inset)
+        Modifier.fillMaxSize().padding(bottom = dock).keyboardScrollEdge(scroll, titleInsetPx).verticalScroll(scroll, overscrollEffect = null).padding(top = inset)
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
