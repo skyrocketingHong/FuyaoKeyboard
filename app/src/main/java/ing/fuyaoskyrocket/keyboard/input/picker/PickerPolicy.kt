@@ -5,6 +5,7 @@
 
 package ing.fuyaoskyrocket.keyboard.input.picker
 
+import ing.fuyaoskyrocket.keyboard.input.MiddleDot
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
@@ -47,7 +48,7 @@ class DefaultPickerPolicy : PickerPolicy {
 
 object SymbolPickerPolicy : PickerPolicy by DefaultPickerPolicy() {
     private val punctuationGroups = listOf(
-        listOf("，", ",", "、", "·"),
+        listOf("，", ",", "、", MiddleDot),
         listOf("。", ".", "．", "…", "……"),
         listOf("？", "?", "¿", "⁇", "⁈"),
         listOf("！", "!", "¡", "‼", "⁉"),

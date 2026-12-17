@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.popup
 
+import ing.fuyaoskyrocket.keyboard.input.MiddleDot
+
 /**
  * based on
  * [fcitx5/src/im/keyboard/longpress.cpp](https://github.com/fcitx/fcitx5/blob/5.0.18/src/im/keyboard/longpress.cpp#L15)
@@ -244,7 +246,7 @@ val PopupPreset: Map<String, Array<String>> = hashMapOf(
     // Punctuation
     //
     "." to arrayOf(",", "?", "!", ":", ";", "_", "%", "$", "^", "&"),
-    "-" to arrayOf("—", "–", "·"),
+    "-" to arrayOf("—", "–", MiddleDot),
     "?" to arrayOf("¿", "‽"),
     "'" to arrayOf("‘", "’", "‚", "›", "‹"),
     "!" to arrayOf("¡"),

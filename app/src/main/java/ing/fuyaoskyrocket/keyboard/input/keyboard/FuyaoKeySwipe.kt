@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.keyboard
 
+import ing.fuyaoskyrocket.keyboard.input.MiddleDot
 import android.content.Context
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.CommitAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.CharacterAction
@@ -44,14 +45,14 @@ internal data class FuyaoKeySwipe(val up: KeyAction, val down: KeyAction? = null
             "Q" to "\"", "W" to "\\", "E" to "|", "R" to "[", "T" to "]",
             "Y" to "{", "U" to "}", "I" to "<", "O" to ">", "P" to "¥",
             "A" to "$", "S" to "&", "D" to "*", "F" to "+", "G" to "=",
-            "H" to "^", "J" to "%", "K" to "·", "L" to "_",
+            "H" to "^", "J" to "%", "K" to MiddleDot, "L" to "_",
             "Z" to "—", "X" to "×", "B" to "÷", "N" to "±", "M" to "°"
         )
 
         private val english = mapOf(
             "“" to "\"", "”" to "'", "、" to ",", "…" to "...", "。" to ".", "——" to "--",
             "《" to "<", "》" to ">", "：" to ":", "「" to "[", "」" to "]",
-            "¥" to "$", "·" to "`", "—" to "-", "×" to "*", "÷" to "/", "±" to "+/-", "°" to "~"
+            "¥" to "$", MiddleDot to "`", "—" to "-", "×" to "*", "÷" to "/", "±" to "+/-", "°" to "~"
         )
 
         private fun KeyAction.inEnglish(): KeyAction {

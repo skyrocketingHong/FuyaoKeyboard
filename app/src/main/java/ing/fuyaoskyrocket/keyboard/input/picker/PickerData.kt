@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.picker
 
+import ing.fuyaoskyrocket.keyboard.input.MiddleDot
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import ing.fuyaoskyrocket.keyboard.R
@@ -20,7 +21,7 @@ object PickerData {
         Category(R.string.picker_common_punctuation, R.drawable.symbol_number_punctuation) to arrayOf(
             "，", "。", "、", "？", "！", "：", "；", "…",
             "“", "”", "‘", "’", "《", "》", "（", "）",
-            ",", ".", "?", "!", ":", ";", "-", "·",
+            ",", ".", "?", "!", ":", ";", "-", MiddleDot,
             "@", "#", "%", "&", "/", "\\", "—", "～"
         ),
         Category(R.string.picker_numbers_and_symbols, R.drawable.ic_number_pad) to arrayOf(
@@ -28,7 +29,7 @@ object PickerData {
             "!", "@", "#", "$", "%", "^", "&", "*", "(", ")",
             "'", "\"", "=", "_", "`", ":", ";", "?",
             "~", "|", "+", "-", "\\", "/", "[", "]", "{", "}",
-            "<", ">", "“", "”", "·", "‘", "’", "¡", "¿", "¥",
+            "<", ">", "“", "”", MiddleDot, "‘", "’", "¡", "¿", "¥",
             "€", "£", "¢", "©", "®", "℗", "™", "℠",
             "°", "§", "№", "†", "‡", "‥", "…", "‰", "※", "‾",
             "⁄", "‼", "⁇", "⁈", "⁉", "√", "π", "±", "×", "÷",
