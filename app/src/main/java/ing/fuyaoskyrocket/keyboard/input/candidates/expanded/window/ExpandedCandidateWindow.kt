@@ -41,6 +41,7 @@ import splitties.dimensions.dp
 
 internal class ExpandedCandidateWindow :
     InputWindow.SimpleInputWindow<ExpandedCandidateWindow>(), InputBroadcastReceiver {
+    override val scrollsUnderTitle = true
     private val service by manager.inputMethodService()
     private val theme by manager.theme()
     private val rime by manager.rimeConnection()
@@ -69,7 +70,7 @@ internal class ExpandedCandidateWindow :
     }
 
     override fun onCreateView(): View {
-        candidateLayout = ExpandedCandidateLayout(context, theme, ::choose, ::stroke, ::erase, ::loadMore)
+        candidateLayout = ExpandedCandidateLayout(context, theme, titleInsetPx, ::choose, ::stroke, ::erase, ::loadMore)
         candidateLayout.recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(view: RecyclerView, dx: Int, dy: Int) {
                 if (dy > 0 && !view.canScrollVertically(1) && !failed) loadMore()

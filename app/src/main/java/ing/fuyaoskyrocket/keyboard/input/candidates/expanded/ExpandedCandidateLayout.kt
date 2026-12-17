@@ -28,14 +28,14 @@ import kotlin.math.roundToInt
 import splitties.dimensions.dp
 
 internal class ExpandedCandidateLayout(
-    context: Context, theme: Theme, choose: (CandidateFilter) -> Unit,
+    context: Context, theme: Theme, titleInsetPx: Int, choose: (CandidateFilter) -> Unit,
     stroke: (String) -> Unit, erase: () -> Unit, more: () -> Unit
-) : LinearLayout(context) {
+) : FrameLayout(context) {
     val tabs = PanelSegments(context, theme, CandidateFilter.entries.map { context.getString(it.label) }) {
         choose(CandidateFilter.entries[it])
     }
     val recyclerView = RecyclerView(context).apply {
-        keyboardScrollEdge()
+        keyboardScrollEdge(titleInsetPx)
         itemAnimator = null
         addItemDecoration(FlexboxHorizontalDecoration(ShapeDrawable(RectShape()).apply {
             intrinsicHeight = maxOf(1, dp(.5f).roundToInt())
@@ -54,16 +54,16 @@ internal class ExpandedCandidateLayout(
     }
     private val prefixButton = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        addView(prefixLabel, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        addView(prefixLabel, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(clearIcon, dp(16), dp(16))
         setOnClickListener { stroke("") }
     }
     private val strokeBar = LinearLayout(context).apply {
-        addView(prefixButton, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.55f))
+        addView(prefixButton, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1.55f))
         for (symbol in STROKES) {
             addView(context.panelLabel(theme, symbol.toString(), 20f).apply {
                 setOnClickListener { stroke(symbol.toString()) }
-            }, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+            }, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         }
         addView(ToolButton(context, R.drawable.ic_ms_backspace, theme).apply {
             contentDescription = context.getString(R.string.backspace)
@@ -72,15 +72,28 @@ internal class ExpandedCandidateLayout(
     }
 
     init {
-        orientation = VERTICAL
         id = R.id.expanded_candidate_view
         isClickable = true
-        addView(FrameLayout(context).apply {
-            addView(recyclerView)
-            addView(empty, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(32), Gravity.CENTER))
-        }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        addView(next, LayoutParams.MATCH_PARENT, dp(38))
-        addView(strokeBar, LayoutParams.MATCH_PARENT, dp(42))
+        addView(recyclerView)
+        addView(empty, LayoutParams(LayoutParams.MATCH_PARENT, dp(32), Gravity.CENTER))
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            // A tap between controls must never select a candidate behind the footer.
+            isClickable = true
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            addView(next, LayoutParams.MATCH_PARENT, dp(38))
+            addView(strokeBar, LayoutParams.MATCH_PARENT, dp(42))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val footer = (if (next.isVisible) next.layoutParams.height else 0) +
+            (if (strokeBar.isVisible) strokeBar.layoutParams.height else 0)
+        if (recyclerView.paddingBottom != footer) {
+            recyclerView.setPadding(0, recyclerView.paddingTop, 0, footer)
+        }
+        empty.translationY = (recyclerView.paddingTop - footer) / 2f
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     fun updateFilter(mode: CandidateFilter, prefix: String) {
@@ -116,8 +129,10 @@ internal class ExpandedCandidateLayout(
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             // Reserve the first row for closing at the top. Other rows can always scroll.
-            fromTop = !recyclerView.canScrollVertically(-1) && event.y < recyclerView.bottom &&
-                (event.y <= (recyclerView.getChildAt(0)?.bottom ?: dp(42)) || !recyclerView.canScrollVertically(1))
+            val top = recyclerView.paddingTop
+            val bottom = recyclerView.bottom - recyclerView.paddingBottom
+            fromTop = event.y >= top && event.y < bottom && !recyclerView.canScrollVertically(-1) &&
+                (event.y <= (recyclerView.getChildAt(0)?.bottom ?: top + dp(42)) || !recyclerView.canScrollVertically(1))
         }
         return if (fromTop) drag?.dispatch(event) { super.dispatchTouchEvent(it) }
             ?: super.dispatchTouchEvent(event) else super.dispatchTouchEvent(event)

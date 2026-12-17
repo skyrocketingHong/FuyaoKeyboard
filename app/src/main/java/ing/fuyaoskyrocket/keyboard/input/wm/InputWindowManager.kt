@@ -137,12 +137,12 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
 
     private fun panelParams(window: InputWindow) = FrameLayout.LayoutParams(view.matchParent, view.matchParent).apply {
         val panel = window as? InputWindow.ExtendedInputWindow<*>
-        topMargin = barHeightPx - (panel?.titleInsetPx ?: 0)
+        topMargin = barHeightPx - window.titleInsetPx
         bottomMargin = if (panel?.scrollsUnderDock == true) 0 else dockInsetPx
     }
 
     private fun create(window: InputWindow): View {
-        if (window is InputWindow.ExtendedInputWindow<*> && window.scrollsUnderTitle) {
+        if (window.scrollsUnderTitle) {
             window.titleInsetPx = barHeightPx
         }
         if (window is EssentialWindow) return essentialWindows[window.key]?.second ?: window.onCreateView()

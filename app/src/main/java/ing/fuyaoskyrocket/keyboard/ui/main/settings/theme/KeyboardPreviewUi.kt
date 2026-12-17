@@ -176,7 +176,7 @@ class KeyboardPreviewUi internal constructor(
         val header = CandidateUi(ctx, theme, strip, draft(keyboardPrefs.candidateInset))
         header.expandButton.visibility = View.VISIBLE
         if (bar == PreviewBar.Expanded) {
-            val panel = ExpandedCandidateLayout(ctx, theme, {}, {}, {}, {})
+            val panel = ExpandedCandidateLayout(ctx, theme, barHeight, {}, {}, {}, {})
             table = panel
             val flow = keyboardPrefs.expandedCandidateStyle.getValue() == ExpandedCandidateStyle.Flexbox
             val width = ctx.resources.displayMetrics.widthPixels - 2 * ctx.keyboardSize(sizeDraft).sidePaddingPx
@@ -192,9 +192,10 @@ class KeyboardPreviewUi internal constructor(
             header.expandButton.iconRotation = 180f
             fakeInputView.apply {
                 add(panel, lParams(matchConstraints, 0) {
-                    below(fakeKawaiiBar)
+                    topToTop = fakeKawaiiBar.id
                     centerHorizontally()
                 })
+                fakeKawaiiBar.bringToFront()
             }
         } else {
             strip.adapter = object : HorizontalCandidateViewAdapter(theme, appearance) {
@@ -217,7 +218,7 @@ class KeyboardPreviewUi internal constructor(
         fakeKawaiiBar.apply {
             removeAllViews()
             gravity = android.view.Gravity.CENTER_VERTICAL
-            backgroundColor = theme.keyboardBarColor()
+            backgroundColor = if (bar == PreviewBar.Expanded) android.graphics.Color.TRANSPARENT else theme.keyboardBarColor()
             dictationBar = null
             if (bar == PreviewBar.LiveSpectrum) {
                 val row = DictationBar(ctx, theme)
@@ -406,7 +407,7 @@ class KeyboardPreviewUi internal constructor(
         }
         val voice = bar == PreviewBar.Spectrum
         table?.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            height = size.heightPx
+            height = barHeight + size.heightPx
             horizontalMargin = size.sidePaddingPx
         }
         fakeKeyboardWindow.visibility = if (voice || table != null) View.INVISIBLE else View.VISIBLE

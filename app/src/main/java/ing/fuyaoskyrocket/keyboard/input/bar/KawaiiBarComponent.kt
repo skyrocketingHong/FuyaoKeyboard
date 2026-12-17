@@ -503,18 +503,15 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     override fun onWindowAttached(window: InputWindow) {
-        when (window) {
-            is InputWindow.ExtendedInputWindow<*> -> {
-                view.backgroundColor = if (window.scrollsUnderTitle) android.graphics.Color.TRANSPARENT
-                    else theme.keyboardBarColor()
-                titleUi.setTitle(window.title)
-                window.onCreateBarExtension()?.let { titleUi.addExtension(it, window.showTitle) }
-                titleUi.setReturnButtonOnClickListener {
-                    windowManager.attachWindow(KeyboardWindow)
-                }
-                barStateMachine.push(ExtendedWindowAttached)
+        view.backgroundColor = if (window.scrollsUnderTitle) android.graphics.Color.TRANSPARENT
+            else theme.keyboardBarColor()
+        if (window is InputWindow.ExtendedInputWindow<*>) {
+            titleUi.setTitle(window.title)
+            window.onCreateBarExtension()?.let { titleUi.addExtension(it, window.showTitle) }
+            titleUi.setReturnButtonOnClickListener {
+                windowManager.attachWindow(KeyboardWindow)
             }
-            else -> {}
+            barStateMachine.push(ExtendedWindowAttached)
         }
     }
 

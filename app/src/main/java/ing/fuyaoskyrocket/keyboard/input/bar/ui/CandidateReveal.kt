@@ -82,7 +82,8 @@ internal class CandidateReveal(
         // Complementary clips reveal the existing glass exactly once, even mid-drag.
         val cut = (windows.bodyHeight * value).roundToInt()
         container.getChildAt(0).clipBounds = Rect(0, cut, container.width, windows.bodyHeight)
-        container.getChildAt(1).clipBounds = Rect(0, 0, container.width, cut)
+        // The candidate list starts behind the tabs. The keyboard starts below them.
+        container.getChildAt(1).clipBounds = Rect(0, 0, container.width, windows.barHeightPx + cut)
     }
 
     fun settle(open: Boolean, velocity: Float = 0f) {
