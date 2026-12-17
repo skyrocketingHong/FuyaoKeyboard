@@ -1,8 +1,6 @@
 <resources>
-    <color name="fuyao_launch">#FFFBFE</color>
-    <style name="Theme.Fuyao.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/fuyao_launch</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/app_icon</item>
+    <style name="Theme.Fuyao.Starting" parent="Theme.FuyaoUI.Starting">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
         <item name="postSplashScreenTheme">@style/Theme.KeyboardAppTheme</item>
     </style>
 </resources>

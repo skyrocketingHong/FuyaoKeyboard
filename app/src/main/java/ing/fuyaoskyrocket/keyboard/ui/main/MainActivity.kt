@@ -56,7 +56,7 @@ open class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val store = getSharedPreferences("app_theme", MODE_PRIVATE)
-        FuyaoSplashScreen(if (savedInstanceState == null) ing.fuyaoskyrocket.ui.LaunchDuration.read(store) else 0)
+        FuyaoSplashScreen(store, savedInstanceState)
         super.onCreate(savedInstanceState)
         drawBehindSystemBars()
         setContentView(R.layout.activity_main)
