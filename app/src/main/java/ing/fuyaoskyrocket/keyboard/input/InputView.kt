@@ -158,7 +158,11 @@ class InputView(
     }
 
     val keyboardView: View
-    private val topRow = view(::LinearLayout) { orientation = LinearLayout.HORIZONTAL }
+    private val topRow = view(::LinearLayout) {
+        orientation = LinearLayout.HORIZONTAL
+        // Baseline probes measure weighted children with unbounded width, including the toolbar.
+        isBaselineAligned = false
+    }
     private var dictation: KeyboardDictation? = null
 
     internal fun showDictation(next: KeyboardDictation?) {

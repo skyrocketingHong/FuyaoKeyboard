@@ -39,6 +39,8 @@ internal class ToolbarRow(
     private val leadingGap = KeyboardFaces(context, buttons.theme, true).row(0, 4, false).top
 
     init {
+        // The scrollable clipboard suggestions need a bounded width on every measure pass.
+        isBaselineAligned = false
         gravity = Gravity.CENTER_VERTICAL
         addView(start, dp(44), LayoutParams.MATCH_PARENT)
         addView(body, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
