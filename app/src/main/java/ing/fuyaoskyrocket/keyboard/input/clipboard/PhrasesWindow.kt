@@ -12,6 +12,7 @@ import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
+import ing.fuyaoskyrocket.keyboard.input.keyboard.pasteClipboardText
 import ing.fuyaoskyrocket.keyboard.input.keyboard.protectedEditor
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
@@ -44,7 +45,7 @@ internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>() 
     private fun paste(phrase: String) {
         val editor = service.currentInputEditorInfo ?: return
         if (protectedEditor(editor.inputType, editor.imeOptions)) return
-        service.postRimeJob { commitLiteral(phrase) }
+        if (!service.pasteClipboardText(phrase)) return
         windows.attachWindow(KeyboardWindow)
     }
 

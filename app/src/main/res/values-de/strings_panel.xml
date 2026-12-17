@@ -26,7 +26,8 @@
     <string name="use_system_font">Systemschrift verwenden</string>
     <string name="auto_avoid_bottom_bar">Systemleiste automatisch aussparen</string>
     <string name="bottom_inset_offset">Abstand zur Systemleiste anpassen</string>
-    <string name="clipboard_extract_numbers">Zahlen aus der Zwischenablage extrahieren</string>
+    <string name="clipboard_segmentation">Zwischenablagetext in Links, Wörter und Zahlen aufteilen</string>
+    <string name="clipboard_split">Text aufteilen</string>
     <string name="tab_toolbar">Symbolleiste</string>
     <string name="toolbar_icon_size">Symbolgröße</string>
     <string name="toolbar_icons">Schaltflächen</string>

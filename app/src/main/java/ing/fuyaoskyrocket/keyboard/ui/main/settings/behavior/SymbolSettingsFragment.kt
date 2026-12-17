@@ -51,7 +51,7 @@ class SymbolSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().
             val resources = LocalContext.current.resources
             val license by produceState("", resources) {
                 value = withContext(Dispatchers.IO) {
-                    listOf(R.raw.emoji_font_sources, R.raw.emoji_licenses, R.raw.cjk_notices).joinToString("\n\n") { id ->
+                    listOf(R.raw.emoji_font_sources, R.raw.emoji_licenses, R.raw.cjk_notices, R.raw.clipboard_nouns_license).joinToString("\n\n") { id ->
                         resources.openRawResource(id).bufferedReader().use { it.readText() }
                     }
                 }

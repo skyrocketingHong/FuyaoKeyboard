@@ -366,9 +366,10 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val clipboardSuggestion = switch(
             R.string.clipboard_suggestion, "clipboard_suggestion", true
         ) { clipboardListening.getValue() }
-        val clipboardExtractNumbers = switch(
-            R.string.clipboard_extract_numbers, "clipboard_extract_numbers", true
-        ) { clipboardListening.getValue() && clipboardSuggestion.getValue() }
+        // Keep the original preference key for upgrades and rollback.
+        val clipboardSegmentation = switch(
+            R.string.clipboard_segmentation, "clipboard_extract_numbers", true
+        ) { clipboardListening.getValue() }
         val clipboardItemTimeout = int(
             R.string.clipboard_suggestion_timeout,
             "clipboard_item_timeout",

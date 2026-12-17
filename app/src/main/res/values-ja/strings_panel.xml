@@ -26,7 +26,8 @@
     <string name="use_system_font">システムフォントを使用</string>
     <string name="auto_avoid_bottom_bar">システムバーを自動的に避ける</string>
     <string name="bottom_inset_offset">下部の余白を微調整</string>
-    <string name="clipboard_extract_numbers">クリップボードから数字を抽出</string>
+    <string name="clipboard_segmentation">クリップボードのテキストをリンク、単語、数字に分割</string>
+    <string name="clipboard_split">テキスト分割</string>
     <string name="tab_toolbar">ツールバー</string>
     <string name="toolbar_icon_size">アイコンのサイズ</string>
     <string name="toolbar_icons">ツールバーのボタン</string>

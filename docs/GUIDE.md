@@ -79,7 +79,13 @@ Open **Typing and gestures** to configure key behavior, shortcuts, and key feedb
 
 ### Clipboard suggestions
 
-When clipboard suggestions appear, you can paste the full text or tap any of up to 6 distinct numbers extracted in order of appearance. Entries masked as sensitive never show number suggestions and cannot be saved as custom phrases.
+Tap the original clipboard suggestion to paste it, or hold it to edit. With clipboard segmentation enabled, up to six distinct suggestions appear alongside it. Links, email addresses, numbers and Chinese nouns take priority. Numbers inside links stay in the link. Codes keep leading zeros.
+
+Tap **Split text** on the suggestion bar or hold a history card and choose **Split text**. Select pieces, review the preview, then tap **Paste**. Pieces keep their original order and the whitespace between adjacent selections. **Select all** restores the entire original text. Large documents are split only when you open the panel.
+
+Segmentation runs offline and inherits the previous number extraction setting. Entries marked sensitive are never segmented or saved as phrases.
+
+Clipboard history and saved phrases share the same card layout. Tap a card to paste. Tap the pin on a history card to pin or unpin it, or swipe to delete and use **Undo** to restore it. Clearing clipboard history leaves saved phrases intact.
 
 ### Offline symbol library
 

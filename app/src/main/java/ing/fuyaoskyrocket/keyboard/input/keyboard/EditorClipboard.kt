@@ -26,6 +26,19 @@ internal fun passwordEditor(inputType: Int): Boolean {
     }
 }
 
+/** Do not deliver queued clipboard text to a different editor after a focus change. */
+internal fun KeyboardService.pasteClipboardText(text: String): Boolean {
+    val connection = currentInputConnection ?: return false
+    val editor = currentInputEditorInfo ?: return false
+    postRimeJob {
+        val current = withContext(Dispatchers.Main.immediate) {
+            currentInputConnection === connection && currentInputEditorInfo === editor && currentInputStarted
+        }
+        if (current) commitLiteral(text)
+    }
+    return true
+}
+
 internal enum class ClipboardRoute { SystemCopy, LiteralPaste, Editor, NoSelection, NoText, Restricted }
 
 internal fun copyRoute(restricted: Boolean, selected: CharSequence?, hasSelection: Boolean) = when {

@@ -36,7 +36,7 @@ Sync manifests/locks via canonical tools. Flag conflicting automation, never byp
 - 界面语言使用 Android 的应用语言设置。输入语言列表取已启用的 Rime 方案和英文直输，按方案 ID 关联输入语言与键位，优先使用方案详情的手动选择。不同方案不新增 Android 输入法服务。字母副键、上下划、长按符号及横屏数字布局参考 FuyaoRime 的 FuyaoKey v2。
 - 新增、修改或审查 Android 页面、滚动容器、导航栏、固定工具栏或输入框时，主动调用 `edge-to-edge` 技能。检查窗口延伸、完整滚动视口、系统栏与输入法（IME）避让及内容裁切。安全区留白优先放在 `verticalScroll` 内侧或列表的 `contentPadding` 中，避免缩小视口。公共布局问题优先在公共组件中修复。
 - `ComposeFragment` 在 `ComposeView` 的接收者作用域内显式调用 Fragment 的 `Content()`，避免同名方法递归。
-- 剪贴板遮罩生效时，先屏蔽敏感内容再处理数字提示。原文和数字均经输入队列提交，清除提示不修改系统剪贴板与历史记录。置顶沿用剪贴板数据库，常用语单独存放在私有免备份目录，禁止将敏感条目保存为常用语。菜单颜色兼容主题颜色状态列表。
+- 剪贴板敏感条目按偏好遮罩，始终跳过离线分词。原文和所选片段均经输入队列提交，清除提示不修改系统剪贴板与历史记录。置顶沿用剪贴板数据库，常用语单独存放在私有免备份目录，禁止将敏感条目保存为常用语。菜单颜色兼容主题颜色状态列表。
 - 仅注册原主键盘的 `InputMethodService`。工具栏麦克风和 HyperOS 底栏的 `miui.intent.action.START_IME_VOICE_INPUT` 在当前输入法内共用语音入口，按上屏方式打开面板或在键盘内听写，不注册独立语音输入法，不切换输入法或 Rime 子类型。底栏广播使用随主服务注册、注销的非导出接收器，校验目标包名。切换键盘对应中英切换，切换语言打开方案列表。密码框和隐私输入框不打开语音面板。
 - 不引入项目已有依赖能够覆盖的第三方库；网络请求用 `HttpURLConnection`，JSON 用 `kotlinx-serialization`。
 - 构建变体固定为 release、releaseUnsigned、debug、debugUnsigned；真实签名只放被忽略的 `signing.properties`。默认只执行 Release 构建和 `git diff --check`。共享 JVM 单测入口 `:app:testFuyaoReleaseUnitTest` 对应 `fuyaoLiteRelease`。小米精简版另用 `:app:assembleMiuiLiteRelease` 构建和校验，核对 APK 包名及同目录 `build-metadata.json` 的源码提交。无需构建或安装 Debug APK。

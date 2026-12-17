@@ -7,6 +7,7 @@ package ing.fuyaoskyrocket.keyboard.input.bar
 import ing.fuyaoskyrocket.keyboard.core.Action
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.input.status.StatusActions
+import ing.fuyaoskyrocket.keyboard.input.clipboard.ClipboardPartsWindow
 import ing.fuyaoskyrocket.keyboard.input.clipboard.PhrasesWindow
 import ing.fuyaoskyrocket.keyboard.input.editorinfo.EditorInfoWindow
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +64,7 @@ import ing.fuyaoskyrocket.keyboard.input.editing.TextEditingWindow
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
+import ing.fuyaoskyrocket.keyboard.input.keyboard.pasteClipboardText
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.keyboard.protectedEditor
@@ -139,14 +141,17 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         }
 
     private fun showClipboardSuggestion(entry: ClipboardEntry) {
+        fun consume() {
+            ClipboardManager.consumeSuggestion(entry)
+            if (freshClipboard === entry) clearClipboardSuggestion()
+        }
         idleUi.clipboardUi.show(
             entry,
             maskSensitive = clipboardPrefs.clipboardMaskSensitive.getValue(),
-            extractNumbers = clipboardPrefs.clipboardExtractNumbers.getValue(),
+            split = clipboardPrefs.clipboardSegmentation.getValue(),
+            onSplit = { windowManager.attachWindow(ClipboardPartsWindow(entry, ::consume)) },
             onPaste = { token ->
-                service.postRimeJob { commitLiteral(token) }
-                ClipboardManager.consumeSuggestion(entry)
-                clearClipboardSuggestion()
+                if (freshClipboard === entry && service.pasteClipboardText(token)) consume()
             },
             onEdit = { AppUtil.launchClipboardEdit(context, entry.id, true) }
         )
@@ -461,7 +466,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         ClipboardManager.addOnUpdateListener(onClipboardUpdateListener)
         clipboardPrefs.clipboardListening.registerOnChangeListener(onClipboardSuggestionUpdateListener)
         clipboardPrefs.clipboardSuggestion.registerOnChangeListener(onClipboardSuggestionUpdateListener)
-        clipboardPrefs.clipboardExtractNumbers.registerOnChangeListener(onClipboardSuggestionUpdateListener)
+        clipboardPrefs.clipboardSegmentation.registerOnChangeListener(onClipboardSuggestionUpdateListener)
         clipboardPrefs.clipboardMaskSensitive.registerOnChangeListener(onClipboardSuggestionUpdateListener)
         clipboardPrefs.clipboardItemTimeout.registerOnChangeListener(onClipboardTimeoutUpdateListener)
     }

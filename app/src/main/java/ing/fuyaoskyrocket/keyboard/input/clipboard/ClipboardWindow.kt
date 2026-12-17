@@ -34,6 +34,7 @@ import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
+import ing.fuyaoskyrocket.keyboard.input.keyboard.pasteClipboardText
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
 import ing.fuyaoskyrocket.keyboard.ui.compose.hostedDialog
@@ -120,7 +121,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
     }
 
     private fun paste(entry: ClipboardEntry) {
-        service.postRimeJob { commitLiteral(entry.text) }
+        if (!service.pasteClipboardText(entry.text)) return
         if (prefs.clipboardReturnAfterPaste.getValue()) windows.attachWindow(KeyboardWindow)
     }
 
@@ -132,7 +133,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
 
     private fun showMenu(entry: ClipboardEntry) {
         dialog = context.hostedDialog(R.string.clipboard) { close ->
-            ClipboardMenu(entry.pinned, entry.sensitive) { action ->
+            ClipboardMenu(entry.pinned, entry.sensitive, prefs.clipboardSegmentation.getValue()) { action ->
                 close()
                 service.lifecycleScope.launch {
                     // The history can change while the menu is open.
@@ -140,6 +141,9 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
                     when (action) {
                         R.string.pin, R.string.unpin -> togglePin(entry)
                         R.string.phrase_add -> if (!entry.sensitive) service.toast(SavedPhrases.update(null, entry.text))
+                        R.string.clipboard_split -> if (!entry.sensitive && prefs.clipboardSegmentation.getValue()) {
+                            windows.attachWindow(ClipboardPartsWindow(entry))
+                        }
                         R.string.edit -> AppUtil.launchClipboardEdit(context, entry.id)
                         R.string.share -> {
                             val target = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, entry.text)

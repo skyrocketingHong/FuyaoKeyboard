@@ -53,6 +53,7 @@ internal fun keyboardAbout(): About {
             reference(R.string.keyboard_skin_material, R.string.about_gboard_pro_use,
                 "https://github.com/smartworldarafath/Gboard_Pro/tree/${GboardProSpec.REVISION}",
                 "${GboardProSpec.REVISION.take(8)}  GPL-3.0"),
+            Credit("Jieba", "Sun Junyi  0.42.1  MIT", "https://github.com/fxsjy/jieba/tree/v0.42.1"),
             Credit("Material Symbols Rounded", "Google LLC  2.989  Apache-2.0",
                 "https://github.com/google/material-design-icons"),
             reference(R.string.about_gboard, R.string.about_gboard_use,

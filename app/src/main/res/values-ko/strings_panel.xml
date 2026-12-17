@@ -26,7 +26,8 @@
     <string name="use_system_font">시스템 글꼴 사용</string>
     <string name="auto_avoid_bottom_bar">시스템 표시줄 자동으로 피하기</string>
     <string name="bottom_inset_offset">하단 여백 미세 조정</string>
-    <string name="clipboard_extract_numbers">클립보드에서 숫자 추출</string>
+    <string name="clipboard_segmentation">클립보드 텍스트를 링크, 단어, 숫자로 분리</string>
+    <string name="clipboard_split">텍스트 분리</string>
     <string name="tab_toolbar">도구 모음</string>
     <string name="toolbar_icon_size">아이콘 크기</string>
     <string name="toolbar_icons">도구 모음 버튼</string>

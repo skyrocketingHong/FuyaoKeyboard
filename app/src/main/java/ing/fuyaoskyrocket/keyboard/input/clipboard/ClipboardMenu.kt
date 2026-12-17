@@ -15,7 +15,7 @@ import ing.fuyaoskyrocket.ui.component.FuyaoIcon
 import ing.fuyaoskyrocket.ui.component.FuyaoPreference
 
 @Composable
-internal fun ClipboardMenu(pinned: Boolean, sensitive: Boolean, select: (Int) -> Unit) {
+internal fun ClipboardMenu(pinned: Boolean, sensitive: Boolean, split: Boolean, select: (Int) -> Unit) {
     @Composable
     fun item(label: Int, icon: Int) {
         val ink = if (label == R.string.delete) AppUiTheme.errorText else AppUiTheme.palette.foreground
@@ -27,6 +27,7 @@ internal fun ClipboardMenu(pinned: Boolean, sensitive: Boolean, select: (Int) ->
     Column(Modifier.verticalScroll(rememberScrollState())) {
         if (pinned) item(R.string.unpin, R.drawable.ic_ms_keep_off)
         else item(R.string.pin, R.drawable.ic_ms_push_pin)
+        if (split && !sensitive) item(R.string.clipboard_split, R.drawable.ic_ms_segment)
         if (!sensitive) item(R.string.phrase_add, R.drawable.ic_ms_add)
         item(R.string.edit, R.drawable.ic_ms_edit)
         item(R.string.share, R.drawable.ic_ms_share)

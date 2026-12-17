@@ -26,7 +26,8 @@
     <string name="use_system_font">Usar fuente del sistema</string>
     <string name="auto_avoid_bottom_bar">Evitar la barra del sistema automáticamente</string>
     <string name="bottom_inset_offset">Ajuste del espacio inferior</string>
-    <string name="clipboard_extract_numbers">Extraer números del portapapeles</string>
+    <string name="clipboard_segmentation">Separar enlaces, palabras y números del portapapeles</string>
+    <string name="clipboard_split">Dividir texto</string>
     <string name="tab_toolbar">Barra de herramientas</string>
     <string name="toolbar_icon_size">Tamaño de los iconos</string>
     <string name="toolbar_icons">Botones de la barra</string>

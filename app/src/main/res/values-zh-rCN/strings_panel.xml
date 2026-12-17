@@ -23,7 +23,8 @@
     <string name="use_system_font">使用系统字体</string>
     <string name="auto_avoid_bottom_bar">自动避让系统底栏</string>
     <string name="bottom_inset_offset">避让高度微调</string>
-    <string name="clipboard_extract_numbers">提取剪贴板中的数字</string>
+    <string name="clipboard_segmentation">剪贴板智能分词</string>
+    <string name="clipboard_split">分词</string>
     <string name="tab_toolbar">工具栏</string>
     <string name="toolbar_icon_size">图标大小</string>
     <string name="toolbar_icons">工具栏按钮</string>
