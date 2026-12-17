@@ -305,7 +305,7 @@ internal fun NumberSetting(
                     draft = default.coerceIn(min, max)
                     if (onReset != null) onReset() else onChange(draft)
                 }, Modifier.size(48.dp), enabled = resetAvailable) {
-                    FuyaoIcon(ImageVector.vectorResource(R.drawable.gb_key_undo),
+                    FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_restart_alt),
                         stringResource(R.string.reset), Modifier.size(20.dp))
                 }
             },

@@ -37,15 +37,15 @@ class MainFragment : ComposeFragment(R.string.app_name) {
                 SettingsGroup {
                     Destination(R.string.rime_title, R.drawable.ic_status_rime, SettingsRoute.Rime,
                         stringResource(R.string.settings_rime_summary))
-                    Destination(R.string.rime_backup_title, R.drawable.ic_baseline_settings_backup_restore_24,
+                    Destination(R.string.rime_backup_title, R.drawable.ic_ms_settings_backup_restore,
                         SettingsRoute.RimeBackup)
                 }
                 FuyaoSettingsGroup(stringResource(R.string.settings_group_keyboard)) {
-                    Destination(R.string.keyboard_settings, R.drawable.gb_key_keyboard, SettingsRoute.VirtualKeyboard, style)
-                    Destination(R.string.typing_settings, R.drawable.gb_key_cursor, SettingsRoute.Typing)
-                    Destination(R.string.voice_input_title, R.drawable.gb_key_mic, SettingsRoute.Voice)
-                    Destination(R.string.emoji_and_symbols, R.drawable.gb_key_emoji, SettingsRoute.Symbol)
-                    Destination(R.string.clipboard, R.drawable.gb_key_clipboard, SettingsRoute.Clipboard)
+                    Destination(R.string.keyboard_settings, R.drawable.ic_ms_keyboard, SettingsRoute.VirtualKeyboard, style)
+                    Destination(R.string.typing_settings, R.drawable.ic_ms_gesture, SettingsRoute.Typing)
+                    Destination(R.string.voice_input_title, R.drawable.ic_ms_mic, SettingsRoute.Voice)
+                    Destination(R.string.emoji_and_symbols, R.drawable.ic_ms_emoji_emotions, SettingsRoute.Symbol)
+                    Destination(R.string.clipboard, R.drawable.ic_ms_assignment, SettingsRoute.Clipboard)
                 }
                 FuyaoSettingsGroup(stringResource(R.string.settings_group_app)) {
                     shared.Item(SettingsItem.Language)
@@ -55,8 +55,8 @@ class MainFragment : ComposeFragment(R.string.app_name) {
                 }
                 shared.Interaction()
                 FuyaoSettingsGroup("") {
-                    Destination(R.string.settings_data_and_advanced, R.drawable.ic_baseline_tune_24, SettingsRoute.Advanced)
-                    Destination(R.string.developer, R.drawable.gb_key_settings, SettingsRoute.Developer)
+                    Destination(R.string.settings_data_and_advanced, R.drawable.ic_ms_tune, SettingsRoute.Advanced)
+                    Destination(R.string.developer, R.drawable.ic_ms_developer_mode, SettingsRoute.Developer)
                     shared.Item(SettingsItem.About)
                 }
             }

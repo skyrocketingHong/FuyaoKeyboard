@@ -104,7 +104,7 @@ class LogActivity : ComponentActivity() {
                 FuyaoScaffold(safeToRecord = false, topBar = {
                     FuyaoTopAppBar(title, back = { finish() }, actions = {
                         if (live) FuyaoToolbarAction(AppSymbol.Delete, stringResource(R.string.clear), lines::clear)
-                        FuyaoToolbarAction(ImageVector.vectorResource(R.drawable.ic_baseline_save_24),
+                        FuyaoToolbarAction(ImageVector.vectorResource(R.drawable.ic_ms_save),
                             stringResource(R.string.export), ::exportLog, enabled = lines.isNotEmpty())
                     })
                 }) { padding ->

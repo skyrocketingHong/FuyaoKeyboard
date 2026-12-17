@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -112,7 +111,7 @@ fun HyperOsDiagnosticsScreen() {
     FuyaoScreen(scrollState = scroll, snackbarHostState = snackbarHostState, actions = {
         FuyaoToolbarAction(AppSymbol.Refresh, stringResource(R.string.rime_refresh), { refresh++ })
         if (ready != null) FuyaoToolbarAction(
-            androidx.compose.ui.graphics.vector.ImageVector.vectorResource(R.drawable.gb_key_copy),
+            androidx.compose.ui.graphics.vector.ImageVector.vectorResource(R.drawable.ic_ms_content_copy),
             stringResource(R.string.rime_copy_all), { copyAll(ready) })
     }) { insets ->
         Column(Modifier.fillMaxSize().settingsScroll()

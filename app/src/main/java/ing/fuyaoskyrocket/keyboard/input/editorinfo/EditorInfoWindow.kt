@@ -44,7 +44,7 @@ class EditorInfoWindow : InputWindow.ExtendedInputWindow<EditorInfoWindow>() {
     }
 
     private val copyButton by lazy {
-        ToolButton(context, R.drawable.ic_baseline_content_copy_24, theme).apply {
+        ToolButton(context, R.drawable.ic_ms_content_copy, theme).apply {
             setOnClickListener {
                 val clipData = ClipData.newPlainText("", buildMarkdownString())
                 context.clipboardManager.setPrimaryClip(clipData)

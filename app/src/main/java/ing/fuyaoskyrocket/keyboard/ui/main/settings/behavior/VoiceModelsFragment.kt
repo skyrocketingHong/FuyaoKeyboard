@@ -95,6 +95,6 @@ class VoiceModelsFragment : ComposeFragment(R.string.voice_models) {
 @Composable
 internal fun DeleteButton(label: Int, enabled: Boolean, click: () -> Unit) {
     FuyaoIconButton(onClick = click, enabled = enabled, modifier = Modifier.size(48.dp)) {
-        Icon(painterResource(R.drawable.ic_baseline_delete_24), stringResource(label), Modifier.size(22.dp))
+        Icon(painterResource(R.drawable.ic_ms_delete), stringResource(label), Modifier.size(22.dp))
     }
 }

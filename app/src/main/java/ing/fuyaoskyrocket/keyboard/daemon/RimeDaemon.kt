@@ -116,7 +116,7 @@ object RimeDaemon {
         if (stoppedForRestore) return@withLock
         val id = RESTART_ID++
         NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_baseline_sync_24)
+            .setSmallIcon(R.drawable.ic_ms_sync)
             .setContentTitle(appContext.getString(R.string.rime_daemon))
             .setContentText(appContext.getString(R.string.restarting_rime))
             .setOngoing(true)

@@ -48,11 +48,11 @@ class ClipboardUi(override val ctx: Context, private val theme: Theme) : Ui {
         add(viewAnimator, defaultLParams(matchParent, matchParent))
     }
 
-    val deleteAllButton = ToolButton(ctx, R.drawable.ic_baseline_delete_sweep_24, theme).apply {
+    val deleteAllButton = ToolButton(ctx, R.drawable.ic_ms_delete_sweep, theme).apply {
         contentDescription = ctx.getString(R.string.delete_all)
     }
 
-    val phrasesButton = ToolButton(ctx, R.drawable.ic_baseline_list_alt_24, theme, useThemeIcon = false).apply {
+    val phrasesButton = ToolButton(ctx, R.drawable.ic_ms_chat_bubble, theme).apply {
         contentDescription = ctx.getString(R.string.phrases)
     }
 

@@ -23,7 +23,6 @@ import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import ing.fuyaoskyrocket.keyboard.utils.pressHighlightDrawable
 import ing.fuyaoskyrocket.keyboard.utils.rippleDrawable
@@ -95,7 +94,7 @@ class ClipboardSuggestionUi(override val ctx: Context, private val theme: Theme)
         } else {
             entry.text
         }
-        addChip(label, theme.keyboardIcon(R.drawable.ic_clipboard)) { onPaste(entry.text) }
+        addChip(label, R.drawable.ic_ms_assignment) { onPaste(entry.text) }
             .setOnLongClickListener {
                 onEdit()
                 true

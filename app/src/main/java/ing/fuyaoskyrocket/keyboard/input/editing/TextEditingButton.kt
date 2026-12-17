@@ -21,7 +21,6 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
 import ing.fuyaoskyrocket.keyboard.input.keyboard.GlassRole
 import ing.fuyaoskyrocket.keyboard.input.keyboard.frostedSurface
 import ing.fuyaoskyrocket.keyboard.input.keyboard.insetRadiusDrawable
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import splitties.dimensions.dp
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.imageView
@@ -75,10 +74,10 @@ class TextEditingButton(
     fun setText(id: Int) {
         if (altStyle) {
             val actionIcon = when (id) {
-                android.R.string.cut -> R.drawable.gb_key_cut
-                android.R.string.copy -> R.drawable.gb_key_copy
-                android.R.string.paste -> R.drawable.gb_key_paste
-                android.R.string.selectAll -> R.drawable.gb_key_select_all
+                android.R.string.cut -> R.drawable.ic_ms_content_cut
+                android.R.string.copy -> R.drawable.ic_ms_content_copy
+                android.R.string.paste -> R.drawable.ic_ms_content_paste
+                android.R.string.selectAll -> R.drawable.ic_ms_select_all
                 else -> null
             }
             if (actionIcon != null) {
@@ -93,7 +92,7 @@ class TextEditingButton(
     }
 
     fun setIcon(@DrawableRes icon: Int) {
-        imageView.imageResource = theme.keyboardIcon(icon)
+        imageView.imageResource = icon
         removeView(textView)
         val size = dp(24)
         add(imageView, lParams(size, size, gravityCenter))

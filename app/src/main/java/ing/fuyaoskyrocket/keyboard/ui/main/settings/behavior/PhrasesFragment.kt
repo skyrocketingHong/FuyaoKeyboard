@@ -105,10 +105,10 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
                             open(phrase)
                         }.padding(vertical = 14.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
                         FuyaoIconButton(onClick = { open(phrase) }) {
-                            Icon(painterResource(R.drawable.gb_key_edit), stringResource(R.string.edit))
+                            Icon(painterResource(R.drawable.ic_ms_edit), stringResource(R.string.edit))
                         }
                         FuyaoIconButton(onClick = { open(phrase, true) }) {
-                            Icon(painterResource(R.drawable.gb_key_delete), stringResource(R.string.delete),
+                            Icon(painterResource(R.drawable.ic_ms_delete), stringResource(R.string.delete),
                                 tint = ing.fuyaoskyrocket.ui.AppUiTheme.errorText)
                         }
                     }

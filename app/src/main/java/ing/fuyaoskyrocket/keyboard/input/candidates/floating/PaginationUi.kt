@@ -34,8 +34,8 @@ class PaginationUi(override val ctx: Context, val theme: Theme) : Ui {
         isClickable = true
     }
 
-    val prevIcon = createIcon(R.drawable.ic_baseline_arrow_prev_24)
-    val nextIcon = createIcon(R.drawable.ic_baseline_arrow_next_24)
+    val prevIcon = createIcon(R.drawable.ic_ms_chevron_left)
+    val nextIcon = createIcon(R.drawable.ic_ms_chevron_right)
 
     private val disabledAlpha = styledFloat(android.R.attr.disabledAlpha)
 

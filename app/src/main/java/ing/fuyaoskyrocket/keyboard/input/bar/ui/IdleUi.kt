@@ -52,13 +52,13 @@ class IdleUi(
     }
 
     val buttonsUi = ButtonsBarUi(ctx, theme)
-    val menuButton = ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme).apply {
+    val menuButton = ToolButton(ctx, R.drawable.ic_ms_expand_more, theme).apply {
         useHeaderStyle()
         menuState(false, !buttonsUi.hasVisibleActions, false, false)
     }
 
     val hideKeyboardButton = ToolButton(
-        ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme
+        ctx, R.drawable.ic_ms_keyboard_hide, theme
     ).apply { contentDescription = ctx.getString(R.string.hide_keyboard) }
 
     val emptyBar = Space(ctx)

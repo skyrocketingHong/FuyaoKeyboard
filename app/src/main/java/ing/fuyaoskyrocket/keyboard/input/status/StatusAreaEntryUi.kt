@@ -16,7 +16,6 @@ import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import splitties.dimensions.dp
 import splitties.resources.drawable
 import splitties.views.dsl.constraintlayout.above
@@ -101,7 +100,7 @@ class StatusAreaEntryUi(override val ctx: Context, private val theme: Theme) : U
         if (entry.icon != 0) {
             icon.visibility = View.VISIBLE
             textIcon.visibility = View.GONE
-            icon.imageDrawable = ctx.drawable(theme.keyboardIcon(entry.icon))!!.mutate().apply {
+            icon.imageDrawable = ctx.drawable(entry.icon)!!.mutate().apply {
                 setTint(contentColor)
             }
         } else {

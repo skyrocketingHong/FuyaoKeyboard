@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -132,11 +130,10 @@ private fun Breadcrumb(path: String, onOpenDirectory: (String) -> Unit) {
             onOpenDirectory = onOpenDirectory
         )
         segments.forEachIndexed { index, segment ->
-            FuyaoText(
-                text = "›",
-                modifier = Modifier.padding(vertical = 8.dp),
-                style = AppUiTheme.textStyles.body,
-                color = AppUiTheme.palette.muted
+            Icon(
+                painterResource(R.drawable.ic_ms_chevron_right), null,
+                modifier = Modifier.padding(vertical = 8.dp).size(20.dp),
+                tint = AppUiTheme.palette.muted
             )
             Crumb(
                 label = segment,
@@ -198,9 +195,9 @@ private fun FileRow(
             else -> R.string.rime_readonly_label
         }
         val icon = when {
-            info.isDirectory -> R.drawable.gb_key_features
-            entry.isText -> R.drawable.gb_key_edit
-            else -> R.drawable.gb_key_shift_caps_lock
+            info.isDirectory -> R.drawable.ic_ms_folder
+            entry.isText -> R.drawable.ic_ms_description
+            else -> R.drawable.ic_ms_edit_off
         }
         Icon(painterResource(icon), null, Modifier.size(24.dp), tint = AppUiTheme.palette.foreground)
         Spacer(Modifier.width(12.dp))
@@ -214,7 +211,7 @@ private fun FileRow(
         }
         if (info.isDirectory) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                painter = painterResource(R.drawable.ic_ms_chevron_right),
                 contentDescription = null,
                 tint = AppUiTheme.palette.muted
             )

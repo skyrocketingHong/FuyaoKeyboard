@@ -36,19 +36,19 @@ class TextEditingUi(
             setIcon(icon)
         }
 
-    val upButton = iconButton(R.drawable.ic_baseline_keyboard_arrow_up_24).apply {
+    val upButton = iconButton(R.drawable.ic_ms_keyboard_arrow_up).apply {
         contentDescription = ctx.getString(R.string.move_cursor_up)
     }
 
-    val rightButton = iconButton(R.drawable.ic_baseline_keyboard_arrow_right_24).apply {
+    val rightButton = iconButton(R.drawable.ic_ms_keyboard_arrow_right).apply {
         contentDescription = ctx.getString(R.string.move_cursor_right)
     }
 
-    val downButton = iconButton(R.drawable.ic_baseline_keyboard_arrow_down_24).apply {
+    val downButton = iconButton(R.drawable.ic_ms_keyboard_arrow_down).apply {
         contentDescription = ctx.getString(R.string.move_cursor_down)
     }
 
-    val leftButton = iconButton(R.drawable.ic_baseline_keyboard_arrow_left_24).apply {
+    val leftButton = iconButton(R.drawable.ic_ms_keyboard_arrow_left).apply {
         contentDescription = ctx.getString(R.string.move_cursor_left)
     }
 
@@ -56,11 +56,11 @@ class TextEditingUi(
         enableActivatedState()
     }
 
-    val homeButton = iconButton(R.drawable.ic_baseline_first_page_24).apply {
+    val homeButton = iconButton(R.drawable.ic_ms_first_page).apply {
         contentDescription = ctx.getString(R.string.move_cursor_to_start)
     }
 
-    val endButton = iconButton(R.drawable.ic_baseline_last_page_24).apply {
+    val endButton = iconButton(R.drawable.ic_ms_last_page).apply {
         contentDescription = ctx.getString(R.string.move_cursor_to_end)
     }
 
@@ -74,16 +74,16 @@ class TextEditingUi(
 
     val pasteButton = textButton(android.R.string.paste, altStyle = true)
 
-    val backspaceButton = iconButton(R.drawable.ic_baseline_backspace_24, altStyle = true).apply {
+    val backspaceButton = iconButton(R.drawable.ic_ms_backspace, altStyle = true).apply {
         soundEffect = InputFeedbacks.SoundEffect.Delete
         contentDescription = ctx.getString(R.string.backspace)
     }
 
-    val undoButton = iconButton(R.drawable.ic_baseline_undo_24).apply {
+    val undoButton = iconButton(R.drawable.ic_ms_undo).apply {
         contentDescription = ctx.getString(R.string.undo)
     }
 
-    val redoButton = iconButton(R.drawable.ic_baseline_redo_24).apply {
+    val redoButton = iconButton(R.drawable.ic_ms_redo).apply {
         contentDescription = ctx.getString(R.string.redo)
     }
 
@@ -120,7 +120,7 @@ class TextEditingUi(
         cutButton.visibility = if (hasSelection) View.VISIBLE else View.GONE
     }
 
-    val clipboardButton = ToolButton(ctx, R.drawable.ic_clipboard, theme).apply {
+    val clipboardButton = ToolButton(ctx, R.drawable.ic_ms_assignment, theme).apply {
         contentDescription = ctx.getString(R.string.clipboard)
     }
 

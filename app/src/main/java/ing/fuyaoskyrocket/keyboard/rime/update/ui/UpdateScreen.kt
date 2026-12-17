@@ -23,8 +23,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +34,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -158,7 +158,8 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
                             onClick = if (inProgress) null else ({ viewModel.selectSource(source.id) })
                         )
                         FuyaoIconButton(onClick = { removing = source.id }, enabled = !inProgress) {
-                            FuyaoIcon(Icons.Default.Delete, stringResource(R.string.rime_remove_source, source.title),
+                            FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_delete),
+                                stringResource(R.string.rime_remove_source, source.title),
                                 tint = AppUiTheme.errorText)
                         }
                     }

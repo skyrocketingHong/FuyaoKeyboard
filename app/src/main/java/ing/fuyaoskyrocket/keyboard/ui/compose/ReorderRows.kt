@@ -2,7 +2,7 @@
 package ing.fuyaoskyrocket.keyboard.ui.compose
 
 import ing.fuyaoskyrocket.ui.AppUiTheme
-import androidx.compose.foundation.Canvas
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -97,7 +97,7 @@ internal fun <T : Any> ReorderRows(
                 .then(if (active) Modifier.background(colors.secondarySurface) else Modifier),
                 verticalAlignment = Alignment.CenterVertically) {
                 val ink = if (active) colors.accent else colors.muted
-                Canvas(Modifier.size(44.dp).semantics {
+                Box(Modifier.size(44.dp).semantics {
                     contentDescription = description
                     if (enabled) customActions = buildList {
                         if (index > 0) add(CustomAccessibilityAction(up) { currentMove(item, -1); true })
@@ -114,10 +114,8 @@ internal fun <T : Any> ReorderRows(
                             if (target != index) currentMove(item, target - index)
                         }
                     ) { change, dy -> change.consume(); drag(dy) }
-                }) {
-                    for (x in listOf(-3f, 3f)) for (y in -1..1) {
-                        drawCircle(ink, 1.55.dp.toPx(), center + Offset(x.dp.toPx(), (y * 6).dp.toPx()))
-                    }
+                }, contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_ms_drag_indicator), null, tint = ink)
                 }
                 row(item)
             }

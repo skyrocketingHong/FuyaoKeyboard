@@ -15,7 +15,6 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.textview.MaterialTextView
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
 
@@ -43,7 +42,7 @@ class ClipboardInstructionUi(override val ctx: Context, theme: Theme, enabled: B
                 textSize = 15f
                 setTextColor(theme.keyTextColor)
                 if (enabled) {
-                    val icon = themed.getDrawable(theme.keyboardIcon(R.drawable.ic_clipboard))?.mutate()
+                    val icon = themed.getDrawable(R.drawable.ic_ms_assignment)?.mutate()
                     icon?.setTint(theme.keyTextColor)
                     icon?.setBounds(0, 0, dp(32), dp(32))
                     setCompoundDrawablesRelative(null, icon, null, null)

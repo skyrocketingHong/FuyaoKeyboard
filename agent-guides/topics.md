@@ -34,7 +34,8 @@
 
 - 经典键面以 Fcitx5 for Android 的 `0f4ef1d5` 为基准。仅参考外观，不引入上游键位和输入行为。
 - Gboard Pro 的外观数据来自 `smartworldarafath/Gboard_Pro`。版本和五个源文件的 Git blob 摘要固定在 `tools/extract-gboard-pro.py`。用脚本生成 `GboardProSpec.kt`，不手工改表。复核时运行 `tools/extract-gboard-pro.py <源码目录> --check`。构建不依赖参考源码、补丁或外部 APK。
-- 基础图标、Expressive 普通键帽和兼容配色参考 Gboard 18.8.3。先读 `reference/gboard-18.8.3/README.md` 和对应的 `spec/`，再查 `theme/effective/` 和 `index/names.tsv`。资源包在 `android-res/`，分析工具在 `reference/gboard-extract-tools/`。
+- 三套皮肤与应用共用 Material Symbols Rounded 矢量资源（`ic_ms_*`，24 dp，字重 400），状态图标按需填充。
+- Expressive 普通键帽和兼容配色参考 Gboard 18.8.3。先读 `reference/gboard-18.8.3/README.md` 和对应的 `spec/`，再查 `theme/effective/` 和 `index/names.tsv`。资源包在 `android-res/`，分析工具在 `reference/gboard-extract-tools/`。
 - 提取结果里每条结论带 `EVIDENCED`、`INFERRED` 或未定位。未定位的项不按 Gboard 的名义写成定值；后续补齐时回写规格。
 
 ### 安装包静态分析

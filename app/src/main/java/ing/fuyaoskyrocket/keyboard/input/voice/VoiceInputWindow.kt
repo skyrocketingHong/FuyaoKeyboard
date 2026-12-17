@@ -82,7 +82,7 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
             }
         }
         spinner = ProgressBar(context).apply { isIndeterminate = true }
-        mic = ToolButton(context, R.drawable.gb_key_mic, theme, false).apply {
+        mic = ToolButton(context, R.drawable.ic_ms_mic, theme).apply {
             resizeIcon(30)
             isFocusable = true
             setOnClickListener {
@@ -122,7 +122,7 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
         }
     }
 
-    override fun onCreateBarExtension() = ToolButton(context, R.drawable.gb_key_preferences, theme, false).apply {
+    override fun onCreateBarExtension() = ToolButton(context, R.drawable.ic_ms_mic_gear, theme).apply {
         contentDescription = context.getString(R.string.voice_settings)
         minimumWidth = dp(48)
         setOnClickListener {
@@ -139,7 +139,7 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
         val preparing = !listening && !ready && stage != Stage.Recognizing
         spinner.isVisible = preparing && audio == null
         wave.isVisible = !spinner.isVisible && voicePrefs.panelWave.spectrum.getValue()
-        mic.setIcon(if (listening) R.drawable.ic_voice_stop else R.drawable.gb_key_mic)
+        mic.setIcon(if (listening) R.drawable.ic_ms_stop_circle_filled else R.drawable.ic_ms_mic)
         mic.contentDescription = context.getString(when {
             listening -> R.string.voice_stop
             !prepared -> R.string.voice_prepare

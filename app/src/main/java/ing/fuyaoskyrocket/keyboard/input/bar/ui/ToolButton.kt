@@ -23,7 +23,6 @@ import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import ing.fuyaoskyrocket.keyboard.utils.borderlessRippleDrawable
 import ing.fuyaoskyrocket.keyboard.utils.circlePressHighlightDrawable
 import splitties.dimensions.dp
@@ -37,7 +36,6 @@ class ToolButton(
     context: Context,
     @DrawableRes icon: Int,
     private val theme: Theme,
-    useThemeIcon: Boolean = true,
 ) : CustomGestureView(context) {
 
     private val image = imageView {
@@ -56,7 +54,7 @@ class ToolButton(
         image.imageTintList = ColorStateList.valueOf(
             if (theme.keyboardSkin == KeyboardSkin.Classic) theme.altKeyTextColor else theme.keyTextColor
         )
-        image.imageResource = if (useThemeIcon) theme.keyboardIcon(icon) else icon
+        image.imageResource = icon
         setPressHighlightColor(theme.keyPressHighlightColor)
         val size = dp(AppPrefs.getInstance().keyboard.toolbarIconSize.getValue().coerceIn(ToolbarAction.iconSizeRange))
         add(image, lParams(size, size, gravityCenter))
@@ -76,10 +74,10 @@ class ToolButton(
     internal fun menuState(open: Boolean, empty: Boolean, privateMode: Boolean, animate: Boolean) {
         val pro = theme.proStyle != null
         setIcon(when {
-            privateMode -> R.drawable.ic_view_private
-            pro && open -> R.drawable.ic_baseline_arrow_back_24
-            pro || empty -> R.drawable.gb_key_features
-            else -> R.drawable.ic_baseline_expand_more_24
+            privateMode -> R.drawable.ic_ms_visibility_off
+            pro && open -> R.drawable.ic_ms_arrow_back
+            pro || empty -> R.drawable.ic_ms_apps
+            else -> R.drawable.ic_ms_expand_more
         })
         // Only the Pro drawable has a separate expanded shape. A platform ripple
         // interprets activation as a persistent interaction state.
@@ -123,7 +121,7 @@ class ToolButton(
     }
 
     fun setIcon(@DrawableRes icon: Int) {
-        image.imageResource = theme.keyboardIcon(icon)
+        image.imageResource = icon
     }
 
     fun setPressHighlightColor(@ColorInt color: Int) {

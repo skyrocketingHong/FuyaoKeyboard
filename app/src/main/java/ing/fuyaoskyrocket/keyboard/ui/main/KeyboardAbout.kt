@@ -53,6 +53,8 @@ internal fun keyboardAbout(): About {
             reference(R.string.keyboard_skin_material, R.string.about_gboard_pro_use,
                 "https://github.com/smartworldarafath/Gboard_Pro/tree/${GboardProSpec.REVISION}",
                 "${GboardProSpec.REVISION.take(8)}  GPL-3.0"),
+            Credit("Material Symbols Rounded", "Google LLC  2.989  Apache-2.0",
+                "https://github.com/google/material-design-icons"),
             reference(R.string.about_gboard, R.string.about_gboard_use,
                 "https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin", "18.8.3"),
             reference(R.string.about_miuix, R.string.about_miuix_use,

@@ -31,12 +31,12 @@ internal fun ClipboardMenu(
     }
     DropdownMenu(expanded = true, onDismissRequest = dismiss, shape = MaterialTheme.shapes.large,
         containerColor = colors.surfaceContainer) {
-        if (pinned) item(R.string.unpin, R.drawable.ic_outline_push_pin_24)
-        else item(R.string.pin, R.drawable.ic_baseline_push_pin_24)
-        if (!sensitive) item(R.string.phrase_add, R.drawable.ic_baseline_plus_24)
-        item(R.string.edit, R.drawable.ic_baseline_edit_24)
-        item(R.string.share, R.drawable.ic_baseline_share_24)
+        if (pinned) item(R.string.unpin, R.drawable.ic_ms_keep_off)
+        else item(R.string.pin, R.drawable.ic_ms_push_pin)
+        if (!sensitive) item(R.string.phrase_add, R.drawable.ic_ms_add)
+        item(R.string.edit, R.drawable.ic_ms_edit)
+        item(R.string.share, R.drawable.ic_ms_share)
         HorizontalDivider()
-        item(R.string.delete, R.drawable.ic_baseline_delete_24)
+        item(R.string.delete, R.drawable.ic_ms_delete)
     }
 }

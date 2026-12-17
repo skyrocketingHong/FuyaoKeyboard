@@ -16,10 +16,10 @@ import splitties.dimensions.dp
 /** Share the measured toolbar, including its fixed controls, with the settings microphone test. */
 internal class DictationBar(context: Context, private val palette: Theme) : LinearLayout(context) {
     private var compact = false
-    val cancelButton = ToolButton(context, R.drawable.gb_key_back, palette, false).apply {
+    val cancelButton = ToolButton(context, R.drawable.ic_ms_close, palette).apply {
         contentDescription = context.getString(android.R.string.cancel)
     }
-    val stopButton = ToolButton(context, R.drawable.ic_voice_stop, palette, false).apply {
+    val stopButton = ToolButton(context, R.drawable.ic_ms_stop_circle_filled, palette).apply {
         contentDescription = context.getString(R.string.voice_stop)
     }
     val wave = CapsuleSpectrumView(context).apply { isPaused = true }

@@ -36,11 +36,11 @@ internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>() 
     private val list by lazy { RecyclerView(context).apply { layoutManager = LinearLayoutManager(context) } }
     override fun onCreateView() = list
     override fun onCreateBarExtension() = android.widget.LinearLayout(context).apply {
-        addView(ToolButton(context, R.drawable.ic_baseline_plus_24, theme, false).apply {
+        addView(ToolButton(context, R.drawable.ic_ms_add, theme).apply {
             contentDescription = context.getString(R.string.phrase_add)
             setOnClickListener { AppUtil.launchPhrases(context, add = true) }
         }, dp(44), -1)
-        addView(ToolButton(context, R.drawable.gb_key_edit, theme).apply {
+        addView(ToolButton(context, R.drawable.ic_ms_edit, theme).apply {
             contentDescription = context.getString(R.string.edit)
             setOnClickListener { AppUtil.launchPhrases(context) }
         }, dp(44), -1)

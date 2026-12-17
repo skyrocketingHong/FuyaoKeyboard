@@ -97,7 +97,7 @@ class AlphabetDigitKey(
 
 class CapsKey : KeyDef(
     Appearance.Image(
-        src = R.drawable.ic_capslock_none,
+        src = R.drawable.ic_ms_shift,
         viewId = R.id.button_caps,
         variant = Variant.Alternative
     ),
@@ -132,7 +132,7 @@ class BackspaceKey(
     variant: Variant = Variant.Alternative
 ) : KeyDef(
     Appearance.Image(
-        src = R.drawable.ic_baseline_backspace_24,
+        src = R.drawable.ic_ms_backspace,
         variant = variant,
         viewId = R.id.button_backspace
     ),
@@ -144,7 +144,7 @@ class BackspaceKey(
 )
 
 class EmojiKey : KeyDef(
-    Appearance.Image(R.drawable.ic_baseline_tag_faces_24, viewId = R.id.button_emoji),
+    Appearance.Image(R.drawable.ic_ms_emoji_emotions, viewId = R.id.button_emoji),
     setOf(
         Behavior.Press(KeyAction.PickerSwitchAction(PickerWindow.Key.Emoji)),
         Behavior.LongPress(KeyAction.ToggleAscii)
@@ -159,7 +159,7 @@ class LanguageKey(label: String? = "字") : KeyDef(
         variant = Variant.Alternative,
         viewId = R.id.button_lang
     ) else Appearance.Image(
-        src = R.drawable.ic_baseline_language_24,
+        src = R.drawable.ic_ms_language,
         variant = Variant.AltForeground,
         viewId = R.id.button_lang
     ),
@@ -185,7 +185,7 @@ class SpaceKey(percentWidth: Float = 0f) : KeyDef(
 
 class ReturnKey(percentWidth: Float = 0.15f) : KeyDef(
     Appearance.Image(
-        src = R.drawable.ic_baseline_keyboard_return_24,
+        src = R.drawable.ic_ms_keyboard_return,
         variant = Variant.Accent,
         border = Border.Special,
         viewId = R.id.button_return
@@ -197,7 +197,7 @@ class ReturnKey(percentWidth: Float = 0.15f) : KeyDef(
         Popup.Menu(
             arrayOf(
                 Popup.Menu.Item(
-                    R.string.picker_emoji, R.drawable.ic_baseline_tag_faces_24, KeyAction.PickerSwitchAction()
+                    R.string.picker_emoji, R.drawable.ic_ms_emoji_emotions, KeyAction.PickerSwitchAction()
                 )
             )
         )
@@ -265,7 +265,7 @@ class TextPickerSwitchKey(
 
 class MiniSpaceKey(percentWidth: Float = 0.15f) : KeyDef(
     Appearance.Image(
-        src = R.drawable.ic_baseline_space_bar_24,
+        src = R.drawable.ic_ms_space_bar,
         variant = Variant.Alternative,
         viewId = R.id.button_mini_space
     ),

@@ -24,7 +24,6 @@ import ing.fuyaoskyrocket.keyboard.input.candidates.candidateStyle
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.applyStripWidth
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.styleStrip
 import ing.fuyaoskyrocket.keyboard.input.keyboard.insetRadiusDrawable
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import ing.fuyaoskyrocket.keyboard.input.panelLabel
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import ing.fuyaoskyrocket.keyboard.utils.pressHighlightDrawable
@@ -151,7 +150,7 @@ internal class PickerTabsUi(
             if (view is ImageView) {
                 view.contentDescription = title
                 view.tooltipText = title
-                view.setImageResource(theme.keyboardIcon(category.icon))
+                view.setImageResource(category.icon)
             } else {
                 val label = if (symbols && !expanded) marks[position] else title
                 holder.label?.bindLabel(label, title)

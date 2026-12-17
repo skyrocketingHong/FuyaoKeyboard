@@ -226,7 +226,7 @@ class KeyboardPreviewUi internal constructor(
                 return@apply
             }
             if (bar == PreviewBar.Spectrum) {
-                addView(ToolButton(ctx, R.drawable.gb_key_back, theme), width, rowHeight)
+                addView(ToolButton(ctx, R.drawable.ic_ms_arrow_back, theme), width, rowHeight)
                 addView(android.widget.TextView(ctx).apply {
                     applyKeyboardFont(KeyboardWeight.Title)
                     setText(R.string.voice_input_title)
@@ -234,7 +234,7 @@ class KeyboardPreviewUi internal constructor(
                     gravity = Gravity.CENTER_VERTICAL
                     textSize = 16f
                 }, LinearLayout.LayoutParams(0, rowHeight, 1f))
-                addView(ToolButton(ctx, R.drawable.gb_key_preferences, theme), width, rowHeight)
+                addView(ToolButton(ctx, R.drawable.ic_ms_mic_gear, theme), width, rowHeight)
                 return@apply
             }
             if (bar.showsPickerSamples) {
@@ -266,11 +266,11 @@ class KeyboardPreviewUi internal constructor(
             val buttons = ButtonsBarUi(ctx, theme).apply { updateSwitches(switches) }
             val open = buttons.hasVisibleActions &&
                 (bar == PreviewBar.Toolbar || keyboardPrefs.expandToolbarByDefault.getValue())
-            val start = ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, theme).apply {
+            val start = ToolButton(ctx, R.drawable.ic_ms_expand_more, theme).apply {
                 useHeaderStyle()
                 menuState(open, !buttons.hasVisibleActions, false, false)
             }
-            val end = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme)
+            val end = ToolButton(ctx, R.drawable.ic_ms_keyboard_hide, theme)
             buttons.root.visibility = if (open) View.VISIBLE else View.INVISIBLE
             addView(ToolbarRow(ctx, start, buttons.root, end, buttons,
                 draft(keyboardPrefs.toolbarInset), draft(keyboardPrefs.toolbarSlotWidth)), LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)

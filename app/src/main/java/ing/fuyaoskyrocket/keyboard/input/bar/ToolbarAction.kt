@@ -15,30 +15,30 @@ internal data class ToolbarAction(
     val option: String? = null
 ) {
     companion object : ManagedPreference.StringLikeCodec<List<ToolbarAction>> {
-        val Clipboard = ToolbarAction("clipboard", R.string.clipboard, R.drawable.gb_key_clips, R.drawable.gb_key_clipboard)
-        val Edit = ToolbarAction("edit", R.string.text_editing, R.drawable.gb_key_cursor, R.drawable.gb_key_edit)
-        val Palette = ToolbarAction("palette", R.string.keyboard_settings, R.drawable.gb_key_palette, R.drawable.ic_baseline_palette_24)
-        val Settings = ToolbarAction("settings", R.string.toolbar_settings, R.drawable.gb_key_preferences, R.drawable.ic_baseline_settings_24)
-        val Status = ToolbarAction("status", R.string.status_area, R.drawable.gb_key_features, R.drawable.gb_key_more)
-        val Voice = ToolbarAction("voice", R.string.voice_input_title, R.drawable.gb_key_mic, R.drawable.ic_baseline_keyboard_voice_24)
-        val Emoji = ToolbarAction("emoji", R.string.picker_emoji, R.drawable.gb_key_emoji, R.drawable.ic_baseline_tag_faces_24)
-        val Symbols = ToolbarAction("symbols", R.string.picker_symbols, R.drawable.gb_key_symbols, R.drawable.ic_baseline_emoji_symbols_24)
-        val InputMethod = ToolbarAction("input_method", R.string.choose_input_method, R.drawable.gb_key_globe, R.drawable.gb_key_keyboard)
-        val Phrases = ToolbarAction("phrases", R.string.phrases, R.drawable.ic_baseline_list_alt_24, R.drawable.gb_key_paste)
-        val Emoticons = ToolbarAction("emoticons", R.string.picker_emoticons, R.drawable.ic_baseline_tag_faces_24, R.drawable.gb_key_emoji)
-        val Rime = ToolbarAction("rime", R.string.rime_title, R.drawable.ic_status_rime, R.drawable.ic_baseline_tune_24)
-        val Schema = ToolbarAction("schema", R.string.rime_schema, R.drawable.gb_key_menu, R.drawable.ic_status_rime)
-        val Ascii = ToolbarAction("ascii", R.string.rime_toggle_ascii, R.drawable.ic_baseline_language_24, R.drawable.gb_key_globe)
-        val Reload = ToolbarAction("reload", R.string.reload_config, R.drawable.gb_key_redo, R.drawable.ic_baseline_sync_24)
-        val Deploy = ToolbarAction("deploy", R.string.rime_deploy, R.drawable.ic_baseline_extension_24, R.drawable.gb_key_settings)
-        val Sync = ToolbarAction("sync", R.string.rime_sync, R.drawable.ic_baseline_sync_24, R.drawable.ic_baseline_settings_backup_restore_24)
-        val Inspector = ToolbarAction("inspector", R.string.editor_info_inspector, R.drawable.gb_key_info, R.drawable.ic_baseline_info_24)
+        val Clipboard = ToolbarAction("clipboard", R.string.clipboard, R.drawable.ic_ms_assignment, R.drawable.ic_ms_content_paste)
+        val Edit = ToolbarAction("edit", R.string.text_editing, R.drawable.ic_ms_edit_note, R.drawable.ic_ms_highlight_text_cursor)
+        val Palette = ToolbarAction("palette", R.string.keyboard_settings, R.drawable.ic_ms_palette, R.drawable.ic_ms_format_paint)
+        val Settings = ToolbarAction("settings", R.string.toolbar_settings, R.drawable.ic_ms_settings, R.drawable.ic_ms_tune)
+        val Status = ToolbarAction("status", R.string.status_area, R.drawable.ic_ms_grid_view, R.drawable.ic_ms_more_horiz)
+        val Voice = ToolbarAction("voice", R.string.voice_input_title, R.drawable.ic_ms_mic, R.drawable.ic_ms_keyboard_voice_filled)
+        val Emoji = ToolbarAction("emoji", R.string.picker_emoji, R.drawable.ic_ms_emoji_emotions, R.drawable.ic_ms_sentiment_very_satisfied)
+        val Symbols = ToolbarAction("symbols", R.string.picker_symbols, R.drawable.ic_ms_emoji_symbols, R.drawable.ic_ms_functions)
+        val InputMethod = ToolbarAction("input_method", R.string.choose_input_method, R.drawable.ic_ms_language, R.drawable.ic_ms_keyboard)
+        val Phrases = ToolbarAction("phrases", R.string.phrases, R.drawable.ic_ms_chat_bubble, R.drawable.ic_ms_speaker_notes)
+        val Emoticons = ToolbarAction("emoticons", R.string.picker_emoticons, R.drawable.ic_ms_emoticon, R.drawable.ic_ms_sentiment_satisfied)
+        val Rime = ToolbarAction("rime", R.string.rime_title, R.drawable.ic_status_rime, R.drawable.ic_ms_tune)
+        val Schema = ToolbarAction("schema", R.string.rime_schema, R.drawable.ic_ms_format_list_bulleted, R.drawable.ic_status_rime)
+        val Ascii = ToolbarAction("ascii", R.string.rime_toggle_ascii, R.drawable.ic_ms_translate, R.drawable.ic_ms_abc)
+        val Reload = ToolbarAction("reload", R.string.reload_config, R.drawable.ic_ms_refresh, R.drawable.ic_ms_restart_alt)
+        val Deploy = ToolbarAction("deploy", R.string.rime_deploy, R.drawable.ic_ms_deployed_code_update, R.drawable.ic_ms_deployed_code)
+        val Sync = ToolbarAction("sync", R.string.rime_sync, R.drawable.ic_ms_sync, R.drawable.ic_ms_sync_alt)
+        val Inspector = ToolbarAction("inspector", R.string.editor_info_inspector, R.drawable.ic_ms_info, R.drawable.ic_ms_manage_search)
 
         val entries = listOf(Clipboard, Phrases, Edit, Voice, Emoji, Symbols, Emoticons, Ascii, InputMethod,
             Palette, Settings, Status, Rime, Schema, Reload, Deploy, Sync, Inspector)
         fun option(name: String) = if (name == "ascii_mode") Ascii else ToolbarAction(
-            "option:" + name.encodeToByteArray().toHexString(), R.string.rime_title, R.drawable.ic_baseline_tune_24,
-            R.drawable.gb_key_features, name
+            "option:" + name.encodeToByteArray().toHexString(), R.string.rime_title, R.drawable.ic_ms_tune,
+            R.drawable.ic_ms_tune, name
         )
 
         val defaults = listOf(Clipboard, Edit, Palette, Settings, Status, Voice)

@@ -421,7 +421,7 @@ abstract class BaseKeyboard(
     }
 
     open fun onReturnDrawableUpdate(@DrawableRes returnDrawable: Int) {
-        val literal = returnDrawable == R.drawable.ic_baseline_keyboard_return_24
+        val literal = returnDrawable == R.drawable.ic_ms_keyboard_return
         if (literal != enterIsLiteral) {
             enterIsLiteral = literal
             swipeUpdates.forEach { it() }

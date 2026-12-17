@@ -109,8 +109,8 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
                             contentAlignment = Alignment.Center
                         ) {
                             if (item == KeyboardPalette.Original || item == KeyboardPalette.Dynamic) {
-                                Icon(painterResource(if (item == KeyboardPalette.Original) R.drawable.gb_key_undo
-                                    else R.drawable.gb_key_palette), null, Modifier.size(20.dp),
+                                Icon(painterResource(if (item == KeyboardPalette.Original) R.drawable.ic_ms_restart_alt
+                                    else R.drawable.ic_ms_palette), null, Modifier.size(20.dp),
                                     tint = AppUiTheme.palette.onAccent)
                             }
                         }

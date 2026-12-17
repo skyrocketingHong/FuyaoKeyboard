@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
@@ -44,17 +45,25 @@ internal class ExpandedCandidateLayout(
         isVisible = false
         setOnClickListener { more() }
     }
-    private val prefixLabel = context.panelLabel(theme, "", 15f).apply {
+    private val prefixLabel = context.panelLabel(theme, "", 15f)
+    private val clearIcon = ImageView(context).apply {
+        setImageResource(R.drawable.ic_ms_close)
+        setColorFilter(theme.keyTextColor)
+    }
+    private val prefixButton = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(prefixLabel, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        addView(clearIcon, dp(16), dp(16))
         setOnClickListener { stroke("") }
     }
     private val strokeBar = LinearLayout(context).apply {
-        addView(prefixLabel, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.55f))
+        addView(prefixButton, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.55f))
         for (symbol in STROKES) {
             addView(context.panelLabel(theme, symbol.toString(), 20f).apply {
                 setOnClickListener { stroke(symbol.toString()) }
             }, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         }
-        addView(ToolButton(context, R.drawable.ic_baseline_backspace_24, theme).apply {
+        addView(ToolButton(context, R.drawable.ic_ms_backspace, theme).apply {
             contentDescription = context.getString(R.string.backspace)
             setOnClickListener { erase() }
         }, dp(44), LayoutParams.MATCH_PARENT)
@@ -76,9 +85,10 @@ internal class ExpandedCandidateLayout(
         tabs.select(mode.ordinal)
         strokeBar.isVisible = mode != CandidateFilter.Emoji
         prefixLabel.text = if (prefix.isEmpty()) context.getString(R.string.first_stroke)
-            else (if (prefix.length > 6) "…" else "") + prefix.takeLast(6) + " ×"
-        prefixLabel.isEnabled = prefix.isNotEmpty()
-        prefixLabel.contentDescription = if (prefix.isEmpty()) null else "$prefix, " + context.getString(R.string.clear)
+            else (if (prefix.length > 6) "…" else "") + prefix.takeLast(6)
+        clearIcon.isVisible = prefix.isNotEmpty()
+        prefixButton.isEnabled = prefix.isNotEmpty()
+        prefixButton.contentDescription = if (prefix.isEmpty()) null else "$prefix, " + context.getString(R.string.clear)
     }
 
     private val showContinuation = Runnable {

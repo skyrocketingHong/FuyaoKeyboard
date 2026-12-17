@@ -19,7 +19,6 @@ import com.google.android.material.textview.MaterialTextView
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
@@ -61,8 +60,8 @@ class ClipboardEntryUi(override val ctx: Context, private val theme: Theme, radi
     fun setEntry(text: String, pinned: Boolean) {
         label.text = text
         label.setPaddingRelative(ctx.dp(12), ctx.dp(10), ctx.dp(44), ctx.dp(10))
-        pin.setImageResource(if (pinned) theme.keyboardIcon(R.drawable.ic_baseline_push_pin_24)
-            else R.drawable.ic_outline_push_pin_24)
+        pin.setImageResource(if (pinned) R.drawable.ic_ms_push_pin_filled
+            else R.drawable.ic_ms_push_pin)
         pin.alpha = if (pinned) 1f else .58f
         pin.contentDescription = ctx.getString(if (pinned) R.string.unpin else R.string.pin)
         pin.isSelected = pinned

@@ -172,10 +172,10 @@ class CropImageActivity : AppCompatActivity() {
 
     private fun setupToolbarMenu(menu: Menu) {
         val iconTint = styledColor(android.R.attr.colorControlNormal)
-        menu.item(R.string.rotate, R.drawable.ic_baseline_rotate_right_24, iconTint, true) {
+        menu.item(R.string.rotate, R.drawable.ic_ms_rotate_right, iconTint, true) {
             cropView.rotateImage(90)
         }
-        menu.subMenu(R.string.flip, R.drawable.ic_baseline_flip_24, iconTint, true) {
+        menu.subMenu(R.string.flip, R.drawable.ic_ms_flip, iconTint, true) {
             item(R.string.flip_vertically) {
                 cropView.flipImageVertically()
             }
@@ -183,7 +183,7 @@ class CropImageActivity : AppCompatActivity() {
                 cropView.flipImageHorizontally()
             }
         }
-        menu.item(R.string.crop, R.drawable.ic_baseline_check_24, iconTint, true) {
+        menu.item(R.string.crop, R.drawable.ic_ms_check, iconTint, true) {
             onCropImage()
         }
     }

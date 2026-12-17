@@ -85,7 +85,11 @@ internal class EmojiSearch(
             cursor.postDelayed(this, 500)
         }
     }
-    private val clear = context.panelLabel(theme, "×", 20f).apply {
+    private val clear = ImageView(context).apply {
+        setImageResource(R.drawable.ic_ms_close)
+        setColorFilter(theme.keyTextColor)
+        setPadding(dp(6), 0, dp(6), 0)
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
         contentDescription = context.getString(R.string.clear)
         setOnClickListener { update("") }
     }
@@ -106,7 +110,7 @@ internal class EmojiSearch(
         background = radiusDrawable(Float.MAX_VALUE, theme.keyTextColor.alpha(.09f))
         setPadding(dp(8), 0, dp(3), 0)
         addView(ImageView(context).apply {
-            setImageResource(R.drawable.ic_baseline_search_24)
+            setImageResource(R.drawable.ic_ms_search)
             setColorFilter(theme.keyTextColor.alpha(.68f))
         }, dp(20), dp(20))
         addView(cursor, LayoutParams(dp(2), dp(18)).apply { marginStart = dp(4) })
@@ -158,7 +162,7 @@ internal class EmojiSearch(
         keys.addView(current, -1, -1)
         current.onAttach()
         current.onInputMethodUpdate(entry)
-        current.onReturnDrawableUpdate(R.drawable.ic_baseline_search_24)
+        current.onReturnDrawableUpdate(R.drawable.ic_ms_search)
     }
 
     // The same keys and gestures as the editor, but no command may escape to its connection.

@@ -34,7 +34,7 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
         private set
     private var side = dp(prefs.dockSide.getValue().coerceIn(0, 72))
     private fun button(icon: Int, label: Int, gravity: Int, action: () -> Unit) =
-        ToolButton(context, icon, theme, useThemeIcon = false).apply {
+        ToolButton(context, icon, theme).apply {
             contentDescription = context.getString(label)
             resizeIcon(prefs.dockIconSize.getValue().coerceIn(16, 32))
             if (service != null) setOnClickListener {
@@ -47,7 +47,7 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
                 gravity or Gravity.CENTER_VERTICAL))
         }
 
-    private val languages = button(R.drawable.ic_dock_globe, R.string.dock_cycle, Gravity.LEFT) {
+    private val languages = button(R.drawable.ic_ms_language, R.string.dock_cycle, Gravity.LEFT) {
         service?.openLanguagePicker(cycle = true)
     }.apply {
         if (service != null) {
@@ -62,7 +62,7 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
                 context.getString(R.string.dock_list)) { _, _ -> performLongClick() }
         }
     }
-    private val voice = button(R.drawable.ic_dock_microphone, R.string.voice_input_title, Gravity.RIGHT) {
+    private val voice = button(R.drawable.ic_ms_mic, R.string.voice_input_title, Gravity.RIGHT) {
         service?.toggleDockVoice()
     }
     private val disc = ImageView(context).apply {

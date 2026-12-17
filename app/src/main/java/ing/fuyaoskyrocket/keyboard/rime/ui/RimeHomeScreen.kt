@@ -176,7 +176,7 @@ private fun CollapsibleGroup(
             title, Modifier.semantics { stateDescription = toggleLabel; role = Role.Button },
             summary = summary, onClick = onToggle, trailing = {
                 val angle = animateFloatAsState(if (expanded) 180f else 0f)
-                Icon(painterResource(R.drawable.gb_key_down), contentDescription = null,
+                Icon(painterResource(R.drawable.ic_ms_expand_more), contentDescription = null,
                     modifier = Modifier.graphicsLayer { rotationZ = angle.value })
             }
         )
@@ -481,14 +481,14 @@ private fun SchemaRow(
             if (onDelete != null) {
                 FuyaoIconButton(onClick = { onDelete(schema.schemaId) }) {
                     Icon(
-                        painterResource(R.drawable.gb_key_delete),
+                        painterResource(R.drawable.ic_ms_delete),
                         contentDescription = stringResource(R.string.schema_delete_one, schema.name),
                         tint = AppUiTheme.errorText
                     )
                 }
             }
             FuyaoIconButton(onClick = { onOpen(schema.schemaId) }) {
-                Icon(painterResource(R.drawable.gb_key_right), stringResource(R.string.rime_show_schema))
+                Icon(painterResource(R.drawable.ic_ms_chevron_right), stringResource(R.string.rime_show_schema))
             }
         }
     }
@@ -538,7 +538,7 @@ private fun DeploymentPanel(
                 if (log.isNotBlank()) {
                     FuyaoIconButton(onClick = { expanded = !expanded }) {
                         Icon(
-                            painterResource(if (expanded) R.drawable.gb_key_up else R.drawable.gb_key_down),
+                            painterResource(if (expanded) R.drawable.ic_ms_expand_less else R.drawable.ic_ms_expand_more),
                             stringResource(if (expanded) R.string.rime_collapse else R.string.rime_expand)
                         )
                     }

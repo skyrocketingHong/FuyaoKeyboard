@@ -19,7 +19,7 @@ class ReturnKeyDrawableComponent :
 
     companion object {
         @DrawableRes
-        val DEFAULT_DRAWABLE = R.drawable.ic_baseline_keyboard_return_24
+        val DEFAULT_DRAWABLE = R.drawable.ic_ms_keyboard_return
     }
 
     private val broadcaster: InputBroadcaster by manager.must()
@@ -34,16 +34,16 @@ class ReturnKeyDrawableComponent :
     @DrawableRes
     private fun drawableFromEditorInfo(info: EditorInfo): Int {
         if (info.imeOptions.hasFlag(EditorInfo.IME_FLAG_NO_ENTER_ACTION)) {
-            return R.drawable.ic_baseline_keyboard_return_24
+            return R.drawable.ic_ms_keyboard_return
         }
         return when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
-            EditorInfo.IME_ACTION_GO -> R.drawable.ic_baseline_arrow_forward_24
-            EditorInfo.IME_ACTION_SEARCH -> R.drawable.ic_baseline_search_24
-            EditorInfo.IME_ACTION_SEND -> R.drawable.ic_baseline_send_24
-            EditorInfo.IME_ACTION_NEXT -> R.drawable.ic_baseline_keyboard_tab_24
-            EditorInfo.IME_ACTION_DONE -> R.drawable.ic_baseline_done_24
-            EditorInfo.IME_ACTION_PREVIOUS -> R.drawable.ic_baseline_keyboard_tab_reverse_24
-            else -> R.drawable.ic_baseline_keyboard_return_24
+            EditorInfo.IME_ACTION_GO -> R.drawable.ic_ms_arrow_forward
+            EditorInfo.IME_ACTION_SEARCH -> R.drawable.ic_ms_search
+            EditorInfo.IME_ACTION_SEND -> R.drawable.ic_ms_send
+            EditorInfo.IME_ACTION_NEXT -> R.drawable.ic_ms_keyboard_tab
+            EditorInfo.IME_ACTION_DONE -> R.drawable.ic_ms_check
+            EditorInfo.IME_ACTION_PREVIOUS -> R.drawable.ic_ms_keyboard_tab_rtl
+            else -> R.drawable.ic_ms_keyboard_return
         }
     }
 

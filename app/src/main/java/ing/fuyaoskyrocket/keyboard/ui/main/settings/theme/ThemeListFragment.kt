@@ -216,7 +216,7 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Icon(painterResource(R.drawable.ic_baseline_plus_24), null,
+                                Icon(painterResource(R.drawable.ic_ms_add), null,
                                     Modifier.size(24.dp), tint = AppUiTheme.palette.accent)
                                 FuyaoText(stringResource(R.string.new_theme), style = AppUiTheme.textStyles.body)
                             }
@@ -224,9 +224,9 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                     }
                     items(themes, key = { "${it.javaClass.name}:${it.name}" }) { theme ->
                         val indicator = when (theme.name) {
-                            dark -> R.drawable.ic_baseline_dark_mode_24
-                            light -> R.drawable.ic_baseline_light_mode_24
-                            active -> R.drawable.gb_key_done
+                            dark -> R.drawable.ic_ms_dark_mode
+                            light -> R.drawable.ic_ms_light_mode
+                            active -> R.drawable.ic_ms_check
                             else -> null
                         }
                         val exportable = theme is Theme.Custom || theme is Theme.Monet
@@ -375,7 +375,7 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                     }
                 }
                 if (theme is Theme.Monet) Icon(
-                    painterResource(R.drawable.ic_baseline_auto_awesome_24), null,
+                    painterResource(R.drawable.ic_ms_auto_awesome), null,
                     Modifier.padding(6.dp).background(badge, ContinuousCornerShape(12.dp)).padding(5.dp).size(18.dp),
                     tint = colors.foreground
                 )
@@ -383,7 +383,7 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                     onClick = { imageLauncher.launch(theme) }, enabled = !loading,
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(badge, ContinuousCornerShape(24.dp))
                 ) {
-                    Icon(painterResource(R.drawable.gb_key_edit), stringResource(R.string.edit_theme),
+                    Icon(painterResource(R.drawable.ic_ms_edit), stringResource(R.string.edit_theme),
                         tint = colors.foreground)
                 }
                 if (indicator != null) Box(

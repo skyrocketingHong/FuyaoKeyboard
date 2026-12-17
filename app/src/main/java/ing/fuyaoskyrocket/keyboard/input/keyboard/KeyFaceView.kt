@@ -41,7 +41,6 @@ import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance.Border
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance.Variant
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import ing.fuyaoskyrocket.keyboard.utils.unset
 import kotlin.math.roundToInt
@@ -475,7 +474,7 @@ internal class KeyFaceView(
 
     fun requireLabel() = checkNotNull(label)
     fun setIcon(@DrawableRes iconRes: Int) {
-        checkNotNull(icon).imageResource = theme.keyboardIcon(iconRes)
+        checkNotNull(icon).imageResource = iconRes
     }
 
     private val functionLabelSize get() = when {
@@ -538,7 +537,7 @@ internal class KeyFaceView(
         isClickable = false
         isFocusable = false
         imageTintList = ColorStateList.valueOf(faceInk)
-        imageResource = theme.keyboardIcon(def.src)
+        imageResource = def.src
         if (skin != KeyboardSkin.Classic && def.viewId == R.id.button_caps) {
             isDuplicateParentStateEnabled = true
             imageTintList = ColorStateList(

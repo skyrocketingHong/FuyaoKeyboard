@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,9 +30,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigNode
@@ -156,11 +157,14 @@ private fun ConfigTreeRow(row: ConfigRow, filtering: Boolean, onToggle: (String)
     ) {
         if (row.expandable) {
             // the arrow points right at a collapsed container and down at an expanded one
-            val angle = animateFloatAsState(if (row.expanded) 0f else -90f)
+            val collapsed = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f
+            val angle = animateFloatAsState(if (row.expanded) 0f else collapsed)
             Icon(
-                imageVector = Icons.Default.ArrowDropDown,
+                painter = painterResource(R.drawable.ic_ms_expand_more),
                 contentDescription = null,
-                modifier = Modifier.graphicsLayer { rotationZ = angle.value },
+                modifier = Modifier.graphicsLayer {
+                    rotationZ = angle.value
+                },
                 tint = AppUiTheme.palette.muted
             )
         } else {

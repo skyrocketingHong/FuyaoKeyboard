@@ -111,7 +111,7 @@ internal class PickerLayout(
     private var dispatcher: OnBackInvokedDispatcher? = null
     private val back = OnBackInvokedCallback { closeCategories() }
     private val categoriesButton = tabs.overview?.let {
-        ToolButton(context, R.drawable.ic_baseline_expand_less_24, theme).apply {
+        ToolButton(context, R.drawable.ic_ms_expand_less, theme).apply {
             contentDescription = context.getString(R.string.picker_categories)
             setOnClickListener {
                 if (!closeCategories()) {
@@ -119,7 +119,7 @@ internal class PickerLayout(
                     gridArea.isVisible = false
                     progress.isVisible = false
                     tabs.showOverview()
-                    setIcon(R.drawable.ic_baseline_expand_more_24)
+                    setIcon(R.drawable.ic_ms_expand_more)
                     contentDescription = context.getString(R.string.picker_hide_categories)
                     dispatcher = findOnBackInvokedDispatcher()
                     dispatcher?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, back)
@@ -133,7 +133,7 @@ internal class PickerLayout(
     private var recentEmptyTab = false
     // A tab jump can leave another category partially visible, especially at either end.
     private var requestedCategory: Int? = null
-    private val backspace = ToolButton(context, R.drawable.ic_baseline_backspace_24, theme).apply {
+    private val backspace = ToolButton(context, R.drawable.ic_ms_backspace, theme).apply {
         contentDescription = context.getString(R.string.backspace)
         repeatEnabled = true
         onRepeatListener = { erase() }
@@ -158,7 +158,7 @@ internal class PickerLayout(
         gridArea.isVisible = true
         progress.visibility = list.visibility
         categoriesButton?.apply {
-            setIcon(R.drawable.ic_baseline_expand_less_24)
+            setIcon(R.drawable.ic_ms_expand_less)
             contentDescription = context.getString(R.string.picker_categories)
         }
         return true

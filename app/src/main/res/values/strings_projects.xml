@@ -9,6 +9,6 @@
     <string name="about_librime_use">Input, candidates and dictionary sync via JNI. Includes Lua, OpenCC, LevelDB and marisa.</string>
     <string name="about_fcitx_use">Android keyboard frontend and editor integration.</string>
     <string name="about_fuyaorime_use">Configuration updates and FuyaoKey v2 swipe and long-press layouts.</string>
-    <string name="about_gboard_use">Base icons, legacy palettes, emoji and settings groups.</string>
+    <string name="about_gboard_use">Keycaps, legacy palettes, emoji and settings groups.</string>
     <string name="about_richtap_use">HyperOS vibration format and API reference from GKME.</string>
 </resources>

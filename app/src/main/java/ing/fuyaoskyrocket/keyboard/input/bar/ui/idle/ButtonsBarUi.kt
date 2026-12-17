@@ -50,7 +50,7 @@ class ButtonsBarUi(override val ctx: Context, internal val theme: Theme) : Ui {
             val icon = if (action in alternate) action.alternate else action.icon
             val button = if (action.option != null && action !in alternate) {
                 ctx.panelLabel(theme, "", 16f).apply { setPadding(dp(3), 0, dp(3), 0) }
-            } else ToolButton(ctx, icon, theme, useThemeIcon = false).apply {
+            } else ToolButton(ctx, icon, theme).apply {
                 if (action == ToolbarAction.Voice) useHeaderStyle(microphone = true)
             }
             button.contentDescription = ctx.getString(action.label)

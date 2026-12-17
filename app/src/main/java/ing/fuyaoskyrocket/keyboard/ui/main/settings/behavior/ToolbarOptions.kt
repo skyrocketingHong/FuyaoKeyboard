@@ -70,7 +70,7 @@ internal fun ToolbarButtons(scroll: ScrollState, switches: List<RimeMenuSwitch>)
                 toolbarActions.setValue(ToolbarAction.defaults)
                 toolbarAlternateIcons.setValue(emptyList())
             }) {
-                Icon(painterResource(R.drawable.gb_key_undo), stringResource(R.string.reset), Modifier.size(20.dp))
+                Icon(painterResource(R.drawable.ic_ms_restart_alt), stringResource(R.string.reset), Modifier.size(20.dp))
             }
         }
     }

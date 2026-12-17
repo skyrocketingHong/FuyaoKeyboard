@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded, converted to VectorDrawable. Copyright 2026 Google LLC. SPDX-License-Identifier: Apache-2.0 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:autoMirrored="true"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M792 517 176 777Q156 785 138 773.5Q120 762 120 740V220Q120 198 138 186.5Q156 175 176 183L792 443Q817 454 817 480Q817 506 792 517ZM200 680 674 480 200 280V420L440 480L200 540ZM200 680V480V280V420V540Z" />
+</vector>

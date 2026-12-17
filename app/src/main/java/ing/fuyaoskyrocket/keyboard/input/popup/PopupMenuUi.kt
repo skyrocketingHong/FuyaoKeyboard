@@ -9,7 +9,6 @@ import android.graphics.Rect
 import android.widget.ImageView
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
-import ing.fuyaoskyrocket.keyboard.input.keyboardIcon
 import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import kotlin.math.floor
 import splitties.dimensions.dp
@@ -49,7 +48,7 @@ class PopupMenuUi(
         imageView {
             contentDescription = ctx.getString(it.label)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            imageDrawable = drawable(theme.keyboardIcon(it.icon))!!.mutate().apply {
+            imageDrawable = drawable(it.icon)!!.mutate().apply {
                 setTint(theme.popupTextColor)
             }
         }

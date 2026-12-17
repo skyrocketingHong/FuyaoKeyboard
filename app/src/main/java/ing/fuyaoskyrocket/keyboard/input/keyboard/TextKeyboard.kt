@@ -163,9 +163,9 @@ class TextKeyboard(
     private fun updateCapsButtonIcon() {
         caps.isActivated = capsState != CapsState.None
         caps.setIcon(when (capsState) {
-            CapsState.None -> R.drawable.ic_capslock_none
-            CapsState.Once -> R.drawable.ic_capslock_once
-            CapsState.Lock -> R.drawable.ic_capslock_lock
+            CapsState.None -> R.drawable.ic_ms_shift
+            CapsState.Once -> R.drawable.ic_ms_shift_filled
+            CapsState.Lock -> R.drawable.ic_ms_shift_lock_filled
         })
     }
 
