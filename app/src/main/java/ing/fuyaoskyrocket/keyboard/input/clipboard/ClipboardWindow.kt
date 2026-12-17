@@ -32,7 +32,6 @@ import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
 import ing.fuyaoskyrocket.keyboard.data.clipboard.SavedPhrases
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
@@ -196,7 +195,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
         val summary = if (skipPinned) R.string.delete_all_except_pinned else R.string.delete_all_pinned_items
         showClipboardDialog { close ->
             FuyaoText(stringResource(summary))
-            DialogButtons(stringResource(R.string.delete_all), true, close, destructive = true) {
+            DeleteActions(R.string.delete_all, close) {
                 close()
                 service.lifecycleScope.launch { offerUndo(ClipboardManager.deleteAll(skipPinned)) }
             }
@@ -246,7 +245,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
 
     override fun onDetached() {
         attached = false
-        host.cardMenu.dismiss()
+        host.cardMenu.dismiss(immediate = true)
         dialog?.dismiss()
         dialog = null
         finishDeletion(false)

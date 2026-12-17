@@ -102,5 +102,5 @@ internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>(sc
     }
 
     override fun onAttached() = Unit
-    override fun onDetached() { host.cardMenu.dismiss() }
+    override fun onDetached() { host.cardMenu.dismiss(immediate = true) }
 }
