@@ -81,7 +81,7 @@ Open **Typing and gestures** to configure key behavior, shortcuts, and key feedb
 
 Tap the original clipboard suggestion to paste it, or hold it to edit. With clipboard segmentation enabled, up to six distinct suggestions appear alongside it. Links, email addresses, numbers and Chinese nouns take priority. Numbers inside links stay in the link. Codes keep leading zeros.
 
-Tap **Split text** on the suggestion bar or hold a history card and choose **Split text**. Select pieces, review the preview, then tap **Paste**. Pieces keep their original order and the whitespace between adjacent selections. **Select all** restores the entire original text. Large documents are split only when you open the panel.
+Tap **Split text** on the suggestion bar or hold a history card and choose **Split text**. Tap to toggle individual pieces or swipe sideways to select a range. Hold a piece before dragging across rows. Drag near an edge to scroll automatically. Start on a selected piece to deselect a range, or reverse direction to shrink it. A normal vertical swipe scrolls the list. Review the preview, then tap **Paste**. Pieces keep their original order and the whitespace between adjacent selections. **Select all** restores the entire original text. Large documents are split only when you open the panel.
 
 Segmentation runs offline and inherits the previous number extraction setting. Entries marked sensitive are never segmented or saved as phrases.
 

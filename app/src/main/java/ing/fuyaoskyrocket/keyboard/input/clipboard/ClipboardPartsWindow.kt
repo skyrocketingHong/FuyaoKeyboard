@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -63,8 +64,11 @@ internal class ClipboardPartsWindow(
         Column(Modifier.fillMaxSize()) {
             val inset = with(LocalDensity.current) { titleInsetPx.toDp() }
             val list = rememberLazyListState()
+            val drag = remember { WordSelection() }
             LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth().FuyaoScrollEdge(inset, list),
+                modifier = Modifier.weight(1f).fillMaxWidth()
+                    .then(drag.gestures(list, titleInsetPx, 0, { selection }) { selection = it })
+                    .FuyaoScrollEdge(inset, list),
                 state = list, overscrollEffect = null,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = inset + 8.dp, bottom = 8.dp)
@@ -76,7 +80,9 @@ internal class ClipboardPartsWindow(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         for (index in group * 24 until minOf(group * 24 + 24, parts.size)) {
-                            Word(parts[index].text, selection[index]) {
+                            DisposableEffect(index) { onDispose { drag.cells.remove(index) } }
+                            val cell = Modifier.onGloballyPositioned { drag.cells[index] = it }
+                            Word(parts[index].text, selection[index], cell) {
                                 selection = (selection.clone() as BitSet).apply { flip(index) }
                             }
                         }
@@ -101,10 +107,10 @@ internal class ClipboardPartsWindow(
     }
 
     @Composable
-    private fun Word(text: String, checked: Boolean, toggle: () -> Unit) {
+    private fun Word(text: String, checked: Boolean, modifier: Modifier, toggle: () -> Unit) {
         val ink = Color(if (checked) theme.genericActiveForegroundColor else theme.keyTextColor)
         val fill = Color(if (checked) theme.genericActiveBackgroundColor else theme.clipboardEntryColor)
-        AppPanel(cornerRadius = 12.dp, color = fill, contentColor = ink) {
+        AppPanel(modifier, cornerRadius = 12.dp, color = fill, contentColor = ink) {
             Box(Modifier.sizeIn(minWidth = 40.dp, minHeight = 40.dp)
                 .toggleable(checked, role = Role.Checkbox) { toggle() }, contentAlignment = Alignment.Center) {
                 FuyaoText(
