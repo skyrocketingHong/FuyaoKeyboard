@@ -49,8 +49,6 @@
     <string name="keyboard_height">키보드 높이</string>
     <string name="virtual_keyboard">키보드</string>
     <string name="version">버전</string>
-    <string name="build_time">빌드 시간</string>
-    <string name="build_git_hash">Git 해시 빌드</string>
     <string name="source_code">소스 코드</string>
     <string name="license">라이선스</string>
     <string name="open_source_licenses">오픈 소스 라이선스</string>

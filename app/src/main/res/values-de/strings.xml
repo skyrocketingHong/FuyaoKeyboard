@@ -49,7 +49,6 @@
     <string name="keyboard_height">Tastaturhöhe</string>
     <string name="virtual_keyboard">Tastatur</string>
     <string name="version">Version</string>
-    <string name="build_git_hash">Git Hash erzeugen</string>
     <string name="source_code">Quelltext</string>
     <string name="license">Lizenz</string>
     <string name="open_source_licenses">Open Source Lizenzen</string>

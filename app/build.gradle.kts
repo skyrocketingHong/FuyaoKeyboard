@@ -17,6 +17,9 @@ plugins {
 }
 
 fuyaoApk {
+    val metadata = project.extensions.getByType<BuildMetadataPlugin.BuildMetadata>()
+    revision.set(metadata.commitHash)
+    timestamp.set(metadata.timestamp)
     marketingVersion.set(Versions.displayVersionName)
     train.set("1A")
     codeBase.set(270)

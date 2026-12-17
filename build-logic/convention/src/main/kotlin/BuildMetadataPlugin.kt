@@ -15,18 +15,21 @@ import org.gradle.kotlin.dsl.named
 class BuildMetadataPlugin : Plugin<Project> {
 
     override fun apply(target: Project) {
+        // Capture once so diagnostics, the About page and the APK receipt agree exactly.
+        val metadata = BuildMetadata.fromProject(target)
+        target.extensions.add("keyboardBuildMetadata", metadata)
         target.extensions.configure<ApplicationExtension> {
             buildFeatures {
                 buildConfig = true
             }
             defaultConfig {
-                buildConfigField("String", "BUILD_GIT_HASH", "\"${target.buildCommitHash}\"")
-                buildConfigField("long", "BUILD_TIME", target.buildTimestamp)
+                buildConfigField("String", "BUILD_GIT_HASH", "\"${metadata.commitHash}\"")
+                buildConfigField("long", "BUILD_TIME", metadata.timestamp)
                 buildConfigField("String", "DATA_DESCRIPTOR_NAME", "\"${DataDescriptorPlugin.FILE_NAME}\"")
             }
         }
         val fileName = "build-metadata.json"
-        val buildMetadataJson = json.encodeToString(BuildMetadata.fromProject(target))
+        val buildMetadataJson = json.encodeToString(metadata)
         target.extensions.configure<ApplicationAndroidComponentsExtension> {
             onVariants { variant ->
                 val variantName = variant.name.capitalized()

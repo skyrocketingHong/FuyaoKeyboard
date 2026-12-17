@@ -60,8 +60,6 @@
     <string name="virtual_keyboard">Virtual Keyboard</string>
     <string name="clipboard_suggestion_timeout">Clipboard suggestion timeout</string>
     <string name="version">Version</string>
-    <string name="build_time">Build time</string>
-    <string name="build_git_hash">Build Git hash</string>
     <string name="source_code">Source code</string>
     <string name="license">License</string>
     <string name="open_source_licenses">Open source licenses</string>

@@ -56,8 +56,6 @@
     <string name="virtual_keyboard">Виртуальная клавиатура</string>
     <string name="clipboard_suggestion_timeout">Тайм-аут предложения буфера обмена</string>
     <string name="version">Версия</string>
-    <string name="build_time">Время сборки</string>
-    <string name="build_git_hash">Построить хэш Git</string>
     <string name="source_code">Исходный код</string>
     <string name="license">Лицензия</string>
     <string name="open_source_licenses">Лицензии с открытым исходным кодом</string>

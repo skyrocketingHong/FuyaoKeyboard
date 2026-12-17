@@ -56,8 +56,6 @@
     <string name="virtual_keyboard">虛擬鍵盤</string>
     <string name="clipboard_suggestion_timeout">剪貼簿項目逾時</string>
     <string name="version">版本</string>
-    <string name="build_time">建構時間</string>
-    <string name="build_git_hash">建構 Git 雜湊值</string>
     <string name="source_code">原始碼</string>
     <string name="license">授權條款</string>
     <string name="open_source_licenses">開放原始碼授權條款</string>

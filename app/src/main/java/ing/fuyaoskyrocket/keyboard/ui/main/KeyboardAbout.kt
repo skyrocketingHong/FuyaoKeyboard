@@ -9,7 +9,6 @@
 package ing.fuyaoskyrocket.keyboard.ui.main
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.mikepenz.aboutlibraries.Libs
@@ -17,7 +16,6 @@ import ing.fuyaoskyrocket.keyboard.BuildConfig
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.GboardProSpec
 import ing.fuyaoskyrocket.keyboard.utils.Const
-import ing.fuyaoskyrocket.keyboard.utils.formatDateTime
 import ing.fuyaoskyrocket.ui.R as UiR
 import ing.fuyaoskyrocket.ui.app.About
 import ing.fuyaoskyrocket.ui.app.AppRow
@@ -32,7 +30,6 @@ internal fun keyboardAbout(): About {
     val project = stringResource(UiR.string.fuyao_project_license)
     val native = stringResource(R.string.library_native)
     val thirdParty = stringResource(R.string.library_third_party)
-    val buildTime = remember(resources.configuration.locales) { formatDateTime(BuildConfig.BUILD_TIME) }
     @Composable
     fun reference(name: Int, description: Int, url: String, version: String? = null): Credit {
         val summary = listOfNotNull(version, stringResource(description)).joinToString("\n")
@@ -49,10 +46,6 @@ internal fun keyboardAbout(): About {
         ),
         usage = listOf(AppRow.Info("languages", stringResource(R.string.settings_app_language),
             stringResource(R.string.about_input_languages))),
-        buildInfo = listOf(
-            AppRow.Info("commit", stringResource(R.string.build_git_hash), BuildConfig.BUILD_GIT_HASH, true),
-            AppRow.Info("date", stringResource(R.string.build_time), buildTime, true),
-        ),
         credits = listOf(
             reference(R.string.about_librime, R.string.about_librime_use, "https://github.com/rime/librime", "1.16.1"),
             reference(R.string.about_fcitx, R.string.about_fcitx_use, Const.upstreamRepo, "0f4ef1d5"),

@@ -56,8 +56,6 @@
     <string name="virtual_keyboard">虚拟键盘</string>
     <string name="clipboard_suggestion_timeout">剪贴板提示超时</string>
     <string name="version">版本</string>
-    <string name="build_time">构建时间</string>
-    <string name="build_git_hash">构建 Git 哈希</string>
     <string name="source_code">源代码</string>
     <string name="license">许可</string>
     <string name="open_source_licenses">开源软件许可</string>
