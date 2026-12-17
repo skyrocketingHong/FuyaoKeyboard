@@ -2,23 +2,27 @@
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.clipboard.*
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
+import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
@@ -33,6 +37,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.pasteClipboardText
 internal class ClipboardPartsWindow(
     private val entry: ClipboardEntry, private val consumed: () -> Unit = {}
 ) : InputWindow.ExtendedInputWindow<ClipboardPartsWindow>(scrollsUnderTitle = true) {
+    private val theme by manager.theme()
     private val service by manager.inputMethodService()
     private val windows: InputWindowManager by manager.must()
     override val title get() = context.getString(R.string.clipboard_split)
@@ -41,13 +46,13 @@ internal class ClipboardPartsWindow(
         val parts by produceState<List<ClipboardPart>?>(null) {
             value = withContext(Dispatchers.Default) { splitClipboard(entry.text, entry.sensitive) }
         }
-        Box(Modifier.fillMaxSize()) {
-            val ready = parts
-            if (ready == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FuyaoText(stringResource(R.string.loading)) }
-            } else {
-                Picker(ready)
+        val ready = parts
+        if (ready == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                FuyaoText(stringResource(R.string.loading), color = Color(theme.keyTextColor))
             }
+        } else {
+            Picker(ready)
         }
     }
 
@@ -61,35 +66,56 @@ internal class ClipboardPartsWindow(
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth().FuyaoScrollEdge(inset, list),
                 state = list, overscrollEffect = null,
-                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = inset + 6.dp, bottom = 6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = inset + 8.dp, bottom = 8.dp)
             ) {
                 // Bound the amount of layout work even for a long paragraph without line breaks.
                 items((parts.size + 23) / 24) { group ->
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         for (index in group * 24 until minOf(group * 24 + 24, parts.size)) {
-                            val checked = selection[index]
-                            FuyaoFilterChip(
-                                selected = checked,
-                                onClick = { selection = (selection.clone() as BitSet).apply { flip(index) } },
-                                label = parts[index].text.let { if (it.length <= 80) it else it.take(77) + "…" },
-                                modifier = Modifier.semantics { selected = checked },
-                                leadingIcon = ImageVector.vectorResource(R.drawable.ic_ms_check)
-                            )
+                            Word(parts[index].text, selection[index]) {
+                                selection = (selection.clone() as BitSet).apply { flip(index) }
+                            }
                         }
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
                 val all = selection.cardinality() == parts.size
                 FuyaoTextButton(stringResource(if (all) R.string.clear else android.R.string.selectAll),
                     onClick = { selection = BitSet().apply { if (!all) set(0, parts.size) } })
-                FuyaoText(result.take(256), Modifier.weight(1f).padding(horizontal = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FuyaoText(result.take(256), Modifier.weight(1f).padding(horizontal = 8.dp),
+                    color = Color(theme.keyTextColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 FuyaoButton(stringResource(android.R.string.paste), enabled = result.isNotEmpty(), onClick = {
                     if (windows.isAttached(this@ClipboardPartsWindow) && !entry.sensitive && service.pasteClipboardText(result)) {
                         consumed()
                         windows.attachWindow(KeyboardWindow)
                     }
                 })
+            }
+        }
+    }
+
+    @Composable
+    private fun Word(text: String, checked: Boolean, toggle: () -> Unit) {
+        val ink = Color(if (checked) theme.genericActiveForegroundColor else theme.keyTextColor)
+        val fill = Color(if (checked) theme.genericActiveBackgroundColor else theme.clipboardEntryColor)
+        AppPanel(cornerRadius = 12.dp, color = fill, contentColor = ink) {
+            Box(Modifier.sizeIn(minWidth = 40.dp, minHeight = 40.dp)
+                .toggleable(checked, role = Role.Checkbox) { toggle() }, contentAlignment = Alignment.Center) {
+                FuyaoText(
+                    if (text.length <= 80) text else text.take(77) + "…",
+                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    style = AppUiTheme.textStyles.body.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                    color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
+                // Overlay the tick so selection never changes wrapping or moves adjacent words.
+                if (checked) FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_check), null,
+                    Modifier.align(Alignment.BottomEnd).padding(2.dp).size(11.dp), ink)
             }
         }
     }

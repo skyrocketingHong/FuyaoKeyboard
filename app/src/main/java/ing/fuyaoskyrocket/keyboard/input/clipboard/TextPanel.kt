@@ -7,6 +7,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -93,11 +94,11 @@ internal class TextCardHolder(parent: ViewGroup) : RecyclerView.ViewHolder(Compo
     ) {
         card.setContent {
             key(identity) {
-                FuyaoCard(Modifier.fillMaxWidth(), containerColor = Color(theme.clipboardEntryColor)) {
-                    Row(Modifier.fillMaxWidth()) {
+                AppPanel(Modifier.fillMaxWidth(), cornerRadius = 14.dp, color = Color(theme.clipboardEntryColor)) {
+                    Box(Modifier.fillMaxWidth()) {
                         // Retain the keyboard's glyph fallback, long-press timing and haptic feedback.
                         AndroidView(
-                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                             factory = { ctx ->
                                 CustomGestureView(ctx).apply {
                                     foreground = pressHighlightDrawable(theme.keyPressHighlightColor)
@@ -108,9 +109,10 @@ internal class TextCardHolder(parent: ViewGroup) : RecyclerView.ViewHolder(Compo
                                         gravity = Gravity.CENTER_VERTICAL
                                         maxLines = 4
                                         ellipsize = TextUtils.TruncateAt.END
-                                        setPaddingRelative(dp(12), dp(10), dp(if (togglePin == null) 12 else 0), dp(10))
+                                        setPaddingRelative(dp(12), dp(10), dp(if (togglePin == null) 12 else 44), dp(10))
                                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                                    }, -1, -1)
+                                    }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
                                 }
                             },
                             update = { view ->
@@ -123,11 +125,12 @@ internal class TextCardHolder(parent: ViewGroup) : RecyclerView.ViewHolder(Compo
                             }
                         )
                         if (togglePin != null) {
-                            FuyaoIconButton(onClick = togglePin, modifier = Modifier.size(44.dp).semantics { selected = pinned }) {
+                            FuyaoIconButton(onClick = togglePin, modifier = Modifier.align(Alignment.TopEnd)
+                                .padding(top = 4.dp).size(44.dp).semantics { selected = pinned }) {
                                 FuyaoIcon(
                                     ImageVector.vectorResource(if (pinned) R.drawable.ic_ms_push_pin_filled else R.drawable.ic_ms_push_pin),
                                     stringResource(if (pinned) R.string.unpin else R.string.pin),
-                                    modifier = Modifier.size(22.dp),
+                                    modifier = Modifier.size(20.dp),
                                     tint = Color(theme.keyTextColor).copy(alpha = if (pinned) 1f else .58f)
                                 )
                             }
