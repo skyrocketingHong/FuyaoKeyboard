@@ -6,6 +6,11 @@ package ing.fuyaoskyrocket.keyboard.input.clipboard
 
 import android.app.Dialog
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
+import androidx.activity.ComponentDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.view.View
 import android.widget.LinearLayout
 import androidx.compose.foundation.layout.*
@@ -37,9 +42,9 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
 import ing.fuyaoskyrocket.keyboard.input.keyboard.pasteClipboardText
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
-import ing.fuyaoskyrocket.keyboard.ui.compose.hostedDialog
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import ing.fuyaoskyrocket.keyboard.utils.toast
+import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -131,8 +136,29 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
         }
     }
 
+    // Only this window receives the IME token. A nested Compose Dialog would require an Activity.
+    private fun showClipboardDialog(content: @Composable (close: () -> Unit) -> Unit) {
+        if (!attached) return
+        val host = ComponentDialog(context, R.style.Theme_DialogTheme)
+        host.setTitle(title)
+        host.setCanceledOnTouchOutside(true)
+        host.window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+        host.setContentView(host.context.textPanel {
+            FuyaoCard(Modifier.widthIn(max = 440.dp).fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().background(AppUiTheme.palette.surface)
+                    .verticalScroll(rememberScrollState()).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FuyaoText(title, style = AppUiTheme.textStyles.itemTitle)
+                    content(host::dismiss)
+                }
+            }
+        })
+        dialog = host
+        service.showDialog(host)
+    }
+
     private fun showMenu(entry: ClipboardEntry) {
-        dialog = context.hostedDialog(R.string.clipboard) { close ->
+        showClipboardDialog { close ->
             ClipboardMenu(entry.pinned, entry.sensitive, prefs.clipboardSegmentation.getValue()) { action ->
                 close()
                 service.lifecycleScope.launch {
@@ -153,17 +179,18 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
                     }
                 }
             }
-        }.also(service::showDialog)
+        }
     }
 
     private fun promptDeleteAll(skipPinned: Boolean) {
         val summary = if (skipPinned) R.string.delete_all_except_pinned else R.string.delete_all_pinned_items
-        dialog = context.hostedDialog(R.string.clipboard, summary) { close ->
+        showClipboardDialog { close ->
+            FuyaoText(stringResource(summary))
             DialogButtons(stringResource(R.string.delete_all), true, close, destructive = true) {
                 close()
                 service.lifecycleScope.launch { offerUndo(ClipboardManager.deleteAll(skipPinned)) }
             }
-        }.also(service::showDialog)
+        }
     }
 
     private fun delete(id: Int) {

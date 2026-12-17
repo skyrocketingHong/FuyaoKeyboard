@@ -1481,10 +1481,11 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var showingDialog: Dialog? = null
 
     fun showDialog(dialog: Dialog) {
+        val imeToken = decorView.windowToken ?: return
         showingDialog?.dismiss()
         dialog.window?.also {
             it.attributes.apply {
-                token = decorView.windowToken
+                token = imeToken
                 type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
             }
             it.addFlags(
@@ -1493,10 +1494,15 @@ open class KeyboardService : LifecycleInputMethodService() {
             it.setDimAmount(styledFloat(android.R.attr.backgroundDimAmount))
         }
         dialog.setOnDismissListener {
-            showingDialog = null
+            if (showingDialog === dialog) showingDialog = null
         }
-        dialog.show()
-        showingDialog = dialog
+        try {
+            dialog.show()
+            showingDialog = dialog
+        } catch (_: WindowManager.BadTokenException) {
+            // The editor can disappear between resolving its token and adding the window.
+            Timber.w("Input window no longer accepts dialogs")
+        }
     }
 
     @Suppress("ConstPropertyName")
