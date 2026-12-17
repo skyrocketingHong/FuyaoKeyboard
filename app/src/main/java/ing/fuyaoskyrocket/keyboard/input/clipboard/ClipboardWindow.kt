@@ -175,7 +175,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
 
     private suspend fun offerUndo(ids: IntArray) {
         if (attached) pending = pending + ids.toList()
-        else if (ids.isNotEmpty()) ClipboardManager.realDelete(*ids)
+        else if (ids.isNotEmpty()) ClipboardManager.finishDelete(*ids)
     }
 
     private fun finishDeletion(undo: Boolean) {
@@ -183,7 +183,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>() {
         val ids = pending.toIntArray()
         pending = emptyList()
         service.lifecycleScope.launch {
-            if (undo) ClipboardManager.undoDelete(*ids) else ClipboardManager.realDelete(*ids)
+            if (undo) ClipboardManager.undoDelete(*ids) else ClipboardManager.finishDelete(*ids)
         }
     }
 

@@ -128,36 +128,45 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
         clbDao.updateText(id, text)
     }
 
-    suspend fun delete(id: Int) {
-        clbDao.markAsDeleted(id)
+    // History expiry and manual removal share the same soft-delete flag. A previous panel
+    // may finish cleanup while another panel still offers Undo.
+    private val undoable = mutableSetOf<Int>()
+
+    private suspend fun markForUndo(ids: IntArray) {
+        clbDao.markAsDeleted(*ids)
+        for (id in ids) undoable.add(id)
         updateItemCount()
     }
 
-    suspend fun deleteAll(skipPinned: Boolean = true): IntArray {
+    suspend fun delete(id: Int) = mutex.withLock { markForUndo(intArrayOf(id)) }
+
+    suspend fun deleteAll(skipPinned: Boolean = true): IntArray = mutex.withLock {
         val ids = if (skipPinned) {
             clbDao.findUnpinnedIds()
         } else {
             clbDao.findAllIds()
         }
-        clbDao.markAsDeleted(*ids)
-        updateItemCount()
-        return ids
+        markForUndo(ids)
+        ids
     }
 
-    suspend fun undoDelete(vararg ids: Int) {
+    suspend fun undoDelete(vararg ids: Int) = mutex.withLock {
         clbDao.undoDelete(*ids)
+        for (id in ids) undoable.remove(id)
         updateItemCount()
     }
 
-    suspend fun realDelete(vararg ids: Int) {
-        clbDao.realDelete(*ids)
+    suspend fun finishDelete(vararg ids: Int) = mutex.withLock {
+        for (id in ids) undoable.remove(id)
+        clbDao.purgeDeletedExcept(*undoable.toIntArray())
     }
 
-    suspend fun nukeTable() {
+    suspend fun nukeTable() = mutex.withLock {
         withContext(coroutineContext) {
             clbDb.clearAllTables()
-            updateItemCount()
         }
+        undoable.clear()
+        updateItemCount()
     }
 
     private var lastClipTimestamp = -1L
