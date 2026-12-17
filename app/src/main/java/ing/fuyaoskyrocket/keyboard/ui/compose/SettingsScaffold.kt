@@ -63,7 +63,9 @@ internal fun SettingsScaffold(
     val header = LocalPageHeader.current
     FuyaoScaffold(safeToRecord = allowSampling && !fixedPreview && (scrollState is ScrollState || scrollState is LazyListState),
         modifier = modifier, bottomBar = bottomBar, topBar = {
-            FuyaoTopAppBar(header.title, back = header.back, actions = actions)
+            val drag = if (fixedPreview && scrollState != null) Modifier.pageDrag(scrollState) else Modifier
+            FuyaoTopAppBar(header.title, modifier = drag, back = header.back, actions = actions,
+                titleModifier = Modifier, fixed = fixedPreview)
         }) { insets ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val padding = centeredPadding(insets, maxWidth, contentWidth)
