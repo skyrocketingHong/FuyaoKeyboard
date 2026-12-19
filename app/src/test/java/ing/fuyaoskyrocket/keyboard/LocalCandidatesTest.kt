@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
+import ing.fuyaoskyrocket.keyboard.core.CapabilityFlag
+import ing.fuyaoskyrocket.keyboard.core.CapabilityFlags
 import ing.fuyaoskyrocket.keyboard.lm.*
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
@@ -90,15 +94,57 @@ class LocalCandidatesTest {
 
     @Test fun onlyPredictFromTheCurrentSuccessfulCommitWhenReadbackIsAbsent() = runBlocking {
         for (missing in listOf(null, "", "app")) {
-            assertEquals(CommitContext("这些app", false), ModelEditor { missing }.afterCommit("这些app"))
+            assertEquals("这些app", ModelEditor { missing }.afterCommit("这些app"))
         }
         var reads = 0
         val delayed = ModelEditor { if (++reads == 1) "安装" else "安装这些app" }
-        assertEquals(CommitContext("安装这些app", true), delayed.afterCommit("这些app"))
+        assertEquals("安装这些app", delayed.afterCommit("这些app"))
         assertNull(ModelEditor { "另一个输入框" }.afterCommit("这些app"))
         lateinit var invalidated: ModelEditor
         invalidated = ModelEditor { invalidated.invalidate(); null }
         assertNull(invalidated.afterCommit("这些app"))
+    }
+
+    @Test fun remoteAndSearchUseOnlyDeliveredTextAndRespectStricterFlags() = runBlocking {
+        val text = InputType.TYPE_CLASS_TEXT
+        fun mode(type: Int = text, options: Int = 0, remote: Boolean = false,
+                 flags: CapabilityFlags = CapabilityFlags.DefaultFlags, label: String? = null) =
+            modelAccess(type, options, flags, remote, listOf(label))
+        val noSpell = CapabilityFlags(CapabilityFlag.NoSpellCheck)
+        assertEquals(ModelAccess.Context, mode())
+        assertEquals(ModelAccess.CommitOnly, mode(InputType.TYPE_NULL, remote = true, flags = noSpell))
+        assertEquals(ModelAccess.Blocked, mode(InputType.TYPE_NULL, flags = noSpell))
+        assertEquals(ModelAccess.CommitOnly, mode(options = EditorInfo.IME_ACTION_SEARCH, flags = noSpell))
+        assertEquals(ModelAccess.CommitOnly, mode(text or InputType.TYPE_TEXT_VARIATION_FILTER))
+        assertEquals(ModelAccess.LearningOnly, mode(text or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+            EditorInfo.IME_ACTION_SEARCH, flags = noSpell))
+        assertEquals(ModelAccess.Blocked, mode(options = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING, remote = true))
+        for (flag in listOf(CapabilityFlag.Password, CapabilityFlag.Sensitive, CapabilityFlag.Email, CapabilityFlag.Url)) {
+            assertEquals(ModelAccess.Blocked, mode(remote = true, flags = CapabilityFlags(flag)))
+        }
+        assertEquals(ModelAccess.Blocked, mode(remote = true, label = "请输入验证码"))
+        assertEquals(ModelAccess.Blocked, minOf(ModelAccess.Blocked, mode(remote = true)))
+        val remote = ModelEditor()
+        assertNull(remote.context())
+        assertEquals("这些app", remote.afterCommit("这些app"))
+    }
+
+    @Test fun everyEligibleCommitLearnsOnceAndResetsAtEditorBoundaries() {
+        val events = mutableListOf<Pair<String, String>>()
+        val learning = CommitLearning { prior, text -> events.add(prior to text) }
+        for (word in listOf("这些", "app", "比想象中的运行速度还要快很多", "🙂")) {
+            learning.delivered(word, accepted = true, enabled = true, ModelAccess.CommitOnly)
+        }
+        assertEquals(listOf("", "这些", "pp", "很多"), events.map { it.first })
+        assertEquals("app", events[1].second)
+        learning.reset()
+        learning.delivered("搜索", true, true, ModelAccess.LearningOnly)
+        assertEquals("" to "搜索", events.last())
+        learning.delivered("未送达", false, true, ModelAccess.Context)
+        learning.delivered("停用", true, false, ModelAccess.Context)
+        learning.delivered("受保护", true, true, ModelAccess.Blocked)
+        learning.delivered("", true, true, ModelAccess.Context)
+        assertEquals(5, events.size)
     }
 
     @Test fun mixedWordsUseCompleteChinesePathsAndAnExactEnglishEntry() {

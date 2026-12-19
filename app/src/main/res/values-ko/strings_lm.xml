@@ -8,7 +8,7 @@
     <string name="lm_next">다음 단어 예측</string>
     <string name="lm_phrases">짧은 구문 완성</string>
     <string name="lm_learning">개인 맞춤 학습</string>
-    <string name="lm_learning_note">기기에서 단어 선택 횟수와 조합을 집계합니다.</string>
+    <string name="lm_learning_note">검색 및 원격 입력을 포함해 입력이 완료된 텍스트를 학습합니다. 기기에는 해시별 횟수만 저장합니다.</string>
     <string name="lm_clear">학습 데이터 삭제</string>
     <string name="lm_note">Fuyao Rime 전체 병음 전용입니다. 앞의 최대 64자를 사용하며 사용 불가 시 기본 모델로 돌아갑니다.</string>
     <string name="lm_folder">모델 폴더 가져오기</string>

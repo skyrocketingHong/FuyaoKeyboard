@@ -8,7 +8,7 @@
     <string name="lm_next">預測下一個詞</string>
     <string name="lm_phrases">短句補全</string>
     <string name="lm_learning">個人化學習</string>
-    <string name="lm_learning_note">在本機統計選詞次數與詞語搭配。</string>
+    <string name="lm_learning_note">學習一般輸入框、搜尋和遠端輸入中成功送出的文字，僅在本機保存摘要計數。</string>
     <string name="lm_clear">清除學習資料</string>
     <string name="lm_note">僅支援扶搖 Rime 全拼。最多讀取游標前 64 個字元。無法使用時沿用傳統模型。</string>
     <string name="lm_folder">匯入模型資料夾</string>

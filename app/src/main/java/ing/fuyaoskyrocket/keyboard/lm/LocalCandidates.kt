@@ -14,7 +14,7 @@ enum class InputModel(override val stringRes: Int) : ManagedPreferenceEnum {
 }
 
 /** Invalidated synchronously by the IME, before any queued engine work can run. */
-class ModelEditor(private val beforeCursor: () -> String?) {
+class ModelEditor(private val beforeCursor: (() -> String?)? = null) {
     @Volatile var valid = true
         private set
     val touches = AtomicLong()
@@ -24,13 +24,13 @@ class ModelEditor(private val beforeCursor: () -> String?) {
     }
 
     suspend fun context(): String? = withContext(Dispatchers.IO) {
-        if (!valid) return@withContext null
-        beforeCursor()?.takeLast(64)?.takeIf { valid }
+        if (!valid || beforeCursor == null) return@withContext null
+        beforeCursor.invoke()?.takeLast(64)?.takeIf { valid }
     }
 
     // Some editors report a successful commit before their readback catches up.
-    // Never reuse another editor's text or learn from an unconfirmed readback.
-    internal suspend fun afterCommit(text: String): CommitContext? {
+    // Never reuse another editor's text. Learning has its own delivery receipt.
+    internal suspend fun afterCommit(text: String): String? {
         if (!valid || text.isEmpty()) return null
         val expected = text.takeLast(64)
         var read = context()
@@ -40,15 +40,13 @@ class ModelEditor(private val beforeCursor: () -> String?) {
         }
         if (!valid) return null
         return when {
-            read.isNullOrEmpty() -> CommitContext(expected, false)
-            read.endsWith(expected) -> CommitContext(read, true)
-            expected.endsWith(read) -> CommitContext(expected, false)
+            read.isNullOrEmpty() -> expected
+            read.endsWith(expected) -> read
+            expected.endsWith(read) -> expected
             else -> null
         }
     }
 }
-
-internal data class CommitContext(val text: String, val confirmed: Boolean)
 
 internal fun canPredictAfter(text: String): Boolean {
     val last = text.lastOrNull() ?: return false
@@ -151,16 +149,10 @@ internal object LocalCandidates {
         }
     }
 
-    suspend fun afterCommit(editor: ModelEditor, text: String, selected: Boolean): LocalOrder? {
-        val learning = selected && prefs.lmLearning.getValue()
-        if ((!learning && !prefs.lmNext.getValue()) || !TextModels.ready()) return null
-        val committed = editor.afterCommit(text) ?: return null
-        val context = committed.text
-        if (context.none { it in '㐀'..'鿿' }) return null
-        if (learning && committed.confirmed && editor.valid) {
-            LocalLearning.record(context.dropLast(text.length), text)
-        }
-        if (!prefs.lmNext.getValue() || !editor.valid) return null
+    suspend fun afterCommit(editor: ModelEditor, text: String): LocalOrder? {
+        if (!prefs.lmNext.getValue() || !TextModels.ready()) return null
+        val context = editor.afterCommit(text) ?: return null
+        if (!editor.valid || context.none { it in '㐀'..'鿿' }) return null
         val job = currentCoroutineContext()
         return TextModels.use { model ->
             if (!editor.valid) return@use null

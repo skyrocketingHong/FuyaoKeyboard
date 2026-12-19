@@ -122,12 +122,12 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
     }
 
-    override suspend fun modelDelivered(editor: ModelEditor, text: String, selected: Boolean) = onEngine {
+    override suspend fun modelDelivered(editor: ModelEditor, text: String) = onEngine {
         if (editor !== this.editor || !editor.valid || !canInput() || ascii || schema != "fuyao_rime" ||
             !localRequested || hasCandidates || inputPanelCached.preedit.isNotEmpty() ||
             !canPredictAfter(text)) return@onEngine
         invalidateOrder()
-        requestOrder(editor, null) { LocalCandidates.afterCommit(editor, text, selected) }
+        requestOrder(editor, null) { LocalCandidates.afterCommit(editor, text) }
     }
     @Volatile private var verbose = AppPrefs.getInstance().internal.verboseLog.getValue()
 

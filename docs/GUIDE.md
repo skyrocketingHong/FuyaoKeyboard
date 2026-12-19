@@ -89,9 +89,9 @@ Rime candidates appear first. Ranking runs asynchronously. Sentence search uses 
 
 With sentence optimization enabled, type full Pinyin and an English word together. For example, `zhexieapp` can offer “这些app” and `zhexieapphenhao` can offer “这些app很好”. Complete Pinyin takes priority. Mixed phrases use the schema’s English dictionaries and a short list of common abbreviations. Chinese suggestions can follow a mixed phrase ending in an English word.
 
-If an eligible editor confirms a commit but returns no preceding text, predictions use just that commit and skip learning. A conflicting readback, cursor move or editor change invalidates outdated suggestions. URL and email fields and editors that handle their own completions also disable the local model.
+Ordinary text fields can provide up to 64 UTF-16 code units before the cursor. Search actions, filter fields, remote compatibility mode (including UU Remote) and ordinary editors that accept text but return no context use only the latest commit for predictions. Fields explicitly disabling suggestions receive no predictions. Switching fields invalidates pending predictions.
 
-Inference stays on the device and reads up to 64 UTF-16 code units before the cursor. It is disabled in password fields, recognized verification fields, editors disallowing suggestions or personalized learning, remote compatibility mode and before the first device unlock. Optional personalized ranking is off by default. It stores hashed counts of selected words and adjacent text in private no-backup storage. **Clear learned preferences** removes those counts separately.
+Personalized learning is off by default. When enabled, it counts all eligible text commits accepted by the editor and adjacent text pairs, including mixed input, long phrases, search and remote input. Learning is independent of model availability, suggestions and candidate selection. Up to 2,048 hashed keys and their counts (up to 100 each) stay in private no-backup storage. **Clear learned preferences** removes them. Passwords, recognized verification fields, URLs, email fields and editors disabling personalized learning block both predictions and learning, as does direct boot before the first device unlock.
 
 ### Clipboard suggestions
 

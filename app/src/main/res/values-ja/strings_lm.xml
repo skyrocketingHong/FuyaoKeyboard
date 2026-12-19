@@ -8,7 +8,7 @@
     <string name="lm_next">次の単語を予測</string>
     <string name="lm_phrases">短いフレーズを補完</string>
     <string name="lm_learning">個人学習</string>
-    <string name="lm_learning_note">単語の選択回数と組み合わせを端末内で記録します。</string>
+    <string name="lm_learning_note">検索やリモート入力も含め、確定したテキストから学習します。端末にはハッシュ別の回数だけを保存します。</string>
     <string name="lm_clear">学習データを消去</string>
     <string name="lm_note">扶揺 Rime 全拼専用。直前の最大64文字を使用し、利用できない場合は従来モデルに戻ります。</string>
     <string name="lm_folder">モデルフォルダを読み込む</string>

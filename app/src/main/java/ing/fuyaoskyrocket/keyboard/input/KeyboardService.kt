@@ -145,17 +145,22 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var capabilityFlags = CapabilityFlags.DefaultFlags
     private var remoteInput = false
     private var modelEditor: ModelEditor? = null
-    private var allowModelInSession = false
+    private var access = ModelAccess.Blocked
+    private val learning = CommitLearning(LocalLearning::record)
 
     internal fun freezeModelOrder() { modelEditor?.touches?.incrementAndGet() }
 
     private fun bindModelEditor(info: EditorInfo?) {
         modelEditor?.invalidate()
+        learning.reset()
         val connection = currentInputConnection
-        val next = if (!allowModelInSession || info == null || connection == null || remoteInput || selection.latest.isNotEmpty() ||
-            KeyboardApplication.getInstance().isDirectBootMode || !allowsLanguageModel(info) ||
-            capabilityFlags.has(CapabilityFlag.Password) || capabilityFlags.has(CapabilityFlag.Sensitive)) null
-        else ModelEditor { connection.getTextBeforeCursor(64, 0)?.toString() }
+        if (info != null) access = minOf(access, modelAccess(info, remoteInput))
+        val next = when {
+            info == null || connection == null || selection.latest.isNotEmpty() ||
+                KeyboardApplication.getInstance().isDirectBootMode || access < ModelAccess.CommitOnly -> null
+            access == ModelAccess.CommitOnly -> ModelEditor()
+            else -> ModelEditor { connection.getTextBeforeCursor(64, 0)?.toString() }
+        }
         modelEditor = next
         postRimeJob { setModelEditor(next) }
     }
@@ -545,7 +550,7 @@ open class KeyboardService : LifecycleInputMethodService() {
                 val sent = deliverText(data.text, data.cursor, data.selectedSuggestion)
                 if (!sent || data.last) target?.complete(sent)
                 if (sent && owner != null && owner.valid) {
-                    postRimeJob { modelDelivered(owner, data.text, data.selectedSuggestion) }
+                    postRimeJob { modelDelivered(owner, data.text) }
                 }
             }
             is RimeEvent.EditorKeyEvent -> sendDownUpKeyEvents(event.data)
@@ -676,6 +681,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private fun handleBackspaceKey() {
+        learning.reset()
         val info = currentInputEditorInfo ?: return
         val ic = currentInputConnection ?: return
         val lastSelection = selection.latest
@@ -761,6 +767,16 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private fun deliverText(text: String, cursor: Int, selectedSuggestion: Boolean): Boolean {
+        val connection = currentInputConnection ?: return false
+        val sent = sendText(text, cursor, selectedSuggestion)
+        val enabled = currentInputStarted && connection === currentInputConnection &&
+            !KeyboardApplication.getInstance().isDirectBootMode && prefs.keyboard.lmLearning.getValue()
+        learning.delivered(text, sent, enabled, access)
+        if (cursor != -1 && cursor != text.length) learning.reset()
+        return sent
+    }
+
+    private fun sendText(text: String, cursor: Int, selectedSuggestion: Boolean): Boolean {
         if (remoteInput) {
             val sensitive = capabilityFlags.has(CapabilityFlag.Password) ||
                     capabilityFlags.has(CapabilityFlag.Sensitive)
@@ -1123,7 +1139,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         val editorFlags = CapabilityFlags.fromEditorInfo(attribute)
         val flags = if (remoteInput) editorFlags.forRemoteInput() else editorFlags
         capabilityFlags = flags
-        allowModelInSession = allowsLanguageModel(attribute)
+        access = modelAccess(attribute, remoteInput)
         bindModelEditor(attribute)
         // EditorInfo may change between onStartInput and onStartInputView
         inputDeviceMgr.notifyOnStartInput(attribute)
@@ -1150,8 +1166,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         if (!keepLiveDictation(info, restarting)) closeVoice()
         // Keep the stricter flags if the browser changed EditorInfo between callbacks.
-        allowModelInSession = allowModelInSession && allowsLanguageModel(info)
-        if (modelEditor == null || !allowModelInSession) bindModelEditor(info)
+        if (modelEditor == null || modelAccess(info, remoteInput) < access) bindModelEditor(info)
         if (refreshPending) replaceInputViews(ThemeManager.keyboardTheme)
         Timber.d("onStartInputView: restarting=$restarting")
         postRimeJob {
@@ -1262,7 +1277,10 @@ open class KeyboardService : LifecycleInputMethodService() {
     ) {
         if (remoteInput) {
             // A remote client can echo a stale cursor while Rime is composing the next word.
+            if (!selection.latest.rangeEquals(newSelStart, newSelEnd)) learning.reset()
+            val selected = selection.latest.isNotEmpty()
             selection.resetTo(newSelStart, newSelEnd)
+            if (selected != selection.latest.isNotEmpty()) bindModelEditor(currentInputEditorInfo)
             return
         }
         if (selection.consume(newSelStart, newSelEnd)) {
@@ -1473,7 +1491,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
-        allowModelInSession = false
+        access = ModelAccess.Blocked
         bindModelEditor(null)
         decorView.cancelPendingInputEvents()
         closeVoice()
@@ -1486,7 +1504,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onUnbindInput() {
-        allowModelInSession = false
+        access = ModelAccess.Blocked
         bindModelEditor(null)
         decorView.cancelPendingInputEvents()
         closeVoice()

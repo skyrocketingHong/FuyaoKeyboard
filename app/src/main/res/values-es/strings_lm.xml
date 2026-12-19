@@ -8,7 +8,7 @@
     <string name="lm_next">Predecir la siguiente palabra</string>
     <string name="lm_phrases">Completar frases cortas</string>
     <string name="lm_learning">Aprendizaje personalizado</string>
-    <string name="lm_learning_note">Contabiliza elecciones y pares de palabras en el dispositivo.</string>
+    <string name="lm_learning_note">Aprender del texto aceptado, también en búsquedas y acceso remoto. Solo se guardan recuentos con hash en el dispositivo.</string>
     <string name="lm_clear">Borrar lo aprendido</string>
     <string name="lm_note">Solo pinyin completo de Fuyao Rime. Usa hasta 64 caracteres previos. Si falla, se usa el modelo tradicional.</string>
     <string name="lm_folder">Importar carpeta del modelo</string>

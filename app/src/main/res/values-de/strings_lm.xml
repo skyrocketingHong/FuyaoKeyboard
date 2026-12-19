@@ -8,7 +8,7 @@
     <string name="lm_next">Nächstes Wort vorschlagen</string>
     <string name="lm_phrases">Kurze Sätze ergänzen</string>
     <string name="lm_learning">Persönliche Vorschläge</string>
-    <string name="lm_learning_note">Wortwahl und Wortpaare auf diesem Gerät zählen.</string>
+    <string name="lm_learning_note">Aus bestätigten Eingaben lernen, auch bei Suche und Fernzugriff. Nur Häufigkeiten mit Hashwerten lokal speichern.</string>
     <string name="lm_clear">Lerndaten löschen</string>
     <string name="lm_note">Nur Fuyao Rime Vollpinyin. Verwendet bis zu 64 Zeichen vor dem Cursor. Bei Ausfall gilt das klassische Modell.</string>
     <string name="lm_folder">Modellordner importieren</string>

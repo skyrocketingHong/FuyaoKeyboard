@@ -8,7 +8,7 @@
     <string name="lm_next">Predict the next word</string>
     <string name="lm_phrases">Complete short phrases</string>
     <string name="lm_learning">Personalized ranking</string>
-    <string name="lm_learning_note">Count selections and word pairs on this device.</string>
+    <string name="lm_learning_note">Learn from text accepted by eligible fields, including search and remote input. Store only hashed counts on this device.</string>
     <string name="lm_clear">Clear learned preferences</string>
     <string name="lm_note">Fuyao Rime full Pinyin only. Uses up to 64 preceding characters. Falls back to the traditional model when unavailable.</string>
     <string name="lm_folder">Import export folder</string>

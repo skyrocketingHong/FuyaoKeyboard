@@ -8,7 +8,7 @@
     <string name="lm_next">下一词预测</string>
     <string name="lm_phrases">短句补全</string>
     <string name="lm_learning">个性化学习</string>
-    <string name="lm_learning_note">在本机统计选词次数和词语搭配。</string>
+    <string name="lm_learning_note">学习普通输入框、搜索和远程输入中成功上屏的文字，仅在本机保存摘要计数。</string>
     <string name="lm_clear">清除学习数据</string>
     <string name="lm_note">仅支持扶摇 Rime 全拼。最多读取光标前 64 个字符。模型不可用时沿用传统模型。</string>
     <string name="lm_folder">导入模型文件夹</string>

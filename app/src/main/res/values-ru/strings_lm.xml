@@ -8,7 +8,7 @@
     <string name="lm_next">Прогноз следующего слова</string>
     <string name="lm_phrases">Завершение коротких фраз</string>
     <string name="lm_learning">Персонализация</string>
-    <string name="lm_learning_note">Учитывать выбор и сочетания слов на устройстве.</string>
+    <string name="lm_learning_note">Учиться на введённом тексте, включая поиск и удалённый ввод. На устройстве сохраняются только счётчики по хешам.</string>
     <string name="lm_clear">Очистить данные обучения</string>
     <string name="lm_note">Только полный пиньинь Fuyao Rime. До 64 знаков перед курсором. При сбое используется традиционная модель.</string>
     <string name="lm_folder">Импортировать папку модели</string>
