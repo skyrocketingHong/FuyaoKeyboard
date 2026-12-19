@@ -52,4 +52,17 @@
     <string name="lm_private_field">Für dieses Feld sind Vorhersagen und Lernen deaktiviert.</string>
     <string name="lm_bad_hash">Die 64 Hexadezimalzeichen der ZIP-Prüfsumme eingeben.</string>
     <string name="lm_bad_url">Vollständigen HTTPS-Link ohne Anmeldedaten eingeben.</string>
+    <string name="lm_benchmark">Hardwaretest</string>
+    <string name="lm_test_start">Test starten</string>
+    <string name="lm_test_again">Erneut testen</string>
+    <string name="lm_stop_test">Stopp</string>
+    <string name="lm_stopping">Wird gestoppt…</string>
+    <string name="lm_stopped">Test gestoppt. Bisherige Ergebnisse bleiben sichtbar.</string>
+    <string name="lm_test_failed">Modelltest fehlgeschlagen. Modell prüfen und erneut versuchen.</string>
+    <string name="lm_test_preparing">%1$s wird vorbereitet…</string>
+    <string name="lm_test_unavailable">Für dieses Modell nicht verfügbar</string>
+    <string name="lm_test_ready">Vorbereitung  %1$s</string>
+    <string name="lm_test_predict">Vorhersage  %1$s</string>
+    <string name="lm_test_rank">Neusortierung  %1$s</string>
+    <string name="lm_test_hint">Vorhersage (1 × %1$d) und Neusortierung (4 × %1$d) mit Testdaten. Je %2$d Aufwärm- und %3$d Messläufe, angezeigt als Median / P95. Die Gerätewahl bleibt erhalten.</string>
 </resources>

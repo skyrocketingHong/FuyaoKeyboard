@@ -71,6 +71,15 @@ internal object ModelLog {
 
     fun clear() = buffer.clear()
 
+    fun timing(model: ModelDetails, result: Measurement.Timed) {
+        val backend = result.execution.backend
+        add(ModelEvent.Benchmark, backend, model, "READY", result.execution.readyNanos)
+        add(ModelEvent.Benchmark, backend, model, "NEXT_P50", result.next.median)
+        add(ModelEvent.Benchmark, backend, model, "NEXT_P95", result.next.p95)
+        add(ModelEvent.Benchmark, backend, model, "RANK_P50", result.rank.median)
+        add(ModelEvent.Benchmark, backend, model, "RANK_P95", result.rank.p95)
+    }
+
     fun export(entries: List<String>): String {
         val chip = Build.SOC_MODEL.takeIf { it.matches(Regex("[A-Za-z0-9 _.-]{1,40}")) } ?: "unknown"
         return "FuyaoKeyboard ${BuildConfig.VERSION_NAME} / SDK ${Build.VERSION.SDK_INT} / $chip\n" +

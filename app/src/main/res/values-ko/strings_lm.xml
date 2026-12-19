@@ -52,4 +52,17 @@
     <string name="lm_private_field">이 입력란에서는 예측과 학습이 꺼져 있습니다.</string>
     <string name="lm_bad_hash">ZIP 체크섬의 16진수 64자리를 입력하세요.</string>
     <string name="lm_bad_url">로그인 정보가 없는 전체 HTTPS 링크를 입력하세요.</string>
+    <string name="lm_benchmark">하드웨어 성능</string>
+    <string name="lm_test_start">테스트 시작</string>
+    <string name="lm_test_again">다시 테스트</string>
+    <string name="lm_stop_test">중지</string>
+    <string name="lm_stopping">중지 중…</string>
+    <string name="lm_stopped">테스트가 중지되었습니다. 완료된 결과는 유지됩니다.</string>
+    <string name="lm_test_failed">현재 모델을 테스트할 수 없습니다. 모델을 확인하고 다시 시도하세요.</string>
+    <string name="lm_test_preparing">%1$s 준비 중…</string>
+    <string name="lm_test_unavailable">현재 모델에서 사용할 수 없음</string>
+    <string name="lm_test_ready">준비  %1$s</string>
+    <string name="lm_test_predict">예측  %1$s</string>
+    <string name="lm_test_rank">재정렬  %1$s</string>
+    <string name="lm_test_hint">합성 데이터로 예측(1 × %1$d)과 재정렬(4 × %1$d)을 각각 %2$d회 예열 후 %3$d회 측정하여 중앙값 / P95를 표시합니다. 기본 장치는 변경되지 않습니다.</string>
 </resources>

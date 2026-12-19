@@ -52,4 +52,17 @@
     <string name="lm_private_field">Для этого поля подсказки и обучение отключены.</string>
     <string name="lm_bad_hash">Введите 64 шестнадцатеричных символа контрольной суммы ZIP.</string>
     <string name="lm_bad_url">Введите полный адрес HTTPS без данных для входа.</string>
+    <string name="lm_benchmark">Тест оборудования</string>
+    <string name="lm_test_start">Начать</string>
+    <string name="lm_test_again">Повторить</string>
+    <string name="lm_stop_test">Остановить</string>
+    <string name="lm_stopping">Остановка…</string>
+    <string name="lm_stopped">Тест остановлен. Готовые результаты сохранены на экране.</string>
+    <string name="lm_test_failed">Не удалось запустить тест. Проверьте модель и повторите попытку.</string>
+    <string name="lm_test_preparing">Подготовка %1$s…</string>
+    <string name="lm_test_unavailable">Недоступно для этой модели</string>
+    <string name="lm_test_ready">Подготовка  %1$s</string>
+    <string name="lm_test_predict">Прогноз  %1$s</string>
+    <string name="lm_test_rank">Сортировка  %1$s</string>
+    <string name="lm_test_hint">Прогноз (1 × %1$d) и сортировка (4 × %1$d) на синтетических данных. После %2$d прогревов выполняется %3$d замеров. Показаны медиана / P95. Приоритет устройства не меняется.</string>
 </resources>

@@ -52,4 +52,17 @@
     <string name="lm_private_field">该输入框已停用联想和学习。</string>
     <string name="lm_bad_hash">请输入 ZIP 文件的 64 位十六进制摘要。</string>
     <string name="lm_bad_url">请输入完整的 HTTPS 链接，请勿包含登录信息。</string>
+    <string name="lm_benchmark">硬件测速</string>
+    <string name="lm_test_start">开始测试</string>
+    <string name="lm_test_again">重新测试</string>
+    <string name="lm_stop_test">停止测试</string>
+    <string name="lm_stopping">正在停止…</string>
+    <string name="lm_stopped">测试已停止，已完成的结果会保留。</string>
+    <string name="lm_test_failed">无法测试当前模型，请验证模型后重试。</string>
+    <string name="lm_test_preparing">正在准备 %1$s…</string>
+    <string name="lm_test_unavailable">当前模型未通过此设备的测试</string>
+    <string name="lm_test_ready">准备  %1$s</string>
+    <string name="lm_test_predict">预测  %1$s</string>
+    <string name="lm_test_rank">重排  %1$s</string>
+    <string name="lm_test_hint">用合成数据测试预测（1 × %1$d）和重排（4 × %1$d）。各预热 %2$d 次，再测 %3$d 次，显示中位数 / P95。测试不会更改首选设备。</string>
 </resources>

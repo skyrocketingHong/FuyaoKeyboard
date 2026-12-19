@@ -52,4 +52,17 @@
     <string name="lm_private_field">此輸入框已停用預測和學習。</string>
     <string name="lm_bad_hash">請輸入 ZIP 檔案的 64 位十六進位摘要。</string>
     <string name="lm_bad_url">請輸入完整的 HTTPS 連結，勿包含登入資訊。</string>
+    <string name="lm_benchmark">硬體測速</string>
+    <string name="lm_test_start">開始測試</string>
+    <string name="lm_test_again">重新測試</string>
+    <string name="lm_stop_test">停止測試</string>
+    <string name="lm_stopping">正在停止…</string>
+    <string name="lm_stopped">測試已停止，已完成的結果會保留。</string>
+    <string name="lm_test_failed">無法測試目前的模型，請驗證模型後重試。</string>
+    <string name="lm_test_preparing">正在準備 %1$s…</string>
+    <string name="lm_test_unavailable">目前模型未通過此裝置的測試</string>
+    <string name="lm_test_ready">準備  %1$s</string>
+    <string name="lm_test_predict">預測  %1$s</string>
+    <string name="lm_test_rank">重新排序  %1$s</string>
+    <string name="lm_test_hint">用合成資料測試預測（1 × %1$d）和重新排序（4 × %1$d）。各預熱 %2$d 次，再測 %3$d 次，顯示中位數 / P95。測試不會變更偏好的裝置。</string>
 </resources>

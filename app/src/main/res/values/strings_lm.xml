@@ -52,4 +52,17 @@
     <string name="lm_private_field">This field does not allow prediction or learning.</string>
     <string name="lm_bad_hash">Enter the 64 hexadecimal digits of the ZIP checksum.</string>
     <string name="lm_bad_url">Enter a full HTTPS link without sign-in details.</string>
+    <string name="lm_benchmark">Hardware timings</string>
+    <string name="lm_test_start">Run test</string>
+    <string name="lm_test_again">Run again</string>
+    <string name="lm_stop_test">Stop</string>
+    <string name="lm_stopping">Stopping…</string>
+    <string name="lm_stopped">Test stopped. Completed results are shown.</string>
+    <string name="lm_test_failed">Cannot test the installed model. Verify the model and retry.</string>
+    <string name="lm_test_preparing">Preparing %1$s…</string>
+    <string name="lm_test_unavailable">Unavailable for this model</string>
+    <string name="lm_test_ready">Setup  %1$s</string>
+    <string name="lm_test_predict">Prediction  %1$s</string>
+    <string name="lm_test_rank">Reranking  %1$s</string>
+    <string name="lm_test_hint">Prediction (1 × %1$d) and reranking (4 × %1$d) use synthetic input. After %2$d warm-ups, each runs %3$d times. Times show the median / P95. The device preference stays unchanged.</string>
 </resources>

@@ -33,14 +33,49 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.*
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 internal class InputModelTools : ViewModel() {
     var message by mutableIntStateOf(0)
         private set
-    val free get() = message != R.string.lm_busy
+    val results = MutableStateFlow<Benchmark?>(null)
+    var testNotice by mutableIntStateOf(0)
+        private set
+    private var benchmarkJob by mutableStateOf<Job?>(null)
+    val testing get() = benchmarkJob != null
+    var stopping by mutableStateOf(false)
+        private set
+    val free get() = message != R.string.lm_busy && !testing
 
     init { run(false) { TextModels.inspect() } }
+
+    fun test(model: ModelDetails) {
+        if (testing) {
+            stopping = true
+            benchmarkJob?.cancel()
+            return
+        }
+        if (!free) return
+        message = 0
+        testNotice = 0
+        results.value = Benchmark(model)
+        benchmarkJob = viewModelScope.launch {
+            try {
+                TextModels.benchmark(model) { results.value = it }
+            } catch (cancel: CancellationException) {
+                testNotice = R.string.lm_stopped
+                throw cancel
+            } catch (_: Exception) {
+                testNotice = R.string.lm_test_failed
+            } finally {
+                results.value = results.value?.copy(current = null)
+                stopping = false
+                benchmarkJob = null
+            }
+        }
+    }
 
     fun run(report: Boolean = true, action: suspend () -> Unit) {
         if (!free) return
@@ -130,6 +165,7 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
             }
 
             DeviceSettings(status, tools, preferred)
+            if (info != null) HardwareTest(info, tools)
             with(prefs) {
                 Group(R.string.lm_suggestions, lmContext, lmSentences, lmCorrection, lmNext, lmPhrases)
                 SectionHeader(stringResource(R.string.lm_privacy)) {
@@ -240,6 +276,54 @@ private fun DeviceSettings(status: ModelStatus, tools: InputModelTools, preferre
                 })
         }
     }
+}
+
+@Composable
+private fun HardwareTest(info: ModelDetails, tools: InputModelTools) {
+    val latest by tools.results.collectAsState()
+    val state = latest?.takeIf { it.model == info }
+    val action = when {
+        tools.stopping -> R.string.lm_stopping
+        tools.testing -> R.string.lm_stop_test
+        !state?.results.isNullOrEmpty() -> R.string.lm_test_again
+        else -> R.string.lm_test_start
+    }
+    SectionHeader(stringResource(R.string.lm_benchmark)) {
+        FuyaoTextButton(stringResource(action), { tools.test(info) },
+            enabled = (tools.free || tools.testing) && !tools.stopping)
+    }
+    val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    if (tools.testing) {
+        val device = state?.current
+        val line = when {
+            device == null || tools.stopping -> stringResource(if (tools.stopping) R.string.lm_stopping else R.string.lm_busy)
+            state.completed == 0 -> stringResource(R.string.lm_test_preparing, device.name.uppercase())
+            else -> "${device.name.uppercase()}   ${state.completed} / ${state.total}"
+        }
+        ProgressRow(line, live)
+    } else if (state != null && tools.testNotice != 0) {
+        NoteText(stringResource(tools.testNotice), live)
+    }
+    if (state != null && state.results.isNotEmpty()) {
+        val items = state.results.map { result ->
+            val label = result.device.name.uppercase()
+            when (result) {
+                is Measurement.Unavailable -> ValueItem(label,
+                    stringResource(R.string.lm_test_unavailable) + "\n" + result.reason, fullWidth = true)
+                is Measurement.Timed -> {
+                    val run = result.execution
+                    val value = listOf(
+                        stringResource(R.string.lm_test_ready, milliseconds(run.readyNanos)),
+                        stringResource(R.string.lm_test_predict, result.next.display),
+                        stringResource(R.string.lm_test_rank, result.rank.display)
+                    ) + run.errors.map { "${it.backend.display}  ${it.code}" }
+                    ValueItem("$label   ${run.driver}", value.joinToString("\n"), fullWidth = true)
+                }
+            }
+        }
+        FuyaoValueTable(items, Modifier.padding(horizontal = AppUiTheme.spacing.paneOuterInset.coerceAtLeast(12.dp)))
+    }
+    NoteText(stringResource(R.string.lm_test_hint, minOf(16, info.length), WARMUP_RUNS, TIMED_RUNS))
 }
 
 @Composable

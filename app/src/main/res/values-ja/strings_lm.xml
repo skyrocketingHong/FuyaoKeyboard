@@ -52,4 +52,17 @@
     <string name="lm_private_field">この入力欄では予測と学習は無効です。</string>
     <string name="lm_bad_hash">ZIP のチェックサムを 64 桁の 16 進数で入力してください。</string>
     <string name="lm_bad_url">ログイン情報を含まない完全な HTTPS リンクを入力してください。</string>
+    <string name="lm_benchmark">ハードウェア計測</string>
+    <string name="lm_test_start">計測を開始</string>
+    <string name="lm_test_again">再計測</string>
+    <string name="lm_stop_test">停止</string>
+    <string name="lm_stopping">停止しています…</string>
+    <string name="lm_stopped">計測を停止しました。完了した結果は残ります。</string>
+    <string name="lm_test_failed">現在のモデルをテストできません。モデルを確認して再試行してください。</string>
+    <string name="lm_test_preparing">%1$s を準備中…</string>
+    <string name="lm_test_unavailable">このモデルでは利用できません</string>
+    <string name="lm_test_ready">準備  %1$s</string>
+    <string name="lm_test_predict">予測  %1$s</string>
+    <string name="lm_test_rank">並べ替え  %1$s</string>
+    <string name="lm_test_hint">合成データで予測（1 × %1$d）と並べ替え（4 × %1$d）を各 %2$d 回ウォームアップ後、%3$d 回計測し、中央値 / P95 を表示します。優先デバイスは変更しません。</string>
 </resources>

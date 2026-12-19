@@ -3,10 +3,67 @@ package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.lm.*
 import ing.fuyaoskyrocket.keyboard.lm.TextBackend.*
+import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
 
 class ModelDiagnosticsTest {
+    private val details = ModelDetails(4, 256, 128, 12, true, 1024, "a".repeat(64))
+    private val execution = Execution(ModelDevice.Gpu, Vulkan, "test", emptyList(), 45)
+
+    @Test fun latencyUsesMedianAndNearestRankP95() {
+        val samples = LongArray(20) { 20L - it }
+        samples[0] = 1000
+        samples[9] = 12
+        assertEquals(Latency(11, 19), latency(samples))
+        assertEquals(Latency(12, 12), latency(longArrayOf(12)))
+        assertThrows(IllegalArgumentException::class.java) { latency(longArrayOf()) }
+        assertThrows(IllegalArgumentException::class.java) { latency(longArrayOf(-1)) }
+    }
+
+    @Test fun benchmarkUsesFixedValidInputsAndInterleavesBothWorkloads() = runBlocking {
+        for (limit in listOf(2, 128)) {
+            val state = Benchmark(details.copy(length = limit), current = ModelDevice.Gpu)
+            var count = 0
+            val metrics = state.measure(execution, { ids, rows, targets ->
+                assertEquals(if (count % 2 == 0) 1 else 4, rows)
+                assertEquals(rows * minOf(limit, 16), ids.size)
+                assertTrue(ids.all { it in 0L until details.vocabulary.toLong() })
+                assertEquals(if (rows == 1) 0 else ids.size, targets.size)
+                assertEquals(if (rows == 1) 0 else 8, targets.count { it != 0 })
+                assertTrue(targets.all { it in 0 until details.vocabulary })
+                FloatArray(if (rows == 1) details.vocabulary else rows)
+            }) { assertEquals(++count, it.completed) }
+            assertEquals(46, count)
+            assertEquals(state.total, count)
+            assertEquals(ModelDevice.Gpu, metrics.device)
+            assertTrue(metrics.next.p95 >= metrics.next.median)
+        }
+    }
+
+    @Test fun invalidResultsAndFallbackDevicesCannotProduceTimings() {
+        val state = Benchmark(details, current = ModelDevice.Gpu)
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { state.measure(execution.copy(backend = Cpu), { _, _, _ -> error("wrong device") }) {} }
+        }
+        listOf(floatArrayOf(), FloatArray(details.vocabulary) { Float.NaN }).forEach { invalid ->
+            assertThrows(IllegalStateException::class.java) {
+                runBlocking { state.measure(execution, { _, _, _ -> invalid }) {} }
+            }
+        }
+    }
+
+    @Test fun cancellationStopsBeforeTheNextServiceCall() = runBlocking {
+        var count = 0
+        val job = launch {
+            val state = Benchmark(details, current = ModelDevice.Gpu)
+            state.measure(execution, { _, _, _ -> count++; FloatArray(details.vocabulary) }) { cancel() }
+        }
+        job.join()
+        assertTrue(job.isCancelled)
+        assertEquals(1, count)
+    }
+
     @Test fun strictDeviceChecksNeverMeasureTheFallback() {
         assertEquals(listOf(Htp, Nnapi, Vulkan, Cpu), ModelDevice.Npu.backends(int8 = true))
         assertEquals(listOf(Htp, Nnapi), ModelDevice.Npu.backends(int8 = true, strict = true))

@@ -88,6 +88,7 @@ internal object TextModels {
     private var remoteDevice: IProjectionDevice? = null
     private val preference get() = AppPrefs.getInstance().keyboard.lmDevice
     private var loaded: Loaded? = null
+    @Volatile private var measuring = false
     val status = MutableStateFlow(ModelStatus())
     @Volatile var revision = 0L
         private set
@@ -227,7 +228,50 @@ internal object TextModels {
 
     // Finish a cold open once even if the initiating keystroke has already been superseded.
     // No editor context is accessed until the model is available.
-    suspend fun ready() = use { true } == true
+    suspend fun ready() = !measuring && use { true } == true
+
+    suspend fun benchmark(expected: ModelDetails, progress: (Benchmark) -> Unit) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            measuring = true
+            revision++
+            var state = Benchmark(expected)
+            try {
+                close()
+                val pack = ModelPackage.read(installed().first())
+                check(pack.details == expected)
+                for (device in listOf(ModelDevice.Cpu, ModelDevice.Gpu, ModelDevice.Npu)) {
+                    currentCoroutineContext().ensureActive()
+                    state = state.copy(current = device, completed = 0)
+                    progress(state)
+                    ModelLog.add(ModelEvent.Benchmark, model = expected, code = "START_${device.name.uppercase()}")
+                    val result = try {
+                        val active = open(pack, preferred = device, strict = true)
+                        state.measure(active.execution, active.infer, progress).also {
+                            ModelLog.timing(expected, it)
+                        }
+                    } catch (error: Exception) {
+                        if (error is CancellationException) throw error
+                        val reason = if (error is InferenceFailure) {
+                            error.attempts.joinToString("\n") { "${it.backend.display}  ${it.code}" }.ifEmpty { error.code }
+                        } else "INVALID_OUTPUT"
+                        ModelLog.add(ModelEvent.Benchmark, loaded?.execution?.backend, expected,
+                            (error as? InferenceFailure)?.code ?: "INVALID_OUTPUT")
+                        Measurement.Unavailable(device, reason)
+                    } finally {
+                        close()
+                    }
+                    currentCoroutineContext().ensureActive()
+                    state = Benchmark(expected, state.results + result)
+                    progress(state)
+                }
+            } catch (cancel: CancellationException) {
+                ModelLog.add(ModelEvent.Benchmark, model = expected, code = "CANCELLED")
+                throw cancel
+            } finally {
+                measuring = false
+            }
+        }
+    }
 
     private suspend fun loadCurrent(retry: List<Attempt> = emptyList()): Loaded? {
         val dirs = installed()
@@ -264,6 +308,7 @@ internal object TextModels {
     }
 
     suspend fun <T> use(block: (CharacterModel) -> T): T? = withContext(Dispatchers.IO) {
+        if (measuring) return@withContext null
         lock.withLock {
             try {
                 val ready = loaded?.takeIf { it.execution.preferred == preference.getValue() }

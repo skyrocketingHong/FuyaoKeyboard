@@ -52,4 +52,17 @@
     <string name="lm_private_field">Las predicciones y el aprendizaje están desactivados en este campo.</string>
     <string name="lm_bad_hash">Introduce los 64 dígitos hexadecimales de la suma de verificación del ZIP.</string>
     <string name="lm_bad_url">Introduce un enlace HTTPS completo sin credenciales.</string>
+    <string name="lm_benchmark">Rendimiento</string>
+    <string name="lm_test_start">Iniciar prueba</string>
+    <string name="lm_test_again">Repetir</string>
+    <string name="lm_stop_test">Detener</string>
+    <string name="lm_stopping">Deteniendo…</string>
+    <string name="lm_stopped">Prueba detenida. Se mantienen los resultados obtenidos.</string>
+    <string name="lm_test_failed">No se puede probar el modelo. Verifícalo y vuelve a intentarlo.</string>
+    <string name="lm_test_preparing">Preparando %1$s…</string>
+    <string name="lm_test_unavailable">No disponible para este modelo</string>
+    <string name="lm_test_ready">Preparación  %1$s</string>
+    <string name="lm_test_predict">Predicción  %1$s</string>
+    <string name="lm_test_rank">Reordenación  %1$s</string>
+    <string name="lm_test_hint">Predicción (1 × %1$d) y reordenación (4 × %1$d) con datos sintéticos. Tras %2$d rondas de calentamiento, se miden %3$d rondas. Se muestra la mediana / P95. La preferencia de dispositivo no cambia.</string>
 </resources>
