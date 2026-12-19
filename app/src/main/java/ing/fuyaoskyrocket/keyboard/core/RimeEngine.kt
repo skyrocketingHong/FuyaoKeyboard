@@ -109,11 +109,21 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                 // GPU pipeline creation and hardware verification run once on
                 // cold open. Time only the editor read and actual inference.
                 if (!owner.valid || !TextModels.ready()) return@launch
-                val result = withTimeoutOrNull(450) { calculate() } ?: return@launch
+                val started = System.nanoTime()
+                // A completed request can legitimately have no prediction.
+                val attempt = withTimeoutOrNull(450) { Result.success(calculate()) }
+                val elapsed = System.nanoTime() - started
                 ensureActive()
                 onEngine {
                     if (ticket != generation || editor !== owner || !owner.valid || touches != owner.touches.get() ||
                         revision != TextModels.revision || !canInput() || ascii || schema != "fuyao_rime") return@onEngine
+                    val snapshot = TextModels.status.value
+                    val event = if (frame == null) ModelEvent.Next else ModelEvent.Rank
+                    val result = attempt?.getOrNull()
+                    ModelLog.add(if (attempt == null) ModelEvent.Timeout else event,
+                        snapshot.execution?.backend, snapshot.details,
+                        if (attempt == null) event.name.uppercase() else if (result == null) "EMPTY" else "OK", elapsed)
+                    if (result == null) return@onEngine
                     if (result.predictions && (!localRequested || inputPanelCached.preedit.isNotEmpty())) return@onEngine
                     order = result
                     hasCandidates = true
@@ -133,7 +143,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         invalidateOrder()
         requestOrder(editor, null) { LocalCandidates.afterCommit(editor, text) }
     }
-    @Volatile private var verbose = AppPrefs.getInstance().internal.verboseLog.getValue()
+    private val verbose get() = AppPrefs.getInstance().internal.verboseLog.getValue()
 
     private suspend inline fun <T> onEngine(crossinline block: suspend () -> T): T =
         withContext(dispatcher) { sessionLock.withLock { block() } }
@@ -182,6 +192,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             initialize()
             // A failed startup still allows direct input and retry from settings.
             lifecycleRegistry.postEvent(RimeLifecycle.Event.ON_READY)
+            // The switch could have changed while the native startup was in flight.
+            if (RimeNative.isEngineLoaded()) RimeNative.setLogRule(verbose)
             events.emit(RimeEvent.ReadyEvent())
         }
     }
@@ -205,8 +217,21 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         lifecycleRegistry.postEvent(RimeLifecycle.Event.ON_STOPPED)
     }
 
-    override fun setLogRule(verbose: Boolean) {
-        this.verbose = verbose
+    override suspend fun setLogRule(verbose: Boolean) {
+        // Wait outside the engine lock if a deployment worker is logging.
+        while (isReady && this.verbose == verbose) {
+            if (onEngine {
+                when {
+                    !RimeNative.isEngineLoaded() || this.verbose != verbose -> true
+                    RimeNative.isMaintenanceMode() -> false
+                    else -> {
+                        RimeNative.setLogRule(verbose)
+                        true
+                    }
+                }
+            }) return
+            delay(100)
+        }
     }
 
     override suspend fun save() = onEngine {

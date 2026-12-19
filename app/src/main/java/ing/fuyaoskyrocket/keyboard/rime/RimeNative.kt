@@ -32,6 +32,7 @@ internal object RimeNative {
 
     @JvmStatic external fun start(user: String, shared: String, verbose: Boolean, full: Boolean): Boolean
     @JvmStatic external fun stop()
+    @JvmStatic external fun setLogRule(verbose: Boolean)
     @JvmStatic external fun isEngineLoaded(): Boolean
     @JvmStatic external fun deploy(full: Boolean)
     @JvmStatic external fun sync()

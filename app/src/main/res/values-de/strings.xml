@@ -64,7 +64,7 @@
     <string name="app_crash_message">Entschuldigung, bitte untersuche die Logs</string>
     <string name="crash_logs">Absturzprotokolle</string>
     <string name="verbose_log">Ausführliche Protokollierung</string>
-    <string name="verbose_log_summary">Erfordert Neustart</string>
+    <string name="verbose_log_summary">Debugereignisse aufzeichnen. Bei aktivem Modellprotokoll auch Vorhersage- und Sortierzeiten erfassen.</string>
     <string name="removed_x">%1$s entfernt</string>
     <string name="added_x">%1$s hinzugefügt</string>
     <string name="edited_x">%1$s bearbeitet</string>

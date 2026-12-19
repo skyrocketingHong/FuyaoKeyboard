@@ -115,6 +115,7 @@ class LogActivity : ComponentActivity() {
                         if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat()
                     }
                     FuyaoLazyPage(modifier = edge, state = list, padding = padding, safe = false) {
+                        if (live) item { FuyaoSettingsGroup("") { VerboseLogSwitch() } }
                         items(lines.size) { index -> LogLine(lines[index]) }
                     }
                 }

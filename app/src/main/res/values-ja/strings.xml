@@ -72,7 +72,7 @@
     <string name="app_crash_message">申し訳ありませんが、調査のためにいくつかのログをお届けします。</string>
     <string name="crash_logs">クラッシュログ</string>
     <string name="verbose_log">詳細な記録</string>
-    <string name="verbose_log_summary">再起動が必要です</string>
+    <string name="verbose_log_summary">デバッグイベントを記録します。入力モデルのログが有効な場合は予測と並べ替えの時間も記録します。</string>
     <string name="removed_x">%1$s を削除しました</string>
     <string name="added_x">%1$s を追加しました</string>
     <string name="edited_x">%1$s を編集しました</string>

@@ -182,7 +182,7 @@ Custom strength and RichTap options:
 
 ### Developer diagnostics and remote desktop input
 
-Open **Developer** in Settings for:
+Open **Developer** in Settings. Toggle verbose logging here or in the live log viewer. Standard messages and errors remain when it is off. Turning it on adds debug events. During a deployment Rime applies the native level after maintenance finishes. Review system information in live and crash logs before sharing them.
 
 - **Speech diagnostics**: Shows initialization status, execution receipts (HTP execution is recorded only after a successful `graphExecute` on the HTP provider), timing, real-time factor, worker memory, and spectrum metrics, plus a built-in public-domain JFK audio clip for repeatable offline comparisons.
 - **HyperOS diagnostics**: Inspects keyboard backdrop materials, bottom controls, and gesture insets.

@@ -9,7 +9,6 @@ import android.os.Debug
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -25,18 +24,17 @@ import ing.fuyaoskyrocket.keyboard.daemon.RimeDaemon
 import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
-import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceUi
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedSettings
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
+import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
 import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
-import ing.fuyaoskyrocket.keyboard.utils.setupForest
 import ing.fuyaoskyrocket.keyboard.utils.startActivity
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import java.io.File
@@ -44,7 +42,6 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import timber.log.Timber
 
 class DeveloperFragment : ComposeFragment(R.string.developer) {
     // Ask for the destination first so no temporary file has to survive the picker or a rotation.
@@ -76,17 +73,8 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
         val prefs = AppPrefs.getInstance().internal
         val controls = remember {
             listOf(
-                ManagedPreferenceUi.Switch(R.string.verbose_log, prefs.verboseLog.key, false),
                 ManagedPreferenceUi.Switch(R.string.editor_info_inspector, prefs.editorInfoInspector.key, false)
             )
-        }
-        DisposableEffect(prefs) {
-            val listener = ManagedPreference.OnChangeListener<Boolean> { _, verbose ->
-                Timber.setupForest(verbose)
-                RimeDaemon.getFirstConnectionOrNull()?.runIfReady { setLogRule(verbose) }
-            }
-            prefs.verboseLog.registerOnChangeListener(listener)
-            onDispose { prefs.verboseLog.unregisterOnChangeListener(listener) }
         }
         val savedTrace by produceState(false) {
             value = withContext(Dispatchers.IO) { KeyboardApplication.hasCrashStackTrace() }
@@ -99,6 +87,7 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
                 }
             }
             SettingsGroup {
+                VerboseLogSwitch()
                 SettingsAction(R.string.real_time_logs) { startActivity<LogActivity>() }
                 if (savedTrace) {
                     SettingsAction(R.string.crash_logs) {
@@ -154,4 +143,12 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
             }
         }
     }
+}
+
+@Composable
+internal fun VerboseLogSwitch() {
+    val prefs = AppPrefs.getInstance().internal
+    rememberPreferenceRevision(prefs)
+    FuyaoSwitchPreference(stringResource(R.string.verbose_log), prefs.verboseLog.getValue(),
+        prefs.verboseLog::setValue, summary = stringResource(R.string.verbose_log_summary))
 }

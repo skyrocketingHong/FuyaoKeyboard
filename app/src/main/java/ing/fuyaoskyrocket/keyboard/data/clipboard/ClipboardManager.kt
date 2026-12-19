@@ -208,7 +208,7 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
                     updateLastEntry(insertedEntry)
                     updateItemCount()
                 } catch (exception: Exception) {
-                    Timber.w("Failed to update clipboard database: $exception")
+                    Timber.w("Failed to update clipboard database: ${exception.javaClass.simpleName}")
                     updateLastEntry(entry)
                 }
             }

@@ -607,6 +607,12 @@ Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_start(
 
 extern "C"
 JNIEXPORT void JNICALL
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_setLogRule(JNIEnv *, jclass, jboolean verbose) {
+    fuyao::setLogRule(verbose);
+}
+
+extern "C"
+JNIEXPORT void JNICALL
 Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_stop(JNIEnv *, jclass) {
     rimeGuard("stop", fuyao::stop);
 }

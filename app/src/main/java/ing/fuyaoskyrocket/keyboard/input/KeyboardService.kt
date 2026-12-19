@@ -565,7 +565,7 @@ open class KeyboardService : LifecycleInputMethodService() {
                         else -> if (it.unicode > 0) {
                             commitText(Character.toString(it.unicode))
                         } else {
-                            Timber.w("Unhandled Virtual KeyEvent: $it")
+                            Timber.w("Unhandled virtual key event")
                         }
                     }
                 } else {
@@ -618,7 +618,7 @@ open class KeyboardService : LifecycleInputMethodService() {
                         if (!it.up && it.unicode > 0) {
                             commitText(Character.toString(it.unicode))
                         } else {
-                            Timber.w("Unhandled RimeEngine KeyEvent: $it")
+                            Timber.w("Unhandled Rime key event")
                         }
                     }
                 }
@@ -1024,7 +1024,7 @@ open class KeyboardService : LifecycleInputMethodService() {
             }
             return true
         }
-        Timber.d("Skipped KeyEvent: $event")
+        Timber.d("Skipped key event")
         return false
     }
 
@@ -1073,7 +1073,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     override fun onBindInput() {
         val uid = currentInputBinding?.uid ?: return
         val pkgName = pkgNameCache.forUid(uid)
-        Timber.d("onBindInput: uid=$uid pkg=$pkgName")
+        Timber.d("onBindInput")
         postRimeJob {
             // ensure InputContext has been created before focusing it
             activate(uid, pkgName)
@@ -1112,7 +1112,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         super.onCurrentInputMethodSubtypeChanged(newSubtype)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val im = SubtypeManager.inputMethodOf(newSubtype)
-            Timber.d("onCurrentInputMethodSubtypeChanged: im=$im")
+            Timber.d("Input method subtype changed")
             // don't change input method if this "subtype change" was our notify to system
             // see [^1]
             if (skipNextSubtypeChange == im) {
@@ -1143,7 +1143,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         bindModelEditor(attribute)
         // EditorInfo may change between onStartInput and onStartInputView
         inputDeviceMgr.notifyOnStartInput(attribute)
-        Timber.d("onStartInput: initialSel=${selection.current}, restarting=$restarting")
+        Timber.d("onStartInput: restarting=$restarting")
         val isNullType = attribute.isTypeNull()
         // wait until InputContext created/activated
         postRimeJob {
@@ -1204,7 +1204,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     ) {
         // onUpdateSelection can left behind when user types quickly enough, eg. long press backspace
         cursorUpdateIndex += 1
-        Timber.d("onUpdateSelection: old=[$oldSelStart,$oldSelEnd] new=[$newSelStart,$newSelEnd] cand=[$candidatesStart,$candidatesEnd]")
+        Timber.d("Selection changed")
         handleCursorUpdate(
             newSelStart,
             newSelEnd,
@@ -1324,7 +1324,7 @@ open class KeyboardService : LifecycleInputMethodService() {
                 val codePointPosition = composingText.codePointCountUntil(position)
                 postRimeJob {
                     if (updateIndex != cursorUpdateIndex) return@postRimeJob
-                    Timber.d("handleCursorUpdate: move Rime cursor to $codePointPosition")
+                    Timber.d("Move Rime cursor")
                     moveCursor(codePointPosition)
                 }
             }
@@ -1356,14 +1356,14 @@ open class KeyboardService : LifecycleInputMethodService() {
             if (text.length > 0 && text.cursor >= 0) {
                 val p = text.cursor + composing.start
                 if (p != lastSelection.start) {
-                    Timber.d("updateComposingText: set Android selection ($p, $p)")
+                    Timber.d("Update Android selection")
                     ic.setSelection(p, p)
                     selection.predict(p)
                 }
             }
         } else {
             // composing text content changed
-            Timber.d("updateComposingText: '$text' lastSelection=$lastSelection")
+            Timber.d("Update composing text")
             if (text.isEmpty()) {
                 if (composing.isEmpty()) {
                     // do not reset saved selection range when incoming composing
@@ -1392,7 +1392,7 @@ open class KeyboardService : LifecycleInputMethodService() {
                     ic.setSelection(p, p)
                 }
             }
-            Timber.d("updateComposingText: composing=$composing")
+            Timber.d("Composing range updated")
         }
         composingText = text
         ic.endBatchEdit()
@@ -1516,7 +1516,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         cursorUpdateIndex = 0
         // currentInputBinding can be null on some devices under some special Multi-screen mode
         val uid = currentInputBinding?.uid ?: return
-        Timber.d("onUnbindInput: uid=$uid")
+        Timber.d("onUnbindInput")
         postRimeJob {
             deactivate(uid)
         }

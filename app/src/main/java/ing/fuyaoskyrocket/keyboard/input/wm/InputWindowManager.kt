@@ -68,7 +68,7 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
     ) where R : InputWindow, R : EssentialWindow {
         if (window.key in essentialWindows) {
             if (essentialWindows[window.key]!!.first === window)
-                Timber.d("Skip adding essential window $window")
+                Timber.d("Skip adding essential window ${window.javaClass.simpleName}")
             else
                 throw IllegalStateException("${window.key} is already occupied")
         }
@@ -193,7 +193,7 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
             view.removeView(oldView)
             // broadcast the old window was removed from layout
             broadcaster.onWindowDetached(oldWindow)
-            Timber.d("Detach $oldWindow")
+            Timber.d("Detach ${oldWindow.javaClass.simpleName}")
             // finally remove the old window from scope only if it's not an essential window,
             if (oldWindow !is EssentialWindow)
                 scope -= oldWindow
@@ -204,7 +204,7 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
         // add the new window to layout
         if (newView.parent == null) view.addView(newView, panelParams(window))
         currentView = newView
-        Timber.d("Attach $window")
+        Timber.d("Attach ${window.javaClass.simpleName}")
         // notify the window it was attached
         window.onAttached()
         currentWindow = window

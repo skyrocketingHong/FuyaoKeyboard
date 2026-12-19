@@ -39,11 +39,11 @@ class EventStateMachine<State : Any, Event : EventStateMachine.TransitionEvent<S
         val newState = event.accept(initialState, currentState) { externalBooleanStates[it] }
         if (newState == currentState) {
             if (enableDebugLog)
-                Timber.d("At $currentState, $event didn't change the state")
+                Timber.d("State unchanged")
             return
         }
         if (enableDebugLog)
-            Timber.d("At $currentState transited to $newState by $event")
+            Timber.d("State changed")
         currentState = newState
         onNewStateListener?.invoke(newState)
     }
@@ -123,7 +123,7 @@ class TransitionEventBuilder<State : Any, B : EventStateMachine.BooleanStateKey>
                     else -> {
                         val first = filtered[0].target
                         if (enableDebugLog)
-                            Timber.d("More than one target states at $currentState: ${filtered.joinToString()}. Take the first one: $first")
+                            Timber.d("Multiple transitions matched. Using the first.")
                         first
                     }
                 }

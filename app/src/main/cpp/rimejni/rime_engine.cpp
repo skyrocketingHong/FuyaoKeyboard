@@ -7,8 +7,13 @@
 #include "../stderrlog.h"
 
 #include <atomic>
+#include <cstdint>
 #include <string_view>
 #include <utility>
+
+// RimeTraits::min_log_level maps to this glog flag in the four pinned
+// archives. setup() runs only once, including across engine restarts.
+namespace fLI { extern std::int32_t FLAGS_minloglevel; }
 
 namespace fuyao {
 namespace {
@@ -63,12 +68,17 @@ void initialize(bool full) {
 
 RimeApi *api() { return engine; }
 
+void setLogRule(bool verbose) {
+    verboseLog = verbose;
+    if (setupDone) fLI::FLAGS_minloglevel = verbose ? 0 : 2;
+}
+
 bool start(std::string userDir, std::string sharedDir, bool verbose, bool full) {
     if (engine) return true;
     stderrlog::start();
     user = std::move(userDir);
     shared = std::move(sharedDir);
-    verboseLog = verbose;
+    setLogRule(verbose);
     initialize(full);
     // Startup runs on the engine thread. Publishing READY before maintenance finishes
     // turns the first strokes into unhandled keys and leaks raw Pinyin to the editor.

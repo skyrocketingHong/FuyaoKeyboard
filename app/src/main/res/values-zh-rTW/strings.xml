@@ -73,7 +73,7 @@
     <string name="app_crash_message">抱歉，但我們為您帶來了一些紀錄檔以供調查。</string>
     <string name="crash_logs">當機紀錄檔</string>
     <string name="verbose_log">詳細記錄</string>
-    <string name="verbose_log_summary">需要重新啟動</string>
+    <string name="verbose_log_summary">記錄偵錯事件。開啟輸入模型日誌後，也會記錄預測和重新排序耗時。</string>
     <string name="removed_x">已移除 %1$s</string>
     <string name="added_x">已新增%1$s</string>
     <string name="edited_x">已編輯%1$s</string>

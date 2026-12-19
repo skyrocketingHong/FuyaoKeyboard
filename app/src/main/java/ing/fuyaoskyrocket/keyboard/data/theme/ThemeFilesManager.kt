@@ -49,14 +49,14 @@ object ThemeFilesManager {
                 val (theme, migrated) = runCatching {
                     Json.decodeFromString(CustomThemeSerializer.WithMigrationStatus, it.readText())
                 }.getOrElse { e ->
-                    Timber.w("Failed to decode theme file ${it.absolutePath}: ${e.message}")
+                    Timber.w("Failed to decode theme file: ${e.javaClass.simpleName}")
                     return@decode null
                 }
                 if (theme.backgroundImage != null) {
                     if (!File(theme.backgroundImage.croppedFilePath).exists() ||
                         !File(theme.backgroundImage.srcFilePath).exists()
                     ) {
-                        Timber.w("Cannot find background image file for theme ${theme.name}")
+                        Timber.w("Theme background image unavailable")
                         return@decode null
                     }
                 }

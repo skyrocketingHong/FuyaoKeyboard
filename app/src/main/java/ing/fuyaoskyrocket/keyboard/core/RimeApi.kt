@@ -28,7 +28,7 @@ interface RimeApi {
 
     val inputPanelCached: RimeEvent.InputPanelEvent.Data
 
-    fun setLogRule(verbose: Boolean)
+    suspend fun setLogRule(verbose: Boolean)
 
     suspend fun save()
 

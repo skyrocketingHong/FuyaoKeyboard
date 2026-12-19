@@ -73,7 +73,7 @@
     <string name="app_crash_message">Извините, но мы предоставляем вам несколько журналов для изучения.</string>
     <string name="crash_logs">Журналы сбоев</string>
     <string name="verbose_log">Подробное ведение журнала</string>
-    <string name="verbose_log_summary">Требуется перезапуск</string>
+    <string name="verbose_log_summary">Записывать отладочные события. Если включён журнал модели, добавлять время прогноза и сортировки.</string>
     <string name="removed_x">Удалено %1$s</string>
     <string name="added_x">Добавлено %1$s</string>
     <string name="edited_x">Отредактировано %1$s</string>

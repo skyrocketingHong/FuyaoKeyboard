@@ -16,6 +16,7 @@ namespace fuyao {
 RimeApi *api();
 bool start(std::string userDir, std::string sharedDir, bool verbose, bool full);
 void stop();
+void setLogRule(bool verbose);
 void deploy(bool full);
 void sync();
 void clearOutcome();

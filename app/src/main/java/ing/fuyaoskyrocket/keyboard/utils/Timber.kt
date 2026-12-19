@@ -6,7 +6,6 @@
 package ing.fuyaoskyrocket.keyboard.utils
 
 import android.util.Log
-import ing.fuyaoskyrocket.keyboard.BuildConfig
 import timber.log.Timber
 
 class VerboseTree : Timber.DebugTree() {
@@ -27,5 +26,5 @@ fun Timber.Forest.setupForest(verbose: Boolean) {
     if (treeCount > 0) {
         uprootAll()
     }
-    plant(if (BuildConfig.DEBUG || verbose) VerboseTree() else ConciseTree())
+    plant(if (verbose) VerboseTree() else ConciseTree())
 }

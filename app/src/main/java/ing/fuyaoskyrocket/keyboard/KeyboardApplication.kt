@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Process
 import android.util.AtomicFile
 import androidx.core.content.ContextCompat
+import androidx.annotation.Keep
 import androidx.core.content.edit
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.MainScope
@@ -23,6 +24,7 @@ import kotlinx.coroutines.plus
 import ing.fuyaoskyrocket.keyboard.daemon.RimeDaemon
 import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.ui.main.LogActivity
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
@@ -36,6 +38,11 @@ import kotlin.system.exitProcess
 class KeyboardApplication : Application() {
 
     val coroutineScope = MainScope() + CoroutineName("KeyboardApplication")
+
+    @Keep private val verboseListener = ManagedPreference.OnChangeListener<Boolean> { _, verbose ->
+        Timber.setupForest(verbose)
+        RimeDaemon.getFirstConnectionOrNull()?.runIfReady { setLogRule(verbose) }
+    }
 
     private val shutdownReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -136,13 +143,14 @@ class KeyboardApplication : Application() {
         }
 
         instance = this
-        // we don't have AppPrefs available yet
         val sharedPrefs = ctx.getSharedPreferences("${ctx.packageName}_preferences", android.content.Context.MODE_PRIVATE)
-        Timber.setupForest(verbose = sharedPrefs.getBoolean("verbose_log", false))
+        AppPrefs.init(sharedPrefs)
+        val verbose = AppPrefs.getInstance().internal.verboseLog
+        Timber.setupForest(verbose.getValue())
+        verbose.registerOnChangeListener(verboseListener)
 
         Timber.d("isDirectBootMode=$isDirectBootMode")
 
-        AppPrefs.init(sharedPrefs)
         // record last pid for crash logs
         AppPrefs.getInstance().internal.pid.apply {
             val currentPid = Process.myPid()

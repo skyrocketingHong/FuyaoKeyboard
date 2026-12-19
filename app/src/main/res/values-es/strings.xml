@@ -48,7 +48,7 @@
     <string name="app_crash">La aplicación se cerró inesperadamente</string>
     <string name="crash_logs">Registros de cierres inesperados</string>
     <string name="verbose_log">Registro a detalle</string>
-    <string name="verbose_log_summary">Requiere reinicio</string>
+    <string name="verbose_log_summary">Registra eventos de depuración. Si el registro del modelo está activo, incluye los tiempos de predicción y reordenación.</string>
     <string name="invalid_value">Valor no válido</string>
     <string name="reset">Restablecer</string>
     <string name="reload_config">Recargar configuración</string>

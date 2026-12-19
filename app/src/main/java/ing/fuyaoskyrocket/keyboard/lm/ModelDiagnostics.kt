@@ -65,7 +65,7 @@ internal object ModelLog {
             code: String? = null, nanos: Long? = null) {
         val prefs = AppPrefs.getInstance().internal
         if (!prefs.modelLog.getValue()) return
-        if (event in listOf(ModelEvent.Next, ModelEvent.Rank) && !prefs.verboseLog.getValue()) return
+        if ((event == ModelEvent.Next || event == ModelEvent.Rank) && !prefs.verboseLog.getValue()) return
         buffer.add(true, event, device, model, code, nanos)
     }
 

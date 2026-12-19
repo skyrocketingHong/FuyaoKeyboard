@@ -75,7 +75,7 @@
     <string name="app_crash_message">可在此页查看崩溃日志。</string>
     <string name="crash_logs">崩溃日志</string>
     <string name="verbose_log">详细记录日志</string>
-    <string name="verbose_log_summary">需要重启</string>
+    <string name="verbose_log_summary">记录调试事件。开启输入模型日志后，也会记录预测和重排耗时。</string>
     <string name="removed_x">已移除 %1$s</string>
     <string name="added_x">已添加 %1$s</string>
     <string name="edited_x">已编辑 %1$s</string>

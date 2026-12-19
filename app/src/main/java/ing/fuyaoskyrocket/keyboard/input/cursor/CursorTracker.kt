@@ -25,7 +25,6 @@ class CursorTracker {
         if (!latest.rangeEquals(new)) {
             predictions.add(new)
         }
-        Timber.d("current: $current; predicted: ${predictions.joinToString()}")
     }
 
     fun predict(start: Int, end: Int = start) {
@@ -49,7 +48,7 @@ class CursorTracker {
         }
         current.update(start, end)
         if (!matched) {
-            Timber.d("unable to consume [$start,$end]")
+            Timber.d("Cursor prediction did not match")
         }
         return matched
     }
