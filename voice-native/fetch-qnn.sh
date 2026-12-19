@@ -22,6 +22,6 @@ while read -r _ path; do
   if [[ "$path" != libmodel.so ]]; then
     files+=("qairt/$version/$path")
   fi
-done < voice-native/qnn.sha256
+done < <(cat voice-native/qnn.sha256 voice-native/qnn-headers.sha256)
 unzip -q "$work/sdk.zip" "${files[@]}" -d "$work"
 QNN_SDK_ROOT="$work/qairt/$version" python3 voice-native/stage-qnn.py "$work/libmodel.so"

@@ -73,14 +73,14 @@ def check_apk(apk, key, commit, sequence):
         require({n.split("/")[1] for n in contents.namelist() if n.startswith("lib/") and n.endswith(".so")}
                 == abis, f"Unexpected ABI in {apk.name}")
         for arch in abis:
-            for lib in ("fuyao-rime", "onnxruntime", "sherpa-onnx-jni", "c++_shared"):
+            for lib in ("fuyao-rime", "fuyao-text", "fuyao-projection", "onnxruntime", "sherpa-onnx-jni", "c++_shared"):
                 require(f"lib/{arch}/lib{lib}.so" in contents.namelist(), f"Missing {arch} {lib}")
         for line in (ROOT / "voice-native/qnn.sha256").read_text().splitlines():
             digest, source = line.split()
             name = Path(source).name
             entry = ("lib/arm64-v8a/" if name.endswith(".so") else "assets/voice/") + name
             if (name.endswith(".so") and "arm64-v8a" not in abis) or (
-                    variant.endswith("Lite") and name in ("libmodel.so", "libQnnHtpPrepare.so")):
+                    variant.endswith("Lite") and name == "libmodel.so"):
                 require(entry not in contents.namelist(), f"Unexpected {name} in {apk.name}")
                 continue
             with contents.open(entry) as stream:

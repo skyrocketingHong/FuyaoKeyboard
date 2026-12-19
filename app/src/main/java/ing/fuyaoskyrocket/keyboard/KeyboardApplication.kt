@@ -83,6 +83,7 @@ class KeyboardApplication : Application() {
         }
 
     private fun isWorkerProcess() = Process.isIsolated() || getProcessName() == "$packageName:inference" ||
+        getProcessName() == "$packageName:text_projection" ||
         (BuildConfig.DEBUG && getProcessName() == "$packageName:fuyao_error")
 
     override fun onCreate() {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "ort/onnxruntime_c_api.h"
-#include "accelerator.h"
+#include "projection_bridge.h"
 #include <jni.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -12,8 +12,11 @@
 
 namespace {
 const OrtApi *api = OrtGetApiBase()->GetApi(ORT_API_VERSION);
+std::string failure;
+
 void check(OrtStatus *status) {
     if (status) {
+        failure += "_" + std::to_string(api->GetErrorCode(status));
         api->ReleaseStatus(status);
         throw std::runtime_error("ORT failure");
     }
@@ -127,13 +130,13 @@ struct MatrixOp : OrtCustomOp {
             try {
                 *out = static_cast<MatrixOp *>(const_cast<OrtCustomOp *>(op))->prepare(info);
                 return nullptr;
-            } catch (...) { return api->CreateStatus(ORT_FAIL, "unsupported projection"); }
+            } catch (...) { failure = "PROJECTION_PREPARE"; return api->CreateStatus(ORT_FAIL, "unsupported projection"); }
         };
         KernelComputeV2 = [](void *kernel, OrtKernelContext *context) -> OrtStatus * {
             try {
                 compute(*static_cast<Kernel *>(kernel), context);
                 return nullptr;
-            } catch (...) { return api->CreateStatus(ORT_FAIL, "projection execution failed"); }
+            } catch (...) { failure = "PROJECTION_RUN"; return api->CreateStatus(ORT_FAIL, "projection execution failed"); }
         };
         KernelDestroy = [](void *kernel) { delete static_cast<Kernel *>(kernel); };
         check(api->CreateCustomOpDomain("", &domain.value));
@@ -182,8 +185,10 @@ struct Model {
         const char *names[] = {"input_ids"}, *outputs[] = {"logits"};
         if (op) op->completed = 0;
         check(api->Run(session.value, nullptr, names, &input.value, 1, outputs, 1, &output.value));
-        if (op && (!op->completed || op->completed != op->prepared))
+        if (op && (!op->completed || op->completed != op->prepared)) {
+            failure = "PROJECTION_COUNT_" + std::to_string(op->completed) + "_" + std::to_string(op->prepared);
             throw std::runtime_error("incomplete hardware execution");
+        }
         Handle<OrtTensorTypeAndShapeInfo> type{nullptr, api->ReleaseTensorTypeAndShapeInfo};
         check(api->GetTensorTypeAndShape(output.value, &type.value));
         ONNXTensorElementDataType element;
@@ -244,49 +249,55 @@ struct Model {
 std::unique_ptr<Model> model;
 }
 
-extern "C" JNIEXPORT jstring JNICALL
+extern "C" JNIEXPORT jboolean JNICALL
 Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_open(
-        JNIEnv *env, jobject, jint fd, jint vocab, jint layers, jint backend) {
-    if (!api) return nullptr;
+        JNIEnv *env, jobject, jint fd, jint vocab, jint layers, jint backend, jobject device, jobject arena) {
+    failure = "ORT_API";
+    if (!api) return false;
     model.reset();
     try {
         std::unique_ptr<keyboard::Accelerator> accelerator;
-        switch (backend) {
-            case 0: break;
-            case 1: accelerator = keyboard::vulkan(); break;
-            case 2: accelerator = keyboard::neuralNetworks(); break;
-            default: return nullptr;
+        if (backend != 0) {
+            failure = "PROJECTION_BIND";
+            if (backend < 1 || backend > 3 || layers < 1 || layers > 16) return false;
+            accelerator = keyboard::remoteDevice(env, device, arena);
         }
-        // Use synthetic inputs only. Construct the CPU reference before the
-        // hardware session so both sets of model allocations never coexist.
+        // Synthetic input only. Never hold two sets of ORT model allocations.
         std::vector<jlong> sample{2, 4};
         std::vector<float> expected;
         if (accelerator) {
-            if (layers < 1 || layers > 16) return nullptr;
+            failure = "CPU_REFERENCE";
             expected = Model(fd, vocab, nullptr, true).run(sample, 1, {});
         }
+        failure = "ORT_SESSION";
         auto candidate = std::make_unique<Model>(fd, vocab, std::move(accelerator));
+        failure = "MODEL_RUN";
         auto actual = candidate->run(sample, 1, {});
-        if (!std::all_of(actual.begin(), actual.end(), [](float x) { return std::isfinite(x); })) return nullptr;
-        std::string name = "ONNX Runtime";
+        failure = "NON_FINITE";
+        if (!std::all_of(actual.begin(), actual.end(), [](float x) { return std::isfinite(x); })) return false;
         if (candidate->op) {
-            if (candidate->op->completed != 4 * layers || actual.size() != expected.size()) return nullptr;
-            // Vulkan is integer-exact. An NNAPI FP16 device must also pass a
-            // bounded end-to-end error check before it can serve the IME.
+            failure = "PROJECTION_LAYERS_" + std::to_string(candidate->op->completed);
+            if (candidate->op->completed != 4 * layers || actual.size() != expected.size()) return false;
+            // Check integer-exact Vulkan and bounded-error FP16 NPU execution.
+            failure = "VERIFY_MAX";
             double squared = 0;
             for (size_t i = 0; i < actual.size(); ++i) {
                 double delta = double(actual[i]) - expected[i];
-                if (!std::isfinite(delta) || std::abs(delta) > (backend == 1 ? 0.001 : 0.75)) return nullptr;
+                if (!std::isfinite(delta) || std::abs(delta) > (backend == 1 ? 0.001 : 0.75)) return false;
                 squared += delta * delta;
             }
-            if (squared > actual.size() * 0.15 * 0.15) return nullptr;
-            name = candidate->op->device->name.substr(0, 96);
-            // Vendor labels need not be valid JNI modified UTF-8.
-            for (auto &c : name) if (c < 32 || c > 126) c = ' ';
+            failure = "VERIFY_RMS";
+            if (squared > actual.size() * 0.15 * 0.15) return false;
         }
         model = std::move(candidate);
-        return env->NewStringUTF(name.c_str());
-    } catch (...) { return nullptr; }
+        failure.clear();
+        return true;
+    } catch (...) { return false; }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_failure(JNIEnv *env, jobject) {
+    return env->NewStringUTF(failure.c_str());
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -295,6 +306,7 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_close(JNIEnv *, jobject) { model.
 extern "C" JNIEXPORT jfloatArray JNICALL
 Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_infer(
         JNIEnv *env, jobject, jlongArray ids, jint rows, jintArray targets) {
+    failure = "INPUT_SHAPE";
     if (!model || !ids || !targets || rows < 1 || rows > 8) return nullptr;
     const int n = env->GetArrayLength(ids), m = env->GetArrayLength(targets);
     if (n < rows || n % rows || n / rows > 128 || (m && m != n)) return nullptr;
@@ -303,10 +315,12 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_infer(
         std::vector<jint> labels(m);
         env->GetLongArrayRegion(ids, 0, n, tokens.data());
         if (m) env->GetIntArrayRegion(targets, 0, m, labels.data());
+        failure = "ORT_INFER";
         auto result = model->run(tokens, rows, labels);
         for (float f : result) if (!std::isfinite(f)) return nullptr;
         auto out = env->NewFloatArray(result.size());
         if (out) env->SetFloatArrayRegion(out, 0, result.size(), result.data());
+        failure.clear();
         return out;
     } catch (...) { return nullptr; }
 }

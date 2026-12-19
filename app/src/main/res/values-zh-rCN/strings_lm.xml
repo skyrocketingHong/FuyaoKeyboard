@@ -27,7 +27,7 @@
     <string name="lm_npu">NPU 优先</string>
     <string name="lm_cpu">CPU</string>
     <string name="lm_gpu_hint">通过 Vulkan 计算 INT8 投影，不可用时回退到 CPU。</string>
-    <string name="lm_npu_hint">先尝试系统 NNAPI 专用加速器，不可用时依次尝试 GPU 和 CPU。</string>
+    <string name="lm_npu_hint">优先使用高通 QNN HTP，其次尝试 NNAPI 专用加速器。不可用时回退到 GPU 或 CPU。</string>
     <string name="lm_cpu_hint">全部算子由 ONNX Runtime 在 CPU 上运行。</string>
     <string name="lm_verified">上次验证的设备</string>
     <string name="lm_not_tested">尚未验证</string>

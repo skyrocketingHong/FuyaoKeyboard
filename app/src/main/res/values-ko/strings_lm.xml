@@ -27,7 +27,7 @@
     <string name="lm_npu">NPU 우선</string>
     <string name="lm_cpu">CPU</string>
     <string name="lm_gpu_hint">Vulkan으로 INT8 투영을 계산하고 사용할 수 없으면 CPU를 사용합니다.</string>
-    <string name="lm_npu_hint">NNAPI 전용 가속기, GPU, CPU 순서로 시도합니다.</string>
+    <string name="lm_npu_hint">Qualcomm QNN HTP, NNAPI 전용 가속기, GPU, CPU 순으로 시도합니다.</string>
     <string name="lm_cpu_hint">모든 연산을 ONNX Runtime의 CPU에서 실행합니다.</string>
     <string name="lm_verified">마지막으로 확인한 기기</string>
     <string name="lm_not_tested">확인 전</string>

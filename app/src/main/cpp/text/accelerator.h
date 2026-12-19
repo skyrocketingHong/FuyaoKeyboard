@@ -23,5 +23,6 @@ struct Accelerator {
 
 std::unique_ptr<Accelerator> vulkan();
 std::unique_ptr<Accelerator> neuralNetworks();
+std::unique_ptr<Accelerator> qnnHtp(const std::string &dir);
 
 } // namespace keyboard

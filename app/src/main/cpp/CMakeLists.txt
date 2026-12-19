@@ -41,9 +41,19 @@ add_custom_command(OUTPUT "${projection}"
         DEPENDS text/projection.comp VERBATIM)
 
 # Stable C API v20 (microsoft/onnxruntime v1.20.1, MIT). Reuse the packaged runtime.
-add_library(fuyao-text SHARED text/text_model.cpp text/vulkan.cpp text/nnapi.cpp "${projection}")
-target_include_directories(fuyao-text PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+add_library(fuyao-text SHARED text/text_model.cpp text/projection_client.cpp)
 target_compile_features(fuyao-text PRIVATE cxx_std_17)
 target_link_libraries(fuyao-text PRIVATE
-        vulkan neuralnetworks
         "${CMAKE_CURRENT_SOURCE_DIR}/../jniLibs/${ANDROID_ABI}/libonnxruntime.so")
+
+# The driver worker accepts only bounded matrix operations. Keep the ONNX
+# parser and all file descriptors for imported models in :text_inference.
+add_library(fuyao-projection SHARED text/projection_host.cpp text/vulkan.cpp
+        text/nnapi.cpp text/qnn.cpp "${projection}")
+target_compile_features(fuyao-projection PRIVATE cxx_std_17)
+target_include_directories(fuyao-projection PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+target_link_libraries(fuyao-projection PRIVATE vulkan neuralnetworks dl)
+if(FUYAO_QNN_HTP AND ANDROID_ABI STREQUAL "arm64-v8a")
+    target_compile_definitions(fuyao-projection PRIVATE FUYAO_QNN_HTP)
+    target_include_directories(fuyao-projection PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../../voice-pack/include/QNN")
+endif()

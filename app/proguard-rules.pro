@@ -33,3 +33,5 @@
 # The sherpa bridge exports these names directly. Loaded only by :inference.
 -keep class ing.fuyaoskyrocket.keyboard.input.voice.NativeSpeech { *; }
 -keep class ing.fuyaoskyrocket.keyboard.lm.NativeText { *; }
+-keep class ing.fuyaoskyrocket.keyboard.lm.NativeProjection { *; }
+-keep class ing.fuyaoskyrocket.keyboard.lm.IProjectionDevice** { *; }

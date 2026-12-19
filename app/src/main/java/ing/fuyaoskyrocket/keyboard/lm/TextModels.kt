@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
+import android.os.SharedMemory
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
@@ -26,10 +27,11 @@ import java.net.URL
 import java.nio.file.Files
 import javax.net.ssl.HttpsURLConnection
 
-private class Binding : ServiceConnection {
-    val connected = CompletableDeferred<ITextModel>()
+private class Binding<T : Any>(private val asInterface: (IBinder) -> T) : ServiceConnection {
+    private val connected = CompletableDeferred<T>()
+    suspend fun await() = checkNotNull(withTimeoutOrNull(5000) { connected.await() })
     override fun onServiceConnected(name: ComponentName, service: IBinder) {
-        connected.complete(ITextModel.Stub.asInterface(service))
+        connected.complete(asInterface(service))
     }
     override fun onServiceDisconnected(name: ComponentName) {
         connected.completeExceptionally(IllegalStateException())
@@ -48,14 +50,23 @@ enum class ModelDevice(override val stringRes: Int, val nativeId: Int) : Managed
     }
 }
 
-internal data class Execution(val preferred: ModelDevice, val actual: ModelDevice, val driver: String)
+internal data class Execution(
+    val preferred: ModelDevice, val backend: TextBackend, val driver: String,
+    val errors: List<Attempt>, val readyNanos: Long
+) {
+    val actual get() = backend.device
+}
 internal data class ModelStatus(
     val details: ModelDetails? = null, val previous: Boolean = false,
-    val failed: Boolean = false, val execution: Execution? = null
+    val failed: Boolean = false, val execution: Execution? = null,
+    val failures: List<Attempt> = emptyList()
 )
 
-private data class Loaded(val model: CharacterModel, val execution: Execution)
-private class InferenceFailure : Exception()
+private data class Loaded(
+    val model: CharacterModel, val execution: Execution,
+    val infer: (LongArray, Int, IntArray) -> FloatArray
+)
+private class InferenceFailure(val code: String, val attempts: List<Attempt> = emptyList()) : Exception(code)
 
 internal fun validModelUrl(value: String) = runCatching {
     val uri = URI(value)
@@ -71,7 +82,10 @@ internal object TextModels {
     private val lock = Mutex()
     private val root get() = File(appContext.noBackupFilesDir, "keyboard-lm")
     private val pointer get() = root.resolve("active")
-    private var binding: Binding? = null
+    private var binding: Binding<ITextModel>? = null
+    private var projectionBinding: Binding<IProjectionDevice>? = null
+    private var remoteModel: ITextModel? = null
+    private var remoteDevice: IProjectionDevice? = null
     private val preference get() = AppPrefs.getInstance().keyboard.lmDevice
     private var loaded: Loaded? = null
     val status = MutableStateFlow(ModelStatus())
@@ -87,46 +101,111 @@ internal object TextModels {
         root.listFiles()?.filter { it.name.startsWith("model-") && it !in keep }?.forEach { it.deleteRecursively() }
     }
 
+    private suspend fun connectModel(): ITextModel {
+        val client = Binding(ITextModel.Stub::asInterface)
+        check(appContext.bindService(Intent(appContext, TextModelService::class.java), client, Context.BIND_AUTO_CREATE))
+        binding = client
+        return client.await().also { remoteModel = it }
+    }
+
+    private suspend fun connectProjection(): IProjectionDevice {
+        val client = Binding(IProjectionDevice.Stub::asInterface)
+        check(appContext.bindService(Intent(appContext, ProjectionService::class.java), client, Context.BIND_AUTO_CREATE))
+        projectionBinding = client
+        return client.await().also { remoteDevice = it }
+    }
+
     private fun close() {
-        binding?.let { appContext.unbindService(it) }
         loaded = null
+        runCatching { remoteModel?.close() }
+        runCatching { remoteDevice?.close() }
+        remoteModel = null
+        remoteDevice = null
+        binding?.let { appContext.unbindService(it) }
+        projectionBinding?.let { appContext.unbindService(it) }
         binding = null
+        projectionBinding = null
     }
 
     suspend fun release() = withContext(Dispatchers.IO) { lock.withLock { close() } }
 
-    private suspend fun open(pack: ModelPackage, cpuOnly: Boolean = false): Loaded {
+    private fun failure(): String {
+        if (remoteDevice?.asBinder()?.isBinderAlive == false) return "DEVICE_DISCONNECTED"
+        if (remoteModel?.asBinder()?.isBinderAlive == false) return "MODEL_DISCONNECTED"
+        val driver = runCatching { remoteDevice?.failure() }.getOrNull()
+        val graph = runCatching { remoteModel?.failure() }.getOrNull()
+        return diagnosticCode(driver?.takeIf { it.isNotBlank() } ?: graph)
+    }
+
+    private suspend fun open(
+        pack: ModelPackage,
+        preferred: ModelDevice = preference.getValue(),
+        strict: Boolean = false,
+        retry: List<Attempt> = emptyList()
+    ): Loaded {
         close()
-        val preferred = preference.getValue()
-        for (device in preferred.candidates(pack.details.int8 && !cpuOnly)) {
+        val errors = retry.toMutableList()
+        val routes = preferred.backends(pack.details.int8 && retry.isEmpty(), strict)
+        if (routes.isEmpty()) throw InferenceFailure("INT8_REQUIRED")
+        for (backend in routes) {
             currentCoroutineContext().ensureActive()
+            val start = System.nanoTime()
+            ModelLog.add(ModelEvent.Open, backend, pack.details)
+            var stage = "MODEL_BIND"
             try {
-                val client = binding ?: Binding().also {
-                    check(appContext.bindService(Intent(appContext, TextModelService::class.java), it, Context.BIND_AUTO_CREATE))
-                    binding = it
+                val remote = connectModel()
+                val hardware = backend != TextBackend.Cpu
+                val projection = if (hardware) {
+                    stage = "DEVICE_BIND"
+                    connectProjection()
+                } else null
+                stage = "ARENA"
+                val arena = if (hardware) SharedMemory.create("text-projection", PROJECTION_BYTES) else null
+                val driver = arena.use {
+                    stage = "DEVICE_START"
+                    val name = if (projection == null || it == null) "ONNX Runtime" else projection.start(backend.id, it)
+                    if (name.isNullOrBlank()) throw InferenceFailure(failure())
+                    stage = "MODEL_OPEN"
+                    ParcelFileDescriptor.open(pack.file, ParcelFileDescriptor.MODE_READ_ONLY).use { weights ->
+                        if (!remote.open(weights, pack.tokens.size, pack.details.layers, backend.id, projection, it)) {
+                            throw InferenceFailure(failure())
+                        }
+                    }
+                    name
                 }
-                val remote = checkNotNull(withTimeoutOrNull(5000) { client.connected.await() })
-                val driver = ParcelFileDescriptor.open(pack.file, ParcelFileDescriptor.MODE_READ_ONLY).use {
-                    remote.open(it, pack.tokens.size, pack.details.layers, device.nativeId)
-                } ?: continue
-                val model = CharacterModel(pack.tokens, pack.length) { ids, rows, targets ->
+                stage = "SMOKE"
+                val infer: (LongArray, Int, IntArray) -> FloatArray = { ids, rows, targets ->
                     try {
-                        remote.infer(ids, rows, targets) ?: throw InferenceFailure()
+                        remote.infer(ids, rows, targets) ?: throw InferenceFailure(failure())
                     } catch (_: RemoteException) {
-                        throw InferenceFailure()
+                        throw InferenceFailure("INFER_IPC")
                     }
                 }
+                val model = CharacterModel(pack.tokens, pack.length, infer)
                 val sample = pack.tokens[4]
                 check(model.scores("", listOf(sample, sample + sample)).size == 2)
                 model.predict("", false)
-                return Loaded(model, Execution(preferred, device, driver)).also { loaded = it }
+                currentCoroutineContext().ensureActive()
+                val elapsed = System.nanoTime() - start
+                val receipt = Execution(preferred, backend, driver, errors.toList(), elapsed)
+                val event = if (receipt.actual == preferred) ModelEvent.Ready else ModelEvent.Fallback
+                ModelLog.add(event, backend, pack.details, if (hardware) "VERIFIED_${pack.details.layers * 4}" else "OK", elapsed)
+                return Loaded(model, receipt, infer).also { loaded = it }
             } catch (error: Exception) {
+                val elapsed = System.nanoTime() - start
                 close()
-                if (error is CancellationException || device == ModelDevice.Cpu) throw error
+                if (error is CancellationException) throw error
+                val reason = when (error) {
+                    is InferenceFailure -> error.code
+                    is RemoteException -> "${stage}_IPC"
+                    is SecurityException -> "${stage}_DENIED"
+                    else -> stage
+                }
+                errors.add(Attempt(backend, reason, elapsed))
+                ModelLog.add(ModelEvent.Failed, backend, pack.details, reason, elapsed)
             }
         }
-        close()
-        throw InferenceFailure()
+        throw InferenceFailure(errors.last().code, errors)
     }
 
     suspend fun inspect() = withContext(Dispatchers.IO) {
@@ -138,7 +217,7 @@ internal object TextModels {
                 val details = ModelPackage.read(dirs.first()).details
                 val previous = status.value.takeIf { it.details == details }
                 ModelStatus(details, dirs.size > 1, previous?.failed == true,
-                    previous?.execution?.takeIf { it.preferred == preference.getValue() })
+                    previous?.execution?.takeIf { it.preferred == preference.getValue() }, previous?.failures.orEmpty())
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 ModelStatus(previous = dirs.size > 1, failed = true)
@@ -150,10 +229,15 @@ internal object TextModels {
     // No editor context is accessed until the model is available.
     suspend fun ready() = use { true } == true
 
-    private suspend fun loadCurrent(cpuOnly: Boolean = false): Loaded? {
+    private suspend fun loadCurrent(retry: List<Attempt> = emptyList()): Loaded? {
         val dirs = installed()
         val pack = ModelPackage.read(dirs.firstOrNull() ?: return null)
-        val active = open(pack, cpuOnly)
+        val active = try {
+            open(pack, retry = retry)
+        } catch (failure: InferenceFailure) {
+            status.value = ModelStatus(pack.details, dirs.size > 1, failed = true, failures = failure.attempts)
+            throw failure
+        }
         status.value = ModelStatus(pack.details, dirs.size > 1, execution = active.execution)
         return active
     }
@@ -163,15 +247,18 @@ internal object TextModels {
             revision++
             preference.setValue(device)
             close()
-            status.value = status.value.copy(execution = null)
+            status.value = status.value.copy(execution = null, failures = emptyList())
+            ModelLog.add(ModelEvent.Verify, model = status.value.details, code = device.name.uppercase())
             try {
                 if (loadCurrent() == null) status.value = ModelStatus()
+                // Reuse a verified accelerator for the next keystroke. The IME releases
+                // the session on memory pressure and shutdown.
+                if (AppPrefs.getInstance().keyboard.inputModel.getValue() != InputModel.Local) close()
             } catch (error: Exception) {
+                close()
                 currentCoroutineContext().ensureActive()
                 status.value = status.value.copy(failed = true)
                 throw error
-            } finally {
-                close()
             }
         }
     }
@@ -182,14 +269,18 @@ internal object TextModels {
                 val ready = loaded?.takeIf { it.execution.preferred == preference.getValue() }
                     ?: withContext(NonCancellable) { loadCurrent() } ?: return@withLock null
                 currentCoroutineContext().ensureActive()
+                val start = System.nanoTime()
                 try {
                     block(ready.model)
                 } catch (failure: InferenceFailure) {
+                    val attempt = Attempt(ready.execution.backend, failure.code, System.nanoTime() - start)
+                    ModelLog.add(ModelEvent.Runtime, attempt.backend, status.value.details, attempt.code, attempt.nanos)
                     if (ready.execution.actual == ModelDevice.Cpu) throw failure
                     // Retry only model computation. Text delivery and learning
                     // are outside this callback and must never be replayed.
                     close()
-                    val cpu = withContext(NonCancellable) { loadCurrent(cpuOnly = true) } ?: return@withLock null
+                    val cpu = withContext(NonCancellable) { loadCurrent(ready.execution.errors + attempt) }
+                        ?: return@withLock null
                     currentCoroutineContext().ensureActive()
                     block(cpu.model)
                 }

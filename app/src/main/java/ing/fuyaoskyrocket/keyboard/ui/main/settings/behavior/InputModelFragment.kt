@@ -220,16 +220,14 @@ private fun DeviceSettings(status: ModelStatus, tools: InputModelTools, preferre
         if (status.details != null) {
             val subtitle = buildList {
                 if (executed == null) {
-                    add(stringResource(R.string.lm_not_tested))
+                    if (status.failures.isEmpty()) add(stringResource(R.string.lm_not_tested))
+                    status.failures.forEach { add("${it.backend.display}  ${it.code}") }
                 } else {
-                    val actual = when (executed.actual) {
-                        ModelDevice.Gpu -> "GPU (Vulkan)"
-                        ModelDevice.Npu -> "NNAPI"
-                        ModelDevice.Cpu -> "CPU"
-                    }
+                    val actual = executed.backend.display
                     add("$actual  ${executed.driver}")
                     if (preferred != ModelDevice.Cpu && !status.details.int8) add(stringResource(R.string.lm_fp32))
                     else if (executed.actual != preferred) add(stringResource(R.string.lm_fallback, actual))
+                    executed.errors.forEach { add("${it.backend.display}  ${it.code}") }
                 }
             }.joinToString("\n")
             FuyaoPreference(stringResource(R.string.lm_verified), summary = subtitle,

@@ -27,7 +27,7 @@
     <string name="lm_npu">Предпочитать NPU</string>
     <string name="lm_cpu">CPU</string>
     <string name="lm_gpu_hint">Вычислять проекции INT8 через Vulkan. При сбое использовать CPU.</string>
-    <string name="lm_npu_hint">Сначала выделенный ускоритель NNAPI, затем GPU и CPU.</string>
+    <string name="lm_npu_hint">Сначала Qualcomm QNN HTP, затем ускоритель NNAPI, GPU или CPU.</string>
     <string name="lm_cpu_hint">Все операции выполняются на CPU в ONNX Runtime.</string>
     <string name="lm_verified">Последнее проверенное устройство</string>
     <string name="lm_not_tested">Ещё не проверено</string>

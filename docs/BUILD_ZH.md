@@ -17,7 +17,7 @@
 
 预编译的 `librime` 和第三方静态库已随仓库提交在 `app/src/main/cpp/prebuilt/`，无需初始化 Git 子模块。
 
-文本推理库复用 APK 内的 ONNX Runtime。CMake 使用上述 NDK 的 `shader-tools` 中的 `glslc` 编译 [Vulkan 计算着色器](../app/src/main/cpp/text/projection.comp)。构建时若找不到编译器，请核对 NDK 版本和完整性。应用通过系统 Vulkan 和 NNAPI 接口尝试加速文本模型，无需安装语音模型。Android 15 起 NNAPI 已弃用，设备可能不再提供专用驱动。构建成功只能确认库已编译，设备支持情况需在“输入模型”中验证。
+文本推理库复用 APK 内的 ONNX Runtime。CMake 使用上述 NDK 的 `shader-tools` 中的 `glslc` 编译 [Vulkan 计算着色器](../app/src/main/cpp/text/projection.comp)。构建时若找不到编译器，请核对 NDK 版本和完整性。文本模型在隔离进程中加载。独立的非导出驱动进程只接收有尺寸上限的矩阵运算，使用 Vulkan、QNN HTP 或 NNAPI，不需要安装语音模型。Android 15 起 NNAPI 已弃用，设备可能不再提供专用驱动。构建成功只能确认库已编译，设备支持情况需在“输入模型”中验证。
 
 ## FuyaoUI 与 ALWave
 
@@ -64,6 +64,8 @@
 将 [`signing.properties.example`](../signing.properties.example) 复制为 `signing.properties`（已被 Git 忽略）并填写密钥库路径、别名和密码。未配置 `signing.properties` 时，本地 Release 构建会自动回退到开发证书。真实签名配置和私钥仅保留在本机，不提交入库。
 
 ## 构建高通 NPU 加速包
+
+带高通组件的 arm64 精简包和通用包都需要 `libQnnHtpPrepare.so` 在设备上编译键盘投影。只有通用包携带语音用的 `libmodel.so`。构建头文件按 [SHA-256 清单](../voice-native/qnn-headers.sha256) 核对，不打入 APK。已有旧版暂存目录时，设置下文的 `QNN_SDK_ROOT` 后运行 `python3 voice-native/stage-qnn.py --text-only`，会校验现有运行库并补齐缺失的编译组件。若校验失败，保留原目录并检查 SDK 版本。没有暂存组件的精简包仍可使用 Vulkan、NNAPI 和 CPU。
 
 新检出目录默认内置 CPU 语音运行时，无需专有组件即可构建精简包。如需启用高通 QNN HTP（NPU）加速或构建通用模型包，需先将校验过的 QAIRT 组件和通用模型暂存到被 Git 忽略的 `app/voice-pack/` 目录。
 

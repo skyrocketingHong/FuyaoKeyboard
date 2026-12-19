@@ -47,6 +47,8 @@
             android:exported="false" android:excludeFromRecents="true" />
         <service android:name=".lm.TextModelService" android:isolatedProcess="true"
             android:exported="false" android:process=":text_inference" />
+        <service android:name=".lm.ProjectionService" android:exported="false"
+            android:process=":text_projection" />
         <service android:name=".input.voice.OfflineEngineWorker"
             android:exported="false" android:process=":inference" />
 

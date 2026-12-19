@@ -9,7 +9,7 @@ namespace keyboard {
 namespace {
 
 void checked(VkResult result) {
-    if (result != VK_SUCCESS) throw std::runtime_error("Vulkan compute unavailable");
+    if (result != VK_SUCCESS) throw std::runtime_error("VULKAN_STATUS_" + std::to_string(int(result)));
 }
 
 struct Buffer {
@@ -102,7 +102,7 @@ struct Vulkan final : Accelerator {
                 return;
             }
         }
-        throw std::runtime_error("no physical compute GPU");
+        throw std::runtime_error("VULKAN_NO_GPU");
     }
 
     void setup(uint32_t family) {
@@ -179,7 +179,7 @@ struct Vulkan final : Accelerator {
             checked(vkMapMemory(device, result->memory, 0, size, 0, &result->data));
             return result;
         }
-        throw std::runtime_error("no coherent GPU memory");
+        throw std::runtime_error("VULKAN_MEMORY");
     }
 
     void dispatch(Buffer &weight, Parameters p, const uint8_t *src, int32_t *dst) {

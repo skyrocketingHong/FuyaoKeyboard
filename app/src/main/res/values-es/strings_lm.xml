@@ -27,7 +27,7 @@
     <string name="lm_npu">Preferir NPU</string>
     <string name="lm_cpu">CPU</string>
     <string name="lm_gpu_hint">Calcula las proyecciones INT8 con Vulkan. Si falla, usa la CPU.</string>
-    <string name="lm_npu_hint">Prueba un acelerador NNAPI dedicado y luego la GPU y la CPU.</string>
+    <string name="lm_npu_hint">Prueba Qualcomm QNN HTP y luego un acelerador NNAPI. Si fallan, usa la GPU o la CPU.</string>
     <string name="lm_cpu_hint">Ejecuta todas las operaciones en la CPU con ONNX Runtime.</string>
     <string name="lm_verified">Último dispositivo verificado</string>
     <string name="lm_not_tested">Sin verificar</string>

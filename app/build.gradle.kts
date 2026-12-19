@@ -27,6 +27,10 @@ fuyaoApk {
     sequenceWidth.set(5)
 }
 
+val htpLibraries = file("voice-pack/jniLibs/arm64-v8a")
+val textHtp = htpLibraries.resolve("libQnnHtp.so").isFile &&
+    htpLibraries.resolve("libQnnHtpPrepare.so").isFile && file("voice-pack/include/QNN/QnnInterface.h").isFile
+
 android {
     namespace = "ing.fuyaoskyrocket.keyboard"
 
@@ -36,7 +40,8 @@ android {
         @Suppress("UnstableApiUsage")
         externalNativeBuild {
             cmake {
-                targets("fuyao-rime", "fuyao-text")
+                targets("fuyao-rime", "fuyao-text", "fuyao-projection")
+                arguments("-DFUYAO_QNN_HTP=${if (textHtp) "ON" else "OFF"}")
             }
         }
     }
@@ -121,7 +126,7 @@ tasks.named("lintFuyaoCopy") { dependsOn("generateDataDescriptor") }
 
 extensions.configure<ApplicationAndroidComponentsExtension> {
     // A checkout without the optional signed delivery inputs can still build Lite for CPU.
-    val pack = file("voice-pack/jniLibs/arm64-v8a")
+    val pack = htpLibraries
     val hasRuntime = pack.resolve("libQnnHtp.so").isFile
     val hasModel = pack.resolve("libmodel.so").isFile
     beforeVariants(selector().withFlavor("voiceDelivery" to "universal")) {
@@ -134,7 +139,8 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
     onVariants { variant ->
         val lite = ("voiceDelivery" to "lite") in variant.productFlavors
         if (lite) {
-            variant.packaging.jniLibs.excludes.addAll("**/libmodel.so", "**/libQnnHtpPrepare.so")
+            variant.packaging.jniLibs.excludes.add("**/libmodel.so")
+            if (!textHtp) variant.packaging.jniLibs.excludes.add("**/libQnnHtpPrepare.so")
         }
         val apkDirectory = variant.artifacts.get(SingleArtifact.APK)
         val apkLoader = variant.artifacts.getBuiltArtifactsLoader()
@@ -143,20 +149,24 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
             group = "verification"
             inputs.dir(apkDirectory)
             inputs.property("hasRuntime", hasRuntime)
+            inputs.property("textHtp", textHtp)
             doLast {
                 val apks = checkNotNull(apkLoader.load(apkDirectory.get())) {
                     "Could not read packaged APK metadata for $variantName"
                 }.elements
                 check(apks.isNotEmpty()) { "No packaged APKs for $variantName" }
-                val required = listOf("libc++_shared.so", "libfuyao-text.so", "libsherpa-onnx-jni.so", "libonnxruntime.so")
+                val required = listOf("libc++_shared.so", "libfuyao-text.so", "libfuyao-projection.so",
+                    "libsherpa-onnx-jni.so", "libonnxruntime.so")
                 for (apk in apks) {
                     val file = File(apk.outputFile)
                     ZipFile(file).use { contents ->
                         val abi = "lib/arm64-v8a/"
-                        val bundled = listOf("libmodel.so", "libQnnHtpPrepare.so")
                         val arm64 = contents.getEntry(abi + "libfuyao-rime.so") != null
-                        check(bundled.all { (contents.getEntry(abi + it) != null) == (!lite && arm64) }) {
+                        check((contents.getEntry(abi + "libmodel.so") != null) == (!lite && arm64)) {
                             "Incorrect voice delivery in ${file.name}"
+                        }
+                        check((contents.getEntry(abi + "libQnnHtpPrepare.so") != null) == (arm64 && (!lite || textHtp))) {
+                            "Incorrect QNN graph compiler in ${file.name}"
                         }
                         check(contents.entries().asSequence().none {
                             it.name.endsWith(".onnx") || it.name.endsWith("/model.bin") ||

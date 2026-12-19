@@ -27,7 +27,7 @@
     <string name="lm_npu">NPU bevorzugen</string>
     <string name="lm_cpu">CPU</string>
     <string name="lm_gpu_hint">INT8-Projektionen mit Vulkan berechnen, bei Bedarf mit der CPU.</string>
-    <string name="lm_npu_hint">Zuerst einen dedizierten NNAPI-Beschleuniger nutzen, danach GPU und CPU.</string>
+    <string name="lm_npu_hint">Zuerst Qualcomm QNN HTP, dann NNAPI-Beschleuniger, GPU oder CPU verwenden.</string>
     <string name="lm_cpu_hint">Alle Operationen mit ONNX Runtime auf der CPU ausführen.</string>
     <string name="lm_verified">Zuletzt geprüftes Gerät</string>
     <string name="lm_not_tested">Noch nicht geprüft</string>

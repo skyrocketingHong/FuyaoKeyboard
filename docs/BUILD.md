@@ -17,7 +17,7 @@ This guide covers building FuyaoKeyboard from source, staging optional Qualcomm 
 
 Prebuilt `librime` and third-party static libraries are checked into `app/src/main/cpp/prebuilt/`, so no Git submodules are needed.
 
-The text inference library reuses the packaged ONNX Runtime. CMake compiles the [Vulkan compute shader](../app/src/main/cpp/text/projection.comp) with `glslc` from the pinned NDK’s `shader-tools`. Check the NDK version and installation if the compiler is missing. Text acceleration uses the system Vulkan and NNAPI interfaces independently of speech models. NNAPI has been deprecated since Android 15 and dedicated drivers may be absent. A successful build only confirms compilation. Check the actual device under **Input model**.
+The text inference library reuses the packaged ONNX Runtime. CMake compiles the [Vulkan compute shader](../app/src/main/cpp/text/projection.comp) with `glslc` from the pinned NDK’s `shader-tools`. Check the NDK version and installation if the compiler is missing. The isolated process loads the text model. A separate non-exported driver worker receives only bounded matrix operations for Vulkan, QNN HTP or NNAPI, independently of speech models. NNAPI has been deprecated since Android 15 and dedicated drivers may be absent. A successful build only confirms compilation. Check the actual device under **Input model**.
 
 ## FuyaoUI and ALWave
 
@@ -68,6 +68,8 @@ Copy [`signing.properties.example`](../signing.properties.example) to `signing.p
 A clean checkout builds Lite APKs with CPU speech support out of the box. To include Qualcomm QNN HTP (NPU) support or enable Universal variants, stage the verified QAIRT runtime and generic model into the git-ignored `app/voice-pack/` directory.
 
 ### Automated staging
+
+Both Lite and Universal arm64 builds with Qualcomm components require `libQnnHtpPrepare.so` to compile text projections on the phone. Only Universal includes the speech library `libmodel.so`. Build headers are [verified by SHA-256](../voice-native/qnn-headers.sha256) and never packaged. To upgrade a legacy staging folder, set `QNN_SDK_ROOT` as described below and run `python3 voice-native/stage-qnn.py --text-only`. It verifies the existing runtime and adds the missing build components. If verification fails, keep the original folder and check the SDK version. Lite still supports Vulkan, NNAPI and CPU without these optional components.
 
 From a clean checkout without `app/voice-pack/`:
 
