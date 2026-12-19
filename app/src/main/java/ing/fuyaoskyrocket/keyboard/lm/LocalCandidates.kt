@@ -133,7 +133,9 @@ internal object LocalCandidates {
         val job = currentCoroutineContext()
         return TextModels.use { model ->
             if (!editor.valid) return@use null
-            val words = model.predict(context, prefs.lmPhrases.getValue()) { job.ensureActive() }
+            val phrases = prefs.lmPhrases.getValue()
+            val lexicon = if (phrases) dictionary() else null
+            val words = model.predict(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
             if (words.isEmpty()) return@use null
             val sorted = if (prefs.lmLearning.getValue()) words.sortedByDescending {
                 LocalLearning.bonus(context, it)

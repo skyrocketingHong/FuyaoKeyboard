@@ -10,34 +10,59 @@ import kotlin.math.ln
 internal class PinyinLexicon private constructor(private val tables: List<Table>) {
     private class Table(val bytes: ByteArray) {
         private val index: LongArray
+        private val phrases: LongArray
 
         init {
             val lines = bytes.count { it == LF }
             require(lines <= 850000)
             val offsets = LongArray(lines + 1)
+            val words = LongArray(lines + 1)
+            var wordCount = 0
             var count = 0
             var start = 0
-            var code = false
+            var field = 0
+            var wordHash = 1
+            var wordSize = 0
             var hash = 0
             for (i in bytes.indices) {
                 val b = bytes[i]
                 if (b == LF) {
                     start = i + 1
-                    code = false
+                    field = 0
                     hash = 0
+                    wordHash = 1
                 } else if (b == TAB) {
-                    if (code && hash != 0 && bytes[start] != '#'.code.toByte() && i - start <= 128) {
+                    if (field == 0) wordSize = i - start
+                    if (field == 1 && hash != 0 && bytes[start] != '#'.code.toByte() && i - start <= 128) {
                         offsets[count++] = (hash.toLong() shl 32) or start.toLong()
+                        if (wordSize in 6..15) words[wordCount++] = (wordHash.toLong() shl 32) or start.toLong()
                     }
-                    code = !code
-                    hash = 0
-                } else if (code && b != SPACE) hash = hash * 31 + b
+                    field++
+                } else if (field == 0) wordHash = wordHash * 31 + b
+                else if (field == 1 && b != SPACE) hash = hash * 31 + b
             }
             index = offsets.copyOf(count).apply { sort() }
+            phrases = words.copyOf(wordCount).apply { sort() }
         }
 
-        private fun firstOffset(hash: Int): Int {
-            val result = index.binarySearch(hash.toLong() shl 32)
+        fun contains(word: ByteArray): Boolean {
+            val hash = word.contentHashCode()
+            var i = firstOffset(hash, phrases)
+            while (i < phrases.size && phrases[i] shr 32 == hash.toLong()) {
+                val start = phrases[i++].toInt()
+                if (start + word.size >= bytes.size || bytes[start + word.size] != TAB ||
+                    !word.indices.all { bytes[start + it] == word[it] }) continue
+                var end = start + word.size + 1
+                while (end < bytes.size && bytes[end] != LF && end - start < 160) end++
+                // Obscure names and partial phrases also occur in the base dictionary.
+                val frequency = bytes.decodeToString(start, end).substringAfterLast('\t').trim().toIntOrNull()
+                if (frequency != null && frequency >= 1000) return true
+            }
+            return false
+        }
+
+        private fun firstOffset(hash: Int, entries: LongArray = index): Int {
+            val result = entries.binarySearch(hash.toLong() shl 32)
             return if (result < 0) -result - 1 else result
         }
 
@@ -61,6 +86,11 @@ internal class PinyinLexicon private constructor(private val tables: List<Table>
                 add(word, parts.last().trim().toIntOrNull()?.coerceAtLeast(1) ?: 1)
             }
         }
+    }
+
+    fun commonPhrase(word: String): Boolean {
+        val utf8 = word.encodeToByteArray()
+        return tables.any { it.contains(utf8) }
     }
 
     private data class Path(val text: String, val cost: Double)

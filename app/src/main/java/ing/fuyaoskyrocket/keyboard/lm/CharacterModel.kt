@@ -46,35 +46,78 @@ internal class CharacterModel(
         }
     }
 
-    fun predict(context: String, phrases: Boolean, checkActive: () -> Unit = {}): List<String> {
-        val prefix = prefix(context).takeLast(length)
+    // FuyaoKeyboardLM orders tokens by training frequency. Limit free generation
+    // to common Han, but keep the full vocabulary for scoring real Rime words.
+    private val predictable = BooleanArray(tokens.size).also { allowed ->
+        var remaining = 3500
+        for (id in 4 until tokens.size) {
+            if (!Character.isIdeographic(tokens[id].codePointAt(0)) ||
+                Character.UnicodeScript.of(tokens[id].codePointAt(0)) != Character.UnicodeScript.HAN) continue
+            allowed[id] = true
+            if (--remaining == 0) break
+        }
+    }
+
+    private fun heads(logits: FloatArray): List<Int> {
+        val top = mutableListOf<Int>()
+        for (id in logits.indices) {
+            if (!predictable[id] || top.size == 8 && logits[id] <= logits[top.last()]) continue
+            top.add(id)
+            top.sortByDescending { logits[it] }
+            if (top.size > 8) top.removeAt(8)
+        }
+        if (top.isEmpty()) return emptyList()
+        val peak = logits[top.first()]
+        val winner = logits.indices.maxBy { logits[it] }
+        // A rare glyph overwhelming every common character indicates an unreliable prefix.
+        if (winner >= 4 && logits[winner] - peak > 3f) return emptyList()
+        val mass = logits.indices.sumOf { if (predictable[it]) exp((logits[it] - peak).toDouble()) else 0.0 }
+        // Avoid filling the bar with the flat tail of a very peaked distribution.
+        return top.filter { exp((logits[it] - peak).toDouble()) >= maxOf(0.025, mass * 0.003) }
+    }
+
+    fun predict(context: String, phrases: Boolean, known: ((String) -> Boolean)? = null,
+                checkActive: () -> Unit = {}): List<String> {
+        var start = prefix(context).takeLast(length)
         fun next(suffix: List<Int>): FloatArray {
             checkActive()
-            val input = (prefix + suffix).takeLast(length)
+            val input = (start + suffix).takeLast(length)
             return infer(LongArray(input.size) { input[it].toLong() }, 1, intArrayOf()).also {
                 require(it.size == tokens.size && it.all(Float::isFinite))
             }
         }
-        fun allowed(id: Int) = id >= 4 && Character.isLetter(tokens[id].codePointAt(0))
-        val logits = next(emptyList())
-        val top = mutableListOf<Int>()
-        for (id in 4 until logits.size) {
-            if (!allowed(id) || top.size == 3 && logits[id] <= logits[top.last()]) continue
-            top.add(id)
-            top.sortByDescending { logits[it] }
-            if (top.size > 3) top.removeAt(3)
+
+        var first = heads(next(emptyList()))
+        if (first.isEmpty() && context.isNotEmpty() && "，" in ids) {
+            // Back off to the next clause once. The separator is never committed.
+            start = (start + ids.getValue("，")).takeLast(length)
+            first = heads(next(emptyList()))
         }
-        return top.map { first ->
-            val suffix = mutableListOf(first)
-            while (phrases && suffix.size < 5) {
-                val values = next(suffix)
+        if (!phrases) return first.map(tokens::get).filterNot { context.endsWith(it + it) }
+
+        // Reserve a second character for every head before extending the strongest
+        // paths further. Keep the original budget of at most 12 continuation calls.
+        val paths = first.map { mutableListOf(it) }
+        val results = first.map(tokens::get).toMutableList()
+        var budget = 12
+        for (depth in 1..4) {
+            // Try to complete a partial word before extending an already usable word.
+            for (slot in paths.indices.sortedBy { results[it].length }) {
+                val path = paths[slot]
+                if (path.size != depth || budget <= 0) continue
+                budget--
+                val values = next(path)
                 val id = values.indices.maxBy { values[it] }
-                if (!allowed(id) || suffix.size >= 2 && suffix.takeLast(2).all { it == id }) break
+                if (!predictable[id] || path.size >= 2 && path.takeLast(2).all { it == id }) continue
                 val confidence = 1.0 / values.sumOf { exp((it - values[id]).toDouble()) }
-                if (confidence < 0.4) break
-                suffix.add(id)
+                if (confidence < 0.15) continue
+                val word = path.joinToString("") { tokens[it] } + tokens[id]
+                val verified = known?.invoke(word) == true
+                if (id == path.last() && !verified) continue
+                if (verified || known == null && confidence >= 0.4) results[slot] = word
+                if (confidence >= 0.4 || known != null && !verified) path.add(id)
             }
-            suffix.joinToString("") { tokens[it] }
         }
+        return results.filterNot { context.endsWith(it) }
     }
 }

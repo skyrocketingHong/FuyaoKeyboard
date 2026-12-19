@@ -67,6 +67,20 @@ class LocalCandidatesTest {
             assertTrue("中国" in dict.corrections(typo))
     }
 
+    @Test fun knownPhraseLookupUsesWholeWordsAndRejectsObscureEntries() {
+        val dir = temp.newFolder()
+        dir.resolve("cn_dicts").mkdir()
+        dir.resolve("cn_dicts/base.dict.yaml").writeText(
+            "新功\txin gong\t999\n新功能\txin gong neng\t44145\n看看\tkan kan\t500549\n"
+        )
+        val dict = PinyinLexicon.load(dir)
+        assertTrue(dict.commonPhrase("新功能"))
+        assertTrue(dict.commonPhrase("看看"))
+        assertFalse(dict.commonPhrase("新功"))
+        assertFalse(dict.commonPhrase("功能"))
+        assertFalse(dict.commonPhrase("呷呷"))
+    }
+
     @Test fun invalidEditorCannotReadContext() = runBlocking {
         val editor = ModelEditor { error("stale connection") }
         editor.invalidate()
