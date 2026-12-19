@@ -71,9 +71,29 @@ struct Model {
         void *data = nullptr;
         check(api->GetTensorMutableData(output.value, &data));
         auto logits = static_cast<const float *>(data);
-        if (labels.empty()) {
+        if (labels.empty() && rows == 1) {
             auto last = logits + (width - 1) * vocab;
             return {last, last + vocab};
+        }
+        auto normalizer = [this](const float *p, float peak) {
+            double z = 0;
+            for (int k = 0; k < vocab; ++k) {
+                if (!std::isfinite(p[k])) throw std::runtime_error("non-finite logit");
+                z += std::exp(p[k] - peak);
+            }
+            return z;
+        };
+        if (labels.empty()) {
+            // Each phrase needs just the best next token and its probability.
+            // Keep the rows x vocabulary tensor inside the isolated process.
+            std::vector<float> winners(2 * rows);
+            for (int i = 0; i < rows; ++i) {
+                auto p = logits + ((i + 1) * width - 1) * vocab;
+                auto peak = std::max_element(p, p + vocab);
+                winners[2 * i] = static_cast<float>(peak - p);
+                winners[2 * i + 1] = static_cast<float>(1.0 / normalizer(p, *peak));
+            }
+            return winners;
         }
         std::vector<float> scores(rows);
         for (int i = 0; i < rows; ++i) {
@@ -85,9 +105,7 @@ struct Model {
                 if (target < 0 || target >= vocab) throw std::invalid_argument("target");
                 auto p = logits + j * vocab;
                 const float best = *std::max_element(p, p + vocab);
-                double z = 0;
-                for (int k = 0; k < vocab; ++k) z += std::exp(p[k] - best);
-                sum += p[target] - best - std::log(z);
+                sum += p[target] - best - std::log(normalizer(p, best));
                 ++count;
             }
             if (!count) throw std::invalid_argument("empty");
@@ -116,7 +134,7 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_infer(
         JNIEnv *env, jobject, jlongArray ids, jint rows, jintArray targets) {
     if (!model || !ids || !targets || rows < 1 || rows > 8) return nullptr;
     const int n = env->GetArrayLength(ids), m = env->GetArrayLength(targets);
-    if (n < rows || n % rows || n / rows > 128 || (m ? m != n : rows != 1)) return nullptr;
+    if (n < rows || n % rows || n / rows > 128 || (m && m != n)) return nullptr;
     try {
         std::vector<jlong> tokens(n);
         std::vector<jint> labels(m);

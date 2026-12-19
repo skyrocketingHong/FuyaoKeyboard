@@ -76,40 +76,63 @@ internal class CharacterModel(
         return top.filter { exp((logits[it] - peak).toDouble()) >= maxOf(0.025, mass * 0.003) }
     }
 
+    private fun next(input: List<Int>, checkActive: () -> Unit): FloatArray {
+        checkActive()
+        return infer(LongArray(input.size) { input[it].toLong() }, 1, intArrayOf()).also {
+            require(it.size == tokens.size && it.all(Float::isFinite))
+        }
+    }
+
+    private fun continuations(inputs: List<List<Int>>, checkActive: () -> Unit): List<Pair<Int, Double>> {
+        val width = inputs.first().size
+        // Bound the intermediate logits for long prefixes, including large vocabularies.
+        return inputs.chunked(if (width <= 32) 8 else 4).flatMap { batch ->
+            if (batch.size == 1) {
+                val logits = next(batch.single(), checkActive)
+                val id = logits.indices.maxBy { logits[it] }
+                return@flatMap listOf(id to 1.0 / logits.sumOf { exp((it - logits[id]).toDouble()) })
+            }
+            val ids = LongArray(batch.size * width) { batch[it / width][it % width].toLong() }
+            checkActive()
+            val values = infer(ids, batch.size, intArrayOf())
+            require(values.size == batch.size * 2)
+            batch.indices.map { i ->
+                val token = values[2 * i]
+                val id = token.toInt()
+                val probability = values[2 * i + 1]
+                require(id in tokens.indices && token == id.toFloat() && probability in 0f..1f)
+                id to probability.toDouble()
+            }
+        }
+    }
+
     fun predict(context: String, phrases: Boolean, known: ((String) -> Boolean)? = null,
                 checkActive: () -> Unit = {}): List<String> {
         var start = prefix(context).takeLast(length)
-        fun next(suffix: List<Int>): FloatArray {
-            checkActive()
-            val input = (start + suffix).takeLast(length)
-            return infer(LongArray(input.size) { input[it].toLong() }, 1, intArrayOf()).also {
-                require(it.size == tokens.size && it.all(Float::isFinite))
-            }
-        }
-
-        var first = heads(next(emptyList()))
+        var first = heads(next(start, checkActive))
         if (first.isEmpty() && context.isNotEmpty() && "，" in ids) {
             // Back off to the next clause once. The separator is never committed.
             start = (start + ids.getValue("，")).takeLast(length)
-            first = heads(next(emptyList()))
+            first = heads(next(start, checkActive))
         }
         if (!phrases) return first.map(tokens::get).filterNot { context.endsWith(it + it) }
 
         // Reserve a second character for every head before extending the strongest
-        // paths further. Keep the original budget of at most 12 continuation calls.
+        // paths further. Keep the original budget of at most 12 continuation rows.
         val paths = first.map { mutableListOf(it) }
         val results = first.map(tokens::get).toMutableList()
         var budget = 12
         for (depth in 1..4) {
             // Try to complete a partial word before extending an already usable word.
-            for (slot in paths.indices.sortedBy { results[it].length }) {
+            val slots = paths.indices.filter { paths[it].size == depth }.sortedBy { results[it].length }.take(budget)
+            if (slots.isEmpty()) break
+            budget -= slots.size
+            val inputs = slots.map { (start + paths[it]).takeLast(length) }
+            val winners = continuations(inputs, checkActive)
+            for ((row, slot) in slots.withIndex()) {
                 val path = paths[slot]
-                if (path.size != depth || budget <= 0) continue
-                budget--
-                val values = next(path)
-                val id = values.indices.maxBy { values[it] }
+                val (id, confidence) = winners[row]
                 if (!predictable[id] || path.size >= 2 && path.takeLast(2).all { it == id }) continue
-                val confidence = 1.0 / values.sumOf { exp((it - values[id]).toDouble()) }
                 if (confidence < 0.15) continue
                 val word = path.joinToString("") { tokens[it] } + tokens[id]
                 val verified = known?.invoke(word) == true

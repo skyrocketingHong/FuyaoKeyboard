@@ -20,9 +20,12 @@ class CharacterModelTest {
 
     @Test fun excludesSpecialTokensAndStopsAtEos() {
         val model = CharacterModel(tokens, 6) { ids, rows, labels ->
-            assertEquals(1, rows)
             assertEquals(2L, ids.first())
             assertTrue(labels.isEmpty())
+            if (rows > 1) {
+                assertArrayEquals(longArrayOf(2, 4, 2, 6, 2, 8), ids)
+                return@CharacterModel floatArrayOf(5f, 0.99f, 3f, 0.99f, 3f, 0.99f)
+            }
             FloatArray(tokens.size).apply {
                 this[if (ids.last() == 4L) 5 else 3] = 10f
                 this[4] = 4f
@@ -70,20 +73,55 @@ class CharacterModelTest {
 
     @Test fun phraseMustBeACompleteFrequentEntryAndBudgetIsBounded() {
         val vocab = tokens.take(4) + "新功能看看".toList().distinct().map { it.toString() }
-        var calls = 0
-        val model = CharacterModel(vocab, 12) { ids, _, _ ->
-            calls++
-            FloatArray(vocab.size) { -20f }.apply {
-                when (ids.last().toInt()) {
-                    4 -> this[5] = 10f
-                    5 -> this[6] = 10f
-                    7 -> this[7] = 10f
-                    else -> { this[4] = 9f; this[7] = 8f }
+        val batches = mutableListOf<Int>()
+        val model = CharacterModel(vocab, 12) { ids, rows, _ ->
+            batches += rows
+            if (rows == 1) {
+                FloatArray(vocab.size) { -20f }.apply {
+                    if (ids.last() == 6L) this[3] = 10f else { this[4] = 9f; this[7] = 8f }
                 }
+            } else {
+                assertEquals(2, rows)
+                assertEquals(7L, ids.last())
+                val tail = ids[ids.size / rows - 1]
+                floatArrayOf(tail + 1f, 1f, 7f, 1f)
             }
         }
         assertEquals(listOf("新功能", "看看"), model.predict("测试一下", true, { it in listOf("新功能", "看看") }))
-        assertTrue(calls <= 13)
+        assertEquals(listOf(1, 2, 2, 1), batches)
+    }
+
+    @Test fun batchesAllEightHeadsAndLimitsWorkOnLongContexts() {
+        val common = "你我他们都爱学习".map(Char::toString)
+        val vocab = tokens.take(4) + common + "了" + "吗"
+        for (size in listOf(4, 64)) {
+            val batches = mutableListOf<Int>()
+            val model = CharacterModel(vocab, 64) { ids, rows, labels ->
+                batches += rows
+                assertTrue(labels.isEmpty())
+                if (rows == 1) {
+                    FloatArray(vocab.size) { if (it in 4..11) 10f else -10f }
+                } else {
+                    assertEquals(minOf(size + batches.size, 64) * rows, ids.size)
+                    val second = ids.last() == 12L
+                    FloatArray(2 * rows) { if (it % 2 == 1) 0.9f else if (second) 13f else 12f }
+                }
+            }
+            val words = model.predict("我".repeat(size), true, { true })
+            assertEquals(common.mapIndexed { i, word -> word + if (i < 4) "了吗" else "了" }, words)
+            assertEquals(if (size == 4) listOf(1, 8, 4) else listOf(1, 4, 4, 4), batches)
+        }
+    }
+
+    @Test fun rejectsInvalidBatchedWinners() {
+        for (bad in listOf(floatArrayOf(4f), floatArrayOf(4.5f, 1f, 3f, 1f),
+            floatArrayOf(4f, Float.NaN, 3f, 1f), floatArrayOf(9f, 1f, 3f, 1f))) {
+            val model = CharacterModel(tokens, 8) { _, rows, _ ->
+                if (rows == 1) FloatArray(tokens.size) { if (it in 4..5) 10f else -10f }
+                else bad
+            }
+            assertThrows(IllegalArgumentException::class.java) { model.predict("", true) }
+        }
     }
 
     @Test(expected = IllegalArgumentException::class)
