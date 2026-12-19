@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import ing.fuyaoskyrocket.keyboard.input.privatePageEdge
 
 private data class Viewport(val state: ScrollableState, val top: Dp)
 private val LocalViewport = staticCompositionLocalOf<Viewport?> { null }
@@ -93,10 +94,12 @@ internal fun centeredPadding(insets: PaddingValues, width: Dp, limit: Dp): Paddi
 }
 
 @Composable
-internal fun SettingsScreen(modifier: Modifier = Modifier, allowSampling: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsScreen(modifier: Modifier = Modifier, privateContent: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val scroll = rememberScrollState()
-    SettingsScaffold(modifier, scrollState = scroll, allowSampling = allowSampling) { insets ->
-        FuyaoPage(state = scroll, padding = insets, safe = allowSampling) {
+    SettingsScaffold(modifier, scrollState = scroll, allowSampling = !privateContent) { insets ->
+        val edge = if (privateContent) Modifier.privatePageEdge(insets.calculateTopPadding()) { scroll.value.toFloat() }
+            else Modifier
+        FuyaoPage(modifier = edge, state = scroll, padding = insets, safe = !privateContent) {
             content()
             Spacer(Modifier.height(12.dp))
         }

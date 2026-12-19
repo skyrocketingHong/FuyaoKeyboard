@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.ui.LocalAppearance
@@ -176,9 +177,15 @@ internal fun Modifier.keyboardScrollEdge(state: LazyListState, titlePx: Int, foo
         }
     }).FuyaoScrollEdge(0.dp, state, safe = false)
 
+// Private pages retain FuyaoUI's viewport, clipping and feedback. Only filter
+// their own RenderNode, with no backdrop registration or recorded graphics layer.
+@Composable
+internal fun Modifier.privatePageEdge(height: Dp, distance: () -> Float): Modifier =
+    keyboardEdges(with(LocalDensity.current) { height.roundToPx() }, 0, distance, { 0f }, 32f)
+
 @Composable
 private fun Modifier.keyboardEdges(
-    titlePx: Int, footerPx: Int, topDistance: () -> Float, bottomDistance: () -> Float
+    titlePx: Int, footerPx: Int, topDistance: () -> Float, bottomDistance: () -> Float, bandDp: Float = 16f
 ): Modifier {
     val appearance = LocalAppearance.current
     val enabled = appearance.style.effects && appearance.blur && LocalView.current.isHardwareAccelerated
@@ -199,7 +206,7 @@ private fun Modifier.keyboardEdges(
     return graphicsLayer {
         renderEffect = if (size.isEmpty() || (top.value == 0f && bottom.value == 0f)) null else try {
             filter.value.create(size.width.toInt(), size.height.toInt(), titlePx, footerPx,
-                density, top.value, bottom.value).asComposeRenderEffect()
+                density, top.value, bottom.value, bandDp).asComposeRenderEffect()
         } catch (error: RuntimeException) {
             Timber.w(error, "Keyboard scroll blur unavailable")
             failed.value = true
@@ -211,10 +218,11 @@ private fun Modifier.keyboardEdges(
 private class KeyboardEdgeFilter {
     private val filter = RuntimeShader(EDGE)
 
-    fun create(width: Int, height: Int, title: Int, footer: Int, density: Float, top: Float, bottom: Float): RenderEffect {
+    fun create(width: Int, height: Int, title: Int, footer: Int, density: Float, top: Float, bottom: Float,
+               bandDp: Float = 16f): RenderEffect {
         filter.setFloatUniform("insets", title.toFloat(), footer.toFloat())
         filter.setFloatUniform("radii", top, bottom)
-        filter.setFloatUniform("band", minOf(16f * density, (height - title - footer).coerceAtLeast(1) * .5f))
+        filter.setFloatUniform("band", minOf(bandDp * density, (height - title - footer).coerceAtLeast(1) * .5f))
         filter.setFloatUniform("bounds", width.toFloat(), height.toFloat())
         filter.setFloatUniform("axis", 1f, 0f)
         val horizontal = RenderEffect.createRuntimeShaderEffect(filter, "child")

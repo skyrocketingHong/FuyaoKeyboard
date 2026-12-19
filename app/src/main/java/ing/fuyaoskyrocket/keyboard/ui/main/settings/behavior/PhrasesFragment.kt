@@ -82,7 +82,7 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
         if (editing) {
             val focus = remember { FocusRequester() }
             val window = LocalWindowInfo.current
-            SettingsScreen(allowSampling = false) {
+            SettingsScreen(privateContent = true) {
                 SettingsGroup {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         ClipboardEditor(
@@ -99,7 +99,7 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
             }
             return
         }
-        SettingsScreen(allowSampling = false) {
+        SettingsScreen(privateContent = true) {
             SettingsGroup {
                 FuyaoTextButton(stringResource(R.string.phrase_add), onClick = { open(null) },
                     modifier = Modifier.fillMaxWidth())

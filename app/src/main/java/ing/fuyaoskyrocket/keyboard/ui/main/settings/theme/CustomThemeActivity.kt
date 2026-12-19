@@ -20,10 +20,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -53,7 +52,7 @@ import ing.fuyaoskyrocket.keyboard.data.theme.ThemePreset
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.ui.compose.LocalPageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageHeader
-import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import ing.fuyaoskyrocket.keyboard.ui.main.CropImageActivity.CropContract
 import ing.fuyaoskyrocket.keyboard.ui.main.CropImageActivity.CropOption
@@ -235,6 +234,68 @@ class CustomThemeActivity : AppCompatActivity() {
     }
 
     @Composable
+    private fun Preview(modifier: Modifier) {
+        AndroidView(
+            factory = { context ->
+                FrameLayout(context).apply {
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    addView(preview.root)
+                    addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                        val w = preview.intrinsicWidth
+                        val h = preview.intrinsicHeight
+                        if (w > 0 && h > 0) {
+                            val scale = minOf(width.toFloat() / w, height.toFloat() / h)
+                            val x = (width - w * scale) / 2f
+                            val y = (height - h * scale) / 2f
+                            preview.root.apply {
+                                pivotX = 0f
+                                pivotY = 0f
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = x
+                                translationY = y
+                            }
+                        }
+                    }
+                }
+            },
+            modifier = modifier
+        )
+    }
+
+    @Composable
+    private fun Controls() {
+        if (draft.theme.backgroundImage == null) {
+            SolidColors()
+        } else if (draft.ready) {
+            SettingsGroup {
+                FuyaoSwitchPreference(
+                    title = stringResource(R.string.dark_keys),
+                    checked = draft.darkKeys, onChange = ::setDarkKeys, enabled = !saving
+                )
+                NumberSetting(
+                    label = stringResource(R.string.brightness), value = draft.brightness,
+                    default = 70, min = 0, max = 100, unit = "%",
+                    onPreview = { if (!saving) filtered?.colorFilter = DarkenColorFilter(100 - it) }
+                ) { brightness ->
+                    if (!saving) {
+                        draft.brightness = brightness
+                        filtered?.colorFilter = DarkenColorFilter(100 - brightness)
+                    }
+                }
+                if (!creating) SettingsAction(R.string.recrop_image, enabled = !saving) {
+                    val current = checkNotNull(draft.theme.backgroundImage)
+                    draft.cropPending = true
+                    crop.launch(CropOption.Edit(
+                        preview.intrinsicWidth, preview.intrinsicHeight, Uri.fromFile(File(current.srcFilePath)),
+                        current.cropRect, current.cropRotation
+                    ))
+                }
+            }
+        }
+    }
+
+    @Composable
     private fun Editor() {
         var deleting by rememberSaveable { mutableStateOf(false) }
         val header = PageHeader(stringResource(R.string.edit_theme), back = ::finish) {
@@ -242,59 +303,21 @@ class CustomThemeActivity : AppCompatActivity() {
             if (draft.ready && !saving) FuyaoToolbarAction(AppSymbol.Check, stringResource(R.string.save), ::save)
         }
         CompositionLocalProvider(LocalPageHeader provides header) {
-            SettingsScreen(allowSampling = false) {
-                AndroidView(
-                    factory = { context ->
-                        FrameLayout(context).apply {
-                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                            addView(preview.root)
-                            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                                val w = preview.intrinsicWidth
-                                val h = preview.intrinsicHeight
-                                if (w > 0 && h > 0) {
-                                    val scale = minOf(width.toFloat() / w, height.toFloat() / h)
-                                    val x = (width - w * scale) / 2f
-                                    val y = (height - h * scale) / 2f
-                                    preview.root.apply {
-                                        pivotX = 0f
-                                        pivotY = 0f
-                                        scaleX = scale
-                                        scaleY = scale
-                                        translationX = x
-                                        translationY = y
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(200.dp)
-                )
-                Spacer(Modifier.height(12.dp))
-                if (draft.theme.backgroundImage == null) {
-                    SolidColors()
-                } else if (draft.ready) {
-                    SettingsGroup {
-                        FuyaoSwitchPreference(
-                            title = stringResource(R.string.dark_keys),
-                            checked = draft.darkKeys, onChange = ::setDarkKeys, enabled = !saving
-                        )
-                        NumberSetting(
-                            label = stringResource(R.string.brightness), value = draft.brightness,
-                            default = 70, min = 0, max = 100, unit = "%",
-                            onPreview = { if (!saving) filtered?.colorFilter = DarkenColorFilter(100 - it) }
-                        ) { brightness ->
-                            if (!saving) {
-                                draft.brightness = brightness
-                                filtered?.colorFilter = DarkenColorFilter(100 - brightness)
-                            }
-                        }
-                        if (!creating) SettingsAction(R.string.recrop_image, enabled = !saving) {
-                            val current = checkNotNull(draft.theme.backgroundImage)
-                            draft.cropPending = true
-                            crop.launch(CropOption.Edit(
-                                preview.intrinsicWidth, preview.intrinsicHeight, Uri.fromFile(File(current.srcFilePath)),
-                                current.cropRect, current.cropRotation
-                            ))
+            val scroll = rememberScrollState()
+            SettingsScaffold(fixedPreview = true, scrollState = scroll) { padding ->
+                val direction = LocalLayoutDirection.current
+                val start = padding.calculateStartPadding(direction)
+                val end = padding.calculateEndPadding(direction)
+                val bottom = padding.calculateBottomPadding()
+                BoxWithConstraints(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+                    val height = minOf(200.dp, (maxHeight - bottom).coerceAtLeast(0.dp) * 0.4f)
+                    Column(Modifier.fillMaxSize()) {
+                        Preview(Modifier.fillMaxWidth().padding(start = start + 12.dp, end = end + 12.dp).height(height))
+                        // Only the settings below the preview participate in the progressive edge.
+                        FuyaoPage(state = scroll, modifier = Modifier.weight(1f),
+                            padding = PaddingValues(start = start, end = end, bottom = bottom + 12.dp)) {
+                            Spacer(Modifier.height(12.dp))
+                            Controls()
                         }
                     }
                 }

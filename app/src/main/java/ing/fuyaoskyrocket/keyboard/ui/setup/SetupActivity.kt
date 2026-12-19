@@ -75,7 +75,7 @@ class SetupActivity : FragmentActivity() {
         FuyaoPager(pager, onSettled = {}) { index ->
             val page = pages[index]
             val done = page in completed
-            FuyaoScaffold(safeToRecord = false, topBar = {
+            FuyaoScaffold(topBar = {
                 FuyaoTopAppBar(stringResource(R.string.app_name), actions = {
                     FuyaoText("${index + 1}/${pages.size}", Modifier.padding(end = 16.dp),
                         color = AppUiTheme.palette.muted, style = AppUiTheme.textStyles.label)

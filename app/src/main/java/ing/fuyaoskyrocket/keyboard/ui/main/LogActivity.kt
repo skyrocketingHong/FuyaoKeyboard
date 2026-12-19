@@ -12,6 +12,7 @@ import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.input.privatePageEdge
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import ing.fuyaoskyrocket.keyboard.utils.DeviceInfo
@@ -108,8 +110,11 @@ class LogActivity : ComponentActivity() {
                             stringResource(R.string.export), ::exportLog, enabled = lines.isNotEmpty())
                     })
                 }) { padding ->
-                    // Keep private diagnostics out of both glass and blur sampling.
-                    FuyaoLazyPage(padding = padding, safe = false) {
+                    val list = rememberLazyListState()
+                    val edge = Modifier.privatePageEdge(padding.calculateTopPadding()) {
+                        if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat()
+                    }
+                    FuyaoLazyPage(modifier = edge, state = list, padding = padding, safe = false) {
                         items(lines.size) { index -> LogLine(lines[index]) }
                     }
                 }
