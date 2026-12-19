@@ -35,6 +35,13 @@ internal class LocalOrder(val items: List<LocalWord>, val originals: Int, val pr
     val extra get() = items.size - originals
     val words get() = items.map { it.word }.toTypedArray()
 
+    fun keyIndex(symbol: Int, paged: Boolean): Int = when {
+        predictions -> -1
+        symbol == ' '.code -> 0
+        paged && symbol in '0'.code..'9'.code -> items.indexOfFirst { it.word.label.trim() == symbol.toChar().toString() }
+        else -> -1
+    }
+
     fun engineIndex(index: Int): Int? = if (index < items.size) items.getOrNull(index)?.engineIndex
         else if (predictions) null else index - extra
 
@@ -72,13 +79,16 @@ internal object LocalCandidates {
         if (!long && !correct && !prefs.lmContext.getValue()) return null
         val job = currentCoroutineContext()
         return TextModels.use { model ->
-            val dict = if (long || correct) dictionary() else null
+            val dict = if ((long || correct) && raw.length >= 4) dictionary() else null
+            val native = base.map { it.text }
             val paths = if (long) dict?.sentences(raw).orEmpty() else emptyList()
-            val edits = if (correct && paths.none { it.length >= 2 && it in base.map { word -> word.text } })
-                dict?.corrections(raw).orEmpty() else emptyList()
+            val edits = if (correct && (raw.takeLast(2).toSet().size == 1 || paths.none { it in native })) {
+                dict?.corrections(raw).orEmpty()
+            } else emptyList()
             job.ensureActive()
-            val first = base.firstOrNull()?.text.orEmpty()
-            val choices = base.map { it.text }.filter { it.length == first.length }.take(8)
+            if (!editor.valid) return@use null
+            val first = native.firstOrNull().orEmpty()
+            val choices = native.filter { it.length == first.length }.take(8)
             val scores = model.scores(context, (choices + paths + edits).distinct().take(20)) { job.ensureActive() }
             fun score(text: String): Double {
                 val value = scores[text] ?: return Double.NEGATIVE_INFINITY
@@ -90,7 +100,7 @@ internal object LocalCandidates {
             val slots = ranked.indices.filter { base[it].text in choices && base[it].text in scores }
             val sorted = slots.map { ranked[it] }.sortedByDescending { score(it.word.text) }
             slots.forEachIndexed { i, slot -> ranked[slot] = sorted[i] }
-            val seen = base.mapTo(mutableSetOf()) { it.text }
+            val seen = native.toMutableSet()
             val alternatives = paths.filter { it in scores && seen.add(it) }.sortedByDescending(::score).take(3)
             val corrections = edits.filter { it in scores && seen.add(it) }.sortedByDescending(::score).take(2)
             val best = ranked.firstOrNull()?.word?.text
@@ -119,6 +129,7 @@ internal object LocalCandidates {
         if (!prefs.lmNext.getValue() || !editor.valid) return null
         val job = currentCoroutineContext()
         return TextModels.use { model ->
+            if (!editor.valid) return@use null
             val words = model.predict(context, prefs.lmPhrases.getValue()) { job.ensureActive() }
             if (words.isEmpty()) return@use null
             val sorted = if (prefs.lmLearning.getValue()) words.sortedByDescending {

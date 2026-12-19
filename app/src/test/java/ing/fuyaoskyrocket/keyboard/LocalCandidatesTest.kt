@@ -31,6 +31,16 @@ class LocalCandidatesTest {
         assertNull(suggestions.engineIndex(0))
     }
 
+    @Test fun spaceAndHardwareDigitsUseVisibleSlotsButNeverAcceptPredictions() {
+        val words = listOf(LocalWord(CandidateWord("1 ", "九点", ""), 4),
+            LocalWord(CandidateWord("2 ", "酒店", ""), 0))
+        val order = LocalOrder(words, 2)
+        assertEquals(4, order.engineIndex(order.keyIndex(' '.code, false)))
+        assertEquals(0, order.engineIndex(order.keyIndex('2'.code, true)))
+        assertEquals(-1, order.keyIndex('2'.code, false))
+        assertEquals(-1, LocalOrder(words, 0, true).keyIndex(' '.code, true))
+    }
+
     @Test fun retainsHomophonesBeforeCommonSuffixAndOnlyCompletePaths() {
         val dir = temp.newFolder()
         dir.resolve("cn_dicts").mkdir()

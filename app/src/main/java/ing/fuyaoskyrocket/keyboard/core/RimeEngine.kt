@@ -78,6 +78,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private var inference: Job? = null
     private var generation = 0L
     private var lastFrame: RimeFrame? = null
+    private var displayedHead = emptyArray<CandidateWord>()
     private val localRequested get() = AppPrefs.getInstance().keyboard.inputModel.getValue() == InputModel.Local
 
     private fun invalidateOrder() {
@@ -187,6 +188,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         runBlocking(dispatcher) {
             invalidateOrder()
             editor = null
+            displayedHead = emptyArray()
             RimeNative.stop()
             clearMenu()
             inputPanelCached = RimeEvent.InputPanelEvent.Data()
@@ -245,24 +247,25 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             var handled = false
             if (!bypass && !workspaceBusy) {
                 if (restoreMode && canInput()) restoreAsciiMode()
-                if (!up && order != null && RimeKeys.modifiers(states, false) == 0) {
-                    val index = when {
-                        sym.sym == 32 && order?.predictions == false -> 0
-                        paged && sym.sym in 48..57 -> order!!.items.indexOfFirst {
-                            it.word.label.trim() == sym.sym.toChar().toString()
-                        }
-                        else -> -1
+                val visible = order
+                val plain = !up && RimeKeys.modifiers(states, false) == 0
+                val confirmFirst = plain && sym.sym == ' '.code && localComposition
+                if (plain && visible != null) {
+                    val index = visible.keyIndex(sym.sym, paged)
+                    if (index >= 0) {
+                        // A stale selection must not fall through to the unrelated native slot.
+                        selectCandidate(index, paged)
+                        return@onEngine
                     }
-                    if (index >= 0 && selectCandidate(index, paged)) return@onEngine
                 }
-                if (!up && order?.predictions == true) clearPanel()
+                if (!up && visible?.predictions == true) clearPanel()
                 // In the normal typing path one JNI call processes the key and returns its output.
                 val frame = RimeNative.processKey(sym.sym, RimeKeys.modifiers(states, up), paged)
                 handled = frame?.handled == true
                 // A hardware release can arrive after a commit has started next-word prediction.
                 val releaseAfterCommit = up && !localComposition && inference != null &&
                     frame != null && frame.commit.isEmpty() && frame.preedit.isEmpty() && frame.candidates.isEmpty()
-                if (!releaseAfterCommit) refresh(frame = frame)
+                if (!releaseAfterCommit) refresh(selected = confirmFirst && frame?.commit?.isNotEmpty() == true, frame = frame)
             }
             if (!handled && (!states.virtual || !up)) {
                 val unicode = RimeKeys.unicode(sym)
@@ -348,6 +351,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     }
 
     private suspend fun publish(words: Array<CandidateWord>, frame: RimeFrame?, highlighted: Int) {
+        displayedHead = words
         if (paged) {
             events.emit(RimeEvent.PagedCandidateEvent(RimeEvent.PagedCandidateEvent.Data(
                 words, highlighted, RimeEvent.PagedCandidateEvent.LayoutHint.NotSet,
@@ -367,6 +371,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     }
 
     private suspend fun clearPanel() {
+        displayedHead = emptyArray()
         invalidateOrder()
         localComposition = false
         updatePanel(FormattedText.Empty)
@@ -414,14 +419,15 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     override suspend fun select(idx: Int, expected: String?) = onEngine { selectCandidate(idx, paged, expected) }
     override suspend fun selectOnCurrentPage(idx: Int, expected: String?) = onEngine { selectCandidate(idx, true, expected) }
 
-    private fun displayed(index: Int): String? = order?.items?.getOrNull(index)?.word?.text
-        ?: if (paged) lastFrame?.candidates?.getOrNull(index)?.text
-        else RimeNative.candidates(order?.engineIndex(index) ?: index, 1)?.firstOrNull()?.text
+    private fun displayed(index: Int): String? {
+        displayedHead.getOrNull(index)?.let { return it.text }
+        if (paged || index < 0 || order?.predictions == true) return null
+        return RimeNative.candidates(order?.engineIndex(index) ?: index, 1)?.firstOrNull()?.text
+    }
 
     private suspend fun selectCandidate(index: Int, currentPage: Boolean, expected: String? = null): Boolean {
         if (index < 0 || !canInput() || !hasCandidates) return false
-        if (expected != null && (localComposition || order != null) && (!paged || lastFrame != null || order != null) &&
-            displayed(index) != expected) return false
+        if (expected != null && displayed(index) != expected) return false
         val shown = order
         if (shown != null && editor?.valid != true) return false
         val actual = if (shown == null) index else shown.engineIndex(index)
@@ -563,12 +569,12 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     }
 
     override suspend fun triggerCandidateAction(idx: Int, actionIdx: Int, expected: String?) = onEngine {
-        if (canInput() && actionIdx == 0) {
-            val word = displayed(idx)
-            if (expected != null && word != null && word != expected) return@onEngine
+        if (canInput() && hasCandidates && idx >= 0 && actionIdx == 0) {
+            val word = displayed(idx) ?: return@onEngine
+            if (expected != null && word != expected) return@onEngine
             val index = if (order == null) idx else order?.engineIndex(idx)
             if (index != null) RimeNative.deleteCandidate(index, paged)
-            if (word != null && editor?.valid == true && (localComposition || order != null)) {
+            if (editor?.valid == true && (localComposition || order != null)) {
                 lifecycle.lifecycleScope.launch(Dispatchers.IO) { runCatching { LocalLearning.forget(word) } }
             }
             invalidateOrder()

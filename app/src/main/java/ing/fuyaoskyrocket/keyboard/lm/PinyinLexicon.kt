@@ -11,7 +11,9 @@ internal class PinyinLexicon private constructor(private val tables: List<Table>
         private val index: LongArray
 
         init {
-            val offsets = LongArray(bytes.count { it == LF } + 1)
+            val lines = bytes.count { it == LF }
+            require(lines <= 850000)
+            val offsets = LongArray(lines + 1)
             var count = 0
             var start = 0
             var code = false
@@ -37,7 +39,8 @@ internal class PinyinLexicon private constructor(private val tables: List<Table>
             val base = key.hashCode().toLong() shl 32
             val result = index.binarySearch(base)
             var i = if (result < 0) -result - 1 else result
-            while (i < index.size && index[i] shr 32 == base shr 32) {
+            val limit = minOf(index.size, i + 512)
+            while (i < limit && index[i] shr 32 == base shr 32) {
                 val start = index[i++].toInt()
                 var end = start
                 while (end < bytes.size && bytes[end] != LF && end - start < 160) end++

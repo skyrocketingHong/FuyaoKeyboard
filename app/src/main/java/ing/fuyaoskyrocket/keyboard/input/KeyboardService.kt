@@ -145,13 +145,14 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var capabilityFlags = CapabilityFlags.DefaultFlags
     private var remoteInput = false
     private var modelEditor: ModelEditor? = null
+    private var allowModelInSession = false
 
     internal fun freezeModelOrder() { modelEditor?.touches?.incrementAndGet() }
 
     private fun bindModelEditor(info: EditorInfo?) {
         modelEditor?.invalidate()
         val connection = currentInputConnection
-        val next = if (info == null || connection == null || remoteInput || selection.latest.isNotEmpty() ||
+        val next = if (!allowModelInSession || info == null || connection == null || remoteInput || selection.latest.isNotEmpty() ||
             KeyboardApplication.getInstance().isDirectBootMode || !allowsLanguageModel(info) ||
             capabilityFlags.has(CapabilityFlag.Password) || capabilityFlags.has(CapabilityFlag.Sensitive)) null
         else ModelEditor { connection.getTextBeforeCursor(64, 0)?.toString() }
@@ -1122,6 +1123,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         val editorFlags = CapabilityFlags.fromEditorInfo(attribute)
         val flags = if (remoteInput) editorFlags.forRemoteInput() else editorFlags
         capabilityFlags = flags
+        allowModelInSession = allowsLanguageModel(attribute)
         bindModelEditor(attribute)
         // EditorInfo may change between onStartInput and onStartInputView
         inputDeviceMgr.notifyOnStartInput(attribute)
@@ -1147,7 +1149,9 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         if (!keepLiveDictation(info, restarting)) closeVoice()
-        if (modelEditor == null || !allowsLanguageModel(info)) bindModelEditor(info)
+        // Keep the stricter flags if the browser changed EditorInfo between callbacks.
+        allowModelInSession = allowModelInSession && allowsLanguageModel(info)
+        if (modelEditor == null || !allowModelInSession) bindModelEditor(info)
         if (refreshPending) replaceInputViews(ThemeManager.keyboardTheme)
         Timber.d("onStartInputView: restarting=$restarting")
         postRimeJob {
@@ -1469,6 +1473,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
+        allowModelInSession = false
         bindModelEditor(null)
         decorView.cancelPendingInputEvents()
         closeVoice()
@@ -1481,6 +1486,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onUnbindInput() {
+        allowModelInSession = false
         bindModelEditor(null)
         decorView.cancelPendingInputEvents()
         closeVoice()
