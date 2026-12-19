@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard.lm
+
+import ing.fuyaoskyrocket.keyboard.input.voice.digest
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.InputStream
+import java.util.zip.ZipFile
+
+@Serializable private data class Weight(val bytes: Long, val sha256: String)
+@Serializable private data class Architecture(val vocab_size: Int, val context_length: Int, val layers: Int, val width: Int)
+@Serializable private data class Manifest(
+    val opset: Int, val input: String, val output: String, val active_vocab: Int,
+    val architecture: Architecture, val files: Map<String, Weight>
+)
+
+private val json = Json { ignoreUnknownKeys = true }
+private val names = listOf("model.int8.onnx", "model.onnx")
+private const val MIB = 1024 * 1024
+
+internal fun InputStream.copyBounded(file: File, limit: Int) {
+    file.outputStream().buffered().use { out ->
+        val buffer = ByteArray(65536)
+        var total = 0
+        while (true) {
+            val count = read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= limit)
+            out.write(buffer, 0, count)
+        }
+    }
+}
+
+/** Only fixed filenames are materialized. Exports can be at the root or inside one directory. */
+internal fun extractModel(zip: File, stage: File) = ZipFile(zip).use { archive ->
+    require(archive.size() in 3..64)
+    val entries = archive.entries().asSequence().toList()
+    val manifest = entries.single { it.name.substringAfterLast('/') == "manifest.json" }
+    val base = manifest.name.removeSuffix("manifest.json")
+    require(base.isEmpty() || base.matches(Regex("[^./\\][^/\\]*/")))
+    fun extract(name: String, limit: Int) {
+        val entry = entries.single { it.name == base + name }
+        require(entry.size in 1..limit.toLong())
+        archive.getInputStream(entry).use { it.copyBounded(stage.resolve(name), limit) }
+    }
+    extract("manifest.json", 65536)
+    extract("vocabulary.json", MIB)
+    extract(names.first { name -> entries.any { it.name == base + name } }, 128 * MIB)
+}
+
+internal class ModelPackage(val file: File, val name: String, val tokens: List<String>, val length: Int) {
+    companion object {
+        suspend fun read(dir: File): ModelPackage {
+            val manifest = json.decodeFromString<Manifest>(dir.resolve("manifest.json").readText())
+            val arch = manifest.architecture
+            require(manifest.opset == 18 && manifest.input == "input_ids: int64[batch,length]" &&
+                manifest.output == "logits: float32[batch,length,active_vocab]")
+            val tokens = json.decodeFromString<List<String>>(dir.resolve("vocabulary.json").readText())
+            require(tokens.size == manifest.active_vocab && tokens.size <= arch.vocab_size)
+            val file = names.map(dir::resolve).single { it.isFile }
+            val expected = manifest.files.getValue(file.name)
+            require(expected.bytes == file.length() && expected.sha256 == file.digest())
+            val format = if (file.name == names.first()) "INT8" else "FP32"
+            val name = "FuyaoKeyboardLM ${arch.layers}×${arch.width} $format  ${expected.sha256.take(12)}"
+            return ModelPackage(file, name, tokens, arch.context_length)
+        }
+    }
+}
