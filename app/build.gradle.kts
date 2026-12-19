@@ -36,7 +36,7 @@ android {
         @Suppress("UnstableApiUsage")
         externalNativeBuild {
             cmake {
-                targets("fuyao-rime")
+                targets("fuyao-rime", "fuyao-text")
             }
         }
     }

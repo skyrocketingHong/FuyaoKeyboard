@@ -45,6 +45,8 @@
         <activity android:name=".input.voice.VoicePermissionActivity"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:exported="false" android:excludeFromRecents="true" />
+        <service android:name=".lm.TextModelService" android:isolatedProcess="true"
+            android:exported="false" android:process=":text_inference" />
         <service android:name=".input.voice.OfflineEngineWorker"
             android:exported="false" android:process=":inference" />
 

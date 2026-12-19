@@ -30,3 +30,9 @@ target_link_libraries(fuyao-rime PRIVATE
         "${PREBUILT_DIR}/yaml-cpp/${ANDROID_ABI}/lib/libyaml-cpp.a"
         log icu
         )
+
+# Stable C API v20 (microsoft/onnxruntime v1.20.1, MIT). Reuse the packaged runtime.
+add_library(fuyao-text SHARED text/text_model.cpp)
+target_compile_features(fuyao-text PRIVATE cxx_std_17)
+target_link_libraries(fuyao-text PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/../jniLibs/${ANDROID_ABI}/libonnxruntime.so")
