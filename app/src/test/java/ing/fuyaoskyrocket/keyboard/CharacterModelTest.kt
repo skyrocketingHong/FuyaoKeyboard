@@ -124,6 +124,21 @@ class CharacterModelTest {
         }
     }
 
+    @Test fun confirmsQuestionEndingsWithoutInventingOrOverrunningTheWord() {
+        val vocab = tokens.take(4) + "是有要不没我".map(Char::toString)
+        val known = setOf("是不", "有没", "要不", "是不是", "有没有", "是不是我")
+        var calls = 0
+        val model = CharacterModel(vocab, 12) { _, rows, _ ->
+            when (++calls) {
+                1 -> FloatArray(vocab.size) { if (it in 4..6) 10f else -10f }
+                2 -> floatArrayOf(7f, 0.3f, 8f, 0.2f, 7f, 0.3f)
+                3 -> floatArrayOf(4f, 0.9f, 5f, 0.9f, 3f, 0.9f)
+                else -> error("unexpected extension of $rows rows")
+            }
+        }
+        assertEquals(listOf("是不是", "有没有", "要不"), model.predict("看看", true, known::contains))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsDuplicateTokens() {
         CharacterModel(tokens + "点", 8) { _, _, _ -> error("unexpected inference") }

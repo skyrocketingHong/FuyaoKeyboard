@@ -106,6 +106,10 @@ internal class CharacterModel(
         }
     }
 
+    // The dictionary includes both short fragments like 是不 and complete
+    // questions like 是不是. Let the model decide whether to extend the fragment.
+    private fun String.endsInNegation() = length == 2 && last() in "不没"
+
     fun predict(context: String, phrases: Boolean, known: ((String) -> Boolean)? = null,
                 checkActive: () -> Unit = {}): List<String> {
         var start = prefix(context).takeLast(length)
@@ -124,7 +128,9 @@ internal class CharacterModel(
         var budget = 12
         for (depth in 1..4) {
             // Try to complete a partial word before extending an already usable word.
-            val slots = paths.indices.filter { paths[it].size == depth }.sortedBy { results[it].length }.take(budget)
+            val slots = paths.indices.filter { paths[it].size == depth }.sortedBy {
+                if (results[it].endsInNegation()) 0 else results[it].length
+            }.take(budget)
             if (slots.isEmpty()) break
             budget -= slots.size
             val inputs = slots.map { (start + paths[it]).takeLast(length) }
@@ -138,7 +144,9 @@ internal class CharacterModel(
                 val verified = known?.invoke(word) == true
                 if (id == path.last() && !verified) continue
                 if (verified || known == null && confidence >= 0.4) results[slot] = word
-                if (confidence >= 0.4 || known != null && !verified) path.add(id)
+                // Stop at a verified A-not-A question instead of appending a stray pronoun.
+                if (verified && word.length == 3 && word[1] in "不没" && word.first() == word.last()) continue
+                if (confidence >= 0.4 || known != null && (!verified || word.endsInNegation())) path.add(id)
             }
         }
         return results.filterNot { context.endsWith(it) }
