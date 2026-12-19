@@ -93,6 +93,8 @@ Rime candidates appear first. Ranking runs asynchronously. Sentence search uses 
 
 With sentence optimization enabled, type full Pinyin and an English word together. For example, `zhexieapp` can offer “这些app” and `zhexieapphenhao` can offer “这些app很好”. Complete Pinyin takes priority. Mixed phrases use the schema’s English dictionaries and a short list of common abbreviations. Chinese suggestions can follow a mixed phrase ending in an English word.
 
+With personalized learning, next-word prediction and phrase completion enabled, entering “这些app” can suggest `app` the next time you commit “这些”. At most one learned English word appears. The two preceding Chinese characters must match and the word must be in the current dictionary or the common abbreviation list. Turning off learning or clearing learned preferences stops these personalized English suggestions.
+
 Ordinary text fields can provide up to 64 UTF-16 code units before the cursor. Search actions, filter fields, remote compatibility mode (including UU Remote) and ordinary editors that accept text but return no context use only the latest commit for predictions. Fields explicitly disabling suggestions receive no predictions. Switching fields invalidates pending predictions.
 
 To investigate missing predictions, open the keyboard in the affected field and return to **Input model → Learning and privacy → Last external input field**. This shows what the editor permits. Suggestions still depend on candidate confidence. Only the most recent permission category stays in memory. No app name, field identifier or text is kept for this check.

@@ -169,6 +169,20 @@ class LocalCandidatesTest {
         for (text in listOf("", "这些a", "1234", "测试！", "https://test")) assertFalse(canPredictAfter(text))
     }
 
+    @Test fun englishPredictionNeedsALearnedPairAndACurrentDictionaryEntry() {
+        val dict = PinyinLexicon.load(temp.newFolder())
+        val key = checkNotNull(mixedLearningKey("", "这些app"))
+        assertTrue(key.matches(Regex("[0-9a-f]{48}")))
+        assertEquals(key, mixedLearningKey("我安装了这些", "app"))
+        assertEquals(key, mixedLearningKey("", "我安装了这些APP"))
+        val counts = mapOf(key to 1, checkNotNull(mixedLearningKey("这些", "zzzz")) to 9)
+        assertEquals("app", dict.englishCompletion(learnedEndings("这些", counts)))
+        assertNull(dict.englishCompletion(learnedEndings("那些", counts)))
+        assertNull(dict.englishCompletion(learnedEndings("这些", emptyMap())))
+        assertNull(mixedLearningKey("", "app"))
+        assertNull(mixedLearningKey("", "这些app123"))
+    }
+
     @Test fun acceptsSingleFolderExportPrefersInt8AndRejectsDamagedWeights() = runBlocking {
         val file = temp.newFile()
         val stage = temp.newFolder()

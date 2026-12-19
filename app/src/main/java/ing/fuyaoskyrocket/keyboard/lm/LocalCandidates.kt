@@ -158,9 +158,12 @@ internal object LocalCandidates {
             if (!editor.valid) return@use null
             val phrases = prefs.lmPhrases.getValue()
             val lexicon = if (phrases) dictionary() else null
-            val words = model.predict(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
+            val predicted = model.predict(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
+            val learning = prefs.lmLearning.getValue()
+            val ending = if (learning) lexicon?.englishCompletion(LocalLearning.endings(context)) else null
+            val words = if (ending == null) predicted else (listOf(ending) + predicted).take(8)
             if (words.isEmpty()) return@use null
-            val sorted = if (prefs.lmLearning.getValue()) words.sortedByDescending {
+            val sorted = if (learning) words.sortedByDescending {
                 LocalLearning.bonus(context, it)
             } else words
             LocalOrder(sorted.map { LocalWord(CandidateWord("", it, ""), null) }, 0, predictions = true)

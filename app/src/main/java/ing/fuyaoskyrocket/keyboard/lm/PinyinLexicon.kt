@@ -96,6 +96,12 @@ internal class PinyinLexicon private constructor(
         return tables.any { it.contains(utf8) }
     }
 
+    // Only resolve learned suffixes to complete words in the current local
+    // dictionary. Build the reverse index only after a matching pair exists.
+    private val englishById by lazy { english.associateBy(::learningId) }
+    fun englishCompletion(ids: List<String>): String? =
+        ids.firstNotNullOfOrNull { abbreviationById[it] ?: englishById[it] }
+
     private data class Path(val text: String, val cost: Double)
 
     private fun wordCost(text: String, frequency: Int): Double {
@@ -264,6 +270,8 @@ internal class PinyinLexicon private constructor(
         private const val SPACE: Byte = 32
         private val englishFiles = listOf("en", "en_ext").map { "en_dicts/$it.dict.yaml" }
         private val chineseFiles = listOf("8105", "base").map { "cn_dicts/$it.dict.yaml" }
+        private val abbreviations = setOf("app", "wifi", "pdf", "cpu", "gpu", "npu", "usb", "api", "vpn")
+        private val abbreviationById by lazy { abbreviations.associateBy(::learningId) }
 
         fun stamp(dir: File) = (chineseFiles + englishFiles).fold(0L) { stamp, file ->
             stamp * 31 + dir.resolve(file).lastModified()
@@ -278,10 +286,11 @@ internal class PinyinLexicon private constructor(
                 table(file, 24000000)?.let { Table(it.readBytes()) }
             }
             // Minimal Chinese-only schema packages may omit the English tables.
-            val english = mutableSetOf("app", "wifi", "pdf", "cpu", "gpu", "npu", "usb", "api", "vpn")
+            val english = abbreviations.toMutableSet()
             for (file in englishFiles) {
                 table(file, 2 * 1024 * 1024)?.useLines { lines ->
                     for (line in lines) {
+                        if (english.size >= 65536) break
                         val code = line.substringBefore('\t').lowercase()
                         if (code.length in 3..20 && code.all { it in 'a'..'z' } &&
                             line.substringAfter('\t', "").substringBefore('\t').equals(code, ignoreCase = true)) {

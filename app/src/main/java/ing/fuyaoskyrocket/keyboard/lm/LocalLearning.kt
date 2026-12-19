@@ -12,6 +12,31 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlin.math.ln
 
+internal fun learningId(text: String) =
+    MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray()).toHexString().take(24)
+
+// Keep dictionary completions separate from ordinary ranking counts. The
+// persisted key contains two digests, never the spelling or the editor text.
+private fun englishContext(text: String): String? {
+    val end = text.takeLast(2)
+    if (end.length != 2 || !end.all { it in '㐀'..'鿿' }) return null
+    return learningId("en\u0000$end")
+}
+
+internal fun mixedLearningKey(context: String, word: String): String? {
+    val tail = context.takeLast(2) + word.takeLast(22)
+    val ending = tail.takeLastWhile { it in 'a'..'z' || it in 'A'..'Z' }
+    if (ending.length !in 3..20) return null
+    val pair = englishContext(tail.dropLast(ending.length)) ?: return null
+    return learningId(ending.lowercase()) + pair
+}
+
+internal fun learnedEndings(context: String, counts: Map<String, Int>): List<String> {
+    val pair = englishContext(context) ?: return emptyList()
+    return counts.entries.filter { it.key.length == 48 && it.key.endsWith(pair) }
+        .sortedByDescending { it.value }.map { it.key.take(24) }
+}
+
 /** Only text accepted by this input connection contributes. Never query the editor for training data. */
 internal class CommitLearning(private val record: (String, String) -> Unit) {
     private var previous = ""
@@ -37,11 +62,12 @@ internal object LocalLearning {
             .getOrElse { linkedMapOf() }
     }
 
-    private fun hash(text: String) = MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray()).toHexString().take(24)
     private fun keys(context: String, word: String): List<String> {
-        val id = hash(word)
-        return if (context.isEmpty()) listOf(id) else listOf(id, id + hash(context.takeLast(2)))
+        val id = learningId(word)
+        return if (context.isEmpty()) listOf(id) else listOf(id, id + learningId(context.takeLast(2)))
     }
+
+    @Synchronized fun endings(context: String) = learnedEndings(context, counts)
 
     @Synchronized fun bonus(context: String, word: String): Double =
         keys(context, word).mapIndexed { i, key -> ln(1.0 + (counts[key] ?: 0)) * if (i == 0) 0.18 else 0.5 }.sum()
@@ -49,7 +75,7 @@ internal object LocalLearning {
     fun record(context: String, word: String) {
         KeyboardApplication.getInstance().coroutineScope.launch(writer) {
             runCatching {
-                val updates = keys(context, word)
+                val updates = keys(context, word) + listOfNotNull(mixedLearningKey(context, word))
                 synchronized(this@LocalLearning) {
                     for (key in updates) counts[key] = minOf((counts.remove(key) ?: 0) + 1, 100)
                     while (counts.size > 2048) counts.remove(counts.keys.first())
@@ -60,9 +86,10 @@ internal object LocalLearning {
     }
 
     suspend fun forget(word: String) = withContext(writer) {
-        val id = hash(word)
+        val id = learningId(word)
+        val mixed = mixedLearningKey("", word)
         synchronized(this@LocalLearning) {
-            if (counts.keys.removeAll { it.startsWith(id) }) save()
+            if (counts.keys.removeAll { it.startsWith(id) || it == mixed }) save()
         }
     }
 
