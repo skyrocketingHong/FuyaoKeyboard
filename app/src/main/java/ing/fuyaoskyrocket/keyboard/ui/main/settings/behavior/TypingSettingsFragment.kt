@@ -12,6 +12,12 @@ class TypingSettingsFragment : ComposeFragment(R.string.typing_settings) {
     @Composable override fun Content() {
         val app = AppPrefs.getInstance()
         SettingsScreen {
+            SettingsGroup {
+                rememberPreferenceRevision(app.keyboard)
+                SettingsAction(R.string.lm_mode, getString(app.keyboard.inputModel.getValue().stringRes)) {
+                    navigateWithAnim(SettingsRoute.InputModel)
+                }
+            }
             with(app.keyboard) {
                 Group(R.string.keys_group, expandKeypressArea, langSwitchKeyBehavior, focusChangeResetKeyboard)
                 Group(R.string.shortcuts_group, swipeSymbolDirection, richThreshold, symbolThreshold,

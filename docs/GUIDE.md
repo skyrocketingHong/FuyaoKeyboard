@@ -77,6 +77,18 @@ Open **Typing and gestures** to configure key behavior, shortcuts, and key feedb
 - Swipe up on keys for mapped symbol shortcuts; swipe down on selected text to copy or paste.
 - Slide on the spacebar to move the cursor or navigate candidates, and optionally turn off key popups under **Typing and gestures → Key feedback**.
 
+### Input model
+
+Open **Typing and gestures → Input model**. The default **Traditional model** uses the current Rime schema. The **Local model** supports Fuyao Rime full Pinyin (`fuyao_rime`). An optional toolbar shortcut switches modes. Switching takes effect after the current composition without forcing a commit.
+
+1. Keep `manifest.json`, `vocabulary.json` and either `model.int8.onnx` or `model.onnx` from the same FuyaoKeyboardLM export. INT8 takes precedence when both files are present.
+2. Import the export folder or a ZIP with all files at the root or in a single top-level folder. Alternatively, enter a direct HTTPS URL and the SHA-256 of the entire ZIP obtained from a trusted source. Redirects are disabled. Import only trusted models. The export manifest covers the weights alone.
+3. The keyboard checks the weights, tensor contract and vocabulary and runs a smoke test in an isolated process. The screen shows layers, hidden width, precision and the first 12 digits of the weight digest. Select **Local model** to use it. The next import keeps one previous version. Restoring or deleting models leaves the Rime user dictionary intact.
+
+Rime candidates appear first. Ranking runs asynchronously. Sentence search uses `cn_dicts/8105.dict.yaml` and `cn_dicts/base.dict.yaml` in the schema directory. Rime candidates can still be ranked if the source tables are absent. The ↺ symbol marks spelling suggestions. Up to three predictions appear after a selection is committed. Typing Pinyin dismisses them. Base input remains available for unsupported schemas, missing models, errors and timeouts.
+
+Inference stays on the device and reads up to 64 UTF-16 code units before the cursor. It is disabled in password fields, recognized verification fields, editors disallowing suggestions or personalized learning, remote compatibility mode and before the first device unlock. Optional personalized ranking is off by default. It stores hashed counts of selected words and adjacent text in private no-backup storage. **Clear learned preferences** removes those counts separately.
+
 ### Clipboard suggestions
 
 Tap the original clipboard suggestion to paste it, or hold it to edit. With clipboard segmentation enabled, up to six distinct suggestions appear alongside it. Links, email addresses, numbers and Chinese nouns take priority. Numbers inside links stay in the link. Codes keep leading zeros.

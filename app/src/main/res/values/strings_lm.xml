@@ -1,0 +1,25 @@
+<resources>
+    <string name="lm_mode">Input model</string>
+    <string name="lm_traditional">Traditional model</string>
+    <string name="lm_local">Local model</string>
+    <string name="lm_context">Rank by context</string>
+    <string name="lm_sentences">Optimize long sentences</string>
+    <string name="lm_correction">Suggest spelling corrections</string>
+    <string name="lm_next">Predict the next word</string>
+    <string name="lm_phrases">Complete short phrases</string>
+    <string name="lm_learning">Personalized ranking</string>
+    <string name="lm_learning_note">Count selections and word pairs on this device.</string>
+    <string name="lm_clear">Clear learned preferences</string>
+    <string name="lm_note">Fuyao Rime full Pinyin only. Uses up to 64 preceding characters. Falls back to the traditional model when unavailable.</string>
+    <string name="lm_folder">Import export folder</string>
+    <string name="lm_zip">Import ZIP</string>
+    <string name="lm_network">Download a verified ZIP</string>
+    <string name="lm_rollback">Restore previous model</string>
+    <string name="lm_delete">Delete both model versions</string>
+    <string name="lm_absent">No model installed</string>
+    <string name="lm_failed">Model unavailable. Using the traditional model.</string>
+    <string name="lm_error">Operation failed. Check the export files and SHA-256.</string>
+    <string name="lm_busy">Processing…</string>
+    <string name="lm_done">Completed</string>
+    <string name="lm_confirm">This cannot be undone. Your Rime dictionary will be kept.</string>
+</resources>

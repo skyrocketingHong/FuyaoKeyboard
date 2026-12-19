@@ -5,6 +5,7 @@
 package ing.fuyaoskyrocket.keyboard.core
 
 import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
+import ing.fuyaoskyrocket.keyboard.lm.ModelEditor
 
 import kotlinx.coroutines.flow.SharedFlow
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigLeaf
@@ -43,9 +44,11 @@ interface RimeApi {
 
     suspend fun commitLiteral(text: String, target: LiteralTarget? = null)
     suspend fun sendEditorKey(keyCode: Int)
-    suspend fun select(idx: Int): Boolean
+    suspend fun setModelEditor(editor: ModelEditor?)
+    suspend fun modelDelivered(editor: ModelEditor, text: String, selected: Boolean)
+    suspend fun select(idx: Int, expected: String? = null): Boolean
     /** Gestures select relative to the active Rime page, independent of candidate layout. */
-    suspend fun selectOnCurrentPage(idx: Int): Boolean
+    suspend fun selectOnCurrentPage(idx: Int, expected: String? = null): Boolean
     suspend fun isEmpty(): Boolean
     suspend fun reset()
     suspend fun moveCursor(position: Int)
@@ -76,7 +79,7 @@ interface RimeApi {
     suspend fun getCandidates(offset: Int, limit: Int): Array<CandidateWord>
 
     suspend fun getCandidateActions(idx: Int): Array<CandidateAction>
-    suspend fun triggerCandidateAction(idx: Int, actionIdx: Int)
+    suspend fun triggerCandidateAction(idx: Int, actionIdx: Int, expected: String? = null)
 
     suspend fun setCandidatePagingMode(mode: Int)
     suspend fun offsetCandidatePage(delta: Int)

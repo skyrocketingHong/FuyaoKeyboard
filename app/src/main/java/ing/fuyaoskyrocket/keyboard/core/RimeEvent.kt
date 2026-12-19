@@ -45,7 +45,8 @@ sealed class RimeEvent<T>(open val data: T) {
 
         data class Data(
             val text: String, val cursor: Int, val selectedSuggestion: Boolean,
-            val target: LiteralTarget? = null, val last: Boolean = false
+            val target: LiteralTarget? = null, val last: Boolean = false,
+            val modelEditor: ing.fuyaoskyrocket.keyboard.lm.ModelEditor? = null
         ) {
             override fun toString() = "CommitString(length=${text.length})"
         }

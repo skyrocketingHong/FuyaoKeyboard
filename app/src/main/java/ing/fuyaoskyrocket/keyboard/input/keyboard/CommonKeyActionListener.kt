@@ -71,6 +71,8 @@ class CommonKeyActionListener :
 
     val listener by lazy {
         KeyActionListener { action, _ ->
+            if (action == KeyAction.SecondCandidate || action is SymAction || action is CharacterAction)
+                service.freezeModelOrder()
             when (action) {
                 is CharacterAction -> service.postRimeJob {
                     sendKey(action.act, action.states.states, action.code)

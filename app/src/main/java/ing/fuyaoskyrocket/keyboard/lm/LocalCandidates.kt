@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard.lm
+
+import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.core.CandidateWord
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
+import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
+import kotlinx.coroutines.*
+import java.util.concurrent.atomic.AtomicLong
+
+enum class InputModel(override val stringRes: Int) : ManagedPreferenceEnum {
+    Traditional(R.string.lm_traditional), Local(R.string.lm_local)
+}
+
+/** Invalidated synchronously by the IME, before any queued engine work can run. */
+class ModelEditor(private val beforeCursor: () -> String?) {
+    @Volatile var valid = true
+        private set
+    val touches = AtomicLong()
+    fun invalidate() {
+        valid = false
+        touches.incrementAndGet()
+    }
+
+    suspend fun context(): String? = withContext(Dispatchers.IO) {
+        if (!valid) return@withContext null
+        beforeCursor()?.takeLast(64)?.takeIf { valid }
+    }
+}
+
+internal data class LocalWord(val word: CandidateWord, val engineIndex: Int?)
+
+internal class LocalOrder(val items: List<LocalWord>, val originals: Int, val predictions: Boolean = false) {
+    val extra get() = items.size - originals
+    val words get() = items.map { it.word }.toTypedArray()
+
+    fun engineIndex(index: Int): Int? = if (index < items.size) items.getOrNull(index)?.engineIndex
+        else if (predictions) null else index - extra
+
+    fun page(offset: Int, limit: Int, fetch: (Int, Int) -> Array<CandidateWord>): Array<CandidateWord> {
+        if (offset < 0 || limit <= 0) return emptyArray()
+        val head = items.drop(offset).take(limit).map { it.word }
+        if (predictions || head.size == limit) return head.toTypedArray()
+        return (head + fetch(maxOf(offset - extra, originals), limit - head.size)).toTypedArray()
+    }
+}
+
+internal object LocalCandidates {
+    private val prefs get() = AppPrefs.getInstance().keyboard
+    private var lexicon: PinyinLexicon? = null
+    private var stamp = 0L
+
+    @Synchronized private fun dictionary(): PinyinLexicon {
+        val dir = RimeRepository.rimeDir
+        val version = dir.resolve("cn_dicts/base.dict.yaml").lastModified() * 31 +
+            dir.resolve("cn_dicts/8105.dict.yaml").lastModified()
+        if (version != stamp || lexicon == null) {
+            lexicon = PinyinLexicon.load(dir)
+            stamp = version
+        }
+        return checkNotNull(lexicon)
+    }
+
+    @Synchronized fun release() { lexicon = null }
+
+    suspend fun rank(editor: ModelEditor, raw: String, base: Array<CandidateWord>, generate: Boolean): LocalOrder? {
+        if (!TextModels.ready() || !editor.valid) return null
+        val context = if (prefs.lmContext.getValue()) editor.context().orEmpty() else ""
+        val long = generate && prefs.lmSentences.getValue()
+        val correct = generate && prefs.lmCorrection.getValue()
+        if (!long && !correct && !prefs.lmContext.getValue()) return null
+        val job = currentCoroutineContext()
+        return TextModels.use { model ->
+            val dict = if (long || correct) dictionary() else null
+            val paths = if (long) dict?.sentences(raw).orEmpty() else emptyList()
+            val edits = if (correct && paths.none { it.length >= 2 && it in base.map { word -> word.text } })
+                dict?.corrections(raw).orEmpty() else emptyList()
+            job.ensureActive()
+            val first = base.firstOrNull()?.text.orEmpty()
+            val choices = base.map { it.text }.filter { it.length == first.length }.take(8)
+            val scores = model.scores(context, (choices + paths + edits).distinct().take(20)) { job.ensureActive() }
+            fun score(text: String): Double {
+                val value = scores[text] ?: return Double.NEGATIVE_INFINITY
+                return value + if (prefs.lmLearning.getValue()) LocalLearning.bonus(context, text) else 0.0
+            }
+
+            val ranked = base.mapIndexed { i, word -> LocalWord(word, i) }.toMutableList()
+            // Preserve prefix candidates and OOVs at their original slots.
+            val slots = ranked.indices.filter { base[it].text in choices && base[it].text in scores }
+            val sorted = slots.map { ranked[it] }.sortedByDescending { score(it.word.text) }
+            slots.forEachIndexed { i, slot -> ranked[slot] = sorted[i] }
+            val seen = base.mapTo(mutableSetOf()) { it.text }
+            val alternatives = paths.filter { it in scores && seen.add(it) }.sortedByDescending(::score).take(3)
+            val corrections = edits.filter { it in scores && seen.add(it) }.sortedByDescending(::score).take(2)
+            val best = ranked.firstOrNull()?.word?.text
+            var slot = if (best == null) 0 else 1
+            for (word in alternatives) {
+                val promote = slot == 1 && word == alternatives.first() && best != null &&
+                    best in scores && word.length == best.length && score(word) > score(best) + 0.2
+                ranked.add(if (promote) 0 else slot, LocalWord(CandidateWord("", word, ""), null))
+                slot++
+            }
+            for (word in corrections) ranked.add(slot++, LocalWord(CandidateWord("", word, "↺"), null))
+            if (ranked.isEmpty() || ranked.indices.all { ranked[it].engineIndex == it }) null
+            else LocalOrder(ranked.mapIndexed { index, item ->
+                item.copy(word = item.word.copy(label = base.getOrNull(index)?.label.orEmpty()))
+            }, base.size)
+        }
+    }
+
+    suspend fun afterCommit(editor: ModelEditor, text: String, selected: Boolean): LocalOrder? {
+        val learning = selected && prefs.lmLearning.getValue()
+        if ((!learning && !prefs.lmNext.getValue()) || !TextModels.ready()) return null
+        val context = editor.context()?.takeIf { it.endsWith(text) } ?: return null
+        if (learning && editor.valid) {
+            LocalLearning.record(context.dropLast(text.length), text)
+        }
+        if (!prefs.lmNext.getValue() || !editor.valid) return null
+        val job = currentCoroutineContext()
+        return TextModels.use { model ->
+            val words = model.predict(context, prefs.lmPhrases.getValue()) { job.ensureActive() }
+            if (words.isEmpty()) return@use null
+            val sorted = if (prefs.lmLearning.getValue()) words.sortedByDescending {
+                LocalLearning.bonus(context, it)
+            } else words
+            LocalOrder(sorted.map { LocalWord(CandidateWord("", it, ""), null) }, 0, predictions = true)
+        }
+    }
+}

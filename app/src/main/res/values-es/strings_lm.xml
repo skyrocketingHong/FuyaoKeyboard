@@ -1,0 +1,25 @@
+<resources>
+    <string name="lm_mode">Modelo de entrada</string>
+    <string name="lm_traditional">Modelo tradicional</string>
+    <string name="lm_local">Modelo local</string>
+    <string name="lm_context">Ordenar por contexto</string>
+    <string name="lm_sentences">Optimizar frases largas</string>
+    <string name="lm_correction">Sugerir correcciones</string>
+    <string name="lm_next">Predecir la siguiente palabra</string>
+    <string name="lm_phrases">Completar frases cortas</string>
+    <string name="lm_learning">Aprendizaje personalizado</string>
+    <string name="lm_learning_note">Contabiliza elecciones y pares de palabras en el dispositivo.</string>
+    <string name="lm_clear">Borrar lo aprendido</string>
+    <string name="lm_note">Solo pinyin completo de Fuyao Rime. Usa hasta 64 caracteres previos. Si falla, se usa el modelo tradicional.</string>
+    <string name="lm_folder">Importar carpeta del modelo</string>
+    <string name="lm_zip">Importar ZIP</string>
+    <string name="lm_network">Descargar y verificar ZIP</string>
+    <string name="lm_rollback">Restaurar modelo anterior</string>
+    <string name="lm_delete">Eliminar ambas versiones</string>
+    <string name="lm_absent">Sin modelo instalado</string>
+    <string name="lm_failed">Modelo no disponible. Se usa el tradicional.</string>
+    <string name="lm_error">Error. Comprueba los archivos y SHA-256.</string>
+    <string name="lm_busy">Procesando…</string>
+    <string name="lm_done">Completado</string>
+    <string name="lm_confirm">No se puede deshacer. Se conserva el diccionario Rime.</string>
+</resources>

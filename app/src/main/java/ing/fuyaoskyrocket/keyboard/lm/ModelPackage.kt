@@ -39,7 +39,8 @@ internal fun extractModel(zip: File, stage: File) = ZipFile(zip).use { archive -
     val entries = archive.entries().asSequence().toList()
     val manifest = entries.single { it.name.substringAfterLast('/') == "manifest.json" }
     val base = manifest.name.removeSuffix("manifest.json")
-    require(base.isEmpty() || base.matches(Regex("[^./\\][^/\\]*/")))
+    val folder = base.removeSuffix("/")
+    require(base.isEmpty() || (folder.isNotEmpty() && !folder.startsWith('.') && '/' !in folder && '\\' !in folder))
     fun extract(name: String, limit: Int) {
         val entry = entries.single { it.name == base + name }
         require(entry.size in 1..limit.toLong())
@@ -58,7 +59,8 @@ internal class ModelPackage(val file: File, val name: String, val tokens: List<S
             require(manifest.opset == 18 && manifest.input == "input_ids: int64[batch,length]" &&
                 manifest.output == "logits: float32[batch,length,active_vocab]")
             val tokens = json.decodeFromString<List<String>>(dir.resolve("vocabulary.json").readText())
-            require(tokens.size == manifest.active_vocab && tokens.size <= arch.vocab_size)
+            require(tokens.size == manifest.active_vocab && tokens.size in 5..minOf(16384, arch.vocab_size))
+            require(arch.context_length in 2..128 && arch.layers > 0 && arch.width > 0)
             val file = names.map(dir::resolve).single { it.isFile }
             val expected = manifest.files.getValue(file.name)
             require(expected.bytes == file.length() && expected.sha256 == file.digest())

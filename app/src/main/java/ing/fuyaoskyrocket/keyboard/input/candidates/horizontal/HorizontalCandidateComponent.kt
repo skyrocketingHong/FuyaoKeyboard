@@ -66,7 +66,8 @@ class HorizontalCandidateComponent :
                 holder.itemView.applyStripWidth(view.width - view.paddingStart, itemCount)
                 holder.itemView.setOnClickListener {
                     val index = holder.bindingAdapterPosition
-                    if (index >= 0) inputView.service.postRimeJob { select(index) }
+                    val expected = holder.candidate.text
+                    if (index >= 0) inputView.service.postRimeJob { select(index, expected) }
                 }
                 holder.itemView.setOnLongClickListener {
                     val index = holder.bindingAdapterPosition
@@ -81,7 +82,12 @@ class HorizontalCandidateComponent :
     private val layout by lazy { LinearLayoutManager(context, RecyclerView.HORIZONTAL, false) }
 
     override val view: RecyclerView by lazy {
-        RecyclerView(context).apply {
+        object : RecyclerView(context) {
+            override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+                if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) inputView.service.freezeModelOrder()
+                return super.dispatchTouchEvent(event)
+            }
+        }.apply {
             id = R.id.candidate_view
             itemAnimator = null
             adapter = this@HorizontalCandidateComponent.adapter

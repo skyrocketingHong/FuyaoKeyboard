@@ -1,0 +1,25 @@
+<resources>
+    <string name="lm_mode">入力モデル</string>
+    <string name="lm_traditional">従来モデル</string>
+    <string name="lm_local">ローカルモデル</string>
+    <string name="lm_context">文脈で候補を並べ替える</string>
+    <string name="lm_sentences">長文の最適化</string>
+    <string name="lm_correction">入力ミスの修正候補</string>
+    <string name="lm_next">次の単語を予測</string>
+    <string name="lm_phrases">短いフレーズを補完</string>
+    <string name="lm_learning">個人学習</string>
+    <string name="lm_learning_note">単語の選択回数と組み合わせを端末内で記録します。</string>
+    <string name="lm_clear">学習データを消去</string>
+    <string name="lm_note">扶揺 Rime 全拼専用。直前の最大64文字を使用し、利用できない場合は従来モデルに戻ります。</string>
+    <string name="lm_folder">モデルフォルダを読み込む</string>
+    <string name="lm_zip">ZIP を読み込む</string>
+    <string name="lm_network">ZIP をダウンロードして検証</string>
+    <string name="lm_rollback">前のモデルに戻す</string>
+    <string name="lm_delete">現在と以前のモデルを削除</string>
+    <string name="lm_absent">モデル未導入</string>
+    <string name="lm_failed">利用できないため従来モデルを使用中です。</string>
+    <string name="lm_error">失敗しました。ファイルと SHA-256 を確認してください。</string>
+    <string name="lm_busy">処理中…</string>
+    <string name="lm_done">完了</string>
+    <string name="lm_confirm">元に戻せません。Rime ユーザー辞書は残ります。</string>
+</resources>

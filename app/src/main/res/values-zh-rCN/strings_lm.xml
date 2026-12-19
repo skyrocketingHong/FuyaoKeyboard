@@ -1,0 +1,25 @@
+<resources>
+    <string name="lm_mode">输入模型</string>
+    <string name="lm_traditional">传统模型</string>
+    <string name="lm_local">本地模型</string>
+    <string name="lm_context">上下文选词</string>
+    <string name="lm_sentences">长句优化</string>
+    <string name="lm_correction">拼写纠错建议</string>
+    <string name="lm_next">下一词预测</string>
+    <string name="lm_phrases">短句补全</string>
+    <string name="lm_learning">个性化学习</string>
+    <string name="lm_learning_note">在本机统计选词次数和词语搭配。</string>
+    <string name="lm_clear">清除学习数据</string>
+    <string name="lm_note">仅支持扶摇 Rime 全拼。最多读取光标前 64 个字符。模型不可用时沿用传统模型。</string>
+    <string name="lm_folder">导入模型文件夹</string>
+    <string name="lm_zip">导入 ZIP</string>
+    <string name="lm_network">下载并校验 ZIP</string>
+    <string name="lm_rollback">恢复上一版模型</string>
+    <string name="lm_delete">删除当前和备用模型</string>
+    <string name="lm_absent">尚未导入模型</string>
+    <string name="lm_failed">模型不可用，正在使用传统模型。</string>
+    <string name="lm_error">操作失败，请核对导出文件和 SHA-256。</string>
+    <string name="lm_busy">正在处理…</string>
+    <string name="lm_done">操作完成</string>
+    <string name="lm_confirm">此操作无法撤销。Rime 用户词库会保留。</string>
+</resources>

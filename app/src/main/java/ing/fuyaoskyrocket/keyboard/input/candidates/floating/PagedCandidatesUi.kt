@@ -28,7 +28,8 @@ class PagedCandidatesUi(
     override val ctx: Context,
     val theme: Theme,
     private val setupTextView: TextView.() -> Unit,
-    private val onCandidateClick: (Int) -> Unit,
+    private val onTouchStart: () -> Unit,
+    private val onCandidateClick: (Int, String) -> Unit,
     private val onCandidateAction: (Int, String, View) -> Unit,
     private val onPrevPage: () -> Unit,
     private val onNextPage: () -> Unit
@@ -76,7 +77,7 @@ class PagedCandidatesUi(
                     holder.ui.root.setSingleLine(!isVertical)
                     holder.ui.update(candidate, active = position == data.cursorIndex)
                     holder.ui.root.setOnClickListener {
-                        onCandidateClick.invoke(position)
+                        onCandidateClick(position, candidate.text)
                     }
                     holder.ui.root.setOnLongClickListener { v ->
                         onCandidateAction.invoke(position, candidate.text, v)
@@ -105,6 +106,7 @@ class PagedCandidatesUi(
         private var lastX = 0f
 
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) onTouchStart()
             if (isVertical) return super.dispatchTouchEvent(event)
             val action = event.actionMasked
             val x = event.x

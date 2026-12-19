@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard
+
+import ing.fuyaoskyrocket.keyboard.core.CandidateWord
+import ing.fuyaoskyrocket.keyboard.lm.*
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class LocalCandidatesTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    @Test fun mappedPagePreservesEveryRimeIndexIncludingTailAndSyntheticEntries() {
+        fun word(text: String) = CandidateWord("", text, "")
+        val menu = LocalOrder(listOf(LocalWord(word("九点"), 1), LocalWord(word("新"), null),
+            LocalWord(word("酒店"), 0)), 2)
+        fun page(offset: Int, count: Int) = menu.page(offset, count) { start, limit ->
+            Array(limit) { word((start + it).toString()) }
+        }.map { it.text }
+        assertEquals(listOf("九点", "新", "酒店", "2", "3"), page(0, 5))
+        assertEquals(listOf("酒店", "2"), page(2, 2))
+        assertEquals(listOf("3", "4"), page(4, 2))
+        assertEquals(listOf(1, null, 0, 2, 3), (0..4).map(menu::engineIndex))
+        val suggestions = LocalOrder(listOf(LocalWord(word("开会"), null)), 0, true)
+        assertTrue(suggestions.page(1, 3) { _, _ -> error("no Rime tail") }.isEmpty())
+        assertNull(suggestions.engineIndex(0))
+    }
+
+    @Test fun retainsHomophonesBeforeCommonSuffixAndOnlyCompletePaths() {
+        val dir = temp.newFolder()
+        dir.resolve("cn_dicts").mkdir()
+        dir.resolve("cn_dicts/base.dict.yaml").writeText(
+            "时间\tshi jian\t100\n事件\tshi jian\t90\n记录\tji lu\t100\n中国\tzhong guo\t200\n"
+        )
+        val dict = PinyinLexicon.load(dir)
+        assertEquals(listOf("时间记录", "事件记录"), dict.sentences("shijianjilu"))
+        assertTrue(dict.sentences("shijianx").isEmpty())
+        for (typo in listOf("zhonggup", "zhongugo", "zhonggo", "zhongguoo"))
+            assertTrue("中国" in dict.corrections(typo))
+    }
+
+    @Test fun invalidEditorCannotReadContext() = runBlocking {
+        val editor = ModelEditor { error("stale connection") }
+        editor.invalidate()
+        assertNull(editor.context())
+    }
+
+    @Test fun acceptsSingleFolderExportPrefersInt8AndRejectsDamagedWeights() = runBlocking {
+        val file = temp.newFile()
+        val stage = temp.newFolder()
+        val hash = MessageDigest.getInstance("SHA-256").digest(byteArrayOf(1)).toHexString()
+        ZipOutputStream(file.outputStream()).use { zip ->
+            fun entry(name: String, bytes: ByteArray) {
+                zip.putNextEntry(ZipEntry("onnx-v1/$name"))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            entry("manifest.json", """{"architecture":{"vocab_size":8192,"context_length":128,"layers":4,"width":256},
+                "input":"input_ids: int64[batch,length]","output":"logits: float32[batch,length,active_vocab]",
+                "opset":18,"active_vocab":5,"files":{"model.int8.onnx":{"bytes":1,"sha256":"$hash"}}}""".encodeToByteArray())
+            entry("vocabulary.json", """["<pad>","<unk>","<bos>","<eos>","词"]""".encodeToByteArray())
+            entry("model.onnx", byteArrayOf(2))
+            entry("model.int8.onnx", byteArrayOf(1))
+        }
+        extractModel(file, stage)
+        val pack = ModelPackage.read(stage)
+        assertEquals("model.int8.onnx", pack.file.name)
+        assertEquals("词", pack.tokens.last())
+        pack.file.writeBytes(byteArrayOf(3))
+        assertTrue(runCatching { ModelPackage.read(stage) }.isFailure)
+    }
+}

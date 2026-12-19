@@ -80,6 +80,7 @@ internal class ExpandedCandidateWindow :
     }
 
     fun prepareCandidates() {
+        service.freezeModelOrder()
         load?.cancel()
         filtering?.cancel()
         prefix = ""
@@ -179,7 +180,7 @@ internal class ExpandedCandidateWindow :
 
     private fun selectWord(word: IndexedWord) {
         if (!disposed && words.getOrNull(word.index) === word) {
-            service.postRimeJob { select(word.index) }
+            service.postRimeJob { select(word.index, word.value.text) }
         }
     }
 

@@ -5,6 +5,8 @@
 package ing.fuyaoskyrocket.keyboard.input.bar
 
 import ing.fuyaoskyrocket.keyboard.core.Action
+import ing.fuyaoskyrocket.keyboard.lm.InputModel
+import ing.fuyaoskyrocket.keyboard.utils.toast
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.input.status.StatusActions
 import ing.fuyaoskyrocket.keyboard.input.clipboard.ClipboardPartsWindow
@@ -296,6 +298,12 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             ToolbarAction.Voice -> service.openVoiceInput()
             ToolbarAction.Phrases -> windowManager.attachWindow(PhrasesWindow())
             ToolbarAction.Rime -> AppUtil.launchMainToInputMethodList(context)
+            ToolbarAction.Model -> {
+                val pref = prefs.keyboard.inputModel
+                val next = if (pref.getValue() == InputModel.Local) InputModel.Traditional else InputModel.Local
+                pref.setValue(next)
+                context.toast(next.stringRes)
+            }
             ToolbarAction.Ascii -> service.postRimeJob { toggleIme() }
             ToolbarAction.Inspector -> if (prefs.internal.editorInfoInspector.getValue())
                 windowManager.attachWindow(EditorInfoWindow())

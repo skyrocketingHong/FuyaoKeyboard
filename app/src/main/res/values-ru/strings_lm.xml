@@ -1,0 +1,25 @@
+<resources>
+    <string name="lm_mode">Модель ввода</string>
+    <string name="lm_traditional">Традиционная модель</string>
+    <string name="lm_local">Локальная модель</string>
+    <string name="lm_context">Учитывать контекст</string>
+    <string name="lm_sentences">Оптимизация длинных фраз</string>
+    <string name="lm_correction">Подсказки исправлений</string>
+    <string name="lm_next">Прогноз следующего слова</string>
+    <string name="lm_phrases">Завершение коротких фраз</string>
+    <string name="lm_learning">Персонализация</string>
+    <string name="lm_learning_note">Учитывать выбор и сочетания слов на устройстве.</string>
+    <string name="lm_clear">Очистить данные обучения</string>
+    <string name="lm_note">Только полный пиньинь Fuyao Rime. До 64 знаков перед курсором. При сбое используется традиционная модель.</string>
+    <string name="lm_folder">Импортировать папку модели</string>
+    <string name="lm_zip">Импортировать ZIP</string>
+    <string name="lm_network">Скачать и проверить ZIP</string>
+    <string name="lm_rollback">Вернуть предыдущую модель</string>
+    <string name="lm_delete">Удалить обе версии модели</string>
+    <string name="lm_absent">Модель не установлена</string>
+    <string name="lm_failed">Модель недоступна. Включена традиционная модель.</string>
+    <string name="lm_error">Ошибка. Проверьте файлы и SHA-256.</string>
+    <string name="lm_busy">Обработка…</string>
+    <string name="lm_done">Готово</string>
+    <string name="lm_confirm">Действие необратимо. Словарь Rime будет сохранён.</string>
+</resources>

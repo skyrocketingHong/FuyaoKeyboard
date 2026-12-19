@@ -103,7 +103,7 @@ abstract class BaseInputView(
                 }
                 actions.forEach { action ->
                     menu.item(action.text) {
-                        service.postRimeJob { triggerCandidateAction(idx, action.id) }
+                        service.postRimeJob { triggerCandidateAction(idx, action.id, text) }
                     }
                 }
                 setOnDismissListener {

@@ -14,13 +14,13 @@ internal class CharacterModel(
     init {
         require(length in 2..128 && tokens.size in 5..16384 && ids.size == tokens.size)
         require(tokens.take(4) == listOf("<pad>", "<unk>", "<bos>", "<eos>"))
-        require(tokens.drop(4).all { it.codePointCount(0, it.length) == 1 && !it.codePointAt(0).let { cp -> cp in 0xd800..0xdfff } })
+        require(tokens.drop(4).all { it.codePointCount(0, it.length) == 1 && it.codePointAt(0) !in 0xd800..0xdfff })
     }
 
     private fun encode(text: String) = text.codePoints().map { ids[Character.toString(it)] ?: 1 }.toArray()
     private fun prefix(context: String) = intArrayOf(2) + encode(context).takeLast(64)
 
-    fun scores(context: String, choices: List<String>): Map<String, Float> {
+    fun scores(context: String, choices: List<String>, checkActive: () -> Unit = {}): Map<String, Float> {
         val words = choices.distinct().associateWith(::encode).filterValues {
             it.size in 1..length && 1 !in it
         }
@@ -38,6 +38,7 @@ internal class CharacterModel(
                     word.copyInto(targets, offset + start.size - 1)
                     for (j in 0 until word.lastIndex) input[offset + start.size + j] = word[j].toLong()
                 }
+                checkActive()
                 val values = infer(input, batch.size, targets)
                 require(values.size == batch.size && values.all(Float::isFinite))
                 batch.forEachIndexed { index, entry -> put(entry.key, values[index]) }
@@ -45,9 +46,10 @@ internal class CharacterModel(
         }
     }
 
-    fun predict(context: String, phrases: Boolean): List<String> {
+    fun predict(context: String, phrases: Boolean, checkActive: () -> Unit = {}): List<String> {
         val prefix = prefix(context).takeLast(length)
         fun next(suffix: List<Int>): FloatArray {
+            checkActive()
             val input = (prefix + suffix).takeLast(length)
             return infer(LongArray(input.size) { input[it].toLong() }, 1, intArrayOf()).also {
                 require(it.size == tokens.size && it.all(Float::isFinite))

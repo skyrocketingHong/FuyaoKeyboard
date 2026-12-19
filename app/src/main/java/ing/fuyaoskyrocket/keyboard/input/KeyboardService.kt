@@ -88,6 +88,7 @@ import ing.fuyaoskyrocket.keyboard.input.voice.voicePrefs
 import ing.fuyaoskyrocket.keyboard.input.voice.canRecord
 import ing.fuyaoskyrocket.keyboard.input.voice.requestVoicePermission
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
+import ing.fuyaoskyrocket.keyboard.lm.*
 import ing.fuyaoskyrocket.keyboard.utils.InputMethodUtil
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import ing.fuyaoskyrocket.keyboard.utils.forceShowSelf
@@ -143,6 +144,27 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     private var capabilityFlags = CapabilityFlags.DefaultFlags
     private var remoteInput = false
+    private var modelEditor: ModelEditor? = null
+
+    internal fun freezeModelOrder() { modelEditor?.touches?.incrementAndGet() }
+
+    private fun bindModelEditor(info: EditorInfo?) {
+        modelEditor?.invalidate()
+        val connection = currentInputConnection
+        val next = if (info == null || connection == null || remoteInput || selection.latest.isNotEmpty() ||
+            KeyboardApplication.getInstance().isDirectBootMode || !allowsLanguageModel(info) ||
+            capabilityFlags.has(CapabilityFlag.Password) || capabilityFlags.has(CapabilityFlag.Sensitive)) null
+        else ModelEditor { connection.getTextBeforeCursor(64, 0)?.toString() }
+        modelEditor = next
+        postRimeJob { setModelEditor(next) }
+    }
+
+    private fun releaseModel() {
+        KeyboardApplication.getInstance().coroutineScope.launch(Dispatchers.IO) {
+            TextModels.release()
+            LocalCandidates.release()
+        }
+    }
 
     private val selection = CursorTracker()
 
@@ -498,7 +520,10 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) VoiceRuntime.release(Release.Trim)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            VoiceRuntime.release(Release.Trim)
+            releaseModel()
+        }
     }
 
     private fun handleRimeEvent(event: RimeEvent<*>) {
@@ -507,6 +532,8 @@ open class KeyboardService : LifecycleInputMethodService() {
         when (event) {
             is RimeEvent.CommitStringEvent -> {
                 val data = event.data
+                val owner = data.modelEditor
+                if (owner != null && (owner !== modelEditor || !owner.valid)) return
                 val target = data.target
                 if (target != null && (!target.valid || target !== voiceTarget || !voiceActive())) {
                     target.complete(false)
@@ -516,6 +543,9 @@ open class KeyboardService : LifecycleInputMethodService() {
                 if (target?.deferIfBusy(editorBusy()) == true) return
                 val sent = deliverText(data.text, data.cursor, data.selectedSuggestion)
                 if (!sent || data.last) target?.complete(sent)
+                if (sent && owner != null && owner.valid) {
+                    postRimeJob { modelDelivered(owner, data.text, data.selectedSuggestion) }
+                }
             }
             is RimeEvent.EditorKeyEvent -> sendDownUpKeyEvents(event.data)
             is RimeEvent.KeyEvent -> event.data.let event@{
@@ -984,6 +1014,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var pickerBack = false
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_SPACE || keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) freezeModelOrder()
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.repeatCount == 0) pickerBack = inputView?.closePickerOverlay() == true
             if (pickerBack) return true
@@ -1091,6 +1122,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         val editorFlags = CapabilityFlags.fromEditorInfo(attribute)
         val flags = if (remoteInput) editorFlags.forRemoteInput() else editorFlags
         capabilityFlags = flags
+        bindModelEditor(attribute)
         // EditorInfo may change between onStartInput and onStartInputView
         inputDeviceMgr.notifyOnStartInput(attribute)
         Timber.d("onStartInput: initialSel=${selection.current}, restarting=$restarting")
@@ -1115,6 +1147,7 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         if (!keepLiveDictation(info, restarting)) closeVoice()
+        if (modelEditor == null || !allowsLanguageModel(info)) bindModelEditor(info)
         if (refreshPending) replaceInputViews(ThemeManager.keyboardTheme)
         Timber.d("onStartInputView: restarting=$restarting")
         postRimeJob {
@@ -1241,6 +1274,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         } else {
             // cursor update can't match any prediction: it's treated as a user input
             selection.resetTo(newSelStart, newSelEnd)
+            bindModelEditor(currentInputEditorInfo)
         }
         // skip selection range update, we only care about selection cursor (zero width) here
         if (newSelStart != newSelEnd) return
@@ -1416,6 +1450,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        bindModelEditor(null)
         decorView.cancelPendingInputEvents()
         closeVoice()
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
@@ -1434,6 +1469,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
+        bindModelEditor(null)
         decorView.cancelPendingInputEvents()
         closeVoice()
         Timber.d("onFinishInput")
@@ -1445,6 +1481,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onUnbindInput() {
+        bindModelEditor(null)
         decorView.cancelPendingInputEvents()
         closeVoice()
         cachedKeyEvents.evictAll()
@@ -1461,6 +1498,8 @@ open class KeyboardService : LifecycleInputMethodService() {
     override fun onDestroy() {
         decorView.cancelPendingInputEvents()
         closeVoice()
+        modelEditor?.invalidate()
+        releaseModel()
         VoiceRuntime.release(Release.Destroy)
         closeLanguagePicker()
         bottomShortcuts?.close()

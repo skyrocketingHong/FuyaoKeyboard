@@ -1,0 +1,25 @@
+<resources>
+    <string name="lm_mode">입력 모델</string>
+    <string name="lm_traditional">기본 모델</string>
+    <string name="lm_local">로컬 모델</string>
+    <string name="lm_context">문맥에 따라 정렬</string>
+    <string name="lm_sentences">긴 문장 최적화</string>
+    <string name="lm_correction">오타 수정 제안</string>
+    <string name="lm_next">다음 단어 예측</string>
+    <string name="lm_phrases">짧은 구문 완성</string>
+    <string name="lm_learning">개인 맞춤 학습</string>
+    <string name="lm_learning_note">기기에서 단어 선택 횟수와 조합을 집계합니다.</string>
+    <string name="lm_clear">학습 데이터 삭제</string>
+    <string name="lm_note">Fuyao Rime 전체 병음 전용입니다. 앞의 최대 64자를 사용하며 사용 불가 시 기본 모델로 돌아갑니다.</string>
+    <string name="lm_folder">모델 폴더 가져오기</string>
+    <string name="lm_zip">ZIP 가져오기</string>
+    <string name="lm_network">ZIP 다운로드 및 검증</string>
+    <string name="lm_rollback">이전 모델 복원</string>
+    <string name="lm_delete">현재 및 이전 모델 삭제</string>
+    <string name="lm_absent">설치된 모델 없음</string>
+    <string name="lm_failed">모델을 사용할 수 없어 기본 모델을 사용합니다.</string>
+    <string name="lm_error">실패했습니다. 파일 및 SHA-256을 확인하세요.</string>
+    <string name="lm_busy">처리 중…</string>
+    <string name="lm_done">완료</string>
+    <string name="lm_confirm">되돌릴 수 없습니다. Rime 사용자 사전은 유지됩니다.</string>
+</resources>

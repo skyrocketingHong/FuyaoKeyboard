@@ -32,10 +32,11 @@ internal data class ToolbarAction(
         val Reload = ToolbarAction("reload", R.string.reload_config, R.drawable.ic_ms_refresh, R.drawable.ic_ms_restart_alt)
         val Deploy = ToolbarAction("deploy", R.string.rime_deploy, R.drawable.ic_ms_deployed_code_update, R.drawable.ic_ms_deployed_code)
         val Sync = ToolbarAction("sync", R.string.rime_sync, R.drawable.ic_ms_sync, R.drawable.ic_ms_sync_alt)
+        val Model = ToolbarAction("input_model", R.string.lm_mode, R.drawable.ic_ms_auto_awesome, R.drawable.ic_ms_tune)
         val Inspector = ToolbarAction("inspector", R.string.editor_info_inspector, R.drawable.ic_ms_info, R.drawable.ic_ms_manage_search)
 
         val entries = listOf(Clipboard, Phrases, Edit, Voice, Emoji, Symbols, Emoticons, Ascii, InputMethod,
-            Palette, Settings, Status, Rime, Schema, Reload, Deploy, Sync, Inspector)
+            Palette, Settings, Status, Rime, Schema, Reload, Deploy, Sync, Model, Inspector)
         fun option(name: String) = if (name == "ascii_mode") Ascii else ToolbarAction(
             "option:" + name.encodeToByteArray().toHexString(), R.string.rime_title, R.drawable.ic_ms_tune,
             R.drawable.ic_ms_tune, name

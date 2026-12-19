@@ -1,0 +1,25 @@
+<resources>
+    <string name="lm_mode">Eingabemodell</string>
+    <string name="lm_traditional">Klassisches Modell</string>
+    <string name="lm_local">Lokales Modell</string>
+    <string name="lm_context">Kontext berücksichtigen</string>
+    <string name="lm_sentences">Lange Sätze optimieren</string>
+    <string name="lm_correction">Rechtschreibvorschläge</string>
+    <string name="lm_next">Nächstes Wort vorschlagen</string>
+    <string name="lm_phrases">Kurze Sätze ergänzen</string>
+    <string name="lm_learning">Persönliche Vorschläge</string>
+    <string name="lm_learning_note">Wortwahl und Wortpaare auf diesem Gerät zählen.</string>
+    <string name="lm_clear">Lerndaten löschen</string>
+    <string name="lm_note">Nur Fuyao Rime Vollpinyin. Verwendet bis zu 64 Zeichen vor dem Cursor. Bei Ausfall gilt das klassische Modell.</string>
+    <string name="lm_folder">Modellordner importieren</string>
+    <string name="lm_zip">ZIP importieren</string>
+    <string name="lm_network">ZIP laden und prüfen</string>
+    <string name="lm_rollback">Vorheriges Modell wiederherstellen</string>
+    <string name="lm_delete">Beide Modellversionen löschen</string>
+    <string name="lm_absent">Kein Modell installiert</string>
+    <string name="lm_failed">Modell nicht verfügbar. Klassisches Modell aktiv.</string>
+    <string name="lm_error">Fehler. Exportdateien und SHA-256 prüfen.</string>
+    <string name="lm_busy">Verarbeitung…</string>
+    <string name="lm_done">Abgeschlossen</string>
+    <string name="lm_confirm">Nicht rückgängig zu machen. Das Rime-Wörterbuch bleibt erhalten.</string>
+</resources>

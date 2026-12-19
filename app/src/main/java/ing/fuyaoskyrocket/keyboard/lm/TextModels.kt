@@ -97,18 +97,22 @@ internal object TextModels {
         }
     }
 
+    // Finish a cold open once even if the initiating keystroke has already been superseded.
+    // No editor context is accessed until the model is available.
+    suspend fun ready() = use { true } == true
+
     suspend fun <T> use(block: (CharacterModel) -> T): T? = withContext(Dispatchers.IO) {
         lock.withLock {
             try {
-                val ready = model ?: run {
+                val ready = model ?: withContext(NonCancellable) {
                     val dirs = installed()
-                    val pack = ModelPackage.read(dirs.firstOrNull() ?: return@withLock null)
+                    val pack = ModelPackage.read(dirs.firstOrNull() ?: return@withContext null)
                     open(pack).also { status.value = ModelStatus(pack.name, dirs.size > 1) }
-                }
+                } ?: return@withLock null
                 currentCoroutineContext().ensureActive()
                 block(ready)
             } catch (e: Exception) {
-                currentCoroutineContext().ensureActive()
+                if (e is CancellationException) throw e
                 close()
                 status.value = status.value.copy(failed = true)
                 null

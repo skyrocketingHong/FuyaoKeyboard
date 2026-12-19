@@ -103,7 +103,8 @@ class CandidatesView(
             minimumHeight = dp(36)
             gravity = android.view.Gravity.CENTER_VERTICAL
         },
-        onCandidateClick = { index -> service.postRimeJob { selectOnCurrentPage(index) } },
+        onTouchStart = service::freezeModelOrder,
+        onCandidateClick = { index, text -> service.postRimeJob { selectOnCurrentPage(index, text) } },
         onCandidateAction = { index, text, view -> showCandidateActionMenu(index, text, view) },
         onPrevPage = { service.postRimeJob { offsetCandidatePage(-1) } },
         onNextPage = { service.postRimeJob { offsetCandidatePage(1) } }
