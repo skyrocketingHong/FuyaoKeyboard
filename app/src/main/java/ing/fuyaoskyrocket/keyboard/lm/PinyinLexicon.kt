@@ -7,7 +7,10 @@ import kotlin.math.ln
 
 /** A compact offset index over the shipped FuyaoRime tables. No user DB or live
  * Rime session is opened on the prediction thread. Verify every hash hit. */
-internal class PinyinLexicon private constructor(private val tables: List<Table>) {
+internal class PinyinLexicon private constructor(
+    private val tables: List<Table>,
+    private val english: Set<String>
+) {
     private class Table(val bytes: ByteArray) {
         private val index: LongArray
         private val phrases: LongArray
@@ -120,7 +123,23 @@ internal class PinyinLexicon private constructor(private val tables: List<Table>
                 }
             }
         }
-        return beams.last().sortedBy { it.cost }.map { it.text }.distinct().take(8)
+        if (beams.last().isNotEmpty()) {
+            return beams.last().sortedBy { it.cost }.map { it.text }.distinct().take(8)
+        }
+        // Keep exact Pinyin first. Only bridge a known English word when both
+        // Chinese sides parse completely. Never emit arbitrary leftover keys.
+        val suffixes by lazy { fragments(raw, true) {} }
+        val mixed = mutableListOf<Path>()
+        for (start in 1 until raw.length) {
+            val before = beams[start].minByOrNull { it.cost } ?: continue
+            for (end in start + 3..minOf(start + 20, raw.length)) {
+                val word = raw.substring(start, end)
+                if (word !in english) continue
+                val after = if (end == raw.length) Path("", 0.0) else suffixes[end] ?: continue
+                mixed.add(Path(before.text + word + after.text, before.cost + after.cost))
+            }
+        }
+        return mixed.sortedBy { it.cost }.map { it.text }.distinct().take(3)
     }
 
     /** Best exact paths to every reachable cut from either end. A typo can
@@ -243,10 +262,35 @@ internal class PinyinLexicon private constructor(private val tables: List<Table>
         private const val LF: Byte = 10
         private const val TAB: Byte = 9
         private const val SPACE: Byte = 32
-        fun load(dir: File) = PinyinLexicon(listOf("8105", "base").mapNotNull { name ->
-            val file = dir.resolve("cn_dicts/$name.dict.yaml")
-            if (file.length() !in 1..24000000 || file.canonicalFile.parentFile != dir.canonicalFile.resolve("cn_dicts")) null
-            else Table(file.readBytes())
-        })
+        private val englishFiles = listOf("en", "en_ext").map { "en_dicts/$it.dict.yaml" }
+        private val chineseFiles = listOf("8105", "base").map { "cn_dicts/$it.dict.yaml" }
+
+        fun stamp(dir: File) = (chineseFiles + englishFiles).fold(0L) { stamp, file ->
+            stamp * 31 + dir.resolve(file).lastModified()
+        }
+
+        fun load(dir: File): PinyinLexicon {
+            val root = dir.canonicalFile
+            fun table(name: String, maxBytes: Long) = root.resolve(name).takeIf {
+                it.canonicalFile == it && it.isFile && it.length() in 1..maxBytes
+            }
+            val tables = chineseFiles.mapNotNull { file ->
+                table(file, 24000000)?.let { Table(it.readBytes()) }
+            }
+            // Minimal Chinese-only schema packages may omit the English tables.
+            val english = mutableSetOf("app", "wifi", "pdf", "cpu", "gpu", "npu", "usb", "api", "vpn")
+            for (file in englishFiles) {
+                table(file, 2 * 1024 * 1024)?.useLines { lines ->
+                    for (line in lines) {
+                        val code = line.substringBefore('\t').lowercase()
+                        if (code.length in 3..20 && code.all { it in 'a'..'z' } &&
+                            line.substringAfter('\t', "").substringBefore('\t').equals(code, ignoreCase = true)) {
+                            english.add(code)
+                        }
+                    }
+                }
+            }
+            return PinyinLexicon(tables, english)
+        }
     }
 }

@@ -27,6 +27,36 @@ class ModelEditor(private val beforeCursor: () -> String?) {
         if (!valid) return@withContext null
         beforeCursor()?.takeLast(64)?.takeIf { valid }
     }
+
+    // Some editors report a successful commit before their readback catches up.
+    // Never reuse another editor's text or learn from an unconfirmed readback.
+    internal suspend fun afterCommit(text: String): CommitContext? {
+        if (!valid || text.isEmpty()) return null
+        val expected = text.takeLast(64)
+        var read = context()
+        if (valid && !read.isNullOrEmpty() && !read.endsWith(expected)) {
+            delay(24)
+            read = context()
+        }
+        if (!valid) return null
+        return when {
+            read.isNullOrEmpty() -> CommitContext(expected, false)
+            read.endsWith(expected) -> CommitContext(read, true)
+            expected.endsWith(read) -> CommitContext(expected, false)
+            else -> null
+        }
+    }
+}
+
+internal data class CommitContext(val text: String, val confirmed: Boolean)
+
+internal fun canPredictAfter(text: String): Boolean {
+    val last = text.lastOrNull() ?: return false
+    if (last in '㐀'..'鿿') return true
+    val latin = text.takeLastWhile { it in 'a'..'z' || it in 'A'..'Z' }
+    if (latin.length !in 2..20) return false
+    val lead = text.dropLast(latin.length).trimEnd()
+    return lead.isEmpty() || lead.last() in '㐀'..'鿿'
 }
 
 internal data class LocalWord(val word: CandidateWord, val engineIndex: Int?, val correction: Boolean = false)
@@ -61,8 +91,7 @@ internal object LocalCandidates {
 
     @Synchronized private fun dictionary(): PinyinLexicon {
         val dir = RimeRepository.rimeDir
-        val version = dir.resolve("cn_dicts/base.dict.yaml").lastModified() * 31 +
-            dir.resolve("cn_dicts/8105.dict.yaml").lastModified()
+        val version = PinyinLexicon.stamp(dir)
         if (version != stamp || lexicon == null) {
             lexicon = PinyinLexicon.load(dir)
             stamp = version
@@ -125,8 +154,10 @@ internal object LocalCandidates {
     suspend fun afterCommit(editor: ModelEditor, text: String, selected: Boolean): LocalOrder? {
         val learning = selected && prefs.lmLearning.getValue()
         if ((!learning && !prefs.lmNext.getValue()) || !TextModels.ready()) return null
-        val context = editor.context()?.takeIf { it.endsWith(text) } ?: return null
-        if (learning && editor.valid) {
+        val committed = editor.afterCommit(text) ?: return null
+        val context = committed.text
+        if (context.none { it in '㐀'..'鿿' }) return null
+        if (learning && committed.confirmed && editor.valid) {
             LocalLearning.record(context.dropLast(text.length), text)
         }
         if (!prefs.lmNext.getValue() || !editor.valid) return null

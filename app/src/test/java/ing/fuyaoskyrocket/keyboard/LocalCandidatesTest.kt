@@ -85,6 +85,41 @@ class LocalCandidatesTest {
         val editor = ModelEditor { error("stale connection") }
         editor.invalidate()
         assertNull(editor.context())
+        assertNull(editor.afterCommit("这些app"))
+    }
+
+    @Test fun onlyPredictFromTheCurrentSuccessfulCommitWhenReadbackIsAbsent() = runBlocking {
+        for (missing in listOf(null, "", "app")) {
+            assertEquals(CommitContext("这些app", false), ModelEditor { missing }.afterCommit("这些app"))
+        }
+        var reads = 0
+        val delayed = ModelEditor { if (++reads == 1) "安装" else "安装这些app" }
+        assertEquals(CommitContext("安装这些app", true), delayed.afterCommit("这些app"))
+        assertNull(ModelEditor { "另一个输入框" }.afterCommit("这些app"))
+        lateinit var invalidated: ModelEditor
+        invalidated = ModelEditor { invalidated.invalidate(); null }
+        assertNull(invalidated.afterCommit("这些app"))
+    }
+
+    @Test fun mixedWordsUseCompleteChinesePathsAndAnExactEnglishEntry() {
+        val dir = temp.newFolder()
+        dir.resolve("cn_dicts").mkdir()
+        dir.resolve("cn_dicts/base.dict.yaml").writeText(
+            "这些\tzhe xie\t3000\n很好\then hao\t2000\n慢\tman\t1000\n"
+        )
+        val minimal = PinyinLexicon.load(dir)
+        assertEquals(listOf("这些app"), minimal.sentences("zhexieapp"))
+        assertEquals(listOf("这些app很好"), minimal.sentences("zhexieapphenhao"))
+        assertTrue(minimal.sentences("zhexiezzzz").isEmpty())
+        assertTrue(minimal.sentences("zhexieandroid").isEmpty())
+        dir.resolve("en_dicts").mkdir()
+        dir.resolve("en_dicts/en.dict.yaml").writeText("Android\tandroid\nman\tman\n")
+        val dict = PinyinLexicon.load(dir)
+        assertEquals(listOf("这些android"), dict.sentences("zhexieandroid"))
+        assertEquals(listOf("这些慢"), dict.sentences("zhexieman"))
+        assertTrue(dict.sentences("android").isEmpty())
+        for (text in listOf("这些app", "安装 App", "app", "这些应用")) assertTrue(canPredictAfter(text))
+        for (text in listOf("", "这些a", "1234", "测试！", "https://test")) assertFalse(canPredictAfter(text))
     }
 
     @Test fun acceptsSingleFolderExportPrefersInt8AndRejectsDamagedWeights() = runBlocking {

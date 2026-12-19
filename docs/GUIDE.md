@@ -87,6 +87,10 @@ Open **Typing and gestures → Input model**. The default **Traditional model** 
 
 Rime candidates appear first. Ranking runs asynchronously. Sentence search uses `cn_dicts/8105.dict.yaml` and `cn_dicts/base.dict.yaml` in the schema directory. Rime candidates can still be ranked if the source tables are absent. The ↺ symbol marks optional corrections. Full Pinyin checks nearby keys on the same and adjacent rows, including diagonals. A single wrong key can be corrected inside a longer input if the dictionary covers the entire result. Select the correction explicitly to commit it. After a selection, up to eight Chinese suggestions appear. Phrase completion uses the local dictionary to check common words and drops unreliable continuations. Typing Pinyin dismisses them. Base input remains available for unsupported schemas, missing models, errors and timeouts.
 
+With sentence optimization enabled, type full Pinyin and an English word together. For example, `zhexieapp` can offer “这些app” and `zhexieapphenhao` can offer “这些app很好”. Complete Pinyin takes priority. Mixed phrases use the schema’s English dictionaries and a short list of common abbreviations. Chinese suggestions can follow a mixed phrase ending in an English word.
+
+If an eligible editor confirms a commit but returns no preceding text, predictions use just that commit and skip learning. A conflicting readback, cursor move or editor change invalidates outdated suggestions. URL and email fields and editors that handle their own completions also disable the local model.
+
 Inference stays on the device and reads up to 64 UTF-16 code units before the cursor. It is disabled in password fields, recognized verification fields, editors disallowing suggestions or personalized learning, remote compatibility mode and before the first device unlock. Optional personalized ranking is off by default. It stores hashed counts of selected words and adjacent text in private no-backup storage. **Clear learned preferences** removes those counts separately.
 
 ### Clipboard suggestions

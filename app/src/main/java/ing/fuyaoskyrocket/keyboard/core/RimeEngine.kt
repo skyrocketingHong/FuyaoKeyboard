@@ -125,7 +125,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     override suspend fun modelDelivered(editor: ModelEditor, text: String, selected: Boolean) = onEngine {
         if (editor !== this.editor || !editor.valid || !canInput() || ascii || schema != "fuyao_rime" ||
             !localRequested || hasCandidates || inputPanelCached.preedit.isNotEmpty() ||
-            text.isEmpty() || text.last() !in '㐀'..'鿿') return@onEngine
+            !canPredictAfter(text)) return@onEngine
         invalidateOrder()
         requestOrder(editor, null) { LocalCandidates.afterCommit(editor, text, selected) }
     }
