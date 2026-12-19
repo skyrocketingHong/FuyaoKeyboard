@@ -41,6 +41,19 @@ class LocalCandidatesTest {
         assertEquals(-1, LocalOrder(words, 0, true).keyIndex(' '.code, true))
     }
 
+    @Test fun correctionWithoutARimeCandidateRequiresExplicitSelection() {
+        val repair = LocalWord(CandidateWord("", "是", "↺"), null, correction = true)
+        val order = LocalOrder(listOf(repair), 0)
+        assertFalse(order.canConfirmFirst)
+        assertEquals(-1, order.keyIndex(' '.code, false))
+        assertNull(order.engineIndex(0))
+        val native = LocalWord(CandidateWord("", "时", ""), 0)
+        val mixed = LocalOrder(listOf(native, repair), 1)
+        assertTrue(mixed.canConfirmFirst)
+        assertEquals(0, mixed.keyIndex(' '.code, false))
+        assertEquals(1, mixed.engineIndex(2))
+    }
+
     @Test fun retainsHomophonesBeforeCommonSuffixAndOnlyCompletePaths() {
         val dir = temp.newFolder()
         dir.resolve("cn_dicts").mkdir()

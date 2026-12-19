@@ -29,15 +29,16 @@ class ModelEditor(private val beforeCursor: () -> String?) {
     }
 }
 
-internal data class LocalWord(val word: CandidateWord, val engineIndex: Int?)
+internal data class LocalWord(val word: CandidateWord, val engineIndex: Int?, val correction: Boolean = false)
 
 internal class LocalOrder(val items: List<LocalWord>, val originals: Int, val predictions: Boolean = false) {
+    val canConfirmFirst get() = !predictions && items.firstOrNull()?.correction == false
     val extra get() = items.size - originals
     val words get() = items.map { it.word }.toTypedArray()
 
     fun keyIndex(symbol: Int, paged: Boolean): Int = when {
         predictions -> -1
-        symbol == ' '.code -> 0
+        symbol == ' '.code -> if (canConfirmFirst) 0 else -1
         paged && symbol in '0'.code..'9'.code -> items.indexOfFirst { it.word.label.trim() == symbol.toChar().toString() }
         else -> -1
     }
@@ -79,17 +80,18 @@ internal object LocalCandidates {
         if (!long && !correct && !prefs.lmContext.getValue()) return null
         val job = currentCoroutineContext()
         return TextModels.use { model ->
-            val dict = if ((long || correct) && raw.length >= 4) dictionary() else null
+            val dict = if (correct || (long && raw.length >= 4)) dictionary() else null
             val native = base.map { it.text }
             val paths = if (long) dict?.sentences(raw).orEmpty() else emptyList()
-            val edits = if (correct && (raw.takeLast(2).toSet().size == 1 || paths.none { it in native })) {
-                dict?.corrections(raw).orEmpty()
+            val edits = if (correct) {
+                dict?.corrections(raw) { job.ensureActive() }.orEmpty()
+                    .filterNot { it in native || it in paths }.take(8)
             } else emptyList()
             job.ensureActive()
             if (!editor.valid) return@use null
             val first = native.firstOrNull().orEmpty()
             val choices = native.filter { it.length == first.length }.take(8)
-            val scores = model.scores(context, (choices + paths + edits).distinct().take(20)) { job.ensureActive() }
+            val scores = model.scores(context, (choices + paths + edits).distinct()) { job.ensureActive() }
             fun score(text: String): Double {
                 val value = scores[text] ?: return Double.NEGATIVE_INFINITY
                 return value + if (prefs.lmLearning.getValue()) LocalLearning.bonus(context, text) else 0.0
@@ -102,7 +104,8 @@ internal object LocalCandidates {
             slots.forEachIndexed { i, slot -> ranked[slot] = sorted[i] }
             val seen = native.toMutableSet()
             val alternatives = paths.filter { it in scores && seen.add(it) }.sortedByDescending(::score).take(3)
-            val corrections = edits.filter { it in scores && seen.add(it) }.sortedByDescending(::score).take(2)
+            // Dictionary matches outside the model vocabulary still make valid explicit repairs.
+            val corrections = edits.sortedByDescending(::score)
             val best = ranked.firstOrNull()?.word?.text
             var slot = if (best == null) 0 else 1
             for (word in alternatives) {
@@ -111,7 +114,7 @@ internal object LocalCandidates {
                 ranked.add(if (promote) 0 else slot, LocalWord(CandidateWord("", word, ""), null))
                 slot++
             }
-            for (word in corrections) ranked.add(slot++, LocalWord(CandidateWord("", word, "↺"), null))
+            for (word in corrections) ranked.add(slot++, LocalWord(CandidateWord("", word, "↺"), null, correction = true))
             if (ranked.isEmpty() || ranked.indices.all { ranked[it].engineIndex == it }) null
             else LocalOrder(ranked.mapIndexed { index, item ->
                 item.copy(word = item.word.copy(label = base.getOrNull(index)?.label.orEmpty()))

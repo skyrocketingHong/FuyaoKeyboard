@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard.lm
 
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.ln
 
 /** A compact offset index over the shipped FuyaoRime tables. No user DB or live
@@ -35,12 +36,21 @@ internal class PinyinLexicon private constructor(private val tables: List<Table>
             index = offsets.copyOf(count).apply { sort() }
         }
 
+        private fun firstOffset(hash: Int): Int {
+            val result = index.binarySearch(hash.toLong() shl 32)
+            return if (result < 0) -result - 1 else result
+        }
+
+        fun hasHash(hash: Int): Boolean {
+            val i = firstOffset(hash)
+            return i < index.size && index[i] shr 32 == hash.toLong()
+        }
+
         fun lookup(key: String, add: (String, Int) -> Unit) {
-            val base = key.hashCode().toLong() shl 32
-            val result = index.binarySearch(base)
-            var i = if (result < 0) -result - 1 else result
+            val hash = key.hashCode()
+            var i = firstOffset(hash)
             val limit = minOf(index.size, i + 512)
-            while (i < limit && index[i] shr 32 == base shr 32) {
+            while (i < limit && index[i] shr 32 == hash.toLong()) {
                 val start = index[i++].toInt()
                 var end = start
                 while (end < bytes.size && bytes[end] != LF && end - start < 160) end++
@@ -55,6 +65,11 @@ internal class PinyinLexicon private constructor(private val tables: List<Table>
 
     private data class Path(val text: String, val cost: Double)
 
+    private fun wordCost(text: String, frequency: Int): Double {
+        val penalty = if (text.length == 1) 21.0 else 17.0
+        return (penalty - ln(frequency.toDouble())).coerceAtLeast(1.0)
+    }
+
     /** Keep competing segmentations all the way to the last byte, including
      * alternatives with the same last word. Only complete paths may be committed. */
     fun sentences(raw: String): List<String> {
@@ -68,8 +83,7 @@ internal class PinyinLexicon private constructor(private val tables: List<Table>
                 val key = raw.substring(start, end)
                 val words = mutableListOf<Path>()
                 for (table in tables) table.lookup(key) { text, frequency ->
-                    val penalty = if (text.length == 1) 21.0 else 17.0
-                    words.add(Path(text, (penalty - ln(frequency.toDouble())).coerceAtLeast(1.0)))
+                    words.add(Path(text, wordCost(text, frequency)))
                 }
                 for (word in words.sortedBy { it.cost }.take(5)) {
                     for (prefix in beam) beams[end].add(Path(prefix.text + word.text, prefix.cost + word.cost))
@@ -79,31 +93,105 @@ internal class PinyinLexicon private constructor(private val tables: List<Table>
         return beams.last().sortedBy { it.cost }.map { it.text }.distinct().take(8)
     }
 
-    /** Corrections are explicitly selectable alternatives, never silent replacements. */
-    fun corrections(raw: String): List<String> {
-        if (raw.length !in 5..18 || raw.any { it !in 'a'..'z' }) return emptyList()
-        val keys = mutableSetOf<String>()
-        for (i in 0..raw.length) {
-            for (letter in 'a'..'z') keys.add(raw.substring(0, i) + letter + raw.substring(i))
-            if (i == raw.length) break
-            keys.add(raw.removeRange(i, i + 1))
-            if (i < raw.lastIndex) keys.add(raw.replaceRange(i, i + 2, raw.substring(i, i + 2).reversed()))
-            for (row in listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")) {
-                val position = row.indexOf(raw[i])
-                if (position < 0) continue
-                for (j in listOf(position - 1, position + 1)) {
-                    if (j in row.indices) keys.add(raw.replaceRange(i, i + 1, row[j].toString()))
+    /** Best exact paths to every reachable cut from either end. A typo can
+     * then be repaired inside one word without re-decoding the entire sentence. */
+    private fun fragments(raw: String, reverse: Boolean, checkActive: () -> Unit): Array<Path?> {
+        val paths = arrayOfNulls<Path>(raw.length + 1)
+        paths[if (reverse) raw.length else 0] = Path("", 0.0)
+        for (cut in if (reverse) raw.length downTo 1 else raw.indices) {
+            val known = paths[cut] ?: continue
+            checkActive()
+            val remaining = if (reverse) cut else raw.length - cut
+            for (size in 1..minOf(remaining, 24)) {
+                val next = if (reverse) cut - size else cut + size
+                val key = if (reverse) raw.substring(next, cut) else raw.substring(cut, next)
+                for (table in tables) table.lookup(key) { word, frequency ->
+                    val cost = known.cost + wordCost(word, frequency)
+                    if (cost < (paths[next]?.cost ?: Double.POSITIVE_INFINITY)) {
+                        paths[next] = Path(if (reverse) word + known.text else known.text + word, cost)
+                    }
                 }
             }
         }
-        val hits = mutableMapOf<String, Int>()
-        for (key in keys - raw) for (table in tables) table.lookup(key) { word, weight ->
-            if (word.length >= 2) hits[word] = maxOf(weight, hits[word] ?: 0)
+        return paths
+    }
+
+    /** Corrections are explicitly selectable alternatives, never silent replacements. */
+    fun corrections(raw: String, checkActive: () -> Unit = {}): List<String> {
+        if (raw.length !in 2..80 || raw.any { it !in 'a'..'z' } || tables.isEmpty()) return emptyList()
+        // A complete syllable can also parse as a more frequent multi-character word.
+        if (raw.length <= 6) {
+            var syllable = false
+            for (table in tables) table.lookup(raw) { word, _ -> if (word.length == 1) syllable = true }
+            if (syllable) return emptyList()
         }
-        return hits.keys.sortedByDescending { hits[it] }.take(5)
+        val prefixes = fragments(raw, false, checkActive)
+        val original = prefixes.last()
+        val suffixes = fragments(raw, true, checkActive)
+        val hits = mutableMapOf<String, Double>()
+        fun collect(key: String, before: Path, after: Path, multiOnly: Boolean = false) {
+            for (table in tables) table.lookup(key) { word, frequency ->
+                if (multiOnly && word.length < 2) return@lookup
+                val cost = before.cost + wordCost(word, frequency) + after.cost
+                // A valid spelling needs a clear frequency advantage to justify suggesting an edit.
+                if (original != null && cost + ln(2.0) >= original.cost) return@lookup
+                val text = before.text + word + after.text
+                if (text != original?.text && cost < (hits[text] ?: Double.POSITIVE_INFINITY)) hits[text] = cost
+            }
+        }
+
+        for (start in raw.indices) {
+            val before = prefixes[start] ?: continue
+            checkActive()
+            for (end in start + 1..minOf(raw.length, start + 24)) {
+                val after = suffixes[end] ?: continue
+                if (original != null && before.cost + after.cost + 1.0 >= original.cost) continue
+                val key = raw.substring(start, end)
+                // A substitution changes only one term of String.hashCode(). Avoid
+                // allocating a candidate for every miss; lookup still verifies the full code.
+                var scale = 1
+                for (pos in key.indices.reversed()) {
+                    for (letter in neighbours.getValue(key[pos])) {
+                        val hash = key.hashCode() + (letter - key[pos]) * scale
+                        if (tables.any { it.hasHash(hash) }) {
+                            collect(key.replaceRange(pos, pos + 1, letter.toString()), before, after)
+                        }
+                    }
+                    scale *= 31
+                }
+            }
+        }
+
+        // Retain whole-word missing, extra and transposed key repairs.
+        if (raw.length in 5..18) {
+            val keys = mutableSetOf<String>()
+            for (i in 0..raw.length) {
+                checkActive()
+                for (letter in 'a'..'z') keys.add(raw.substring(0, i) + letter + raw.substring(i))
+                if (i == raw.length) break
+                keys.add(raw.removeRange(i, i + 1))
+                if (i < raw.lastIndex) keys.add(raw.replaceRange(i, i + 2, raw.substring(i, i + 2).reversed()))
+            }
+            val empty = Path("", 0.0)
+            for (key in keys - raw) collect(key, empty, empty, multiOnly = true)
+        }
+        return hits.keys.sortedBy { hits.getValue(it) }.take(12)
     }
 
     companion object {
+        // Alphabet key centres in half-key units relative to Q. Shift is 1.5 keys wide.
+        private val neighbours = run {
+            val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+            val keys = rows.flatMapIndexed { y, row ->
+                row.mapIndexed { i, c -> Triple(c, 10 - row.length + 2 * i, y) }
+            }
+            keys.associate { (letter, x, y) ->
+                letter to keys.filter { (c, u, v) ->
+                    c != letter && abs(u - x) <= 2 && abs(v - y) <= 1
+                }.map { it.first }
+            }
+        }
+
         private const val LF: Byte = 10
         private const val TAB: Byte = 9
         private const val SPACE: Byte = 32

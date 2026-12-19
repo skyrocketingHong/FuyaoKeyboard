@@ -296,7 +296,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             return
         }
         if (canInput()) {
-            if (target == null && order != null && order?.items?.firstOrNull()?.engineIndex != 0 &&
+            if (target == null && order?.canConfirmFirst == true && order?.items?.firstOrNull()?.engineIndex != 0 &&
                 selectCandidate(0, paged) && inputPanelCached.preedit.isEmpty()) return
             if (RimeNative.commitComposition()) {
                 refresh(target = target)
