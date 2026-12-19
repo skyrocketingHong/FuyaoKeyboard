@@ -85,7 +85,7 @@ internal object LocalCandidates {
             val paths = if (long) dict?.sentences(raw).orEmpty() else emptyList()
             val edits = if (correct) {
                 dict?.corrections(raw) { job.ensureActive() }.orEmpty()
-                    .filterNot { it in native || it in paths }.take(8)
+                    .filterNot { it in native || it in paths }.take(PinyinLexicon.CORRECTION_LIMIT)
             } else emptyList()
             job.ensureActive()
             if (!editor.valid) return@use null

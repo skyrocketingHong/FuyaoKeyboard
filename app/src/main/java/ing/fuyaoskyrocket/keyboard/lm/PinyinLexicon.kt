@@ -159,7 +159,9 @@ internal class PinyinLexicon private constructor(private val tables: List<Table>
         val original = prefixes.last()
         val suffixes = fragments(raw, true, checkActive)
         val hits = mutableMapOf<String, Double>()
+        val syllables = mutableSetOf<String>()
         fun collect(key: String, before: Path, after: Path, multiOnly: Boolean = false) {
+            var single: Path? = null
             for (table in tables) table.lookup(key) { word, frequency ->
                 if (multiOnly && word.length < 2) return@lookup
                 val cost = before.cost + wordCost(word, frequency) + after.cost
@@ -167,7 +169,11 @@ internal class PinyinLexicon private constructor(private val tables: List<Table>
                 if (original != null && cost + ln(2.0) >= original.cost) return@lookup
                 val text = before.text + word + after.text
                 if (text != original?.text && cost < (hits[text] ?: Double.POSITIVE_INFINITY)) hits[text] = cost
+                if (original == null && text.length == 1 && cost < (single?.cost ?: Double.POSITIVE_INFINITY)) {
+                    single = Path(text, cost)
+                }
             }
+            single?.let { syllables.add(it.text) }
         }
 
         for (start in raw.indices) {
@@ -205,10 +211,22 @@ internal class PinyinLexicon private constructor(private val tables: List<Table>
             val empty = Path("", 0.0)
             for (key in keys - raw) collect(key, empty, empty, multiOnly = true)
         }
-        return hits.keys.sortedBy { hits.getValue(it) }.take(12)
+        val ordered = hits.keys.sortedBy(hits::getValue)
+        if (syllables.isEmpty()) return ordered.take(12)
+        // High-frequency multi-syllable parses can crowd out every character for
+        // a repaired syllable. Keep its best character in the selectable set.
+        val visible = syllables.toMutableSet()
+        for (word in ordered) {
+            if (visible.size >= CORRECTION_LIMIT) break
+            visible.add(word)
+        }
+        // Retain frequency order and spares for entries already offered by Rime.
+        return (ordered.filter(visible::contains) + ordered.filterNot(visible::contains)).take(12)
     }
 
     companion object {
+        const val CORRECTION_LIMIT = 8
+
         // Alphabet key centres in half-key units relative to Q. Shift is 1.5 keys wide.
         private val neighbours = run {
             val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")

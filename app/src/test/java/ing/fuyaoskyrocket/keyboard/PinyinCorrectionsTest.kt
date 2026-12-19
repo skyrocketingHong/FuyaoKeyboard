@@ -43,6 +43,16 @@ class PinyinCorrectionsTest {
         }
     }
 
+    @Test fun aPopularPhraseCannotCrowdOutEveryCharacterForAnotherNeighbour() {
+        val phrases = "一二三四五六七八九十".map { "词$it\tju an\t100000" }
+        val dict = dictionary(*phrases.toTypedArray(), "卷\tjuan\t500", "捐\tjuan\t300", "宽\tkuan\t50")
+        val words = dict.corrections("iuan").take(PinyinLexicon.CORRECTION_LIMIT)
+        assertEquals(8, words.size)
+        assertTrue("卷" in words && "宽" in words)
+        assertFalse("捐" in words)
+        assertEquals("词一", words.first())
+    }
+
     @Test fun aSingleNeighbourCanRepairAnyWordInACompleteSentence() {
         val dict = dictionary("我们\two men\t1800", "中国\tzhong guo\t500",
             "中国\tzhong guo\t300", "测试\tce shi\t600", "一下\tyi xia\t700")
