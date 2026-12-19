@@ -10,4 +10,11 @@
     <string name="keyboard_about_description">Teclado Rime con diseños configurables y dictado sin conexión.</string>
     <string name="about_offline_voice">Descarga un modelo de reconocimiento para dictar sin conexión.</string>
     <string name="about_input_languages">El idioma de la aplicación solo cambia la interfaz. Configura los idiomas de escritura en Rime.</string>
+    <string name="logs_clear_title">¿Vaciar %1$s?</string>
+    <string name="logs_clear_live">Se borrarán las entradas de esta vista y se mostrarán las nuevas. Se conservan los registros del sistema y los archivos exportados.</string>
+    <string name="logs_clear_crash">Se eliminará el informe de error guardado por el teclado. Se conservan los archivos exportados.</string>
+    <string name="logs_cleared">Registro vaciado</string>
+    <string name="logs_clear_failed">No se pudo vaciar el registro</string>
+    <string name="logs_read_failed">No se pudo leer el registro</string>
+    <string name="logs_empty">Aún no hay entradas</string>
 </resources>

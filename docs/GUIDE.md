@@ -187,6 +187,8 @@ Open **Developer** in Settings. Toggle verbose logging here or in the live log v
 - **Speech diagnostics**: Shows initialization status, execution receipts (HTP execution is recorded only after a successful `graphExecute` on the HTP provider), timing, real-time factor, worker memory, and spectrum metrics, plus a built-in public-domain JFK audio clip for repeatable offline comparisons.
 - **HyperOS diagnostics**: Inspects keyboard backdrop materials, bottom controls, and gesture insets.
 
+Open the live log or saved crash viewer and confirm **Clear** in the top bar. The live viewer follows only the current keyboard process and resumes at the time of clearing. The crash entry is available when a saved report exists. Clearing deletes that report. Both actions preserve Android system logs and exported files.
+
 For remote desktop input, compatibility mode targets UU Remote (`com.netease.uuremote`) by default.
 
 ## Importing and exporting user data

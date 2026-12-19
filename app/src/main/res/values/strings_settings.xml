@@ -10,4 +10,11 @@
     <string name="keyboard_about_description">A Rime keyboard with configurable layouts and offline dictation.</string>
     <string name="about_offline_voice">Download a recognition model once, then dictate offline.</string>
     <string name="about_input_languages">Change the interface language here. Manage input languages in Rime settings.</string>
+    <string name="logs_clear_title">Clear %1$s?</string>
+    <string name="logs_clear_live">Remove previous entries from this view and continue showing new ones. Android logs and exported files are kept.</string>
+    <string name="logs_clear_crash">Delete the crash report saved by the keyboard. Exported files are kept.</string>
+    <string name="logs_cleared">Log cleared</string>
+    <string name="logs_clear_failed">Could not clear the log</string>
+    <string name="logs_read_failed">Could not read the log</string>
+    <string name="logs_empty">No entries yet</string>
 </resources>

@@ -10,4 +10,11 @@
     <string name="keyboard_about_description">配列のカスタマイズとオフライン音声入力に対応した Rime キーボード。</string>
     <string name="about_offline_voice">認識モデルをダウンロードすると、オフラインで音声入力できます。</string>
     <string name="about_input_languages">アプリの言語は設定画面だけに適用されます。入力言語は Rime で管理します。</string>
+    <string name="logs_clear_title">%1$sを消去しますか？</string>
+    <string name="logs_clear_live">この画面の記録を消去し、新しいログを表示します。システムログと書き出したファイルは残ります。</string>
+    <string name="logs_clear_crash">キーボードに保存したクラッシュ記録を削除します。書き出したファイルは残ります。</string>
+    <string name="logs_cleared">ログを消去しました</string>
+    <string name="logs_clear_failed">ログを消去できませんでした</string>
+    <string name="logs_read_failed">ログを読み込めませんでした</string>
+    <string name="logs_empty">ログはまだありません</string>
 </resources>

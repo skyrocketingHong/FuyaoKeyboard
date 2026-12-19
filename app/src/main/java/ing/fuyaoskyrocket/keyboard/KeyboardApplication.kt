@@ -197,6 +197,12 @@ class KeyboardApplication : Application() {
             runCatching { crashTraceFile(getInstance().directBootAwareContext).readFully().decodeToString() }
                 .getOrNull()
 
+        fun clearCrashStackTrace(): Boolean {
+            val file = crashTraceFile(getInstance().directBootAwareContext)
+            file.delete()
+            return !file.baseFile.exists() && file.lastModifiedTime == 0L
+        }
+
         private fun crashTraceFile(context: Context): AtomicFile =
             AtomicFile(File(context.noBackupFilesDir, "last-crash.txt"))
 

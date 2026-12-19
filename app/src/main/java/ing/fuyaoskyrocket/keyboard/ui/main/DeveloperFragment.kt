@@ -11,7 +11,6 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -44,6 +43,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class DeveloperFragment : ComposeFragment(R.string.developer) {
+    private var savedTrace by mutableStateOf(false)
+
+    override fun onResume() {
+        super.onResume()
+        viewLifecycleOwner.lifecycleScope.launch {
+            savedTrace = withContext(Dispatchers.IO) { KeyboardApplication.hasCrashStackTrace() }
+        }
+    }
+
     // Ask for the destination first so no temporary file has to survive the picker or a rotation.
     private val heapDump = registerForActivityResult(CreateDocument("application/octet-stream")) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -75,9 +83,6 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
             listOf(
                 ManagedPreferenceUi.Switch(R.string.editor_info_inspector, prefs.editorInfoInspector.key, false)
             )
-        }
-        val savedTrace by produceState(false) {
-            value = withContext(Dispatchers.IO) { KeyboardApplication.hasCrashStackTrace() }
         }
         SettingsScreen {
             SettingsGroup {

@@ -10,4 +10,11 @@
     <string name="keyboard_about_description">Клавиатура Rime с настраиваемыми раскладками и офлайн-диктовкой.</string>
     <string name="about_offline_voice">Скачайте модель распознавания, чтобы диктовать без подключения к сети.</string>
     <string name="about_input_languages">Язык приложения меняет только интерфейс. Языки ввода настраиваются в Rime.</string>
+    <string name="logs_clear_title">Очистить «%1$s»?</string>
+    <string name="logs_clear_live">Старые записи будут скрыты, а новые продолжат появляться. Системные журналы и экспортированные файлы сохранятся.</string>
+    <string name="logs_clear_crash">Сохранённый клавиатурой отчёт о сбое будет удалён. Экспортированные файлы сохранятся.</string>
+    <string name="logs_cleared">Журнал очищен</string>
+    <string name="logs_clear_failed">Не удалось очистить журнал</string>
+    <string name="logs_read_failed">Не удалось прочитать журнал</string>
+    <string name="logs_empty">Записей пока нет</string>
 </resources>

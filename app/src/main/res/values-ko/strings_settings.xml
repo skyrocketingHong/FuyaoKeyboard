@@ -10,4 +10,11 @@
     <string name="keyboard_about_description">레이아웃을 조정하고 오프라인 음성 입력을 사용할 수 있는 Rime 키보드입니다.</string>
     <string name="about_offline_voice">인식 모델을 다운로드하면 오프라인으로 받아쓸 수 있습니다.</string>
     <string name="about_input_languages">앱 언어는 설정 화면에만 적용됩니다. 입력 언어는 Rime에서 관리하세요.</string>
+    <string name="logs_clear_title">%1$s을(를) 지울까요?</string>
+    <string name="logs_clear_live">이 화면의 기록을 지우고 새 로그를 계속 표시합니다. 시스템 로그와 내보낸 파일은 유지됩니다.</string>
+    <string name="logs_clear_crash">키보드에 저장된 비정상 종료 기록을 삭제합니다. 내보낸 파일은 유지됩니다.</string>
+    <string name="logs_cleared">로그를 지웠습니다</string>
+    <string name="logs_clear_failed">로그를 지울 수 없습니다</string>
+    <string name="logs_read_failed">로그를 읽을 수 없습니다</string>
+    <string name="logs_empty">로그가 없습니다</string>
 </resources>

@@ -10,4 +10,11 @@
     <string name="keyboard_about_description">使用 Rime 方案输入，支持自定义键盘布局和离线听写。</string>
     <string name="about_offline_voice">下载识别模型后即可离线听写。</string>
     <string name="about_input_languages">界面语言只影响设置页。输入语言请在 Rime 方案中管理。</string>
+    <string name="logs_clear_title">清空%1$s？</string>
+    <string name="logs_clear_live">清空本页已有记录，继续显示新日志。系统日志和已导出的文件会保留。</string>
+    <string name="logs_clear_crash">删除键盘保存的崩溃记录。已导出的文件会保留。</string>
+    <string name="logs_cleared">日志已清空</string>
+    <string name="logs_clear_failed">无法清空日志</string>
+    <string name="logs_read_failed">无法读取日志</string>
+    <string name="logs_empty">暂无日志</string>
 </resources>

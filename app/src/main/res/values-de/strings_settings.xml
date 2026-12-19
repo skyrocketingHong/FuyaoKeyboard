@@ -10,4 +10,11 @@
     <string name="keyboard_about_description">Eine Rime-Tastatur mit anpassbaren Layouts und Offline-Diktat.</string>
     <string name="about_offline_voice">Nach dem Herunterladen eines Modells funktioniert das Diktieren offline.</string>
     <string name="about_input_languages">Die App-Sprache ändert nur die Oberfläche. Eingabesprachen werden in Rime verwaltet.</string>
+    <string name="logs_clear_title">%1$s leeren?</string>
+    <string name="logs_clear_live">Alte Einträge aus dieser Ansicht entfernen und neue weiter anzeigen. Systemprotokolle und exportierte Dateien bleiben erhalten.</string>
+    <string name="logs_clear_crash">Den gespeicherten Absturzbericht löschen. Exportierte Dateien bleiben erhalten.</string>
+    <string name="logs_cleared">Protokoll geleert</string>
+    <string name="logs_clear_failed">Protokoll konnte nicht geleert werden</string>
+    <string name="logs_read_failed">Protokoll konnte nicht gelesen werden</string>
+    <string name="logs_empty">Noch keine Einträge</string>
 </resources>
