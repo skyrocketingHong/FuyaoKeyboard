@@ -78,7 +78,7 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
             if (uri != null) tools.run { TextModels.importFrom(uri, false) }
         }
         val info = status.details
-        SettingsScreen(allowSampling = false) {
+        SettingsScreen {
             FuyaoSettingsGroup("", Modifier.selectableGroup()) {
                 InputModel.entries.forEach { mode ->
                     val local = mode == InputModel.Local
