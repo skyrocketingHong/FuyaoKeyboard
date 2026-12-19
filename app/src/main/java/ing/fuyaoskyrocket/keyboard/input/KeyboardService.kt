@@ -1167,6 +1167,9 @@ open class KeyboardService : LifecycleInputMethodService() {
         if (!keepLiveDictation(info, restarting)) closeVoice()
         // Keep the stricter flags if the browser changed EditorInfo between callbacks.
         if (modelEditor == null || modelAccess(info, remoteInput) < access) bindModelEditor(info)
+        if (info.packageName != packageName && !KeyboardApplication.getInstance().isDirectBootMode) {
+            lastModelAccess.value = access
+        }
         if (refreshPending) replaceInputViews(ThemeManager.keyboardTheme)
         Timber.d("onStartInputView: restarting=$restarting")
         postRimeJob {

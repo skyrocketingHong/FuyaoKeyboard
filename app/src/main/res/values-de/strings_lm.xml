@@ -34,4 +34,22 @@
     <string name="lm_verify">Gerät testen</string>
     <string name="lm_fallback">Das bevorzugte Gerät ist nicht kompatibel oder ausgefallen. %1$s wird verwendet.</string>
     <string name="lm_fp32">Das FP32-Modell läuft auf der CPU. Für Hardwarebeschleunigung eine INT8-ZIP importieren.</string>
+    <string name="lm_rime_hint">Reihenfolge des aktuellen Rime-Schemas beibehalten.</string>
+    <string name="lm_local_hint">Vorschläge mit Fuyao Rime Voll-Pinyin auf dem Gerät sortieren und ergänzen.</string>
+    <string name="lm_files">Modelldateien</string>
+    <string name="lm_inference">Lokale Inferenz</string>
+    <string name="lm_details">Modelldetails</string>
+    <string name="lm_layers_width">Schichten × Breite</string>
+    <string name="lm_vocab">Vokabular</string>
+    <string name="lm_length">Kontextlänge</string>
+    <string name="lm_weights">Gewichte</string>
+    <string name="lm_suggestions">Vorschläge</string>
+    <string name="lm_privacy">Lernen und Datenschutz</string>
+    <string name="lm_last_field">Letztes externes Eingabefeld</string>
+    <string name="lm_full_access">Kontext erlaubt. Ohne Kontext zählt nur die letzte Eingabe.</string>
+    <string name="lm_commit_access">Nur die letzte Eingabe wird verwendet. Text aus dem Feld wird nicht gelesen.</string>
+    <string name="lm_no_suggestions">Die App sperrt Vorschläge oder bietet eigene Ergänzungen an.</string>
+    <string name="lm_private_field">Für dieses Feld sind Vorhersagen und Lernen deaktiviert.</string>
+    <string name="lm_bad_hash">Die 64 Hexadezimalzeichen der ZIP-Prüfsumme eingeben.</string>
+    <string name="lm_bad_url">Vollständigen HTTPS-Link ohne Anmeldedaten eingeben.</string>
 </resources>

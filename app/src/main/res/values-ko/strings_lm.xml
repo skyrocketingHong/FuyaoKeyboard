@@ -34,4 +34,22 @@
     <string name="lm_verify">기기 테스트</string>
     <string name="lm_fallback">우선 기기가 호환되지 않거나 실행에 실패하여 %1$s을 사용합니다.</string>
     <string name="lm_fp32">FP32 모델은 CPU를 사용합니다. 하드웨어 가속을 사용하려면 INT8 ZIP을 가져오세요.</string>
+    <string name="lm_rime_hint">현재 Rime 구성의 후보 순서를 유지합니다.</string>
+    <string name="lm_local_hint">Fuyao Rime 전체 병음에서 기기로 후보를 정렬하고 예측합니다.</string>
+    <string name="lm_files">모델 파일</string>
+    <string name="lm_inference">기기 내 추론</string>
+    <string name="lm_details">모델 세부 정보</string>
+    <string name="lm_layers_width">레이어 수 × 은닉 차원</string>
+    <string name="lm_vocab">어휘 수</string>
+    <string name="lm_length">최대 문맥 길이</string>
+    <string name="lm_weights">가중치 크기</string>
+    <string name="lm_suggestions">후보 및 예측</string>
+    <string name="lm_privacy">학습 및 개인정보 보호</string>
+    <string name="lm_last_field">마지막 외부 입력란</string>
+    <string name="lm_full_access">문맥을 사용할 수 있습니다. 가져올 수 없으면 방금 입력한 텍스트만 사용합니다.</string>
+    <string name="lm_commit_access">방금 입력한 텍스트만 사용하고 입력란의 앞뒤 내용은 읽지 않습니다.</string>
+    <string name="lm_no_suggestions">앱이 키보드 제안을 차단하거나 직접 자동 완성을 제공합니다.</string>
+    <string name="lm_private_field">이 입력란에서는 예측과 학습이 꺼져 있습니다.</string>
+    <string name="lm_bad_hash">ZIP 체크섬의 16진수 64자리를 입력하세요.</string>
+    <string name="lm_bad_url">로그인 정보가 없는 전체 HTTPS 링크를 입력하세요.</string>
 </resources>

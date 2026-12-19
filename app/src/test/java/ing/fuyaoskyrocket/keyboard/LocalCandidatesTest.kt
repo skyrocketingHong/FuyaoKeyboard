@@ -206,4 +206,15 @@ class LocalCandidatesTest {
         ModelDevice.entries.forEach { assertEquals(listOf(Cpu), it.candidates(false)) }
         assertEquals(listOf(0, 1, 2), listOf(Cpu, Gpu, Npu).map { it.nativeId })
     }
+
+    @Test fun networkImportRequiresHttpsHostNoCredentialsAndAFullHexDigest() {
+        assertTrue(validModelUrl("https://example.org/keyboards/small.zip?revision=3"))
+        for (link in listOf("http://example.org", "https://", "https://user@example.org",
+            "https://example.org:80000", "file:///tmp/model.zip", "https://example.org/bad path")) {
+            assertFalse(validModelUrl(link))
+        }
+        assertTrue(modelChecksum.matches("09Af".repeat(16)))
+        assertFalse(modelChecksum.matches("f".repeat(63)))
+        assertFalse(modelChecksum.matches("g".repeat(64)))
+    }
 }

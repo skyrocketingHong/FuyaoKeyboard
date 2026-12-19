@@ -1,17 +1,27 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
@@ -20,6 +30,7 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
 import ing.fuyaoskyrocket.keyboard.lm.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
+import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -52,60 +63,97 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
 
     @Composable override fun Content() {
         val prefs = AppPrefs.getInstance().keyboard
+        val revision = rememberPreferenceRevision(prefs)
+        val active = remember(revision) { prefs.inputModel.getValue() }
+        val preferred = remember(revision) { prefs.lmDevice.getValue() }
         val status by TextModels.status.collectAsState()
+        val lastAccess by lastModelAccess.collectAsState()
         var confirm by rememberSaveable { mutableIntStateOf(0) }
         var network by rememberSaveable { mutableStateOf(false) }
+        var details by rememberSaveable { mutableStateOf(false) }
         val directory = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             if (uri != null) tools.run { TextModels.importFrom(uri, true) }
         }
         val archive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) tools.run { TextModels.importFrom(uri, false) }
         }
-        @Composable fun action(label: Int, click: () -> Unit) {
-            FuyaoTextButton(stringResource(label), click, Modifier.fillMaxWidth().padding(horizontal = 16.dp), tools.free)
-        }
+        val info = status.details
         SettingsScreen(allowSampling = false) {
-            prefs.Group(null, prefs.inputModel)
-            NoteText(stringResource(R.string.lm_note))
-            DeviceSettings(status, tools)
-            SectionHeader(stringResource(R.string.lm_local)) {
-                if (status.details != null || status.failed) DeleteButton(R.string.lm_delete, tools.free) {
+            FuyaoSettingsGroup("", Modifier.selectableGroup()) {
+                InputModel.entries.forEach { mode ->
+                    val local = mode == InputModel.Local
+                    FuyaoChoiceRow(
+                        title = stringResource(mode.stringRes),
+                        subtitle = stringResource(if (local) R.string.lm_local_hint else R.string.lm_rime_hint),
+                        selected = mode == active,
+                        onSelect = { if (mode != active) prefs.inputModel.setValue(mode) },
+                        leading = { ModelIcon(if (local) R.drawable.ic_ms_auto_awesome else R.drawable.ic_ms_keyboard,
+                            selected = mode == active) },
+                        subtitleMaxLines = Int.MAX_VALUE
+                    )
+                }
+            }
+
+            SectionHeader(stringResource(R.string.lm_files)) {
+                if (info != null || status.failed) DeleteButton(R.string.lm_delete, tools.free) {
                     confirm = R.string.lm_delete
                 }
             }
             SettingsGroup {
-                InfoRow("FuyaoKeyboardLM", status.details?.let { "${it.sizeName} ${it.format}  ${it.sha256.take(12)}" }
-                    ?: stringResource(R.string.lm_absent), monospace = status.details != null, selectable = true)
-                if (status.failed) NoteText(stringResource(R.string.lm_failed))
-                if (tools.message != 0) NoteText(stringResource(tools.message))
-                action(R.string.lm_folder) { directory.launch(null) }
-                action(R.string.lm_zip) { archive.launch(arrayOf("application/zip", "application/octet-stream")) }
-                if (status.previous) action(R.string.lm_rollback) { tools.run { TextModels.rollback() } }
-                action(R.string.lm_network) { network = !network }
-                if (network) {
-                    val address = rememberTextFieldState()
-                    val checksum = rememberTextFieldState()
-                    Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FuyaoTextField(state = address, modifier = Modifier.fillMaxWidth(), label = "HTTPS",
-                            lineLimits = TextFieldLineLimits.SingleLine)
-                        FuyaoTextField(state = checksum, modifier = Modifier.fillMaxWidth(), label = "ZIP SHA-256",
-                            lineLimits = TextFieldLineLimits.SingleLine)
-                        DialogButtons(stringResource(R.string.lm_network),
-                            tools.free && address.text.startsWith("https://") && checksum.text.trim().length == 64,
-                            { network = false }) {
-                            val url = address.text.toString().trim()
-                            val hash = checksum.text.toString().trim()
-                            tools.run { TextModels.download(url, hash) }
-                        }
-                    }
+                if (info != null) {
+                    FuyaoPreference(
+                        title = "FuyaoKeyboardLM ${info.sizeName} (${info.format})",
+                        summary = "${Formatter.formatFileSize(LocalContext.current, info.bytes)}   ${info.sha256.take(12)}",
+                        leading = { ModelIcon(R.drawable.ic_ms_deployed_code) },
+                        trailing = { AppSymbolIcon(AppSymbol.Info, stringResource(R.string.lm_details)) },
+                        onClick = { details = true }
+                    )
+                } else {
+                    FuyaoPreference(stringResource(R.string.lm_absent), summary = stringResource(R.string.lm_note),
+                        leading = { ModelIcon(R.drawable.ic_ms_deployed_code) })
                 }
+                if (status.failed) NoteText(stringResource(R.string.lm_failed))
+                if (status.previous) FileAction(R.string.lm_rollback, R.drawable.ic_ms_history, tools.free) {
+                    tools.run { TextModels.rollback() }
+                }
+                FileAction(R.string.lm_folder, R.drawable.ic_ms_folder, tools.free) { directory.launch(null) }
+                FileAction(R.string.lm_network, R.drawable.ic_ms_link, tools.free) { network = true }
             }
+            val inset = AppUiTheme.spacing.paneOuterInset.coerceAtLeast(12.dp)
+            FuyaoButton(stringResource(R.string.lm_zip),
+                { archive.launch(arrayOf("application/zip", "application/octet-stream")) },
+                Modifier.fillMaxWidth().padding(horizontal = inset).padding(bottom = 8.dp), enabled = tools.free)
+            if (tools.message != 0) {
+                val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                if (!tools.free) ProgressRow(stringResource(tools.message), live)
+                else NoteText(stringResource(tools.message), live)
+            }
+
+            DeviceSettings(status, tools, preferred)
             with(prefs) {
-                Group(null, lmContext, lmSentences, lmCorrection, lmNext, lmPhrases)
+                Group(R.string.lm_suggestions, lmContext, lmSentences, lmCorrection, lmNext, lmPhrases)
+                SectionHeader(stringResource(R.string.lm_privacy)) {
+                    DeleteButton(R.string.lm_clear, tools.free) { confirm = R.string.lm_clear }
+                }
                 Group(null, lmLearning)
             }
-            action(R.string.lm_clear) { confirm = R.string.lm_clear }
+            lastAccess?.let { access ->
+                val label = when (access) {
+                    ModelAccess.Context -> R.string.lm_full_access
+                    ModelAccess.CommitOnly -> R.string.lm_commit_access
+                    ModelAccess.LearningOnly -> R.string.lm_no_suggestions
+                    ModelAccess.Blocked -> R.string.lm_private_field
+                }
+                SettingsGroup {
+                    FuyaoPreference(stringResource(R.string.lm_last_field), summary = stringResource(label),
+                        leading = { AppSymbolIcon(AppSymbol.Info, null) })
+                }
+            }
+        }
+        if (details && info != null) ModelDetailsSheet(info) { details = false }
+        DownloadModelDialog(network, { network = false }) { url, hash ->
+            network = false
+            tools.run { TextModels.download(url, hash) }
         }
         if (confirm != 0) FuyaoConfirmDialog(true, stringResource(confirm), stringResource(R.string.lm_confirm),
             stringResource(R.string.delete), stringResource(android.R.string.cancel), {
@@ -122,12 +170,34 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
 }
 
 @Composable
-private fun DeviceSettings(status: ModelStatus, tools: InputModelTools) {
-    val prefs = AppPrefs.getInstance().keyboard
-    val revision = rememberPreferenceRevision(prefs)
-    val preferred = remember(revision) { prefs.lmDevice.getValue() }
+private fun ModelIcon(@DrawableRes id: Int, selected: Boolean = false) {
+    FuyaoIcon(ImageVector.vectorResource(id), null, Modifier.size(24.dp),
+        tint = if (selected) AppUiTheme.palette.onSelected else AppUiTheme.palette.foreground)
+}
+
+@Composable
+private fun FileAction(label: Int, @DrawableRes icon: Int, enabled: Boolean, action: () -> Unit) {
+    FuyaoPreference(stringResource(label), leading = { ModelIcon(icon) },
+        titleColor = if (enabled) AppUiTheme.palette.foreground else AppUiTheme.palette.muted,
+        onClick = action.takeIf { enabled })
+}
+
+@Composable
+private fun ModelDetailsSheet(info: ModelDetails, dismiss: () -> Unit) {
+    FuyaoValueSheet(true, dismiss, stringResource(R.string.lm_details), listOf(
+        ValueItem("FuyaoKeyboardLM", "${info.sizeName} (${info.format})"),
+        ValueItem(stringResource(R.string.lm_weights), Formatter.formatFileSize(LocalContext.current, info.bytes)),
+        ValueItem(stringResource(R.string.lm_layers_width), "${info.layers} × ${info.width}"),
+        ValueItem(stringResource(R.string.lm_vocab), info.vocabulary.toString()),
+        ValueItem(stringResource(R.string.lm_length), info.length.toString()),
+        ValueItem("SHA-256", info.sha256, fullWidth = true)
+    ))
+}
+
+@Composable
+private fun DeviceSettings(status: ModelStatus, tools: InputModelTools, preferred: ModelDevice) {
     val executed = status.execution?.takeIf { it.preferred == preferred }
-    SettingsGroup {
+    FuyaoSettingsGroup(stringResource(R.string.lm_inference)) {
         if (tools.free) {
             FuyaoChoicePreference(
                 title = stringResource(R.string.lm_backend),
@@ -143,26 +213,61 @@ private fun DeviceSettings(status: ModelStatus, tools: InputModelTools) {
                 onSelected = { device, _ -> if (preferred != device) tools.run(false) { TextModels.verify(device) } },
                 materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_tune)
             )
-        } else ProgressRow(stringResource(R.string.lm_busy))
+        } else {
+            FuyaoPreference(stringResource(R.string.lm_backend), summary = stringResource(preferred.stringRes),
+                leading = { ModelIcon(R.drawable.ic_ms_tune) })
+        }
         if (status.details != null) {
-            val actual = when (executed?.actual) {
-                ModelDevice.Gpu -> "GPU (Vulkan)"
-                ModelDevice.Npu -> "NNAPI"
-                ModelDevice.Cpu -> "CPU"
-                null -> null
-            }
-            val subtitle = if (actual == null) stringResource(R.string.lm_not_tested)
-                else "$actual  ${executed?.driver.orEmpty()}"
-            FuyaoPreference(title = stringResource(R.string.lm_verified), summary = subtitle,
+            val subtitle = buildList {
+                if (executed == null) {
+                    add(stringResource(R.string.lm_not_tested))
+                } else {
+                    val actual = when (executed.actual) {
+                        ModelDevice.Gpu -> "GPU (Vulkan)"
+                        ModelDevice.Npu -> "NNAPI"
+                        ModelDevice.Cpu -> "CPU"
+                    }
+                    add("$actual  ${executed.driver}")
+                    if (preferred != ModelDevice.Cpu && !status.details.int8) add(stringResource(R.string.lm_fp32))
+                    else if (executed.actual != preferred) add(stringResource(R.string.lm_fallback, actual))
+                }
+            }.joinToString("\n")
+            FuyaoPreference(stringResource(R.string.lm_verified), summary = subtitle,
+                leading = { ModelIcon(R.drawable.ic_ms_deployed_code_update) },
                 trailing = {
                     FuyaoIconButton(onClick = { tools.run(false) { TextModels.verify() } },
                         enabled = tools.free, modifier = Modifier.size(48.dp)) {
-                        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_ms_refresh),
-                            stringResource(R.string.lm_verify), Modifier.size(24.dp))
+                        AppSymbolIcon(AppSymbol.Refresh, stringResource(R.string.lm_verify))
                     }
                 })
-            if (preferred != ModelDevice.Cpu && !status.details.int8) NoteText(stringResource(R.string.lm_fp32))
-            else if (actual != null && executed?.actual != preferred) NoteText(stringResource(R.string.lm_fallback, actual))
+        }
+    }
+}
+
+@Composable
+private fun DownloadModelDialog(show: Boolean, dismiss: () -> Unit, submit: (String, String) -> Unit) {
+    var address by rememberSaveable { mutableStateOf("") }
+    var checksum by rememberSaveable { mutableStateOf("") }
+    FuyaoDialog(show = show, onDismissRequest = dismiss, title = stringResource(R.string.lm_network)) {
+        val url = address.trim()
+        val hash = checksum.trim()
+        val validLink = validModelUrl(url)
+        val validHash = modelChecksum.matches(hash)
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FuyaoFormField(address, { address = it }, Modifier.fillMaxWidth(), label = "HTTPS",
+                isError = url.isNotEmpty() && !validLink,
+                supportingText = if (url.isNotEmpty() && !validLink) stringResource(R.string.lm_bad_url) else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next,
+                    autoCorrectEnabled = false))
+            FuyaoFormField(checksum, { checksum = it }, Modifier.fillMaxWidth(), label = "ZIP SHA-256",
+                isError = hash.isNotEmpty() && !validHash,
+                supportingText = if (hash.isNotEmpty() && !validHash) stringResource(R.string.lm_bad_hash) else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done,
+                    autoCorrectEnabled = false))
+            DialogButtons(stringResource(android.R.string.ok), validLink && validHash, dismiss) {
+                if (show && validLink && validHash) submit(url, hash)
+            }
         }
     }
 }

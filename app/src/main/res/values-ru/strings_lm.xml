@@ -34,4 +34,22 @@
     <string name="lm_verify">Проверить устройство</string>
     <string name="lm_fallback">Предпочтительное устройство несовместимо или недоступно. Используется %1$s.</string>
     <string name="lm_fp32">Модель FP32 работает на CPU. Для ускорения импортируйте архив INT8.</string>
+    <string name="lm_rime_hint">Сохранять порядок вариантов текущей схемы Rime.</string>
+    <string name="lm_local_hint">Локальное ранжирование и подсказки для полного пиньиня Fuyao Rime.</string>
+    <string name="lm_files">Файлы модели</string>
+    <string name="lm_inference">Локальные вычисления</string>
+    <string name="lm_details">Сведения о модели</string>
+    <string name="lm_layers_width">Слои × размерность</string>
+    <string name="lm_vocab">Словарь</string>
+    <string name="lm_length">Длина контекста</string>
+    <string name="lm_weights">Размер весов</string>
+    <string name="lm_suggestions">Варианты и подсказки</string>
+    <string name="lm_privacy">Обучение и конфиденциальность</string>
+    <string name="lm_last_field">Последнее внешнее поле ввода</string>
+    <string name="lm_full_access">Контекст разрешён. Если он недоступен, используется только последний ввод.</string>
+    <string name="lm_commit_access">Подсказки учитывают только последний ввод. Текст вокруг курсора не читается.</string>
+    <string name="lm_no_suggestions">Приложение запрещает подсказки клавиатуры или предлагает свои варианты.</string>
+    <string name="lm_private_field">Для этого поля подсказки и обучение отключены.</string>
+    <string name="lm_bad_hash">Введите 64 шестнадцатеричных символа контрольной суммы ZIP.</string>
+    <string name="lm_bad_url">Введите полный адрес HTTPS без данных для входа.</string>
 </resources>

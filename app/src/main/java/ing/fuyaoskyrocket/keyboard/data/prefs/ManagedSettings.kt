@@ -153,8 +153,18 @@ internal fun SettingsAction(
 private fun SwitchRow(entry: ManagedPreferenceUi.Switch, preference: ManagedPreference.PBool, checked: Boolean) {
     var reset by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(entry.title)
+    val icon = when (entry.title) {
+        R.string.lm_context -> R.drawable.ic_ms_chat_bubble
+        R.string.lm_sentences -> R.drawable.ic_ms_segment
+        R.string.lm_correction -> R.drawable.ic_ms_edit
+        R.string.lm_next -> R.drawable.ic_ms_auto_awesome
+        R.string.lm_phrases -> R.drawable.ic_ms_speaker_notes
+        R.string.lm_learning -> R.drawable.ic_ms_history
+        else -> null
+    }
     FuyaoSwitchPreference(
         checked = checked, onChange = preference::setValue, title = title,
+        materialIcon = icon?.let { ImageVector.vectorResource(it) },
         summary = entry.summary?.let { stringResource(it) },
         modifier = Modifier.pointerInput(entry.key) {
             // Observe the press without consuming a normal tap intended for SwitchPreference.

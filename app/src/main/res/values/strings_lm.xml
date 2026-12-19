@@ -34,4 +34,22 @@
     <string name="lm_verify">Test device</string>
     <string name="lm_fallback">The preferred device did not pass the model test or stopped responding. Using %1$s.</string>
     <string name="lm_fp32">This FP32 model runs on CPU. Import an INT8 ZIP for hardware acceleration.</string>
+    <string name="lm_rime_hint">Keep the current Rime candidate order.</string>
+    <string name="lm_local_hint">Rank and predict on device with Fuyao Rime full Pinyin.</string>
+    <string name="lm_files">Model files</string>
+    <string name="lm_inference">On-device inference</string>
+    <string name="lm_details">Model details</string>
+    <string name="lm_layers_width">Layers × width</string>
+    <string name="lm_vocab">Vocabulary</string>
+    <string name="lm_length">Context limit</string>
+    <string name="lm_weights">Weights</string>
+    <string name="lm_suggestions">Candidate suggestions</string>
+    <string name="lm_privacy">Learning and privacy</string>
+    <string name="lm_last_field">Last external input field</string>
+    <string name="lm_full_access">Context is allowed. If unavailable, only the latest commit is used.</string>
+    <string name="lm_commit_access">Predictions use only the latest commit. No surrounding text is read.</string>
+    <string name="lm_no_suggestions">The app disables keyboard suggestions or handles completion itself.</string>
+    <string name="lm_private_field">This field does not allow prediction or learning.</string>
+    <string name="lm_bad_hash">Enter the 64 hexadecimal digits of the ZIP checksum.</string>
+    <string name="lm_bad_url">Enter a full HTTPS link without sign-in details.</string>
 </resources>

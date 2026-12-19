@@ -34,4 +34,22 @@
     <string name="lm_verify">デバイスをテスト</string>
     <string name="lm_fallback">優先デバイスが未対応か処理に失敗したため、%1$s を使います。</string>
     <string name="lm_fp32">FP32 モデルは CPU を使います。ハードウェア加速には INT8 の ZIP を読み込んでください。</string>
+    <string name="lm_rime_hint">現在の Rime 配列の候補順を使います。</string>
+    <string name="lm_local_hint">扶揺 Rime のフルピンインで端末上の候補を並べ替え、入力を予測します。</string>
+    <string name="lm_files">モデルファイル</string>
+    <string name="lm_inference">端末内推論</string>
+    <string name="lm_details">モデルの詳細</string>
+    <string name="lm_layers_width">層数 × 隠れ次元</string>
+    <string name="lm_vocab">語彙数</string>
+    <string name="lm_length">コンテキスト長の上限</string>
+    <string name="lm_weights">重みのサイズ</string>
+    <string name="lm_suggestions">候補と予測</string>
+    <string name="lm_privacy">学習とプライバシー</string>
+    <string name="lm_last_field">直前の外部入力欄</string>
+    <string name="lm_full_access">前のテキストを利用できます。取得できない場合は直前の確定内容だけを使います。</string>
+    <string name="lm_commit_access">直前に確定した内容だけを使い、入力欄の前後のテキストは読みません。</string>
+    <string name="lm_no_suggestions">アプリが候補を禁止しているか、独自に補完します。</string>
+    <string name="lm_private_field">この入力欄では予測と学習は無効です。</string>
+    <string name="lm_bad_hash">ZIP のチェックサムを 64 桁の 16 進数で入力してください。</string>
+    <string name="lm_bad_url">ログイン情報を含まない完全な HTTPS リンクを入力してください。</string>
 </resources>

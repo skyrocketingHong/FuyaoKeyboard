@@ -34,4 +34,22 @@
     <string name="lm_verify">驗證推論裝置</string>
     <string name="lm_fallback">首選裝置不支援此模型、驗證失敗或執行中斷，已改用 %1$s。</string>
     <string name="lm_fp32">目前的 FP32 模型使用 CPU，匯入 INT8 套件即可嘗試硬體加速。</string>
+    <string name="lm_rime_hint">沿用目前 Rime 方案的候選順序。</string>
+    <string name="lm_local_hint">使用扶搖 Rime 全拼，在本機排序、糾錯與聯想。</string>
+    <string name="lm_files">模型檔案</string>
+    <string name="lm_inference">本機推論</string>
+    <string name="lm_details">模型詳細資料</string>
+    <string name="lm_layers_width">層數 × 隱藏維度</string>
+    <string name="lm_vocab">詞彙表大小</string>
+    <string name="lm_length">上下文上限</string>
+    <string name="lm_weights">權重大小</string>
+    <string name="lm_suggestions">候選與聯想</string>
+    <string name="lm_privacy">學習與隱私</string>
+    <string name="lm_last_field">上次使用的外部輸入框</string>
+    <string name="lm_full_access">允許使用前文。無法取得時，僅使用本次輸入內容預測。</string>
+    <string name="lm_commit_access">僅使用本次輸入內容預測，不讀取輸入框前文。</string>
+    <string name="lm_no_suggestions">應用程式禁止鍵盤建議，或由輸入框自行補全。</string>
+    <string name="lm_private_field">此輸入框已停用預測和學習。</string>
+    <string name="lm_bad_hash">請輸入 ZIP 檔案的 64 位十六進位摘要。</string>
+    <string name="lm_bad_url">請輸入完整的 HTTPS 連結，勿包含登入資訊。</string>
 </resources>

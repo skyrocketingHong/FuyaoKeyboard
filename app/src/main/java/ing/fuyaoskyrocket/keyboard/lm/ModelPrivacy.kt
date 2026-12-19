@@ -4,11 +4,15 @@ package ing.fuyaoskyrocket.keyboard.lm
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import ing.fuyaoskyrocket.keyboard.core.*
+import kotlinx.coroutines.flow.MutableStateFlow
 
 private val verification = Regex("验证码|校验码|动态码|一次性|otp|one[ _-]?time|verification|security[ _-]?code|passcode|2fa|短信码", RegexOption.IGNORE_CASE)
 
 // Earlier entries are stricter. A later EditorInfo callback may only narrow access.
 internal enum class ModelAccess { Blocked, LearningOnly, CommitOnly, Context }
+
+// Session diagnostic only. Do not keep a package name, field identifier or text.
+internal val lastModelAccess = MutableStateFlow<ModelAccess?>(null)
 
 internal fun modelAccess(info: EditorInfo, remote: Boolean) = modelAccess(
     info.inputType, info.imeOptions, CapabilityFlags.fromEditorInfo(info), remote,

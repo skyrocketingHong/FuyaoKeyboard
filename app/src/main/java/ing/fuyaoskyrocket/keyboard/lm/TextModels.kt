@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import java.net.URI
 import java.net.URL
 import java.nio.file.Files
 import javax.net.ssl.HttpsURLConnection
@@ -55,6 +56,14 @@ internal data class ModelStatus(
 
 private data class Loaded(val model: CharacterModel, val execution: Execution)
 private class InferenceFailure : Exception()
+
+internal fun validModelUrl(value: String) = runCatching {
+    val uri = URI(value)
+    uri.scheme.equals("https", true) && !uri.host.isNullOrEmpty() && uri.rawUserInfo == null &&
+        uri.port in -1..65535 && uri.port != 0
+}.getOrDefault(false)
+
+internal val modelChecksum = Regex("[0-9A-Fa-f]{64}")
 
 /** One reader/writer lock for immutable model directories and the single remote session.
  * No caller on the Rime dispatcher waits for it. */
@@ -227,7 +236,7 @@ internal object TextModels {
     }
 
     suspend fun download(url: String, hash: String) = install { zip ->
-        require(hash.matches(Regex("[0-9A-Fa-f]{64}")))
+        require(hash.matches(modelChecksum) && validModelUrl(url))
         val source = URL(url)
         require(source.protocol == "https" && source.userInfo == null)
         val connection = source.openConnection() as HttpsURLConnection

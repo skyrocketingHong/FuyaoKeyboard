@@ -34,4 +34,22 @@
     <string name="lm_verify">Probar dispositivo</string>
     <string name="lm_fallback">El dispositivo preferido no es compatible o ha fallado. Se usa %1$s.</string>
     <string name="lm_fp32">El modelo FP32 usa CPU. Importa un ZIP INT8 para probar la aceleración.</string>
+    <string name="lm_rime_hint">Mantiene el orden de candidatos del esquema Rime actual.</string>
+    <string name="lm_local_hint">Ordena y predice en el dispositivo con pinyin completo de Fuyao Rime.</string>
+    <string name="lm_files">Archivos del modelo</string>
+    <string name="lm_inference">Inferencia local</string>
+    <string name="lm_details">Detalles del modelo</string>
+    <string name="lm_layers_width">Capas × dimensión</string>
+    <string name="lm_vocab">Vocabulario</string>
+    <string name="lm_length">Límite de contexto</string>
+    <string name="lm_weights">Pesos</string>
+    <string name="lm_suggestions">Candidatos y sugerencias</string>
+    <string name="lm_privacy">Aprendizaje y privacidad</string>
+    <string name="lm_last_field">Último campo de entrada externo</string>
+    <string name="lm_full_access">Se permite el contexto. Si no está disponible, solo se usa el último texto confirmado.</string>
+    <string name="lm_commit_access">Solo se usa el último texto confirmado. No se lee el texto que lo rodea.</string>
+    <string name="lm_no_suggestions">La aplicación desactiva las sugerencias o gestiona el autocompletado.</string>
+    <string name="lm_private_field">Las predicciones y el aprendizaje están desactivados en este campo.</string>
+    <string name="lm_bad_hash">Introduce los 64 dígitos hexadecimales de la suma de verificación del ZIP.</string>
+    <string name="lm_bad_url">Introduce un enlace HTTPS completo sin credenciales.</string>
 </resources>
