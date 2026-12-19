@@ -31,8 +31,19 @@ target_link_libraries(fuyao-rime PRIVATE
         log icu
         )
 
+# Use the pinned NDK's host compiler. Only a built-in SPIR-V compute kernel is
+# accepted by the isolated service. Model packages supply data, not shaders.
+file(GLOB shader_tools "${CMAKE_ANDROID_NDK}/shader-tools/*")
+find_program(GLSLC glslc HINTS ${shader_tools} NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+set(projection "${CMAKE_CURRENT_BINARY_DIR}/projection.inc")
+add_custom_command(OUTPUT "${projection}"
+        COMMAND "${GLSLC}" --target-env=vulkan1.0 -O -mfmt=c "${CMAKE_CURRENT_SOURCE_DIR}/text/projection.comp" -o "${projection}"
+        DEPENDS text/projection.comp VERBATIM)
+
 # Stable C API v20 (microsoft/onnxruntime v1.20.1, MIT). Reuse the packaged runtime.
-add_library(fuyao-text SHARED text/text_model.cpp)
+add_library(fuyao-text SHARED text/text_model.cpp text/vulkan.cpp text/nnapi.cpp "${projection}")
+target_include_directories(fuyao-text PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_features(fuyao-text PRIVATE cxx_std_17)
 target_link_libraries(fuyao-text PRIVATE
+        vulkan neuralnetworks
         "${CMAKE_CURRENT_SOURCE_DIR}/../jniLibs/${ANDROID_ABI}/libonnxruntime.so")

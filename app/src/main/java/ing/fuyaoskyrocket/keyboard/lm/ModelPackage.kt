@@ -51,7 +51,23 @@ internal fun extractModel(zip: File, stage: File) = ZipFile(zip).use { archive -
     extract(names.first { name -> entries.any { it.name == base + name } }, 128 * MIB)
 }
 
-internal class ModelPackage(val file: File, val name: String, val tokens: List<String>, val length: Int) {
+internal data class ModelDetails(
+    val layers: Int, val width: Int, val length: Int, val vocabulary: Int, val int8: Boolean,
+    val bytes: Long, val sha256: String
+) {
+    val format get() = if (int8) "INT8" else "FP32"
+    val sizeName get() = when (layers to width) {
+        4 to 256 -> "Tiny"
+        6 to 384 -> "Small"
+        8 to 512 -> "Medium"
+        10 to 640 -> "Large"
+        else -> "$layers×$width"
+    }
+}
+
+internal class ModelPackage(val file: File, val details: ModelDetails, val tokens: List<String>) {
+    val length get() = details.length
+    val name get() = "FuyaoKeyboardLM ${details.sizeName} ${details.format}  ${details.sha256.take(12)}"
     companion object {
         suspend fun read(dir: File): ModelPackage {
             val manifest = json.decodeFromString<Manifest>(dir.resolve("manifest.json").readText())
@@ -64,9 +80,9 @@ internal class ModelPackage(val file: File, val name: String, val tokens: List<S
             val file = names.map(dir::resolve).single { it.isFile }
             val expected = manifest.files.getValue(file.name)
             require(expected.bytes == file.length() && expected.sha256 == file.digest())
-            val format = if (file.name == names.first()) "INT8" else "FP32"
-            val name = "FuyaoKeyboardLM ${arch.layers}×${arch.width} $format  ${expected.sha256.take(12)}"
-            return ModelPackage(file, name, tokens, arch.context_length)
+            val details = ModelDetails(arch.layers, arch.width, arch.context_length, tokens.size,
+                file.name == names.first(), expected.bytes, expected.sha256)
+            return ModelPackage(file, details, tokens)
         }
     }
 }

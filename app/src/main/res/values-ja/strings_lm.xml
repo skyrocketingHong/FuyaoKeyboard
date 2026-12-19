@@ -22,4 +22,16 @@
     <string name="lm_busy">処理中…</string>
     <string name="lm_done">完了</string>
     <string name="lm_confirm">元に戻せません。Rime ユーザー辞書は残ります。</string>
+    <string name="lm_backend">推論デバイス</string>
+    <string name="lm_gpu">GPU を優先</string>
+    <string name="lm_npu">NPU を優先</string>
+    <string name="lm_cpu">CPU</string>
+    <string name="lm_gpu_hint">Vulkan で INT8 射影を計算します。利用できない場合は CPU を使います。</string>
+    <string name="lm_npu_hint">NNAPI 専用アクセラレータ、GPU、CPU の順に試します。</string>
+    <string name="lm_cpu_hint">すべての演算を ONNX Runtime の CPU で実行します。</string>
+    <string name="lm_verified">前回確認したデバイス</string>
+    <string name="lm_not_tested">未確認</string>
+    <string name="lm_verify">デバイスをテスト</string>
+    <string name="lm_fallback">優先デバイスが未対応か処理に失敗したため、%1$s を使います。</string>
+    <string name="lm_fp32">FP32 モデルは CPU を使います。ハードウェア加速には INT8 の ZIP を読み込んでください。</string>
 </resources>

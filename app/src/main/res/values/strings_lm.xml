@@ -22,4 +22,16 @@
     <string name="lm_busy">Processing…</string>
     <string name="lm_done">Completed</string>
     <string name="lm_confirm">This cannot be undone. Your Rime dictionary will be kept.</string>
+    <string name="lm_backend">Inference device</string>
+    <string name="lm_gpu">Prefer GPU</string>
+    <string name="lm_npu">Prefer NPU</string>
+    <string name="lm_cpu">CPU</string>
+    <string name="lm_gpu_hint">Run INT8 projections with Vulkan. Fall back to CPU.</string>
+    <string name="lm_npu_hint">Try a dedicated NNAPI accelerator, then GPU and CPU.</string>
+    <string name="lm_cpu_hint">Use ONNX Runtime on the CPU for all operators.</string>
+    <string name="lm_verified">Last verified device</string>
+    <string name="lm_not_tested">Not verified yet</string>
+    <string name="lm_verify">Test device</string>
+    <string name="lm_fallback">The preferred device did not pass the model test or stopped responding. Using %1$s.</string>
+    <string name="lm_fp32">This FP32 model runs on CPU. Import an INT8 ZIP for hardware acceleration.</string>
 </resources>

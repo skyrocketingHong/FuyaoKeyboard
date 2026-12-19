@@ -22,4 +22,16 @@
     <string name="lm_busy">正在处理…</string>
     <string name="lm_done">操作完成</string>
     <string name="lm_confirm">此操作无法撤销。Rime 用户词库会保留。</string>
+    <string name="lm_backend">推理设备</string>
+    <string name="lm_gpu">GPU 优先</string>
+    <string name="lm_npu">NPU 优先</string>
+    <string name="lm_cpu">CPU</string>
+    <string name="lm_gpu_hint">通过 Vulkan 计算 INT8 投影，不可用时回退到 CPU。</string>
+    <string name="lm_npu_hint">先尝试系统 NNAPI 专用加速器，不可用时依次尝试 GPU 和 CPU。</string>
+    <string name="lm_cpu_hint">全部算子由 ONNX Runtime 在 CPU 上运行。</string>
+    <string name="lm_verified">上次验证的设备</string>
+    <string name="lm_not_tested">尚未验证</string>
+    <string name="lm_verify">验证推理设备</string>
+    <string name="lm_fallback">首选设备不支持此模型、验证失败或执行中断，已改用 %1$s。</string>
+    <string name="lm_fp32">当前 FP32 模型使用 CPU，导入 INT8 包即可尝试硬件加速。</string>
 </resources>

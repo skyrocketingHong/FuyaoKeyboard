@@ -100,7 +100,7 @@ internal object LocalCandidates {
     @Synchronized fun release() { lexicon = null }
 
     suspend fun rank(editor: ModelEditor, raw: String, base: Array<CandidateWord>, generate: Boolean): LocalOrder? {
-        if (!TextModels.ready() || !editor.valid) return null
+        if (!editor.valid) return null
         val context = if (prefs.lmContext.getValue()) editor.context().orEmpty() else ""
         val long = generate && prefs.lmSentences.getValue()
         val correct = generate && prefs.lmCorrection.getValue()
@@ -150,7 +150,7 @@ internal object LocalCandidates {
     }
 
     suspend fun afterCommit(editor: ModelEditor, text: String): LocalOrder? {
-        if (!prefs.lmNext.getValue() || !TextModels.ready()) return null
+        if (!prefs.lmNext.getValue()) return null
         val context = editor.afterCommit(text) ?: return null
         if (!editor.valid || context.none { it in '㐀'..'鿿' }) return null
         val job = currentCoroutineContext()

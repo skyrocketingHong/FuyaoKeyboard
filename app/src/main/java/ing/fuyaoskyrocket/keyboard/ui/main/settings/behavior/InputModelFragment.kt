@@ -9,6 +9,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
@@ -65,14 +67,15 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
         SettingsScreen(allowSampling = false) {
             prefs.Group(null, prefs.inputModel)
             NoteText(stringResource(R.string.lm_note))
+            DeviceSettings(status, tools)
             SectionHeader(stringResource(R.string.lm_local)) {
-                if (status.name != null || status.failed) DeleteButton(R.string.lm_delete, tools.free) {
+                if (status.details != null || status.failed) DeleteButton(R.string.lm_delete, tools.free) {
                     confirm = R.string.lm_delete
                 }
             }
             SettingsGroup {
-                InfoRow("ONNX Runtime (CPU)", status.name ?: stringResource(R.string.lm_absent),
-                    monospace = status.name != null, selectable = true)
+                InfoRow("FuyaoKeyboardLM", status.details?.let { "${it.sizeName} ${it.format}  ${it.sha256.take(12)}" }
+                    ?: stringResource(R.string.lm_absent), monospace = status.details != null, selectable = true)
                 if (status.failed) NoteText(stringResource(R.string.lm_failed))
                 if (tools.message != 0) NoteText(stringResource(tools.message))
                 action(R.string.lm_folder) { directory.launch(null) }
@@ -115,5 +118,51 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
                     } else LocalLearning.clear()
                 }
             }, { confirm = 0 })
+    }
+}
+
+@Composable
+private fun DeviceSettings(status: ModelStatus, tools: InputModelTools) {
+    val prefs = AppPrefs.getInstance().keyboard
+    val revision = rememberPreferenceRevision(prefs)
+    val preferred = remember(revision) { prefs.lmDevice.getValue() }
+    val executed = status.execution?.takeIf { it.preferred == preferred }
+    SettingsGroup {
+        if (tools.free) {
+            FuyaoChoicePreference(
+                title = stringResource(R.string.lm_backend),
+                selected = preferred,
+                options = ModelDevice.entries.map { device ->
+                    val hint = when (device) {
+                        ModelDevice.Gpu -> R.string.lm_gpu_hint
+                        ModelDevice.Npu -> R.string.lm_npu_hint
+                        ModelDevice.Cpu -> R.string.lm_cpu_hint
+                    }
+                    AppPreferenceOption(device, stringResource(device.stringRes), stringResource(hint))
+                },
+                onSelected = { device, _ -> if (preferred != device) tools.run(false) { TextModels.verify(device) } },
+                materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_tune)
+            )
+        } else ProgressRow(stringResource(R.string.lm_busy))
+        if (status.details != null) {
+            val actual = when (executed?.actual) {
+                ModelDevice.Gpu -> "GPU (Vulkan)"
+                ModelDevice.Npu -> "NNAPI"
+                ModelDevice.Cpu -> "CPU"
+                null -> null
+            }
+            val subtitle = if (actual == null) stringResource(R.string.lm_not_tested)
+                else "$actual  ${executed?.driver.orEmpty()}"
+            FuyaoPreference(title = stringResource(R.string.lm_verified), summary = subtitle,
+                trailing = {
+                    FuyaoIconButton(onClick = { tools.run(false) { TextModels.verify() } },
+                        enabled = tools.free, modifier = Modifier.size(48.dp)) {
+                        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_ms_refresh),
+                            stringResource(R.string.lm_verify), Modifier.size(24.dp))
+                    }
+                })
+            if (preferred != ModelDevice.Cpu && !status.details.int8) NoteText(stringResource(R.string.lm_fp32))
+            else if (actual != null && executed?.actual != preferred) NoteText(stringResource(R.string.lm_fallback, actual))
+        }
     }
 }

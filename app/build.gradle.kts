@@ -148,7 +148,7 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
                     "Could not read packaged APK metadata for $variantName"
                 }.elements
                 check(apks.isNotEmpty()) { "No packaged APKs for $variantName" }
-                val required = listOf("libc++_shared.so", "libsherpa-onnx-jni.so", "libonnxruntime.so")
+                val required = listOf("libc++_shared.so", "libfuyao-text.so", "libsherpa-onnx-jni.so", "libonnxruntime.so")
                 for (apk in apks) {
                     val file = File(apk.outputFile)
                     ZipFile(file).use { contents ->

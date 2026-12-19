@@ -10,7 +10,7 @@ import android.os.Process
 
 private object NativeText {
     init { System.loadLibrary("fuyao-text") }
-    external fun open(fd: Int, vocabulary: Int): Boolean
+    external fun open(fd: Int, vocabulary: Int, layers: Int, backend: Int): String?
     external fun infer(ids: LongArray, rows: Int, targets: IntArray): FloatArray?
     external fun close()
 }
@@ -26,8 +26,8 @@ class TextModelService : Service() {
     }
 
     private val binder = object : ITextModel.Stub() {
-        @Synchronized override fun open(weights: ParcelFileDescriptor, vocabulary: Int) =
-            bounded(15000) { weights.use { NativeText.open(it.fd, vocabulary) } }
+        @Synchronized override fun open(weights: ParcelFileDescriptor, vocabulary: Int, layers: Int, backend: Int) =
+            bounded(15000) { weights.use { NativeText.open(it.fd, vocabulary, layers, backend) } }
 
         @Synchronized override fun infer(ids: LongArray, rows: Int, targets: IntArray) =
             bounded(2500) { NativeText.infer(ids, rows, targets) }

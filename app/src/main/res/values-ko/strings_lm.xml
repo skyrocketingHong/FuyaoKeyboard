@@ -22,4 +22,16 @@
     <string name="lm_busy">처리 중…</string>
     <string name="lm_done">완료</string>
     <string name="lm_confirm">되돌릴 수 없습니다. Rime 사용자 사전은 유지됩니다.</string>
+    <string name="lm_backend">추론 기기</string>
+    <string name="lm_gpu">GPU 우선</string>
+    <string name="lm_npu">NPU 우선</string>
+    <string name="lm_cpu">CPU</string>
+    <string name="lm_gpu_hint">Vulkan으로 INT8 투영을 계산하고 사용할 수 없으면 CPU를 사용합니다.</string>
+    <string name="lm_npu_hint">NNAPI 전용 가속기, GPU, CPU 순서로 시도합니다.</string>
+    <string name="lm_cpu_hint">모든 연산을 ONNX Runtime의 CPU에서 실행합니다.</string>
+    <string name="lm_verified">마지막으로 확인한 기기</string>
+    <string name="lm_not_tested">확인 전</string>
+    <string name="lm_verify">기기 테스트</string>
+    <string name="lm_fallback">우선 기기가 호환되지 않거나 실행에 실패하여 %1$s을 사용합니다.</string>
+    <string name="lm_fp32">FP32 모델은 CPU를 사용합니다. 하드웨어 가속을 사용하려면 INT8 ZIP을 가져오세요.</string>
 </resources>

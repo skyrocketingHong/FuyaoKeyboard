@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "ort/onnxruntime_c_api.h"
+#include "accelerator.h"
 #include <jni.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -24,13 +25,133 @@ template<class T> struct Handle {
     ~Handle() { if (value) release(value); }
 };
 
+// Register a session-local implementation of the existing ONNX operator.
+// The original verified ZIP and its vocabulary remain unchanged. A
+// different quantization scheme must use the unmodified ORT CPU session.
+struct MatrixOp : OrtCustomOp {
+    struct Kernel {
+        MatrixOp &op;
+        int inner, columns;
+        std::unique_ptr<keyboard::Projection> matrix;
+    };
+
+    std::unique_ptr<keyboard::Accelerator> device;
+    Handle<OrtCustomOpDomain> domain{nullptr, api->ReleaseCustomOpDomain};
+    size_t weightBytes = 0;
+    int prepared = 0;
+    int completed = 0;
+
+    static std::vector<int64_t> shape(const OrtValue *value, ONNXTensorElementDataType expected) {
+        if (!value) throw std::invalid_argument("missing tensor");
+        Handle<OrtTensorTypeAndShapeInfo> type{nullptr, api->ReleaseTensorTypeAndShapeInfo};
+        check(api->GetTensorTypeAndShape(value, &type.value));
+        ONNXTensorElementDataType element;
+        size_t rank;
+        check(api->GetTensorElementType(type.value, &element));
+        check(api->GetDimensionsCount(type.value, &rank));
+        if (element != expected || rank > 3) throw std::invalid_argument("projection tensor");
+        std::vector<int64_t> dims(rank);
+        if (rank) check(api->GetDimensions(type.value, dims.data(), rank));
+        return dims;
+    }
+
+    template<class T> static const T *data(const OrtValue *value) {
+        void *p = nullptr;
+        check(api->GetTensorMutableData(const_cast<OrtValue *>(value), &p));
+        if (!p) throw std::invalid_argument("empty tensor");
+        return static_cast<const T *>(p);
+    }
+
+    static const OrtValue *constant(const OrtKernelInfo *info, size_t index) {
+        int fixed = 0;
+        const OrtValue *tensor = nullptr;
+        check(api->KernelInfoGetConstantInput_tensor(info, index, &fixed, &tensor));
+        if (!fixed) throw std::invalid_argument("dynamic weight");
+        return tensor;
+    }
+
+    Kernel *prepare(const OrtKernelInfo *info) {
+        const auto *weight = constant(info, 1);
+        auto dims = shape(weight, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT8);
+        if (dims.size() != 2 || dims[0] < 4 || dims[0] > 4096 || dims[0] % 4 ||
+            dims[1] < 1 || dims[1] > 4096 || ++prepared > 64 ||
+            (weightBytes += dims[0] * dims[1]) > 128 * 1024 * 1024) throw std::invalid_argument("weight shape");
+        const int k = static_cast<int>(dims[0]), n = static_cast<int>(dims[1]);
+        const auto *zeros = constant(info, 3);
+        auto z = shape(zeros, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT8);
+        if (z.size() != 1 || z[0] != n) throw std::invalid_argument("weight zero points");
+        auto p = data<int8_t>(zeros);
+        if (std::any_of(p, p + n, [](int8_t x) { return x != 0; }))
+            throw std::invalid_argument("asymmetric weights");
+        return new Kernel{*this, k, n, device->prepare(data<int8_t>(weight), k, n)};
+    }
+
+    static void compute(Kernel &kernel, OrtKernelContext *context) {
+        const OrtValue *input = nullptr, *offset = nullptr;
+        check(api->KernelContext_GetInput(context, 0, &input));
+        check(api->KernelContext_GetInput(context, 2, &offset));
+        auto dims = shape(input, ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8);
+        auto z = shape(offset, ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8);
+        if (dims.size() != 3 || dims[0] < 1 || dims[0] > 8 || dims[1] < 1 || dims[1] > 128 ||
+            dims[2] != kernel.inner || !(z.empty() || (z.size() == 1 && z[0] == 1)))
+            throw std::invalid_argument("activation shape");
+        dims[2] = kernel.columns;
+        OrtValue *output = nullptr;
+        check(api->KernelContext_GetOutput(context, 0, dims.data(), dims.size(), &output));
+        void *dst = nullptr;
+        check(api->GetTensorMutableData(output, &dst));
+        kernel.matrix->multiply(data<uint8_t>(input), static_cast<int>(dims[0] * dims[1]),
+                                *data<uint8_t>(offset), static_cast<int32_t *>(dst));
+        ++kernel.op.completed;
+    }
+
+    explicit MatrixOp(std::unique_ptr<keyboard::Accelerator> accelerator, OrtSessionOptions *options)
+        : OrtCustomOp{}, device(std::move(accelerator)) {
+        version = ORT_API_VERSION;
+        GetName = [](const OrtCustomOp *) { return "MatMulInteger"; };
+        GetExecutionProviderType = [](const OrtCustomOp *) -> const char * { return nullptr; };
+        GetInputTypeCount = [](const OrtCustomOp *) -> size_t { return 4; };
+        GetInputType = [](const OrtCustomOp *, size_t i) {
+            return i % 2 ? ONNX_TENSOR_ELEMENT_DATA_TYPE_INT8 : ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8;
+        };
+        GetOutputTypeCount = [](const OrtCustomOp *) -> size_t { return 1; };
+        GetOutputType = [](const OrtCustomOp *, size_t) { return ONNX_TENSOR_ELEMENT_DATA_TYPE_INT32; };
+        GetInputCharacteristic = [](const OrtCustomOp *, size_t i) {
+            return i < 2 ? INPUT_OUTPUT_REQUIRED : INPUT_OUTPUT_OPTIONAL;
+        };
+        GetOutputCharacteristic = [](const OrtCustomOp *, size_t) { return INPUT_OUTPUT_REQUIRED; };
+        GetInputMemoryType = [](const OrtCustomOp *, size_t) { return OrtMemTypeDefault; };
+        GetStartVersion = [](const OrtCustomOp *) { return 10; };
+        GetEndVersion = [](const OrtCustomOp *) { return 18; };
+        CreateKernelV2 = [](const OrtCustomOp *op, const OrtApi *, const OrtKernelInfo *info, void **out) -> OrtStatus * {
+            try {
+                *out = static_cast<MatrixOp *>(const_cast<OrtCustomOp *>(op))->prepare(info);
+                return nullptr;
+            } catch (...) { return api->CreateStatus(ORT_FAIL, "unsupported projection"); }
+        };
+        KernelComputeV2 = [](void *kernel, OrtKernelContext *context) -> OrtStatus * {
+            try {
+                compute(*static_cast<Kernel *>(kernel), context);
+                return nullptr;
+            } catch (...) { return api->CreateStatus(ORT_FAIL, "projection execution failed"); }
+        };
+        KernelDestroy = [](void *kernel) { delete static_cast<Kernel *>(kernel); };
+        check(api->CreateCustomOpDomain("", &domain.value));
+        check(api->CustomOpDomain_Add(domain.value, this));
+        check(api->AddCustomOpDomain(options, domain.value));
+        // Preserve MatMulInteger nodes instead of fusing them into CPU-only kernels.
+        check(api->SetSessionGraphOptimizationLevel(options, ORT_ENABLE_BASIC));
+    }
+};
+
 struct Model {
     int vocab;
     Handle<OrtEnv> env{nullptr, api->ReleaseEnv};
+    std::unique_ptr<MatrixOp> op;
     Handle<OrtSession> session{nullptr, api->ReleaseSession};
     Handle<OrtMemoryInfo> memory{nullptr, api->ReleaseMemoryInfo};
 
-    Model(int fd, int size) : vocab(size) {
+    Model(int fd, int size, std::unique_ptr<keyboard::Accelerator> accelerator = {}, bool reference = false) : vocab(size) {
         struct stat info{};
         if (size < 5 || size > 16384 || fstat(fd, &info) || !S_ISREG(info.st_mode) ||
             info.st_size <= 0 || info.st_size > 128 * 1024 * 1024) throw std::invalid_argument("model");
@@ -40,6 +161,8 @@ struct Model {
         check(api->SetIntraOpNumThreads(options.value, 2));
         check(api->AddSessionConfigEntry(options.value, "session.intra_op.allow_spinning", "0"));
         check(api->DisableCpuMemArena(options.value));
+        if (reference) check(api->SetSessionGraphOptimizationLevel(options.value, ORT_ENABLE_BASIC));
+        if (accelerator) op = std::make_unique<MatrixOp>(std::move(accelerator), options.value);
         check(api->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &memory.value));
         void *data = mmap(nullptr, info.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
         if (data == MAP_FAILED) throw std::runtime_error("map");
@@ -57,7 +180,10 @@ struct Model {
         check(api->CreateTensorWithDataAsOrtValue(memory.value, ids.data(), ids.size() * sizeof(jlong),
                 shape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &input.value));
         const char *names[] = {"input_ids"}, *outputs[] = {"logits"};
+        if (op) op->completed = 0;
         check(api->Run(session.value, nullptr, names, &input.value, 1, outputs, 1, &output.value));
+        if (op && (!op->completed || op->completed != op->prepared))
+            throw std::runtime_error("incomplete hardware execution");
         Handle<OrtTensorTypeAndShapeInfo> type{nullptr, api->ReleaseTensorTypeAndShapeInfo};
         check(api->GetTensorTypeAndShape(output.value, &type.value));
         ONNXTensorElementDataType element;
@@ -118,12 +244,49 @@ struct Model {
 std::unique_ptr<Model> model;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_open(JNIEnv *, jobject, jint fd, jint vocab) {
-    if (!api) return false;
+extern "C" JNIEXPORT jstring JNICALL
+Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_open(
+        JNIEnv *env, jobject, jint fd, jint vocab, jint layers, jint backend) {
+    if (!api) return nullptr;
     model.reset();
-    try { model = std::make_unique<Model>(fd, vocab); return true; }
-    catch (...) { return false; }
+    try {
+        std::unique_ptr<keyboard::Accelerator> accelerator;
+        switch (backend) {
+            case 0: break;
+            case 1: accelerator = keyboard::vulkan(); break;
+            case 2: accelerator = keyboard::neuralNetworks(); break;
+            default: return nullptr;
+        }
+        // Use synthetic inputs only. Construct the CPU reference before the
+        // hardware session so both sets of model allocations never coexist.
+        std::vector<jlong> sample{2, 4};
+        std::vector<float> expected;
+        if (accelerator) {
+            if (layers < 1 || layers > 16) return nullptr;
+            expected = Model(fd, vocab, nullptr, true).run(sample, 1, {});
+        }
+        auto candidate = std::make_unique<Model>(fd, vocab, std::move(accelerator));
+        auto actual = candidate->run(sample, 1, {});
+        if (!std::all_of(actual.begin(), actual.end(), [](float x) { return std::isfinite(x); })) return nullptr;
+        std::string name = "ONNX Runtime";
+        if (candidate->op) {
+            if (candidate->op->completed != 4 * layers || actual.size() != expected.size()) return nullptr;
+            // Vulkan is integer-exact. An NNAPI FP16 device must also pass a
+            // bounded end-to-end error check before it can serve the IME.
+            double squared = 0;
+            for (size_t i = 0; i < actual.size(); ++i) {
+                double delta = double(actual[i]) - expected[i];
+                if (!std::isfinite(delta) || std::abs(delta) > (backend == 1 ? 0.001 : 0.75)) return nullptr;
+                squared += delta * delta;
+            }
+            if (squared > actual.size() * 0.15 * 0.15) return nullptr;
+            name = candidate->op->device->name.substr(0, 96);
+            // Vendor labels need not be valid JNI modified UTF-8.
+            for (auto &c : name) if (c < 32 || c > 126) c = ' ';
+        }
+        model = std::move(candidate);
+        return env->NewStringUTF(name.c_str());
+    } catch (...) { return nullptr; }
 }
 
 extern "C" JNIEXPORT void JNICALL

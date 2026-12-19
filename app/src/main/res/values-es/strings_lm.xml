@@ -22,4 +22,16 @@
     <string name="lm_busy">Procesando…</string>
     <string name="lm_done">Completado</string>
     <string name="lm_confirm">No se puede deshacer. Se conserva el diccionario Rime.</string>
+    <string name="lm_backend">Dispositivo de inferencia</string>
+    <string name="lm_gpu">Preferir GPU</string>
+    <string name="lm_npu">Preferir NPU</string>
+    <string name="lm_cpu">CPU</string>
+    <string name="lm_gpu_hint">Calcula las proyecciones INT8 con Vulkan. Si falla, usa la CPU.</string>
+    <string name="lm_npu_hint">Prueba un acelerador NNAPI dedicado y luego la GPU y la CPU.</string>
+    <string name="lm_cpu_hint">Ejecuta todas las operaciones en la CPU con ONNX Runtime.</string>
+    <string name="lm_verified">Último dispositivo verificado</string>
+    <string name="lm_not_tested">Sin verificar</string>
+    <string name="lm_verify">Probar dispositivo</string>
+    <string name="lm_fallback">El dispositivo preferido no es compatible o ha fallado. Se usa %1$s.</string>
+    <string name="lm_fp32">El modelo FP32 usa CPU. Importa un ZIP INT8 para probar la aceleración.</string>
 </resources>

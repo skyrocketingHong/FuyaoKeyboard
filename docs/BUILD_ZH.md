@@ -17,6 +17,8 @@
 
 预编译的 `librime` 和第三方静态库已随仓库提交在 `app/src/main/cpp/prebuilt/`，无需初始化 Git 子模块。
 
+文本推理库复用 APK 内的 ONNX Runtime。CMake 使用上述 NDK 的 `shader-tools` 中的 `glslc` 编译 [Vulkan 计算着色器](../app/src/main/cpp/text/projection.comp)。构建时若找不到编译器，请核对 NDK 版本和完整性。应用通过系统 Vulkan 和 NNAPI 接口尝试加速文本模型，无需安装语音模型。Android 15 起 NNAPI 已弃用，设备可能不再提供专用驱动。构建成功只能确认库已编译，设备支持情况需在“输入模型”中验证。
+
 ## FuyaoUI 与 ALWave
 
 应用界面使用 `liquidglass`，频谱使用 `alwave`。两者共用 `ing.fuyaoskyrocket.ui` 坐标组。FuyaoUI 已包含 AppleLikeWavesKotlin 的固定源码，应用只负责录音、识别和频谱偏好。不要再同时编入独立的 `:alwave` 工程。构建公共库还需要 Android SDK 37.0。

@@ -7,6 +7,7 @@ import ing.fuyaoskyrocket.keyboard.core.CandidateWord
 import ing.fuyaoskyrocket.keyboard.core.CapabilityFlag
 import ing.fuyaoskyrocket.keyboard.core.CapabilityFlags
 import ing.fuyaoskyrocket.keyboard.lm.*
+import ing.fuyaoskyrocket.keyboard.lm.ModelDevice.*
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -188,8 +189,21 @@ class LocalCandidatesTest {
         extractModel(file, stage)
         val pack = ModelPackage.read(stage)
         assertEquals("model.int8.onnx", pack.file.name)
+        assertEquals(4, pack.details.layers)
+        assertEquals(256, pack.details.width)
+        assertEquals("Tiny", pack.details.sizeName)
+        assertEquals("INT8", pack.details.format)
+        assertEquals(hash, pack.details.sha256)
         assertEquals("词", pack.tokens.last())
         pack.file.writeBytes(byteArrayOf(3))
         assertTrue(runCatching { ModelPackage.read(stage) }.isFailure)
+    }
+
+    @Test fun acceleratorPolicyKeepsCpuSelectableAndFp32OnTheCompatiblePath() {
+        assertEquals(listOf(Gpu, Cpu), Gpu.candidates(true))
+        assertEquals(listOf(Npu, Gpu, Cpu), Npu.candidates(true))
+        assertEquals(listOf(Cpu), Cpu.candidates(true))
+        ModelDevice.entries.forEach { assertEquals(listOf(Cpu), it.candidates(false)) }
+        assertEquals(listOf(0, 1, 2), listOf(Cpu, Gpu, Npu).map { it.nativeId })
     }
 }

@@ -106,6 +106,9 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         inference = lifecycle.lifecycleScope.launch {
             try {
                 delay(12)
+                // GPU pipeline creation and hardware verification run once on
+                // cold open. Time only the editor read and actual inference.
+                if (!owner.valid || !TextModels.ready()) return@launch
                 val result = withTimeoutOrNull(450) { calculate() } ?: return@launch
                 ensureActive()
                 onEngine {
@@ -124,7 +127,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
 
     override suspend fun modelDelivered(editor: ModelEditor, text: String) = onEngine {
         if (editor !== this.editor || !editor.valid || !canInput() || ascii || schema != "fuyao_rime" ||
-            !localRequested || hasCandidates || inputPanelCached.preedit.isNotEmpty() ||
+            !localRequested || !AppPrefs.getInstance().keyboard.lmNext.getValue() ||
+            hasCandidates || inputPanelCached.preedit.isNotEmpty() ||
             !canPredictAfter(text)) return@onEngine
         invalidateOrder()
         requestOrder(editor, null) { LocalCandidates.afterCommit(editor, text) }
