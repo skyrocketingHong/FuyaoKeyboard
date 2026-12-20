@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "half_projection.h"
+#include "transformer.h"
 #include <cstdlib>
 #include <dlfcn.h>
 
@@ -129,7 +130,24 @@ std::unique_ptr<Projection> Htp::prepare(const int8_t *weights, int k, int n) {
     return std::make_unique<HtpMatrix>(*this, weights, k, n);
 }
 } // namespace
+
+std::unique_ptr<Graph> compileHtp(const QNN_INTERFACE_VER_TYPE &, Qnn_BackendHandle_t, Qnn_DeviceHandle_t,
+                                  Qnn_ContextHandle_t &, Shape, const std::vector<uint8_t> &, const std::string &);
 #endif
+
+std::unique_ptr<Graph> htpGraph(Accelerator &driver, Shape s, const std::vector<uint8_t> &data,
+                                const std::string &cache) {
+#if defined(FUYAO_QNN_HTP)
+    auto &htp = static_cast<Htp &>(driver);
+    return compileHtp(*htp.api, htp.backend, htp.device, htp.context, s, data, cache);
+#else
+    (void)driver;
+    (void)s;
+    (void)data;
+    (void)cache;
+    throw std::runtime_error("HTP_NOT_PACKAGED");
+#endif
+}
 
 std::unique_ptr<Accelerator> qnnHtp(const std::string &dir) {
 #if defined(FUYAO_QNN_HTP)

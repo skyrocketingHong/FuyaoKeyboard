@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "ort/onnxruntime_c_api.h"
 #include "projection_bridge.h"
+#include "decoder.h"
 #include <jni.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -245,6 +246,67 @@ struct Model {
         return scores;
     }
 };
+// The CPU graph consumes only the unmatched suffix. ONNX Runtime owns the
+// kernels, but the caller owns and bounds every KV and logit output buffer.
+struct CpuDecoder final : keyboard::Decoder {
+    Model session;
+    std::vector<float> kv, prefix, added, scores;
+    explicit CpuDecoder(int fd, keyboard::Shape shape)
+        : Decoder(shape), session(fd, keyboard::vocabulary), kv(shape.history()) {}
+
+    void clear() override {
+        Decoder::clear();
+        for (auto *v : {&kv, &prefix, &added, &scores}) std::fill(v->begin(), v->end(), 0.f);
+    }
+
+    const float *step(const jlong *ids, int past, int count, int first) override {
+        constexpr auto f32 = ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
+        constexpr auto i64 = ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64;
+        const int n = 2 * shape.layers, d = shape.d, out = count - first;
+        std::vector<int64_t> position(count), selected(out);
+        std::vector<float> mask(count * (past + count), 0);
+        for (int i = 0; i < count; ++i) {
+            position[i] = past + i;
+            std::fill(mask.begin() + i * (past + count) + past + i + 1,
+                      mask.begin() + (i + 1) * (past + count), -10000.f);
+        }
+        for (int i = 0; i < out; ++i) selected[i] = first + i;
+        prefix.resize(std::max(1, n * past * d));
+        added.resize(n * count * d);
+        scores.resize(out * keyboard::vocabulary);
+        for (int i = 0; i < n; ++i)
+            std::copy_n(kv.data() + i * keyboard::context * d, past * d, prefix.data() + i * past * d);
+
+        struct Values {
+            OrtValue *data[7]{};
+            ~Values() { for (auto *v : data) if (v) api->ReleaseValue(v); }
+        } values;
+        auto bind = [&](int slot, void *ptr, std::initializer_list<int64_t> dims, ONNXTensorElementDataType type) {
+            size_t bytes = type == f32 ? 4 : 8;
+            for (auto dim : dims) bytes *= dim;
+            check(api->CreateTensorWithDataAsOrtValue(session.memory.value, ptr, bytes, dims.begin(),
+                                                      dims.size(), type, &values.data[slot]));
+        };
+        bind(0, const_cast<jlong *>(ids), {count}, i64);
+        bind(1, position.data(), {count}, i64);
+        bind(2, prefix.data(), {n,past,d}, f32);
+        bind(3, mask.data(), {count,past+count}, f32);
+        bind(4, selected.data(), {out}, i64);
+        bind(5, scores.data(), {out,keyboard::vocabulary}, f32);
+        bind(6, added.data(), {n,count,d}, f32);
+        const char *names[] = {"input_ids","positions","past","mask","selected"};
+        const char *outputs[] = {"logits","present"};
+        check(api->Run(session.session.value, nullptr, names, values.data, 5, outputs, 2, values.data+5));
+        if (!std::all_of(added.begin(), added.end(), [](float x){ return std::isfinite(x); }))
+            throw std::runtime_error("KV_NONFINITE");
+        for (int i = 0; i < n; ++i)
+            std::copy_n(added.data() + i * count * d, count * d,
+                        kv.data() + (i * keyboard::context + past) * d);
+        return scores.data();
+    }
+};
+
+std::unique_ptr<keyboard::Decoder> decoder;
 // Access serialized by the isolated service.
 std::unique_ptr<Model> model;
 }
@@ -255,6 +317,7 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_open(
     failure = "ORT_API";
     if (!api) return false;
     model.reset();
+    decoder.reset();
     try {
         std::unique_ptr<keyboard::Accelerator> accelerator;
         if (backend != 0) {
@@ -295,19 +358,76 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_open(
     } catch (...) { return false; }
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_openDevices(
+        JNIEnv *env, jobject, jint cpu, jint hardware, jint layers, jint backend, jobject device, jobject arena) {
+    model.reset();
+    decoder.reset();
+    failure = "ORT_API";
+    if (!api) return false;
+    try {
+        const keyboard::Shape shape(layers);
+        failure = "CPU_REFERENCE";
+        std::unique_ptr<keyboard::Decoder> reference = std::make_unique<CpuDecoder>(cpu, shape);
+        // Use both short and long requests, then a one-token continuation. Do
+        // not let benchmark or verification inputs prime a live editor.
+        std::vector<jlong> ids{2,4,7,16};
+        std::vector<std::vector<float>> expected;
+        for (int length : {4,16,32,33}) {
+            while (int(ids.size()) < length) ids.push_back(4 + (ids.size() * 37) % 991);
+            reference->clear();
+            expected.push_back(reference->run(ids, 1, {}));
+        }
+        if (!backend) {
+            reference->clear();
+            decoder = std::move(reference);
+        } else {
+            reference.reset();
+            failure = "GRAPH_LOAD";
+            auto candidate = keyboard::graphDecoder(env, device, arena, shape, backend, hardware);
+            int sample = 0;
+            for (int length : {4,16,32,33}) {
+                if (length != 33) candidate->clear();
+                failure = "GRAPH_RUN";
+                auto result = candidate->run(std::vector<jlong>(ids.begin(), ids.begin()+length), 1, {});
+                const auto &baseline = expected[sample++];
+                double square = 0;
+                failure = "GRAPH_VERIFY_MAX";
+                for (int i = 0; i < keyboard::vocabulary; ++i) {
+                    double diff = double(result[i]) - baseline[i];
+                    if (!std::isfinite(diff) || std::abs(diff) > (backend == 1 ? 1.2 : 3.0)) return false;
+                    square += diff * diff;
+                }
+                failure = "GRAPH_VERIFY_RMS";
+                const double limit = backend == 1 ? .25 : .55;
+                if (square > result.size() * limit * limit) return false;
+            }
+            candidate->clear();
+            decoder = std::move(candidate);
+        }
+        failure.clear();
+        return true;
+    } catch (...) { return false; }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_resetHistory(JNIEnv *, jobject) {
+    if (decoder) decoder->clear();
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_failure(JNIEnv *env, jobject) {
     return env->NewStringUTF(failure.c_str());
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_close(JNIEnv *, jobject) { model.reset(); }
+Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_close(JNIEnv *, jobject) { model.reset(); decoder.reset(); }
 
 extern "C" JNIEXPORT jfloatArray JNICALL
 Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_infer(
         JNIEnv *env, jobject, jlongArray ids, jint rows, jintArray targets) {
     failure = "INPUT_SHAPE";
-    if (!model || !ids || !targets || rows < 1 || rows > 8) return nullptr;
+    if ((!model && !decoder) || !ids || !targets || rows < 1 || rows > 8) return nullptr;
     const int n = env->GetArrayLength(ids), m = env->GetArrayLength(targets);
     if (n < rows || n % rows || n / rows > 128 || (m && m != n)) return nullptr;
     try {
@@ -316,7 +436,7 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_infer(
         env->GetLongArrayRegion(ids, 0, n, tokens.data());
         if (m) env->GetIntArrayRegion(targets, 0, m, labels.data());
         failure = "ORT_INFER";
-        auto result = model->run(tokens, rows, labels);
+        auto result = decoder ? decoder->run(tokens, rows, labels) : model->run(tokens, rows, labels);
         for (float f : result) if (!std::isfinite(f)) return nullptr;
         auto out = env->NewFloatArray(result.size());
         if (out) env->SetFloatArrayRegion(out, 0, result.size(), result.data());

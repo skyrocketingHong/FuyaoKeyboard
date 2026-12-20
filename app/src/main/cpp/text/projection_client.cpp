@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "projection_bridge.h"
+#include "decoder.h"
+#include <sys/stat.h>
+#include <unistd.h>
 #include <cstring>
 
 namespace keyboard {
@@ -88,5 +91,89 @@ struct Remote final : Accelerator {
 
 std::unique_ptr<Accelerator> remoteDevice(JNIEnv *env, jobject service, jobject memory) {
     return std::make_unique<Remote>(env, service, memory);
+}
+
+namespace {
+void readAt(int fd, void *dst, size_t bytes, off_t offset) {
+    auto out = static_cast<uint8_t *>(dst);
+    while (bytes) {
+        auto n = pread(fd, out, bytes, offset);
+        if (n <= 0) throw std::runtime_error("GRAPH_READ");
+        bytes -= n;
+        offset += n;
+        out += n;
+    }
+}
+
+struct HardwareDecoder final : Decoder {
+    Remote host;
+    jmethodID forward;
+    std::vector<Half> embeddings;
+    int dirtyRows = 0;
+    int dirtyOutputs = 0;
+
+    HardwareDecoder(JNIEnv *env, jobject service, jobject memory, Shape s, int backend, int fd)
+        : Decoder(s), host(env, service, memory), embeddings(s.embedding()) {
+        struct stat info{};
+        const size_t body = s.bytes(backend);
+        const size_t offset = 32 + s.embedding() * sizeof(Half);
+        if (fstat(fd, &info) || !S_ISREG(info.st_mode) || info.st_size != off_t(offset + body))
+            throw std::invalid_argument("GRAPH_SIZE");
+        uint32_t header[8];
+        readAt(fd, header, sizeof(header), 0);
+        if (std::memcmp(header, "FYKBLM2", 8) || int(header[2]) != backend ||
+            int(header[3]) != s.layers || int(header[4]) != s.d || header[5] != vocabulary ||
+            header[6] != context || int(header[7]) != s.layers)
+            throw std::invalid_argument("GRAPH_HEADER");
+        readAt(fd, embeddings.data(), s.embedding() * sizeof(Half), 32);
+        if (std::any_of(embeddings.begin(), embeddings.end(), [](Half x) { return !std::isfinite(float(x)); }))
+            throw std::invalid_argument("EMBEDDING");
+        auto cls = env->GetObjectClass(service);
+        auto upload = env->GetMethodID(cls, "upload", "(I)Z");
+        forward = env->GetMethodID(cls, "forward", "(III)Z");
+        env->DeleteLocalRef(cls);
+        Remote::check(env);
+        for (size_t i = 0; i < body; i += arenaBytes) {
+            size_t count = std::min(body - i, arenaBytes);
+            readAt(fd, host.arena, count, offset + i);
+            auto ok = env->CallBooleanMethod(host.device, upload, jint(count));
+            Remote::check(env);
+            if (!ok) throw std::runtime_error("GRAPH_PREPARE");
+        }
+        std::memset(host.arena, 0, arenaBytes);
+    }
+
+    void clear() override {
+        Decoder::clear();
+        Sequence seq(shape, 0, 1, 0, host.arena);
+        for (int i = 0; i < 2 * shape.layers; ++i)
+            std::fill_n(seq.kv(i), dirtyRows * shape.d, 0.f);
+        std::fill_n(seq.input, dirtyRows * shape.d, 0.f);
+        std::fill_n(seq.output, dirtyOutputs * vocabulary, 0.f);
+        dirtyRows = dirtyOutputs = 0;
+    }
+
+    const float *step(const jlong *ids, int past, int count, int first) override {
+        Remote::Environment thread(host.vm);
+        auto env = thread.env;
+        Sequence seq(shape, past, count, first, host.arena);
+        dirtyRows = std::max(dirtyRows, past + count);
+        dirtyOutputs = std::max(dirtyOutputs, count - first);
+        for (int t = 0; t < count; ++t) {
+            const Half *token = embeddings.data() + ids[t] * shape.d;
+            const Half *position = embeddings.data() + (vocabulary + past + t) * shape.d;
+            for (int j = 0; j < shape.d; ++j)
+                seq.input[t * shape.d + j] = float(token[j]) + float(position[j]);
+        }
+        auto ok = env->CallBooleanMethod(host.device, forward, past, count, first);
+        Remote::check(env);
+        if (!ok) throw std::runtime_error("GRAPH_EXECUTE");
+        return seq.output;
+    }
+};
+} // namespace
+
+std::unique_ptr<Decoder> graphDecoder(JNIEnv *env, jobject service, jobject memory, Shape s, int backend, int fd) {
+    return std::make_unique<HardwareDecoder>(env, service, memory, s, backend, fd);
 }
 } // namespace keyboard

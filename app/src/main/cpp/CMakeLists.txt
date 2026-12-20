@@ -36,6 +36,10 @@ target_link_libraries(fuyao-rime PRIVATE
 file(GLOB shader_tools "${CMAKE_ANDROID_NDK}/shader-tools/*")
 find_program(GLSLC glslc HINTS ${shader_tools} NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH REQUIRED)
 set(projection "${CMAKE_CURRENT_BINARY_DIR}/projection.inc")
+set(transformer "${CMAKE_CURRENT_BINARY_DIR}/transformer.inc")
+add_custom_command(OUTPUT "${transformer}"
+        COMMAND "${GLSLC}" --target-env=vulkan1.0 -O -mfmt=c "${CMAKE_CURRENT_SOURCE_DIR}/text/transformer.comp" -o "${transformer}"
+        DEPENDS text/transformer.comp VERBATIM)
 add_custom_command(OUTPUT "${projection}"
         COMMAND "${GLSLC}" --target-env=vulkan1.0 -O -mfmt=c "${CMAKE_CURRENT_SOURCE_DIR}/text/projection.comp" -o "${projection}"
         DEPENDS text/projection.comp VERBATIM)
@@ -49,11 +53,12 @@ target_link_libraries(fuyao-text PRIVATE
 # The driver worker accepts only bounded matrix operations. Keep the ONNX
 # parser and all file descriptors for imported models in :text_inference.
 add_library(fuyao-projection SHARED text/projection_host.cpp text/vulkan.cpp
-        text/nnapi.cpp text/qnn.cpp "${projection}")
+        text/nnapi.cpp text/qnn.cpp "${projection}" "${transformer}")
 target_compile_features(fuyao-projection PRIVATE cxx_std_17)
 target_include_directories(fuyao-projection PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(fuyao-projection PRIVATE vulkan neuralnetworks dl)
 if(FUYAO_QNN_HTP AND ANDROID_ABI STREQUAL "arm64-v8a")
+    target_sources(fuyao-projection PRIVATE text/htp_graph.cpp)
     target_compile_definitions(fuyao-projection PRIVATE FUYAO_QNN_HTP)
     target_include_directories(fuyao-projection PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../../voice-pack/include/QNN")
 endif()

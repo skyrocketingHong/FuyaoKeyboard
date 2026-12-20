@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+#version 450
+
+// Each dispatch is one operator in a single command buffer. FP16 packed
+// weights use standard Vulkan 1.0 unpacking, with FP32 accumulation.
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0, std430) buffer Workspace { float a[]; };
+layout(set = 0, binding = 1, std430) readonly buffer Parameters { uint weights[]; };
+layout(set = 0, binding = 2, std430) writeonly buffer Output { float logits[]; };
+layout(push_constant) uniform Args {
+    uint op, rows, cols, inner, src, dst, w, b, past, plane;
+} p;
+
+shared float scratch[64];
+shared float prob[128];
+
+float halfAt(uint base, uint i) {
+    return unpackHalf2x16(weights[base + i/2])[i%2];
+}
+float reduce64(float v, bool maximum) {
+    uint lane = gl_LocalInvocationID.x;
+    scratch[lane] = v;
+    barrier();
+    for (uint jump=32; jump>0; jump>>=1) {
+        if (lane < jump)
+            scratch[lane] = maximum ? max(scratch[lane], scratch[lane+jump])
+                                    : scratch[lane] + scratch[lane+jump];
+        barrier();
+    }
+    float sum = scratch[0];
+    barrier();
+    return sum;
+}
+void normalize() {
+    uint lane = gl_LocalInvocationID.x;
+    uint row = gl_WorkGroupID.y * p.cols;
+    float sum = 0;
+    for (uint i=lane; i<p.cols; i+=64) sum += a[p.src+row+i];
+    float mean = reduce64(sum,false) / float(p.cols);
+    sum = 0;
+    for (uint i=lane; i<p.cols; i+=64) {
+        float val = a[p.src+row+i] - mean;
+        sum += val*val;
+    }
+    float scale = inversesqrt(reduce64(sum,false) / float(p.cols) + 0.00001);
+    for (uint i=lane; i<p.cols; i+=64)
+        a[p.dst+row+i] = (a[p.src+row+i]-mean)*scale*halfAt(p.w,i) + halfAt(p.b,i);
+}
+
+void dense() {
+    uint col=gl_GlobalInvocationID.x, row=gl_WorkGroupID.y*4;
+    if (col>=p.cols) return;
+    vec4 sums=vec4(halfAt(p.b,col));
+    uint index=p.src+row*p.inner;
+    for (uint k=0;k<p.inner;k+=2) {
+        vec2 v=unpackHalf2x16(weights[p.w+(k/2)*p.cols+col]);
+        for (uint j=0;j<4 && row+j<p.rows;++j) {
+            uint off = index+j*p.inner+k;
+            sums[j]+=dot(v,vec2(a[off],a[off+1]));
+        }
+    }
+    for (uint j=0;j<4 && row+j<p.rows;++j) {
+        uint offset=(row+j)*p.cols+col;
+        float v=sums[j];
+        if (p.op==5) logits[offset]=v;
+        else if (p.op==3) a[p.dst+offset]+=v;
+        else if (p.op==4) {
+            float t=clamp(1.59576912*(v+0.044715*v*v*v),-80.0,80.0);
+            a[p.dst+offset]=v/(1.0+exp(-t));
+        } else {
+            // Q remains contiguous. K and V append to the matching cache planes.
+            if (col<p.inner) a[p.dst+(row+j)*p.inner+col]=v;
+            else a[p.plane+(col/p.inner-1)*128*p.inner+(p.past+row+j)*p.inner+col%p.inner]=v;
+        }
+    }
+}
+
+void attend() {
+    uint head=gl_WorkGroupID.x*64, row=gl_WorkGroupID.y;
+    uint lane=gl_LocalInvocationID.x;
+    uint valid=p.past+row+1;
+    uint q=p.src+row*p.cols+head;
+    float peak=-3.4e38;
+    for (uint t=lane;t<valid;t+=64) {
+        uint k=p.plane+t*p.cols+head;
+        float v=0;
+        for (uint i=0;i<64;i++) v+=a[q+i]*a[k+i];
+        v*=0.125;
+        prob[t]=v;
+        peak=max(peak,v);
+    }
+    peak=reduce64(peak,true);
+    float total=0;
+    for (uint t=lane;t<valid;t+=64) {
+        prob[t]=exp(prob[t]-peak);
+        total+=prob[t];
+    }
+    total=reduce64(total,false);
+    float result=0;
+    for (uint t=0;t<valid;t++) result+=prob[t]*a[p.plane+(128+t)*p.cols+head+lane];
+    a[p.dst+row*p.cols+head+lane]=result/total;
+}
+
+void main() {
+    if (p.op==0) normalize();
+    else if (p.op==2) attend();
+    else dense();
+}

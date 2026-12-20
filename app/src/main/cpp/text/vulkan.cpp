@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "accelerator.h"
+#include "transformer.h"
 #include <vulkan/vulkan.h>
 #include <cstring>
 #include <stdexcept>
@@ -35,7 +36,7 @@ struct Parameters {
     int32_t zero;
 };
 
-// One synchronous queue in :text_inference. Weights stay on the GPU for the
+// One synchronous queue in the driver worker. Weights stay on the GPU for the
 // life of the session. Only activation and result buffers are reused.
 struct Vulkan final : Accelerator {
     VkInstance instance = VK_NULL_HANDLE;
@@ -124,7 +125,7 @@ struct Vulkan final : Accelerator {
         alloc.pSetLayouts = &bindings;
         checked(vkAllocateDescriptorSets(device, &alloc, &set));
 
-        VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(Parameters)};
+        VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, 10 * sizeof(uint32_t)};
         VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         pl.setLayoutCount = pl.pushConstantRangeCount = 1;
         pl.pSetLayouts = &bindings;
@@ -133,18 +134,7 @@ struct Vulkan final : Accelerator {
         static const uint32_t code[] =
 #include "projection.inc"
         ;
-        VkShaderModuleCreateInfo shader{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
-        shader.codeSize = sizeof(code);
-        shader.pCode = code;
-        VkShaderModule module;
-        checked(vkCreateShaderModule(device, &shader, nullptr, &module));
-        VkComputePipelineCreateInfo compute{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
-        compute.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0,
-                         VK_SHADER_STAGE_COMPUTE_BIT, module, "main", nullptr};
-        compute.layout = layout;
-        auto result = vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &compute, nullptr, &pipeline);
-        vkDestroyShaderModule(device, module, nullptr);
-        checked(result);
+        buildPipeline(code, sizeof(code));
 
         VkCommandPoolCreateInfo commandPool{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
         commandPool.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
@@ -157,6 +147,24 @@ struct Vulkan final : Accelerator {
         checked(vkAllocateCommandBuffers(device, &command, &commands));
         VkFenceCreateInfo f{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
         checked(vkCreateFence(device, &f, nullptr, &fence));
+    }
+
+    void buildPipeline(const uint32_t *code, size_t bytes) {
+        if (pipeline) vkDestroyPipeline(device, pipeline, nullptr);
+        pipeline = VK_NULL_HANDLE;
+        VkShaderModuleCreateInfo shader{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+        shader.codeSize = bytes;
+        shader.pCode = code;
+        VkShaderModule module;
+        checked(vkCreateShaderModule(device, &shader, nullptr, &module));
+        VkComputePipelineCreateInfo compute{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+        compute.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0,
+                         VK_SHADER_STAGE_COMPUTE_BIT, module, "main", nullptr};
+        compute.layout = layout;
+        auto result = vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &compute, nullptr, &pipeline);
+        vkDestroyShaderModule(device, module, nullptr);
+        checked(result);
+
     }
 
     std::unique_ptr<Buffer> buffer(size_t size) {
@@ -187,6 +195,14 @@ struct Vulkan final : Accelerator {
         if (!input || input->size < inBytes) input = buffer(inBytes);
         if (!output || output->size < outBytes) output = buffer(outBytes);
         std::memcpy(input->data, src, inBytes);
+        begin(weight, inBytes, outBytes);
+        vkCmdPushConstants(commands, layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(p), &p);
+        vkCmdDispatch(commands, (p.columns + 31) / 32, (p.rows + 3) / 4, 1);
+        finish();
+        std::memcpy(dst, output->data, outBytes);
+    }
+
+    void begin(Buffer &weight, size_t inBytes, size_t outBytes) {
         VkDescriptorBufferInfo buffers[] = {
             {input->handle, 0, inBytes}, {weight.handle, 0, weight.size}, {output->handle, 0, outBytes}
         };
@@ -205,8 +221,9 @@ struct Vulkan final : Accelerator {
         checked(vkBeginCommandBuffer(commands, &begin));
         vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
         vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_COMPUTE, layout, 0, 1, &set, 0, nullptr);
-        vkCmdPushConstants(commands, layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(p), &p);
-        vkCmdDispatch(commands, (p.columns + 31) / 32, (p.rows + 3) / 4, 1);
+    }
+
+    void finish() {
         VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
         barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
         barrier.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
@@ -221,7 +238,6 @@ struct Vulkan final : Accelerator {
         // weight buffers while work is in flight.
         checked(vkWaitForFences(device, 1, &fence, VK_TRUE, UINT64_MAX));
         checked(vkResetFences(device, 1, &fence));
-        std::memcpy(dst, output->data, outBytes);
     }
 
     std::unique_ptr<Projection> prepare(const int8_t *weights, int inner, int columns) override;
@@ -255,5 +271,74 @@ std::unique_ptr<Accelerator> vulkan() {
     auto gpu = std::make_unique<Vulkan>();
     gpu->open();
     return gpu;
+}
+
+namespace {
+struct VulkanGraph final : Graph {
+    Vulkan &gpu;
+    std::unique_ptr<Buffer> weights;
+
+    VulkanGraph(Vulkan &device, Shape s, const std::vector<uint8_t> &data) : gpu(device) {
+        static const uint32_t code[] =
+#include "transformer.inc"
+        ;
+        if (data.size() != s.bytes(1)) throw std::invalid_argument("GPU_WEIGHTS");
+        gpu.buildPipeline(code, sizeof(code));
+        weights = gpu.buffer(data.size());
+        std::memcpy(weights->data, data.data(), data.size());
+        gpu.input = gpu.buffer(sizeof(float) * (s.history() + 7 * context * s.d));
+        gpu.output = gpu.buffer(sizeof(float) * context * vocabulary);
+    }
+
+    void forward(Sequence seq) override {
+        const uint32_t d = seq.shape.d, size = context * d;
+        const uint32_t x = seq.shape.history(), y = x + size, q = y + size, hidden = q + size;
+        auto *base = static_cast<float *>(gpu.input->data);
+        std::memcpy(base + x, seq.input, sizeof(float) * d * seq.count);
+        if (seq.past) {
+            for (int i = 0; i < 2 * seq.shape.layers; ++i)
+                std::memcpy(base + size * i, seq.kv(i), sizeof(float) * d * seq.past);
+        }
+        gpu.begin(*weights, gpu.input->size, gpu.output->size);
+        uint32_t cursor = 0, plane = 0;
+        auto emit = [&](uint32_t op, uint32_t src, uint32_t dst, uint32_t k, uint32_t n) {
+            const uint32_t rows = seq.count - (op == 5 ? seq.first : 0);
+            const uint32_t w = cursor;
+            if (op != 2) cursor += (op == 0 ? n : k * n) / 2;
+            const uint32_t b = cursor;
+            if (op != 2) cursor += n / 2;
+            uint32_t args[]{op, rows, n, k, src, dst, w, b, uint32_t(seq.past), plane};
+            vkCmdPushConstants(gpu.commands, gpu.layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(args), args);
+            const bool reduction = op == 0 || op == 2;
+            vkCmdDispatch(gpu.commands, op == 0 ? 1 : n / 64, reduction ? rows : (rows + 3) / 4, 1);
+            VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+            barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+            barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+            vkCmdPipelineBarrier(gpu.commands, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                 VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &barrier, 0, nullptr, 0, nullptr);
+        };
+        for (int layer = 0; layer < seq.shape.layers; ++layer) {
+            plane = 2 * layer * size;
+            emit(0, x, y, d, d);       // norm
+            emit(1, y, q, d, 3*d);     // fused QKV and append
+            emit(2, q, y, d, d);       // causal attention
+            emit(3, y, x, d, d);       // projection + residual
+            emit(0, x, y, d, d);
+            emit(4, y, hidden, d, 4*d); // expansion + GELU
+            emit(3, hidden, x, 4*d, d);
+        }
+        emit(0, x, y, d, d);
+        emit(5, y + seq.first * d, 0, d, vocabulary);
+        if (cursor * 4 != weights->size) throw std::runtime_error("GPU_LAYOUT");
+        gpu.finish();
+        for (int i = 0; i < 2 * seq.shape.layers; ++i)
+            std::memcpy(seq.kv(i) + seq.past * d, base + size * i + seq.past * d, sizeof(float) * d * seq.count);
+        std::memcpy(seq.output, gpu.output->data, sizeof(float) * vocabulary * (seq.count - seq.first));
+    }
+};
+} // namespace
+
+std::unique_ptr<Graph> vulkanGraph(Accelerator &device, Shape s, const std::vector<uint8_t> &data) {
+    return std::make_unique<VulkanGraph>(static_cast<Vulkan &>(device), s, data);
 }
 } // namespace keyboard

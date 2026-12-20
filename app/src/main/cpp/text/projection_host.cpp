@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "projection_bridge.h"
+#include "transformer.h"
 #include <vector>
 #include <cstring>
 
@@ -11,6 +12,11 @@ struct Session {
     std::unique_ptr<keyboard::Accelerator> device;
     std::vector<std::unique_ptr<keyboard::Projection>> slots;
     size_t weightBytes = 0;
+    int backend = 0;
+    int layers = 0;
+    std::string cachePath;
+    std::vector<uint8_t> tensors;
+    std::unique_ptr<keyboard::Graph> graph;
 };
 
 std::unique_ptr<Session> current;
@@ -35,6 +41,7 @@ extern "C" JNIEXPORT jstring JNICALL BRIDGE(open)(
     try {
         auto next = std::make_unique<Session>();
         next->arena = keyboard::mapped(env, arena);
+        next->backend = backend;
         switch (backend) {
             case 1: next->device = keyboard::vulkan(); break;
             case 2: next->device = keyboard::neuralNetworks(); break;
@@ -57,7 +64,7 @@ extern "C" JNIEXPORT jstring JNICALL BRIDGE(open)(
 
 extern "C" JNIEXPORT jint JNICALL BRIDGE(prepare)(JNIEnv *, jobject, jint k, jint n) {
     try {
-        if (!current || k < 4 || k > 4096 || k % 4 || n < 1 || n > 4096 ||
+        if (!current || current->layers || k < 4 || k > 4096 || k % 4 || n < 1 || n > 4096 ||
             current->slots.size() >= 64 || current->weightBytes + size_t(k) * n > 128 * 1024 * 1024)
             throw std::invalid_argument("WEIGHT_LIMIT");
         auto weights = reinterpret_cast<const int8_t *>(current->arena);
@@ -85,3 +92,55 @@ extern "C" JNIEXPORT jstring JNICALL BRIDGE(failure)(JNIEnv *env, jobject) {
 }
 
 extern "C" JNIEXPORT void JNICALL BRIDGE(close)(JNIEnv *, jobject) { current.reset(); }
+
+// Called only by the app UID. An isolated model cannot select a cache file,
+// architecture or driver. The receiver owns the sizes, offsets and graph code.
+extern "C" JNIEXPORT jboolean JNICALL BRIDGE(configure)(JNIEnv *env, jobject, jint layers, jstring cache) {
+    try {
+        if (!current || current->layers || !current->slots.empty()) return false;
+        const keyboard::Shape shape(layers);
+        current->tensors.reserve(shape.bytes(current->backend));
+        current->layers = layers;
+        if (cache) {
+            const char *path = env->GetStringUTFChars(cache, nullptr);
+            if (!path) return false;
+            current->cachePath = path;
+            env->ReleaseStringUTFChars(cache, path);
+        }
+        return true;
+    } catch (const std::exception &e) { failed(e); return false; }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL BRIDGE(upload)(JNIEnv *, jobject, jint count) {
+    try {
+        if (!current || !current->layers || current->graph || count < 1 || size_t(count) > keyboard::arenaBytes)
+            throw std::invalid_argument("GRAPH_UPLOAD");
+        const keyboard::Shape shape(current->layers);
+        const size_t total = shape.bytes(current->backend);
+        auto &data = current->tensors;
+        if (size_t(count) > total - data.size()) throw std::invalid_argument("GRAPH_BYTES");
+        data.insert(data.end(), current->arena, current->arena + count);
+        if (data.size() == total) {
+            current->graph = current->backend == 1 ? keyboard::vulkanGraph(*current->device, shape, data)
+                : keyboard::htpGraph(*current->device, shape, data, current->cachePath);
+            std::vector<uint8_t>().swap(data);
+        }
+        return true;
+    } catch (const std::exception &e) { failed(e); return false; }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL BRIDGE(forward)(JNIEnv *, jobject, jint past, jint count, jint first) {
+    try {
+        if (!current || !current->graph) throw std::invalid_argument("GRAPH_NOT_READY");
+        current->graph->forward({keyboard::Shape(current->layers), past, count, first, current->arena});
+        return true;
+    } catch (const std::exception &e) { failed(e); return false; }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL BRIDGE(verified)(JNIEnv *, jobject) {
+    try {
+        if (!current || !current->graph) return false;
+        current->graph->verified();
+        return true;
+    } catch (const std::exception &e) { failed(e); return false; }
+}
