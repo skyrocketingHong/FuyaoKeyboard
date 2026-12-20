@@ -19,17 +19,18 @@ struct Decoder {
         used = 0;
         std::fill(previous.begin(), previous.end(), 0);
     }
-    virtual const float *step(const jlong *ids, int past, int count, int first) = 0;
+    virtual const float *step(const jlong *ids, int past, int count, int first, Branches tree) = 0;
 
-    const float *decode(const jlong *ids, int length, int selected) {
+    const float *decode(const jlong *ids, int length, int selected, Branches tree) {
         int past = 0;
-        while (past < used && past < selected && previous[past] == ids[past]) ++past;
+        while (past < used && past < std::min(selected, tree.shared) && previous[past] == ids[past]) ++past;
         used = 0;
-        const auto *result = step(ids + past, past, length - past, selected - past);
+        const auto *result = step(ids + past, past, length - past, selected - past, tree);
         if (!std::all_of(result, result + (length - selected) * vocabulary,
                          [](float x) { return std::isfinite(x); })) throw std::runtime_error("GRAPH_NONFINITE");
-        std::copy_n(ids, length, previous.data());
-        used = length;
+        // Only the first path is a contiguous linear sequence in KV storage.
+        used = tree.shared + tree.span;
+        std::copy_n(ids, used, previous.data());
         return result;
     }
 
@@ -38,35 +39,53 @@ struct Decoder {
             throw std::invalid_argument("TOKEN_RANGE");
         const int width = int(ids.size()) / rows;
         std::vector<float> result;
-        for (int row = 0; row < rows; ++row) {
-            const int base = row * width;
-            int first = width - 1;
-            if (!targets.empty()) {
-                first = 0;
-                while (first < width && !targets[base + first]) ++first;
-                if (first == width) throw std::invalid_argument("NO_TARGET");
+        for (int row = 0; row < rows;) {
+            const auto *start = ids.data() + row * width;
+            int shared = width, batch = 1;
+            while (row + batch < rows) {
+                int match = 0;
+                while (match < shared && start[match] == start[batch * width + match]) ++match;
+                if (match + (batch + 1) * (width - match) > context) break;
+                shared = match;
+                ++batch;
             }
-            const float *logits = decode(ids.data() + base, width, first);
+            int span = width - shared;
+            std::vector<jlong> packed(start, start + width);
+            for (int i = 1; i < batch; ++i)
+                packed.insert(packed.end(), start + i*width + shared, start + (i+1)*width);
+            int first = width - 1;
+            if (!targets.empty()) for (int i=0; i<batch; ++i)
+                for (int t=0; t<first; ++t)
+                    if (targets[(row+i)*width+t]) first=t;
+            auto *logits = decode(packed.data(), int(packed.size()), first, {shared,span});
             if (targets.empty() && rows == 1) return {logits, logits + vocabulary};
-            double sum = 0;
-            int scored = 0;
-            for (int t = first; t < width; ++t) {
-                const float *p = logits + (t - first) * vocabulary;
-                if (!targets.empty() && !targets[base + t]) continue;
-                auto best = std::max_element(p, p + vocabulary);
-                double z = 0;
-                for (int i = 0; i < vocabulary; ++i) z += std::exp(p[i] - *best);
-                if (targets.empty()) {
-                    result.push_back(float(best - p));
-                    result.push_back(float(1.0 / z));
-                } else {
-                    int label = targets[base + t];
-                    if (label < 1 || label >= vocabulary) throw std::invalid_argument("TARGET_RANGE");
-                    sum += p[label] - *best - std::log(z);
-                    ++scored;
+            for (int i = 0; i < batch; ++i) {
+                double sum = 0;
+                int scored = 0;
+                for (int t = first; t < width; ++t) {
+                    int index = (row+i)*width + t;
+                    if (!targets.empty() && !targets[index]) continue;
+                    int position = t < shared ? t : t + i*span;
+                    const float *p = logits + (position - first) * vocabulary;
+                    auto best = std::max_element(p, p + vocabulary);
+                    double z = 0;
+                    for (int j = 0; j < vocabulary; ++j) z += std::exp(p[j] - *best);
+                    if (targets.empty()) {
+                        result.push_back(float(best - p));
+                        result.push_back(float(1.0 / z));
+                    } else {
+                        int label = targets[index];
+                        if (label < 1 || label >= vocabulary) throw std::invalid_argument("TARGET_RANGE");
+                        sum += p[label] - *best - std::log(z);
+                        ++scored;
+                    }
+                }
+                if (!targets.empty()) {
+                    if (!scored) throw std::invalid_argument("NO_TARGET");
+                    result.push_back(float(sum / scored));
                 }
             }
-            if (scored) result.push_back(float(sum / scored));
+            row += batch;
         }
         return result;
     }

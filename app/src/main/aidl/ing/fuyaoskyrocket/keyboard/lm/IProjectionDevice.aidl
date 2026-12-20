@@ -9,7 +9,7 @@ interface IProjectionDevice {
     int prepare(int inner, int columns);
     boolean multiply(int slot, int rows, int zero);
     boolean upload(int bytes);
-    boolean forward(int past, int count, int first);
+    boolean forward(int past, int count, int first, int shared, int span);
     String verified();
     String failure();
     void close();

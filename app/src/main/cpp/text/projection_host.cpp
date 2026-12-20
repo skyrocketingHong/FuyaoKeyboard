@@ -129,10 +129,11 @@ extern "C" JNIEXPORT jboolean JNICALL BRIDGE(upload)(JNIEnv *, jobject, jint cou
     } catch (const std::exception &e) { failed(e); return false; }
 }
 
-extern "C" JNIEXPORT jboolean JNICALL BRIDGE(forward)(JNIEnv *, jobject, jint past, jint count, jint first) {
+extern "C" JNIEXPORT jboolean JNICALL BRIDGE(forward)(JNIEnv *, jobject, jint past, jint count, jint first,
+                                                     jint shared, jint span) {
     try {
         if (!current || !current->graph) throw std::invalid_argument("GRAPH_NOT_READY");
-        current->graph->forward({keyboard::Shape(current->layers), past, count, first, current->arena});
+        current->graph->forward({keyboard::Shape(current->layers), past, count, first, current->arena, {shared,span}});
         return true;
     } catch (const std::exception &e) { failed(e); return false; }
 }

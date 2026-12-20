@@ -125,7 +125,7 @@ struct Vulkan final : Accelerator {
         alloc.pSetLayouts = &bindings;
         checked(vkAllocateDescriptorSets(device, &alloc, &set));
 
-        VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, 10 * sizeof(uint32_t)};
+        VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, 12 * sizeof(uint32_t)};
         VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         pl.setLayoutCount = pl.pushConstantRangeCount = 1;
         pl.pSetLayouts = &bindings;
@@ -307,7 +307,8 @@ struct VulkanGraph final : Graph {
             if (op != 2) cursor += (op == 0 ? n : k * n) / 2;
             const uint32_t b = cursor;
             if (op != 2) cursor += n / 2;
-            uint32_t args[]{op, rows, n, k, src, dst, w, b, uint32_t(seq.past), plane};
+            uint32_t args[]{op, rows, n, k, src, dst, w, b, uint32_t(seq.past), plane,
+                            uint32_t(seq.branches.shared),uint32_t(seq.branches.span)};
             vkCmdPushConstants(gpu.commands, gpu.layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(args), args);
             const bool reduction = op == 0 || op == 2;
             vkCmdDispatch(gpu.commands, op == 0 ? 1 : n / 64, reduction ? rows : (rows + 3) / 4, 1);

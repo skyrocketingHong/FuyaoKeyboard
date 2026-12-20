@@ -110,6 +110,18 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
   ./gradlew :app:testFuyaoReleaseUnitTest
   ```
 
+三模型包的词元查表和结果归约由隔离进程完成。Vulkan 把全部层编码为一次队列提交。HTP 在设备端编译四种长度的完整 Transformer 图，静态 INT8 全连接层使用逐通道权重、校准激活和 INT32 偏置。分支共享前文，通过因果掩码隔离。以下主机测试无需模型和 Android 设备，需设置 JAVA_HOME。在 Linux 上把 darwin 换成 linux。通过时打印 96 组分支检查结果。
+
+```sh
+(
+  set -e
+  work=$(mktemp -d)
+  trap 'rm -f "$work/decoder-test"; rmdir "$work"' EXIT
+  clang++ -std=c++17 -O1 -fsanitize=address,undefined -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/darwin" -Iapp/src/main/cpp/text app/src/test/cpp/decoder_test.cpp -o "$work/decoder-test"
+  "$work/decoder-test"
+)
+```
+
 - **HyperOS 精简版 Release 构建核验**：
 
   ```sh

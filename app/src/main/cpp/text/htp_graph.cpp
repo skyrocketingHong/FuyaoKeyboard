@@ -83,6 +83,14 @@ struct Program {
             std::fill(row+past, row+context, -10000);
             std::fill_n(row+context, i+1, 0);
             std::fill(row+context+i+1, row+context+n, -10000);
+            // A branch can start in a previous tile. Mask siblings on both
+            // sides of the gap between the 128 past slots and the new tile.
+            if (int(i) < rows) {
+                const int left = seq.branches.shared, right = seq.branches.start(past + int(i));
+                if (left < past) std::fill(row+left, row+std::min(right,past), -10000);
+                if (right > past && right > left)
+                    std::fill(row+context+std::max(0,left-past), row+context+right-past, -10000);
+            }
         }
         for (uint32_t i = 0; i < 2*layers; ++i) {
             auto &kv = inputs[2+i].values;

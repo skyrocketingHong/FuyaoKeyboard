@@ -130,7 +130,7 @@ struct HardwareDecoder final : Decoder {
             throw std::invalid_argument("EMBEDDING");
         auto cls = env->GetObjectClass(service);
         auto upload = env->GetMethodID(cls, "upload", "(I)Z");
-        forward = env->GetMethodID(cls, "forward", "(III)Z");
+        forward = env->GetMethodID(cls, "forward", "(IIIII)Z");
         env->DeleteLocalRef(cls);
         Remote::check(env);
         for (size_t i = 0; i < body; i += arenaBytes) {
@@ -145,7 +145,7 @@ struct HardwareDecoder final : Decoder {
 
     void clear() override {
         Decoder::clear();
-        Sequence seq(shape, 0, 1, 0, host.arena);
+        Sequence seq(shape, 0, 1, 0, host.arena, {1,0});
         for (int i = 0; i < 2 * shape.layers; ++i)
             std::fill_n(seq.kv(i), dirtyRows * shape.d, 0.f);
         std::fill_n(seq.input, dirtyRows * shape.d, 0.f);
@@ -153,19 +153,19 @@ struct HardwareDecoder final : Decoder {
         dirtyRows = dirtyOutputs = 0;
     }
 
-    const float *step(const jlong *ids, int past, int count, int first) override {
+    const float *step(const jlong *ids, int past, int count, int first, Branches tree) override {
         Remote::Environment thread(host.vm);
         auto env = thread.env;
-        Sequence seq(shape, past, count, first, host.arena);
+        Sequence seq(shape, past, count, first, host.arena, tree);
         dirtyRows = std::max(dirtyRows, past + count);
         dirtyOutputs = std::max(dirtyOutputs, count - first);
         for (int t = 0; t < count; ++t) {
             const Half *token = embeddings.data() + ids[t] * shape.d;
-            const Half *position = embeddings.data() + (vocabulary + past + t) * shape.d;
+            const Half *position = embeddings.data() + (vocabulary + tree.position(past+t)) * shape.d;
             for (int j = 0; j < shape.d; ++j)
                 seq.input[t * shape.d + j] = float(token[j]) + float(position[j]);
         }
-        auto ok = env->CallBooleanMethod(host.device, forward, past, count, first);
+        auto ok = env->CallBooleanMethod(host.device, forward, past, count, first, tree.shared, tree.span);
         Remote::check(env);
         if (!ok) throw std::runtime_error("GRAPH_EXECUTE");
         return seq.output;

@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Standalone, model-free regression test for packing and KV invalidation.
+#include "decoder.h"
+#include <array>
+#include <cassert>
+#include <iostream>
+
+namespace {
+using namespace keyboard;
+
+struct Probe : Decoder {
+    std::array<int, context> codes{};
+    std::vector<float> values;
+    int calls = 0, reused = 0;
+    Probe() : Decoder(Shape(4)) {}
+
+    const float *step(const jlong *ids, int past, int count, int first, Branches tree) override {
+        ++calls;
+        reused = past;
+        assert(past + count <= context);
+        values.assign((count-first)*vocabulary, -10.f);
+        for (int i = 0; i < count; ++i) {
+            int t = past + i, pos = tree.position(t);
+            codes[t] = int(ids[i]) + pos;
+            int total = 0;
+            for (int j = 0; j <= t; ++j) {
+                if (j < tree.shared || j >= tree.start(t)) total += codes[j];
+            }
+            if (i >= first) values[(i-first)*vocabulary+1] = float(total % 31) / 8;
+        }
+        return values.data();
+    }
+};
+
+void compare(int rows, int width, int prefix) {
+    std::vector<jlong> ids;
+    std::vector<jint> labels;
+    for (int row = 0; row < rows; ++row) {
+        for (int t = 0; t < width; ++t) {
+            ids.push_back(2 + t + (t < prefix ? 0 : row * 100));
+            labels.push_back(t >= width - 1 - row%3 ? 1 : 0);
+        }
+    }
+    Probe packed;
+    auto actual = packed.run(ids, rows, labels);
+    if (prefix + rows*(width-prefix) <= context) assert(packed.calls == 1);
+    assert(packed.used == width);
+    for (int row = 0; row < rows; ++row) {
+        auto start = ids.begin()+row*width;
+        auto target = labels.begin()+row*width;
+        Probe single;
+        auto result = single.run({start, start+width}, 1, {target, target+width});
+        assert(result[0] == actual[row]);
+    }
+    auto words = packed.run(ids, rows, {});
+    assert(words.size() == size_t(rows*2));
+    for (int row = 0; row < rows; ++row) assert(words[2*row] == 1);
+}
+}
+
+int main() {
+    for (int width : {1,4,16,32,33,64,127,128})
+        for (int prefix : {0,width/2,width-1,width})
+            for (int rows : {2,4,8}) compare(rows,width,prefix);
+    Probe probe;
+    probe.run({2,8,9},1,{});
+    probe.run({2,8,9,7},1,{});
+    assert(probe.reused==3);
+    probe.run({2,8,9,7},1,{0,1,1,0});
+    assert(probe.reused==1);
+    probe.run({8,9,7},1,{});
+    assert(probe.reused==0);
+    probe.clear();
+    assert(probe.used==0 && std::all_of(probe.previous.begin(),probe.previous.end(),[](auto v){return !v;}));
+    std::cout << "96 branch layouts, target positions, history reuse and reset passed\n";
+}

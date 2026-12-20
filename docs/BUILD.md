@@ -110,6 +110,18 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
   ./gradlew :app:testFuyaoReleaseUnitTest
   ```
 
+The isolated process handles token lookup and output reduction. Vulkan records all layers in one submission. HTP compiles four lengths of the complete Transformer graph on the device. Its INT8 dense layers use per-channel weights, calibrated activations and INT32 bias. A causal mask isolates candidates sharing a prefix. The host check below needs JAVA_HOME and no models or device. Replace darwin with linux on Linux. A successful run reports 96 branch layouts.
+
+```sh
+(
+  set -e
+  work=$(mktemp -d)
+  trap 'rm -f "$work/decoder-test"; rmdir "$work"' EXIT
+  clang++ -std=c++17 -O1 -fsanitize=address,undefined -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/darwin" -Iapp/src/main/cpp/text app/src/test/cpp/decoder_test.cpp -o "$work/decoder-test"
+  "$work/decoder-test"
+)
+```
+
 - **HyperOS Lite release build verification**:
 
   ```sh

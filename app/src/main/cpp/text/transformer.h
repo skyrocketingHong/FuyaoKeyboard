@@ -32,17 +32,33 @@ struct Shape {
     }
 };
 
+// Multiple equally wide candidate sequences can share their common prefix.
+// A suffix must never attend to a sibling or inherit its position numbers.
+struct Branches {
+    int shared, span;
+    int start(int t) const {
+        return t < shared || !span ? shared : shared + (t-shared)/span*span;
+    }
+    int position(int t) const { return t - start(t) + shared; }
+};
+
 // One shared arena per model. K and V have [2*layers,128,width] shape;
 // only positions before 'past' may influence this forward pass.
 struct Sequence {
     Shape shape;
+    Branches branches;
     int past, count, first;
     float *cache, *input, *output;
-    Sequence(Shape s, int prefix, int length, int start, uint8_t *base)
-        : shape(s), past(prefix), count(length), first(start), cache(reinterpret_cast<float *>(base)),
+    Sequence(Shape s, int prefix, int length, int start, uint8_t *base, Branches tree)
+        : shape(s), branches(tree), past(prefix), count(length), first(start), cache(reinterpret_cast<float *>(base)),
           input(cache + shape.history()), output(input + context * shape.d) {
         if (past < 0 || past >= context || count < 1 || count > context - past ||
             first < 0 || first >= count) throw std::invalid_argument("GRAPH_SHAPE");
+        if (tree.shared < past || tree.shared > past+count || tree.span < 0 || tree.span > context)
+            throw std::invalid_argument("GRAPH_BRANCHES");
+        int tails = past + count - tree.shared;
+        if (tree.span ? (!tails || tails % tree.span || tails / tree.span > 8) : tails != 0)
+            throw std::invalid_argument("GRAPH_SPAN");
     }
     float *kv(int plane) const { return cache + plane * context * shape.d; }
 };

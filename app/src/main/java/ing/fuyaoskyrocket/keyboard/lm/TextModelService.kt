@@ -33,7 +33,7 @@ private object NativeProjection {
     external fun multiply(slot: Int, rows: Int, zero: Int): Boolean
     external fun configure(layers: Int, cache: String?): Boolean
     external fun upload(bytes: Int): Boolean
-    external fun forward(past: Int, count: Int, first: Int): Boolean
+    external fun forward(past: Int, count: Int, first: Int, shared: Int, span: Int): Boolean
     external fun verified(): Boolean
     external fun failure(): String
     external fun close()
@@ -160,8 +160,8 @@ class ProjectionService : Service() {
 
         @Synchronized override fun upload(bytes: Int) =
             worker.bounded(100000) { NativeProjection.upload(bytes) }
-        @Synchronized override fun forward(past: Int, count: Int, first: Int) =
-            worker.bounded(2200) { NativeProjection.forward(past, count, first) }
+        @Synchronized override fun forward(past: Int, count: Int, first: Int, shared: Int, span: Int) =
+            worker.bounded(2200) { NativeProjection.forward(past, count, first, shared, span) }
 
         @Synchronized override fun verified(): String = worker.bounded(20000) {
             check(Binder.getCallingUid() == Process.myUid())

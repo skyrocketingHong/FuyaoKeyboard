@@ -259,14 +259,16 @@ struct CpuDecoder final : keyboard::Decoder {
         for (auto *v : {&kv, &prefix, &added, &scores}) std::fill(v->begin(), v->end(), 0.f);
     }
 
-    const float *step(const jlong *ids, int past, int count, int first) override {
+    const float *step(const jlong *ids, int past, int count, int first, keyboard::Branches tree) override {
         constexpr auto f32 = ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
         constexpr auto i64 = ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64;
         const int n = 2 * shape.layers, d = shape.d, out = count - first;
         std::vector<int64_t> position(count), selected(out);
         std::vector<float> mask(count * (past + count), 0);
         for (int i = 0; i < count; ++i) {
-            position[i] = past + i;
+            position[i] = tree.position(past + i);
+            auto row = mask.begin() + i * (past + count);
+            std::fill(row + tree.shared, row + tree.start(past+i), -10000.f);
             std::fill(mask.begin() + i * (past + count) + past + i + 1,
                       mask.begin() + (i + 1) * (past + count), -10000.f);
         }

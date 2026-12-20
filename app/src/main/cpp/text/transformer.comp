@@ -8,7 +8,7 @@ layout(set = 0, binding = 0, std430) buffer Workspace { float a[]; };
 layout(set = 0, binding = 1, std430) readonly buffer Parameters { uint weights[]; };
 layout(set = 0, binding = 2, std430) writeonly buffer Output { float logits[]; };
 layout(push_constant) uniform Args {
-    uint op, rows, cols, inner, src, dst, w, b, past, plane;
+    uint op, rows, cols, inner, src, dst, w, b, past, plane, prefix, span;
 } p;
 
 shared float scratch[64];
@@ -80,8 +80,14 @@ void attend() {
     uint lane=gl_LocalInvocationID.x;
     uint valid=p.past+row+1;
     uint q=p.src+row*p.cols+head;
+    uint left=p.prefix;
+    if (p.span>0 && valid>p.prefix) left+=((valid-1-p.prefix)/p.span)*p.span;
     float peak=-3.4e38;
     for (uint t=lane;t<valid;t+=64) {
+        if (t>=p.prefix && t<left) {
+            prob[t]=-3.4e38;
+            continue;
+        }
         uint k=p.plane+t*p.cols+head;
         float v=0;
         for (uint i=0;i<64;i++) v+=a[q+i]*a[k+i];
