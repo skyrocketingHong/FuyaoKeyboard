@@ -5,7 +5,6 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
-import androidx.compose.material3.Icon
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.ReorderRows
@@ -40,7 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.rime.RimeDeployState
 import ing.fuyaoskyrocket.keyboard.rime.RimeEngineState
@@ -139,8 +140,8 @@ fun RimeHomeScreen(
                 )
             }
             SettingsGroup {
-                SettingsAction(R.string.rime_config_files, summary = stringResource(R.string.rime_files_hint), onClick = onOpenFiles)
-                SettingsAction(R.string.rime_updates, summary = stringResource(R.string.rime_updates_hint), onClick = onOpenUpdates)
+                SettingsDestination(R.string.rime_config_files, summary = stringResource(R.string.rime_files_hint), onClick = onOpenFiles)
+                SettingsDestination(R.string.rime_updates, summary = stringResource(R.string.rime_updates_hint), onClick = onOpenUpdates)
             }
             Schemas(
                 scroll = scroll,
@@ -176,7 +177,7 @@ private fun CollapsibleGroup(
             title, Modifier.semantics { stateDescription = toggleLabel; role = Role.Button },
             summary = summary, onClick = onToggle, trailing = {
                 val angle = animateFloatAsState(if (expanded) 180f else 0f)
-                Icon(painterResource(R.drawable.ic_ms_expand_more), contentDescription = null,
+                FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_expand_more), contentDescription = null,
                     modifier = Modifier.graphicsLayer { rotationZ = angle.value })
             }
         )
@@ -480,15 +481,15 @@ private fun SchemaRow(
             }
             if (onDelete != null) {
                 FuyaoIconButton(onClick = { onDelete(schema.schemaId) }) {
-                    Icon(
-                        painterResource(R.drawable.ic_ms_delete),
+                    FuyaoIcon(
+                        ImageVector.vectorResource(R.drawable.ic_ms_delete),
                         contentDescription = stringResource(R.string.schema_delete_one, schema.name),
                         tint = AppUiTheme.errorText
                     )
                 }
             }
             FuyaoIconButton(onClick = { onOpen(schema.schemaId) }) {
-                Icon(painterResource(R.drawable.ic_ms_chevron_right), stringResource(R.string.rime_show_schema))
+                FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_chevron_right), stringResource(R.string.rime_show_schema))
             }
         }
     }
@@ -537,8 +538,8 @@ private fun DeploymentPanel(
                 )
                 if (log.isNotBlank()) {
                     FuyaoIconButton(onClick = { expanded = !expanded }) {
-                        Icon(
-                            painterResource(if (expanded) R.drawable.ic_ms_expand_less else R.drawable.ic_ms_expand_more),
+                        FuyaoIcon(
+                            ImageVector.vectorResource(if (expanded) R.drawable.ic_ms_expand_less else R.drawable.ic_ms_expand_more),
                             stringResource(if (expanded) R.string.rime_collapse else R.string.rime_expand)
                         )
                     }

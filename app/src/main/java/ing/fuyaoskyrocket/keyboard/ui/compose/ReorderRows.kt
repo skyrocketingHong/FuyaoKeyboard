@@ -2,7 +2,6 @@
 package ing.fuyaoskyrocket.keyboard.ui.compose
 
 import ing.fuyaoskyrocket.ui.AppUiTheme
-import androidx.compose.material3.Icon
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -10,7 +9,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import ing.fuyaoskyrocket.ui.component.FuyaoIcon
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -115,7 +116,7 @@ internal fun <T : Any> ReorderRows(
                         }
                     ) { change, dy -> change.consume(); drag(dy) }
                 }, contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_ms_drag_indicator), null, tint = ink)
+                    FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_drag_indicator), null, tint = ink)
                 }
                 row(item)
             }

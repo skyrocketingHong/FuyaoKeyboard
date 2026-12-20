@@ -4,7 +4,6 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
-import androidx.compose.material3.Icon
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 import android.os.Bundle
@@ -49,7 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -216,7 +216,7 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Icon(painterResource(R.drawable.ic_ms_add), null,
+                                FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_add), null,
                                     Modifier.size(24.dp), tint = AppUiTheme.palette.accent)
                                 FuyaoText(stringResource(R.string.new_theme), style = AppUiTheme.textStyles.body)
                             }
@@ -374,8 +374,8 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                         Box(Modifier.size(22.dp, 10.dp).background(Color(theme.accentKeyBackgroundColor), ContinuousCornerShape(5.dp)))
                     }
                 }
-                if (theme is Theme.Monet) Icon(
-                    painterResource(R.drawable.ic_ms_auto_awesome), null,
+                if (theme is Theme.Monet) FuyaoIcon(
+                    ImageVector.vectorResource(R.drawable.ic_ms_auto_awesome), null,
                     Modifier.padding(6.dp).background(badge, ContinuousCornerShape(12.dp)).padding(5.dp).size(18.dp),
                     tint = colors.foreground
                 )
@@ -383,7 +383,7 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                     onClick = { imageLauncher.launch(theme) }, enabled = !loading,
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(badge, ContinuousCornerShape(24.dp))
                 ) {
-                    Icon(painterResource(R.drawable.ic_ms_edit), stringResource(R.string.edit_theme),
+                    FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_edit), stringResource(R.string.edit_theme),
                         tint = colors.foreground)
                 }
                 if (indicator != null) Box(
@@ -391,7 +391,7 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                         .background(colors.accent, ContinuousCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(painterResource(indicator), null, Modifier.size(24.dp), tint = colors.onAccent)
+                    FuyaoIcon(ImageVector.vectorResource(indicator), null, Modifier.size(24.dp), tint = colors.onAccent)
                 }
             }
             FuyaoText(theme.name, Modifier.padding(horizontal = 4.dp), style = AppUiTheme.textStyles.body,

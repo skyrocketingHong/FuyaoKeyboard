@@ -16,6 +16,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Row
@@ -189,5 +191,24 @@ fun ProgressRow(text: String, modifier: Modifier = Modifier) {
         FuyaoCircularProgress(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
         Spacer(modifier = Modifier.width(16.dp))
         FuyaoText(text = text, style = AppUiTheme.textStyles.body)
+    }
+}
+
+/** Transfers with a known size expose the actual fraction to accessibility.
+ * Keep the installed FuyaoUI progress indicator for operations without a total. */
+@Composable
+internal fun TransferProgressBar(fraction: Float?, modifier: Modifier = Modifier) {
+    if (fraction == null || !fraction.isFinite()) {
+        FuyaoLinearProgress(modifier.fillMaxWidth())
+        return
+    }
+    val amount = fraction.coerceIn(0f, 1f)
+    val shape = AppUiTheme.shapes.row.roundedShape()
+    val palette = AppUiTheme.palette
+    FuyaoSurface(modifier.fillMaxWidth().height(6.dp).progressSemantics(amount),
+        shape = shape, color = palette.divider) {
+        Box(Modifier.fillMaxSize().background(palette.divider, shape)) {
+            Spacer(Modifier.fillMaxHeight().fillMaxWidth(amount).background(palette.accent, shape))
+        }
     }
 }

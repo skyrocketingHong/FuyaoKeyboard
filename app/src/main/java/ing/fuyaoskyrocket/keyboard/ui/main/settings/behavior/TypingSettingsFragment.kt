@@ -14,7 +14,7 @@ class TypingSettingsFragment : ComposeFragment(R.string.typing_settings) {
         SettingsScreen {
             SettingsGroup {
                 rememberPreferenceRevision(app.keyboard)
-                SettingsAction(R.string.lm_mode, getString(app.keyboard.inputModel.getValue().stringRes)) {
+                SettingsDestination(R.string.lm_mode, getString(app.keyboard.inputModel.getValue().stringRes)) {
                     navigateWithAnim(SettingsRoute.InputModel)
                 }
             }
@@ -29,7 +29,7 @@ class TypingSettingsFragment : ComposeFragment(R.string.typing_settings) {
             val candidates = app.candidates
             ManagedSettings(candidates, candidates.managedPreferencesUi.filter { it.key == candidates.mode.key })
             SettingsGroup {
-                SettingsAction(R.string.typing_feedback) { navigateWithAnim(SettingsRoute.Feedback) }
+                SettingsDestination(R.string.typing_feedback) { navigateWithAnim(SettingsRoute.Feedback) }
             }
         }
     }

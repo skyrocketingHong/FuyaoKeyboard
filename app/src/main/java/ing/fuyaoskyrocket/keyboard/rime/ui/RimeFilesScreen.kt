@@ -7,7 +7,6 @@ package ing.fuyaoskyrocket.keyboard.rime.ui
 
 import ing.fuyaoskyrocket.ui.component.FuyaoText
 import ing.fuyaoskyrocket.ui.component.FuyaoCard
-import androidx.compose.material3.Icon
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
@@ -27,7 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import ing.fuyaoskyrocket.ui.component.FuyaoIcon
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -130,8 +131,8 @@ private fun Breadcrumb(path: String, onOpenDirectory: (String) -> Unit) {
             onOpenDirectory = onOpenDirectory
         )
         segments.forEachIndexed { index, segment ->
-            Icon(
-                painterResource(R.drawable.ic_ms_chevron_right), null,
+            FuyaoIcon(
+                ImageVector.vectorResource(R.drawable.ic_ms_chevron_right), null,
                 modifier = Modifier.padding(vertical = 8.dp).size(20.dp),
                 tint = AppUiTheme.palette.muted
             )
@@ -199,7 +200,7 @@ private fun FileRow(
             entry.isText -> R.drawable.ic_ms_description
             else -> R.drawable.ic_ms_edit_off
         }
-        Icon(painterResource(icon), null, Modifier.size(24.dp), tint = AppUiTheme.palette.foreground)
+        FuyaoIcon(ImageVector.vectorResource(icon), null, Modifier.size(24.dp), tint = AppUiTheme.palette.foreground)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             FuyaoText(text = info.name, style = AppUiTheme.textStyles.body)
@@ -210,8 +211,8 @@ private fun FileRow(
             )
         }
         if (info.isDirectory) {
-            Icon(
-                painter = painterResource(R.drawable.ic_ms_chevron_right),
+            FuyaoIcon(
+                imageVector = ImageVector.vectorResource(R.drawable.ic_ms_chevron_right),
                 contentDescription = null,
                 tint = AppUiTheme.palette.muted
             )

@@ -45,8 +45,6 @@ import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 /** A change can also affect a sibling's visibility. Keep one registration per group. */
 @Composable
@@ -133,7 +131,7 @@ internal fun SettingsDivider() {
 }
 
 @Composable
-internal fun SettingsAction(
+internal fun SettingsDestination(
     @StringRes title: Int,
     summary: String? = null,
     enabled: Boolean = true,
@@ -146,7 +144,16 @@ internal fun SettingsAction(
     if (enabled && onLongClick == null) FuyaoNavigationPreference(stringResource(title), onClick, summary)
     else FuyaoPreference(stringResource(title), modifier, summary = summary,
         titleColor = if (enabled) AppUiTheme.palette.foreground else AppUiTheme.palette.muted,
-        trailing = { AppSymbolIcon(AppSymbol.Forward, null) })
+        trailing = { FuyaoRowAffordance(true) })
+}
+
+@Composable
+internal fun SettingsAction(
+    @StringRes title: Int,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    FuyaoTextButton(stringResource(title), onClick, Modifier.fillMaxWidth(), enabled)
 }
 
 @Composable
@@ -212,7 +219,8 @@ private fun settingLabel(title: String, variant: String) = stringResource(R.stri
 @Composable
 private fun IntegerRow(entry: ManagedPreferenceUi.EditTextInt, preference: ManagedPreference.PInt, current: Int) {
     NumericEditor(stringResource(entry.title), current, entry.min, entry.max, entry.unit, preference::setValue) { open ->
-        SettingsAction(entry.title, formatNumber(current, entry.unit), onClick = open)
+        FuyaoPreference(stringResource(entry.title), summary = formatNumber(current, entry.unit), onClick = open,
+            trailing = { FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_edit), null) })
     }
 }
 
@@ -277,8 +285,7 @@ internal fun DialogButtons(
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         FuyaoTextButton(cancel, onClick = dismiss, modifier = Modifier.weight(1f))
-        if (destructive) TextButton(confirm, onClick = accept, enabled = enabled, modifier = Modifier.weight(1f),
-            colors = ButtonDefaults.textButtonColors(color = AppUiTheme.palette.error, textColor = AppUiTheme.palette.onError))
+        if (destructive) FuyaoOutlinedButton(confirm, accept, Modifier.weight(1f), enabled = enabled)
         else FuyaoButton(confirm, accept, Modifier.weight(1f), enabled = enabled)
     }
 }

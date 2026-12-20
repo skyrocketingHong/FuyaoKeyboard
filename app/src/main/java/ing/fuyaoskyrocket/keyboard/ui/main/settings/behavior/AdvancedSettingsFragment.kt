@@ -14,6 +14,7 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceFragment
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.utils.buildDocumentsProviderIntent
 import ing.fuyaoskyrocket.keyboard.utils.buildPrimaryStorageIntent
@@ -34,7 +35,7 @@ class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
         val ctx = LocalContext.current
         val transfer by model.state.collectAsState()
         SettingsGroup {
-            SettingsAction(
+            SettingsDestination(
                 R.string.browse_user_data_dir,
                 onLongClick = {
                     try {

@@ -27,12 +27,11 @@ import ing.fuyaoskyrocket.keyboard.data.TransferProgress.Stage
 import ing.fuyaoskyrocket.keyboard.data.UserDataPart
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.utils.formatDateTime
-import ing.fuyaoskyrocket.ui.AppControlFamily
+import ing.fuyaoskyrocket.keyboard.ui.compose.TransferProgressBar
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.FuyaoButton
 import ing.fuyaoskyrocket.ui.component.FuyaoCheckbox
 import ing.fuyaoskyrocket.ui.component.FuyaoDialog
-import ing.fuyaoskyrocket.ui.component.FuyaoLinearProgress
 import ing.fuyaoskyrocket.ui.component.FuyaoText
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -126,16 +125,11 @@ private fun TransferStatus(progress: TransferProgress, failed: Boolean = false) 
     val bar = Modifier.fillMaxWidth().height(8.dp)
     val done = Formatter.formatShortFileSize(context, progress.bytes)
     if (progress.total <= 0 || progress.bytes > progress.total) {
-        FuyaoLinearProgress(bar)
+        TransferProgressBar(null, bar)
         if (progress.bytes > 0) FuyaoText(done)
     } else {
         val fraction = (progress.bytes.toDouble() / progress.total).toFloat()
-        if (AppUiTheme.policy.controls == AppControlFamily.Miuix) {
-            top.yukonga.miuix.kmp.basic.LinearProgressIndicator(progress = { fraction }, modifier = bar)
-        } else {
-            androidx.compose.material3.LinearProgressIndicator(progress = { fraction }, modifier = bar,
-                color = AppUiTheme.palette.accent, trackColor = AppUiTheme.palette.divider)
-        }
+        TransferProgressBar(fraction, bar)
         val percent = progress.bytes * 100 / progress.total
         FuyaoText("$percent%    $done / ${Formatter.formatShortFileSize(context, progress.total)}")
     }

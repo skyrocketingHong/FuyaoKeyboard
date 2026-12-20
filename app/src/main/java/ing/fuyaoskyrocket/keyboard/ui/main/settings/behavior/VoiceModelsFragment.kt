@@ -2,13 +2,14 @@
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
 import ing.fuyaoskyrocket.ui.component.FuyaoIconButton
-import androidx.compose.material3.Icon
 import android.os.Build
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import ing.fuyaoskyrocket.ui.component.FuyaoIcon
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
@@ -95,6 +96,6 @@ class VoiceModelsFragment : ComposeFragment(R.string.voice_models) {
 @Composable
 internal fun DeleteButton(label: Int, enabled: Boolean, click: () -> Unit) {
     FuyaoIconButton(onClick = click, enabled = enabled, modifier = Modifier.size(48.dp)) {
-        Icon(painterResource(R.drawable.ic_ms_delete), stringResource(label), Modifier.size(22.dp))
+        FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_delete), stringResource(label), Modifier.size(22.dp))
     }
 }

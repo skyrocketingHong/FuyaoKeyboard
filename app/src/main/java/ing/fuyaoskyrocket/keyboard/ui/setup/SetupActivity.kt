@@ -38,7 +38,6 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import ing.fuyaoskyrocket.keyboard.ui.setup.SetupPage.Companion.firstUndonePage
 import ing.fuyaoskyrocket.keyboard.utils.notificationManager
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.*
 
 class SetupActivity : FragmentActivity() {
 

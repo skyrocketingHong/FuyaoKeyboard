@@ -4,7 +4,6 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 import ing.fuyaoskyrocket.ui.component.FuyaoText
 import ing.fuyaoskyrocket.ui.component.FuyaoIconButton
 import ing.fuyaoskyrocket.ui.component.FuyaoCheckbox
-import androidx.compose.material3.Icon
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
 
@@ -29,7 +28,9 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import ing.fuyaoskyrocket.ui.component.FuyaoIcon
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -70,7 +71,7 @@ internal fun ToolbarButtons(scroll: ScrollState, switches: List<RimeMenuSwitch>)
                 toolbarActions.setValue(ToolbarAction.defaults)
                 toolbarAlternateIcons.setValue(emptyList())
             }) {
-                Icon(painterResource(R.drawable.ic_ms_restart_alt), stringResource(R.string.reset), Modifier.size(20.dp))
+                FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_restart_alt), stringResource(R.string.reset), Modifier.size(20.dp))
             }
         }
     }
@@ -130,7 +131,7 @@ private fun AppPrefs.Keyboard.ToolbarRow(
         if (visible && !compact) choices()
         if (!visible) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
             if (symbol != null && item !in variants) FuyaoText(symbol)
-            else Icon(painterResource(if (item in variants) item.alternate else item.icon), null, Modifier.size(22.dp))
+            else FuyaoIcon(ImageVector.vectorResource(if (item in variants) item.alternate else item.icon), null, Modifier.size(22.dp))
         }
     }
     if (visible && compact) Row(Modifier.fillMaxWidth()) {
@@ -152,7 +153,7 @@ private fun IconChoices(item: ToolbarAction, label: String, symbol: String?, alt
                         contentAlignment = Alignment.Center) {
                         FuyaoText(symbol, color = if (selected) colors.onAccent else colors.foreground, maxLines = 1)
                     }
-                } else Icon(painterResource(icon), stringResource(R.string.toolbar_icon_choice, label, index + 1),
+                } else FuyaoIcon(ImageVector.vectorResource(icon), stringResource(R.string.toolbar_icon_choice, label, index + 1),
                     Modifier.size(34.dp).then(if (selected) Modifier.background(colors.accent, CircleShape) else Modifier)
                         .padding(6.dp),
                     tint = if (selected) colors.onAccent else colors.foreground)

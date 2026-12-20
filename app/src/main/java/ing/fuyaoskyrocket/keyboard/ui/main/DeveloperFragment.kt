@@ -26,6 +26,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceUi
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedSettings
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
@@ -87,19 +88,19 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
         }
         SettingsScreen {
             SettingsGroup {
-                SettingsAction(R.string.voice_diagnostics) { navigateWithAnim(SettingsRoute.VoiceDiagnostics) }
-                SettingsAction(R.string.rime_hyperos_diagnostics, summary = stringResource(R.string.rime_diagnostics_hint)) {
+                SettingsDestination(R.string.voice_diagnostics) { navigateWithAnim(SettingsRoute.VoiceDiagnostics) }
+                SettingsDestination(R.string.rime_hyperos_diagnostics, summary = stringResource(R.string.rime_diagnostics_hint)) {
                     navigateWithAnim(SettingsRoute.HyperOsDiagnostics)
                 }
             }
             SettingsGroup {
                 VerboseLogSwitch()
-                SettingsAction(R.string.lm_log, summary = stringResource(
+                SettingsDestination(R.string.lm_log, summary = stringResource(
                     if (prefs.modelLog.getValue()) R.string.lm_recording else R.string.lm_paused
                 )) { navigateWithAnim(SettingsRoute.ModelLog) }
-                SettingsAction(R.string.real_time_logs) { startActivity<LogActivity>() }
+                SettingsDestination(R.string.real_time_logs) { startActivity<LogActivity>() }
                 if (savedTrace) {
-                    SettingsAction(R.string.crash_logs) {
+                    SettingsDestination(R.string.crash_logs) {
                         startActivity<LogActivity> { putExtra(LogActivity.SAVED_CRASH, true) }
                     }
                 }

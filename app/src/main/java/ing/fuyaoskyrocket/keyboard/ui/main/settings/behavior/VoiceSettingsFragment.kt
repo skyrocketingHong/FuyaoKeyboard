@@ -56,7 +56,7 @@ class VoiceSettingsFragment : ComposeFragment(R.string.voice_input_title) {
                         selectedIndex = device.getValue().ordinal,
                         onSelectedIndexChange = { device.setValue(Device.entries[it]) }
                     )
-                    SettingsAction(R.string.voice_models, MODEL) { navigateWithAnim(SettingsRoute.VoiceModels) }
+                    SettingsDestination(R.string.voice_models, MODEL) { navigateWithAnim(SettingsRoute.VoiceModels) }
                 }
                 SectionHeader(stringResource(R.string.voice_speech_segments))
                 ManagedSettings(prefs, managedPreferencesUi.filter {

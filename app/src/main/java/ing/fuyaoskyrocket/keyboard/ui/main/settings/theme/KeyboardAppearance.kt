@@ -4,7 +4,6 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
-import androidx.compose.material3.Icon
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.animation.AnimatedVisibility
@@ -31,7 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,7 +41,7 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedSettings
 import ing.fuyaoskyrocket.keyboard.data.prefs.NumberSetting
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardPalette
@@ -109,7 +109,7 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
                             contentAlignment = Alignment.Center
                         ) {
                             if (item == KeyboardPalette.Original || item == KeyboardPalette.Dynamic) {
-                                Icon(painterResource(if (item == KeyboardPalette.Original) R.drawable.ic_ms_restart_alt
+                                FuyaoIcon(ImageVector.vectorResource(if (item == KeyboardPalette.Original) R.drawable.ic_ms_restart_alt
                                     else R.drawable.ic_ms_palette), null, Modifier.size(20.dp),
                                     tint = AppUiTheme.palette.onAccent)
                             }
@@ -118,7 +118,7 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
                 }
             }
             if (skin == KeyboardSkin.Classic) {
-                SettingsAction(R.string.keyboard_skin_classic_themes) { openClassic() }
+                SettingsDestination(R.string.keyboard_skin_classic_themes) { openClassic() }
             }
         }
     }

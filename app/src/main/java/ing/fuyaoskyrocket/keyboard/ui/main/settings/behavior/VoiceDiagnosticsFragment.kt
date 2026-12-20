@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.viewModels
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.input.voice.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
@@ -27,7 +27,7 @@ class VoiceDiagnosticsFragment : ComposeFragment(R.string.voice_diagnostics) {
         SectionHeader(stringResource(R.string.voice_run_tests))
         SettingsGroup {
             if (!info.prepared) {
-                SettingsAction(R.string.voice_models, stringResource(R.string.voice_absent), enabled = free) {
+                SettingsDestination(R.string.voice_models, stringResource(R.string.voice_absent), enabled = free) {
                     navigateWithAnim(SettingsRoute.VoiceModels)
                 }
             } else {

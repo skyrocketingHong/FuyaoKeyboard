@@ -6,7 +6,6 @@
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
 import ing.fuyaoskyrocket.ui.component.FuyaoText
-import androidx.compose.material3.Icon
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -31,7 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import ing.fuyaoskyrocket.ui.component.FuyaoIcon
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -159,8 +160,8 @@ private fun ConfigTreeRow(row: ConfigRow, filtering: Boolean, onToggle: (String)
             // the arrow points right at a collapsed container and down at an expanded one
             val collapsed = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f
             val angle = animateFloatAsState(if (row.expanded) 0f else collapsed)
-            Icon(
-                painter = painterResource(R.drawable.ic_ms_expand_more),
+            FuyaoIcon(
+                imageVector = ImageVector.vectorResource(R.drawable.ic_ms_expand_more),
                 contentDescription = null,
                 modifier = Modifier.graphicsLayer {
                     rotationZ = angle.value

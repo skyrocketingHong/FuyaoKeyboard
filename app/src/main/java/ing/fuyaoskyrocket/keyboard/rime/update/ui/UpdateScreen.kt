@@ -54,7 +54,7 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.InfoRow
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import kotlinx.coroutines.flow.drop
-import androidx.compose.material3.LinearProgressIndicator
+import ing.fuyaoskyrocket.keyboard.ui.compose.TransferProgressBar
 
 /**
  * The Updates screen: the sources, the proxy prefix, the versions of the selected source and the
@@ -264,11 +264,7 @@ private fun UpdateProgress(state: UpdateState, failureTitle: Int?) {
 @Composable
 private fun StatusLine(text: String, progress: Float? = null) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        if (progress == null) {
-            FuyaoLinearProgress(modifier = Modifier.fillMaxWidth())
-        } else {
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-        }
+        TransferProgressBar(progress)
         FuyaoText(
             text = text,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
