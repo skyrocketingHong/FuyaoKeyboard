@@ -31,4 +31,6 @@
     <string name="settings_local_data">本机数据与备份</string>
     <string name="settings_emoji_display">表情显示</string>
     <string name="settings_last_voice_device">上次识别使用的设备</string>
+    <string name="rime_clear_log">清空部署日志</string>
+    <string name="rime_log_confirm">清空本次部署日志并关闭结果栏？方案和词库会保留。</string>
 </resources>

@@ -31,4 +31,6 @@
     <string name="settings_local_data">端末内のデータとバックアップ</string>
     <string name="settings_emoji_display">絵文字の表示</string>
     <string name="settings_last_voice_device">前回の認識デバイス</string>
+    <string name="rime_clear_log">配備ログを消去</string>
+    <string name="rime_log_confirm">今回のログを消去し、結果バーを閉じますか？スキーマと辞書は保持されます。</string>
 </resources>

@@ -31,4 +31,6 @@
     <string name="settings_local_data">Datos locales y copias de seguridad</string>
     <string name="settings_emoji_display">Visualización de emojis</string>
     <string name="settings_last_voice_device">Dispositivo del último reconocimiento</string>
+    <string name="rime_clear_log">Vaciar registro de implementación</string>
+    <string name="rime_log_confirm">¿Vaciar este registro y cerrar la barra de resultados? Se conservan los esquemas y diccionarios.</string>
 </resources>

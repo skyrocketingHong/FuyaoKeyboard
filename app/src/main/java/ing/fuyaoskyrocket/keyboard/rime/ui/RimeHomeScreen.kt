@@ -113,6 +113,8 @@ fun RimeHomeScreen(
                     state = deploy,
                     liveLog = deploymentLog,
                     onCopy = { copy(it, R.string.rime_log_copied) },
+                    canClear = !busy && !maintenance,
+                    onClear = viewModel::clearDeploymentLog,
                     onDismiss = viewModel::dismissDeployment
                 )
             }
@@ -501,10 +503,13 @@ private fun DeploymentPanel(
     state: RimeDeployState,
     liveLog: String,
     onCopy: (String) -> Unit,
+    canClear: Boolean,
+    onClear: (RimeDeployState.Finished) -> Unit,
     onDismiss: () -> Unit
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val result = state as? RimeDeployState.Finished
+    var confirming by remember(result, canClear) { mutableStateOf(false) }
     val log = result?.let {
         it.log.ifBlank { it.errors.joinToString("\n") }
     } ?: liveLog
@@ -545,10 +550,19 @@ private fun DeploymentPanel(
                     }
                 }
                 if (result != null) {
-                    FuyaoTextButton(stringResource(R.string.rime_copy), onClick = { onCopy(listOf(status, log).joinToString("\n")) })
+                    FuyaoToolbarAction(ImageVector.vectorResource(R.drawable.ic_ms_content_copy), stringResource(R.string.rime_copy),
+                        { onCopy(listOf(status, log).joinToString("\n")) })
+                    FuyaoToolbarAction(AppSymbol.Delete, stringResource(R.string.rime_clear_log),
+                        { confirming = true }, enabled = canClear)
                     FuyaoTextButton(stringResource(R.string.rime_dismiss), onClick = onDismiss)
                 }
             }
+            if (result != null) FuyaoConfirmDialog(confirming, stringResource(R.string.rime_clear_log),
+                stringResource(R.string.rime_log_confirm), stringResource(R.string.clear),
+                stringResource(android.R.string.cancel), {
+                    confirming = false
+                    if (canClear) onClear(result)
+                }, { confirming = false })
             AnimatedVisibility(visible = log.isNotBlank() && expanded) {
                 SelectionContainer {
                     FuyaoText(

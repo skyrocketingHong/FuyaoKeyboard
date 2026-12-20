@@ -31,4 +31,6 @@
     <string name="settings_local_data">로컬 데이터 및 백업</string>
     <string name="settings_emoji_display">이모지 표시</string>
     <string name="settings_last_voice_device">지난번 인식에 사용한 장치</string>
+    <string name="rime_clear_log">배포 로그 지우기</string>
+    <string name="rime_log_confirm">이번 배포 로그를 지우고 결과 표시줄을 닫을까요? 스키마와 사전은 유지됩니다.</string>
 </resources>

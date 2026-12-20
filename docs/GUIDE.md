@@ -191,6 +191,8 @@ Open **Developer** under **Data and tools** in Settings. Logs appear first, foll
 
 Open the live log or saved crash viewer and confirm **Clear** in the top bar. The live viewer follows only the current keyboard process and resumes at the time of clearing. The crash entry is available when a saved report exists. Clearing deletes that report. Both actions preserve Android system logs and exported files.
 
+After a Rime deployment, tap the trash icon in its result bar and confirm to clear the deployment log and close the bar. Clearing is disabled during deployment or maintenance. Enabled schemas and dictionaries are preserved.
+
 For remote desktop input, compatibility mode targets UU Remote (`com.netease.uuremote`) by default.
 
 ## Importing and exporting user data

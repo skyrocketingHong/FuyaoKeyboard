@@ -31,4 +31,6 @@
     <string name="settings_local_data">Локальные данные и копии</string>
     <string name="settings_emoji_display">Отображение эмодзи</string>
     <string name="settings_last_voice_device">Устройство последнего распознавания</string>
+    <string name="rime_clear_log">Очистить журнал развёртывания</string>
+    <string name="rime_log_confirm">Очистить журнал и закрыть панель результатов? Схемы и словари сохранятся.</string>
 </resources>

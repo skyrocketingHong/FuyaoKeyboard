@@ -268,6 +268,20 @@ object RimeRepository {
         }
     }
 
+    /** A stale confirmation cannot clear a newer cycle or reset its receipt. */
+    internal suspend fun clearDeploymentLog(expected: RimeDeployState.Finished): Boolean = mutex.withLock {
+        if (_deploy.value !== expected || deployCycle?.isActive == true || _maintenance.value) return@withLock false
+        connection.runOnReady {
+            withContext(NonCancellable) {
+                rimeClearNativeLog(resetOutcome = false)
+                _deploymentLog.value = ""
+                _deploy.value = RimeDeployState.Idle
+                deployCycle = null
+                true
+            }
+        }
+    }
+
     /** A first install must be able to stage files before librime can start. */
     suspend fun withUpdateDeployment(action: suspend (redeploy: suspend () -> Unit) -> Unit) =
         withWorkspace(installing = true) {

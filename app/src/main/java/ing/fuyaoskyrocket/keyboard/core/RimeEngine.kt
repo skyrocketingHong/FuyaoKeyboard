@@ -694,8 +694,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     override suspend fun rimeReadNativeLog(): String =
         onEngine { RimeNative.readNativeLog() }
 
-    override suspend fun rimeClearNativeLog() =
-        onEngine { RimeNative.clearNativeLog() }
+    override suspend fun rimeClearNativeLog(resetOutcome: Boolean) = onEngine {
+        if (!resetOutcome) check(!RimeNative.isMaintenanceMode())
+        RimeNative.clearNativeLog(resetOutcome)
+    }
 
     override suspend fun rimeDeploymentOutcome(): Int =
         onEngine { RimeNative.getDeploymentOutcome() }

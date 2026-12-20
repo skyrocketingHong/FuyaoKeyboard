@@ -159,6 +159,17 @@ class RimeViewModel : ViewModel() {
         }
     }
 
+    fun clearDeploymentLog(result: RimeDeployState.Finished) {
+        viewModelScope.launch {
+            val cleared = runSafely { repository.clearDeploymentLog(result) }.getOrDefault(false)
+            if (cleared) {
+                dismissedResult = null
+                dismissed.value = null
+            }
+            messageChannel.send(UiMessage(if (cleared) R.string.logs_cleared else R.string.logs_clear_failed))
+        }
+    }
+
     fun dismissDeployment() {
         val state = repository.deploy.value
         if (state is RimeDeployState.Finished) {

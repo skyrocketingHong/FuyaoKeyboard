@@ -101,7 +101,7 @@ internal object RimeNative {
     external fun readNativeLog(): String
 
     @JvmStatic
-    external fun clearNativeLog()
+    external fun clearNativeLog(resetOutcome: Boolean)
 
     @JvmStatic
     external fun getDeploymentOutcome(): Int

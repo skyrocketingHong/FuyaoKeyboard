@@ -583,10 +583,10 @@ Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_readNativeLog(JNIEnv *env, jcla
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_clearNativeLog(JNIEnv * /*env*/, jclass /*clazz*/) {
-    rimeGuard("clearNativeLog", [] {
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_clearNativeLog(JNIEnv *, jclass, jboolean resetOutcome) {
+    rimeGuard("clearNativeLog", [resetOutcome] {
         stderrlog::clear();
-        fuyao::clearOutcome();
+        if (resetOutcome) fuyao::clearOutcome();
     });
 }
 

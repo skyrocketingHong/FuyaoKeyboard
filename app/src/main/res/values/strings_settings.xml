@@ -31,4 +31,6 @@
     <string name="settings_local_data">Local data and backups</string>
     <string name="settings_emoji_display">Emoji display</string>
     <string name="settings_last_voice_device">Last recognition device</string>
+    <string name="rime_clear_log">Clear deployment log</string>
+    <string name="rime_log_confirm">Clear this log and close the result bar? Schemas and dictionaries are kept.</string>
 </resources>

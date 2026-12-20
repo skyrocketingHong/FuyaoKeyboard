@@ -124,7 +124,7 @@ interface RimeApi {
     /** Native stderr captured since the last clear, lines joined with '\n'. */
     suspend fun rimeReadNativeLog(): String
 
-    suspend fun rimeClearNativeLog()
+    suspend fun rimeClearNativeLog(resetOutcome: Boolean = true)
 
     suspend fun rimeDeploymentOutcome(): Int
 
