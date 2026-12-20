@@ -13,40 +13,31 @@ import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.os.Parcelable
-import android.view.Menu
-import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.graphics.drawable.DrawerArrowDrawable
-import com.google.android.material.appbar.MaterialToolbar
-import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.viewinterop.AndroidView
 import com.canhub.cropper.CropImageOptions
 import com.canhub.cropper.CropImageView
+import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
+import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
+import ing.fuyaoskyrocket.keyboard.utils.parcelable
+import ing.fuyaoskyrocket.keyboard.utils.toast
+import ing.fuyaoskyrocket.ui.component.*
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
-import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.utils.item
-import ing.fuyaoskyrocket.keyboard.utils.parcelable
-import ing.fuyaoskyrocket.keyboard.utils.subMenu
-import ing.fuyaoskyrocket.keyboard.utils.toast
 import splitties.dimensions.dp
-import splitties.resources.styledColor
-import splitties.views.backgroundColor
-import splitties.views.dsl.constraintlayout.below
-import splitties.views.dsl.constraintlayout.bottomOfParent
-import splitties.views.dsl.constraintlayout.centerHorizontally
-import splitties.views.dsl.constraintlayout.constraintLayout
-import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.topOfParent
-import splitties.views.dsl.core.add
-import splitties.views.dsl.core.matchParent
-import splitties.views.dsl.core.view
-import splitties.views.dsl.core.wrapContent
-import splitties.views.topPadding
-import timber.log.Timber
 import java.io.File
 
 class CropImageActivity : AppCompatActivity() {
@@ -114,121 +105,118 @@ class CropImageActivity : AppCompatActivity() {
 
     private lateinit var cropOption: CropOption
 
-    private lateinit var root: ConstraintLayout
-    private lateinit var toolbar: MaterialToolbar
     private lateinit var cropView: CropImageView
-
     private lateinit var sourceImageUri: Uri
+    private var ready by mutableStateOf(false)
 
     private val launcher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri == null) {
-            setResult(RESULT_CANCELED)
-            finish()
-        } else {
-            sourceImageUri = uri
-            cropView.setImageUriAsync(uri)
-        }
+        if (uri == null) finish() else load(uri, null)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setRecentsScreenshotEnabled(false)
         cropOption = intent.parcelable<CropOption>(CROP_OPTIONS) ?: CropOption.New(1, 1)
         drawBehindSystemBars()
-        setupRootView()
-        setContentView(root)
-        setupCropView(cropOption)
-        toolbar.setNavigationOnClickListener {
-            onBackPressedDispatcher.onBackPressed()
-        }
-    }
-
-    private fun setupRootView() {
-        toolbar = view(::MaterialToolbar) {
-            backgroundColor = styledColor(com.google.android.material.R.attr.colorSurface)
-            navigationIcon = DrawerArrowDrawable(context).apply { progress = 1f }
-            setupToolbarMenu(menu)
-        }
-        cropView = CropImageView(this)
-        root = constraintLayout {
-            add(toolbar, lParams(matchParent, wrapContent) {
-                topOfParent()
-                centerHorizontally()
-            })
-            add(cropView, lParams(matchParent) {
-                below(toolbar)
-                centerHorizontally()
-                bottomOfParent()
-            })
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
-            val bars = windowInsets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            root.setPadding(bars.left, 0, bars.right, bars.bottom)
-            toolbar.topPadding = bars.top
-            windowInsets
-        }
-    }
-
-    private fun setupToolbarMenu(menu: Menu) {
-        val iconTint = styledColor(android.R.attr.colorControlNormal)
-        menu.item(R.string.rotate, R.drawable.ic_ms_rotate_right, iconTint, true) {
-            cropView.rotateImage(90)
-        }
-        menu.subMenu(R.string.flip, R.drawable.ic_ms_flip, iconTint, true) {
-            item(R.string.flip_vertically) {
-                cropView.flipImageVertically()
-            }
-            item(R.string.flip_horizontally) {
-                cropView.flipImageHorizontally()
-            }
-        }
-        menu.item(R.string.crop, R.drawable.ic_ms_check, iconTint, true) {
-            onCropImage()
-        }
-    }
-
-    private fun setupCropView(option: CropOption) {
-        cropView.setImageCropOptions(
-            CropImageOptions(
-                // CropImageView
+        cropView = CropImageView(this).apply {
+            setImageCropOptions(CropImageOptions(
                 snapRadius = 0f,
                 guidelines = CropImageView.Guidelines.ON_TOUCH,
-                showProgressBar = true,
-                progressBarColor = styledColor(android.R.attr.colorAccent),
-                // CropOverlayView
+                showProgressBar = false,
                 borderLineThickness = dp(1f),
-                borderCornerOffset = 0f,
-            )
-        )
-        cropView.setAspectRatio(option.width, option.height)
-        when (option) {
-            is CropOption.New -> {
-                launcher.launch("image/*")
-            }
-            is CropOption.Edit -> {
-                sourceImageUri = option.sourceUri
-                // TODO: set cropRect and rotatedDegrees at the same time may not work as expected
-                // maybe we need a better "CropView"
-                cropView.setOnSetImageUriCompleteListener { view, _, _ ->
-                    view.cropRect = option.initialRect
-                    view.rotatedDegrees = option.initialRotation
-                    cropView.setOnSetImageUriCompleteListener(null)
+                borderCornerOffset = 0f
+            ))
+            setAspectRatio(cropOption.width, cropOption.height)
+        }
+        setContent { SettingsTheme { CropEditor() } }
+
+        val uri = savedInstanceState?.parcelable<Uri>("source") ?: (cropOption as? CropOption.Edit)?.sourceUri
+        // ActivityResultRegistry delivers the pending picker result after rotation.
+        if (uri != null) load(uri, savedInstanceState)
+        else if (savedInstanceState == null) launcher.launch("image/*")
+    }
+
+    private fun load(uri: Uri, saved: Bundle?) {
+        sourceImageUri = uri
+        val edit = cropOption as? CropOption.Edit
+        cropView.setOnSetImageUriCompleteListener { view, _, error ->
+            view.setOnSetImageUriCompleteListener(null)
+            if (error != null) {
+                toast(R.string.exception_theme_cropped_image)
+                finish()
+            } else {
+                if (saved?.containsKey("degrees") == true) {
+                    view.rotatedDegrees = saved.getInt("degrees")
+                    view.isFlippedHorizontally = saved.getBoolean("horizontal")
+                    view.isFlippedVertically = saved.getBoolean("vertical")
+                    view.cropRect = saved.parcelable<Rect>("rect")
+                } else if (edit != null) {
+                    view.rotatedDegrees = edit.initialRotation
+                    view.cropRect = edit.initialRect
                 }
-                cropView.setImageUriAsync(option.sourceUri)
+                ready = true
+            }
+        }
+        cropView.setImageUriAsync(uri)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        if (::sourceImageUri.isInitialized) outState.putParcelable("source", sourceImageUri)
+        if (ready) {
+            outState.putInt("degrees", cropView.rotatedDegrees)
+            outState.putBoolean("horizontal", cropView.isFlippedHorizontally)
+            outState.putBoolean("vertical", cropView.isFlippedVertically)
+            outState.putParcelable("rect", cropView.cropRect)
+        }
+        super.onSaveInstanceState(outState)
+    }
+
+    @Composable
+    private fun CropEditor() {
+        var flipping by remember { mutableStateOf(false) }
+        // The source image is an editing surface, never a glass sample.
+        FuyaoScaffold(safeToRecord = false, topBar = {
+            FuyaoTopAppBar(stringResource(R.string.crop), back = { onBackPressedDispatcher.onBackPressed() },
+                fixed = true, titleModifier = Modifier, actions = {
+                    FuyaoToolbarAction(ImageVector.vectorResource(R.drawable.ic_ms_rotate_right),
+                        stringResource(R.string.rotate), { cropView.rotateImage(90) }, enabled = ready)
+                    Box {
+                        FuyaoToolbarAction(ImageVector.vectorResource(R.drawable.ic_ms_flip),
+                            stringResource(R.string.flip), { flipping = true }, enabled = ready)
+                        FuyaoDropdownMenu(flipping, { flipping = false }, listOf(
+                            AppDropdownItem(stringResource(R.string.flip_vertically)) {
+                                flipping = false
+                                cropView.flipImageVertically()
+                            },
+                            AppDropdownItem(stringResource(R.string.flip_horizontally)) {
+                                flipping = false
+                                cropView.flipImageHorizontally()
+                            }
+                        ))
+                    }
+                    FuyaoToolbarAction(AppSymbol.Check, stringResource(R.string.crop), ::onCropImage, enabled = ready)
+                })
+        }) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                AndroidView(factory = { cropView }, modifier = Modifier.fillMaxSize())
+                if (!ready) FuyaoCircularProgress()
             }
         }
     }
 
     private fun onCropImage() {
-        val tempOutFile = File.createTempFile("cropped", ".png", cacheDir)
+        if (!ready) return
+        ready = false
+        var temporary: File? = null
         try {
-            val bitmap = cropView.getCroppedImage(
+            val bitmap = checkNotNull(cropView.getCroppedImage(
                 reqWidth = cropOption.width,
                 reqHeight = cropOption.height,
                 options = CropImageView.RequestSizeOptions.RESIZE_INSIDE,
-            )
-            tempOutFile.outputStream().use { bitmap!!.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            ))
+            val tempOutFile = File.createTempFile("cropped", ".png", cacheDir)
+            temporary = tempOutFile
+            tempOutFile.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             val success = CropResult.Success(
                 rect = cropView.cropRect!!,
                 rotation = cropView.rotatedDegrees,
@@ -236,10 +224,9 @@ class CropImageActivity : AppCompatActivity() {
                 srcUri = sourceImageUri
             )
             setResult(RESULT_OK, Intent().putExtra(CROP_RESULT, success))
-        } catch (e: Exception) {
-            tempOutFile.delete()
-            Timber.e("Exception when cropping image: ${e.stackTraceToString()}")
-            toast(e)
+        } catch (_: Exception) {
+            temporary?.delete()
+            toast(R.string.exception_theme_cropped_image)
             setResult(RESULT_CANCELED)
         }
         finish()
