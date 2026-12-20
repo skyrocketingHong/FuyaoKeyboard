@@ -70,7 +70,7 @@
     <string name="lm_recording">正在本機記錄</string>
     <string name="lm_paused">記錄已關閉</string>
     <string name="lm_log_privacy">僅在記憶體保留最近 200 筆記錄，包含裝置、耗時和錯誤碼，不含輸入內容和候選詞。</string>
-    <string name="lm_log_action">重新驗證推論裝置，或測試 CPU、GPU、NPU 耗時。</string>
+    <string name="lm_log_action">從設定首頁進入「輸入模型」，驗證裝置或執行硬體測速。</string>
     <string name="lm_log_count">最近記錄（%1$d）</string>
     <string name="lm_log_export">匯出 TXT</string>
     <string name="lm_log_clear_hint">只清空記憶體中的輸入模型日誌，保留記錄開關設定和已匯出的檔案。</string>

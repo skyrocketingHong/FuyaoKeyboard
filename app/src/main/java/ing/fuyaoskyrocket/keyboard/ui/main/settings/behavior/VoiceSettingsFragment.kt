@@ -28,8 +28,20 @@ class VoiceSettingsFragment : ComposeFragment(R.string.voice_input_title) {
         }
         SettingsScreen {
             with(prefs) {
-                SectionHeader(stringResource(R.string.voice_dictation))
-                SettingsGroup {
+                FuyaoSettingsGroup(stringResource(R.string.voice_inference)) {
+                    SettingsDestination(R.string.voice_models, MODEL) { navigateWithAnim(SettingsRoute.VoiceModels) }
+                    FuyaoChoicePreference(
+                        title = stringResource(R.string.voice_backend),
+                        items = Device.entries.map { stringResource(it.stringRes) },
+                        selectedIndex = device.getValue().ordinal,
+                        onSelectedIndexChange = { device.setValue(Device.entries[it]) }
+                    )
+                    val current by VoiceRuntime.status.collectAsState()
+                    current.backend?.let {
+                        InfoRow(stringResource(R.string.voice_loaded), stringResource(it.stringRes))
+                    }
+                }
+                FuyaoSettingsGroup(stringResource(R.string.voice_dictation)) {
                     FuyaoChoicePreference(
                         title = stringResource(R.string.voice_language),
                         items = Language.entries.map { stringResource(it.stringRes) },
@@ -38,9 +50,8 @@ class VoiceSettingsFragment : ComposeFragment(R.string.voice_input_title) {
                     )
                     FuyaoChoicePreference(
                         title = stringResource(R.string.voice_insert_mode),
-                        items = listOf(stringResource(R.string.voice_manual), stringResource(R.string.voice_instant),
-                            stringResource(R.string.voice_live)),
-                        selectedIndex = if (live.getValue()) 2 else if (autoCommit.getValue()) 1 else 0,
+                        items = insertModes.map { stringResource(it) },
+                        selectedIndex = insertModeIndex,
                         onSelectedIndexChange = ::setInsertMode
                     )
                     FuyaoSwitchPreference(title = stringResource(R.string.voice_itn),
@@ -48,22 +59,8 @@ class VoiceSettingsFragment : ComposeFragment(R.string.voice_input_title) {
                     FuyaoSwitchPreference(title = stringResource(R.string.voice_continuous),
                         checked = continuous.getValue(), onChange = continuous::setValue)
                 }
-                SectionHeader(stringResource(R.string.voice_inference))
-                SettingsGroup {
-                    FuyaoChoicePreference(
-                        title = stringResource(R.string.voice_backend),
-                        items = Device.entries.map { stringResource(it.stringRes) },
-                        selectedIndex = device.getValue().ordinal,
-                        onSelectedIndexChange = { device.setValue(Device.entries[it]) }
-                    )
-                    SettingsDestination(R.string.voice_models, MODEL) { navigateWithAnim(SettingsRoute.VoiceModels) }
-                }
-                SectionHeader(stringResource(R.string.voice_speech_segments))
-                ManagedSettings(prefs, managedPreferencesUi.filter {
-                    it.key == detection.key || it.key == silence.key || it.key == threshold.key
-                })
-                SectionHeader(stringResource(R.string.voice_memory_group))
-                ManagedSettings(prefs, managedPreferencesUi.filter { it.key == retention.key || it.key == timeout.key })
+                PreferenceGroup(R.string.voice_speech_segments, detection, silence, threshold)
+                PreferenceGroup(R.string.voice_memory_group, retention, timeout)
             }
         }
     }

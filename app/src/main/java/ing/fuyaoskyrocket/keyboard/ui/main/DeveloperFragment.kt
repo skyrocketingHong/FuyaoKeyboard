@@ -30,7 +30,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
-import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
@@ -87,13 +86,7 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
             )
         }
         SettingsScreen {
-            SettingsGroup {
-                SettingsDestination(R.string.voice_diagnostics) { navigateWithAnim(SettingsRoute.VoiceDiagnostics) }
-                SettingsDestination(R.string.rime_hyperos_diagnostics, summary = stringResource(R.string.rime_diagnostics_hint)) {
-                    navigateWithAnim(SettingsRoute.HyperOsDiagnostics)
-                }
-            }
-            SettingsGroup {
+            FuyaoSettingsGroup(stringResource(R.string.settings_logs)) {
                 VerboseLogSwitch()
                 SettingsDestination(R.string.lm_log, summary = stringResource(
                     if (prefs.modelLog.getValue()) R.string.lm_recording else R.string.lm_paused
@@ -104,6 +97,15 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
                         startActivity<LogActivity> { putExtra(LogActivity.SAVED_CRASH, true) }
                     }
                 }
+            }
+            FuyaoSettingsGroup(stringResource(R.string.settings_diagnostics)) {
+                SettingsDestination(R.string.voice_diagnostics) { navigateWithAnim(SettingsRoute.VoiceDiagnostics) }
+                SettingsDestination(R.string.rime_hyperos_diagnostics, summary = stringResource(R.string.rime_diagnostics_hint)) {
+                    navigateWithAnim(SettingsRoute.HyperOsDiagnostics)
+                }
+            }
+            ManagedSettings(prefs, controls, groupTitle = R.string.settings_debug)
+            SettingsGroup {
                 SettingsAction(R.string.capture_heap_dump) {
                     val ctx = requireContext()
                     val timestamp = iso8601UTCDateTime().replace(':', '_')
@@ -111,15 +113,15 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
                         .onFailure { ctx.toast(it) }
                 }
             }
-            ManagedSettings(prefs, controls)
-            SectionHeader(stringResource(R.string.settings_engine_tools))
-            SettingsGroup {
+            FuyaoSettingsGroup(stringResource(R.string.settings_engine_tools)) {
                 ConfirmAction(R.string.restart_rime_instance, R.string.restart_rime_instance_confirm) {
                     RimeDaemon.restartRime()
                 }
                 ConfirmAction(R.string.delete_and_sync_data, R.string.delete_and_sync_data_message, R.string.synced) {
                     withContext(Dispatchers.IO) { DataManager.deleteAndSync() }
                 }
+            }
+            FuyaoSettingsGroup(stringResource(R.string.settings_cleanup)) {
                 ConfirmAction(R.string.clear_clb_db, R.string.clear_clp_db_confirm) {
                     withContext(Dispatchers.IO) { ClipboardManager.nukeTable() }
                 }

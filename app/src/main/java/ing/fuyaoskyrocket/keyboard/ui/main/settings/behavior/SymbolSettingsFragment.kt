@@ -27,12 +27,17 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceFragment
+import ing.fuyaoskyrocket.keyboard.data.prefs.PreferenceGroup
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class SymbolSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().symbols) {
+    @Composable override fun Preferences() = with(AppPrefs.getInstance().symbols) {
+        PreferenceGroup(R.string.settings_emoji_display, hideUnsupportedEmojis, defaultEmojiSkinTone)
+    }
+
     @Composable
     override fun ExtraSettings() {
         val state by EmojiLibrary.state.collectAsStateWithLifecycle()

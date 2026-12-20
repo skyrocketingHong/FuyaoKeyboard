@@ -70,7 +70,7 @@
     <string name="lm_recording">Идёт локальная запись</string>
     <string name="lm_paused">Запись отключена</string>
     <string name="lm_log_privacy">Последние 200 событий хранятся в памяти. Записываются устройство, время и коды ошибок. Вводимый текст и варианты слов исключены.</string>
-    <string name="lm_log_action">Проверьте устройство или сравните время работы CPU, GPU и NPU.</string>
+    <string name="lm_log_action">Откройте модель ввода на главной странице настроек для проверки устройства или теста оборудования.</string>
     <string name="lm_log_count">Последние события (%1$d)</string>
     <string name="lm_log_export">Экспорт TXT</string>
     <string name="lm_log_clear_hint">Будут очищены только события модели в памяти. Настройки записи и экспортированные файлы сохранятся.</string>

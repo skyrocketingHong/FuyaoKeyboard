@@ -41,6 +41,7 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedSettings
+import ing.fuyaoskyrocket.keyboard.data.prefs.PreferenceGroup
 import ing.fuyaoskyrocket.keyboard.data.prefs.NumberSetting
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
@@ -305,9 +306,7 @@ private fun AppPrefs.Keyboard.LayoutSizeOptions(landscape: Boolean, preview: (Ke
 internal fun AppPrefs.Keyboard.Group(title: Int?, vararg fields: ManagedPreference<*>,
     preview: ((KeyboardSizeDraft?) -> Unit)? = null
 ) {
-    if (title != null) SectionHeader(stringResource(title))
-    val rows = managedPreferencesUi.associateBy { it.key }
-    ManagedSettings(this, fields.mapNotNull { rows[it.key] }) { field, value ->
+    PreferenceGroup(title, *fields) { field, value ->
         preview?.invoke(value?.let { KeyboardSizeDraft(field, it) })
     }
 }

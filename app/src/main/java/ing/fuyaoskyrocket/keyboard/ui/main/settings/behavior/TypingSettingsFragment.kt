@@ -13,10 +13,7 @@ class TypingSettingsFragment : ComposeFragment(R.string.typing_settings) {
         val app = AppPrefs.getInstance()
         SettingsScreen {
             SettingsGroup {
-                rememberPreferenceRevision(app.keyboard)
-                SettingsDestination(R.string.lm_mode, getString(app.keyboard.inputModel.getValue().stringRes)) {
-                    navigateWithAnim(SettingsRoute.InputModel)
-                }
+                SettingsDestination(R.string.typing_feedback) { navigateWithAnim(SettingsRoute.Feedback) }
             }
             with(app.keyboard) {
                 Group(R.string.keys_group, expandKeypressArea, langSwitchKeyBehavior, focusChangeResetKeyboard)
@@ -26,11 +23,7 @@ class TypingSettingsFragment : ComposeFragment(R.string.typing_settings) {
                 Group(R.string.tab_toolbar, expandToolbarByDefault, toolbarNumRowOnPassword)
                 Group(R.string.tab_candidates, inlineSuggestions)
             }
-            val candidates = app.candidates
-            ManagedSettings(candidates, candidates.managedPreferencesUi.filter { it.key == candidates.mode.key })
-            SettingsGroup {
-                SettingsDestination(R.string.typing_feedback) { navigateWithAnim(SettingsRoute.Feedback) }
-            }
+            app.candidates.PreferenceGroup(null, app.candidates.mode)
         }
     }
 

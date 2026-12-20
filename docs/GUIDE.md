@@ -79,7 +79,7 @@ Open **Typing and gestures** to configure key behavior, shortcuts, and key feedb
 
 ### Input model
 
-Open **Typing and gestures → Input model**. The default **Traditional model** uses the current Rime schema. The **Local model** supports Fuyao Rime full Pinyin (`fuyao_rime`). An optional toolbar shortcut switches modes. Switching takes effect after the current composition without forcing a commit.
+Open **Input model** under **Input and models** on the settings home screen. The default **Traditional model** uses the current Rime schema. The **Local model** supports Fuyao Rime full Pinyin (`fuyao_rime`). An optional toolbar shortcut switches modes. Switching takes effect after the current composition without forcing a commit.
 
 1. Keep `manifest.json`, `vocabulary.json` and either `model.int8.onnx` or `model.onnx` from the same FuyaoKeyboardLM export. INT8 takes precedence when both files are present.
 2. Import the export folder or a ZIP with all files at the root or in a single top-level folder. Alternatively, enter a direct HTTPS URL and the SHA-256 of the entire ZIP obtained from a trusted source. Redirects are disabled. Import only trusted models. The export manifest covers the weights alone.
@@ -182,9 +182,9 @@ Custom strength and RichTap options:
 
 ### Developer diagnostics and remote desktop input
 
-Open **Developer** in Settings. Toggle verbose logging here or in the live log viewer. Standard messages and errors remain when it is off. Turning it on adds debug events. During a deployment Rime applies the native level after maintenance finishes. Review system information in live and crash logs before sharing them.
+Open **Developer** under **Data and tools** in Settings. Logs appear first, followed by diagnostics, debugging tools, engine maintenance and cleanup. Toggle verbose logging here or in the live log viewer. Standard messages and errors remain when it is off. Turning it on adds debug events. During a deployment Rime applies the native level after maintenance finishes. Review system information in live and crash logs before sharing them.
 
-- Open **Input model log** and enable **Record model events**. Tap **Input model**, choose **Prefer NPU** or refresh verification, then run the hardware test. Return to the log to copy or export a TXT file for troubleshooting. The viewer lists the newest events first. Copies and exports use chronological order.
+- Open **Input model log** and enable **Record model events**. Return to the settings home screen, open **Input model**, choose **Prefer NPU** or refresh verification, then run the hardware test. Reopen **Developer → Input model log** to copy or export a TXT file for troubleshooting. The viewer lists the newest events first. Copies and exports use chronological order.
 - Model logging defaults to off. It keeps up to 200 events in process memory, including loading, verification, fallback, error codes and benchmark timings. Prediction and ranking times during typing also require verbose logging. The export includes the keyboard version, Android API level and chip model. It excludes typed text, candidates and model paths. Disable recording to pause it, or confirm **Clear** to erase model events separately. In-memory entries disappear when the process exits.
 - **Speech diagnostics**: Shows initialization status, execution receipts (HTP execution is recorded only after a successful `graphExecute` on the HTP provider), timing, real-time factor, worker memory, and spectrum metrics, plus a built-in public-domain JFK audio clip for repeatable offline comparisons.
 - **HyperOS diagnostics**: Inspects keyboard backdrop materials, bottom controls, and gesture insets.

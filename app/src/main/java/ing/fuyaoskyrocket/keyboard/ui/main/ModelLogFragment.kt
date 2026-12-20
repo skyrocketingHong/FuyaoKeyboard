@@ -19,10 +19,8 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.input.privatePageEdge
 import ing.fuyaoskyrocket.keyboard.lm.ModelLog
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.utils.clipboardManager
 import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
-import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
@@ -83,8 +81,7 @@ class ModelLogFragment : ComposeFragment(R.string.lm_log) {
                     FuyaoSettingsGroup("") {
                         FuyaoSwitchPreference(stringResource(R.string.lm_record), enabled, ModelLog::setRecording,
                             summary = stringResource(R.string.lm_log_privacy))
-                        FuyaoNavigationPreference(stringResource(R.string.lm_mode),
-                            { navigateWithAnim(SettingsRoute.InputModel) }, stringResource(R.string.lm_log_action))
+                        if (enabled) NoteText(stringResource(R.string.lm_log_action))
                     }
                 }
                 item {

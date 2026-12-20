@@ -37,6 +37,12 @@ internal class VoicePreferences(prefs: SharedPreferences) : ManagedPreferenceCat
         putBoolean(autoCommit.key, index == 1)
     }
     val autoCommit = switch(R.string.voice_auto_commit, "voice_auto_commit", false)
+    val insertModes = listOf(R.string.voice_manual, R.string.voice_instant, R.string.voice_live)
+    val insertModeIndex get() = when {
+        live.getValue() -> 2
+        autoCommit.getValue() -> 1
+        else -> 0
+    }
     val continuous = switch(R.string.voice_continuous, "voice_continuous", true)
     val detection = switch(R.string.voice_vad, "voice_vad", true)
     val silence = int(R.string.voice_pause, "voice_pause", 600, 200, 2000, "ms", 50) { detection.getValue() }

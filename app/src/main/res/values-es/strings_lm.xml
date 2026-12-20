@@ -70,7 +70,7 @@
     <string name="lm_recording">Grabando en este dispositivo</string>
     <string name="lm_paused">Registro desactivado</string>
     <string name="lm_log_privacy">Guarda los últimos 200 eventos en memoria. Incluye dispositivos, tiempos y códigos de error. Excluye el texto y las sugerencias.</string>
-    <string name="lm_log_action">Verifica el dispositivo o compara CPU, GPU y NPU.</string>
+    <string name="lm_log_action">Abre el modelo de entrada desde la pantalla principal de ajustes para verificar el dispositivo o probar el rendimiento.</string>
     <string name="lm_log_count">Eventos recientes (%1$d)</string>
     <string name="lm_log_export">Exportar TXT</string>
     <string name="lm_log_clear_hint">Solo se borrarán los registros del modelo en memoria. Se conservan la configuración y los archivos exportados.</string>

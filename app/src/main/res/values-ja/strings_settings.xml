@@ -17,4 +17,18 @@
     <string name="logs_clear_failed">ログを消去できませんでした</string>
     <string name="logs_read_failed">ログを読み込めませんでした</string>
     <string name="logs_empty">ログはまだありません</string>
+    <string name="settings_input_models">入力とモデル</string>
+    <string name="settings_tools">データとツール</string>
+    <string name="settings_logs">ログ</string>
+    <string name="settings_diagnostics">デバイス診断</string>
+    <string name="settings_debug">デバッグツール</string>
+    <string name="settings_cleanup">データの消去</string>
+    <string name="settings_clip_history">履歴と定型文</string>
+    <string name="settings_clip_privacy">履歴とプライバシー</string>
+    <string name="settings_clip_paste">候補と貼り付け</string>
+    <string name="settings_input_compat">入力の互換性</string>
+    <string name="settings_display">レイアウトとアニメーション</string>
+    <string name="settings_local_data">端末内のデータとバックアップ</string>
+    <string name="settings_emoji_display">絵文字の表示</string>
+    <string name="settings_last_voice_device">前回の認識デバイス</string>
 </resources>

@@ -17,4 +17,18 @@
     <string name="logs_clear_failed">Could not clear the log</string>
     <string name="logs_read_failed">Could not read the log</string>
     <string name="logs_empty">No entries yet</string>
+    <string name="settings_input_models">Input and models</string>
+    <string name="settings_tools">Data and tools</string>
+    <string name="settings_logs">Logs</string>
+    <string name="settings_diagnostics">Device diagnostics</string>
+    <string name="settings_debug">Debugging tools</string>
+    <string name="settings_cleanup">Data cleanup</string>
+    <string name="settings_clip_history">History and saved phrases</string>
+    <string name="settings_clip_privacy">History and privacy</string>
+    <string name="settings_clip_paste">Suggestions and pasting</string>
+    <string name="settings_input_compat">Input compatibility</string>
+    <string name="settings_display">Layout and motion</string>
+    <string name="settings_local_data">Local data and backups</string>
+    <string name="settings_emoji_display">Emoji display</string>
+    <string name="settings_last_voice_device">Last recognition device</string>
 </resources>

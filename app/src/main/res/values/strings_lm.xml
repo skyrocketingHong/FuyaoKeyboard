@@ -70,7 +70,7 @@
     <string name="lm_recording">Recording on this device</string>
     <string name="lm_paused">Recording off</string>
     <string name="lm_log_privacy">Keep the latest 200 events in memory. Includes hardware, timing and error codes. Typed text and candidates are excluded.</string>
-    <string name="lm_log_action">Verify a device or compare CPU, GPU and NPU timings.</string>
+    <string name="lm_log_action">Open Input model on the settings home screen to verify a device or run the hardware test.</string>
     <string name="lm_log_count">Recent events (%1$d)</string>
     <string name="lm_log_export">Export TXT</string>
     <string name="lm_log_clear_hint">Clear only the model events in memory. Recording settings and exported files are kept.</string>

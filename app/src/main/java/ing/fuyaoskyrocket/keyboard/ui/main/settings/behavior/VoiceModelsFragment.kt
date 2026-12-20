@@ -34,6 +34,9 @@ class VoiceModelsFragment : ComposeFragment(R.string.voice_models) {
             InfoRow(stringResource(R.string.voice_backend), stringResource(selected.stringRes))
             InfoRow(stringResource(R.string.voice_install_status),
                 stringResource(if (info.prepared) R.string.voice_available else R.string.voice_absent))
+            info.records.lastOrNull { it.executed != null }?.executed?.let {
+                InfoRow(stringResource(R.string.settings_last_voice_device), stringResource(it.stringRes))
+            }
             if (selected != Device.Cpu) info.issue?.let { NoteText(LocalContext.current.problemLabel(it)) }
             if (setup) {
                 if (info.download > 0) NoteText(stringResource(R.string.voice_download_size, info.download.mib()))

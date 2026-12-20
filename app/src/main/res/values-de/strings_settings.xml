@@ -17,4 +17,18 @@
     <string name="logs_clear_failed">Protokoll konnte nicht geleert werden</string>
     <string name="logs_read_failed">Protokoll konnte nicht gelesen werden</string>
     <string name="logs_empty">Noch keine Einträge</string>
+    <string name="settings_input_models">Eingabe und Modelle</string>
+    <string name="settings_tools">Daten und Werkzeuge</string>
+    <string name="settings_logs">Protokolle</string>
+    <string name="settings_diagnostics">Gerätediagnose</string>
+    <string name="settings_debug">Debugwerkzeuge</string>
+    <string name="settings_cleanup">Daten löschen</string>
+    <string name="settings_clip_history">Verlauf und Textbausteine</string>
+    <string name="settings_clip_privacy">Verlauf und Datenschutz</string>
+    <string name="settings_clip_paste">Vorschläge und Einfügen</string>
+    <string name="settings_input_compat">Eingabekompatibilität</string>
+    <string name="settings_display">Layout und Animationen</string>
+    <string name="settings_local_data">Lokale Daten und Sicherungen</string>
+    <string name="settings_emoji_display">Emoji-Anzeige</string>
+    <string name="settings_last_voice_device">Letztes Erkennungsgerät</string>
 </resources>

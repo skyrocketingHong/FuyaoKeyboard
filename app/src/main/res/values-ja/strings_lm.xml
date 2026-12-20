@@ -70,7 +70,7 @@
     <string name="lm_recording">この端末で記録中</string>
     <string name="lm_paused">記録オフ</string>
     <string name="lm_log_privacy">デバイス、処理時間、エラーコードなど直近 200 件をメモリに保持します。入力内容と候補は含みません。</string>
-    <string name="lm_log_action">デバイスを再確認するか、CPU、GPU、NPU の処理時間を比較します。</string>
+    <string name="lm_log_action">設定のホーム画面から「入力モデル」を開き、デバイスの確認または計測を行います。</string>
     <string name="lm_log_count">最近の記録（%1$d）</string>
     <string name="lm_log_export">TXT に書き出す</string>
     <string name="lm_log_clear_hint">メモリ内の入力モデルのログだけを消去します。記録の設定と書き出したファイルは残ります。</string>

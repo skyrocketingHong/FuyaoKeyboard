@@ -9,13 +9,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.viewModels
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceFragment
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
+import ing.fuyaoskyrocket.keyboard.data.prefs.PreferenceGroup
+import ing.fuyaoskyrocket.ui.component.FuyaoSettingsGroup
 import ing.fuyaoskyrocket.keyboard.utils.buildDocumentsProviderIntent
 import ing.fuyaoskyrocket.keyboard.utils.buildPrimaryStorageIntent
 import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
@@ -31,10 +33,16 @@ class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
     }
 
     @Composable
+    override fun Preferences() = with(AppPrefs.getInstance().advanced) {
+        PreferenceGroup(R.string.settings_input_compat, remoteInputCompatibility, ignoreSystemCursor)
+        PreferenceGroup(R.string.settings_display, keyboardHeightPercentBase, disableAnimation)
+    }
+
+    @Composable
     override fun ExtraSettings() {
         val ctx = LocalContext.current
         val transfer by model.state.collectAsState()
-        SettingsGroup {
+        FuyaoSettingsGroup(stringResource(R.string.settings_local_data)) {
             SettingsDestination(
                 R.string.browse_user_data_dir,
                 onLongClick = {

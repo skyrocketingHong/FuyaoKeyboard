@@ -70,7 +70,7 @@
     <string name="lm_recording">이 기기에 기록 중</string>
     <string name="lm_paused">기록 꺼짐</string>
     <string name="lm_log_privacy">기기, 소요 시간 및 오류 코드 등 최근 200개 기록만 메모리에 보관합니다. 입력 내용과 후보는 제외합니다.</string>
-    <string name="lm_log_action">장치를 확인하거나 CPU, GPU, NPU 처리 시간을 비교합니다.</string>
+    <string name="lm_log_action">설정 홈에서 입력 모델을 열어 장치를 확인하거나 하드웨어를 테스트하세요.</string>
     <string name="lm_log_count">최근 기록(%1$d)</string>
     <string name="lm_log_export">TXT 내보내기</string>
     <string name="lm_log_clear_hint">메모리의 입력 모델 로그만 지웁니다. 기록 설정과 내보낸 파일은 유지됩니다.</string>

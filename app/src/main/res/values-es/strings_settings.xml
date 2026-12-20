@@ -17,4 +17,18 @@
     <string name="logs_clear_failed">No se pudo vaciar el registro</string>
     <string name="logs_read_failed">No se pudo leer el registro</string>
     <string name="logs_empty">Aún no hay entradas</string>
+    <string name="settings_input_models">Entrada y modelos</string>
+    <string name="settings_tools">Datos y herramientas</string>
+    <string name="settings_logs">Registros</string>
+    <string name="settings_diagnostics">Diagnóstico del dispositivo</string>
+    <string name="settings_debug">Herramientas de depuración</string>
+    <string name="settings_cleanup">Limpieza de datos</string>
+    <string name="settings_clip_history">Historial y frases guardadas</string>
+    <string name="settings_clip_privacy">Historial y privacidad</string>
+    <string name="settings_clip_paste">Sugerencias y pegado</string>
+    <string name="settings_input_compat">Compatibilidad de entrada</string>
+    <string name="settings_display">Diseño y animación</string>
+    <string name="settings_local_data">Datos locales y copias de seguridad</string>
+    <string name="settings_emoji_display">Visualización de emojis</string>
+    <string name="settings_last_voice_device">Dispositivo del último reconocimiento</string>
 </resources>

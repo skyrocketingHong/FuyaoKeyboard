@@ -59,15 +59,25 @@ internal fun rememberPreferenceRevision(provider: ManagedPreferenceProvider): In
 }
 
 @Composable
+internal fun ManagedPreferenceCategory.PreferenceGroup(
+    @StringRes title: Int?, vararg fields: ManagedPreference<*>,
+    previewNumber: ((ManagedPreference.PInt, Int?) -> Unit)? = null
+) {
+    val rows = remember(this) { managedPreferencesUi.associateBy { it.key } }
+    ManagedSettings(this, fields.mapNotNull { rows[it.key] }, title, previewNumber)
+}
+
+@Composable
 fun ManagedSettings(
     provider: ManagedPreferenceProvider,
     entries: List<ManagedPreferenceUi> = provider.managedPreferencesUi,
+    @StringRes groupTitle: Int? = null,
     previewNumber: ((ManagedPreference.PInt, Int?) -> Unit)? = null
 ) {
     val revision = rememberPreferenceRevision(provider)
     val visible = remember(provider, entries, revision) { entries.filter { it.isEnabled() } }
     if (visible.isEmpty()) return
-    SettingsGroup {
+    FuyaoSettingsGroup(groupTitle?.let { stringResource(it) }.orEmpty()) {
         visible.forEach { entry ->
             key(entry.key) {
                 val preference = provider.managedPreferences.getValue(entry.key)

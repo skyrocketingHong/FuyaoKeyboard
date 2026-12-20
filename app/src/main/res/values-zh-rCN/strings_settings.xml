@@ -17,4 +17,18 @@
     <string name="logs_clear_failed">无法清空日志</string>
     <string name="logs_read_failed">无法读取日志</string>
     <string name="logs_empty">暂无日志</string>
+    <string name="settings_input_models">输入与模型</string>
+    <string name="settings_tools">数据与工具</string>
+    <string name="settings_logs">日志</string>
+    <string name="settings_diagnostics">设备诊断</string>
+    <string name="settings_debug">调试工具</string>
+    <string name="settings_cleanup">数据清理</string>
+    <string name="settings_clip_history">历史记录与常用语</string>
+    <string name="settings_clip_privacy">历史记录与隐私</string>
+    <string name="settings_clip_paste">提示与粘贴</string>
+    <string name="settings_input_compat">输入兼容性</string>
+    <string name="settings_display">布局与动效</string>
+    <string name="settings_local_data">本机数据与备份</string>
+    <string name="settings_emoji_display">表情显示</string>
+    <string name="settings_last_voice_device">上次识别使用的设备</string>
 </resources>

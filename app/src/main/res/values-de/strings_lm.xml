@@ -70,7 +70,7 @@
     <string name="lm_recording">Aufzeichnung auf diesem Gerät aktiv</string>
     <string name="lm_paused">Aufzeichnung aus</string>
     <string name="lm_log_privacy">Nur die letzten 200 Ereignisse im Arbeitsspeicher. Enthält Geräte, Zeiten und Fehlercodes. Eingaben und Vorschläge werden ausgelassen.</string>
-    <string name="lm_log_action">Gerät prüfen oder CPU, GPU und NPU vergleichen.</string>
+    <string name="lm_log_action">Öffne das Eingabemodell auf der Startseite der Einstellungen, um Geräte zu prüfen oder zu testen.</string>
     <string name="lm_log_count">Letzte Ereignisse (%1$d)</string>
     <string name="lm_log_export">TXT exportieren</string>
     <string name="lm_log_clear_hint">Nur Modellereignisse im Arbeitsspeicher löschen. Aufzeichnungseinstellungen und exportierte Dateien bleiben erhalten.</string>

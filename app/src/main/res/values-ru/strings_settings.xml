@@ -17,4 +17,18 @@
     <string name="logs_clear_failed">Не удалось очистить журнал</string>
     <string name="logs_read_failed">Не удалось прочитать журнал</string>
     <string name="logs_empty">Записей пока нет</string>
+    <string name="settings_input_models">Ввод и модели</string>
+    <string name="settings_tools">Данные и инструменты</string>
+    <string name="settings_logs">Журналы</string>
+    <string name="settings_diagnostics">Диагностика устройства</string>
+    <string name="settings_debug">Инструменты отладки</string>
+    <string name="settings_cleanup">Очистка данных</string>
+    <string name="settings_clip_history">История и сохранённые фразы</string>
+    <string name="settings_clip_privacy">История и конфиденциальность</string>
+    <string name="settings_clip_paste">Подсказки и вставка</string>
+    <string name="settings_input_compat">Совместимость ввода</string>
+    <string name="settings_display">Макет и анимация</string>
+    <string name="settings_local_data">Локальные данные и копии</string>
+    <string name="settings_emoji_display">Отображение эмодзи</string>
+    <string name="settings_last_voice_device">Устройство последнего распознавания</string>
 </resources>

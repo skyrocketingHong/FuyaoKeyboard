@@ -17,4 +17,18 @@
     <string name="logs_clear_failed">로그를 지울 수 없습니다</string>
     <string name="logs_read_failed">로그를 읽을 수 없습니다</string>
     <string name="logs_empty">로그가 없습니다</string>
+    <string name="settings_input_models">입력 및 모델</string>
+    <string name="settings_tools">데이터 및 도구</string>
+    <string name="settings_logs">로그</string>
+    <string name="settings_diagnostics">기기 진단</string>
+    <string name="settings_debug">디버그 도구</string>
+    <string name="settings_cleanup">데이터 정리</string>
+    <string name="settings_clip_history">기록 및 자주 쓰는 문구</string>
+    <string name="settings_clip_privacy">기록 및 개인정보</string>
+    <string name="settings_clip_paste">추천 및 붙여넣기</string>
+    <string name="settings_input_compat">입력 호환성</string>
+    <string name="settings_display">레이아웃 및 애니메이션</string>
+    <string name="settings_local_data">로컬 데이터 및 백업</string>
+    <string name="settings_emoji_display">이모지 표시</string>
+    <string name="settings_last_voice_device">지난번 인식에 사용한 장치</string>
 </resources>
