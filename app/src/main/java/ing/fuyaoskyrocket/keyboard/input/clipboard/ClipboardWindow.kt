@@ -5,11 +5,6 @@
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
 import android.app.Dialog
-import android.graphics.drawable.ColorDrawable
-import androidx.activity.ComponentDialog
-import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import android.view.View
 import android.widget.LinearLayout
 import androidx.compose.foundation.layout.*
@@ -29,7 +24,7 @@ import androidx.paging.PagingConfig
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
+import ing.fuyaoskyrocket.keyboard.input.dialog.keyboardDialog
 import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
 import ing.fuyaoskyrocket.keyboard.data.clipboard.SavedPhrases
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
@@ -45,7 +40,6 @@ import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import ing.fuyaoskyrocket.keyboard.utils.toast
-import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -141,28 +135,9 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
         }
     }
 
-    // Only this window receives the IME token. A nested Compose Dialog would require an Activity.
     private fun showClipboardDialog(content: @Composable (close: () -> Unit) -> Unit) {
         if (!attached) return
-        val host = ComponentDialog(context, R.style.Theme_DialogTheme)
-        host.setTitle(title)
-        host.setCanceledOnTouchOutside(true)
-        host.window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-        host.setContentView(host.context.textPanel {
-            FuyaoCard(Modifier.widthIn(max = 440.dp).fillMaxWidth()) {
-                val scroll = rememberScrollState()
-                Column(Modifier.fillMaxWidth().background(AppUiTheme.palette.surface)) {
-                    FuyaoText(title, Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                        style = AppUiTheme.textStyles.itemTitle)
-                    Column(Modifier.fillMaxWidth().keyboardScrollEdge(scroll)
-                        .verticalScroll(scroll, overscrollEffect = null)
-                        .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        content(host::dismiss)
-                    }
-                }
-            }
-        })
+        val host = context.keyboardDialog(title, content)
         dialog = host
         service.showDialog(host)
     }
