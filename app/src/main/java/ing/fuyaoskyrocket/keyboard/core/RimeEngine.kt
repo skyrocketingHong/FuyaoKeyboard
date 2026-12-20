@@ -91,6 +91,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
 
     override suspend fun setModelEditor(editor: ModelEditor?) = onEngine {
         if (this.editor !== editor) {
+            this.editor?.cacheId?.let { id -> lifecycle.lifecycleScope.launch { TextModels.forget(id) } }
             this.editor = editor
             val hadOrder = order != null
             invalidateOrder()

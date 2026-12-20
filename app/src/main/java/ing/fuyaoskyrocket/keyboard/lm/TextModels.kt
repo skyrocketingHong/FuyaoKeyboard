@@ -6,15 +6,19 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.net.Uri
+import android.os.Build
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
 import android.os.SharedMemory
+import ing.fuyaoskyrocket.keyboard.BuildConfig
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
 import ing.fuyaoskyrocket.keyboard.input.voice.digest
+import ing.fuyaoskyrocket.keyboard.input.voice.QAIRT
 import ing.fuyaoskyrocket.keyboard.input.voice.publish
+import ing.fuyaoskyrocket.keyboard.input.voice.sha256
 import ing.fuyaoskyrocket.keyboard.rime.update.writeDirectoryPackage
 import ing.fuyaoskyrocket.keyboard.utils.appContext
 import kotlinx.coroutines.*
@@ -52,7 +56,7 @@ enum class ModelDevice(override val stringRes: Int, val nativeId: Int) : Managed
 
 internal data class Execution(
     val preferred: ModelDevice, val backend: TextBackend, val driver: String,
-    val errors: List<Attempt>, val readyNanos: Long
+    val errors: List<Attempt>, val readyNanos: Long, val graphStatus: String? = null
 ) {
     val actual get() = backend.device
 }
@@ -88,6 +92,7 @@ internal object TextModels {
     private var remoteDevice: IProjectionDevice? = null
     private val preference get() = AppPrefs.getInstance().keyboard.lmDevice
     private var loaded: Loaded? = null
+    private var inferenceScope = 0L
     @Volatile private var measuring = false
     val status = MutableStateFlow(ModelStatus())
     @Volatile var revision = 0L
@@ -130,6 +135,14 @@ internal object TextModels {
 
     suspend fun release() = withContext(Dispatchers.IO) { lock.withLock { close() } }
 
+    suspend fun forget(scope: Long) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            if (status.value.details?.specialized == true) {
+                runCatching { remoteModel?.forget(scope) }.onFailure { close() }
+            }
+        }
+    }
+
     private fun failure(): String {
         if (remoteDevice?.asBinder()?.isBinderAlive == false) return "DEVICE_DISCONNECTED"
         if (remoteModel?.asBinder()?.isBinderAlive == false) return "MODEL_DISCONNECTED"
@@ -147,6 +160,7 @@ internal object TextModels {
         close()
         val errors = retry.toMutableList()
         val routes = preferred.backends(pack.details.int8 && retry.isEmpty(), strict)
+            .filterNot { pack.details.specialized && it == TextBackend.Nnapi }
         if (routes.isEmpty()) throw InferenceFailure("INT8_REQUIRED")
         for (backend in routes) {
             currentCoroutineContext().ensureActive()
@@ -164,12 +178,19 @@ internal object TextModels {
                 val arena = if (hardware) SharedMemory.create("text-projection", PROJECTION_BYTES) else null
                 val driver = arena.use {
                     stage = "DEVICE_START"
-                    val name = if (projection == null || it == null) "ONNX Runtime" else projection.start(backend.id, it)
+                    val graphLayers = if (pack.details.specialized) pack.details.layers else 0
+                    val cacheKey = if (graphLayers != 0 && backend == TextBackend.Htp)
+                        deviceFingerprint(pack.details.sha256) else ""
+                    val name = if (projection == null || it == null) "ONNX Runtime"
+                        else projection.start(backend.id, it, graphLayers, cacheKey)
                     if (name.isNullOrBlank()) throw InferenceFailure(failure())
                     stage = "MODEL_OPEN"
                     ParcelFileDescriptor.open(pack.file, ParcelFileDescriptor.MODE_READ_ONLY).use { weights ->
-                        if (!remote.open(weights, pack.tokens.size, pack.details.layers, backend.id, projection, it)) {
-                            throw InferenceFailure(failure())
+                        pack.hardware(backend.device)?.let { file ->
+                            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                        }.use { tensors ->
+                            if (!remote.open(weights, pack.tokens.size, pack.details.layers, backend.id, projection,
+                                    it, pack.details.specialized, tensors)) throw InferenceFailure(failure())
                         }
                     }
                     name
@@ -177,7 +198,7 @@ internal object TextModels {
                 stage = "SMOKE"
                 val infer: (LongArray, Int, IntArray) -> FloatArray = { ids, rows, targets ->
                     try {
-                        remote.infer(ids, rows, targets) ?: throw InferenceFailure(failure())
+                        remote.infer(ids, rows, targets, inferenceScope) ?: throw InferenceFailure(failure())
                     } catch (_: RemoteException) {
                         throw InferenceFailure("INFER_IPC")
                     }
@@ -187,10 +208,12 @@ internal object TextModels {
                 check(model.scores("", listOf(sample, sample + sample)).size == 2)
                 model.predict("", false)
                 currentCoroutineContext().ensureActive()
+                val graphStatus = if (pack.details.specialized && hardware) projection?.verified() else null
                 val elapsed = System.nanoTime() - start
-                val receipt = Execution(preferred, backend, driver, errors.toList(), elapsed)
+                val receipt = Execution(preferred, backend, driver, errors.toList(), elapsed, graphStatus)
                 val event = if (receipt.actual == preferred) ModelEvent.Ready else ModelEvent.Fallback
-                ModelLog.add(event, backend, pack.details, if (hardware) "VERIFIED_${pack.details.layers * 4}" else "OK", elapsed)
+                ModelLog.add(event, backend, pack.details, graphStatus ?:
+                    if (hardware) "VERIFIED_${pack.details.layers * 4}" else "OK", elapsed)
                 return Loaded(model, receipt, infer).also { loaded = it }
             } catch (error: Exception) {
                 val elapsed = System.nanoTime() - start
@@ -307,13 +330,15 @@ internal object TextModels {
         }
     }
 
-    suspend fun <T> use(block: (CharacterModel) -> T): T? = withContext(Dispatchers.IO) {
+    suspend fun <T> use(editor: ModelEditor? = null, block: (CharacterModel) -> T): T? = withContext(Dispatchers.IO) {
         if (measuring) return@withContext null
         lock.withLock {
             try {
                 val ready = loaded?.takeIf { it.execution.preferred == preference.getValue() }
                     ?: withContext(NonCancellable) { loadCurrent() } ?: return@withLock null
                 currentCoroutineContext().ensureActive()
+                if (editor?.valid == false) return@withLock null
+                inferenceScope = editor?.cacheId ?: 0L
                 val start = System.nanoTime()
                 try {
                     block(ready.model)
@@ -324,9 +349,12 @@ internal object TextModels {
                     // Retry only model computation. Text delivery and learning
                     // are outside this callback and must never be replayed.
                     close()
+                    inferenceScope = 0L
                     val cpu = withContext(NonCancellable) { loadCurrent(ready.execution.errors + attempt) }
                         ?: return@withLock null
                     currentCoroutineContext().ensureActive()
+                    if (editor?.valid == false) return@withLock null
+                    inferenceScope = editor?.cacheId ?: 0L
                     block(cpu.model)
                 }
             } catch (e: Exception) {
@@ -334,6 +362,8 @@ internal object TextModels {
                 close()
                 status.value = status.value.copy(failed = true, execution = null)
                 null
+            } finally {
+                inferenceScope = 0L
             }
         }
     }
@@ -388,7 +418,7 @@ internal object TextModels {
         }
     }
 
-    private const val MAX_ARCHIVE = 192 * 1024 * 1024
+    private const val MAX_ARCHIVE = 256 * 1024 * 1024
     private val installing = Mutex()
     private suspend fun install(source: suspend (File) -> Unit) = withContext(Dispatchers.IO) {
         installing.withLock {
@@ -412,3 +442,7 @@ internal object TextModels {
         }
     }
 }
+
+internal fun deviceFingerprint(hash: String): String =
+    "v2:$hash:$QAIRT:${Build.FINGERPRINT}:${BuildConfig.BUILD_GIT_HASH}:${Build.SOC_MODEL}:${Build.SUPPORTED_ABIS.first()}"
+        .encodeToByteArray().sha256()

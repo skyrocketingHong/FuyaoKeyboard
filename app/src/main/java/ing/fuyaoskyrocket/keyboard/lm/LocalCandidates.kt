@@ -15,6 +15,8 @@ enum class InputModel(override val stringRes: Int) : ManagedPreferenceEnum {
 
 /** Invalidated synchronously by the IME, before any queued engine work can run. */
 class ModelEditor(private val beforeCursor: (() -> String?)? = null) {
+    private companion object { val nextCacheId = AtomicLong() }
+    internal val cacheId = nextCacheId.incrementAndGet()
     @Volatile var valid = true
         private set
     val touches = AtomicLong()
@@ -106,7 +108,7 @@ internal object LocalCandidates {
         val correct = generate && prefs.lmCorrection.getValue()
         if (!long && !correct && !prefs.lmContext.getValue()) return null
         val job = currentCoroutineContext()
-        return TextModels.use { model ->
+        return TextModels.use(editor) { model ->
             val dict = if (correct || (long && raw.length >= 4)) dictionary() else null
             val native = base.map { it.text }
             val paths = if (long) dict?.sentences(raw).orEmpty() else emptyList()
@@ -154,7 +156,7 @@ internal object LocalCandidates {
         val context = editor.afterCommit(text) ?: return null
         if (!editor.valid || context.none { it in '㐀'..'鿿' }) return null
         val job = currentCoroutineContext()
-        return TextModels.use { model ->
+        return TextModels.use(editor) { model ->
             if (!editor.valid) return@use null
             val phrases = prefs.lmPhrases.getValue()
             val lexicon = if (phrases) dictionary() else null
