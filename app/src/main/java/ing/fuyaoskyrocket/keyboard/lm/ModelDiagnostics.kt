@@ -6,23 +6,32 @@ import ing.fuyaoskyrocket.keyboard.BuildConfig
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
 import java.util.Locale
 
-internal enum class TextBackend(val device: ModelDevice, val id: Int, val display: String) {
+@Serializable internal enum class TextBackend(val device: ModelDevice, val id: Int, val display: String) {
     Cpu(ModelDevice.Cpu, 0, "CPU"),
     Vulkan(ModelDevice.Gpu, 1, "GPU (Vulkan)"),
     Nnapi(ModelDevice.Npu, 2, "NNAPI"),
     Htp(ModelDevice.Npu, 3, "NPU (QNN HTP)")
 }
 
-internal fun ModelDevice.backends(int8: Boolean, strict: Boolean = false): List<TextBackend> =
-    candidates(int8).filter { !strict || it == this }.flatMap {
+internal fun ModelDevice.backends(int8: Boolean, strict: Boolean = false, specialized: Boolean = false,
+                                  profile: DeviceProfile? = null): List<TextBackend> {
+    if (this == ModelDevice.Auto) {
+        if (strict) return emptyList()
+        if (!int8) return listOf(TextBackend.Cpu)
+        return (profile?.order.orEmpty().map { it.backend } + TextBackend.Cpu)
+            .filterNot { specialized && it == TextBackend.Nnapi }.distinct()
+    }
+    return candidates(int8).filter { !strict || it == this }.flatMap {
         when (it) {
             ModelDevice.Gpu -> listOf(TextBackend.Vulkan)
-            ModelDevice.Npu -> listOf(TextBackend.Htp, TextBackend.Nnapi)
-            ModelDevice.Cpu -> listOf(TextBackend.Cpu)
+            ModelDevice.Npu -> if (specialized) listOf(TextBackend.Htp) else listOf(TextBackend.Htp, TextBackend.Nnapi)
+            ModelDevice.Cpu, ModelDevice.Auto -> listOf(TextBackend.Cpu)
         }
     }
+}
 
 internal data class Attempt(val backend: TextBackend, val code: String, val nanos: Long)
 
@@ -32,7 +41,7 @@ internal fun diagnosticCode(value: String?): String = value?.takeIf(stageCode::m
 internal fun milliseconds(ns: Long): String = String.format(Locale.ROOT, "%.2f ms", ns / 1e6)
 
 internal enum class ModelEvent(val detailed: Boolean = false) {
-    Recording, Open, Ready, Failed, Runtime, Verify, Fallback, Benchmark, Next(true), Rank(true), Timeout
+    Recording, Open, Ready, Failed, Runtime, Verify, Fallback, Benchmark, Selected, Next(true), Rank(true), Timeout
 }
 
 // Only typed events and status codes cross into this buffer. Do not pass raw

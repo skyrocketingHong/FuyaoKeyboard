@@ -75,4 +75,13 @@
     <string name="lm_log_export">TXT に書き出す</string>
     <string name="lm_log_clear_hint">メモリ内の入力モデルのログだけを消去します。記録の設定と書き出したファイルは残ります。</string>
     <string name="lm_copy_failed">ログをコピーできませんでした</string>
+    <string name="lm_auto">自動（実測）</string>
+    <string name="lm_auto_hint">初回の読み込み時または選択時に計測します。予測と並べ替えの中央値の合計が最小のデバイスを使い、同点なら P95 で選びます。</string>
+    <string name="lm_vulkan_model">Vulkan で GPU 用 FP16 モデルを実行します。利用できない場合は CPU に切り替えます。</string>
+    <string name="lm_htp_model">Qualcomm QNN HTP で調整済み INT8 モデルを実行します。失敗時は GPU、CPU の順で試します。</string>
+    <string name="lm_fastest">前回の計測で最速（%1$s）</string>
+    <string name="lm_cache_hit">HTP コンパイルキャッシュを再利用しました。</string>
+    <string name="lm_cache_saved">HTP キャッシュを保存し検証しました。</string>
+    <string name="lm_cache_skipped">HTP は保存済みキャッシュなしで動作中です。</string>
+    <string name="lm_unmeasured">計測が完了するまでは CPU を使用し、計測後に自動選択します。</string>
 </resources>

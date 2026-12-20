@@ -83,6 +83,7 @@ internal data class ModelDetails(
 }
 
 internal class ModelPackage(val file: File, val details: ModelDetails, val tokens: List<String>) {
+    val profile by lazy { DeviceProfile.read(checkNotNull(file.parentFile), deviceFingerprint(details.sha256)) }
     val length get() = details.length
     val name get() = "FuyaoKeyboardLM ${details.sizeName} ${details.format}  ${details.sha256.take(12)}"
     fun hardware(device: ModelDevice): File? =

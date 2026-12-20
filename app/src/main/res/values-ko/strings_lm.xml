@@ -75,4 +75,13 @@
     <string name="lm_log_export">TXT 내보내기</string>
     <string name="lm_log_clear_hint">메모리의 입력 모델 로그만 지웁니다. 기록 설정과 내보낸 파일은 유지됩니다.</string>
     <string name="lm_copy_failed">로그를 복사할 수 없습니다</string>
+    <string name="lm_auto">자동(실측 기준)</string>
+    <string name="lm_auto_hint">가져오거나 선택할 때 측정합니다. 예측과 재정렬의 중앙값 합이 가장 낮은 장치를 사용하며 동점이면 P95를 비교합니다.</string>
+    <string name="lm_vulkan_model">Vulkan으로 GPU용 FP16 모델을 실행합니다. 사용할 수 없으면 CPU로 전환합니다.</string>
+    <string name="lm_htp_model">Qualcomm QNN HTP에서 보정된 INT8 모델을 실행합니다. 실패하면 GPU, CPU 순으로 시도합니다.</string>
+    <string name="lm_fastest">지난 테스트에서 가장 빠름(%1$s)</string>
+    <string name="lm_cache_hit">컴파일한 HTP 캐시를 재사용했습니다.</string>
+    <string name="lm_cache_saved">HTP 캐시를 저장하고 검증했습니다.</string>
+    <string name="lm_cache_skipped">저장된 캐시 없이 HTP가 실행 중입니다.</string>
+    <string name="lm_unmeasured">성능 테스트 전에는 CPU를 사용하며 완료 시 자동으로 선택합니다.</string>
 </resources>

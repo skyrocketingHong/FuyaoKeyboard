@@ -45,10 +45,11 @@ private class Binding<T : Any>(private val asInterface: (IBinder) -> T) : Servic
 }
 
 enum class ModelDevice(override val stringRes: Int, val nativeId: Int) : ManagedPreferenceEnum {
+    Auto(R.string.lm_auto, -1),
     Gpu(R.string.lm_gpu, 1), Npu(R.string.lm_npu, 2), Cpu(R.string.lm_cpu, 0);
 
     internal fun candidates(int8: Boolean) = when {
-        !int8 || this == Cpu -> listOf(Cpu)
+        !int8 || this == Cpu || this == Auto -> listOf(Cpu)
         this == Npu -> listOf(Npu, Gpu, Cpu)
         else -> listOf(Gpu, Cpu)
     }
@@ -63,7 +64,7 @@ internal data class Execution(
 internal data class ModelStatus(
     val details: ModelDetails? = null, val previous: Boolean = false,
     val failed: Boolean = false, val execution: Execution? = null,
-    val failures: List<Attempt> = emptyList()
+    val failures: List<Attempt> = emptyList(), val fastest: DeviceTiming? = null
 )
 
 private data class Loaded(
@@ -159,8 +160,8 @@ internal object TextModels {
     ): Loaded {
         close()
         val errors = retry.toMutableList()
-        val routes = preferred.backends(pack.details.int8 && retry.isEmpty(), strict)
-            .filterNot { pack.details.specialized && it == TextBackend.Nnapi }
+        val routes = preferred.backends(pack.details.int8 && retry.isEmpty(), strict, pack.details.specialized,
+            if (preferred == ModelDevice.Auto) pack.profile else null)
         if (routes.isEmpty()) throw InferenceFailure("INT8_REQUIRED")
         for (backend in routes) {
             currentCoroutineContext().ensureActive()
@@ -211,7 +212,8 @@ internal object TextModels {
                 val graphStatus = if (pack.details.specialized && hardware) projection?.verified() else null
                 val elapsed = System.nanoTime() - start
                 val receipt = Execution(preferred, backend, driver, errors.toList(), elapsed, graphStatus)
-                val event = if (receipt.actual == preferred) ModelEvent.Ready else ModelEvent.Fallback
+                val event = if (receipt.actual == preferred || preferred == ModelDevice.Auto && errors.isEmpty())
+                    ModelEvent.Ready else ModelEvent.Fallback
                 ModelLog.add(event, backend, pack.details, graphStatus ?:
                     if (hardware) "VERIFIED_${pack.details.layers * 4}" else "OK", elapsed)
                 return Loaded(model, receipt, infer).also { loaded = it }
@@ -238,10 +240,12 @@ internal object TextModels {
             sweep(dirs)
             if (dirs.isEmpty()) status.value = ModelStatus()
             else status.value = try {
-                val details = ModelPackage.read(dirs.first()).details
+                val pack = ModelPackage.read(dirs.first())
+                val details = pack.details
                 val previous = status.value.takeIf { it.details == details }
                 ModelStatus(details, dirs.size > 1, previous?.failed == true,
-                    previous?.execution?.takeIf { it.preferred == preference.getValue() }, previous?.failures.orEmpty())
+                    previous?.execution?.takeIf { it.preferred == preference.getValue() }, previous?.failures.orEmpty(),
+                    pack.profile?.order?.firstOrNull())
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 ModelStatus(previous = dirs.size > 1, failed = true)
@@ -262,7 +266,7 @@ internal object TextModels {
                 close()
                 val pack = ModelPackage.read(installed().first())
                 check(pack.details == expected)
-                for (device in listOf(ModelDevice.Cpu, ModelDevice.Gpu, ModelDevice.Npu)) {
+                for (device in Benchmark.devices) {
                     currentCoroutineContext().ensureActive()
                     state = state.copy(current = device, completed = 0)
                     progress(state)
@@ -287,6 +291,23 @@ internal object TextModels {
                     state = Benchmark(expected, state.results + result)
                     progress(state)
                 }
+                currentCoroutineContext().ensureActive()
+                val profile = state.profile(deviceFingerprint(expected.sha256))
+                if (profile != null) {
+                    profile.save(checkNotNull(pack.file.parentFile))
+                    val fastest = profile.order.first()
+                    val auto = preference.getValue() == ModelDevice.Auto
+                    val verified = state.results.filterIsInstance<Measurement.Timed>()
+                        .single { it.execution.backend == fastest.backend }.execution
+                    status.value = if (auto) {
+                        ModelStatus(expected, status.value.previous, execution = verified.copy(preferred = ModelDevice.Auto),
+                            fastest = fastest)
+                    } else status.value.copy(fastest = fastest)
+                    ModelLog.add(ModelEvent.Selected, fastest.backend, expected, if (auto) "AUTO" else "RECOMMENDED")
+                } else {
+                    Files.deleteIfExists(pack.file.resolveSibling("timings.json").toPath())
+                    status.value = status.value.copy(fastest = null, failed = true, execution = null)
+                }
             } catch (cancel: CancellationException) {
                 ModelLog.add(ModelEvent.Benchmark, model = expected, code = "CANCELLED")
                 throw cancel
@@ -305,7 +326,8 @@ internal object TextModels {
             status.value = ModelStatus(pack.details, dirs.size > 1, failed = true, failures = failure.attempts)
             throw failure
         }
-        status.value = ModelStatus(pack.details, dirs.size > 1, execution = active.execution)
+        status.value = ModelStatus(pack.details, dirs.size > 1, execution = active.execution,
+            fastest = pack.profile?.order?.firstOrNull())
         return active
     }
 
@@ -375,7 +397,8 @@ internal object TextModels {
             currentCoroutineContext().ensureActive()
             root.resolve("next").apply { writeText(dirs.joinToString("\n") { it.name }) }.publish(pointer)
             revision++
-            status.value = ModelStatus(pack.details, dirs.size > 1, execution = test.execution)
+            status.value = ModelStatus(pack.details, dirs.size > 1, execution = test.execution,
+                fastest = pack.profile?.order?.firstOrNull())
         } finally {
             close()
         }

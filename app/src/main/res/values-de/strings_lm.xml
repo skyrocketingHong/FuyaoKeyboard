@@ -75,4 +75,13 @@
     <string name="lm_log_export">TXT exportieren</string>
     <string name="lm_log_clear_hint">Nur Modellereignisse im Arbeitsspeicher löschen. Aufzeichnungseinstellungen und exportierte Dateien bleiben erhalten.</string>
     <string name="lm_copy_failed">Protokoll konnte nicht kopiert werden</string>
+    <string name="lm_auto">Automatisch (gemessen)</string>
+    <string name="lm_auto_hint">Bei Import oder Auswahl testen. Die kleinste Summe der Mediane für Vorhersage und Sortierung gewinnt. Bei Gleichstand zählt P95.</string>
+    <string name="lm_vulkan_model">Vulkan führt das FP16-Modell aus. Bei Bedarf übernimmt die CPU.</string>
+    <string name="lm_htp_model">Kalibriertes INT8-Modell auf Qualcomm QNN HTP ausführen. Bei Bedarf GPU und dann CPU verwenden.</string>
+    <string name="lm_fastest">Im letzten Test am schnellsten (%1$s)</string>
+    <string name="lm_cache_hit">Kompilierte HTP-Graphen geladen.</string>
+    <string name="lm_cache_saved">HTP-Cache gespeichert und geprüft.</string>
+    <string name="lm_cache_skipped">HTP läuft ohne gespeicherten Cache.</string>
+    <string name="lm_unmeasured">Bis zum Hardwaretest wird die CPU verwendet. Danach erfolgt die Auswahl automatisch.</string>
 </resources>

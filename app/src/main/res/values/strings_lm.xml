@@ -75,4 +75,13 @@
     <string name="lm_log_export">Export TXT</string>
     <string name="lm_log_clear_hint">Clear only the model events in memory. Recording settings and exported files are kept.</string>
     <string name="lm_copy_failed">Could not copy the log</string>
+    <string name="lm_auto">Automatic (measured)</string>
+    <string name="lm_auto_hint">Test on import or selection. Use the lowest combined median for prediction and reranking. P95 breaks ties.</string>
+    <string name="lm_vulkan_model">Vulkan runs the FP16 model. CPU is the fallback.</string>
+    <string name="lm_htp_model">Run the calibrated INT8 model on Qualcomm QNN HTP. Fall back to GPU, then CPU.</string>
+    <string name="lm_fastest">Fastest in last test — %1$s</string>
+    <string name="lm_cache_hit">Loaded the compiled HTP graphs.</string>
+    <string name="lm_cache_saved">Compiled and verified the HTP cache.</string>
+    <string name="lm_cache_skipped">HTP is running without a saved cache.</string>
+    <string name="lm_unmeasured">Run the hardware test to select a device. CPU is used until then.</string>
 </resources>

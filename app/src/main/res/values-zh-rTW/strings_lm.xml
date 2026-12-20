@@ -75,4 +75,13 @@
     <string name="lm_log_export">匯出 TXT</string>
     <string name="lm_log_clear_hint">只清空記憶體中的輸入模型日誌，保留記錄開關設定和已匯出的檔案。</string>
     <string name="lm_copy_failed">無法複製日誌</string>
+    <string name="lm_auto">自動（依實測選擇）</string>
+    <string name="lm_auto_hint">首次匯入或選用時測速。優先使用預測和重新排序中位耗時總和最小的裝置，相同時比較 P95。</string>
+    <string name="lm_vulkan_model">使用 Vulkan 執行 GPU 專用 FP16 模型。無法使用時改用 CPU。</string>
+    <string name="lm_htp_model">使用高通 QNN HTP 執行校準後的 INT8 模型。無法使用時依序嘗試 GPU 和 CPU。</string>
+    <string name="lm_fastest">上次測速最快（%1$s）</string>
+    <string name="lm_cache_hit">已重用 HTP 編譯快取。</string>
+    <string name="lm_cache_saved">HTP 編譯快取已儲存並驗證。</string>
+    <string name="lm_cache_skipped">本次使用 HTP，未儲存編譯快取。</string>
+    <string name="lm_unmeasured">尚無目前模型的測速結果，先使用 CPU。完成硬體測速後會自動選擇裝置。</string>
 </resources>

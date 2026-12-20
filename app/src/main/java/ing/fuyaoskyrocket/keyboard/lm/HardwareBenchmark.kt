@@ -3,12 +3,45 @@ package ing.fuyaoskyrocket.keyboard.lm
 
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import ing.fuyaoskyrocket.keyboard.input.voice.publish
+import java.io.File
 
 internal const val WARMUP_RUNS = 3
 internal const val TIMED_RUNS = 20
 
-internal data class Latency(val median: Long, val p95: Long) {
+@Serializable internal data class Latency(val median: Long, val p95: Long) {
     val display get() = "${milliseconds(median)} / ${milliseconds(p95)}"
+}
+
+// Persist only timings and backend IDs. Never retain a driver string, input
+// or failed attempt. A different model, app build or OS must be measured anew.
+@Serializable internal data class DeviceTiming(val backend: TextBackend, val next: Latency, val rank: Latency) {
+    fun valid() = listOf(next, rank).all { it.median in 1L..it.p95 && it.p95 <= 5_000_000_000L }
+}
+
+@Serializable internal data class DeviceProfile(val key: String, val order: List<DeviceTiming>) {
+    fun save(directory: File) {
+        val temp = File.createTempFile("timing-", ".new", directory)
+        try {
+            temp.writeText(Json.encodeToString(this))
+            temp.publish(directory.resolve("timings.json"))
+        } finally {
+            temp.delete()
+        }
+    }
+
+    companion object {
+        fun read(directory: File, key: String): DeviceProfile? = runCatching {
+            val file = directory.resolve("timings.json")
+            if (file.length() !in 1L..4096L) return null
+            Json.decodeFromString<DeviceProfile>(file.readText()).takeIf { profile ->
+                profile.key == key && profile.order.size in 1..3 && profile.order.all { it.valid() } &&
+                    profile.order.distinctBy { it.backend.device }.size == profile.order.size
+            }
+        }.getOrNull()
+    }
 }
 
 internal fun latency(samples: LongArray): Latency {
@@ -39,6 +72,19 @@ internal data class Benchmark(
 ) {
     val width get() = minOf(16, model.length)
     val total get() = 2 * (WARMUP_RUNS + TIMED_RUNS)
+
+    fun profile(key: String): DeviceProfile? {
+        if (current != null || results.map { it.device } != devices) return null
+        val ranked = results.filterIsInstance<Measurement.Timed>().filter {
+            it.execution.actual == it.execution.preferred
+        }.map { DeviceTiming(it.execution.backend, it.next, it.rank) }.filter { it.valid() }
+            .sortedWith(compareBy({ it.next.median + it.rank.median }, { it.next.p95 + it.rank.p95 }))
+        return if (ranked.isEmpty()) null else DeviceProfile(key, ranked)
+    }
+
+    companion object {
+        val devices = listOf(ModelDevice.Cpu, ModelDevice.Gpu, ModelDevice.Npu)
+    }
 }
 
 // Measure the synchronous service call including token IPC, projection work and

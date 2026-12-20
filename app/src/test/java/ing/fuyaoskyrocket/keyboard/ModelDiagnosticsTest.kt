@@ -6,8 +6,11 @@ import ing.fuyaoskyrocket.keyboard.lm.TextBackend.*
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 
 class ModelDiagnosticsTest {
+    @get:Rule val temp = TemporaryFolder()
     private val details = ModelDetails(4, 256, 128, 12, true, 1024, "a".repeat(64))
     private val execution = Execution(ModelDevice.Gpu, Vulkan, "test", emptyList(), 45)
 
@@ -71,6 +74,58 @@ class ModelDiagnosticsTest {
         assertTrue(ModelDevice.Npu.backends(int8 = false, strict = true).isEmpty())
         assertEquals(listOf(Cpu), ModelDevice.Cpu.backends(int8 = false, strict = true))
         assertEquals(listOf(0, 1, 2, 3), TextBackend.entries.map { it.id })
+        assertEquals(listOf(Htp), ModelDevice.Npu.backends(int8 = true, strict = true, specialized = true))
+        assertEquals(listOf(Htp, Vulkan, Cpu), ModelDevice.Npu.backends(int8 = true, specialized = true))
+        assertEquals(listOf(Cpu), ModelDevice.Auto.backends(int8 = true))
+        assertTrue(ModelDevice.Auto.backends(int8 = true, strict = true).isEmpty())
+    }
+
+    private fun timed(backend: TextBackend, a: Long, b: Long, tail: Long) = Measurement.Timed(
+        Execution(backend.device, backend, "not persisted", listOf(), 42),
+        Latency(a, tail), Latency(b, tail)
+    )
+
+    @Test fun autoUsesOnlyCompleteSuccessfulMeasurementsAndPersistsByDeviceAndModel() {
+        val cpu = timed(Cpu, 3, 5, 8)
+        val gpu = timed(Vulkan, 2, 2, 6)
+        val npu = timed(Htp, 1, 3, 5)
+        val state = Benchmark(details, listOf(cpu, gpu, npu))
+        val profile = checkNotNull(state.profile("model-a"))
+        assertEquals(listOf(Htp, Vulkan, Cpu), ModelDevice.Auto.backends(true, profile = profile))
+        val dir = temp.newFolder()
+        profile.save(dir)
+        assertFalse(dir.resolve("timings.json").readText().contains("not persisted"))
+        assertEquals(profile, DeviceProfile.read(dir, "model-a"))
+        assertNull(DeviceProfile.read(dir, "model-b"))
+        assertNull(state.copy(current = ModelDevice.Npu).profile("model-a"))
+        assertNull(state.copy(results = listOf(cpu, gpu)).profile("model-a"))
+        val broken = npu.copy(execution = npu.execution.copy(preferred = ModelDevice.Gpu))
+        val partial = state.copy(results = listOf(cpu, gpu, broken)).profile("model-a")
+        assertEquals(listOf(Vulkan, Cpu), ModelDevice.Auto.backends(true, profile = partial))
+        assertEquals(listOf(Cpu), ModelDevice.Auto.backends(false, profile = profile))
+        assertEquals(listOf(Vulkan, Cpu), ModelDevice.Gpu.backends(true, profile = profile))
+        val unavailable = Benchmark.devices.map { Measurement.Unavailable(it, "OFFLINE") }
+        assertNull(state.copy(results = unavailable).profile("model-a"))
+        dir.resolve("timings.json").writeText("broken")
+        assertNull(DeviceProfile.read(dir, "model-a"))
+    }
+
+    @Test fun nnapiTimingNeverSelectsHtpOrEnablesAnUnsupportedLayout() {
+        val state = Benchmark(details, listOf(timed(Cpu, 2, 4, 7),
+            Measurement.Unavailable(ModelDevice.Gpu, "NO_GPU"), timed(Nnapi, 1, 2, 4)))
+        val profile = checkNotNull(state.profile("model"))
+        assertEquals(listOf(Nnapi, Cpu), ModelDevice.Auto.backends(true, profile = profile))
+        assertEquals(listOf(Cpu), ModelDevice.Auto.backends(true, specialized = true, profile = profile))
+    }
+
+    @Test fun editorIdentityDoesNotCarryHistoryAcrossRestarts() {
+        val first = ModelEditor()
+        val second = ModelEditor()
+        assertNotEquals(0L, first.cacheId)
+        assertNotEquals(first.cacheId, second.cacheId)
+        first.invalidate()
+        assertFalse(first.valid)
+        assertTrue(second.valid)
     }
 
     @Test fun boundedLogExcludesFreeTextHonorsRecordingAndClears() {

@@ -75,4 +75,13 @@
     <string name="lm_log_export">Экспорт TXT</string>
     <string name="lm_log_clear_hint">Будут очищены только события модели в памяти. Настройки записи и экспортированные файлы сохранятся.</string>
     <string name="lm_copy_failed">Не удалось скопировать журнал</string>
+    <string name="lm_auto">Авто (по замерам)</string>
+    <string name="lm_auto_hint">Тест при импорте или выборе. Используется наименьшая сумма медиан прогноза и сортировки. При равенстве сравнивается P95.</string>
+    <string name="lm_vulkan_model">Vulkan запускает модель FP16. При сбое используется CPU.</string>
+    <string name="lm_htp_model">Модель INT8 с калибровкой для Qualcomm QNN HTP. При сбое используются GPU и затем CPU.</string>
+    <string name="lm_fastest">Лидер последнего теста (%1$s)</string>
+    <string name="lm_cache_hit">Загружены графы HTP из кэша.</string>
+    <string name="lm_cache_saved">Кэш HTP сохранён и проверен.</string>
+    <string name="lm_cache_skipped">HTP работает без сохранённого кэша.</string>
+    <string name="lm_unmeasured">До завершения теста используется CPU, затем устройство выбирается автоматически.</string>
 </resources>

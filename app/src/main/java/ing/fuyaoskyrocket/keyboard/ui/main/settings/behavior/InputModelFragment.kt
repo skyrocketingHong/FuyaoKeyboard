@@ -77,7 +77,7 @@ internal class InputModelTools : ViewModel() {
         }
     }
 
-    fun run(report: Boolean = true, action: suspend () -> Unit) {
+    fun run(report: Boolean = true, tune: Boolean = false, action: suspend () -> Unit) {
         if (!free) return
         message = R.string.lm_busy
         viewModelScope.launch {
@@ -87,7 +87,12 @@ internal class InputModelTools : ViewModel() {
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                R.string.lm_error
+                if (report) R.string.lm_error else R.string.lm_test_failed
+            }
+            val status = TextModels.status.value
+            if (tune && message in listOf(0, R.string.lm_done) && status.fastest == null &&
+                AppPrefs.getInstance().keyboard.lmDevice.getValue() == ModelDevice.Auto) {
+                status.details?.takeIf { it.int8 }?.let(::test)
             }
         }
     }
@@ -107,10 +112,10 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
         var network by rememberSaveable { mutableStateOf(false) }
         var details by rememberSaveable { mutableStateOf(false) }
         val directory = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-            if (uri != null) tools.run { TextModels.importFrom(uri, true) }
+            if (uri != null) tools.run(tune = true) { TextModels.importFrom(uri, true) }
         }
         val archive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) tools.run { TextModels.importFrom(uri, false) }
+            if (uri != null) tools.run(tune = true) { TextModels.importFrom(uri, false) }
         }
         val info = status.details
         SettingsScreen {
@@ -149,7 +154,7 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
                 }
                 if (status.failed) NoteText(stringResource(R.string.lm_failed))
                 if (status.previous) FileAction(R.string.lm_rollback, R.drawable.ic_ms_history, tools.free) {
-                    tools.run { TextModels.rollback() }
+                    tools.run(tune = true) { TextModels.rollback() }
                 }
                 FileAction(R.string.lm_folder, R.drawable.ic_ms_folder, tools.free) { directory.launch(null) }
                 FileAction(R.string.lm_network, R.drawable.ic_ms_link, tools.free) { network = true }
@@ -189,7 +194,7 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
         if (details && info != null) ModelDetailsSheet(info) { details = false }
         DownloadModelDialog(network, { network = false }) { url, hash ->
             network = false
-            tools.run { TextModels.download(url, hash) }
+            tools.run(tune = true) { TextModels.download(url, hash) }
         }
         if (confirm != 0) FuyaoConfirmDialog(true, stringResource(confirm), stringResource(R.string.lm_confirm),
             stringResource(R.string.delete), stringResource(android.R.string.cancel), {
@@ -220,14 +225,18 @@ private fun FileAction(label: Int, @DrawableRes icon: Int, enabled: Boolean, act
 
 @Composable
 private fun ModelDetailsSheet(info: ModelDetails, dismiss: () -> Unit) {
+    val context = LocalContext.current
     FuyaoValueSheet(true, dismiss, stringResource(R.string.lm_details), listOf(
         ValueItem("FuyaoKeyboardLM", "${info.sizeName} (${info.format})"),
         ValueItem(stringResource(R.string.lm_weights), Formatter.formatFileSize(LocalContext.current, info.bytes)),
         ValueItem(stringResource(R.string.lm_layers_width), "${info.layers} × ${info.width}"),
         ValueItem(stringResource(R.string.lm_vocab), info.vocabulary.toString()),
         ValueItem(stringResource(R.string.lm_length), info.length.toString()),
-        ValueItem("SHA-256", info.sha256, fullWidth = true)
-    ))
+        ValueItem(if (info.specialized) "manifest.json SHA-256" else "SHA-256", info.sha256, fullWidth = true)
+    ) + info.devices.map { (device, variant) ->
+        val name = device.name.uppercase() + if (device == ModelDevice.Gpu) " FP16" else " INT8"
+        ValueItem("$name   ${Formatter.formatFileSize(context, variant.bytes)}", variant.sha256, fullWidth = true)
+    })
 }
 
 @Composable
@@ -240,13 +249,16 @@ private fun DeviceSettings(status: ModelStatus, tools: InputModelTools, preferre
                 selected = preferred,
                 options = ModelDevice.entries.map { device ->
                     val hint = when (device) {
-                        ModelDevice.Gpu -> R.string.lm_gpu_hint
-                        ModelDevice.Npu -> R.string.lm_npu_hint
+                        ModelDevice.Auto -> R.string.lm_auto_hint
+                        ModelDevice.Gpu -> if (status.details?.specialized == true) R.string.lm_vulkan_model else R.string.lm_gpu_hint
+                        ModelDevice.Npu -> if (status.details?.specialized == true) R.string.lm_htp_model else R.string.lm_npu_hint
                         ModelDevice.Cpu -> R.string.lm_cpu_hint
                     }
                     AppPreferenceOption(device, stringResource(device.stringRes), stringResource(hint))
                 },
-                onSelected = { device, _ -> if (preferred != device) tools.run(false) { TextModels.verify(device) } },
+                onSelected = { device, _ ->
+                    if (preferred != device) tools.run(false, tune = device == ModelDevice.Auto) { TextModels.verify(device) }
+                },
                 materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_tune)
             )
         } else {
@@ -262,18 +274,36 @@ private fun DeviceSettings(status: ModelStatus, tools: InputModelTools, preferre
                     val actual = executed.backend.display
                     add("$actual  ${executed.driver}")
                     if (preferred != ModelDevice.Cpu && !status.details.int8) add(stringResource(R.string.lm_fp32))
-                    else if (executed.actual != preferred) add(stringResource(R.string.lm_fallback, actual))
+                    else if (if (preferred == ModelDevice.Auto) executed.errors.isNotEmpty() else executed.actual != preferred) {
+                        add(stringResource(R.string.lm_fallback, actual))
+                    }
+                    when (executed.graphStatus) {
+                        "CACHE_HIT" -> add(stringResource(R.string.lm_cache_hit))
+                        "CACHE_SAVED" -> add(stringResource(R.string.lm_cache_saved))
+                        "CACHE_SKIPPED" -> add(stringResource(R.string.lm_cache_skipped))
+                    }
                     executed.errors.forEach { add("${it.backend.display}  ${it.code}") }
                 }
             }.joinToString("\n")
             FuyaoPreference(stringResource(R.string.lm_verified), summary = subtitle,
                 leading = { ModelIcon(R.drawable.ic_ms_deployed_code_update) },
                 trailing = {
-                    FuyaoIconButton(onClick = { tools.run(false) { TextModels.verify() } },
+                    FuyaoIconButton(onClick = { tools.run(false, tune = true) { TextModels.verify() } },
                         enabled = tools.free, modifier = Modifier.size(48.dp)) {
                         AppSymbolIcon(AppSymbol.Refresh, stringResource(R.string.lm_verify))
                     }
                 })
+            if (status.details.int8) {
+                val best = status.fastest
+                if (best != null) {
+                    FuyaoPreference(stringResource(R.string.lm_fastest, best.backend.display), summary = listOf(
+                        stringResource(R.string.lm_test_predict, best.next.display),
+                        stringResource(R.string.lm_test_rank, best.rank.display)
+                    ).joinToString("\n"))
+                } else if (preferred == ModelDevice.Auto && !tools.testing) {
+                    NoteText(stringResource(R.string.lm_unmeasured))
+                }
+            }
         }
     }
 }
@@ -306,7 +336,11 @@ private fun HardwareTest(info: ModelDetails, tools: InputModelTools) {
     }
     if (state != null && state.results.isNotEmpty()) {
         val items = state.results.map { result ->
-            val label = result.device.name.uppercase()
+            val label = result.device.name.uppercase() + when {
+                !info.specialized -> ""
+                result.device == ModelDevice.Gpu -> " FP16"
+                else -> " INT8"
+            }
             when (result) {
                 is Measurement.Unavailable -> ValueItem(label,
                     stringResource(R.string.lm_test_unavailable) + "\n" + result.reason, fullWidth = true)
