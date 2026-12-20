@@ -65,4 +65,14 @@
     <string name="lm_test_predict">预测  %1$s</string>
     <string name="lm_test_rank">重排  %1$s</string>
     <string name="lm_test_hint">用合成数据测试预测（1 × %1$d）和重排（4 × %1$d）。各预热 %2$d 次，再测 %3$d 次，显示中位数 / P95。测试不会更改首选设备。</string>
+    <string name="lm_log">输入模型日志</string>
+    <string name="lm_record">记录输入模型日志</string>
+    <string name="lm_recording">正在本机记录</string>
+    <string name="lm_paused">记录已关闭</string>
+    <string name="lm_log_privacy">仅在内存保留最近 200 条记录，包含设备、耗时和错误码，不含输入内容和候选词。</string>
+    <string name="lm_log_action">重新验证推理设备，或测试 CPU、GPU、NPU 耗时。</string>
+    <string name="lm_log_count">最近记录（%1$d）</string>
+    <string name="lm_log_export">导出 TXT</string>
+    <string name="lm_log_clear_hint">只清空内存中的输入模型日志，保留记录开关设置和已导出的文件。</string>
+    <string name="lm_copy_failed">无法复制日志</string>
 </resources>

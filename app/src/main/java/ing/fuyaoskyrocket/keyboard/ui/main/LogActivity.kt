@@ -215,7 +215,7 @@ class LogActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LogLine(line: String) {
+internal fun LogLine(line: String) {
     val palette = AppUiTheme.palette
     val level = line.firstOrNull()?.takeIf { line.getOrNull(1) == '/' }
     val color = when (level) {

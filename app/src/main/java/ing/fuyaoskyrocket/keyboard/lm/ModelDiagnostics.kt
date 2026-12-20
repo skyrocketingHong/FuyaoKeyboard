@@ -26,12 +26,14 @@ internal fun ModelDevice.backends(int8: Boolean, strict: Boolean = false): List<
 
 internal data class Attempt(val backend: TextBackend, val code: String, val nanos: Long)
 
-internal fun diagnosticCode(value: String?): String =
-    value?.takeIf { it.matches(Regex("[A-Z0-9_-]{1,64}")) } ?: "UNAVAILABLE"
+private val stageCode = Regex("[A-Z0-9_-]{1,64}")
+internal fun diagnosticCode(value: String?): String = value?.takeIf(stageCode::matches) ?: "UNAVAILABLE"
 
 internal fun milliseconds(ns: Long): String = String.format(Locale.ROOT, "%.2f ms", ns / 1e6)
 
-internal enum class ModelEvent { Open, Ready, Failed, Runtime, Verify, Fallback, Benchmark, Next, Rank, Timeout }
+internal enum class ModelEvent(val detailed: Boolean = false) {
+    Recording, Open, Ready, Failed, Runtime, Verify, Fallback, Benchmark, Next(true), Rank(true), Timeout
+}
 
 // Only typed events and status codes cross into this buffer. Do not pass raw
 // exceptions, app/field identifiers, model locations, token IDs or typed text.
@@ -61,15 +63,23 @@ internal object ModelLog {
     private val buffer = ModelLogBuffer()
     val lines = buffer.lines
 
-    fun add(event: ModelEvent, device: TextBackend? = null, model: ModelDetails? = null,
+    @Synchronized fun setRecording(enabled: Boolean) {
+        val preference = AppPrefs.getInstance().internal.modelLog
+        if (preference.getValue() == enabled) return
+        if (!enabled) add(ModelEvent.Recording, code = "OFF")
+        preference.setValue(enabled)
+        if (enabled) add(ModelEvent.Recording, code = "ON")
+    }
+
+    @Synchronized fun add(event: ModelEvent, device: TextBackend? = null, model: ModelDetails? = null,
             code: String? = null, nanos: Long? = null) {
         val prefs = AppPrefs.getInstance().internal
         if (!prefs.modelLog.getValue()) return
-        if ((event == ModelEvent.Next || event == ModelEvent.Rank) && !prefs.verboseLog.getValue()) return
+        if (event.detailed && !prefs.verboseLog.getValue()) return
         buffer.add(true, event, device, model, code, nanos)
     }
 
-    fun clear() = buffer.clear()
+    @Synchronized fun clear() = buffer.clear()
 
     fun timing(model: ModelDetails, result: Measurement.Timed) {
         val backend = result.execution.backend
@@ -82,7 +92,7 @@ internal object ModelLog {
 
     fun export(entries: List<String>): String {
         val chip = Build.SOC_MODEL.takeIf { it.matches(Regex("[A-Za-z0-9 _.-]{1,40}")) } ?: "unknown"
-        return "FuyaoKeyboard ${BuildConfig.VERSION_NAME} / SDK ${Build.VERSION.SDK_INT} / $chip\n" +
+        return "FuyaoKeyboard ${BuildConfig.MARKETING_VERSION} (${BuildConfig.VERSION_NAME}) / SDK ${Build.VERSION.SDK_INT} / $chip\n" +
             entries.joinToString("\n")
     }
 }

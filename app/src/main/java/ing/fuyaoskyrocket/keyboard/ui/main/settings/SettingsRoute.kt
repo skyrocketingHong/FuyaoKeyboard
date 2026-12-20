@@ -16,6 +16,7 @@ import androidx.navigation.fragment.fragment
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
 import ing.fuyaoskyrocket.keyboard.ui.main.DeveloperFragment
+import ing.fuyaoskyrocket.keyboard.ui.main.ModelLogFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.MainFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.AdvancedSettingsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.ClipboardSettingsFragment
@@ -84,6 +85,9 @@ sealed class SettingsRoute : Parcelable {
     @Serializable
     data object Developer : SettingsRoute()
 
+    @Serializable
+    data object ModelLog : SettingsRoute()
+
     /* ========== Rime ========== */
 
     @Serializable
@@ -131,6 +135,7 @@ sealed class SettingsRoute : Parcelable {
             fragment<SymbolSettingsFragment, Symbol> {}
             fragment<AdvancedSettingsFragment, Advanced> {}
             fragment<DeveloperFragment, Developer> {}
+            fragment<ModelLogFragment, ModelLog> {}
 
             /* ========== Rime ========== */
 

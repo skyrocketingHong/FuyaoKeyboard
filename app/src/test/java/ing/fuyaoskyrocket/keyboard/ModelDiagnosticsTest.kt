@@ -74,6 +74,7 @@ class ModelDiagnosticsTest {
     }
 
     @Test fun boundedLogExcludesFreeTextHonorsRecordingAndClears() {
+        assertEquals(listOf(ModelEvent.Next, ModelEvent.Rank), ModelEvent.entries.filter { it.detailed })
         val log = ModelLogBuffer()
         log.add(false, ModelEvent.Ready, Htp, null, "HTP")
         assertTrue(log.lines.value.isEmpty())
@@ -87,5 +88,12 @@ class ModelDiagnosticsTest {
         assertTrue(snapshot.last().endsWith("HTP_EXECUTE_6001 1.25 ms"))
         log.clear()
         assertTrue(log.lines.value.isEmpty())
+        log.add(false, ModelEvent.Failed, Htp, details, "MODEL_OPEN")
+        assertTrue(log.lines.value.isEmpty())
+        log.add(true, ModelEvent.Benchmark, Htp, details, "RANK_P95", 3200000)
+        assertTrue(log.lines.value.single().endsWith("Benchmark Htp 4x256 INT8 RANK_P95 3.20 ms"))
+        assertFalse(log.lines.value.single().contains(details.sha256))
+        assertEquals("UNAVAILABLE", diagnosticCode("HTP\n/private/input"))
+        assertEquals("UNAVAILABLE", diagnosticCode("E".repeat(65)))
     }
 }

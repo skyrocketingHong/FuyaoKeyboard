@@ -65,4 +65,14 @@
     <string name="lm_test_predict">Прогноз  %1$s</string>
     <string name="lm_test_rank">Сортировка  %1$s</string>
     <string name="lm_test_hint">Прогноз (1 × %1$d) и сортировка (4 × %1$d) на синтетических данных. После %2$d прогревов выполняется %3$d замеров. Показаны медиана / P95. Приоритет устройства не меняется.</string>
+    <string name="lm_log">Журнал модели ввода</string>
+    <string name="lm_record">Запись событий модели</string>
+    <string name="lm_recording">Идёт локальная запись</string>
+    <string name="lm_paused">Запись отключена</string>
+    <string name="lm_log_privacy">Последние 200 событий хранятся в памяти. Записываются устройство, время и коды ошибок. Вводимый текст и варианты слов исключены.</string>
+    <string name="lm_log_action">Проверьте устройство или сравните время работы CPU, GPU и NPU.</string>
+    <string name="lm_log_count">Последние события (%1$d)</string>
+    <string name="lm_log_export">Экспорт TXT</string>
+    <string name="lm_log_clear_hint">Будут очищены только события модели в памяти. Настройки записи и экспортированные файлы сохранятся.</string>
+    <string name="lm_copy_failed">Не удалось скопировать журнал</string>
 </resources>

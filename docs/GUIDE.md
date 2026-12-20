@@ -184,6 +184,8 @@ Custom strength and RichTap options:
 
 Open **Developer** in Settings. Toggle verbose logging here or in the live log viewer. Standard messages and errors remain when it is off. Turning it on adds debug events. During a deployment Rime applies the native level after maintenance finishes. Review system information in live and crash logs before sharing them.
 
+- Open **Input model log** and enable **Record model events**. Tap **Input model**, choose **Prefer NPU** or refresh verification, then run the hardware test. Return to the log to copy or export a TXT file for troubleshooting. The viewer lists the newest events first. Copies and exports use chronological order.
+- Model logging defaults to off. It keeps up to 200 events in process memory, including loading, verification, fallback, error codes and benchmark timings. Prediction and ranking times during typing also require verbose logging. The export includes the keyboard version, Android API level and chip model. It excludes typed text, candidates and model paths. Disable recording to pause it, or confirm **Clear** to erase model events separately. In-memory entries disappear when the process exits.
 - **Speech diagnostics**: Shows initialization status, execution receipts (HTP execution is recorded only after a successful `graphExecute` on the HTP provider), timing, real-time factor, worker memory, and spectrum metrics, plus a built-in public-domain JFK audio clip for repeatable offline comparisons.
 - **HyperOS diagnostics**: Inspects keyboard backdrop materials, bottom controls, and gesture insets.
 
