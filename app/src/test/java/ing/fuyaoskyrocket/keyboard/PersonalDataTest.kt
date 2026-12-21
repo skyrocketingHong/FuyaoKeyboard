@@ -51,4 +51,33 @@ class PersonalDataTest {
         assertTrue(PersonalScores(prefs.change(nine,Choice.Pin,Stamp(1,a))).bonus(nine,ctx,0,null)>10)
         assertFalse(dictionaryTerm("验证码1234"))
     }
+
+    @Test fun backspaceNeedsCursorConfirmationAndWithdrawsPositiveTrainingPairs() {
+        val learning = CommitLearning { _: String, _: String -> }
+        learning.waitForDeletion(5,nine)
+        assertNull(learning.confirmedDeletion(5,5,5,5))
+        assertNull(learning.confirmedDeletion(5,5,4,4))
+        learning.waitForDeletion(5,nine)
+        learning.reset()
+        assertNull(learning.confirmedDeletion(5,5,4,4))
+        learning.waitForDeletion(5,nine)
+        assertEquals(nine, learning.confirmedDeletion(5,5,4,4))
+        val old = row(2)
+        assertEquals(listOf(row(1)), personalPairs(listOf(row(1), old, old.copy(key=Stamp(3,a),undo=true))))
+    }
+
+    @Test fun evictionAndPinningDoNotRequireRetraining() {
+        val scores = PersonalScores(Preferences())
+        val event = row(1).copy(time=System.currentTimeMillis())
+        scores.add(event)
+        scores.add(event.copy(key=Stamp(2,a)))
+        scores.remove(event)
+        assertEquals(1,scores.count(nine))
+        scores.preferences = scores.preferences.change(nine,Choice.Pin,Stamp(3,a))
+        assertEquals(20.0,scores.bonus(nine,ctx,0,null),0.0)
+        scores.preferences = scores.preferences.change(nine,Choice.Normal,Stamp(4,a))
+        assertEquals(1,scores.count(nine))
+        scores.remove(event.copy(key=Stamp(2,a)))
+        assertEquals(0,scores.count(nine))
+    }
 }

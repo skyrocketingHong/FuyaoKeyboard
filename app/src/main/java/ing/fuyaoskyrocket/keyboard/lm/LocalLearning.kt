@@ -51,14 +51,31 @@ internal class CommitLearning(private val record: (String, String, LearnFeedback
     var lastId: String? = null
         private set
 
-    fun reset() { previous = ""; lastId = null }
+    private var pendingDeletion: Pair<Int, String>? = null
+
+    fun reset() {
+        previous = ""
+        lastId = null
+        pendingDeletion = null
+    }
+
+    fun waitForDeletion(cursor: Int, id: String) {
+        if (cursor > 0) pendingDeletion = cursor to id
+    }
+
+    fun confirmedDeletion(oldStart: Int, oldEnd: Int, start: Int, end: Int): String? {
+        val (cursor, word) = pendingDeletion ?: return null
+        pendingDeletion = null
+        return word.takeIf { oldStart == cursor && oldEnd == cursor && start == cursor - 1 && start == end }
+    }
 
     fun delivered(text: String, accepted: Boolean, enabled: Boolean, access: ModelAccess, feedback: LearnFeedback? = null) {
         if (!accepted || !enabled || access == ModelAccess.Blocked || text.isEmpty()) {
             reset()
             return
         }
-        lastId = if (feedback != null) learningId(text) else null
+        pendingDeletion = null
+        lastId = if (access == ModelAccess.Context && feedback != null) learningId(text) else null
         record(previous, text, feedback)
         previous = (previous + text.takeLast(2)).takeLast(2)
     }
@@ -180,7 +197,9 @@ internal object LocalLearning {
         if (text != null) terms[r.word] = text
         receipts.addLast(r)
         if (prefs != null) decisions = prefs
-        if (evict == null && prefs == null) scores.add(r) else rebuild()
+        if (prefs != null) scores.preferences = prefs
+        if (evict != null) scores.remove(evict)
+        scores.add(r)
         changed()
     }
 
@@ -209,9 +228,18 @@ internal object LocalLearning {
         load()
         val updated = decisions.change(id,choice,next())
         val erase = choice == Choice.Ignore || choice == Choice.Delete
-        val rows = if (erase) receipts.filterNot { it.word == id || it.rival == id } else receipts.toList()
+        if (!erase) {
+            store.saveDecision(updated)
+            decisions = updated
+            scores.preferences = updated
+            changed()
+            return
+        }
+        val rows = receipts.filterNot { it.word == id || it.rival == id }
         val words = if (choice == Choice.Delete) terms - id else terms
-        replace(Ledger(updated,rows),words)
+        replace(Ledger(updated, rows), words)
+        PersonalTraining.reset()
+        PersonalTraining.schedule()
     }
 
     private fun replace(
@@ -230,6 +258,7 @@ internal object LocalLearning {
     suspend fun clear() = withContext(writer) {
         synchronized(this@LocalLearning) {
             load()
+            PersonalTraining.reset()
             replace(Ledger(Preferences(cleared=next())), emptyMap())
             releaseHistory()
         }
@@ -243,6 +272,7 @@ internal object LocalLearning {
 
     @Synchronized fun rollback() {
         load()
+        PersonalTraining.reset()
         store.rollback()
         versions = store.versions()
         changed()
@@ -274,6 +304,7 @@ internal object LocalLearning {
         val restored = data.compatibleVersions(merged)
         if (merged == local && words == terms && restored.isEmpty()) store.acknowledge(transactionId)
         else {
+            PersonalTraining.reset()
             replace(merged, words, transactionId, restored)
             if (restored.isEmpty()) runCatching { PersonalTraining.schedule() }
         }

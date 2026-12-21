@@ -37,6 +37,11 @@ internal object PersonalTraining {
         if (!ModelPolicy.learning() || !automatic) scheduler?.cancel(ID) else schedule()
     }
 
+    fun reset() {
+        stop()
+        state.value = PersonalRun()
+    }
+
     @Synchronized fun stop() { task?.cancel() }
 
     @Synchronized fun start(background: Boolean = false): Job? {

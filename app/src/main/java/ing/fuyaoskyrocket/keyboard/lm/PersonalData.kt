@@ -94,7 +94,7 @@ internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
     companion object { const val LIMIT = 30000 }
 }
 
-internal class PersonalScores(val preferences: Preferences) {
+internal class PersonalScores(var preferences: Preferences) {
     private val frequencies = HashMap<String, Double>()
     private val recent = HashMap<String, Long>()
     val mixed = HashMap<String, Int>()
@@ -104,16 +104,28 @@ internal class PersonalScores(val preferences: Preferences) {
             if (k.length == 48) mixed[k] = n
         }
     }
-    fun add(r: Receipt) {
+    fun add(r: Receipt) = applyReceipt(r, 1)
+    fun remove(r: Receipt) = applyReceipt(r, -1)
+
+    private fun applyReceipt(r: Receipt, direction: Int) {
         val weight = if (r.undo) -2.0 else 1.0
         fun update(k: String, delta: Double) {
-            frequencies[k] = (frequencies[k] ?: 0.0) + delta
-            recent[k] = maxOf(recent[k] ?: 0L, r.time)
+            val next = (frequencies[k] ?: 0.0) + direction * delta
+            if (next == 0.0) {
+                frequencies.remove(k)
+                recent.remove(k)
+            } else {
+                frequencies[k] = next
+                if (direction > 0) recent[k] = maxOf(recent[k] ?: 0L, r.time)
+            }
         }
         update(r.word, weight)
         if (r.context.isNotEmpty()) update(r.word + r.context, weight)
         if (r.code.isNotEmpty()) update(r.word + r.code, weight)
-        if (r.mixed.isNotEmpty()) mixed[r.mixed] = (mixed[r.mixed] ?: 0) + weight.toInt()
+        if (r.mixed.isNotEmpty()) {
+            val next = (mixed[r.mixed] ?: 0) + direction * weight.toInt()
+            if (next == 0) mixed.remove(r.mixed) else mixed[r.mixed] = next
+        }
         if (r.pattern.isNotEmpty()) update("p" + r.pattern, if (r.accepted) weight else -0.25)
     }
     fun count(id: String) = frequencies[id]?.toInt() ?: 0

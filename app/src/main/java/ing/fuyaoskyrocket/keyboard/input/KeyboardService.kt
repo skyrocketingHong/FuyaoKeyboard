@@ -699,9 +699,9 @@ open class KeyboardService : LifecycleInputMethodService() {
         if (info.privateImeOptions != DeleteSurroundingFlag ||
             info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL
         ) {
+            if (prior != null && lastSelection.isEmpty() && currentInputStarted && access == ModelAccess.Context)
+                learning.waitForDeletion(lastSelection.start, prior)
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-            if (prior != null && lastSelection.isEmpty() && lastSelection.start > 0 &&
-                currentInputStarted && access != ModelAccess.Blocked) LocalLearning.undo(learningTicket,prior)
             return
         }
         if (lastSelection.isEmpty()) {
@@ -1218,6 +1218,9 @@ open class KeyboardService : LifecycleInputMethodService() {
     ) {
         // onUpdateSelection can left behind when user types quickly enough, eg. long press backspace
         cursorUpdateIndex += 1
+        learning.confirmedDeletion(oldSelStart, oldSelEnd, newSelStart, newSelEnd)?.let {
+            if (currentInputStarted && access == ModelAccess.Context) LocalLearning.undo(learningTicket, it)
+        }
         Timber.d("Selection changed")
         handleCursorUpdate(
             newSelStart,

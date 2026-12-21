@@ -14,9 +14,13 @@ import kotlin.math.ln1p
     val passed get() = validation >= 4 && after.isFinite() && after < before - 1e-6
 }
 
-internal fun personalPairs(receipts: List<Receipt>) = receipts.filter {
-    it.position > 0 && it.rival.isNotEmpty() && it.rival != it.word && !it.undo
-}.sortedBy { it.time }
+internal fun personalPairs(receipts: List<Receipt>): List<Receipt> {
+    val withdrawn = receipts.filter { it.undo }.mapTo(hashSetOf()) { Triple(it.key.source, it.time, it.word) }
+    return receipts.filter {
+        it.position > 0 && it.rival.isNotEmpty() && it.rival != it.word && !it.undo &&
+            Triple(it.key.source, it.time, it.word) !in withdrawn
+    }.sortedBy { it.time }
+}
 
 /** Time holdout is never used for gradient updates. Features are shared by every inference device. */
 internal fun fitPersonal(

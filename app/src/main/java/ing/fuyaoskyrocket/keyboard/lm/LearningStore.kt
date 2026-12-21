@@ -145,6 +145,16 @@ internal class LearningStore {
         clock = next
     }
 
+    fun saveDecision(prefs: Preferences) {
+        val next = prefs.decisions.values.maxOf { it.stamp.number }
+        check(next > clock)
+        transaction {
+            put("prefs", Json.encodeToString(prefs))
+            put("clock", next.toString())
+        }
+        clock = next
+    }
+
     fun acknowledge(id: String) = put("transaction", id)
 
     fun versions(): List<PersonalModel> = db.rawQuery("SELECT payload FROM versions ORDER BY id DESC", null).use { c ->
