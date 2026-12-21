@@ -200,14 +200,18 @@ internal class PinyinLexicon private constructor(
 
         fun display(candidates: List<Repair>, native: Collection<String>, paths: List<String>, raw: String,
                     context: String, scores: Map<String, Float>, preference: (String) -> Double): List<Repair> {
-            val best = (native.take(1) + paths).mapNotNull(scores::get).maxOrNull()
+            val bestPath = paths.mapNotNull(scores::get).maxOrNull()
+            val best = listOfNotNull(native.firstOrNull()?.let(scores::get), bestPath).maxOrNull()
             val limit = if (spelling == Spelling.Invalid) CORRECTION_LIMIT else 1
             fun supported(repair: Repair): Boolean {
                 val score = scores[repair.text] ?: return false
                 if (best == null) return false
                 val adjacent = repair.pattern.length == 3
                 // Four or more decoded characters supply their own context even in an empty editor.
-                if (adjacent && repair.text.length >= 4 && score >= -5f && score - best > 1.1f) return true
+                // Rime's first result may itself be fuzzy. A long edit must beat *every*
+                // unedited path by a wider margin than a partial or fuzzy first result.
+                if (adjacent && repair.text.length >= 4 && score >= -5f && score - best > 1.1f &&
+                    (bestPath == null || score - bestPath > 2f)) return true
                 if (context.isBlank()) return false
                 if (spelling == Spelling.Incomplete)
                     return adjacent && raw.length >= 4 && score >= -6f && score - best > 1.7f
@@ -218,7 +222,19 @@ internal class PinyinLexicon private constructor(
                     Spelling.Exact -> false
                     Spelling.Incomplete -> supported(it)
                     Spelling.Ambiguous -> it.strongEdit || preference(it.pattern) > 0 || supported(it)
-                    Spelling.Invalid -> raw.length > 2 || native.isEmpty() || supported(it)
+                    Spelling.Invalid -> {
+                        // A short Latin code can look like broken Pinyin. Adding or deleting a
+                        // letter has many accidental matches, especially within one syllable.
+                        val score = scores[it.text]
+                        val shortEdit = raw.length <= 6 && it.pattern.length == 2
+                        when {
+                            native.isEmpty() -> true
+                            raw.length <= 2 -> supported(it)
+                            score == null -> preference(it.pattern) > 0 || candidates.none { entry -> entry.text in scores }
+                            shortEdit -> score >= -6.8f
+                            else -> score >= -7.8f
+                        }
+                    }
                 }
             }.sortedByDescending {
                 (scores[it.text] ?: -12f) - 0.12 * it.cost + preference(it.pattern) +
