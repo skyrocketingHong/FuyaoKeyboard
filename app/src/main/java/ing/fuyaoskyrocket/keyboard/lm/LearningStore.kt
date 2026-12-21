@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard.lm
+
+import android.database.sqlite.SQLiteDatabase
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.AtomicFile
+import ing.fuyaoskyrocket.keyboard.utils.appContext
+import java.io.File
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** Only explicit short dictionary terms are recoverable. Never persist editor text or raw input codes. */
+internal fun dictionaryTerm(word: String) = word.length in 2..16 && word.all {
+    it in '㐀'..'鿿' || it in 'a'..'z' || it in 'A'..'Z'
+}
+
+private object TermCipher {
+    private const val alias = "fuyao-learning-terms-v1"
+    private val key by lazy {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        store.getKey(alias, null) as? SecretKey ?: KeyGenerator.getInstance("AES", "AndroidKeyStore").run {
+            init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+            generateKey()
+        }
+    }
+    fun seal(id: String, text: String): ByteArray = Cipher.getInstance("AES/GCM/NoPadding").run {
+        init(Cipher.ENCRYPT_MODE, key)
+        updateAAD(id.encodeToByteArray())
+        iv + doFinal(text.encodeToByteArray())
+    }
+    fun open(id: String, bytes: ByteArray): String = Cipher.getInstance("AES/GCM/NoPadding").run {
+        init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes, 0, 12))
+        updateAAD(id.encodeToByteArray())
+        doFinal(bytes, 12, bytes.size - 12).decodeToString()
+    }
+}
+
+@Serializable internal data class PersonalBackup(
+    val format: Int, val ledger: Ledger, val terms: Map<String, String>, val versions: List<PersonalModel>
+)
+
+internal class LearningStore {
+    private val directory = appContext.noBackupFilesDir
+    private val db = SQLiteDatabase.openOrCreateDatabase(File(directory, "personal-v1.db"), null)
+    private val old = AtomicFile(File(directory, "lm-counts"))
+
+    private inline fun transaction(body: () -> Unit) {
+        db.beginTransaction()
+        try {
+            body()
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    init {
+        check(db.version in 0..1)
+        if (db.version == 0) transaction {
+            db.execSQL("CREATE TABLE meta (id TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE receipts (seq INTEGER, source TEXT, payload TEXT NOT NULL, PRIMARY KEY(seq,source))")
+            db.execSQL("CREATE TABLE terms (id TEXT PRIMARY KEY, cipher BLOB NOT NULL)")
+            db.execSQL("CREATE TABLE versions (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
+            val counts = if (old.baseFile.exists() || File(directory, "lm-counts.bak").exists())
+                Json.decodeFromString<Map<String,Int>>(old.readFully().decodeToString()) else emptyMap()
+            val migrated = Preferences(legacy = counts)
+            migrated.validate()
+            put("prefs", Json.encodeToString(migrated))
+            put("source",newSource())
+            put("clock","0")
+            db.version = 1
+        }
+        check(get("source") != null && get("prefs") != null)
+        old.delete()
+    }
+
+    private fun get(id: String) = db.rawQuery("SELECT value FROM meta WHERE id=?", arrayOf(id)).use {
+        if (it.moveToFirst()) it.getString(0) else null
+    }
+
+    private fun put(id: String, value: String) =
+        db.execSQL("INSERT OR REPLACE INTO meta VALUES (?,?)", arrayOf(id, value))
+
+    val source = requireNotNull(get("source"))
+    var clock = requireNotNull(get("clock")).toLong()
+        private set
+
+    fun committed(id: String) = get("transaction") == id
+    fun read(): Ledger {
+        val prefs = Json.decodeFromString<Preferences>(requireNotNull(get("prefs")))
+        val receipts = db.rawQuery("SELECT payload FROM receipts ORDER BY seq, source", null).use { cursor ->
+            buildList<Receipt> { while (cursor.moveToNext()) add(Json.decodeFromString(cursor.getString(0))) }
+        }
+        return Ledger(prefs, receipts)
+    }
+
+    fun terms(): Map<String, String> = db.rawQuery("SELECT id,cipher FROM terms", null).use { cursor ->
+        buildMap {
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(0)
+                put(id, TermCipher.open(id, cursor.getBlob(1)))
+            }
+        }
+    }
+
+    private fun add(r: Receipt) = db.execSQL("INSERT INTO receipts VALUES (?,?,?)",
+        arrayOf<Any>(r.key.number,r.key.source,Json.encodeToString(r)))
+
+    private fun term(id: String, text: String) {
+        require(dictionaryTerm(text) && learningId(text) == id)
+        db.execSQL("INSERT OR REPLACE INTO terms VALUES (?,?)", arrayOf(id, TermCipher.seal(id, text)))
+    }
+
+    fun append(r: Receipt, text: String?, evicted: Receipt?, prefs: Preferences?) {
+        transaction {
+            add(r)
+            if (text != null) term(r.word, text)
+            if (evicted != null) db.execSQL("DELETE FROM receipts WHERE seq=? AND source=?",
+                arrayOf<Any>(evicted.key.number,evicted.key.source))
+            if (prefs != null) put("prefs", Json.encodeToString(prefs))
+            put("clock",r.key.number.toString())
+        }
+        clock = r.key.number
+    }
+
+    fun replace(data: Ledger, words: Map<String,String>, transactionId: String? = null) {
+        val prefs = data.preferences
+        val next = maxOf(clock, prefs.cleared.number, prefs.decisions.values.maxOfOrNull { it.stamp.number } ?: 0,
+            prefs.removed.values.maxOfOrNull { it.number } ?: 0, data.receipts.maxOfOrNull { it.key.number } ?: 0)
+        transaction {
+            db.execSQL("DELETE FROM receipts")
+            db.execSQL("DELETE FROM terms")
+            db.execSQL("DELETE FROM versions")
+            put("prefs", Json.encodeToString(prefs))
+            put("clock",next.toString())
+            data.receipts.forEach(::add)
+            words.forEach { (key, value) -> term(key,value) }
+            if (transactionId != null) put("transaction",transactionId)
+        }
+        clock = next
+    }
+
+    fun acknowledge(id: String) = put("transaction", id)
+
+    fun versions(): List<PersonalModel> = db.rawQuery("SELECT payload FROM versions ORDER BY id DESC", null).use { c ->
+        buildList { while (c.moveToNext()) add(Json.decodeFromString<PersonalModel>(c.getString(0))) }
+    }
+    fun activate(model: PersonalModel) = transaction {
+        check(model.passed)
+        db.execSQL("INSERT INTO versions VALUES (?,?)", arrayOf<Any>(model.version, Json.encodeToString(model)))
+        db.execSQL("DELETE FROM versions WHERE id NOT IN (SELECT id FROM versions ORDER BY id DESC LIMIT 5)")
+    }
+    fun rollback() = transaction {
+        check(versions().size > 1)
+        db.execSQL("DELETE FROM versions WHERE id=(SELECT MAX(id) FROM versions)")
+    }
+}

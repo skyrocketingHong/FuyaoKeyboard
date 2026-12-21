@@ -85,4 +85,5 @@
     <string name="lm_cache_skipped">HTP se ejecuta sin caché guardada.</string>
     <string name="lm_unmeasured">Se usa la CPU hasta terminar la prueba de rendimiento. Luego se elige el dispositivo automáticamente.</string>
     <string name="lm_history">Usar el historial de Rime</string>
+    <string name="lm_incremental">Entrenar en reposo durante la carga</string>
 </resources>

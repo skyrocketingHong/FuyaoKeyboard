@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard.lm
+
+import java.util.UUID
+import kotlinx.serialization.Serializable
+import kotlin.math.exp
+import kotlin.math.ln1p
+
+private val digest = Regex("[a-f0-9]{24}")
+private val sourceId = Regex("[a-f0-9]{32}")
+internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
+
+@Serializable internal data class Stamp(val number: Long = 0, val source: String = "") : Comparable<Stamp> {
+    override fun compareTo(other: Stamp) = compareValuesBy(this, other, Stamp::number, Stamp::source)
+    fun validate() = require(this == Stamp() || number in 1..Long.MAX_VALUE/2 && sourceId.matches(source))
+}
+
+@Serializable internal enum class Choice { Normal, Pin, Ignore, Delete }
+@Serializable internal data class Decision(val stamp: Stamp, val choice: Choice)
+@Serializable internal data class Receipt(
+    val key: Stamp, val time: Long, val word: String, val context: String = "",
+    val rival: String = "", val position: Int = 0, val offered: Boolean = false,
+    val accepted: Boolean = false, val pattern: String = "", val mixed: String = "",
+    val code: String = "", val hit: Boolean = false, val undo: Boolean = false
+) {
+    fun validate() {
+        key.validate()
+        require(key.number > 0 && time in 1..(System.currentTimeMillis() + 86400000L))
+        require(digest.matches(word) && position in 0..1_000_000)
+        require(listOf(context, rival, pattern, code).all { it.isEmpty() || digest.matches(it) })
+        require(mixed.isEmpty() || mixed.length == 48 && mixed.all { it in "0123456789abcdef" })
+    }
+}
+
+/** Lamport revisions for deletion barriers. An old peer cannot restore a forgotten word. */
+@Serializable internal data class Preferences(
+    val cleared: Stamp = Stamp(),
+    val decisions: Map<String, Decision> = emptyMap(),
+    val removed: Map<String, Stamp> = emptyMap(),
+    val legacy: Map<String, Int> = emptyMap()
+) {
+    fun validate() {
+        cleared.validate()
+        require(decisions.size <= 100000 && removed.size <= 100000 && legacy.size <= 2048)
+        decisions.forEach { (word, rule) -> require(digest.matches(word)); rule.stamp.validate() }
+        removed.forEach { (word, stamp) -> require(digest.matches(word)); stamp.validate() }
+        legacy.forEach { (key, n) ->
+            require(key.length in setOf(24,48) && key.all { it in "0123456789abcdef" } && n in 1..100)
+        }
+    }
+
+    fun merge(peer: Preferences): Preferences {
+        if (cleared != peer.cleared) return if (cleared > peer.cleared) this else peer
+        val latest = decisions.toMutableMap()
+        for ((k, v) in peer.decisions) if (v.stamp > (latest[k]?.stamp ?: Stamp())) latest[k] = v
+        val barriers = removed.toMutableMap()
+        for ((k, v) in peer.removed) barriers[k] = maxOf(v, barriers[k] ?: Stamp())
+        val old = legacy.toMutableMap()
+        for ((k, v) in peer.legacy) old[k] = maxOf(v, old[k] ?: 0)
+        old.keys.removeAll { it.take(24) in barriers }
+        return Preferences(cleared, latest, barriers, old).also { it.validate() }
+    }
+
+    fun change(word: String, rule: Choice, stamp: Stamp): Preferences {
+        require(digest.matches(word))
+        val erase = rule == Choice.Delete || rule == Choice.Ignore
+        return copy(decisions = decisions + (word to Decision(stamp, rule)),
+            removed = if (erase) removed + (word to stamp) else removed,
+            legacy = if (erase) legacy.filterKeys { !it.startsWith(word) } else legacy)
+    }
+}
+
+@Serializable internal data class Ledger(
+    val preferences: Preferences = Preferences(),
+    val receipts: List<Receipt> = emptyList()
+) {
+    fun merge(peer: Ledger): Ledger {
+        peer.preferences.validate()
+        require(peer.receipts.size <= LIMIT)
+        peer.receipts.forEach { it.validate() }
+        val prefs = preferences.merge(peer.preferences)
+        val unique = mutableMapOf<Stamp, Receipt>()
+        for (data in listOf(this, peer)) {
+            if (data.preferences.cleared != prefs.cleared) continue
+            for (r in data.receipts) {
+                if (data.preferences.removed[r.word] != prefs.removed[r.word] ||
+                    r.rival in prefs.removed && data.preferences.removed[r.rival] != prefs.removed[r.rival] ||
+                    prefs.decisions[r.word]?.choice == Choice.Ignore) continue
+                require(unique.put(r.key, r)?.let { it == r } != false)
+            }
+        }
+        return Ledger(prefs, unique.values.sortedBy { it.key }.takeLast(LIMIT))
+    }
+    companion object { const val LIMIT = 30000 }
+}
+
+internal class PersonalScores(val preferences: Preferences) {
+    private val frequencies = HashMap<String, Double>()
+    private val recent = HashMap<String, Long>()
+    val mixed = HashMap<String, Int>()
+    init {
+        preferences.legacy.forEach { (k, n) ->
+            frequencies[k] = n.toDouble()
+            if (k.length == 48) mixed[k] = n
+        }
+    }
+    fun add(r: Receipt) {
+        val weight = if (r.undo) -2.0 else 1.0
+        fun update(k: String, delta: Double) {
+            frequencies[k] = (frequencies[k] ?: 0.0) + delta
+            recent[k] = maxOf(recent[k] ?: 0L, r.time)
+        }
+        update(r.word, weight)
+        if (r.context.isNotEmpty()) update(r.word + r.context, weight)
+        if (r.code.isNotEmpty()) update(r.word + r.code, weight)
+        if (r.mixed.isNotEmpty()) mixed[r.mixed] = (mixed[r.mixed] ?: 0) + weight.toInt()
+        if (r.pattern.isNotEmpty()) update("p" + r.pattern, if (r.accepted) weight else -0.25)
+    }
+    fun count(id: String) = frequencies[id]?.toInt() ?: 0
+    private fun value(id: String): Double {
+        val n = frequencies[id] ?: return 0.0
+        val age = recent[id]?.let { (System.currentTimeMillis() - it).coerceAtLeast(0L) } ?: 0L
+        return kotlin.math.sign(n) * ln1p(kotlin.math.abs(n)) * exp(-age / (45.0 * 86400000))
+    }
+    fun code(id: String, code: String) = if (code.isBlank()) 0.0 else 0.3 * value(id + code)
+    fun correction(pattern: String) = value("p" + learningId(pattern)).coerceIn(-2.0, 2.0)
+    fun bonus(id: String, ctx: String, history: Int, model: PersonalModel?): Double {
+        when (preferences.decisions[id]?.choice) {
+            Choice.Pin -> return 20.0
+            Choice.Ignore, Choice.Delete -> return 0.0
+            else -> Unit
+        }
+        val global = maxOf(if (id !in preferences.removed) ln1p(history.toDouble()) else 0.0,
+            value(id).coerceAtLeast(0.0))
+        return 0.18 * global + 0.18 * value(id).coerceAtMost(0.0) +
+            (if (ctx.isEmpty()) 0.0 else 0.5 * value(id + ctx)) + (model?.score(id,ctx) ?: 0.0)
+    }
+}

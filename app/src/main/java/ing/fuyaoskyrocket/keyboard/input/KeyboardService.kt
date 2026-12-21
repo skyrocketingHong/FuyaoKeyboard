@@ -683,6 +683,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private fun handleBackspaceKey() {
+        val prior = learning.lastId
         learning.reset()
         val info = currentInputEditorInfo ?: return
         val ic = currentInputConnection ?: return
@@ -699,6 +700,8 @@ open class KeyboardService : LifecycleInputMethodService() {
             info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL
         ) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+            if (prior != null && lastSelection.isEmpty() && lastSelection.start > 0 &&
+                currentInputStarted && access != ModelAccess.Blocked) LocalLearning.undo(learningTicket,prior)
             return
         }
         if (lastSelection.isEmpty()) {
@@ -707,9 +710,10 @@ open class KeyboardService : LifecycleInputMethodService() {
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                ic.deleteSurroundingTextInCodePoints(1, 0)
+                if (ic.deleteSurroundingTextInCodePoints(1, 0) && prior != null)
+                    LocalLearning.undo(learningTicket,prior)
             } else {
-                ic.deleteSurroundingText(1, 0)
+                if (ic.deleteSurroundingText(1, 0) && prior != null) LocalLearning.undo(learningTicket,prior)
             }
         } else {
             ic.commitText("", 0)
@@ -1172,6 +1176,8 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        PersonalTraining.typing = true
+        PersonalTraining.stop()
         if (!keepLiveDictation(info, restarting)) closeVoice()
         // Keep the stricter flags if the browser changed EditorInfo between callbacks.
         if (modelEditor == null || modelAccess(info, remoteInput) < access) bindModelEditor(info)
@@ -1483,6 +1489,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        PersonalTraining.typing = false
         bindModelEditor(null)
         decorView.cancelPendingInputEvents()
         closeVoice()

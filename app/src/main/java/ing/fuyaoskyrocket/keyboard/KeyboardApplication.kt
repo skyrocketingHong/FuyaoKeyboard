@@ -50,6 +50,7 @@ class KeyboardApplication : Application() {
         ModelPolicy.invalidate()
         with(AppPrefs.getInstance().keyboard) {
             if (key in setOf(inputModel.key, lmLearning.key, lmHistory.key)) refreshLearning()
+            if (key in setOf(inputModel.key, lmLearning.key, lmTrain.key)) PersonalTraining.settingsChanged()
         }
         RimeDaemon.getFirstConnectionOrNull()?.runIfReady { refreshModel() }
         if (key == AppPrefs.getInstance().keyboard.inputModel.key && !ModelPolicy.enabled()) {
@@ -62,6 +63,7 @@ class KeyboardApplication : Application() {
     }
 
     private fun refreshLearning() {
+        LocalLearning.prepare()
         if (isDirectBootMode || !ModelPolicy.learning() || !AppPrefs.getInstance().keyboard.lmHistory.getValue()) {
             LocalLearning.releaseHistory()
             return
@@ -177,7 +179,7 @@ class KeyboardApplication : Application() {
         Timber.setupForest(verbose.getValue())
         verbose.registerOnChangeListener(verboseListener)
         with(AppPrefs.getInstance().keyboard) {
-            listOf(inputModel, lmLearning, lmHistory, lmContext, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice)
+            listOf(inputModel, lmLearning, lmHistory, lmTrain, lmContext, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice)
                 .forEach { it.registerOnChangeListener(modelListener) }
         }
 

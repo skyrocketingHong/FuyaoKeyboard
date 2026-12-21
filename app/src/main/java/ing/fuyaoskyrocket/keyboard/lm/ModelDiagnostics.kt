@@ -41,6 +41,7 @@ internal fun diagnosticCode(value: String?): String = value?.takeIf(stageCode::m
 internal fun milliseconds(ns: Long): String = String.format(Locale.ROOT, "%.2f ms", ns / 1e6)
 
 internal enum class ModelEvent(val detailed: Boolean = false) {
+    Learning, Training, Sync,
     Recording, Open, Ready, Failed, Runtime, Verify, Fallback, Benchmark, Selected, Next(true), Rank(true), Timeout
 }
 
