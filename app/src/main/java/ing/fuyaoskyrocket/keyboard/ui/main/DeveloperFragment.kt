@@ -131,11 +131,12 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
         action: suspend () -> Unit
     ) {
         var confirming by rememberSaveable { mutableStateOf(false) }
-        SettingsAction(title) { confirming = true }
+        val destructive = title != R.string.restart_rime_instance
+        SettingsAction(title, destructive = destructive) { confirming = true }
         FuyaoDialog(show = confirming, onDismissRequest = { confirming = false },
             title = stringResource(title), summary = stringResource(message)) {
             DialogButtons(stringResource(title), true, { confirming = false },
-                destructive = title != R.string.restart_rime_instance) {
+                destructive = destructive) {
                 confirming = false
                 val ctx = requireContext().applicationContext
                 lifecycleScope.launch {

@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.clipboard.SavedPhrases
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
@@ -101,11 +102,10 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
         }
         SettingsScreen(privateContent = true) {
             SettingsGroup {
-                FuyaoTextButton(stringResource(R.string.phrase_add), onClick = { open(null) },
-                    modifier = Modifier.fillMaxWidth())
+                SettingsAction(R.string.phrase_add) { open(null) }
                 if (!deleting && error != 0) FuyaoText(stringResource(error), Modifier.padding(16.dp))
                 items.orEmpty().forEach { phrase ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         FuyaoText(phrase, Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.edit)) {
                             open(phrase)
                         }.padding(vertical = 14.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)

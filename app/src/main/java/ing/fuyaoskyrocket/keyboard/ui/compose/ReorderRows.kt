@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import ing.fuyaoskyrocket.ui.component.FuyaoIcon
+import ing.fuyaoskyrocket.ui.component.FuyaoSettingsSurface
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -95,6 +96,7 @@ internal fun <T : Any> ReorderRows(
             Row(Modifier.fillMaxWidth().onSizeChanged { heights[index] = it.height }
                 .zIndex(if (active) 1f else 0f)
                 .graphicsLayer { translationY = offset }
+                .FuyaoSettingsSurface()
                 .then(if (active) Modifier.background(colors.secondarySurface) else Modifier),
                 verticalAlignment = Alignment.CenterVertically) {
                 val ink = if (active) colors.accent else colors.muted

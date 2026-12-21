@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsActionRow
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.input.KeyboardFallback
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
@@ -50,16 +51,16 @@ internal fun FallbackOptions() {
     }
     SectionHeader(stringResource(R.string.fallback_title))
     SettingsGroup {
-        Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FuyaoTextButton(stringResource(if (font == null) R.string.fallback_import else R.string.fallback_replace),
+        SettingsActionRow {
+            FuyaoTonalButton(stringResource(if (font == null) R.string.fallback_import else R.string.fallback_replace),
                 modifier = Modifier.weight(1f), enabled = !busy, onClick = {
                     picker.launch(arrayOf("font/*", "application/font-sfnt", "application/x-font-ttf",
                         "application/vnd.ms-opentype", "application/x-font-opentype", "application/octet-stream"))
                 })
-            if (font != null) FuyaoTextButton(stringResource(R.string.delete), modifier = Modifier.weight(1f),
+            if (font != null) FuyaoOutlinedButton(stringResource(R.string.delete), modifier = Modifier.weight(1f),
                 enabled = !busy, onClick = { removing = true })
         }
-        if (failed) FuyaoText(stringResource(R.string.fallback_error), Modifier.padding(16.dp),
+        if (failed) FuyaoText(stringResource(R.string.fallback_error), Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(16.dp),
             color = AppUiTheme.errorText)
     }
     FuyaoDialog(show = removing, title = stringResource(R.string.fallback_remove),

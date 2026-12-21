@@ -167,13 +167,16 @@ internal fun BackgroundOptions() = with(ThemeManager.prefs) {
                     hyperBlurRadius.defaultValue, 1, 160, "dp", onChange = hyperBlurRadius::setValue)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.fillMaxWidth().FuyaoSettingsSurface().selectableGroup()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            val current = hyperPanelRadius.getValue()
             listOf(0, 16, 24, 32).forEach { radius ->
-                val name = stringResource(R.string.radius_preset, radius)
-                val select = { hyperPanelRadius.setValue(radius) }
-                if (hyperPanelRadius.getValue() == radius) FuyaoButton(name, select, Modifier.weight(1f))
-                else FuyaoTextButton(name, select, Modifier.weight(1f))
+                FuyaoFilterChip(
+                    selected = current == radius,
+                    onClick = { if (current != radius) hyperPanelRadius.setValue(radius) },
+                    label = stringResource(R.string.radius_preset, radius)
+                )
             }
         }
         NumberSetting(stringResource(R.string.hyper_panel_radius), hyperPanelRadius.getValue(),

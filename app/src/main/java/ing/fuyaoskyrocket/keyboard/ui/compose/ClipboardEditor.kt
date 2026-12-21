@@ -34,7 +34,7 @@ internal fun ClipboardEditor(
         )
         if (error != 0) FuyaoText(stringResource(error), color = AppUiTheme.errorText)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (copy != null) FuyaoTextButton(stringResource(android.R.string.copy), onClick = copy,
+            if (copy != null) FuyaoTonalButton(stringResource(android.R.string.copy), onClick = copy,
                 enabled = !busy, modifier = Modifier.weight(1f))
             FuyaoTextButton(stringResource(android.R.string.cancel), onClick = cancel,
                 enabled = !busy, modifier = Modifier.weight(1f))

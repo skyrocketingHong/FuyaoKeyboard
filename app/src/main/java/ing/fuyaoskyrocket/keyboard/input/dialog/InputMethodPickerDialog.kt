@@ -18,7 +18,7 @@ import ing.fuyaoskyrocket.keyboard.core.RimeApi
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import ing.fuyaoskyrocket.ui.component.FuyaoChoiceRow
-import ing.fuyaoskyrocket.ui.component.FuyaoTextButton
+import ing.fuyaoskyrocket.ui.component.FuyaoTonalButton
 
 object InputMethodPickerDialog {
     suspend fun build(
@@ -40,7 +40,7 @@ object InputMethodPickerDialog {
                         })
                 }
             }
-            FuyaoTextButton(stringResource(R.string.rime_title), {
+            FuyaoTonalButton(stringResource(R.string.rime_title), {
                 close()
                 AppUtil.launchMainToInputMethodList(context)
             }, Modifier.fillMaxWidth())

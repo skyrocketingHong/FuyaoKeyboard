@@ -141,7 +141,7 @@ fun InfoRow(
     val valueStyle = AppUiTheme.textStyles.body.copy(color = AppUiTheme.palette.muted)
     Row(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxWidth().FuyaoSettingsSurface()
             .then(
                 if (onClick != null) {
                     Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick)
@@ -172,7 +172,7 @@ fun NoteText(text: String, modifier: Modifier = Modifier) {
     FuyaoText(
         text = text,
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxWidth().FuyaoSettingsSurface()
             .padding(horizontal = 16.dp, vertical = 12.dp),
         style = AppUiTheme.textStyles.body,
         color = AppUiTheme.palette.muted
@@ -184,7 +184,7 @@ fun NoteText(text: String, modifier: Modifier = Modifier) {
 fun ProgressRow(text: String, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxWidth().FuyaoSettingsSurface()
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

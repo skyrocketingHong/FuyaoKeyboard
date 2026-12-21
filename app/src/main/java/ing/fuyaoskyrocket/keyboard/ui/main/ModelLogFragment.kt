@@ -79,7 +79,7 @@ class ModelLogFragment : ComposeFragment(R.string.lm_log) {
         var confirming by remember { mutableStateOf(false) }
         val title = pageTitle()
         SettingsScaffold(scrollState = list, allowSampling = false, actions = {
-            FuyaoTextButton(stringResource(R.string.clear), { confirming = true }, enabled = entries.isNotEmpty())
+            FuyaoToolbarAction(AppSymbol.Delete, stringResource(R.string.clear), { confirming = true }, enabled = entries.isNotEmpty())
         }) { padding ->
             val edge = Modifier.privatePageEdge(padding.calculateTopPadding()) {
                 if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat()

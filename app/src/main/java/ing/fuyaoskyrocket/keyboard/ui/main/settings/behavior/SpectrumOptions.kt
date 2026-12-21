@@ -62,7 +62,7 @@ internal fun VoicePreferences.Wave.SpectrumOptions(
         adjust(attack)
         adjust(gate)
     }
-    FuyaoTextButton(stringResource(R.string.voice_reset_wave), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    FuyaoOutlinedButton(stringResource(R.string.voice_reset_wave), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
         onClick = { draft(null); reset() })
 }
 
@@ -80,9 +80,8 @@ private fun MicrophoneTest(view: CapsuleSpectrumView, style: SpectrumStyle) {
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { job?.cancel() }
 
-    FuyaoTextButton(
-        stringResource(if (input != null) R.string.voice_stop else R.string.voice_test_mic),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+    SettingsAction(
+        if (input != null) R.string.voice_stop else R.string.voice_test_mic,
         enabled = input != null || busy == null,
         onClick = {
             val active = input

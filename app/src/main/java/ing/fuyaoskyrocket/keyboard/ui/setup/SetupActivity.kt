@@ -13,6 +13,7 @@ import ing.fuyaoskyrocket.ui.component.FuyaoScaffold
 import ing.fuyaoskyrocket.ui.component.FuyaoPager
 import ing.fuyaoskyrocket.ui.component.FuyaoPage
 import ing.fuyaoskyrocket.ui.component.FuyaoCard
+import ing.fuyaoskyrocket.ui.component.FuyaoTonalButton
 import ing.fuyaoskyrocket.ui.component.FuyaoButton
 import ing.fuyaoskyrocket.ui.component.FuyaoTextButton
 import android.app.NotificationChannel
@@ -96,10 +97,10 @@ class SetupActivity : FragmentActivity() {
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (!allDone) FuyaoTextButton(stringResource(R.string.skip), onClick = ::finish, modifier = Modifier.weight(1f))
-                        if (index > 0) FuyaoTextButton(stringResource(R.string.prev), onClick = { go(index - 1) },
+                        if (index > 0) FuyaoTonalButton(stringResource(R.string.prev), onClick = { go(index - 1) },
                             modifier = Modifier.weight(1f))
                         if (index < pages.lastIndex) {
-                            FuyaoTextButton(stringResource(R.string.next), onClick = { go(index + 1) }, modifier = Modifier.weight(1f))
+                            FuyaoTonalButton(stringResource(R.string.next), onClick = { go(index + 1) }, modifier = Modifier.weight(1f))
                         } else if (allDone) FuyaoButton(stringResource(R.string.done), onClick = ::finish,
                             modifier = Modifier.weight(1f))
                     }

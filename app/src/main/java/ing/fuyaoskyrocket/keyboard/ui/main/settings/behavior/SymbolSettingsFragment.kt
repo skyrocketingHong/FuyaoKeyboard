@@ -28,7 +28,6 @@ import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceFragment
 import ing.fuyaoskyrocket.keyboard.data.prefs.PreferenceGroup
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -51,7 +50,8 @@ class SymbolSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().
     @Composable
     private fun License() {
         var show by rememberSaveable { mutableStateOf(false) }
-        SettingsAction(R.string.emoji_license) { show = true }
+        FuyaoPreference(stringResource(R.string.emoji_license),
+            leading = { AppSymbolIcon(AppSymbol.Info, null) }, onClick = { show = true })
         FuyaoDialog(show = show, title = stringResource(R.string.emoji_license), onDismissRequest = { show = false }) {
             val resources = LocalContext.current.resources
             val license by produceState("", resources) {

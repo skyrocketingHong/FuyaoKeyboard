@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.ui.component.FuyaoSettingsSurface
 import ing.fuyaoskyrocket.ui.component.FuyaoText
 import ing.fuyaoskyrocket.ui.component.FuyaoIconButton
 import ing.fuyaoskyrocket.ui.component.FuyaoCheckbox
@@ -118,7 +119,8 @@ private fun AppPrefs.Keyboard.ToolbarRow(
             toolbarAlternateIcons.setValue(if (alternate) variants + item else variants - item)
         }
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(if (visible) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().FuyaoSettingsSurface(),
+        verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).toggleable(visible, role = Role.Checkbox) { checked ->
                 toolbarActions.setValue(if (checked) actions + item else actions - item)

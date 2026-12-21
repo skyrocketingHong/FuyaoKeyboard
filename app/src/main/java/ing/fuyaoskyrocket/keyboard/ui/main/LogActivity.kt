@@ -178,7 +178,7 @@ class LogActivity : ComponentActivity() {
                 val title = stringResource(if (live) R.string.real_time_logs else R.string.crash_logs)
                 FuyaoScaffold(safeToRecord = false, topBar = {
                     FuyaoTopAppBar(title, back = { finish() }, actions = {
-                        FuyaoTextButton(stringResource(R.string.clear), { confirm = true },
+                        FuyaoToolbarAction(AppSymbol.Delete, stringResource(R.string.clear), { confirm = true },
                             enabled = !busy && lines.isNotEmpty())
                         FuyaoToolbarAction(ImageVector.vectorResource(R.drawable.ic_ms_save),
                             stringResource(R.string.export), ::exportLog, enabled = lines.isNotEmpty() && !busy)

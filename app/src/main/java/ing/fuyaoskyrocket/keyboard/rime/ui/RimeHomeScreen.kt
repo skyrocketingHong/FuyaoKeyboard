@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsActionRow
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.rime.RimeDeployState
@@ -232,7 +232,7 @@ private fun EngineStatus(
 private fun FailureMessage(text: String, onRetry: () -> Unit) {
     Column(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxWidth().FuyaoSettingsSurface()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         FuyaoText(
@@ -240,7 +240,7 @@ private fun FailureMessage(text: String, onRetry: () -> Unit) {
             style = AppUiTheme.textStyles.body,
             color = AppUiTheme.errorText
         )
-        FuyaoTextButton(stringResource(R.string.rime_retry), onClick = onRetry, modifier = Modifier.padding(top = 8.dp))
+        FuyaoTonalButton(stringResource(R.string.rime_retry), onClick = onRetry, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -250,11 +250,8 @@ private fun Actions(
     onDeploy: () -> Unit,
     onSync: () -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        FuyaoTextButton(stringResource(R.string.rime_sync), onClick = onSync,
+    SettingsActionRow {
+        FuyaoTonalButton(stringResource(R.string.rime_sync), onClick = onSync,
             enabled = engineReady, modifier = Modifier.weight(1f))
         FuyaoButton(stringResource(R.string.rime_deploy), onClick = onDeploy, enabled = engineReady,
             modifier = Modifier.weight(1f))
@@ -299,16 +296,19 @@ private fun Schemas(
 
     if (ready != null) {
         SettingsGroup {
-            if (hasPendingChanges) {
-                FuyaoButton(stringResource(R.string.rime_apply), onClick = onApply,
-                    enabled = applyEnabled && enabled.isNotEmpty(), modifier = Modifier.fillMaxWidth())
-            } else {
-                SettingsAction(R.string.schema_batch_delete,
-                    enabled = editable && ready.selectAllRemovable().isNotEmpty()) { open(SchemaStep.Select) }
-                if (ready.removedCount > 0) {
-                    FuyaoTextButton(stringResource(R.string.schema_restore_count, ready.removedCount),
-                        onClick = { open(SchemaStep.Restore) }, enabled = editable,
-                        modifier = Modifier.fillMaxWidth())
+            SettingsActionRow {
+                if (hasPendingChanges) {
+                    FuyaoButton(stringResource(R.string.rime_apply), onClick = onApply,
+                        enabled = applyEnabled && enabled.isNotEmpty(), modifier = Modifier.weight(1f))
+                } else {
+                    FuyaoOutlinedButton(stringResource(R.string.schema_batch_delete),
+                        onClick = { open(SchemaStep.Select) }, modifier = Modifier.weight(1f),
+                        enabled = editable && ready.selectAllRemovable().isNotEmpty())
+                    if (ready.removedCount > 0) {
+                        FuyaoTonalButton(stringResource(R.string.schema_restore_count, ready.removedCount),
+                            onClick = { open(SchemaStep.Restore) }, enabled = editable,
+                            modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -336,7 +336,7 @@ private fun Schemas(
             if (step == SchemaStep.Select && ready != null) {
                 val all = ready.selectAllRemovable()
                 val allChecked = all.isNotEmpty() && chosen.size == all.size
-                FuyaoTextButton(
+                FuyaoTonalButton(
                     text = stringResource(if (allChecked) R.string.schema_clear_selection else R.string.schema_select_all),
                     onClick = { chosen = if (allChecked) arrayListOf() else ArrayList(all) },
                     enabled = editable && all.isNotEmpty(),
@@ -439,7 +439,7 @@ private fun SchemaRow(
     onDelete: ((String) -> Unit)?,
     onOpen: (String) -> Unit,
 ) {
-    Column {
+    Column(if (active) Modifier else Modifier.FuyaoSettingsSurface()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -532,7 +532,7 @@ private fun DeploymentPanel(
             }
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxWidth().FuyaoSettingsSurface()
                     .padding(start = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

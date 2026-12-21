@@ -20,7 +20,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -155,11 +158,11 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
                         leading = { ModelIcon(R.drawable.ic_ms_deployed_code) })
                 }
                 if (status.failed) NoteText(stringResource(R.string.lm_failed))
-                if (status.previous) FileAction(R.string.lm_rollback, R.drawable.ic_ms_history, tools.free) {
+                if (status.previous) ModelAction(R.string.lm_rollback, R.drawable.ic_ms_history, tools.free) {
                     tools.run(tune = true) { TextModels.rollback() }
                 }
-                FileAction(R.string.lm_folder, R.drawable.ic_ms_folder, tools.free) { directory.launch(null) }
-                FileAction(R.string.lm_network, R.drawable.ic_ms_link, tools.free) { network = true }
+                ModelAction(R.string.lm_folder, R.drawable.ic_ms_folder, tools.free) { directory.launch(null) }
+                ModelAction(R.string.lm_network, R.drawable.ic_ms_link, tools.free) { network = true }
             }
             val inset = AppUiTheme.spacing.paneOuterInset.coerceAtLeast(12.dp)
             FuyaoButton(stringResource(R.string.lm_zip),
@@ -219,10 +222,18 @@ private fun ModelIcon(@DrawableRes id: Int, selected: Boolean = false) {
 }
 
 @Composable
-private fun FileAction(label: Int, @DrawableRes icon: Int, enabled: Boolean, action: () -> Unit) {
-    FuyaoPreference(stringResource(label), leading = { ModelIcon(icon) },
-        titleColor = if (enabled) AppUiTheme.palette.foreground else AppUiTheme.palette.muted,
-        onClick = action.takeIf { enabled })
+internal fun ModelAction(label: Int, @DrawableRes icon: Int, enabled: Boolean, action: () -> Unit) {
+    val color = if (enabled) AppUiTheme.palette.foreground else AppUiTheme.palette.muted
+    FuyaoPreference(
+        title = stringResource(label),
+        modifier = Modifier.semantics {
+            role = Role.Button
+            if (!enabled) disabled()
+        },
+        titleColor = color,
+        leading = { FuyaoIcon(ImageVector.vectorResource(icon), null, Modifier.size(24.dp), tint = color) },
+        onClick = action.takeIf { enabled }
+    )
 }
 
 @Composable
@@ -321,7 +332,7 @@ private fun HardwareTest(info: ModelDetails, tools: InputModelTools) {
         else -> R.string.lm_test_start
     }
     SectionHeader(stringResource(R.string.lm_benchmark)) {
-        FuyaoTextButton(stringResource(action), { tools.test(info) },
+        FuyaoTonalButton(stringResource(action), { tools.test(info) },
             enabled = (tools.free || tools.testing) && !tools.stopping)
     }
     val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }

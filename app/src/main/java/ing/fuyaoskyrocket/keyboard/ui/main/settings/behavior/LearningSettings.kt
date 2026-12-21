@@ -8,8 +8,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
@@ -74,11 +76,17 @@ internal fun LearningSettings(local: Boolean, openBackup: () -> Unit) {
             perform { RimeRepository.refreshLearningHistory() }
         }
         FuyaoSwitchPreference(stringResource(R.string.lm_incremental),auto,prefs.lmTrain::setValue,enabled=enabled)
-        if (training.running) {
+        val running = training.running
+        if (running) {
             FuyaoLinearProgress(Modifier.fillMaxWidth())
             NoteText("${training.progress}%")
-            SettingsAction(R.string.lm_stop_test,true) { PersonalTraining.stop() }
-        } else SettingsAction(R.string.lm_train, enabled && !busy) { PersonalTraining.start() }
+        }
+        SettingsAction(
+            if (running) R.string.lm_stop_test else R.string.lm_train,
+            enabled = running || (enabled && !busy)
+        ) {
+            if (running) PersonalTraining.stop() else PersonalTraining.start()
+        }
         if (training.message.isNotEmpty()) NoteText(stringResource(when (training.message) {
             "INSUFFICIENT" -> R.string.lm_insufficient
             "RETAINED" -> R.string.lm_retained
@@ -87,10 +95,19 @@ internal fun LearningSettings(local: Boolean, openBackup: () -> Unit) {
             else -> R.string.lm_personal_failed
         }))
         if (error) NoteText(stringResource(R.string.lm_personal_failed))
-        for (id in listOf(R.string.lm_overview,R.string.lm_records,R.string.lm_terms,R.string.lm_versions)) {
-            SettingsAction(id,view != null && !busy) { panel = id }
+    }
+    SettingsGroup {
+        val available = view != null && !busy
+        for ((id, icon) in listOf(
+            R.string.lm_overview to R.drawable.ic_ms_info,
+            R.string.lm_records to R.drawable.ic_ms_history,
+            R.string.lm_terms to R.drawable.ic_ms_format_list_bulleted,
+            R.string.lm_versions to R.drawable.ic_ms_deployed_code
+        )) {
+            ModelAction(id, icon, available) { panel = id }
         }
-        FuyaoNavigationPreference(stringResource(R.string.rime_backup_title),openBackup)
+        FuyaoNavigationPreference(stringResource(R.string.rime_backup_title), openBackup,
+            materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_sync))
     }
     val snapshot = view ?: return
     if (panel == 0) return
@@ -119,7 +136,7 @@ internal fun LearningSettings(local: Boolean, openBackup: () -> Unit) {
                     if (snapshot.versions.size > 1) SettingsAction(R.string.lm_personal_rollback,!busy && !training.running) {
                         perform { LocalLearning.rollback() }
                     }
-                    SettingsAction(android.R.string.ok,true,::dismiss)
+                    FuyaoButton(stringResource(android.R.string.ok), ::dismiss, Modifier.fillMaxWidth())
                 }
             }
         }
@@ -172,7 +189,7 @@ private fun Terms(view: LearningView, title: String, busy: Boolean, dismiss: () 
                             if (!busy) change(word,if (mode == choice) Choice.Normal else choice)
                         })
                     }
-                    SettingsAction(R.string.delete,!busy) { confirm = true }
+                    SettingsAction(R.string.delete, !busy, destructive = true) { confirm = true }
                 }
             }
             if (pages>1) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
@@ -180,7 +197,7 @@ private fun Terms(view: LearningView, title: String, busy: Boolean, dismiss: () 
                 FuyaoText("${current+1} / $pages",Modifier.padding(AppUiTheme.spacing.contentInset))
                 FuyaoTextButton(stringResource(R.string.lm_next_page), { page = current+1 }, enabled=current+1<pages)
             }
-            SettingsAction(android.R.string.ok,true,dismiss)
+            FuyaoButton(stringResource(android.R.string.ok), dismiss, Modifier.fillMaxWidth())
         }
     }
     if (confirm && id != null) FuyaoConfirmDialog(true,title,view.terms[id].orEmpty(),stringResource(R.string.delete),

@@ -106,7 +106,7 @@ internal class ClipboardPartsWindow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val all = selection.cardinality() == parts.size
-                FuyaoTextButton(stringResource(if (all) R.string.clear else android.R.string.selectAll),
+                FuyaoTonalButton(stringResource(if (all) R.string.clear else android.R.string.selectAll),
                     onClick = { selection = BitSet().apply { if (!all) set(0, parts.size) } })
                 FuyaoText(result.take(256), Modifier.weight(1f).padding(horizontal = 8.dp),
                     color = Color(theme.keyTextColor), maxLines = 1, overflow = TextOverflow.Ellipsis)

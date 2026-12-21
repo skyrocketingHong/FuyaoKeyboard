@@ -82,15 +82,15 @@ internal fun FeedbackOptions(prefs: AppPrefs.Keyboard) {
     if (enabled) {
         prefs.Group(null, prefs.hapticOnKeyUp, prefs.hapticOnRepeat)
         SettingsGroup {
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FuyaoTextButton(stringResource(R.string.haptic_preview), modifier = Modifier.weight(1f),
+            SettingsActionRow {
+                FuyaoTonalButton(stringResource(R.string.haptic_preview), modifier = Modifier.weight(1f),
                     onClick = { preview = InputFeedbacks.preview(view, false) })
-                FuyaoTextButton(stringResource(R.string.haptic_preview_hold), modifier = Modifier.weight(1f),
+                FuyaoTonalButton(stringResource(R.string.haptic_preview_hold), modifier = Modifier.weight(1f),
                     onClick = { preview = InputFeedbacks.preview(view, true) })
             }
-            FuyaoTextButton(stringResource(if (expanded) R.string.haptic_collapse else R.string.haptic_tune),
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                onClick = { expanded = !expanded })
+            SettingsAction(if (expanded) R.string.haptic_collapse else R.string.haptic_tune) {
+                expanded = !expanded
+            }
             AnimatedVisibility(expanded) {
                 Column {
                     preview?.let { Receipt(R.string.haptic_preview_request, it) }

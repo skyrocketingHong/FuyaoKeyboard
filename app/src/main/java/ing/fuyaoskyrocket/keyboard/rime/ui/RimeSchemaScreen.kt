@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsActionRow
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigNode
 import ing.fuyaoskyrocket.keyboard.rime.RimeDeployState
@@ -122,11 +123,8 @@ fun RimeSchemaScreen(
             } else {
                 item { SettingsGroup { SchemaMetadata(schema) } }
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        FuyaoTextButton(stringResource(R.string.rime_edit_patch), onClick = onEditConfig,
+                    SettingsActionRow {
+                        FuyaoTonalButton(stringResource(R.string.rime_edit_patch), onClick = onEditConfig,
                             modifier = Modifier.weight(1f))
                         FuyaoButton(
                             stringResource(R.string.rime_switch_to),

@@ -132,9 +132,10 @@ internal fun VoiceTools.Page(content: @Composable ColumnScope.(Inventory, Boolea
 
 @Composable
 internal fun VoiceButton(label: Int, enabled: Boolean, primary: Boolean = false, action: () -> Unit) {
-    val modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-    if (primary) FuyaoButton(stringResource(label), action, modifier, enabled)
-    else FuyaoTextButton(stringResource(label), action, modifier, enabled)
+    if (primary) {
+        FuyaoButton(stringResource(label), action,
+            Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(horizontal = 16.dp, vertical = 8.dp), enabled)
+    } else SettingsAction(label, enabled, onClick = action)
 }
 
 @Composable

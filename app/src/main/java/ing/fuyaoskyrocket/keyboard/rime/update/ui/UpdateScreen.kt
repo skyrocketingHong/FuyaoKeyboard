@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsActionRow
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.rime.update.ReleaseSourceConfig
 import ing.fuyaoskyrocket.keyboard.rime.update.UpdateState
@@ -137,19 +138,18 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
                     )
                 }
                 UpdateProgress(state, failureTitle)
-                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FuyaoTextButton(stringResource(R.string.rime_check), onClick = viewModel::check,
+                SettingsActionRow {
+                    FuyaoTonalButton(stringResource(R.string.rime_check), onClick = viewModel::check,
                         enabled = !inProgress && !proxyInvalid, modifier = Modifier.weight(1f))
                     FuyaoButton(action, onClick = { replacing = selectedId }, enabled = canInstall,
                         modifier = Modifier.weight(1f))
                 }
-                if (state.canCancel) FuyaoTextButton(stringResource(R.string.rime_cancel),
-                    onClick = viewModel::cancel, modifier = Modifier.fillMaxWidth())
+                if (state.canCancel) SettingsAction(R.string.rime_cancel, onClick = viewModel::cancel)
             }
             SectionHeader(stringResource(R.string.rime_update_sources))
             SettingsGroup {
                 sources.forEach { source ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().FuyaoSettingsSurface(), verticalAlignment = Alignment.CenterVertically) {
                         FuyaoPreference(
                             title = source.title, modifier = Modifier.weight(1f),
                             summary = if (source.isFuyao) source.repository
@@ -168,7 +168,7 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
             }
             SectionHeader(stringResource(R.string.rime_proxy_prefix))
             SettingsGroup {
-                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                Column(Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(12.dp)) {
                     SourceField(proxyPrefix, viewModel::setProxyPrefix, R.string.rime_proxy_prefix_placeholder,
                         KeyboardType.Uri)
                     if (proxyInvalid) FuyaoText(stringResource(R.string.rime_proxy_prefix_invalid),
@@ -179,8 +179,7 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
             SettingsGroup {
                 if (selected == null) {
                     UpdateProgress(state, failureTitle)
-                    if (state.canCancel) FuyaoTextButton(stringResource(R.string.rime_cancel),
-                        onClick = viewModel::cancel, modifier = Modifier.fillMaxWidth())
+                    if (state.canCancel) SettingsAction(R.string.rime_cancel, onClick = viewModel::cancel)
                 }
                 SettingsAction(R.string.rime_import_zip, enabled = !inProgress, onClick = onPickZip)
                 SettingsAction(R.string.rime_import_directory, enabled = !inProgress, onClick = onPickDirectory)
@@ -263,7 +262,7 @@ private fun UpdateProgress(state: UpdateState, failureTitle: Int?) {
 /** A progress bar and the status; the bar is determinate when [progress] is known. */
 @Composable
 private fun StatusLine(text: String, progress: Float? = null) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().FuyaoSettingsSurface()) {
         TransferProgressBar(progress)
         FuyaoText(
             text = text,
@@ -279,8 +278,8 @@ private fun ResultRow(title: String, isError: Boolean, message: String?, details
     var showDetails by rememberSaveable(details) { mutableStateOf(false) }
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, top = 12.dp, end = 16.dp)
+            .fillMaxWidth().FuyaoSettingsSurface()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         FuyaoText(
             text = title,
@@ -375,7 +374,7 @@ fun FirstInstallScreen(viewModel: UpdateViewModel, preferences: @Composable () -
             .verticalScroll(scroll, overscrollEffect = null).padding(insets)) {
             FuyaoSettingsGroup(stringResource(R.string.rime_update_sources)) {
                 if (!state.isInProgress) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         RepositoryFields(repository, assetPattern, errors,
                             { viewModel.newSourceRepository.value = it }, { viewModel.newSourceAssetPattern.value = it })
                         SourceField(proxy, viewModel::setProxyPrefix, R.string.rime_setup_proxy, KeyboardType.Uri)
@@ -389,12 +388,11 @@ fun FirstInstallScreen(viewModel: UpdateViewModel, preferences: @Composable () -
                     UpdateProgress(state, R.string.rime_update_failed)
                 }
                 if (state.canCancel) {
-                    FuyaoTextButton(stringResource(R.string.rime_cancel), onClick = viewModel::cancel,
-                        modifier = Modifier.fillMaxWidth().padding(12.dp))
+                    SettingsAction(R.string.rime_cancel, onClick = viewModel::cancel)
                 } else if (!state.isInProgress) {
                     FuyaoButton(action, onClick = { confirm = viewModel.validateSource() },
                         enabled = repository.isNotBlank() && !invalidProxy,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
+                        modifier = Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(horizontal = 16.dp, vertical = 8.dp))
                 }
             }
             preferences()

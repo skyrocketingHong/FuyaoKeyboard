@@ -53,7 +53,7 @@ internal fun EmojiFontOptions(state: EmojiLibrary.State) {
 
     SectionHeader(stringResource(R.string.emoji_style))
     SettingsGroup {
-        Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
             // Font-dependent space advances must not reflow the sample or resize the settings group.
             Row(Modifier.widthIn(max = 260.dp).fillMaxWidth()) {
                 for (sample in listOf("😀", "🥳", "🐼", wave, "🚀")) {
