@@ -8,7 +8,7 @@
     <string name="lm_next">Predict the next word</string>
     <string name="lm_phrases">Complete short phrases</string>
     <string name="lm_learning">Personalized ranking</string>
-    <string name="lm_learning_note">Learn from text accepted by eligible fields, including search and remote input. Store only hashed counts on this device.</string>
+    <string name="lm_learning_note">Learn only from accepted commits in eligible fields. Search and remote input use hashed counts only. Short terms are encrypted on this device.</string>
     <string name="lm_clear">Clear learned preferences</string>
     <string name="lm_note">Use up to 64 preceding characters. Spelling corrections require recognized full Pinyin. Other schemas keep their own codes.</string>
     <string name="lm_folder">Import export folder</string>
@@ -86,4 +86,27 @@
     <string name="lm_unmeasured">Run the hardware test to select a device. CPU is used until then.</string>
     <string name="lm_history">Use Rime dictionary history</string>
     <string name="lm_incremental">Train when charging and idle</string>
+    <string name="lm_overview">Learning overview</string>
+    <string name="lm_days">Today / 7 days / 30 days</string>
+    <string name="lm_hits">Personal vocabulary hits</string>
+    <string name="lm_first">First choice acceptance</string>
+    <string name="lm_position">Mean selection position</string>
+    <string name="lm_corrections">Correction acceptance</string>
+    <string name="lm_undo">Backspaces after selection</string>
+    <string name="lm_records">Learning activity</string>
+    <string name="lm_terms">Personal dictionary</string>
+    <string name="lm_pin">Pin</string>
+    <string name="lm_ignore">Ignore</string>
+    <string name="lm_versions">Personal model versions</string>
+    <string name="lm_metrics">Training / validation / duration</string>
+    <string name="lm_loss">Validation loss (before / after)</string>
+    <string name="lm_personal_rollback">Restore previous personal model</string>
+    <string name="lm_train">Train personal model</string>
+    <string name="lm_insufficient">Choose alternatives at least 20 times before training</string>
+    <string name="lm_retained">No validation gain. Current model retained.</string>
+    <string name="lm_personal_stopped">Training stopped. You can restart it.</string>
+    <string name="lm_refresh">Refresh history index</string>
+    <string name="lm_personal_failed">Learning operation failed</string>
+    <string name="lm_prev_page">Previous</string>
+    <string name="lm_next_page">Next</string>
 </resources>

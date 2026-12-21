@@ -8,7 +8,7 @@
     <string name="lm_next">Predecir la siguiente palabra</string>
     <string name="lm_phrases">Completar frases cortas</string>
     <string name="lm_learning">Aprendizaje personalizado</string>
-    <string name="lm_learning_note">Aprender del texto aceptado, también en búsquedas y acceso remoto. Solo se guardan recuentos con hash en el dispositivo.</string>
+    <string name="lm_learning_note">Solo se aprende de entradas confirmadas y permitidas. Búsqueda y acceso remoto usan solo recuentos con hash. Los términos cortos se cifran localmente.</string>
     <string name="lm_clear">Borrar lo aprendido</string>
     <string name="lm_note">Usa hasta 64 caracteres previos. Solo corrige pinyin completo reconocido y conserva los códigos de los demás esquemas.</string>
     <string name="lm_folder">Importar carpeta del modelo</string>
@@ -86,4 +86,27 @@
     <string name="lm_unmeasured">Se usa la CPU hasta terminar la prueba de rendimiento. Luego se elige el dispositivo automáticamente.</string>
     <string name="lm_history">Usar el historial de Rime</string>
     <string name="lm_incremental">Entrenar en reposo durante la carga</string>
+    <string name="lm_overview">Resumen de aprendizaje</string>
+    <string name="lm_days">Hoy / 7 días / 30 días</string>
+    <string name="lm_hits">Aciertos del vocabulario personal</string>
+    <string name="lm_first">Aceptación del primer candidato</string>
+    <string name="lm_position">Posición media elegida</string>
+    <string name="lm_corrections">Correcciones aceptadas</string>
+    <string name="lm_undo">Borrados tras elegir</string>
+    <string name="lm_records">Actividad de aprendizaje</string>
+    <string name="lm_terms">Diccionario personal</string>
+    <string name="lm_pin">Fijar</string>
+    <string name="lm_ignore">Ignorar</string>
+    <string name="lm_versions">Versiones del modelo personal</string>
+    <string name="lm_metrics">Entrenamiento / validación / duración</string>
+    <string name="lm_loss">Pérdida de validación (antes / después)</string>
+    <string name="lm_personal_rollback">Restaurar el modelo personal anterior</string>
+    <string name="lm_train">Entrenar modelo personal</string>
+    <string name="lm_insufficient">Elige alternativas al menos 20 veces</string>
+    <string name="lm_retained">Sin mejora. Se mantiene el modelo actual.</string>
+    <string name="lm_personal_stopped">Entrenamiento detenido. Puedes reiniciarlo.</string>
+    <string name="lm_refresh">Actualizar el índice</string>
+    <string name="lm_personal_failed">Error de aprendizaje</string>
+    <string name="lm_prev_page">Anterior</string>
+    <string name="lm_next_page">Siguiente</string>
 </resources>

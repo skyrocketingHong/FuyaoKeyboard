@@ -103,7 +103,11 @@ Ordinary text fields can provide up to 64 UTF-16 code units before the cursor. S
 
 To investigate missing predictions, open the keyboard in the affected field and return to **Input model → Learning and privacy → Last external input field**. This shows what the editor permits. Suggestions still depend on candidate confidence. Only the most recent permission category stays in memory. No app name, field identifier or text is kept for this check.
 
-Personalized learning is off by default. With the local model and learning both enabled, it counts all eligible text commits accepted by the editor and adjacent text pairs, including mixed input, long phrases, search and remote input. Learning is independent of model availability, suggestions and candidate selection. Up to 2,048 hashed keys and their counts (up to 100 each) stay in private no-backup storage. **Clear learned preferences** removes them. Passwords, recognized verification fields, URLs, email fields and editors disabling personalized learning block both predictions and learning, as does direct boot before the first device unlock.
+Personalization is off by default. From Home, open Input model, choose the local model and enable learning. Only eligible, successful commits contribute, with up to 30,000 recent hashed events. Search and remote input use hashed counts only, without reading preceding text. Short terms selected in ordinary fields can enter the encrypted local dictionary. Password, verification, URL, email and no-learning fields and direct boot block learning. Legacy counts retain neither plaintext nor reconstructed dates.
+
+Enable Rime dictionary history to refresh the index after synchronization. The overview uses retained records and local dates for today, seven days and thirty days. A dash means no observations. Tap a personal term to pin, ignore or delete it. Clearing personalization leaves the Rime dictionary intact.
+
+After at least 20 selections with a different first choice, train manually or enable automatic training while idle and charging. The newest fifth of these observations is held out. Only a lower validation loss activates an update. Up to five versions are retained. Restarting a stopped fit recomputes from saved feedback. Open Personal model versions to roll back.
 
 ### Clipboard suggestions
 

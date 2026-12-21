@@ -8,7 +8,7 @@
     <string name="lm_next">次の単語を予測</string>
     <string name="lm_phrases">短いフレーズを補完</string>
     <string name="lm_learning">個人学習</string>
-    <string name="lm_learning_note">検索やリモート入力も含め、確定したテキストから学習します。端末にはハッシュ別の回数だけを保存します。</string>
+    <string name="lm_learning_note">許可された欄で確定した入力のみ学習します。検索とリモート入力はハッシュで集計し、短い単語は端末で暗号化します。</string>
     <string name="lm_clear">学習データを消去</string>
     <string name="lm_note">直前の最大64文字を使用します。綴りの修正は識別できたフルピンインのみで、他の方式の入力コードは変更しません。</string>
     <string name="lm_folder">モデルフォルダを読み込む</string>
@@ -86,4 +86,27 @@
     <string name="lm_unmeasured">計測が完了するまでは CPU を使用し、計測後に自動選択します。</string>
     <string name="lm_history">Rime の辞書履歴を使う</string>
     <string name="lm_incremental">充電中の待機時に学習</string>
+    <string name="lm_overview">学習状況</string>
+    <string name="lm_days">今日 / 7 日間 / 30 日間</string>
+    <string name="lm_hits">個人辞書の一致率</string>
+    <string name="lm_first">第1候補の選択率</string>
+    <string name="lm_position">平均選択順位</string>
+    <string name="lm_corrections">訂正の採用率</string>
+    <string name="lm_undo">選択後の削除</string>
+    <string name="lm_records">学習履歴</string>
+    <string name="lm_terms">個人辞書</string>
+    <string name="lm_pin">固定</string>
+    <string name="lm_ignore">無視</string>
+    <string name="lm_versions">個人モデルのバージョン</string>
+    <string name="lm_metrics">訓練 / 検証 / 所要時間</string>
+    <string name="lm_loss">検証損失（学習前 / 学習後）</string>
+    <string name="lm_personal_rollback">前の個人モデルに戻す</string>
+    <string name="lm_train">個人モデルを学習</string>
+    <string name="lm_insufficient">別の候補を選んだ記録が20件以上必要です</string>
+    <string name="lm_retained">検証結果が改善しないため現行モデルを維持しました</string>
+    <string name="lm_personal_stopped">学習を停止しました。再開できます</string>
+    <string name="lm_refresh">履歴索引を更新</string>
+    <string name="lm_personal_failed">学習処理に失敗しました</string>
+    <string name="lm_prev_page">前へ</string>
+    <string name="lm_next_page">次へ</string>
 </resources>

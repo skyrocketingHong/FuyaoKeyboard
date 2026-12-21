@@ -8,7 +8,7 @@
     <string name="lm_next">다음 단어 예측</string>
     <string name="lm_phrases">짧은 구문 완성</string>
     <string name="lm_learning">개인 맞춤 학습</string>
-    <string name="lm_learning_note">검색 및 원격 입력을 포함해 입력이 완료된 텍스트를 학습합니다. 기기에는 해시별 횟수만 저장합니다.</string>
+    <string name="lm_learning_note">허용된 입력란의 확정된 입력만 학습합니다. 검색과 원격 입력은 해시로만 집계하며 짧은 단어는 기기에서 암호화합니다.</string>
     <string name="lm_clear">학습 데이터 삭제</string>
     <string name="lm_note">앞의 최대 64자를 사용합니다. 전체 병음으로 확인된 경우에만 철자를 교정하며 다른 방식의 입력 코드는 그대로 유지합니다.</string>
     <string name="lm_folder">모델 폴더 가져오기</string>
@@ -86,4 +86,27 @@
     <string name="lm_unmeasured">성능 테스트 전에는 CPU를 사용하며 완료 시 자동으로 선택합니다.</string>
     <string name="lm_history">Rime 사전 기록 사용</string>
     <string name="lm_incremental">충전 중 유휴 상태에서 학습</string>
+    <string name="lm_overview">학습 개요</string>
+    <string name="lm_days">오늘 / 7일 / 30일</string>
+    <string name="lm_hits">개인 어휘 적중률</string>
+    <string name="lm_first">첫 후보 선택률</string>
+    <string name="lm_position">평균 선택 순위</string>
+    <string name="lm_corrections">교정 수락률</string>
+    <string name="lm_undo">선택 후 삭제</string>
+    <string name="lm_records">학습 기록</string>
+    <string name="lm_terms">개인 사전</string>
+    <string name="lm_pin">고정</string>
+    <string name="lm_ignore">무시</string>
+    <string name="lm_versions">개인 모델 버전</string>
+    <string name="lm_metrics">학습 / 검증 / 소요 시간</string>
+    <string name="lm_loss">검증 손실(학습 전 / 후)</string>
+    <string name="lm_personal_rollback">이전 개인 모델 복원</string>
+    <string name="lm_train">개인 모델 학습</string>
+    <string name="lm_insufficient">다른 후보를 선택한 기록이 20건 이상 필요합니다</string>
+    <string name="lm_retained">개선되지 않아 현재 모델을 유지합니다</string>
+    <string name="lm_personal_stopped">학습 중지됨. 다시 시작할 수 있습니다</string>
+    <string name="lm_refresh">기록 색인 새로고침</string>
+    <string name="lm_personal_failed">학습 작업 실패</string>
+    <string name="lm_prev_page">이전</string>
+    <string name="lm_next_page">다음</string>
 </resources>

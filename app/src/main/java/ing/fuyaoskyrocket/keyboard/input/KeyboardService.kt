@@ -146,7 +146,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var remoteInput = false
     private var modelEditor: ModelEditor? = null
     private var access = ModelAccess.Blocked
-    private val learning = CommitLearning { prior, word, feedback -> LocalLearning.record(prior, word, feedback) }
+    private val learning = CommitLearning { prior, word, feedback -> LocalLearning.record(prior, word, feedback.takeIf { access == ModelAccess.Context }) }
 
     private var learningTicket = ModelPolicy.current
 

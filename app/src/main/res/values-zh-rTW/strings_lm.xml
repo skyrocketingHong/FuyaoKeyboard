@@ -8,7 +8,7 @@
     <string name="lm_next">預測下一個詞</string>
     <string name="lm_phrases">短句補全</string>
     <string name="lm_learning">個人化學習</string>
-    <string name="lm_learning_note">學習一般輸入框、搜尋和遠端輸入中成功送出的文字，僅在本機保存摘要計數。</string>
+    <string name="lm_learning_note">只學習允許學習的輸入框中成功送出的內容。搜尋和遠端輸入僅計摘要，短詞條在本機加密儲存。</string>
     <string name="lm_clear">清除學習資料</string>
     <string name="lm_note">最多讀取游標前 64 個字元。僅為已識別的全拼編碼提供拼寫修正，其他方案保留原編碼。</string>
     <string name="lm_folder">匯入模型資料夾</string>
@@ -86,4 +86,27 @@
     <string name="lm_unmeasured">尚無目前模型的測速結果，先使用 CPU。完成硬體測速後會自動選擇裝置。</string>
     <string name="lm_history">使用 Rime 歷史詞庫</string>
     <string name="lm_incremental">充電閒置時增量訓練</string>
+    <string name="lm_overview">學習概覽</string>
+    <string name="lm_days">今天 / 近 7 天 / 近 30 天</string>
+    <string name="lm_hits">個人詞彙命中率</string>
+    <string name="lm_first">首選接受率</string>
+    <string name="lm_position">平均選詞位置</string>
+    <string name="lm_corrections">糾錯接受率</string>
+    <string name="lm_undo">選詞後退格</string>
+    <string name="lm_records">學習記錄</string>
+    <string name="lm_terms">個人詞庫</string>
+    <string name="lm_pin">固定</string>
+    <string name="lm_ignore">忽略</string>
+    <string name="lm_versions">個人模型版本</string>
+    <string name="lm_metrics">訓練樣本 / 驗證樣本 / 耗時</string>
+    <string name="lm_loss">驗證損失（訓練前 / 訓練後）</string>
+    <string name="lm_personal_rollback">還原上一個個人模型</string>
+    <string name="lm_train">訓練個人模型</string>
+    <string name="lm_insufficient">至少需要 20 次改選其他候選的記錄</string>
+    <string name="lm_retained">驗證結果未改善，保留原模型</string>
+    <string name="lm_personal_stopped">訓練已停止，可重新開始</string>
+    <string name="lm_refresh">重新整理歷史索引</string>
+    <string name="lm_personal_failed">個人學習操作失敗</string>
+    <string name="lm_prev_page">上一頁</string>
+    <string name="lm_next_page">下一頁</string>
 </resources>

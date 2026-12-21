@@ -2,6 +2,8 @@
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
 import android.text.format.Formatter
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
+import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
@@ -176,7 +178,7 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
                 SectionHeader(stringResource(R.string.lm_privacy)) {
                     DeleteButton(R.string.lm_clear, tools.free) { confirm = R.string.lm_clear }
                 }
-                Group(null, lmLearning, lmHistory)
+                LearningSettings(active == InputModel.Local) { navigateWithAnim(SettingsRoute.RimeBackup) }
             }
             lastAccess?.let { access ->
                 val label = when (access) {

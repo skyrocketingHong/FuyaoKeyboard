@@ -8,7 +8,7 @@
     <string name="lm_next">Прогноз следующего слова</string>
     <string name="lm_phrases">Завершение коротких фраз</string>
     <string name="lm_learning">Персонализация</string>
-    <string name="lm_learning_note">Учиться на введённом тексте, включая поиск и удалённый ввод. На устройстве сохраняются только счётчики по хешам.</string>
+    <string name="lm_learning_note">Обучение только по принятому вводу в разрешённых полях. Для поиска и удалённого ввода хранятся лишь хеши и счётчики. Короткие слова шифруются на устройстве.</string>
     <string name="lm_clear">Очистить данные обучения</string>
     <string name="lm_note">Используется до 64 предыдущих знаков. Исправления доступны только для распознанного полного пиньиня. Коды других схем сохраняются.</string>
     <string name="lm_folder">Импортировать папку модели</string>
@@ -86,4 +86,27 @@
     <string name="lm_unmeasured">До завершения теста используется CPU, затем устройство выбирается автоматически.</string>
     <string name="lm_history">Учитывать историю словаря Rime</string>
     <string name="lm_incremental">Обучать в простое при зарядке</string>
+    <string name="lm_overview">Обзор обучения</string>
+    <string name="lm_days">Сегодня / 7 дней / 30 дней</string>
+    <string name="lm_hits">Совпадения с личным словарём</string>
+    <string name="lm_first">Доля выбора первого варианта</string>
+    <string name="lm_position">Средняя позиция выбора</string>
+    <string name="lm_corrections">Принятые исправления</string>
+    <string name="lm_undo">Удаления после выбора</string>
+    <string name="lm_records">История обучения</string>
+    <string name="lm_terms">Личный словарь</string>
+    <string name="lm_pin">Закрепить</string>
+    <string name="lm_ignore">Игнорировать</string>
+    <string name="lm_versions">Версии личной модели</string>
+    <string name="lm_metrics">Обучение / проверка / время</string>
+    <string name="lm_loss">Потери на проверке (до / после)</string>
+    <string name="lm_personal_rollback">Вернуть предыдущую личную модель</string>
+    <string name="lm_train">Обучить личную модель</string>
+    <string name="lm_insufficient">Нужно не менее 20 выборов другого варианта</string>
+    <string name="lm_retained">Улучшений нет. Сохранена текущая модель.</string>
+    <string name="lm_personal_stopped">Обучение остановлено. Можно начать снова.</string>
+    <string name="lm_refresh">Обновить индекс</string>
+    <string name="lm_personal_failed">Ошибка обучения</string>
+    <string name="lm_prev_page">Назад</string>
+    <string name="lm_next_page">Далее</string>
 </resources>
