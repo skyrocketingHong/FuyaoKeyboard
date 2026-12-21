@@ -11,6 +11,9 @@ import org.junit.rules.TemporaryFolder
 class PinyinCorrectionsTest {
     @get:Rule val temp = TemporaryFolder()
 
+    private fun PinyinLexicon.Repairs.display(native: List<String>, paths: List<String>, bonus: (String) -> Double) =
+        display(shortlist(native, paths, bonus), native, paths, "", "", emptyMap(), bonus)
+
     private fun dictionary(vararg rows: String): PinyinLexicon {
         val dir = temp.newFolder()
         dir.resolve("cn_dicts").mkdir()
@@ -114,5 +117,16 @@ class PinyinCorrectionsTest {
         val result = dict.repairs("sui")
         assertTrue(result.recalled.any { it.pattern == "u>h" })
         assertTrue(result.display(emptyList(), emptyList()) { 0.0 }.size <= PinyinLexicon.CORRECTION_LIMIT)
+    }
+
+    @Test fun ambiguousEditsRequireModelAgreementOrStructuralEvidence() {
+        val repair = PinyinLexicon.Repair("餐馆", "h>u", 5.0, false)
+        val edits = PinyinLexicon.Repairs(PinyinLexicon.Spelling.Ambiguous, listOf(repair))
+        fun display(context: String, corrected: Float) = edits.display(listOf(repair), listOf("藏汉"),
+            emptyList(), "canghan", context, mapOf("藏汉" to -6f, "餐馆" to corrected)) { 0.0 }
+        assertTrue(display("", -1f).isEmpty())
+        assertTrue(display("搜一家", -5f).isEmpty())
+        assertEquals("餐馆", display("搜一家", -1f).single().text)
+        assertTrue(edits.shortlist(listOf("餐馆"), emptyList()) { 0.0 }.isEmpty())
     }
 }

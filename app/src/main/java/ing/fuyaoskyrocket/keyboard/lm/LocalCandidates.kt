@@ -127,17 +127,21 @@ internal object LocalCandidates {
                           checkActive: () -> Unit = {}): LocalOrder? {
         val native = base.map { it.text }
         val paths = if (long) dict?.sentences(raw, checkActive).orEmpty() else emptyList()
-        val mixed = dict?.isEnglish(raw) == true || paths.any { phrase -> phrase.any { it in 'a'..'z' || it in 'A'..'Z' } }
-        val repairs = if (correct && !mixed) dict?.repairs(raw, checkActive) else null
-        val edits = repairs?.display(native, paths, correctionBonus).orEmpty()
+        val mixed = dict?.isEnglish(raw) == true || paths.any { phrase ->
+            phrase.any { it in 'A'..'Z' } || (phrase.first() !in 'a'..'z' && phrase.any { it in 'a'..'z' })
+        }
+        val frequencies = dict?.frequencies(raw).orEmpty()
+        val repairs = if (correct && !mixed && frequencies.values.none { it >= 1000 })
+            dict?.repairs(raw, checkActive) else null
+        val recalled = repairs?.shortlist(native, paths, correctionBonus).orEmpty()
         checkActive()
         val first = native.firstOrNull().orEmpty()
-        val choices = native.filter { it.length == first.length }.take(8)
-        val scores = model.scores(context, (choices + paths + edits.map { it.text }).distinct(), checkActive)
-        val corrections = edits.sortedBy {
-            it.cost - correctionBonus(it.pattern) - (scores[it.text] ?: -12f).coerceIn(-12f, 0f) * 0.35
-        }.map { LocalWord(CandidateWord("", it.text, "↺"), null, correction = true, pattern = it.pattern) }
-        return rankCandidates(base, context, scores, dict?.frequencies(raw).orEmpty(), paths, corrections,
+        val choices = native.filter { it.length == first.length || it in frequencies }
+            .take(if (context.isNotEmpty() && first.length == 1) 16 else 8)
+        val scores = model.scores(context, (choices + paths + recalled.map { it.text }).distinct(), checkActive)
+        val edits = repairs?.display(recalled, native, paths, raw, context, scores, correctionBonus).orEmpty()
+        val corrections = edits.map { LocalWord(CandidateWord("", it.text, "↺"), null, correction = true, pattern = it.pattern) }
+        return rankCandidates(base, context, scores, frequencies, paths, corrections,
             canPromote = dict != null, ambiguous = repairs?.spelling == PinyinLexicon.Spelling.Ambiguous, bonus = bonus)
     }
 

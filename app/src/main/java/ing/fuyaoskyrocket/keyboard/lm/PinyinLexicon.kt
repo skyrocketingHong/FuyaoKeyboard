@@ -191,14 +191,39 @@ internal class PinyinLexicon private constructor(
     data class Repair(val text: String, val pattern: String, val cost: Double, val strongEdit: Boolean)
     enum class Spelling { Exact, Incomplete, Ambiguous, Invalid }
     data class Repairs(val spelling: Spelling, val recalled: List<Repair>) {
-        fun display(native: Collection<String>, paths: List<String>, preference: (String) -> Double): List<Repair> {
-            if (spelling == Spelling.Exact || spelling == Spelling.Incomplete) return emptyList()
-            val limit = if (spelling == Spelling.Ambiguous) 1 else CORRECTION_LIMIT
+        fun shortlist(native: Collection<String>, paths: List<String>, preference: (String) -> Double): List<Repair> {
+            if (spelling == Spelling.Exact) return emptyList()
+            val limit = if (spelling == Spelling.Invalid) 16 else 12
             return recalled.filterNot { it.text in native || it.text in paths }
-                // A valid multi-word path is often absent from the phrase table.
-                // Require a strong structural repair or personal evidence before changing it.
-                .filter { spelling != Spelling.Ambiguous || native.isEmpty() || it.strongEdit || preference(it.pattern) > 0.0 }
                 .sortedBy { it.cost - preference(it.pattern) }.take(limit)
+        }
+
+        fun display(candidates: List<Repair>, native: Collection<String>, paths: List<String>, raw: String,
+                    context: String, scores: Map<String, Float>, preference: (String) -> Double): List<Repair> {
+            val best = (native.take(1) + paths).mapNotNull(scores::get).maxOrNull()
+            val limit = if (spelling == Spelling.Invalid) CORRECTION_LIMIT else 1
+            fun supported(repair: Repair): Boolean {
+                val score = scores[repair.text] ?: return false
+                if (best == null) return false
+                val adjacent = repair.pattern.length == 3
+                // Four or more decoded characters supply their own context even in an empty editor.
+                if (adjacent && repair.text.length >= 4 && score >= -5f && score - best > 1.1f) return true
+                if (context.isBlank()) return false
+                if (spelling == Spelling.Incomplete)
+                    return adjacent && raw.length >= 4 && score >= -6f && score - best > 1.7f
+                return score >= -4f && score - best > (if (adjacent) 2.5f else 4f)
+            }
+            return candidates.filter {
+                when (spelling) {
+                    Spelling.Exact -> false
+                    Spelling.Incomplete -> supported(it)
+                    Spelling.Ambiguous -> it.strongEdit || preference(it.pattern) > 0 || supported(it)
+                    Spelling.Invalid -> raw.length > 2 || native.isEmpty() || supported(it)
+                }
+            }.sortedByDescending {
+                (scores[it.text] ?: -12f) - 0.12 * it.cost + preference(it.pattern) +
+                    if (it.pattern.length == 3) 0.4 else 0.0
+            }.take(limit)
         }
     }
 

@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard.lm
 
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
+import kotlin.math.ln
 import kotlin.math.ln1p
 
 /** Scores are mean token log probabilities. There is no Rime probability in the JNI menu. */
@@ -19,70 +20,70 @@ internal fun rankCandidates(
     val native = base.mapIndexed { index, word -> LocalWord(word, index) }.toMutableList()
     val first = base.firstOrNull()?.text.orEmpty()
     val hasContext = context.any { it in '㐀'..'鿿' || it.isLetterOrDigit() }
-    val richContext = context.takeLast(16).count { it in '㐀'..'鿿' } >= 2
     val seen = base.mapTo(mutableSetOf()) { it.text }
     val personal = (seen + paths).associateWith(bonus)
     val firstScore = scores[first]
     val occurrences = base.groupingBy { it.text }.eachCount()
+    fun confident(text: String): Boolean {
+        if ((frequencies[text] ?: 100) >= 100) return true
+        // A rare but well-supported proper name can be a better continuation than a common homophone.
+        val score = scores[text] ?: return false
+        return context.length >= 2 && firstScore != null && score >= -3f && score - firstScore > 5f
+    }
     val slots = base.indices.filter { index ->
         val text = base[index].text
-        text.length == first.length && occurrences[text] == 1 && text.any { it in '㐀'..'鿿' } &&
-            base[index].comment.isBlank() && (text in scores || personal.getValue(text) > 0)
+        (text.length == first.length || text in paths || text in frequencies) &&
+            occurrences[text] == 1 && text.any { it in '㐀'..'鿿' } && base[index].comment.isBlank() &&
+            (index == 0 || confident(text) || personal.getValue(text) > 0) &&
+            (text in scores || personal.getValue(text) > 0)
     }
-    fun evidence(text: String): Double {
+
+    // Compare complete paths and native menu entries on the same mean log-probability scale.
+    // Reserve the first slot unless the challenger also clears an absolute confidence floor.
+    fun evidence(text: String, index: Int?): Double {
         val frequency = frequencies[text]
-        val complete = when {
+        val lexical = when {
             frequency == null -> 0.0
             frequency < 100 -> -0.65
-            else -> 0.06 * ln1p(frequency.toDouble()).coerceAtMost(14.0)
+            else -> 0.03 * ln(frequency / 1000.0).coerceIn(-6.0, 6.0)
         }
-        val lm = if (hasContext && firstScore != null && (first.length > 1 || richContext)) {
-            val delta = (scores[text] ?: firstScore) - firstScore
-            if (first.length == 1) 0.28 * delta.coerceIn(-6f, 6f)
-            else 0.46 * delta.coerceIn(-3f, 3f)
-        } else 0.0
-        return lm + personal.getValue(text) + complete
+        val prior = if (index == null) 0.3 else 0.35 * ln1p(index.toDouble())
+        val match = if (text in paths || frequency != null) 0.4 else 0.0
+        val lengthPenalty = if (text.length == first.length) 0.0 else 0.5
+        val lm = if (hasContext && firstScore != null)
+            ((scores[text] ?: firstScore) - firstScore).coerceIn(-10f, 10f).toDouble() else 0.0
+        return lm + personal.getValue(text) + lexical + match - prior - lengthPenalty
     }
-
-    if (slots.size > 1 && (hasContext || personal.values.any { it != 0.0 })) {
-        val score = slots.associateWith { evidence(base[it].text) - 0.36 * ln1p(it.toDouble()) }
-        val ranking = slots.sortedByDescending(score::getValue).toMutableList()
-        val best = ranking.first()
-        if (best != 0 && 0 in slots) {
-            val alternative = base[best].text
-            val preferred = personal.getValue(alternative) - personal.getValue(first)
-            val margin = if (firstScore != null) (scores[alternative] ?: firstScore) - firstScore else 0f
-            val clear = when {
-                first.length == 1 -> richContext && margin > 3f &&
-                    (scores[alternative] ?: Float.NEGATIVE_INFINITY) > -2.3f &&
-                    (frequencies[alternative] ?: 0) >= 1000
-                alternative in paths && alternative.length >= 3 -> richContext && margin > 2f
-                else -> hasContext && margin > 1.5f && (frequencies[alternative] ?: 0) >= 1000
-            }
-            val promote = canPromote && (preferred >= 0.65 || clear) &&
-                score.getValue(best) - score.getValue(0) > 0.35
-            if (!promote) {
-                ranking.remove(0)
-                ranking.add(0, 0)
-            }
-        }
-        val sorted = ranking.map(native::get)
-        slots.forEachIndexed { i, slot -> native[slot] = sorted[i] }
-    }
-
-    // An additional sentence must match the entire code. It has no Rime index;
-    // promotion needs a complete path, strong context and an unprotected first slot.
     val alternatives = paths.filter {
-        it in scores && ((frequencies[it] ?: 100) >= 100 || personal.getValue(it) > 0) && seen.add(it)
+        it in scores && (confident(it) || personal.getValue(it) > 0) && seen.add(it)
+    }.sortedByDescending { if (hasContext) evidence(it, null) else scores.getValue(it) + personal.getValue(it) }.take(2)
+    val nativeScores = slots.associateWith { evidence(base[it].text, it) }
+    val ranking = if (hasContext || personal.values.any { it != 0.0 })
+        slots.sortedByDescending(nativeScores::getValue).toMutableList() else slots.toMutableList()
+    val challenger = ranking.firstOrNull()
+    val generated = alternatives.firstOrNull()
+    val best = if (generated != null && challenger != null &&
+        evidence(generated, null) > nativeScores.getValue(challenger)) generated
+        else challenger?.let { base[it].text }
+    val promote = if (best == null || best == first || 0 !in slots || !canPromote) false else {
+        val learned = personal.getValue(best) - personal.getValue(first)
+        val margin = evidence(best, if (best == generated) null else challenger) - nativeScores.getValue(0)
+        val protectLexicalMatch = first in frequencies && best !in frequencies
+        val contextual = hasContext && firstScore != null && (scores[best] ?: Float.NEGATIVE_INFINITY) >= -6.8f &&
+            (first.length > 1 || context.length >= 2)
+        val threshold = if (protectLexicalMatch && learned < 0.65) 0.95 else 0.6
+        (best != generated || learned >= 0) && (learned >= 0.65 || contextual) && margin > threshold
     }
-        .sortedByDescending { scores.getValue(it) + personal.getValue(it) }.take(2)
-    var position = minOf(3, native.size)
+    if (0 in slots && (!promote || best == generated)) {
+        ranking.remove(0)
+        ranking.add(0, 0)
+    }
+    val sorted = ranking.map(native::get)
+    slots.forEachIndexed { i, slot -> native[slot] = sorted[i] }
+    val usefulPath = hasContext && generated != null && (scores[generated] ?: -12f) >= -6f
+    var position = minOf(if (usefulPath) 2 else 3, native.size)
     for (text in alternatives) {
-        val promote = canPromote && richContext && firstScore != null && first.length >= 3 &&
-            first.length == text.length && text == alternatives.first() && 0 in slots &&
-            native.first().engineIndex == 0 && personal.getValue(first) <= personal.getValue(text) &&
-            scores.getValue(text) > firstScore + 2.0f
-        native.add(if (promote) 0 else position, LocalWord(CandidateWord("", text, ""), null))
+        native.add(if (promote && text == best) 0 else position, LocalWord(CandidateWord("", text, ""), null))
         position++
     }
     val edits = corrections.filter { seen.add(it.word.text) }

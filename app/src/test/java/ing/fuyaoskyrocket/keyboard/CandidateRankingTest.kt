@@ -45,7 +45,7 @@ class CandidateRankingTest {
             mapOf("明" to 20000, "命" to 10000), emptyList(), emptyList(), true) { 0.0 }
         assertEquals(1, choose("中国革", -1f)?.items?.first()?.engineIndex)
         assertNull(choose("革", -1f))
-        assertNull(choose("中国革", -3f))
+        assertNull(choose("中国革", -7f))
     }
 
     @Test fun exactLongerPathsNeedALargeLeadAndCannotOverridePreferenceOrCustomKeys() {
@@ -57,5 +57,41 @@ class CandidateRankingTest {
         assertEquals("安机关", choose()?.words?.first()?.text)
         assertEquals("按机关", choose(allow = false)?.words?.first()?.text)
         assertEquals("按机关", choose(preferred = true)?.words?.first()?.text)
+    }
+
+    @Test fun comparesCompleteTwoCharacterPathsAgainstFuzzyAndPrefixMatches() {
+        val first = CandidateWord("1", "查看", "")
+        val second = CandidateWord("2", "价", "")
+        val path = "价格"
+        fun choose(words: Array<CandidateWord>, context: String, allow: Boolean = true) = rankCandidates(
+            words, context, mapOf("查看" to -5.0f, "价" to -6.0f, path to -2.2f), mapOf(path to 50000),
+            listOf(path), emptyList(), allow
+        ) { 0.0 }
+        val menu = checkNotNull(choose(arrayOf(first, second), "实际"))
+        assertEquals(path, menu.words.first().text)
+        assertNull(menu.engineIndex(0))
+        assertEquals(0, menu.engineIndex(1))
+        assertEquals(1, menu.engineIndex(2))
+        assertEquals("查看", choose(arrayOf(first, second), "")?.words?.first()?.text)
+        assertEquals("查看", choose(arrayOf(first, second), "实际", false)?.words?.first()?.text)
+        assertEquals("查看", choose(arrayOf(first.copy(comment = "拆字"), second), "实际")?.words?.first()?.text)
+        assertEquals(path, choose(arrayOf(second), "实际")?.words?.first()?.text)
+    }
+
+    @Test fun personalPreferenceCanBreakATieButCannotDisturbProtectedSlots() {
+        val words = arrayOf(CandidateWord("", "协议", ""), CandidateWord("", "写意", ""))
+        val history = PersonalScores(Preferences())
+        val id = learningId("写意")
+        val now = System.currentTimeMillis()
+        repeat(30) { i ->
+            history.add(Receipt(Stamp(i + 1L, "a".repeat(32)), now, id,
+                rival = learningId("协议"), position = 2, code = learningId("xieyi")))
+        }
+        fun rank(allow: Boolean) = rankCandidates(words, "", mapOf("写意" to -5f, "协议" to -4f),
+            mapOf("协议" to 6000, "写意" to 5000), emptyList(), emptyList(), allow) {
+            history.bonus(learningId(it), "", 0, null) + history.code(learningId(it), learningId("xieyi"))
+        }
+        assertEquals("写意", rank(true)?.words?.first()?.text)
+        assertNull(rank(false))
     }
 }
