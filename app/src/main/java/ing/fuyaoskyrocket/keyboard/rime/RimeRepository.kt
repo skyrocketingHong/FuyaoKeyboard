@@ -343,6 +343,7 @@ object RimeRepository {
     suspend fun <T> withDeviceSnapshot(
         device: String,
         snapshots: List<File> = emptyList(),
+        mergeLearning: ((String) -> Unit)? = null,
         afterSync: (File) -> T
     ): T = withWorkspace {
         require(RimeSyncArchive.validDeviceName(device))
@@ -367,7 +368,7 @@ object RimeRepository {
                 }
             }
             if (snapshots.isNotEmpty()) {
-                api.runOnReady { rimeRestoreDictionaries(snapshots) }
+                api.runOnReady { rimeRestoreDictionaries(snapshots, mergeLearning) }
             }
             try {
                 if (original == null || snapshots.isNotEmpty()) syncLocked(api)

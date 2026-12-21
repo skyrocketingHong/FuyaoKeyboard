@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_learning">Persönliche Lerndaten und Modell synchronisieren</string>
+    <string name="backup_learning_hint">Enthält Wörterbuch, Wortauswahl, Korrekturen und Statistik. Der Lernanhang ist immer verschlüsselt.</string>
+    <string name="backup_history">Frühere Modellversionen einschließen</string>
+    <string name="backup_full">Gesamte Sicherung verschlüsseln</string>
+    <string name="backup_full_hint">Erfordert eine aktuelle Fuyao-Tastatur. Ältere Versionen und Rime auf dem PC können dieses Format nicht öffnen.</string>
+    <string name="backup_compatible">PC-kompatible ZIP-Datei. Rime-Wörterbücher bleiben unverschlüsselt.</string>
+    <string name="backup_password">Passphrase (12–256 Zeichen)</string>
+    <string name="backup_repeat">Passphrase bestätigen</string>
+    <string name="backup_warning">Auf beiden Geräten dieselbe Passphrase verwenden. Sie kann nicht wiederhergestellt werden.</string>
+    <string name="backup_failed">Schutzeinstellungen, Passphrase und Integrität der Sicherung prüfen.</string>
+</resources>

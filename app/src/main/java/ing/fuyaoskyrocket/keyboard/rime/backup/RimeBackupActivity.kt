@@ -6,6 +6,8 @@ package ing.fuyaoskyrocket.keyboard.rime.backup
 
 import ing.fuyaoskyrocket.ui.component.FuyaoLinearProgress
 import ing.fuyaoskyrocket.ui.component.FuyaoTextField
+import ing.fuyaoskyrocket.ui.component.FuyaoPasswordField
+import ing.fuyaoskyrocket.ui.component.FuyaoSwitchPreference
 import ing.fuyaoskyrocket.ui.component.FuyaoTextButton
 import ing.fuyaoskyrocket.ui.component.FuyaoText
 import ing.fuyaoskyrocket.ui.component.FuyaoButton
@@ -108,6 +110,21 @@ class RimeBackupActivity : ComponentActivity() {
 internal class RimeBackupViewModel : ViewModel() {
     val deviceName = TextFieldState()
     val name get() = deviceName.text.toString()
+    var learning by mutableStateOf(false)
+    var history by mutableStateOf(false)
+    var full by mutableStateOf(false)
+    val needsPassword get() = learning || full
+    val password = TextFieldState()
+    val repeat = TextFieldState()
+    val ready get() = !needsPassword || (password.text.length in 12..256 && password.text.isNotBlank() &&
+        (pendingRestore != null || password.text.contentEquals(repeat.text)))
+
+    fun clearPasswords() {
+        password.setTextAndPlaceCursorAtEnd("")
+        repeat.setTextAndPlaceCursorAtEnd("")
+    }
+
+    override fun onCleared() = clearPasswords()
     var savedName by mutableStateOf<String?>(null)
         private set
     var pendingRestore by mutableStateOf<Uri?>(null)
@@ -133,11 +150,13 @@ internal class RimeBackupViewModel : ViewModel() {
     }
 
     fun select(uri: Uri?) {
+        clearPasswords()
         pendingRestore = uri?.takeIf { it.scheme == "content" || it.scheme == "file" }
         error = if (pendingRestore == null) R.string.rime_backup_invalid_file else null
     }
 
     fun cancelRestore() {
+        clearPasswords()
         pendingRestore = null
         error = null
     }
@@ -155,9 +174,14 @@ internal class RimeBackupViewModel : ViewModel() {
 
     fun export(restore: Uri? = null) = runOperation(R.string.rime_backup_operation_failed) {
         val device = name.trim()
-        val backup = withContext(Dispatchers.IO) {
-            if (restore == null) RimeBackups.export(device)
-            else RimeBackups.restoreAndExport(restore, device)
+        require(ready)
+        val chars = password.text.let { text -> CharArray(text.length) { text[it] } }
+        clearPasswords()
+        val backup = BackupProtection(learning, learning && history, full, chars).use { protection ->
+            withContext(Dispatchers.IO) {
+                if (restore == null) RimeBackups.export(device, protection)
+                else RimeBackups.restoreAndExport(restore, device, protection)
+            }
         }
         deviceName.setTextAndPlaceCursorAtEnd(device)
         savedName = device
@@ -175,6 +199,8 @@ internal class RimeBackupViewModel : ViewModel() {
                 action()
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: BackupPasswordException) {
+                error = R.string.backup_failed
             } catch (_: BackupAfterMergeException) {
                 savedName = name.trim()
                 pendingRestore = null
@@ -213,7 +239,7 @@ private fun BackupScreen(model: RimeBackupViewModel, onClose: () -> Unit) {
     val enabled = loaded && !model.busy
     val header = PageHeader(stringResource(R.string.rime_backup_title), onClose)
     CompositionLocalProvider(LocalPageHeader provides header) {
-        SettingsScreen() {
+        SettingsScreen(privateContent = true) {
             SettingsGroup {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     FuyaoTextField(state = model.deviceName, modifier = Modifier.fillMaxWidth(),
@@ -234,6 +260,31 @@ private fun BackupScreen(model: RimeBackupViewModel, onClose: () -> Unit) {
                 }
             }
             val pending = model.pendingRestore
+            SettingsGroup {
+                FuyaoSwitchPreference(stringResource(R.string.backup_learning), model.learning, {
+                    model.learning = it
+                    if (!it) model.history = false
+                    if (!model.needsPassword) model.clearPasswords()
+                }, summary = stringResource(R.string.backup_learning_hint), enabled = enabled)
+                if (model.learning) {
+                    FuyaoSwitchPreference(stringResource(R.string.backup_history), model.history,
+                        { model.history = it }, enabled = enabled)
+                }
+                FuyaoSwitchPreference(stringResource(R.string.backup_full), model.full, {
+                    model.full = it
+                    if (!model.needsPassword) model.clearPasswords()
+                }, summary = stringResource(if (model.full) R.string.backup_full_hint else R.string.backup_compatible),
+                    enabled = enabled)
+                if (model.needsPassword) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        FuyaoPasswordField(model.password, stringResource(R.string.backup_password),
+                            Modifier.fillMaxWidth(), enabled = enabled)
+                        if (pending == null) FuyaoPasswordField(model.repeat, stringResource(R.string.backup_repeat),
+                            Modifier.fillMaxWidth(), enabled = enabled)
+                        FuyaoText(stringResource(R.string.backup_warning), style = AppUiTheme.textStyles.body)
+                    }
+                }
+            }
             if (pending != null) {
                 SettingsGroup {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -259,7 +310,7 @@ private fun BackupScreen(model: RimeBackupViewModel, onClose: () -> Unit) {
                             FuyaoTextButton(stringResource(android.R.string.cancel), onClick = model::cancelRestore,
                                 enabled = !model.busy, modifier = Modifier.weight(1f))
                             FuyaoButton(stringResource(R.string.rime_backup_confirm), onClick = { model.export(pending) },
-                                enabled = enabled && valid && validExtension, modifier = Modifier.weight(1f))
+                                enabled = enabled && valid && validExtension && model.ready, modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -268,7 +319,7 @@ private fun BackupScreen(model: RimeBackupViewModel, onClose: () -> Unit) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         FuyaoText(stringResource(R.string.rime_backup_export_hint))
                         FuyaoButton(stringResource(R.string.rime_backup_export), onClick = { model.export() },
-                            enabled = enabled && valid, modifier = Modifier.fillMaxWidth())
+                            enabled = enabled && valid && model.ready, modifier = Modifier.fillMaxWidth())
                         model.lastExport?.let { file ->
                             FuyaoText(file.name, style = AppUiTheme.textStyles.body)
                             FuyaoTextButton(stringResource(R.string.rime_backup_share_again),

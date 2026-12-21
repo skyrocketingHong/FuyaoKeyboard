@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_learning">同步個人學習資料和模型</string>
+    <string name="backup_learning_hint">包含個人詞庫、選詞偏好、校正和統計紀錄。學習附件一律加密。</string>
+    <string name="backup_history">包含歷史模型版本</string>
+    <string name="backup_full">加密整份備份</string>
+    <string name="backup_full_hint">需使用新版扶搖鍵盤。舊版鍵盤和電腦版 Rime 無法開啟此格式。</string>
+    <string name="backup_compatible">相容電腦端 ZIP 格式。Rime 詞庫仍為明文。</string>
+    <string name="backup_password">備份密碼（12 至 256 個字元）</string>
+    <string name="backup_repeat">再次輸入密碼</string>
+    <string name="backup_warning">兩台裝置需使用相同密碼。忘記後無法復原。</string>
+    <string name="backup_failed">請核對加密方式、學習資料選項、密碼和備份完整性。</string>
+</resources>

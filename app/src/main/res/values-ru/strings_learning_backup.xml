@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_learning">Синхронизация данных обучения и модели</string>
+    <string name="backup_learning_hint">Включает личный словарь, выбор слов, исправления и статистику. Данные обучения всегда шифруются.</string>
+    <string name="backup_history">Включить предыдущие версии модели</string>
+    <string name="backup_full">Зашифровать всю копию</string>
+    <string name="backup_full_hint">Нужна новая версия Fuyao Keyboard. Старые версии и настольная Rime не поддерживают этот формат.</string>
+    <string name="backup_compatible">ZIP для компьютера. Словари Rime остаются незашифрованными.</string>
+    <string name="backup_password">Пароль резервной копии (12–256 символов)</string>
+    <string name="backup_repeat">Повторите пароль</string>
+    <string name="backup_warning">Используйте одинаковый пароль на обоих устройствах. Восстановить его невозможно.</string>
+    <string name="backup_failed">Проверьте параметры защиты, пароль и целостность резервной копии.</string>
+</resources>

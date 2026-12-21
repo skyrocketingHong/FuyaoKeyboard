@@ -214,12 +214,15 @@ internal object LocalLearning {
         replace(Ledger(updated,rows),words)
     }
 
-    private fun replace(data: Ledger, words: Map<String,String>, transaction: String? = null) {
-        store.replace(data, words, transaction)
+    private fun replace(
+        data: Ledger, words: Map<String,String>, transaction: String? = null,
+        restored: List<PersonalModel> = emptyList()
+    ) {
+        store.replace(data, words, transaction, restored)
         decisions = data.preferences
         terms = words.toMutableMap()
         receipts = ArrayDeque(data.receipts)
-        versions = emptyList()
+        versions = restored
         rebuild()
         changed()
     }
@@ -259,23 +262,20 @@ internal object LocalLearning {
         return Json.encodeToString(data).encodeToByteArray()
     }
 
-    @Synchronized fun merge(bytes: ByteArray, transactionId: String) {
-        require(bytes.size <= 32 * 1024 * 1024)
-        val data = Json.decodeFromString<PersonalBackup>(bytes.decodeToString(throwOnInvalidSequence=true))
-        require(data.format == 1 && data.terms.size <= 10000 && data.versions.size <= 5)
-        data.terms.forEach { (id,word) -> require(dictionaryTerm(word) && learningId(word) == id) }
+    @Synchronized fun merge(data: PersonalBackup, transactionId: String) {
         load()
         val local = Ledger(decisions, receipts.toList())
         val merged = local.merge(data.ledger)
-        val allowed = merged.receipts.mapTo(hashSetOf()) { it.word }
-        allowed += merged.preferences.decisions.filterValues { it.choice in setOf(Choice.Pin,Choice.Ignore) }.keys
-        val words = (terms + data.terms).filterKeys { it in allowed }.toSortedMap().entries.take(10000)
-            .associate { it.key to it.value }
-        if (merged == local && words == terms) store.acknowledge(transactionId)
+        val words = data.mergedTerms(local, terms, merged)
+        if (merged == local && words == terms && versions.isNotEmpty()) {
+            store.acknowledge(transactionId)
+            return
+        }
+        val restored = data.compatibleVersions(merged)
+        if (merged == local && words == terms && restored.isEmpty()) store.acknowledge(transactionId)
         else {
-            // Imported weights are never trusted as a replacement or added to local parameters.
-            replace(merged, words, transactionId)
-            runCatching { PersonalTraining.schedule() }
+            replace(merged, words, transactionId, restored)
+            if (restored.isEmpty()) runCatching { PersonalTraining.schedule() }
         }
     }
 

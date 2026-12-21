@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_learning">個人の学習データとモデルを同期</string>
+    <string name="backup_learning_hint">個人辞書、選択履歴、入力補正、統計を含みます。学習データは常に暗号化されます。</string>
+    <string name="backup_history">過去のモデルも含める</string>
+    <string name="backup_full">バックアップ全体を暗号化</string>
+    <string name="backup_full_hint">新しい扶揺キーボードが必要です。旧版やパソコン版の Rime では開けません。</string>
+    <string name="backup_compatible">パソコンと互換性のある ZIP です。Rime 辞書は暗号化されません。</string>
+    <string name="backup_password">パスフレーズ（12～256 文字）</string>
+    <string name="backup_repeat">パスフレーズの確認</string>
+    <string name="backup_warning">両端末で同じパスフレーズを使用してください。忘れると復元できません。</string>
+    <string name="backup_failed">暗号化方式、学習データの設定、パスフレーズ、バックアップの整合性を確認してください。</string>
+</resources>

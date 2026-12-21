@@ -13,6 +13,8 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
+import ing.fuyaoskyrocket.keyboard.lm.PersonalBackup
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.utils.appContext
 import ing.fuyaoskyrocket.keyboard.utils.queryFileName
@@ -24,7 +26,6 @@ import java.util.concurrent.TimeUnit
 internal class BackupAfterMergeException(cause: Exception) : IOException(cause)
 
 object RimeBackups {
-    private const val MAX_ARCHIVE_BYTES = 256L shl 20
     private val shareRoot get() = File(appContext.cacheDir, "rime-shares")
     internal val workspace get() = File(appContext.noBackupFilesDir, "rime-restore")
 
@@ -32,10 +33,10 @@ object RimeBackups {
 
     suspend fun rename(name: String) = RimeRepository.withDeviceSnapshot(name) { Unit }
 
-    suspend fun export(deviceName: String): File =
-        RimeRepository.withDeviceSnapshot(deviceName, afterSync = ::writeShare)
+    internal suspend fun export(deviceName: String, protection: BackupProtection): File =
+        RimeRepository.withDeviceSnapshot(deviceName) { writeShare(it, protection) }
 
-    suspend fun restoreAndExport(uri: Uri, deviceName: String): File = withContext(Dispatchers.IO) {
+    internal suspend fun restoreAndExport(uri: Uri, deviceName: String, protection: BackupProtection): File = withContext(Dispatchers.IO) {
         val resolver = appContext.contentResolver
         val name = when (uri.scheme) {
             ContentResolver.SCHEME_CONTENT -> resolver.queryFileName(uri) ?: uri.lastPathSegment
@@ -61,27 +62,44 @@ object RimeBackups {
                         val count = input.read(buffer)
                         if (count < 0) break
                         written += count
-                        if (written > MAX_ARCHIVE_BYTES) throw IOException("Backup exceeds the size limit")
+                        if (written > BackupProtection.MAX_ARCHIVE) throw IOException("Backup exceeds the size limit")
                         output.write(buffer, 0, count)
                     }
                 }
             }
-            val dictionaries = Files.createDirectory(staging.resolve("snapshots").toPath()).toFile()
-            val snapshots = RimeSyncArchive.extract(archive, dictionaries)
+            val (snapshots, learning) = protection.read(archive, staging)
+            val personal = try {
+                learning?.let(PersonalBackup::decode)
+            } finally {
+                learning?.fill(0)
+            }
+            val merge: ((String) -> Unit)? = personal?.let { data ->
+                { id -> LocalLearning.merge(data, id) }
+            }
             ensureActive()
-            RimeRepository.withDeviceSnapshot(deviceName, snapshots, ::writeShare)
+            RimeRepository.withDeviceSnapshot(deviceName, snapshots, merge) { writeShare(it, protection) }
         } finally {
             staging.deleteRecursively()
         }
     }
 
-    private fun writeShare(deviceDirectory: File): File {
+    private fun writeShare(deviceDirectory: File, protection: BackupProtection): File {
         Files.createDirectories(shareRoot.toPath())
         val expiry = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
         shareRoot.listFiles()?.filter { it.isFile && it.lastModified() < expiry }?.forEach { it.delete() }
         val archive = shareRoot.resolve("FuyaoKeyboard-${System.currentTimeMillis()}.${RimeSyncArchive.EXTENSION}")
-        RimeSyncArchive.write(deviceDirectory, archive)
-        return archive
+        val staging = Files.createTempDirectory(appContext.cacheDir.toPath(), "rime-export-").toFile()
+        try {
+            val data = if (protection.learning) LocalLearning.export(protection.history) else null
+            try {
+                protection.write(deviceDirectory, archive, staging, data)
+            } finally {
+                data?.fill(0)
+            }
+            return archive
+        } finally {
+            staging.deleteRecursively()
+        }
     }
 
     fun shareIntent(file: File): Intent {

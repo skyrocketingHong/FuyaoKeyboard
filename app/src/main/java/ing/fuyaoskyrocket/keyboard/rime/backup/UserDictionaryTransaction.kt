@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.rime.backup
 
+import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -15,19 +16,25 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.security.DigestInputStream
 import java.security.MessageDigest
+import java.util.UUID
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
 
 /** The caller holds the Rime maintenance lock and has released all sessions. */
 @OptIn(ExperimentalPathApi::class)
 object UserDictionaryTransaction {
-    private const val FORMAT = 1
+    private const val FORMAT = 2
     private const val JOURNAL = "pending"
     private const val MAX_DATABASES = 4096
     private val databaseName = Regex("""[\p{L}\p{N}_][\p{L}\p{N}_.-]*\.userdb""")
 
     @Synchronized
-    fun merge(rimeDir: File, workspace: File, snapshots: List<File>, restore: (File) -> Boolean) {
+    fun merge(
+        rimeDir: File, workspace: File, snapshots: List<File>,
+        mergeLearning: ((String) -> Unit)? = null,
+        committed: (String) -> Boolean = { LocalLearning.committed(it) },
+        restore: (File) -> Boolean
+    ) {
         require(snapshots.isNotEmpty())
         val databases = snapshots.map { file ->
             require(file.name.endsWith(".userdb.txt") && Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS))
@@ -37,8 +44,9 @@ object UserDictionaryTransaction {
         val root = directory(rimeDir.toPath())
         val work = directory(Files.createDirectories(workspace.toPath()))
         require(!work.startsWith(root) && !root.startsWith(work))
-        recover(rimeDir, workspace)
+        recover(rimeDir, workspace, committed)
 
+        val transaction = if (mergeLearning == null) "" else UUID.randomUUID().toString()
         val journal = work.resolve(JOURNAL)
         val temporary = work.resolve("preparing")
         val backup = work.resolve("original")
@@ -50,6 +58,7 @@ object UserDictionaryTransaction {
                 val output = DataOutputStream(stream)
                 output.writeInt(FORMAT)
                 output.writeUTF(root.toString())
+                output.writeUTF(transaction)
                 output.writeInt(databases.size)
                 for (name in databases) {
                     output.writeUTF(name)
@@ -65,11 +74,15 @@ object UserDictionaryTransaction {
             for (snapshot in snapshots) {
                 if (!restore(snapshot)) throw IOException("Rime rejected a user dictionary snapshot")
             }
-            // Removing the journal is the commit point; a killed process can always retry rollback.
+            // With learning data, the SQLite transaction records the commit
+            // decision atomically with the merged state. Dictionary-only
+            // restores retain their original journal deletion commit point.
+            mergeLearning?.invoke(transaction)
             Files.delete(journal)
         } catch (failure: Throwable) {
             try {
-                recover(rimeDir, workspace)
+                recover(rimeDir, workspace, committed)
+                if (transaction.isNotEmpty() && committed(transaction)) return
             } catch (recovery: Exception) {
                 failure.addSuppressed(recovery)
             }
@@ -83,7 +96,10 @@ object UserDictionaryTransaction {
     }
 
     @Synchronized
-    fun recover(rimeDir: File, workspace: File) {
+    fun recover(
+        rimeDir: File, workspace: File,
+        committed: (String) -> Boolean = { LocalLearning.committed(it) }
+    ) {
         if (Files.notExists(workspace.toPath(), NOFOLLOW_LINKS)) return
         val work = directory(workspace.toPath())
         val journal = work.resolve(JOURNAL)
@@ -94,8 +110,15 @@ object UserDictionaryTransaction {
         val databases = linkedMapOf<String, Boolean>()
         Files.newInputStream(journal, NOFOLLOW_LINKS).use { stream ->
             val input = DataInputStream(stream)
-            if (input.readInt() != FORMAT || input.readUTF() != root.toString()) {
+            val format = input.readInt()
+            if (format !in 1..FORMAT || input.readUTF() != root.toString()) {
                 throw IOException("Restore journal does not match the Rime directory")
+            }
+            val transaction = if (format == 1) "" else input.readUTF()
+            if (transaction.isNotEmpty() && committed(transaction)) {
+                Files.delete(journal)
+                runCatching { backup.deleteRecursively() }
+                return
             }
             val count = input.readInt()
             if (count !in 1..MAX_DATABASES) throw IOException("Invalid dictionary count")

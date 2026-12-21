@@ -37,7 +37,7 @@ object RimeSyncArchive {
     private fun invalid(message: String): Nothing = throw InvalidPackageException(message)
 
     /** Only validated snapshots enter the staging tree, one private directory per device. */
-    fun extract(file: File, emptyStagingDir: File): List<File> {
+    fun extract(file: File, emptyStagingDir: File, onLearning: ((File) -> Unit)? = null): List<File> {
         if (file.length() > MAX_BYTES) invalid("Backup exceeds the size limit")
         require(Files.isDirectory(emptyStagingDir.toPath(), NOFOLLOW_LINKS) &&
             emptyStagingDir.list()?.isEmpty() == true) { "Expected an empty staging directory" }
@@ -46,6 +46,7 @@ object RimeSyncArchive {
         val paths = mutableSetOf<String>()
         val regularFiles = mutableSetOf<String>()
         val snapshots = mutableListOf<ZipCentralDirectory.Entry>()
+        var attachment: ZipCentralDirectory.Entry? = null
         var totalBytes = 0L
         for (entry in entries) {
             val name = entry.name.removeSuffix("/")
@@ -63,6 +64,14 @@ object RimeSyncArchive {
             if (entry.isDirectory) continue
             regularFiles.add(path)
             if (parts.first() == "__MACOSX" || parts.last().startsWith('.')) continue
+            if (parts.last().startsWith("keyboard-learning-") && name.endsWith(".bin")) {
+                if (attachment != null || parts.size != 2 || !validDeviceName(parts.first()) ||
+                    parts.last() != BackupProtection.LEARNING ||
+                    entry.size !in 1L..BackupProtection.MAX_ATTACHMENT.toLong()
+                ) invalid("Invalid or duplicate learning attachment")
+                attachment = entry
+                continue
+            }
             if (!name.endsWith(SNAPSHOT)) continue
             if (parts.size != 2 || !validDeviceName(parts.first())) invalid("Invalid Rime device directory")
             if (entry.size > MAX_SNAPSHOT_BYTES) invalid("Snapshot exceeds the size limit")
@@ -81,6 +90,20 @@ object RimeSyncArchive {
         val devices = mutableMapOf<String, File>()
         return try {
             ZipFile(file).use { zip ->
+                attachment?.let { item ->
+                    if (snapshots.none { it.name.substringBefore('/') == item.name.substringBefore('/') }) {
+                        invalid("Learning data has no matching Rime snapshot")
+                    }
+                    if (onLearning != null) {
+                        val temp = emptyStagingDir.resolve(BackupProtection.LEARNING)
+                        try {
+                            Files.newOutputStream(temp.toPath(), StandardOpenOption.CREATE_NEW).use { zip.copyEntry(item, it) }
+                            onLearning(temp)
+                        } finally {
+                            temp.delete()
+                        }
+                    }
+                }
                 snapshots.map { entry ->
                     val dir = devices.getOrPut(entry.name.substringBefore('/')) {
                         Files.createDirectory(emptyStagingDir.resolve(devices.size.toString()).toPath()).toFile()
@@ -98,7 +121,7 @@ object RimeSyncArchive {
     }
 
     /** Export the current device's flat Rime sync directory in the same format as desktop archives. */
-    fun write(deviceDir: File, output: File) {
+    fun write(deviceDir: File, output: File, attachment: File? = null) {
         require(validDeviceName(deviceDir.name) && Files.isDirectory(deviceDir.toPath(), NOFOLLOW_LINKS))
         val items = deviceDir.listFiles() ?: throw IOException("Cannot read Rime sync directory")
         val files = items.filter { file ->
@@ -106,7 +129,10 @@ object RimeSyncArchive {
             file.isFile && !file.name.startsWith('.') &&
                 (file.name.endsWith(".yaml") || file.name.endsWith(".txt"))
         }.sortedBy { it.name }
-        if (files.size > MAX_ENTRIES || files.sumOf { it.length() } > MAX_BYTES) {
+        if (attachment != null) require(Files.isRegularFile(attachment.toPath(), NOFOLLOW_LINKS) &&
+            attachment.length() in 1L..BackupProtection.MAX_ATTACHMENT.toLong())
+        if (files.size + listOfNotNull(attachment).size > MAX_ENTRIES ||
+            files.sumOf { it.length() } + (attachment?.length() ?: 0L) > MAX_BYTES) {
             invalid("Sync directory exceeds the size limit")
         }
         if (files.none { it.name.endsWith(SNAPSHOT) }) invalid("No Rime user dictionary snapshots to export")
@@ -124,6 +150,11 @@ object RimeSyncArchive {
         val pending = File.createTempFile("rime-sync-", ".tmp", directory)
         try {
             ZipOutputStream(pending.outputStream().buffered()).use { zip ->
+                if (attachment != null) {
+                    zip.putNextEntry(ZipEntry("${deviceDir.name}/${BackupProtection.LEARNING}"))
+                    Files.newInputStream(attachment.toPath(), NOFOLLOW_LINKS).use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
                 for (file in files) {
                     zip.putNextEntry(ZipEntry("${deviceDir.name}/${file.name}"))
                     Files.newInputStream(file.toPath(), NOFOLLOW_LINKS).use { input -> input.copyTo(zip) }

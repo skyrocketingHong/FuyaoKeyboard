@@ -219,3 +219,11 @@ You can merge user dictionaries in both directions between FuyaoKeyboard and des
 4. **Sync back to desktop**: After merging, the app packages this phone's latest sync snapshot and opens the Android share sheet. Transfer it back to your computer, extract it into your Rime sync directory alongside the existing device folders, and run desktop sync once more.
 
 To export your phone's dictionaries without importing first, tap **Back up and share**. Affected local dictionaries are backed up before every merge and restored automatically if an error or unexpected exit occurs.
+
+### Personal learning and encrypted backups
+
+For a phone-to-phone transfer, turn on **Sync personal learning and model** on both devices. Select **Include previous model versions** if you want the return archive to include retained versions. Enter the same passphrase of 12–256 characters on both devices. The app does not save this passphrase. A lost passphrase cannot be recovered.
+
+In a compatible ZIP, the Rime dictionaries remain readable and the learning attachment `keyboard-learning-v1.bin` is encrypted separately. **Encrypt the entire backup** also protects dictionaries and filenames. Turn it on for both export and restore. Older clients and desktop Rime cannot read a fully encrypted package. Use a compatible backup for desktop transfers.
+
+After merging on the second device, send the new archive back and merge it on the first. The app deduplicates learning events by source and sequence, honors deletion records, and checks compatible personal model versions on held-out examples. When the combined data requires a new fit, enable idle training or start it from the input model page. Hardware measurements and caches stay on the original phone. If the merge succeeded but export failed, retry the export alone. If sharing failed, use **Share again**.

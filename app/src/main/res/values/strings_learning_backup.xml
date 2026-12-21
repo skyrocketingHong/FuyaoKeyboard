@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_learning">Sync personal learning and model</string>
+    <string name="backup_learning_hint">Includes vocabulary, choices, corrections and statistics. The attachment is always encrypted.</string>
+    <string name="backup_history">Include previous model versions</string>
+    <string name="backup_full">Encrypt the entire backup</string>
+    <string name="backup_full_hint">Requires a recent Fuyao Keyboard. Older apps and desktop Rime cannot open this format.</string>
+    <string name="backup_compatible">Desktop-compatible ZIP. Rime dictionaries remain readable.</string>
+    <string name="backup_password">Backup passphrase (12–256 characters)</string>
+    <string name="backup_repeat">Confirm passphrase</string>
+    <string name="backup_warning">Use the same passphrase on both devices. It cannot be recovered.</string>
+    <string name="backup_failed">Check the protection settings, passphrase and backup integrity.</string>
+</resources>

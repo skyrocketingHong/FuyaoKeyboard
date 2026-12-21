@@ -728,12 +728,12 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
 
     override suspend fun rimeSyncDirectory() = onEngine { RimeNative.getSyncDirectory() }
 
-    override suspend fun rimeRestoreDictionaries(snapshots: List<File>) = onEngine {
+    override suspend fun rimeRestoreDictionaries(snapshots: List<File>, mergeLearning: ((String) -> Unit)?) = onEngine {
         check(!RimeNative.isMaintenanceMode())
         prepareMaintenance()
         check(RimeNative.closeDictionaries())
         // The entire merge runs as one engine job so input cannot reopen the databases in between.
-        UserDictionaryTransaction.merge(RimeRepository.rimeDir, RimeBackups.workspace, snapshots) {
+        UserDictionaryTransaction.merge(RimeRepository.rimeDir, RimeBackups.workspace, snapshots, mergeLearning) {
             RimeNative.restoreUserDictionary(it.absolutePath)
         }
     }

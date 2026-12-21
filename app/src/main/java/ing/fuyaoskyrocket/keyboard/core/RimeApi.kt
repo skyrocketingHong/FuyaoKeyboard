@@ -102,7 +102,7 @@ interface RimeApi {
 
     suspend fun rimeSyncDirectory(): String?
 
-    suspend fun rimeRestoreDictionaries(snapshots: List<File>)
+    suspend fun rimeRestoreDictionaries(snapshots: List<File>, mergeLearning: ((String) -> Unit)? = null)
 
     /** Every schema librime can find, whether enabled or not. */
     suspend fun rimeGetAvailableSchemas(): List<RimeSchemaInfo>

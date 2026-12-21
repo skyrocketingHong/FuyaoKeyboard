@@ -12,7 +12,6 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** Only explicit short dictionary terms are recoverable. Never persist editor text or raw input codes. */
@@ -42,10 +41,6 @@ private object TermCipher {
         doFinal(bytes, 12, bytes.size - 12).decodeToString()
     }
 }
-
-@Serializable internal data class PersonalBackup(
-    val format: Int, val ledger: Ledger, val terms: Map<String, String>, val versions: List<PersonalModel>
-)
 
 internal class LearningStore {
     private val directory = appContext.noBackupFilesDir
@@ -129,7 +124,10 @@ internal class LearningStore {
         clock = r.key.number
     }
 
-    fun replace(data: Ledger, words: Map<String,String>, transactionId: String? = null) {
+    fun replace(
+        data: Ledger, words: Map<String,String>, transactionId: String? = null,
+        restored: List<PersonalModel> = emptyList()
+    ) {
         val prefs = data.preferences
         val next = maxOf(clock, prefs.cleared.number, prefs.decisions.values.maxOfOrNull { it.stamp.number } ?: 0,
             prefs.removed.values.maxOfOrNull { it.number } ?: 0, data.receipts.maxOfOrNull { it.key.number } ?: 0)
@@ -141,6 +139,7 @@ internal class LearningStore {
             put("clock",next.toString())
             data.receipts.forEach(::add)
             words.forEach { (key, value) -> term(key,value) }
+            restored.forEach(::insertVersion)
             if (transactionId != null) put("transaction",transactionId)
         }
         clock = next
@@ -151,9 +150,12 @@ internal class LearningStore {
     fun versions(): List<PersonalModel> = db.rawQuery("SELECT payload FROM versions ORDER BY id DESC", null).use { c ->
         buildList { while (c.moveToNext()) add(Json.decodeFromString<PersonalModel>(c.getString(0))) }
     }
-    fun activate(model: PersonalModel) = transaction {
+    private fun insertVersion(model: PersonalModel) {
         check(model.passed)
         db.execSQL("INSERT INTO versions VALUES (?,?)", arrayOf<Any>(model.version, Json.encodeToString(model)))
+    }
+    fun activate(model: PersonalModel) = transaction {
+        insertVersion(model)
         db.execSQL("DELETE FROM versions WHERE id NOT IN (SELECT id FROM versions ORDER BY id DESC LIMIT 5)")
     }
     fun rollback() = transaction {

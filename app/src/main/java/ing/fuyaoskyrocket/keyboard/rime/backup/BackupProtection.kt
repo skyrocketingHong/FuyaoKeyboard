@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard.rime.backup
+
+import ing.fuyaoskyrocket.keyboard.rime.update.ZipCentralDirectory
+import ing.fuyaoskyrocket.keyboard.rime.update.copyEntry
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.security.SecureRandom
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+
+internal class BackupPasswordException : IOException("Check the backup mode, password and archive integrity")
+
+/** Passwords are transient. A normal ZIP exposes Rime files, never unprotected learning data. */
+internal class BackupProtection(
+    val learning: Boolean,
+    val history: Boolean,
+    private val full: Boolean,
+    private val password: CharArray
+) : AutoCloseable {
+    init {
+        require(!history || learning)
+        if (learning || full) require(password.size in 12..256 && password.any { !it.isWhitespace() })
+    }
+
+    override fun close() = password.fill('\u0000')
+
+    fun write(device: File, destination: File, staging: File, personal: ByteArray?) {
+        require(learning == (personal != null))
+        val attachment = personal?.let {
+            require(it.size in 1..MAX_LEARNING)
+            staging.resolve(LEARNING).apply {
+                outputStream().use { out ->
+                    encrypt(it.inputStream(), it.size, out, LEARNING)
+                }
+            }
+        }
+        val plain = staging.resolve("return.zip")
+        RimeSyncArchive.write(device, plain, attachment)
+        val result = if (full) {
+            staging.resolve("protected.zip").apply {
+                ZipOutputStream(outputStream().buffered()).use { zip ->
+                    zip.setLevel(0)
+                    zip.putNextEntry(ZipEntry(WRAPPED))
+                    plain.inputStream().use { input ->
+                        encrypt(input, plain.length().toInt(), zip, WRAPPED)
+                    }
+                    zip.closeEntry()
+                }
+            }
+        } else plain
+        require(result.length() <= MAX_ARCHIVE)
+        Files.move(result.toPath(), destination.toPath(), ATOMIC_MOVE)
+    }
+
+    fun read(archive: File, staging: File): Pair<List<File>, ByteArray?> {
+        require(archive.length() <= MAX_ARCHIVE)
+        val entries = ZipCentralDirectory.read(archive).entries
+        val wrapper = entries.singleOrNull { it.name == WRAPPED }
+        if ((wrapper != null) != full) throw BackupPasswordException()
+        val plain = if (wrapper == null) archive else {
+            require(entries.size == 1 && !wrapper.isEncrypted && !wrapper.isSymlink &&
+                wrapper.size in 1..MAX_ARCHIVE && !wrapper.isDirectory &&
+                wrapper.unixMode and 0xf000 in setOf(0, 0x8000))
+            val payload = staging.resolve("payload")
+            ZipFile(archive).use { zip -> payload.outputStream().use { zip.copyEntry(wrapper, it) } }
+            staging.resolve("decrypted.zip").apply {
+                outputStream().use { decrypt(payload, it, WRAPPED, MAX_ARCHIVE.toInt()) }
+            }
+        }
+        val snapshots = Files.createDirectory(staging.resolve("snapshots").toPath()).toFile()
+        var personal: ByteArray? = null
+        val dictionaries = RimeSyncArchive.extract(plain, snapshots) { attachment ->
+            if (!learning) throw BackupPasswordException()
+            // Keep learning plaintext out of cache directories, even on process death.
+            val sink = object : ByteArrayOutputStream(attachment.length().toInt()) {
+                fun clear() = buf.fill(0)
+            }
+            try {
+                decrypt(attachment, sink, LEARNING, MAX_LEARNING)
+                personal = sink.toByteArray()
+            } finally {
+                sink.clear()
+            }
+        }
+        return dictionaries to personal
+    }
+
+    private fun key(salt: ByteArray): SecretKeySpec {
+        val spec = PBEKeySpec(password, salt, 600_000, 256)
+        return try {
+            val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            try {
+                SecretKeySpec(bytes, "AES")
+            } finally {
+                bytes.fill(0)
+            }
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
+    // v1: big-endian length, random 16-byte salt and 8-byte nonce prefix. Each
+    // AES-GCM record authenticates its purpose, total size and ordinal. Bounded
+    // records avoid providers buffering an entire 256 MiB backup before doFinal.
+    private fun records(
+        input: DataInputStream, output: OutputStream, size: Int, salt: ByteArray,
+        prefix: ByteArray, purpose: String, mode: Int
+    ) {
+        val key = key(salt)
+        val buffer = ByteArray(BLOCK + TAG)
+        try {
+            var remaining = size
+            var index = 0
+            while (remaining > 0) {
+                val length = minOf(remaining, BLOCK)
+                val count = if (mode == Cipher.ENCRYPT_MODE) length else length + TAG
+                input.readFully(buffer, 0, count)
+                val iv = ByteBuffer.allocate(12).put(prefix).putInt(index).array()
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(mode, key, GCMParameterSpec(TAG * 8, iv))
+                cipher.updateAAD(purpose.toByteArray())
+                cipher.updateAAD(ByteBuffer.allocate(8).putInt(size).putInt(index).array())
+                val block = cipher.doFinal(buffer, 0, count)
+                try {
+                    output.write(block)
+                } finally {
+                    block.fill(0)
+                }
+                remaining -= length
+                index++
+            }
+            require(input.read() == -1)
+        } finally {
+            buffer.fill(0)
+        }
+    }
+
+    private fun encrypt(input: InputStream, size: Int, output: OutputStream, purpose: String) {
+        require(size in 1..MAX_ARCHIVE.toInt())
+        val random = SecureRandom()
+        val salt = ByteArray(16).also(random::nextBytes)
+        val prefix = ByteArray(8).also(random::nextBytes)
+        DataOutputStream(output).apply {
+            writeInt(size)
+            write(salt)
+            write(prefix)
+        }
+        records(DataInputStream(input), output, size, salt, prefix, purpose, Cipher.ENCRYPT_MODE)
+    }
+
+    private fun decrypt(file: File, output: OutputStream, purpose: String, limit: Int) {
+        try {
+            DataInputStream(file.inputStream()).use { input ->
+                val size = input.readInt()
+                require(size in 1..limit && file.length() == 28L + size + ((size + BLOCK - 1) / BLOCK) * TAG)
+                val salt = ByteArray(16).also(input::readFully)
+                val prefix = ByteArray(8).also(input::readFully)
+                records(input, output, size, salt, prefix, purpose, Cipher.DECRYPT_MODE)
+            }
+        } catch (_: java.security.GeneralSecurityException) {
+            throw BackupPasswordException()
+        }
+    }
+
+    companion object {
+        const val LEARNING = "keyboard-learning-v1.bin"
+        private const val WRAPPED = "keyboard-backup-v1.bin"
+        const val MAX_ARCHIVE = 256L shl 20
+        const val MAX_LEARNING = 32 shl 20
+        private const val BLOCK = 1 shl 20
+        private const val TAG = 16
+        const val MAX_ATTACHMENT = MAX_LEARNING + 28 + (MAX_LEARNING / BLOCK) * TAG
+    }
+}
