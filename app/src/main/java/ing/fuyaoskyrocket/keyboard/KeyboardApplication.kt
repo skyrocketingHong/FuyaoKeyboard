@@ -27,6 +27,8 @@ import ing.fuyaoskyrocket.keyboard.daemon.RimeDaemon
 import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
+import ing.fuyaoskyrocket.keyboard.data.prefs.CRASH_LOG_KEY
+import ing.fuyaoskyrocket.keyboard.utils.safeTrace
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.ui.main.LogActivity
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
@@ -136,6 +138,7 @@ class KeyboardApplication : Application() {
             Thread.setDefaultUncaughtExceptionHandler { _, e ->
                 val crashTime = System.currentTimeMillis()
                 val sharedPreferences = ctx.getSharedPreferences("${ctx.packageName}_preferences", android.content.Context.MODE_PRIVATE)
+                if (!sharedPreferences.getBoolean(CRASH_LOG_KEY, true)) exitProcess(10)
                 val lastCrashTimePrefKey = "last_crash_time"
                 val lastCrashTime = sharedPreferences.getLong(lastCrashTimePrefKey, -1L)
                 // make sure it was written to persistent storage
@@ -146,7 +149,7 @@ class KeyboardApplication : Application() {
                     // continuous crashes within 10 seconds, maybe in a crash loop. just bail
                     exitProcess(10)
                 }
-                val truncated = ("Fuyao Keyboard ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_GIT_HASH.take(8)})\n" + e.stackTraceToString()).let {
+                val truncated = ("Fuyao Keyboard ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_GIT_HASH.take(8)})\n" + safeTrace(e)).let {
                     if (it.length > MAX_STACKTRACE_SIZE)
                         it.take(MAX_STACKTRACE_SIZE) + "<truncated>"
                     else

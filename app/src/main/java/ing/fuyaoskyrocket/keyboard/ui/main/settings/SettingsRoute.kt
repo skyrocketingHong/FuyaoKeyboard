@@ -86,7 +86,7 @@ sealed class SettingsRoute : Parcelable {
     data object Developer : SettingsRoute()
 
     @Serializable
-    data object ModelLog : SettingsRoute()
+    data class ModelLog(val source: String = "Model") : SettingsRoute()
 
     /* ========== Rime ========== */
 

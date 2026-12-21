@@ -66,6 +66,10 @@
     <string name="lm_test_rank">重新排序  %1$s</string>
     <string name="lm_test_hint">用合成資料測試預測（1 × %1$d）和重新排序（4 × %1$d）。各預熱 %2$d 次，再測 %3$d 次，顯示中位數 / P95。測試不會變更偏好的裝置。</string>
     <string name="lm_log">輸入模型日誌</string>
+    <string name="lm_log_learning">個人化學習診斷</string>
+    <string name="lm_log_training">本機增量訓練診斷</string>
+    <string name="lm_log_sync">詞庫同步診斷</string>
+    <string name="log_record">記錄%1$s</string>
     <string name="lm_record">記錄輸入模型日誌</string>
     <string name="lm_recording">正在本機記錄</string>
     <string name="lm_paused">記錄已關閉</string>
@@ -73,7 +77,7 @@
     <string name="lm_log_action">從設定首頁進入「輸入模型」，驗證裝置或執行硬體測速。</string>
     <string name="lm_log_count">最近記錄（%1$d）</string>
     <string name="lm_log_export">匯出 TXT</string>
-    <string name="lm_log_clear_hint">只清空記憶體中的輸入模型日誌，保留記錄開關設定和已匯出的檔案。</string>
+    <string name="lm_log_clear_hint">只清除此分類的記錄，保留記錄開關設定和已匯出的檔案。</string>
     <string name="lm_copy_failed">無法複製日誌</string>
     <string name="lm_auto">自動（依實測選擇）</string>
     <string name="lm_auto_hint">首次匯入或選用時測速。優先使用預測和重新排序中位耗時總和最小的裝置，相同時比較 P95。</string>

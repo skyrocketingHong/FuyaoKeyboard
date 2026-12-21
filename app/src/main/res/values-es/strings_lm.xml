@@ -66,6 +66,10 @@
     <string name="lm_test_rank">Reordenación  %1$s</string>
     <string name="lm_test_hint">Predicción (1 × %1$d) y reordenación (4 × %1$d) con datos sintéticos. Tras %2$d rondas de calentamiento, se miden %3$d rondas. Se muestra la mediana / P95. La preferencia de dispositivo no cambia.</string>
     <string name="lm_log">Registro del modelo de entrada</string>
+    <string name="lm_log_learning">Diagnóstico del aprendizaje personal</string>
+    <string name="lm_log_training">Diagnóstico del entrenamiento local</string>
+    <string name="lm_log_sync">Diagnóstico de la sincronización de diccionarios</string>
+    <string name="log_record">Registrar %1$s</string>
     <string name="lm_record">Registrar actividad del modelo</string>
     <string name="lm_recording">Grabando en este dispositivo</string>
     <string name="lm_paused">Registro desactivado</string>
@@ -73,7 +77,7 @@
     <string name="lm_log_action">Abre el modelo de entrada desde la pantalla principal de ajustes para verificar el dispositivo o probar el rendimiento.</string>
     <string name="lm_log_count">Eventos recientes (%1$d)</string>
     <string name="lm_log_export">Exportar TXT</string>
-    <string name="lm_log_clear_hint">Solo se borrarán los registros del modelo en memoria. Se conservan la configuración y los archivos exportados.</string>
+    <string name="lm_log_clear_hint">Solo se borran los eventos de esta categoría. Se conservan los ajustes y los archivos exportados.</string>
     <string name="lm_copy_failed">No se pudo copiar el registro</string>
     <string name="lm_auto">Automático (medido)</string>
     <string name="lm_auto_hint">Prueba al importar o elegir. Usa la menor suma de medianas de predicción y reordenación. En caso de empate se compara P95.</string>

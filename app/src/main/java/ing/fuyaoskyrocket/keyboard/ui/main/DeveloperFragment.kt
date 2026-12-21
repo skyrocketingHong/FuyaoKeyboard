@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
+import ing.fuyaoskyrocket.keyboard.lm.LogSource
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.data.DataManager
 import ing.fuyaoskyrocket.keyboard.daemon.RimeDaemon
@@ -43,15 +44,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class DeveloperFragment : ComposeFragment(R.string.developer) {
-    private var savedTrace by mutableStateOf(false)
-
-    override fun onResume() {
-        super.onResume()
-        viewLifecycleOwner.lifecycleScope.launch {
-            savedTrace = withContext(Dispatchers.IO) { KeyboardApplication.hasCrashStackTrace() }
-        }
-    }
-
     // Ask for the destination first so no temporary file has to survive the picker or a rotation.
     private val heapDump = registerForActivityResult(CreateDocument("application/octet-stream")) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -88,15 +80,17 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
         SettingsScreen {
             FuyaoSettingsGroup(stringResource(R.string.settings_logs)) {
                 VerboseLogSwitch()
-                SettingsDestination(R.string.lm_log, summary = stringResource(
-                    if (prefs.modelLog.getValue()) R.string.lm_recording else R.string.lm_paused
-                )) { navigateWithAnim(SettingsRoute.ModelLog) }
-                SettingsDestination(R.string.real_time_logs) { startActivity<LogActivity>() }
-                if (savedTrace) {
-                    SettingsDestination(R.string.crash_logs) {
-                        startActivity<LogActivity> { putExtra(LogActivity.SAVED_CRASH, true) }
-                    }
+                for (source in LogSource.entries) {
+                    SettingsDestination(source.title, summary = stringResource(
+                        if (source.preference.getValue()) R.string.lm_recording else R.string.lm_paused
+                    )) { navigateWithAnim(SettingsRoute.ModelLog(source.name)) }
                 }
+                SettingsDestination(R.string.real_time_logs, summary = stringResource(
+                    if (prefs.liveLog.getValue()) R.string.lm_recording else R.string.lm_paused
+                )) { startActivity<LogActivity>() }
+                SettingsDestination(R.string.crash_logs, summary = stringResource(
+                    if (prefs.crashLog.getValue()) R.string.lm_recording else R.string.lm_paused
+                )) { startActivity<LogActivity> { putExtra(LogActivity.SAVED_CRASH, true) } }
             }
             FuyaoSettingsGroup(stringResource(R.string.settings_diagnostics)) {
                 SettingsDestination(R.string.voice_diagnostics) { navigateWithAnim(SettingsRoute.VoiceDiagnostics) }

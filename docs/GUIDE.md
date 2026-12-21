@@ -195,7 +195,9 @@ Open **Developer** under **Data and tools** in Settings. Logs appear first, foll
 - **Speech diagnostics**: Shows initialization status, execution receipts (HTP execution is recorded only after a successful `graphExecute` on the HTP provider), timing, real-time factor, worker memory, and spectrum metrics, plus a built-in public-domain JFK audio clip for repeatable offline comparisons.
 - **HyperOS diagnostics**: Inspects keyboard backdrop materials, bottom controls, and gesture insets.
 
-Open the live log or saved crash viewer and confirm **Clear** in the top bar. The live viewer follows only the current keyboard process and resumes at the time of clearing. The crash entry is available when a saved report exists. Clearing deletes that report. Both actions preserve Android system logs and exported files.
+**Personal learning diagnostics**, **Local training diagnostics** and **Dictionary sync diagnostics** each have an independent switch, copy action, TXT export and clear confirmation. These three sources default to off. Each keeps at most 200 events in memory. They record status codes and timings without input or candidate text.
+
+Live and crash logs also have independent switches, enabled by default. The live viewer includes only recognized keyboard events from this process. Crash reports retain exception types and stack frames without exception messages. Copy or export the current view from its page. Confirm **Clear** to reset the live view or remove the saved crash report. Android system logs and exported files are preserved.
 
 After a Rime deployment, tap the trash icon in its result bar and confirm to clear the deployment log and close the bar. Clearing is disabled during deployment or maintenance. Enabled schemas and dictionaries are preserved.
 

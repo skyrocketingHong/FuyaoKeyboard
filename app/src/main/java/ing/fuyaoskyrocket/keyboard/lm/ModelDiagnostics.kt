@@ -3,6 +3,7 @@ package ing.fuyaoskyrocket.keyboard.lm
 
 import android.os.Build
 import ing.fuyaoskyrocket.keyboard.BuildConfig
+import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -69,27 +70,48 @@ internal class ModelLogBuffer {
     @Synchronized fun clear() { rows.value = emptyList() }
 }
 
-internal object ModelLog {
-    private val buffer = ModelLogBuffer()
-    val lines = buffer.lines
+internal enum class LogSource(val title: Int) {
+    Model(R.string.lm_log), Learning(R.string.lm_log_learning), Training(R.string.lm_log_training),
+    Sync(R.string.lm_log_sync);
 
-    @Synchronized fun setRecording(enabled: Boolean) {
-        val preference = AppPrefs.getInstance().internal.modelLog
-        if (preference.getValue() == enabled) return
-        if (!enabled) add(ModelEvent.Recording, code = "OFF")
-        preference.setValue(enabled)
-        if (enabled) add(ModelEvent.Recording, code = "ON")
+    val buffer = ModelLogBuffer()
+    val preference get() = with(AppPrefs.getInstance().internal) {
+        when (this@LogSource) {
+            Model -> modelLog
+            Learning -> learningLog
+            Training -> trainingLog
+            Sync -> syncLog
+        }
     }
 
-    @Synchronized fun add(event: ModelEvent, device: TextBackend? = null, model: ModelDetails? = null,
-            code: String? = null, nanos: Long? = null) {
-        val prefs = AppPrefs.getInstance().internal
-        if (!prefs.modelLog.getValue()) return
-        if (event.detailed && !prefs.verboseLog.getValue()) return
+    @Synchronized fun setRecording(enabled: Boolean) {
+        if (preference.getValue() == enabled) return
+        preference.setValue(enabled)
+        buffer.add(true, ModelEvent.Recording, null, null, if (enabled) "ON" else "OFF")
+    }
+
+    @Synchronized fun record(event: ModelEvent, device: TextBackend?, model: ModelDetails?, code: String?, nanos: Long?) {
+        if (!preference.getValue()) return
+        if (event.detailed && !AppPrefs.getInstance().internal.verboseLog.getValue()) return
         buffer.add(true, event, device, model, code, nanos)
     }
 
-    @Synchronized fun clear() = buffer.clear()
+    companion object {
+        fun forEvent(event: ModelEvent) = when (event) {
+            ModelEvent.Learning -> Learning
+            ModelEvent.Training -> Training
+            ModelEvent.Sync -> Sync
+            else -> Model
+        }
+    }
+}
+
+internal object ModelLog {
+
+    fun add(event: ModelEvent, device: TextBackend? = null, model: ModelDetails? = null,
+            code: String? = null, nanos: Long? = null) {
+        LogSource.forEvent(event).record(event, device, model, code, nanos)
+    }
 
     fun timing(model: ModelDetails, result: Measurement.Timed) {
         val backend = result.execution.backend

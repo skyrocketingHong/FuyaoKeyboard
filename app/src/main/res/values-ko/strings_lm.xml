@@ -66,6 +66,10 @@
     <string name="lm_test_rank">재정렬  %1$s</string>
     <string name="lm_test_hint">합성 데이터로 예측(1 × %1$d)과 재정렬(4 × %1$d)을 각각 %2$d회 예열 후 %3$d회 측정하여 중앙값 / P95를 표시합니다. 기본 장치는 변경되지 않습니다.</string>
     <string name="lm_log">입력 모델 로그</string>
+    <string name="lm_log_learning">개인 학습 진단</string>
+    <string name="lm_log_training">기기 내 추가 훈련 진단</string>
+    <string name="lm_log_sync">사전 동기화 진단</string>
+    <string name="log_record">%1$s 기록</string>
     <string name="lm_record">모델 로그 기록</string>
     <string name="lm_recording">이 기기에 기록 중</string>
     <string name="lm_paused">기록 꺼짐</string>
@@ -73,7 +77,7 @@
     <string name="lm_log_action">설정 홈에서 입력 모델을 열어 장치를 확인하거나 하드웨어를 테스트하세요.</string>
     <string name="lm_log_count">최근 기록(%1$d)</string>
     <string name="lm_log_export">TXT 내보내기</string>
-    <string name="lm_log_clear_hint">메모리의 입력 모델 로그만 지웁니다. 기록 설정과 내보낸 파일은 유지됩니다.</string>
+    <string name="lm_log_clear_hint">이 분류의 기록만 지웁니다. 기록 설정과 내보낸 파일은 유지됩니다.</string>
     <string name="lm_copy_failed">로그를 복사할 수 없습니다</string>
     <string name="lm_auto">자동(실측 기준)</string>
     <string name="lm_auto_hint">가져오거나 선택할 때 측정합니다. 예측과 재정렬의 중앙값 합이 가장 낮은 장치를 사용하며 동점이면 P95를 비교합니다.</string>

@@ -66,6 +66,10 @@
     <string name="lm_test_rank">Сортировка  %1$s</string>
     <string name="lm_test_hint">Прогноз (1 × %1$d) и сортировка (4 × %1$d) на синтетических данных. После %2$d прогревов выполняется %3$d замеров. Показаны медиана / P95. Приоритет устройства не меняется.</string>
     <string name="lm_log">Журнал модели ввода</string>
+    <string name="lm_log_learning">Диагностика персонализации</string>
+    <string name="lm_log_training">Диагностика локального дообучения</string>
+    <string name="lm_log_sync">Диагностика синхронизации словарей</string>
+    <string name="log_record">Запись журнала «%1$s»</string>
     <string name="lm_record">Запись событий модели</string>
     <string name="lm_recording">Идёт локальная запись</string>
     <string name="lm_paused">Запись отключена</string>
@@ -73,7 +77,7 @@
     <string name="lm_log_action">Откройте модель ввода на главной странице настроек для проверки устройства или теста оборудования.</string>
     <string name="lm_log_count">Последние события (%1$d)</string>
     <string name="lm_log_export">Экспорт TXT</string>
-    <string name="lm_log_clear_hint">Будут очищены только события модели в памяти. Настройки записи и экспортированные файлы сохранятся.</string>
+    <string name="lm_log_clear_hint">Будут удалены только записи этой категории. Настройки и экспортированные файлы сохранятся.</string>
     <string name="lm_copy_failed">Не удалось скопировать журнал</string>
     <string name="lm_auto">Авто (по замерам)</string>
     <string name="lm_auto_hint">Тест при импорте или выборе. Используется наименьшая сумма медиан прогноза и сортировки. При равенстве сравнивается P95.</string>

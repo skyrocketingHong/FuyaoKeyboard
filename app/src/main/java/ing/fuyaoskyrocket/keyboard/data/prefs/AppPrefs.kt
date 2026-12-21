@@ -36,6 +36,8 @@ import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditBackground
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditMode
 import ing.fuyaoskyrocket.keyboard.utils.appContext
 
+internal const val CRASH_LOG_KEY = "crash_log"
+
 class AppPrefs(private val sharedPreferences: SharedPreferences) {
 
     inner class Internal : ManagedPreferenceInternal(sharedPreferences) {
@@ -44,6 +46,11 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val lastPickerType = string("last_picker_type", PickerWindow.Key.Emoji.name)
         val verboseLog = bool("verbose_log", false)
         val modelLog = bool("input_model_log", false)
+        val learningLog = bool("personal_learning_log", false)
+        val trainingLog = bool("personal_training_log", false)
+        val syncLog = bool("dictionary_sync_log", false)
+        val liveLog = bool("live_log", true)
+        val crashLog = bool(CRASH_LOG_KEY, true)
         val pid = int("pid", 0)
         val editorInfoInspector = bool("editor_info_inspector", false)
         val needNotifications = bool("need_notifications", true)

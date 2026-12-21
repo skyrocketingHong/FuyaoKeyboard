@@ -66,6 +66,10 @@
     <string name="lm_test_rank">Neusortierung  %1$s</string>
     <string name="lm_test_hint">Vorhersage (1 × %1$d) und Neusortierung (4 × %1$d) mit Testdaten. Je %2$d Aufwärm- und %3$d Messläufe, angezeigt als Median / P95. Die Gerätewahl bleibt erhalten.</string>
     <string name="lm_log">Eingabemodell-Protokoll</string>
+    <string name="lm_log_learning">Diagnose zum persönlichen Lernen</string>
+    <string name="lm_log_training">Diagnose zum lokalen Training</string>
+    <string name="lm_log_sync">Diagnose zum Wörterbuchabgleich</string>
+    <string name="log_record">%1$s aufzeichnen</string>
     <string name="lm_record">Modellereignisse aufzeichnen</string>
     <string name="lm_recording">Aufzeichnung auf diesem Gerät aktiv</string>
     <string name="lm_paused">Aufzeichnung aus</string>
@@ -73,7 +77,7 @@
     <string name="lm_log_action">Öffne das Eingabemodell auf der Startseite der Einstellungen, um Geräte zu prüfen oder zu testen.</string>
     <string name="lm_log_count">Letzte Ereignisse (%1$d)</string>
     <string name="lm_log_export">TXT exportieren</string>
-    <string name="lm_log_clear_hint">Nur Modellereignisse im Arbeitsspeicher löschen. Aufzeichnungseinstellungen und exportierte Dateien bleiben erhalten.</string>
+    <string name="lm_log_clear_hint">Nur diese Kategorie leeren. Aufzeichnungseinstellungen und exportierte Dateien bleiben erhalten.</string>
     <string name="lm_copy_failed">Protokoll konnte nicht kopiert werden</string>
     <string name="lm_auto">Automatisch (gemessen)</string>
     <string name="lm_auto_hint">Bei Import oder Auswahl testen. Die kleinste Summe der Mediane für Vorhersage und Sortierung gewinnt. Bei Gleichstand zählt P95.</string>

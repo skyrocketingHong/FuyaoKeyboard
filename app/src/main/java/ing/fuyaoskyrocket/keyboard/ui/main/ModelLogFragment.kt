@@ -18,6 +18,9 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.input.privatePageEdge
 import ing.fuyaoskyrocket.keyboard.lm.ModelLog
+import ing.fuyaoskyrocket.keyboard.lm.LogSource
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
+import ing.fuyaoskyrocket.keyboard.utils.lazyRoute
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
 import ing.fuyaoskyrocket.keyboard.utils.clipboardManager
 import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
@@ -30,11 +33,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class ModelLogFragment : ComposeFragment(R.string.lm_log) {
+    private val route by lazyRoute<SettingsRoute.ModelLog>()
+    private val source by lazy { LogSource.valueOf(route.source) }
+
+    @Composable override fun pageTitle() = stringResource(source.title)
+
     // Take a single immutable snapshot when the user has chosen the destination.
     private val export = registerForActivityResult(CreateDocument("text/plain")) { uri ->
         if (uri == null) return@registerForActivityResult
         val app = KeyboardApplication.getInstance()
-        val snapshot = ModelLog.lines.value
+        val snapshot = source.buffer.lines.value
         if (snapshot.isEmpty()) return@registerForActivityResult app.toast(R.string.logs_empty)
         app.coroutineScope.launch {
             try {
@@ -53,7 +61,7 @@ class ModelLogFragment : ComposeFragment(R.string.lm_log) {
 
     private fun copy(entries: List<String>) {
         val context = requireContext()
-        val data = ClipData.newPlainText(getString(R.string.lm_log), ModelLog.export(entries))
+        val data = ClipData.newPlainText(getString(source.title), ModelLog.export(entries))
         data.description.extras = PersistableBundle().apply {
             putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
         }
@@ -65,11 +73,11 @@ class ModelLogFragment : ComposeFragment(R.string.lm_log) {
     @Composable override fun Content() {
         val prefs = AppPrefs.getInstance().internal
         rememberPreferenceRevision(prefs)
-        val enabled = prefs.modelLog.getValue()
-        val entries by ModelLog.lines.collectAsStateWithLifecycle()
+        val enabled = source.preference.getValue()
+        val entries by source.buffer.lines.collectAsStateWithLifecycle()
         val list = rememberLazyListState()
         var confirming by remember { mutableStateOf(false) }
-        val title = stringResource(R.string.lm_log)
+        val title = pageTitle()
         SettingsScaffold(scrollState = list, allowSampling = false, actions = {
             FuyaoTextButton(stringResource(R.string.clear), { confirming = true }, enabled = entries.isNotEmpty())
         }) { padding ->
@@ -79,9 +87,11 @@ class ModelLogFragment : ComposeFragment(R.string.lm_log) {
             FuyaoLazyPage(modifier = edge, state = list, padding = padding, safe = false) {
                 item {
                     FuyaoSettingsGroup("") {
-                        FuyaoSwitchPreference(stringResource(R.string.lm_record), enabled, ModelLog::setRecording,
+                        val recordLabel = if (source == LogSource.Model) stringResource(R.string.lm_record)
+                            else stringResource(R.string.log_record, title)
+                        FuyaoSwitchPreference(recordLabel, enabled, source::setRecording,
                             summary = stringResource(R.string.lm_log_privacy))
-                        if (enabled) NoteText(stringResource(R.string.lm_log_action))
+                        if (enabled && source == LogSource.Model) NoteText(stringResource(R.string.lm_log_action))
                     }
                 }
                 item {
@@ -91,7 +101,7 @@ class ModelLogFragment : ComposeFragment(R.string.lm_log) {
                         FuyaoOutlinedButton(stringResource(R.string.rime_copy), { copy(entries) },
                             Modifier.weight(1f), enabled = entries.isNotEmpty())
                         FuyaoButton(stringResource(R.string.lm_log_export), {
-                            val name = "FuyaoKeyboardLM-${iso8601UTCDateTime().replace(':', '_')}.txt"
+                            val name = "FuyaoKeyboard-${source.name}-${iso8601UTCDateTime().replace(':', '_')}.txt"
                             runCatching { export.launch(name) }.onFailure { context?.toast(R.string.log_save_failed) }
                         }, Modifier.weight(1f), enabled = entries.isNotEmpty())
                     }
@@ -106,7 +116,7 @@ class ModelLogFragment : ComposeFragment(R.string.lm_log) {
             stringResource(R.string.lm_log_clear_hint), stringResource(R.string.clear),
             stringResource(android.R.string.cancel), {
                 confirming = false
-                ModelLog.clear()
+                source.buffer.clear()
                 context?.toast(R.string.logs_cleared)
             }, { confirming = false })
     }

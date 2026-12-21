@@ -30,7 +30,14 @@ import ing.fuyaoskyrocket.keyboard.input.privatePageEdge
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
-import ing.fuyaoskyrocket.keyboard.utils.DeviceInfo
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
+import ing.fuyaoskyrocket.keyboard.lm.ModelLog
+import ing.fuyaoskyrocket.keyboard.utils.crashEntries
+import ing.fuyaoskyrocket.keyboard.utils.clipboardManager
+import android.content.ClipData
+import android.content.ClipDescription
+import android.os.PersistableBundle
 import ing.fuyaoskyrocket.keyboard.utils.Logcat
 import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
 import ing.fuyaoskyrocket.keyboard.utils.toast
@@ -56,7 +63,7 @@ class LogActivity : ComponentActivity() {
         busy = true
         lifecycleScope.launch {
             try {
-                val deviceInfo = DeviceInfo.get(this@LogActivity)
+                val deviceInfo = ModelLog.export(emptyList())
                 val snapshot = lines.toList()
                 val fileName = "$packageName-${iso8601UTCDateTime().replace(':', '_')}.txt"
                 withContext(Dispatchers.IO) {
@@ -73,21 +80,30 @@ class LogActivity : ComponentActivity() {
         }
     }
 
-    private fun readLogs(live: Boolean, crashed: Boolean) {
+    private fun copyLog(title: String) {
+        val data = ClipData.newPlainText(title, ModelLog.export(lines.toList()))
+        data.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+        runCatching { clipboardManager.setPrimaryClip(data) }
+            .onSuccess { toast(R.string.rime_log_copied) }
+            .onFailure { toast(R.string.lm_copy_failed) }
+    }
+
+    private fun readLogs(live: Boolean) {
         stream?.cancel()
         readFailed = false
         stream = lifecycleScope.launch {
             if (!live) {
                 val trace = intent.getStringExtra(CRASH_STACK_TRACE)
                     ?: withContext(Dispatchers.IO) { KeyboardApplication.readCrashStackTrace() }
-                if (trace != null) lines.addAll(trace.lines()) else readFailed = true
-                if (!crashed) return@launch
+                if (trace != null) lines.addAll(crashEntries(trace))
+                return@launch
             }
-            val previous = if (crashed) {
-                KeyboardApplication.getLastPid()?.takeIf { it > 0 } ?: return@launch
-            } else null
-            Logcat.lines(previous).catch { readFailed = true }.collect {
-                if (live && lines.size >= 12000) lines.removeRange(0, 500)
+            val follow = AppPrefs.getInstance().internal.liveLog.getValue()
+            lines.clear()
+            Logcat.lines(follow).catch { readFailed = true }.collect {
+                if (lines.size >= 12000) lines.removeRange(0, 500)
                 lines.add(it)
             }
         }
@@ -101,7 +117,7 @@ class LogActivity : ComponentActivity() {
                 if (live) {
                     Logcat.clearLive()
                     lines.clear()
-                    readLogs(live = true, crashed = false)
+                    readLogs(live = true)
                 } else {
                     check(withContext(Dispatchers.IO) { KeyboardApplication.clearCrashStackTrace() })
                     stream?.cancel()
@@ -163,7 +179,7 @@ class LogActivity : ComponentActivity() {
                 FuyaoScaffold(safeToRecord = false, topBar = {
                     FuyaoTopAppBar(title, back = { finish() }, actions = {
                         FuyaoTextButton(stringResource(R.string.clear), { confirm = true },
-                            enabled = !busy && (lines.isNotEmpty() || !live))
+                            enabled = !busy && lines.isNotEmpty())
                         FuyaoToolbarAction(ImageVector.vectorResource(R.drawable.ic_ms_save),
                             stringResource(R.string.export), ::exportLog, enabled = lines.isNotEmpty() && !busy)
                     })
@@ -173,7 +189,20 @@ class LogActivity : ComponentActivity() {
                         if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat()
                     }
                     FuyaoLazyPage(modifier = edge, state = list, padding = padding, safe = false) {
-                        if (live) item { FuyaoSettingsGroup("") { VerboseLogSwitch() } }
+                        item {
+                            val prefs = AppPrefs.getInstance().internal
+                            rememberPreferenceRevision(prefs)
+                            val recording = if (live) prefs.liveLog else prefs.crashLog
+                            FuyaoSettingsGroup("") {
+                                FuyaoSwitchPreference(stringResource(R.string.log_record, title), recording.getValue(), {
+                                    recording.setValue(it)
+                                    if (live) readLogs(true)
+                                })
+                                if (live) VerboseLogSwitch()
+                                FuyaoOutlinedButton(stringResource(R.string.rime_copy),
+                                    { copyLog(title) }, enabled = lines.isNotEmpty() && !busy)
+                            }
+                        }
                         if (readFailed || lines.isEmpty()) item {
                             NoteText(stringResource(if (readFailed) R.string.logs_read_failed else R.string.logs_empty))
                         }
@@ -192,7 +221,7 @@ class LogActivity : ComponentActivity() {
                     onConfirm = { exportFailed = false }, onDismiss = { exportFailed = false })
             }
         }
-        readLogs(live, crashed)
+        readLogs(live)
     }
 
     // A singleTask entry may be reopened for a different log source.

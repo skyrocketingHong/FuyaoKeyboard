@@ -7,10 +7,12 @@ package ing.fuyaoskyrocket.keyboard.utils
 
 import android.util.Log
 import timber.log.Timber
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 
 class VerboseTree : Timber.DebugTree() {
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
-        super.log(priority, "[${Thread.currentThread().name}] $tag", message, t)
+        if (AppPrefs.getInstance().internal.liveLog.getValue())
+            Log.println(priority, "FuyaoKeyboard", safeEvent(message, t != null))
     }
 }
 
@@ -18,7 +20,8 @@ class ConciseTree : Timber.Tree() {
     // "tag" is only available when calling with Timber.tag().log(), which we didn't
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
         if (priority < Log.INFO) return
-        Log.println(priority, "[${Thread.currentThread().name}]", message)
+        if (AppPrefs.getInstance().internal.liveLog.getValue())
+            Log.println(priority, "FuyaoKeyboard", safeEvent(message, t != null))
     }
 }
 

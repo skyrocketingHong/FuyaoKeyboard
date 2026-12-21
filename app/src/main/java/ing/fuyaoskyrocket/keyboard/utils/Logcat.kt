@@ -31,14 +31,17 @@ internal object Logcat {
         }
     }
 
-    fun lines(previousPid: Int? = null): Flow<String> {
-        val args = command(previousPid ?: Process.myPid(), snapshot = previousPid != null)
+    fun lines(follow: Boolean = true): Flow<String> {
+        val args = command(Process.myPid(), snapshot = false) + if (follow) emptyList() else listOf("-d")
         return callbackFlow {
             val process = ProcessBuilder(args).start()
             val reader = launch {
                 try {
                     process.inputStream.bufferedReader().use { input ->
-                        while (true) send(input.readLine() ?: break)
+                        while (true) {
+                            val line = input.readLine() ?: break
+                            liveEntry(line)?.let { send(it) }
+                        }
                     }
                     if (process.waitFor() != 0) throw IOException("logcat")
                     close()

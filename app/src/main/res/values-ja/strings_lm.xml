@@ -66,6 +66,10 @@
     <string name="lm_test_rank">並べ替え  %1$s</string>
     <string name="lm_test_hint">合成データで予測（1 × %1$d）と並べ替え（4 × %1$d）を各 %2$d 回ウォームアップ後、%3$d 回計測し、中央値 / P95 を表示します。優先デバイスは変更しません。</string>
     <string name="lm_log">入力モデルのログ</string>
+    <string name="lm_log_learning">個人学習の診断</string>
+    <string name="lm_log_training">端末内の追加学習の診断</string>
+    <string name="lm_log_sync">辞書同期の診断</string>
+    <string name="log_record">%1$sを記録</string>
     <string name="lm_record">モデルのログを記録</string>
     <string name="lm_recording">この端末で記録中</string>
     <string name="lm_paused">記録オフ</string>
@@ -73,7 +77,7 @@
     <string name="lm_log_action">設定のホーム画面から「入力モデル」を開き、デバイスの確認または計測を行います。</string>
     <string name="lm_log_count">最近の記録（%1$d）</string>
     <string name="lm_log_export">TXT に書き出す</string>
-    <string name="lm_log_clear_hint">メモリ内の入力モデルのログだけを消去します。記録の設定と書き出したファイルは残ります。</string>
+    <string name="lm_log_clear_hint">この分類の記録だけを消去します。記録設定とエクスポート済みのファイルは残ります。</string>
     <string name="lm_copy_failed">ログをコピーできませんでした</string>
     <string name="lm_auto">自動（実測）</string>
     <string name="lm_auto_hint">初回の読み込み時または選択時に計測します。予測と並べ替えの中央値の合計が最小のデバイスを使い、同点なら P95 で選びます。</string>

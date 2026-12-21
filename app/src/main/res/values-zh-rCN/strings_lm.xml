@@ -66,6 +66,10 @@
     <string name="lm_test_rank">重排  %1$s</string>
     <string name="lm_test_hint">用合成数据测试预测（1 × %1$d）和重排（4 × %1$d）。各预热 %2$d 次，再测 %3$d 次，显示中位数 / P95。测试不会更改首选设备。</string>
     <string name="lm_log">输入模型日志</string>
+    <string name="lm_log_learning">个性化学习诊断</string>
+    <string name="lm_log_training">本地增量训练诊断</string>
+    <string name="lm_log_sync">词库同步诊断</string>
+    <string name="log_record">记录%1$s</string>
     <string name="lm_record">记录输入模型日志</string>
     <string name="lm_recording">正在本机记录</string>
     <string name="lm_paused">记录已关闭</string>
@@ -73,7 +77,7 @@
     <string name="lm_log_action">从设置首页进入“输入模型”，验证设备或运行硬件测速。</string>
     <string name="lm_log_count">最近记录（%1$d）</string>
     <string name="lm_log_export">导出 TXT</string>
-    <string name="lm_log_clear_hint">只清空内存中的输入模型日志，保留记录开关设置和已导出的文件。</string>
+    <string name="lm_log_clear_hint">只清空本分类的记录，保留记录开关设置和已导出的文件。</string>
     <string name="lm_copy_failed">无法复制日志</string>
     <string name="lm_auto">自动（按实测选择）</string>
     <string name="lm_auto_hint">首次导入或选用时测速。优先使用预测和重排中位耗时之和最小的设备，相同时比较 P95。</string>
