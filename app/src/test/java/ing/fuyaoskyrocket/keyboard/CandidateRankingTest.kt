@@ -38,4 +38,24 @@ class CandidateRankingTest {
         assertEquals(listOf("酒店", "九点", "久店", "九典", "酒"), order.words.map { it.text })
         assertEquals(listOf(0, 1, 2, null, 3, 4), (0..5).map(order::engineIndex))
     }
+
+    @Test fun singleCharacterPromotionNeedsStrongContextAndAbsoluteConfidence() {
+        val words = arrayOf(CandidateWord("", "明", ""), CandidateWord("", "命", ""))
+        fun choose(context: String, score: Float) = rankCandidates(words, context, mapOf("明" to -8f, "命" to score),
+            mapOf("明" to 20000, "命" to 10000), emptyList(), emptyList(), true) { 0.0 }
+        assertEquals(1, choose("中国革", -1f)?.items?.first()?.engineIndex)
+        assertNull(choose("革", -1f))
+        assertNull(choose("中国革", -3f))
+    }
+
+    @Test fun exactLongerPathsNeedALargeLeadAndCannotOverridePreferenceOrCustomKeys() {
+        val words = arrayOf(CandidateWord("", "按机关", ""))
+        fun choose(allow: Boolean = true, preferred: Boolean = false) = rankCandidates(
+            words, "由公", mapOf("按机关" to -6f, "安机关" to -1f), emptyMap(),
+            listOf("安机关"), emptyList(), allow
+        ) { if (preferred && it == "按机关") 1.0 else 0.0 }
+        assertEquals("安机关", choose()?.words?.first()?.text)
+        assertEquals("按机关", choose(allow = false)?.words?.first()?.text)
+        assertEquals("按机关", choose(preferred = true)?.words?.first()?.text)
+    }
 }

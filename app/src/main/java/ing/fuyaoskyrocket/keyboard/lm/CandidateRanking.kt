@@ -19,6 +19,7 @@ internal fun rankCandidates(
     val native = base.mapIndexed { index, word -> LocalWord(word, index) }.toMutableList()
     val first = base.firstOrNull()?.text.orEmpty()
     val hasContext = context.any { it in '㐀'..'鿿' || it.isLetterOrDigit() }
+    val richContext = context.takeLast(16).count { it in '㐀'..'鿿' } >= 2
     val seen = base.mapTo(mutableSetOf()) { it.text }
     val personal = (seen + paths).associateWith(bonus)
     val firstScore = scores[first]
@@ -35,9 +36,10 @@ internal fun rankCandidates(
             frequency < 100 -> -0.65
             else -> 0.06 * ln1p(frequency.toDouble()).coerceAtMost(14.0)
         }
-        val lm = if (hasContext && firstScore != null && first.length > 1) {
+        val lm = if (hasContext && firstScore != null && (first.length > 1 || richContext)) {
             val delta = (scores[text] ?: firstScore) - firstScore
-            0.46 * delta.coerceIn(-3f, 3f)
+            if (first.length == 1) 0.28 * delta.coerceIn(-6f, 6f)
+            else 0.46 * delta.coerceIn(-3f, 3f)
         } else 0.0
         return lm + personal.getValue(text) + complete
     }
@@ -49,9 +51,14 @@ internal fun rankCandidates(
         if (best != 0 && 0 in slots) {
             val alternative = base[best].text
             val preferred = personal.getValue(alternative) - personal.getValue(first)
-            val clear = hasContext && first.length > 1 && firstScore != null &&
-                (scores[alternative] ?: firstScore) - firstScore > 1.5f &&
-                (frequencies[alternative] ?: 0) >= 1000
+            val margin = if (firstScore != null) (scores[alternative] ?: firstScore) - firstScore else 0f
+            val clear = when {
+                first.length == 1 -> richContext && margin > 3f &&
+                    (scores[alternative] ?: Float.NEGATIVE_INFINITY) > -2.3f &&
+                    (frequencies[alternative] ?: 0) >= 1000
+                alternative in paths && alternative.length >= 3 -> richContext && margin > 2f
+                else -> hasContext && margin > 1.5f && (frequencies[alternative] ?: 0) >= 1000
+            }
             val promote = canPromote && (preferred >= 0.65 || clear) &&
                 score.getValue(best) - score.getValue(0) > 0.35
             if (!promote) {
@@ -63,14 +70,21 @@ internal fun rankCandidates(
         slots.forEachIndexed { i, slot -> native[slot] = sorted[i] }
     }
 
-    // An additional sentence must match the entire code. It has no Rime index
-    // and cannot silently replace the user's first candidate.
+    // An additional sentence must match the entire code. It has no Rime index;
+    // promotion needs a complete path, strong context and an unprotected first slot.
     val alternatives = paths.filter {
         it in scores && ((frequencies[it] ?: 100) >= 100 || personal.getValue(it) > 0) && seen.add(it)
     }
         .sortedByDescending { scores.getValue(it) + personal.getValue(it) }.take(2)
     var position = minOf(3, native.size)
-    for (text in alternatives) native.add(position++, LocalWord(CandidateWord("", text, ""), null))
+    for (text in alternatives) {
+        val promote = canPromote && richContext && firstScore != null && first.length >= 3 &&
+            first.length == text.length && text == alternatives.first() && 0 in slots &&
+            native.first().engineIndex == 0 && personal.getValue(first) <= personal.getValue(text) &&
+            scores.getValue(text) > firstScore + 2.0f
+        native.add(if (promote) 0 else position, LocalWord(CandidateWord("", text, ""), null))
+        position++
+    }
     val edits = corrections.filter { seen.add(it.word.text) }
     if (ambiguous) {
         if (native.size >= 5) native.addAll(5, edits.take(1))
