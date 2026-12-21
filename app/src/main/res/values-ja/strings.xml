@@ -199,4 +199,12 @@
     <string name="automatic">自動</string>
     <string name="button_up_haptic_feedback">キーを離したときに振動</string>
     <string name="haptic_on_repeat">キーのリピート時に振動</string>
+    <string name="app_icon_pbt_label">ウォーム PBT（デフォルト）</string>
+    <string name="app_icon_pbt_summary">ダークアルマイトプレートに収めたマットセラミックキーキャップ</string>
+    <string name="app_icon_emerald_label">エメラルドグラス</string>
+    <string name="app_icon_emerald_summary">半透明エメラルドキーキャップとフロスト印字</string>
+    <string name="app_icon_obsidian_label">オブシディアン PBT</string>
+    <string name="app_icon_obsidian_summary">暖色オレンジの発光バーを備えたダークチャコールキーキャップ</string>
+    <string name="app_icon_monet_label">ダイナミックモネ</string>
+    <string name="app_icon_monet_summary">壁紙のカラーパレットに合わせてキーキャップの色を自動調整</string>
 </resources>

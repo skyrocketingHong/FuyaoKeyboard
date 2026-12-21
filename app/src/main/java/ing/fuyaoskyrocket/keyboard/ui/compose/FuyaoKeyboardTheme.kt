@@ -12,6 +12,7 @@ import ing.fuyaoskyrocket.ui.*
 import ing.fuyaoskyrocket.ui.app.*
 import ing.fuyaoskyrocket.ui.glass.FuyaoGlassNavigation
 import ing.fuyaoskyrocket.keyboard.ui.main.keyboardAbout
+import ing.fuyaoskyrocket.keyboard.ui.main.keyboardAppIcons
 import ing.fuyaoskyrocket.keyboard.utils.userManager
 import ing.fuyaoskyrocket.ui.FuyaoStyle
 import androidx.compose.runtime.Composable
@@ -55,5 +56,5 @@ fun SettingsTheme(content: @Composable () -> Unit) {
 @Composable
 internal fun KeyboardPreferences(root: @Composable SettingsScope.() -> Unit) {
     FuyaoSettings(settingsStore(), catalog = settingsCatalog, defaults = defaults,
-        about = keyboardAbout(), root = root)
+        about = keyboardAbout(), appIcons = keyboardAppIcons(), root = root)
 }

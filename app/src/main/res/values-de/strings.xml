@@ -133,4 +133,12 @@
     <string name="automatic">Automatisch</string>
     <string name="button_up_haptic_feedback">Beim Loslassen vibrieren</string>
     <string name="haptic_on_repeat">Bei Tastenwiederholung vibrieren</string>
+    <string name="app_icon_pbt_label">Warmes PBT (Standard)</string>
+    <string name="app_icon_pbt_summary">Matte Keramik-Tastenkappe in einer dunklen eloxierten Platte</string>
+    <string name="app_icon_emerald_label">Smaragdglas</string>
+    <string name="app_icon_emerald_summary">Klassische durchscheinende Smaragd-Tastenkappe mit mattierter Beschriftung</string>
+    <string name="app_icon_obsidian_label">Obsidian PBT</string>
+    <string name="app_icon_obsidian_summary">Dunkle anthrazitfarbene Tastenkappe mit warmem orangefarbenem Leuchtstreifen</string>
+    <string name="app_icon_monet_label">Dynamisches Monet</string>
+    <string name="app_icon_monet_summary">Passt die Farben von Tastenkappe und Platte an dein Hintergrundbild an</string>
 </resources>

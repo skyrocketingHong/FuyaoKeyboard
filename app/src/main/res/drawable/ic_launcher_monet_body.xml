@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path android:pathData="M 39.0,28.0 L 69.0,28.0 A 11.0,11.0 0 0 1 80.0,39.0 L 80.0,69.0 A 11.0,11.0 0 0 1 69.0,80.0 L 39.0,80.0 A 11.0,11.0 0 0 1 28.0,69.0 L 28.0,39.0 A 11.0,11.0 0 0 1 39.0,28.0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="34"
+                android:startY="28"
+                android:endX="74"
+                android:endY="80">
+                <item android:color="@color/fuyao_ic_monet_skirt_top" android:offset="0.0" />
+                <item android:color="@color/fuyao_ic_monet_skirt_mid" android:offset="0.56" />
+                <item android:color="@color/fuyao_ic_monet_skirt_bottom" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <path android:pathData="M 28.0,66.0 L 80.0,66.0 L 80.0,69.0 A 11.0,11.0 0 0 1 69.0,80.0 L 39.0,80.0 A 11.0,11.0 0 0 1 28.0,69.0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="66"
+                android:endX="54"
+                android:endY="80">
+                <item android:color="#00000000" android:offset="0.0" />
+                <item android:color="#2E000000" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <path
+        android:pathData="M 39.0,28.6 L 69.0,28.6 A 10.4,10.4 0 0 1 79.4,39.0 L 79.4,69.0 A 10.4,10.4 0 0 1 69.0,79.4 L 39.0,79.4 A 10.4,10.4 0 0 1 28.6,69.0 L 28.6,39.0 A 10.4,10.4 0 0 1 39.0,28.6 Z"
+        android:strokeColor="@color/fuyao_ic_monet_rim_light"
+        android:strokeWidth="0.9" />
+
+    <path android:pathData="M 40.0,30.6 L 68.0,30.6 A 7.8,7.8 0 0 1 75.8,38.4 L 75.8,64.4 A 7.8,7.8 0 0 1 68.0,72.2 L 40.0,72.2 A 7.8,7.8 0 0 1 32.2,64.4 L 32.2,38.4 A 7.8,7.8 0 0 1 40.0,30.6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="34"
+                android:startY="31"
+                android:endX="74"
+                android:endY="72">
+                <item android:color="@color/fuyao_ic_monet_dish_top" android:offset="0.0" />
+                <item android:color="@color/fuyao_ic_monet_dish_bottom" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <path
+        android:pathData="M 40.0,30.9 L 68.0,30.9 A 7.5,7.5 0 0 1 75.5,38.4 L 75.5,64.4 A 7.5,7.5 0 0 1 68.0,71.9 L 40.0,71.9 A 7.5,7.5 0 0 1 32.5,64.4 L 32.5,38.4 A 7.5,7.5 0 0 1 40.0,30.9 Z"
+        android:strokeColor="@color/fuyao_ic_monet_rim_light"
+        android:strokeWidth="0.8" />
+</vector>

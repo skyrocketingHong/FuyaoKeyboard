@@ -1,6 +1,7 @@
 <resources>
     <style name="Theme.Fuyao.Starting" parent="Theme.FuyaoUI.Starting">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_splash_keyboard</item>
+        <item name="windowSplashScreenAnimationDuration">720</item>
         <item name="postSplashScreenTheme">@style/Theme.KeyboardAppTheme</item>
     </style>
 </resources>

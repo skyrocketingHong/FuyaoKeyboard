@@ -256,4 +256,12 @@
     <string name="log_saved_to_downloads">記錄已儲存到下載目錄的 FuyaoKeyboard 資料夾</string>
     <string name="log_save_failed">無法儲存記錄</string>
     <string name="swipe_fuyao_key">豐富符號</string>
+    <string name="app_icon_pbt_label">陶白 PBT（預設）</string>
+    <string name="app_icon_pbt_summary">霧面陶白機械鍵帽，配深灰陽極氧化定位板</string>
+    <string name="app_icon_emerald_label">翡翠晶鍵</string>
+    <string name="app_icon_emerald_summary">經典翠青霧面立體鍵帽與發光定位條</string>
+    <string name="app_icon_obsidian_label">暗夜碳黑 PBT</string>
+    <string name="app_icon_obsidian_summary">深炭黑霧面鍵帽，搭配暖橘發光定位條</string>
+    <string name="app_icon_monet_label">動態莫內</string>
+    <string name="app_icon_monet_summary">鍵帽與定位板自動跟隨系統桌布配色</string>
 </resources>

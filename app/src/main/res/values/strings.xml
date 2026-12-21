@@ -265,4 +265,12 @@
     <string name="display_metrics">Display metrics (Resources.getDisplayMetrics)</string>
     <string name="real_size">Real size (Display.getRealSize)</string>
     <string name="swipe_fuyao_key">Extra symbols</string>
+    <string name="app_icon_pbt_label">Warm PBT (Default)</string>
+    <string name="app_icon_pbt_summary">Matte ceramic keycap set in a dark anodized plate</string>
+    <string name="app_icon_emerald_label">Emerald Glass</string>
+    <string name="app_icon_emerald_summary">Classic translucent emerald keycap with frosted legend</string>
+    <string name="app_icon_obsidian_label">Obsidian PBT</string>
+    <string name="app_icon_obsidian_summary">Dark charcoal matte keycap with warm orange homing bar</string>
+    <string name="app_icon_monet_label">Dynamic Monet</string>
+    <string name="app_icon_monet_summary">Adapts keycap and plate colors to your wallpaper</string>
 </resources>

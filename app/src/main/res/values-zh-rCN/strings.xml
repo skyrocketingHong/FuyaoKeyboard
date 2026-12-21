@@ -261,4 +261,12 @@
     <string name="display_metrics">显示指标（Resources.getDisplayMetrics）</string>
     <string name="real_size">真实尺寸（Display.getRealSize）</string>
     <string name="swipe_fuyao_key">丰富符号</string>
+    <string name="app_icon_pbt_label">陶白 PBT（默认）</string>
+    <string name="app_icon_pbt_summary">哑光陶白机械键帽，配深灰阳极氧化定位板</string>
+    <string name="app_icon_emerald_label">翡翠晶键</string>
+    <string name="app_icon_emerald_summary">经典翠青磨砂立体键帽与发光定位条</string>
+    <string name="app_icon_obsidian_label">暗夜碳黑 PBT</string>
+    <string name="app_icon_obsidian_summary">深炭黑哑光键帽，搭配暖橙发光定位条</string>
+    <string name="app_icon_monet_label">动态莫奈</string>
+    <string name="app_icon_monet_summary">键帽与定位板自动跟随系统壁纸配色</string>
 </resources>

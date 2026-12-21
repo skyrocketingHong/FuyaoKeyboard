@@ -1,6 +1,82 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="fuyao_ic_bg_start">#FFF7FCFA</color>
-    <color name="fuyao_ic_bg_end">#FFEBF6F1</color>
-    <color name="fuyao_ic_bg_glow">#1A10B981</color>
+    <!-- Default: Warm PBT Mechanical Keycap -->
+    <color name="fuyao_ic_pbt_bg_start">#FF343A43</color>
+    <color name="fuyao_ic_pbt_bg_end">#FF21252B</color>
+    <color name="fuyao_ic_pbt_bg_glow">#1EFFFFFF</color>
+    <color name="fuyao_ic_pbt_well_fill">#580D1014</color>
+    <color name="fuyao_ic_pbt_well_rim">#24FFFFFF</color>
+    <color name="fuyao_ic_pbt_skirt_top">#FFEDE8DC</color>
+    <color name="fuyao_ic_pbt_skirt_mid">#FFD5CEBE</color>
+    <color name="fuyao_ic_pbt_skirt_bottom">#FFB4AC9A</color>
+    <color name="fuyao_ic_pbt_dish_top">#FFECE6D9</color>
+    <color name="fuyao_ic_pbt_dish_bottom">#FFF8F5EE</color>
+    <color name="fuyao_ic_pbt_rim_light">#B8FFFFFF</color>
+    <color name="fuyao_ic_pbt_dish_rim">#99FFFFFF</color>
+    <color name="fuyao_ic_pbt_legend">#FF1F272B</color>
+    <color name="fuyao_ic_pbt_bar_start">#FFFF914D</color>
+    <color name="fuyao_ic_pbt_bar_end">#FFE8501A</color>
+    <color name="fuyao_ic_pbt_bar_glow">#66F45D22</color>
+
+    <!-- Classic: Emerald Glass Keycap -->
+    <color name="fuyao_ic_bg_start">#FFF5FCF9</color>
+    <color name="fuyao_ic_bg_end">#FFE2F4EC</color>
+    <color name="fuyao_ic_bg_glow">#2410B981</color>
+    <color name="fuyao_ic_emerald_well_fill">#180B5E46</color>
+    <color name="fuyao_ic_emerald_well_rim">#70FFFFFF</color>
+    <color name="fuyao_ic_emerald_skirt_top">#FF30D6A1</color>
+    <color name="fuyao_ic_emerald_skirt_mid">#FF119B71</color>
+    <color name="fuyao_ic_emerald_skirt_bottom">#FF086349</color>
+    <color name="fuyao_ic_emerald_dish_top">#FF16B283</color>
+    <color name="fuyao_ic_emerald_dish_bottom">#FF3DDEA9</color>
+    <color name="fuyao_ic_emerald_rim_light">#90C8FDE8</color>
+    <color name="fuyao_ic_emerald_legend_top">#FFF2FFFA</color>
+    <color name="fuyao_ic_emerald_legend_bottom">#FFB3EEDB</color>
+    <color name="fuyao_ic_emerald_legend_stroke">#CCFFFFFF</color>
+
+    <!-- Obsidian: Dark Matte PBT Keycap -->
+    <color name="fuyao_ic_obsidian_bg_start">#FF1C2026</color>
+    <color name="fuyao_ic_obsidian_bg_end">#FF0E1014</color>
+    <color name="fuyao_ic_obsidian_bg_glow">#16FFFFFF</color>
+    <color name="fuyao_ic_obsidian_well_fill">#70060709</color>
+    <color name="fuyao_ic_obsidian_well_rim">#1EFFFFFF</color>
+    <color name="fuyao_ic_obsidian_skirt_top">#FF404753</color>
+    <color name="fuyao_ic_obsidian_skirt_mid">#FF2A2F38</color>
+    <color name="fuyao_ic_obsidian_skirt_bottom">#FF171A20</color>
+    <color name="fuyao_ic_obsidian_dish_top">#FF252A32</color>
+    <color name="fuyao_ic_obsidian_dish_bottom">#FF343B46</color>
+    <color name="fuyao_ic_obsidian_rim_light">#44FFFFFF</color>
+    <color name="fuyao_ic_obsidian_dish_rim">#30FFFFFF</color>
+    <color name="fuyao_ic_obsidian_legend">#FFF2EFE8</color>
+    <color name="fuyao_ic_obsidian_bar_start">#FFFF9E54</color>
+    <color name="fuyao_ic_obsidian_bar_end">#FFFF5C1C</color>
+    <color name="fuyao_ic_obsidian_bar_glow">#85FF6424</color>
+
+    <!-- Dynamic Monet (Material You System Palette) -->
+    <color name="fuyao_ic_monet_bg_start">@android:color/system_accent2_100</color>
+    <color name="fuyao_ic_monet_bg_end">@android:color/system_accent2_200</color>
+    <color name="fuyao_ic_monet_well_fill">#1A000000</color>
+    <color name="fuyao_ic_monet_well_rim">#66FFFFFF</color>
+    <color name="fuyao_ic_monet_skirt_top">@android:color/system_accent1_300</color>
+    <color name="fuyao_ic_monet_skirt_mid">@android:color/system_accent1_500</color>
+    <color name="fuyao_ic_monet_skirt_bottom">@android:color/system_accent1_700</color>
+    <color name="fuyao_ic_monet_dish_top">@android:color/system_accent1_100</color>
+    <color name="fuyao_ic_monet_dish_bottom">@android:color/system_accent1_50</color>
+    <color name="fuyao_ic_monet_rim_light">#88FFFFFF</color>
+    <color name="fuyao_ic_monet_legend">@android:color/system_accent1_900</color>
+    <color name="fuyao_ic_monet_bar_start">@android:color/system_accent3_400</color>
+    <color name="fuyao_ic_monet_bar_end">@android:color/system_accent3_600</color>
+    <color name="fuyao_ic_monet_bar_glow">@android:color/system_accent3_200</color>
+
+    <!-- Splash Screen AVD Palette (Light) -->
+    <color name="fuyao_splash_key_skirt_top">#FFEDE8DC</color>
+    <color name="fuyao_splash_key_skirt_bottom">#FFB4AC9A</color>
+    <color name="fuyao_splash_key_dish_top">#FFECE6D9</color>
+    <color name="fuyao_splash_key_dish_bottom">#FFF8F5EE</color>
+    <color name="fuyao_splash_key_rim">#CCFFFFFF</color>
+    <color name="fuyao_splash_key_bezel">#FF2B3038</color>
+    <color name="fuyao_splash_key_legend">#FF1F272B</color>
+    <color name="fuyao_splash_key_bar">#FFF45D22</color>
+    <color name="fuyao_splash_key_bar_glow">#66F45D22</color>
+    <color name="fuyao_splash_key_shadow">#33000000</color>
 </resources>

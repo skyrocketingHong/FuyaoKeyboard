@@ -63,6 +63,7 @@ class MainFragment : ComposeFragment(R.string.app_name) {
                     shared.Item(SettingsItem.Appearance)
                     shared.Item(SettingsItem.Style)
                     shared.Item(SettingsItem.Color)
+                    shared.Item(SettingsItem.AppIcon)
                 }
                 shared.Interaction()
                 FuyaoSettingsGroup(stringResource(R.string.settings_tools)) {

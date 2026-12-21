@@ -1,6 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="fuyao_ic_bg_start">#FF162221</color>
-    <color name="fuyao_ic_bg_end">#FF0C1212</color>
-    <color name="fuyao_ic_bg_glow">#3310B981</color>
+    <!-- Default: Warm PBT Mechanical Keycap (Night) -->
+    <color name="fuyao_ic_pbt_bg_start">#FF1E2228</color>
+    <color name="fuyao_ic_pbt_bg_end">#FF101317</color>
+    <color name="fuyao_ic_pbt_bg_glow">#16FFFFFF</color>
+    <color name="fuyao_ic_pbt_well_fill">#78050608</color>
+    <color name="fuyao_ic_pbt_well_rim">#1AFFFFFF</color>
+
+    <!-- Classic: Emerald Glass Keycap (Night) -->
+    <color name="fuyao_ic_bg_start">#FF142421</color>
+    <color name="fuyao_ic_bg_end">#FF0A1211</color>
+    <color name="fuyao_ic_bg_glow">#3810B981</color>
+    <color name="fuyao_ic_emerald_well_fill">#55030B09</color>
+    <color name="fuyao_ic_emerald_well_rim">#2634D399</color>
+
+    <!-- Dynamic Monet (Night) -->
+    <color name="fuyao_ic_monet_bg_start">@android:color/system_neutral1_900</color>
+    <color name="fuyao_ic_monet_bg_end">@android:color/system_neutral1_1000</color>
+    <color name="fuyao_ic_monet_well_fill">#55000000</color>
+    <color name="fuyao_ic_monet_well_rim">#24FFFFFF</color>
+    <color name="fuyao_ic_monet_skirt_top">@android:color/system_accent1_600</color>
+    <color name="fuyao_ic_monet_skirt_mid">@android:color/system_accent1_800</color>
+    <color name="fuyao_ic_monet_skirt_bottom">@android:color/system_accent1_900</color>
+    <color name="fuyao_ic_monet_dish_top">@android:color/system_accent1_800</color>
+    <color name="fuyao_ic_monet_dish_bottom">@android:color/system_accent1_700</color>
+    <color name="fuyao_ic_monet_rim_light">#33FFFFFF</color>
+    <color name="fuyao_ic_monet_legend">@android:color/system_accent1_50</color>
+    <color name="fuyao_ic_monet_bar_start">@android:color/system_accent3_200</color>
+    <color name="fuyao_ic_monet_bar_end">@android:color/system_accent3_400</color>
+    <color name="fuyao_ic_monet_bar_glow">@android:color/system_accent3_300</color>
+
+    <!-- Splash Screen AVD Palette (Night) -->
+    <color name="fuyao_splash_key_skirt_top">#FF3E4550</color>
+    <color name="fuyao_splash_key_skirt_bottom">#FF181B21</color>
+    <color name="fuyao_splash_key_dish_top">#FF262B33</color>
+    <color name="fuyao_splash_key_dish_bottom">#FF353C47</color>
+    <color name="fuyao_splash_key_rim">#3BFFFFFF</color>
+    <color name="fuyao_splash_key_bezel">#FF101216</color>
+    <color name="fuyao_splash_key_legend">#FFF2EFE8</color>
+    <color name="fuyao_splash_key_bar">#FFFF6D2E</color>
+    <color name="fuyao_splash_key_bar_glow">#85FF6424</color>
+    <color name="fuyao_splash_key_shadow">#66000000</color>
 </resources>

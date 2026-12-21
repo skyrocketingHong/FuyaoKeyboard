@@ -258,4 +258,12 @@
         <string name="log_saved_to_downloads">Журнал сохранён в папку Downloads/FuyaoKeyboard</string>
     <string name="log_save_failed">Не удалось сохранить журнал</string>
     <string name="swipe_fuyao_key">Дополнительные символы</string>
+    <string name="app_icon_pbt_label">Тёплый PBT (по умолчанию)</string>
+    <string name="app_icon_pbt_summary">Матовая керамическая клавиша в тёмной анодированной пластине</string>
+    <string name="app_icon_emerald_label">Изумрудное стекло</string>
+    <string name="app_icon_emerald_summary">Классическая полупрозрачная изумрудная клавиша с матовым символом</string>
+    <string name="app_icon_obsidian_label">Обсидиан PBT</string>
+    <string name="app_icon_obsidian_summary">Тёмно-угольная матовая клавиша с тёплой оранжевой подсветкой</string>
+    <string name="app_icon_monet_label">Динамический Monet</string>
+    <string name="app_icon_monet_summary">Автоматически подбирает цвета клавиши и пластины под обои</string>
 </resources>
