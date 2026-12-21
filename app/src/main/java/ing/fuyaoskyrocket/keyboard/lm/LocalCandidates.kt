@@ -121,33 +121,12 @@ internal object LocalCandidates {
             val first = native.firstOrNull().orEmpty()
             val choices = native.filter { it.length == first.length }.take(8)
             val scores = model.scores(context, (choices + paths + edits).distinct()) { job.ensureActive() }
-            fun score(text: String): Double {
-                val value = scores[text] ?: return Double.NEGATIVE_INFINITY
-                return value + if (prefs.lmLearning.getValue()) LocalLearning.bonus(context, text) else 0.0
+            val corrections = edits.sortedByDescending { scores[it] ?: Float.NEGATIVE_INFINITY }
+                .map { LocalWord(CandidateWord("", it, "↺"), null, correction = true) }
+            val learning = ModelPolicy.learning()
+            rankCandidates(base, context, scores, dict?.frequencies(raw).orEmpty(), paths, corrections, generate) {
+                if (learning) LocalLearning.bonus(context, it) else 0.0
             }
-
-            val ranked = base.mapIndexed { i, word -> LocalWord(word, i) }.toMutableList()
-            // Preserve prefix candidates and OOVs at their original slots.
-            val slots = ranked.indices.filter { base[it].text in choices && base[it].text in scores }
-            val sorted = slots.map { ranked[it] }.sortedByDescending { score(it.word.text) }
-            slots.forEachIndexed { i, slot -> ranked[slot] = sorted[i] }
-            val seen = native.toMutableSet()
-            val alternatives = paths.filter { it in scores && seen.add(it) }.sortedByDescending(::score).take(3)
-            // Dictionary matches outside the model vocabulary still make valid explicit repairs.
-            val corrections = edits.sortedByDescending(::score)
-            val best = ranked.firstOrNull()?.word?.text
-            var slot = if (best == null) 0 else 1
-            for (word in alternatives) {
-                val promote = slot == 1 && word == alternatives.first() && best != null &&
-                    best in scores && word.length == best.length && score(word) > score(best) + 0.2
-                ranked.add(if (promote) 0 else slot, LocalWord(CandidateWord("", word, ""), null))
-                slot++
-            }
-            for (word in corrections) ranked.add(slot++, LocalWord(CandidateWord("", word, "↺"), null, correction = true))
-            if (ranked.isEmpty() || ranked.indices.all { ranked[it].engineIndex == it }) null
-            else LocalOrder(ranked.mapIndexed { index, item ->
-                item.copy(word = item.word.copy(label = base.getOrNull(index)?.label.orEmpty()))
-            }, base.size)
         }
     }
 
@@ -161,7 +140,7 @@ internal object LocalCandidates {
             val phrases = prefs.lmPhrases.getValue()
             val lexicon = if (phrases) dictionary() else null
             val predicted = model.predict(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
-            val learning = prefs.lmLearning.getValue()
+            val learning = ModelPolicy.learning()
             val ending = if (learning) lexicon?.englishCompletion(LocalLearning.endings(context)) else null
             val words = if (ending == null) predicted else (listOf(ending) + predicted).take(8)
             if (words.isEmpty()) return@use null

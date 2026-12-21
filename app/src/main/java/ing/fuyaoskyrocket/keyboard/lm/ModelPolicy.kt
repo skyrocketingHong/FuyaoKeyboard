@@ -39,6 +39,10 @@ internal enum class SchemaSupport {
             if (translators.none { it == "script_translator" || it == "table_translator" }) return Native
             if (id !in full || config["translator/dictionary"] !in dictionaries ||
                 "script_translator" !in translators || config["translator/prism"]?.let { it !in full } == true) return Text
+            if (config.any { (path, value) ->
+                    path.startsWith("key_binder/") && path.endsWith("/accept") &&
+                        (value.equals("space", true) || value == " ")
+                }) return Text
             val alphabet = config["speller/alphabet"] ?: "abcdefghijklmnopqrstuvwxyz"
             if (('a'..'z').any { it !in alphabet } || alphabet.any(Char::isDigit)) return Text
             val rules = config.filterKeys { it.startsWith("speller/algebra/") }.values

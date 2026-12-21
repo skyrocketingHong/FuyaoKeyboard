@@ -91,6 +91,12 @@ internal class PinyinLexicon private constructor(
         }
     }
 
+    fun frequencies(raw: String): Map<String, Int> = buildMap {
+        for (table in tables) table.lookup(raw) { word, frequency ->
+            put(word, maxOf(get(word) ?: 0, frequency))
+        }
+    }
+
     fun commonPhrase(word: String): Boolean {
         val utf8 = word.encodeToByteArray()
         return tables.any { it.contains(utf8) }
