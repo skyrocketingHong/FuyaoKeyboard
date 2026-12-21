@@ -70,7 +70,7 @@ private class Learner(history: File, folder: File) {
 private fun replay(args: Array<String>, dir: File) = runBlocking {
     val (python, archive, root, cases, mode) = args
     val legacy = mode == "C"
-    val learner = args.getOrNull(5)?.let { Learner(File(it), dir) }
+    val learner = args[5].takeIf { it.isNotEmpty() }?.let { Learner(File(it), dir) }
     val file = File(archive)
     val start = System.nanoTime()
     extractModel(file, dir)
@@ -94,9 +94,17 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
         val cold = System.nanoTime() - start
         val dict = PinyinLexicon.load(File(root))
         val previous = if (legacy) LegacyLexicon.load(File(root)) else null
-        println(json.encodeToString(mapOf("cold_ns" to cold)))
+        println(json.encodeToString(mapOf("cold_ns" to cold, "worker" to child.pid())))
+        val phrases = linkedMapOf<String, Pair<String, String>>()
+        fun phrase(context: String, target: String, kind: String) {
+            if (target.length in 2..5 && target.all { it in '㐀'..'鿿' } &&
+                canPredictAfter(context) && context.any { it in '㐀'..'鿿' }) {
+                phrases.putIfAbsent(context.takeLast(64), target to kind)
+            }
+        }
         File(cases).forEachLine { line ->
             val row = json.decodeFromString<Row>(line)
+            if (row.typo == null) phrase(row.context, row.target, "replay")
             val raw = row.input
             val base = row.candidates.take(16).mapIndexed { i, text ->
                 CandidateWord("", text, row.comments.getOrNull(i).orEmpty())
@@ -105,6 +113,7 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
             val generate = eligible && row.preedit.all { it in 'a'..'z' || it == ' ' || it == '\'' } &&
                 raw.all { it in 'a'..'z' } && row.cursor_bytes == row.preedit.length
             val frequencies = if (generate) dict.frequencies(raw) else emptyMap()
+            val repairs = if (generate && row.typo != null && !legacy) dict.repairs(raw) else null
             calls.clear()
             for (group in if (learner == null) listOf(mode) else listOf("D", "E", "F")) {
                 val t = System.nanoTime()
@@ -125,9 +134,30 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
                 val result = mapOf("group" to group, "rank" to (words.indexOf(row.target) + 1).toString(),
                     "rare" to ((frequencies[first] ?: 100) < 100 && first != row.target).toString(),
                     "corrected" to (order?.items?.take(8)?.any { it.correction } == true).toString(),
+                    "recalled" to (row.target in row.candidates || repairs?.recalled?.any { it.text == row.target } == true).toString(),
+                    "spelling" to (repairs?.spelling?.name ?: "unknown"),
                     "ns" to elapsed.toString())
                 println(json.encodeToString(result))
             }
+        }
+        if (args.size > 6) {
+            val boundary = Regex("[，。！？；、,!?;]")
+            File(args[6]).forEachLine { line ->
+                val clauses = line.split(boundary).map { it.trim() }
+                for ((context, target) in clauses.zipWithNext()) {
+                    if (context.length >= 2) phrase(context, target, "crosswoz")
+                }
+            }
+        }
+        for ((context, answer) in phrases) {
+            val (target, kind) = answer
+            calls.clear()
+            val startPrediction = System.nanoTime()
+            val words = model.predict(context, true, previous?.let { it::commonPhrase } ?: dict::commonPhrase)
+            val elapsed = System.nanoTime() - startPrediction
+            println(json.encodeToString(mapOf("group" to "phrases", "source" to kind,
+                "partial" to words.any { it.length >= 2 && target.startsWith(it) }.toString(),
+                "exact" to (target in words).toString(), "ns" to elapsed.toString())))
         }
         writer.close()
         check(child.waitFor() == 0)

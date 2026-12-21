@@ -7,6 +7,7 @@ from pathlib import Path
 import statistics
 import subprocess
 import sys
+import threading
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "app/build/replay"
@@ -52,23 +53,64 @@ def fit_path(value, folder, suffix):
     return path
 
 
-def run_model(archive, dictionary, cases, group, history):
+def run_model(archive, dictionary, cases, group, history, chat):
     args = ["java", "-Xmx1g", "-cp", (WORK / "classpath").read_text(),
             "ing.fuyaoskyrocket.keyboard.lm.HostReplayKt", sys.executable, archive,
             dictionary, cases, group]
-    if history:
-        args.append(history)
-    result = subprocess.run(args, cwd=LM, text=True, stdout=subprocess.PIPE, check=True)
-    rows = [json.loads(line) for line in result.stdout.splitlines()]
-    learner = rows.pop(0) if history else None
-    cold = rows.pop(0)["cold_ns"] / 1e6
+    args.append(history if history else "")
+    if chat:
+        args.append(chat)
+    peak = []
+    done = threading.Event()
+    with subprocess.Popen(args, cwd=LM, text=True, stdout=subprocess.PIPE) as job:
+        def line():
+            data = job.stdout.readline()
+            if not data:
+                raise RuntimeError(f"JVM replay failed (exit {job.wait()})")
+            return json.loads(data)
+        learner = line() if history else None
+        header = line()
+        cold = header["cold_ns"] / 1e6
+
+        def memory():
+            while not done.is_set():
+                result = subprocess.run(["ps", "-o", "rss=", "-p", f"{job.pid},{header['worker']}"],
+                                        stdout=subprocess.PIPE, text=True)
+                rss = result.stdout.split()
+                if len(rss) == 2:
+                    peak.append(sum(map(int, rss)) / 1024)
+                done.wait(0.25)
+
+        monitor = threading.Thread(target=memory, daemon=True)
+        monitor.start()
+        try:
+            rows = [json.loads(data) for data in job.stdout]
+            if job.wait():
+                raise RuntimeError("Incomplete replay")
+        finally:
+            done.set()
+            monitor.join()
     grouped = defaultdict(list)
     for row in rows:
         grouped[row["group"]].append(row)
-    return grouped, cold, learner
+    return grouped, cold, learner, max(peak, default=None)
 
 
-def summary(inputs, output, *, timing=False):
+def phrase_stats(rows):
+    sources = {}
+    for source in sorted({r["source"] for r in rows}):
+        selected = [r for r in rows if r["source"] == source]
+        times = sorted(int(r["ns"]) / 1e6 for r in selected)
+        sources[source] = {
+            "count": len(times),
+            "multi_character_prefix": statistics.mean(r["partial"] == "true" for r in selected),
+            "exact": statistics.mean(r["exact"] == "true" for r in selected),
+            "host_predict_ms": {"median": statistics.median(times), "p95": times[(95 * len(times) - 1) // 100]},
+        }
+    return sources
+
+
+def summary(inputs, output, *, group):
     paired = list(zip(inputs, output, strict=True))
     def rate(rows, fn):
         return sum(fn(case, result) for case, result in rows) / len(rows) if rows else None
@@ -83,12 +125,22 @@ def summary(inputs, output, *, timing=False):
               "first_lost": rate(protected, lambda _, r: int(r["rank"]) != 1),
               "mean_rank_if_recalled": statistics.mean(ranks) if ranks else None,
               "clean_edit_in_top8": rate(clean, lambda _, r: r["corrected"] == "true"),
-              "wrong_rare_first": rate(clean, lambda _, r: r["rare"] == "true") if timing else None,
+              "wrong_rare_first": rate(clean, lambda _, r: r["rare"] == "true") if group in "CDEF" else None,
               "by_kind": {kind: stats([x for x in clean if x[0]["kind"] == kind])
                           for kind in sorted({x[0]["kind"] for x in clean})},
               "by_typo": {kind: stats([x for x in typo if x[0]["typo"] == kind])
                           for kind in sorted({x[0]["typo"] for x in typo})}}
-    if timing:
+    if group in "DEF":
+        result["neighbor_and_diagonal"] = {}
+        for kind in ("neighbor", "diagonal"):
+            subset = [x for x in typo if x[0]["typo"] == kind]
+            result["neighbor_and_diagonal"][kind] = {
+                "raw_recall_including_native": rate(subset, lambda _, r: r["recalled"] == "true"),
+                "display_misses_by_spelling": {label: sum(r["spelling"] == label and not 0 < int(r["rank"]) <= 8
+                                                          for _, r in subset)
+                                               for label in sorted({r["spelling"] for _, r in subset})},
+            }
+    if group in "CD":
         times = sorted(int(item["ns"]) / 1e6 for item in output)
         result["host_rank_ms"] = {"median": statistics.median(times), "p95": times[(95 * len(times) - 1) // 100]}
     return result
@@ -101,6 +153,7 @@ def main():
     parser.add_argument("--wanxiang", type=Path)
     parser.add_argument("--dictionary", type=Path)
     parser.add_argument("--history", type=Path)
+    parser.add_argument("--chat", type=Path, help="CrossWOZ text from the same held-out split")
     parser.add_argument("--baseline", type=Path, default=LM / "artifacts/keyboard-1A143/models/small/dialogue.zip")
     parser.add_argument("--model", type=Path)
     parser.add_argument("--output", type=Path)
@@ -117,6 +170,11 @@ def main():
     wanxiang = fit_path(args.wanxiang, "data", ".jsonl")
     dictionary = fit_path(args.dictionary, "data", "source")
     history = fit_path(args.history, "data", "history.jsonl") if args.history else None
+    chat = fit_path(args.chat, "data", ".txt") if args.chat else None
+    if chat and (path.stem not in ("test", "valid") or chat.name != f"crosswoz-{path.stem}.txt"):
+        parser.error("CrossWOZ split must match replay")
+    if path.name != wanxiang.name and (path.stem in ("test", "valid") or wanxiang.stem in ("test", "valid")):
+        parser.error("Replay splits must match")
     rows = [json.loads(s) for s in path.read_text().splitlines()]
     other = [json.loads(s) for s in wanxiang.read_text().splitlines()]
     if not rows or any(any(a[k] != b[k] for k in ("context", "pinyin", "target", "typo", "kind", "source_id"))
@@ -127,17 +185,27 @@ def main():
                        "Rank 0 means absent. Rare proxy = exact-code frequency 1..99. "
                        "Clean edit rate measures explicit keyboard repair suggestions, not auto-commits.",
               "baseline_commit": BASE, "groups": {}}
+    report["phrases_policy"] = ("First example per unique eligible prefix. Targets are 2 to 5 Han characters. "
+                                "CrossWOZ pairs adjacent clauses without punctuation; no device or editor access.")
     for name, seq in (("A", other), ("B", rows)):
         result = [{"rank": row["candidates"].index(row["target"]) + 1 if row["target"] in row["candidates"] else 0,
                    "corrected": "false"} for row in seq]
-        report["groups"][name] = summary(seq, result)
+        report["groups"][name] = summary(seq, result, group=name)
+        if all("decode_ms" in r for r in seq):
+            times = sorted(r["decode_ms"] for r in seq)
+            report["groups"][name]["librime_ms"] = {
+                "median": statistics.median(times), "p95": times[(95 * len(times) - 1) // 100]}
     for name, archive in (("C", args.baseline), ("D", args.model)):
         archive = fit_path(archive, "artifacts", ".zip")
-        results, cold, learner = run_model(archive, dictionary, path, name, history if name == "D" else None)
+        results, cold, learner, peak = run_model(archive, dictionary, path, name, history if name == "D" else None, chat)
+        phrases = results.pop("phrases", [])
         for group, items in results.items():
-            report["groups"][group] = summary(rows, items, timing=group in ("C", "D"))
+            report["groups"][group] = summary(rows, items, group=group)
         report["groups"][name]["import_and_first_infer_ms"] = cold
-        report["groups"][name]["zip_sha256"] = hashlib.file_digest(archive.open("rb"), "sha256").hexdigest()
+        report["groups"][name]["phrases"] = phrase_stats(phrases)
+        report["groups"][name]["host_jvm_python_sampled_peak_rss_mib"] = peak
+        with archive.open("rb") as stream:
+            report["groups"][name]["zip_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
         if learner:
             report["personal_model"] = learner
     args.output.parent.mkdir(exist_ok=True, parents=True)
