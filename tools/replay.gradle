@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Loaded only by host_replay.py. Neither this source set nor its frozen baseline ships.
+beforeProject { p ->
+    if (p.path != ':app') return
+    p.pluginManager.withPlugin('com.android.application') {
+        p.androidComponents.finalizeDsl { dsl ->
+            dsl.sourceSets.test.kotlin.srcDir(p.layout.buildDirectory.dir('replay/src').get().asFile)
+        }
+        p.tasks.withType(Test).configureEach { test ->
+            if (test.name == 'testFuyaoLiteReleaseUnitTest') {
+                test.doFirst {
+                    p.layout.buildDirectory.file('replay/classpath').get().asFile.text = test.classpath.asPath
+                }
+                test.outputs.upToDateWhen { false }
+            }
+        }
+    }
+}

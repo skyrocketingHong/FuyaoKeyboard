@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard.lm
+
+import ing.fuyaoskyrocket.keyboard.core.CandidateWord
+import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+private data class Row(
+    val context: String, val pinyin: String, val target: String, val input: String = pinyin,
+    val preedit: String = "", val cursor_bytes: Int = 0, val candidates: List<String> = emptyList(),
+    val comments: List<String> = emptyList(), val count: Int = 1, val first: String = "",
+    val typo: String? = null, val kind: String = ""
+)
+private val json = Json { ignoreUnknownKeys = true }
+private const val DICTIONARY = "fuyao_rime"
+private fun key(code: String) = learningId("code:$DICTIONARY:$code")
+private fun prior(text: String) = if (text.isEmpty()) "" else learningId(text.takeLast(2))
+
+/** Never use a held-out candidate, answer or context to construct the synthetic learner. */
+private class Learner(history: File, folder: File) {
+    private val scores = PersonalScores(Preferences())
+    private val index: HistoryIndex
+    val trained: PersonalModel?
+
+    init {
+        val rows = history.readLines().map { json.decodeFromString<Row>(it) }
+        val snapshot = folder.resolve("$DICTIONARY.userdb.txt")
+        snapshot.bufferedWriter().use { out ->
+            out.write("#@/db_name\tfuyao_rime\n#@/db_type\tuserdb\n#@/tick\t1234\n")
+            for (row in rows) {
+                require(row.count in 1..1000 && row.pinyin.matches(Regex("[a-z]+")) &&
+                    row.target.isNotBlank() && row.target.none(Char::isISOControl))
+                out.write("${row.pinyin} \t${row.target}\tc=${row.count} d=1 t=1234\n")
+            }
+        }
+        index = HistoryIndex.read(listOf(snapshot))
+        val receipts = mutableListOf<Receipt>()
+        val source = newSource()
+        val now = System.currentTimeMillis() - rows.sumOf { it.count }
+        // Interleave independent successful choices, including a chronological holdout.
+        for (i in 0 until rows.maxOf { it.count }) for (row in rows) {
+            val first = row.candidates.firstOrNull() ?: row.first
+            if (i >= row.count || first.isBlank()) continue
+            val position = row.candidates.indexOf(row.target) + 1
+            if (position == 0) continue
+            val n = receipts.size + 1L
+            val receipt = Receipt(Stamp(n, source), now + n, learningId(row.target), prior(row.context),
+                if (first == row.target) "" else learningId(first), position, code = key(row.pinyin))
+            receipt.validate()
+            scores.add(receipt)
+            receipts.add(receipt)
+        }
+        trained = fitPersonal(receipts, null) {}?.takeIf { it.passed }
+        requireNotNull(trained) { "History did not yield a validated personal model" }
+        println(json.encodeToString(mapOf("samples" to trained.samples.toDouble(), "before" to trained.before,
+            "after" to trained.after, "validation" to trained.validation.toDouble(), "history" to index.size.toDouble())))
+    }
+
+    fun bonus(row: Row, choice: String, trainedMode: Boolean): Double {
+        val id = learningId(choice)
+        val count = if (trainedMode) index.count(DICTIONARY, row.input, choice) else 0
+        return scores.bonus(id, prior(row.context), count, if (trainedMode) trained else null) + scores.code(id, key(row.input))
+    }
+}
+
+private fun replay(args: Array<String>, dir: File) = runBlocking {
+    val (python, archive, root, cases, mode) = args
+    val legacy = mode == "C"
+    val learner = args.getOrNull(5)?.let { Learner(File(it), dir) }
+    val file = File(archive)
+    val start = System.nanoTime()
+    extractModel(file, dir)
+    val pack = ModelPackage.read(dir)
+    val child = ProcessBuilder(python, "-m", "fuyao_keyboard_lm.evaluation.serve", file.absolutePath)
+        .redirectError(ProcessBuilder.Redirect.INHERIT).start()
+    try {
+        val reader = child.inputStream.bufferedReader()
+        val writer = child.outputStream.bufferedWriter()
+        val calls = mutableMapOf<String,FloatArray>()
+        val model = CharacterModel(pack.tokens, pack.length) { ids, rows, targets ->
+            val request = """{"input":[${ids.joinToString()}],"batch":$rows,"targets":[${targets.joinToString()}]}"""
+            calls.getOrPut(request) {
+                writer.write(request)
+                writer.newLine()
+                writer.flush()
+                json.decodeFromString<FloatArray>(checkNotNull(reader.readLine()) { "ORT worker stopped" })
+            }
+        }
+        model.scores("", listOf(pack.tokens[4]))
+        val cold = System.nanoTime() - start
+        val dict = PinyinLexicon.load(File(root))
+        val previous = if (legacy) LegacyLexicon.load(File(root)) else null
+        println(json.encodeToString(mapOf("cold_ns" to cold)))
+        File(cases).forEachLine { line ->
+            val row = json.decodeFromString<Row>(line)
+            val raw = row.input
+            val base = row.candidates.take(16).mapIndexed { i, text ->
+                CandidateWord("", text, row.comments.getOrNull(i).orEmpty())
+            }.toTypedArray()
+            val eligible = raw.length in 2..80 && row.preedit.isNotEmpty()
+            val generate = eligible && row.preedit.all { it in 'a'..'z' || it == ' ' || it == '\'' } &&
+                raw.all { it in 'a'..'z' } && row.cursor_bytes == row.preedit.length
+            val frequencies = if (generate) dict.frequencies(raw) else emptyMap()
+            calls.clear()
+            for (group in if (learner == null) listOf(mode) else listOf("D", "E", "F")) {
+                val t = System.nanoTime()
+                val order = when {
+                    !eligible -> null
+                    previous != null -> if (generate) legacyRank(model, row.context, raw, base, previous) else null
+                    else -> LocalCandidates.rankWith(model, row.context, raw, base, dict.takeIf { generate }, generate,
+                        generate, { if (group == "D") 0.0 else checkNotNull(learner).bonus(row, it, group == "F") },
+                        { 0.0 })
+                }
+                val elapsed = System.nanoTime() - t
+                order?.let { menu ->
+                    check(menu.items.mapNotNull { it.engineIndex }.sorted() == base.indices.toList())
+                    check(menu.items.all { it.engineIndex == null || it.word.text == base[it.engineIndex].text })
+                }
+                val words = order?.items?.map { it.word.text } ?: base.map { it.text }
+                val first = words.firstOrNull()
+                val result = mapOf("group" to group, "rank" to (words.indexOf(row.target) + 1).toString(),
+                    "rare" to ((frequencies[first] ?: 100) < 100 && first != row.target).toString(),
+                    "corrected" to (order?.items?.take(8)?.any { it.correction } == true).toString(),
+                    "ns" to elapsed.toString())
+                println(json.encodeToString(result))
+            }
+        }
+        writer.close()
+        check(child.waitFor() == 0)
+    } finally {
+        child.destroyForcibly()
+    }
+}
+
+fun main(args: Array<String>) {
+    val dir = Files.createTempDirectory("keyboard-replay").toFile()
+    try {
+        replay(args, dir)
+    } finally {
+        dir.deleteRecursively()
+    }
+}
