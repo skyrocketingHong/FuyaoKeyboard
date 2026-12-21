@@ -10,7 +10,7 @@
     <string name="lm_learning">개인 맞춤 학습</string>
     <string name="lm_learning_note">검색 및 원격 입력을 포함해 입력이 완료된 텍스트를 학습합니다. 기기에는 해시별 횟수만 저장합니다.</string>
     <string name="lm_clear">학습 데이터 삭제</string>
-    <string name="lm_note">Fuyao Rime 전체 병음 전용입니다. 앞의 최대 64자를 사용하며 사용 불가 시 기본 모델로 돌아갑니다.</string>
+    <string name="lm_note">앞의 최대 64자를 사용합니다. 전체 병음으로 확인된 경우에만 철자를 교정하며 다른 방식의 입력 코드는 그대로 유지합니다.</string>
     <string name="lm_folder">모델 폴더 가져오기</string>
     <string name="lm_zip">ZIP 가져오기</string>
     <string name="lm_network">ZIP 다운로드 및 검증</string>
@@ -35,7 +35,7 @@
     <string name="lm_fallback">우선 기기가 호환되지 않거나 실행에 실패하여 %1$s을 사용합니다.</string>
     <string name="lm_fp32">FP32 모델은 CPU를 사용합니다. 하드웨어 가속을 사용하려면 INT8 ZIP을 가져오세요.</string>
     <string name="lm_rime_hint">현재 Rime 구성의 후보 순서를 유지합니다.</string>
-    <string name="lm_local_hint">Fuyao Rime 전체 병음에서 기기로 후보를 정렬하고 예측합니다.</string>
+    <string name="lm_local_hint">Rime 입력 방식에 따라 기기에서 후보를 정렬하고 예측합니다.</string>
     <string name="lm_files">모델 파일</string>
     <string name="lm_inference">기기 내 추론</string>
     <string name="lm_details">모델 세부 정보</string>

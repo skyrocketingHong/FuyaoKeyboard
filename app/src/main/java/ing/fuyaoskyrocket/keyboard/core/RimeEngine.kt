@@ -79,7 +79,36 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private var generation = 0L
     private var lastFrame: RimeFrame? = null
     private var displayedHead = emptyArray<CandidateWord>()
-    private val localRequested get() = AppPrefs.getInstance().keyboard.inputModel.getValue() == InputModel.Local
+    private var modelTicket = ModelPolicy.current
+    private var modelRevision = TextModels.revision
+    private val localRequested get() = ModelPolicy.enabled(modelTicket)
+    private var support: SchemaSupport? = null
+
+    private fun supportFor(id: String): SchemaSupport {
+        if (schema == id) support?.let { return it }
+        val leaves = runCatching { RimeNative.getConfigLeaves(id)?.map(RimeConfigLeaf::fromRow) }.getOrNull()
+        return SchemaSupport.detect(id, leaves).also { if (schema == id) support = it }
+    }
+
+    override suspend fun refreshModel() = onEngine { Unit }
+
+    private suspend fun syncModel() {
+        val nextTicket = ModelPolicy.current
+        val revision = TextModels.revision
+        if (modelTicket == nextTicket && modelRevision == revision) return
+        modelTicket = nextTicket
+        modelRevision = revision
+        val previous = order
+        val frame = lastFrame
+        invalidateOrder()
+        if (!localRequested) localComposition = false
+        // Replay the captured menu only. Asking Rime for a new snapshot would consume a pending commit.
+        if (previous != null) {
+            val words = frame?.candidates ?: emptyArray()
+            hasCandidates = words.isNotEmpty()
+            publish(words, frame, frame?.highlighted ?: -1)
+        }
+    }
 
     private fun invalidateOrder() {
         generation++
@@ -103,13 +132,14 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private fun requestOrder(owner: ModelEditor, frame: RimeFrame?, calculate: suspend () -> LocalOrder?) {
         val ticket = generation
         val touches = owner.touches.get()
-        val revision = TextModels.revision
+        val revision = modelRevision
+        val mode = modelTicket
         inference = lifecycle.lifecycleScope.launch {
             try {
                 delay(12)
                 // GPU pipeline creation and hardware verification run once on
                 // cold open. Time only the editor read and actual inference.
-                if (!owner.valid || !TextModels.ready()) return@launch
+                if (!owner.valid || !ModelPolicy.enabled(mode) || !TextModels.ready() || !ModelPolicy.enabled(mode)) return@launch
                 val started = System.nanoTime()
                 // A completed request can legitimately have no prediction.
                 val attempt = withTimeoutOrNull(450) { Result.success(calculate()) }
@@ -117,7 +147,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                 ensureActive()
                 onEngine {
                     if (ticket != generation || editor !== owner || !owner.valid || touches != owner.touches.get() ||
-                        revision != TextModels.revision || !canInput() || ascii || schema != "fuyao_rime") return@onEngine
+                        revision != TextModels.revision || !ModelPolicy.enabled(mode) || !canInput() || ascii) return@onEngine
                     val snapshot = TextModels.status.value
                     val event = if (frame == null) ModelEvent.Next else ModelEvent.Rank
                     val result = attempt?.getOrNull()
@@ -125,7 +155,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                         snapshot.execution?.backend, snapshot.details,
                         if (attempt == null) event.name.uppercase() else if (result == null) "EMPTY" else "OK", elapsed)
                     if (result == null) return@onEngine
-                    if (result.predictions && (!localRequested || inputPanelCached.preedit.isNotEmpty())) return@onEngine
+                    if (result.predictions && inputPanelCached.preedit.isNotEmpty()) return@onEngine
                     order = result
                     hasCandidates = true
                     publish(result.words, frame, if (result.predictions) -1 else 0)
@@ -137,8 +167,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     }
 
     override suspend fun modelDelivered(editor: ModelEditor, text: String) = onEngine {
-        if (editor !== this.editor || !editor.valid || !canInput() || ascii || schema != "fuyao_rime" ||
-            !localRequested || !AppPrefs.getInstance().keyboard.lmNext.getValue() ||
+        if (editor !== this.editor || !editor.valid || !canInput() || ascii || !localRequested ||
+            supportFor(schema) == SchemaSupport.Native || !AppPrefs.getInstance().keyboard.lmNext.getValue() ||
             hasCandidates || inputPanelCached.preedit.isNotEmpty() ||
             !canPredictAfter(text)) return@onEngine
         invalidateOrder()
@@ -147,7 +177,12 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private val verbose get() = AppPrefs.getInstance().internal.verboseLog.getValue()
 
     private suspend inline fun <T> onEngine(crossinline block: suspend () -> T): T =
-        withContext(dispatcher) { sessionLock.withLock { block() } }
+        withContext(dispatcher) {
+            sessionLock.withLock {
+                syncModel()
+                block()
+            }
+        }
 
     // All attempts, including retries from settings, must finish recovery before opening the DB.
     private var fullDeploymentRequired = false
@@ -277,10 +312,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             var handled = false
             if (!bypass && !workspaceBusy) {
                 if (restoreMode && canInput()) restoreAsciiMode()
-                val visible = order
+                val visible = order?.takeIf { localRequested }
                 val plain = !up && RimeKeys.modifiers(states, false) == 0
                 val confirmFirst = plain && sym.sym == ' '.code && localComposition
-                if (plain && visible != null) {
+                if (plain && states.virtual && visible != null && visible.items.firstOrNull()?.engineIndex != 0 && !paged) {
                     val index = visible.keyIndex(sym.sym, paged)
                     if (index >= 0) {
                         // A stale selection must not fall through to the unrelated native slot.
@@ -351,7 +386,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             clearPanel()
             return
         }
-        val owner = editor?.takeIf { it.valid && frame.schemaId == "fuyao_rime" && !frame.ascii && !bypass }
+        val owner = editor?.takeIf {
+            it.valid && localRequested && !frame.ascii && !bypass &&
+                supportFor(frame.schemaId) != SchemaSupport.Native
+        }
         val previous = lastFrame
         if (previous != null && frame.commit.isEmpty() && !selected && frame.schemaId == previous.schemaId &&
             frame.ascii == previous.ascii && frame.cursorBytes == previous.cursorBytes &&
@@ -373,10 +411,12 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             publish(frame.candidates, frame, frame.highlighted)
         }
         if (!localComposition || owner == null || frame.preedit.isEmpty() || frame.hasPrevious ||
-            frame.highlighted > 0 || frame.preedit.any { it !in 'a'..'z' && it != ' ' && it != '\'' }) return
-        val raw = RimeNative.rawInput()?.takeIf { it.length in 2..80 && it.all { c -> c in 'a'..'z' } } ?: return
+            frame.highlighted > 0 || paged) return
+        val raw = RimeNative.rawInput()?.takeIf { it.length in 2..80 } ?: return
         lastFrame = frame
-        val generate = !RimeNative.getOption("traditionalization") && frame.cursorBytes == frame.preedit.length
+        val generate = supportFor(schema) == SchemaSupport.FullPinyin &&
+            raw.all { it in 'a'..'z' } && frame.preedit.all { it in 'a'..'z' || it == ' ' || it == '\'' } &&
+            !RimeNative.getOption("traditionalization") && frame.cursorBytes == frame.preedit.length
         requestOrder(owner, frame) { LocalCandidates.rank(owner, raw, frame.candidates, generate) }
     }
 
@@ -419,6 +459,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
 
     private fun clearMenu() {
         schema = ""
+        support = null
         menu.clear()
         statusAreaActionsCached = emptyArray()
     }
@@ -459,7 +500,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (index < 0 || !canInput() || !hasCandidates) return false
         if (expected != null && displayed(index) != expected) return false
         val shown = order
-        if (shown != null && editor?.valid != true) return false
+        if (shown != null && (!localRequested || editor?.valid != true)) return false
         val actual = if (shown == null) index else shown.engineIndex(index)
         if (actual == null) {
             val item = shown?.items?.getOrNull(index) ?: return false
@@ -591,7 +632,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     }
 
     override suspend fun getCandidateActions(idx: Int) = onEngine {
-        if (order != null && order?.engineIndex(idx) == null && !AppPrefs.getInstance().keyboard.lmLearning.getValue())
+        if (order != null && order?.engineIndex(idx) == null && !ModelPolicy.learning(modelTicket))
             return@onEngine emptyArray<CandidateAction>()
         if (idx >= 0 && hasCandidates && canInput()) arrayOf(CandidateAction(
             0, context.getString(R.string.rime_forget_candidate), false, "", false, false
@@ -604,8 +645,9 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             if (expected != null && word != expected) return@onEngine
             val index = if (order == null) idx else order?.engineIndex(idx)
             if (index != null) RimeNative.deleteCandidate(index, paged)
-            if (editor?.valid == true && (localComposition || order != null)) {
-                lifecycle.lifecycleScope.launch(Dispatchers.IO) { runCatching { LocalLearning.forget(word) } }
+            if (editor?.valid == true && ModelPolicy.learning(modelTicket) && (localComposition || order != null)) {
+                val ticket = modelTicket
+                lifecycle.lifecycleScope.launch(Dispatchers.IO) { runCatching { LocalLearning.forget(word, ticket) } }
             }
             invalidateOrder()
             refresh()

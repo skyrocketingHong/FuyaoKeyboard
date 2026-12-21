@@ -16,6 +16,8 @@ import android.util.AtomicFile
 import androidx.core.content.ContextCompat
 import androidx.annotation.Keep
 import androidx.core.content.edit
+import ing.fuyaoskyrocket.keyboard.lm.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -42,6 +44,18 @@ class KeyboardApplication : Application() {
     @Keep private val verboseListener = ManagedPreference.OnChangeListener<Boolean> { _, verbose ->
         Timber.setupForest(verbose)
         RimeDaemon.getFirstConnectionOrNull()?.runIfReady { setLogRule(verbose) }
+    }
+
+    @Keep private val modelListener = ManagedPreference.OnChangeListener<Any> { key, _ ->
+        ModelPolicy.invalidate()
+        RimeDaemon.getFirstConnectionOrNull()?.runIfReady { refreshModel() }
+        if (key == AppPrefs.getInstance().keyboard.inputModel.key && !ModelPolicy.enabled()) {
+            TextModels.cancelBenchmark()
+            coroutineScope.launch(Dispatchers.IO) {
+                TextModels.release()
+                LocalCandidates.release()
+            }
+        }
     }
 
     private val shutdownReceiver = object : BroadcastReceiver() {
@@ -148,6 +162,10 @@ class KeyboardApplication : Application() {
         val verbose = AppPrefs.getInstance().internal.verboseLog
         Timber.setupForest(verbose.getValue())
         verbose.registerOnChangeListener(verboseListener)
+        with(AppPrefs.getInstance().keyboard) {
+            listOf(inputModel, lmLearning, lmContext, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice)
+                .forEach { it.registerOnChangeListener(modelListener) }
+        }
 
         Timber.d("isDirectBootMode=$isDirectBootMode")
 

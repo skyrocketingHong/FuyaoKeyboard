@@ -94,7 +94,9 @@ internal object TextModels {
     private val preference get() = AppPrefs.getInstance().keyboard.lmDevice
     private var loaded: Loaded? = null
     private var inferenceScope = 0L
-    @Volatile private var measuring = false
+    @Volatile private var measurement: Job? = null
+    private val measuring get() = measurement != null
+    fun cancelBenchmark() { measurement?.cancel() }
     val status = MutableStateFlow(ModelStatus())
     @Volatile var revision = 0L
         private set
@@ -156,20 +158,26 @@ internal object TextModels {
         pack: ModelPackage,
         preferred: ModelDevice = preference.getValue(),
         strict: Boolean = false,
-        retry: List<Attempt> = emptyList()
+        retry: List<Attempt> = emptyList(),
+        typingTicket: Long? = null
     ): Loaded {
+        fun checkMode() {
+            if (typingTicket != null && !ModelPolicy.enabled(typingTicket)) throw CancellationException()
+        }
         close()
         val errors = retry.toMutableList()
         val routes = preferred.backends(pack.details.int8 && retry.isEmpty(), strict, pack.details.specialized,
             if (preferred == ModelDevice.Auto) pack.profile else null)
         if (routes.isEmpty()) throw InferenceFailure("INT8_REQUIRED")
         for (backend in routes) {
+            checkMode()
             currentCoroutineContext().ensureActive()
             val start = System.nanoTime()
             ModelLog.add(ModelEvent.Open, backend, pack.details)
             var stage = "MODEL_BIND"
             try {
                 val remote = connectModel()
+                checkMode()
                 val hardware = backend != TextBackend.Cpu
                 val projection = if (hardware) {
                     stage = "DEVICE_BIND"
@@ -185,6 +193,7 @@ internal object TextModels {
                     val name = if (projection == null || it == null) "ONNX Runtime"
                         else projection.start(backend.id, it, graphLayers, cacheKey)
                     if (name.isNullOrBlank()) throw InferenceFailure(failure())
+                    checkMode()
                     stage = "MODEL_OPEN"
                     ParcelFileDescriptor.open(pack.file, ParcelFileDescriptor.MODE_READ_ONLY).use { weights ->
                         pack.hardware(backend.device)?.let { file ->
@@ -206,8 +215,8 @@ internal object TextModels {
                 }
                 val model = CharacterModel(pack.tokens, pack.length, infer)
                 val sample = pack.tokens[4]
-                check(model.scores("", listOf(sample, sample + sample)).size == 2)
-                model.predict("", false)
+                check(model.scores("", listOf(sample, sample + sample), ::checkMode).size == 2)
+                model.predict("", false, checkActive = ::checkMode)
                 currentCoroutineContext().ensureActive()
                 val graphStatus = if (pack.details.specialized && hardware) projection?.verified() else null
                 val elapsed = System.nanoTime() - start
@@ -259,7 +268,7 @@ internal object TextModels {
 
     suspend fun benchmark(expected: ModelDetails, progress: (Benchmark) -> Unit) = withContext(Dispatchers.IO) {
         lock.withLock {
-            measuring = true
+            measurement = currentCoroutineContext().job
             revision++
             var state = Benchmark(expected)
             try {
@@ -312,16 +321,16 @@ internal object TextModels {
                 ModelLog.add(ModelEvent.Benchmark, model = expected, code = "CANCELLED")
                 throw cancel
             } finally {
-                measuring = false
+                measurement = null
             }
         }
     }
 
-    private suspend fun loadCurrent(retry: List<Attempt> = emptyList()): Loaded? {
+    private suspend fun loadCurrent(retry: List<Attempt> = emptyList(), typingTicket: Long? = null): Loaded? {
         val dirs = installed()
         val pack = ModelPackage.read(dirs.firstOrNull() ?: return null)
         val active = try {
-            open(pack, retry = retry)
+            open(pack, retry = retry, typingTicket = typingTicket)
         } catch (failure: InferenceFailure) {
             status.value = ModelStatus(pack.details, dirs.size > 1, failed = true, failures = failure.attempts)
             throw failure
@@ -353,13 +362,15 @@ internal object TextModels {
     }
 
     suspend fun <T> use(editor: ModelEditor? = null, block: (CharacterModel) -> T): T? = withContext(Dispatchers.IO) {
-        if (measuring) return@withContext null
+        val ticket = ModelPolicy.current
+        if (measuring || !ModelPolicy.enabled(ticket)) return@withContext null
         lock.withLock {
             try {
+                if (!ModelPolicy.enabled(ticket)) return@withLock null
                 val ready = loaded?.takeIf { it.execution.preferred == preference.getValue() }
-                    ?: withContext(NonCancellable) { loadCurrent() } ?: return@withLock null
+                    ?: withContext(NonCancellable) { loadCurrent(typingTicket = ticket) } ?: return@withLock null
                 currentCoroutineContext().ensureActive()
-                if (editor?.valid == false) return@withLock null
+                if (editor?.valid == false || !ModelPolicy.enabled(ticket)) return@withLock null
                 inferenceScope = editor?.cacheId ?: 0L
                 val start = System.nanoTime()
                 try {
@@ -372,10 +383,12 @@ internal object TextModels {
                     // are outside this callback and must never be replayed.
                     close()
                     inferenceScope = 0L
-                    val cpu = withContext(NonCancellable) { loadCurrent(ready.execution.errors + attempt) }
+                    currentCoroutineContext().ensureActive()
+                    if (!ModelPolicy.enabled(ticket)) return@withLock null
+                    val cpu = withContext(NonCancellable) { loadCurrent(ready.execution.errors + attempt, ticket) }
                         ?: return@withLock null
                     currentCoroutineContext().ensureActive()
-                    if (editor?.valid == false) return@withLock null
+                    if (editor?.valid == false || !ModelPolicy.enabled(ticket)) return@withLock null
                     inferenceScope = editor?.cacheId ?: 0L
                     block(cpu.model)
                 }

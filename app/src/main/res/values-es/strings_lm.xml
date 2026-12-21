@@ -10,7 +10,7 @@
     <string name="lm_learning">Aprendizaje personalizado</string>
     <string name="lm_learning_note">Aprender del texto aceptado, también en búsquedas y acceso remoto. Solo se guardan recuentos con hash en el dispositivo.</string>
     <string name="lm_clear">Borrar lo aprendido</string>
-    <string name="lm_note">Solo pinyin completo de Fuyao Rime. Usa hasta 64 caracteres previos. Si falla, se usa el modelo tradicional.</string>
+    <string name="lm_note">Usa hasta 64 caracteres previos. Solo corrige pinyin completo reconocido y conserva los códigos de los demás esquemas.</string>
     <string name="lm_folder">Importar carpeta del modelo</string>
     <string name="lm_zip">Importar ZIP</string>
     <string name="lm_network">Descargar y verificar ZIP</string>
@@ -35,7 +35,7 @@
     <string name="lm_fallback">El dispositivo preferido no es compatible o ha fallado. Se usa %1$s.</string>
     <string name="lm_fp32">El modelo FP32 usa CPU. Importa un ZIP INT8 para probar la aceleración.</string>
     <string name="lm_rime_hint">Mantiene el orden de candidatos del esquema Rime actual.</string>
-    <string name="lm_local_hint">Ordena y predice en el dispositivo con pinyin completo de Fuyao Rime.</string>
+    <string name="lm_local_hint">Ordena y predice en el dispositivo según el esquema de Rime.</string>
     <string name="lm_files">Archivos del modelo</string>
     <string name="lm_inference">Inferencia local</string>
     <string name="lm_details">Detalles del modelo</string>

@@ -10,7 +10,7 @@
     <string name="lm_learning">Персонализация</string>
     <string name="lm_learning_note">Учиться на введённом тексте, включая поиск и удалённый ввод. На устройстве сохраняются только счётчики по хешам.</string>
     <string name="lm_clear">Очистить данные обучения</string>
-    <string name="lm_note">Только полный пиньинь Fuyao Rime. До 64 знаков перед курсором. При сбое используется традиционная модель.</string>
+    <string name="lm_note">Используется до 64 предыдущих знаков. Исправления доступны только для распознанного полного пиньиня. Коды других схем сохраняются.</string>
     <string name="lm_folder">Импортировать папку модели</string>
     <string name="lm_zip">Импортировать ZIP</string>
     <string name="lm_network">Скачать и проверить ZIP</string>
@@ -35,7 +35,7 @@
     <string name="lm_fallback">Предпочтительное устройство несовместимо или недоступно. Используется %1$s.</string>
     <string name="lm_fp32">Модель FP32 работает на CPU. Для ускорения импортируйте архив INT8.</string>
     <string name="lm_rime_hint">Сохранять порядок вариантов текущей схемы Rime.</string>
-    <string name="lm_local_hint">Локальное ранжирование и подсказки для полного пиньиня Fuyao Rime.</string>
+    <string name="lm_local_hint">Сортировка и подсказки на устройстве с учётом возможностей схемы Rime.</string>
     <string name="lm_files">Файлы модели</string>
     <string name="lm_inference">Локальные вычисления</string>
     <string name="lm_details">Сведения о модели</string>

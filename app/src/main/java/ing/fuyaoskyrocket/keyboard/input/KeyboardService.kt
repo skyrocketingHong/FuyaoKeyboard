@@ -148,6 +148,8 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var access = ModelAccess.Blocked
     private val learning = CommitLearning(LocalLearning::record)
 
+    private var learningTicket = ModelPolicy.current
+
     internal fun freezeModelOrder() { modelEditor?.touches?.incrementAndGet() }
 
     private fun bindModelEditor(info: EditorInfo?) {
@@ -768,9 +770,14 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     private fun deliverText(text: String, cursor: Int, selectedSuggestion: Boolean): Boolean {
         val connection = currentInputConnection ?: return false
+        val ticket = ModelPolicy.current
+        if (learningTicket != ticket) {
+            learning.reset()
+            learningTicket = ticket
+        }
         val sent = sendText(text, cursor, selectedSuggestion)
         val enabled = currentInputStarted && connection === currentInputConnection &&
-            !KeyboardApplication.getInstance().isDirectBootMode && prefs.keyboard.lmLearning.getValue()
+            !KeyboardApplication.getInstance().isDirectBootMode && ModelPolicy.learning(ticket)
         learning.delivered(text, sent, enabled, access)
         if (cursor != -1 && cursor != text.length) learning.reset()
         return sent

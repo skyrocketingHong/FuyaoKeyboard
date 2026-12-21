@@ -10,7 +10,7 @@
     <string name="lm_learning">個人学習</string>
     <string name="lm_learning_note">検索やリモート入力も含め、確定したテキストから学習します。端末にはハッシュ別の回数だけを保存します。</string>
     <string name="lm_clear">学習データを消去</string>
-    <string name="lm_note">扶揺 Rime 全拼専用。直前の最大64文字を使用し、利用できない場合は従来モデルに戻ります。</string>
+    <string name="lm_note">直前の最大64文字を使用します。綴りの修正は識別できたフルピンインのみで、他の方式の入力コードは変更しません。</string>
     <string name="lm_folder">モデルフォルダを読み込む</string>
     <string name="lm_zip">ZIP を読み込む</string>
     <string name="lm_network">ZIP をダウンロードして検証</string>
@@ -35,7 +35,7 @@
     <string name="lm_fallback">優先デバイスが未対応か処理に失敗したため、%1$s を使います。</string>
     <string name="lm_fp32">FP32 モデルは CPU を使います。ハードウェア加速には INT8 の ZIP を読み込んでください。</string>
     <string name="lm_rime_hint">現在の Rime 配列の候補順を使います。</string>
-    <string name="lm_local_hint">扶揺 Rime のフルピンインで端末上の候補を並べ替え、入力を予測します。</string>
+    <string name="lm_local_hint">Rime の入力方式に応じて端末上で候補を並べ替え、予測します。</string>
     <string name="lm_files">モデルファイル</string>
     <string name="lm_inference">端末内推論</string>
     <string name="lm_details">モデルの詳細</string>

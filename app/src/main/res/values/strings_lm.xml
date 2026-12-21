@@ -10,7 +10,7 @@
     <string name="lm_learning">Personalized ranking</string>
     <string name="lm_learning_note">Learn from text accepted by eligible fields, including search and remote input. Store only hashed counts on this device.</string>
     <string name="lm_clear">Clear learned preferences</string>
-    <string name="lm_note">Fuyao Rime full Pinyin only. Uses up to 64 preceding characters. Falls back to the traditional model when unavailable.</string>
+    <string name="lm_note">Use up to 64 preceding characters. Spelling corrections require recognized full Pinyin. Other schemas keep their own codes.</string>
     <string name="lm_folder">Import export folder</string>
     <string name="lm_zip">Import ZIP</string>
     <string name="lm_network">Download a verified ZIP</string>
@@ -35,7 +35,7 @@
     <string name="lm_fallback">The preferred device did not pass the model test or stopped responding. Using %1$s.</string>
     <string name="lm_fp32">This FP32 model runs on CPU. Import an INT8 ZIP for hardware acceleration.</string>
     <string name="lm_rime_hint">Keep the current Rime candidate order.</string>
-    <string name="lm_local_hint">Rank and predict on device with Fuyao Rime full Pinyin.</string>
+    <string name="lm_local_hint">Rank and predict locally when supported by the Rime schema.</string>
     <string name="lm_files">Model files</string>
     <string name="lm_inference">On-device inference</string>
     <string name="lm_details">Model details</string>

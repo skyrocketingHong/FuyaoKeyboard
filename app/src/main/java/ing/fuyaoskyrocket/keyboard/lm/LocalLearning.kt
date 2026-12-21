@@ -73,10 +73,13 @@ internal object LocalLearning {
         keys(context, word).mapIndexed { i, key -> ln(1.0 + (counts[key] ?: 0)) * if (i == 0) 0.18 else 0.5 }.sum()
 
     fun record(context: String, word: String) {
+        val ticket = ModelPolicy.current
+        if (!ModelPolicy.learning(ticket)) return
         KeyboardApplication.getInstance().coroutineScope.launch(writer) {
             runCatching {
                 val updates = keys(context, word) + listOfNotNull(mixedLearningKey(context, word))
                 synchronized(this@LocalLearning) {
+                    if (!ModelPolicy.learning(ticket)) return@launch
                     for (key in updates) counts[key] = minOf((counts.remove(key) ?: 0) + 1, 100)
                     while (counts.size > 2048) counts.remove(counts.keys.first())
                     save()
@@ -85,7 +88,8 @@ internal object LocalLearning {
         }
     }
 
-    suspend fun forget(word: String) = withContext(writer) {
+    suspend fun forget(word: String, ticket: Long) = withContext(writer) {
+        if (!ModelPolicy.learning(ticket)) return@withContext
         val id = learningId(word)
         val mixed = mixedLearningKey("", word)
         synchronized(this@LocalLearning) {

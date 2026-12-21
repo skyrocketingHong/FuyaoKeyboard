@@ -10,7 +10,7 @@
     <string name="lm_learning">個人化學習</string>
     <string name="lm_learning_note">學習一般輸入框、搜尋和遠端輸入中成功送出的文字，僅在本機保存摘要計數。</string>
     <string name="lm_clear">清除學習資料</string>
-    <string name="lm_note">僅支援扶搖 Rime 全拼。最多讀取游標前 64 個字元。無法使用時沿用傳統模型。</string>
+    <string name="lm_note">最多讀取游標前 64 個字元。僅為已識別的全拼編碼提供拼寫修正，其他方案保留原編碼。</string>
     <string name="lm_folder">匯入模型資料夾</string>
     <string name="lm_zip">匯入 ZIP</string>
     <string name="lm_network">下載並驗證 ZIP</string>
@@ -35,7 +35,7 @@
     <string name="lm_fallback">首選裝置不支援此模型、驗證失敗或執行中斷，已改用 %1$s。</string>
     <string name="lm_fp32">目前的 FP32 模型使用 CPU，匯入 INT8 套件即可嘗試硬體加速。</string>
     <string name="lm_rime_hint">沿用目前 Rime 方案的候選順序。</string>
-    <string name="lm_local_hint">使用扶搖 Rime 全拼，在本機排序、糾錯與聯想。</string>
+    <string name="lm_local_hint">依 Rime 方案支援的功能在本機排序與聯想。</string>
     <string name="lm_files">模型檔案</string>
     <string name="lm_inference">本機推論</string>
     <string name="lm_details">模型詳細資料</string>

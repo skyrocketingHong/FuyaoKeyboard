@@ -44,6 +44,7 @@ interface RimeApi {
 
     suspend fun commitLiteral(text: String, target: LiteralTarget? = null)
     suspend fun sendEditorKey(keyCode: Int)
+    suspend fun refreshModel()
     suspend fun setModelEditor(editor: ModelEditor?)
     suspend fun modelDelivered(editor: ModelEditor, text: String)
     suspend fun select(idx: Int, expected: String? = null): Boolean

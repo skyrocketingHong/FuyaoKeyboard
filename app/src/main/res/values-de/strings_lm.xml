@@ -10,7 +10,7 @@
     <string name="lm_learning">Persönliche Vorschläge</string>
     <string name="lm_learning_note">Aus bestätigten Eingaben lernen, auch bei Suche und Fernzugriff. Nur Häufigkeiten mit Hashwerten lokal speichern.</string>
     <string name="lm_clear">Lerndaten löschen</string>
-    <string name="lm_note">Nur Fuyao Rime Vollpinyin. Verwendet bis zu 64 Zeichen vor dem Cursor. Bei Ausfall gilt das klassische Modell.</string>
+    <string name="lm_note">Bis zu 64 vorherige Zeichen verwenden. Nur erkanntes Voll-Pinyin korrigieren. Andere Eingabecodes bleiben unverändert.</string>
     <string name="lm_folder">Modellordner importieren</string>
     <string name="lm_zip">ZIP importieren</string>
     <string name="lm_network">ZIP laden und prüfen</string>
@@ -35,7 +35,7 @@
     <string name="lm_fallback">Das bevorzugte Gerät ist nicht kompatibel oder ausgefallen. %1$s wird verwendet.</string>
     <string name="lm_fp32">Das FP32-Modell läuft auf der CPU. Für Hardwarebeschleunigung eine INT8-ZIP importieren.</string>
     <string name="lm_rime_hint">Reihenfolge des aktuellen Rime-Schemas beibehalten.</string>
-    <string name="lm_local_hint">Vorschläge mit Fuyao Rime Voll-Pinyin auf dem Gerät sortieren und ergänzen.</string>
+    <string name="lm_local_hint">Je nach Rime-Schema auf dem Gerät sortieren und vorhersagen.</string>
     <string name="lm_files">Modelldateien</string>
     <string name="lm_inference">Lokale Inferenz</string>
     <string name="lm_details">Modelldetails</string>
