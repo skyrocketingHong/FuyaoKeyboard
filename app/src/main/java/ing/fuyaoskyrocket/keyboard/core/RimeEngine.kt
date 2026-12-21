@@ -83,11 +83,29 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private var modelRevision = TextModels.revision
     private val localRequested get() = ModelPolicy.enabled(modelTicket)
     private var support: SchemaSupport? = null
+    private var dictionaryId = ""
+    private var compositionCode = ""
+
+    private fun feedback(index: Int): LearnFeedback? {
+        if (!ModelPolicy.learning(modelTicket) || editor?.valid != true || index < 0) return null
+        val offered = order?.items?.take(4)?.firstOrNull { it.correction }
+        return LearnFeedback(schema, dictionaryId, compositionCode, index + 1,
+            displayedHead.firstOrNull()?.text.orEmpty(), order?.items?.getOrNull(index)?.pattern,
+            offered != null, offered?.pattern)
+    }
 
     private fun supportFor(id: String): SchemaSupport {
         if (schema == id) support?.let { return it }
         val leaves = runCatching { RimeNative.getConfigLeaves(id)?.map(RimeConfigLeaf::fromRow) }.getOrNull()
-        return SchemaSupport.detect(id, leaves).also { if (schema == id) support = it }
+        return SchemaSupport.detect(id, leaves).also {
+            if (schema == id) {
+                support = it
+                fun setting(key: String) = leaves?.firstOrNull {
+                    leaf -> leaf.path.trimStart('/') == "translator/$key"
+                }?.value?.takeIf(String::isNotBlank)
+                dictionaryId = setting("user_dict") ?: setting("dictionary").orEmpty()
+            }
+        }
     }
 
     override suspend fun refreshModel() = onEngine { Unit }
@@ -116,6 +134,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         inference = null
         order = null
         lastFrame = null
+        compositionCode = ""
     }
 
     override suspend fun setModelEditor(editor: ModelEditor?) = onEngine {
@@ -374,13 +393,15 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     }
 
     private suspend fun commit(
-        text: String, selected: Boolean = false, target: LiteralTarget? = null, last: Boolean = false, owner: ModelEditor? = null
+        text: String, selected: Boolean = false, target: LiteralTarget? = null, last: Boolean = false,
+        owner: ModelEditor? = null, receipt: LearnFeedback? = null
     ) {
-        events.emit(RimeEvent.CommitStringEvent(RimeEvent.CommitStringEvent.Data(text, -1, selected, target, last, owner)))
+        events.emit(RimeEvent.CommitStringEvent(RimeEvent.CommitStringEvent.Data(text, -1, selected, target, last, owner, receipt)))
     }
 
     private suspend fun refresh(
-        selected: Boolean = false, frame: RimeFrame? = RimeNative.snapshot(paged), target: LiteralTarget? = null
+        selected: Boolean = false, frame: RimeFrame? = RimeNative.snapshot(paged), target: LiteralTarget? = null,
+        selectionIndex: Int = 0, expected: String? = displayedHead.firstOrNull()?.text
     ) {
         if (frame == null) {
             clearPanel()
@@ -396,9 +417,12 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             frame.preedit == previous.preedit && frame.highlighted == previous.highlighted &&
             frame.hasPrevious == previous.hasPrevious && frame.hasNext == previous.hasNext &&
             frame.candidates.contentEquals(previous.candidates)) return
+        val receipt = if (selected && frame.commit.isNotEmpty() && target == null &&
+            expected == frame.commit) feedback(selectionIndex) else null
         invalidateOrder()
         if (frame.commit.isNotEmpty()) {
-            commit(frame.commit, selected, target, owner = owner?.takeIf { localComposition && target == null })
+            commit(frame.commit, selected, target, owner = owner?.takeIf { localComposition && target == null },
+                receipt = receipt)
         }
         if (frame.preedit.isEmpty()) localComposition = false
         else if (inputPanelCached.preedit.isEmpty()) localComposition = owner != null && localRequested
@@ -414,10 +438,12 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             frame.highlighted > 0 || paged) return
         val raw = RimeNative.rawInput()?.takeIf { it.length in 2..80 } ?: return
         lastFrame = frame
+        compositionCode = raw
         val generate = supportFor(schema) == SchemaSupport.FullPinyin &&
             raw.all { it in 'a'..'z' } && frame.preedit.all { it in 'a'..'z' || it == ' ' || it == '\'' } &&
             !RimeNative.getOption("traditionalization") && frame.cursorBytes == frame.preedit.length
-        requestOrder(owner, frame) { LocalCandidates.rank(owner, raw, frame.candidates, generate) }
+        val dictionary = dictionaryId
+        requestOrder(owner, frame) { LocalCandidates.rank(owner, raw, frame.candidates, generate, dictionary) }
     }
 
     private suspend fun publish(words: Array<CandidateWord>, frame: RimeFrame?, highlighted: Int) {
@@ -460,6 +486,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private fun clearMenu() {
         schema = ""
         support = null
+        dictionaryId = ""
         menu.clear()
         statusAreaActionsCached = emptyArray()
     }
@@ -505,12 +532,14 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (actual == null) {
             val item = shown?.items?.getOrNull(index) ?: return false
             val owner = editor ?: return false
+            val receipt = feedback(index)
             clearComposition()
-            commit(item.word.text, selected = true, owner = owner)
+            commit(item.word.text, selected = true, owner = owner, receipt = receipt)
             return true
         }
+        val chosen = expected ?: displayed(index)
         val selected = RimeNative.selectCandidate(actual, currentPage)
-        refresh(selected)
+        refresh(selected, selectionIndex = index, expected = chosen)
         return selected
     }
 

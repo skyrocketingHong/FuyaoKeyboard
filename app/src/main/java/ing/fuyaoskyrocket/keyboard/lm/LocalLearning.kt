@@ -37,18 +37,26 @@ internal fun learnedEndings(context: String, counts: Map<String, Int>): List<Str
         .sortedByDescending { it.value }.map { it.key.take(24) }
 }
 
+data class LearnFeedback(
+    val schema: String, val dictionary: String, val code: String, val position: Int, val first: String,
+    val correction: String? = null, val offeredCorrection: Boolean = false, val offeredPattern: String? = null
+) {
+    override fun toString() = "LearnFeedback(position=$position)"
+}
+
 /** Only text accepted by this input connection contributes. Never query the editor for training data. */
-internal class CommitLearning(private val record: (String, String) -> Unit) {
+internal class CommitLearning(private val record: (String, String, LearnFeedback?) -> Unit) {
+    constructor(record: (String, String) -> Unit) : this({ prior, word, _ -> record(prior, word) })
     private var previous = ""
 
     fun reset() { previous = "" }
 
-    fun delivered(text: String, accepted: Boolean, enabled: Boolean, access: ModelAccess) {
+    fun delivered(text: String, accepted: Boolean, enabled: Boolean, access: ModelAccess, feedback: LearnFeedback? = null) {
         if (!accepted || !enabled || access == ModelAccess.Blocked || text.isEmpty()) {
             reset()
             return
         }
-        record(previous, text)
+        record(previous, text, feedback)
         previous = (previous + text.takeLast(2)).takeLast(2)
     }
 }
@@ -69,15 +77,28 @@ internal object LocalLearning {
 
     @Synchronized fun endings(context: String) = learnedEndings(context, counts)
 
-    @Synchronized fun bonus(context: String, word: String): Double =
+    private fun codeKey(dictionary: String, code: String, word: String) =
+        if (dictionary.isBlank() || code.isEmpty()) null else learningId(word) + learningId("code:$dictionary:$code")
+
+    @Synchronized fun correctionBonus(pattern: String): Double {
+        val positive = counts[learningId("accept:$pattern")] ?: 0
+        val negative = counts[learningId("reject:$pattern")] ?: 0
+        return (ln(1.0 + positive) - 0.5 * ln(1.0 + negative)).coerceIn(-2.0, 2.0)
+    }
+
+    @Synchronized fun bonus(context: String, word: String, dictionary: String = "", code: String = ""): Double =
+        0.3 * ln(1.0 + (counts[codeKey(dictionary, code, word)] ?: 0)) +
         keys(context, word).mapIndexed { i, key -> ln(1.0 + (counts[key] ?: 0)) * if (i == 0) 0.18 else 0.5 }.sum()
 
-    fun record(context: String, word: String) {
+    fun record(context: String, word: String, feedback: LearnFeedback? = null) {
         val ticket = ModelPolicy.current
         if (!ModelPolicy.learning(ticket)) return
         KeyboardApplication.getInstance().coroutineScope.launch(writer) {
             runCatching {
-                val updates = keys(context, word) + listOfNotNull(mixedLearningKey(context, word))
+                val updates = keys(context, word) + listOfNotNull(mixedLearningKey(context, word),
+                    feedback?.let { codeKey(it.dictionary, it.code, word) },
+                    feedback?.correction?.let { learningId("accept:$it") }
+                        ?: feedback?.offeredPattern?.let { learningId("reject:$it") })
                 synchronized(this@LocalLearning) {
                     if (!ModelPolicy.learning(ticket)) return@launch
                     for (key in updates) counts[key] = minOf((counts.remove(key) ?: 0) + 1, 100)

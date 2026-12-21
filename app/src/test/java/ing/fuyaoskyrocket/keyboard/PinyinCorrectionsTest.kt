@@ -79,4 +79,31 @@ class PinyinCorrectionsTest {
             dict.corrections("zhomgguo") { throw CancellationException() }
         }
     }
+
+    @Test fun longSentencesRepairLocalInsertDeleteRepeatAndSwapWithOneEdit() {
+        val dict = dictionary("我们\two men\t2000", "中国\tzhong guo\t8000", "测试\tce shi\t9000", "一下\tyi xia\t3000")
+        for ((code, pattern) in listOf("zhonggo" to ">u", "zhonggzuo" to "z>", "zhongguuo" to "uu>u",
+            "zhongugo" to "ug>gu", "zhomgguo" to "m>n")) {
+            val repair = dict.repairs("women${code}ceshiyixia").recalled.first()
+            assertEquals("我们中国测试一下", repair.text)
+            assertEquals(pattern, repair.pattern)
+        }
+    }
+
+    @Test fun hidesStrongNativeMatchesAndPartialCodesWithoutDiscardingRecall() {
+        val dict = dictionary("你搞\tni gao\t9350", "你好\tni hao\t332885", "你\tni\t500", "好\thao\t600")
+        val exact = dict.repairs("nigao")
+        assertTrue(exact.recalled.any { it.text == "你好" })
+        assertTrue(exact.display(emptyList(), emptyList()) { 0.0 }.isEmpty())
+        assertEquals(PinyinLexicon.Spelling.Incomplete, dict.repairs("nih").spelling)
+        assertTrue(dict.repairs("nih").display(emptyList(), emptyList()) { 0.0 }.isEmpty())
+        assertTrue(dict.repairs("nibao").display(listOf("你好"), emptyList()) { 0.0 }.none { it.text == "你好" })
+    }
+
+    @Test fun acceptAndRejectAdjustEditCostsOnlyAfterEligibilityChecks() {
+        val dict = dictionary("是\tshi\t500", "死\tsi\t450", "时\tshi\t200", "试\tshi\t100", "丝\tsi\t300")
+        val result = dict.repairs("sui")
+        assertTrue(result.recalled.any { it.pattern == "u>h" })
+        assertTrue(result.display(emptyList(), emptyList()) { 0.0 }.size <= PinyinLexicon.CORRECTION_LIMIT)
+    }
 }

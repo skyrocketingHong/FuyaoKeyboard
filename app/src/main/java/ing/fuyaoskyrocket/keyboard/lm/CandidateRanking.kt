@@ -13,6 +13,7 @@ internal fun rankCandidates(
     paths: List<String>,
     corrections: List<LocalWord>,
     canPromote: Boolean,
+    ambiguous: Boolean = false,
     bonus: (String) -> Double
 ): LocalOrder? {
     val native = base.mapIndexed { index, word -> LocalWord(word, index) }.toMutableList()
@@ -71,7 +72,13 @@ internal fun rankCandidates(
     var position = minOf(3, native.size)
     for (text in alternatives) native.add(position++, LocalWord(CandidateWord("", text, ""), null))
     val edits = corrections.filter { seen.add(it.word.text) }
-    native.addAll(minOf(if (frequencies.isEmpty()) 1 else 5, native.size), edits)
+    if (ambiguous) {
+        if (native.size >= 5) native.addAll(5, edits.take(1))
+    } else {
+        native.addAll(minOf(1, native.size), edits.take(3))
+        // Further alternatives are reachable by scrolling or expanding the same indexed menu.
+        if (native.size >= 8) native.addAll(edits.drop(3))
+    }
     if (native.indices.all { native[it].engineIndex == it }) return null
     return LocalOrder(native.mapIndexed { index, item ->
         item.copy(word = item.word.copy(label = base.getOrNull(index)?.label.orEmpty()))
