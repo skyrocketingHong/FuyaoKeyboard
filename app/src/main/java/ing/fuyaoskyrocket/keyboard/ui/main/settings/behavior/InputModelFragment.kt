@@ -184,7 +184,7 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
                 val label = when (access) {
                     ModelAccess.Context -> R.string.lm_full_access
                     ModelAccess.CommitOnly -> R.string.lm_commit_access
-                    ModelAccess.LearningOnly -> R.string.lm_no_suggestions
+                    ModelAccess.PredictionOnly -> R.string.lm_prediction_only
                     ModelAccess.Blocked -> R.string.lm_private_field
                 }
                 SettingsGroup {

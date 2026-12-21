@@ -48,7 +48,7 @@
     <string name="lm_last_field">Last external input field</string>
     <string name="lm_full_access">Context is allowed. If unavailable, only the latest commit is used.</string>
     <string name="lm_commit_access">Predictions use only the latest commit. No surrounding text is read.</string>
-    <string name="lm_no_suggestions">The app disables keyboard suggestions or handles completion itself.</string>
+    <string name="lm_prediction_only">Predictions and corrections use only this keyboard input. No surrounding text or personal learning is used.</string>
     <string name="lm_private_field">This field does not allow prediction or learning.</string>
     <string name="lm_bad_hash">Enter the 64 hexadecimal digits of the ZIP checksum.</string>
     <string name="lm_bad_url">Enter a full HTTPS link without sign-in details.</string>

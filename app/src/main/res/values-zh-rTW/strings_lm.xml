@@ -48,7 +48,7 @@
     <string name="lm_last_field">上次使用的外部輸入框</string>
     <string name="lm_full_access">允許使用前文。無法取得時，僅使用本次輸入內容預測。</string>
     <string name="lm_commit_access">僅使用本次輸入內容預測，不讀取輸入框前文。</string>
-    <string name="lm_no_suggestions">應用程式禁止鍵盤建議，或由輸入框自行補全。</string>
+    <string name="lm_prediction_only">僅用本次鍵盤輸入預測和糾錯，不讀取前文，不使用個人學習資料。</string>
     <string name="lm_private_field">此輸入框已停用預測和學習。</string>
     <string name="lm_bad_hash">請輸入 ZIP 檔案的 64 位十六進位摘要。</string>
     <string name="lm_bad_url">請輸入完整的 HTTPS 連結，勿包含登入資訊。</string>

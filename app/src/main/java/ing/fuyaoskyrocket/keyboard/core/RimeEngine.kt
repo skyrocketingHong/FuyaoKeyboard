@@ -87,7 +87,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private var compositionCode = ""
 
     private fun feedback(index: Int): LearnFeedback? {
-        if (!ModelPolicy.learning(modelTicket) || editor?.valid != true || index < 0) return null
+        if (!ModelPolicy.learning(modelTicket) || editor?.valid != true || editor?.personalized != true || index < 0) return null
         val offered = order?.items?.take(4)?.firstOrNull { it.correction }
         return LearnFeedback(schema, dictionaryId, compositionCode, index + 1,
             displayedHead.firstOrNull()?.text.orEmpty(), order?.items?.getOrNull(index)?.pattern,

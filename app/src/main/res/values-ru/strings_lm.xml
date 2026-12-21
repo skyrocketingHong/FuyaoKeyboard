@@ -48,7 +48,7 @@
     <string name="lm_last_field">Последнее внешнее поле ввода</string>
     <string name="lm_full_access">Контекст разрешён. Если он недоступен, используется только последний ввод.</string>
     <string name="lm_commit_access">Подсказки учитывают только последний ввод. Текст вокруг курсора не читается.</string>
-    <string name="lm_no_suggestions">Приложение запрещает подсказки клавиатуры или предлагает свои варианты.</string>
+    <string name="lm_prediction_only">Подсказки и исправления учитывают только текущий ввод, без окружающего текста и личных данных обучения.</string>
     <string name="lm_private_field">Для этого поля подсказки и обучение отключены.</string>
     <string name="lm_bad_hash">Введите 64 шестнадцатеричных символа контрольной суммы ZIP.</string>
     <string name="lm_bad_url">Введите полный адрес HTTPS без данных для входа.</string>

@@ -114,13 +114,13 @@ class LocalCandidatesTest {
         val noSpell = CapabilityFlags(CapabilityFlag.NoSpellCheck)
         assertEquals(ModelAccess.Context, mode())
         assertEquals(ModelAccess.CommitOnly, mode(InputType.TYPE_NULL, remote = true, flags = noSpell))
-        assertEquals(ModelAccess.Blocked, mode(InputType.TYPE_NULL, flags = noSpell))
+        assertEquals(ModelAccess.PredictionOnly, mode(InputType.TYPE_NULL, flags = noSpell))
         assertEquals(ModelAccess.CommitOnly, mode(options = EditorInfo.IME_ACTION_SEARCH, flags = noSpell))
         assertEquals(ModelAccess.CommitOnly, mode(text or InputType.TYPE_TEXT_VARIATION_FILTER))
-        assertEquals(ModelAccess.LearningOnly, mode(text or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+        assertEquals(ModelAccess.CommitOnly, mode(text or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
             EditorInfo.IME_ACTION_SEARCH, flags = noSpell))
         assertEquals(ModelAccess.Blocked, mode(options = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING, remote = true))
-        for (flag in listOf(CapabilityFlag.Password, CapabilityFlag.Sensitive, CapabilityFlag.Email, CapabilityFlag.Url)) {
+        for (flag in listOf(CapabilityFlag.Password, CapabilityFlag.Sensitive, CapabilityFlag.Alpha, CapabilityFlag.Number)) {
             assertEquals(ModelAccess.Blocked, mode(remote = true, flags = CapabilityFlags(flag)))
         }
         assertEquals(ModelAccess.Blocked, mode(remote = true, label = "请输入验证码"))
@@ -128,6 +128,38 @@ class LocalCandidatesTest {
         val remote = ModelEditor()
         assertNull(remote.context())
         assertEquals("这些app", remote.afterCommit("这些app"))
+    }
+
+    @Test fun appCompletionsAndSpellFlagsStillAllowPredictionAndCorrectionWithoutReadback() = runBlocking {
+        for (flag in listOf(0, InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE, InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+            InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)) {
+            val access = modelAccess(InputType.TYPE_CLASS_TEXT or flag, EditorInfo.IME_ACTION_SEND,
+                CapabilityFlags(CapabilityFlag.NoSpellCheck), false, emptyList())
+            assertEquals(ModelAccess.CommitOnly, access)
+            val editor = requireNotNull(access.editor { error("must not access editor text") })
+            assertNull(editor.context())
+            assertEquals("明天上午", editor.afterCommit("明天上午"))
+            editor.invalidate()
+            assertNull(editor.afterCommit("明天上午"))
+        }
+        val failing = requireNotNull(ModelAccess.Context.editor { throw UnsupportedOperationException() })
+        assertEquals("今天", failing.afterCommit("今天"))
+        assertNull(ModelAccess.Blocked.editor { error("blocked") })
+    }
+
+    @Test fun addressAndUnknownEditorsNeverUsePersonalData() = runBlocking {
+        val learning = CommitLearning { _: String, _: String -> error("unexpected learning") }
+        for (flag in listOf(CapabilityFlag.Email, CapabilityFlag.Url, CapabilityFlag.NoSpellCheck)) {
+            val type = if (flag == CapabilityFlag.NoSpellCheck) InputType.TYPE_NULL else InputType.TYPE_CLASS_TEXT
+            val access = modelAccess(type, 0, CapabilityFlags(flag), false, emptyList())
+            assertEquals(ModelAccess.PredictionOnly, access)
+            val editor = requireNotNull(access.editor { error("unexpected read") })
+            assertFalse(editor.personalized)
+            assertEquals("明天", editor.afterCommit("明天"))
+            learning.delivered("明天", true, true, access)
+            assertEquals(access, minOf(access, ModelAccess.Context))
+        }
+        assertEquals(ModelAccess.Blocked, minOf(ModelAccess.Blocked, ModelAccess.PredictionOnly))
     }
 
     @Test fun everyEligibleCommitLearnsOnceAndResetsAtEditorBoundaries() {
@@ -139,7 +171,7 @@ class LocalCandidatesTest {
         assertEquals(listOf("", "这些", "pp", "很多"), events.map { it.first })
         assertEquals("app", events[1].second)
         learning.reset()
-        learning.delivered("搜索", true, true, ModelAccess.LearningOnly)
+        learning.delivered("搜索", true, true, ModelAccess.CommitOnly)
         assertEquals("" to "搜索", events.last())
         learning.delivered("未送达", false, true, ModelAccess.Context)
         learning.delivered("停用", true, false, ModelAccess.Context)

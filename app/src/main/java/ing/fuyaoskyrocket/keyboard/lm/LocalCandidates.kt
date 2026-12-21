@@ -14,7 +14,10 @@ enum class InputModel(override val stringRes: Int) : ManagedPreferenceEnum {
 }
 
 /** Invalidated synchronously by the IME, before any queued engine work can run. */
-class ModelEditor(private val beforeCursor: (() -> String?)? = null) {
+class ModelEditor(
+    internal val personalized: Boolean = true,
+    private val beforeCursor: (() -> String?)? = null
+) {
     private companion object { val nextCacheId = AtomicLong() }
     internal val cacheId = nextCacheId.incrementAndGet()
     @Volatile var valid = true
@@ -27,7 +30,14 @@ class ModelEditor(private val beforeCursor: (() -> String?)? = null) {
 
     suspend fun context(): String? = withContext(Dispatchers.IO) {
         if (!valid || beforeCursor == null) return@withContext null
-        beforeCursor.invoke()?.takeLast(64)?.takeIf { valid }
+        try {
+            beforeCursor.invoke()?.takeLast(64)?.takeIf { valid }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: RuntimeException) {
+            // Some custom InputConnections support commits but reject readback.
+            null
+        }
     }
 
     // Some editors report a successful commit before their readback catches up.
@@ -107,7 +117,7 @@ internal object LocalCandidates {
         val context = if (prefs.lmContext.getValue()) editor.context().orEmpty() else ""
         val long = generate && prefs.lmSentences.getValue()
         val correct = generate && prefs.lmCorrection.getValue()
-        val learning = ModelPolicy.learning()
+        val learning = editor.personalized && ModelPolicy.learning()
         if (!long && !correct && !prefs.lmContext.getValue() && !learning) return null
         val job = currentCoroutineContext()
         return TextModels.use(editor) { model ->
@@ -155,7 +165,7 @@ internal object LocalCandidates {
             val phrases = prefs.lmPhrases.getValue()
             val lexicon = if (phrases) dictionary() else null
             val predicted = model.predict(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
-            val learning = ModelPolicy.learning()
+            val learning = editor.personalized && ModelPolicy.learning()
             val ending = if (learning) lexicon?.englishCompletion(LocalLearning.endings(context)) else null
             val words = if (ending == null) predicted else (listOf(ending) + predicted).take(8)
             if (words.isEmpty()) return@use null

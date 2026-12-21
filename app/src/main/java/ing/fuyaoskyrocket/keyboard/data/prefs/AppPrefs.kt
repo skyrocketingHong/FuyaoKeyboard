@@ -158,7 +158,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             switch(R.string.reset_keyboard_on_focus_change, "reset_keyboard_on_focus_change", true)
         val expandToolbarByDefault =
             switch(R.string.expand_toolbar_by_default, "expand_toolbar_by_default", true)
-        val inputModel = enumList(R.string.lm_mode, "input_model", ing.fuyaoskyrocket.keyboard.lm.InputModel.Traditional)
+        val inputModel = enumList(R.string.lm_mode, "input_model", ing.fuyaoskyrocket.keyboard.lm.InputModel.Local)
         val lmDevice = enumList(R.string.lm_backend, "lm_device", ing.fuyaoskyrocket.keyboard.lm.ModelDevice.Auto)
         val lmContext = switch(R.string.lm_context, "lm_context", true)
         val lmSentences = switch(R.string.lm_sentences, "lm_sentences", true)

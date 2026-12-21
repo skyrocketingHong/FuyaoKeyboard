@@ -159,9 +159,8 @@ open class KeyboardService : LifecycleInputMethodService() {
         if (info != null) access = minOf(access, modelAccess(info, remoteInput))
         val next = when {
             info == null || connection == null || selection.latest.isNotEmpty() ||
-                KeyboardApplication.getInstance().isDirectBootMode || access < ModelAccess.CommitOnly -> null
-            access == ModelAccess.CommitOnly -> ModelEditor()
-            else -> ModelEditor { connection.getTextBeforeCursor(64, 0)?.toString() }
+                KeyboardApplication.getInstance().isDirectBootMode -> null
+            else -> access.editor { connection.getTextBeforeCursor(64, 0)?.toString() }
         }
         modelEditor = next
         postRimeJob { setModelEditor(next) }

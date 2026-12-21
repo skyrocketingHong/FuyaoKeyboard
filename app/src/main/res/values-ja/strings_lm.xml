@@ -48,7 +48,7 @@
     <string name="lm_last_field">直前の外部入力欄</string>
     <string name="lm_full_access">前のテキストを利用できます。取得できない場合は直前の確定内容だけを使います。</string>
     <string name="lm_commit_access">直前に確定した内容だけを使い、入力欄の前後のテキストは読みません。</string>
-    <string name="lm_no_suggestions">アプリが候補を禁止しているか、独自に補完します。</string>
+    <string name="lm_prediction_only">今回の入力だけで予測と訂正を行います。前後のテキストと個人の学習データは使いません。</string>
     <string name="lm_private_field">この入力欄では予測と学習は無効です。</string>
     <string name="lm_bad_hash">ZIP のチェックサムを 64 桁の 16 進数で入力してください。</string>
     <string name="lm_bad_url">ログイン情報を含まない完全な HTTPS リンクを入力してください。</string>

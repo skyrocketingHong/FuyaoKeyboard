@@ -70,7 +70,7 @@ internal class CommitLearning(private val record: (String, String, LearnFeedback
     }
 
     fun delivered(text: String, accepted: Boolean, enabled: Boolean, access: ModelAccess, feedback: LearnFeedback? = null) {
-        if (!accepted || !enabled || access == ModelAccess.Blocked || text.isEmpty()) {
+        if (!accepted || !enabled || !access.personalized || text.isEmpty()) {
             reset()
             return
         }

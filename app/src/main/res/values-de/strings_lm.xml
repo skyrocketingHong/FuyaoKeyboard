@@ -48,7 +48,7 @@
     <string name="lm_last_field">Letztes externes Eingabefeld</string>
     <string name="lm_full_access">Kontext erlaubt. Ohne Kontext zählt nur die letzte Eingabe.</string>
     <string name="lm_commit_access">Nur die letzte Eingabe wird verwendet. Text aus dem Feld wird nicht gelesen.</string>
-    <string name="lm_no_suggestions">Die App sperrt Vorschläge oder bietet eigene Ergänzungen an.</string>
+    <string name="lm_prediction_only">Vorschläge und Korrekturen verwenden nur die aktuelle Eingabe, ohne Kontext oder persönliche Lerndaten.</string>
     <string name="lm_private_field">Für dieses Feld sind Vorhersagen und Lernen deaktiviert.</string>
     <string name="lm_bad_hash">Die 64 Hexadezimalzeichen der ZIP-Prüfsumme eingeben.</string>
     <string name="lm_bad_url">Vollständigen HTTPS-Link ohne Anmeldedaten eingeben.</string>
