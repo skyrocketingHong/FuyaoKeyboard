@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
 import ing.fuyaoskyrocket.keyboard.daemon.RimeConnection
 import ing.fuyaoskyrocket.keyboard.daemon.RimeDaemon
 import ing.fuyaoskyrocket.keyboard.rime.backup.BackupAfterMergeException
@@ -395,6 +396,12 @@ object RimeRepository {
             throw IOException(KeyboardApplication.getInstance().getString(R.string.rime_deployment_result_failed))
         }
         refreshLocked(api)
+        runCatching { LocalLearning.updateHistory(syncDirectory(api)) }
+            .onFailure { LocalLearning.releaseHistory() }
+    }
+
+    suspend fun refreshLearningHistory() = withWorkspace {
+        withContext(Dispatchers.IO) { LocalLearning.updateHistory(syncDirectory(connection)) }
     }
 
     /** Effective config of `configId` (patches from `<configId>.custom.yaml` included). */

@@ -84,4 +84,5 @@
     <string name="lm_cache_saved">HTP 캐시를 저장하고 검증했습니다.</string>
     <string name="lm_cache_skipped">저장된 캐시 없이 HTP가 실행 중입니다.</string>
     <string name="lm_unmeasured">성능 테스트 전에는 CPU를 사용하며 완료 시 자동으로 선택합니다.</string>
+    <string name="lm_history">Rime 사전 기록 사용</string>
 </resources>

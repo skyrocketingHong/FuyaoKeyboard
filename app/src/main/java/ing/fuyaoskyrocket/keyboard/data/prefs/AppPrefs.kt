@@ -158,6 +158,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val lmCorrection = switch(R.string.lm_correction, "lm_correction", true)
         val lmNext = switch(R.string.lm_next, "lm_next", true)
         val lmPhrases = switch(R.string.lm_phrases, "lm_phrases", true)
+        val lmHistory = switch(R.string.lm_history, "lm_use_history", false)
         val lmLearning = switch(R.string.lm_learning, "lm_learning", false, R.string.lm_learning_note)
         val inlineSuggestions = switch(R.string.inline_suggestions, "inline_suggestions", true)
         val toolbarNumRowOnPassword =

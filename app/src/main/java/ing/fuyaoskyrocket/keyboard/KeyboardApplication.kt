@@ -48,6 +48,9 @@ class KeyboardApplication : Application() {
 
     @Keep private val modelListener = ManagedPreference.OnChangeListener<Any> { key, _ ->
         ModelPolicy.invalidate()
+        with(AppPrefs.getInstance().keyboard) {
+            if (key in setOf(inputModel.key, lmLearning.key, lmHistory.key)) refreshLearning()
+        }
         RimeDaemon.getFirstConnectionOrNull()?.runIfReady { refreshModel() }
         if (key == AppPrefs.getInstance().keyboard.inputModel.key && !ModelPolicy.enabled()) {
             TextModels.cancelBenchmark()
@@ -55,6 +58,17 @@ class KeyboardApplication : Application() {
                 TextModels.release()
                 LocalCandidates.release()
             }
+        }
+    }
+
+    private fun refreshLearning() {
+        if (isDirectBootMode || !ModelPolicy.learning() || !AppPrefs.getInstance().keyboard.lmHistory.getValue()) {
+            LocalLearning.releaseHistory()
+            return
+        }
+        coroutineScope.launch(Dispatchers.IO) {
+            runCatching { ing.fuyaoskyrocket.keyboard.rime.RimeRepository.refreshLearningHistory() }
+                .onFailure { LocalLearning.releaseHistory() }
         }
     }
 
@@ -163,7 +177,7 @@ class KeyboardApplication : Application() {
         Timber.setupForest(verbose.getValue())
         verbose.registerOnChangeListener(verboseListener)
         with(AppPrefs.getInstance().keyboard) {
-            listOf(inputModel, lmLearning, lmContext, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice)
+            listOf(inputModel, lmLearning, lmHistory, lmContext, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice)
                 .forEach { it.registerOnChangeListener(modelListener) }
         }
 
@@ -178,7 +192,10 @@ class KeyboardApplication : Application() {
         }
         ClipboardManager.init(ctx)
         ThemeManager.init(resources.configuration)
-        if (!isDirectBootMode) coroutineScope.launch { KeyboardFallback.load(this@KeyboardApplication) }
+        if (!isDirectBootMode) coroutineScope.launch {
+            KeyboardFallback.load(this@KeyboardApplication)
+            refreshLearning()
+        }
         registerReceiver(shutdownReceiver, IntentFilter(Intent.ACTION_SHUTDOWN))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !isDirectBootMode) {
             AppPrefs.getInstance().syncToDeviceEncryptedStorage()

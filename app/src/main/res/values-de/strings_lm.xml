@@ -84,4 +84,5 @@
     <string name="lm_cache_saved">HTP-Cache gespeichert und geprüft.</string>
     <string name="lm_cache_skipped">HTP läuft ohne gespeicherten Cache.</string>
     <string name="lm_unmeasured">Bis zum Hardwaretest wird die CPU verwendet. Danach erfolgt die Auswahl automatisch.</string>
+    <string name="lm_history">Rime-Wörterbuchverlauf verwenden</string>
 </resources>

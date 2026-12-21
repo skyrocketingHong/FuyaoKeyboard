@@ -84,4 +84,5 @@
     <string name="lm_cache_saved">Compiled and verified the HTP cache.</string>
     <string name="lm_cache_skipped">HTP is running without a saved cache.</string>
     <string name="lm_unmeasured">Run the hardware test to select a device. CPU is used until then.</string>
+    <string name="lm_history">Use Rime dictionary history</string>
 </resources>

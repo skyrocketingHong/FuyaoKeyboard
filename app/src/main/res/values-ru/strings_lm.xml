@@ -84,4 +84,5 @@
     <string name="lm_cache_saved">Кэш HTP сохранён и проверен.</string>
     <string name="lm_cache_skipped">HTP работает без сохранённого кэша.</string>
     <string name="lm_unmeasured">До завершения теста используется CPU, затем устройство выбирается автоматически.</string>
+    <string name="lm_history">Учитывать историю словаря Rime</string>
 </resources>

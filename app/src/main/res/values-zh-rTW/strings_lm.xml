@@ -84,4 +84,5 @@
     <string name="lm_cache_saved">HTP 編譯快取已儲存並驗證。</string>
     <string name="lm_cache_skipped">本次使用 HTP，未儲存編譯快取。</string>
     <string name="lm_unmeasured">尚無目前模型的測速結果，先使用 CPU。完成硬體測速後會自動選擇裝置。</string>
+    <string name="lm_history">使用 Rime 歷史詞庫</string>
 </resources>

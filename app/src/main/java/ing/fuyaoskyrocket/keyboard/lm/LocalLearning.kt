@@ -63,6 +63,19 @@ internal class CommitLearning(private val record: (String, String, LearnFeedback
 
 /** Bounded counts only, with separate keys for global frequency and preceding character pairs. */
 internal object LocalLearning {
+    @Volatile private var history = HistoryIndex.empty
+    fun updateHistory(directory: File) {
+        val ticket = ModelPolicy.current
+        val prefs = ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs.getInstance().keyboard
+        if (!ModelPolicy.learning(ticket) || !prefs.lmHistory.getValue()) return
+        val index = HistoryIndex.read(directory.listFiles().orEmpty().filter {
+            !it.name.startsWith('.') && it.name.endsWith(".userdb.txt")
+        })
+        if (ModelPolicy.learning(ticket) && prefs.lmHistory.getValue()) history = index
+    }
+
+    fun releaseHistory() { history = HistoryIndex.empty }
+
     private val writer = Dispatchers.IO.limitedParallelism(1)
     private val file by lazy { AtomicFile(File(appContext.noBackupFilesDir, "lm-counts")) }
     private val counts by lazy {
@@ -88,7 +101,10 @@ internal object LocalLearning {
 
     @Synchronized fun bonus(context: String, word: String, dictionary: String = "", code: String = ""): Double =
         0.3 * ln(1.0 + (counts[codeKey(dictionary, code, word)] ?: 0)) +
-        keys(context, word).mapIndexed { i, key -> ln(1.0 + (counts[key] ?: 0)) * if (i == 0) 0.18 else 0.5 }.sum()
+        keys(context, word).mapIndexed { i, key ->
+            val prior = if (i == 0) history.count(dictionary, code, word) else 0
+            ln(1.0 + maxOf(counts[key] ?: 0, prior)) * if (i == 0) 0.18 else 0.5
+        }.sum()
 
     fun record(context: String, word: String, feedback: LearnFeedback? = null) {
         val ticket = ModelPolicy.current

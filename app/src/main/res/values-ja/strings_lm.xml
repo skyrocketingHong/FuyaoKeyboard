@@ -84,4 +84,5 @@
     <string name="lm_cache_saved">HTP キャッシュを保存し検証しました。</string>
     <string name="lm_cache_skipped">HTP は保存済みキャッシュなしで動作中です。</string>
     <string name="lm_unmeasured">計測が完了するまでは CPU を使用し、計測後に自動選択します。</string>
+    <string name="lm_history">Rime の辞書履歴を使う</string>
 </resources>

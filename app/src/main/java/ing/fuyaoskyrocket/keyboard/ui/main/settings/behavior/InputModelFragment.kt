@@ -176,7 +176,7 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
                 SectionHeader(stringResource(R.string.lm_privacy)) {
                     DeleteButton(R.string.lm_clear, tools.free) { confirm = R.string.lm_clear }
                 }
-                Group(null, lmLearning)
+                Group(null, lmLearning, lmHistory)
             }
             lastAccess?.let { access ->
                 val label = when (access) {

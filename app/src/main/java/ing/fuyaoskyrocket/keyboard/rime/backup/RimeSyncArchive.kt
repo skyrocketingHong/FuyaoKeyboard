@@ -142,6 +142,13 @@ object RimeSyncArchive {
         return id
     }
 
+    internal fun validateLocalSnapshot(file: File): String {
+        require(file.name.endsWith(SNAPSHOT) && Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS) &&
+            file.length() <= MAX_SNAPSHOT_BYTES)
+        validateSnapshot(file, normalizeLegacy = false)
+        return validateDatabaseFilename(file.name)
+    }
+
     private fun validateSnapshot(file: File, normalizeLegacy: Boolean = true) {
         val id = validateDatabaseFilename(file.name)
         val metadata = mutableSetOf<String>()
