@@ -9,7 +9,7 @@ import kotlin.math.ln
  * Rime session is opened on the prediction thread. Verify every hash hit. */
 internal class PinyinLexicon private constructor(
     private val tables: List<Table>,
-    private val english: Set<String>
+    private val english: Map<String, String>
 ) {
     private class Table(val bytes: ByteArray) {
         val partial = mutableSetOf<String>()
@@ -109,7 +109,8 @@ internal class PinyinLexicon private constructor(
 
     // Only resolve learned suffixes to complete words in the current local
     // dictionary. Build the reverse index only after a matching pair exists.
-    private val englishById by lazy { english.associateBy(::learningId) }
+    private val englishById by lazy { english.keys.associateBy(::learningId) }
+    fun isEnglish(raw: String) = raw in english
     fun englishCompletion(ids: List<String>): String? =
         ids.firstNotNullOfOrNull { abbreviationById[it] ?: englishById[it] }
 
@@ -148,13 +149,17 @@ internal class PinyinLexicon private constructor(
         // Chinese sides parse completely. Never emit arbitrary leftover keys.
         val suffixes by lazy { fragments(raw, true, checkActive) }
         val mixed = mutableListOf<Path>()
-        for (start in 1 until raw.length) {
+        for (start in raw.indices) {
             val before = beams[start].minByOrNull { it.cost } ?: continue
             for (end in start + 3..minOf(start + 20, raw.length)) {
                 val word = raw.substring(start, end)
-                if (word !in english) continue
+                val spelling = english[word] ?: continue
+                if (start == 0 && end == raw.length) continue
                 val after = if (end == raw.length) Path("", 0.0) else suffixes[end] ?: continue
-                mixed.add(Path(before.text + word + after.text, before.cost + after.cost))
+                // A leading acronym can carry case (e.g. CPU). Keep the existing
+                // lowercase spelling for suffixes learned from mixed Chinese input.
+                val token = if (start == 0) spelling else word
+                mixed.add(Path(before.text + token + after.text, before.cost + after.cost))
             }
         }
         return mixed.sortedBy { it.cost }.map { it.text }.distinct().take(3)
@@ -183,13 +188,16 @@ internal class PinyinLexicon private constructor(
         return paths
     }
 
-    data class Repair(val text: String, val pattern: String, val cost: Double)
+    data class Repair(val text: String, val pattern: String, val cost: Double, val strongEdit: Boolean)
     enum class Spelling { Exact, Incomplete, Ambiguous, Invalid }
     data class Repairs(val spelling: Spelling, val recalled: List<Repair>) {
         fun display(native: Collection<String>, paths: List<String>, preference: (String) -> Double): List<Repair> {
             if (spelling == Spelling.Exact || spelling == Spelling.Incomplete) return emptyList()
             val limit = if (spelling == Spelling.Ambiguous) 1 else CORRECTION_LIMIT
             return recalled.filterNot { it.text in native || it.text in paths }
+                // A valid multi-word path is often absent from the phrase table.
+                // Require a strong structural repair or personal evidence before changing it.
+                .filter { spelling != Spelling.Ambiguous || native.isEmpty() || it.strongEdit || preference(it.pattern) > 0.0 }
                 .sortedBy { it.cost - preference(it.pattern) }.take(limit)
         }
     }
@@ -219,11 +227,16 @@ internal class PinyinLexicon private constructor(
         fun collect(key: String, before: Path, after: Path, pattern: String, penalty: Double) {
             var single: Repair? = null
             for (table in tables) table.lookup(key) { word, frequency ->
-                if (word.length == 1 && before.text.isEmpty() && after.text.isEmpty() && penalty > 0) return@lookup
+                if (word.length == 1 && before.text.isEmpty() && after.text.isEmpty() &&
+                    raw.length <= 3 && penalty > 0) return@lookup
                 val cost = before.cost + wordCost(word, frequency) + after.cost + penalty
                 if (original != null && cost + ln(2.0) >= original.cost) return@lookup
                 val text = before.text + word + after.text
-                val repair = Repair(text, pattern, cost)
+                // Splitting an accidental extra key into its own full syllable can look valid.
+                // Require a much cheaper complete parse, not just a different nearby letter.
+                val structural = pattern.length != 3 && original != null && cost + 10 < original.cost &&
+                    word.length >= 2 && frequency >= 1000 && original.text.length > text.length
+                val repair = Repair(text, pattern, cost, structural)
                 if (text != original?.text && cost < (hits[text]?.cost ?: Double.POSITIVE_INFINITY)) hits[text] = repair
                 if (original == null && text.length == 1 && cost < (single?.cost ?: Double.POSITIVE_INFINITY)) {
                     single = repair
@@ -329,7 +342,7 @@ internal class PinyinLexicon private constructor(
                 table(file, 24000000)?.let { Table(it.readBytes()) }
             }
             // Minimal Chinese-only schema packages may omit the English tables.
-            val english = abbreviations.toMutableSet()
+            val english = abbreviations.associateWith { it.uppercase() }.toMutableMap()
             for (file in englishFiles) {
                 table(file, 2 * 1024 * 1024)?.useLines { lines ->
                     for (line in lines) {
@@ -337,7 +350,7 @@ internal class PinyinLexicon private constructor(
                         val code = line.substringBefore('\t').lowercase()
                         if (code.length in 3..20 && code.all { it in 'a'..'z' } &&
                             line.substringAfter('\t', "").substringBefore('\t').equals(code, ignoreCase = true)) {
-                            english.add(code)
+                            english[code] = line.substringBefore('\t')
                         }
                     }
                 }

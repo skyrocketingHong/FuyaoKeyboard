@@ -127,7 +127,8 @@ internal object LocalCandidates {
                           checkActive: () -> Unit = {}): LocalOrder? {
         val native = base.map { it.text }
         val paths = if (long) dict?.sentences(raw, checkActive).orEmpty() else emptyList()
-        val repairs = if (correct) dict?.repairs(raw, checkActive) else null
+        val mixed = dict?.isEnglish(raw) == true || paths.any { phrase -> phrase.any { it in 'a'..'z' || it in 'A'..'Z' } }
+        val repairs = if (correct && !mixed) dict?.repairs(raw, checkActive) else null
         val edits = repairs?.display(native, paths, correctionBonus).orEmpty()
         checkActive()
         val first = native.firstOrNull().orEmpty()

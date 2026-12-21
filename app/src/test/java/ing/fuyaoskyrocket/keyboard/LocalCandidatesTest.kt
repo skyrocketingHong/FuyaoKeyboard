@@ -165,6 +165,8 @@ class LocalCandidatesTest {
         assertEquals(listOf("这些android"), dict.sentences("zhexieandroid"))
         assertEquals(listOf("这些慢"), dict.sentences("zhexieman"))
         assertTrue(dict.sentences("android").isEmpty())
+        assertEquals(listOf("Android很好"), dict.sentences("androidhenhao"))
+        assertEquals(listOf("CPU很好"), minimal.sentences("cpuhenhao"))
         for (text in listOf("这些app", "安装 App", "app", "这些应用")) assertTrue(canPredictAfter(text))
         for (text in listOf("", "这些a", "1234", "测试！", "https://test")) assertFalse(canPredictAfter(text))
     }

@@ -100,6 +100,15 @@ class PinyinCorrectionsTest {
         assertTrue(dict.repairs("nibao").display(listOf("你好"), emptyList()) { 0.0 }.none { it.text == "你好" })
     }
 
+    @Test fun avoidsSpeculativeCorrectionsForFullySegmentedWords() {
+        val dict = dictionary("你\tni\t6000", "搞\tgao\t1000", "你好\tni hao\t300000", "政\tzheng\t9000")
+        val valid = dict.repairs("nigao")
+        assertEquals(PinyinLexicon.Spelling.Ambiguous, valid.spelling)
+        assertTrue(valid.display(listOf("你搞"), emptyList()) { 0.0 }.isEmpty())
+        assertEquals("你好", valid.display(listOf("你搞"), emptyList()) { 1.0 }.first().text)
+        assertTrue("政" in dict.corrections("zzheng"))
+    }
+
     @Test fun acceptAndRejectAdjustEditCostsOnlyAfterEligibilityChecks() {
         val dict = dictionary("是\tshi\t500", "死\tsi\t450", "时\tshi\t200", "试\tshi\t100", "丝\tsi\t300")
         val result = dict.repairs("sui")
