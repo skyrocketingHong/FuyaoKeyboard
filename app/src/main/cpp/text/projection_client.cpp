@@ -121,9 +121,9 @@ struct HardwareDecoder final : Decoder {
             throw std::invalid_argument("GRAPH_SIZE");
         uint32_t header[8];
         readAt(fd, header, sizeof(header), 0);
-        if (std::memcmp(header, "FYKBLM2", 8) || int(header[2]) != backend ||
-            int(header[3]) != s.layers || int(header[4]) != s.d || header[5] != vocabulary ||
-            header[6] != context || int(header[7]) != s.layers)
+        if (std::memcmp(header, s.unified ? "FYKBLM4" : "FYKBLM2", 8) || int(header[2]) != backend ||
+            int(header[3]) != s.layers || int(header[4]) != s.d || int(header[5]) != s.vocab ||
+            int(header[6]) != s.limit || int(header[7]) != s.heads)
             throw std::invalid_argument("GRAPH_HEADER");
         readAt(fd, embeddings.data(), s.embedding() * sizeof(Half), 32);
         if (std::any_of(embeddings.begin(), embeddings.end(), [](Half x) { return !std::isfinite(float(x)); }))
@@ -147,9 +147,9 @@ struct HardwareDecoder final : Decoder {
         Decoder::clear();
         Sequence seq(shape, 0, 1, 0, host.arena, {1,0});
         for (int i = 0; i < 2 * shape.layers; ++i)
-            std::fill_n(seq.kv(i), dirtyRows * shape.d, 0.f);
+            std::fill_n(seq.kv(i), dirtyRows * shape.kv, 0.f);
         std::fill_n(seq.input, dirtyRows * shape.d, 0.f);
-        std::fill_n(seq.output, dirtyOutputs * vocabulary, 0.f);
+        std::fill_n(seq.output, dirtyOutputs * shape.vocab, 0.f);
         dirtyRows = dirtyOutputs = 0;
     }
 
@@ -161,13 +161,14 @@ struct HardwareDecoder final : Decoder {
         dirtyOutputs = std::max(dirtyOutputs, count - first);
         for (int t = 0; t < count; ++t) {
             const Half *token = embeddings.data() + ids[t] * shape.d;
-            const Half *position = embeddings.data() + (vocabulary + tree.position(past+t)) * shape.d;
+            const Half *position = shape.unified ? nullptr : embeddings.data() + (shape.vocab + tree.position(past+t)) * shape.d;
             for (int j = 0; j < shape.d; ++j)
-                seq.input[t * shape.d + j] = float(token[j]) + float(position[j]);
+                seq.input[t * shape.d + j] = float(token[j]) + (position ? float(position[j]) : 0.f);
         }
         auto ok = env->CallBooleanMethod(host.device, forward, past, count, first, tree.shared, tree.span);
         Remote::check(env);
         if (!ok) throw std::runtime_error("GRAPH_EXECUTE");
+        if (shape.unified) std::copy_n(seq.input + (count-1)*shape.d, shape.d, lastHidden.begin());
         return seq.output;
     }
 };

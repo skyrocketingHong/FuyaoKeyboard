@@ -57,16 +57,22 @@ struct IO {
 // IDs and the opaque QAIRT binary are read from the app-private cache.
 struct Program {
     Qnn_GraphHandle_t graph = nullptr;
-    uint32_t n, d, layers;
+    uint32_t n, d, layers, heads, kv, context, vocabulary, ffn;
+    bool unified;
     std::string name;
     std::deque<IO> inputs, outputs;
-    Program(uint32_t n, Shape s) : n(n), d(s.d), layers(s.layers),
+    Program(uint32_t n, Shape s) : n(n), d(s.d), layers(s.layers), heads(s.heads), kv(s.kv), context(s.limit), vocabulary(s.vocab), ffn(s.ffn), unified(s.unified),
         name("keyboard_" + std::to_string(n)) {
         inputs.emplace_back("embedded", Dims{n,d}, in, 0);
         inputs.emplace_back("mask", Dims{1,n,context+n}, in, 0);
         for (uint32_t i = 0; i < 2*layers; ++i) {
-            inputs.emplace_back("past"+std::to_string(i), Dims{context,d}, in, 0);
-            outputs.emplace_back("present"+std::to_string(i), Dims{1,n,d}, out, 0);
+            inputs.emplace_back("past"+std::to_string(i), Dims{context,kv}, in, 0);
+            outputs.emplace_back("present"+std::to_string(i), Dims{1,n,kv}, out, 0);
+        }
+        if (unified) {
+            for (auto label : {"cos", "sin", "negativeSin"})
+                inputs.emplace_back(label,Dims{n,1,32},in,0);
+            outputs.emplace_back("state",Dims{n,d},out,0);
         }
         outputs.emplace_back("logits", Dims{n,vocabulary}, out, 0);
     }
@@ -93,16 +99,25 @@ struct Program {
             }
         }
         for (uint32_t i = 0; i < 2*layers; ++i) {
-            auto &kv = inputs[2+i].values;
-            std::copy_n(seq.kv(i), past*d, kv.begin());
-            std::fill(kv.begin() + past*d, kv.end(), 0);
+            auto &cache = inputs[2+i].values;
+            std::copy_n(seq.kv(i), past*kv, cache.begin());
+            std::fill(cache.begin() + past*kv, cache.end(), 0);
+        }
+        if (unified) {
+            for (uint32_t i=0; i<n; ++i) for (uint32_t j=0; j<32; ++j) {
+                const float angle=seq.branches.position(past+i)*std::pow(10000.f,-float(j)/32);
+                inputs[2+2*layers].values[32*i+j]=std::cos(angle);
+                inputs[3+2*layers].values[32*i+j]=std::sin(angle);
+                inputs[4+2*layers].values[32*i+j]=-std::sin(angle);
+            }
         }
         std::vector<Tensor> from, to;
         for (auto &arg : inputs) from.push_back(arg.tensor);
         for (auto &arg : outputs) to.push_back(arg.tensor);
         check("EXECUTE", api.graphExecute(graph, from.data(), from.size(), to.data(), to.size(), nullptr, nullptr));
         for (uint32_t i = 0; i < 2*layers; ++i)
-            std::copy_n(outputs[i].values.begin(), rows*d, seq.kv(i) + past*d);
+            std::copy_n(outputs[i].values.begin(), rows*kv, seq.kv(i) + past*kv);
+        if (unified) std::copy_n(outputs[2*layers].values.begin(),rows*d,seq.input+offset*d);
         const int skip = std::clamp(seq.first - offset, 0, rows);
         if (skip < rows)
             std::copy_n(outputs.back().values.begin() + skip*vocabulary, (rows-skip)*vocabulary,
@@ -153,7 +168,7 @@ struct Builder {
                 q.axisScaleOffsetEncoding = {0, t.dimensions[0], axis};
             } else {
                 q.quantizationEncoding = QNN_QUANTIZATION_ENCODING_SCALE_OFFSET;
-                q.scaleOffsetEncoding = {step,-128};
+                q.scaleOffsetEncoding = {step, dtype == QNN_DATATYPE_UFIXED_POINT_16 ? -32768 : -128};
             }
         }
         check("TENSOR",api.tensorCreateGraphTensor(p.graph,&value));
@@ -205,7 +220,7 @@ struct Builder {
     Tensor norm(Tensor x) {
         auto w = tensor({p.d},fp16,take<Half>(p.d),p.d*2);
         auto b = tensor({p.d},fp16,take<Half>(p.d),p.d*2);
-        return node(QNN_OP_LAYER_NORM,{x,w,b},{tensor({p.n,p.d})},
+        return node(p.unified ? QNN_OP_RMS_NORM : QNN_OP_LAYER_NORM,{x,w,b},{tensor({p.n,p.d})},
                     {indices("axes",{1}),scalar("epsilon",QNN_DATATYPE_FLOAT_32,1e-5)});
     }
 
@@ -218,33 +233,65 @@ struct Builder {
         auto *bias = take<int32_t>(n);
         auto valid = [](float scale) { return scale > 0 && scale < 1e4f && std::isfinite(scale); };
         if (!valid(range[0]) || !valid(range[1])) throw std::runtime_error("HTP_SCALE");
+        // Format 4 SwiGLU has a much wider dynamic range. Keep INT8 weights
+        // and use A16, with 2x headroom over the calibrated A8 ranges.
+        const auto activation = p.unified ? QNN_DATATYPE_UFIXED_POINT_16 : QNN_DATATYPE_UFIXED_POINT_8;
+        const float inputScale = p.unified ? range[0]/128.f : range[0];
+        const float outputScale = p.unified ? range[1]/128.f : range[1];
+        if (p.unified && std::any_of(bias,bias+n,[](int32_t x){return x!=0;}))
+            throw std::runtime_error("HTP_BIAS");
         scales.emplace_back(n);
         auto &ws = scales.back();
         scales.emplace_back(n);
         auto &bs = scales.back();
         for (uint32_t i=0; i<n; ++i) {
-            if (!valid(channel[i]) || !valid(range[0]*channel[i])) throw std::runtime_error("HTP_SCALE");
+            if (!valid(channel[i]) || !valid(inputScale*channel[i])) throw std::runtime_error("HTP_SCALE");
             ws[i] = {channel[i],0};
-            bs[i] = {range[0]*channel[i],0};
+            bs[i] = {inputScale*channel[i],0};
         }
-        auto a = node(QNN_OP_QUANTIZE,{x},{tensor({p.n,k},QNN_DATATYPE_UFIXED_POINT_8,nullptr,0,range[0])});
+        auto a = node(QNN_OP_QUANTIZE,{x},{tensor({p.n,k},activation,nullptr,0,inputScale)});
         auto weights8 = tensor({n,k},QNN_DATATYPE_SFIXED_POINT_8,w,k*n,0,ws.data());
         auto bias32 = tensor({n},QNN_DATATYPE_SFIXED_POINT_32,bias,n*4,0,bs.data());
         auto result = node(QNN_OP_FULLY_CONNECTED,{a,weights8,bias32},
-                           {tensor({p.n,n},QNN_DATATYPE_UFIXED_POINT_8,nullptr,0,range[1])});
+                           {tensor({p.n,n},activation,nullptr,0,outputScale)});
         return node(QNN_OP_DEQUANTIZE,{result},{head ? p.outputs.back().tensor : tensor({p.n,n})});
     }
 
-    Tensor heads(Tensor x, uint32_t length) {
-        auto shaped = node(QNN_OP_RESHAPE,{x},{tensor({length,p.layers,headSize})});
-        return node(QNN_OP_TRANSPOSE,{shaped},{tensor({p.layers,length,headSize})},{indices("perm",{1,0,2})});
+    Tensor reshape(Tensor x, Dims shape) {
+        return node(QNN_OP_RESHAPE,{x},{tensor(shape)});
+    }
+
+    Tensor concat(Tensor a, Tensor b, Dims shape, uint32_t axis) {
+        return node(QNN_OP_CONCAT,{a,b},{tensor(shape)},{scalar("axis",QNN_DATATYPE_UINT_32,axis)});
+    }
+
+    Tensor rotate(Tensor x, uint32_t width) {
+        uint32_t h=width/64, rows=p.n*h, base=2+2*p.layers;
+        auto left=tensor({rows,32}), right=tensor({rows,32});
+        node(QNN_OP_SPLIT,{reshape(x,{rows,64})},{left,right},
+             {scalar("axis",QNN_DATATYPE_UINT_32,1),indices("split_index",{32})});
+        Dims shape{p.n,h,32};
+        auto a=reshape(left,shape), b=reshape(right,shape);
+        auto product = [&](Tensor t, int index) {
+            return node(QNN_OP_ELEMENT_WISE_MULTIPLY,{t,p.inputs[base+index].tensor},{tensor(shape)});
+        };
+        auto l=node(QNN_OP_ELEMENT_WISE_ADD,{product(a,0),product(b,2)},{tensor(shape)});
+        auto r=node(QNN_OP_ELEMENT_WISE_ADD,{product(b,0),product(a,1)},{tensor(shape)});
+        return reshape(concat(l,r,{p.n,h,64},2),{p.n,width});
+    }
+
+    Tensor heads(Tensor x, uint32_t length, uint32_t count) {
+        auto shaped = reshape(x,{length,count,headSize});
+        auto result=node(QNN_OP_TRANSPOSE,{shaped},{tensor({count,length,headSize})},{indices("perm",{1,0,2})});
+        if (count == p.heads) return result;
+        auto flat=reshape(result,{count,length*headSize});
+        return reshape(concat(flat,flat,{count,2*length*headSize},1),{p.heads,length,headSize});
     }
 
     Tensor append(Tensor x, uint32_t slot) {
         node(QNN_OP_RESHAPE,{x},{p.outputs[slot].tensor});
-        auto merged = node(QNN_OP_CONCAT,{p.inputs[slot+2].tensor,x},{tensor({context+p.n,p.d})},
-                           {scalar("axis",QNN_DATATYPE_UINT_32,0)});
-        return heads(merged,context+p.n);
+        auto merged = concat(p.inputs[slot+2].tensor,x,{p.context+p.n,p.kv},0);
+        return heads(merged,p.context+p.n,p.kv/headSize);
     }
 
     void compile(Qnn_ContextHandle_t ctx) {
@@ -258,13 +305,14 @@ struct Builder {
             }
         }
         Tensor x = p.inputs.front().tensor;
-        const uint32_t n = p.n, d = p.d, h = p.layers;
+        const uint32_t n = p.n, d = p.d, h = p.heads, context = p.context;
         const Dims shape{n,d}, scores{h,n,context+n};
-        for (uint32_t layer = 0; layer < h; ++layer) {
-            auto packed = fc(norm(x),d,3*d);
-            auto q = tensor(shape), k = tensor(shape), v = tensor(shape);
-            node(QNN_OP_SPLIT,{packed},{q,k,v},{scalar("axis",QNN_DATATYPE_UINT_32,1),indices("split_index",{d,2*d})});
-            auto query = heads(q,n);
+        for (uint32_t layer = 0; layer < p.layers; ++layer) {
+            auto packed = fc(norm(x),d,d+2*p.kv);
+            auto q = tensor(shape), k = tensor({n,p.kv}), v = tensor({n,p.kv});
+            node(QNN_OP_SPLIT,{packed},{q,k,v},{scalar("axis",QNN_DATATYPE_UINT_32,1),indices("split_index",{d,d+p.kv})});
+            if (p.unified) { q=rotate(q,d); k=rotate(k,p.kv); }
+            auto query = heads(q,n,h);
             auto key = append(k,2*layer);
             auto value = append(v,2*layer+1);
             auto a = node(QNN_OP_MAT_MUL,{query,key},{tensor(scores)},
@@ -275,11 +323,21 @@ struct Builder {
             a = node(QNN_OP_TRANSPOSE,{a},{tensor({n,h,headSize})},{indices("perm",{1,0,2})});
             a = node(QNN_OP_RESHAPE,{a},{tensor(shape)});
             x = node(QNN_OP_ELEMENT_WISE_ADD,{x,fc(a,d,d)},{tensor(shape)});
-            auto hidden = fc(norm(x),d,4*d);
-            hidden = node(QNN_OP_GELU,{hidden},{tensor({n,4*d})});
-            x = node(QNN_OP_ELEMENT_WISE_ADD,{x,fc(hidden,4*d,d)},{tensor(shape)});
+            auto hidden = fc(norm(x),d,p.unified ? 2*p.ffn : p.ffn);
+            Dims wide{n,p.ffn};
+            if (p.unified) {
+                auto gate=tensor(wide), value=tensor(wide);
+                node(QNN_OP_SPLIT,{hidden},{gate,value},
+                    {scalar("axis",QNN_DATATYPE_UINT_32,1),indices("split_index",{p.ffn})});
+                auto sigmoid=node(QNN_OP_SIGMOID,{gate},{tensor(wide)});
+                auto activation=node(QNN_OP_ELEMENT_WISE_MULTIPLY,{gate,sigmoid},{tensor(wide)});
+                hidden=node(QNN_OP_ELEMENT_WISE_MULTIPLY,{activation,value},{tensor(wide)});
+            } else hidden=node(QNN_OP_GELU,{hidden},{tensor(wide)});
+            x = node(QNN_OP_ELEMENT_WISE_ADD,{x,fc(hidden,p.ffn,d)},{tensor(shape)});
         }
-        fc(norm(x),d,vocabulary,true);
+        auto state=norm(x);
+        if (p.unified) node(QNN_OP_RESHAPE,{state},{p.outputs[2*p.layers].tensor});
+        fc(state,d,p.vocabulary,true);
         if (cursor != weights.size()) throw std::runtime_error("HTP_LAYOUT");
         check("FINALIZE",api.graphFinalize(p.graph,nullptr,nullptr));
     }
@@ -348,7 +406,7 @@ struct HtpGraph final : Graph {
         CacheFile file;
         if (!api.contextCreateFromBinary || !api.graphRetrieve || !file.map(source)) return false;
         auto *header = file.header();
-        if (header[0] != 0x324d4c4b || header[1] != uint32_t(shape.layers) ||
+        if (header[0] != 0x324d4c4b || header[1] != uint32_t(shape.unified ? 4006 : shape.layers) ||
             header[2] != file.total-4096) return false;
         Qnn_ContextHandle_t restored = nullptr;
         if (api.contextCreateFromBinary(backend,device,nullptr,file.binary(),header[2],&restored,nullptr)
@@ -376,7 +434,7 @@ struct HtpGraph final : Graph {
             !written || written > length) return false;
         auto *header = file.header();
         header[0] = 0x324d4c4b;
-        header[1] = shape.layers;
+        header[1] = shape.unified ? 4006 : shape.layers;
         header[2] = uint32_t(written);
         ports(header,true);
         return msync(file.address,file.total,MS_SYNC)==0 && ftruncate(file.fd,4096+written)==0;

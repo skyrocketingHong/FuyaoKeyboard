@@ -14,17 +14,28 @@ constexpr int context = 128, vocabulary = 8192, headSize = 64;
 using Half = _Float16;
 
 struct Shape {
-    int layers, d;
-    explicit Shape(int depth) : layers(depth), d(0) {
+    // ABI code 4006 is the selected six-layer GQA architecture. A legacy
+    // six-layer package still has width 384 and twelve width-sized KV planes.
+    bool unified;
+    int layers, d, limit, vocab, kv, heads, ffn;
+
+    explicit Shape(int depth) : unified(depth == 4006) {
+        if (unified) depth=6;
         if (depth != 4 && depth != 6 && depth != 8 && depth != 10)
             throw std::invalid_argument("GRAPH_DEPTH");
-        d = depth * headSize;
+        layers = depth;
+        d = unified ? 512 : depth * headSize;
+        heads = d / headSize;
+        kv = unified ? d/2 : d;
+        ffn = unified ? 1408 : 4*d;
+        limit = unified ? 256 : context;
+        vocab = unified ? 16384 : vocabulary;
     }
-    size_t history() const { return 2 * layers * context * d; }
-    size_t embedding() const { return (vocabulary + context) * d; }
+    size_t history() const { return 2 * layers * limit * kv; }
+    size_t embedding() const { return (vocab + (unified ? 0 : limit)) * d; }
     size_t bytes(int backend) const {
-        const size_t weights = 12 * d * d * layers + vocabulary * d;
-        const size_t channels = 9 * d * layers + vocabulary;
+        const size_t weights = (d + 2*kv + d + (unified ? 3 : 2)*ffn) * d * layers + vocab * d;
+        const size_t channels = (2*d + 2*kv + (unified ? 2 : 1)*ffn + d) * layers + vocab;
         const size_t norms = 4 * d * (2 * layers + 1);
         if (backend == 1) return norms + 2 * (weights + channels);
         if (backend == 3) return norms + weights + 8 * channels + 8 * (4 * layers + 1);
@@ -51,7 +62,8 @@ struct Sequence {
     float *cache, *input, *output;
     Sequence(Shape s, int prefix, int length, int start, uint8_t *base, Branches tree)
         : shape(s), branches(tree), past(prefix), count(length), first(start), cache(reinterpret_cast<float *>(base)),
-          input(cache + shape.history()), output(input + context * shape.d) {
+          input(cache + shape.history()), output(input + shape.limit * shape.d) {
+        const int context = shape.limit;
         if (past < 0 || past >= context || count < 1 || count > context - past ||
             first < 0 || first >= count) throw std::invalid_argument("GRAPH_SHAPE");
         if (tree.shared < past || tree.shared > past+count || tree.span < 0 || tree.span > context)
@@ -60,8 +72,9 @@ struct Sequence {
         if (tree.span ? (!tails || tails % tree.span || tails / tree.span > 8) : tails != 0)
             throw std::invalid_argument("GRAPH_SPAN");
     }
-    float *kv(int plane) const { return cache + plane * context * shape.d; }
+    float *kv(int plane) const { return cache + plane * shape.limit * shape.kv; }
 };
+static_assert((12 * 256 * 256 + 256 * 512 + 256 * 16384) * sizeof(float) <= 20 * 1024 * 1024);
 static_assert((2 * 10 * context * 640 + context * 640 + context * vocabulary) * sizeof(float)
               <= 20 * 1024 * 1024);
 

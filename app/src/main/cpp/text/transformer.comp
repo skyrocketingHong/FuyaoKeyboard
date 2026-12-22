@@ -8,11 +8,11 @@ layout(set = 0, binding = 0, std430) buffer Workspace { float a[]; };
 layout(set = 0, binding = 1, std430) readonly buffer Parameters { uint weights[]; };
 layout(set = 0, binding = 2, std430) writeonly buffer Output { float logits[]; };
 layout(push_constant) uniform Args {
-    uint op, rows, cols, inner, src, dst, w, b, past, plane, prefix, span;
+    uint op, rows, cols, inner, src, dst, w, b, past, plane, prefix, span, unified;
 } p;
 
 shared float scratch[64];
-shared float prob[128];
+shared float prob[256];
 
 float halfAt(uint base, uint i) {
     return unpackHalf2x16(weights[base + i/2])[i%2];
@@ -36,7 +36,7 @@ void normalize() {
     uint row = gl_WorkGroupID.y * p.cols;
     float sum = 0;
     for (uint i=lane; i<p.cols; i+=64) sum += a[p.src+row+i];
-    float mean = reduce64(sum,false) / float(p.cols);
+    float mean = p.unified==1 ? 0.0 : reduce64(sum,false) / float(p.cols);
     sum = 0;
     for (uint i=lane; i<p.cols; i+=64) {
         float val = a[p.src+row+i] - mean;
@@ -66,11 +66,16 @@ void dense() {
         else if (p.op==3) a[p.dst+offset]+=v;
         else if (p.op==4) {
             float t=clamp(1.59576912*(v+0.044715*v*v*v),-80.0,80.0);
-            a[p.dst+offset]=v/(1.0+exp(-t));
+            a[p.dst+offset]=p.unified==1 ? v : v/(1.0+exp(-t));
         } else {
             // Q remains contiguous. K and V append to the matching cache planes.
             if (col<p.inner) a[p.dst+(row+j)*p.inner+col]=v;
-            else a[p.plane+(col/p.inner-1)*128*p.inner+(p.past+row+j)*p.inner+col%p.inner]=v;
+            else {
+                uint width=p.unified==1?p.inner/2:p.inner;
+                uint limit=p.unified==1?256:128;
+                uint ch=col-p.inner;
+                a[p.plane+(ch/width)*limit*width+(p.past+row+j)*width+ch%width]=v;
+            }
         }
     }
 }
@@ -88,7 +93,7 @@ void attend() {
             prob[t]=-3.4e38;
             continue;
         }
-        uint k=p.plane+t*p.cols+head;
+        uint k=p.plane+(p.unified==1 ? t*(p.cols/2)+(head/128)*64 : t*p.cols+head);
         float v=0;
         for (uint i=0;i<64;i++) v+=a[q+i]*a[k+i];
         v*=0.125;
@@ -103,11 +108,39 @@ void attend() {
     }
     total=reduce64(total,false);
     float result=0;
-    for (uint t=0;t<valid;t++) result+=prob[t]*a[p.plane+(128+t)*p.cols+head+lane];
+    for (uint t=0;t<valid;t++) result+=prob[t]*a[p.plane+(p.unified==1 ? (256+t)*(p.cols/2)+(head/128)*64 : (128+t)*p.cols+head)+lane];
     a[p.dst+row*p.cols+head+lane]=result/total;
 }
 
+void rotatePairs() {
+    uint col=gl_GlobalInvocationID.x;
+    for(uint j=0;j<4;j++){
+        uint row=gl_WorkGroupID.y*4+j;
+        if(row>=p.rows || col>=p.cols*3/4) return;
+        uint pos=p.past+row;
+        if (p.span>0 && pos>=p.prefix) pos=p.prefix+(pos-p.prefix)%p.span;
+        uint i=col%32;
+        float angle=float(pos)*pow(10000.0,-float(i)/32.0);
+        uint off=col<p.cols/2 ? p.src+row*p.cols : p.plane+(p.past+row)*(p.cols/2);
+        off+=((col%(p.cols/2))/32)*64+i;
+        float left=a[off],right=a[off+32];
+        a[off]=left*cos(angle)-right*sin(angle);
+        a[off+32]=left*sin(angle)+right*cos(angle);
+    }
+}
+void gate() {
+    uint col=gl_GlobalInvocationID.x;
+    for(uint j=0;j<4;j++) {
+        uint row=gl_WorkGroupID.y*4+j;
+        if(row>=p.rows||col>=p.cols) return;
+        uint index=p.src+2*row*p.cols+col;
+        float v=a[index];
+        a[p.dst+row*p.cols+col]=v/(1.0+exp(-clamp(v,-80.0,80.0)))*a[index+p.cols];
+    }
+}
 void main() {
+    if(p.op==6) { rotatePairs(); return; }
+    if(p.op==7) { gate(); return; }
     if (p.op==0) normalize();
     else if (p.op==2) attend();
     else dense();

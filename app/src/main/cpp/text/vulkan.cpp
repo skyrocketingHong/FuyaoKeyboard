@@ -125,7 +125,7 @@ struct Vulkan final : Accelerator {
         alloc.pSetLayouts = &bindings;
         checked(vkAllocateDescriptorSets(device, &alloc, &set));
 
-        VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, 12 * sizeof(uint32_t)};
+        VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, 13 * sizeof(uint32_t)};
         VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
         pl.setLayoutCount = pl.pushConstantRangeCount = 1;
         pl.pSetLayouts = &bindings;
@@ -286,29 +286,30 @@ struct VulkanGraph final : Graph {
         gpu.buildPipeline(code, sizeof(code));
         weights = gpu.buffer(data.size());
         std::memcpy(weights->data, data.data(), data.size());
-        gpu.input = gpu.buffer(sizeof(float) * (s.history() + 7 * context * s.d));
-        gpu.output = gpu.buffer(sizeof(float) * context * vocabulary);
+        gpu.input = gpu.buffer(sizeof(float) * (s.history() + 3 * s.limit * s.d + (s.unified ? s.ffn * s.limit : 0) + s.limit * (s.unified ? 2 : 1) * s.ffn));
+        gpu.output = gpu.buffer(sizeof(float) * s.limit * s.vocab);
     }
 
     void forward(Sequence seq) override {
-        const uint32_t d = seq.shape.d, size = context * d;
-        const uint32_t x = seq.shape.history(), y = x + size, q = y + size, hidden = q + size;
+        const auto &s = seq.shape;
+        const uint32_t d = s.d, size = s.limit * d, planeSize = s.limit * s.kv;
+        const uint32_t x = seq.shape.history(), y = x + size, q = y + size, hidden = q + size, gated = hidden + 2 * s.ffn * s.limit;
         auto *base = static_cast<float *>(gpu.input->data);
         std::memcpy(base + x, seq.input, sizeof(float) * d * seq.count);
         if (seq.past) {
             for (int i = 0; i < 2 * seq.shape.layers; ++i)
-                std::memcpy(base + size * i, seq.kv(i), sizeof(float) * d * seq.past);
+                std::memcpy(base + planeSize * i, seq.kv(i), sizeof(float) * s.kv * seq.past);
         }
         gpu.begin(*weights, gpu.input->size, gpu.output->size);
         uint32_t cursor = 0, plane = 0;
         auto emit = [&](uint32_t op, uint32_t src, uint32_t dst, uint32_t k, uint32_t n) {
             const uint32_t rows = seq.count - (op == 5 ? seq.first : 0);
             const uint32_t w = cursor;
-            if (op != 2) cursor += (op == 0 ? n : k * n) / 2;
+            if (op != 2 && op != 6 && op != 7) cursor += (op == 0 ? n : k * n) / 2;
             const uint32_t b = cursor;
-            if (op != 2) cursor += n / 2;
+            if (op != 2 && op != 6 && op != 7) cursor += n / 2;
             uint32_t args[]{op, rows, n, k, src, dst, w, b, uint32_t(seq.past), plane,
-                            uint32_t(seq.branches.shared),uint32_t(seq.branches.span)};
+                            uint32_t(seq.branches.shared),uint32_t(seq.branches.span),uint32_t(s.unified)};
             vkCmdPushConstants(gpu.commands, gpu.layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(args), args);
             const bool reduction = op == 0 || op == 2;
             vkCmdDispatch(gpu.commands, op == 0 ? 1 : n / 64, reduction ? rows : (rows + 3) / 4, 1);
@@ -319,22 +320,25 @@ struct VulkanGraph final : Graph {
                                  VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &barrier, 0, nullptr, 0, nullptr);
         };
         for (int layer = 0; layer < seq.shape.layers; ++layer) {
-            plane = 2 * layer * size;
+            plane = 2 * layer * planeSize;
             emit(0, x, y, d, d);       // norm
-            emit(1, y, q, d, 3*d);     // fused QKV and append
+            emit(1, y, q, d, d+2*s.kv);     // fused QKV and append
+            if (s.unified) emit(6, q, q, d, d);
             emit(2, q, y, d, d);       // causal attention
             emit(3, y, x, d, d);       // projection + residual
             emit(0, x, y, d, d);
-            emit(4, y, hidden, d, 4*d); // expansion + GELU
-            emit(3, hidden, x, 4*d, d);
+            emit(4, y, hidden, d, s.unified ? 2*s.ffn : s.ffn);
+            if (s.unified) emit(7, hidden, gated, d, s.ffn);
+            emit(3, s.unified ? gated : hidden, x, s.ffn, d);
         }
         emit(0, x, y, d, d);
-        emit(5, y + seq.first * d, 0, d, vocabulary);
+        emit(5, y + seq.first * d, 0, d, s.vocab);
         if (cursor * 4 != weights->size) throw std::runtime_error("GPU_LAYOUT");
         gpu.finish();
         for (int i = 0; i < 2 * seq.shape.layers; ++i)
-            std::memcpy(seq.kv(i) + seq.past * d, base + size * i + seq.past * d, sizeof(float) * d * seq.count);
-        std::memcpy(seq.output, gpu.output->data, sizeof(float) * vocabulary * (seq.count - seq.first));
+            std::memcpy(seq.kv(i) + seq.past * s.kv, base + planeSize * i + seq.past * s.kv, sizeof(float) * s.kv * seq.count);
+        if (s.unified) std::copy_n(base+y, d*seq.count, seq.input);
+        std::memcpy(seq.output, gpu.output->data, sizeof(float) * s.vocab * (seq.count - seq.first));
     }
 };
 } // namespace

@@ -252,7 +252,7 @@ struct CpuDecoder final : keyboard::Decoder {
     Model session;
     std::vector<float> kv, prefix, added, scores;
     explicit CpuDecoder(int fd, keyboard::Shape shape)
-        : Decoder(shape), session(fd, keyboard::vocabulary), kv(shape.history()) {}
+        : Decoder(shape), session(fd, shape.vocab), kv(shape.history()) {}
 
     void clear() override {
         Decoder::clear();
@@ -262,7 +262,7 @@ struct CpuDecoder final : keyboard::Decoder {
     const float *step(const jlong *ids, int past, int count, int first, keyboard::Branches tree) override {
         constexpr auto f32 = ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
         constexpr auto i64 = ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64;
-        const int n = 2 * shape.layers, d = shape.d, out = count - first;
+        const int n = 2 * shape.layers, d = shape.kv, out = count - first;
         std::vector<int64_t> position(count), selected(out);
         std::vector<float> mask(count * (past + count), 0);
         for (int i = 0; i < count; ++i) {
@@ -275,12 +275,12 @@ struct CpuDecoder final : keyboard::Decoder {
         for (int i = 0; i < out; ++i) selected[i] = first + i;
         prefix.resize(std::max(1, n * past * d));
         added.resize(n * count * d);
-        scores.resize(out * keyboard::vocabulary);
+        scores.resize(out * shape.vocab);
         for (int i = 0; i < n; ++i)
-            std::copy_n(kv.data() + i * keyboard::context * d, past * d, prefix.data() + i * past * d);
+            std::copy_n(kv.data() + i * shape.limit * d, past * d, prefix.data() + i * past * d);
 
         struct Values {
-            OrtValue *data[7]{};
+            OrtValue *data[8]{};
             ~Values() { for (auto *v : data) if (v) api->ReleaseValue(v); }
         } values;
         auto bind = [&](int slot, void *ptr, std::initializer_list<int64_t> dims, ONNXTensorElementDataType type) {
@@ -294,34 +294,48 @@ struct CpuDecoder final : keyboard::Decoder {
         bind(2, prefix.data(), {n,past,d}, f32);
         bind(3, mask.data(), {count,past+count}, f32);
         bind(4, selected.data(), {out}, i64);
-        bind(5, scores.data(), {out,keyboard::vocabulary}, f32);
+        bind(5, scores.data(), {out,shape.vocab}, f32);
         bind(6, added.data(), {n,count,d}, f32);
         const char *names[] = {"input_ids","positions","past","mask","selected"};
-        const char *outputs[] = {"logits","present"};
-        check(api->Run(session.session.value, nullptr, names, values.data, 5, outputs, 2, values.data+5));
+        const char *outputs[] = {"logits","present","state"};
+        std::vector<float> state;
+        if (shape.unified) {
+            state.resize(out*shape.d);
+            bind(7,state.data(),{out,shape.d},f32);
+        }
+        check(api->Run(session.session.value, nullptr, names, values.data, 5, outputs, shape.unified ? 3 : 2, values.data+5));
+        if (shape.unified) std::copy_n(state.end()-shape.d,shape.d,lastHidden.begin());
         if (!std::all_of(added.begin(), added.end(), [](float x){ return std::isfinite(x); }))
             throw std::runtime_error("KV_NONFINITE");
         for (int i = 0; i < n; ++i)
             std::copy_n(added.data() + i * count * d, count * d,
-                        kv.data() + (i * keyboard::context + past) * d);
+                        kv.data() + (i * shape.limit + past) * d);
         return scores.data();
     }
 };
 
 std::unique_ptr<keyboard::Decoder> decoder;
 // Access serialized by the isolated service.
-std::unique_ptr<Model> model, joint;
-constexpr int jointWidth = 530;
+std::unique_ptr<Model> model, joint, draft;
+int jointWidth() { return decoder && decoder->shape.unified ? 1120 : 530; }
 std::vector<float> rankJoint(Model &graph, jlong *packed) {
-    for (int i = 0; i < jointWidth; ++i) {
+    const int width=jointWidth();
+    for (int i = 0; i < width; ++i) {
+        if (width == 1120) {
+            const bool feature=i>=352 && (i-352)%48>=32;
+            int maximum=i<64 ? 16383 : i<192 ? 31 : i<224 ? 511 : i<352 ? 32 : 16383;
+            if (packed[i] < (feature ? -3200 : 0) || packed[i] > maximum)
+                throw std::invalid_argument("alignment range");
+            continue;
+        }
         bool fields = i >= 146 && (i - 146) % 24 >= 16;
         int upper = i >= 65 && i < 146 ? 27 : 8191;
         if (packed[i] < (fields ? -3200 : 0) || packed[i] > upper)
             throw std::invalid_argument("joint range");
     }
-    const int64_t dims[] = {1, jointWidth};
+    const int64_t dims[] = {1, width};
     Handle<OrtValue> input{nullptr, api->ReleaseValue}, output{nullptr, api->ReleaseValue};
-    check(api->CreateTensorWithDataAsOrtValue(graph.memory.value, packed, jointWidth * sizeof(jlong),
+    check(api->CreateTensorWithDataAsOrtValue(graph.memory.value, packed, width * sizeof(jlong),
             dims, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &input.value));
     const char *names[] = {"packed"}, *outputs[] = {"scores"};
     check(api->Run(graph.session.value, nullptr, names, &input.value, 1, outputs, 1, &output.value));
@@ -339,7 +353,7 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_open(
         JNIEnv *env, jobject, jint fd, jint vocab, jint layers, jint backend, jobject device, jobject arena) {
     failure = "ORT_API";
     if (!api) return false;
-    joint.reset();
+    draft.reset(); joint.reset();
     model.reset();
     decoder.reset();
     try {
@@ -385,7 +399,7 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_open(
 extern "C" JNIEXPORT jboolean JNICALL
 Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_openDevices(
         JNIEnv *env, jobject, jint cpu, jint hardware, jint layers, jint backend, jobject device, jobject arena) {
-    joint.reset();
+    draft.reset(); joint.reset();
     model.reset();
     decoder.reset();
     failure = "ORT_API";
@@ -396,10 +410,12 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_openDevices(
         std::unique_ptr<keyboard::Decoder> reference = std::make_unique<CpuDecoder>(cpu, shape);
         // Use both short and long requests, then a one-token continuation. Do
         // not let benchmark or verification inputs prime a live editor.
-        std::vector<jlong> ids{2,4,7,16};
+        // IDs 4..127 are reserved in the mixed vocabulary, followed by byte fallback.
+        const jlong first = shape.unified ? 512 : 4;
+        std::vector<jlong> ids{2,first,first+3,first+12};
         std::vector<std::vector<float>> expected;
         for (int length : {4,16,32,33}) {
-            while (int(ids.size()) < length) ids.push_back(4 + (ids.size() * 37) % 991);
+            while (int(ids.size()) < length) ids.push_back(first + (ids.size() * 37) % 991);
             reference->clear();
             expected.push_back(reference->run(ids, 1, {}));
         }
@@ -418,7 +434,7 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_openDevices(
                 const auto &baseline = expected[sample++];
                 double square = 0;
                 failure = "GRAPH_VERIFY_MAX";
-                for (int i = 0; i < keyboard::vocabulary; ++i) {
+                for (int i = 0; i < shape.vocab; ++i) {
                     double diff = double(result[i]) - baseline[i];
                     if (!std::isfinite(diff) || std::abs(diff) > (backend == 1 ? 1.2 : 3.0)) return false;
                     square += diff * diff;
@@ -435,18 +451,64 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_openDevices(
     } catch (...) { return false; }
 }
 
+static std::vector<float> proposals(Model &graph, std::vector<float> &hidden) {
+    const int64_t dims[]={1,512};
+    if (hidden.size()!=512 || !std::all_of(hidden.begin(),hidden.end(),[](float x){return std::isfinite(x);}))
+        throw std::invalid_argument("draft state");
+    Handle<OrtValue> x{nullptr,api->ReleaseValue}, y{nullptr,api->ReleaseValue};
+    check(api->CreateTensorWithDataAsOrtValue(graph.memory.value, hidden.data(), 512*sizeof(float),
+            dims, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &x.value));
+    const char *names[]={"state"}, *outputs[]={"draft"};
+    check(api->Run(graph.session.value,nullptr,names,&x.value,1,outputs,1,&y.value));
+    if (MatrixOp::shape(y.value, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT)!=std::vector<int64_t>{1,34})
+        throw std::invalid_argument("draft output");
+    const float *data=MatrixOp::data<float>(y.value);
+    for (int i=0;i<34;++i)
+        if (!std::isfinite(data[i]) || data[i]<0 || (i<16 ? (data[i]>=16384 || std::floor(data[i])!=data[i]) : data[i]>1))
+            throw std::invalid_argument("draft value");
+    return {data,data+34};
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_openDraft(JNIEnv *, jobject, jint fd) {
+    draft.reset();
+    failure = "ORT_SESSION";
+    struct stat info{};
+    if (!decoder || !decoder->shape.unified || !joint || fstat(fd,&info) || info.st_size > 12*1024*1024) return false;
+    try {
+        auto graph = std::make_unique<Model>(fd,decoder->shape.vocab);
+        proposals(*graph,decoder->lastHidden);
+        draft=std::move(graph);
+        failure.clear();
+        return true;
+    } catch (...) { return false; }
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_draft(JNIEnv *env,jobject) {
+    if (!decoder || !draft || !decoder->used) return nullptr;
+    failure = "ORT_INFER";
+    try {
+        auto scores=proposals(*draft,decoder->lastHidden);
+        auto array=env->NewFloatArray(scores.size());
+        if (array) env->SetFloatArrayRegion(array,0,scores.size(),scores.data());
+        failure.clear();
+        return array;
+    } catch (...) { return nullptr; }
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_openJoint(JNIEnv *, jobject, jint fd) {
-    joint.reset();
+    draft.reset(); joint.reset();
     failure = "ORT_SESSION";
     struct stat info{};
     if (!decoder || fstat(fd, &info) || info.st_size > 8 * 1024 * 1024) return false;
     try {
         auto graph = std::make_unique<Model>(fd, keyboard::vocabulary);
-        jlong sample[jointWidth]{};
+        jlong sample[1120]{};
         sample[0] = 2;
-        sample[65] = 27;
-        sample[146] = 4;
+        if (decoder->shape.unified) { sample[64]=1; sample[192]=2; sample[224]=1; sample[352]=500; }
+        else { sample[65]=27; sample[146]=4; }
         rankJoint(*graph, sample);
         joint = std::move(graph);
         failure.clear();
@@ -457,9 +519,9 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_openJoint(JNIEnv *, jobject, jint
 extern "C" JNIEXPORT jfloatArray JNICALL
 Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_rank(JNIEnv *env, jobject, jlongArray input) {
     failure = "INPUT_SHAPE";
-    if (!joint || !input || env->GetArrayLength(input) != jointWidth) return nullptr;
-    jlong packed[jointWidth];
-    env->GetLongArrayRegion(input, 0, jointWidth, packed);
+    if (!joint || !input || env->GetArrayLength(input) != jointWidth()) return nullptr;
+    jlong packed[1120];
+    env->GetLongArrayRegion(input, 0, jointWidth(), packed);
     try {
         failure = "ORT_INFER";
         auto scores = rankJoint(*joint, packed);
@@ -481,7 +543,7 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_failure(JNIEnv *env, jobject) {
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_close(JNIEnv *, jobject) { joint.reset(); model.reset(); decoder.reset(); }
+Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_close(JNIEnv *, jobject) { draft.reset(); joint.reset(); model.reset(); decoder.reset(); }
 
 extern "C" JNIEXPORT jfloatArray JNICALL
 Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_infer(
@@ -489,7 +551,7 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_infer(
     failure = "INPUT_SHAPE";
     if ((!model && !decoder) || !ids || !targets || rows < 1 || rows > 8) return nullptr;
     const int n = env->GetArrayLength(ids), m = env->GetArrayLength(targets);
-    if (n < rows || n % rows || n / rows > 128 || (m && m != n)) return nullptr;
+    if (n < rows || n % rows || n / rows > (decoder ? decoder->shape.limit : 128) || (m && m != n)) return nullptr;
     try {
         std::vector<jlong> tokens(n);
         std::vector<jint> labels(m);

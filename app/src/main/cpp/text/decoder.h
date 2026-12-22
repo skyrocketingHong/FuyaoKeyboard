@@ -12,11 +12,13 @@ namespace keyboard {
 struct Decoder {
     const Shape shape;
     std::vector<jlong> previous;
-    explicit Decoder(Shape shape) : shape(shape), previous(context, 0) {}
+    std::vector<float> lastHidden;
+    explicit Decoder(Shape shape) : shape(shape), previous(shape.limit, 0), lastHidden(shape.unified ? shape.d : 0) {}
     virtual ~Decoder() = default;
     int used = 0;
     virtual void clear() {
         used = 0;
+        std::fill(lastHidden.begin(), lastHidden.end(), 0.f);
         std::fill(previous.begin(), previous.end(), 0);
     }
     virtual const float *step(const jlong *ids, int past, int count, int first, Branches tree) = 0;
@@ -26,7 +28,7 @@ struct Decoder {
         while (past < used && past < std::min(selected, tree.shared) && previous[past] == ids[past]) ++past;
         used = 0;
         const auto *result = step(ids + past, past, length - past, selected - past, tree);
-        if (!std::all_of(result, result + (length - selected) * vocabulary,
+        if (!std::all_of(result, result + (length - selected) * shape.vocab,
                          [](float x) { return std::isfinite(x); })) throw std::runtime_error("GRAPH_NONFINITE");
         // Only the first path is a contiguous linear sequence in KV storage.
         used = tree.shared + tree.span;
@@ -35,7 +37,8 @@ struct Decoder {
     }
 
     std::vector<float> run(const std::vector<jlong> &ids, int rows, const std::vector<jint> &targets, bool topThree = false) {
-        if (std::any_of(ids.begin(), ids.end(), [](jlong id) { return id < 0 || id >= vocabulary; }))
+        const int vocabulary = shape.vocab, context = shape.limit;
+        if (std::any_of(ids.begin(), ids.end(), [vocabulary](jlong id) { return id < 0 || id >= vocabulary; }))
             throw std::invalid_argument("TOKEN_RANGE");
         const int width = int(ids.size()) / rows;
         std::vector<float> result;
