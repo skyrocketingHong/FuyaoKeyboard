@@ -10,7 +10,13 @@ import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.FuyaoText
 import ing.fuyaoskyrocket.ui.component.FuyaoSectionHeading
 import ing.fuyaoskyrocket.ui.component.FuyaoCircularProgress
+import android.animation.Animator
 import android.os.Bundle
+import androidx.activity.BackEventCompat
+import androidx.fragment.app.FragmentManager
+import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
+import ing.fuyaoskyrocket.ui.app.PageBackAnimator
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -47,6 +53,43 @@ import kotlinx.coroutines.flow.Flow
 
 /** A Fragment keeps the existing typed navigation graph and owns its Compose content. */
 abstract class ComposeFragment(@StringRes private val titleResource: Int) : Fragment() {
+    private var backMotion: PageBackAnimator? = null
+    private val backListener = object : FragmentManager.OnBackStackChangedListener {
+        override fun onBackStackChanged() = Unit
+
+        override fun onBackStackChangeProgressed(backEvent: BackEventCompat) {
+            backMotion?.progress(backEvent)
+        }
+
+        override fun onBackStackChangeCommitted(fragment: Fragment, pop: Boolean) {
+            if (pop && fragment === this@ComposeFragment) backMotion?.commit()
+        }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        parentFragmentManager.addOnBackStackChangedListener(backListener)
+    }
+
+    override fun onDestroyView() {
+        parentFragmentManager.removeOnBackStackChangedListener(backListener)
+        backMotion = null
+        super.onDestroyView()
+    }
+
+    override fun onCreateAnimator(transit: Int, enter: Boolean, nextAnim: Int): Animator? {
+        if (nextAnim != R.animator.settings_pop_enter_anim && nextAnim != R.animator.settings_pop_exit_anim) {
+            return super.onCreateAnimator(transit, enter, nextAnim)
+        }
+        // Resolve on pop so a restored stack also picks up subsequent appearance changes.
+        val store = requireContext().appearanceStore()
+        val appearance = keyboardAppearance(store)
+        val motion = appearance.motion && KeyboardMotion.shouldAnimate()
+        val effect = PageBackAnimator(requireView(), appearance.copy(motion = motion), store, enter)
+        backMotion = effect
+        return effect.animator
+    }
+
     @Composable
     protected open fun pageTitle(): String? = null
 

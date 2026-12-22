@@ -12,9 +12,12 @@ import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 
 fun <T : Any> NavController.navigateWithAnim(route: T) {
     navigate(route, navOptions {
-        if (KeyboardMotion.shouldAnimate()) anim {
-            enter = R.animator.settings_enter_anim
-            exit = R.animator.settings_exit_anim
+        anim {
+            if (KeyboardMotion.shouldAnimate()) {
+                enter = R.animator.settings_enter_anim
+                exit = R.animator.settings_exit_anim
+            }
+            // ComposeFragment resolves these fallback animators against the live back style.
             popEnter = R.animator.settings_pop_enter_anim
             popExit = R.animator.settings_pop_exit_anim
         }
