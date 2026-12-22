@@ -62,8 +62,9 @@
     <string name="lm_test_preparing">Preparando %1$s…</string>
     <string name="lm_test_unavailable">No disponible para este modelo</string>
     <string name="lm_test_ready">Preparación  %1$s</string>
-    <string name="lm_test_predict">Predicción  %1$s</string>
-    <string name="lm_test_rank">Reordenación  %1$s</string>
+    <string name="lm_test_predict">Predicción</string>
+    <string name="lm_test_rank">Reordenación</string>
+    <string name="lm_median">Mediana</string>
     <string name="lm_test_hint">Predicción (1 × %1$d) y reordenación (4 × %1$d) con datos sintéticos. Tras %2$d rondas de calentamiento, se miden %3$d rondas. Se muestra la mediana / P95. La preferencia de dispositivo no cambia.</string>
     <string name="lm_log">Registro del modelo de entrada</string>
     <string name="lm_log_learning">Diagnóstico del aprendizaje personal</string>

@@ -62,9 +62,10 @@
     <string name="lm_test_preparing">正在准备 %1$s…</string>
     <string name="lm_test_unavailable">当前模型未通过此设备的测试</string>
     <string name="lm_test_ready">准备  %1$s</string>
-    <string name="lm_test_predict">预测  %1$s</string>
-    <string name="lm_test_rank">重排  %1$s</string>
-    <string name="lm_test_hint">用合成数据测试预测（1 × %1$d）和重排（4 × %1$d）。各预热 %2$d 次，再测 %3$d 次，显示中位数 / P95。测试不会更改首选设备。</string>
+    <string name="lm_test_predict">预测</string>
+    <string name="lm_test_rank">重排</string>
+    <string name="lm_median">中位数</string>
+    <string name="lm_test_hint">用合成数据比较 CPU、GPU 和 NPU 的耗时，不更改首选设备。预测（1 × %1$d）和重排（4 × %1$d）各预热 %2$d 次，再测 %3$d 次。</string>
     <string name="lm_log">输入模型日志</string>
     <string name="lm_log_learning">个性化学习诊断</string>
     <string name="lm_log_training">本地增量训练诊断</string>

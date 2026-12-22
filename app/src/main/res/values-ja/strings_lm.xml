@@ -62,8 +62,9 @@
     <string name="lm_test_preparing">%1$s を準備中…</string>
     <string name="lm_test_unavailable">このモデルでは利用できません</string>
     <string name="lm_test_ready">準備  %1$s</string>
-    <string name="lm_test_predict">予測  %1$s</string>
-    <string name="lm_test_rank">並べ替え  %1$s</string>
+    <string name="lm_test_predict">予測</string>
+    <string name="lm_test_rank">並べ替え</string>
+    <string name="lm_median">中央値</string>
     <string name="lm_test_hint">合成データで予測（1 × %1$d）と並べ替え（4 × %1$d）を各 %2$d 回ウォームアップ後、%3$d 回計測し、中央値 / P95 を表示します。優先デバイスは変更しません。</string>
     <string name="lm_log">入力モデルのログ</string>
     <string name="lm_log_learning">個人学習の診断</string>

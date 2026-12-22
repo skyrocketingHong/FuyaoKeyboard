@@ -62,8 +62,9 @@
     <string name="lm_test_preparing">正在準備 %1$s…</string>
     <string name="lm_test_unavailable">目前模型未通過此裝置的測試</string>
     <string name="lm_test_ready">準備  %1$s</string>
-    <string name="lm_test_predict">預測  %1$s</string>
-    <string name="lm_test_rank">重新排序  %1$s</string>
+    <string name="lm_test_predict">預測</string>
+    <string name="lm_test_rank">重新排序</string>
+    <string name="lm_median">中位數</string>
     <string name="lm_test_hint">用合成資料測試預測（1 × %1$d）和重新排序（4 × %1$d）。各預熱 %2$d 次，再測 %3$d 次，顯示中位數 / P95。測試不會變更偏好的裝置。</string>
     <string name="lm_log">輸入模型日誌</string>
     <string name="lm_log_learning">個人化學習診斷</string>

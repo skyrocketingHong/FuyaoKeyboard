@@ -62,8 +62,9 @@
     <string name="lm_test_preparing">Подготовка %1$s…</string>
     <string name="lm_test_unavailable">Недоступно для этой модели</string>
     <string name="lm_test_ready">Подготовка  %1$s</string>
-    <string name="lm_test_predict">Прогноз  %1$s</string>
-    <string name="lm_test_rank">Сортировка  %1$s</string>
+    <string name="lm_test_predict">Прогноз</string>
+    <string name="lm_test_rank">Сортировка</string>
+    <string name="lm_median">Медиана</string>
     <string name="lm_test_hint">Прогноз (1 × %1$d) и сортировка (4 × %1$d) на синтетических данных. После %2$d прогревов выполняется %3$d замеров. Показаны медиана / P95. Приоритет устройства не меняется.</string>
     <string name="lm_log">Журнал модели ввода</string>
     <string name="lm_log_learning">Диагностика персонализации</string>

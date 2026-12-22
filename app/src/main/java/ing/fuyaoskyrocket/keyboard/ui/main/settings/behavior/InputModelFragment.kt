@@ -7,7 +7,12 @@ import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
@@ -175,7 +180,7 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
             }
 
             DeviceSettings(status, tools, preferred)
-            if (info != null) HardwareTest(info, tools)
+            if (info != null) HardwareTest(info, tools, status.fastest)
             with(prefs) {
                 Group(R.string.lm_suggestions, lmContext, lmSentences, lmCorrection, lmNext, lmPhrases)
                 SectionHeader(stringResource(R.string.lm_privacy)) {
@@ -306,15 +311,75 @@ private fun DeviceSettings(status: ModelStatus, tools: InputModelTools, preferre
                         AppSymbolIcon(AppSymbol.Refresh, stringResource(R.string.lm_verify))
                     }
                 })
-            if (status.details.int8) {
-                val best = status.fastest
-                if (best != null) {
-                    FuyaoPreference(stringResource(R.string.lm_fastest, best.backend.display), summary = listOf(
-                        stringResource(R.string.lm_test_predict, best.next.display),
-                        stringResource(R.string.lm_test_rank, best.rank.display)
-                    ).joinToString("\n"))
-                } else if (preferred == ModelDevice.Auto && !tools.testing) {
-                    NoteText(stringResource(R.string.lm_unmeasured))
+            if (status.details.int8 && status.fastest == null && preferred == ModelDevice.Auto && !tools.testing) {
+                NoteText(stringResource(R.string.lm_unmeasured))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HardwareTest(info: ModelDetails, tools: InputModelTools, fastest: DeviceTiming?) {
+    val latest by tools.results.collectAsState()
+    val state = latest?.takeIf { it.model == info }
+    val results = state?.results.orEmpty()
+    val action = when {
+        tools.stopping -> R.string.lm_stopping
+        tools.testing -> R.string.lm_stop_test
+        results.isNotEmpty() || fastest != null -> R.string.lm_test_again
+        else -> R.string.lm_test_start
+    }
+    val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    FuyaoSettingsGroup(stringResource(R.string.lm_benchmark)) {
+        Column(Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FuyaoText(stringResource(R.string.lm_test_hint, minOf(16, info.length), WARMUP_RUNS, TIMED_RUNS),
+                style = AppUiTheme.textStyles.body, color = AppUiTheme.palette.muted)
+            FuyaoTonalButton(stringResource(action), { tools.test(info) }, Modifier.fillMaxWidth(),
+                enabled = (tools.free || tools.testing) && !tools.stopping)
+            if (tools.testing && state != null) {
+                val device = state.current?.name?.uppercase()
+                val line = when {
+                    tools.stopping -> stringResource(R.string.lm_stopping)
+                    device == null -> stringResource(R.string.lm_busy)
+                    state.completed == 0 -> stringResource(R.string.lm_test_preparing, device)
+                    else -> "$device   ${state.completed} / ${state.total}"
+                }
+                FuyaoText(line, style = AppUiTheme.textStyles.itemTitle)
+                val finished = results.size + state.completed.toFloat() / state.total
+                TransferProgressBar(finished / Benchmark.devices.size)
+            } else if (state != null && tools.testNotice != 0) {
+                FuyaoText(stringResource(tools.testNotice), live)
+            }
+        }
+        if (fastest != null && !tools.testing && (state == null || tools.testNotice == 0)) {
+            val summary = if (state != null) null else listOf(
+                stringResource(R.string.lm_median) + " / P95",
+                stringResource(R.string.lm_test_predict) + "  " + fastest.next.display,
+                stringResource(R.string.lm_test_rank) + "  " + fastest.rank.display
+            ).joinToString("\n")
+            FuyaoPreference(stringResource(R.string.lm_fastest, fastest.backend.display), live, summary,
+                leading = { AppSymbolIcon(AppSymbol.Check, null) })
+        }
+        val measured = results.filterIsInstance<Measurement.Timed>()
+        if (measured.isNotEmpty()) {
+            LatencyChart(stringResource(R.string.lm_test_predict), measured) { it.next }
+            LatencyChart(stringResource(R.string.lm_test_rank), measured) { it.rank }
+        }
+        for (result in results) {
+            val label = result.device.name.uppercase() + when {
+                !info.specialized -> ""
+                result.device == ModelDevice.Gpu -> " FP16"
+                else -> " INT8"
+            }
+            when (result) {
+                is Measurement.Unavailable -> FuyaoInfoRow(
+                    "$label   " + stringResource(R.string.lm_test_unavailable), result.reason)
+                is Measurement.Timed -> {
+                    val run = result.execution
+                    val ready = stringResource(R.string.lm_test_ready, milliseconds(run.readyNanos))
+                    val details = listOf(run.driver) + run.errors.map { "${it.backend.display}  ${it.code}" }
+                    FuyaoInfoRow("$label   $ready", details.joinToString("\n"))
                 }
             }
         }
@@ -322,55 +387,39 @@ private fun DeviceSettings(status: ModelStatus, tools: InputModelTools, preferre
 }
 
 @Composable
-private fun HardwareTest(info: ModelDetails, tools: InputModelTools) {
-    val latest by tools.results.collectAsState()
-    val state = latest?.takeIf { it.model == info }
-    val action = when {
-        tools.stopping -> R.string.lm_stopping
-        tools.testing -> R.string.lm_stop_test
-        !state?.results.isNullOrEmpty() -> R.string.lm_test_again
-        else -> R.string.lm_test_start
-    }
-    SectionHeader(stringResource(R.string.lm_benchmark)) {
-        FuyaoTonalButton(stringResource(action), { tools.test(info) },
-            enabled = (tools.free || tools.testing) && !tools.stopping)
-    }
-    val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-    if (tools.testing) {
-        val device = state?.current
-        val line = when {
-            device == null || tools.stopping -> stringResource(if (tools.stopping) R.string.lm_stopping else R.string.lm_busy)
-            state.completed == 0 -> stringResource(R.string.lm_test_preparing, device.name.uppercase())
-            else -> "${device.name.uppercase()}   ${state.completed} / ${state.total}"
-        }
-        ProgressRow(line, live)
-    } else if (state != null && tools.testNotice != 0) {
-        NoteText(stringResource(tools.testNotice), live)
-    }
-    if (state != null && state.results.isNotEmpty()) {
-        val items = state.results.map { result ->
-            val label = result.device.name.uppercase() + when {
-                !info.specialized -> ""
-                result.device == ModelDevice.Gpu -> " FP16"
-                else -> " INT8"
+private fun LatencyChart(title: String, results: List<Measurement.Timed>, latency: (Measurement.Timed) -> Latency) {
+    val palette = AppUiTheme.palette
+    val styles = AppUiTheme.textStyles
+    val shape = AppUiTheme.shapes.row.roundedShape()
+    val maximum = results.maxOf { latency(it).p95 }.coerceAtLeast(1L)
+    val number = styles.metadata.copy(fontFamily = FontFamily.Monospace)
+    SelectionContainer(Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                FuyaoText(title, Modifier.weight(1f), style = styles.itemTitle)
+                FuyaoText(stringResource(R.string.lm_median), Modifier.weight(1f),
+                    style = styles.label, color = palette.muted, textAlign = TextAlign.End)
+                FuyaoText("P95", Modifier.weight(1f), style = styles.label, color = palette.muted, textAlign = TextAlign.End)
             }
-            when (result) {
-                is Measurement.Unavailable -> ValueItem(label,
-                    stringResource(R.string.lm_test_unavailable) + "\n" + result.reason, fullWidth = true)
-                is Measurement.Timed -> {
-                    val run = result.execution
-                    val value = listOf(
-                        stringResource(R.string.lm_test_ready, milliseconds(run.readyNanos)),
-                        stringResource(R.string.lm_test_predict, result.next.display),
-                        stringResource(R.string.lm_test_rank, result.rank.display)
-                    ) + run.errors.map { "${it.backend.display}  ${it.code}" }
-                    ValueItem("$label   ${run.driver}", value.joinToString("\n"), fullWidth = true)
+            for (result in results) {
+                val time = latency(result)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+                        verticalAlignment = Alignment.CenterVertically) {
+                        FuyaoText(result.device.name.uppercase(), Modifier.weight(1f), style = styles.body)
+                        FuyaoText(milliseconds(time.median), Modifier.weight(1f), style = number, textAlign = TextAlign.End)
+                        FuyaoText(milliseconds(time.p95), Modifier.weight(1f), style = number, textAlign = TextAlign.End)
+                    }
+                    Box(Modifier.fillMaxWidth().height(6.dp).background(palette.divider, shape)) {
+                        Spacer(Modifier.fillMaxHeight().fillMaxWidth(time.p95.toFloat() / maximum)
+                            .background(palette.accent.copy(alpha = .35f), shape))
+                        Spacer(Modifier.fillMaxHeight().fillMaxWidth(time.median.toFloat() / maximum)
+                            .background(palette.accent, shape))
+                    }
                 }
             }
         }
-        FuyaoValueTable(items, Modifier.padding(horizontal = AppUiTheme.spacing.paneOuterInset.coerceAtLeast(12.dp)))
     }
-    NoteText(stringResource(R.string.lm_test_hint, minOf(16, info.length), WARMUP_RUNS, TIMED_RUNS))
 }
 
 @Composable

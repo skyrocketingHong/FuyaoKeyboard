@@ -62,8 +62,9 @@
     <string name="lm_test_preparing">%1$s 준비 중…</string>
     <string name="lm_test_unavailable">현재 모델에서 사용할 수 없음</string>
     <string name="lm_test_ready">준비  %1$s</string>
-    <string name="lm_test_predict">예측  %1$s</string>
-    <string name="lm_test_rank">재정렬  %1$s</string>
+    <string name="lm_test_predict">예측</string>
+    <string name="lm_test_rank">재정렬</string>
+    <string name="lm_median">중앙값</string>
     <string name="lm_test_hint">합성 데이터로 예측(1 × %1$d)과 재정렬(4 × %1$d)을 각각 %2$d회 예열 후 %3$d회 측정하여 중앙값 / P95를 표시합니다. 기본 장치는 변경되지 않습니다.</string>
     <string name="lm_log">입력 모델 로그</string>
     <string name="lm_log_learning">개인 학습 진단</string>

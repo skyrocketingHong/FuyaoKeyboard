@@ -62,8 +62,9 @@
     <string name="lm_test_preparing">%1$s wird vorbereitet…</string>
     <string name="lm_test_unavailable">Für dieses Modell nicht verfügbar</string>
     <string name="lm_test_ready">Vorbereitung  %1$s</string>
-    <string name="lm_test_predict">Vorhersage  %1$s</string>
-    <string name="lm_test_rank">Neusortierung  %1$s</string>
+    <string name="lm_test_predict">Vorhersage</string>
+    <string name="lm_test_rank">Neusortierung</string>
+    <string name="lm_median">Median</string>
     <string name="lm_test_hint">Vorhersage (1 × %1$d) und Neusortierung (4 × %1$d) mit Testdaten. Je %2$d Aufwärm- und %3$d Messläufe, angezeigt als Median / P95. Die Gerätewahl bleibt erhalten.</string>
     <string name="lm_log">Eingabemodell-Protokoll</string>
     <string name="lm_log_learning">Diagnose zum persönlichen Lernen</string>

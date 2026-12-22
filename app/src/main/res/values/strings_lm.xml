@@ -62,8 +62,9 @@
     <string name="lm_test_preparing">Preparing %1$s…</string>
     <string name="lm_test_unavailable">Unavailable for this model</string>
     <string name="lm_test_ready">Setup  %1$s</string>
-    <string name="lm_test_predict">Prediction  %1$s</string>
-    <string name="lm_test_rank">Reranking  %1$s</string>
+    <string name="lm_test_predict">Prediction</string>
+    <string name="lm_test_rank">Reranking</string>
+    <string name="lm_median">Median</string>
     <string name="lm_test_hint">Prediction (1 × %1$d) and reranking (4 × %1$d) use synthetic input. After %2$d warm-ups, each runs %3$d times. Times show the median / P95. The device preference stays unchanged.</string>
     <string name="lm_log">Input model log</string>
     <string name="lm_log_learning">Personal learning diagnostics</string>
