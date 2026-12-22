@@ -115,4 +115,5 @@
     <string name="lm_term_count">共 %1$d 個詞條</string>
     <string name="lm_term_score">學習分數 %1$d</string>
     <string name="lm_dictionary_empty">個人詞庫尚無詞條。</string>
+    <string name="lm_bind_hans">簡體中文模型</string>
 </resources>

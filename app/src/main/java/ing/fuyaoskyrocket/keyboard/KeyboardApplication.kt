@@ -182,7 +182,7 @@ class KeyboardApplication : Application() {
         Timber.setupForest(verbose.getValue())
         verbose.registerOnChangeListener(verboseListener)
         with(AppPrefs.getInstance().keyboard) {
-            listOf(inputModel, lmLearning, lmHistory, lmTrain, lmContext, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice)
+            listOf(inputModel, lmLearning, lmHistory, lmTrain, lmContext, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice, schemaProfiles, modelExclusions)
                 .forEach { it.registerOnChangeListener(modelListener) }
         }
 

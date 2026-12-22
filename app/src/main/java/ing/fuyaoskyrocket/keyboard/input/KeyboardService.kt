@@ -548,10 +548,12 @@ open class KeyboardService : LifecycleInputMethodService() {
                 }
                 // Selection may have changed while this literal waited for main-thread delivery.
                 if (target?.deferIfBusy(editorBusy()) == true) return
-                val sent = deliverText(data.text, data.cursor, data.selectedSuggestion, data.feedback)
+                val bound = owner?.bound == true && data.bindingTicket == ModelPolicy.current
+                val sent = deliverText(data.text, data.cursor, data.selectedSuggestion, data.feedback, if (bound) data.bindingTicket else null)
                 if (!sent || data.last) target?.complete(sent)
-                if (sent && owner != null && owner.valid) {
-                    postRimeJob { modelDelivered(owner, data.text) }
+                if (sent && bound && owner.valid && data.bindingTicket == ModelPolicy.current) {
+                    owner.remember(data.text)
+                    postRimeJob { if (data.bindingTicket == ModelPolicy.current) modelDelivered(owner, data.text) }
                 }
             }
             is RimeEvent.EditorKeyEvent -> sendDownUpKeyEvents(event.data)
@@ -772,7 +774,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private fun deliverText(text: String, cursor: Int, selectedSuggestion: Boolean,
-                            feedback: LearnFeedback? = null): Boolean {
+                            feedback: LearnFeedback? = null, bindingTicket: Long? = null): Boolean {
         val connection = currentInputConnection ?: return false
         val ticket = ModelPolicy.current
         if (learningTicket != ticket) {
@@ -780,7 +782,7 @@ open class KeyboardService : LifecycleInputMethodService() {
             learningTicket = ticket
         }
         val sent = sendText(text, cursor, selectedSuggestion)
-        val enabled = currentInputStarted && connection === currentInputConnection &&
+        val enabled = bindingTicket == ticket && modelEditor?.bound == true && currentInputStarted && connection === currentInputConnection &&
             !KeyboardApplication.getInstance().isDirectBootMode && ModelPolicy.learning(ticket)
         learning.delivered(text, sent, enabled, access, feedback)
         if (cursor != -1 && cursor != text.length) learning.reset()

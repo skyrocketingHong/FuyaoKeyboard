@@ -182,6 +182,10 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             sharedPreferences, "schema_profiles", emptyMap(), InputProfile
         ).apply { register() }
 
+        internal val modelExclusions = ManagedPreference.PStringLike(
+            sharedPreferences, "lm_exclusions", emptyMap(), InputProfile
+        ).apply { register() }
+
         val customDock = switch(R.string.keyboard_dock, "keyboard_custom_dock", true)
         val dockIconSize = int(R.string.dock_icon_size, "dock_icon_size", 27, 16, 32, "dp") { customDock.getValue() }
         val dockSide = int(R.string.dock_side, "dock_side", 12, 0, 72, "dp") { customDock.getValue() }

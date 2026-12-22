@@ -267,7 +267,7 @@ internal object LocalLearning {
     @Synchronized fun view(): LearningView {
         load()
         return LearningView(receipts.toList(), terms.toMap(), decisions.decisions, terms.keys.associateWith(scores::count),
-            versions,history.size, File(app.noBackupFilesDir,"personal-v1.db").length())
+            versions,history.size, File(app.noBackupFilesDir,"zh-Hans/personal-v1.db").length())
     }
 
     @Synchronized fun rollback() {

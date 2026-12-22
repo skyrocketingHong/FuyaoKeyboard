@@ -19,12 +19,32 @@ class ModelEditor(
     private val beforeCursor: (() -> String?)? = null
 ) {
     private companion object { val nextCacheId = AtomicLong() }
-    internal val cacheId = nextCacheId.incrementAndGet()
+    @Volatile internal var cacheId = nextCacheId.incrementAndGet()
+        private set
+    @Volatile internal var bound = false
+        private set
+    private val recent = ArrayDeque<String>()
+
+    @Synchronized internal fun bind(active: Boolean): Long {
+        val old = cacheId
+        bound = active
+        cacheId = nextCacheId.incrementAndGet()
+        recent.clear()
+        return old
+    }
+    @Synchronized internal fun remember(text: String) {
+        if (!bound || beforeCursor == null || !personalized || !dictionaryTerm(text)) return
+        if (recent.size == 16) recent.removeFirst()
+        recent.addLast(text)
+    }
+    @Synchronized internal fun recentBonus(text: String) = (0.16 * recent.count { it == text }).coerceAtMost(0.48)
     @Volatile var valid = true
         private set
     val touches = AtomicLong()
-    fun invalidate() {
+    @Synchronized fun invalidate() {
         valid = false
+        bound = false
+        recent.clear()
         touches.incrementAndGet()
     }
 
@@ -113,8 +133,8 @@ internal object LocalCandidates {
 
     suspend fun rank(editor: ModelEditor, raw: String, base: Array<CandidateWord>, generate: Boolean,
                      dictionaryId: String): LocalOrder? {
-        if (!editor.valid) return null
-        val context = if (prefs.lmContext.getValue()) editor.context().orEmpty() else ""
+        if (!editor.valid || !editor.bound) return null
+        val context = if (editor.bound && prefs.lmContext.getValue()) editor.context().orEmpty() else ""
         val long = generate && prefs.lmSentences.getValue()
         val correct = generate && prefs.lmCorrection.getValue()
         val learning = editor.personalized && ModelPolicy.learning()
@@ -123,7 +143,7 @@ internal object LocalCandidates {
         return TextModels.use(editor) { model ->
             val dict = if (generate) dictionary() else null
             rankWith(model, context, raw, base, dict, long, correct,
-                bonus = { if (learning) LocalLearning.bonus(context, it, dictionaryId, raw) else 0.0 },
+                bonus = { editor.recentBonus(it) + (if (learning) LocalLearning.bonus(context, it, dictionaryId, raw) else 0.0) },
                 correctionBonus = { if (learning) LocalLearning.correctionBonus(it) else 0.0 }) {
                 job.ensureActive()
                 if (!editor.valid) throw CancellationException()
@@ -185,7 +205,7 @@ internal object LocalCandidates {
     }
 
     suspend fun afterCommit(editor: ModelEditor, text: String): LocalOrder? {
-        if (!prefs.lmNext.getValue()) return null
+        if (!editor.bound || !prefs.lmNext.getValue()) return null
         val context = editor.afterCommit(text) ?: return null
         if (!editor.valid || context.none { it in '㐀'..'鿿' }) return null
         val job = currentCoroutineContext()

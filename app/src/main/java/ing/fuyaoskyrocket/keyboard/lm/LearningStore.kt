@@ -43,7 +43,8 @@ private object TermCipher {
 }
 
 internal class LearningStore {
-    private val directory = appContext.noBackupFilesDir
+    // Legacy receipts have no trustworthy language. Leave that database intact for rollback.
+    private val directory = File(appContext.noBackupFilesDir, "zh-Hans").also { check(it.isDirectory || it.mkdirs()) }
     private val db = SQLiteDatabase.openOrCreateDatabase(File(directory, "personal-v1.db"), null)
     private val old = AtomicFile(File(directory, "lm-counts"))
 

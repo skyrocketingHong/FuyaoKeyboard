@@ -115,4 +115,5 @@
     <string name="lm_term_count">登録語数 %1$d</string>
     <string name="lm_term_score">学習スコア %1$d</string>
     <string name="lm_dictionary_empty">個人辞書に単語がありません。</string>
+    <string name="lm_bind_hans">簡体字中国語モデル</string>
 </resources>

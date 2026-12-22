@@ -221,6 +221,15 @@ private fun SchemaMetadata(schema: RimeSchemaInfo) {
             profiles.setValue(values)
         }
     )
+    val supported = ing.fuyaoskyrocket.keyboard.lm.LanguageBinding.eligible(
+        schema.schemaId, schema.name, profiles.getValue())
+    val excluded = keyboard.modelExclusions
+    FuyaoSwitchPreference(stringResource(R.string.lm_bind_hans),
+        supported && schema.schemaId !in excluded.getValue(), { enabled ->
+            val values = excluded.getValue().toMutableMap()
+            if (enabled) values.remove(schema.schemaId) else values[schema.schemaId] = "off"
+            excluded.setValue(values)
+        }, enabled = supported)
     InfoRow(
         label = stringResource(R.string.rime_schema_id),
         value = schema.schemaId,
