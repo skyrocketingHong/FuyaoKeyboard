@@ -59,12 +59,10 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
     val palette = prefs.palette(skin)
     val current = palette.getValue().takeIf(skin::supports) ?: skin.defaultPalette
     SectionHeader(stringResource(R.string.panel_shape))
-    SettingsGroup {
-        Column(Modifier.selectableGroup()) {
-            KeyboardSkin.entries.forEach { option ->
-                FuyaoChoiceRow(stringResource(option.stringRes), null, option == skin,
-                    { prefs.skin.setValue(option) })
-            }
+    FuyaoSettingsGroup("", Modifier.selectableGroup()) {
+        KeyboardSkin.entries.forEach { option ->
+            FuyaoChoiceRow(stringResource(option.stringRes), null, option == skin,
+                { if (option != skin) prefs.skin.setValue(option) })
         }
     }
     val pro = prefs.proStyle.getValue().takeIf { skin == KeyboardSkin.Material }
