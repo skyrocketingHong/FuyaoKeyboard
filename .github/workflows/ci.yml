@@ -15,9 +15,9 @@ jobs:
   android:
     permissions:
       contents: write
-    uses: skyrocketingHong/FuyaoUI/.github/workflows/android.yml@ac7197ede10f1729ee4da08e9be2fb9896db8f72
+    uses: skyrocketingHong/FuyaoUI/.github/workflows/android.yml@3e9add8c65fe583785121054ed4491cc155ebfe7
     with:
-      library: ac7197ede10f1729ee4da08e9be2fb9896db8f72
+      library: 3e9add8c65fe583785121054ed4491cc155ebfe7
       mode: ${{ inputs.mode || 'both' }}
     secrets:
       RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
