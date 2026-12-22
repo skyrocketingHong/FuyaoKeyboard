@@ -181,7 +181,7 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
                 SectionHeader(stringResource(R.string.lm_privacy)) {
                     DeleteButton(R.string.lm_clear, tools.free) { confirm = R.string.lm_clear }
                 }
-                LearningSettings(active == InputModel.Local) { navigateWithAnim(SettingsRoute.RimeBackup) }
+                LearningSettings(active == InputModel.Local) { navigateWithAnim(it) }
             }
             lastAccess?.let { access ->
                 val label = when (access) {

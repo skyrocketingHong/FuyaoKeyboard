@@ -105,7 +105,7 @@ To investigate missing predictions, open the keyboard in the affected field and 
 
 Personalization is off by default. From Home, open Input model, choose the local model and enable learning. Only eligible, successful commits contribute, with up to 30,000 recent hashed events. Search and remote input use hashed counts only, without reading preceding text. Short terms selected in ordinary fields can enter the encrypted local dictionary. Password, verification, URL, email and no-learning fields and direct boot block learning. Legacy counts retain neither plaintext nor reconstructed dates.
 
-Enable Rime dictionary history to refresh the index after synchronization. The overview uses retained records and local dates for today, seven days and thirty days. A dash means no observations. Tap a personal term to pin, ignore or delete it. Clearing personalization leaves the Rime dictionary intact.
+Enable Rime dictionary history to refresh the index after synchronization. The overview uses retained records and local dates for today, seven days and thirty days. A dash means no observations. Open **Personal dictionary** and scroll through the list. Tap a term to choose automatic ranking, pin it, ignore it or confirm deletion. Clearing personalization leaves the Rime dictionary intact.
 
 After at least 20 selections with a different first choice, train manually or enable automatic training while idle and charging. The newest fifth of these observations is held out. Only a lower validation loss activates an update. Up to five versions are retained. Restarting a stopped fit recomputes from saved feedback. Open Personal model versions to roll back.
 

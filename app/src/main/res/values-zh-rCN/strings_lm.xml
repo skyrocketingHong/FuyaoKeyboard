@@ -111,6 +111,7 @@
     <string name="lm_personal_stopped">训练已停止，可重新开始</string>
     <string name="lm_refresh">刷新历史索引</string>
     <string name="lm_personal_failed">个人学习操作失败</string>
-    <string name="lm_prev_page">上一页</string>
-    <string name="lm_next_page">下一页</string>
+    <string name="lm_term_count">共 %1$d 个词条</string>
+    <string name="lm_term_score">学习分值 %1$d</string>
+    <string name="lm_dictionary_empty">个人词库暂无词条。</string>
 </resources>

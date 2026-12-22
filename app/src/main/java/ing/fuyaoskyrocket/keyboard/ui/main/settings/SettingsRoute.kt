@@ -22,6 +22,7 @@ import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.AdvancedSettingsFra
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.ClipboardSettingsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.TypingSettingsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.InputModelFragment
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.PersonalDictionaryFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.FeedbackSettingsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.KeyboardSettingsFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.VoiceSettingsFragment
@@ -60,6 +61,9 @@ sealed class SettingsRoute : Parcelable {
 
     @Serializable
     data object InputModel : SettingsRoute()
+
+    @Serializable
+    data object PersonalDictionary : SettingsRoute()
 
     @Serializable
     data object Voice : SettingsRoute()
@@ -127,6 +131,7 @@ sealed class SettingsRoute : Parcelable {
             fragment<FeedbackSettingsFragment, Feedback> {}
             fragment<TypingSettingsFragment, Typing> {}
             fragment<InputModelFragment, InputModel> {}
+            fragment<PersonalDictionaryFragment, PersonalDictionary> {}
             fragment<VoiceSettingsFragment, Voice> {}
             fragment<VoiceModelsFragment, VoiceModels> {}
             fragment<VoiceDiagnosticsFragment, VoiceDiagnostics> {}

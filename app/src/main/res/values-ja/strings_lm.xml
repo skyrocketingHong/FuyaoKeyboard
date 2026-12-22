@@ -111,6 +111,7 @@
     <string name="lm_personal_stopped">学習を停止しました。再開できます</string>
     <string name="lm_refresh">履歴索引を更新</string>
     <string name="lm_personal_failed">学習処理に失敗しました</string>
-    <string name="lm_prev_page">前へ</string>
-    <string name="lm_next_page">次へ</string>
+    <string name="lm_term_count">登録語数 %1$d</string>
+    <string name="lm_term_score">学習スコア %1$d</string>
+    <string name="lm_dictionary_empty">個人辞書に単語がありません。</string>
 </resources>

@@ -111,6 +111,7 @@
     <string name="lm_personal_stopped">Training stopped. You can restart it.</string>
     <string name="lm_refresh">Refresh history index</string>
     <string name="lm_personal_failed">Learning operation failed</string>
-    <string name="lm_prev_page">Previous</string>
-    <string name="lm_next_page">Next</string>
+    <string name="lm_term_count">Terms: %1$d</string>
+    <string name="lm_term_score">Learning score: %1$d</string>
+    <string name="lm_dictionary_empty">No personal terms yet.</string>
 </resources>

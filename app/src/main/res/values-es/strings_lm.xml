@@ -111,6 +111,7 @@
     <string name="lm_personal_stopped">Entrenamiento detenido. Puedes reiniciarlo.</string>
     <string name="lm_refresh">Actualizar el índice</string>
     <string name="lm_personal_failed">Error de aprendizaje</string>
-    <string name="lm_prev_page">Anterior</string>
-    <string name="lm_next_page">Siguiente</string>
+    <string name="lm_term_count">Términos: %1$d</string>
+    <string name="lm_term_score">Puntuación de aprendizaje: %1$d</string>
+    <string name="lm_dictionary_empty">El diccionario personal está vacío.</string>
 </resources>

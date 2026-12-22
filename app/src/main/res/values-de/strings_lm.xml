@@ -111,6 +111,7 @@
     <string name="lm_personal_stopped">Training gestoppt. Neustart möglich.</string>
     <string name="lm_refresh">Index aktualisieren</string>
     <string name="lm_personal_failed">Lernvorgang fehlgeschlagen</string>
-    <string name="lm_prev_page">Zurück</string>
-    <string name="lm_next_page">Weiter</string>
+    <string name="lm_term_count">Einträge: %1$d</string>
+    <string name="lm_term_score">Lernwert: %1$d</string>
+    <string name="lm_dictionary_empty">Das persönliche Wörterbuch ist noch leer.</string>
 </resources>

@@ -111,6 +111,7 @@
     <string name="lm_personal_stopped">Обучение остановлено. Можно начать снова.</string>
     <string name="lm_refresh">Обновить индекс</string>
     <string name="lm_personal_failed">Ошибка обучения</string>
-    <string name="lm_prev_page">Назад</string>
-    <string name="lm_next_page">Далее</string>
+    <string name="lm_term_count">Записей: %1$d</string>
+    <string name="lm_term_score">Оценка обучения: %1$d</string>
+    <string name="lm_dictionary_empty">Личный словарь пока пуст.</string>
 </resources>

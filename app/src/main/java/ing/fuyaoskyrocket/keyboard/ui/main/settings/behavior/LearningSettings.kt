@@ -3,6 +3,9 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -17,7 +20,12 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
 import ing.fuyaoskyrocket.keyboard.lm.*
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
+import ing.fuyaoskyrocket.keyboard.input.privatePageEdge
+import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
+import ing.fuyaoskyrocket.keyboard.ui.compose.ProgressRow
+import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 import java.text.DateFormat
@@ -25,6 +33,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,9 +51,8 @@ private fun personalMetrics(model: PersonalModel) = listOf(
 )
 
 @Composable
-internal fun LearningSettings(local: Boolean, openBackup: () -> Unit) {
+internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
     val prefs = AppPrefs.getInstance().keyboard
-    val revision by LocalLearning.revision.collectAsState()
     val training by PersonalTraining.state.collectAsState()
     val prefRevision = rememberPreferenceRevision(prefs)
     val learning = remember(prefRevision) { prefs.lmLearning.getValue() }
@@ -51,29 +60,14 @@ internal fun LearningSettings(local: Boolean, openBackup: () -> Unit) {
     val auto = remember(prefRevision) { prefs.lmTrain.getValue() }
     val enabled = local && learning
     var panel by rememberSaveable { mutableIntStateOf(0) }
-    var error by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val view by produceState<LearningView?>(null,revision) {
-        value = withContext(Dispatchers.IO) { runCatching { LocalLearning.view() }.getOrNull() }
-        if (value == null) error = true
-    }
-    fun perform(action: suspend () -> Unit) {
-        if (busy) return
-        busy = true
-        error = false
-        scope.launch {
-            try { withContext(Dispatchers.IO) { action() } }
-            catch (_: Exception) { error = true }
-            finally { busy = false }
-        }
-    }
+    val state = rememberLearningState()
+    val busy = state.busy
     SettingsGroup {
         FuyaoSwitchPreference(stringResource(R.string.lm_learning),learning,prefs.lmLearning::setValue,
             summary=stringResource(R.string.lm_learning_note),enabled=local)
         FuyaoSwitchPreference(stringResource(R.string.lm_history),useHistory,prefs.lmHistory::setValue,enabled=enabled)
         if (useHistory) SettingsAction(R.string.lm_refresh, enabled && !busy) {
-            perform { RimeRepository.refreshLearningHistory() }
+            state.perform { RimeRepository.refreshLearningHistory() }
         }
         FuyaoSwitchPreference(stringResource(R.string.lm_incremental),auto,prefs.lmTrain::setValue,enabled=enabled)
         val running = training.running
@@ -94,38 +88,41 @@ internal fun LearningSettings(local: Boolean, openBackup: () -> Unit) {
             "STOPPED" -> R.string.lm_personal_stopped
             else -> R.string.lm_personal_failed
         }))
-        if (error) NoteText(stringResource(R.string.lm_personal_failed))
+        if (state.error) NoteText(stringResource(R.string.lm_personal_failed))
     }
     SettingsGroup {
-        val available = view != null && !busy
+        val available = state.view != null && !busy
         for ((id, icon) in listOf(
             R.string.lm_overview to R.drawable.ic_ms_info,
             R.string.lm_records to R.drawable.ic_ms_history,
-            R.string.lm_terms to R.drawable.ic_ms_format_list_bulleted,
             R.string.lm_versions to R.drawable.ic_ms_deployed_code
         )) {
             ModelAction(id, icon, available) { panel = id }
         }
-        FuyaoNavigationPreference(stringResource(R.string.rime_backup_title), openBackup,
+        FuyaoNavigationPreference(stringResource(R.string.lm_terms), { open(SettingsRoute.PersonalDictionary) },
+            summary = state.view?.let { stringResource(R.string.lm_term_count, it.terms.size) },
+            materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_format_list_bulleted))
+        FuyaoNavigationPreference(stringResource(R.string.rime_backup_title), { open(SettingsRoute.RimeBackup) },
             materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_sync))
     }
-    val snapshot = view ?: return
+    val snapshot = state.view ?: return
     if (panel == 0) return
     val rows = remember(snapshot) { snapshot.receipts.filterNot { it.undo } }
     val title = stringResource(panel)
     fun dismiss() { panel = 0 }
     when (panel) {
-        R.string.lm_terms -> Terms(snapshot, title, busy, ::dismiss) { id, choice ->
-            perform { LocalLearning.choose(id,choice) }
-        }
         R.string.lm_records -> {
             val days = remember(rows) { rows.groupingBy { it.date() }.eachCount().toSortedMap(reverseOrder()) }
             FuyaoValueSheet(true,::dismiss,title,days.map { ValueItem(it.key.toString(),it.value.toString()) }
                 .ifEmpty { listOf(ValueItem(title,"0")) })
         }
         R.string.lm_versions -> {
-            FuyaoDialog(show=true,onDismissRequest=::dismiss,title=title) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            FuyaoScrollableSheet(true, ::dismiss, title) { padding ->
+                val scroll = rememberScrollState()
+                Column(Modifier.fillMaxWidth().FuyaoScrollEdge(padding.calculateTopPadding(), scroll)
+                    .verticalScroll(scroll).padding(padding)
+                    .padding(horizontal = AppUiTheme.spacing.contentInset, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val models = (listOfNotNull(training.result) + snapshot.versions).distinctBy { it.version }
                     if (models.isEmpty()) NoteText(stringResource(R.string.none))
                     models.forEach { model ->
@@ -134,9 +131,8 @@ internal fun LearningSettings(local: Boolean, openBackup: () -> Unit) {
                         FuyaoValueTable(personalMetrics(model))
                     }
                     if (snapshot.versions.size > 1) SettingsAction(R.string.lm_personal_rollback,!busy && !training.running) {
-                        perform { LocalLearning.rollback() }
+                        state.perform { LocalLearning.rollback() }
                     }
-                    FuyaoButton(stringResource(android.R.string.ok), ::dismiss, Modifier.fillMaxWidth())
                 }
             }
         }
@@ -161,45 +157,108 @@ internal fun LearningSettings(local: Boolean, openBackup: () -> Unit) {
         }
     }
 }
+private class LearningState(private val scope: CoroutineScope) {
+    var view by mutableStateOf<LearningView?>(null)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var error by mutableStateOf(false)
+        private set
 
-@Composable
-private fun Terms(view: LearningView, title: String, busy: Boolean, dismiss: () -> Unit, change: (String,Choice) -> Unit) {
-    var selected by remember { mutableStateOf<String?>(null) }
-    var confirm by remember { mutableStateOf(false) }
-    var page by rememberSaveable { mutableIntStateOf(0) }
-    val words = remember(view) { view.terms.keys.sortedByDescending { view.counts[it] ?: 0 } }
-    val pages = maxOf(1,(words.size + 19) / 20)
-    val current = page.coerceAtMost(pages-1)
-    val id = selected
-    FuyaoDialog(show=true,onDismissRequest=dismiss,title=title) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            if (words.isEmpty()) NoteText(stringResource(R.string.none))
-            for (word in words.drop(current*20).take(20)) {
-                val mode = view.decisions[word]?.choice
-                val status = when (mode) {
-                    Choice.Pin -> stringResource(R.string.lm_pin)
-                    Choice.Ignore -> stringResource(R.string.lm_ignore)
-                    else -> ""
-                }
-                FuyaoPreference(view.terms.getValue(word),summary="${view.counts[word]}  $status",
-                    onClick={ selected = if (id == word) null else word })
-                if (id == word) {
-                    for ((choice,label) in listOf(Choice.Pin to R.string.lm_pin,Choice.Ignore to R.string.lm_ignore)) {
-                        FuyaoChoiceRow(title=stringResource(label),subtitle=null,selected=mode==choice,onSelect={
-                            if (!busy) change(word,if (mode == choice) Choice.Normal else choice)
-                        })
-                    }
-                    SettingsAction(R.string.delete, !busy, destructive = true) { confirm = true }
-                }
+    suspend fun refresh() {
+        view = withContext(Dispatchers.IO) { runCatching { LocalLearning.view() }.getOrNull() }
+        error = view == null
+    }
+
+    fun perform(action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        error = false
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { action() }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                error = true
+            } finally {
+                busy = false
             }
-            if (pages>1) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
-                FuyaoTextButton(stringResource(R.string.lm_prev_page), { page = current-1 }, enabled=current>0)
-                FuyaoText("${current+1} / $pages",Modifier.padding(AppUiTheme.spacing.contentInset))
-                FuyaoTextButton(stringResource(R.string.lm_next_page), { page = current+1 }, enabled=current+1<pages)
-            }
-            FuyaoButton(stringResource(android.R.string.ok), dismiss, Modifier.fillMaxWidth())
         }
     }
-    if (confirm && id != null) FuyaoConfirmDialog(true,title,view.terms[id].orEmpty(),stringResource(R.string.delete),
-        stringResource(android.R.string.cancel),{ confirm=false; selected=null; change(id,Choice.Delete) },{ confirm=false })
+}
+
+@Composable
+private fun rememberLearningState(): LearningState {
+    val scope = rememberCoroutineScope()
+    val state = remember(scope) { LearningState(scope) }
+    val revision by LocalLearning.revision.collectAsState()
+    LaunchedEffect(revision) { state.refresh() }
+    return state
+}
+
+class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
+    @Composable override fun Content() {
+        val state = rememberLearningState()
+        val view = state.view
+        val words = remember(view) {
+            view?.terms?.keys?.sortedByDescending { view.counts[it] ?: 0 }.orEmpty()
+        }
+        val list = rememberLazyListState()
+        var expanded by rememberSaveable { mutableStateOf<String?>(null) }
+        var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+        FuyaoBackHandler(expanded != null && deleting == null) { expanded = null }
+        SettingsScaffold(scrollState = list, allowSampling = false) { padding ->
+            val edge = Modifier.privatePageEdge(padding.calculateTopPadding()) {
+                if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat()
+            }
+            FuyaoLazyPage(modifier = edge, state = list, padding = padding, safe = false) {
+                if (state.error) item { NoteText(stringResource(R.string.lm_personal_failed)) }
+                if (view == null) {
+                    if (!state.error) item { ProgressRow(stringResource(R.string.loading)) }
+                } else if (words.isEmpty()) {
+                    item { NoteText(stringResource(R.string.lm_dictionary_empty)) }
+                } else {
+                    items(words, key = { it }) { id ->
+                        val choice = view.decisions[id]?.choice ?: Choice.Normal
+                        val open = expanded == id
+                        val score = stringResource(R.string.lm_term_score, view.counts.getValue(id))
+                        val status = when (choice) {
+                            Choice.Pin -> stringResource(R.string.lm_pin)
+                            Choice.Ignore -> stringResource(R.string.lm_ignore)
+                            else -> null
+                        }
+                        SettingsGroup {
+                            FuyaoPreference(view.terms.getValue(id),
+                                summary = listOfNotNull(score, status).joinToString("   "),
+                                trailing = {
+                                    val icon = if (open) R.drawable.ic_ms_expand_less else R.drawable.ic_ms_expand_more
+                                    FuyaoIcon(ImageVector.vectorResource(icon), null, Modifier.size(24.dp))
+                                },
+                                onClick = { expanded = if (open) null else id })
+                            if (open) {
+                                Column(Modifier.selectableGroup()) {
+                                    for ((mode, label) in listOf(Choice.Normal to R.string.automatic,
+                                        Choice.Pin to R.string.lm_pin, Choice.Ignore to R.string.lm_ignore)) {
+                                        FuyaoChoiceRow(stringResource(label), null, choice == mode, {
+                                            if (choice != mode) state.perform { LocalLearning.choose(id, mode) }
+                                        })
+                                    }
+                                }
+                                SettingsAction(R.string.delete, !state.busy, destructive = true) { deleting = id }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val id = deleting ?: return
+        val term = view?.terms?.get(id) ?: return
+        FuyaoConfirmDialog(true, stringResource(R.string.lm_terms), term, stringResource(R.string.delete),
+            stringResource(android.R.string.cancel), {
+                deleting = null
+                expanded = null
+                state.perform { LocalLearning.choose(id, Choice.Delete) }
+            }, { deleting = null })
+    }
 }
