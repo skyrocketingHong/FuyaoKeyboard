@@ -310,7 +310,28 @@ struct CpuDecoder final : keyboard::Decoder {
 
 std::unique_ptr<keyboard::Decoder> decoder;
 // Access serialized by the isolated service.
-std::unique_ptr<Model> model;
+std::unique_ptr<Model> model, joint;
+constexpr int jointWidth = 530;
+std::vector<float> rankJoint(Model &graph, jlong *packed) {
+    for (int i = 0; i < jointWidth; ++i) {
+        bool fields = i >= 146 && (i - 146) % 24 >= 16;
+        int upper = i >= 65 && i < 146 ? 27 : 8191;
+        if (packed[i] < (fields ? -3200 : 0) || packed[i] > upper)
+            throw std::invalid_argument("joint range");
+    }
+    const int64_t dims[] = {1, jointWidth};
+    Handle<OrtValue> input{nullptr, api->ReleaseValue}, output{nullptr, api->ReleaseValue};
+    check(api->CreateTensorWithDataAsOrtValue(graph.memory.value, packed, jointWidth * sizeof(jlong),
+            dims, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &input.value));
+    const char *names[] = {"packed"}, *outputs[] = {"scores"};
+    check(api->Run(graph.session.value, nullptr, names, &input.value, 1, outputs, 1, &output.value));
+    if (MatrixOp::shape(output.value, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) != std::vector<int64_t>{1,16,3})
+        throw std::runtime_error("joint output");
+    const float *scores = MatrixOp::data<float>(output.value);
+    if (!std::all_of(scores, scores + 48, [](float x) { return std::isfinite(x); }))
+        throw std::runtime_error("joint nonfinite");
+    return {scores, scores + 48};
+}
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -318,6 +339,7 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_open(
         JNIEnv *env, jobject, jint fd, jint vocab, jint layers, jint backend, jobject device, jobject arena) {
     failure = "ORT_API";
     if (!api) return false;
+    joint.reset();
     model.reset();
     decoder.reset();
     try {
@@ -363,6 +385,7 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_open(
 extern "C" JNIEXPORT jboolean JNICALL
 Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_openDevices(
         JNIEnv *env, jobject, jint cpu, jint hardware, jint layers, jint backend, jobject device, jobject arena) {
+    joint.reset();
     model.reset();
     decoder.reset();
     failure = "ORT_API";
@@ -412,6 +435,41 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_openDevices(
     } catch (...) { return false; }
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_openJoint(JNIEnv *, jobject, jint fd) {
+    joint.reset();
+    failure = "ORT_SESSION";
+    struct stat info{};
+    if (!decoder || fstat(fd, &info) || info.st_size > 8 * 1024 * 1024) return false;
+    try {
+        auto graph = std::make_unique<Model>(fd, keyboard::vocabulary);
+        jlong sample[jointWidth]{};
+        sample[0] = 2;
+        sample[65] = 27;
+        sample[146] = 4;
+        rankJoint(*graph, sample);
+        joint = std::move(graph);
+        failure.clear();
+        return true;
+    } catch (...) { return false; }
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_rank(JNIEnv *env, jobject, jlongArray input) {
+    failure = "INPUT_SHAPE";
+    if (!joint || !input || env->GetArrayLength(input) != jointWidth) return nullptr;
+    jlong packed[jointWidth];
+    env->GetLongArrayRegion(input, 0, jointWidth, packed);
+    try {
+        failure = "ORT_INFER";
+        auto scores = rankJoint(*joint, packed);
+        auto array = env->NewFloatArray(scores.size());
+        if (array) env->SetFloatArrayRegion(array, 0, scores.size(), scores.data());
+        failure.clear();
+        return array;
+    } catch (...) { return nullptr; }
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_resetHistory(JNIEnv *, jobject) {
     if (decoder) decoder->clear();
@@ -423,7 +481,7 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_failure(JNIEnv *env, jobject) {
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_close(JNIEnv *, jobject) { model.reset(); decoder.reset(); }
+Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_close(JNIEnv *, jobject) { joint.reset(); model.reset(); decoder.reset(); }
 
 extern "C" JNIEXPORT jfloatArray JNICALL
 Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_infer(
@@ -438,7 +496,7 @@ Java_ing_fuyaoskyrocket_keyboard_lm_NativeText_infer(
         env->GetLongArrayRegion(ids, 0, n, tokens.data());
         if (m) env->GetIntArrayRegion(targets, 0, m, labels.data());
         failure = "ORT_INFER";
-        auto result = decoder ? decoder->run(tokens, rows, labels) : model->run(tokens, rows, labels);
+        auto result = decoder ? decoder->run(tokens, rows, labels, joint != nullptr) : model->run(tokens, rows, labels);
         for (float f : result) if (!std::isfinite(f)) return nullptr;
         auto out = env->NewFloatArray(result.size());
         if (out) env->SetFloatArrayRegion(out, 0, result.size(), result.data());

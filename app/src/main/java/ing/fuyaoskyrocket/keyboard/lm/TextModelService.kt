@@ -20,6 +20,8 @@ private object NativeText {
                       device: IProjectionDevice?, arena: ByteBuffer?): Boolean
     external fun openDevices(cpu: Int, tensors: Int, layers: Int, backend: Int,
                              device: IProjectionDevice?, arena: ByteBuffer?): Boolean
+    external fun openJoint(fd: Int): Boolean
+    external fun rank(packed: LongArray): FloatArray?
     external fun resetHistory()
     external fun infer(ids: LongArray, rows: Int, targets: IntArray): FloatArray?
     external fun failure(): String
@@ -90,6 +92,12 @@ class TextModelService : Service() {
                     }
                 }
             }
+
+        @Synchronized override fun openJoint(graph: ParcelFileDescriptor) =
+            graph.use { worker.bounded(10000) { NativeText.openJoint(it.fd) } }
+
+        @Synchronized override fun rank(packed: LongArray) =
+            worker.bounded(2500) { NativeText.rank(packed) }
 
         // Scope zero is reserved for independent synthetic samples. Never
         // attribute a cached synthetic prefix to a benchmark speedup.

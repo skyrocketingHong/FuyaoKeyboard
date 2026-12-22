@@ -213,7 +213,19 @@ internal object TextModels {
                         throw InferenceFailure("INFER_IPC")
                     }
                 }
-                val model = CharacterModel(pack.tokens, pack.length, infer)
+                val joint: ((LongArray) -> FloatArray)? = pack.joint?.let { file ->
+                    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use {
+                        if (!remote.openJoint(it)) throw InferenceFailure(failure())
+                    }
+                    return@let { packed: LongArray ->
+                        try {
+                            remote.rank(packed) ?: throw InferenceFailure(failure())
+                        } catch (_: RemoteException) {
+                            throw InferenceFailure("INFER_IPC")
+                        }
+                    }
+                }
+                val model = CharacterModel(pack.tokens, pack.length, joint, infer)
                 val sample = pack.tokens[4]
                 check(model.scores("", listOf(sample, sample + sample), ::checkMode).size == 2)
                 model.predict("", false, checkActive = ::checkMode)

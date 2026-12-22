@@ -54,6 +54,13 @@ void compare(int rows, int width, int prefix) {
     }
     auto words = packed.run(ids, rows, {});
     assert(words.size() == size_t(rows*2));
+    auto top = packed.run(ids, rows, {}, true);
+    assert(top.size() == size_t(rows*6));
+    for (int i = 0; i < rows; ++i) {
+        assert(top[6*i] == words[2*i] && top[6*i + 1] == words[2*i + 1]);
+        assert(top[6*i+2] == 0 && top[6*i+4] == 2);
+        assert(top[6*i+1] >= top[6*i+3] && top[6*i+3] >= top[6*i+5]);
+    }
     for (int row = 0; row < rows; ++row) assert(words[2*row] == 1);
 }
 }

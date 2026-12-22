@@ -26,6 +26,7 @@ private val json = Json { ignoreUnknownKeys = true }
 private val names = listOf("model.int8.onnx", "model.onnx")
 private val variants = mapOf(ModelDevice.Cpu to "model.cpu.onnx", ModelDevice.Gpu to "model.gpu.fp16",
     ModelDevice.Npu to "model.npu.int8")
+private const val JOINT = "joint.onnx"
 private const val MIB = 1024 * 1024
 
 internal fun InputStream.copyBounded(file: File, limit: Int) {
@@ -60,7 +61,10 @@ internal fun extractModel(zip: File, stage: File) = ZipFile(zip).use { archive -
     val manifestData = json.decodeFromString<Manifest>(stage.resolve("manifest.json").readText())
     when (manifestData.format) {
         1 -> extract(names.first { name -> entries.any { it.name == base + name } }, 128 * MIB)
-        2 -> variants.values.forEach { extract(it, 128 * MIB) }
+        2, 3 -> {
+            variants.values.forEach { extract(it, 128 * MIB) }
+            if (manifestData.format == 3) extract(JOINT, 8 * MIB)
+        }
         else -> error("Unsupported model format")
     }
 }
@@ -82,7 +86,7 @@ internal data class ModelDetails(
     }
 }
 
-internal class ModelPackage(val file: File, val details: ModelDetails, val tokens: List<String>) {
+internal class ModelPackage(val file: File, val details: ModelDetails, val tokens: List<String>, val joint: File? = null) {
     val profile by lazy { DeviceProfile.read(checkNotNull(file.parentFile), deviceFingerprint(details.sha256)) }
     val length get() = details.length
     val name get() = "FuyaoKeyboardLM ${details.sizeName} ${details.format}  ${details.sha256.take(12)}"
@@ -93,18 +97,21 @@ internal class ModelPackage(val file: File, val details: ModelDetails, val token
         suspend fun read(dir: File): ModelPackage {
             val manifest = json.decodeFromString<Manifest>(dir.resolve("manifest.json").readText())
             val arch = manifest.architecture
-            require(manifest.opset == 18 && manifest.format in 1..2)
+            require(manifest.opset == 18 && manifest.format in 1..3)
             val tokens = json.decodeFromString<List<String>>(dir.resolve("vocabulary.json").readText())
             require(tokens.size == manifest.active_vocab && tokens.size in 5..minOf(16384, arch.vocab_size))
             require(arch.context_length in 2..128 && arch.layers > 0 && arch.width > 0)
-            if (manifest.format == 2) {
+            if (manifest.format >= 2) {
                 require(manifest.input == "input_ids: int64[t]" &&
                     manifest.output == "logits: float32[selected,active_vocab]" &&
                     manifest.buckets == listOf(1,4,16,32))
                 require(arch.layers in listOf(4,6,8,10) && arch.layers == arch.heads &&
                     arch.width == arch.layers * 64 && arch.ffn_width == arch.width * 4 &&
                     arch.context_length == 128 && tokens.size == 8192 && arch.vocab_size == 8192)
-                require(manifest.files.keys == variants.values.toSet() + "vocabulary.json")
+                val joint = if (manifest.format == 3) dir.resolve(JOINT) else null
+                val expectedFiles = variants.values.toSet() + "vocabulary.json" + listOfNotNull(joint?.name)
+                require(manifest.files.keys == expectedFiles)
+                if (joint != null) require(joint.length() in 1L..(8L * MIB))
                 for ((name, expected) in manifest.files) {
                     val part = dir.resolve(name)
                     require(expected.bytes in 1L..(128L * MIB) && expected.bytes == part.length() &&
@@ -116,8 +123,8 @@ internal class ModelPackage(val file: File, val details: ModelDetails, val token
                     ModelVariant(weight.bytes, weight.sha256)
                 }
                 val details = ModelDetails(arch.layers, arch.width, 128, 8192, true,
-                    devices.values.sumOf { it.bytes }, dir.resolve("manifest.json").digest(), devices)
-                return ModelPackage(dir.resolve(variants.getValue(ModelDevice.Cpu)), details, tokens)
+                    devices.values.sumOf { it.bytes } + (joint?.length() ?: 0L), dir.resolve("manifest.json").digest(), devices)
+                return ModelPackage(dir.resolve(variants.getValue(ModelDevice.Cpu)), details, tokens, joint)
             }
             require(manifest.input == "input_ids: int64[batch,length]" &&
                 manifest.output == "logits: float32[batch,length,active_vocab]")

@@ -2,11 +2,13 @@
 package ing.fuyaoskyrocket.keyboard.lm
 
 import kotlin.math.exp
+import kotlin.math.ln
 
 /** Mirrors FuyaoKeyboardLM encode_group and candidate_scores. Zero labels mask the prefix and padding. */
 internal class CharacterModel(
     private val tokens: List<String>,
     private val length: Int,
+    val joint: ((LongArray) -> FloatArray)? = null,
     private val infer: (LongArray, Int, IntArray) -> FloatArray
 ) {
     private val ids = tokens.withIndex().associate { it.value to it.index }
@@ -17,7 +19,7 @@ internal class CharacterModel(
         require(tokens.drop(4).all { it.codePointCount(0, it.length) == 1 && it.codePointAt(0) !in 0xd800..0xdfff })
     }
 
-    private fun encode(text: String) = text.codePoints().map { ids[Character.toString(it)] ?: 1 }.toArray()
+    internal fun encode(text: String) = text.codePoints().map { ids[Character.toString(it)] ?: 1 }.toArray()
     private fun prefix(context: String) = intArrayOf(2) + encode(context).takeLast(64)
 
     fun scores(context: String, choices: List<String>, checkActive: () -> Unit = {}): Map<String, Float> {
@@ -83,25 +85,54 @@ internal class CharacterModel(
         }
     }
 
-    private fun continuations(inputs: List<List<Int>>, checkActive: () -> Unit): List<Pair<Int, Double>> {
+    internal fun initialCosts(context: String, checkActive: () -> Unit): (String) -> Double {
+        val costs by lazy {
+            val logits = next(prefix(context).takeLast(length), checkActive)
+            val peak = logits.max()
+            FloatArray(logits.size) { (peak - logits[it]).coerceIn(0f, 12f) }
+        }
+        return { word -> ids[word.take(1)]?.let { costs[it].toDouble() } ?: 12.0 }
+    }
+
+    internal fun runJoint(input: JointInput, checkActive: () -> Unit): FloatArray {
+        checkActive()
+        return checkNotNull(joint).invoke(input.values).also {
+            require(it.size == JointInput.COUNT * 3 && it.all(Float::isFinite))
+            checkActive()
+        }
+    }
+
+    private fun continuations(inputs: List<List<Int>>, checkActive: () -> Unit): List<List<Pair<Int, Double>>> {
+        val count = if (joint == null) 1 else 3
         val width = inputs.first().size
         // Bound the intermediate logits for long prefixes, including large vocabularies.
         return inputs.chunked(if (width <= 32) 8 else 4).flatMap { batch ->
             if (batch.size == 1) {
                 val logits = next(batch.single(), checkActive)
                 val id = logits.indices.maxBy { logits[it] }
-                return@flatMap listOf(id to 1.0 / logits.sumOf { exp((it - logits[id]).toDouble()) })
+                val mass = logits.sumOf { exp((it - logits[id]).toDouble()) }
+                val top = mutableListOf<Int>()
+                for (i in logits.indices) {
+                    if (top.size == count && logits[i] <= logits[top.last()]) continue
+                    top.add(i)
+                    top.sortByDescending { logits[it] }
+                    if (top.size > count) top.removeAt(count)
+                }
+                return@flatMap listOf(top.map { it to exp((logits[it] - logits[id]).toDouble()) / mass })
             }
             val ids = LongArray(batch.size * width) { batch[it / width][it % width].toLong() }
             checkActive()
             val values = infer(ids, batch.size, intArrayOf())
-            require(values.size == batch.size * 2)
-            batch.indices.map { i ->
-                val token = values[2 * i]
-                val id = token.toInt()
-                val probability = values[2 * i + 1]
-                require(id in tokens.indices && token == id.toFloat() && probability in 0f..1f)
-                id to probability.toDouble()
+            require(values.size == batch.size * count * 2)
+            batch.indices.map { row ->
+                List(count) { column ->
+                    val i = (row * count + column) * 2
+                    val token = values[i]
+                    val id = token.toInt()
+                    val probability = values[i+1]
+                    require(id in tokens.indices && token == id.toFloat() && probability in 0f..1f)
+                    id to probability.toDouble()
+                }
             }
         }
     }
@@ -113,13 +144,17 @@ internal class CharacterModel(
     fun predict(context: String, phrases: Boolean, known: ((String) -> Boolean)? = null,
                 checkActive: () -> Unit = {}): List<String> {
         var start = prefix(context).takeLast(length)
-        var first = heads(next(start, checkActive))
+        var logits = next(start, checkActive)
+        var first = heads(logits)
         if (first.isEmpty() && context.isNotEmpty() && "，" in ids) {
             // Back off to the next clause once. The separator is never committed.
             start = (start + ids.getValue("，")).takeLast(length)
-            first = heads(next(start, checkActive))
+            logits = next(start, checkActive)
+            first = heads(logits)
         }
         if (!phrases) return first.map(tokens::get).filterNot { context.endsWith(it + it) }
+
+        if (joint != null && first.isNotEmpty()) return expandPhrases(context, start, first, logits, known, checkActive)
 
         // Reserve a second character for every head before extending the strongest
         // paths further. Keep the original budget of at most 12 continuation rows.
@@ -137,7 +172,7 @@ internal class CharacterModel(
             val winners = continuations(inputs, checkActive)
             for ((row, slot) in slots.withIndex()) {
                 val path = paths[slot]
-                val (id, confidence) = winners[row]
+                val (id, confidence) = winners[row].single()
                 if (!predictable[id] || path.size >= 2 && path.takeLast(2).all { it == id }) continue
                 if (confidence < 0.15) continue
                 val word = path.joinToString("") { tokens[it] } + tokens[id]
@@ -150,5 +185,48 @@ internal class CharacterModel(
             }
         }
         return results.filterNot { context.endsWith(it) }
+    }
+
+    private data class Branch(val ids: List<Int>, val word: String, val score: Double)
+
+    private fun expandPhrases(context: String, start: List<Int>, first: List<Int>, logits: FloatArray,
+                              known: ((String) -> Boolean)?, checkActive: () -> Unit): List<String> {
+        var active = first.map { Branch(listOf(it), tokens[it], (logits[it] - logits[first.first()]).toDouble()) }
+        val complete = mutableListOf<Branch>()
+        var budget = 12
+        for (depth in 1..4) {
+            if (active.isEmpty() || budget == 0) break
+            val batch = active.sortedByDescending { it.score }.take(budget)
+            budget -= batch.size
+            val next = continuations(batch.map { (start + it.ids).takeLast(length) }, checkActive)
+            val pending = mutableListOf<Branch>()
+            batch.forEachIndexed { i, path ->
+                for ((id, prob) in next[i]) {
+                    if (!predictable[id] || prob < 0.035 || path.ids.takeLast(2) == listOf(id, id)) continue
+                    val word = path.word + tokens[id]
+                    val verified = known?.invoke(word) ?: (prob >= 0.4)
+                    if (id == path.ids.last() && !verified) continue
+                    val branch = Branch(path.ids + id, word, path.score + ln(prob))
+                    if (verified && !context.endsWith(word)) complete.add(branch)
+                    if (verified && word.length == 3 && word[1] in "不没" && word.first() == word.last()) continue
+                    if (prob >= 0.4 || !verified || word.endsInNegation()) pending.add(branch)
+                }
+            }
+            active = pending
+        }
+        val candidates = complete.sortedByDescending { it.score / it.ids.size }.take(JointInput.COUNT)
+        val words = if (candidates.isEmpty()) emptyList() else {
+            val input = JointInput.pack(::encode, context, "", candidates.map { it.word },
+                emptyList(), emptyMap(), emptyList(), emptyList(), emptyMap())
+            val scores = runJoint(input, checkActive)
+            candidates.indices.sortedByDescending { i ->
+                val item = candidates[i]
+                item.score / item.ids.size + 0.15 * scores[i * 3 + 2].coerceIn(-3f, 3f)
+            }.map { candidates[it].word }
+        }
+        val fallback = first.map(tokens::get).filterNot { head ->
+            context.endsWith(head) || words.any { it.startsWith(head) }
+        }
+        return (words + fallback).distinct().take(8)
     }
 }

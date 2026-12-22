@@ -15,6 +15,7 @@ internal fun rankCandidates(
     corrections: List<LocalWord>,
     canPromote: Boolean,
     ambiguous: Boolean = false,
+    decision: JointDecision? = null,
     bonus: (String) -> Double
 ): LocalOrder? {
     val native = base.mapIndexed { index, word -> LocalWord(word, index) }.toMutableList()
@@ -52,11 +53,12 @@ internal fun rankCandidates(
         val lengthPenalty = if (text.length == first.length) 0.0 else 0.5
         val lm = if (hasContext && firstScore != null)
             ((scores[text] ?: firstScore) - firstScore).coerceIn(-10f, 10f).toDouble() else 0.0
-        return lm + personal.getValue(text) + lexical + match - prior - lengthPenalty
+        val adjustment = if (hasContext) decision?.adjustment(text, first) ?: 0.0 else 0.0
+        return lm + adjustment + personal.getValue(text) + lexical + match - prior - lengthPenalty
     }
     val alternatives = paths.filter {
         it in scores && (confident(it) || personal.getValue(it) > 0) && seen.add(it)
-    }.sortedByDescending { if (hasContext) evidence(it, null) else scores.getValue(it) + personal.getValue(it) }.take(2)
+    }.sortedByDescending { if (hasContext) evidence(it, null) else scores.getValue(it) + personal.getValue(it) }.take(if (decision == null) 2 else 3)
     val nativeScores = slots.associateWith { evidence(base[it].text, it) }
     val ranking = if (hasContext || personal.values.any { it != 0.0 })
         slots.sortedByDescending(nativeScores::getValue).toMutableList() else slots.toMutableList()
@@ -72,7 +74,8 @@ internal fun rankCandidates(
         val contextual = hasContext && firstScore != null && (scores[best] ?: Float.NEGATIVE_INFINITY) >= -6.8f &&
             (first.length > 1 || context.length >= 2)
         val threshold = if (protectLexicalMatch && learned < 0.65) 0.95 else 0.6
-        (best != generated || learned >= 0) && (learned >= 0.65 || contextual) && margin > threshold
+        val supported = contextual && (decision == null || decision.accepts(best, first))
+        (best != generated || learned >= 0) && (learned >= 0.65 || supported) && margin > threshold
     }
     if (0 in slots && (!promote || best == generated)) {
         ranking.remove(0)

@@ -123,8 +123,9 @@ internal class PinyinLexicon private constructor(
 
     /** Keep competing segmentations all the way to the last byte, including
      * alternatives with the same last word. Only complete paths may be committed. */
-    fun sentences(raw: String, checkActive: () -> Unit = {}): List<String> {
-        if (raw.length !in 4..80 || raw.any { it !in 'a'..'z' }) return emptyList()
+    fun sentences(raw: String, checkActive: () -> Unit = {}, joint: Boolean = false,
+                  firstCost: ((String) -> Double)? = null): List<String> {
+        if (raw.length !in (if (joint) 2 else 4)..80 || raw.any { it !in 'a'..'z' }) return emptyList()
         val beams = Array(raw.length + 1) { mutableListOf<Path>() }
         beams[0].add(Path("", 0.0))
         for (start in raw.indices) {
@@ -137,14 +138,23 @@ internal class PinyinLexicon private constructor(
                 for (table in tables) table.lookup(key) { text, frequency ->
                     words.add(Path(text, wordCost(text, frequency)))
                 }
-                for (word in words.sortedBy { it.cost }.take(5)) {
-                    for (prefix in beam) beams[end].add(Path(prefix.text + word.text, prefix.cost + word.cost))
+                val lexical = words.sortedBy { it.cost }
+                if (!joint || start > 0 || firstCost == null) {
+                    val selected = if (joint) lexical.distinctBy { it.text }.take(8) else lexical.take(5)
+                    for (word in selected) {
+                        for (prefix in beam) beams[end].add(Path(prefix.text + word.text, prefix.cost + word.cost))
+                    }
+                } else {
+                    // Keep strong lexical paths while allowing a less frequent homophone
+                    // to survive pruning when its first character fits the editor prefix.
+                    val unique = lexical.distinctBy { it.text }
+                    val adjusted = unique.map { Path(it.text, it.cost + firstCost(it.text)) }
+                    beams[end].addAll((adjusted.take(3) + adjusted.sortedBy { it.cost }).distinctBy { it.text }.take(8))
                 }
             }
         }
-        if (beams.last().isNotEmpty()) {
-            return beams.last().sortedBy { it.cost }.map { it.text }.distinct().take(8)
-        }
+        val exact = beams.last().sortedBy { it.cost }.map { it.text }.distinct().take(8)
+        if (!joint && exact.isNotEmpty()) return exact
         // Keep exact Pinyin first. Only bridge a known English word when both
         // Chinese sides parse completely. Never emit arbitrary leftover keys.
         val suffixes by lazy { fragments(raw, true, checkActive) }
@@ -154,15 +164,28 @@ internal class PinyinLexicon private constructor(
             for (end in start + 3..minOf(start + 20, raw.length)) {
                 val word = raw.substring(start, end)
                 val spelling = english[word] ?: continue
-                if (start == 0 && end == raw.length) continue
+                fun addEnglish(before: Path, after: Path, token: String) {
+                    val cost = before.cost + after.cost
+                    mixed.add(Path(before.text + token + after.text, cost))
+                    if (joint && start == 0) {
+                        val variants = listOf(word, word.replaceFirstChar { it.uppercase() }, word.uppercase())
+                        for (form in variants.distinct()) {
+                            if (form != token) mixed.add(Path(form + after.text, cost + 0.5))
+                        }
+                    }
+                }
+                if (start == 0 && end == raw.length) {
+                    if (joint) addEnglish(before, Path("", 0.0), spelling)
+                    continue
+                }
                 val after = if (end == raw.length) Path("", 0.0) else suffixes[end] ?: continue
                 // A leading acronym can carry case (e.g. CPU). Keep the existing
                 // lowercase spelling for suffixes learned from mixed Chinese input.
                 val token = if (start == 0) spelling else word
-                mixed.add(Path(before.text + token + after.text, before.cost + after.cost))
+                addEnglish(before, after, token)
             }
         }
-        return mixed.sortedBy { it.cost }.map { it.text }.distinct().take(3)
+        return exact + mixed.sortedBy { it.cost }.map { it.text }.distinct().take(3)
     }
 
     /** Best exact paths to every reachable cut from either end. A typo can

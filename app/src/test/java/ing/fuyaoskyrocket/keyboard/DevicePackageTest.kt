@@ -40,11 +40,11 @@ class DevicePackageTest {
         tensor(npu, 3, 9651368)
         val files = listOf(cpu,gpu,npu,vocabulary)
         val manifest = dir.resolve("manifest.json")
-        suspend fun describe() {
-            val info = files.map {
+        suspend fun describe(format: Int = 2, parts: List<File> = files) {
+            val info = parts.map {
                 """"${it.name}":{"bytes":${it.length()},"sha256":"${it.digest()}"}"""
             }
-            manifest.writeText("""{"format":2,"opset":18,"input":"input_ids: int64[t]",
+            manifest.writeText("""{"format":$format,"opset":18,"input":"input_ids: int64[t]",
                 "output":"logits: float32[selected,active_vocab]","buckets":[1,4,16,32],
                 "architecture":{"vocab_size":8192,"context_length":128,"layers":4,"width":256,"heads":4,"ffn_width":1024},
                 "active_vocab":8192,"files":{${info.joinToString(",")}}}""")
@@ -68,6 +68,17 @@ class DevicePackageTest {
         assertEquals(npu.name, pack.hardware(ModelDevice.Npu)?.name)
         assertEquals(3,pack.details.devices.size)
         assertEquals(manifest.digest(),pack.details.sha256)
+        val graph = dir.resolve("joint.onnx").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        describe(3, files + graph)
+        archive(files + graph)
+        val joint = temp.newFolder()
+        extractModel(zip, joint)
+        assertEquals("joint.onnx", ModelPackage.read(joint).joint?.name)
+        joint.resolve("joint.onnx").writeBytes(byteArrayOf(3, 2, 1))
+        assertTrue(runCatching { ModelPackage.read(joint) }.isFailure)
+        archive(files)
+        assertTrue(runCatching { extractModel(zip, temp.newFolder()) }.isFailure)
+        describe()
         archive(files - gpu)
         assertTrue(runCatching { extractModel(zip,temp.newFolder()) }.isFailure)
         tensor(npu, 1, npu.length())

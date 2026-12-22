@@ -34,7 +34,7 @@ struct Decoder {
         return result;
     }
 
-    std::vector<float> run(const std::vector<jlong> &ids, int rows, const std::vector<jint> &targets) {
+    std::vector<float> run(const std::vector<jlong> &ids, int rows, const std::vector<jint> &targets, bool topThree = false) {
         if (std::any_of(ids.begin(), ids.end(), [](jlong id) { return id < 0 || id >= vocabulary; }))
             throw std::invalid_argument("TOKEN_RANGE");
         const int width = int(ids.size()) / rows;
@@ -71,8 +71,25 @@ struct Decoder {
                     double z = 0;
                     for (int j = 0; j < vocabulary; ++j) z += std::exp(p[j] - *best);
                     if (targets.empty()) {
-                        result.push_back(float(best - p));
-                        result.push_back(float(1.0 / z));
+                        int leaders[3] = {0, 0, 0};
+                        leaders[0] = int(best - p);
+                        if (topThree) {
+                            // Preserve the denominator over the entire vocabulary.
+                            int second = -1, third = -1;
+                            for (int j = 0; j < vocabulary; ++j) {
+                                if (j == leaders[0]) continue;
+                                if (second < 0 || p[j] > p[second]) {
+                                    third = second;
+                                    second = j;
+                                } else if (third < 0 || p[j] > p[third]) third = j;
+                            }
+                            leaders[1] = second;
+                            leaders[2] = third;
+                        }
+                        for (int j = 0; j < (topThree ? 3 : 1); ++j) {
+                            result.push_back(float(leaders[j]));
+                            result.push_back(float(std::exp(p[leaders[j]] - *best) / z));
+                        }
                     } else {
                         int label = targets[index];
                         if (label < 1 || label >= vocabulary) throw std::invalid_argument("TARGET_RANGE");

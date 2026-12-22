@@ -131,15 +131,20 @@ internal object LocalCandidates {
         }
     }
 
-    internal fun rankWith(model: CharacterModel, context: String, raw: String, base: Array<CandidateWord>,
-                          dict: PinyinLexicon?, long: Boolean, correct: Boolean,
-                          bonus: (String) -> Double, correctionBonus: (String) -> Double,
-                          checkActive: () -> Unit = {}): LocalOrder? {
-        val native = base.map { it.text }
-        val paths = if (long) dict?.sentences(raw, checkActive).orEmpty() else emptyList()
-        val mixed = dict?.isEnglish(raw) == true || paths.any { phrase ->
+    internal data class Pool(val paths: List<String>, val frequencies: Map<String, Int>,
+                             val repairs: PinyinLexicon.Repairs?, val recalled: List<PinyinLexicon.Repair>,
+                             val choices: List<String>) {
+        fun shortlist() = (choices.take(8) + paths.filterNot { it in choices }.take(5) +
+            recalled.take(3).map { it.text } + choices.drop(8) + paths + recalled.map { it.text }).distinct()
+    }
+
+    internal fun pool(context: String, raw: String, native: List<String>, dict: PinyinLexicon?,
+                      long: Boolean, correct: Boolean, joint: Boolean, correctionBonus: (String) -> Double,
+                      firstCost: ((String) -> Double)? = null, checkActive: () -> Unit): Pool {
+        val paths = if (long) dict?.sentences(raw, checkActive, joint, firstCost).orEmpty() else emptyList()
+        val mixed = dict?.isEnglish(raw) == true || (paths.none { it.all { ch -> ch in '㐀'..'鿿' } } && paths.any { phrase ->
             phrase.any { it in 'A'..'Z' } || (phrase.first() !in 'a'..'z' && phrase.any { it in 'a'..'z' })
-        }
+        })
         val frequencies = dict?.frequencies(raw).orEmpty()
         val repairs = if (correct && !mixed && frequencies.values.none { it >= 1000 })
             dict?.repairs(raw, checkActive) else null
@@ -148,11 +153,35 @@ internal object LocalCandidates {
         val first = native.firstOrNull().orEmpty()
         val choices = native.filter { it.length == first.length || it in frequencies }
             .take(if (context.isNotEmpty() && first.length == 1) 16 else 8)
+        return Pool(paths, frequencies, repairs, recalled, choices)
+    }
+
+    internal fun rankWith(model: CharacterModel, context: String, raw: String, base: Array<CandidateWord>,
+                          dict: PinyinLexicon?, long: Boolean, correct: Boolean,
+                          bonus: (String) -> Double, correctionBonus: (String) -> Double,
+                          checkActive: () -> Unit = {}): LocalOrder? {
+        val native = base.map { it.text }
+        val joint = model.joint != null && dict != null && raw.length in 2..80 && raw.all { it in 'a'..'z' }
+        val firstCost = if (joint && long && context.isNotBlank()) model.initialCosts(context, checkActive) else null
+        val pool = pool(context, raw, native, dict, long, correct, joint, correctionBonus, firstCost, checkActive)
+        val (paths, frequencies, repairs, recalled, choices) = pool
         val scores = model.scores(context, (choices + paths + recalled.map { it.text }).distinct(), checkActive)
+        val decision = if (joint && scores.isNotEmpty()) {
+            val input = JointInput.pack(model::encode, context, raw, pool.shortlist().filter { it in scores },
+                native, frequencies, paths, recalled, scores)
+            if (input.words.isEmpty()) null else JointDecision(input, model.runJoint(input, checkActive), scores)
+        } else null
+        // Changes to correction order never weaken the display or tap-only requirements.
         val edits = repairs?.display(recalled, native, paths, raw, context, scores, correctionBonus).orEmpty()
+            .let { options ->
+                if (decision == null || options.size < 2) options else options.sortedByDescending {
+                    (scores[it.text] ?: -12f) + decision.adjustment(it.text, options.first().text) - 0.12 * it.cost +
+                        correctionBonus(it.pattern)
+                }
+            }
         val corrections = edits.map { LocalWord(CandidateWord("", it.text, "↺"), null, correction = true, pattern = it.pattern) }
         return rankCandidates(base, context, scores, frequencies, paths, corrections,
-            canPromote = dict != null, ambiguous = repairs?.spelling == PinyinLexicon.Spelling.Ambiguous, bonus = bonus)
+            canPromote = dict != null, ambiguous = repairs?.spelling == PinyinLexicon.Spelling.Ambiguous, decision = decision, bonus = bonus)
     }
 
     suspend fun afterCommit(editor: ModelEditor, text: String): LocalOrder? {

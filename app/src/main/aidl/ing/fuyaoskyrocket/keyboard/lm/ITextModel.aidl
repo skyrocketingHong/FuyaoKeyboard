@@ -10,10 +10,12 @@ interface ITextModel {
     boolean open(in ParcelFileDescriptor weights, int vocabulary, int layers, int backend,
                  @nullable IProjectionDevice device, in @nullable SharedMemory arena,
                  boolean specialized, in @nullable ParcelFileDescriptor tensors);
+    boolean openJoint(in ParcelFileDescriptor graph);
+    float[] rank(in long[] packed);
     String failure();
     void close();
     // With targets, return one score per row. Without targets, return the final
-    // logits for one row or (token ID, probability) per row for a phrase batch.
+    // logits for one row or (token ID, probability) per row, top 3 with a joint graph.
     float[] infer(in long[] ids, int rows, in int[] targets, long scope);
     void forget(long scope);
 }
