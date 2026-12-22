@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
+import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.fragment.NavHostFragment
@@ -33,6 +34,10 @@ import ing.fuyaoskyrocket.keyboard.rime.update.UpdateState
 import ing.fuyaoskyrocket.keyboard.rime.update.ui.FirstInstallScreen
 import ing.fuyaoskyrocket.keyboard.rime.update.ui.UpdateViewModel
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
+import ing.fuyaoskyrocket.keyboard.ui.compose.appearanceStore
+import ing.fuyaoskyrocket.keyboard.ui.compose.keyboardAppearance
+import ing.fuyaoskyrocket.ui.BackAnimation
+import ing.fuyaoskyrocket.ui.app.PageBackInput
 import ing.fuyaoskyrocket.keyboard.ui.compose.LocalPageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
@@ -53,6 +58,28 @@ open class MainActivity : AppCompatActivity() {
     private lateinit var navController: NavController
     private val installer by viewModels<UpdateViewModel>()
     private var hasPendingIntent = false
+
+    internal var pageBackInput: PageBackInput? = null
+        private set
+
+    // The root contains FuyaoSettings, which already remaps its own Compose gestures.
+    // Switch inputs only once the destination resumes, never during a preview.
+    internal fun updatePageBackInput(detail: Boolean) {
+        val appearance = keyboardAppearance(appearanceStore())
+        val scale = detail && appearance.style.effects && appearance.motion &&
+            appearance.backAnimation == BackAnimation.Scale
+        if (scale == (pageBackInput != null)) return
+        pageBackInput?.let { navigationEventDispatcher.removeInput(it) }
+        pageBackInput = if (scale) PageBackInput(onBackInvokedDispatcher).also {
+            navigationEventDispatcher.addInput(it, NavigationEventDispatcher.PRIORITY_DEFAULT)
+        } else null
+    }
+
+    override fun onDestroy() {
+        pageBackInput?.let { navigationEventDispatcher.removeInput(it) }
+        pageBackInput = null
+        super.onDestroy()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val store = getSharedPreferences("app_theme", MODE_PRIVATE)
