@@ -65,8 +65,8 @@ class CharacterModelTest {
         assertEquals(listOf("点"), model.predict("九", false))
     }
 
-    @Test fun eightCommonHanPredictionsReplaceRareGlyphsWithoutInsertingPunctuation() {
-        val common = listOf("是", "设", "运", "新", "数", "的", "可", "电", "线")
+    @Test fun sixteenCommonHanPredictionsReplaceRareGlyphsWithoutInsertingPunctuation() {
+        val common = listOf("是", "设", "运", "新", "数", "的", "可", "电", "线", "上", "下", "手", "机", "会", "用", "能", "吗")
         val vocab = tokens.take(4) + common + listOf("，", "∅", "ℤ", "ệ") +
             List(3500) { (0x6000 + it).toChar().toString() }.filterNot { it in common } + "呷"
         var calls = 0
@@ -83,7 +83,7 @@ class CharacterModelTest {
                 }
             }
         }
-        assertEquals(common.take(8), model.predict("测试一下", false))
+        assertEquals(common.take(16), model.predict("测试一下", false))
         assertEquals(2, calls)
     }
 

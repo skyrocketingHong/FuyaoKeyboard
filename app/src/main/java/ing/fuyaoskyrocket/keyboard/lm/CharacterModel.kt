@@ -4,6 +4,10 @@ package ing.fuyaoskyrocket.keyboard.lm
 import kotlin.math.exp
 import kotlin.math.ln
 
+internal const val PREDICTION_LIMIT = 16
+
+internal data class Prediction(val text: String, val score: Double)
+
 /** Mirrors FuyaoKeyboardLM encode_group and candidate_scores. Zero labels mask the prefix and padding. */
 internal class CharacterModel(
     private val tokens: List<String>,
@@ -77,10 +81,10 @@ internal class CharacterModel(
     private fun heads(logits: FloatArray, winner: Int): List<Int> {
         val top = mutableListOf<Int>()
         for (id in logits.indices) {
-            if (!predictable[id] || top.size == 8 && logits[id] <= logits[top.last()]) continue
+            if (!predictable[id] || top.size == PREDICTION_LIMIT && logits[id] <= logits[top.last()]) continue
             top.add(id)
             top.sortByDescending { logits[it] }
-            if (top.size > 8) top.removeAt(8)
+            if (top.size > PREDICTION_LIMIT) top.removeAt(PREDICTION_LIMIT)
         }
         if (top.isEmpty()) return emptyList()
         val peak = logits[top.first()]
@@ -177,7 +181,11 @@ internal class CharacterModel(
     private fun String.endsInNegation() = length == 2 && last() in "不没"
 
     fun predict(context: String, phrases: Boolean, known: ((String) -> Boolean)? = null,
-                checkActive: () -> Unit = {}): List<String> {
+                checkActive: () -> Unit = {}): List<String> =
+        predictions(context, phrases, known, checkActive).map { it.text }
+
+    fun predictions(context: String, phrases: Boolean, known: ((String) -> Boolean)? = null,
+                    checkActive: () -> Unit = {}): List<Prediction> {
         var start = prefix(context).takeLast(length)
         var logits = next(start, checkActive)
         // Check the unfiltered winner before dropping punctuation. A sentence boundary
@@ -196,14 +204,16 @@ internal class CharacterModel(
             logits = next(start, checkActive)
             first = heads(logits, logits.indices.maxBy { logits[it] })
         }
-        if (!phrases) return first.map(tokens::get).filterNot { context.endsWith(it + it) }
+        if (!phrases) return first.filterNot { context.endsWith(tokens[it] + tokens[it]) }
+            .map { Prediction(tokens[it], (logits[it] - logits[first.first()]).toDouble()) }
 
         if (codec != null) return predictMixed(context, start, first, logits, known, checkActive)
         if (joint != null && first.isNotEmpty()) return expandPhrases(context, start, first, logits, known, checkActive)
+            .mapIndexed { rank, word -> Prediction(word, -ln(1.0 + rank)) }
 
-        // Reserve a second character for every head before extending the strongest
+        // Reserve the first eight branches for expansion before extending the strongest
         // paths further. Keep the original budget of at most 12 continuation rows.
-        val paths = first.map { mutableListOf(it) }
+        val paths = first.take(8).map { mutableListOf(it) }
         val results = first.map(tokens::get).toMutableList()
         var budget = 12
         for (depth in 1..4) {
@@ -229,7 +239,9 @@ internal class CharacterModel(
                 if (confidence >= 0.4 || known != null && (!verified || word.endsInNegation())) path.add(id)
             }
         }
-        return results.filterNot { context.endsWith(it) }
+        return results.mapIndexed { i, word ->
+            Prediction(word, (logits[first[i]] - logits[first.first()]).toDouble())
+        }.filterNot { context.endsWith(it.text) }.distinctBy { it.text }
     }
 
     private data class Branch(val ids: List<Int>, val word: String, val score: Double)
@@ -237,7 +249,7 @@ internal class CharacterModel(
     // Future heads only prioritize branches. Every proposed continuation must
     // also survive the causal model, including when the two heads disagree.
     private fun predictMixed(context: String, start: List<Int>, first: List<Int>, logits: FloatArray,
-                             known: ((String) -> Boolean)?, checkActive: () -> Unit): List<String> {
+                             known: ((String) -> Boolean)?, checkActive: () -> Unit): List<Prediction> {
         if (first.isEmpty()) return emptyList()
         checkActive()
         val proposal = checkNotNull(draft).invoke()
@@ -257,7 +269,7 @@ internal class CharacterModel(
         var budget = if (proposal[33] > 0.65f) 4 else 12
         for (depth in 0..3) {
             if (budget == 0 || current.isEmpty()) break
-            val batch = current.sortedByDescending { it.score }.take(minOf(budget,8))
+            val batch = current.sortedByDescending { it.score }.take(minOf(budget, 8))
             budget -= batch.size
             val next = continuations(batch.map { start + it.ids },checkActive)
             current = buildList {
@@ -281,12 +293,13 @@ internal class CharacterModel(
                 }
             }
         }
-        return candidates.entries.sortedByDescending { it.value }.take(8).map { it.key }
+        return candidates.entries.sortedByDescending { it.value }.take(PREDICTION_LIMIT)
+            .map { Prediction(it.key, it.value) }
     }
 
     private fun expandPhrases(context: String, start: List<Int>, first: List<Int>, logits: FloatArray,
                               known: ((String) -> Boolean)?, checkActive: () -> Unit): List<String> {
-        var active = first.map { Branch(listOf(it), tokens[it], (logits[it] - logits[first.first()]).toDouble()) }
+        var active = first.take(8).map { Branch(listOf(it), tokens[it], (logits[it] - logits[first.first()]).toDouble()) }
         val complete = mutableListOf<Branch>()
         var budget = 12
         for (depth in 1..4) {
@@ -322,6 +335,6 @@ internal class CharacterModel(
         val fallback = first.map(tokens::get).filterNot { head ->
             context.endsWith(head) || words.any { it.startsWith(head) }
         }
-        return (words + fallback).distinct().take(8)
+        return (words + fallback).distinct().take(PREDICTION_LIMIT)
     }
 }

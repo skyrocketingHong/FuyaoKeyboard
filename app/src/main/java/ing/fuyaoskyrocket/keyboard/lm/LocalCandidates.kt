@@ -114,6 +114,24 @@ internal class LocalOrder(val items: List<LocalWord>, val originals: Int, val pr
     }
 }
 
+// Keep the original confidence gap. Repeated low-confidence words must not
+// displace a clear winner, while an explicit pin remains authoritative.
+internal fun orderPredictions(
+    predictions: List<Prediction>, ending: String?, bonus: (String) -> Double
+): List<String> {
+    val ordered = predictions.distinctBy { it.text }.map { item ->
+        val bias = bonus(item.text)
+        item.text to (item.score + if (bias >= 20.0) bias else bias.coerceIn(-1.0, 1.0))
+    }.sortedByDescending { it.second }
+    val words = mutableListOf<String>()
+    if (ending != null) words.add(ending)
+    for ((word, _) in ordered) {
+        if (word !in words) words.add(word)
+        if (words.size == PREDICTION_LIMIT) break
+    }
+    return words
+}
+
 internal object LocalCandidates {
     private val prefs get() = AppPrefs.getInstance().keyboard
     private var lexicon: PinyinLexicon? = null
@@ -220,14 +238,13 @@ internal object LocalCandidates {
             if (!editor.valid) return@use null
             val phrases = prefs.lmPhrases.getValue()
             val lexicon = if (phrases) dictionary() else null
-            val predicted = model.predict(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
+            val predicted = model.predictions(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
             val learning = editor.personalized && ModelPolicy.learning()
             val ending = if (learning) lexicon?.englishCompletion(LocalLearning.endings(context)) else null
-            val words = if (ending == null) predicted else (listOf(ending) + predicted).take(8)
-            if (words.isEmpty()) return@use null
-            val sorted = if (learning) words.sortedByDescending {
-                LocalLearning.bonus(context, it)
-            } else words
+            val sorted = orderPredictions(predicted, ending) {
+                if (learning) LocalLearning.bonus(context, it) + editor.recentBonus(it) else 0.0
+            }
+            if (sorted.isEmpty()) return@use null
             LocalOrder(sorted.map { LocalWord(CandidateWord("", it, ""), null) }, 0, predictions = true)
         }
     }

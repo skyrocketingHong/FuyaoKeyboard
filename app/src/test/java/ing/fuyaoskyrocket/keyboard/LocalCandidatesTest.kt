@@ -20,6 +20,25 @@ import org.junit.rules.TemporaryFolder
 class LocalCandidatesTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun predictionConfidenceAndPagingSurviveTheExpandedMenu() {
+        val items = List(16) { Prediction("词$it", -it.toDouble() / 2) }
+        val words = orderPredictions(items, null) {
+            when (it) {
+                "词1" -> 0.7
+                "词15" -> 6.0
+                else -> 0.0
+            }
+        }
+        assertEquals(16, words.size)
+        assertEquals(listOf("词1", "词0"), words.take(2))
+        val menu = LocalOrder(words.map { LocalWord(CandidateWord("", it, ""), null) }, 0, true)
+        assertEquals(words.drop(8), menu.page(8, 16) { _, _ -> error("Rime tail") }.map { it.text })
+        assertNull(menu.engineIndex(15))
+        assertEquals(16, orderPredictions(items, "app") { 0.0 }.size)
+        assertEquals(16, orderPredictions(items, "词1") { 0.0 }.distinct().size)
+        assertEquals("词15", orderPredictions(items, null) { if (it == "词15") 20.0 else 0.0 }.first())
+    }
+
     @Test fun mappedPagePreservesEveryRimeIndexIncludingTailAndSyntheticEntries() {
         fun word(text: String) = CandidateWord("", text, "")
         val menu = LocalOrder(listOf(LocalWord(word("九点"), 1), LocalWord(word("新"), null),
