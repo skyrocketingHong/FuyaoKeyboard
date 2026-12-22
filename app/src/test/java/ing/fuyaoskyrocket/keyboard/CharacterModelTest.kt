@@ -37,7 +37,7 @@ class CharacterModelTest {
         assertEquals(listOf("九", "酒", "𠮷"), model.predict("", false))
     }
 
-    @Test fun sentenceEndStopsPredictionBeforeFilteringOrCommaRetry() {
+    @Test fun sentenceEndOffersOnlyChinesePunctuationWithoutCommaRetry() {
         val vocab = tokens + listOf("，", "？", "?", "！", "!", "。", ".")
         for (end in listOf("<eos>", "？", "?", "！", "!", "。", ".")) {
             for (gap in listOf(2f, 6f)) {
@@ -48,10 +48,30 @@ class CharacterModelTest {
                         this[6] = 0f
                     }
                 }
-                assertTrue(model.predict("九点", false).isEmpty())
-                assertTrue(model.predict("九点", true).isEmpty())
+                val mark = when (end) {
+                    "？", "?" -> "？"
+                    "！", "!" -> "！"
+                    else -> "。"
+                }
+                assertEquals(listOf(mark), model.predict("九点", false))
+                assertEquals(listOf(mark), model.predict("九点", true))
             }
         }
+    }
+
+    @Test fun stopTokenUsesSentenceContextAndNeverOffersAnEnglishCompletion() {
+        val vocab = tokens + listOf("吗", "！", "。")
+        val model = CharacterModel(vocab, 16) { _, _, _ ->
+            FloatArray(vocab.size) { -20f }.apply {
+                this[3] = 9f
+                this[vocab.indexOf("！")] = 5f
+            }
+        }
+        assertEquals(listOf("！"), model.predict("九点", true))
+        val mark = model.predictions("九点吗", true)
+        assertEquals(listOf("？"), orderPredictions(mark, "app") { error("unexpected ranking") })
+        assertTrue(model.predict("九点！", true).isEmpty())
+        assertFalse(canPredictAfter("？"))
     }
 
     @Test fun aLowerRankedQuestionMarkDoesNotHideTheNextWord() {

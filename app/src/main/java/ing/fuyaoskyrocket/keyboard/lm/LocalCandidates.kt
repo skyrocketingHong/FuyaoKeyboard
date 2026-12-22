@@ -119,6 +119,7 @@ internal class LocalOrder(val items: List<LocalWord>, val originals: Int, val pr
 internal fun orderPredictions(
     predictions: List<Prediction>, ending: String?, bonus: (String) -> Double
 ): List<String> {
+    predictions.singleOrNull()?.takeIf { it.isSentenceMark() }?.let { return listOf(it.text) }
     val ordered = predictions.distinctBy { it.text }.map { item ->
         val bias = bonus(item.text)
         item.text to (item.score + if (bias >= 20.0) bias else bias.coerceIn(-1.0, 1.0))

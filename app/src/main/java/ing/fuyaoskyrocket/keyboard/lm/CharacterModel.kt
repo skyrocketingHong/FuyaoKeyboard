@@ -8,6 +8,10 @@ internal const val PREDICTION_LIMIT = 16
 
 internal data class Prediction(val text: String, val score: Double)
 
+private val sentenceMarks = mapOf("。" to "。", "." to "。", "？" to "？", "?" to "？", "！" to "！", "!" to "！")
+
+internal fun Prediction.isSentenceMark() = text in sentenceMarks
+
 /** Mirrors FuyaoKeyboardLM encode_group and candidate_scores. Zero labels mask the prefix and padding. */
 internal class CharacterModel(
     private val tokens: List<String>,
@@ -180,6 +184,19 @@ internal class CharacterModel(
     // questions like 是不是. Let the model decide whether to extend the fragment.
     private fun String.endsInNegation() = length == 2 && last() in "不没"
 
+    // A stop decision can have no literal token. Resolve it against the same
+    // causal logits and return an ordinary tap-only Chinese suggestion.
+    private fun sentenceEnd(context: String, logits: FloatArray, token: String? = null): List<Prediction> {
+        if (context.isEmpty() || context.last().toString() in sentenceMarks) return emptyList()
+        val mark = sentenceMarks[token] ?: when {
+            context.endsWith("吗") || context.endsWith("了么") -> "？"
+            else -> sentenceMarks.entries.maxBy { (spelling, _) ->
+                ids[spelling]?.let { logits[it] } ?: Float.NEGATIVE_INFINITY
+            }.value
+        }
+        return listOf(Prediction(mark, 0.0))
+    }
+
     fun predict(context: String, phrases: Boolean, known: ((String) -> Boolean)? = null,
                 checkActive: () -> Unit = {}): List<String> =
         orderPredictions(predictions(context, phrases, known, checkActive), null) { 0.0 }
@@ -191,10 +208,8 @@ internal class CharacterModel(
         // Check the unfiltered winner before dropping punctuation. A sentence boundary
         // is a reason to stop, even when a lower-ranked word passes the display cutoff.
         val winner = logits.indices.maxBy { logits[it] }
-        if (context.isNotEmpty()) {
-            when (tokens[winner]) {
-                "<eos>", "。", "？", "！", ".", "?", "!" -> return emptyList()
-            }
+        if (context.isNotEmpty() && (winner == 3 || tokens[winner] in sentenceMarks)) {
+            return sentenceEnd(context, logits, tokens[winner])
         }
         var first = heads(logits, winner)
         if (first.isEmpty() && codec == null && context.isNotEmpty() && "，" in ids) {
@@ -250,11 +265,11 @@ internal class CharacterModel(
     // also survive the causal model, including when the two heads disagree.
     private fun predictMixed(context: String, start: List<Int>, first: List<Int>, logits: FloatArray,
                              known: ((String) -> Boolean)?, checkActive: () -> Unit): List<Prediction> {
-        if (first.isEmpty()) return emptyList()
         checkActive()
         val proposal = checkNotNull(draft).invoke()
         require(proposal.size == 34 && proposal.all(Float::isFinite))
-        if (proposal[32] > 0.85f) return emptyList()
+        if (proposal[32] > 0.85f) return sentenceEnd(context, logits)
+        if (first.isEmpty()) return emptyList()
         val peak = logits.max()
         val mass = logits.sumOf { exp((it-peak).toDouble()) }
         val candidates = mutableMapOf<String,Double>()
