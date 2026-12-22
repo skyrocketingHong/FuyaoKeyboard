@@ -11,13 +11,14 @@ import kotlin.math.ln1p
     val format: Int,
     val ledger: Ledger,
     val terms: Map<String, String>,
-    val versions: List<PersonalModel>
+    val versions: List<PersonalModel>,
+    val language: String? = null
 ) {
     companion object {
         fun decode(bytes: ByteArray): PersonalBackup {
             require(bytes.size in 1..(32 shl 20))
             val data = Json.decodeFromString<PersonalBackup>(bytes.decodeToString(throwOnInvalidSequence = true))
-            require(data.format == 1 && data.terms.size <= 10000 && data.versions.size <= 5)
+            require((data.format == 1 && data.language == null || data.format == 2 && data.language == "zh-Hans") && data.terms.size <= 10000 && data.versions.size <= 5)
             data.terms.forEach { (id, word) -> require(dictionaryTerm(word) && learningId(word) == id) }
             data.ledger.preferences.validate()
             require(data.ledger.receipts.size <= Ledger.LIMIT)

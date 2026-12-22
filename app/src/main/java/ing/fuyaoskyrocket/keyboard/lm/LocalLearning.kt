@@ -92,6 +92,7 @@ internal object LocalLearning {
     private val app get() = KeyboardApplication.getInstance()
     private val prefs get() = AppPrefs.getInstance().keyboard
     private val store by lazy { LearningStore() }
+    private val legacy by lazy { LearningStore(legacy = true) }
     private var decisions = Preferences()
     private var receipts = ArrayDeque<Receipt>()
     private var terms = mutableMapOf<String,String>()
@@ -287,12 +288,21 @@ internal object LocalLearning {
 
     @Synchronized fun export(history: Boolean): ByteArray {
         load()
-        val data = PersonalBackup(1,Ledger(decisions,receipts.toList()), terms,
-            if (history) versions else versions.take(1))
+        val data = PersonalBackup(2,Ledger(decisions,receipts.toList()), terms,
+            if (history) versions else versions.take(1), "zh-Hans")
         return Json.encodeToString(data).encodeToByteArray()
     }
 
     @Synchronized fun merge(data: PersonalBackup, transactionId: String) {
+        if (data.format == 1) {
+            // Unidentified historical receipts are recoverable by a legacy client.
+            val local = legacy.read()
+            val merged = local.merge(data.ledger)
+            legacy.replace(merged, data.mergedTerms(local,legacy.terms(),merged),transactionId,
+                data.compatibleVersions(merged))
+            return
+        }
+        require(data.format == 2 && data.language == "zh-Hans")
         load()
         val local = Ledger(decisions, receipts.toList())
         val merged = local.merge(data.ledger)
@@ -310,5 +320,6 @@ internal object LocalLearning {
         }
     }
 
-    @Synchronized fun committed(transactionId: String) = store.committed(transactionId)
+    @Synchronized fun committed(transactionId: String) = store.committed(transactionId) ||
+        (File(app.noBackupFilesDir, "personal-v1.db").isFile && legacy.committed(transactionId))
 }
