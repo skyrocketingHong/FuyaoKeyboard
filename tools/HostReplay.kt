@@ -13,7 +13,7 @@ private data class Row(
     val context: String, val pinyin: String, val target: String, val input: String = pinyin,
     val preedit: String = "", val cursor_bytes: Int = 0, val candidates: List<String> = emptyList(),
     val comments: List<String> = emptyList(), val count: Int = 1, val first: String = "",
-    val typo: String? = null, val kind: String = ""
+    val typo: String? = null, val kind: String = "", val source_id: String = ""
 )
 private val json = Json { ignoreUnknownKeys = true }
 private const val DICTIONARY = "fuyao_rime"
@@ -75,13 +75,46 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
     val start = System.nanoTime()
     extractModel(file, dir)
     val pack = ModelPackage.read(dir)
+    if (mode == "features") {
+        // Use the shipped dictionary and pool filters. The answer is read only after packing.
+        val dict = PinyinLexicon.load(File(root))
+        val model = CharacterModel(pack.tokens, pack.length) { _, _, _ -> error("unexpected forward") }
+        java.io.DataOutputStream(System.out.buffered()).use { out ->
+            File(cases).forEachLine { line ->
+                val row = json.decodeFromString<Row>(line)
+                val raw = row.input
+                if (raw.length !in 2..80 || raw.any { it !in 'a'..'z' } || row.preedit.isEmpty() ||
+                    row.cursor_bytes != row.preedit.length || row.preedit.any { it !in 'a'..'z' && it != ' ' && it != '\'' })
+                    return@forEachLine
+                val native = row.candidates.take(16)
+                val pool = LocalCandidates.pool(row.context, raw, native, dict, true, true, true, { 0.0 }) {}
+                val input = JointInput.pack(model::encode, row.context, raw, pool.shortlist(), native,
+                    pool.frequencies, pool.paths, pool.recalled, emptyMap())
+                if (input.words.isEmpty()) return@forEachLine
+                input.values.forEach { out.writeShort(it.toInt()) }
+                out.writeShort(input.words.indexOf(row.target))
+                out.writeShort(if (row.typo != null) 1 else 0)
+                out.writeShort(if (row.source_id.startsWith("crosswoz-")) 1 else 0)
+                for (i in 0 until JointInput.COUNT) {
+                    out.writeShort(if (i < input.words.size && dict.commonPhrase(input.words[i])) 1 else 0)
+                }
+            }
+        }
+        return@runBlocking
+    }
     val child = ProcessBuilder(python, "-m", "fuyao_keyboard_lm.evaluation.serve", file.absolutePath)
         .redirectError(ProcessBuilder.Redirect.INHERIT).start()
     try {
         val reader = child.inputStream.bufferedReader()
         val writer = child.outputStream.bufferedWriter()
         val calls = mutableMapOf<String,FloatArray>()
-        val model = CharacterModel(pack.tokens, pack.length) { ids, rows, targets ->
+        val joint: ((LongArray) -> FloatArray)? = if (pack.joint == null) null else { packed ->
+            writer.write("""{"packed":[${packed.joinToString()}]}""")
+            writer.newLine()
+            writer.flush()
+            json.decodeFromString<FloatArray>(checkNotNull(reader.readLine()) { "ranker stopped" })
+        }
+        val model = CharacterModel(pack.tokens, pack.length, joint) { ids, rows, targets ->
             val request = """{"input":[${ids.joinToString()}],"batch":$rows,"targets":[${targets.joinToString()}]}"""
             calls.getOrPut(request) {
                 writer.write(request)

@@ -149,6 +149,7 @@ def summary(inputs, output, *, group):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compile", action="store_true")
+    parser.add_argument("--single", action="store_true", help="One model without a comparison schema or personal history")
     parser.add_argument("--fuyao", type=Path)
     parser.add_argument("--wanxiang", type=Path)
     parser.add_argument("--dictionary", type=Path)
@@ -162,6 +163,25 @@ def main():
         compile_runner()
         if args.fuyao is None:
             return
+    if args.single:
+        if not all((args.fuyao, args.dictionary, args.model, args.output)) or args.history or args.chat:
+            parser.error("Single mode requires --fuyao, --dictionary, --model and --output")
+        if not args.output.resolve().is_relative_to((LM / "artifacts").resolve()) or args.output.exists():
+            parser.error("Choose a fresh report path under artifacts/")
+        path = fit_path(args.fuyao, "data", ".jsonl")
+        model = fit_path(args.model, "artifacts", ".zip")
+        dictionary = fit_path(args.dictionary, "data", "source")
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        result, cold, _, peak = run_model(model, dictionary, path, "D", None, None)
+        stats = summary(rows, result["D"], group="D")
+        with model.open("rb") as package, path.open("rb") as panel:
+            stats.update(phrases=phrase_stats(result.get("phrases", [])), cold_ms=cold, peak=peak,
+                         sha256=hashlib.file_digest(package, "sha256").hexdigest(),
+                         panel=hashlib.file_digest(panel, "sha256").hexdigest())
+        args.output.parent.mkdir(exist_ok=True, parents=True)
+        with args.output.open("x") as dest:
+            json.dump(stats, dest, indent=2, allow_nan=False)
+        return
     if not all((args.fuyao, args.wanxiang, args.dictionary, args.output, args.model)):
         parser.error("Supply both replays, dictionary, model and output")
     if not args.output.resolve().is_relative_to((LM / "artifacts").resolve()):
