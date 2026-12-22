@@ -123,13 +123,18 @@ internal fun orderPredictions(
         val bias = bonus(item.text)
         item.text to (item.score + if (bias >= 20.0) bias else bias.coerceIn(-1.0, 1.0))
     }.sortedByDescending { it.second }
-    val words = mutableListOf<String>()
-    if (ending != null) words.add(ending)
-    for ((word, _) in ordered) {
-        if (word !in words) words.add(word)
-        if (words.size == PREDICTION_LIMIT) break
+    val words = listOfNotNull(ending) + ordered.map { it.first }.filterNot { it == ending }
+    // Keep the winner. Within the next few ranks, let a different completion
+    // precede a shorter or longer spelling of the same suggestion.
+    val visible = mutableListOf<String>()
+    val pending = words.take(PREDICTION_LIMIT).toMutableList()
+    while (visible.size < 5 && pending.isNotEmpty()) {
+        val slot = pending.take(5).indexOfFirst { word ->
+            visible.none { word.startsWith(it) || it.startsWith(word) }
+        }
+        visible.add(pending.removeAt(slot.coerceAtLeast(0)))
     }
-    return words
+    return visible + pending
 }
 
 internal object LocalCandidates {

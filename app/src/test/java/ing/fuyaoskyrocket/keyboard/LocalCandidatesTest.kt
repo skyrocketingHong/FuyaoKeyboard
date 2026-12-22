@@ -39,6 +39,15 @@ class LocalCandidatesTest {
         assertEquals("词15", orderPredictions(items, null) { if (it == "词15") 20.0 else 0.0 }.first())
     }
 
+    @Test fun nestedCompletionsKeepTheirWinnerWithoutCrowdingOtherChoices() {
+        val words = listOf("吃饭", "吃", "吃饭了", "走走", "回家", "看电影", "休息")
+        val predictions = words.mapIndexed { i, word -> Prediction(word, -0.1 * i) }
+        val result = orderPredictions(predictions, null) { 0.0 }
+        assertEquals(listOf("吃饭", "走走", "回家", "看电影", "休息"), result.take(5))
+        assertEquals(words.toSet(), result.toSet())
+        assertTrue(orderPredictions(emptyList(), null) { 0.0 }.isEmpty())
+    }
+
     @Test fun mappedPagePreservesEveryRimeIndexIncludingTailAndSyntheticEntries() {
         fun word(text: String) = CandidateWord("", text, "")
         val menu = LocalOrder(listOf(LocalWord(word("九点"), 1), LocalWord(word("新"), null),

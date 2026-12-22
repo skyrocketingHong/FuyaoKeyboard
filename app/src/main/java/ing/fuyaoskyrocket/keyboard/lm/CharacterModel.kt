@@ -182,7 +182,7 @@ internal class CharacterModel(
 
     fun predict(context: String, phrases: Boolean, known: ((String) -> Boolean)? = null,
                 checkActive: () -> Unit = {}): List<String> =
-        predictions(context, phrases, known, checkActive).map { it.text }
+        orderPredictions(predictions(context, phrases, known, checkActive), null) { 0.0 }
 
     fun predictions(context: String, phrases: Boolean, known: ((String) -> Boolean)? = null,
                     checkActive: () -> Unit = {}): List<Prediction> {
@@ -285,7 +285,10 @@ internal class CharacterModel(
                         val frequent = known?.invoke(word) == true
                         val verified = hint != null && proposal[16+hint] >= 0.05f
                         if (frequent || prob >= 0.42 || verified && prob >= 0.16) {
-                            val quality = score / (path.ids.size+1) + (if (frequent) 0.24 else 0.0)
+                            // Mean log probability alone rewards long, predictable tails
+                            // even when the first token is unlikely after this prefix.
+                            val quality = score / (path.ids.size + 1) - 0.28 * path.ids.size +
+                                (if (frequent) 0.24 else 0.0)
                             candidates[word] = maxOf(candidates[word] ?: Double.NEGATIVE_INFINITY, quality)
                         }
                         if (prob >= 0.12 || verified) add(Branch(path.ids + id,word,score + if (verified) 0.18 else 0.0))
