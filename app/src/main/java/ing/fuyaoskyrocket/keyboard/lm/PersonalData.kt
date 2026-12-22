@@ -136,7 +136,7 @@ internal class PersonalScores(var preferences: Preferences) {
     }
     fun code(id: String, code: String) = if (code.isBlank()) 0.0 else 0.3 * value(id + code)
     fun correction(pattern: String) = value("p" + learningId(pattern)).coerceIn(-2.0, 2.0)
-    fun bonus(id: String, ctx: String, history: Int, model: PersonalModel?): Double {
+    fun bonus(id: String, ctx: String, history: Int, model: PersonalModel?, key: String = ""): Double {
         when (preferences.decisions[id]?.choice) {
             Choice.Pin -> return 20.0
             Choice.Ignore, Choice.Delete -> return 0.0
@@ -145,6 +145,6 @@ internal class PersonalScores(var preferences: Preferences) {
         val global = maxOf(if (id !in preferences.removed) ln1p(history.toDouble()) else 0.0,
             value(id).coerceAtLeast(0.0))
         return 0.18 * global + 0.18 * value(id).coerceAtMost(0.0) +
-            (if (ctx.isEmpty()) 0.0 else 0.5 * value(id + ctx)) + (model?.score(id,ctx) ?: 0.0)
+            (if (ctx.isEmpty()) 0.0 else 0.5 * value(id + ctx)) + (model?.score(id, ctx, key) ?: 0.0)
     }
 }

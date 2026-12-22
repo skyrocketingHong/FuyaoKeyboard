@@ -108,6 +108,7 @@
     <string name="lm_personal_rollback">Вернуть предыдущую личную модель</string>
     <string name="lm_train">Обучить личную модель</string>
     <string name="lm_insufficient">Нужно не менее 20 выборов другого варианта</string>
+    <string name="lm_auto_rollback">Автоматически восстановлена предыдущая персональная модель</string>
     <string name="lm_retained">Улучшений нет. Сохранена текущая модель.</string>
     <string name="lm_personal_stopped">Обучение остановлено. Можно начать снова.</string>
     <string name="lm_refresh">Обновить индекс</string>

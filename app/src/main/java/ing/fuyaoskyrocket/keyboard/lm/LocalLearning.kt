@@ -36,9 +36,14 @@ internal fun learnedEndings(context: String, counts: Map<String, Int>): List<Str
         .sortedByDescending { it.value }.map { it.key.take(24) }
 }
 
+// Use only committed text for training. Never fetch additional editor context.
+internal fun predictionKey(prior: String) =
+    if (prior.isBlank()) "" else learningId("next:" + prior.takeLast(8))
+
 data class LearnFeedback(
     val schema: String, val dictionary: String, val code: String, val position: Int, val first: String,
-    val correction: String? = null, val offeredCorrection: Boolean = false, val offeredPattern: String? = null
+    val correction: String? = null, val offeredCorrection: Boolean = false, val offeredPattern: String? = null,
+    val prediction: Boolean = false, val priorKey: String = ""
 ) {
     override fun toString() = "LearnFeedback(position=$position)"
 }
@@ -76,8 +81,10 @@ internal class CommitLearning(private val record: (String, String, LearnFeedback
         }
         pendingDeletion = null
         lastId = if (access == ModelAccess.Context && feedback != null) learningId(text) else null
-        record(previous, text, feedback)
-        previous = (previous + text.takeLast(2)).takeLast(2)
+        val event = if (access == ModelAccess.Context && feedback?.prediction == true)
+            feedback.copy(priorKey = predictionKey(previous)) else feedback
+        record(previous.takeLast(2), text, event)
+        previous = (previous + text.takeLast(8)).takeLast(if (access == ModelAccess.Context) 8 else 2)
     }
 }
 
@@ -153,7 +160,8 @@ internal object LocalLearning {
         val id = learningId(word)
         val prior = if (prefs.lmHistory.getValue()) history.count(dictionary,code,word) else 0
         val ctx = if (context.isEmpty()) "" else learningId(context.takeLast(2))
-        return scores.bonus(id, ctx, prior, versions.firstOrNull()) + scores.code(id, codeId(dictionary,code))
+        val key = if (code.isEmpty() && dictionary.isEmpty()) predictionKey(context) else codeId(dictionary, code)
+        return scores.bonus(id, ctx, prior, versions.firstOrNull(), key) + scores.code(id, key)
     }
 
     private fun next() = Stamp(store.clock + 1, store.source)
@@ -177,7 +185,7 @@ internal object LocalLearning {
                         feedback?.position ?: 0, feedback?.offeredCorrection == true, feedback?.correction != null,
                         (feedback?.correction ?: feedback?.offeredPattern)?.let(::learningId).orEmpty(),
                         mixedLearningKey(context, word).orEmpty(),
-                        feedback?.let { codeId(it.dictionary, it.code) }.orEmpty(),
+                        feedback?.let { if (it.prediction) it.priorKey else codeId(it.dictionary, it.code) }.orEmpty(),
                         scores.count(id) > 0 || (feedback != null && prefs.lmHistory.getValue() &&
                             history.count(feedback.dictionary,feedback.code,word) > 0))
                     val text = word.takeIf { feedback != null && feedback.position > 0 &&
@@ -271,6 +279,18 @@ internal object LocalLearning {
             versions,history.size, File(app.noBackupFilesDir,"zh-Hans/personal-v1.db").length())
     }
 
+    @Synchronized fun lastTraining() = store.lastTraining
+
+    @Synchronized fun finishTraining(expected: Long, ticket: Long, rollback: Boolean) {
+        check(revision.value == expected && ModelPolicy.learning(ticket))
+        if (rollback) {
+            store.rollback()
+            versions = store.versions()
+            changed()
+        }
+        store.ranTraining(System.currentTimeMillis())
+    }
+
     @Synchronized fun rollback() {
         load()
         PersonalTraining.reset()
@@ -288,8 +308,9 @@ internal object LocalLearning {
 
     @Synchronized fun export(history: Boolean): ByteArray {
         load()
-        val data = PersonalBackup(2,Ledger(decisions,receipts.toList()), terms,
-            if (history) versions else versions.take(1), "zh-Hans")
+        // Neural weights are device-local. A peer rebuilds them from its merged receipts.
+        val portable = (if (history) versions else versions.take(1)).filter { it.format == 1 }
+        val data = PersonalBackup(2,Ledger(decisions,receipts.toList()), terms, portable, "zh-Hans")
         return Json.encodeToString(data).encodeToByteArray()
     }
 

@@ -108,6 +108,7 @@
     <string name="lm_personal_rollback">Restore previous personal model</string>
     <string name="lm_train">Train personal model</string>
     <string name="lm_insufficient">Choose alternatives at least 20 times before training</string>
+    <string name="lm_auto_rollback">Restored the previous personal model automatically</string>
     <string name="lm_retained">No validation gain. Current model retained.</string>
     <string name="lm_personal_stopped">Training stopped. You can restart it.</string>
     <string name="lm_refresh">Refresh history index</string>

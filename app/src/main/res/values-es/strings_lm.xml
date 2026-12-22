@@ -108,6 +108,7 @@
     <string name="lm_personal_rollback">Restaurar el modelo personal anterior</string>
     <string name="lm_train">Entrenar modelo personal</string>
     <string name="lm_insufficient">Elige alternativas al menos 20 veces</string>
+    <string name="lm_auto_rollback">Se ha restaurado automáticamente el modelo personal anterior</string>
     <string name="lm_retained">Sin mejora. Se mantiene el modelo actual.</string>
     <string name="lm_personal_stopped">Entrenamiento detenido. Puedes reiniciarlo.</string>
     <string name="lm_refresh">Actualizar el índice</string>

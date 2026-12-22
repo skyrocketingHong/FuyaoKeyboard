@@ -83,6 +83,7 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
         }
         if (training.message.isNotEmpty()) NoteText(stringResource(when (training.message) {
             "INSUFFICIENT" -> R.string.lm_insufficient
+            "ROLLED_BACK" -> R.string.lm_auto_rollback
             "RETAINED" -> R.string.lm_retained
             "ACTIVE" -> R.string.lm_done
             "STOPPED" -> R.string.lm_personal_stopped
@@ -126,7 +127,7 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
                     val models = (listOfNotNull(training.result) + snapshot.versions).distinctBy { it.version }
                     if (models.isEmpty()) NoteText(stringResource(R.string.none))
                     models.forEach { model ->
-                        if (model == snapshot.versions.firstOrNull()) NoteText(stringResource(R.string.lm_local))
+                        if (model.version == snapshot.versions.firstOrNull()?.version) NoteText(stringResource(R.string.lm_local))
                         if (!model.passed) NoteText(stringResource(R.string.lm_retained))
                         FuyaoValueTable(personalMetrics(model))
                     }

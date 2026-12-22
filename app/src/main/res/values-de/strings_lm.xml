@@ -108,6 +108,7 @@
     <string name="lm_personal_rollback">Vorheriges persönliches Modell wiederherstellen</string>
     <string name="lm_train">Persönliches Modell trainieren</string>
     <string name="lm_insufficient">Mindestens 20 andere Kandidaten auswählen</string>
+    <string name="lm_auto_rollback">Vorheriges persönliches Modell automatisch wiederhergestellt</string>
     <string name="lm_retained">Keine Verbesserung. Modell beibehalten.</string>
     <string name="lm_personal_stopped">Training gestoppt. Neustart möglich.</string>
     <string name="lm_refresh">Index aktualisieren</string>

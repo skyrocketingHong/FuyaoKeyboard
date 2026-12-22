@@ -108,6 +108,7 @@
     <string name="lm_personal_rollback">前の個人モデルに戻す</string>
     <string name="lm_train">個人モデルを学習</string>
     <string name="lm_insufficient">別の候補を選んだ記録が20件以上必要です</string>
+    <string name="lm_auto_rollback">以前の個人モデルに自動で戻しました</string>
     <string name="lm_retained">検証結果が改善しないため現行モデルを維持しました</string>
     <string name="lm_personal_stopped">学習を停止しました。再開できます</string>
     <string name="lm_refresh">履歴索引を更新</string>

@@ -108,6 +108,7 @@
     <string name="lm_personal_rollback">이전 개인 모델 복원</string>
     <string name="lm_train">개인 모델 학습</string>
     <string name="lm_insufficient">다른 후보를 선택한 기록이 20건 이상 필요합니다</string>
+    <string name="lm_auto_rollback">이전 개인 모델로 자동 복원했습니다</string>
     <string name="lm_retained">개선되지 않아 현재 모델을 유지합니다</string>
     <string name="lm_personal_stopped">학습 중지됨. 다시 시작할 수 있습니다</string>
     <string name="lm_refresh">기록 색인 새로고침</string>

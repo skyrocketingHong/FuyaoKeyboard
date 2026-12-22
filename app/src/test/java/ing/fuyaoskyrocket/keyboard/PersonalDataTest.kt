@@ -80,4 +80,56 @@ class PersonalDataTest {
         scores.remove(event.copy(key=Stamp(2,a)))
         assertEquals(0,scores.count(nine))
     }
+
+    @Test fun contextualLearningRequiresAConfirmedPredictionAndForgetsTheSession() {
+        val events = mutableListOf<LearnFeedback?>()
+        val learning = CommitLearning { _, _, event -> events.add(event) }
+        val picked = LearnFeedback("schema", "dict", "", 2, "测试", prediction = true)
+        learning.delivered("准备开会", true, true, ModelAccess.Context)
+        learning.delivered("明天", true, true, ModelAccess.Context, picked)
+        assertEquals(predictionKey("准备开会"), events.last()?.priorKey)
+        assertNotEquals(predictionKey("取消开会"), events.last()?.priorKey)
+        learning.delivered("测试", false, true, ModelAccess.Context, picked)
+        learning.delivered("明天", true, true, ModelAccess.Context, picked)
+        assertEquals("", events.last()?.priorKey)
+        learning.delivered("测试", true, true, ModelAccess.PredictionOnly, picked)
+        assertEquals(3, events.size)
+    }
+
+    @Test fun neuralResidualSeparatesOppositePreferencesAndNeverFitsTheHoldout() {
+        val x = predictionKey("提早改到")
+        val y = predictionKey("临时改到")
+        val data = (1L..600).map {
+            if (it % 2L == 0L) row(it).copy(code = x)
+            else row(it).copy(word = hotel, rival = nine, code = y)
+        }
+        val result = requireNotNull(fitPersonal(data, null) {})
+        assertTrue(result.passed)
+        assertEquals(2, result.format)
+        assertTrue(result.score(nine, ctx, x) > result.score(hotel, ctx, x))
+        assertTrue(result.score(nine, ctx, y) < result.score(hotel, ctx, y))
+        assertEquals(120, result.validation)
+        val persisted = Json.encodeToString(requireNotNull(result.network))
+        val restored = Json.decodeFromString<PersonalNetwork>(persisted)
+        assertEquals(result.network.score(nine, ctx, x), restored.score(nine, ctx, x), 1e-8)
+        assertFalse(Json.encodeToString(result).contains("hidden"))
+        val flipped = data.take(480) + data.drop(480).map { it.copy(word = it.rival, rival = it.word) }
+        assertFalse(requireNotNull(fitPersonal(flipped, null) {}).passed)
+        assertThrows(InterruptedException::class.java) {
+            fitPersonal(data, null) { if (it == 85) throw InterruptedException() }
+        }
+    }
+
+    @Test fun rollbackRequiresTwoFreshWindowsOfWorseChoices() {
+        val old = requireNotNull(fitPersonal((1L..40).map { row(it) }, null) {}).copy(version = 1)
+        val active = old.copy(version = 2, weights = old.weights.mapValues { -it.value })
+        val versions = listOf(active, old)
+        val fresh = (3L..102).map { row(it) }
+        assertTrue(preferPrevious(fresh, versions))
+        assertFalse(preferPrevious(fresh.drop(1), versions))
+        assertFalse(preferPrevious(fresh.take(50) + fresh.drop(50).map {
+            it.copy(word = hotel, rival = nine)
+        }, versions))
+        assertFalse(preferPrevious(fresh, listOf(active.copy(version = 101), old)))
+    }
 }

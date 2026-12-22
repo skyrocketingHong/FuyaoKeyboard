@@ -115,7 +115,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         val offered = order?.items?.take(4)?.firstOrNull { it.correction }
         return LearnFeedback(schema, dictionaryId, compositionCode, index + 1,
             displayedHead.firstOrNull()?.text.orEmpty(), order?.items?.getOrNull(index)?.pattern,
-            offered != null, offered?.pattern)
+            offered != null, offered?.pattern, prediction = order?.predictions == true)
     }
 
     private fun supportFor(id: String): SchemaSupport {

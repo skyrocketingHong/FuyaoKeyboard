@@ -25,11 +25,11 @@ internal object PersonalTraining {
     @Volatile var typing = false
     private var task: Job? = null
 
-    fun schedule() {
+    fun schedule(delayMillis: Long = 0) {
         if (!ModelPolicy.learning() || !automatic) return
         val service = ComponentName(appContext, PersonalJobService::class.java)
         scheduler?.schedule(JobInfo.Builder(ID,service).setRequiresCharging(true).setRequiresDeviceIdle(true)
-            .setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build())
+            .setMinimumLatency(delayMillis).setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build())
     }
 
     fun settingsChanged() {
@@ -44,16 +44,19 @@ internal object PersonalTraining {
 
     @Synchronized fun stop() { task?.cancel() }
 
-    @Synchronized fun start(background: Boolean = false): Job? {
+    @Synchronized fun start(defer: ((Long) -> Unit)? = null): Job? {
+        val background = defer != null
         if (task?.isCompleted == false || !ModelPolicy.learning() || background && !automatic) return null
         val ticket = ModelPolicy.current
         state.value = PersonalRun(running=true)
         val job = KeyboardApplication.getInstance().coroutineScope.launch(Dispatchers.Default, start=CoroutineStart.LAZY) {
             val power = appContext.getSystemService(PowerManager::class.java)
             val battery = appContext.getSystemService(BatteryManager::class.java)
+            val started = System.nanoTime()
             fun checkResources() {
                 ensureActive()
-                if (!ModelPolicy.learning(ticket) || typing || power == null || power.isPowerSaveMode ||
+                if (System.nanoTime() - started > 120_000_000_000L ||
+                    !ModelPolicy.learning(ticket) || typing || power == null || power.isPowerSaveMode ||
                     power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE ||
                     battery == null || background && !battery.isCharging ||
                     !battery.isCharging && battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) < 20) {
@@ -64,18 +67,27 @@ internal object PersonalTraining {
                 checkResources()
                 val revision = LocalLearning.revision.value
                 val snapshot = LocalLearning.view()
+                if (defer != null) {
+                    val elapsed = System.currentTimeMillis() - LocalLearning.lastTraining()
+                    if (elapsed in 0L until 86_400_000L) {
+                        state.value = PersonalRun()
+                        defer(86_400_000L - elapsed)
+                        return@launch
+                    }
+                }
                 val candidate = fitPersonal(snapshot.receipts, snapshot.versions.firstOrNull()) {
                     checkResources()
                     state.value = PersonalRun(running=true,progress=it)
                 }
                 checkResources()
-                val result = when {
-                    candidate == null -> "INSUFFICIENT"
-                    !candidate.passed -> "RETAINED"
-                    else -> {
-                        LocalLearning.activate(candidate,revision,ticket)
-                        "ACTIVE"
-                    }
+                val result = if (candidate != null && candidate.passed) {
+                    LocalLearning.activate(candidate,revision,ticket)
+                    "ACTIVE"
+                } else {
+                    val rollback = preferPrevious(snapshot.receipts, snapshot.versions)
+                    checkResources()
+                    if (candidate != null) LocalLearning.finishTraining(revision, ticket, rollback)
+                    if (rollback) "ROLLED_BACK" else if (candidate == null) "INSUFFICIENT" else "RETAINED"
                 }
                 ModelLog.add(ModelEvent.Training,code=result,nanos=candidate?.millis?.times(1000000))
                 state.value = PersonalRun(progress=100,result=candidate,message=result)
@@ -99,13 +111,15 @@ internal object PersonalTraining {
 class PersonalJobService : JobService() {
     private var running: Job? = null
     override fun onStartJob(params: JobParameters): Boolean {
-        val job = PersonalTraining.start(background=true) ?: return false
+        var delay = 0L
+        val job = PersonalTraining.start { delay = it } ?: return false
         running = job
         job.invokeOnCompletion {
             mainExecutor.execute {
                 if (running === job) {
                     running = null
                     jobFinished(params,it is CancellationException && ModelPolicy.learning())
+                    if (it == null && delay > 0) PersonalTraining.schedule(delay)
                 }
             }
         }

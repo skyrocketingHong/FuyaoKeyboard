@@ -108,6 +108,7 @@
     <string name="lm_personal_rollback">恢复上一个人模型</string>
     <string name="lm_train">训练个人模型</string>
     <string name="lm_insufficient">至少需要 20 次改选其他候选的记录</string>
+    <string name="lm_auto_rollback">已自动恢复上一版个人模型</string>
     <string name="lm_retained">验证结果未改善，保留原模型</string>
     <string name="lm_personal_stopped">训练已停止，可重新开始</string>
     <string name="lm_refresh">刷新历史索引</string>

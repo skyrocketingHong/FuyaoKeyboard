@@ -113,7 +113,9 @@ Personalization is off by default. From Home, open Input model, choose the local
 
 Enable Rime dictionary history to refresh the index after synchronization. The overview uses retained records and local dates for today, seven days and thirty days. A dash means no observations. Open **Personal dictionary** and scroll through the list. Tap a term to choose automatic ranking, pin it, ignore it or confirm deletion. Clearing personalization leaves the Rime dictionary intact.
 
-After at least 20 selections with a different first choice, train manually or enable automatic training while idle and charging. The newest fifth of these observations is held out. Only a lower validation loss activates an update. Up to five versions are retained. Restarting a stopped fit recomputes from saved feedback. Open Personal model versions to roll back.
+After at least 20 selections that differ from the first choice, train manually or enable training while idle and charging. At 500 eligible choices, the keyboard also trains a small neural network and compares it with the existing ranker. Selecting a prediction can use a digest of the last eight UTF-16 units committed in this session. Training makes no additional editor reads.
+
+Training holds out the newest fifth of the choices. An update must reduce ranking loss without reducing the number of correctly ordered pairs. Automatic fits are spaced at least 24 hours apart. Each fit has a two-minute budget and stops during typing or thermal pressure. The next fit starts from retained observations. Up to five versions are retained. Open Personal model versions to roll back. If a fit fails to improve and the previous version wins on both of the latest two batches of 50 new choices, the keyboard restores it automatically. Neural weights stay encrypted on the device and are excluded from backups. Retrain from merged observations on a new phone.
 
 ### Clipboard suggestions
 

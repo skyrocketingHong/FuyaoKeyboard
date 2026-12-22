@@ -42,7 +42,7 @@ private object TermCipher {
     }
 }
 
-internal class LearningStore(legacy: Boolean = false) {
+internal class LearningStore(private val legacy: Boolean = false) {
     // Legacy receipts have no trustworthy language. Leave that database intact for rollback.
     private val directory = if (legacy) appContext.noBackupFilesDir else File(appContext.noBackupFilesDir, "zh-Hans").also { check(it.isDirectory || it.mkdirs()) }
     private val db = SQLiteDatabase.openOrCreateDatabase(File(directory, "personal-v1.db"), null)
@@ -73,6 +73,8 @@ internal class LearningStore(legacy: Boolean = false) {
             db.version = 1
         }
         check(get("source") != null && get("prefs") != null)
+        // Additive table keeps the original ledger readable by older keyboards.
+        if (!legacy) db.execSQL("CREATE TABLE IF NOT EXISTS adapters (id INTEGER PRIMARY KEY, cipher BLOB NOT NULL)")
         old.delete()
     }
 
@@ -136,6 +138,10 @@ internal class LearningStore(legacy: Boolean = false) {
             db.execSQL("DELETE FROM receipts")
             db.execSQL("DELETE FROM terms")
             db.execSQL("DELETE FROM versions")
+            if (!legacy) {
+                db.execSQL("DELETE FROM adapters")
+                put("lastTraining", "0")
+            }
             put("prefs", Json.encodeToString(prefs))
             put("clock",next.toString())
             data.receipts.forEach(::add)
@@ -158,19 +164,54 @@ internal class LearningStore(legacy: Boolean = false) {
 
     fun acknowledge(id: String) = put("transaction", id)
 
-    fun versions(): List<PersonalModel> = db.rawQuery("SELECT payload FROM versions ORDER BY id DESC", null).use { c ->
-        buildList { while (c.moveToNext()) add(Json.decodeFromString<PersonalModel>(c.getString(0))) }
+    fun versions(): List<PersonalModel> {
+        val sql = if (legacy) "SELECT payload,NULL FROM versions ORDER BY id DESC" else
+            "SELECT v.payload,a.cipher FROM versions v LEFT JOIN adapters a ON v.id=a.id ORDER BY v.id DESC"
+        return db.rawQuery(sql, null).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val model = Json.decodeFromString<PersonalModel>(c.getString(0))
+                    when (model.format) {
+                        1 -> add(model)
+                        2 -> if (!c.isNull(1)) {
+                            val network = runCatching {
+                                val json = TermCipher.open("adapter:${model.version}", c.getBlob(1))
+                                Json.decodeFromString<PersonalNetwork>(json)
+                            }.getOrNull()
+                            if (network != null) add(model.copy(network = network))
+                        }
+                    }
+                }
+            }
+        }
     }
+
+    private fun pruneAdapters() {
+        db.execSQL("DELETE FROM adapters WHERE id NOT IN (SELECT id FROM versions)")
+    }
+
+    val lastTraining get() = get("lastTraining")?.toLongOrNull() ?: 0L
+    fun ranTraining(time: Long) = put("lastTraining", time.toString())
+
     private fun insertVersion(model: PersonalModel) {
         check(model.passed)
+        if (model.format == 2) {
+            val json = Json.encodeToString(requireNotNull(model.network))
+            val cipher = TermCipher.seal("adapter:${model.version}", json)
+            db.execSQL("INSERT OR REPLACE INTO adapters VALUES (?,?)", arrayOf<Any>(model.version, cipher))
+        }
         db.execSQL("INSERT INTO versions VALUES (?,?)", arrayOf<Any>(model.version, Json.encodeToString(model)))
     }
     fun activate(model: PersonalModel) = transaction {
         insertVersion(model)
+        ranTraining(System.currentTimeMillis())
         db.execSQL("DELETE FROM versions WHERE id NOT IN (SELECT id FROM versions ORDER BY id DESC LIMIT 5)")
+        pruneAdapters()
     }
     fun rollback() = transaction {
-        check(versions().size > 1)
-        db.execSQL("DELETE FROM versions WHERE id=(SELECT MAX(id) FROM versions)")
+        val saved = versions()
+        check(saved.size > 1)
+        db.execSQL("DELETE FROM versions WHERE id>=?", arrayOf<Any>(saved.first().version))
+        pruneAdapters()
     }
 }
