@@ -199,18 +199,25 @@ private fun SchemaMetadata(schema: RimeSchemaInfo) {
     val keyboard = AppPrefs.getInstance().keyboard
     rememberPreferenceRevision(keyboard)
     val profiles = keyboard.schemaProfiles
-    val saved = profiles.getValue()
+    val saved = profiles.getValue()[schema.schemaId]
     val automatic = InputProfile.resolve(schema.schemaId, schema.name, emptyMap())
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     FuyaoChoicePreference(
         title = stringResource(R.string.input_profiles),
-        items = listOf(stringResource(R.string.profile_automatic) + " (" + automatic.label(ctx) + ")") +
-            InputProfile.entries.map { it.label(ctx) },
-        selectedIndex = InputProfile.entries.indexOfFirst { it.name == saved[schema.schemaId] } + 1,
-        onSelectedIndexChange = { choice ->
+        selected = InputProfile.entries.firstOrNull { it.name == saved }?.name.orEmpty(),
+        options = listOf(
+            AppPreferenceOption(
+                value = "",
+                title = stringResource(R.string.profile_automatic),
+                summary = "${automatic.language(context)}  ${automatic.layoutLabel(context)}"
+            )
+        ) + InputProfile.entries.map { profile ->
+            AppPreferenceOption(profile.name, profile.language(context), profile.layoutLabel(context))
+        },
+        onSelected = { choice, _ ->
             val values = profiles.getValue().toMutableMap()
-            if (choice == 0) values.remove(schema.schemaId)
-            else values[schema.schemaId] = InputProfile.entries[choice - 1].name
+            if (choice.isEmpty()) values.remove(schema.schemaId)
+            else values[schema.schemaId] = choice
             profiles.setValue(values)
         }
     )

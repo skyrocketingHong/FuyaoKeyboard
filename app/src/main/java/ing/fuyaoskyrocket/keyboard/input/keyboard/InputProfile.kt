@@ -25,9 +25,10 @@ internal enum class InputProfile(
     fun language(context: Context): String = if (this == Other) context.getString(R.string.rime_title)
         else Locale.forLanguageTag(tag).getDisplayName(context.resources.configuration.locales[0])
 
-    fun label(context: Context): String = listOfNotNull(language(context), method?.let(context::getString),
-        context.getString(if (keyboard == NumberKeyboard.Name) R.string.profile_number else R.string.profile_qwerty))
-        .joinToString("  ")
+    fun layoutLabel(context: Context): String = listOfNotNull(
+        method?.let(context::getString),
+        context.getString(if (keyboard == NumberKeyboard.Name) R.string.profile_number else R.string.profile_qwerty)
+    ).joinToString("  ")
 
     companion object : ManagedPreference.StringLikeCodec<Map<String, String>> {
         override fun encode(x: Map<String, String>) = Json.encodeToString(x)
