@@ -37,6 +37,34 @@ class CharacterModelTest {
         assertEquals(listOf("九", "酒", "𠮷"), model.predict("", false))
     }
 
+    @Test fun sentenceEndStopsPredictionBeforeFilteringOrCommaRetry() {
+        val vocab = tokens + listOf("，", "？", "?", "！", "!", "。", ".")
+        for (end in listOf("<eos>", "？", "?", "！", "!", "。", ".")) {
+            for (gap in listOf(2f, 6f)) {
+                val model = CharacterModel(vocab, 16) { ids, _, _ ->
+                    assertArrayEquals(longArrayOf(2, 4, 5), ids)
+                    FloatArray(vocab.size) { -20f }.apply {
+                        this[vocab.indexOf(end)] = gap
+                        this[6] = 0f
+                    }
+                }
+                assertTrue(model.predict("九点", false).isEmpty())
+                assertTrue(model.predict("九点", true).isEmpty())
+            }
+        }
+    }
+
+    @Test fun aLowerRankedQuestionMarkDoesNotHideTheNextWord() {
+        val vocab = tokens + listOf("？", "，")
+        val model = CharacterModel(vocab, 16) { _, _, _ ->
+            FloatArray(vocab.size) { -20f }.apply {
+                this[5] = 2f
+                this[vocab.indexOf("？")] = 1f
+            }
+        }
+        assertEquals(listOf("点"), model.predict("九", false))
+    }
+
     @Test fun eightCommonHanPredictionsReplaceRareGlyphsWithoutInsertingPunctuation() {
         val common = listOf("是", "设", "运", "新", "数", "的", "可", "电", "线")
         val vocab = tokens.take(4) + common + listOf("，", "∅", "ℤ", "ệ") +

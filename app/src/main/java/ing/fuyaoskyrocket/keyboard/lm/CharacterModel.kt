@@ -74,7 +74,7 @@ internal class CharacterModel(
         }
     }
 
-    private fun heads(logits: FloatArray): List<Int> {
+    private fun heads(logits: FloatArray, winner: Int): List<Int> {
         val top = mutableListOf<Int>()
         for (id in logits.indices) {
             if (!predictable[id] || top.size == 8 && logits[id] <= logits[top.last()]) continue
@@ -84,7 +84,6 @@ internal class CharacterModel(
         }
         if (top.isEmpty()) return emptyList()
         val peak = logits[top.first()]
-        val winner = logits.indices.maxBy { logits[it] }
         // A rare glyph overwhelming every common character indicates an unreliable prefix.
         if (winner >= 4 && logits[winner] - peak > 3f) return emptyList()
         val mass = logits.indices.sumOf { if (predictable[it]) exp((logits[it] - peak).toDouble()) else 0.0 }
@@ -181,12 +180,21 @@ internal class CharacterModel(
                 checkActive: () -> Unit = {}): List<String> {
         var start = prefix(context).takeLast(length)
         var logits = next(start, checkActive)
-        var first = heads(logits)
-        if (first.isEmpty() && context.isNotEmpty() && "，" in ids) {
-            // Back off to the next clause once. The separator is never committed.
+        // Check the unfiltered winner before dropping punctuation. A sentence boundary
+        // is a reason to stop, even when a lower-ranked word passes the display cutoff.
+        val winner = logits.indices.maxBy { logits[it] }
+        if (context.isNotEmpty()) {
+            when (tokens[winner]) {
+                "<eos>", "。", "？", "！", ".", "?", "!" -> return emptyList()
+            }
+        }
+        var first = heads(logits, winner)
+        if (first.isEmpty() && codec == null && context.isNotEmpty() && "，" in ids) {
+            // Only legacy character models need the rare-glyph fallback. Mixed-token
+            // predictions must use the actual prefix, including for the future heads.
             start = (start + ids.getValue("，")).takeLast(length)
             logits = next(start, checkActive)
-            first = heads(logits)
+            first = heads(logits, logits.indices.maxBy { logits[it] })
         }
         if (!phrases) return first.map(tokens::get).filterNot { context.endsWith(it + it) }
 
