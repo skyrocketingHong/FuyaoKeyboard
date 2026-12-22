@@ -52,9 +52,18 @@ import kotlinx.coroutines.flow.Flow
 
 /** A Fragment keeps the existing typed navigation graph and owns its Compose content. */
 abstract class ComposeFragment(@StringRes private val titleResource: Int) : Fragment() {
+    private var pageEffect: PageBackAnimator? = null
+
     override fun onResume() {
         super.onResume()
+        pageEffect?.onPageResumed()
+        pageEffect = null
         (activity as? MainActivity)?.updatePageBackInput(this !is MainFragment)
+    }
+
+    override fun onDestroyView() {
+        pageEffect = null
+        super.onDestroyView()
     }
 
     override fun onCreateAnimator(transit: Int, enter: Boolean, nextAnim: Int): Animator? {
@@ -66,7 +75,9 @@ abstract class ComposeFragment(@StringRes private val titleResource: Int) : Frag
         val appearance = keyboardAppearance(store)
         val motion = appearance.motion && KeyboardMotion.shouldAnimate()
         val input = (activity as? MainActivity)?.pageBackInput
-        return PageBackAnimator(requireView(), appearance.copy(motion = motion), store, enter, input).animator
+        val effect = PageBackAnimator(requireView(), appearance.copy(motion = motion), store, enter, input)
+        pageEffect = effect
+        return effect.animator
     }
 
     @Composable
