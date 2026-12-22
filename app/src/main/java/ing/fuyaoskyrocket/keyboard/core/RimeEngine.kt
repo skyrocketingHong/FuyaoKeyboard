@@ -461,14 +461,15 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
         if (!localComposition || owner == null || frame.preedit.isEmpty() || frame.hasPrevious ||
             frame.highlighted > 0 || paged) return
-        val raw = RimeNative.rawInput()?.takeIf { it.length in 2..80 } ?: return
+        val raw = RimeNative.rawInput()?.takeIf { it.length in 2..128 } ?: return
         lastFrame = frame
         compositionCode = raw
         val generate = supportFor(schema) == SchemaSupport.FullPinyin &&
             raw.all { it in 'a'..'z' } && frame.preedit.all { it in 'a'..'z' || it == ' ' || it == '\'' } &&
             !RimeNative.getOption("traditionalization") && frame.cursorBytes == frame.preedit.length
         val dictionary = dictionaryId
-        requestOrder(owner, frame) { LocalCandidates.rank(owner, raw, frame.candidates, generate, dictionary) }
+        val adapter = schema.takeIf { SpellingAdapter.supported(it) && frame.cursorBytes == frame.preedit.encodeToByteArray().size }
+        requestOrder(owner, frame) { LocalCandidates.rank(owner, raw, frame.candidates, generate, dictionary, adapter) }
     }
 
     private suspend fun publish(words: Array<CandidateWord>, frame: RimeFrame?, highlighted: Int) {

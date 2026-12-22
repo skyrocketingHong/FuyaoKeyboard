@@ -43,6 +43,7 @@ internal data class JointInput(val words: List<String>, val values: LongArray) {
 
 /** Relative evidence plus a separate reject logit, never a text-producing operation. */
 internal class JointDecision(input: JointInput, output: FloatArray, scores: Map<String, Float>) {
+    val unified = input.values.size == HybridCodec.WIDTH
     private val index = input.words.withIndex().associate { it.value to it.index }
     private val delta = index.mapValues { output[3 * it.value] }
     private val reject = output[1]
@@ -50,6 +51,7 @@ internal class JointDecision(input: JointInput, output: FloatArray, scores: Map<
 
     fun adjustment(word: String, first: String): Double {
         val base = delta[first] ?: return 0.0
+        if (unified) return ((delta[word] ?: base) - base).toDouble()
         return 0.7 * ((delta[word] ?: base) - base).toDouble().coerceIn(-5.0, 5.0)
     }
 

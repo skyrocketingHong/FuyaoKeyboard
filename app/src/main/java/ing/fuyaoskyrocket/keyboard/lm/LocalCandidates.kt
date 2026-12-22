@@ -132,17 +132,18 @@ internal object LocalCandidates {
     @Synchronized fun release() { lexicon = null }
 
     suspend fun rank(editor: ModelEditor, raw: String, base: Array<CandidateWord>, generate: Boolean,
-                     dictionaryId: String): LocalOrder? {
+                     dictionaryId: String, adapter: String?): LocalOrder? {
         if (!editor.valid || !editor.bound) return null
         val context = if (editor.bound && prefs.lmContext.getValue()) editor.context().orEmpty() else ""
-        val long = generate && prefs.lmSentences.getValue()
-        val correct = generate && prefs.lmCorrection.getValue()
+        val long = (generate || adapter != null) && prefs.lmSentences.getValue()
+        val correct = (generate || adapter != null) && prefs.lmCorrection.getValue()
         val learning = editor.personalized && ModelPolicy.learning()
         if (!long && !correct && !prefs.lmContext.getValue() && !learning) return null
         val job = currentCoroutineContext()
         return TextModels.use(editor) { model ->
-            val dict = if (generate) dictionary() else null
-            rankWith(model, context, raw, base, dict, long, correct,
+            val adapted = if (adapter == null) null else model.codec?.adapter?.resolve(adapter, raw, dictionary(), base.map { it.text })
+            val dict = if (generate || adapted != null) dictionary() else null
+            rankWith(model, context, adapted ?: raw, base, dict, long, correct,
                 bonus = { editor.recentBonus(it) + (if (learning) LocalLearning.bonus(context, it, dictionaryId, raw) else 0.0) },
                 correctionBonus = { if (learning) LocalLearning.correctionBonus(it) else 0.0 }) {
                 job.ensureActive()
@@ -160,14 +161,14 @@ internal object LocalCandidates {
 
     internal fun pool(context: String, raw: String, native: List<String>, dict: PinyinLexicon?,
                       long: Boolean, correct: Boolean, joint: Boolean, correctionBonus: (String) -> Double,
-                      firstCost: ((String) -> Double)? = null, checkActive: () -> Unit): Pool {
+                      firstCost: ((String) -> Double)? = null, unified: Boolean = false, checkActive: () -> Unit): Pool {
         val paths = if (long) dict?.sentences(raw, checkActive, joint, firstCost).orEmpty() else emptyList()
         val mixed = dict?.isEnglish(raw) == true || (paths.none { it.all { ch -> ch in '㐀'..'鿿' } } && paths.any { phrase ->
             phrase.any { it in 'A'..'Z' } || (phrase.first() !in 'a'..'z' && phrase.any { it in 'a'..'z' })
         })
         val frequencies = dict?.frequencies(raw).orEmpty()
         val repairs = if (correct && !mixed && frequencies.values.none { it >= 1000 })
-            dict?.repairs(raw, checkActive) else null
+            dict?.repairs(raw, checkActive, unified) else null
         val recalled = repairs?.shortlist(native, paths, correctionBonus).orEmpty()
         checkActive()
         val first = native.firstOrNull().orEmpty()
@@ -180,14 +181,20 @@ internal object LocalCandidates {
                           dict: PinyinLexicon?, long: Boolean, correct: Boolean,
                           bonus: (String) -> Double, correctionBonus: (String) -> Double,
                           checkActive: () -> Unit = {}): LocalOrder? {
+        if (model.codec == null && raw.length > 80) return null
         val native = base.map { it.text }
-        val joint = model.joint != null && dict != null && raw.length in 2..80 && raw.all { it in 'a'..'z' }
+        val joint = model.joint != null && dict != null && raw.length in 2..(if (model.codec != null) 128 else 80) && raw.all { it in 'a'..'z' }
         val firstCost = if (joint && long && context.isNotBlank()) model.initialCosts(context, checkActive) else null
-        val pool = pool(context, raw, native, dict, long, correct, joint, correctionBonus, firstCost, checkActive)
+        val basePool = pool(context, raw, native, dict, long, correct, joint, correctionBonus, firstCost, model.codec != null, checkActive)
+        val extra = if (joint && long) model.codec?.extra?.get(raw).orEmpty() else emptyMap()
+        val pool = if (extra.isEmpty()) basePool else basePool.copy(
+            paths = (extra.keys + basePool.paths).distinct().take(16),
+            frequencies = basePool.frequencies + extra
+        )
         val (paths, frequencies, repairs, recalled, choices) = pool
         val scores = model.scores(context, (choices + paths + recalled.map { it.text }).distinct(), checkActive)
         val decision = if (joint && scores.isNotEmpty()) {
-            val input = JointInput.pack(model::encode, context, raw, pool.shortlist().filter { it in scores },
+            val input = model.codec?.pack(context, raw, native, pool, scores) ?: JointInput.pack(model::encode, context, raw, pool.shortlist().filter { it in scores },
                 native, frequencies, paths, recalled, scores)
             if (input.words.isEmpty()) null else JointDecision(input, model.runJoint(input, checkActive), scores)
         } else null

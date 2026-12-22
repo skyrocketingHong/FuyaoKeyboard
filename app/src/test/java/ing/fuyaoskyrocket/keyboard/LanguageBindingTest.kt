@@ -30,4 +30,13 @@ class LanguageBindingTest {
         assertNotEquals(original,editor.cacheId)
         assertEquals(0.0,editor.recentBonus("声纹"),0.0)
     }
+
+    @Test fun adaptersNeverTreatUnmappedKeysAsPinyin() {
+        val adapter = SpellingAdapter(setOf("ni","hao","zhong","guo","shi","jian","xi","an","xian"))
+        assertEquals(listOf("nihao"),adapter.paths("double_pinyin_flypy","nihc"))
+        assertEquals(listOf("zhongguo"),adapter.paths("double_pinyin_flypy","vsgo"))
+        assertTrue("nihao" in adapter.paths("t9","64426"))
+        assertTrue(adapter.paths("wubi86","nihc").isEmpty())
+        assertTrue(adapter.paths("double_pinyin_flypy","nih").isEmpty())
+    }
 }

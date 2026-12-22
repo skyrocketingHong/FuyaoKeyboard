@@ -116,4 +116,6 @@
     <string name="lm_term_score">Learning score: %1$d</string>
     <string name="lm_dictionary_empty">No personal terms yet.</string>
     <string name="lm_bind_hans">Simplified Chinese model</string>
+    <string name="lm_terms_version">Import signed term updates with Import ZIP. Active version %1$d</string>
+    <string name="lm_terms_restore">Restore previous terms</string>
 </resources>

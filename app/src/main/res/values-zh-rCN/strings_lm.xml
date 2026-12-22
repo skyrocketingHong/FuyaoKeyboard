@@ -116,4 +116,6 @@
     <string name="lm_term_score">学习分值 %1$d</string>
     <string name="lm_dictionary_empty">个人词库暂无词条。</string>
     <string name="lm_bind_hans">简体中文模型</string>
+    <string name="lm_terms_version">简体中文词库版本 %1$d，可通过“导入 ZIP”更新签名词库</string>
+    <string name="lm_terms_restore">恢复上一版词库</string>
 </resources>

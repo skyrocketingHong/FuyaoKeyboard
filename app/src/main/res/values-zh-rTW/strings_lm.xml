@@ -116,4 +116,6 @@
     <string name="lm_term_score">學習分數 %1$d</string>
     <string name="lm_dictionary_empty">個人詞庫尚無詞條。</string>
     <string name="lm_bind_hans">簡體中文模型</string>
+    <string name="lm_terms_version">簡體中文詞庫版本 %1$d，可透過「匯入 ZIP」更新已簽署的詞庫</string>
+    <string name="lm_terms_restore">還原上一版詞庫</string>
 </resources>

@@ -54,6 +54,9 @@ internal fun rankCandidates(
         val lm = if (hasContext && firstScore != null)
             ((scores[text] ?: firstScore) - firstScore).coerceIn(-10f, 10f).toDouble() else 0.0
         val adjustment = if (hasContext) decision?.adjustment(text, first) ?: 0.0 else 0.0
+        if (decision?.unified == true && hasContext && firstScore != null) {
+            return ((scores[text] ?: firstScore) - firstScore).toDouble() + adjustment + personal.getValue(text)
+        }
         return lm + adjustment + personal.getValue(text) + lexical + match - prior - lengthPenalty
     }
     val alternatives = paths.filter {

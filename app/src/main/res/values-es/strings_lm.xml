@@ -116,4 +116,6 @@
     <string name="lm_term_score">Puntuación de aprendizaje: %1$d</string>
     <string name="lm_dictionary_empty">El diccionario personal está vacío.</string>
     <string name="lm_bind_hans">Modelo de chino simplificado</string>
+    <string name="lm_terms_version">Diccionario %1$d. Importa el ZIP firmado para actualizarlo.</string>
+    <string name="lm_terms_restore">Restaurar el diccionario anterior</string>
 </resources>

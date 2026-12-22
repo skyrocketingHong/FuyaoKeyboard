@@ -21,6 +21,8 @@ private object NativeText {
     external fun openDevices(cpu: Int, tensors: Int, layers: Int, backend: Int,
                              device: IProjectionDevice?, arena: ByteBuffer?): Boolean
     external fun openJoint(fd: Int): Boolean
+    external fun openDraft(fd: Int): Boolean
+    external fun draft(): FloatArray?
     external fun rank(packed: LongArray): FloatArray?
     external fun resetHistory()
     external fun infer(ids: LongArray, rows: Int, targets: IntArray): FloatArray?
@@ -85,7 +87,7 @@ class TextModelService : Service() {
                             close()
                             val mapped = memory?.let(worker::map)
                             if (specialized) {
-                                require(vocabulary == 8192 && (backend == 0) == (extra == null))
+                                require(vocabulary == (if (layers == 4006) 16384 else 8192) && (backend == 0) == (extra == null))
                                 NativeText.openDevices(file.fd, extra?.fd ?: -1, layers, backend, device, mapped)
                             } else NativeText.open(file.fd, vocabulary, layers, backend, device, mapped)
                         }
@@ -95,6 +97,12 @@ class TextModelService : Service() {
 
         @Synchronized override fun openJoint(graph: ParcelFileDescriptor) =
             graph.use { worker.bounded(10000) { NativeText.openJoint(it.fd) } }
+
+        @Synchronized override fun openDraft(graph: ParcelFileDescriptor) =
+            graph.use { worker.bounded(10000) { NativeText.openDraft(it.fd) } }
+
+        @Synchronized override fun draft(scope: Long) =
+            if (scope != owner || scope == 0L) null else worker.bounded(2500) { NativeText.draft() }
 
         @Synchronized override fun rank(packed: LongArray) =
             worker.bounded(2500) { NativeText.rank(packed) }

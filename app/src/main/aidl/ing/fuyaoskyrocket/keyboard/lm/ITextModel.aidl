@@ -11,6 +11,8 @@ interface ITextModel {
                  @nullable IProjectionDevice device, in @nullable SharedMemory arena,
                  boolean specialized, in @nullable ParcelFileDescriptor tensors);
     boolean openJoint(in ParcelFileDescriptor graph);
+    boolean openDraft(in ParcelFileDescriptor graph);
+    float[] draft(long scope);
     float[] rank(in long[] packed);
     String failure();
     void close();

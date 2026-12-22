@@ -548,7 +548,7 @@ open class KeyboardService : LifecycleInputMethodService() {
                 }
                 // Selection may have changed while this literal waited for main-thread delivery.
                 if (target?.deferIfBusy(editorBusy()) == true) return
-                val bound = owner?.bound == true && data.bindingTicket == ModelPolicy.current
+                val bound = owner?.bound == true && data.bindingTicket == ModelPolicy.current && ing.fuyaoskyrocket.keyboard.lm.TextModels.matchesLanguage()
                 val sent = deliverText(data.text, data.cursor, data.selectedSuggestion, data.feedback, if (bound) data.bindingTicket else null)
                 if (!sent || data.last) target?.complete(sent)
                 if (sent && bound && owner.valid && data.bindingTicket == ModelPolicy.current) {

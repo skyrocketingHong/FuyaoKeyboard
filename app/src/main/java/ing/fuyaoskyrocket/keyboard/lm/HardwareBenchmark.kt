@@ -98,15 +98,16 @@ internal suspend fun Benchmark.measure(
     val next = LongArray(TIMED_RUNS)
     val rank = LongArray(TIMED_RUNS)
     val vocabulary = model.vocabulary
-    val single = LongArray(width) { if (it == 0) 2L else 4L + it % (vocabulary - 4) }
+    val first = if (model.unified) 512 else 4
+    val single = LongArray(width) { if (it == 0) 2L else first.toLong() + it % (vocabulary - first) }
     val batch = LongArray(width * 4) { index ->
         val column = index % width
-        if (column < width - 1) single[column] else 4L + (index / width) % (vocabulary - 4)
+        if (column < width - 1) single[column] else first.toLong() + (index / width) % (vocabulary - first)
     }
     val targets = IntArray(batch.size) { index ->
         when (index % width) {
             width - 2 -> batch[index + 1].toInt()
-            width - 1 -> 4 + (index + 1) % (vocabulary - 4)
+            width - 1 -> first + (index + 1) % (vocabulary - first)
             else -> 0
         }
     }

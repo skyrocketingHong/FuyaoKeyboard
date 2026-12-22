@@ -125,7 +125,7 @@ internal class PinyinLexicon private constructor(
      * alternatives with the same last word. Only complete paths may be committed. */
     fun sentences(raw: String, checkActive: () -> Unit = {}, joint: Boolean = false,
                   firstCost: ((String) -> Double)? = null): List<String> {
-        if (raw.length !in (if (joint) 2 else 4)..80 || raw.any { it !in 'a'..'z' }) return emptyList()
+        if (raw.length !in (if (joint) 2 else 4)..128 || raw.any { it !in 'a'..'z' }) return emptyList()
         val beams = Array(raw.length + 1) { mutableListOf<Path>() }
         beams[0].add(Path("", 0.0))
         for (start in raw.indices) {
@@ -270,9 +270,9 @@ internal class PinyinLexicon private constructor(
     fun corrections(raw: String, checkActive: () -> Unit = {}): List<String> =
         repairs(raw, checkActive).recalled.map { it.text }
 
-    fun repairs(raw: String, checkActive: () -> Unit = {}): Repairs {
+    fun repairs(raw: String, checkActive: () -> Unit = {}, unified: Boolean = false): Repairs {
         val none = Repairs(Spelling.Exact, emptyList())
-        if (raw.length !in 2..80 || raw.any { it !in 'a'..'z' } || tables.isEmpty()) return none
+        if (raw.length !in 2..(if (unified) 128 else 80) || raw.any { it !in 'a'..'z' } || tables.isEmpty()) return none
         val exact = frequencies(raw)
         if (exact.keys.any { it.length == 1 }) return none
         val prefixes = fragments(raw, false, checkActive)

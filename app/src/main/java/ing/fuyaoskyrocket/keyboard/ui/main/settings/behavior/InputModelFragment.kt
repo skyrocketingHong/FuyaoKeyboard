@@ -162,6 +162,20 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
                     FuyaoPreference(stringResource(R.string.lm_absent), summary = stringResource(R.string.lm_note),
                         leading = { ModelIcon(R.drawable.ic_ms_deployed_code) })
                 }
+                if (info?.unified == true) {
+                    NoteText(stringResource(R.string.lm_terms_version, info.resourceVersion))
+                    if (info.priorResources) ModelAction(R.string.lm_terms_restore, R.drawable.ic_ms_undo, tools.free) {
+                        tools.run { TextModels.rollbackTerms() }
+                    }
+                }
+                if (info != null && !info.declaredHans) {
+                    val key = "legacy:" + info.sha256
+                    FuyaoSwitchPreference(stringResource(R.string.lm_bind_hans), TextModels.matchesLanguage(info), { on ->
+                        val values = prefs.modelExclusions.getValue().toMutableMap()
+                        if (on) values[key] = "zh-Hans" else values.remove(key)
+                        prefs.modelExclusions.setValue(values)
+                    })
+                }
                 if (status.failed) NoteText(stringResource(R.string.lm_failed))
                 if (status.previous) ModelAction(R.string.lm_rollback, R.drawable.ic_ms_history, tools.free) {
                     tools.run(tune = true) { TextModels.rollback() }

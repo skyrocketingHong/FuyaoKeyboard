@@ -116,4 +116,6 @@
     <string name="lm_term_score">학습 점수 %1$d</string>
     <string name="lm_dictionary_empty">개인 사전이 비어 있습니다.</string>
     <string name="lm_bind_hans">중국어 간체 모델</string>
+    <string name="lm_terms_version">사전 버전 %1$d. 서명된 ZIP을 가져와 업데이트하세요.</string>
+    <string name="lm_terms_restore">이전 사전 복원</string>
 </resources>

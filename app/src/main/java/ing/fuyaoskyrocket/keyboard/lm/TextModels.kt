@@ -187,7 +187,7 @@ internal object TextModels {
                 val arena = if (hardware) SharedMemory.create("text-projection", PROJECTION_BYTES) else null
                 val driver = arena.use {
                     stage = "DEVICE_START"
-                    val graphLayers = if (pack.details.specialized) pack.details.layers else 0
+                    val graphLayers = if (pack.details.specialized) pack.details.graphCode else 0
                     val cacheKey = if (graphLayers != 0 && backend == TextBackend.Htp)
                         deviceFingerprint(pack.details.sha256) else ""
                     val name = if (projection == null || it == null) "ONNX Runtime"
@@ -199,7 +199,7 @@ internal object TextModels {
                         pack.hardware(backend.device)?.let { file ->
                             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
                         }.use { tensors ->
-                            if (!remote.open(weights, pack.tokens.size, pack.details.layers, backend.id, projection,
+                            if (!remote.open(weights, pack.tokens.size, pack.details.graphCode, backend.id, projection,
                                     it, pack.details.specialized, tensors)) throw InferenceFailure(failure())
                         }
                     }
@@ -225,8 +225,14 @@ internal object TextModels {
                         }
                     }
                 }
-                val model = CharacterModel(pack.tokens, pack.length, joint, infer)
-                val sample = pack.tokens[4]
+                val draft: (() -> FloatArray)? = pack.future?.let { file ->
+                    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use {
+                        if (!remote.openDraft(it)) throw InferenceFailure(failure())
+                    }
+                    return@let { remote.draft(inferenceScope) ?: throw InferenceFailure(failure()) }
+                }
+                val model = CharacterModel(pack.tokens, pack.length, joint, pack.codec, draft, infer)
+                val sample = pack.tokens[if (pack.codec == null) 4 else 384]
                 check(model.scores("", listOf(sample, sample + sample), ::checkMode).size == 2)
                 model.predict("", false, checkActive = ::checkMode)
                 currentCoroutineContext().ensureActive()
@@ -338,9 +344,16 @@ internal object TextModels {
         }
     }
 
+    fun matchesLanguage(info: ModelDetails? = status.value.details) = info != null &&
+        (info.declaredHans || AppPrefs.getInstance().keyboard.modelExclusions.getValue()["legacy:" + info.sha256] == "zh-Hans")
+
     private suspend fun loadCurrent(retry: List<Attempt> = emptyList(), typingTicket: Long? = null): Loaded? {
         val dirs = installed()
         val pack = ModelPackage.read(dirs.firstOrNull() ?: return null)
+        if (typingTicket != null && !matchesLanguage(pack.details)) {
+            status.value = ModelStatus(pack.details, dirs.size > 1)
+            return null
+        }
         val active = try {
             open(pack, retry = retry, typingTicket = typingTicket)
         } catch (failure: InferenceFailure) {
@@ -379,7 +392,7 @@ internal object TextModels {
         lock.withLock {
             try {
                 if (!ModelPolicy.enabled(ticket)) return@withLock null
-                val ready = loaded?.takeIf { it.execution.preferred == preference.getValue() }
+                val ready = loaded?.takeIf { it.execution.preferred == preference.getValue() && matchesLanguage() }
                     ?: withContext(NonCancellable) { loadCurrent(typingTicket = ticket) } ?: return@withLock null
                 currentCoroutineContext().ensureActive()
                 if (editor?.valid == false || !ModelPolicy.enabled(ticket)) return@withLock null
@@ -429,6 +442,20 @@ internal object TextModels {
         }
     }
 
+    private suspend fun updateTerms(dirs: List<File>, archive: File?) {
+        val dir = dirs.first()
+        val pack = ModelPackage.read(dir)
+        checkNotNull(pack.terms).apply(archive)
+        close()
+        revision++
+        ModelPolicy.invalidate()
+        status.value = ModelStatus(ModelPackage.read(dir).details, dirs.size > 1)
+    }
+
+    suspend fun rollbackTerms() = withContext(Dispatchers.IO) {
+        lock.withLock { updateTerms(installed(), null) }
+    }
+
     suspend fun rollback() = withContext(Dispatchers.IO) {
         lock.withLock { activate(installed().also { require(it.size == 2) }.reversed()) }
     }
@@ -476,6 +503,10 @@ internal object TextModels {
                 source(zip)
                 lock.withLock {
                     val old = installed()
+                    if (java.util.zip.ZipFile(zip).use { it.getEntry("overlay.json") != null }) {
+                        updateTerms(old, zip)
+                        return@withLock
+                    }
                     val stage = Files.createTempDirectory(root.toPath(), "model-").toFile()
                     try {
                         extractModel(zip, stage)

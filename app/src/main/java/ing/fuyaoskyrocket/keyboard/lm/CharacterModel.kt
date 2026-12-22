@@ -9,22 +9,24 @@ internal class CharacterModel(
     private val tokens: List<String>,
     private val length: Int,
     val joint: ((LongArray) -> FloatArray)? = null,
+    val codec: HybridCodec? = null,
+    private val draft: (() -> FloatArray)? = null,
     private val infer: (LongArray, Int, IntArray) -> FloatArray
 ) {
     private val ids = tokens.withIndex().associate { it.value to it.index }
 
     init {
-        require(length in 2..128 && tokens.size in 5..16384 && ids.size == tokens.size)
+        require(length in 2..(if (codec == null) 128 else 256) && tokens.size in 5..16384 && ids.size == tokens.size)
         require(tokens.take(4) == listOf("<pad>", "<unk>", "<bos>", "<eos>"))
-        require(tokens.drop(4).all { it.codePointCount(0, it.length) == 1 && it.codePointAt(0) !in 0xd800..0xdfff })
+        require(codec != null || tokens.drop(4).all { it.codePointCount(0, it.length) == 1 && it.codePointAt(0) !in 0xd800..0xdfff })
     }
 
-    internal fun encode(text: String) = text.codePoints().map { ids[Character.toString(it)] ?: 1 }.toArray()
-    private fun prefix(context: String) = intArrayOf(2) + encode(context).takeLast(64)
+    internal fun encode(text: String) = codec?.encode(text) ?: text.codePoints().map { ids[Character.toString(it)] ?: 1 }.toArray()
+    private fun prefix(context: String) = intArrayOf(2) + encode(context).takeLast(if (codec != null) 63 else 64)
 
     fun scores(context: String, choices: List<String>, checkActive: () -> Unit = {}): Map<String, Float> {
         val words = choices.distinct().associateWith(::encode).filterValues {
-            it.size in 1..length && 1 !in it
+            it.size in 1..minOf(length,128) && 1 !in it
         }
         if (words.isEmpty()) return emptyMap()
         val longest = words.values.maxOf { it.size }
@@ -43,7 +45,11 @@ internal class CharacterModel(
                 checkActive()
                 val values = infer(input, batch.size, targets)
                 require(values.size == batch.size && values.all(Float::isFinite))
-                batch.forEachIndexed { index, entry -> put(entry.key, values[index]) }
+                batch.forEachIndexed { index, entry ->
+                    // Native reduction returns a mean per token. Compare mixed segmentations per code point.
+                    val unit = if (codec == null) 1f else entry.value.size.toFloat() / entry.key.codePointCount(0, entry.key.length)
+                    put(entry.key, values[index] * unit)
+                }
             }
         }
     }
@@ -51,6 +57,14 @@ internal class CharacterModel(
     // FuyaoKeyboardLM orders tokens by training frequency. Limit free generation
     // to common Han, but keep the full vocabulary for scoring real Rime words.
     private val predictable = BooleanArray(tokens.size).also { allowed ->
+        if (codec != null) {
+            for (i in 384 until tokens.size) {
+                val word = tokens[i]
+                allowed[i] = word.all { it in '㐀'..'鿿' } || word.codePointAt(0) in 0x1f600..0x1f6ff ||
+                    word.length >= 2 && word.all { it in 'a'..'z' || it in 'A'..'Z' }
+            }
+            return@also
+        }
         var remaining = 3500
         for (id in 4 until tokens.size) {
             if (!Character.isIdeographic(tokens[id].codePointAt(0)) ||
@@ -86,6 +100,28 @@ internal class CharacterModel(
     }
 
     internal fun initialCosts(context: String, checkActive: () -> Unit): (String) -> Double {
+        if (codec != null) {
+            val costs by lazy {
+                val logits = next(prefix(context).toList(), checkActive)
+                val peak = logits.max()
+                val mass = DoubleArray(65536)
+                for (id in 384 until tokens.size) {
+                    val lead = tokens[id].first()
+                    if (lead in '一'..'鿿') mass[lead.code] += exp((logits[id] - peak).toDouble())
+                }
+                val top = java.util.PriorityQueue<Double>()
+                for (value in mass) if (value > 0) {
+                    top.add(value)
+                    if (top.size > 64) top.poll()
+                }
+                val cutoff = top.peek() ?: 0.0
+                val best = mass.max()
+                DoubleArray(mass.size) { i ->
+                    if (mass[i] <= 0 || mass[i] < cutoff) 12.0 else ln(best / mass[i]).coerceAtMost(12.0)
+                }
+            }
+            return { word -> costs[word.first().code] }
+        }
         val costs by lazy {
             val logits = next(prefix(context).takeLast(length), checkActive)
             val peak = logits.max()
@@ -154,6 +190,7 @@ internal class CharacterModel(
         }
         if (!phrases) return first.map(tokens::get).filterNot { context.endsWith(it + it) }
 
+        if (codec != null) return predictMixed(context, start, first, logits, known, checkActive)
         if (joint != null && first.isNotEmpty()) return expandPhrases(context, start, first, logits, known, checkActive)
 
         // Reserve a second character for every head before extending the strongest
@@ -188,6 +225,56 @@ internal class CharacterModel(
     }
 
     private data class Branch(val ids: List<Int>, val word: String, val score: Double)
+
+    // Future heads only prioritize branches. Every proposed continuation must
+    // also survive the causal model, including when the two heads disagree.
+    private fun predictMixed(context: String, start: List<Int>, first: List<Int>, logits: FloatArray,
+                             known: ((String) -> Boolean)?, checkActive: () -> Unit): List<String> {
+        if (first.isEmpty()) return emptyList()
+        checkActive()
+        val proposal = checkNotNull(draft).invoke()
+        require(proposal.size == 34 && proposal.all(Float::isFinite))
+        if (proposal[32] > 0.85f) return emptyList()
+        val peak = logits.max()
+        val mass = logits.sumOf { exp((it-peak).toDouble()) }
+        val candidates = mutableMapOf<String,Double>()
+        var current = first.mapNotNull { id ->
+            val score = logits[id] - peak - ln(mass)
+            val word = tokens[id]
+            if (word.length > 12 || score < -6.8 || context.endsWith(word)) null else {
+                candidates[word] = score
+                Branch(listOf(id),word,score)
+            }
+        }
+        var budget = if (proposal[33] > 0.65f) 4 else 12
+        for (depth in 0..3) {
+            if (budget == 0 || current.isEmpty()) break
+            val batch = current.sortedByDescending { it.score }.take(minOf(budget,8))
+            budget -= batch.size
+            val next = continuations(batch.map { start + it.ids },checkActive)
+            current = buildList {
+                batch.forEachIndexed { index, path ->
+                    for ((id,prob) in next[index]) {
+                        if (prob < 0.035 || !predictable[id]) continue
+                        val extra = tokens[id]
+                        val word = path.word + extra
+                        if (word.length > 12 || context.endsWith(word) || path.word.endsWith(extra) &&
+                            known?.invoke(word) != true) continue
+                        val hint = if (depth < 2) (depth*8 until depth*8+8).firstOrNull { proposal[it] == id.toFloat() } else null
+                        val score = path.score + ln(prob)
+                        val frequent = known?.invoke(word) == true
+                        val verified = hint != null && proposal[16+hint] >= 0.05f
+                        if (frequent || prob >= 0.42 || verified && prob >= 0.16) {
+                            val quality = score / (path.ids.size+1) + (if (frequent) 0.24 else 0.0)
+                            candidates[word] = maxOf(candidates[word] ?: Double.NEGATIVE_INFINITY, quality)
+                        }
+                        if (prob >= 0.12 || verified) add(Branch(path.ids + id,word,score + if (verified) 0.18 else 0.0))
+                    }
+                }
+            }
+        }
+        return candidates.entries.sortedByDescending { it.value }.take(8).map { it.key }
+    }
 
     private fun expandPhrases(context: String, start: List<Int>, first: List<Int>, logits: FloatArray,
                               known: ((String) -> Boolean)?, checkActive: () -> Unit): List<String> {

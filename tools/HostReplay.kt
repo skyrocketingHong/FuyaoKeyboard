@@ -73,6 +73,43 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
     val learner = args[5].takeIf { it.isNotEmpty() }?.let { Learner(File(it), dir) }
     val file = File(archive)
     val start = System.nanoTime()
+    if (mode == "features4") {
+        val dict = PinyinLexicon.load(File(root))
+        val codec = HybridCodec(json.decodeFromString(file.resolve("vocabulary.json").readText()),
+            json.decodeFromString(file.resolve("costs.json").readText()), json.decodeFromString(File(args[6]).readText()))
+        val table = java.io.DataInputStream(File(args[7]).inputStream().buffered())
+        java.io.DataOutputStream(System.out.buffered()).use { out ->
+            File(cases).forEachLine { line ->
+                val row = json.decodeFromString<Row>(line)
+                val raw = row.input
+                val costs = mutableMapOf<Int,Float>()
+                repeat(64) { costs[table.readUnsignedShort()] = table.readFloat() }
+                if (raw.length !in 2..128 || raw.any { it !in 'a'..'z' } || row.preedit.isEmpty() ||
+                    row.cursor_bytes != row.preedit.length || row.preedit.any { it !in 'a'..'z' && it != ' ' && it != '\'' })
+                    return@forEachLine
+                val native = row.candidates.take(16)
+                val first: ((String) -> Double)? = if (row.context.isBlank()) null else { word ->
+                    costs[word.codePointAt(0)]?.toDouble() ?: 12.0
+                }
+                val pool = LocalCandidates.pool(row.context, raw, native, dict, true, true, true, { 0.0 }, first, true) {}
+                val items = pool.shortlist().filter { codec.encode(it).size in 1..128 }.associateWith { 0f }
+                val input = codec.pack(row.context,raw,native,pool,items)
+                if (input.words.isEmpty()) return@forEachLine
+                input.values.forEach { out.writeShort(it.toInt()) }
+                out.writeShort(input.words.indexOf(row.target))
+                out.writeShort(if (row.typo!=null) 1 else 0)
+                repeat(16) { i ->
+                    val word = input.words.getOrNull(i).orEmpty()
+                    val ids = codec.encode(word)
+                    out.writeShort(if (word.isNotEmpty() && dict.commonPhrase(word)) 1 else 0)
+                    repeat(128) { out.writeShort(ids.getOrNull(it) ?: 0) }
+                }
+            }
+            check(table.read()==-1)
+        }
+        table.close()
+        return@runBlocking
+    }
     extractModel(file, dir)
     val pack = ModelPackage.read(dir)
     if (mode == "features") {
@@ -114,7 +151,11 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
             writer.flush()
             json.decodeFromString<FloatArray>(checkNotNull(reader.readLine()) { "ranker stopped" })
         }
-        val model = CharacterModel(pack.tokens, pack.length, joint) { ids, rows, targets ->
+        val draft: (() -> FloatArray)? = if (pack.codec == null) null else {
+            { writer.write("""{"draft":true}"""); writer.newLine(); writer.flush()
+              json.decodeFromString<FloatArray>(checkNotNull(reader.readLine())) }
+        }
+        val model = CharacterModel(pack.tokens, pack.length, joint, pack.codec, draft) { ids, rows, targets ->
             val request = """{"input":[${ids.joinToString()}],"batch":$rows,"targets":[${targets.joinToString()}]}"""
             calls.getOrPut(request) {
                 writer.write(request)
@@ -142,7 +183,7 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
             val base = row.candidates.take(16).mapIndexed { i, text ->
                 CandidateWord("", text, row.comments.getOrNull(i).orEmpty())
             }.toTypedArray()
-            val eligible = raw.length in 2..80 && row.preedit.isNotEmpty()
+            val eligible = raw.length in 2..(if (pack.codec == null) 80 else 128) && row.preedit.isNotEmpty()
             val generate = eligible && row.preedit.all { it in 'a'..'z' || it == ' ' || it == '\'' } &&
                 raw.all { it in 'a'..'z' } && row.cursor_bytes == row.preedit.length
             val frequencies = if (generate) dict.frequencies(raw) else emptyMap()

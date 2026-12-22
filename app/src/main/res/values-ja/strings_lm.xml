@@ -116,4 +116,6 @@
     <string name="lm_term_score">学習スコア %1$d</string>
     <string name="lm_dictionary_empty">個人辞書に単語がありません。</string>
     <string name="lm_bind_hans">簡体字中国語モデル</string>
+    <string name="lm_terms_version">辞書バージョン %1$d。署名済みの ZIP を読み込んで更新できます</string>
+    <string name="lm_terms_restore">以前の辞書を復元</string>
 </resources>
