@@ -47,6 +47,13 @@ internal fun toolbarSpring(fraction: Float): Float {
     return (response(fraction.toDouble()) / response(1.0)).toFloat()
 }
 
+/** The sage glass a Glassmorphism toolbar button fills with, tinted toward the theme accent. */
+internal fun Theme.glassToolbarTint(): Int {
+    val dark = isDark
+    val base = if (dark) 0xff2b4625.toInt() else 0xffa2c49c.toInt()
+    return ColorUtils.blendARGB(base, genericActiveBackgroundColor, if (dark) .10f else .14f)
+}
+
 /** A stateful background, never a transform of the input target or its icon. */
 internal class ProToolbarDrawable(
     private val host: View, private val theme: Theme,
@@ -161,9 +168,7 @@ internal class ProToolbarDrawable(
                 val frosted = style == GboardProStyle.Glassmorphism
                 val radius = if (frosted) {
                     val dark = theme.isDark
-                    val base = if (dark) 0xff2b4625.toInt() else 0xffa2c49c.toInt()
-                    val tint = ColorUtils.blendARGB(base, theme.genericActiveBackgroundColor, if (dark) .10f else .14f)
-                    paint.color = tint.alpha((if (dark) .82f else .72f) + pressure * .1f)
+                    paint.color = theme.glassToolbarTint().alpha((if (dark) .82f else .72f) + pressure * .1f)
                     edge.shader = LinearGradient(0f, bounds.top.toFloat(), 0f, bounds.bottom.toFloat(),
                         if (dark) Spec.GlassToolbarDark else Spec.GlassToolbarLight, null, Shader.TileMode.CLAMP)
                     width / 2 - 2.6f * density

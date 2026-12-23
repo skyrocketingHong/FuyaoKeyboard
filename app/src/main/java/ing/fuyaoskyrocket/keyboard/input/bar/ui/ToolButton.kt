@@ -10,6 +10,7 @@ import ing.fuyaoskyrocket.keyboard.data.theme.proStyle
 import ing.fuyaoskyrocket.keyboard.data.theme.GboardProStyle
 
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
+import ing.fuyaoskyrocket.keyboard.data.theme.keyboardForeground
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
 
 import android.content.Context
@@ -66,6 +67,8 @@ class ToolButton(
         val ink = when (style) {
             GboardProStyle.Expressive -> theme.accentKeyTextColor
             GboardProStyle.LiquidGlass -> if (microphone || !theme.isDark) 0xff151b36.toInt() else Color.WHITE
+            // The sage glass fill has no fixed ink in the theme. Take the one that clears 4.5:1 on it.
+            GboardProStyle.Glassmorphism -> keyboardForeground(theme.glassToolbarTint(), theme.keyTextColor)
             else -> theme.keyTextColor
         }
         image.imageTintList = ColorStateList.valueOf(ink)

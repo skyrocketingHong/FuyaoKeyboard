@@ -29,6 +29,12 @@ internal class KeyPopupBubbleDrawable(
     private val radius = if (tapered) key.context.dp(10f) else key.radius
     private val headRadius = key.context.dp(12f)
     private val fill = key.theme.frostedSurface(key.theme.popupBackgroundColor, GlassRole.Popup)
+    // A fine stroke along the inside of the rim. Half of its width survives the clip.
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f * maxOf(1f, key.resources.displayMetrics.density * .65f)
+    }
+    private val darkStroke = key.theme.isDark
     private var opacity = 255
     private val surface = key.previewSurface?.let { color ->
         LinearGradient(0f, headHeight * .75f, 0f, maxOf(base.top.toFloat(), headHeight.toFloat()),
@@ -72,6 +78,20 @@ internal class KeyPopupBubbleDrawable(
         if (surface == null) paint.color = fill
         canvas.drawPath(path, paint)
         paint.shader = null
+        // Dark bubbles catch a light rim that softens downward; light ones get a faint
+        // dark edge, so either tone stays distinct from the content behind it.
+        val saved = canvas.save()
+        canvas.clipPath(path)
+        if (darkStroke) {
+            stroke.shader = LinearGradient(0f, 0f, 0f, bounds.height().toFloat(),
+                0x28ffffff, 0x0cffffff, Shader.TileMode.CLAMP)
+            canvas.drawPath(path, stroke)
+            stroke.shader = null
+        } else {
+            stroke.color = 0x16000000
+            canvas.drawPath(path, stroke)
+        }
+        canvas.restoreToCount(saved)
         if (layer != null) canvas.restoreToCount(layer)
     }
 
@@ -84,7 +104,10 @@ internal class KeyPopupBubbleDrawable(
         opacity = alpha
         invalidateSelf()
     }
-    override fun setColorFilter(filter: ColorFilter?) { paint.colorFilter = filter }
+    override fun setColorFilter(filter: ColorFilter?) {
+        paint.colorFilter = filter
+        stroke.colorFilter = filter
+    }
     @Deprecated("Deprecated in Android")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }

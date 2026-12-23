@@ -16,6 +16,8 @@ import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.KeyboardWeight
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
+import ing.fuyaoskyrocket.keyboard.input.keyboard.GlassRole
+import ing.fuyaoskyrocket.keyboard.input.keyboard.frostedSurface
 import splitties.dimensions.dp
 import splitties.resources.drawable
 import splitties.views.dsl.constraintlayout.above
@@ -110,8 +112,10 @@ class StatusAreaEntryUi(override val ctx: Context, private val theme: Theme) : U
                 ?.takeIf { it.isNotBlank() } ?: entry.label
             textIcon.setTextColor(contentColor)
         }
+        // An idle entry is a letter key, so it shares the frosted fill the keycaps use.
         bkgDrawable.paint.color =
-            if (entry.active) theme.genericActiveBackgroundColor else theme.keyBackgroundColor
+            if (entry.active) theme.genericActiveBackgroundColor
+            else theme.frostedSurface(theme.keyBackgroundColor, GlassRole.Letter)
         bkg.invalidate()
         label.text = entry.label
         root.isSelected = entry.active

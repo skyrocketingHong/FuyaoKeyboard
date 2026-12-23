@@ -12,10 +12,13 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.AutoScaleTextView
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
+import ing.fuyaoskyrocket.keyboard.input.keyboard.GlassRole
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
+import ing.fuyaoskyrocket.keyboard.input.keyboard.frostedSurface
 import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.roundToInt
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
@@ -80,7 +83,15 @@ class PopupKeyboardUi(
         }
     }
 
-    private val inactiveBackground = ContinuousRoundRectDrawable(theme.popupBackgroundColor, radius)
+    // A padded shell frames the keys with a concentric corner and carries the shadow.
+    // Everything inside keeps its place, so the shell moves outward by the padding.
+    private val pad = ctx.dp(4)
+    private val inner = Rect(outerBounds).apply { inset(pad, pad) }
+    private val shell = ContinuousRoundRectDrawable(
+        theme.frostedSurface(theme.popupBackgroundColor, GlassRole.Popup), radius + pad,
+        strokeWidth = maxOf(1, ctx.dp(0.75f).roundToInt()),
+        strokeColor = if (theme.isDark) 0x26ffffff else 0x18000000
+    )
     private val focusBackground = ContinuousRoundRectDrawable(theme.genericActiveBackgroundColor, radius)
 
     private val rowCount: Int
@@ -91,12 +102,12 @@ class PopupKeyboardUi(
     private val focusColumn: Int
 
     init {
-        val maxColumns = (outerBounds.width() / keyWidth).coerceIn(1, 6)
+        val maxColumns = (inner.width() / keyWidth).coerceIn(1, 6)
         rowCount = ceil(keys.size.toDouble() / maxColumns).toInt()
         columnCount = ceil(keys.size.toDouble() / rowCount).toInt()
 
         focusRow = 0
-        focusColumn = calcInitialFocusedColumn(columnCount, keyWidth, outerBounds, triggerBounds)
+        focusColumn = calcInitialFocusedColumn(columnCount, keyWidth, inner, triggerBounds)
     }
 
     /**
@@ -127,12 +138,15 @@ class PopupKeyboardUi(
      *
      * Applying only `1.` parts of both X and Y offset, the origin should transform from `o` to `p`.
      * `2.` parts of both offset transform it from `p` to `c`.
+     *
+     * The shell's padding is added on top: the origin lands on the shell, `pad` outside
+     * the first key, and the last row keeps `pad` clear of the preview.
      */
     override val offsetX = (((triggerBounds.width() - keyWidth) / 2) - (keyWidth * focusColumn))
-        .coerceIn(outerBounds.left - triggerBounds.left,
-            outerBounds.left - triggerBounds.left + (outerBounds.width() - keyWidth * columnCount).coerceAtLeast(0))
-    override val offsetY = (triggerBounds.height() - popupHeight - keyHeight * (rowCount - 1))
-        .coerceAtLeast(outerBounds.top - triggerBounds.top)
+        .coerceIn(inner.left - triggerBounds.left,
+            inner.left - triggerBounds.left + (inner.width() - keyWidth * columnCount).coerceAtLeast(0)) - pad
+    override val offsetY = (triggerBounds.height() - popupHeight - pad - keyHeight * (rowCount - 1))
+        .coerceAtLeast(inner.top - triggerBounds.top) - pad
 
     private val columnOrder = createColumnOrder(columnCount, focusColumn)
 
@@ -166,8 +180,12 @@ class PopupKeyboardUi(
     }
 
     override val root = verticalLayout root@{
-        background = inactiveBackground
+        background = shell
+        setPadding(pad, pad, pad, pad)
         outlineProvider = ViewOutlineProvider.BACKGROUND
+        // The same slate shadow SoftPreeditView casts, instead of the pure black default.
+        outlineSpotShadowColor = 0xff38455a.toInt()
+        outlineAmbientShadowColor = 0xff38455a.toInt()
         elevation = dp(4f)
         // add rows in reverse order, because newly added view shows at bottom
         for (i in rowCount - 1 downTo 0) {
@@ -203,10 +221,13 @@ class PopupKeyboardUi(
     }
 
     override fun onChangeFocus(x: Float, y: Float): Boolean {
+        // The shell's padding is not part of the grid.
+        val gx = x - pad
+        val gy = y - pad
         // move to next row when gesture moves above 30% from bottom of current row
-        var newRow = rowCount - (y / keyHeight - 0.2).roundToInt()
+        var newRow = rowCount - (gy / keyHeight - 0.2).roundToInt()
         // move to next column when gesture moves out of current column
-        var newColumn = floor(x / keyWidth).toInt()
+        var newColumn = floor(gx / keyWidth).toInt()
         // retain focus when gesture moves between ±2 rows/columns of range
         if (newRow < -2 || newRow > rowCount + 1 || newColumn < -2 || newColumn > columnCount + 1) {
             onDismissSelf(this)

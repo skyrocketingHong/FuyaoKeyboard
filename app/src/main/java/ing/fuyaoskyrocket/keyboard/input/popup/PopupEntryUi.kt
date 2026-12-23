@@ -10,6 +10,7 @@ import android.os.SystemClock
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Rect
 import android.util.TypedValue
 import android.widget.FrameLayout
@@ -77,6 +78,9 @@ internal class PopupEntryUi(override val ctx: Context, private val theme: Theme)
             }
             root.background = classicRect(theme.popupBackgroundColor, key.face.radius)
             root.elevation = ctx.dp(2f)
+            // Classic keeps the platform's black shadow.
+            root.outlineSpotShadowColor = Color.BLACK
+            root.outlineAmbientShadowColor = Color.BLACK
             root.alpha = 1f
             root.scaleX = 1f
             root.scaleY = 1f
@@ -97,6 +101,9 @@ internal class PopupEntryUi(override val ctx: Context, private val theme: Theme)
             topMargin = top - outer.top
         }
         root.elevation = ctx.dp(4f)
+        // The same slate shadow SoftPreeditView casts, instead of the pure black default.
+        root.outlineSpotShadowColor = 0xff38455a.toInt()
+        root.outlineAmbientShadowColor = 0xff38455a.toInt()
         root.background = KeyPopupBubbleDrawable(key.face, face, head)
         label.layoutParams = FrameLayout.LayoutParams(width, minOf(head, height))
         label.text = content

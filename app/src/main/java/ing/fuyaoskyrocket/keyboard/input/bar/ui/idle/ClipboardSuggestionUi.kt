@@ -12,6 +12,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -19,7 +20,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import ing.fuyaoskyrocket.keyboard.R
@@ -30,6 +38,8 @@ import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.clipboard.textPanel
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
+import ing.fuyaoskyrocket.keyboard.input.keyboard.GlassRole
+import ing.fuyaoskyrocket.keyboard.input.keyboard.frostedSurface
 import ing.fuyaoskyrocket.keyboard.utils.pressHighlightDrawable
 import ing.fuyaoskyrocket.ui.component.FuyaoSurface
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +56,8 @@ class ClipboardSuggestionUi(override val ctx: Context, private val theme: Theme)
     @Composable
     private fun Chip(label: String, @DrawableRes icon: Int, longPress: (() -> Unit)? = null, click: () -> Unit) {
         val preview = label.take(MAX_PREVIEW_LENGTH)
-        FuyaoSurface(shape = CircleShape, color = Color(theme.clipboardEntryColor)) {
+        FuyaoSurface(shape = CircleShape,
+            color = Color(theme.frostedSurface(theme.clipboardEntryColor, GlassRole.Letter))) {
             AndroidView(modifier = Modifier.height(32.dp).widthIn(max = 156.dp), factory = {
                 CustomGestureView(ctx).apply {
                     contentDescription = preview
@@ -84,7 +95,9 @@ class ClipboardSuggestionUi(override val ctx: Context, private val theme: Theme)
             ClipboardEntry.BULLET.repeat(minOf(MAX_PREVIEW_LENGTH, entry.text.length))
         } else entry.text
         root.addView(ctx.textPanel {
-            Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()),
+            val scroll = rememberScrollState()
+            // More chips than fit leave under a soft edge instead of a hard cut.
+            Row(Modifier.fillMaxSize().chipRowFade(scroll).horizontalScroll(scroll),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically) {
                 Chip(label, R.drawable.ic_ms_assignment, onEdit) { onPaste(entry.text) }
@@ -111,4 +124,24 @@ class ClipboardSuggestionUi(override val ctx: Context, private val theme: Theme)
     }
 
     fun clear() = root.removeAllViews()
+}
+
+/** Soften both ends of a chip row, each only while chips are hidden beyond it. The row
+ * renders offscreen and DstIn thins its edges, so the panel shows through unchanged. */
+@Composable
+private fun Modifier.chipRowFade(state: ScrollState): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val span = 16.dp.toPx()
+        val start = (state.value / span).coerceIn(0f, 1f)
+        val end = ((state.maxValue - state.value) / span).coerceIn(0f, 1f)
+        val left = if (rtl) end else start
+        val right = if (rtl) start else end
+        if (left > 0f) drawRect(Brush.horizontalGradient(
+            listOf(Color.Black.copy(alpha = 1f - left), Color.Black), startX = 0f, endX = span), blendMode = BlendMode.DstIn)
+        if (right > 0f) drawRect(Brush.horizontalGradient(
+            listOf(Color.Black, Color.Black.copy(alpha = 1f - right)), startX = size.width - span, endX = size.width),
+            blendMode = BlendMode.DstIn)
+    }
 }

@@ -27,7 +27,9 @@ import ing.fuyaoskyrocket.keyboard.data.clipboard.*
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
+import ing.fuyaoskyrocket.keyboard.input.keyboard.GlassRole
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
+import ing.fuyaoskyrocket.keyboard.input.keyboard.frostedSurface
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
 import ing.fuyaoskyrocket.ui.component.*
@@ -123,7 +125,9 @@ internal class ClipboardPartsWindow(
     @Composable
     private fun Word(text: String, checked: Boolean, modifier: Modifier, toggle: () -> Unit) {
         val ink = Color(if (checked) theme.genericActiveForegroundColor else theme.keyTextColor)
-        val fill = Color(if (checked) theme.genericActiveBackgroundColor else theme.clipboardEntryColor)
+        // Unselected words share the frosted fill of the other clipboard entries.
+        val fill = Color(if (checked) theme.genericActiveBackgroundColor
+            else theme.frostedSurface(theme.clipboardEntryColor, GlassRole.Letter))
         AppPanel(modifier, cornerRadius = 12.dp, color = fill, contentColor = ink) {
             Box(Modifier.sizeIn(minWidth = 40.dp, minHeight = 40.dp)
                 .toggleable(checked, role = Role.Checkbox) { toggle() }, contentAlignment = Alignment.Center) {

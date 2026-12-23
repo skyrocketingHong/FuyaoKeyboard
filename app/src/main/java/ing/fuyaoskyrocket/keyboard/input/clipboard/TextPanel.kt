@@ -31,9 +31,11 @@ import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.input.keyboard.GlassRole
 import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.input.applyKeyboardFont
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
+import ing.fuyaoskyrocket.keyboard.input.keyboard.frostedSurface
 import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
 import ing.fuyaoskyrocket.keyboard.utils.pressHighlightDrawable
 import ing.fuyaoskyrocket.ui.component.*
@@ -101,7 +103,8 @@ internal class TextCardHolder(parent: ViewGroup) : RecyclerView.ViewHolder(Compo
     ) {
         card.setContent {
             key(identity) {
-                AppPanel(Modifier.fillMaxWidth(), cornerRadius = 14.dp, color = Color(theme.clipboardEntryColor)) {
+                AppPanel(Modifier.fillMaxWidth(), cornerRadius = 14.dp,
+                    color = Color(theme.frostedSurface(theme.clipboardEntryColor, GlassRole.Letter))) {
                     Box(Modifier.fillMaxWidth()) {
                         // Retain the keyboard's glyph fallback, long-press timing and haptic feedback.
                         AndroidView(

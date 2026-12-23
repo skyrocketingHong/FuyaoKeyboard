@@ -28,10 +28,13 @@ class ButtonsBarUi(override val ctx: Context, internal val theme: Theme) : Ui {
         orientation = LinearLayout.HORIZONTAL
     }
 
-    // Keep the two edge controls fixed. Only the middle row scrolls in narrow windows.
+    // Keep the two edge controls fixed. Only the middle row scrolls in narrow windows,
+    // where buttons leave under a soft edge instead of a hard cut.
     override val root = HorizontalScrollView(ctx).apply {
         isFillViewport = false
         isHorizontalScrollBarEnabled = false
+        isHorizontalFadingEdgeEnabled = true
+        setFadingEdgeLength(ctx.dp(16))
         addView(buttons, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
     }
 

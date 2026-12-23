@@ -49,7 +49,9 @@ open class PreeditUi(
         ) {
             val original = paint.color
             if (bubbleStyle != null && original == ink) paint.color = caretColor
-            canvas.drawRect(x, y + paint.ascent(), x + width, y + paint.descent(), paint)
+            // A rounded capsule instead of a hairline bar, kept inside the line's ascent and descent.
+            canvas.drawRoundRect(x, y + paint.ascent() + 1f, x + width, y + paint.descent() - 1f,
+                width / 2f, width / 2f, paint)
             paint.color = original
         }
     }
@@ -111,11 +113,14 @@ open class PreeditUi(
         val x = ctx.dp(style.horizontalDp)
         val y = ctx.dp(style.verticalDp)
         root.setPadding(x, y, x, y)
+        // A light bubble gets a faint dark rim; a dark one keeps the soft light rim.
+        val rim = if (ColorUtils.calculateLuminance(surface) > 0.5)
+            ColorUtils.setAlphaComponent(ink, (style.alpha * 0.14f).roundToInt())
+        else ColorUtils.setAlphaComponent(Color.WHITE, (style.alpha * 0.24f).roundToInt())
         root.background = if (style.alpha == 0) null else GradientDrawable().apply {
             setColor(fill)
             cornerRadius = ctx.dp(style.radiusDp.toFloat())
-            setStroke(ctx.dp(.5f).roundToInt().coerceAtLeast(1),
-                ColorUtils.setAlphaComponent(Color.WHITE, style.alpha / 2))
+            setStroke(ctx.dp(.5f).roundToInt().coerceAtLeast(1), rim)
         }
     }
 
