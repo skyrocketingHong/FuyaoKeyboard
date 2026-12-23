@@ -12,7 +12,6 @@ import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.radiusDrawable
 import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import ing.fuyaoskyrocket.keyboard.utils.alpha
-import kotlin.math.max
 import kotlin.math.roundToInt
 import splitties.dimensions.dp
 

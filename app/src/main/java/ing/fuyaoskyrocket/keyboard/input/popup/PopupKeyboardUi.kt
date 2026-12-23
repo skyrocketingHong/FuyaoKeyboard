@@ -18,7 +18,6 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.frostedSurface
 import ing.fuyaoskyrocket.keyboard.utils.ContinuousRoundRectDrawable
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.max
 import kotlin.math.roundToInt
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
