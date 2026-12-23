@@ -99,8 +99,7 @@ class ClipboardEditActivity : ComponentActivity() {
             FuyaoSheetViewport(stringResource(R.string.edit_clipboard), 20.dp) { padding ->
                 val scroll = rememberScrollState()
                 Column(
-                    Modifier.fillMaxWidth().privatePageEdge(padding.calculateTopPadding()) { scroll.value.toFloat() }
-                        .FuyaoScrollEdge(padding.calculateTopPadding(), scroll, safe = false)
+                    Modifier.fillMaxWidth().privatePageEdge(padding.calculateTopPadding(), scroll)
                         .verticalScroll(scroll, overscrollEffect = null).padding(padding).padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {

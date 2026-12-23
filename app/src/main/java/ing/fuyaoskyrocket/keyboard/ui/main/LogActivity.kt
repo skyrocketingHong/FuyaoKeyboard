@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.input.privatePageEdge
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
+import ing.fuyaoskyrocket.keyboard.ui.compose.PrivateLazyPage
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
@@ -185,10 +185,7 @@ class LogActivity : ComponentActivity() {
                     })
                 }) { padding ->
                     val list = rememberLazyListState()
-                    val edge = Modifier.privatePageEdge(padding.calculateTopPadding()) {
-                        if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat()
-                    }
-                    FuyaoLazyPage(modifier = edge, state = list, padding = padding, safe = false) {
+                    PrivateLazyPage(padding.calculateTopPadding(), list, padding) {
                         item {
                             val prefs = AppPrefs.getInstance().internal
                             rememberPreferenceRevision(prefs)

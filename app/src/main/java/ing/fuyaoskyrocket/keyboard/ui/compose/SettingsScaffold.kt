@@ -2,7 +2,11 @@
 package ing.fuyaoskyrocket.keyboard.ui.compose
 
 import ing.fuyaoskyrocket.ui.component.*
+import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberOverscrollEffect
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import ing.fuyaoskyrocket.ui.component.FuyaoPage
@@ -14,6 +18,7 @@ import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -22,6 +27,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import ing.fuyaoskyrocket.ui.AppControlFamily
+import ing.fuyaoskyrocket.ui.AppUiTheme
+import ing.fuyaoskyrocket.ui.LocalAppMotionEnabled
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import ing.fuyaoskyrocket.keyboard.input.privatePageEdge
 
@@ -76,9 +84,15 @@ internal fun SettingsScaffold(
     }
 }
 
-/** The title and fixed preview are siblings of the list. Vertical drags share its state. */
+/** The title and fixed previews are siblings of the list. Vertical drags share its state. */
 internal fun Modifier.pageDrag(state: ScrollableState): Modifier =
     scrollable(state, Orientation.Vertical, reverseDirection = true)
+
+/** Same choice as FuyaoPage: Miuix rebound owns the edge stretch, reduced motion has none. */
+@Composable
+internal fun pageOverscroll(): OverscrollEffect? =
+    if (AppUiTheme.policy.controls == AppControlFamily.Miuix || !LocalAppMotionEnabled.current) null
+    else rememberOverscrollEffect()
 
 /** Cap the content width, not the size of the scrolling node. */
 @Composable
@@ -97,11 +111,33 @@ internal fun centeredPadding(insets: PaddingValues, width: Dp, limit: Dp): Paddi
 internal fun SettingsScreen(modifier: Modifier = Modifier, privateContent: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val scroll = rememberScrollState()
     SettingsScaffold(modifier, scrollState = scroll, allowSampling = !privateContent) { insets ->
-        val edge = if (privateContent) Modifier.privatePageEdge(insets.calculateTopPadding()) { scroll.value.toFloat() }
-            else Modifier
-        FuyaoPage(modifier = edge, state = scroll, padding = insets, safe = !privateContent) {
+        val body: @Composable ColumnScope.() -> Unit = {
             content()
             Spacer(Modifier.height(12.dp))
         }
+        // FuyaoPage clips everything above the bar, which would cut the private blur too.
+        if (privateContent) PrivatePage(insets.calculateTopPadding(), scroll, insets, content = body)
+        else FuyaoPage(state = scroll, padding = insets, content = body)
     }
+}
+
+/** FuyaoPage for content that stays out of backdrop sampling. The body is blurred under
+ * the title by its own layer instead of being clipped away with safe = false. */
+@Composable
+internal fun PrivatePage(
+    top: Dp, state: ScrollState, padding: PaddingValues, modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(modifier.fillMaxSize().privatePageEdge(top, state)
+        .verticalScroll(state, overscrollEffect = pageOverscroll()).padding(padding), content = content)
+}
+
+/** FuyaoLazyPage for content that stays out of backdrop sampling, as PrivatePage. */
+@Composable
+internal fun PrivateLazyPage(
+    top: Dp, state: LazyListState, padding: PaddingValues, modifier: Modifier = Modifier,
+    content: LazyListScope.() -> Unit
+) {
+    LazyColumn(modifier.fillMaxSize().privatePageEdge(top, state), state = state,
+        contentPadding = padding, overscrollEffect = pageOverscroll(), content = content)
 }

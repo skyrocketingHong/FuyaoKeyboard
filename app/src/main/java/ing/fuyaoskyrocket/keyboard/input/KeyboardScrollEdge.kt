@@ -2,8 +2,10 @@
 package ing.fuyaoskyrocket.keyboard.input
 
 import android.content.SharedPreferences
+import android.graphics.BlendMode
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
+import android.graphics.Shader
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -53,6 +55,9 @@ private class KeyboardScrollEdge(private val view: ViewGroup, private val titleI
     private var height = 0
     private var filter: KeyboardEdgeFilter? = null
 
+    // Content may pass under a fixed title or footer only while the blur covers it.
+    private val fixed get() = titleInsetPx > 0 || footer > 0
+
     override fun onViewAttachedToWindow(v: View) {
         if (!v.isHardwareAccelerated) return
         val prefs = v.context.appearanceStore()
@@ -67,6 +72,7 @@ private class KeyboardScrollEdge(private val view: ViewGroup, private val titleI
         store?.unregisterOnSharedPreferenceChangeListener(this)
         store = null
         if (appliedTop != 0f || appliedBottom != 0f) v.setRenderEffect(null)
+        if (fixed) view.clipToPadding = true
         appliedTop = 0f
         appliedBottom = 0f
         filter = null
@@ -77,7 +83,10 @@ private class KeyboardScrollEdge(private val view: ViewGroup, private val titleI
         radius = if (appearance.style.effects && appearance.blur) {
             appearance.edgeRadius * view.resources.displayMetrics.density
         } else 0f
-        if (titleInsetPx > 0) view.clipToPadding = radius == 0f
+        // Unfiltered content must not show through a transparent title or footer.
+        // The next pre-draw lifts the clip again as soon as the blur is applied.
+        footer = view.paddingBottom
+        if (fixed) view.clipToPadding = true
         view.invalidate()
     }
 
@@ -129,21 +138,26 @@ private class KeyboardScrollEdge(private val view: ViewGroup, private val titleI
         val enabled = radius > 0f && view.width > 0 && view.height > 0
         val top = if (enabled) radius * edgeStrength(topDistance(), 24f * density, 0f) else 0f
         val bottom = if (enabled) radius * edgeStrength(bottomDistance(), 24f * density, 0f) else 0f
-        if (appliedTop == top && appliedBottom == bottom && width == view.width &&
-            height == view.height && footer == view.paddingBottom) return true
+        val padding = view.paddingBottom
+        // Unfiltered content must not show through a transparent title or footer.
+        val clip = top == 0f && bottom == 0f
+        val fixed = titleInsetPx > 0 || padding > 0
+        if (appliedTop == top && appliedBottom == bottom && width == view.width && height == view.height &&
+            footer == padding && (!fixed || view.clipToPadding == clip)) return true
         width = view.width
         height = view.height
-        footer = view.paddingBottom
+        footer = padding
+        if (fixed) view.clipToPadding = clip
         if (top == 0f && bottom == 0f) {
             view.setRenderEffect(null)
         } else {
             try {
                 val effect = filter ?: KeyboardEdgeFilter().also { filter = it }
-                view.setRenderEffect(effect.create(width, height, titleInsetPx, footer, density, top, bottom))
+                view.setRenderEffect(effect.create(width, height, titleInsetPx, footer, density, radius, top, bottom))
             } catch (error: RuntimeException) {
                 Timber.w(error, "Keyboard scroll blur unavailable")
                 view.setRenderEffect(null)
-                if (titleInsetPx > 0) view.clipToPadding = true
+                if (fixed) view.clipToPadding = true
                 radius = 0f
                 appliedTop = 0f
                 appliedBottom = 0f
@@ -183,9 +197,21 @@ internal fun Modifier.keyboardScrollEdge(state: LazyListState, titlePx: Int, foo
 internal fun Modifier.privatePageEdge(height: Dp, distance: () -> Float): Modifier =
     keyboardEdges(with(LocalDensity.current) { height.roundToPx() }, 0, distance, { 0f }, 32f)
 
+// A zero height keeps FuyaoScrollEdge's scrollEndHaptic and Miuix rebound without
+// protectChrome, which would cut every blurred pixel above the title.
+@Composable
+internal fun Modifier.privatePageEdge(height: Dp, state: ScrollState): Modifier =
+    privatePageEdge(height) { state.value.toFloat() }.FuyaoScrollEdge(0.dp, state, safe = false)
+
+@Composable
+internal fun Modifier.privatePageEdge(height: Dp, state: LazyListState): Modifier =
+    privatePageEdge(height) {
+        if (state.firstVisibleItemIndex > 0) Float.MAX_VALUE else state.firstVisibleItemScrollOffset.toFloat()
+    }.FuyaoScrollEdge(0.dp, state, safe = false)
+
 @Composable
 private fun Modifier.keyboardEdges(
-    titlePx: Int, footerPx: Int, topDistance: () -> Float, bottomDistance: () -> Float, bandDp: Float = 16f
+    titlePx: Int, footerPx: Int, topDistance: () -> Float, bottomDistance: () -> Float, bandDp: Float = 24f
 ): Modifier {
     val appearance = LocalAppearance.current
     val enabled = appearance.style.effects && appearance.blur && LocalView.current.isHardwareAccelerated
@@ -205,8 +231,8 @@ private fun Modifier.keyboardEdges(
     }
     return graphicsLayer {
         renderEffect = if (size.isEmpty() || (top.value == 0f && bottom.value == 0f)) null else try {
-            filter.value.create(size.width.toInt(), size.height.toInt(), titlePx, footerPx,
-                density, top.value, bottom.value, bandDp).asComposeRenderEffect()
+            filter.value.compose(size.width.toInt(), size.height.toInt(), titlePx, footerPx,
+                density, radius, top.value, bottom.value, bandDp)
         } catch (error: RuntimeException) {
             Timber.w(error, "Keyboard scroll blur unavailable")
             failed.value = true
@@ -215,48 +241,87 @@ private fun Modifier.keyboardEdges(
     }
 }
 
+/** Three hardware Gaussian levels cross-faded with the sharp input, in the manner of
+ * FuyaoUI's progressive blur. A weaker edge leans on the lighter levels instead of a
+ * smaller kernel, so the pyramid is built once per radius. Unchanged parameters return
+ * the same effect, so a settled viewport keeps its layer untouched. */
 private class KeyboardEdgeFilter {
-    private val filter = RuntimeShader(EDGE)
+    private data class Key(val width: Int, val height: Int, val title: Int, val footer: Int, val radius: Float,
+                           val top: Float, val bottom: Float, val band: Float)
 
-    fun create(width: Int, height: Int, title: Int, footer: Int, density: Float, top: Float, bottom: Float,
-               bandDp: Float = 16f): RenderEffect {
-        filter.setFloatUniform("insets", title.toFloat(), footer.toFloat())
-        filter.setFloatUniform("radii", top, bottom)
-        filter.setFloatUniform("band", minOf(bandDp * density, (height - title - footer).coerceAtLeast(1) * .5f))
-        filter.setFloatUniform("bounds", width.toFloat(), height.toFloat())
-        filter.setFloatUniform("axis", 1f, 0f)
-        val horizontal = RenderEffect.createRuntimeShaderEffect(filter, "child")
-        filter.setFloatUniform("axis", 0f, 1f)
-        val vertical = RenderEffect.createRuntimeShaderEffect(filter, "child")
-        return RenderEffect.createChainEffect(vertical, horizontal)
+    private val shader = RuntimeShader(EDGE)
+    private var layers: List<RenderEffect> = emptyList()
+    private var key: Key? = null
+    private var cached: RenderEffect? = null
+    private var wrapped: androidx.compose.ui.graphics.RenderEffect? = null
+
+    fun create(width: Int, height: Int, title: Int, footer: Int, density: Float, maxRadius: Float,
+               top: Float, bottom: Float, bandDp: Float = 24f): RenderEffect {
+        val band = minOf(bandDp * density, (height - title - footer).coerceAtLeast(1) * .5f).coerceAtLeast(1f)
+        val next = Key(width, height, title, footer, maxRadius, top, bottom, band)
+        key?.let { if (it == next) return checkNotNull(cached) }
+        if (key?.radius != next.radius) {
+            layers = LEVELS.map { RenderEffect.createBlurEffect(maxRadius * it, maxRadius * it, Shader.TileMode.CLAMP) }
+        }
+        key = next
+        shader.setFloatUniform("insets", title.toFloat(), footer.toFloat())
+        shader.setFloatUniform("strength", (top / maxRadius).coerceIn(0f, 1f), (bottom / maxRadius).coerceIn(0f, 1f))
+        shader.setFloatUniform("band", band)
+        shader.setFloatUniform("bounds", width.toFloat(), height.toFloat())
+
+        fun mask(level: Int): RenderEffect {
+            shader.setFloatUniform("level", level.toFloat())
+            return RenderEffect.createRuntimeShaderEffect(shader, "child")
+        }
+
+        // Mix premultiplied pixels. Drawing the sharp input under a blurred glyph
+        // would leave a sharp copy visible through it.
+        var stack: RenderEffect = mask(4)
+        for (i in layers.indices.reversed()) {
+            stack = RenderEffect.createBlendModeEffect(stack,
+                RenderEffect.createChainEffect(mask(i + 1), layers[i]), BlendMode.PLUS)
+        }
+        cached = stack
+        wrapped = null
+        return stack
     }
 
-    // Separable tent kernel. The radius reaches zero at the lower edge, with no surface tint.
+    /** Wrap the platform effect once per change and hand Compose the same instance otherwise. */
+    fun compose(width: Int, height: Int, title: Int, footer: Int, density: Float, maxRadius: Float,
+                top: Float, bottom: Float, bandDp: Float): androidx.compose.ui.graphics.RenderEffect {
+        val effect = create(width, height, title, footer, density, maxRadius, top, bottom, bandDp)
+        return wrapped ?: effect.asComposeRenderEffect().also { wrapped = it }
+    }
+
+    // The former 17-tap tent kernel ghosted glyphs on dense screens and at large radii.
+    // The four weights sum to one at every pixel, so brightness never changes.
     private companion object {
+        const val CURVE = 2.1f
+        val LEVELS = floatArrayOf(1f, 0.45f, 0.16f)
         const val EDGE = """
             uniform shader child;
-            uniform float2 axis;
+            uniform float level;
             uniform float2 insets;
-            uniform float2 radii;
+            uniform float2 strength;
             uniform float band;
             uniform float2 bounds;
             half4 main(float2 p) {
+                // Depth into the scrolling body below the title and above the footer.
                 float2 depth = float2(p.y, bounds.y - p.y) - insets;
                 bool upper = depth.x < depth.y;
+                float s = upper ? strength.x : strength.y;
+                if (s <= 0.0) return child.eval(p);
                 float distancePx = upper ? depth.x : depth.y;
-                float radius = upper ? radii.x : radii.y;
-                if (distancePx >= band || radius <= 0.0) return child.eval(p);
-                float ramp = smoothstep(0.0, band, distancePx);
-                float2 stepPx = axis * (radius * (1.0 - ramp) / 8.0);
-                half4 sum = half4(0.0);
-                for (int i = -8; i <= 8; ++i) {
-                    float2 q = p + stepPx * float(i);
-                    sum += child.eval(clamp(q, float2(0.5), bounds - float2(0.5))) * (9.0 - abs(float(i)));
-                }
+                // Strongest inside a fixed area, fading to nothing within the band.
+                float ramp = pow(smoothstep(0.0, 1.0, clamp(distancePx / band, 0.0, 1.0)), $CURVE);
+                // A weaker edge leans on the lighter levels instead of a smaller kernel.
+                float edge = 1.0 - s * (1.0 - ramp);
+                float weight = smoothstep(0.0, 1.0, level - 3.0 * edge)
+                             - smoothstep(0.0, 1.0, level - 1.0 - 3.0 * edge);
                 // Blend into the panel once behind fixed controls, keeping both controls sharp.
                 float inset = upper ? insets.x : insets.y;
-                float opacity = inset > 0.0 && axis.y > 0.0 ? mix(0.3, 1.0, ramp) : 1.0;
-                return sum * (opacity / 81.0);
+                float opacity = inset > 0.0 ? mix(0.62, 1.0, ramp) : 1.0;
+                return child.eval(p) * half(weight * opacity);
             }
         """
     }

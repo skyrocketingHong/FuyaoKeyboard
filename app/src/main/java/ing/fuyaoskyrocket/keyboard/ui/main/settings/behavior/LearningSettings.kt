@@ -20,10 +20,10 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
 import ing.fuyaoskyrocket.keyboard.lm.*
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
-import ing.fuyaoskyrocket.keyboard.input.privatePageEdge
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
 import ing.fuyaoskyrocket.keyboard.ui.compose.ProgressRow
+import ing.fuyaoskyrocket.keyboard.ui.compose.PrivateLazyPage
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.ui.AppUiTheme
@@ -210,10 +210,7 @@ class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
         var deleting by rememberSaveable { mutableStateOf<String?>(null) }
         FuyaoBackHandler(expanded != null && deleting == null) { expanded = null }
         SettingsScaffold(scrollState = list, allowSampling = false) { padding ->
-            val edge = Modifier.privatePageEdge(padding.calculateTopPadding()) {
-                if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat()
-            }
-            FuyaoLazyPage(modifier = edge, state = list, padding = padding, safe = false) {
+            PrivateLazyPage(padding.calculateTopPadding(), list, padding) {
                 if (state.error) item { NoteText(stringResource(R.string.lm_personal_failed)) }
                 if (view == null) {
                     if (!state.error) item { ProgressRow(stringResource(R.string.loading)) }

@@ -16,7 +16,6 @@ import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
-import ing.fuyaoskyrocket.keyboard.input.privatePageEdge
 import ing.fuyaoskyrocket.keyboard.lm.ModelLog
 import ing.fuyaoskyrocket.keyboard.lm.LogSource
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
@@ -81,10 +80,7 @@ class ModelLogFragment : ComposeFragment(R.string.lm_log) {
         SettingsScaffold(scrollState = list, allowSampling = false, actions = {
             FuyaoToolbarAction(AppSymbol.Delete, stringResource(R.string.clear), { confirming = true }, enabled = entries.isNotEmpty())
         }) { padding ->
-            val edge = Modifier.privatePageEdge(padding.calculateTopPadding()) {
-                if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat()
-            }
-            FuyaoLazyPage(modifier = edge, state = list, padding = padding, safe = false) {
+            PrivateLazyPage(padding.calculateTopPadding(), list, padding) {
                 item {
                     FuyaoSettingsGroup("") {
                         val recordLabel = if (source == LogSource.Model) stringResource(R.string.lm_record)
