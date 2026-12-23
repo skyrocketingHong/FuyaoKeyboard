@@ -310,8 +310,11 @@ private class KeyboardEdgeFilter {
                 float2 depth = float2(p.y, bounds.y - p.y) - insets;
                 bool upper = depth.x < depth.y;
                 float s = upper ? strength.x : strength.y;
-                if (s <= 0.0) return child.eval(p);
                 float distancePx = upper ? depth.x : depth.y;
+                // PLUS adds all four passes. Only the sharp pass may contribute outside the blur.
+                if (s <= 0.0 || distancePx >= band) {
+                    return level == 4.0 ? child.eval(p) : half4(0.0);
+                }
                 // Strongest inside a fixed area, fading to nothing within the band.
                 float ramp = pow(smoothstep(0.0, 1.0, clamp(distancePx / band, 0.0, 1.0)), $CURVE);
                 // A weaker edge leans on the lighter levels instead of a smaller kernel.
