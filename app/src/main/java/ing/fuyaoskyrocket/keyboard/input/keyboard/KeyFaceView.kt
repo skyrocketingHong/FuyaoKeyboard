@@ -124,6 +124,8 @@ internal class KeyFaceView(
 
     private var capFill: CapFill? = null
     private var proPaints: ProPaints? = null
+    // Height of the shadow lip under a cap, which the press highlight and ripple keep clear.
+    private var shadowLip = 0
     private val classicFace: ClassicFace?
     private val castsShadow get() = classicFace == ClassicFace.Raised
 
@@ -171,9 +173,17 @@ internal class KeyFaceView(
             else -> applyModernFace()
         }
         if (!classicSkin && rippled) {
-            foreground = RippleDrawable(ColorStateList.valueOf(pressTint), null, insetRadiusDrawable(hMargin, 0, radius))
+            foreground = RippleDrawable(ColorStateList.valueOf(pressTint), null, rippleMask())
         }
         applyOpacity()
+    }
+
+    // The ripple follows the drawn cap: the same corner, and clear of the shadow below it.
+    private fun rippleMask(): Drawable {
+        val shape = proShape
+        return if (shape != null) InsetDrawable(CapMaskDrawable(radius, shape.round), hMargin, 0, hMargin,
+            if (tuning?.shadow == true) dp(1) else 0)
+        else InsetDrawable(radiusDrawable(radius), hMargin, 0, hMargin, shadowLip)
     }
 
     private fun applyOpacity() {
@@ -196,11 +206,16 @@ internal class KeyFaceView(
             def.variant == Variant.Alternative || pill -> theme.altKeyBackgroundColor
             else -> theme.keyBackgroundColor
         }
+        shadowLip = 0
         fun drawable(colors: ProPaints): Drawable = InsetDrawable(
             ProKeyDrawable(colors, shape, radius, resources.displayMetrics.density,
                 style == GboardProStyle.LiquidGlass, theme.isDark,
                 shadow = tuning?.shadow == true, showRim = tuning?.rim != false), hMargin, 0, hMargin, 0)
-        val colors = proPaints(theme, style, def.proRole(), surface, glass)
+        // Expressive has a solid pressed cap. Reuse the palette tint already checked
+        // against the label ink instead of the generic highlight.
+        val pressed = if (style == GboardProStyle.Expressive && !glass && surface != Color.TRANSPARENT)
+            ColorUtils.compositeColors(pressedColor(surface), surface or Color.BLACK) else null
+        val colors = proPaints(theme, style, def.proRole(), surface, glass, pressed)
         previewSurface = colors.rest.first()
         proPaints = colors
         background = if (def.viewId == R.id.button_caps) {
@@ -250,6 +265,7 @@ internal class KeyFaceView(
             (def.border == Border.Off || !glass)) null else face(color)
         setPadding(0, 0, 0, 0)
         val lip = if (capFill != null && tuning?.shadow != false) dp(if (theme.isDark) .75f else .85f).roundToInt() else 0
+        shadowLip = lip
         setupPressHighlight(InsetDrawable(radiusDrawable(radius, pressedColor(color)), hMargin, 0, hMargin, lip))
     }
 

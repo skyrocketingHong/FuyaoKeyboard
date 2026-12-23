@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
@@ -36,6 +37,7 @@ class ProKeyDrawable(
     private val box = RectF()
     private val inner = RectF()
     private val glint = RectF()
+    private val facePath = Path()
     private var corner = 0f
     private val normal = Paint(Paint.ANTI_ALIAS_FLAG)
     private val down = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -63,6 +65,8 @@ class ProKeyDrawable(
         if (box.isEmpty) return
         val short = minOf(box.width(), box.height())
         corner = if (shape.round > 0f) short * shape.round else minOf(radius, short / 2)
+        facePath.rewind()
+        facePath.addRoundRect(box, corner, corner, Path.Direction.CW)
         fun body(paint: Paint, stops: IntArray) {
             if (stops.size == 1) paint.color = stops.first()
             else paint.shader = LinearGradient(0f, box.top, 0f, box.bottom, stops,
@@ -77,9 +81,13 @@ class ProKeyDrawable(
                 stops, if (stops.size == 5) floatArrayOf(0f, .22f, .5f, .78f, 1f) else null, Shader.TileMode.CLAMP)
             if (liquid) {
                 val end = box.bottom - density * 1.5f
-                glint.set(box.left + density * 4f, end - minOf(box.height() * .34f, density * 14f),
-                    box.right - density * 4f, end)
-                reflection.shader = LinearGradient(0f, glint.top, 0f, glint.bottom, Color.TRANSPARENT, highlight, Shader.TileMode.CLAMP)
+                // A key narrower than two insets keeps its rim instead of an inverted glint.
+                val pad = minOf(density * 4f, box.width() * .2f)
+                if (box.width() > pad * 2) {
+                    glint.set(box.left + pad, end - minOf(box.height() * .34f, density * 14f),
+                        box.right - pad, end)
+                    reflection.shader = LinearGradient(0f, glint.top, 0f, glint.bottom, Color.TRANSPARENT, highlight, Shader.TileMode.CLAMP)
+                } else glint.setEmpty()
             }
         }
     }
@@ -87,12 +95,18 @@ class ProKeyDrawable(
     override fun draw(canvas: Canvas) {
         if (box.isEmpty) return
         shadowPaint?.let {
-            canvas.drawRoundRect(box.left, box.bottom - corner, box.right, box.bottom + density,
-                corner, corner, it)
+            // Only the crescent below the lower edge stays visible. A shadow drawn under the
+            // face would show through translucent and glass caps.
+            val saved = canvas.save()
+            canvas.clipOutPath(facePath)
+            canvas.translate(0f, density)
+            canvas.drawPath(facePath, it)
+            canvas.restoreToCount(saved)
         }
         canvas.drawRoundRect(box, corner, corner, if (pressed) down else normal)
         if (!showRim || colors.rim == null) return
-        if (liquid && !glint.isEmpty) canvas.drawRoundRect(glint, glint.height() / 2, glint.height() / 2, reflection)
+        // The glint lifts the resting cap. Dropping it while pressed deepens the press.
+        if (liquid && !glint.isEmpty && !pressed) canvas.drawRoundRect(glint, glint.height() / 2, glint.height() / 2, reflection)
         val r = (corner - rim.strokeWidth / 2).coerceAtLeast(0f)
         canvas.drawRoundRect(inner, r, r, rim)
     }

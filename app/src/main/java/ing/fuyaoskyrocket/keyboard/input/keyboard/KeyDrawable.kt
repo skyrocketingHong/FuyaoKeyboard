@@ -7,7 +7,13 @@ package ing.fuyaoskyrocket.keyboard.input.keyboard
 
 import ing.fuyaoskyrocket.keyboard.data.theme.appleGlass
 
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import androidx.annotation.ColorInt
@@ -33,6 +39,37 @@ fun insetRadiusDrawable(
     radiusDrawable(r, color),
     hInset, vInset, hInset, vInset
 )
+
+/** Ripple mask for a Pro cap: the circular corner the cap draws, scaled from its shorter side
+ * when the shape gives a fraction, otherwise bounded by the skin radius. */
+internal class CapMaskDrawable(private val radius: Float, private val fraction: Float) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val box = RectF()
+    private var corner = 0f
+
+    override fun onBoundsChange(bounds: Rect) {
+        box.set(bounds)
+        val short = minOf(box.width(), box.height())
+        corner = if (fraction > 0f) short * fraction else minOf(radius, short / 2f)
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (!box.isEmpty) canvas.drawRoundRect(box, corner, corner, paint)
+    }
+
+    override fun setAlpha(alpha: Int) {
+        paint.alpha = alpha
+        invalidateSelf()
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        paint.colorFilter = colorFilter
+        invalidateSelf()
+    }
+
+    @Deprecated("Deprecated in Drawable")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
 
 /** Alpha is the contribution above the single blurred panel, independent of panel opacity. */
 internal fun glassColor(skin: KeyboardSkin, dark: Boolean, role: GlassRole, surface: Int): Int {

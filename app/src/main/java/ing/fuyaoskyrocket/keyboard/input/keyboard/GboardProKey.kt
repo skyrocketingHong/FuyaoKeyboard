@@ -82,8 +82,11 @@ private fun liquid(theme: Theme, role: ProKeyRole): ProPaints {
     return ProPaints(rest, down, rim)
 }
 
+/** [pressedColor] is a solid cap already checked against the label ink. Only the opaque
+ * Expressive style uses it; glass keeps the highlight composited over its own fill. */
 internal fun proPaints(
-    theme: Theme, style: GboardProStyle, role: ProKeyRole, normal: Int, transparent: Boolean
+    theme: Theme, style: GboardProStyle, role: ProKeyRole, normal: Int, transparent: Boolean,
+    pressedColor: Int? = null
 ): ProPaints {
     if (normal == Color.TRANSPARENT) return solid(normal, theme.keyPressHighlightColor)
     return when (style) {
@@ -91,8 +94,15 @@ internal fun proPaints(
         GboardProStyle.LiquidGlass -> liquid(theme, role)
         GboardProStyle.Glassmorphism -> glass(theme, role)
         GboardProStyle.Expressive -> {
-            val base = if (transparent) paletteGlassColor(normal, GlassRole.Letter) else normal
-            solid(base, ColorUtils.compositeColors(theme.keyPressHighlightColor, base))
+            val glass = when (role) {
+                ProKeyRole.Action -> GlassRole.Action
+                ProKeyRole.Function, ProKeyRole.Language -> GlassRole.Function
+                else -> GlassRole.Letter
+            }
+            val base = if (transparent) paletteGlassColor(normal, glass) else normal
+            val pressed = if (transparent || pressedColor == null)
+                ColorUtils.compositeColors(theme.keyPressHighlightColor, base) else pressedColor
+            solid(base, pressed)
         }
     }
 }

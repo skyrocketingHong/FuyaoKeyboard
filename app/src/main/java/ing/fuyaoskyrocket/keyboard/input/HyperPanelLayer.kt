@@ -8,8 +8,10 @@ package ing.fuyaoskyrocket.keyboard.input
 import ing.fuyaoskyrocket.keyboard.data.theme.appleGlass
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
+import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RenderEffect
 import android.graphics.Shader
@@ -106,12 +108,22 @@ internal fun Context.keyboardPanelLayer(
     }
 
     val source = background ?: theme.backgroundDrawable(theme.hasKeyBorders)
-    if (!effects.transparent) return image(source, false)
     val dark = theme.isDark
     val glass = theme.keyboardSkin.panelDefaults
+    val base = if (dark) glass.darkBase else glass.lightBase
+    val tone = (source as? ColorDrawable)?.color?.or(Color.BLACK) ?: base
+    // A flat light panel vanishes on a white page. Trace its top edge with the same arc.
+    if (!effects.transparent) {
+        val panel = image(source, false)
+        if (dark || source !is ColorDrawable) return panel
+        return FrameLayout(this).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            descendantFocusability = FrameLayout.FOCUS_BLOCK_DESCENDANTS
+            addView(panel)
+            addView(TopEdgeOutlineView(context, effects.cornerPx))
+        }
+    }
     val tint = if (source is ColorDrawable) {
-        val base = if (dark) glass.darkBase else glass.lightBase
-        val tone = source.color or Color.BLACK
         val stops = if (theme.keyboardSkin == KeyboardSkin.Material ||
             theme.keyboardSkin == KeyboardSkin.Apple && !theme.appleGlass) {
             intArrayOf(ColorUtils.blendARGB(tone, Color.WHITE, .04f), tone, ColorUtils.blendARGB(tone, Color.BLACK, .035f))
@@ -130,7 +142,32 @@ internal fun Context.keyboardPanelLayer(
         if (previewBackground != null) addView(previewBackground)
         if (effects.opacity > 0f) addView(image(tint, tint is BitmapDrawable).apply { alpha = effects.opacity })
         addView(FrostedGlassOverlayView(context, effects.cornerPx,
-            if (dark) glass.darkEdge else glass.lightEdge))
+            if (dark) glass.darkEdge else glass.lightEdge, dark, tone))
+    }
+}
+
+/** Hairline along the top edge of a light opaque panel, on the same continuous corner the
+ * panel is clipped with. The sides and the bottom meet the screen edge and stay bare. */
+private class TopEdgeOutlineView(context: Context, private val corner: Float) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x14000000
+        style = Paint.Style.STROKE
+        strokeWidth = context.resources.displayMetrics.density * .75f
+    }
+    private val path = Path()
+
+    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+        path.rewind()
+        path.addContinuousRoundRect(0f, 0f, width.toFloat(), height.toFloat(), corner, topOnly = true)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (path.isEmpty) return
+        val saved = canvas.save()
+        canvas.clipRect(0f, 0f, width.toFloat(),
+            continuousRadius(width.toFloat(), height.toFloat(), corner) + paint.strokeWidth)
+        canvas.drawPath(path, paint)
+        canvas.restoreToCount(saved)
     }
 }
 

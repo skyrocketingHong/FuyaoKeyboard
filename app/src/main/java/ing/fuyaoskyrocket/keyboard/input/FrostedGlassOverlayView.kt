@@ -2,18 +2,33 @@ package ing.fuyaoskyrocket.keyboard.input
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.view.View
+import androidx.core.graphics.ColorUtils
 import ing.fuyaoskyrocket.keyboard.utils.continuousRadius
 import timber.log.Timber
 
-internal class FrostedGlassOverlayView(context: Context, private val corner: Float, strength: Float) : View(context) {
+/**
+ * @param dark the panel theme. A light panel also gets a faint dark separation line, because
+ * white rim light alone vanishes on a white page.
+ * @param panelTone the panel's own color. The rim light borrows a little of it so warm and
+ * tinted themes keep their hue instead of a fixed cool cyan.
+ */
+internal class FrostedGlassOverlayView(
+    context: Context, private val corner: Float, strength: Float,
+    dark: Boolean = true, panelTone: Int = Color.WHITE
+) : View(context) {
     private val density = resources.displayMetrics.density
     private val optics = runCatching {
         RuntimeShader(EDGE).apply {
             setFloatUniform("pixel", density)
             setFloatUniform("strength", strength)
+            setFloatUniform("dark", if (dark) 1f else 0f)
+            val light = ColorUtils.blendARGB(Color.WHITE, panelTone, .14f)
+            setFloatUniform("lightColor", Color.red(light) / 255f, Color.green(light) / 255f,
+                Color.blue(light) / 255f)
         }
     }.onFailure { Timber.w(it, "Glass edge unavailable") }.getOrNull()
     private val paint = Paint().apply { shader = optics }
@@ -36,6 +51,8 @@ internal class FrostedGlassOverlayView(context: Context, private val corner: Flo
             uniform float2 span;
             uniform float pixel;
             uniform float strength;
+            uniform float dark;
+            uniform float3 lightColor;
 
             half4 main(float2 point) {
                 float edge = min(point.x, span.x - point.x);
@@ -58,7 +75,15 @@ internal class FrostedGlassOverlayView(context: Context, private val corner: Flo
                 float glow = 1.0 - smoothstep(0.0, 9.0, depth);
                 float shine = strength * light * (ridge + 0.12 * glow);
                 float fade = side * smoothstep(-0.4, 0.6, depth);
-                return half4(float4(0.94, 0.98, 1.0, 1.0) * (shine * fade));
+                // A light panel on a white page needs its own outline: a faint dark line over
+                // the outer rim from -0.2 to 0.8, with the white highlight just inside it.
+                float clear = 1.0 - dark;
+                float separation = clear * 0.06 * side * (1.0 - smoothstep(0.0, 1.0, abs(depth - 0.3) / 0.5));
+                float inner = clear * 0.10 * light * smoothstep(0.2, 0.8, depth) *
+                    (1.0 - smoothstep(0.8, 4.0 * pixel, depth));
+                float white = fade * shine + inner;
+                float alpha = separation + white * (1.0 - separation);
+                return half4(float4(lightColor * (white * (1.0 - separation)), alpha));
             }
         """
     }
