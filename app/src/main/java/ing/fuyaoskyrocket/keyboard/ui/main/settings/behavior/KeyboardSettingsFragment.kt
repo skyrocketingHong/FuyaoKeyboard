@@ -56,6 +56,7 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
 import ing.fuyaoskyrocket.keyboard.ui.compose.centeredPadding
+import ing.fuyaoskyrocket.keyboard.ui.compose.pageOverscroll
 import ing.fuyaoskyrocket.keyboard.ui.compose.pageDrag
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.BackgroundOptions
@@ -154,7 +155,7 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                             scrollStates.SaveableStateProvider(page.name) {
                                 val scroll = pages[page.ordinal]
                                 Column(Modifier.fillMaxSize().FuyaoScrollEdge(tabHeight, scroll)
-                                    .verticalScroll(scroll, overscrollEffect = null)
+                                    .verticalScroll(scroll, overscrollEffect = pageOverscroll())
                                     .padding(start = controlsStart, end = end, top = tabHeight + 6.dp, bottom = bottom + 12.dp)) {
                                     val preview: (KeyboardSizeDraft?) -> Unit = { sizeDraft = it }
                                     when (page) {

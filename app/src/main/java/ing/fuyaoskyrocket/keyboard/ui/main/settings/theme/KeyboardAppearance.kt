@@ -10,13 +10,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,7 +30,12 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
@@ -102,14 +108,18 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
                             palette.setValue(item)
                         }.semantics { contentDescription = label }.padding(3.dp)
                             .then(if (selected) Modifier.border(2.dp, AppUiTheme.palette.accent, CircleShape)
-                                else Modifier).padding(5.dp).background(color, CircleShape)
-                            .border(1.dp, outline, CircleShape),
+                                else Modifier).padding(5.dp).border(1.dp, outline, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
+                            Swatch(item, color)
                             if (item == KeyboardPalette.Original || item == KeyboardPalette.Dynamic) {
                                 FuyaoIcon(ImageVector.vectorResource(if (item == KeyboardPalette.Original) R.drawable.ic_ms_restart_alt
                                     else R.drawable.ic_ms_palette), null, Modifier.size(20.dp),
                                     tint = AppUiTheme.palette.onAccent)
+                            } else if (item == KeyboardPalette.NoBackground) {
+                                // Say "no fill" instead of showing what looks like a missing swatch.
+                                FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_visibility_off), null,
+                                    Modifier.size(18.dp), tint = Color(0xff5f6368))
                             }
                         }
                     }
@@ -123,6 +133,39 @@ internal fun ThemeOptions(openClassic: () -> Unit) {
     if (skin == KeyboardSkin.Classic && current == KeyboardPalette.Original) {
         val dayNight = setOf(prefs.followSystemDayNightTheme.key, prefs.lightModeTheme.key, prefs.darkModeTheme.key)
         ManagedSettings(prefs, prefs.managedPreferencesUi.filter { it.key in dayNight })
+    }
+}
+
+/** A round swatch. Fixed palettes split along the 45° diagonal into their bar and accent
+ * colors, so neighbors that share a bar color still differ at a glance. The borderless
+ * palette shows a checkerboard. */
+@Composable
+private fun Swatch(palette: KeyboardPalette, color: Color) {
+    Canvas(Modifier.fillMaxSize()) {
+        val radius = size.minDimension / 2f
+        if (palette == KeyboardPalette.NoBackground) {
+            val cell = size.minDimension / 4f
+            clipPath(Path().apply { addOval(Rect(0f, 0f, size.width, size.height)) }) {
+                for (row in 0 until 4) for (column in 0 until 4) {
+                    drawRect(if ((row + column) % 2 == 0) Color.White else Color(0xffdfe1e5),
+                        topLeft = Offset(column * cell, row * cell), size = Size(cell + 1f, cell + 1f))
+                }
+            }
+            return@Canvas
+        }
+        drawCircle(color, radius)
+        val accent = palette.swatchAccentColor?.let(::Color) ?: return@Canvas
+        if (accent == color) return@Canvas
+        val reach = radius * 1.5f
+        // The closed side of the diagonal that faces the lower right corner.
+        val corner = Path().apply {
+            moveTo(center.x, center.y)
+            lineTo(center.x + reach, center.y - reach)
+            lineTo(center.x + reach, center.y + reach)
+            lineTo(center.x - reach, center.y + reach)
+            close()
+        }
+        clipPath(corner) { drawCircle(accent, radius) }
     }
 }
 

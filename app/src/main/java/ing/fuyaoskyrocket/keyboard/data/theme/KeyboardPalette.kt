@@ -195,6 +195,15 @@ enum class KeyboardPalette(
             else -> borderedBar.toInt()
         }
 
+    /** The accent half of a two-tone swatch. Null when the palette has no fixed pair to show. */
+    val swatchAccentColor: Int?
+        get() = proColors(false)?.accent ?: when (this) {
+            Dynamic, Original, NoBackground -> null
+            Frost -> AdaptiveColors.FrostLight.accent
+            AppleGlass -> AdaptiveColors.AppleLight.accent
+            else -> accent.toInt()
+        }
+
     fun resolve(dynamicTheme: Theme.Monet, bordered: Boolean): Theme.Monet {
         if (this == Frost || this == AppleGlass) return adaptivePalette(dynamicTheme)
         if (this == Dynamic || this == Original) return dynamicTheme.dynamicPalette()
