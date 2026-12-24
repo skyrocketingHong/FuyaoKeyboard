@@ -27,12 +27,12 @@
 
 ```sh
 (cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
-./gradlew :app:assembleFuyaoLiteRelease
+./gradlew :app:assembleFuyaoLiteDebug
 ```
 
 ## 构建变体与常用命令
 
-本地默认打包签名 Release。推送到 `main`、`beta`、`beta/**` 或推送 `vY.M.P-beta…` 标签时，GitHub Actions 仅打包可调试的签名 Beta，产物保存在 Actions，不创建 Release。只有正式版本标签 `vY.M.P` 进入发布流程。 保留 `identity` 和 `voiceDelivery` 两个维度。下表列出正式包名。
+本地默认打包签名 Beta（Gradle 的 debug 变体），仅按明确要求或正式发布流程构建 Release。推送到 `main`、`beta`、`beta/**` 或推送 `vY.M.P-beta…` 标签时，GitHub Actions 仅打包可调试的签名 Beta，产物保存在 Actions，不创建 Release。只有正式版本标签 `vY.M.P` 进入发布流程。 保留 `identity` 和 `voiceDelivery` 两个维度。下表列出正式包名。
 
 | 变体名 | 应用标识与包名 | 语音交付方式 | 新检出默认状态 |
 | --- | --- | --- | --- |
@@ -50,7 +50,7 @@
 单独构建某一个变体：
 
 ```sh
-./gradlew :app:assembleFuyaoLiteRelease
+./gradlew :app:assembleFuyaoLiteDebug
 ./gradlew :app:assembleMiuiLiteRelease
 ```
 
@@ -140,6 +140,6 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
 
 Beta 在列车标识与序号之间加 `9`，包名后缀为 `.beta`，应用名为 `Fuyao Keyboard Beta`。产品版本未变时，本地正式构建使用下一序号。正式补丁移除标记，功能版推进字母并从本轮开发批次数起算。版本码末五位为左侧补零的构建号数字段，Beta 保留标记。以正式版 `1A123` 后的第三次开发为例，Beta 为 `1A9125`，发补丁时为 `1A125`，发功能版时为 `1B3`。按包名分别核验版本码，勿按是否含数字 9 判断渠道。Beta 与原 Debug 的包名不同，不能直接覆盖或共享应用数据。
 
-本地默认通过 `./gradlew :app:assembleFuyaoLiteRelease` 打包签名正式版。使用 `output-metadata.json` 选择 APK。Beta 保留 Android 和原生调试、BETA 角标和异常报告，正式版关闭调试且不含诊断库。
+本地默认通过 `./gradlew :app:assembleFuyaoLiteDebug` 打包签名 Beta 版。使用 `output-metadata.json` 选择 APK。Beta 保留 Android 和原生调试、BETA 角标和异常报告，正式版关闭调试且不含诊断库。
 
 签名配置见 FuyaoUI 的 `docs/Integration_ZH.md`。正式标签工作流对同一提交的两种身份、两种模型、两个渠道及五种架构组合共 40 个 APK 分别签名。发布脚本核对版本、时间、提交、包名、证书、原生组件和 SHA256SUMS。已有草稿时只复核原草稿，缺少草稿时用已验签产物创建草稿。公开前再次下载并核对附件摘要与标签目标。手动运行仅保留构建产物。

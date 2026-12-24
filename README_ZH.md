@@ -75,7 +75,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 
 ```sh
 (cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
-./gradlew :app:assembleFuyaoLiteRelease
+./gradlew :app:assembleFuyaoLiteDebug
 ```
 
 新检出目录默认构建支持 CPU 语音的精简包（`./gradlew :app:assembleFuyaoRelease :app:assembleMiuiRelease` 会构建所有可用的 Release 包）。如需打包高通 NPU 加速、配置签名（`signing.properties`）、运行测试或执行标签发布，请参阅[构建与发布指南](docs/BUILD_ZH.md)。

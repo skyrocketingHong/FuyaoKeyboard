@@ -27,12 +27,12 @@ Place FuyaoUI 27.0.0 next to this checkout. Publish its local Maven artifacts be
 
 ```sh
 (cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
-./gradlew :app:assembleFuyaoLiteRelease
+./gradlew :app:assembleFuyaoLiteDebug
 ```
 
 ## Build variants and commands
 
-Local builds default to signed Release APKs. Pushes to `main`, `beta`, `beta/**` or `vY.M.P-beta…` tags build only signed, debuggable Beta APKs as Actions artifacts. Only stable `vY.M.P` tags enter the release workflow. The `identity` and `voiceDelivery` dimensions determine the production variants below.
+Use signed Beta APKs (the Gradle debug variant) for local development. Select Release explicitly for production builds. Pushes to `main`, `beta`, `beta/**` or `vY.M.P-beta…` tags build only signed, debuggable Beta APKs as Actions artifacts. Only stable `vY.M.P` tags enter the release workflow. The `identity` and `voiceDelivery` dimensions determine the production variants below.
 
 | Variant | Identity / Package Name | Voice Delivery | Fresh Checkout |
 | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ Build all currently enabled Release APKs:
 Build a single variant:
 
 ```sh
-./gradlew :app:assembleFuyaoLiteRelease
+./gradlew :app:assembleFuyaoLiteDebug
 ./gradlew :app:assembleMiuiLiteRelease
 ```
 
@@ -140,6 +140,6 @@ Keep the full product version in `Versions.kt`. Stable display names omit traili
 
 Beta inserts a `9` marker between the train and sequence, uses the `.beta` package suffix and appears as **Fuyao Keyboard Beta**. An unchanged product version uses the next serial for local release builds. A patch drops the marker. A minor release advances the train letter and uses the number of development builds in this cycle. The last five digits of the version code contain the zero-padded numeric suffix including the Beta marker. For instance, after `1A123`, the third development build is `1A9125`, the corresponding patch is `1A125` and the alternative minor release is `1B3`. Compare version codes within each package ID and identify Beta by its channel. The former Debug app and Beta have different package IDs and separate data.
 
-For local builds, run `./gradlew :app:assembleFuyaoLiteRelease` and select a signed Release APK from `output-metadata.json`. Beta keeps Android and native debugging, the BETA ribbon and error reporting. Release disables debugging and excludes diagnostics.
+For local builds, run `./gradlew :app:assembleFuyaoLiteDebug` and select a signed Beta APK from `output-metadata.json`. Beta keeps Android and native debugging, the BETA ribbon and error reporting. Release disables debugging and excludes diagnostics.
 
 Configure signing as described in FuyaoUI’s `docs/Integration.md`. A stable tag builds 40 signed APKs from one commit across two identities, two model flavors, two channels and five ABI choices. Validation covers versions, timestamps, source commits, package IDs, certificates, native libraries and SHA256SUMS. The workflow verifies an existing draft or creates one from verified signed packages. It downloads and checks the draft assets and tag again before publication. Manual runs produce workflow artifacts only.
