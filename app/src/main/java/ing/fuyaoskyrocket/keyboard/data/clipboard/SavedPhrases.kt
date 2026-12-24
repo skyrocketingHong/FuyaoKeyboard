@@ -30,6 +30,11 @@ internal object SavedPhrases {
 
     suspend fun <T> stable(block: suspend () -> T): T = lock.withLock { block() }
 
+    suspend fun backupEstimate() = stable {
+        val count = read().size
+        ing.fuyaoskyrocket.keyboard.data.PartEstimate(count, if (count > 0) storage.baseFile.length() else 0)
+    }
+
     suspend fun load() = update(null, null)
 
     suspend fun update(old: String?, new: String?): Int = withContext(Dispatchers.IO) {

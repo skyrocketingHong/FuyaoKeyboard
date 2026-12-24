@@ -46,6 +46,9 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
     /** Keep background clipboard capture out of the database while its files are copied or replaced. */
     internal suspend fun <T> withStableHistory(action: suspend () -> T): T = mutex.withLock { action() }
 
+    internal suspend fun backupEstimate() = ing.fuyaoskyrocket.keyboard.data.PartEstimate(
+        clbDao.itemCount(), clbDao.backupBytes())
+
     internal suspend fun backupRows() = clbDao.backupRows()
 
     internal suspend fun stageHistory(file: java.io.File, rows: List<ClipboardEntry>) {

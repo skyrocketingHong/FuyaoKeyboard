@@ -44,6 +44,8 @@ internal fun File.checkSpace(bytes: Long) {
 internal class PortableArchive(private val report: (TransferProgress) -> Unit) {
     private val sources = linkedMapOf<String, File>()
 
+    fun estimate() = PartEstimate(sources.size, sources.values.sumOf { it.length() })
+
     fun add(part: BackupPart, file: File, path: String = file.name) {
         require(Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS))
         val name = part.name + "/" + path

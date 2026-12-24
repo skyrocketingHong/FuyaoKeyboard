@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard.data
+
+import ing.fuyaoskyrocket.keyboard.data.BackupPart.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class BackupCatalogTest {
+    @Test fun groupsPartitionAllPartsAndToggleOnlyAvailableMembers() {
+        val parts = BackupGroup.entries.flatMap { it.parts }
+        assertEquals(BackupPart.entries.toSet(), parts.toSet())
+        assertEquals(parts.size, parts.distinct().size)
+        val catalog = BackupCatalog(mapOf(
+            Settings to PartEstimate(2, 50), Speech to PartEstimate(2, 100),
+            Npu to PartEstimate(status = Availability.Bundled), Clipboard to PartEstimate()
+        ), 1L shl 30)
+        val voice = BackupGroup.Voice.parts intersect catalog.available
+        assertEquals(setOf(Speech), voice)
+        val all = setOf(Settings).toggleGroup(voice)
+        assertEquals(catalog.available, all)
+        assertEquals(setOf(Settings), all.toggleGroup(voice))
+        assertEquals(150L, catalog.bytes(all))
+        assertTrue(catalog.required(all) > catalog.bytes(all))
+    }
+
+    @Test fun excludeMachineStateButKeepModelOverlays() {
+        assertFalse(schemaSource("sync/device/user.userdb.txt"))
+        assertFalse(schemaSource("data.userdb/LOCK"))
+        assertFalse(schemaSource("installation.yaml"))
+        assertTrue(schemaSource("sample.schema.yaml"))
+        assertFalse(modelAsset("timings.json"))
+        assertTrue(modelAsset("terms-" + "0".repeat(64) + ".zip"))
+    }
+}

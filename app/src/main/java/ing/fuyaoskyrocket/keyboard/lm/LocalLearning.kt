@@ -305,6 +305,8 @@ internal object LocalLearning {
         changed()
     }
 
+    @Synchronized fun backupEstimates() = store.backupEstimates()
+
     @Synchronized fun snapshot(history: Boolean = true): PersonalBackup {
         load()
         return PersonalBackup(2, Ledger(decisions, receipts.toList()), terms.toMap(),

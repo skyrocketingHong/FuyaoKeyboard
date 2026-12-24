@@ -14,6 +14,9 @@ interface ClipboardDao {
     @Query("SELECT * FROM clipboard WHERE deleted=0 ORDER BY id")
     suspend fun backupRows(): List<ClipboardEntry>
 
+    @Query("SELECT COALESCE(SUM(length(CAST(text AS BLOB)) + 80), 0) FROM clipboard WHERE deleted=0")
+    suspend fun backupBytes(): Long
+
     @Insert
     suspend fun insertRows(rows: List<ClipboardEntry>)
 

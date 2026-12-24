@@ -2,6 +2,9 @@
 package ing.fuyaoskyrocket.keyboard.lm
 
 import android.database.sqlite.SQLiteDatabase
+import ing.fuyaoskyrocket.keyboard.data.BackupPart
+import ing.fuyaoskyrocket.keyboard.data.PartEstimate
+import ing.fuyaoskyrocket.keyboard.data.Availability
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
@@ -91,6 +94,27 @@ internal class LearningStore(private val legacy: Boolean = false) {
         private set
 
     fun committed(id: String) = get("transaction") == id
+    fun backupEstimates(): Map<BackupPart, PartEstimate> {
+        fun summary(sql: String) = db.rawQuery(sql, null).use {
+            check(it.moveToFirst())
+            PartEstimate(it.getInt(0), it.getLong(1))
+        }
+        val raw = requireNotNull(get("prefs"))
+        val prefs = Json.decodeFromString<Preferences>(raw)
+        val rows = summary("SELECT COUNT(*), SUM(length(payload)) FROM receipts")
+        val words = summary("SELECT COUNT(*), SUM(length(cipher)) FROM terms")
+        val versions = summary("SELECT COUNT(*), SUM(length(payload)) FROM versions")
+        val adapters = summary("SELECT COUNT(*), SUM(length(cipher)) FROM adapters")
+        fun estimate(n: Int, bytes: Long) = if (bytes > (32L shl 20))
+            PartEstimate(n, bytes, Availability.TooLarge) else PartEstimate(n, bytes)
+        val policyBytes = if (prefs == Preferences()) 0L else raw.length.toLong()
+        return mapOf(
+            BackupPart.Learning to estimate(rows.count, rows.bytes + policyBytes),
+            BackupPart.Vocabulary to estimate(words.count, words.bytes + policyBytes),
+            BackupPart.PersonalModels to estimate(versions.count, versions.bytes + adapters.bytes)
+        )
+    }
+
     fun read(): Ledger {
         val prefs = Json.decodeFromString<Preferences>(requireNotNull(get("prefs")))
         val receipts = db.rawQuery("SELECT payload FROM receipts ORDER BY seq, source", null).use { cursor ->

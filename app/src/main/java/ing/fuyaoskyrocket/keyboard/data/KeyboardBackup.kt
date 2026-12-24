@@ -27,16 +27,7 @@ internal class KeyboardBackup(
     private val report: (TransferProgress) -> Unit
 ) {
     private val app = KeyboardApplication.getInstance()
-    private val privateDir = app.noBackupFilesDir
-    private val themes get() = checkNotNull(app.getExternalFilesDir(null)).resolve("theme")
-    private val removed = privateDir.resolve("rime-schemas/removed")
-    private val models = privateDir.resolve("keyboard-lm")
-    private val prefs = app.dataDir.resolve("shared_prefs")
-    private val speech get() = VoiceRuntime.files
-    private val preferences = mapOf("keyboard.xml" to "${app.packageName}_preferences.xml",
-        "app_theme.xml" to "app_theme.xml", "emoji.xml" to "emoji.xml",
-        "picker_recently_used.xml" to "picker_recently_used.xml", "rime_update.xml" to "rime_update.xml")
-    private val speechAssets get() = mapOf(speech.tokens to tokenAsset, speech.vad to vadAsset, speech.cpu to cpuAsset)
+    private val source = BackupSources()
     private val archive = PortableArchive(report)
 
     private suspend fun stable(selected: Set<BackupPart>, action: suspend () -> Unit) {
@@ -78,99 +69,95 @@ internal class KeyboardBackup(
         }
     }
 
-    suspend fun export(destination: File, selected: Set<BackupPart>): BackupManifest {
+    suspend fun export(destination: File, selected: Set<BackupPart>): BackupManifest = with(source) {
         val snapshot = work.resolve("snapshot")
-        if (selected.any { it in BackupPart.rime }) RimeRepository.portableSnapshot { sync ->
-            report(TransferProgress(TransferProgress.Stage.Scan))
-            if (Schemas in selected) archive.tree(Schemas, RimeRepository.rimeDir, ::schemaSource)
-            if (Removed in selected) archive.tree(Removed, removed)
-            if (Dictionaries in selected) {
-                val snapshots = sync.listFiles().orEmpty().filter { it.name.endsWith(".userdb.txt") }
-                snapshots.forEach {
-                    RimeSyncArchive.validateLocalSnapshot(it)
-                    archive.add(Dictionaries, it)
-                }
-                val databases = RimeRepository.rimeDir.listFiles().orEmpty().filter { it.name.endsWith(".userdb") }
-                check(databases.all { db -> snapshots.any { it.name == db.name + ".txt" } })
+        suspend fun collect(part: BackupPart, action: suspend () -> Unit) {
+            report(TransferProgress(TransferProgress.Stage.Scan, category = part))
+            try {
+                action()
+            } catch (failure: Exception) {
+                if (failure is kotlinx.coroutines.CancellationException || failure is BackupSpace) throw failure
+                throw BackupSourceError(part, failure)
             }
-            archive.snapshot(snapshot, BackupPart.rime)
         }
-        report(TransferProgress(TransferProgress.Stage.Scan))
-        stable(selected) {
-            if (Settings in selected) for ((name, actual) in preferences) {
-                val file = prefs.resolve(actual)
-                if (file.exists()) archive.add(Settings, file, name)
+
+        if (selected.any { it in BackupPart.rime }) RimeRepository.portableSnapshot { sync ->
+            for (part in selected intersect BackupPart.rime) collect(part) {
+                if (part == Dictionaries) {
+                    val snapshots = sync.listFiles().orEmpty().filter { it.name.endsWith(".userdb.txt") }
+                    for (file in snapshots) {
+                        RimeSyncArchive.validateLocalSnapshot(file)
+                        archive.add(part, file)
+                    }
+                    val databases = RimeRepository.rimeDir.listFiles()!!.filter { it.name.endsWith(".userdb") }
+                    check(databases.all { db -> snapshots.any { it.name == db.name + ".txt" } })
+                } else source.collect(part, archive)
+                archive.snapshot(snapshot, setOf(part))
             }
-            if (Themes in selected) archive.tree(Themes, themes)
-            if (Clipboard in selected) {
-                val rows = ClipboardManager.backupRows()
-                if (rows.isNotEmpty()) protect(Clipboard, Json.encodeToString(rows).encodeToByteArray())
-            }
-            if (Phrases in selected) {
-                val file = privateDir.resolve("phrases.json")
-                if (file.isFile) {
-                    require(file.length() in 1..BackupProtection.MAX_LEARNING.toLong())
-                    protect(Phrases, file.readBytes())
+        }
+        val personal = selected intersect BackupPart.personal
+        if (personal.isNotEmpty()) {
+            val data = LocalLearning.withSnapshot { it }
+            for (part in personal) collect(part) {
+                when (part) {
+                    Learning -> if (data.ledger != Ledger())
+                        protect(part, data.copy(terms = emptyMap(), versions = emptyList()).encode())
+                    Vocabulary -> if (data.terms.isNotEmpty() || data.ledger.preferences != Preferences())
+                        protect(part, data.copy(ledger = Ledger(data.ledger.preferences.copy(legacy = emptyMap())),
+                            versions = emptyList()).encode())
+                    PersonalModels -> if (data.versions.isNotEmpty())
+                        protect(part, LocalLearning.modelEvidence(data).encode())
+                    else -> error("Unexpected personal category")
                 }
             }
-            if (TextModel in selected) {
-                val dirs = TextModels.modelFiles(models)
-                if (dirs.isNotEmpty()) {
-                    archive.add(TextModel, models.resolve("active"))
-                    for (dir in dirs) {
-                        ModelPackage.read(dir)
-                        dir.listFiles()!!.filter { modelAsset(it.name) }.forEach {
-                            archive.add(TextModel, it, "${dir.name}/${it.name}")
+        }
+        for (part in selected - BackupPart.rime - personal) collect(part) {
+            when (part) {
+                Clipboard -> ClipboardManager.withStableHistory {
+                    val rows = ClipboardManager.backupRows()
+                    if (rows.isNotEmpty()) protect(part, Json.encodeToString(rows).encodeToByteArray())
+                }
+                Phrases -> SavedPhrases.stable {
+                    val file = privateDir.resolve("phrases.json")
+                    if (file.isFile) {
+                        require(file.length() in 1..BackupProtection.MAX_LEARNING.toLong())
+                        protect(part, file.readBytes())
+                    }
+                }
+                else -> {
+                    stable(setOf(part)) {
+                        source.collect(part, archive)
+                        archive.snapshot(snapshot, setOf(part), immutable = part !in setOf(Themes, Settings))
+                    }
+                    val dir = part.directory(snapshot)
+                    if (part == TextModel) TextModels.modelFiles(dir).forEach { ModelPackage.read(it) }
+                    if (part == Speech || part == Npu) {
+                        for ((file, asset) in speechAssets) {
+                            val copy = dir.resolve(file.name)
+                            if (copy.exists()) copy.verify(asset.bytes, asset.sha)
+                        }
+                        if (part == Npu && dir.exists()) {
+                            val asset = requireNotNull(speech.contextModel)
+                            dir.resolve(asset.sha + ".tar.bz2").verify(asset.bytes, asset.sha)
                         }
                     }
                 }
             }
-            if (selected.any { it in BackupPart.personal }) LocalLearning.withSnapshot { data ->
-                if (Learning in selected && data.ledger != Ledger())
-                    protect(Learning, data.copy(terms = emptyMap(), versions = emptyList()).encode())
-                if (Vocabulary in selected && (data.terms.isNotEmpty() || data.ledger.preferences != Preferences()))
-                    protect(Vocabulary, data.copy(ledger = Ledger(data.ledger.preferences.copy(legacy = emptyMap())),
-                        versions = emptyList()).encode())
-                if (PersonalModels in selected && data.versions.isNotEmpty())
-                    protect(PersonalModels, LocalLearning.modelEvidence(data).encode())
-            }
-            if (Speech in selected || Npu in selected) {
-                val transferNpu = Npu in selected && !speech.universal && speech.official.exists()
-                for ((file, asset) in speechAssets) {
-                    if (!file.exists()) continue
-                    if (Speech in selected || transferNpu && file != speech.cpu) file.verify(asset.bytes, asset.sha)
-                    if (Speech in selected) archive.add(Speech, file)
-                    if (transferNpu && file != speech.cpu) archive.add(Npu, file)
-                }
-                if (transferNpu) {
-                    check(speech.tokens.isFile && speech.vad.isFile)
-                    val asset = requireNotNull(speech.contextModel)
-                    speech.official.verify(asset.bytes, asset.sha)
-                    archive.add(Npu, speech.official, asset.sha + ".tar.bz2")
-                }
-            }
-            if (Font in selected) privateDir.resolve("keyboard-fallback.font").takeIf { it.isFile }?.let {
-                archive.add(Font, it)
-            }
-            if (Emoji in selected) archive.tree(Emoji, privateDir.resolve("emoji-resources")) {
-                "download" !in it.split('/') && !it.endsWith(".tmp")
-            }
-            archive.snapshot(snapshot, setOf(TextModel, Speech, Npu, Font, Emoji), immutable = true)
-            archive.snapshot(snapshot, setOf(Settings, Themes))
         }
-        val manifest = archive.manifest(selected, "${BuildConfig.MARKETING_VERSION} (${BuildConfig.VERSION_NAME})", Npu in selected && speech.universal)
+        val manifest = archive.manifest(selected, "${BuildConfig.MARKETING_VERSION} (${BuildConfig.VERSION_NAME})",
+            Npu in selected && speech.universal)
         if (manifest.sizes.isNotEmpty()) archive.write(destination, manifest, protection)
         snapshot.deleteRecursively()
-        return manifest
+        manifest
     }
 
-    fun incompatible(inventory: PortableArchive.Inventory): Set<BackupPart> {
+    fun incompatible(inventory: PortableArchive.Inventory): Set<BackupPart> = with(source) {
         val manifest = inventory.manifest
-        return if (Npu in manifest.sizes && (speech.issue != null || speech.universal ||
+        if (Npu in manifest.sizes && (speech.issue != null || speech.universal ||
             !inventory.contains(Npu, "${speech.contextModel?.sha}.tar.bz2"))) setOf(Npu) else emptySet()
     }
 
-    suspend fun restore(selected: Set<BackupPart>): Boolean {
+    suspend fun restore(selected: Set<BackupPart>): Boolean = with(source) {
         var complete = true
         stable(selected) {
             report(TransferProgress(TransferProgress.Stage.Restore))
@@ -251,7 +238,7 @@ internal class KeyboardBackup(
             }
             if (Clipboard in selected) ClipboardManager.replaceHistory(::publish) else publish()
         }
-        return complete
+        complete
     }
 
     private fun prepareRime(tx: RestoreTransaction, schemas: Boolean) {
@@ -270,7 +257,7 @@ internal class KeyboardBackup(
         tx.put(target, staged)
     }
 
-    private suspend fun prepareSpeech(tx: RestoreTransaction, selected: Set<BackupPart>) {
+    private suspend fun prepareSpeech(tx: RestoreTransaction, selected: Set<BackupPart>) = with(source) {
         val staged = work.resolve("speech-ready").apply { mkdir() }
         for ((target, asset) in speechAssets) {
             val incoming = listOf(Speech, Npu).filter { it in selected }.map { it.directory(work).resolve(target.name) }
@@ -278,7 +265,7 @@ internal class KeyboardBackup(
             incoming.verify(asset.bytes, asset.sha)
             tx.put(target, incoming)
         }
-        if (Npu !in selected) return
+        if (Npu !in selected) return@with
         val asset = requireNotNull(speech.contextModel)
         val archive = Npu.directory(work).resolve(asset.sha + ".tar.bz2")
         val tokens = listOf(Speech, Npu).filter { it in selected }.map { it.directory(work).resolve("tokens.txt") }
@@ -289,15 +276,4 @@ internal class KeyboardBackup(
         for (file in staged.listFiles()!!) tx.put(speech.root.resolve(file.name), file)
         tx.put(speech.root.resolve("htp-failed"), null)
     }
-
-    private fun schemaSource(path: String): Boolean {
-        val first = path.substringBefore('/')
-        return first !in setOf("installation.yaml", "build", "sync", "userdb") && !first.endsWith(".userdb") &&
-            !first.endsWith(".userdb.txt")
-    }
-
-    private fun modelAsset(name: String) = name in setOf("manifest.json", "vocabulary.json", "model.onnx",
-        "model.int8.onnx", "model.cpu.onnx", "model.gpu.fp16", "model.npu.int8", "joint.onnx",
-        "terms.zip", "future.onnx", "costs.json", "syllables.json", "overlay") ||
-        name.matches(Regex("terms-[a-f0-9]{64}\\.zip"))
 }
