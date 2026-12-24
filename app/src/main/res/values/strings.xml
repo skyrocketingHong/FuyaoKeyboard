@@ -271,4 +271,6 @@
     <string name="app_icon_obsidian_summary">Dark charcoal matte keycap with warm orange homing bar</string>
     <string name="app_icon_monet_label">Dynamic Monet</string>
     <string name="app_icon_monet_summary">Adapts keycap and plate colors to your wallpaper</string>
+    <string name="app_icon_classic_label">Classic</string>
+    <string name="app_icon_classic_summary">Original launcher artwork</string>
 </resources>

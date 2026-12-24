@@ -269,4 +269,6 @@
     <string name="app_icon_obsidian_summary">深炭黑哑光键帽，搭配暖橙发光定位条</string>
     <string name="app_icon_monet_label">动态莫奈</string>
     <string name="app_icon_monet_summary">键帽与定位板自动跟随系统壁纸配色</string>
+    <string name="app_icon_classic_label">经典</string>
+    <string name="app_icon_classic_summary">恢复上一版应用图标</string>
 </resources>

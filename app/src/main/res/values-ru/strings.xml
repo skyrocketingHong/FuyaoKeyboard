@@ -266,4 +266,6 @@
     <string name="app_icon_obsidian_summary">Тёмно-угольная матовая клавиша с тёплой оранжевой подсветкой</string>
     <string name="app_icon_monet_label">Динамический Monet</string>
     <string name="app_icon_monet_summary">Автоматически подбирает цвета клавиши и пластины под обои</string>
+    <string name="app_icon_classic_label">Классический</string>
+    <string name="app_icon_classic_summary">Предыдущий значок приложения</string>
 </resources>

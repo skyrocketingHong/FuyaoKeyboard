@@ -113,4 +113,6 @@
     <string name="app_icon_obsidian_summary">Tecla gris carbón mate con barra luminosa naranja cálido</string>
     <string name="app_icon_monet_label">Monet dinámico</string>
     <string name="app_icon_monet_summary">Adapta los colores de la tecla y la placa a tu fondo de pantalla</string>
+    <string name="app_icon_classic_label">Clásico</string>
+    <string name="app_icon_classic_summary">Icono anterior de la aplicación</string>
 </resources>

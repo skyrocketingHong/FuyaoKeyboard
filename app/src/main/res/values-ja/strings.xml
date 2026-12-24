@@ -207,4 +207,6 @@
     <string name="app_icon_obsidian_summary">暖色オレンジの発光バーを備えたダークチャコールキーキャップ</string>
     <string name="app_icon_monet_label">ダイナミックモネ</string>
     <string name="app_icon_monet_summary">壁紙のカラーパレットに合わせてキーキャップの色を自動調整</string>
+    <string name="app_icon_classic_label">クラシック</string>
+    <string name="app_icon_classic_summary">以前のアプリアイコン</string>
 </resources>

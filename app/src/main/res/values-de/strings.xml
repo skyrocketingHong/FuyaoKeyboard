@@ -141,4 +141,6 @@
     <string name="app_icon_obsidian_summary">Dunkle anthrazitfarbene Tastenkappe mit warmem orangefarbenem Leuchtstreifen</string>
     <string name="app_icon_monet_label">Dynamisches Monet</string>
     <string name="app_icon_monet_summary">Passt die Farben von Tastenkappe und Platte an dein Hintergrundbild an</string>
+    <string name="app_icon_classic_label">Klassisch</string>
+    <string name="app_icon_classic_summary">Vorheriges App-Symbol</string>
 </resources>

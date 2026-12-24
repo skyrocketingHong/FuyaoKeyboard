@@ -264,4 +264,6 @@
     <string name="app_icon_obsidian_summary">深炭黑霧面鍵帽，搭配暖橘發光定位條</string>
     <string name="app_icon_monet_label">動態莫內</string>
     <string name="app_icon_monet_summary">鍵帽與定位板自動跟隨系統桌布配色</string>
+    <string name="app_icon_classic_label">經典</string>
+    <string name="app_icon_classic_summary">使用上一版應用程式圖示</string>
 </resources>

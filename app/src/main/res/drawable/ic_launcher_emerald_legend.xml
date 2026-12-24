@@ -53,26 +53,34 @@
     </group>
 
     <!-- Warm glowing homing bar -->
-    <group
-        android:pivotX="54"
-        android:pivotY="65.6"
-        android:scaleX="1.28"
-        android:scaleY="0.62">
-        <path android:pathData="M 42.5,54.1 L 65.5,54.1 L 65.5,77.1 L 42.5,77.1 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:type="radial"
-                    android:centerX="54"
-                    android:centerY="65.6"
-                    android:gradientRadius="10.5">
-                    <item android:color="#78FF7526" android:offset="0.0" />
-                    <item android:color="#42FF7526" android:offset="0.38" />
-                    <item android:color="#15FF7526" android:offset="0.72" />
-                    <item android:color="#00FF7526" android:offset="1.0" />
-                </gradient>
-            </aapt:attr>
-        </path>
-    </group>
+    <!-- Round caps follow the bar. Fade to zero before the lower keycap bevel. -->
+    <path android:pathData="M47.6,65.6 H60.4" android:strokeLineCap="round" android:strokeWidth="11.4"
+        android:strokeColor="#78FF7526" android:strokeAlpha="0.012" />
+    <path android:pathData="M47.6,65.6 H60.4" android:strokeLineCap="round" android:strokeWidth="10.8"
+        android:strokeColor="#78FF7526" android:strokeAlpha="0.021" />
+    <path android:pathData="M47.6,65.6 H60.4" android:strokeLineCap="round" android:strokeWidth="10.2"
+        android:strokeColor="#78FF7526" android:strokeAlpha="0.030" />
+    <path android:pathData="M47.6,65.6 H60.4" android:strokeLineCap="round" android:strokeWidth="9.6"
+        android:strokeColor="#78FF7526" android:strokeAlpha="0.042" />
+    <path android:pathData="M47.6,65.6 H60.4" android:strokeLineCap="round" android:strokeWidth="9"
+        android:strokeColor="#78FF7526" android:strokeAlpha="0.057" />
+    <path android:pathData="M47.6,65.6 H60.4" android:strokeLineCap="round" android:strokeWidth="8.4"
+        android:strokeColor="#78FF7526" android:strokeAlpha="0.072" />
+    <path android:pathData="M47.6,65.6 H60.4" android:strokeLineCap="round" android:strokeWidth="7.8"
+        android:strokeColor="#78FF7526" android:strokeAlpha="0.084" />
+    <path android:pathData="M47.6,65.6 H60.4" android:strokeLineCap="round" android:strokeWidth="7.2"
+        android:strokeColor="#78FF7526" android:strokeAlpha="0.095" />
+    <path android:pathData="M47.6,65.6 H60.4" android:strokeLineCap="round" android:strokeWidth="6.6"
+        android:strokeColor="#78FF7526" android:strokeAlpha="0.110" />
+    <path android:pathData="M47.6,65.6 H60.4" android:strokeLineCap="round" android:strokeWidth="6"
+        android:strokeColor="#78FF7526" android:strokeAlpha="0.125" />
+    <path android:pathData="M47.6,65.6 H60.4" android:strokeLineCap="round" android:strokeWidth="5.4"
+        android:strokeColor="#78FF7526" android:strokeAlpha="0.140" />
+    <path android:pathData="M47.6,65.6 H60.4" android:strokeLineCap="round" android:strokeWidth="4.8"
+        android:strokeColor="#78FF7526" android:strokeAlpha="0.160" />
+    <path android:pathData="M47.6,65.6 H60.4" android:strokeLineCap="round" android:strokeWidth="4.2"
+        android:strokeColor="#78FF7526" android:strokeAlpha="0.170" />
+
     <path
         android:pathData="M 47.4,63.7 L 60.6,63.7 A 1.9,1.9 0 0 1 62.5,65.6 A 1.9,1.9 0 0 1 60.6,67.5 L 47.4,67.5 A 1.9,1.9 0 0 1 45.5,65.6 A 1.9,1.9 0 0 1 47.4,63.7 Z"
         android:fillColor="#44053023" />

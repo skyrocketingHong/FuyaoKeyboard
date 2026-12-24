@@ -95,4 +95,6 @@
     <string name="app_icon_obsidian_summary">따뜻한 오렌지 발광 바가 있는 다크 차콜 무광 키캡</string>
     <string name="app_icon_monet_label">다이내믹 모네</string>
     <string name="app_icon_monet_summary">배경화면 색상에 맞춰 키캡과 보강판 색상을 자동 적용</string>
+    <string name="app_icon_classic_label">클래식</string>
+    <string name="app_icon_classic_summary">이전 앱 아이콘</string>
 </resources>

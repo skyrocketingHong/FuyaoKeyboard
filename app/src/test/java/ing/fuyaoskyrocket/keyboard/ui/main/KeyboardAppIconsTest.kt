@@ -15,7 +15,7 @@ class KeyboardAppIconsTest {
     @Test
     fun launcherAliasesAreUniqueAndFullyQualified() {
         val aliases = KeyboardLauncherAliases.all
-        assertEquals(4, aliases.size)
+        assertEquals(5, aliases.size)
         assertEquals(aliases.size, aliases.distinct().size)
         assertTrue(aliases.all { it.startsWith("ing.fuyaoskyrocket.keyboard.ui.main.Launcher") })
     }
@@ -27,8 +27,10 @@ class KeyboardAppIconsTest {
             AppIconOption("emerald", KeyboardLauncherAliases.Emerald, "Emerald Glass", 2),
             AppIconOption("obsidian", KeyboardLauncherAliases.Obsidian, "Obsidian PBT", 3),
             AppIconOption("monet", KeyboardLauncherAliases.Monet, "Dynamic Monet", 4),
+            AppIconOption("classic", KeyboardLauncherAliases.Classic, "Classic", 5),
         )
+        assertEquals(KeyboardLauncherAliases.all, options.map { it.aliasName })
         assertEquals(1, options.count { it.isDefault })
-        assertEquals(4, options.map { it.id }.distinct().size)
+        assertEquals(KeyboardLauncherAliases.all.size, options.map { it.id }.distinct().size)
     }
 }
