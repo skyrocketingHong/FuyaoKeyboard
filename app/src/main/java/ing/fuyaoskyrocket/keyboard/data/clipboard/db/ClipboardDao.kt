@@ -11,6 +11,12 @@ import androidx.room.Query
 
 @Dao
 interface ClipboardDao {
+    @Query("SELECT * FROM clipboard WHERE deleted=0 ORDER BY id")
+    suspend fun backupRows(): List<ClipboardEntry>
+
+    @Insert
+    suspend fun insertRows(rows: List<ClipboardEntry>)
+
     @Insert
     suspend fun insert(clipboardEntry: ClipboardEntry): Long
 

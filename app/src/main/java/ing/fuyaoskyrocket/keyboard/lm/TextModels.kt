@@ -101,10 +101,37 @@ internal object TextModels {
     @Volatile var revision = 0L
         private set
 
-    private fun installed() = if (!pointer.isFile) emptyList() else pointer.readLines().map {
-        require(it.matches(Regex("model-[0-9]+")))
-        root.resolve(it)
+    internal suspend fun <T> stableFiles(action: suspend () -> T): T = lock.withLock { action() }
+
+    internal fun modelFiles(directory: File): List<File> {
+        val active = directory.resolve("active")
+        if (!active.exists()) return emptyList()
+        require(active.length() in 1..128)
+        return active.readLines().also { require(it.size in 1..2 && it.distinct() == it) }.map {
+            require(it.matches(Regex("model-[0-9]+")))
+            directory.resolve(it)
+        }
     }
+
+    internal suspend fun checkRestore(directory: File) {
+        close()
+        try {
+            val dirs = modelFiles(directory)
+            require(dirs.isNotEmpty() && directory.listFiles()!!.toSet() == dirs.toSet() + directory.resolve("active"))
+            for (dir in dirs) {
+                require(dir.isDirectory && dir.listFiles()!!.all { it.isFile && it.length() <= 128L shl 20 })
+                require(dir.resolve("manifest.json").length() in 1..65536)
+                require(dir.resolve("vocabulary.json").length() in 1..1048576)
+                require(dir.resolve("overlay").length() <= 256)
+                open(ModelPackage.read(dir), preferred = ModelDevice.Cpu)
+                close()
+            }
+        } finally {
+            close()
+        }
+    }
+
+    private fun installed() = modelFiles(root)
 
     private fun sweep(keep: List<File>) {
         root.listFiles()?.filter { it.name.startsWith("model-") && it !in keep }?.forEach { it.deleteRecursively() }

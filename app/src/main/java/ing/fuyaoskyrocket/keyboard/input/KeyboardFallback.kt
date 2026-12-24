@@ -34,7 +34,7 @@ internal object KeyboardFallback {
     val face = active.asStateFlow()
     private fun target(context: Context) = context.noBackupFilesDir.resolve("keyboard-fallback.font")
 
-    private fun open(file: File): Typeface {
+    internal fun open(file: File): Typeface {
         require(file.length() in 12L..MAX_FONT_BYTES.toLong())
         val font = Font.Builder(file).build()
         return Typeface.CustomFallbackBuilder(FontFamily.Builder(font).build()).build()

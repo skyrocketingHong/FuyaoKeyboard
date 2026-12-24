@@ -44,7 +44,20 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
     private val mutex = Mutex()
 
     /** Keep background clipboard capture out of the database while its files are copied or replaced. */
-    internal suspend fun withStableHistory(action: () -> Unit) = mutex.withLock { action() }
+    internal suspend fun <T> withStableHistory(action: suspend () -> T): T = mutex.withLock { action() }
+
+    internal suspend fun backupRows() = clbDao.backupRows()
+
+    internal suspend fun stageHistory(file: java.io.File, rows: List<ClipboardEntry>) {
+        val database = Room.databaseBuilder<ClipboardDatabase>(appContext, file.absolutePath,
+            factory = ::ClipboardDatabase_Impl)
+            .setJournalMode(androidx.room.RoomDatabase.JournalMode.TRUNCATE).build()
+        try {
+            database.clipboardDao().insertRows(rows)
+        } finally {
+            database.close()
+        }
+    }
 
     var itemCount: Int = 0
         private set

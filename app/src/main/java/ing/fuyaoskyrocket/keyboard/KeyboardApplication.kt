@@ -176,6 +176,11 @@ class KeyboardApplication : Application() {
         }
 
         instance = this
+        if (!isDirectBootMode) {
+            ing.fuyaoskyrocket.keyboard.data.RestoreTransaction(noBackupFilesDir).recover {
+                ing.fuyaoskyrocket.keyboard.lm.LocalLearning.committed(it)
+            }
+        }
         val sharedPrefs = ctx.getSharedPreferences("${ctx.packageName}_preferences", android.content.Context.MODE_PRIVATE)
         AppPrefs.init(sharedPrefs)
         val verbose = AppPrefs.getInstance().internal.verboseLog

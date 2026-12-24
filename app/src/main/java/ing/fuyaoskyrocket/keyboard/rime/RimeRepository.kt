@@ -331,6 +331,10 @@ object RimeRepository {
         }
     }
 
+    internal suspend fun portableSnapshot(save: suspend (File) -> Unit) = withUserDataSnapshot {
+        save(syncDirectory(connection))
+    }
+
     suspend fun sync() = withWorkspace {
         withContext(NonCancellable) { syncLocked(connection) }
     }

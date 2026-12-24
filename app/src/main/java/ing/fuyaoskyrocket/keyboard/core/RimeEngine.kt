@@ -279,6 +279,22 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
     }
 
+    /** Called only with the regular engine stopped and a rollback copy of the user directory. */
+    internal fun deployRestoredData(snapshots: List<File>) = runBlocking(dispatcher) {
+        check(!RimeNative.isEngineLoaded())
+        try {
+            check(startEngine(true))
+            check(RimeRepository.files.hasDeployedSchema(
+                RimeNative.getEnabledSchemas().orEmpty().mapNotNull { it.firstOrNull() }))
+            if (snapshots.isNotEmpty()) {
+                check(RimeNative.closeDictionaries())
+                snapshots.forEach { check(RimeNative.restoreUserDictionary(it.absolutePath)) }
+            }
+        } finally {
+            RimeNative.stop()
+        }
+    }
+
     fun stop() {
         if (!isReady) return
         lifecycleRegistry.postEvent(RimeLifecycle.Event.ON_STOP)

@@ -135,6 +135,7 @@ internal class ModelFiles(private val context: Context) {
     val vad = File(root, "silero_vad.onnx")
     val tokens = File(root, "tokens.txt")
     val staging = File(root, "download")
+    val official = File(root, "official.tar.bz2")
     val htp = htpFor(Build.SOC_MODEL)
     val abi = Build.SUPPORTED_ABIS.first()
     val universal = qnn.isFile
@@ -205,9 +206,11 @@ internal class ModelFiles(private val context: Context) {
         val asset = contextModel ?: fail(Problem.Unsupported)
         space(asset.bytes + (400L shl 20))
         try {
-            val archive = asset.obtain(staging, progress)
+            val archive = if (official.length() == asset.bytes && official.digest() == asset.sha) official
+                else asset.obtain(staging, progress)
             progress(Stage.Unpacking, 0)
             unpackContext(archive, asset.url.substringAfterLast('/').removeSuffix(".tar.bz2"), target)
+            if (archive != official) archive.publish(official)
         } finally {
             staging.deleteRecursively()
         }

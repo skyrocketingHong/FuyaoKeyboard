@@ -12,6 +12,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import ing.fuyaoskyrocket.keyboard.utils.timestamp
 
+@kotlinx.serialization.Serializable
 @Entity(tableName = ClipboardEntry.TABLE_NAME)
 data class ClipboardEntry(
     @PrimaryKey(autoGenerate = true)

@@ -28,6 +28,8 @@ internal object SavedPhrases {
     fun editKey(phrase: String): String =
         java.security.MessageDigest.getInstance("SHA-256").digest(phrase.encodeToByteArray()).toHexString()
 
+    suspend fun <T> stable(block: suspend () -> T): T = lock.withLock { block() }
+
     suspend fun load() = update(null, null)
 
     suspend fun update(old: String?, new: String?): Int = withContext(Dispatchers.IO) {

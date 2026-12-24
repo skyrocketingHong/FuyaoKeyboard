@@ -140,6 +140,11 @@ object RimeDaemon {
      *
      * This method blocks until fully stopped.
      */
+    internal fun deployRestoredData(snapshots: List<java.io.File>) = lock.withLock {
+        check(stoppedForRestore)
+        engine.deployRestoredData(snapshots)
+    }
+
     fun stopRime() = lock.withLock {
         engine.stop()
         stoppedForRestore = true

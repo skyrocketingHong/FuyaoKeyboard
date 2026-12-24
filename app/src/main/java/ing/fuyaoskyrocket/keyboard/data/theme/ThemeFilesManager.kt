@@ -29,6 +29,20 @@ object ThemeFilesManager {
         return Triple(themeName, croppedImageFile, srcImageFile)
     }
 
+    internal fun rebase(file: File, destination: File) {
+        require(file.length() in 1..1048576)
+        val theme = Json.decodeFromString(CustomThemeSerializer, file.readText())
+        require(file.name == theme.name + ".json")
+        val image = theme.backgroundImage ?: return
+        fun local(path: String): String {
+            val name = File(path).name
+            require(name.isNotBlank() && file.resolveSibling(name).isFile)
+            return destination.resolve(name).absolutePath
+        }
+        file.writeText(Json.encodeToString(CustomThemeSerializer, theme.copy(backgroundImage = image.copy(
+            croppedFilePath = local(image.croppedFilePath), srcFilePath = local(image.srcFilePath)))))
+    }
+
     fun saveThemeFiles(theme: Theme.Custom) {
         themeFile(theme).writeText(Json.encodeToString(CustomThemeSerializer, theme))
     }

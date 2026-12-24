@@ -34,6 +34,26 @@ internal object VoiceRuntime {
     private var engine: IOfflineEngine? = null
     @Volatile private var owner: Job? = null
 
+    internal suspend fun <T> stableFiles(action: suspend () -> T): T = lock.withLock {
+        unload(Release.Manual)
+        action()
+    }
+
+    internal suspend fun prepareRestore(directory: File, tokens: File, archive: File) {
+        val asset = requireNotNull(files.contextModel)
+        archive.verify(asset.bytes, asset.sha)
+        val choice = voicePrefs.choice()
+        try {
+            BinaryCache(directory, files.key).build({ target ->
+                unpackContext(archive, asset.url.substringAfterLast('/').removeSuffix(".tar.bz2"), target)
+            }, { binary ->
+                start(choice, Device.Htp, files.qnn, binary, Trace(Action.Prepare, choice, now()), Startup.Cold, tokens)
+            })
+        } finally {
+            unload(Release.Manual)
+        }
+    }
+
     fun release(reason: Release, cancel: Boolean = false) {
         if (cancel) owner?.cancel()
         scope.launch { lock.withLock { unload(reason) } }
@@ -116,6 +136,7 @@ internal object VoiceRuntime {
             Action.ClearCache -> {
                 unload(Release.Manual)
                 files.cache.clear()
+                files.official.delete()
                 files.failed = false
             }
             Action.Delete -> {
@@ -156,7 +177,7 @@ internal object VoiceRuntime {
     }
 
     private suspend fun start(choice: ModelChoice, device: Device, model: File, binary: File?,
-                              trace: Trace, cold: Startup) {
+                              trace: Trace, cold: Startup, tokens: File = files.tokens) {
         unload(Release.Switch)
         val link = EngineConnection(context)
         try {
@@ -165,7 +186,7 @@ internal object VoiceRuntime {
             val begin = now()
             // On a cache hit pass only the binary. A disappearing file must not trigger a live compile.
             val source = if (device == Device.Htp && cold == Startup.Cold) "" else model.path
-            val build = api.open(source, files.tokens.path, binary?.path.orEmpty(), choice.language.code, choice.itn)
+            val build = api.open(source, tokens.path, binary?.path.orEmpty(), choice.language.code, choice.itn)
             trace.mark(if (cold == Startup.Compile) Metric.Compile else Metric.Init, begin)
             currentCoroutineContext().ensureActive()
             val (after, native) = api.memory()
