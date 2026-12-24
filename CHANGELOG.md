@@ -4,7 +4,9 @@ English | [简体中文](./CHANGELOG_ZH.md)
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## 27.1 (2026-12-17)
+## 27.1 (2026-12-24)
+
+> This release uses a new Android signing certificate. If you installed a development-signed build, switch to another keyboard first. Export your user data and back up your Rime dictionaries outside the app. Verify the backups before uninstalling the old build. Install the same edition, enable it, and restore your data. A full backup requires the same package ID. Encrypted personal model parameters are excluded.
 
 Fuyao Keyboard `27.1` (product version `27.1.0`, display version `27.1`, shared `1A` build train) for Android 17 (API 37) and later across `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`.
 
