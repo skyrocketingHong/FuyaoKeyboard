@@ -124,10 +124,10 @@ internal class BackupProtection(
         val key = key(salt)
         val buffer = ByteArray(BLOCK + TAG)
         try {
-            var remaining = size
+            var remaining = size.toUInt().toLong()
             var index = 0
             while (remaining > 0) {
-                val length = minOf(remaining, BLOCK)
+                val length = minOf(remaining, BLOCK.toLong()).toInt()
                 val count = if (mode == Cipher.ENCRYPT_MODE) length else length + TAG
                 input.readFully(buffer, 0, count)
                 val iv = ByteBuffer.allocate(12).put(prefix).putInt(index).array()
@@ -150,8 +150,8 @@ internal class BackupProtection(
         }
     }
 
-    private fun encrypt(input: InputStream, size: Int, output: OutputStream, purpose: String) {
-        require(size in 1..MAX_ARCHIVE.toInt())
+    internal fun encrypt(input: InputStream, size: Int, output: OutputStream, purpose: String) {
+        require(size != 0 && password.size in 12..256)
         val random = SecureRandom()
         val salt = ByteArray(16).also(random::nextBytes)
         val prefix = ByteArray(8).also(random::nextBytes)
@@ -163,11 +163,12 @@ internal class BackupProtection(
         records(DataInputStream(input), output, size, salt, prefix, purpose, Cipher.ENCRYPT_MODE)
     }
 
-    private fun decrypt(file: File, output: OutputStream, purpose: String, limit: Int) {
+    internal fun decrypt(file: File, output: OutputStream, purpose: String, limit: Int) {
         try {
             DataInputStream(file.inputStream()).use { input ->
                 val size = input.readInt()
-                require(size in 1..limit && file.length() == 28L + size + ((size + BLOCK - 1) / BLOCK) * TAG)
+                val length = size.toUInt().toLong()
+                require(length in 1..limit.toUInt().toLong() && file.length() == 28L + length + ((length + BLOCK - 1) / BLOCK) * TAG)
                 val salt = ByteArray(16).also(input::readFully)
                 val prefix = ByteArray(8).also(input::readFully)
                 records(input, output, size, salt, prefix, purpose, Cipher.DECRYPT_MODE)
