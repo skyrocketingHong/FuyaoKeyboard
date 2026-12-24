@@ -264,7 +264,11 @@ internal class UserDataViewModel : ViewModel() {
                     } else item
                 })
             } else preview
-            ClipboardManager.withStableHistory { manager.restore(workspace, restored, selected) }
+            ClipboardManager.withStableHistory {
+                if (UserDataPart.Databases in selected) ClipboardManager.replaceHistory {
+                    manager.restore(workspace, restored, selected)
+                } else manager.restore(workspace, restored, selected)
+            }
             restart(preview.metadata.exportTime)
         }
     }

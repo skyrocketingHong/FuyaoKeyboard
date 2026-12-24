@@ -75,6 +75,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
         check(get("source") != null && get("prefs") != null)
         // Additive table keeps the original ledger readable by older keyboards.
         if (!legacy) db.execSQL("CREATE TABLE IF NOT EXISTS adapters (id INTEGER PRIMARY KEY, cipher BLOB NOT NULL)")
+        if (!legacy) db.execSQL("CREATE TABLE IF NOT EXISTS model_evidence (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
         old.delete()
     }
 
@@ -127,9 +128,13 @@ internal class LearningStore(private val legacy: Boolean = false) {
         clock = r.key.number
     }
 
+    fun evidence(): List<Receipt> = db.rawQuery("SELECT payload FROM model_evidence ORDER BY id", null).use { rows ->
+        buildList { while (rows.moveToNext()) add(Json.decodeFromString<Receipt>(rows.getString(0))) }
+    }
+
     fun replace(
         data: Ledger, words: Map<String,String>, transactionId: String? = null,
-        restored: List<PersonalModel> = emptyList()
+        restored: List<PersonalModel> = emptyList(), evidence: List<Receipt> = emptyList()
     ) {
         val prefs = data.preferences
         val next = maxOf(clock, prefs.cleared.number, prefs.decisions.values.maxOfOrNull { it.stamp.number } ?: 0,
@@ -140,6 +145,9 @@ internal class LearningStore(private val legacy: Boolean = false) {
             db.execSQL("DELETE FROM versions")
             if (!legacy) {
                 db.execSQL("DELETE FROM adapters")
+                db.execSQL("DELETE FROM model_evidence")
+                for (row in evidence) db.execSQL("INSERT INTO model_evidence(payload) VALUES (?)",
+                    arrayOf(Json.encodeToString(row)))
                 put("lastTraining", "0")
             }
             put("prefs", Json.encodeToString(prefs))

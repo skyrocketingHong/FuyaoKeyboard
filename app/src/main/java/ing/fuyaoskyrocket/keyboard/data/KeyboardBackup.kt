@@ -16,7 +16,7 @@ import ing.fuyaoskyrocket.keyboard.lm.*
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.rime.backup.BackupProtection
 import ing.fuyaoskyrocket.keyboard.rime.backup.RimeSyncArchive
-import ing.fuyaoskyrocket.keyboard.utils.Const
+import ing.fuyaoskyrocket.keyboard.BuildConfig
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -128,15 +128,18 @@ internal class KeyboardBackup(
                     protect(Vocabulary, data.copy(ledger = Ledger(data.ledger.preferences.copy(legacy = emptyMap())),
                         versions = emptyList()).encode())
                 if (PersonalModels in selected && data.versions.isNotEmpty())
-                    protect(PersonalModels, data.modelSnapshot().encode())
+                    protect(PersonalModels, LocalLearning.modelEvidence(data).encode())
             }
             if (Speech in selected || Npu in selected) {
+                val transferNpu = Npu in selected && !speech.universal && speech.official.exists()
                 for ((file, asset) in speechAssets) {
-                    if (!file.exists() || file == speech.cpu && Speech !in selected) continue
-                    file.verify(asset.bytes, asset.sha)
-                    archive.add(if (Speech in selected) Speech else Npu, file)
+                    if (!file.exists()) continue
+                    if (Speech in selected || transferNpu && file != speech.cpu) file.verify(asset.bytes, asset.sha)
+                    if (Speech in selected) archive.add(Speech, file)
+                    if (transferNpu && file != speech.cpu) archive.add(Npu, file)
                 }
-                if (Npu in selected && !speech.universal && speech.official.exists()) {
+                if (transferNpu) {
+                    check(speech.tokens.isFile && speech.vad.isFile)
                     val asset = requireNotNull(speech.contextModel)
                     speech.official.verify(asset.bytes, asset.sha)
                     archive.add(Npu, speech.official, asset.sha + ".tar.bz2")
@@ -148,7 +151,7 @@ internal class KeyboardBackup(
             if (Emoji in selected) archive.tree(Emoji, privateDir.resolve("emoji-resources")) {
                 "download" !in it.split('/') && !it.endsWith(".tmp")
             }
-            manifest = archive.manifest(selected, Const.versionName, Npu in selected && speech.universal)
+            manifest = archive.manifest(selected, "${BuildConfig.MARKETING_VERSION} (${BuildConfig.VERSION_NAME})", Npu in selected && speech.universal)
             if (manifest.sizes.isNotEmpty()) archive.write(destination, manifest, protection)
         }
         if (selected.any { it in BackupPart.rime }) RimeRepository.portableSnapshot { collect(it) }
@@ -236,11 +239,12 @@ internal class KeyboardBackup(
             val snapshots = if (Dictionaries in selected) Dictionaries.directory(work).listFiles()!!.toList() else emptyList()
             snapshots.forEach { RimeSyncArchive.validateLocalSnapshot(it) }
             if (deploy) prepareRime(tx, Schemas in selected)
-            tx.apply(LocalLearning::committed) { id ->
+            fun publish() = tx.apply(LocalLearning::committed) { id ->
                 if (deploy) RimeDaemon.deployRestoredData(snapshots)
                 if (personal.isNotEmpty()) complete = LocalLearning.restoreParts(
                     personal[Learning], personal[Vocabulary], personal[PersonalModels], id)
             }
+            if (Clipboard in selected) ClipboardManager.replaceHistory(::publish) else publish()
         }
         return complete
     }

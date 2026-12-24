@@ -252,9 +252,9 @@ internal object LocalLearning {
 
     private fun replace(
         data: Ledger, words: Map<String,String>, transaction: String? = null,
-        restored: List<PersonalModel> = emptyList()
+        restored: List<PersonalModel> = emptyList(), evidence: List<Receipt> = emptyList()
     ) {
-        store.replace(data, words, transaction, restored)
+        store.replace(data, words, transaction, restored, evidence)
         decisions = data.preferences
         terms = words.toMutableMap()
         receipts = ArrayDeque(data.receipts)
@@ -317,13 +317,32 @@ internal object LocalLearning {
         block(snapshot())
     }
 
+    // A standalone model can be exported again without turning validation examples into user history.
+    @Synchronized fun modelEvidence(data: PersonalBackup): PersonalBackup {
+        val standard = data.modelSnapshot()
+        if (standard.compatibleVersions(standard.ledger).size == standard.versions.size) return standard
+        val saved = store.evidence()
+        if (saved.isEmpty()) return standard
+        val prior = standard.copy(ledger = Ledger(data.ledger.preferences, saved))
+        return if (prior.compatibleVersions(prior.ledger).size > standard.compatibleVersions(standard.ledger).size)
+            prior else standard
+    }
+
     @Synchronized fun restoreParts(
         learning: PersonalBackup?, dictionary: PersonalBackup?, models: PersonalBackup?, transaction: String
     ): Boolean {
         val local = snapshot()
         val restored = local.combine(learning, dictionary, models)
         PersonalTraining.reset()
-        replace(restored.ledger, restored.terms, transaction, restored.versions)
+        val evidence = when {
+            restored.versions.isEmpty() -> emptyList()
+            models != null && restored.ledger.receipts.isEmpty() && restored.versions.any { candidate ->
+                models.versions.any { it.version == candidate.version }
+            } -> models.ledger.receipts
+            restored.versions == local.versions -> store.evidence()
+            else -> emptyList()
+        }
+        replace(restored.ledger, restored.terms, transaction, restored.versions, evidence)
         return models == null || restored.versions.map { it.version } == models.versions.map { it.version }
     }
 

@@ -109,7 +109,16 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
         onUpdateListeners.forEach { it.onUpdate(entry) }
     }
 
-    fun init(context: Context) {
+    internal fun replaceHistory(action: () -> Unit) {
+        clbDb.close()
+        try {
+            action()
+        } finally {
+            openDatabase(appContext)
+        }
+    }
+
+    private fun openDatabase(context: Context) {
         // A missing Room implementation must fail the variant at compile time, before startup.
         clbDb = Room
             .databaseBuilder<ClipboardDatabase>(context, CLIPBOARD_DB, factory = ::ClipboardDatabase_Impl)
@@ -117,6 +126,10 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
             .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
             .build()
         clbDao = clbDb.clipboardDao()
+    }
+
+    fun init(context: Context) {
+        openDatabase(context)
         enabledListener.onChange(enabledPref.key, enabledPref.getValue())
         enabledPref.registerOnChangeListener(enabledListener)
         limitListener.onChange(limitPref.key, limitPref.getValue())
