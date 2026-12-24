@@ -43,6 +43,7 @@ build/
 *.hprof
 *.log
 *.fuyaokeyboardbackup
+*.fkb
 
 # Generated app assets
 /app/src/main/assets/usr/

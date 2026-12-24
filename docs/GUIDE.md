@@ -116,7 +116,7 @@ Enable Rime dictionary history to refresh the index after synchronization. The o
 
 After at least 20 selections that differ from the first choice, train manually or enable training while idle and charging. At 500 eligible choices, the keyboard also trains a small neural network and compares it with the existing ranker. Selecting a prediction can use a digest of the last eight UTF-16 units committed in this session. Training makes no additional editor reads.
 
-Training holds out the newest fifth of the choices. An update must reduce ranking loss without reducing the number of correctly ordered pairs. Automatic fits are spaced at least 24 hours apart. Each fit has a two-minute budget and stops during typing or thermal pressure. The next fit starts from retained observations. Up to five versions are retained. Open Personal model versions to roll back. If a fit fails to improve and the previous version wins on both of the latest two batches of 50 new choices, the keyboard restores it automatically. Neural weights stay encrypted on the device and are excluded from backups. Retrain from merged observations on a new phone.
+Training holds out the newest fifth of the choices. An update must reduce ranking loss without reducing the number of correctly ordered pairs. Automatic fits are spaced at least 24 hours apart. Each fit has a two-minute budget and stops during typing or thermal pressure. The next fit starts from retained observations. Up to five versions are retained. Open Personal model versions to roll back. If a fit fails to improve and the previous version wins on both of the latest two batches of 50 new choices, the keyboard restores it automatically. Neural weights are encrypted locally. Transfer them with an encrypted backup or retrain from merged observations.
 
 ### Clipboard suggestions
 
@@ -214,11 +214,18 @@ For remote desktop input, compatibility mode targets UU Remote (`com.netease.uur
 
 ## Importing and exporting user data
 
-Open **Data and advanced settings** on the settings home screen, tap **Export user data**, and choose a destination. The app syncs Rime, scans files, compresses them and saves the ZIP. The progress bar shows the current step, with a percentage and byte counts when the total is known. Wait for the save confirmation before moving the file. Keep the unencrypted backup private because it may include clipboard history.
+Open **Backup and restore** on the settings home page and choose **Export user data**. All 15 categories start selected. Deselect any you do not need. The input model page offers separate exports for the base model with dictionary updates, learning records, personal models, and personal dictionary. The speech models page offers CPU and NPU exports. All of these use the same encrypted `.fkb` format.
 
-Tap **Import user data** and choose a backup ZIP from the same package name. The app checks the archive structure, package name, file sizes and CRC in its private cache before listing available categories. Verified categories are selected by default. You can deselect settings, databases, or the group containing Rime, themes and other files. Older backups may list recent items separately. Failed categories are disabled. An invalid archive structure or package mismatch stops the import. You can cancel before confirming. Confirmation overwrites matching files in the selected categories and restarts the app.
+1. Enter and confirm a passphrase of 12–256 characters. It is never saved and cannot be recovered. Store the file outside the app directory. It may contain clipboard history, personal vocabulary and saved phrases.
+2. Review file counts, sizes, omissions and unavailable resources, then choose a destination. The app reads back the saved file and verifies its digest. Allow space for staging, decryption and rollback. The inner archive uses single-volume ZIP32.
+3. On the target device or edition, choose **Import user data**. On first launch, choose **Restore from a backup** with usable Rime schemas. Standard, HyperOS and their Beta editions can exchange backups across package names. Only use trusted backups because Rime schemas can include scripts.
+4. Enter the passphrase and select categories. User dictionaries, learning records, vocabulary and phrases merge. Rime redeploys schemas and retains the target device identity. Selected settings, clipboard history and other files replace local data. Reopen the app after it closes. Enable and select the target keyboard in Android when prompted.
 
-Allow space for the backup and its extracted contents. Only single-volume ZIP32 archives are supported. To merge only your dictionaries across devices, use **Rime dictionary backup** below.
+Personal models include selection digests for validation. Restoring models alone does not add those examples to learning history. Retrain models that fail validation after a merge. Device keys, benchmarks, recordings and compiled caches stay on the original device.
+
+Backups include installed CPU, voice detection and token files. New Lite downloads retain the verified official NPU archive for matching devices. Prepare the model on the target if the old installation has only cached binaries. Universal builds compile the bundled model locally.
+
+Legacy user data ZIPs from these editions remain readable. They are unencrypted, can only restore previously included files, and overwrite matching files by category. For desktop synchronization use **Rime dictionary backup** below.
 
 ## Cross-device Rime dictionary backup and merge
 

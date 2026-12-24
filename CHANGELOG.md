@@ -4,6 +4,12 @@ English | [简体中文](./CHANGELOG_ZH.md)
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 27.2 (2026-12-24)
+
+- Transfer one encrypted backup between standard, HyperOS and Beta editions. Restore on first launch with Rime schemas or import a legacy user data ZIP.
+- Select input models, learning history, personal models, vocabulary, speech resources, saved phrases, fonts and emoji resources. Review the inventory before saving and verify the saved file by readback.
+- Restore redeploys Rime schemas, merges user dictionaries and validates personal models. Prepare the NPU speech model again if the chipset differs or only an old runtime cache is available. Keep your passphrase safe.
+
 ## 27.1 (2026-12-24)
 
 > This release uses a new Android signing certificate. If you installed a development-signed build, switch to another keyboard first. Export your user data and back up your Rime dictionaries outside the app. Verify the backups before uninstalling the old build. Install the same edition, enable it, and restore your data. A full backup requires the same package ID. Encrypted personal model parameters are excluded.

@@ -18,7 +18,7 @@ object Versions {
     const val defaultBuildTools = "37.0.0"
 
     // Canonical product version. The shared APK plugin derives display and build identifiers.
-    const val baseVersionName = "27.1.0"
+    const val baseVersionName = "27.2.0"
 
     val supportedABIs = setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 }
