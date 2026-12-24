@@ -177,6 +177,11 @@ class KeyboardApplication : Application() {
 
         instance = this
         if (!isDirectBootMode) {
+            // Capture only previous-process workspaces, before any new transfer can start.
+            val abandoned = cacheDir.listFiles { file -> file.name.matches(Regex("user-data-[0-9]+")) }.orEmpty()
+            if (abandoned.isNotEmpty()) coroutineScope.launch(Dispatchers.IO) {
+                abandoned.forEach { it.deleteRecursively() }
+            }
             ing.fuyaoskyrocket.keyboard.data.RestoreTransaction(noBackupFilesDir).recover {
                 ing.fuyaoskyrocket.keyboard.lm.LocalLearning.committed(it)
             }

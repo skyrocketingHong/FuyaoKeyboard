@@ -113,12 +113,15 @@ open class MainActivity : AppCompatActivity() {
                 install.isVisible = false
                 install.disposeComposition()
             }
+            val hasReport = backup.pendingReport()
             lifecycle.withResumed {
                 val host = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
                 navController = host.navController
                 navController.graph = SettingsRoute.createGraph(navController)
                 findViewById<View>(R.id.nav_host_fragment).isVisible = true
-                if (hasPendingIntent || needsInstall) processIntent(intent)
+                if (hasReport && navController.currentDestination?.hasRoute<SettingsRoute.Index>() == true)
+                    navController.navigateWithAnim(SettingsRoute.Backup())
+                else if (hasPendingIntent || needsInstall) processIntent(intent)
                 if (this@MainActivity !is ImeSettingsActivity && intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true) {
                     checkNotificationPermission()
                 }

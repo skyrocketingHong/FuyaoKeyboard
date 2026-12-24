@@ -15,7 +15,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import ing.fuyaoskyrocket.keyboard.daemon.RimeDaemon
 import ing.fuyaoskyrocket.keyboard.data.BackupManifest
 import ing.fuyaoskyrocket.keyboard.data.KeyboardBackup
 import ing.fuyaoskyrocket.keyboard.data.PortableArchive
@@ -64,6 +65,7 @@ internal sealed interface TransferState {
         val preview: UserDataManager.Preview, val selected: Set<UserDataPart> = preview.available,
         val decision: CompletableDeferred<Set<UserDataPart>> = CompletableDeferred()
     ) : TransferState
+    data class Report(val summary: RestoreReport) : TransferState
     data class Imported(val timestamp: Long) : TransferState
     data class Result(
         val progress: TransferProgress, val error: Int? = null, val manifest: BackupManifest? = null,
@@ -77,6 +79,12 @@ private class MissingSchema : Exception()
 internal class UserDataViewModel : ViewModel() {
     private val app = KeyboardApplication.getInstance()
     private val resolver = app.contentResolver
+    private val reports = RestoreReports(app.noBackupFilesDir)
+    suspend fun pendingReport(): Boolean {
+        if (state.value != null) return false
+        val report = withContext(Dispatchers.IO) { reports.read() } ?: return false
+        return state.compareAndSet(null, TransferState.Report(report))
+    }
     val state = MutableStateFlow<TransferState?>(null)
     val catalog = MutableStateFlow<BackupCatalog?>(null)
     val selected = MutableStateFlow<Set<BackupPart>>(emptySet())
@@ -178,6 +186,11 @@ internal class UserDataViewModel : ViewModel() {
     fun dismiss() {
         clear()
         when (val current = state.value) {
+            is TransferState.Report -> {
+                reports.clear()
+                state.compareAndSet(current, null)
+                refresh(BackupPart.entries.toSet())
+            }
             is TransferState.Options, is TransferState.Result -> state.compareAndSet(current, null)
             is TransferState.Unlock -> current.decision.complete(null)
             is TransferState.Inventory -> current.decision.complete(emptySet())
@@ -290,20 +303,29 @@ internal class UserDataViewModel : ViewModel() {
                 beginCommit()
                 RimeRepository.importUserData {
                     val complete = backup.restore(parts)
-                    restart(inventory.manifest.timestamp, complete)
+                    val prepare = BackupPart.Npu in inventory.manifest.selected &&
+                        BackupPart.Npu !in inventory.manifest.sizes &&
+                        inventory.manifest.bundledNpu
+                    restart(RestoreReport.portable(inventory.manifest, parts, review.blocked, complete, prepare))
                 }
                 return
             }
         }
     }
 
-    private fun restart(timestamp: Long, complete: Boolean = true) {
+    private fun restart(report: RestoreReport) {
+        val timestamp = report.timestamp
+        // A report write failure cannot undo an already committed restore.
+        val saved = runCatching { reports.save(report) }.isSuccess
         state.value = TransferState.Imported(timestamp)
         app.coroutineScope.launch {
             try {
                 runCatching { AppUtil.showRestartNotification(app) }
-                app.toast(if (complete) app.getString(R.string.user_data_imported, formatDateTime(timestamp))
-                    else app.getString(R.string.portable_retrain))
+                app.toast(when {
+                    !saved -> app.getString(R.string.backup_report_failed)
+                    BackupPart.PersonalModels in report.attention -> app.getString(R.string.portable_retrain)
+                    else -> app.getString(R.string.user_data_imported, formatDateTime(timestamp))
+                })
                 delay(600L)
             } finally {
                 AppUtil.exit()
@@ -353,11 +375,14 @@ internal class UserDataViewModel : ViewModel() {
                 })
             } else preview
             ClipboardManager.withStableHistory {
-                if (UserDataPart.Databases in selected) ClipboardManager.replaceHistory {
-                    manager.restore(workspace, restored, selected)
-                } else manager.restore(workspace, restored, selected)
+                fun publish() = manager.restore(workspace, restored, selected) {
+                    if (firstInstall) RimeDaemon.deployRestoredData(emptyList())
+                }
+                if (UserDataPart.Databases in selected) ClipboardManager.replaceHistory(::publish)
+                else publish()
             }
-            restart(preview.metadata.exportTime)
+            restart(RestoreReport(preview.metadata.exportTime, legacy = selected,
+                legacySkipped = preview.sizes.keys - selected))
         }
     }
 

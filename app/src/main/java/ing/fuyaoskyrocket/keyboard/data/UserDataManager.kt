@@ -188,7 +188,7 @@ internal class UserDataManager(
     }
 
     /** Preserve unrelated files. Keep originals on their own volume until every replacement succeeds. */
-    fun restore(staging: File, preview: Preview, selected: Set<UserDataPart>) {
+    fun restore(staging: File, preview: Preview, selected: Set<UserDataPart>, validate: () -> Unit = {}) {
         require(selected.isNotEmpty() && preview.available.containsAll(selected))
         val items = preview.items.filter { it.part in selected }
         val total = items.sumOf { it.size }
@@ -246,6 +246,7 @@ internal class UserDataManager(
                     temp.delete()
                 }
             }
+            validate()
         } catch (failure: Throwable) {
             var failed = false
             for ((target, old) in originals.entries.reversed()) {

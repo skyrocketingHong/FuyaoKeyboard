@@ -41,4 +41,5 @@
     <string name="backup_model_check">Check model compatibility</string>
     <string name="backup_free">Available space</string>
     <string name="backup_restore_confirm">Restore selected data?</string>
+    <string name="backup_report_failed">Restored. Unable to save the report.</string>
 </resources>

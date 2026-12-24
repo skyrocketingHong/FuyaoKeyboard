@@ -196,6 +196,12 @@ internal class RimeBackupViewModel : ViewModel() {
         busy = true
         error = null
         viewModelScope.launch {
+            val gate = ing.fuyaoskyrocket.keyboard.data.BackupTransfer.gate
+            if (!gate.tryLock()) {
+                busy = false
+                error = R.string.lm_busy
+                return@launch
+            }
             try {
                 action()
             } catch (e: CancellationException) {
@@ -210,6 +216,7 @@ internal class RimeBackupViewModel : ViewModel() {
             } catch (_: Exception) {
                 error = failure
             } finally {
+                gate.unlock()
                 busy = false
             }
         }

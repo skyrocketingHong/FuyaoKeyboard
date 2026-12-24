@@ -41,4 +41,5 @@
     <string name="backup_model_check">检查模型兼容性</string>
     <string name="backup_free">可用空间</string>
     <string name="backup_restore_confirm">恢复所选数据？</string>
+    <string name="backup_report_failed">已完成恢复，但未能保存报告。</string>
 </resources>

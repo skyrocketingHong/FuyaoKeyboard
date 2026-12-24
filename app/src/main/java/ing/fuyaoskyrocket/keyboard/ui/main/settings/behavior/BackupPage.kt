@@ -81,6 +81,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
     }
     FuyaoBackHandler(page != null && prompt == 0) { back() }
     val title = when (page) {
+        is TransferState.Report -> R.string.backup_restore_report
         is TransferState.Options -> R.string.backup_confirm
         is TransferState.Save -> R.string.backup_save_pending
         is TransferState.Unlock -> R.string.backup_unlock
@@ -119,6 +120,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
             is TransferState.Save -> Footer(R.string.save, summary = sizeLabel(page.size)) {
                 runCatching { save.launch(page.filename) }.onFailure { context.toast(R.string.rime_backup_picker_failed) }
             }
+            is TransferState.Report -> Footer(R.string.done) { model.dismiss() }
             is TransferState.Result -> Footer(R.string.done) { model.dismiss() }
             is TransferState.Running -> if (page.cancellable)
                 Footer(android.R.string.cancel) { prompt = R.string.backup_cancel_task }
@@ -148,7 +150,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
                 }
             } else saved.SaveableStateProvider(page.javaClass.name) {
                 PrivatePage(insets.calculateTopPadding(), detailScroll, insets) {
-                    TransferDetails(page, model)
+                    TransferDetails(page, model, navigate)
                     Spacer(Modifier.height(16.dp))
                 }
             }
@@ -202,9 +204,24 @@ private fun ExportSelection(
 }
 
 @Composable
-private fun TransferDetails(page: TransferState, model: UserDataViewModel) {
+private fun TransferDetails(page: TransferState, model: UserDataViewModel, navigate: (SettingsRoute) -> Unit) {
     val context = LocalContext.current
     when (page) {
+        is TransferState.Report -> {
+            val result = page.summary
+            if (result.attention.isNotEmpty()) FuyaoSettingsGroup(stringResource(R.string.backup_action_required)) {
+                if (BackupPart.Npu in result.attention) SettingsDestination(R.string.backup_prepare,
+                    stringResource(R.string.portable_blocked)) { navigate(SettingsRoute.VoiceModels) }
+                if (BackupPart.PersonalModels in result.attention) SettingsDestination(R.string.backup_retrain,
+                    stringResource(R.string.portable_retrain)) { navigate(SettingsRoute.InputModel) }
+            }
+            FuyaoSettingsGroup(formatDateTime(result.timestamp)) {
+                for (part in result.restored) InfoRow(stringResource(part.label), stringResource(R.string.backup_restored))
+                for (part in result.legacy) InfoRow(stringResource(part.label), stringResource(R.string.backup_restored))
+                for (part in result.skipped) InfoRow(stringResource(part.label), stringResource(R.string.backup_skipped))
+                for (part in result.legacySkipped) InfoRow(stringResource(part.label), stringResource(R.string.backup_skipped))
+            }
+        }
         is TransferState.Options, is TransferState.Unlock -> {
             if (page is TransferState.Options) {
                 SettingsGroup {
