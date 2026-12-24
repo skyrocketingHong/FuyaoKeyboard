@@ -23,6 +23,22 @@ class BackupCatalogTest {
         assertTrue(catalog.required(all) > catalog.bytes(all))
     }
 
+    @Test fun privateArraysKeepSmallPayloadsReadableAndSplitLargeOnesBetweenRecords() {
+        val parts = mutableListOf<String>()
+        PrivateRows { name, bytes ->
+            parts += name
+            assertEquals("[123]", bytes.decodeToString())
+        }.use { it.append("123"); it.finish() }
+        val large = '"' + "a".repeat(1024 * 1024) + '"'
+        PrivateRows { name, bytes ->
+            parts += name
+            assertTrue(bytes.size <= 8 shl 20)
+            assertEquals('['.code, bytes.first().toInt())
+            assertEquals(']'.code, bytes.last().toInt())
+        }.use { output -> repeat(9) { output.append(large) }; output.finish() }
+        assertEquals(listOf("data", "rows-0", "rows-1"), parts)
+    }
+
     @Test fun excludeMachineStateButKeepModelOverlays() {
         assertFalse(schemaSource("sync/device/user.userdb.txt"))
         assertFalse(schemaSource("data.userdb/LOCK"))

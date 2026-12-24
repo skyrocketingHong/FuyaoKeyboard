@@ -43,25 +43,35 @@ internal class KeyboardBackup(
         if (Speech in selected || Npu in selected) VoiceRuntime.stableFiles { models() } else models()
     }
 
-    private fun protect(part: BackupPart, bytes: ByteArray) {
+    private fun protect(part: BackupPart, bytes: ByteArray, name: String = "data") {
         try {
             require(bytes.size in 1..BackupProtection.MAX_LEARNING)
-            val payload = work.resolve(part.name + ".bin")
-            payload.outputStream().use { protection.encrypt(bytes.inputStream(), bytes.size, it, part.name) }
-            archive.add(part, payload, "data")
+            val payload = work.resolve("${part.name}-$name.bin")
+            payload.outputStream().use { protection.encrypt(bytes.inputStream(), bytes.size, it, purpose(part, name)) }
+            archive.add(part, payload, name)
+            report(TransferProgress(TransferProgress.Stage.Scan, category = part))
         } finally {
             bytes.fill(0)
         }
     }
 
-    private fun <T> readPrivate(part: BackupPart, decode: (ByteArray) -> T): T {
-        val file = part.directory(work).resolve("data")
+    private fun purpose(part: BackupPart, name: String) = if (name == "data") part.name else "${part.name}/$name"
+
+    private fun rowFiles(part: BackupPart): List<String> {
+        val files = part.directory(work).list()!!.toSet()
+        require(files.isNotEmpty())
+        if (files == setOf("data")) return listOf("data")
+        return List(files.size) { "rows-$it" }.also { require(it.toSet() == files) }
+    }
+
+    private fun <T> readPrivate(part: BackupPart, name: String = "data", decode: (ByteArray) -> T): T {
+        val file = part.directory(work).resolve(name)
         require(file.length() in 1..BackupProtection.MAX_ATTACHMENT.toLong())
         val sink = object : ByteArrayOutputStream(file.length().toInt()) {
             fun wipe() = buf.fill(0)
         }
         try {
-            protection.decrypt(file, sink, part.name, BackupProtection.MAX_LEARNING)
+            protection.decrypt(file, sink, purpose(part, name), BackupProtection.MAX_LEARNING)
             val bytes = sink.toByteArray()
             return try { decode(bytes) } finally { bytes.fill(0) }
         } finally {
@@ -113,16 +123,10 @@ internal class KeyboardBackup(
         }
         for (part in selected - BackupPart.rime - personal) collect(part) {
             when (part) {
-                Clipboard -> ClipboardManager.withStableHistory {
-                    val rows = ClipboardManager.backupRows()
-                    if (rows.isNotEmpty()) protect(part, Json.encodeToString(rows).encodeToByteArray())
-                }
-                Phrases -> SavedPhrases.stable {
-                    val file = privateDir.resolve("phrases.json")
-                    if (file.isFile) {
-                        require(file.length() in 1..BackupProtection.MAX_LEARNING.toLong())
-                        protect(part, file.readBytes())
-                    }
+                Clipboard, Phrases -> PrivateRows { name, bytes -> protect(part, bytes, name) }.use { output ->
+                    if (part == Clipboard) ClipboardManager.backupRows { output.append(Json.encodeToString(it)) }
+                    else SavedPhrases.snapshot().forEach { output.append(Json.encodeToString(it)) }
+                    output.finish()
                 }
                 else -> {
                     stable(setOf(part)) {
@@ -163,7 +167,7 @@ internal class KeyboardBackup(
             report(TransferProgress(TransferProgress.Stage.Restore))
             val tx = RestoreTransaction(privateDir)
             val personal = (selected intersect BackupPart.personal).associateWith { part ->
-                readPrivate(part, PersonalBackup::decode).also {
+                readPrivate(part, decode = PersonalBackup::decode).also {
                     require(it.format == 2 && it.language == "zh-Hans")
                     require(part == Vocabulary || it.terms.isEmpty())
                     require(part == PersonalModels || it.versions.isEmpty())
@@ -183,18 +187,33 @@ internal class KeyboardBackup(
             }
             if (Phrases in selected) {
                 val target = privateDir.resolve("phrases.json")
-                val incoming = readPrivate(Phrases) { Json.decodeFromString<List<String>>(it.decodeToString()) }
-                require(incoming.none { it.isBlank() })
-                val current = if (target.isFile) Json.decodeFromString<List<String>>(target.readText()) else emptyList()
+                val phrases = linkedSetOf<String>()
+                if (target.isFile) phrases.addAll(Json.decodeFromString<List<String>>(target.readText()))
+                for (name in rowFiles(Phrases)) {
+                    val incoming = readPrivate(Phrases, name) { Json.decodeFromString<List<String>>(it.decodeToString()) }
+                    require(incoming.none { it.isBlank() })
+                    phrases.addAll(incoming)
+                }
                 val merged = work.resolve("merged.json")
-                merged.writeText(Json.encodeToString((current + incoming).distinct()))
+                merged.bufferedWriter().use { out ->
+                    out.write("[")
+                    phrases.forEachIndexed { index, phrase ->
+                        if (index > 0) out.write(",")
+                        out.write(Json.encodeToString(phrase))
+                    }
+                    out.write("]")
+                }
                 tx.put(target, merged)
             }
             if (Clipboard in selected) {
-                val rows = readPrivate(Clipboard) { Json.decodeFromString<List<ClipboardEntry>>(it.decodeToString()) }
-                require(rows.none { it.deleted || it.id <= 0 })
                 val database = work.resolve(CLIPBOARD_DB)
-                ClipboardManager.stageHistory(database, rows)
+                ClipboardManager.stageHistory(database) { dao ->
+                    for (name in rowFiles(Clipboard)) {
+                        val rows = readPrivate(Clipboard, name) { Json.decodeFromString<List<ClipboardEntry>>(it.decodeToString()) }
+                        require(rows.isNotEmpty() && rows.none { it.deleted || it.id <= 0 })
+                        dao.insertRows(rows)
+                    }
+                }
                 val target = app.getDatabasePath(CLIPBOARD_DB)
                 tx.put(target, database)
                 for (suffix in listOf("-wal", "-shm", "-journal")) tx.put(target.resolveSibling(target.name + suffix), null)

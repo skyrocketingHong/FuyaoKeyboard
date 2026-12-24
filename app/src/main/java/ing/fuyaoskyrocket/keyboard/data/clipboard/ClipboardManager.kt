@@ -49,14 +49,22 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
     internal suspend fun backupEstimate() = ing.fuyaoskyrocket.keyboard.data.PartEstimate(
         clbDao.itemCount(), clbDao.backupBytes())
 
-    internal suspend fun backupRows() = clbDao.backupRows()
+    internal suspend fun backupRows(consume: (ClipboardEntry) -> Unit) = withStableHistory {
+        var after = 0
+        while (true) {
+            val batch = clbDao.backupRows(after)
+            if (batch.isEmpty()) break
+            batch.forEach(consume)
+            after = batch.last().id
+        }
+    }
 
-    internal suspend fun stageHistory(file: java.io.File, rows: List<ClipboardEntry>) {
+    internal suspend fun stageHistory(file: java.io.File, populate: suspend (ClipboardDao) -> Unit) {
         val database = Room.databaseBuilder<ClipboardDatabase>(appContext, file.absolutePath,
             factory = ::ClipboardDatabase_Impl)
             .setJournalMode(androidx.room.RoomDatabase.JournalMode.TRUNCATE).build()
         try {
-            database.clipboardDao().insertRows(rows)
+            populate(database.clipboardDao())
         } finally {
             database.close()
         }
@@ -146,11 +154,11 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
 
     fun allEntries() = clbDao.allEntries()
 
-    suspend fun pin(id: Int) = clbDao.updatePinStatus(id, true)
+    suspend fun pin(id: Int) = mutex.withLock { clbDao.updatePinStatus(id, true) }
 
-    suspend fun unpin(id: Int) = clbDao.updatePinStatus(id, false)
+    suspend fun unpin(id: Int) = mutex.withLock { clbDao.updatePinStatus(id, false) }
 
-    suspend fun updateText(id: Int, text: String) {
+    suspend fun updateText(id: Int, text: String) = mutex.withLock {
         lastEntry?.let {
             if (id == it.id) updateLastEntry(it.copy(text = text))
         }

@@ -11,8 +11,8 @@ import androidx.room.Query
 
 @Dao
 interface ClipboardDao {
-    @Query("SELECT * FROM clipboard WHERE deleted=0 ORDER BY id")
-    suspend fun backupRows(): List<ClipboardEntry>
+    @Query("SELECT * FROM clipboard WHERE deleted=0 AND id>:after ORDER BY id LIMIT 16")
+    suspend fun backupRows(after: Int): List<ClipboardEntry>
 
     @Query("SELECT COALESCE(SUM(length(CAST(text AS BLOB)) + 80), 0) FROM clipboard WHERE deleted=0")
     suspend fun backupBytes(): Long
