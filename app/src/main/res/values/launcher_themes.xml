@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Fuyao.Starting.Emerald" parent="Theme.Fuyao.Starting">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_splash_keyboard_emerald</item>
+    </style>
+    <style name="Theme.Fuyao.Starting.Obsidian" parent="Theme.Fuyao.Starting">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_splash_keyboard_obsidian</item>
+    </style>
+    <style name="Theme.Fuyao.Starting.Monet" parent="Theme.Fuyao.Starting">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_splash_keyboard_monet</item>
+    </style>
+    <style name="Theme.Fuyao.Starting.Classic" parent="Theme.Fuyao.Starting">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_splash_keyboard_classic</item>
+    </style>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/ic_launcher_obsidian_artwork">
+    <target android:name="keycap" android:animation="@animator/splash_press"/>
+    <target android:name="legend" android:animation="@animator/splash_legend"/>
+    <target android:name="locator" android:animation="@animator/splash_locator"/>
+</animated-vector>

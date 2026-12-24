@@ -3,4 +3,9 @@
     <color name="fuyao_classic_bg_start">#FFF7FCFA</color>
     <color name="fuyao_classic_bg_end">#FFEBF6F1</color>
     <color name="fuyao_classic_bg_glow">#1A10B981</color>
+    <color name="fuyao_classic_light">#55DABB</color>
+    <color name="fuyao_classic_main">#13AD83</color>
+    <color name="fuyao_classic_deep">#057055</color>
+    <color name="fuyao_classic_glass">#FFFFFFFF</color>
+    <color name="fuyao_classic_edge">#FFA9EAD8</color>
 </resources>

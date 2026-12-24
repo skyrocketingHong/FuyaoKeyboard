@@ -31,17 +31,34 @@
     <color name="fuyao_ic_monet_bar_glow">@android:color/system_accent3_300</color>
 
     <!-- Splash Screen AVD Palette (Night) -->
-    <color name="fuyao_splash_key_skirt_top">#FF3E4550</color>
-    <color name="fuyao_splash_key_skirt_bottom">#FF181B21</color>
-    <color name="fuyao_splash_key_dish_top">#FF262B33</color>
-    <color name="fuyao_splash_key_dish_bottom">#FF353C47</color>
+    <color name="fuyao_splash_key_skirt_top">@color/fuyao_ic_pbt_skirt_top</color>
+    <color name="fuyao_splash_key_skirt_bottom">@color/fuyao_ic_pbt_skirt_bottom</color>
+    <color name="fuyao_splash_key_dish_top">@color/fuyao_ic_pbt_dish_top</color>
+    <color name="fuyao_splash_key_dish_bottom">@color/fuyao_ic_pbt_dish_bottom</color>
     <color name="fuyao_splash_key_rim">#3BFFFFFF</color>
     <color name="fuyao_splash_key_bezel">#FF101216</color>
-    <color name="fuyao_splash_key_legend">#FFF2EFE8</color>
+    <color name="fuyao_splash_key_legend">@color/fuyao_ic_pbt_legend</color>
     <color name="fuyao_splash_key_bar">#FFFF6D2E</color>
     <color name="fuyao_splash_key_bar_glow">#85FF6424</color>
     <color name="fuyao_splash_key_bar_glow_mid">#4AFF6424</color>
     <color name="fuyao_splash_key_bar_glow_soft">#17FF6424</color>
     <color name="fuyao_splash_key_bar_glow_end">#00FF6424</color>
     <color name="fuyao_splash_key_shadow">#66000000</color>
+    <color name="fuyao_ic_obsidian_bg_start">#FF10141B</color>
+    <color name="fuyao_ic_obsidian_bg_end">#FF05070B</color>
+    <color name="fuyao_ic_pbt_skirt_top">#FFB8AFA0</color>
+    <color name="fuyao_ic_pbt_skirt_mid">#FF887F72</color>
+    <color name="fuyao_ic_pbt_skirt_bottom">#FF655E54</color>
+    <color name="fuyao_ic_pbt_dish_top">#FFACA396</color>
+    <color name="fuyao_ic_pbt_dish_bottom">#FFCDC4B5</color>
+    <color name="fuyao_ic_obsidian_skirt_top">#FF596475</color>
+    <color name="fuyao_ic_obsidian_skirt_mid">#FF323947</color>
+    <color name="fuyao_ic_obsidian_skirt_bottom">#FF141921</color>
+    <color name="fuyao_ic_obsidian_dish_top">#FF343E4D</color>
+    <color name="fuyao_ic_obsidian_dish_bottom">#FF465263</color>
+    <color name="fuyao_ic_emerald_skirt_top">#FF22BF92</color>
+    <color name="fuyao_ic_emerald_skirt_mid">#FF087353</color>
+    <color name="fuyao_ic_emerald_skirt_bottom">#FF043D30</color>
+    <color name="fuyao_ic_emerald_dish_top">#FF087357</color>
+    <color name="fuyao_ic_emerald_dish_bottom">#FF14A17A</color>
 </resources>
