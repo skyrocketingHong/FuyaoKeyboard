@@ -54,10 +54,6 @@ class AndroidAppConventionPlugin : AndroidBaseConventionPlugin() {
                     signingConfig = null
                 }
                 debug {
-                    // Keep the Gradle task and signing identity. Beta runs the release code.
-                    initWith(getByName("release"))
-                    isDebuggable = false
-                    signingConfig = signingConfigs.getByName("debug")
                     applicationIdSuffix = ".beta"
                 }
                 create("debugUnsigned") {

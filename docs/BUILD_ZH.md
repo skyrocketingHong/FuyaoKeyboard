@@ -140,6 +140,6 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
 
 Beta 在列车标识与序号之间加 `9`，包名后缀为 `.beta`，应用名为 `Fuyao Keyboard Beta`。产品版本未变时，本地正式构建使用下一序号。正式补丁移除标记，功能版推进字母并从本轮开发批次数起算。版本码末五位为左侧补零的构建号数字段，Beta 保留标记。以正式版 `1A123` 后的第三次开发为例，Beta 为 `1A9125`，发补丁时为 `1A125`，发功能版时为 `1B3`。按包名分别核验版本码，勿按是否含数字 9 判断渠道。Beta 与原 Debug 的包名不同，不能直接覆盖或共享应用数据。
 
-用 `output-metadata.json` 选择文件。每个变体生成四种 ABI 和通用包，QNN 库仅进入包含 arm64 的 APK。发布前暂存已核验的语音包，在同一提交执行 `./gradlew :app:assembleRelease :app:assembleDebug`。两种身份、两种模型、两类签名和五种架构组合共 40 个文件。Beta 与正式版共用业务代码、混淆规则及发布优化，均不可调试。未签名类型另加 `.unsigned`，不作为发布附件。
+用 `output-metadata.json` 选择文件。每个变体生成四种 ABI 和通用包，QNN 库仅进入包含 arm64 的 APK。发布前暂存已核验的语音包，在同一提交执行 `./gradlew :app:assembleRelease :app:assembleDebug`。两种身份、两种模型、两类签名和五种架构组合共 40 个文件。Beta 与正式版共用业务源码。两种 Beta 包均保留 Android 与原生调试、BETA 角标和异常报告。两种正式包均关闭调试且不包含诊断库。未签名类型另加 `.unsigned`，不作为发布附件。
 
 按照 FuyaoUI 的 `docs/Integration_ZH.md` 为仓库配置两套签名。另在本地环境设置 `RELEASE_CERT_SHA256` 和 `DEBUG_CERT_SHA256`，两者必须与正式和开发证书分别匹配。运行 `python3 tools/release.py check` 做本地核验。获得发布授权后，更新双语日志，用 `python3 tools/release.py draft` 上传已签名草稿并复核摘要。只有同一提交的 `vY.M.P` 标签触发发布。工作流检查应用版本、提交、两种签名、原生组件与草稿摘要后才公开。手动运行只生成工作流产物。

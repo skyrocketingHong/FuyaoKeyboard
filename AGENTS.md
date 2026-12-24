@@ -18,7 +18,7 @@
 - 三段非负十进制，不补零、不进位。后缀由非空标识以点分隔，仅含 ASCII 字母、数字、连字符，纯数字预发布段禁前导零。三段逐项按数值比较，同版本预发布低于正式，预发布逐段比较，数字按值且低于非数字，其余按 ASCII，同前缀段多者高，忽略元数据。仅无后缀的展示值逐级省略末尾零段，至少保留 Y。已发布内容不可覆盖。
 - 按成熟度、累计未发布行为变化、架构与数据兼容性、影响、风险及验证定级，不按数量或标签。每批只升最高一级一次。兼容新增或弃用公开功能升 M，重大内部改进可提议升 M。先给可审查变更、前后版本、依据与影响，获准才 M+1、P 清零。已授权不重问，待批继续授权工作，保持原版，禁改升 P。仅兼容修复在发版或获准升版时自动 P+1。提交、构建、重试及非产品改动不触发升版。
 - 发布后未要求发版或升版，修复、开发及提交只推进适用的构建编号。上次正式 Build Train T、序号 r，后续第 k 批（从 1 起，同批只计一次）n=r+k−1。Beta 的 Build Number 拼接 T、标记 9、n。正式版去标记，升 P 沿用 T 和 n（至少 r+1），升 M 字母递增（Z 后 AA），换年数字加一并回到 A，升 M 或换年序号为 n−r+1（至少 1）。
-- 按渠道识别标记，不凭数字含 9 判断。Beta 用独立包名后缀 `.beta` 和应用名后缀 ` Beta`，替代 Debug，保留正式标识和签名隔离。末版 Beta 与正式版用同一源码及发布配置，仅版本、标识和名称等分发信息不同。Android versionCode 后缀对应构建号数字部分（含 Beta 标记 9），同包递增，跨包不强求递增。
+- 按渠道识别标记，不凭数字含 9 判断。Beta 用独立包名后缀 `.beta` 和应用名后缀 ` Beta`，仅替换 Debug 对外名称，保留调试能力、诊断与签名隔离。末版 Beta 和正式版使用同一份业务源码，正式版关闭调试。Android versionCode 后缀对应构建号数字部分（含 Beta 标记 9），同包递增，跨包不强求递增。
 - 用项目权威工具同步清单、锁与派生文件，核对新发布标题、日志、提交与标签。项目特例优先，自动化冲突先说明。协议、API、数据、内容与依赖版本独立。交代前后版本或未改、依据与验证。
 - 产品版本取自 `build-logic/convention/src/main/kotlin/Versions.kt`。共享 APK 插件按 `build-baseline.properties` 和本地计数分配构建号。发布后仅凭正式回执更新基线。
 
@@ -40,7 +40,7 @@
 - 剪贴板敏感条目按偏好遮罩，始终跳过离线分词。原文和所选片段均经输入队列提交，清除提示不修改系统剪贴板与历史记录。置顶沿用剪贴板数据库，常用语单独存放在私有免备份目录，禁止将敏感条目保存为常用语。菜单颜色兼容主题颜色状态列表。
 - 仅注册原主键盘的 `InputMethodService`。工具栏麦克风和 HyperOS 底栏的 `miui.intent.action.START_IME_VOICE_INPUT` 在当前输入法内共用语音入口，按上屏方式打开面板或在键盘内听写，不注册独立语音输入法，不切换输入法或 Rime 子类型。底栏广播使用随主服务注册、注销的非导出接收器，校验目标包名。切换键盘对应中英切换，切换语言打开方案列表。密码框和隐私输入框不打开语音面板。
 - 不引入项目已有依赖能够覆盖的第三方库；网络请求用 `HttpURLConnection`，JSON 用 `kotlinx-serialization`。
-- Gradle 的 debug 和 debugUnsigned 分别产出 Beta 和 Beta Unsigned，与 release 和 releaseUnsigned 共用业务代码与优化配置。真实签名只放被忽略的 `signing.properties`。默认只执行 Release 构建和 `git diff --check`。共享 JVM 单测入口 `:app:testFuyaoReleaseUnitTest` 对应 `fuyaoLiteRelease`。小米精简版另用 `:app:assembleMiuiLiteRelease` 构建和校验，核对 APK 包名及同目录 `build-metadata.json` 的源码提交。涉及 Beta 标识时同步核验产物，不安装。
+- Gradle 的 debug 和 debugUnsigned 分别产出 Beta 和 Beta Unsigned，保留原生调试、BETA 角标与异常报告。release 和 releaseUnsigned 关闭调试且不含诊断库。真实签名只放被忽略的 `signing.properties`。默认只执行 Release 构建和 `git diff --check`。共享 JVM 单测入口 `:app:testFuyaoReleaseUnitTest` 对应 `fuyaoLiteRelease`。小米精简版另用 `:app:assembleMiuiLiteRelease` 构建和校验，核对 APK 包名及同目录 `build-metadata.json` 的源码提交。涉及 Beta 标识时同步核验产物，不安装。
 - 只有版本标签允许发布。普通提交与 PR 不发布，手动构建只生成工作流产物。发布前校验签名 Release 与签名 Beta 的独立证书、包名、源码提交、构建号、ABI 和已复核的草稿摘要。
 - CI 使用固定提交的 FuyaoUI 构建本地 Maven 制品，独立检出的 AppleLikeWavesKotlin 只运行上游测试，使用 `voice-native/fetch-qnn.sh` 准备校验过的组件。两种身份和两种模型交付方式各自生成四种 ABI 及通用包。Ubuntu 构建与发布任务直接调用 `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`，避免依赖 runner 的 `PATH`。仅发布经复核的草稿 APK 和 `SHA256SUMS`，不发布临时签名或未签名产物。
 - 剪贴板数据库在应用启动时打开，Room 构造工厂直接引用 KSP 生成的 `ClipboardDatabase_Impl`。KSP 2.3.13 增量构建曾漏生成部分变体的数据库实现。调整 KSP、Room 或构建维度时，分别核对各变体的实现类、迁移代码和最终 APK，不能只用标准精简版单测判断其他变体。

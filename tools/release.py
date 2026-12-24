@@ -106,17 +106,28 @@ def check_apk(apk, key, commit, builds):
     subprocess.run([tools / "zipalign", "-c", "-P", "16", "4", apk], check=True)
     info = output(tools / "aapt2", "dump", "badging", apk)
     package = package_name(variant, kind)
-    label = "Fuyao Keyboard Beta" if kind == "debug" else "Fuyao Keyboard"
+    beta = kind == "debug"
+    label = "Fuyao Keyboard Beta" if beta else "Fuyao Keyboard"
     sdk = dict(re.findall(r"const val (minSdk|targetSdk) = (\d+)", VERSIONS))
     version, code = builds[kind]
     header = info.splitlines()[0]
     require(header.startswith(f"package: name='{package}' ") and f"versionName='{version}'" in header
             and f"versionCode='{code}'" in header and f"application-label:'{label}'" in info.splitlines()
             and all(f"{k}Version:'{sdk[k]}'" in info.splitlines() for k in ("minSdk", "targetSdk"))
-            and "application-debuggable" not in info, f"Wrong package, label, version or build type in {apk.name}")
+            and ("application-debuggable" in info) == beta,
+            f"Wrong package, label, version or build type in {apk.name}")
+    manifest = output(tools / "aapt2", "dump", "xmltree", apk, "--file", "AndroidManifest.xml")
+    for component in ("DebugInitializer", "ReportActivity"):
+        require((f"ing.fuyaoskyrocket.ui.diagnostics.{component}" in manifest) == beta,
+                f"Unexpected diagnostics configuration in {apk.name}")
     with zipfile.ZipFile(apk) as contents:
-        require(any(commit.encode() in contents.read(name) for name in contents.namelist()
-                    if name.endswith(".dex")), f"Missing source commit in {apk.name}")
+        # An IDE sync can regenerate BuildConfig while another invocation packages a manifest.
+        identifiers = {commit.encode(), version.encode() + b"\0"}
+        for name in contents.namelist():
+            if name.endswith(".dex") and identifiers:
+                dex = contents.read(name)
+                identifiers = {token for token in identifiers if token not in dex}
+        require(not identifiers, f"Stale source commit or build number in {apk.name}")
         abis = set(ABIS[:-1]) if abi == "universal" else {abi}
         require({n.split("/")[1] for n in contents.namelist() if n.startswith("lib/") and n.endswith(".so")}
                 == abis, f"Unexpected ABI in {apk.name}")

@@ -67,7 +67,7 @@ Pick **fuyaoLite** for most phones, including Xiaomi devices that already ship B
 
 User Rime configuration files live in `Android/data/<package>/files/data/rime`.
 
-Choose the signed Release APK for your ABI or the `universal` APK for all four ABIs. Supported architectures are `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64`. The `fuyaoUniversal` and `miuiUniversal` flavors refer to model delivery. Qualcomm acceleration requires a supported arm64 device. Other architectures use the CPU. Beta uses a separate signing key and the `.beta` application ID suffix. It appears as **Fuyao Keyboard Beta** and can coexist with the release app. Enable its input method separately.
+Choose the signed Release APK for your ABI or the `universal` APK for all four ABIs. Supported architectures are `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64`. The `fuyaoUniversal` and `miuiUniversal` flavors refer to model delivery. Qualcomm acceleration requires a supported arm64 device. Other architectures use the CPU. Beta uses a separate signing key and the `.beta` application ID suffix. It appears as **Fuyao Keyboard Beta** and can coexist with the release app. Enable its input method separately. Beta supports debugging and includes a BETA ribbon and crash reports.
 
 ### Build from source
 

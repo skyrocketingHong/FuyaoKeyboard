@@ -37,8 +37,6 @@ android {
         externalNativeBuild {
             cmake {
                 targets("fuyao-rime", "fuyao-text", "fuyao-projection")
-                // AGP otherwise infers CMake Debug from the legacy Beta task name.
-                arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo")
                 arguments("-DFUYAO_QNN_HTP=${if (textHtp) "ON" else "OFF"}")
             }
         }
@@ -75,12 +73,15 @@ android {
 
     buildTypes {
         configureEach {
-            proguardFile("proguard-rules.pro")
             resValue("mipmap", "app_icon", "@mipmap/ic_launcher")
             resValue("mipmap", "app_icon_round", "@mipmap/ic_launcher_round")
         }
-        release { resValue("string", "app_name", "@string/app_name_release") }
+        release {
+            proguardFile("proguard-rules.pro")
+            resValue("string", "app_name", "@string/app_name_release")
+        }
         getByName("releaseUnsigned") {
+            proguardFile("proguard-rules.pro")
             resValue("string", "app_name", "@string/app_name_release_unsigned")
         }
         debug { resValue("string", "app_name", "@string/app_name_beta") }
@@ -206,6 +207,8 @@ ksp {
 }
 
 dependencies {
+    debugImplementation("ing.fuyaoskyrocket.ui:diagnostics:27.0.0")
+    add("debugUnsignedImplementation", "ing.fuyaoskyrocket.ui:diagnostics:27.0.0")
     implementation("ing.fuyaoskyrocket.ui:liquidglass:27.0.0")
     implementation("ing.fuyaoskyrocket.ui:alwave:27.0.0")
     implementation(project(":skins:core"))
