@@ -7,6 +7,7 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 import android.net.Uri
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
 import ing.fuyaoskyrocket.keyboard.data.BackupPart
 import ing.fuyaoskyrocket.keyboard.data.BackupManifest
 import ing.fuyaoskyrocket.keyboard.data.KeyboardBackup
@@ -251,7 +252,19 @@ internal class UserDataViewModel : ViewModel() {
         }
         report(TransferProgress(Stage.Stop))
         RimeRepository.importUserData {
-            ClipboardManager.withStableHistory { manager.restore(workspace, preview, selected) }
+            val restored = if (UserDataPart.External in selected && preview.metadata.packageName != app.packageName) {
+                val external = directory(UserDataPart.External)
+                val staged = workspace.resolve(UserDataPart.External.folder)
+                preview.copy(items = preview.items.map { item ->
+                    if (item.part == UserDataPart.External && item.path.startsWith("theme/") &&
+                        item.path.endsWith(".json")) {
+                        val file = staged.resolve(item.path)
+                        ThemeFilesManager.rebase(file, external.resolve("theme"))
+                        item.copy(size = file.length())
+                    } else item
+                })
+            } else preview
+            ClipboardManager.withStableHistory { manager.restore(workspace, restored, selected) }
             restart(preview.metadata.exportTime)
         }
     }

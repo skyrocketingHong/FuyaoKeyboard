@@ -160,8 +160,14 @@ internal class UserDataManager(
             val bytes = ByteArrayOutputStream()
             zip.copyEntry(meta, bytes)
             val metadata = Json.decodeFromString<Metadata>(bytes.toString("UTF-8"))
-            if (metadata.packageName != packageName) throw WrongPackage()
-            for ((index, item) in items.withIndex()) {
+            val mapped = if (metadata.packageName == packageName) items else {
+                if (metadata.packageName !in IDENTITIES || packageName !in IDENTITIES) throw WrongPackage()
+                items.map {
+                    if (it.part == UserDataPart.Settings && it.path == "${metadata.packageName}_preferences.xml")
+                        it.copy(path = "${packageName}_preferences.xml") else it
+                }.also { files -> require(files.distinctBy { it.part to it.path }.size == files.size) }
+            }
+            for ((index, item) in mapped.withIndex()) {
                 val target = staging.resolve(item.part.folder).resolve(item.path)
                 Files.createDirectories(target.parentFile!!.toPath())
                 report(TransferProgress(TransferProgress.Stage.Check, done, total, item.part))
@@ -176,7 +182,7 @@ internal class UserDataManager(
                     damaged += item.part
                 }
             }
-            return Preview(metadata, items, damaged)
+            return Preview(metadata, mapped, damaged)
         }
     }
 
@@ -263,6 +269,8 @@ internal class UserDataManager(
     }
 
     private companion object {
+        val IDENTITIES = setOf("ing.fuyaoskyrocket.keyboard", "com.baidu.input_mi")
+            .flatMap { listOf(it, "$it.beta") }.toSet()
         val JOURNALS = setOf("$CLIPBOARD_DB-wal", "$CLIPBOARD_DB-shm", "$CLIPBOARD_DB-journal")
         const val METADATA = "metadata.json"
         // ZipCentralDirectory supports single-disk ZIP32. Apply the same bound in both directions.

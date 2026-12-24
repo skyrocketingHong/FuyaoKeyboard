@@ -116,6 +116,24 @@ class UserDataManagerTest {
     }
 
     @Test
+    fun legacyBackupRebindsPreferencesAcrossAllApplicationIdentities() {
+        val identities = listOf("ing.fuyaoskyrocket.keyboard", "com.baidu.input_mi")
+            .flatMap { listOf(it, "$it.beta") }
+        for (source in identities) {
+            root(Settings).resolve("${source}_preferences.xml").writeText("theme")
+            val archive = temporary.newFile()
+            manager.export(archive, metadata.copy(packageName = source))
+            root(Settings).deleteRecursively()
+            for (destination in identities) {
+                val staging = temporary.newFolder()
+                val preview = manager.inspect(archive, staging, destination)
+                assertEquals("${destination}_preferences.xml", preview.items.single().path)
+                assertEquals("theme", staging.resolve("shared_prefs/${destination}_preferences.xml").readText())
+            }
+        }
+    }
+
+    @Test
     fun failureAfterTwoWritesRollsBackReplacementsAndNewFiles() {
         val original = root(Settings).resolve("app.xml").apply { writeText("before") }
         val staging = temporary.newFolder()
