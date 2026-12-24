@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -64,6 +67,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
         if (uri != null) (model.state.value as? TransferState.Save)?.destination?.complete(Destination(uri, false))
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream"), ::picked)
+    val saveZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip"), ::picked)
     val pager = rememberPagerState { 2 }
     val scope = rememberCoroutineScope()
     val saved = rememberSaveableStateHolder()
@@ -81,6 +85,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
     }
     FuyaoBackHandler(page != null && prompt == 0) { back() }
     val title = when (page) {
+        is TransferState.ThemeChoice -> R.string.backup_theme_zip
         is TransferState.Report -> R.string.backup_restore_report
         is TransferState.Options -> R.string.backup_confirm
         is TransferState.Save -> R.string.backup_save_pending
@@ -104,6 +109,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
             } else Footer(R.string.backup_pick) {
                 runCatching { picker.launch(arrayOf("*/*")) }.onFailure { context.toast(R.string.rime_backup_picker_failed) }
             }
+            is TransferState.ThemeChoice -> Footer(R.string.export, page.themes.isNotEmpty()) { model.exportTheme(page) }
             is TransferState.Options -> Footer(R.string.export_user_data,
                 model.valid && model.password.text.contentEquals(model.repeat.text)) { model.export() }
             is TransferState.Unlock -> Footer(R.string.backup_unlock, model.valid) { model.unlock() }
@@ -118,7 +124,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
                 prompt = R.string.backup_restore_confirm
             }
             is TransferState.Save -> Footer(R.string.save, summary = sizeLabel(page.size)) {
-                runCatching { save.launch(page.filename) }.onFailure { context.toast(R.string.rime_backup_picker_failed) }
+                runCatching { (if (page.manifest == null) saveZip else save).launch(page.filename) }.onFailure { context.toast(R.string.rime_backup_picker_failed) }
             }
             is TransferState.Report -> Footer(R.string.done) { model.dismiss() }
             is TransferState.Result -> Footer(R.string.done) { model.dismiss() }
@@ -197,6 +203,7 @@ private fun ExportSelection(
         SettingsAction(R.string.rime_refresh) { model.refresh() }
     }
     SettingsGroup {
+        SettingsDestination(R.string.backup_theme_zip) { model.themes() }
         SettingsDestination(R.string.rime_backup_title, stringResource(R.string.backup_exchange)) {
             navigate(SettingsRoute.RimeBackup)
         }
@@ -207,6 +214,16 @@ private fun ExportSelection(
 private fun TransferDetails(page: TransferState, model: UserDataViewModel, navigate: (SettingsRoute) -> Unit) {
     val context = LocalContext.current
     when (page) {
+        is TransferState.ThemeChoice -> {
+            if (page.themes.isEmpty()) NoteText(stringResource(R.string.portable_empty))
+            else FuyaoSettingsGroup(stringResource(R.string.backup_theme_plain), Modifier.selectableGroup()) {
+                page.themes.forEachIndexed { index, theme ->
+                    FuyaoChoiceRow(theme.name, null, index == page.index,
+                        onSelect = { model.state.compareAndSet(page, page.copy(index = index)) },
+                        leading = { Box(Modifier.size(28.dp).background(Color(theme.keyboardColor), CircleShape)) })
+                }
+            }
+        }
         is TransferState.Report -> {
             val result = page.summary
             if (result.attention.isNotEmpty()) FuyaoSettingsGroup(stringResource(R.string.backup_action_required)) {

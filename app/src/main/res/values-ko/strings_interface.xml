@@ -5,7 +5,6 @@
     <string name="palette_modern">모던 라이트 및 다크</string>
     <string name="palette_solid">단색 및 클래식</string>
     <string name="radius_preset">%1$d dp</string>
-    <string name="theme_export_hint">사용자 지정 또는 동적 테마를 길게 눌러 내보냅니다.</string>
     <string name="library_native">네이티브 라이브러리</string>
     <string name="library_third_party">기타 외부 라이브러리</string>
     <string name="rime_files_hint">사용자 폴더에서 텍스트 설정을 편집합니다.</string>

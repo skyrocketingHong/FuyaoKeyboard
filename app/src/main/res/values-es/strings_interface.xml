@@ -5,7 +5,6 @@
     <string name="palette_modern">Moderno claro y oscuro</string>
     <string name="palette_solid">Colores sólidos y clásicos</string>
     <string name="radius_preset">%1$d dp</string>
-    <string name="theme_export_hint">Mantén pulsado un tema personalizado o dinámico para exportarlo.</string>
     <string name="library_native">Bibliotecas nativas</string>
     <string name="library_third_party">Otras bibliotecas</string>
     <string name="rime_files_hint">Explora el directorio de usuario y edita archivos de texto.</string>

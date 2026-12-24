@@ -4,7 +4,6 @@
     <string name="palette_modern">现代浅色与深色</string>
     <string name="palette_solid">纯色与经典</string>
     <string name="radius_preset">%1$d dp</string>
-    <string name="theme_export_hint">长按自定义主题或动态主题可导出。</string>
     <string name="library_native">原生库</string>
     <string name="library_third_party">其他第三方库</string>
     <string name="rime_files_hint">浏览用户目录，编辑文本配置。</string>

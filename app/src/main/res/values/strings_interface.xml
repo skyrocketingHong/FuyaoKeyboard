@@ -4,7 +4,6 @@
     <string name="palette_modern">Modern light and dark</string>
     <string name="palette_solid">Solid and classic</string>
     <string name="radius_preset">%1$d dp</string>
-    <string name="theme_export_hint">Touch and hold a custom or dynamic theme to export it.</string>
     <string name="library_native">Native libraries</string>
     <string name="library_third_party">Other libraries</string>
     <string name="rime_files_hint">Browse the user directory and edit text files.</string>

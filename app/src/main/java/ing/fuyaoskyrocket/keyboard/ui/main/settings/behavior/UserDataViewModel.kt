@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
 import ing.fuyaoskyrocket.keyboard.data.*
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 internal sealed interface TransferState {
+    data class ThemeChoice(val themes: List<Theme.Custom>, val index: Int) : TransferState
     data class Options(val selected: Set<BackupPart>, val filename: String) : TransferState
     data class Unlock(val failed: Boolean = false, val decision: CompletableDeferred<CharArray?> = CompletableDeferred()) : TransferState
     data class Inventory(
@@ -191,7 +193,7 @@ internal class UserDataViewModel : ViewModel() {
                 state.compareAndSet(current, null)
                 refresh(BackupPart.entries.toSet())
             }
-            is TransferState.Options, is TransferState.Result -> state.compareAndSet(current, null)
+            is TransferState.Options, is TransferState.ThemeChoice, is TransferState.Result -> state.compareAndSet(current, null)
             is TransferState.Unlock -> current.decision.complete(null)
             is TransferState.Inventory -> current.decision.complete(emptySet())
             is TransferState.Save -> current.destination.complete(null)
@@ -218,7 +220,19 @@ internal class UserDataViewModel : ViewModel() {
         }
     }
 
-    fun exportTheme(theme: Theme.Custom) = start(Stage.Pack) { workspace ->
+    fun themes() {
+        val themes = ThemeManager.getAllThemes().mapNotNull {
+            when (it) {
+                is Theme.Custom -> it
+                is Theme.Monet -> it.toCustom()
+                else -> null
+            }
+        }
+        state.compareAndSet(null, TransferState.ThemeChoice(themes, 0))
+    }
+
+    fun exportTheme(choice: TransferState.ThemeChoice) = start(Stage.Pack, choice) { workspace ->
+        val theme = choice.themes[choice.index]
         val file = workspace.resolve("theme.zip")
         file.outputStream().use { ThemeFilesManager.exportTheme(theme, it).getOrThrow() }
         save(file, theme.name.substringAfterLast('/') + ".zip", null)

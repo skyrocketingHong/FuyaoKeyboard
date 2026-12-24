@@ -12,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,7 +69,9 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.ContinuousCornerShape
 import ing.fuyaoskyrocket.keyboard.ui.compose.ProgressRow
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
 import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
-import ing.fuyaoskyrocket.keyboard.utils.parcelable
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
+import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import ing.fuyaoskyrocket.keyboard.utils.queryFileName
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import java.util.UUID
@@ -81,7 +82,6 @@ import kotlinx.coroutines.withContext
 
 class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes) {
     private var followSystem by ThemeManager.prefs.followSystemDayNightTheme
-    private var beingExported: Theme.Custom? = null
     private var revision by mutableIntStateOf(0)
     private var imageRevision by mutableIntStateOf(0)
     private var loading by mutableStateOf(false)
@@ -120,18 +120,6 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
         }
     }
 
-    private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        val theme = beingExported
-        beingExported = null
-        if (uri == null || theme == null) return@registerForActivityResult
-        val resolver = requireContext().contentResolver
-        transfer {
-            withContext(Dispatchers.IO) {
-                checkNotNull(resolver.openOutputStream(uri)).use { ThemeFilesManager.exportTheme(theme, it).getOrThrow() }
-            }
-        }
-    }
-
     private fun transfer(operation: suspend () -> Unit) {
         lifecycleScope.launch {
             loading = true
@@ -149,13 +137,7 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        beingExported = savedInstanceState?.parcelable("exportTheme")
         ThemeManager.refreshThemes()
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putParcelable("exportTheme", beingExported)
     }
 
     private enum class Prompt { Add, Duplicate, Select, Error }
@@ -201,9 +183,10 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (themes.any { it is Theme.Custom || it is Theme.Monet }) item(span = { GridItemSpan(maxLineSpan) }) {
-                        FuyaoText(stringResource(R.string.theme_export_hint), Modifier.padding(top = 8.dp),
-                            color = AppUiTheme.palette.muted, style = AppUiTheme.textStyles.body)
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        SettingsDestination(R.string.export_user_data, enabled = !loading) {
+                            navigateWithAnim(SettingsRoute.Backup(SettingsRoute.BackupSource.Theme))
+                        }
                     }
                     if (loading) item(span = { GridItemSpan(maxLineSpan) }) {
                         ProgressRow(stringResource(R.string.loading))
@@ -229,23 +212,12 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                             active -> R.drawable.ic_ms_check
                             else -> null
                         }
-                        val exportable = theme is Theme.Custom || theme is Theme.Monet
-                        ThemeTile(
-                            theme, indicator, modifier = Modifier.combinedClickable(
-                                enabled = !loading,
-                                onClick = {
-                                    if (followSystem) {
-                                        pending = theme
-                                        open(Prompt.Select)
-                                    } else ThemeManager.setNormalModeTheme(theme)
-                                },
-                                onLongClickLabel = stringResource(R.string.export),
-                                onLongClick = if (!exportable) null else ({
-                                    beingExported = if (theme is Theme.Monet) theme.toCustom() else theme as Theme.Custom
-                                    exportLauncher.launch(theme.name + ".zip")
-                                })
-                            )
-                        )
+                        ThemeTile(theme, indicator, modifier = Modifier.clickable(enabled = !loading) {
+                            if (followSystem) {
+                                pending = theme
+                                open(Prompt.Select)
+                            } else ThemeManager.setNormalModeTheme(theme)
+                        })
                     }
                 }
             }
