@@ -17,6 +17,12 @@ internal class PersonalNetwork(
     private val hidden: DoubleArray,
     private val output: Map<String, DoubleArray>
 ) {
+    fun valid(words: Set<String>): Boolean =
+        hidden.size == INPUTS * HIDDEN && hidden.all { it in -1.0..1.0 } &&
+            output.size <= MAX_WORDS && output.all { (word, head) ->
+                word in words && head.size == HIDDEN && head.all { it in -0.5..0.5 }
+            }
+
     private fun features(context: String, key: String) = DoubleArray(INPUTS) { i ->
         val id = if (i < INPUTS / 2) context else key
         if (id.isEmpty()) 0.0 else (id[i % (INPUTS / 2)].digitToInt(16) - 7.5) / 7.5

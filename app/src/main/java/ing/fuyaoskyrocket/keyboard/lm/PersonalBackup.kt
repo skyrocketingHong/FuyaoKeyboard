@@ -12,8 +12,17 @@ import kotlin.math.ln1p
     val ledger: Ledger,
     val terms: Map<String, String>,
     val versions: List<PersonalModel>,
-    val language: String? = null
+    val language: String? = null,
+    // Only the encrypted exchange format carries networks. Database metadata stays separate.
+    val networks: Map<Long, PersonalNetwork> = emptyMap()
 ) {
+    fun encode(): ByteArray {
+        val adapters = versions.mapNotNull { model ->
+            if (model.format == 2) model.version to requireNotNull(model.network) else null
+        }.toMap()
+        return Json.encodeToString(copy(networks = adapters)).encodeToByteArray()
+    }
+
     companion object {
         fun decode(bytes: ByteArray): PersonalBackup {
             require(bytes.size in 1..(32 shl 20))
@@ -25,7 +34,9 @@ import kotlin.math.ln1p
             data.ledger.receipts.forEach(Receipt::validate)
             require(data.ledger.receipts.distinctBy { it.key }.size == data.ledger.receipts.size)
             require(data.versions.distinctBy { it.version }.size == data.versions.size)
-            return data
+            require(data.networks.keys == data.versions.filter { it.format == 2 }.map { it.version }.toSet())
+            require(data.format != 1 || data.networks.isEmpty())
+            return data.copy(versions = data.versions.map { it.copy(network = data.networks[it.version]) })
         }
     }
 
@@ -51,7 +62,7 @@ import kotlin.math.ln1p
         if (merged != ledger || versions.isEmpty()) return emptyList()
         val pairs = personalPairs(merged.receipts)
         return versions.filter { model ->
-            if (model.format != 1 || !model.passed || model.version !in 1..(System.currentTimeMillis() + 86400000L) ||
+            if (model.format !in 1..2 || !model.passed || model.version !in 1..(System.currentTimeMillis() + 86400000L) ||
                 model.weights.size > 18000 || model.millis < 0 || model.samples !in 16..pairs.size ||
                 model.validation !in 4..(pairs.size - model.samples)) return@filter false
             val total = model.samples + model.validation
@@ -64,10 +75,42 @@ import kotlin.math.ln1p
                 }
             }
             if (model.weights.any { (key, value) -> key !in allowed || value !in -1.0..1.0 }) return@filter false
+            if (model.format == 2 && (total < 500 || model.network?.valid(allowed.filterTo(hashSetOf()) { it.length == 24 }) != true)) return@filter false
             val checked = pairs.subList(model.samples, total).map { r ->
-                ln1p(exp(model.score(r.rival, r.context) - model.score(r.word, r.context)))
+                ln1p(exp(model.score(r.rival, r.context, r.code) - model.score(r.word, r.context, r.code)))
             }.average()
             checked < ln1p(1.0) && abs(checked - model.after) < 1e-6
         }.sortedByDescending { it.version }
     }
+}
+
+// Model-only exports include digests of the original ranking examples for validation.
+// Importing a model does not append those examples to the target's learning history.
+internal fun PersonalBackup.modelSnapshot(): PersonalBackup =
+    copy(terms = emptyMap(), ledger = ledger.copy(receipts = personalPairs(ledger.receipts).sortedBy { it.key }))
+
+internal fun PersonalBackup.combine(
+    learning: PersonalBackup?, dictionary: PersonalBackup?, models: PersonalBackup?
+): PersonalBackup {
+    var merged = learning?.let { ledger.merge(it.ledger) } ?: ledger
+    if (dictionary != null) merged = merged.merge(dictionary.ledger)
+    val prefs = merged.preferences
+    val words = sortedMapOf<String, String>()
+    for (source in listOfNotNull(this, dictionary)) {
+        val origin = source.ledger.preferences
+        if (origin.cleared != prefs.cleared) continue
+        for ((id, word) in source.terms) {
+            if (prefs.removed[id] == origin.removed[id] && prefs.decisions[id]?.choice != Choice.Delete)
+                words[id] = word
+        }
+    }
+    require(words.size <= 10000)
+    val unchanged = merged.receipts == ledger.receipts && prefs.removed == ledger.preferences.removed &&
+        prefs.cleared == ledger.preferences.cleared
+    val candidates = if (models != null && models.ledger.preferences.cleared == prefs.cleared &&
+        prefs.removed.all { (key, stamp) -> models.ledger.preferences.removed[key] == stamp } &&
+        (merged.receipts.isEmpty() || personalPairs(merged.receipts) == personalPairs(models.ledger.receipts))) {
+        models.compatibleVersions(models.ledger)
+    } else emptyList()
+    return PersonalBackup(2, merged, words, candidates.ifEmpty { if (unchanged) versions else emptyList() }, "zh-Hans")
 }

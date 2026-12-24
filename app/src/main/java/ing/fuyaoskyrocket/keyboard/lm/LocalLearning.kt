@@ -9,7 +9,6 @@ import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 
 internal fun learningId(text: String) =
     MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray()).toHexString().take(24)
@@ -306,12 +305,26 @@ internal object LocalLearning {
         changed()
     }
 
-    @Synchronized fun export(history: Boolean): ByteArray {
+    @Synchronized fun snapshot(history: Boolean = true): PersonalBackup {
         load()
-        // Neural weights are device-local. A peer rebuilds them from its merged receipts.
-        val portable = (if (history) versions else versions.take(1)).filter { it.format == 1 }
-        val data = PersonalBackup(2,Ledger(decisions,receipts.toList()), terms, portable, "zh-Hans")
-        return Json.encodeToString(data).encodeToByteArray()
+        return PersonalBackup(2, Ledger(decisions, receipts.toList()), terms.toMap(),
+            if (history) versions else versions.take(1), "zh-Hans")
+    }
+
+    fun export(history: Boolean): ByteArray = snapshot(history).encode()
+
+    suspend fun <T> withSnapshot(block: (PersonalBackup) -> T): T = withContext(writer) {
+        block(snapshot())
+    }
+
+    @Synchronized fun restoreParts(
+        learning: PersonalBackup?, dictionary: PersonalBackup?, models: PersonalBackup?, transaction: String
+    ): Boolean {
+        val local = snapshot()
+        val restored = local.combine(learning, dictionary, models)
+        PersonalTraining.reset()
+        replace(restored.ledger, restored.terms, transaction, restored.versions)
+        return models == null || restored.versions.map { it.version } == models.versions.map { it.version }
     }
 
     @Synchronized fun merge(data: PersonalBackup, transactionId: String) {

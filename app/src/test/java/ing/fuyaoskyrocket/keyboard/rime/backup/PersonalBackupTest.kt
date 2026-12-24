@@ -30,6 +30,28 @@ class PersonalBackupTest {
         }
     }
 
+    @Test fun encryptedPayloadCarriesValidatedNetworksWithoutImportingTrainingHistory() {
+        val rows = (1L..500).map { row(it).copy(context = word, code = rival, time = it) }
+        val linear = requireNotNull(fitPersonal(rows, null) {})
+        val neural = linear.copy(format = 2, network = PersonalNetwork(DoubleArray(384), emptyMap()))
+        val original = PersonalBackup(2, Ledger(receipts = rows), terms, listOf(neural), "zh-Hans")
+        val models = PersonalBackup.decode(original.modelSnapshot().encode())
+        val fresh = PersonalBackup(2, Ledger(), emptyMap(), emptyList(), "zh-Hans")
+        val result = fresh.combine(null, null, models)
+        assertNotNull(result.versions.single().network)
+        assertTrue(result.ledger.receipts.isEmpty())
+        assertTrue(result.terms.isEmpty())
+        val bad = neural.copy(network = PersonalNetwork(DoubleArray(1), emptyMap()))
+        assertTrue(models.copy(versions = listOf(bad)).compatibleVersions(models.ledger).isEmpty())
+        val dictionary = original.copy(ledger = Ledger(), versions = emptyList())
+        val imported = fresh.combine(null, dictionary, null)
+        assertEquals(terms, imported.terms)
+        assertEquals(imported, imported.combine(null, dictionary, null))
+        val forgotten = fresh.copy(ledger = Ledger(Preferences().change(word, Choice.Delete, Stamp(1, source))))
+        assertTrue(forgotten.combine(null, dictionary, models).terms.isEmpty())
+        assertTrue(forgotten.combine(null, dictionary, models).versions.isEmpty())
+    }
+
     @Test fun aNewReceiptAfterForgettingCannotResurrectOldPlaintext() {
         val old = Ledger(receipts = listOf(row(1)))
         val remote = PersonalBackup(1, old, terms, emptyList())
