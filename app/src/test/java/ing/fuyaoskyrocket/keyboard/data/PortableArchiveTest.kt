@@ -16,8 +16,11 @@ class PortableArchiveTest {
         val file = temp.newFile()
         assertThrows(IllegalArgumentException::class.java) { archive.add(BackupPart.Font, source, "../escape") }
         archive.add(BackupPart.Phrases, source, "phrases.json")
+        archive.add(BackupPart.Font, source, "font")
+        archive.snapshot(temp.newFolder(), BackupPart.entries.toSet())
+        source.writeText("changed")
         val manifest = archive.manifest(BackupPart.entries.toSet(), "27.2", false)
-        assertEquals(mapOf(BackupPart.Phrases to 1), manifest.counts)
+        assertEquals(mapOf(BackupPart.Phrases to 1, BackupPart.Font to 1), manifest.counts)
         BackupProtection(false, false, true, "test passphrase".toCharArray()).use { protection ->
             archive.write(file, manifest, protection)
             assertTrue(PortableArchive.encrypted(file))
@@ -28,7 +31,13 @@ class PortableArchiveTest {
             val staging = temp.newFolder()
             assertThrows(Exception::class.java) { archive.inspect(bad, staging, protection) }
             assertTrue(staging.list()!!.isEmpty())
-            assertEquals(manifest, archive.inspect(file, staging, protection))
+            val inventory = archive.inspect(file, staging, protection)
+            assertEquals(manifest, inventory.manifest)
+            assertFalse(staging.resolve("Phrases").exists())
+            assertTrue(inventory.contains(BackupPart.Font, "font"))
+            inventory.extract(setOf(BackupPart.Phrases)) {}
+            assertFalse(staging.resolve("Font").exists())
+            assertFalse(staging.resolve("payload.zip").exists())
             assertEquals("private term", staging.resolve("Phrases/phrases.json").readText())
         }
     }

@@ -194,16 +194,19 @@ internal class UserDataViewModel : ViewModel() {
         }
         BackupProtection(false, false, true, chars).use { protection ->
             report(TransferProgress(Stage.Check))
-            val manifest = PortableArchive(::report).inspect(archive, workspace, protection)
+            val inventory = PortableArchive(::report).inspect(archive, workspace, protection)
+            archive.delete()
+            val manifest = inventory.manifest
             val backup = KeyboardBackup(workspace, protection, ::report)
-            val review = TransferState.Inventory(manifest, backup.incompatible(manifest))
+            val review = TransferState.Inventory(manifest, backup.incompatible(inventory))
             state.value = review
             val selected = review.decision.await()
             if (selected.isEmpty()) {
                 state.value = null
                 return
             }
-            check(!firstInstall || BackupPart.Schemas in selected)
+            check(!firstInstall || BackupPart.Schemas in selected && inventory.hasSchema())
+            inventory.extract(selected, ::report)
             report(TransferProgress(Stage.Stop))
             RimeRepository.importUserData {
                 val complete = backup.restore(selected)

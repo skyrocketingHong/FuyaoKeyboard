@@ -30,9 +30,10 @@ internal enum class UserDataPart(val folder: String) {
 }
 
 internal data class TransferProgress(
-    val stage: Stage, val bytes: Long = 0, val total: Long = 0, val part: UserDataPart? = null
+    val stage: Stage, val bytes: Long = 0, val total: Long = 0, val part: UserDataPart? = null,
+    val category: BackupPart? = null
 ) {
-    enum class Stage { Sync, Scan, Pack, Save, Read, Check, Stop, Restore }
+    enum class Stage { Sync, Scan, Pack, Encrypt, Save, Verify, Read, Check, Stop, Restore }
 }
 
 /** File operations run off the main thread. Only export and restore need the Rime workspace lock. */

@@ -119,7 +119,7 @@ internal class BackupProtection(
     // records avoid providers buffering an entire 256 MiB backup before doFinal.
     private fun records(
         input: DataInputStream, output: OutputStream, size: Int, salt: ByteArray,
-        prefix: ByteArray, purpose: String, mode: Int
+        prefix: ByteArray, purpose: String, mode: Int, progress: (Long, Long) -> Unit
     ) {
         val key = key(salt)
         val buffer = ByteArray(BLOCK + TAG)
@@ -142,6 +142,7 @@ internal class BackupProtection(
                     block.fill(0)
                 }
                 remaining -= length
+                progress(size.toUInt().toLong() - remaining, size.toUInt().toLong())
                 index++
             }
             require(input.read() == -1)
@@ -150,7 +151,8 @@ internal class BackupProtection(
         }
     }
 
-    internal fun encrypt(input: InputStream, size: Int, output: OutputStream, purpose: String) {
+    internal fun encrypt(input: InputStream, size: Int, output: OutputStream, purpose: String,
+                         progress: (Long, Long) -> Unit = { _, _ -> }) {
         require(size != 0 && password.size in 12..256)
         val random = SecureRandom()
         val salt = ByteArray(16).also(random::nextBytes)
@@ -160,18 +162,20 @@ internal class BackupProtection(
             write(salt)
             write(prefix)
         }
-        records(DataInputStream(input), output, size, salt, prefix, purpose, Cipher.ENCRYPT_MODE)
+        records(DataInputStream(input), output, size, salt, prefix, purpose, Cipher.ENCRYPT_MODE, progress)
     }
 
-    internal fun decrypt(file: File, output: OutputStream, purpose: String, limit: Int) {
+    internal fun decrypt(file: File, output: OutputStream, purpose: String, limit: Int,
+                         header: ByteArray = byteArrayOf(), progress: (Long, Long) -> Unit = { _, _ -> }) {
         try {
             DataInputStream(file.inputStream()).use { input ->
+                require(input.readNBytes(header.size).contentEquals(header))
                 val size = input.readInt()
                 val length = size.toUInt().toLong()
-                require(length in 1..limit.toUInt().toLong() && file.length() == 28L + length + ((length + BLOCK - 1) / BLOCK) * TAG)
+                require(length in 1..limit.toUInt().toLong() && file.length() == header.size + 28L + length + ((length + BLOCK - 1) / BLOCK) * TAG)
                 val salt = ByteArray(16).also(input::readFully)
                 val prefix = ByteArray(8).also(input::readFully)
-                records(input, output, size, salt, prefix, purpose, Cipher.DECRYPT_MODE)
+                records(input, output, size, salt, prefix, purpose, Cipher.DECRYPT_MODE, progress)
             }
         } catch (_: java.security.GeneralSecurityException) {
             throw BackupPasswordException()

@@ -34,6 +34,13 @@ internal enum class BackupPart {
 )
 
 /** Archive names are product-relative. No absolute destination comes from the manifest. */
+internal class BackupSpace(val required: Long, val available: Long) : java.io.IOException()
+
+internal fun File.checkSpace(bytes: Long) {
+    val free = usableSpace
+    if (bytes > free) throw BackupSpace(bytes, free)
+}
+
 internal class PortableArchive(private val report: (TransferProgress) -> Unit) {
     private val sources = linkedMapOf<String, File>()
 
@@ -58,6 +65,35 @@ internal class PortableArchive(private val report: (TransferProgress) -> Unit) {
         }
     }
 
+    /** Copy mutable workspace files while locked. Immutable model files may be unlinked
+     * by a later update, so pin their inodes until the ZIP has been written. */
+    fun snapshot(root: File, parts: Set<BackupPart>, immutable: Boolean = false) {
+        for (entry in sources.entries) {
+            val part = BackupPart.valueOf(entry.key.substringBefore('/'))
+            if (part !in parts) continue
+            val source = entry.value
+            val target = root.resolve(entry.key)
+            Files.createDirectories(target.parentFile!!.toPath())
+            report(TransferProgress(TransferProgress.Stage.Scan, category = part))
+            if (immutable && runCatching { Files.createLink(target.toPath(), source.toPath()) }.isSuccess) {
+                entry.setValue(target)
+                continue
+            }
+            val size = source.length()
+            target.parentFile!!.checkSpace(size)
+            Files.newInputStream(source.toPath(), NOFOLLOW_LINKS).use { input ->
+                target.outputStream().use { output ->
+                    var done = 0L
+                    require(copy(input, output, size) {
+                        done += it
+                        report(TransferProgress(TransferProgress.Stage.Scan, done, size, category = part))
+                    } == size)
+                }
+            }
+            entry.setValue(target)
+        }
+    }
+
     fun manifest(selected: Set<BackupPart>, version: String, bundledNpu: Boolean): BackupManifest {
         val groups = sources.entries.groupBy { BackupPart.valueOf(it.key.substringBefore('/')) }
         require(selected.containsAll(groups.keys))
@@ -69,6 +105,7 @@ internal class PortableArchive(private val report: (TransferProgress) -> Unit) {
     fun write(file: File, manifest: BackupManifest, protection: BackupProtection) {
         val total = manifest.sizes.values.sum()
         require(sources.isNotEmpty() && total in 1..LIMIT)
+        file.parentFile!!.checkSpace(total)
         val zipFile = file.resolveSibling("payload.zip")
         try {
             var done = 0L
@@ -77,22 +114,27 @@ internal class PortableArchive(private val report: (TransferProgress) -> Unit) {
                 zip.putNextEntry(ZipEntry(INDEX))
                 zip.write(Json.encodeToString(manifest).encodeToByteArray())
                 for ((name, source) in sources) {
+                    val category = BackupPart.valueOf(name.substringBefore('/'))
                     zip.putNextEntry(ZipEntry(name))
                     Files.newInputStream(source.toPath(), NOFOLLOW_LINKS).use { input ->
                         val size = source.length()
                         require(copy(input, zip, size) {
                             done += it
-                            report(TransferProgress(TransferProgress.Stage.Pack, done, total))
+                            report(TransferProgress(TransferProgress.Stage.Pack, done, total, category = category))
                         } == size)
                     }
                 }
             }
             check(done == total && zipFile.length() in 1..LIMIT)
             ZipCentralDirectory.read(zipFile)
+            file.parentFile!!.checkSpace(zipFile.length() + (1L shl 20))
+            report(TransferProgress(TransferProgress.Stage.Encrypt, total = zipFile.length()))
             file.outputStream().buffered().use { output ->
                 output.write(MAGIC)
                 zipFile.inputStream().buffered().use {
-                    protection.encrypt(it, zipFile.length().toInt(), output, PRODUCT)
+                    protection.encrypt(it, zipFile.length().toInt(), output, PRODUCT) { bytes, length ->
+                        report(TransferProgress(TransferProgress.Stage.Encrypt, bytes, length))
+                    }
                 }
             }
             require(file.length() <= LIMIT)
@@ -101,17 +143,47 @@ internal class PortableArchive(private val report: (TransferProgress) -> Unit) {
         }
     }
 
-    fun inspect(file: File, staging: File, protection: BackupProtection): BackupManifest {
-        val zipFile = staging.resolve("payload.zip")
-        val encrypted = staging.resolve("encrypted")
-        try {
-            file.inputStream().buffered().use { input ->
-                require(input.readNBytes(MAGIC.size).contentEquals(MAGIC))
-                encrypted.outputStream().use { copy(input, it, LIMIT) {} }
+    internal class Inventory(
+        val manifest: BackupManifest, private val payload: File,
+        private val entries: List<ZipCentralDirectory.Entry>
+    ) {
+        fun contains(part: BackupPart, path: String) = entries.any { it.name == "${part.name}/$path" }
+        fun hasSchema() = entries.any { it.size > 0 && it.name.startsWith("Schemas/") &&
+            it.name.count { c -> c == '/' } == 1 && it.name.endsWith(".schema.yaml") }
+
+        fun extract(selected: Set<BackupPart>, report: (TransferProgress) -> Unit) {
+            require(selected.isNotEmpty() && manifest.sizes.keys.containsAll(selected))
+            val files = entries.filter { BackupPart.valueOf(it.name.substringBefore('/')) in selected }
+            val total = files.sumOf { it.size }
+            val staging = payload.parentFile!!
+            staging.checkSpace(total)
+            var done = 0L
+            ZipFile(payload).use { zip ->
+                for (entry in files) {
+                    val target = staging.resolve(entry.name)
+                    val category = BackupPart.valueOf(entry.name.substringBefore('/'))
+                    Files.createDirectories(target.parentFile!!.toPath())
+                    Files.newOutputStream(target.toPath(), java.nio.file.StandardOpenOption.CREATE_NEW).buffered().use { output ->
+                        zip.copyEntry(entry, output) {
+                            done += it
+                            report(TransferProgress(TransferProgress.Stage.Check, done, total, category = category))
+                        }
+                    }
+                }
             }
-            file.delete()
-            zipFile.outputStream().buffered().use { protection.decrypt(encrypted, it, PRODUCT, LIMIT.toInt()) }
-            encrypted.delete()
+            Files.delete(payload.toPath())
+        }
+    }
+
+    fun inspect(file: File, staging: File, protection: BackupProtection): Inventory {
+        val zipFile = staging.resolve("payload.zip")
+        staging.checkSpace(file.length())
+        try {
+            zipFile.outputStream().buffered().use { out ->
+                protection.decrypt(file, out, PRODUCT, LIMIT.toInt(), MAGIC) { done, size ->
+                    report(TransferProgress(TransferProgress.Stage.Check, done, size))
+                }
+            }
             val entries = ZipCentralDirectory.read(zipFile).entries
             require(entries.all { !it.isDirectory && !it.isEncrypted && !it.isSymlink &&
                 it.method in listOf(ZipEntry.DEFLATED, ZipEntry.STORED) })
@@ -128,24 +200,12 @@ internal class PortableArchive(private val report: (TransferProgress) -> Unit) {
                 require(manifest.selected.containsAll(groups.keys) &&
                     manifest.sizes == groups.mapValues { it.value.sumOf { entry -> entry.size } } &&
                     manifest.counts == groups.mapValues { it.value.size })
-                val total = files.sumOf { it.size }
-                require(total in 1..LIMIT && staging.usableSpace > total)
-                var done = 0L
-                for (entry in files) {
-                    val target = staging.resolve(entry.name)
-                    Files.createDirectories(target.parentFile!!.toPath())
-                    Files.newOutputStream(target.toPath(), java.nio.file.StandardOpenOption.CREATE_NEW).buffered().use { output ->
-                        zip.copyEntry(entry, output) {
-                            done += it
-                            report(TransferProgress(TransferProgress.Stage.Check, done, total))
-                        }
-                    }
-                }
-                return manifest
+                require(files.sumOf { it.size } in 1..LIMIT)
+                return Inventory(manifest, zipFile, files)
             }
-        } finally {
+        } catch (error: Throwable) {
             zipFile.delete()
-            encrypted.delete()
+            throw error
         }
     }
 

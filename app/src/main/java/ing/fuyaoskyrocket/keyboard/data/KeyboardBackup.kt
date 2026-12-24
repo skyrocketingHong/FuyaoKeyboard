@@ -79,9 +79,24 @@ internal class KeyboardBackup(
     }
 
     suspend fun export(destination: File, selected: Set<BackupPart>): BackupManifest {
-        lateinit var manifest: BackupManifest
-        suspend fun collect(sync: File?) = stable(selected) {
+        val snapshot = work.resolve("snapshot")
+        if (selected.any { it in BackupPart.rime }) RimeRepository.portableSnapshot { sync ->
             report(TransferProgress(TransferProgress.Stage.Scan))
+            if (Schemas in selected) archive.tree(Schemas, RimeRepository.rimeDir, ::schemaSource)
+            if (Removed in selected) archive.tree(Removed, removed)
+            if (Dictionaries in selected) {
+                val snapshots = sync.listFiles().orEmpty().filter { it.name.endsWith(".userdb.txt") }
+                snapshots.forEach {
+                    RimeSyncArchive.validateLocalSnapshot(it)
+                    archive.add(Dictionaries, it)
+                }
+                val databases = RimeRepository.rimeDir.listFiles().orEmpty().filter { it.name.endsWith(".userdb") }
+                check(databases.all { db -> snapshots.any { it.name == db.name + ".txt" } })
+            }
+            archive.snapshot(snapshot, BackupPart.rime)
+        }
+        report(TransferProgress(TransferProgress.Stage.Scan))
+        stable(selected) {
             if (Settings in selected) for ((name, actual) in preferences) {
                 val file = prefs.resolve(actual)
                 if (file.exists()) archive.add(Settings, file, name)
@@ -97,17 +112,6 @@ internal class KeyboardBackup(
                     require(file.length() in 1..BackupProtection.MAX_LEARNING.toLong())
                     protect(Phrases, file.readBytes())
                 }
-            }
-            if (Schemas in selected) archive.tree(Schemas, RimeRepository.rimeDir, ::schemaSource)
-            if (Removed in selected) archive.tree(Removed, removed)
-            if (Dictionaries in selected) {
-                val snapshots = checkNotNull(sync).listFiles().orEmpty().filter { it.name.endsWith(".userdb.txt") }
-                snapshots.forEach {
-                    RimeSyncArchive.validateLocalSnapshot(it)
-                    archive.add(Dictionaries, it)
-                }
-                val databases = RimeRepository.rimeDir.listFiles().orEmpty().filter { it.name.endsWith(".userdb") }
-                check(databases.all { db -> snapshots.any { it.name == db.name + ".txt" } })
             }
             if (TextModel in selected) {
                 val dirs = TextModels.modelFiles(models)
@@ -151,18 +155,19 @@ internal class KeyboardBackup(
             if (Emoji in selected) archive.tree(Emoji, privateDir.resolve("emoji-resources")) {
                 "download" !in it.split('/') && !it.endsWith(".tmp")
             }
-            manifest = archive.manifest(selected, "${BuildConfig.MARKETING_VERSION} (${BuildConfig.VERSION_NAME})", Npu in selected && speech.universal)
-            if (manifest.sizes.isNotEmpty()) archive.write(destination, manifest, protection)
+            archive.snapshot(snapshot, setOf(TextModel, Speech, Npu, Font, Emoji), immutable = true)
+            archive.snapshot(snapshot, setOf(Settings, Themes))
         }
-        if (selected.any { it in BackupPart.rime }) RimeRepository.portableSnapshot { collect(it) }
-        else collect(null)
+        val manifest = archive.manifest(selected, "${BuildConfig.MARKETING_VERSION} (${BuildConfig.VERSION_NAME})", Npu in selected && speech.universal)
+        if (manifest.sizes.isNotEmpty()) archive.write(destination, manifest, protection)
+        snapshot.deleteRecursively()
         return manifest
     }
 
-    fun incompatible(manifest: BackupManifest): Set<BackupPart> {
-        val npu = Npu.directory(work)
+    fun incompatible(inventory: PortableArchive.Inventory): Set<BackupPart> {
+        val manifest = inventory.manifest
         return if (Npu in manifest.sizes && (speech.issue != null || speech.universal ||
-            !npu.resolve("${speech.contextModel?.sha}.tar.bz2").isFile)) setOf(Npu) else emptySet()
+            !inventory.contains(Npu, "${speech.contextModel?.sha}.tar.bz2"))) setOf(Npu) else emptySet()
     }
 
     suspend fun restore(selected: Set<BackupPart>): Boolean {

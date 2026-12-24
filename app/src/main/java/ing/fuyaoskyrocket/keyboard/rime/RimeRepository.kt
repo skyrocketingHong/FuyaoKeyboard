@@ -323,15 +323,9 @@ object RimeRepository {
         }
     }
 
-    /** Keep the workspace closed to key events until the full application export is complete. */
-    internal suspend fun withUserDataSnapshot(writeArchive: suspend () -> Unit) = withWorkspace {
-        withContext(NonCancellable + Dispatchers.IO) {
-            syncLocked(connection)
-            writeArchive()
-        }
-    }
-
-    internal suspend fun portableSnapshot(save: suspend (File) -> Unit) = withUserDataSnapshot {
+    /** Hold off input only through native sync and the copy of Rime files. */
+    internal suspend fun portableSnapshot(save: suspend (File) -> Unit) = withWorkspace {
+        withContext(NonCancellable + Dispatchers.IO) { syncLocked(connection) }
         save(syncDirectory(connection))
     }
 

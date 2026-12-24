@@ -111,7 +111,7 @@ internal fun UserDataDialog(state: TransferState?, model: UserDataViewModel) {
         else -> null
     }
     val exporting = state is TransferState.Options || state is TransferState.Save || when (progress?.stage) {
-        Stage.Sync, Stage.Scan, Stage.Pack, Stage.Save -> true
+        Stage.Sync, Stage.Scan, Stage.Pack, Stage.Encrypt, Stage.Verify, Stage.Save -> true
         else -> false
     }
     androidx.compose.runtime.key(state?.javaClass) {
@@ -212,8 +212,8 @@ private fun TransferStatus(progress: TransferProgress, failed: Boolean = false) 
     val (step, label) = when (progress.stage) {
         Stage.Sync -> 1 to R.string.transfer_sync
         Stage.Scan -> 2 to R.string.transfer_scan
-        Stage.Pack -> 3 to R.string.transfer_pack
-        Stage.Save -> 4 to R.string.transfer_save
+        Stage.Pack, Stage.Encrypt -> 3 to R.string.transfer_pack
+        Stage.Verify, Stage.Save -> 4 to R.string.transfer_save
         Stage.Read -> 1 to R.string.transfer_read
         Stage.Check -> 2 to R.string.transfer_check
         Stage.Stop -> 3 to R.string.transfer_stop
