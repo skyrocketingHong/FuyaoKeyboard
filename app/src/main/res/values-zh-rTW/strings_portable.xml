@@ -29,10 +29,4 @@
     <string name="portable_npu">NPU 語音模型</string>
     <string name="portable_font">本機補字字型</string>
     <string name="portable_emoji">表情字型與 Unicode 清單</string>
-    <string name="portable_export_textmodel">匯出輸入模型與增量詞庫</string>
-    <string name="portable_export_learning">匯出個人化學習資料</string>
-    <string name="portable_export_vocabulary">匯出個人詞庫</string>
-    <string name="portable_export_personalmodels">匯出個人模型與歷史版本</string>
-    <string name="portable_export_speech">匯出 CPU 語音模型與共用資源</string>
-    <string name="portable_export_npu">匯出 NPU 語音模型</string>
 </resources>

@@ -29,10 +29,4 @@
     <string name="portable_npu">Речевая модель NPU</string>
     <string name="portable_font">Локальный запасной шрифт</string>
     <string name="portable_emoji">Шрифты эмодзи и список Unicode</string>
-    <string name="portable_export_textmodel">Экспорт модели ввода и обновлений словаря</string>
-    <string name="portable_export_learning">Экспорт данных обучения</string>
-    <string name="portable_export_vocabulary">Экспорт личного словаря</string>
-    <string name="portable_export_personalmodels">Экспорт персональных моделей и версий</string>
-    <string name="portable_export_speech">Экспорт речевой модели CPU и общих данных</string>
-    <string name="portable_export_npu">Экспорт речевой модели NPU</string>
 </resources>

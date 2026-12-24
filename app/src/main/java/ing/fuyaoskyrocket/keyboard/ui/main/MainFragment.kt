@@ -67,9 +67,7 @@ class MainFragment : ComposeFragment(R.string.app_name) {
                 }
                 shared.Interaction()
                 FuyaoSettingsGroup(stringResource(R.string.settings_tools)) {
-                    Destination(R.string.portable_title, R.drawable.ic_ms_settings_backup_restore, SettingsRoute.Backup)
-                    Destination(R.string.rime_backup_title, R.drawable.ic_ms_settings_backup_restore,
-                        SettingsRoute.RimeBackup)
+                    Destination(R.string.portable_title, R.drawable.ic_ms_settings_backup_restore, SettingsRoute.Backup())
                     Destination(R.string.settings_data_and_advanced, R.drawable.ic_ms_tune, SettingsRoute.Advanced)
                     Destination(R.string.developer, R.drawable.ic_ms_developer_mode, SettingsRoute.Developer)
                 }

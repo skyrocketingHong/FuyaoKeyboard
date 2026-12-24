@@ -29,10 +29,4 @@
     <string name="portable_npu">NPU 音声モデル</string>
     <string name="portable_font">補完フォント</string>
     <string name="portable_emoji">絵文字フォントと Unicode 一覧</string>
-    <string name="portable_export_textmodel">入力モデルと辞書の更新をエクスポート</string>
-    <string name="portable_export_learning">学習データをエクスポート</string>
-    <string name="portable_export_vocabulary">個人辞書をエクスポート</string>
-    <string name="portable_export_personalmodels">個人モデルと履歴をエクスポート</string>
-    <string name="portable_export_speech">CPU 音声モデルと共通データをエクスポート</string>
-    <string name="portable_export_npu">NPU 音声モデルをエクスポート</string>
 </resources>

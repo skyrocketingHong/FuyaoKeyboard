@@ -34,7 +34,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
-import ing.fuyaoskyrocket.keyboard.data.BackupPart.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ing.fuyaoskyrocket.keyboard.R
@@ -110,7 +109,6 @@ internal class InputModelTools : ViewModel() {
 }
 
 class InputModelFragment : ComposeFragment(R.string.lm_mode) {
-    private val backup by viewModels<UserDataViewModel>()
     private val tools by viewModels<InputModelTools>()
 
     @Composable override fun Content() {
@@ -204,7 +202,11 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
                 }
                 LearningSettings(active == InputModel.Local) { navigateWithAnim(it) }
             }
-            BackupActions(backup, listOf(TextModel, Learning, PersonalModels, Vocabulary), enabled = tools.free)
+            SettingsGroup {
+                SettingsDestination(R.string.export_user_data, enabled = tools.free) {
+                    navigateWithAnim(SettingsRoute.Backup(SettingsRoute.BackupSource.Input))
+                }
+            }
             lastAccess?.let { access ->
                 val label = when (access) {
                     ModelAccess.Context -> R.string.lm_full_access

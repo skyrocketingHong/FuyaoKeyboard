@@ -29,10 +29,4 @@
     <string name="portable_npu">Modelo de voz de NPU</string>
     <string name="portable_font">Fuente local de respaldo</string>
     <string name="portable_emoji">Fuentes de emojis y lista Unicode</string>
-    <string name="portable_export_textmodel">Exportar modelo de entrada y actualizaciones léxicas</string>
-    <string name="portable_export_learning">Exportar aprendizaje</string>
-    <string name="portable_export_vocabulary">Exportar diccionario personal</string>
-    <string name="portable_export_personalmodels">Exportar modelos personales e historial</string>
-    <string name="portable_export_speech">Exportar modelo de voz de CPU y recursos</string>
-    <string name="portable_export_npu">Exportar modelo de voz de NPU</string>
 </resources>

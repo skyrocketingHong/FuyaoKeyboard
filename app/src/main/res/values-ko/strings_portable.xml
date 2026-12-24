@@ -29,10 +29,4 @@
     <string name="portable_npu">NPU 음성 모델</string>
     <string name="portable_font">대체 글꼴</string>
     <string name="portable_emoji">이모지 글꼴 및 유니코드 목록</string>
-    <string name="portable_export_textmodel">입력 모델 및 사전 업데이트 내보내기</string>
-    <string name="portable_export_learning">학습 데이터 내보내기</string>
-    <string name="portable_export_vocabulary">개인 사전 내보내기</string>
-    <string name="portable_export_personalmodels">개인 모델 및 이전 버전 내보내기</string>
-    <string name="portable_export_speech">CPU 음성 모델 및 공유 리소스 내보내기</string>
-    <string name="portable_export_npu">NPU 음성 모델 내보내기</string>
 </resources>

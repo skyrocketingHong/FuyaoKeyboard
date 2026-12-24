@@ -84,7 +84,9 @@ sealed class SettingsRoute : Parcelable {
     data object Symbol : SettingsRoute()
 
     @Serializable
-    data object Backup : SettingsRoute()
+    data class Backup(val source: BackupSource = BackupSource.All) : SettingsRoute()
+
+    enum class BackupSource { All, Input, Voice, Rime, Theme }
 
     @Serializable
     data object Advanced : SettingsRoute()

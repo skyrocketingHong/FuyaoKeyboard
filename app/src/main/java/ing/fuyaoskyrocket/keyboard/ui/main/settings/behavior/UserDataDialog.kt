@@ -60,16 +60,6 @@ private val BackupPart.label get() = when (this) {
     BackupPart.Emoji -> R.string.portable_emoji
 }
 
-internal val BackupPart.exportLabel get() = when (this) {
-    BackupPart.TextModel -> R.string.portable_export_textmodel
-    BackupPart.Learning -> R.string.portable_export_learning
-    BackupPart.Vocabulary -> R.string.portable_export_vocabulary
-    BackupPart.PersonalModels -> R.string.portable_export_personalmodels
-    BackupPart.Speech -> R.string.portable_export_speech
-    BackupPart.Npu -> R.string.portable_export_npu
-    else -> R.string.export_user_data
-}
-
 @Composable
 private fun Parts(
     manifest: BackupManifest?, selected: Set<BackupPart>, blocked: Set<BackupPart> = emptySet(),

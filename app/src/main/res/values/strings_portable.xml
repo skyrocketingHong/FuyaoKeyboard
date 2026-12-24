@@ -29,10 +29,4 @@
     <string name="portable_npu">NPU speech model</string>
     <string name="portable_font">Local fallback font</string>
     <string name="portable_emoji">Emoji fonts and Unicode catalog</string>
-    <string name="portable_export_textmodel">Export input model and dictionary updates</string>
-    <string name="portable_export_learning">Export learning data</string>
-    <string name="portable_export_vocabulary">Export personal dictionary</string>
-    <string name="portable_export_personalmodels">Export personal models and history</string>
-    <string name="portable_export_speech">Export CPU speech model and shared resources</string>
-    <string name="portable_export_npu">Export NPU speech model</string>
 </resources>

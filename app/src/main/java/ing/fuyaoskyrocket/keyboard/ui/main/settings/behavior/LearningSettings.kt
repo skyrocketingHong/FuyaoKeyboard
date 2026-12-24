@@ -103,8 +103,6 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
         FuyaoNavigationPreference(stringResource(R.string.lm_terms), { open(SettingsRoute.PersonalDictionary) },
             summary = state.view?.let { stringResource(R.string.lm_term_count, it.terms.size) },
             materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_format_list_bulleted))
-        FuyaoNavigationPreference(stringResource(R.string.rime_backup_title), { open(SettingsRoute.RimeBackup) },
-            materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_sync))
     }
     val snapshot = state.view ?: return
     if (panel == 0) return

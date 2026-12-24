@@ -29,10 +29,4 @@
     <string name="portable_npu">NPU 语音模型</string>
     <string name="portable_font">本地补字字体</string>
     <string name="portable_emoji">表情字体与 Unicode 清单</string>
-    <string name="portable_export_textmodel">导出输入模型与增量词库</string>
-    <string name="portable_export_learning">导出个性化学习数据</string>
-    <string name="portable_export_vocabulary">导出个人词库</string>
-    <string name="portable_export_personalmodels">导出个人模型与历史版本</string>
-    <string name="portable_export_speech">导出 CPU 语音模型与公共资源</string>
-    <string name="portable_export_npu">导出 NPU 语音模型</string>
 </resources>

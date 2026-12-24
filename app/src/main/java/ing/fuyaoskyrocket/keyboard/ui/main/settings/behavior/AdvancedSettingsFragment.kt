@@ -7,7 +7,8 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.fragment.app.viewModels
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
+import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceFragment
@@ -19,7 +20,6 @@ import ing.fuyaoskyrocket.keyboard.utils.buildPrimaryStorageIntent
 import ing.fuyaoskyrocket.keyboard.utils.toast
 
 class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().advanced) {
-    private val model: UserDataViewModel by viewModels()
     @Composable
     override fun Preferences() = with(AppPrefs.getInstance().advanced) {
         PreferenceGroup(R.string.settings_input_compat, remoteInputCompatibility, ignoreSystemCursor)
@@ -46,7 +46,7 @@ class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
                     ctx.toast(e)
                 }
             }
+            SettingsDestination(R.string.portable_title) { navigateWithAnim(SettingsRoute.Backup()) }
         }
-        BackupActions(model)
     }
 }

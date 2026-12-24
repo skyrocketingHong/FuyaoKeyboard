@@ -29,10 +29,4 @@
     <string name="portable_npu">NPU-Sprachmodell</string>
     <string name="portable_font">Lokale Ersatzschrift</string>
     <string name="portable_emoji">Emoji-Schriften und Unicode-Liste</string>
-    <string name="portable_export_textmodel">Eingabemodell und Wortschatzupdates exportieren</string>
-    <string name="portable_export_learning">Lerndaten exportieren</string>
-    <string name="portable_export_vocabulary">Persönliches Wörterbuch exportieren</string>
-    <string name="portable_export_personalmodels">Persönliche Modelle und Verlauf exportieren</string>
-    <string name="portable_export_speech">CPU-Sprachmodell und Ressourcen exportieren</string>
-    <string name="portable_export_npu">NPU-Sprachmodell exportieren</string>
 </resources>
