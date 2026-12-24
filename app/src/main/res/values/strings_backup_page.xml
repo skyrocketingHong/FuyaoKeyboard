@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_export">Export</string>
+    <string name="backup_restore">Restore</string>
+    <string name="backup_appearance">Settings and appearance</string>
+    <string name="backup_history_group">Clipboard and phrases</string>
+    <string name="backup_fonts">Fonts and emoji</string>
+    <string name="backup_selected">%1$d selected, ~%2$s</string>
+    <string name="backup_count">%1$d items, ~%2$s</string>
+    <string name="backup_clear">Clear selection</string>
+    <string name="backup_estimate">Estimated size</string>
+    <string name="backup_space">Needs %1$s. Available %2$s.</string>
+    <string name="backup_confirm">Confirm backup</string>
+    <string name="backup_mismatch">Passphrases do not match.</string>
+    <string name="backup_encrypt">Encrypting backup</string>
+    <string name="backup_verify">Verifying saved file</string>
+    <string name="backup_verify_failed">File written. Verification failed. Retry or save elsewhere.</string>
+    <string name="backup_source_error">Check this category or deselect it and try again.</string>
+    <string name="backup_discard">Discard the prepared backup?</string>
+    <string name="backup_finish">Saved and verified</string>
+    <string name="backup_pick">Choose a backup</string>
+    <string name="backup_retry_verify">Verify again</string>
+    <string name="backup_restore_report">Restore report</string>
+    <string name="backup_restored">Restored</string>
+    <string name="backup_skipped">Skipped</string>
+    <string name="backup_merged">Merge</string>
+    <string name="backup_replace">Replace</string>
+    <string name="backup_deploy">Redeploy</string>
+    <string name="backup_validated">Validate and install</string>
+    <string name="backup_prepare">Prepare speech model</string>
+    <string name="backup_retrain">Review personal models</string>
+    <string name="backup_theme_zip">Single theme (.zip)</string>
+    <string name="backup_exchange">Exchange Rime dictionaries with a computer</string>
+    <string name="backup_inspect">Review backup</string>
+    <string name="backup_cancel_task">Cancel this operation?</string>
+    <string name="backup_legacy">Legacy ZIP</string>
+    <string name="backup_limit">Data exceeds the size limit</string>
+    <string name="backup_unlock">Unlock backup</string>
+    <string name="backup_save_pending">Ready to save</string>
+    <string name="backup_action_required">Needs attention</string>
+    <string name="backup_model_check">Check model compatibility</string>
+    <string name="backup_free">Available space</string>
+    <string name="backup_restore_confirm">Restore selected data?</string>
+</resources>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_export">导出数据</string>
+    <string name="backup_restore">恢复数据</string>
+    <string name="backup_appearance">应用与外观</string>
+    <string name="backup_history_group">剪贴板与常用语</string>
+    <string name="backup_fonts">字体与表情</string>
+    <string name="backup_selected">已选 %1$d 项，约 %2$s</string>
+    <string name="backup_count">%1$d 项，约 %2$s</string>
+    <string name="backup_clear">取消全选</string>
+    <string name="backup_estimate">预计大小</string>
+    <string name="backup_space">需要 %1$s，当前可用 %2$s。</string>
+    <string name="backup_confirm">确认备份</string>
+    <string name="backup_mismatch">两次输入的口令不一致。</string>
+    <string name="backup_encrypt">正在加密备份</string>
+    <string name="backup_verify">正在回读校验</string>
+    <string name="backup_verify_failed">文件已写入，回读校验失败。可重新校验或更换位置保存。</string>
+    <string name="backup_source_error">请检查此项数据，或取消勾选后重试。</string>
+    <string name="backup_discard">放弃已生成的备份？</string>
+    <string name="backup_finish">已保存并通过校验</string>
+    <string name="backup_pick">选择备份文件</string>
+    <string name="backup_retry_verify">重新校验</string>
+    <string name="backup_restore_report">恢复报告</string>
+    <string name="backup_restored">已恢复</string>
+    <string name="backup_skipped">已跳过</string>
+    <string name="backup_merged">合并</string>
+    <string name="backup_replace">替换</string>
+    <string name="backup_deploy">重新部署</string>
+    <string name="backup_validated">验证并安装</string>
+    <string name="backup_prepare">准备语音模型</string>
+    <string name="backup_retrain">查看个人模型</string>
+    <string name="backup_theme_zip">单个主题（ZIP）</string>
+    <string name="backup_exchange">与电脑互传 Rime 词库</string>
+    <string name="backup_inspect">查看备份内容</string>
+    <string name="backup_cancel_task">取消本次操作？</string>
+    <string name="backup_legacy">旧版 ZIP</string>
+    <string name="backup_limit">数据超过大小限制</string>
+    <string name="backup_unlock">解锁备份</string>
+    <string name="backup_save_pending">备份已生成，等待保存</string>
+    <string name="backup_action_required">待处理</string>
+    <string name="backup_model_check">检查模型兼容性</string>
+    <string name="backup_free">可用空间</string>
+    <string name="backup_restore_confirm">恢复所选数据？</string>
+</resources>

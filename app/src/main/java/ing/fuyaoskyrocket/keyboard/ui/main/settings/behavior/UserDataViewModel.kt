@@ -8,7 +8,14 @@ import android.net.Uri
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
-import ing.fuyaoskyrocket.keyboard.data.BackupPart
+import ing.fuyaoskyrocket.keyboard.data.*
+import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.sync.withLock
 import ing.fuyaoskyrocket.keyboard.data.BackupManifest
 import ing.fuyaoskyrocket.keyboard.data.KeyboardBackup
 import ing.fuyaoskyrocket.keyboard.data.PortableArchive
@@ -40,45 +47,73 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 internal sealed interface TransferState {
-    data class Options(val selected: Set<BackupPart>) : TransferState
-    data class Unlock(val decision: CompletableDeferred<CharArray?> = CompletableDeferred()) : TransferState
+    data class Options(val selected: Set<BackupPart>, val filename: String) : TransferState
+    data class Unlock(val failed: Boolean = false, val decision: CompletableDeferred<CharArray?> = CompletableDeferred()) : TransferState
     data class Inventory(
-        val manifest: BackupManifest, val blocked: Set<BackupPart> = emptySet(),
+        val manifest: BackupManifest, val blocked: Set<BackupPart>,
         val selected: Set<BackupPart> = manifest.sizes.keys - blocked,
         val decision: CompletableDeferred<Set<BackupPart>> = CompletableDeferred()
     ) : TransferState
-    data class Save(val manifest: BackupManifest, val destination: CompletableDeferred<Uri?> = CompletableDeferred()) : TransferState
-    data class Running(val progress: TransferProgress) : TransferState
+    data class Save(
+        val filename: String, val size: Long, val manifest: BackupManifest?,
+        val written: Uri? = null, val error: Int? = null,
+        val destination: CompletableDeferred<Destination?> = CompletableDeferred()
+    ) : TransferState
+    data class Running(val progress: TransferProgress, val cancellable: Boolean) : TransferState
     data class Review(
-        val preview: UserDataManager.Preview,
-        val selected: Set<UserDataPart> = preview.available,
+        val preview: UserDataManager.Preview, val selected: Set<UserDataPart> = preview.available,
         val decision: CompletableDeferred<Set<UserDataPart>> = CompletableDeferred()
     ) : TransferState
     data class Imported(val timestamp: Long) : TransferState
-    data class Result(val progress: TransferProgress, val error: Int? = null, val manifest: BackupManifest? = null) : TransferState
+    data class Result(
+        val progress: TransferProgress, val error: Int? = null, val manifest: BackupManifest? = null,
+        val saved: Uri? = null, val name: String? = null, val space: BackupSpace? = null
+    ) : TransferState
 }
+
+internal data class Destination(val uri: Uri, val verifyOnly: Boolean)
+private class MissingSchema : Exception()
 
 internal class UserDataViewModel : ViewModel() {
     private val app = KeyboardApplication.getInstance()
     private val resolver = app.contentResolver
     val state = MutableStateFlow<TransferState?>(null)
+    val catalog = MutableStateFlow<BackupCatalog?>(null)
+    val selected = MutableStateFlow<Set<BackupPart>>(emptySet())
     private val manager = UserDataManager(::directory, ::report)
     val password = TextFieldState()
     val repeat = TextFieldState()
     val valid get() = password.text.length in 12..256 && password.text.isNotBlank()
     var firstInstall = false
+    private var scan: Job? = null
+    private var task: Job? = null
+    @Volatile private var committing = false
 
-    fun options(parts: Set<BackupPart>) {
-        state.compareAndSet(null, TransferState.Options(parts))
+    fun refresh(preset: Set<BackupPart> = selected.value) {
+        scan?.cancel()
+        catalog.value = null
+        scan = viewModelScope.launch(Dispatchers.IO) {
+            val result = BackupSources().scan()
+            currentCoroutineContext().ensureActive()
+            selected.value = preset intersect result.available
+            catalog.value = result
+        }
     }
 
-    fun toggle(part: BackupPart) {
+    fun options() {
+        val parts = selected.value
+        if (parts.isEmpty()) return
+        val filename = "FuyaoKeyboard_" + iso8601UTCDateTime(System.currentTimeMillis()) + ".fkb"
+        state.compareAndSet(null, TransferState.Options(parts, filename))
+    }
+
+    fun toggle(parts: Set<BackupPart>) {
         when (val current = state.value) {
-            is TransferState.Options -> state.compareAndSet(current, current.copy(selected =
-                if (part in current.selected) current.selected - part else current.selected + part))
-            is TransferState.Inventory -> if (part !in current.blocked && part in current.manifest.sizes)
-                state.compareAndSet(current, current.copy(selected =
-                    if (part in current.selected) current.selected - part else current.selected + part))
+            null -> selected.value = selected.value.toggleGroup(parts intersect catalog.value?.available.orEmpty())
+            is TransferState.Inventory -> if (!current.decision.isCompleted) {
+                val available = current.manifest.sizes.keys - current.blocked
+                state.compareAndSet(current, current.copy(selected = current.selected.toggleGroup(parts intersect available)))
+            }
             else -> Unit
         }
     }
@@ -109,35 +144,45 @@ internal class UserDataViewModel : ViewModel() {
     }
 
     private fun report(progress: TransferProgress) {
-        state.value = TransferState.Running(progress)
+        if (!committing) task?.ensureActive()
+        state.value = TransferState.Running(progress, !committing)
+    }
+
+    @Synchronized private fun beginCommit() {
+        task?.ensureActive()
+        committing = true
+        report(TransferProgress(Stage.Stop))
+    }
+
+    @Synchronized fun cancel() {
+        if (!committing && state.value is TransferState.Running) task?.cancel()
     }
 
     fun toggle(part: UserDataPart) {
         val review = state.value as? TransferState.Review ?: return
-        if (review.decision.isCompleted || part !in review.preview.available) return
-        val selected = review.selected
-        state.compareAndSet(review, review.copy(selected = if (part in selected) selected - part else selected + part))
+        if (!review.decision.isCompleted && part in review.preview.available)
+            state.compareAndSet(review, review.copy(selected = review.selected.toggleGroupLegacy(part)))
     }
 
+    private fun Set<UserDataPart>.toggleGroupLegacy(part: UserDataPart) =
+        if (part in this) this - part else this + part
+
     fun confirm() {
-        val current = state.value
-        if (current is TransferState.Inventory && current.selected.isNotEmpty()) {
-            current.decision.complete(current.selected)
-            return
+        when (val current = state.value) {
+            is TransferState.Inventory -> if (current.selected.isNotEmpty()) current.decision.complete(current.selected)
+            is TransferState.Review -> if (current.selected.isNotEmpty()) current.decision.complete(current.selected)
+            else -> Unit
         }
-        val review = current as? TransferState.Review ?: return
-        if (review.selected.isNotEmpty()) review.decision.complete(review.selected)
     }
 
     fun dismiss() {
         clear()
         when (val current = state.value) {
-            is TransferState.Options -> state.compareAndSet(current, null)
+            is TransferState.Options, is TransferState.Result -> state.compareAndSet(current, null)
             is TransferState.Unlock -> current.decision.complete(null)
             is TransferState.Inventory -> current.decision.complete(emptySet())
             is TransferState.Save -> current.destination.complete(null)
             is TransferState.Review -> current.decision.complete(emptySet())
-            is TransferState.Result -> state.compareAndSet(current, null)
             else -> Unit
         }
     }
@@ -146,7 +191,8 @@ internal class UserDataViewModel : ViewModel() {
         val options = state.value as? TransferState.Options ?: return
         if (!valid || !password.text.contentEquals(repeat.text) || options.selected.isEmpty()) return
         val chars = takePassword()
-        start(Stage.Sync, options) { workspace ->
+        val stage = if (options.selected.any { it in BackupPart.rime }) Stage.Sync else Stage.Scan
+        start(stage, options, chars) { workspace ->
             val archive = workspace.resolve("backup.fkb")
             val manifest = BackupProtection(false, false, true, chars).use {
                 KeyboardBackup(workspace, it, ::report).export(archive, options.selected)
@@ -155,62 +201,98 @@ internal class UserDataViewModel : ViewModel() {
                 state.value = TransferState.Result(TransferProgress(Stage.Scan), R.string.portable_empty, manifest)
                 return@start
             }
-            val save = TransferState.Save(manifest)
-            state.value = save
-            val uri = save.destination.await()
-            if (uri == null) {
+            save(archive, options.filename, manifest)
+        }
+    }
+
+    fun exportTheme(theme: Theme.Custom) = start(Stage.Pack) { workspace ->
+        val file = workspace.resolve("theme.zip")
+        file.outputStream().use { ThemeFilesManager.exportTheme(theme, it).getOrThrow() }
+        save(file, theme.name.substringAfterLast('/') + ".zip", null)
+    }
+
+    private suspend fun <T> waitFor(action: CompletableDeferred<T>) =
+        withTimeoutOrNull(15 * 60_000L) { action.await() }
+
+    private suspend fun save(file: File, name: String, manifest: BackupManifest?) {
+        val size = file.length()
+        val digest = file.digest()
+        var page = TransferState.Save(name, size, manifest)
+        while (true) {
+            state.value = page
+            val destination = waitFor(page.destination)
+            if (destination == null) {
                 state.value = null
-                return@start
+                return
             }
-            val size = archive.length()
-            report(TransferProgress(Stage.Save, total = size))
-            checkNotNull(resolver.openOutputStream(uri, "wt")).use { output ->
-                archive.inputStream().use { input -> manager.transfer(input, output, Stage.Save, size) }
-            }
-            val hash = java.security.MessageDigest.getInstance("SHA-256")
-            checkNotNull(resolver.openInputStream(uri)).use { input ->
-                val bytes = ByteArray(128 * 1024)
-                var count = 0L
-                while (true) {
-                    val length = input.read(bytes)
-                    if (length < 0) break
-                    count += length
-                    check(count <= size)
-                    hash.update(bytes, 0, length)
+            val uri = destination.uri
+            var written = destination.verifyOnly
+            try {
+                if (!written) {
+                    report(TransferProgress(Stage.Save, total = size))
+                    checkNotNull(resolver.openOutputStream(uri, "wt")).use { output ->
+                        file.inputStream().use { input -> manager.transfer(input, output, Stage.Save, size) }
+                    }
+                    written = true
                 }
-                check(count == size && hash.digest().toHexString() == archive.digest())
+                report(TransferProgress(Stage.Verify, total = size))
+                checkNotNull(resolver.openInputStream(uri)).use { input ->
+                    BackupTransfer.verify(input, size, digest) { done ->
+                        report(TransferProgress(Stage.Verify, done, size))
+                    }
+                }
+                val savedName = runCatching {
+                    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    }
+                }.getOrNull() ?: name
+                state.value = TransferState.Result(TransferProgress(Stage.Verify, size, size),
+                    manifest = manifest, saved = uri, name = savedName)
+                return
+            } catch (failure: Exception) {
+                if (failure is CancellationException) throw failure
+                page = TransferState.Save(name, size, manifest, if (written) uri else null,
+                    if (written) R.string.backup_verify_failed else R.string.transfer_io_failed)
             }
-            state.value = TransferState.Result(TransferProgress(Stage.Save, size, size), manifest = manifest)
         }
     }
 
     private suspend fun importPortable(archive: File, workspace: File) {
-        val unlock = TransferState.Unlock()
-        state.value = unlock
-        val chars = unlock.decision.await()
-        if (chars == null) {
-            state.value = null
-            return
-        }
-        BackupProtection(false, false, true, chars).use { protection ->
-            report(TransferProgress(Stage.Check))
-            val inventory = PortableArchive(::report).inspect(archive, workspace, protection)
-            archive.delete()
-            val manifest = inventory.manifest
-            val backup = KeyboardBackup(workspace, protection, ::report)
-            val review = TransferState.Inventory(manifest, backup.incompatible(inventory))
-            state.value = review
-            val selected = review.decision.await()
-            if (selected.isEmpty()) {
+        var failed = false
+        while (true) {
+            val unlock = TransferState.Unlock(failed)
+            state.value = unlock
+            val chars = waitFor(unlock.decision)
+            if (chars == null) {
                 state.value = null
                 return
             }
-            check(!firstInstall || BackupPart.Schemas in selected && inventory.hasSchema())
-            inventory.extract(selected, ::report)
-            report(TransferProgress(Stage.Stop))
-            RimeRepository.importUserData {
-                val complete = backup.restore(selected)
-                restart(manifest.timestamp, complete)
+            BackupProtection(false, false, true, chars).use { protection ->
+                report(TransferProgress(Stage.Check))
+                val inventory = try {
+                    PortableArchive(::report).inspect(archive, workspace, protection)
+                } catch (_: BackupPasswordException) {
+                    failed = true
+                    return@use
+                }
+                archive.delete()
+                if (firstInstall && !inventory.hasSchema()) throw MissingSchema()
+                val backup = KeyboardBackup(workspace, protection, ::report)
+                val review = TransferState.Inventory(inventory.manifest, backup.incompatible(inventory))
+                state.value = review
+                val parts = waitFor(review.decision).orEmpty()
+                if (parts.isEmpty()) {
+                    state.value = null
+                    return
+                }
+                if (firstInstall && BackupPart.Schemas !in parts) throw MissingSchema()
+                inventory.extract(parts, ::report)
+                beginCommit()
+                RimeRepository.importUserData {
+                    val complete = backup.restore(parts)
+                    restart(inventory.manifest.timestamp, complete)
+                }
+                return
             }
         }
     }
@@ -219,7 +301,7 @@ internal class UserDataViewModel : ViewModel() {
         state.value = TransferState.Imported(timestamp)
         app.coroutineScope.launch {
             try {
-                AppUtil.showRestartNotification(app)
+                runCatching { AppUtil.showRestartNotification(app) }
                 app.toast(if (complete) app.getString(R.string.user_data_imported, formatDateTime(timestamp))
                     else app.getString(R.string.portable_retrain))
                 delay(600L)
@@ -236,6 +318,7 @@ internal class UserDataViewModel : ViewModel() {
                 if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else 0L
             }
         }.getOrNull() ?: 0L
+        workspace.checkSpace(size)
         checkNotNull(resolver.openInputStream(uri)).use { input ->
             archive.outputStream().use { output -> manager.transfer(input, output, Stage.Read, size) }
         }
@@ -246,14 +329,16 @@ internal class UserDataViewModel : ViewModel() {
         val preview = manager.inspect(archive, workspace, app.packageName)
         archive.delete()
         // Keep the verified files private and stable across rotation and until the user decides.
+        if (firstInstall && !preview.hasSchema()) throw MissingSchema()
         val review = TransferState.Review(preview)
         state.value = review
-        val selected = review.decision.await()
+        val selected = waitFor(review.decision) ?: emptySet()
         if (selected.isEmpty()) {
             state.value = null
             return@start
         }
-        report(TransferProgress(Stage.Stop))
+        check(!firstInstall || UserDataPart.External in selected)
+        beginCommit()
         RimeRepository.importUserData {
             val restored = if (UserDataPart.External in selected && preview.metadata.packageName != app.packageName) {
                 val external = directory(UserDataPart.External)
@@ -276,9 +361,20 @@ internal class UserDataViewModel : ViewModel() {
         }
     }
 
-    private fun start(stage: Stage, expected: TransferState? = null, action: suspend (File) -> Unit) {
-        if (!state.compareAndSet(expected, TransferState.Running(TransferProgress(stage)))) return
-        viewModelScope.launch(Dispatchers.IO) {
+    private fun start(stage: Stage, expected: TransferState? = null, secret: CharArray? = null,
+                      action: suspend (File) -> Unit) {
+        val initial = TransferState.Running(TransferProgress(stage), true)
+        if (!state.compareAndSet(expected, initial)) {
+            secret?.fill('\u0000')
+            return
+        }
+        if (!BackupTransfer.gate.tryLock()) {
+            secret?.fill('\u0000')
+            state.value = TransferState.Result(initial.progress, R.string.lm_busy)
+            return
+        }
+        committing = false
+        val running = viewModelScope.launch(Dispatchers.IO, start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 val workspace = Files.createTempDirectory(app.cacheDir.toPath(), "user-data-").toFile()
                 try {
@@ -287,20 +383,29 @@ internal class UserDataViewModel : ViewModel() {
                     workspace.deleteRecursively()
                 }
             } catch (error: CancellationException) {
+                state.value = null
                 throw error
             } catch (error: Exception) {
-                val progress = (state.value as? TransferState.Running)?.progress ?: TransferProgress(stage)
+                val progress = (state.value as? TransferState.Running)?.progress ?: initial.progress
                 val message = when {
+                    error is MissingSchema -> R.string.portable_require
                     error is BackupPasswordException -> R.string.backup_failed
                     error is UserDataManager.WrongPackage -> R.string.exception_user_data_package_name_mismatch
                     error is UserDataManager.RollbackFailed -> R.string.transfer_rollback_failed
+                    error is BackupSourceError -> R.string.backup_source_error
                     progress.stage == Stage.Check -> R.string.transfer_invalid
                     progress.stage == Stage.Restore -> R.string.transfer_restore_failed
                     progress.stage == Stage.Sync || progress.stage == Stage.Stop -> R.string.transfer_engine_failed
                     else -> R.string.transfer_io_failed
                 }
-                state.value = TransferState.Result(progress, message)
+                state.value = TransferState.Result(progress, message, space = error as? BackupSpace)
             }
         }
+        task = running
+        running.invokeOnCompletion {
+            secret?.fill('\u0000')
+            BackupTransfer.gate.unlock()
+        }
+        running.start()
     }
 }

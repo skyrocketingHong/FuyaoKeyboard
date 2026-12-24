@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
+
+import android.content.ClipData
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.*
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
+import ing.fuyaoskyrocket.keyboard.ui.compose.*
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
+import ing.fuyaoskyrocket.keyboard.utils.formatDateTime
+import ing.fuyaoskyrocket.keyboard.utils.toast
+import ing.fuyaoskyrocket.ui.AppUiTheme
+import ing.fuyaoskyrocket.ui.FuyaoTabs
+import ing.fuyaoskyrocket.ui.component.*
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun InitialRestore(model: UserDataViewModel, setup: @Composable (@Composable (Boolean) -> Unit) -> Unit) {
+    val state by model.state.collectAsState()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) {
+            model.firstInstall = true
+            model.inspect(it)
+        }
+    }
+    val context = LocalContext.current
+    if (state == null) setup { enabled ->
+        SettingsGroup {
+            SettingsAction(R.string.portable_first, enabled) {
+                runCatching { picker.launch(arrayOf("*/*")) }.onFailure { context.toast(R.string.rime_backup_picker_failed) }
+            }
+        }
+    } else BackupPage(model)
+}
+
+@Composable
+internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> Unit = {}) {
+    val state by model.state.collectAsState()
+    val catalog by model.catalog.collectAsState()
+    val selected by model.selected.collectAsState()
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) model.inspect(it)
+    }
+    fun picked(uri: android.net.Uri?) {
+        if (uri != null) (model.state.value as? TransferState.Save)?.destination?.complete(Destination(uri, false))
+    }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream"), ::picked)
+    val pager = rememberPagerState { 2 }
+    val scope = rememberCoroutineScope()
+    val saved = rememberSaveableStateHolder()
+    val page = state
+    var prompt by remember(page?.javaClass) { mutableIntStateOf(0) }
+    val parent = LocalPageHeader.current
+    fun back() {
+        when (page) {
+            is TransferState.Save -> prompt = R.string.backup_discard
+            is TransferState.Running -> if (page.cancellable) prompt = R.string.backup_cancel_task
+            is TransferState.Imported -> Unit
+            null -> parent.back?.invoke()
+            else -> model.dismiss()
+        }
+    }
+    FuyaoBackHandler(page != null && prompt == 0) { back() }
+    val title = when (page) {
+        is TransferState.Options -> R.string.backup_confirm
+        is TransferState.Save -> R.string.backup_save_pending
+        is TransferState.Unlock -> R.string.backup_unlock
+        is TransferState.Inventory, is TransferState.Review -> R.string.backup_restore
+        is TransferState.Result -> if (page.saved != null) R.string.backup_finish else R.string.portable_title
+        else -> R.string.portable_title
+    }
+    val scroll = rememberScrollState()
+    val restoreScroll = rememberScrollState()
+    val detailScroll = key(page?.javaClass) { rememberScrollState() }
+    val viewport = if (page != null) detailScroll else if (pager.currentPage == 0) scroll else restoreScroll
+    val primary: @Composable () -> Unit = {
+        when (page) {
+            null -> if (pager.currentPage == 0) {
+                val size = catalog?.bytes(selected) ?: 0L
+                val ready = catalog?.let { it.required(selected) <= it.free } == true && selected.isNotEmpty()
+                Footer(R.string.next, ready, stringResource(R.string.backup_selected, selected.size, sizeLabel(size))) {
+                    model.options()
+                }
+            } else Footer(R.string.backup_pick) {
+                runCatching { picker.launch(arrayOf("*/*")) }.onFailure { context.toast(R.string.rime_backup_picker_failed) }
+            }
+            is TransferState.Options -> Footer(R.string.export_user_data,
+                model.valid && model.password.text.contentEquals(model.repeat.text)) { model.export() }
+            is TransferState.Unlock -> Footer(R.string.backup_unlock, model.valid) { model.unlock() }
+            is TransferState.Inventory -> Footer(R.string.import_user_data,
+                page.selected.isNotEmpty() && (!model.firstInstall || BackupPart.Schemas in page.selected),
+                stringResource(R.string.backup_selected, page.selected.size,
+                    sizeLabel(page.selected.sumOf { page.manifest.sizes.getValue(it) }))) {
+                prompt = R.string.backup_restore_confirm
+            }
+            is TransferState.Review -> Footer(R.string.import_user_data,
+                page.selected.isNotEmpty() && (!model.firstInstall || UserDataPart.External in page.selected)) {
+                prompt = R.string.backup_restore_confirm
+            }
+            is TransferState.Save -> Footer(R.string.save, summary = sizeLabel(page.size)) {
+                runCatching { save.launch(page.filename) }.onFailure { context.toast(R.string.rime_backup_picker_failed) }
+            }
+            is TransferState.Result -> Footer(R.string.done) { model.dismiss() }
+            is TransferState.Running -> if (page.cancellable)
+                Footer(android.R.string.cancel) { prompt = R.string.backup_cancel_task }
+            is TransferState.Imported -> Unit
+        }
+    }
+    CompositionLocalProvider(LocalPageHeader provides PageHeader(stringResource(title), ::back)) {
+        SettingsScaffold(scrollState = viewport, allowSampling = false, bottomBar = primary) { insets ->
+            if (page == null) {
+                val tabs = listOf(stringResource(R.string.backup_export), stringResource(R.string.backup_restore))
+                Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding())) {
+                    FuyaoTabs(tabs, pager.currentPage, { scope.launch { pager.scrollToPage(it) } })
+                    HorizontalPager(pager, modifier = Modifier.weight(1f)) { tab ->
+                        val padding = PaddingValues(start = insets.calculateStartPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
+                            end = insets.calculateEndPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
+                            bottom = insets.calculateBottomPadding() + 12.dp)
+                        PrivatePage(0.dp, if (tab == 0) scroll else restoreScroll, padding) {
+                            if (tab == 0) ExportSelection(model, catalog, selected, navigate)
+                            else {
+                                FuyaoSettingsGroup(stringResource(R.string.backup_restore)) {
+                                    NoteText(stringResource(R.string.portable_restore))
+                                    NoteText(".fkb  /  " + stringResource(R.string.backup_legacy))
+                                }
+                            }
+                        }
+                    }
+                }
+            } else saved.SaveableStateProvider(page.javaClass.name) {
+                PrivatePage(insets.calculateTopPadding(), detailScroll, insets) {
+                    TransferDetails(page, model)
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+        }
+    }
+    if (prompt != 0) FuyaoConfirmDialog(true, stringResource(title), stringResource(prompt),
+        stringResource(android.R.string.ok), stringResource(android.R.string.cancel), {
+            val choice = prompt
+            prompt = 0
+            when (choice) {
+                R.string.backup_restore_confirm -> model.confirm()
+                R.string.backup_cancel_task -> model.cancel()
+                else -> model.dismiss()
+            }
+        }, { prompt = 0 })
+}
+
+@Composable
+private fun Footer(label: Int, enabled: Boolean = true, summary: String? = null, action: () -> Unit) {
+    Box(Modifier.fillMaxWidth().background(AppUiTheme.palette.background), contentAlignment = Alignment.Center) {
+        Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (summary != null) FuyaoText(summary, Modifier.weight(1f), style = AppUiTheme.textStyles.metadata)
+            FuyaoButton(stringResource(label), action, if (summary == null) Modifier.fillMaxWidth() else Modifier,
+                enabled = enabled)
+        }
+    }
+}
+
+@Composable
+private fun ExportSelection(
+    model: UserDataViewModel, catalog: BackupCatalog?, selected: Set<BackupPart>, navigate: (SettingsRoute) -> Unit
+) {
+    if (catalog == null) {
+        ProgressRow(stringResource(R.string.transfer_scan))
+        return
+    }
+    val required = catalog.required(selected)
+    if (required > catalog.free) NoteText(stringResource(R.string.backup_space, sizeLabel(required), sizeLabel(catalog.free)))
+    if (catalog.available.isEmpty()) NoteText(stringResource(R.string.portable_empty))
+    Selection(catalog.available, selected, model::toggle, catalog)
+    SettingsGroup {
+        InfoRow(stringResource(R.string.backup_free), sizeLabel(catalog.free))
+        SettingsAction(R.string.rime_refresh) { model.refresh() }
+    }
+    SettingsGroup {
+        SettingsDestination(R.string.rime_backup_title, stringResource(R.string.backup_exchange)) {
+            navigate(SettingsRoute.RimeBackup)
+        }
+    }
+}
+
+@Composable
+private fun TransferDetails(page: TransferState, model: UserDataViewModel) {
+    val context = LocalContext.current
+    when (page) {
+        is TransferState.Options, is TransferState.Unlock -> {
+            if (page is TransferState.Options) {
+                SettingsGroup {
+                    NoteText(page.filename)
+                    InfoRow(stringResource(R.string.backup_estimate), sizeLabel(model.catalog.value?.bytes(page.selected) ?: 0))
+                }
+            }
+            SettingsGroup {
+                if (page is TransferState.Unlock && page.failed) NoteText(stringResource(R.string.backup_failed))
+                NoteText(stringResource(R.string.portable_private))
+                Column(Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FuyaoPasswordField(model.password, stringResource(R.string.backup_password), Modifier.fillMaxWidth())
+                    if (page is TransferState.Options) {
+                        FuyaoPasswordField(model.repeat, stringResource(R.string.backup_repeat), Modifier.fillMaxWidth())
+                        if (model.repeat.text.isNotEmpty() && !model.password.text.contentEquals(model.repeat.text))
+                            FuyaoText(stringResource(R.string.backup_mismatch), color = AppUiTheme.errorText)
+                    }
+                    if (model.password.text.isNotEmpty() && !model.valid)
+                        FuyaoText(stringResource(R.string.backup_password), color = AppUiTheme.errorText)
+                }
+                NoteText(stringResource(R.string.backup_warning))
+            }
+            if (page is TransferState.Options) FuyaoSettingsGroup(stringResource(R.string.backup_inspect)) {
+                for (part in page.selected) InfoRow(stringResource(part.label),
+                    sizeLabel(model.catalog.value?.rows?.get(part)?.bytes ?: 0))
+            }
+        }
+        is TransferState.Inventory -> {
+            SettingsGroup {
+                NoteText(formatDateTime(page.manifest.timestamp) + "  /  " + page.manifest.version)
+                NoteText(stringResource(R.string.portable_restore))
+                if (model.firstInstall) NoteText(stringResource(R.string.portable_require))
+            }
+            Selection(page.manifest.sizes.keys - page.blocked, page.selected, model::toggle,
+                manifest = page.manifest, blocked = page.blocked)
+        }
+        is TransferState.Review -> FuyaoSettingsGroup(stringResource(R.string.backup_legacy)) {
+            NoteText(stringResource(R.string.transfer_choose, formatDateTime(page.preview.metadata.exportTime)))
+            if (model.firstInstall) NoteText(stringResource(R.string.portable_require))
+            for ((part, size) in page.preview.sizes) {
+                val enabled = part in page.preview.available
+                PartRow(part.label, if (enabled) sizeLabel(size) else stringResource(R.string.transfer_damaged),
+                    part in page.selected, enabled) { model.toggle(part) }
+            }
+        }
+        is TransferState.Running -> TransferStatus(page.progress)
+        is TransferState.Imported -> NoteText(stringResource(R.string.user_data_imported, formatDateTime(page.timestamp)))
+        is TransferState.Save -> {
+            SettingsGroup {
+                NoteText(page.filename)
+                page.error?.let { NoteText(stringResource(it)) }
+                page.written?.let { uri ->
+                    SettingsAction(R.string.backup_retry_verify) { page.destination.complete(Destination(uri, true)) }
+                }
+            }
+            page.manifest?.let { ManifestRows(it) }
+        }
+        is TransferState.Result -> {
+            SettingsGroup {
+                page.error?.let { id ->
+                    page.progress.category?.let { NoteText(stringResource(it.label)) }
+                    val space = page.space
+                    NoteText(if (space == null) stringResource(id) else
+                        stringResource(R.string.backup_space, sizeLabel(space.required), sizeLabel(space.available)))
+                }
+                page.saved?.let { uri ->
+                    NoteText(page.name.orEmpty())
+                    NoteText(stringResource(R.string.transfer_saved, sizeLabel(page.progress.bytes)))
+                    SettingsAction(R.string.share) {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = if (page.manifest == null) "application/zip" else "application/octet-stream"
+                            clipData = ClipData.newUri(context.contentResolver, page.name, uri)
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(send, null)) }
+                            .onFailure { context.toast(R.string.transfer_io_failed) }
+                    }
+                }
+            }
+            page.manifest?.let { ManifestRows(it) }
+        }
+    }
+}
