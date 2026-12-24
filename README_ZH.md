@@ -67,7 +67,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 
 本机 Rime 用户配置存放在 `Android/data/<包名>/files/data/rime`。
 
-优先选择与设备架构匹配的签名 Release。可选 `arm64-v8a`、`armeabi-v7a`、`x86`、`x86_64` 和 `universal`。文件名里的 `universal` 表示全架构包，`fuyaoUniversal` 和 `miuiUniversal` 表示包含通用语音模型的交付方式。高通加速需要支持的 arm64 设备，其他架构使用 CPU。签名 Debug 使用独立包名和调试角标。
+优先选择与设备架构匹配的签名 Release。可选 `arm64-v8a`、`armeabi-v7a`、`x86`、`x86_64` 和 `universal`。文件名里的 `universal` 表示全架构包，`fuyaoUniversal` 和 `miuiUniversal` 表示包含通用语音模型的交付方式。高通加速需要支持的 arm64 设备，其他架构使用 CPU。Beta 使用独立签名，包名以 `.beta` 结尾，应用名为 `Fuyao Keyboard Beta`。它可以与正式版共存，需单独启用输入法。
 
 ### 本地构建
 

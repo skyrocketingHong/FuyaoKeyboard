@@ -35,8 +35,6 @@ class AndroidAppConventionPlugin : AndroidBaseConventionPlugin() {
         target.extensions.configure<ApplicationExtension> {
             defaultConfig {
                 targetSdk = Versions.targetSdk
-                versionCode = 27_000_001
-                versionName = "1A1"
             }
             buildTypes {
                 release {
@@ -56,12 +54,16 @@ class AndroidAppConventionPlugin : AndroidBaseConventionPlugin() {
                     signingConfig = null
                 }
                 debug {
-                    applicationIdSuffix = ".debug"
+                    // Keep the Gradle task and signing identity. Beta runs the release code.
+                    initWith(getByName("release"))
+                    isDebuggable = false
+                    signingConfig = signingConfigs.getByName("debug")
+                    applicationIdSuffix = ".beta"
                 }
                 create("debugUnsigned") {
                     initWith(getByName("debug"))
                     matchingFallbacks += listOf("debug")
-                    applicationIdSuffix = ".debug.unsigned"
+                    applicationIdSuffix = ".beta.unsigned"
                     signingConfig = null
                 }
                 all {

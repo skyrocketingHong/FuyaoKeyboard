@@ -17,20 +17,8 @@ object Versions {
     const val defaultNDK = "28.2.13676358"
     const val defaultBuildTools = "37.0.0"
 
-    // Product version in Y.M.P form: Y is the year tag, M the major and P the patch.
-    // NOTE: change baseVersionName to bump version name and version code
+    // Canonical product version. The shared APK plugin derives display and build identifiers.
     const val baseVersionName = "27.1.0"
-
-    // Version shown to users: the patch segment is dropped while it is 0.
-    val displayVersionName: String
-        get() {
-            val segments = baseVersionName.split('.')
-            return if (segments.size == 3 && segments.last() == "0") {
-                segments.take(2).joinToString(".")
-            } else {
-                baseVersionName
-            }
-        }
 
     val supportedABIs = setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 }

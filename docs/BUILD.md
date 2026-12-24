@@ -32,7 +32,7 @@ Place FuyaoUI 27.0.0 next to this checkout. Publish its local Maven artifacts be
 
 ## Build variants and commands
 
-The app uses two product-flavor dimensions—`identity` and `voiceDelivery`—and four build types (`release`, `releaseUnsigned`, `debug`, `debugUnsigned`):
+The app combines `identity` and `voiceDelivery`. The Gradle build types `release`, `releaseUnsigned`, `debug` and `debugUnsigned` produce release, unsigned release, Beta and unsigned Beta packages respectively. The table lists release IDs.
 
 | Variant | Identity / Package Name | Voice Delivery | Fresh Checkout |
 | --- | --- | --- | --- |
@@ -136,8 +136,10 @@ The isolated process handles token lookup and output reduction. Vulkan records a
 
 ## Packaging and GitHub Releases
 
-Build names use `1A` followed by the sequence, starting at `1A1`. The first version code is `27000001` to allow updates from `27000000`. The marketing version comes from `Versions.kt`. Preserve the root `.build-counter`. One Gradle invocation shares a sequence across all outputs. Use `output-metadata.json` to select files. Each variant has four ABI splits and one universal APK. Only APKs containing arm64 carry QNN libraries.
+Keep the full product version in `Versions.kt`. Stable display names omit trailing zero fields, so `27.0.0` appears as `27`. The product version stays fixed during development. The shared APK plugin reserves one build per Gradle invocation across identities, model deliveries and ABIs using the [release baseline](../build-baseline.properties) and the local `.build-counter`. Keep the cumulative counter. The migration baseline comes from an existing APK. After each confirmed release, record its product version, release build number, cumulative counter and release version code in the baseline.
 
-Stage the verified voice package before release and run `./gradlew :app:assembleRelease :app:assembleDebug` on one commit. Two identities, two model flavors, two signed build types and five ABI choices yield 40 files. Debug uses a separate ID and key, a ribbon and an error dialog. Unsigned artifacts stay out of GitHub Releases.
+Beta inserts a `9` marker between the train and sequence, uses the `.beta` package suffix and appears as **Fuyao Keyboard Beta**. An unchanged product version uses the next serial for local release builds. A patch drops the marker. A minor release advances the train letter and uses the number of development builds in this cycle. The last five digits of the version code contain the zero-padded numeric suffix including the Beta marker. For instance, after `1A123`, the third development build is `1A9125`, the corresponding patch is `1A125` and the alternative minor release is `1B3`. Compare version codes within each package ID and identify Beta by its channel. The former Debug app and Beta have different package IDs and separate data.
+
+Use `output-metadata.json` to select files. Each variant has four ABI splits and one universal APK. Only APKs containing arm64 carry QNN libraries. Stage the verified voice package before release and run `./gradlew :app:assembleRelease :app:assembleDebug` on one commit. Two identities, two model flavors, two signed build types and five ABI choices yield 40 files. Beta and release use the same app code and release optimizations with debugging disabled. Unsigned builds add `.unsigned` and stay out of GitHub Releases.
 
 Follow FuyaoUI’s `docs/Integration.md` to configure both signing identities. Set local `RELEASE_CERT_SHA256` and `DEBUG_CERT_SHA256` to their distinct certificate fingerprints. Run `python3 tools/release.py check` locally. With release authorization, update the bilingual changelogs and run `python3 tools/release.py draft` to upload a signed draft and verify its digests. Only a matching `vY.M.P` tag on the same commit triggers publication. The workflow verifies the version, commit, signatures, native components and draft hashes. Manual runs produce workflow artifacts only.

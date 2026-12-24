@@ -20,11 +20,7 @@ fuyaoApk {
     val metadata = project.extensions.getByType<BuildMetadataPlugin.BuildMetadata>()
     revision.set(metadata.commitHash)
     timestamp.set(metadata.timestamp)
-    marketingVersion.set(Versions.displayVersionName)
-    train.set("1A")
-    codeBase.set(270)
-    // Installed 27.0 binaries use 27000000. Keep the first train above that value.
-    sequenceWidth.set(5)
+    productVersion.set(Versions.baseVersionName)
 }
 
 val htpLibraries = file("voice-pack/jniLibs/arm64-v8a")
@@ -35,12 +31,14 @@ android {
     namespace = "ing.fuyaoskyrocket.keyboard"
 
     defaultConfig {
-        buildConfigField("String", "MARKETING_VERSION", "\"${Versions.displayVersionName}\"")
+        buildConfigField("String", "MARKETING_VERSION", "\"${fuyaoApk.marketingVersion.get()}\"")
         buildConfigField("String", "MIUIX_VERSION", "\"${libs.versions.miuix.get()}\"")
         @Suppress("UnstableApiUsage")
         externalNativeBuild {
             cmake {
                 targets("fuyao-rime", "fuyao-text", "fuyao-projection")
+                // AGP otherwise infers CMake Debug from the legacy Beta task name.
+                arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo")
                 arguments("-DFUYAO_QNN_HTP=${if (textHtp) "ON" else "OFF"}")
             }
         }
@@ -76,27 +74,18 @@ android {
     }
 
     buildTypes {
-        release {
+        configureEach {
+            proguardFile("proguard-rules.pro")
             resValue("mipmap", "app_icon", "@mipmap/ic_launcher")
             resValue("mipmap", "app_icon_round", "@mipmap/ic_launcher_round")
-            resValue("string", "app_name", "@string/app_name_release")
-            proguardFile("proguard-rules.pro")
         }
+        release { resValue("string", "app_name", "@string/app_name_release") }
         getByName("releaseUnsigned") {
-            resValue("mipmap", "app_icon", "@mipmap/ic_launcher")
-            resValue("mipmap", "app_icon_round", "@mipmap/ic_launcher_round")
             resValue("string", "app_name", "@string/app_name_release_unsigned")
-            proguardFile("proguard-rules.pro")
         }
-        debug {
-            resValue("mipmap", "app_icon", "@mipmap/ic_launcher")
-            resValue("mipmap", "app_icon_round", "@mipmap/ic_launcher_round")
-            resValue("string", "app_name", "@string/app_name_debug")
-        }
+        debug { resValue("string", "app_name", "@string/app_name_beta") }
         getByName("debugUnsigned") {
-            resValue("mipmap", "app_icon", "@mipmap/ic_launcher")
-            resValue("mipmap", "app_icon_round", "@mipmap/ic_launcher_round")
-            resValue("string", "app_name", "@string/app_name_debug_unsigned")
+            resValue("string", "app_name", "@string/app_name_beta_unsigned")
         }
     }
 
@@ -217,8 +206,6 @@ ksp {
 }
 
 dependencies {
-    debugImplementation("ing.fuyaoskyrocket.ui:diagnostics:27.0.0")
-    add("debugUnsignedImplementation", "ing.fuyaoskyrocket.ui:diagnostics:27.0.0")
     implementation("ing.fuyaoskyrocket.ui:liquidglass:27.0.0")
     implementation("ing.fuyaoskyrocket.ui:alwave:27.0.0")
     implementation(project(":skins:core"))

@@ -45,10 +45,9 @@ object DeviceInfo {
         appendLine("--------- Package Info")
         val pkgInfo = context.packageManager.getPackageInfo(context.packageName, 0)
         appendLine("Package Name: ${pkgInfo.packageName}")
-        appendLine("Version Code: ${pkgInfo.versionCodeCompat}")
-        appendLine("Version Name: ${pkgInfo.versionName}")
+        appendLine("Product Version: ${BuildConfig.MARKETING_VERSION}")
+        appendLine("Build Number: ${pkgInfo.versionName}")
         appendLine("--------- Build Info")
-        appendLine("Build Type: ${BuildConfig.BUILD_TYPE}")
         appendLine("Build Time: ${iso8601UTCDateTime(BuildConfig.BUILD_TIME)}")
         appendLine("Build Git Hash: ${BuildConfig.BUILD_GIT_HASH}")
     }

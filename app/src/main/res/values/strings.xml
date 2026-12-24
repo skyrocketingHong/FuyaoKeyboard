@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name_release" translatable="false">Fuyao Keyboard</string>
     <string name="app_name_release_unsigned" translatable="false">Fuyao Keyboard Release Unsigned</string>
-    <string name="app_name_debug" translatable="false">Fuyao Keyboard Debug</string>
-    <string name="app_name_debug_unsigned" translatable="false">Fuyao Keyboard Debug Unsigned</string>
+    <string name="app_name_beta" translatable="false">Fuyao Keyboard Beta</string>
+    <string name="app_name_beta_unsigned" translatable="false">Fuyao Keyboard Beta Unsigned</string>
     <string name="save">Save</string>
     <string name="input_methods">Input Methods</string>
     <string name="add_input_method">Add Input Method</string>

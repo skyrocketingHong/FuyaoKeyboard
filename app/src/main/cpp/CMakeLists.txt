@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
-project(fuyao-keyboard VERSION ${VERSION_NAME} LANGUAGES CXX)
+# CMake accepts only the numeric core. JNI receives the complete SemVer below.
+string(REGEX MATCH "^[0-9]+[.][0-9]+[.][0-9]+" VERSION_CORE "${VERSION_NAME}")
+project(fuyao-keyboard VERSION ${VERSION_CORE} LANGUAGES CXX)
 
 set(PREBUILT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/prebuilt")
 set(RIME_DIR "${PREBUILT_DIR}/librime/${ANDROID_ABI}")
