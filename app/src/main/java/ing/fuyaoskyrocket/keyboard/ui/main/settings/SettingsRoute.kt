@@ -84,6 +84,9 @@ sealed class SettingsRoute : Parcelable {
     data object Symbol : SettingsRoute()
 
     @Serializable
+    data object Backup : SettingsRoute()
+
+    @Serializable
     data object Advanced : SettingsRoute()
 
     @Serializable
@@ -138,6 +141,7 @@ sealed class SettingsRoute : Parcelable {
             fragment<ClipboardSettingsFragment, Clipboard> {}
             fragment<PhrasesFragment, Phrases> {}
             fragment<SymbolSettingsFragment, Symbol> {}
+            fragment<ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.BackupFragment, Backup> {}
             fragment<AdvancedSettingsFragment, Advanced> {}
             fragment<DeveloperFragment, Developer> {}
             fragment<ModelLogFragment, ModelLog> {}

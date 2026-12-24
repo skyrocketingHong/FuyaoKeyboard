@@ -358,7 +358,7 @@ private fun RepositoryFields(
 }
 
 @Composable
-fun FirstInstallScreen(viewModel: UpdateViewModel, preferences: @Composable () -> Unit) {
+fun FirstInstallScreen(viewModel: UpdateViewModel, restore: @Composable (Boolean) -> Unit, preferences: @Composable () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val repository by viewModel.newSourceRepository.collectAsStateWithLifecycle()
     val assetPattern by viewModel.newSourceAssetPattern.collectAsStateWithLifecycle()
@@ -372,6 +372,7 @@ fun FirstInstallScreen(viewModel: UpdateViewModel, preferences: @Composable () -
     FuyaoScreen(scrollState = scroll) { insets ->
         Column(Modifier.fillMaxSize().settingsScroll()
             .verticalScroll(scroll, overscrollEffect = null).padding(insets)) {
+            restore(!state.isInProgress)
             FuyaoSettingsGroup(stringResource(R.string.rime_update_sources)) {
                 if (!state.isInProgress) {
                     Column(Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

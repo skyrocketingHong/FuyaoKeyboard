@@ -43,6 +43,8 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.PageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import ing.fuyaoskyrocket.keyboard.ui.compose.hostedDialog
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.UserDataViewModel
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.BackupActions
 import ing.fuyaoskyrocket.keyboard.ui.setup.SetupActivity
 import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import ing.fuyaoskyrocket.keyboard.utils.parcelable
@@ -56,6 +58,7 @@ class ImeSettingsActivity : MainActivity()
 open class MainActivity : AppCompatActivity() {
 
     private lateinit var navController: NavController
+    private val backup by viewModels<UserDataViewModel>()
     private val installer by viewModels<UpdateViewModel>()
     private var hasPendingIntent = false
 
@@ -99,7 +102,9 @@ open class MainActivity : AppCompatActivity() {
                         val title = stringResource(R.string.rime_setup_title)
                         CompositionLocalProvider(LocalPageHeader provides PageHeader(title, null)) {
                             ing.fuyaoskyrocket.keyboard.ui.compose.KeyboardPreferences {
-                                FirstInstallScreen(installer) { Content() }
+                                FirstInstallScreen(installer, restore = { enabled ->
+                                    BackupActions(backup, firstInstall = true, enabled = enabled)
+                                }) { Content() }
                             }
                         }
                     }

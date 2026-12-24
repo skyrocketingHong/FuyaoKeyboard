@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="portable_title">バックアップと復元</string>
+    <string name="portable_first">バックアップから復元</string>
+    <string name="portable_empty">選択した項目にデータがありません。</string>
+    <string name="portable_retrain">データを復元しました。互換性のない個人モデルは再学習してください。</string>
+    <string name="portable_choose">バックアップする項目を選択します。</string>
+    <string name="portable_restore">信頼できるバックアップのみ復元してください。辞書、学習履歴、定型文は統合され、ほかの選択項目は上書きされます。終了後にアプリを再度開いてください。</string>
+    <string name="portable_missing">データなし</string>
+    <string name="portable_skip">未選択</string>
+    <string name="portable_builtin">アプリに同梱。端末でコンパイルします。</string>
+    <string name="portable_npu_missing">転送可能なパッケージがありません。移行先で再準備してください。</string>
+    <string name="portable_blocked">端末またはモデルが非対応です。端末で再準備してください。</string>
+    <string name="portable_require">初回の復元には Rime スキーマが必要です。</string>
+    <string name="portable_detail">%1$d ファイル、%2$s</string>
+    <string name="portable_private">パスフレーズで暗号化します。個人モデルには検証用の選択履歴の要約が含まれます。</string>
+    <string name="portable_settings">設定、キーボード、最近使った項目</string>
+    <string name="portable_clipboard">クリップボード履歴と固定項目</string>
+    <string name="portable_phrases">定型文</string>
+    <string name="portable_themes">カスタムテーマと背景</string>
+    <string name="portable_schemas">Rime スキーマ、設定、基本辞書</string>
+    <string name="portable_dictionaries">Rime ユーザー辞書</string>
+    <string name="portable_removed">削除済みの Rime スキーマ</string>
+    <string name="portable_textmodel">入力モデル、旧版、辞書の更新</string>
+    <string name="portable_learning">学習履歴と設定</string>
+    <string name="portable_vocabulary">個人辞書</string>
+    <string name="portable_personalmodels">個人モデルと履歴</string>
+    <string name="portable_speech">CPU 音声モデル、音声検出、語彙</string>
+    <string name="portable_npu">NPU 音声モデル</string>
+    <string name="portable_font">補完フォント</string>
+    <string name="portable_emoji">絵文字フォントと Unicode 一覧</string>
+    <string name="portable_export_textmodel">入力モデルと辞書の更新をエクスポート</string>
+    <string name="portable_export_learning">学習データをエクスポート</string>
+    <string name="portable_export_vocabulary">個人辞書をエクスポート</string>
+    <string name="portable_export_personalmodels">個人モデルと履歴をエクスポート</string>
+    <string name="portable_export_speech">CPU 音声モデルと共通データをエクスポート</string>
+    <string name="portable_export_npu">NPU 音声モデルをエクスポート</string>
+</resources>

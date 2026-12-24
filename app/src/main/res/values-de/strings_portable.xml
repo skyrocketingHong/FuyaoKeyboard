@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="portable_title">Sichern und wiederherstellen</string>
+    <string name="portable_first">Aus Sicherung wiederherstellen</string>
+    <string name="portable_empty">Keine Daten für die Auswahl vorhanden.</string>
+    <string name="portable_retrain">Daten wiederhergestellt. Nicht passende persönliche Modelle müssen neu trainiert werden.</string>
+    <string name="portable_choose">Zu sichernde Daten auswählen.</string>
+    <string name="portable_restore">Nur vertrauenswürdige Sicherungen verwenden. Wörterbücher, Lerndaten und Phrasen werden zusammengeführt, andere ausgewählte Daten ersetzt. App danach erneut öffnen.</string>
+    <string name="portable_missing">Keine Daten</string>
+    <string name="portable_skip">Nicht ausgewählt</string>
+    <string name="portable_builtin">In der App enthalten. Lokal kompilieren.</string>
+    <string name="portable_npu_missing">Kein übertragbares Paket. Auf dem Zielgerät neu vorbereiten.</string>
+    <string name="portable_blocked">Gerät oder Modell inkompatibel. Lokal neu vorbereiten.</string>
+    <string name="portable_require">Für die Ersteinrichtung sind Rime-Schemata erforderlich.</string>
+    <string name="portable_detail">%1$d Dateien, %2$s</string>
+    <string name="portable_private">Die Sicherung ist passwortgeschützt. Persönliche Modelle enthalten Prüfdaten zur Wortauswahl.</string>
+    <string name="portable_settings">Einstellungen, Tastatur und zuletzt verwendet</string>
+    <string name="portable_clipboard">Zwischenablage und angeheftete Einträge</string>
+    <string name="portable_phrases">Gespeicherte Phrasen</string>
+    <string name="portable_themes">Eigene Designs und Hintergründe</string>
+    <string name="portable_schemas">Rime-Schemata, Konfiguration und Wörterbücher</string>
+    <string name="portable_dictionaries">Rime-Benutzerwörterbücher</string>
+    <string name="portable_removed">Entfernte Rime-Schemata</string>
+    <string name="portable_textmodel">Eingabemodell, Vorgänger und Wortschatzupdates</string>
+    <string name="portable_learning">Lerndaten und Präferenzen</string>
+    <string name="portable_vocabulary">Persönliches Wörterbuch</string>
+    <string name="portable_personalmodels">Persönliche Modelle und Verlauf</string>
+    <string name="portable_speech">CPU-Sprachmodell, Spracherkennung und Tokens</string>
+    <string name="portable_npu">NPU-Sprachmodell</string>
+    <string name="portable_font">Lokale Ersatzschrift</string>
+    <string name="portable_emoji">Emoji-Schriften und Unicode-Liste</string>
+    <string name="portable_export_textmodel">Eingabemodell und Wortschatzupdates exportieren</string>
+    <string name="portable_export_learning">Lerndaten exportieren</string>
+    <string name="portable_export_vocabulary">Persönliches Wörterbuch exportieren</string>
+    <string name="portable_export_personalmodels">Persönliche Modelle und Verlauf exportieren</string>
+    <string name="portable_export_speech">CPU-Sprachmodell und Ressourcen exportieren</string>
+    <string name="portable_export_npu">NPU-Sprachmodell exportieren</string>
+</resources>

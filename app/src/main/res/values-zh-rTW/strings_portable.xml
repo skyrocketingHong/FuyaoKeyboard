@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="portable_title">備份與還原</string>
+    <string name="portable_first">從備份還原</string>
+    <string name="portable_empty">所選項目暫無可備份資料。</string>
+    <string name="portable_retrain">資料已還原。部分個人模型與現有紀錄不符，需重新訓練。</string>
+    <string name="portable_choose">勾選要備份的資料。</string>
+    <string name="portable_restore">只還原可信來源的備份。詞庫、學習紀錄與常用語會合併，其他所選資料會覆寫。請在應用程式結束後重新開啟。</string>
+    <string name="portable_missing">暫無資料</string>
+    <string name="portable_skip">未選取</string>
+    <string name="portable_builtin">隨應用程式提供，在本機編譯</string>
+    <string name="portable_npu_missing">無可移轉的原始套件。請在目標裝置重新準備。</string>
+    <string name="portable_blocked">裝置或模型不相容，請在本機重新準備。</string>
+    <string name="portable_require">首次還原必須包含 Rime 方案。</string>
+    <string name="portable_detail">%1$d 個檔案，%2$s</string>
+    <string name="portable_private">備份使用通行密碼加密。個人模型含驗證所需的選詞摘要。</string>
+    <string name="portable_settings">設定、鍵盤與最近使用</string>
+    <string name="portable_clipboard">剪貼簿記錄與置頂</string>
+    <string name="portable_phrases">常用語</string>
+    <string name="portable_themes">自訂主題與背景</string>
+    <string name="portable_schemas">Rime 方案、設定與基礎詞庫</string>
+    <string name="portable_dictionaries">Rime 使用者詞庫</string>
+    <string name="portable_removed">已移除的 Rime 方案</string>
+    <string name="portable_textmodel">輸入模型、上一版與增量詞庫</string>
+    <string name="portable_learning">個人化學習紀錄與偏好</string>
+    <string name="portable_vocabulary">個人詞庫</string>
+    <string name="portable_personalmodels">個人模型與歷史版本</string>
+    <string name="portable_speech">CPU 語音模型、偵測模型與詞表</string>
+    <string name="portable_npu">NPU 語音模型</string>
+    <string name="portable_font">本機補字字型</string>
+    <string name="portable_emoji">表情字型與 Unicode 清單</string>
+    <string name="portable_export_textmodel">匯出輸入模型與增量詞庫</string>
+    <string name="portable_export_learning">匯出個人化學習資料</string>
+    <string name="portable_export_vocabulary">匯出個人詞庫</string>
+    <string name="portable_export_personalmodels">匯出個人模型與歷史版本</string>
+    <string name="portable_export_speech">匯出 CPU 語音模型與共用資源</string>
+    <string name="portable_export_npu">匯出 NPU 語音模型</string>
+</resources>

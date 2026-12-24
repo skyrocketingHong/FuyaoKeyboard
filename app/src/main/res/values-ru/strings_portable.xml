@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="portable_title">Резервное копирование и восстановление</string>
+    <string name="portable_first">Восстановить из копии</string>
+    <string name="portable_empty">В выбранных разделах нет данных.</string>
+    <string name="portable_retrain">Данные восстановлены. Обучите несовместимые персональные модели заново.</string>
+    <string name="portable_choose">Выберите данные для копирования.</string>
+    <string name="portable_restore">Используйте только доверенные копии. Словари, обучение и фразы будут объединены. Остальные выбранные данные будут заменены. После закрытия откройте приложение снова.</string>
+    <string name="portable_missing">Нет данных</string>
+    <string name="portable_skip">Не выбрано</string>
+    <string name="portable_builtin">Входит в приложение. Компиляция на устройстве.</string>
+    <string name="portable_npu_missing">Нет переносимого пакета. Подготовьте модель на новом устройстве.</string>
+    <string name="portable_blocked">Устройство или модель несовместимы. Повторите подготовку.</string>
+    <string name="portable_require">Для первой настройки нужны схемы Rime.</string>
+    <string name="portable_detail">Файлов %1$d, %2$s</string>
+    <string name="portable_private">Копия защищена паролем. Персональные модели включают хеши выбора слов для проверки.</string>
+    <string name="portable_settings">Настройки, клавиатура и недавние элементы</string>
+    <string name="portable_clipboard">История буфера обмена и закреплённые записи</string>
+    <string name="portable_phrases">Сохранённые фразы</string>
+    <string name="portable_themes">Свои темы и фоны</string>
+    <string name="portable_schemas">Схемы, настройки и базовые словари Rime</string>
+    <string name="portable_dictionaries">Пользовательские словари Rime</string>
+    <string name="portable_removed">Удалённые схемы Rime</string>
+    <string name="portable_textmodel">Модель ввода, прошлая версия и обновления словаря</string>
+    <string name="portable_learning">История обучения и предпочтения</string>
+    <string name="portable_vocabulary">Личный словарь</string>
+    <string name="portable_personalmodels">Персональные модели и их версии</string>
+    <string name="portable_speech">Речевая модель CPU, детектор речи и словарь</string>
+    <string name="portable_npu">Речевая модель NPU</string>
+    <string name="portable_font">Локальный запасной шрифт</string>
+    <string name="portable_emoji">Шрифты эмодзи и список Unicode</string>
+    <string name="portable_export_textmodel">Экспорт модели ввода и обновлений словаря</string>
+    <string name="portable_export_learning">Экспорт данных обучения</string>
+    <string name="portable_export_vocabulary">Экспорт личного словаря</string>
+    <string name="portable_export_personalmodels">Экспорт персональных моделей и версий</string>
+    <string name="portable_export_speech">Экспорт речевой модели CPU и общих данных</string>
+    <string name="portable_export_npu">Экспорт речевой модели NPU</string>
+</resources>

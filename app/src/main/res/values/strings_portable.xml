@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="portable_title">Backup and restore</string>
+    <string name="portable_first">Restore from a backup</string>
+    <string name="portable_empty">No data is available for the selected items.</string>
+    <string name="portable_retrain">Data restored. Retrain personal models that did not match the merged records.</string>
+    <string name="portable_choose">Choose what to back up.</string>
+    <string name="portable_restore">Only restore trusted backups. Dictionaries, learning records and phrases are merged. Other selected data will be replaced. Reopen the app after it closes.</string>
+    <string name="portable_missing">No data</string>
+    <string name="portable_skip">Not selected</string>
+    <string name="portable_builtin">Bundled with the app. Compile locally.</string>
+    <string name="portable_npu_missing">No portable package. Prepare older caches on the target device.</string>
+    <string name="portable_blocked">Incompatible device or model package. Prepare locally.</string>
+    <string name="portable_require">Select Rime schemas for first-time setup.</string>
+    <string name="portable_detail">%1$d files, %2$s</string>
+    <string name="portable_private">Passphrase encryption protects the backup. Personal models include selection digests for validation.</string>
+    <string name="portable_settings">Settings, keyboard and recent items</string>
+    <string name="portable_clipboard">Clipboard history and pinned items</string>
+    <string name="portable_phrases">Saved phrases</string>
+    <string name="portable_themes">Custom themes and backgrounds</string>
+    <string name="portable_schemas">Rime schemas, configuration and base dictionaries</string>
+    <string name="portable_dictionaries">Rime user dictionaries</string>
+    <string name="portable_removed">Removed Rime schemas</string>
+    <string name="portable_textmodel">Input model, previous version and dictionary updates</string>
+    <string name="portable_learning">Learning records and preferences</string>
+    <string name="portable_vocabulary">Personal dictionary</string>
+    <string name="portable_personalmodels">Personal models and previous versions</string>
+    <string name="portable_speech">CPU speech model, voice detection and tokens</string>
+    <string name="portable_npu">NPU speech model</string>
+    <string name="portable_font">Local fallback font</string>
+    <string name="portable_emoji">Emoji fonts and Unicode catalog</string>
+    <string name="portable_export_textmodel">Export input model and dictionary updates</string>
+    <string name="portable_export_learning">Export learning data</string>
+    <string name="portable_export_vocabulary">Export personal dictionary</string>
+    <string name="portable_export_personalmodels">Export personal models and history</string>
+    <string name="portable_export_speech">Export CPU speech model and shared resources</string>
+    <string name="portable_export_npu">Export NPU speech model</string>
+</resources>

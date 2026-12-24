@@ -13,12 +13,14 @@ import ing.fuyaoskyrocket.ui.component.FuyaoIcon
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
+import ing.fuyaoskyrocket.keyboard.data.BackupPart.*
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.input.voice.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
 
 class VoiceModelsFragment : ComposeFragment(R.string.voice_models) {
+    private val backup by viewModels<UserDataViewModel>()
     private val tools by viewModels<VoiceTools>()
 
     @Composable override fun Content() = tools.Page { info, free ->
@@ -86,6 +88,7 @@ class VoiceModelsFragment : ComposeFragment(R.string.voice_models) {
                 }
             }
         }
+        BackupActions(backup, listOf(Speech, Npu), enabled = free)
         SectionHeader(stringResource(R.string.voice_shared_data))
         SettingsGroup {
             InfoRow(stringResource(R.string.voice_tokens), info.tokens.mib())
