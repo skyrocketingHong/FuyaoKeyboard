@@ -4,6 +4,13 @@ English | [简体中文](./CHANGELOG_ZH.md)
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 27.3 (2026-12-25)
+
+- Export and restore now share a page with grouped selections, estimates, confirmation and results. Shortcuts preselect related categories.
+- Retry saving or verifying an existing file. Rime snapshots finish before compression and encryption. Clipboard history and phrases use bounded batches. Existing 27.2 and legacy ZIP backups remain readable.
+- Restore extracts selected categories, checks first-run Rime schemas and reports outcomes and model compatibility after reopening.
+- Updated launcher and splash artwork and restored the classic icon option.
+
 ## 27.2 (2026-12-24)
 
 - Transfer one encrypted backup between standard, HyperOS and Beta editions. Restore on first launch with Rime schemas or import a legacy user data ZIP.

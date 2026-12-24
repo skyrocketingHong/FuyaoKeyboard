@@ -214,24 +214,33 @@ For remote desktop input, compatibility mode targets UU Remote (`com.netease.uur
 
 ## Importing and exporting user data
 
-Open **Backup and restore** on the settings home page and choose **Export user data**. All 15 categories start selected. Deselect any you do not need. The input model page offers separate exports for the base model with dictionary updates, learning records, personal models, and personal dictionary. The speech models page offers CPU and NPU exports. All of these use the same encrypted `.fkb` format.
+Open **Backup and restore** from the settings home screen. The **Export** and **Restore** tabs share one workflow. The export page groups 15 categories into six sections and selects available data by default. Shortcuts in the input model, speech model, Rime and theme pages preselect related categories. Advanced settings opens the same page.
 
-1. Enter and confirm a passphrase of 12–256 characters. It is never saved and cannot be recovered. Store the file outside the app directory. It may contain clipboard history, personal vocabulary and saved phrases.
-2. Review file counts, sizes, omissions and unavailable resources, then choose a destination. The app reads back the saved file and verifies its digest. Allow space for staging, decryption and rollback. The inner archive uses single-volume ZIP32.
-3. On the target device or edition, choose **Import user data**. On first launch, choose **Restore from a backup** with usable Rime schemas. Standard, HyperOS and their Beta editions can exchange backups across package names. Only use trusted backups because Rime schemas can include scripts.
-4. Enter the passphrase and select categories. User dictionaries, learning records, vocabulary and phrases merge. Rime redeploys schemas and retains the target device identity. Selected settings, clipboard history and other files replace local data. Reopen the app after it closes. Enable and select the target keyboard in Android when prompted.
+### Export data
+
+1. Review availability, counts and estimated sizes. Select individual categories or entire groups. Estimates use local statistics. Models, dictionary synchronization and encryption can change the final size. Refresh after changing resources.
+2. Choose **Next**, check the filename and selection, and confirm a passphrase of 12–256 characters. It cannot be recovered. Store the file outside the app directory because it can contain clipboard history, personal vocabulary and phrases.
+3. Choose **Export user data**. If required, Rime syncs and takes a snapshot before compression and encryption. Check the inventory, then choose **Save**. Canceling the system picker returns to the prepared file. Pending actions expire after 15 minutes. Discarding the file, timing out or ending the app process requires a new export.
+4. The app reads the saved file back and compares SHA-256 digests. Retry verification or choose a different location if necessary. Wait for **Saved and verified** before sharing or moving the file. Use a readable and writable provider. Allow space for snapshots, compression, decryption, selected files and rollback. The inner archive uses single-volume ZIP32.
+
+Choose **Single theme (.zip)** on the export page to export a custom or dynamic theme. Theme ZIPs include associated backgrounds and are unencrypted. Use **Rime dictionary backup** on the same page to exchange dictionaries with a computer. Diagnostic logs remain separate in Developer settings.
+
+### Restore data
+
+1. On the target device, open **Restore** and choose a backup. First launch offers **Restore from a backup**. Standard, HyperOS and both Beta editions can exchange backups. Only restore trusted files because Rime schemas can include scripts.
+2. Enter the passphrase for an encrypted `.fkb`. After authentication, review the inventory. Only selected categories are extracted after confirmation. First launch requires usable Rime schemas. Legacy user data ZIPs retain their original categories and overwrite matching files.
+3. User dictionaries, learning records, vocabulary and phrases merge. Rime redeploys schemas and retains the target device identity. Selected settings, clipboard history and other files replace local data. Allow commits and rollback to finish.
+4. Reopen the app to view the **Restore report**, including skipped items and any models needing attention. Enable and select the keyboard in Android when prompted.
 
 Personal models include selection digests for validation. Restoring models alone does not add those examples to learning history. Retrain models that fail validation after a merge. Device keys, benchmarks, recordings and compiled caches stay on the original device.
 
 Backups include installed CPU, voice detection and token files. New Lite downloads retain the verified official NPU archive for matching devices. Prepare the model on the target if the old installation has only cached binaries. Universal builds compile the bundled model locally.
 
-Legacy user data ZIPs from these editions remain readable. They are unencrypted, can only restore previously included files, and overwrite matching files by category. For desktop synchronization use **Rime dictionary backup** below.
-
 ## Cross-device Rime dictionary backup and merge
 
 You can merge user dictionaries in both directions between FuyaoKeyboard and desktop Rime using `.fuyaokeyboardbackup` archives:
 
-1. **Name this device**: Open **Rime dictionary backup** from the settings home screen and enter a unique device name (for example, `MyPhone`). Saving updates `installation_id` in your local `installation.yaml`.
+1. **Name this device**: Open **Rime dictionary backup** from the **Export** tab in **Backup and restore** and enter a unique device name (for example, `MyPhone`). Saving updates `installation_id` in your local `installation.yaml`.
 2. **Pack your desktop sync folder**: Run Rime's user data sync on your computer, zip one or more device folders from its sync directory so each device folder sits directly at the archive root (for example, `Laptop/fuyao_rime.userdb.txt`), and rename the extension from `.zip` to `.fuyaokeyboardbackup`.
 3. **Merge on your phone**: Open the `.fuyaokeyboardbackup` file from a file manager, or tap **Open a backup** in **Rime dictionary backup**. Verify the filename and device name, then tap **Merge and share**. The app validates the archive and merges each device's `*.userdb.txt` snapshots into local dictionaries while preserving your local schemas, settings, and device ID.
 4. **Sync back to desktop**: After merging, the app packages this phone's latest sync snapshot and opens the Android share sheet. Transfer it back to your computer, extract it into your Rime sync directory alongside the existing device folders, and run desktop sync once more.
