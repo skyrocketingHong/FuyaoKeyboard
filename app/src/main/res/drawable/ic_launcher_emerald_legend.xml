@@ -53,18 +53,26 @@
     </group>
 
     <!-- Warm glowing homing bar -->
-    <path android:pathData="M 41.0,57.5 L 67.0,57.5 L 67.0,73.5 L 41.0,73.5 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="radial"
-                android:centerX="54"
-                android:centerY="65.6"
-                android:gradientRadius="10.5">
-                <item android:color="#78FF7526" android:offset="0.0" />
-                <item android:color="#00000000" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
+    <group
+        android:pivotX="54"
+        android:pivotY="65.6"
+        android:scaleX="1.28"
+        android:scaleY="0.62">
+        <path android:pathData="M 42.5,54.1 L 65.5,54.1 L 65.5,77.1 L 42.5,77.1 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="54"
+                    android:centerY="65.6"
+                    android:gradientRadius="10.5">
+                    <item android:color="#78FF7526" android:offset="0.0" />
+                    <item android:color="#42FF7526" android:offset="0.38" />
+                    <item android:color="#15FF7526" android:offset="0.72" />
+                    <item android:color="#00FF7526" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
     <path
         android:pathData="M 47.4,63.7 L 60.6,63.7 A 1.9,1.9 0 0 1 62.5,65.6 A 1.9,1.9 0 0 1 60.6,67.5 L 47.4,67.5 A 1.9,1.9 0 0 1 45.5,65.6 A 1.9,1.9 0 0 1 47.4,63.7 Z"
         android:fillColor="#44053023" />

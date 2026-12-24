@@ -78,5 +78,8 @@
     <color name="fuyao_splash_key_legend">#FF1F272B</color>
     <color name="fuyao_splash_key_bar">#FFF45D22</color>
     <color name="fuyao_splash_key_bar_glow">#66F45D22</color>
+    <color name="fuyao_splash_key_bar_glow_mid">#38F45D22</color>
+    <color name="fuyao_splash_key_bar_glow_soft">#12F45D22</color>
+    <color name="fuyao_splash_key_bar_glow_end">#00F45D22</color>
     <color name="fuyao_splash_key_shadow">#33000000</color>
 </resources>

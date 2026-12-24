@@ -91,21 +91,29 @@
         </group>
 
         <!-- Homing bar soft LED ambient glow -->
-        <path
-            android:name="homing_glow_path"
-            android:fillAlpha="0"
-            android:pathData="M 112.0,152.0 L 176.0,152.0 L 176.0,188.0 L 112.0,188.0 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:type="radial"
-                    android:centerX="144"
-                    android:centerY="170"
-                    android:gradientRadius="24">
-                    <item android:color="@color/fuyao_splash_key_bar_glow" android:offset="0.0" />
-                    <item android:color="#00000000" android:offset="1.0" />
-                </gradient>
-            </aapt:attr>
-        </path>
+        <group
+            android:pivotX="144"
+            android:pivotY="170"
+            android:scaleX="1.28"
+            android:scaleY="0.62">
+            <path
+                android:name="homing_glow_path"
+                android:fillAlpha="0"
+                android:pathData="M 118.0,144.0 L 170.0,144.0 L 170.0,196.0 L 118.0,196.0 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:type="radial"
+                        android:centerX="144"
+                        android:centerY="170"
+                        android:gradientRadius="23.5">
+                        <item android:color="@color/fuyao_splash_key_bar_glow" android:offset="0.0" />
+                        <item android:color="@color/fuyao_splash_key_bar_glow_mid" android:offset="0.38" />
+                        <item android:color="@color/fuyao_splash_key_bar_glow_soft" android:offset="0.72" />
+                        <item android:color="@color/fuyao_splash_key_bar_glow_end" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
 
         <!-- Tactile glowing orange homing bar (expands smoothly from center) -->
         <group

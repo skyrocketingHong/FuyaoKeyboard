@@ -30,7 +30,7 @@
                 android:centerY="34"
                 android:gradientRadius="64">
                 <item android:color="@color/fuyao_ic_pbt_bg_glow" android:offset="0.0" />
-                <item android:color="#00000000" android:offset="1.0" />
+                <item android:color="#00FFFFFF" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
