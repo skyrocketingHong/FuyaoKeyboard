@@ -40,8 +40,8 @@
 - 剪贴板敏感条目按偏好遮罩，始终跳过离线分词。原文和所选片段均经输入队列提交，清除提示不修改系统剪贴板与历史记录。置顶沿用剪贴板数据库，常用语单独存放在私有免备份目录，禁止将敏感条目保存为常用语。菜单颜色兼容主题颜色状态列表。
 - 仅注册原主键盘的 `InputMethodService`。工具栏麦克风和 HyperOS 底栏的 `miui.intent.action.START_IME_VOICE_INPUT` 在当前输入法内共用语音入口，按上屏方式打开面板或在键盘内听写，不注册独立语音输入法，不切换输入法或 Rime 子类型。底栏广播使用随主服务注册、注销的非导出接收器，校验目标包名。切换键盘对应中英切换，切换语言打开方案列表。密码框和隐私输入框不打开语音面板。
 - 不引入项目已有依赖能够覆盖的第三方库；网络请求用 `HttpURLConnection`，JSON 用 `kotlinx-serialization`。
-- Gradle 的 debug 和 debugUnsigned 分别产出 Beta 和 Beta Unsigned，保留原生调试、BETA 角标与异常报告。release 和 releaseUnsigned 关闭调试且不含诊断库。真实签名只放被忽略的 `signing.properties`。默认只执行 Release 构建和 `git diff --check`。共享 JVM 单测入口 `:app:testFuyaoReleaseUnitTest` 对应 `fuyaoLiteRelease`。小米精简版另用 `:app:assembleMiuiLiteRelease` 构建和校验，核对 APK 包名及同目录 `build-metadata.json` 的源码提交。涉及 Beta 标识时同步核验产物，不安装。
-- 只有版本标签允许发布。普通提交与 PR 不发布，手动构建只生成工作流产物。发布前校验签名 Release 与签名 Beta 的独立证书、包名、源码提交、构建号、ABI 和已复核的草稿摘要。
+- Gradle 仅保留 release 和 debug（Beta）。Beta 保留原生调试、BETA 角标与异常报告。正式版关闭调试并排除诊断库。签名配置仅存于受保护的本机文件和仓库加密 Secrets。本地默认只打签名 Release，先运行 `:app:testFuyaoReleaseUnitTest` 和 `git diff --check`。小米精简包用 `:app:assembleMiuiLiteRelease` 单独检查。
+- 本地默认打包签名 Release。推送到 `main`、`beta`、`beta/**` 或推送 `vY.M.P-beta…` 标签时，GitHub Actions 仅打包可调试的签名 Beta，产物保存在 Actions，不创建 Release。只有正式版本标签 `vY.M.P` 进入发布流程。 发布前校验签名 Release 与签名 Beta 的独立证书、包名、源码提交、构建号、ABI 和已复核的草稿摘要。
 - CI 使用固定提交的 FuyaoUI 构建本地 Maven 制品，独立检出的 AppleLikeWavesKotlin 只运行上游测试，使用 `voice-native/fetch-qnn.sh` 准备校验过的组件。两种身份和两种模型交付方式各自生成四种 ABI 及通用包。Ubuntu 构建与发布任务直接调用 `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`，避免依赖 runner 的 `PATH`。仅发布经复核的草稿 APK 和 `SHA256SUMS`，不发布临时签名或未签名产物。
 - 剪贴板数据库在应用启动时打开，Room 构造工厂直接引用 KSP 生成的 `ClipboardDatabase_Impl`。KSP 2.3.13 增量构建曾漏生成部分变体的数据库实现。调整 KSP、Room 或构建维度时，分别核对各变体的实现类、迁移代码和最终 APK，不能只用标准精简版单测判断其他变体。
 - 编译通过不代表真机行为已验证。HyperOS 相关行为用 `STATIC_DONE`、`DEVICE_PENDING`、`UNVERIFIED` 标注，视觉效果和实际输入由人工验收。

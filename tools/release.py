@@ -246,9 +246,32 @@ def prepare(commit, upload):
     print(f"Draft verified. Push {TAG} at {commit} to run the release workflow.")
 
 
-def publish(commit):
+def stage_signed_packages(folder, commit):
+    """Create a draft from the signed tag job, then re-read GitHub's attachment digests."""
+    require(not folder.is_symlink() and folder.is_dir(), "Missing signed CI packages")
+    betas = {m[1] for path in folder.iterdir()
+             if (m := re.search(r"-([1-9][0-9]*[A-Z]+9[1-9][0-9]*)-.*Beta\.apk$", path.name))}
+    require(len(betas) == 1, "Expected one Beta build in the signed artifact")
+    builds = pair(betas.pop())
+    apks = {key: folder / filename(key, builds) for key in OUTPUTS}
+    sums = folder / SUMS
+    files = [*apks.values(), sums]
+    require(set(folder.iterdir()) == set(files) and all(p.is_file() and not p.is_symlink() for p in files),
+            "Unexpected signed CI package contents")
+    require(sums.read_text() == verify(apks, commit, builds), "Incorrect signed artifact digests")
+    require(output("gh", "api", f"repos/{REPO}/commits/{TAG}", "--jq", ".sha") == commit,
+            "Tag changed before creating the draft")
+    subprocess.run(["gh", "release", "create", TAG, "--repo", REPO, "--verify-tag", "--draft", "--target", commit,
+                    "--title", TITLE, "--notes-file", "-", *files], input=notes(apks), text=True, check=True)
+    check_draft(find_release(), commit, files)
+
+
+def publish(commit, signed_packages=None):
     require(os.environ.get("GITHUB_REPOSITORY") == REPO, "Wrong release repository")
     release = find_release()
+    if release is None and signed_packages is not None:
+        stage_signed_packages(signed_packages, commit)
+        release = find_release()
     require(release and release["draft"] and release["target_commitish"] == commit,
             "No matching draft for this tag")
     with tempfile.TemporaryDirectory() as tmp:
@@ -281,12 +304,13 @@ def publish(commit):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("check-tag", "check", "draft", "publish"))
+    parser.add_argument("--signed-packages", type=Path, help="Verified artifacts of this tag job")
     args = parser.parse_args()
     core(VERSION)
     head = output("git", "rev-parse", "HEAD")
     if args.command in ("check-tag", "publish"):
         require(os.environ.get("GITHUB_REF") == f"refs/tags/{TAG}", f"Expected tag {TAG}")
         if args.command == "publish":
-            publish(head)
+            publish(head, args.signed_packages)
     else:
         prepare(head, args.command == "draft")

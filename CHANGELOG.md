@@ -13,7 +13,7 @@ Fuyao Keyboard `27.1` (product version `27.1.0`, display version `27.1`, shared 
 - **Smart clipboard segmentation and multi-select paste**: Upgraded clipboard suggestions to offline segmentation that prioritizes links, email addresses, numbers (preserving leading zeros in codes and keeping numbers inside links intact), and Chinese nouns. Added the **Split text** panel with tap toggling, sideways swipe range selection, hold-and-drag across rows, automatic edge scrolling, and reversible drag shrinking or deselection, preserving original order and whitespace between adjacent selections.
 - **Anchored card menus and dual-edge progressive blur**: Long-pressing a clipboard history or saved phrase card opens an animated single-line menu beside it (Copy, Edit, Share, and confirmed Delete). Vertical IME lists now blur both top and bottom scroll edges so content scrolls smoothly beneath fixed titles and custom dock controls.
 - **User data transfer progress and category validation**: Added step, percentage, and processed byte count progress when exporting user data. Backup imports now validate archive structure, package name, file sizes, and CRC in private cache before listing verified categories (settings, databases, Rime, and themes) for selective restore while disabling failed categories.
-- **Four-ABI support and dual-signed delivery**: Expanded prebuilt Rime and offline CPU speech libraries to `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64` alongside `universal` multi-ABI APKs. Adopted shared `1A` build numbering with separately signed Release APKs and Debug APKs carrying a separate application ID, DEBUG ribbon, and crash diagnostics.
+- **Four-ABI support and dual-signed delivery**: Expanded prebuilt Rime and offline CPU speech libraries to `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64` alongside `universal` multi-ABI APKs. Adopted shared `1A` build numbering with separately signed Release APKs and Beta APKs carrying a separate application ID, BETA ribbon, and crash diagnostics.
 
 ### Changed
 
@@ -32,9 +32,9 @@ Fuyao Keyboard `27.1` (product version `27.1.0`, display version `27.1`, shared 
 
 - Requires Android 17 (API 37) or later across `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`. Qualcomm QNN HTP (NPU) runtime libraries and the bundled generic model ship only inside APKs that include `arm64-v8a`; other architectures use on-device CPU speech recognition.
 - On most devices, pick the signed **fuyaoLite Release** APK matching your ABI (or `universal` for all four ABIs). In filenames, `universal` denotes the multi-ABI split, whereas `fuyaoUniversal` and `miuiUniversal` denote the bundled Qualcomm speech model edition.
-- Version codes increment under `270xxxxx` (above `27.0`'s `27000000`), and Release and Debug packages use separate signing certificates and application IDs. In-place upgrades require the same package name and signature; if migrating from an earlier development-signed build, back up via **Export user data** or **Rime dictionary backup** before reinstalling.
+- The version code preserves the build number’s numeric suffix, including the Beta marker. Release and Beta use separate signing certificates and application IDs. In-place upgrades require the same package name and signature; if migrating from an earlier development-signed build, back up via **Export user data** or **Rime dictionary backup** before reinstalling.
 - Clipboard entries marked sensitive are never segmented offline and cannot be saved as phrases; password and private input fields do not open the voice panel.
-- Local Release builds fall back to the Android debug certificate unless `signing.properties` is configured. GitHub Releases publish only reviewed signed Release and Debug APKs with `SHA256SUMS`; unsigned variants are excluded.
+- Local Release builds fall back to the Android debug certificate unless `signing.properties` is configured. GitHub Releases publish only reviewed signed Release and Beta APKs with `SHA256SUMS`.
 
 ## 27.0 (2026-12-14)
 

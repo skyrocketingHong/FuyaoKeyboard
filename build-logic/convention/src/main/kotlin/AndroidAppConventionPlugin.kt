@@ -46,21 +46,8 @@ class AndroidAppConventionPlugin : AndroidBaseConventionPlugin() {
                         ?: signingConfigs.getByName("debug")
                     proguardFile(getDefaultProguardFile("proguard-android-optimize.txt"))
                 }
-                create("releaseUnsigned") {
-                    initWith(getByName("release"))
-                    // library modules have no unsigned build types
-                    matchingFallbacks += listOf("release")
-                    applicationIdSuffix = ".unsigned"
-                    signingConfig = null
-                }
                 debug {
                     applicationIdSuffix = ".beta"
-                }
-                create("debugUnsigned") {
-                    initWith(getByName("debug"))
-                    matchingFallbacks += listOf("debug")
-                    applicationIdSuffix = ".beta.unsigned"
-                    signingConfig = null
                 }
                 all {
                     // remove META-INF/version-control-info.textproto

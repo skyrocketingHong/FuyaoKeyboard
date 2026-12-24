@@ -32,7 +32,7 @@
 
 ## 构建变体与常用命令
 
-应用按 `identity` 和 `voiceDelivery` 组合。Gradle 任务名保留 `release`、`releaseUnsigned`、`debug`、`debugUnsigned`，分别生成正式、未签名正式、Beta 和未签名 Beta 包。下表列出正式包名。
+本地默认打包签名 Release。推送到 `main`、`beta`、`beta/**` 或推送 `vY.M.P-beta…` 标签时，GitHub Actions 仅打包可调试的签名 Beta，产物保存在 Actions，不创建 Release。只有正式版本标签 `vY.M.P` 进入发布流程。 保留 `identity` 和 `voiceDelivery` 两个维度。下表列出正式包名。
 
 | 变体名 | 应用标识与包名 | 语音交付方式 | 新检出默认状态 |
 | --- | --- | --- | --- |
@@ -140,6 +140,6 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
 
 Beta 在列车标识与序号之间加 `9`，包名后缀为 `.beta`，应用名为 `Fuyao Keyboard Beta`。产品版本未变时，本地正式构建使用下一序号。正式补丁移除标记，功能版推进字母并从本轮开发批次数起算。版本码末五位为左侧补零的构建号数字段，Beta 保留标记。以正式版 `1A123` 后的第三次开发为例，Beta 为 `1A9125`，发补丁时为 `1A125`，发功能版时为 `1B3`。按包名分别核验版本码，勿按是否含数字 9 判断渠道。Beta 与原 Debug 的包名不同，不能直接覆盖或共享应用数据。
 
-用 `output-metadata.json` 选择文件。每个变体生成四种 ABI 和通用包，QNN 库仅进入包含 arm64 的 APK。发布前暂存已核验的语音包，在同一提交执行 `./gradlew :app:assembleRelease :app:assembleDebug`。两种身份、两种模型、两类签名和五种架构组合共 40 个文件。Beta 与正式版共用业务源码。两种 Beta 包均保留 Android 与原生调试、BETA 角标和异常报告。两种正式包均关闭调试且不包含诊断库。未签名类型另加 `.unsigned`，不作为发布附件。
+本地默认通过 `./gradlew :app:assembleFuyaoLiteRelease` 打包签名正式版。使用 `output-metadata.json` 选择 APK。Beta 保留 Android 和原生调试、BETA 角标和异常报告，正式版关闭调试且不含诊断库。
 
-按照 FuyaoUI 的 `docs/Integration_ZH.md` 为仓库配置两套签名。另在本地环境设置 `RELEASE_CERT_SHA256` 和 `DEBUG_CERT_SHA256`，两者必须与正式和开发证书分别匹配。运行 `python3 tools/release.py check` 做本地核验。获得发布授权后，更新双语日志，用 `python3 tools/release.py draft` 上传已签名草稿并复核摘要。只有同一提交的 `vY.M.P` 标签触发发布。工作流检查应用版本、提交、两种签名、原生组件与草稿摘要后才公开。手动运行只生成工作流产物。
+签名配置见 FuyaoUI 的 `docs/Integration_ZH.md`。正式标签工作流对同一提交的两种身份、两种模型、两个渠道及五种架构组合共 40 个 APK 分别签名。发布脚本核对版本、时间、提交、包名、证书、原生组件和 SHA256SUMS。已有草稿时只复核原草稿，缺少草稿时用已验签产物创建草稿。公开前再次下载并核对附件摘要与标签目标。手动运行仅保留构建产物。

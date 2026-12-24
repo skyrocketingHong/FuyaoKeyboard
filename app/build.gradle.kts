@@ -80,14 +80,7 @@ android {
             proguardFile("proguard-rules.pro")
             resValue("string", "app_name", "@string/app_name_release")
         }
-        getByName("releaseUnsigned") {
-            proguardFile("proguard-rules.pro")
-            resValue("string", "app_name", "@string/app_name_release_unsigned")
-        }
         debug { resValue("string", "app_name", "@string/app_name_beta") }
-        getByName("debugUnsigned") {
-            resValue("string", "app_name", "@string/app_name_beta_unsigned")
-        }
     }
 
     androidResources {
@@ -208,7 +201,6 @@ ksp {
 
 dependencies {
     debugImplementation("ing.fuyaoskyrocket.ui:diagnostics:27.0.0")
-    add("debugUnsignedImplementation", "ing.fuyaoskyrocket.ui:diagnostics:27.0.0")
     implementation("ing.fuyaoskyrocket.ui:liquidglass:27.0.0")
     implementation("ing.fuyaoskyrocket.ui:alwave:27.0.0")
     implementation(project(":skins:core"))
