@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_export">Экспорт</string>
+    <string name="backup_restore">Восстановление</string>
+    <string name="backup_appearance">Приложение и оформление</string>
+    <string name="backup_history_group">Буфер обмена и фразы</string>
+    <string name="backup_fonts">Шрифты и эмодзи</string>
+    <string name="backup_selected">Выбрано %1$d, около %2$s</string>
+    <string name="backup_count">Элементов %1$d, около %2$s</string>
+    <string name="backup_clear">Снять выделение</string>
+    <string name="backup_estimate">Примерный размер</string>
+    <string name="backup_space">Требуется %1$s. Доступно %2$s.</string>
+    <string name="backup_confirm">Подтвердить копирование</string>
+    <string name="backup_mismatch">Пароли не совпадают.</string>
+    <string name="backup_encrypt">Шифрование копии</string>
+    <string name="backup_verify">Проверка записанного файла</string>
+    <string name="backup_verify_failed">Файл записан, но не прошёл проверку. Повторите проверку или сохраните в другом месте.</string>
+    <string name="backup_source_error">Проверьте данные или снимите отметку и повторите попытку.</string>
+    <string name="backup_discard">Удалить подготовленную копию?</string>
+    <string name="backup_finish">Сохранено и проверено</string>
+    <string name="backup_pick">Выбрать копию</string>
+    <string name="backup_retry_verify">Проверить снова</string>
+    <string name="backup_restore_report">Отчёт о восстановлении</string>
+    <string name="backup_restored">Восстановлено</string>
+    <string name="backup_skipped">Пропущено</string>
+    <string name="backup_merged">Объединить</string>
+    <string name="backup_replace">Заменить</string>
+    <string name="backup_deploy">Развернуть заново</string>
+    <string name="backup_validated">Проверить и установить</string>
+    <string name="backup_prepare">Подготовить речевую модель</string>
+    <string name="backup_retrain">Проверить личные модели</string>
+    <string name="backup_theme_zip">Отдельная тема (ZIP)</string>
+    <string name="backup_exchange">Обмен словарями Rime с компьютером</string>
+    <string name="backup_inspect">Просмотреть копию</string>
+    <string name="backup_cancel_task">Отменить операцию?</string>
+    <string name="backup_legacy">Старый ZIP</string>
+    <string name="backup_limit">Превышен допустимый размер</string>
+    <string name="backup_unlock">Разблокировать копию</string>
+    <string name="backup_save_pending">Всё готово к сохранению</string>
+    <string name="backup_action_required">Требуется действие</string>
+    <string name="backup_model_check">Проверить совместимость модели</string>
+    <string name="backup_free">Доступное место</string>
+    <string name="backup_restore_confirm">Восстановить выбранные данные?</string>
+    <string name="backup_report_failed">Данные восстановлены, но отчёт не сохранён.</string>
+    <string name="backup_theme_plain">ZIP с темой содержит фоновые изображения и не зашифрован.</string>
+</resources>

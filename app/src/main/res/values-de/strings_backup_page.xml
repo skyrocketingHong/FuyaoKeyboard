@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_export">Exportieren</string>
+    <string name="backup_restore">Wiederherstellen</string>
+    <string name="backup_appearance">App und Darstellung</string>
+    <string name="backup_history_group">Zwischenablage und Phrasen</string>
+    <string name="backup_fonts">Schriften und Emojis</string>
+    <string name="backup_selected">%1$d ausgewählt, ca. %2$s</string>
+    <string name="backup_count">%1$d Einträge, ca. %2$s</string>
+    <string name="backup_clear">Auswahl aufheben</string>
+    <string name="backup_estimate">Geschätzte Größe</string>
+    <string name="backup_space">%1$s benötigt, %2$s verfügbar.</string>
+    <string name="backup_confirm">Sicherung bestätigen</string>
+    <string name="backup_mismatch">Passphrasen stimmen nicht überein.</string>
+    <string name="backup_encrypt">Sicherung wird verschlüsselt</string>
+    <string name="backup_verify">Gespeicherte Datei wird geprüft</string>
+    <string name="backup_verify_failed">Datei geschrieben, Prüfung fehlgeschlagen. Erneut prüfen oder an einem anderen Ort speichern.</string>
+    <string name="backup_source_error">Kategorie prüfen oder abwählen und erneut versuchen.</string>
+    <string name="backup_discard">Erstellte Sicherung verwerfen?</string>
+    <string name="backup_finish">Gespeichert und geprüft</string>
+    <string name="backup_pick">Sicherung wählen</string>
+    <string name="backup_retry_verify">Erneut prüfen</string>
+    <string name="backup_restore_report">Wiederherstellungsbericht</string>
+    <string name="backup_restored">Wiederhergestellt</string>
+    <string name="backup_skipped">Übersprungen</string>
+    <string name="backup_merged">Zusammenführen</string>
+    <string name="backup_replace">Ersetzen</string>
+    <string name="backup_deploy">Neu bereitstellen</string>
+    <string name="backup_validated">Prüfen und installieren</string>
+    <string name="backup_prepare">Sprachmodell vorbereiten</string>
+    <string name="backup_retrain">Persönliche Modelle prüfen</string>
+    <string name="backup_theme_zip">Einzelnes Design (ZIP)</string>
+    <string name="backup_exchange">Rime-Wörterbücher mit dem Computer austauschen</string>
+    <string name="backup_inspect">Sicherung prüfen</string>
+    <string name="backup_cancel_task">Vorgang abbrechen?</string>
+    <string name="backup_legacy">Alte ZIP-Datei</string>
+    <string name="backup_limit">Größenlimit überschritten</string>
+    <string name="backup_unlock">Sicherung entsperren</string>
+    <string name="backup_save_pending">Bereit zum Speichern</string>
+    <string name="backup_action_required">Aktion erforderlich</string>
+    <string name="backup_model_check">Modellkompatibilität prüfen</string>
+    <string name="backup_free">Verfügbarer Speicher</string>
+    <string name="backup_restore_confirm">Ausgewählte Daten wiederherstellen?</string>
+    <string name="backup_report_failed">Wiederhergestellt. Bericht konnte nicht gespeichert werden.</string>
+    <string name="backup_theme_plain">Design-ZIPs enthalten Hintergrundbilder und sind unverschlüsselt.</string>
+</resources>

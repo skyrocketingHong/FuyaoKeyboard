@@ -14,8 +14,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -70,7 +68,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
     val saveZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip"), ::picked)
     val pager = rememberPagerState { 2 }
     val scope = rememberCoroutineScope()
-    val saved = rememberSaveableStateHolder()
+    val motion = ing.fuyaoskyrocket.ui.LocalAppMotionEnabled.current
     val page = state
     var prompt by remember(page?.javaClass) { mutableIntStateOf(0) }
     val parent = LocalPageHeader.current
@@ -83,7 +81,8 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
             else -> model.dismiss()
         }
     }
-    FuyaoBackHandler(page != null && prompt == 0) { back() }
+    val canLeave = page is TransferState.Running && page.cancellable && !model.firstInstall
+    FuyaoBackHandler(page != null && !canLeave && prompt == 0) { back() }
     val title = when (page) {
         is TransferState.ThemeChoice -> R.string.backup_theme_zip
         is TransferState.Report -> R.string.backup_restore_report
@@ -133,12 +132,15 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
             is TransferState.Imported -> Unit
         }
     }
-    CompositionLocalProvider(LocalPageHeader provides PageHeader(stringResource(title), ::back)) {
+    val backAction = if (canLeave) parent.back else ::back
+    CompositionLocalProvider(LocalPageHeader provides PageHeader(stringResource(title), backAction)) {
         SettingsScaffold(scrollState = viewport, allowSampling = false, bottomBar = primary) { insets ->
             if (page == null) {
                 val tabs = listOf(stringResource(R.string.backup_export), stringResource(R.string.backup_restore))
                 Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding())) {
-                    FuyaoTabs(tabs, pager.currentPage, { scope.launch { pager.scrollToPage(it) } })
+                    FuyaoTabs(tabs, pager.currentPage, { index ->
+                        scope.launch { if (motion) pager.animateScrollToPage(index) else pager.scrollToPage(index) }
+                    })
                     HorizontalPager(pager, modifier = Modifier.weight(1f)) { tab ->
                         val padding = PaddingValues(start = insets.calculateStartPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
                             end = insets.calculateEndPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
@@ -154,7 +156,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
                         }
                     }
                 }
-            } else saved.SaveableStateProvider(page.javaClass.name) {
+            } else key(page.javaClass) {
                 PrivatePage(insets.calculateTopPadding(), detailScroll, insets) {
                     TransferDetails(page, model, navigate)
                     Spacer(Modifier.height(16.dp))

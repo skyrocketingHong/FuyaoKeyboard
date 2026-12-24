@@ -5,48 +5,58 @@
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
-import ing.fuyaoskyrocket.keyboard.data.*
-import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.withContext
-import ing.fuyaoskyrocket.keyboard.daemon.RimeDaemon
-import ing.fuyaoskyrocket.keyboard.data.BackupManifest
-import ing.fuyaoskyrocket.keyboard.data.KeyboardBackup
-import ing.fuyaoskyrocket.keyboard.data.PortableArchive
-import ing.fuyaoskyrocket.keyboard.rime.backup.BackupProtection
-import ing.fuyaoskyrocket.keyboard.rime.backup.BackupPasswordException
-import ing.fuyaoskyrocket.keyboard.input.voice.digest
-import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.daemon.RimeDaemon
+import ing.fuyaoskyrocket.keyboard.data.BackupCatalog
+import ing.fuyaoskyrocket.keyboard.data.BackupManifest
+import ing.fuyaoskyrocket.keyboard.data.BackupPart
+import ing.fuyaoskyrocket.keyboard.data.BackupSourceError
+import ing.fuyaoskyrocket.keyboard.data.BackupSources
+import ing.fuyaoskyrocket.keyboard.data.BackupSpace
+import ing.fuyaoskyrocket.keyboard.data.BackupTransfer
+import ing.fuyaoskyrocket.keyboard.data.KeyboardBackup
+import ing.fuyaoskyrocket.keyboard.data.PortableArchive
 import ing.fuyaoskyrocket.keyboard.data.RecentlyUsed
+import ing.fuyaoskyrocket.keyboard.data.RestoreReport
+import ing.fuyaoskyrocket.keyboard.data.RestoreReports
 import ing.fuyaoskyrocket.keyboard.data.TransferProgress
 import ing.fuyaoskyrocket.keyboard.data.TransferProgress.Stage
 import ing.fuyaoskyrocket.keyboard.data.UserDataManager
 import ing.fuyaoskyrocket.keyboard.data.UserDataPart
+import ing.fuyaoskyrocket.keyboard.data.checkSpace
 import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
+import ing.fuyaoskyrocket.keyboard.data.hasSchema
+import ing.fuyaoskyrocket.keyboard.data.theme.Theme
+import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
+import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
+import ing.fuyaoskyrocket.keyboard.data.toggleGroup
+import ing.fuyaoskyrocket.keyboard.input.voice.digest
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
+import ing.fuyaoskyrocket.keyboard.rime.backup.BackupPasswordException
+import ing.fuyaoskyrocket.keyboard.rime.backup.BackupProtection
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import ing.fuyaoskyrocket.keyboard.utils.formatDateTime
+import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal sealed interface TransferState {
     data class ThemeChoice(val themes: List<Theme.Custom>, val index: Int) : TransferState
@@ -153,8 +163,15 @@ internal class UserDataViewModel : ViewModel() {
         UserDataPart.Recent -> app.filesDir.resolve(RecentlyUsed.DIR_NAME)
     }
 
+    private var lastProgress = 0L
     private fun report(progress: TransferProgress) {
         if (!committing) task?.ensureActive()
+        val previous = (state.value as? TransferState.Running)?.progress
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (previous?.stage == progress.stage && previous.category == progress.category &&
+            previous.part == progress.part && progress.bytes < progress.total &&
+            now - lastProgress < 80L) return
+        lastProgress = now
         state.value = TransferState.Running(progress, !committing)
     }
 
@@ -171,11 +188,8 @@ internal class UserDataViewModel : ViewModel() {
     fun toggle(part: UserDataPart) {
         val review = state.value as? TransferState.Review ?: return
         if (!review.decision.isCompleted && part in review.preview.available)
-            state.compareAndSet(review, review.copy(selected = review.selected.toggleGroupLegacy(part)))
+            state.compareAndSet(review, review.copy(selected = review.selected.toggleGroup(setOf(part))))
     }
-
-    private fun Set<UserDataPart>.toggleGroupLegacy(part: UserDataPart) =
-        if (part in this) this - part else this + part
 
     fun confirm() {
         when (val current = state.value) {
@@ -193,7 +207,11 @@ internal class UserDataViewModel : ViewModel() {
                 state.compareAndSet(current, null)
                 refresh(BackupPart.entries.toSet())
             }
-            is TransferState.Options, is TransferState.ThemeChoice, is TransferState.Result -> state.compareAndSet(current, null)
+            is TransferState.Result -> {
+                state.compareAndSet(current, null)
+                if (current.error != null && !firstInstall) refresh()
+            }
+            is TransferState.Options, is TransferState.ThemeChoice -> state.compareAndSet(current, null)
             is TransferState.Unlock -> current.decision.complete(null)
             is TransferState.Inventory -> current.decision.complete(emptySet())
             is TransferState.Save -> current.destination.complete(null)
@@ -437,7 +455,8 @@ internal class UserDataViewModel : ViewModel() {
                     progress.stage == Stage.Sync || progress.stage == Stage.Stop -> R.string.transfer_engine_failed
                     else -> R.string.transfer_io_failed
                 }
-                state.value = TransferState.Result(progress, message, space = error as? BackupSpace)
+                val detail = if (error is BackupSourceError) progress.copy(category = error.part) else progress
+                state.value = TransferState.Result(detail, message, space = error as? BackupSpace)
             }
         }
         task = running

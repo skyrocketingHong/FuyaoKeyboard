@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_export">내보내기</string>
+    <string name="backup_restore">복원</string>
+    <string name="backup_appearance">앱 및 모양</string>
+    <string name="backup_history_group">클립보드 및 상용구</string>
+    <string name="backup_fonts">글꼴 및 이모지</string>
+    <string name="backup_selected">%1$d개 선택, 약 %2$s</string>
+    <string name="backup_count">%1$d개 항목, 약 %2$s</string>
+    <string name="backup_clear">전체 선택 해제</string>
+    <string name="backup_estimate">예상 크기</string>
+    <string name="backup_space">필요한 공간 %1$s, 사용 가능한 공간 %2$s</string>
+    <string name="backup_confirm">백업 확인</string>
+    <string name="backup_mismatch">암호가 일치하지 않습니다.</string>
+    <string name="backup_encrypt">백업 암호화 중</string>
+    <string name="backup_verify">저장한 파일 확인 중</string>
+    <string name="backup_verify_failed">파일을 저장했지만 검증하지 못했습니다. 다시 확인하거나 다른 위치에 저장하세요.</string>
+    <string name="backup_source_error">이 항목을 확인하거나 선택을 해제한 후 다시 시도하세요.</string>
+    <string name="backup_discard">생성한 백업을 버릴까요?</string>
+    <string name="backup_finish">저장 및 검증 완료</string>
+    <string name="backup_pick">백업 선택</string>
+    <string name="backup_retry_verify">다시 확인</string>
+    <string name="backup_restore_report">복원 보고서</string>
+    <string name="backup_restored">복원됨</string>
+    <string name="backup_skipped">건너뜀</string>
+    <string name="backup_merged">병합</string>
+    <string name="backup_replace">교체</string>
+    <string name="backup_deploy">다시 배포</string>
+    <string name="backup_validated">확인 후 설치</string>
+    <string name="backup_prepare">음성 모델 준비</string>
+    <string name="backup_retrain">개인 모델 확인</string>
+    <string name="backup_theme_zip">단일 테마(ZIP)</string>
+    <string name="backup_exchange">컴퓨터와 Rime 사전 교환</string>
+    <string name="backup_inspect">백업 내용 확인</string>
+    <string name="backup_cancel_task">이 작업을 취소할까요?</string>
+    <string name="backup_legacy">이전 ZIP</string>
+    <string name="backup_limit">크기 제한을 초과했습니다</string>
+    <string name="backup_unlock">백업 잠금 해제</string>
+    <string name="backup_save_pending">저장 준비 완료</string>
+    <string name="backup_action_required">조치 필요</string>
+    <string name="backup_model_check">모델 호환성 확인</string>
+    <string name="backup_free">사용 가능한 공간</string>
+    <string name="backup_restore_confirm">선택한 데이터를 복원할까요?</string>
+    <string name="backup_report_failed">복원했지만 보고서를 저장하지 못했습니다.</string>
+    <string name="backup_theme_plain">테마 ZIP은 배경 이미지를 포함하며 암호화되지 않습니다.</string>
+</resources>

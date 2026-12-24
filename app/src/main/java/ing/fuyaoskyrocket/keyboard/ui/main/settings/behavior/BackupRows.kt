@@ -5,7 +5,11 @@ import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
+import ing.fuyaoskyrocket.ui.LocalAppMotionEnabled
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -90,14 +94,16 @@ internal fun Selection(
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = AppUiTheme.spacing.paneOuterInset),
         verticalAlignment = Alignment.CenterVertically) {
-        FuyaoText(stringResource(R.string.portable_choose), Modifier.weight(1f))
+        FuyaoText(stringResource(if (manifest == null) R.string.portable_choose else R.string.backup_restore), Modifier.weight(1f))
         select(available)
     }
     for (group in BackupGroup.entries) {
         val rows = group.parts.filter { manifest == null || it in manifest.selected }
         if (rows.isEmpty()) continue
         val possible = group.parts intersect available
-        SectionHeader(stringResource(group.title)) { select(possible) }
+        val count = possible.count { it in selected }
+        val label = stringResource(group.title)
+        SectionHeader(if (possible.isEmpty()) label else "$label  $count/${possible.size}") { select(possible) }
         SettingsGroup {
             for (part in rows) {
                 val info = catalog?.rows?.get(part)
@@ -160,7 +166,10 @@ internal fun TransferStatus(progress: TransferProgress) {
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             (progress.category?.label ?: progress.part?.label)?.let { FuyaoText(stringResource(it)) }
             val fraction = if (progress.total > 0) progress.bytes.toFloat() / progress.total else null
-            TransferProgressBar(fraction)
+            val amount = if (fraction != null && LocalAppMotionEnabled.current) key(progress.stage, progress.category) {
+                animateFloatAsState(fraction, tween(140), label = "transfer").value
+            } else fraction
+            TransferProgressBar(amount)
             if (fraction != null) FuyaoText("${progress.bytes * 100 / progress.total}%    " +
                 sizeLabel(progress.bytes) + " / " + sizeLabel(progress.total))
             else if (progress.bytes > 0) FuyaoText(sizeLabel(progress.bytes))

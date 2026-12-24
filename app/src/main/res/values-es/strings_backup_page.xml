@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_export">Exportar</string>
+    <string name="backup_restore">Restaurar</string>
+    <string name="backup_appearance">Aplicación y apariencia</string>
+    <string name="backup_history_group">Portapapeles y frases</string>
+    <string name="backup_fonts">Fuentes y emojis</string>
+    <string name="backup_selected">Selección de %1$d, aprox. %2$s</string>
+    <string name="backup_count">%1$d elementos, aprox. %2$s</string>
+    <string name="backup_clear">Desmarcar todo</string>
+    <string name="backup_estimate">Tamaño estimado</string>
+    <string name="backup_space">Se necesitan %1$s. Hay %2$s disponibles.</string>
+    <string name="backup_confirm">Confirmar copia</string>
+    <string name="backup_mismatch">Las contraseñas no coinciden.</string>
+    <string name="backup_encrypt">Cifrando copia</string>
+    <string name="backup_verify">Verificando el archivo guardado</string>
+    <string name="backup_verify_failed">Se guardó el archivo, pero falló la verificación. Vuelve a verificar o guarda en otra ubicación.</string>
+    <string name="backup_source_error">Revisa la categoría o desmárcala y vuelve a intentarlo.</string>
+    <string name="backup_discard">¿Descartar la copia preparada?</string>
+    <string name="backup_finish">Guardado y verificado</string>
+    <string name="backup_pick">Seleccionar copia</string>
+    <string name="backup_retry_verify">Verificar de nuevo</string>
+    <string name="backup_restore_report">Informe de restauración</string>
+    <string name="backup_restored">Restaurado</string>
+    <string name="backup_skipped">Omitido</string>
+    <string name="backup_merged">Combinar</string>
+    <string name="backup_replace">Reemplazar</string>
+    <string name="backup_deploy">Volver a desplegar</string>
+    <string name="backup_validated">Verificar e instalar</string>
+    <string name="backup_prepare">Preparar modelo de voz</string>
+    <string name="backup_retrain">Revisar modelos personales</string>
+    <string name="backup_theme_zip">Tema individual (ZIP)</string>
+    <string name="backup_exchange">Intercambiar diccionarios de Rime con un ordenador</string>
+    <string name="backup_inspect">Revisar copia</string>
+    <string name="backup_cancel_task">¿Cancelar la operación?</string>
+    <string name="backup_legacy">ZIP antiguo</string>
+    <string name="backup_limit">Se supera el límite de tamaño</string>
+    <string name="backup_unlock">Desbloquear copia</string>
+    <string name="backup_save_pending">Listo para guardar</string>
+    <string name="backup_action_required">Acción necesaria</string>
+    <string name="backup_model_check">Comprobar compatibilidad del modelo</string>
+    <string name="backup_free">Espacio disponible</string>
+    <string name="backup_restore_confirm">¿Restaurar los datos seleccionados?</string>
+    <string name="backup_report_failed">Restauración completada. No se pudo guardar el informe.</string>
+    <string name="backup_theme_plain">Los ZIP de temas incluyen fondos y no están cifrados.</string>
+</resources>

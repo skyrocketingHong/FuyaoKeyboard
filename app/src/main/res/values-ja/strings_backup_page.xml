@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_export">エクスポート</string>
+    <string name="backup_restore">復元</string>
+    <string name="backup_appearance">アプリと外観</string>
+    <string name="backup_history_group">クリップボードと定型文</string>
+    <string name="backup_fonts">フォントと絵文字</string>
+    <string name="backup_selected">%1$d 件選択、約 %2$s</string>
+    <string name="backup_count">%1$d 件、約 %2$s</string>
+    <string name="backup_clear">すべて解除</string>
+    <string name="backup_estimate">推定サイズ</string>
+    <string name="backup_space">必要な容量は %1$s、空き容量は %2$s です。</string>
+    <string name="backup_confirm">バックアップの確認</string>
+    <string name="backup_mismatch">パスフレーズが一致しません。</string>
+    <string name="backup_encrypt">バックアップを暗号化中</string>
+    <string name="backup_verify">保存したファイルを検証中</string>
+    <string name="backup_verify_failed">書き込み後の検証に失敗しました。再検証するか、別の場所に保存してください。</string>
+    <string name="backup_source_error">項目を確認するか、選択を解除して再試行してください。</string>
+    <string name="backup_discard">作成したバックアップを破棄しますか？</string>
+    <string name="backup_finish">保存と検証が完了しました</string>
+    <string name="backup_pick">バックアップを選択</string>
+    <string name="backup_retry_verify">再検証</string>
+    <string name="backup_restore_report">復元レポート</string>
+    <string name="backup_restored">復元済み</string>
+    <string name="backup_skipped">スキップ</string>
+    <string name="backup_merged">統合</string>
+    <string name="backup_replace">置換</string>
+    <string name="backup_deploy">再配置</string>
+    <string name="backup_validated">検証してインストール</string>
+    <string name="backup_prepare">音声モデルを準備</string>
+    <string name="backup_retrain">個人モデルを確認</string>
+    <string name="backup_theme_zip">単一テーマ（ZIP）</string>
+    <string name="backup_exchange">パソコンと Rime 辞書を交換</string>
+    <string name="backup_inspect">バックアップ内容を確認</string>
+    <string name="backup_cancel_task">操作をキャンセルしますか？</string>
+    <string name="backup_legacy">旧形式の ZIP</string>
+    <string name="backup_limit">サイズ制限を超えています</string>
+    <string name="backup_unlock">バックアップのロックを解除</string>
+    <string name="backup_save_pending">保存の準備ができました</string>
+    <string name="backup_action_required">要対応</string>
+    <string name="backup_model_check">モデルの互換性を確認</string>
+    <string name="backup_free">空き容量</string>
+    <string name="backup_restore_confirm">選択したデータを復元しますか？</string>
+    <string name="backup_report_failed">復元しましたが、レポートを保存できませんでした。</string>
+    <string name="backup_theme_plain">テーマの ZIP には背景画像が含まれ、暗号化されません。</string>
+</resources>

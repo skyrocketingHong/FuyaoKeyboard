@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_export">匯出資料</string>
+    <string name="backup_restore">還原資料</string>
+    <string name="backup_appearance">應用程式與外觀</string>
+    <string name="backup_history_group">剪貼簿與常用語</string>
+    <string name="backup_fonts">字型與表情符號</string>
+    <string name="backup_selected">已選 %1$d 項，約 %2$s</string>
+    <string name="backup_count">%1$d 項，約 %2$s</string>
+    <string name="backup_clear">取消全選</string>
+    <string name="backup_estimate">預估大小</string>
+    <string name="backup_space">需要 %1$s，目前可用 %2$s。</string>
+    <string name="backup_confirm">確認備份</string>
+    <string name="backup_mismatch">兩次輸入的密碼不一致。</string>
+    <string name="backup_encrypt">正在加密備份</string>
+    <string name="backup_verify">正在回讀驗證</string>
+    <string name="backup_verify_failed">檔案已寫入，但回讀驗證失敗。可重試或另存到其他位置。</string>
+    <string name="backup_source_error">請檢查這個項目，或取消勾選後重試。</string>
+    <string name="backup_discard">捨棄已產生的備份？</string>
+    <string name="backup_finish">已儲存並驗證</string>
+    <string name="backup_pick">選擇備份檔案</string>
+    <string name="backup_retry_verify">重新驗證</string>
+    <string name="backup_restore_report">還原報告</string>
+    <string name="backup_restored">已還原</string>
+    <string name="backup_skipped">已略過</string>
+    <string name="backup_merged">合併</string>
+    <string name="backup_replace">取代</string>
+    <string name="backup_deploy">重新部署</string>
+    <string name="backup_validated">驗證並安裝</string>
+    <string name="backup_prepare">準備語音模型</string>
+    <string name="backup_retrain">檢視個人模型</string>
+    <string name="backup_theme_zip">單一主題（ZIP）</string>
+    <string name="backup_exchange">與電腦互傳 Rime 詞庫</string>
+    <string name="backup_inspect">檢視備份內容</string>
+    <string name="backup_cancel_task">取消這次操作？</string>
+    <string name="backup_legacy">舊版 ZIP</string>
+    <string name="backup_limit">資料超過大小限制</string>
+    <string name="backup_unlock">解鎖備份</string>
+    <string name="backup_save_pending">備份已產生，等待儲存</string>
+    <string name="backup_action_required">待處理</string>
+    <string name="backup_model_check">檢查模型相容性</string>
+    <string name="backup_free">可用空間</string>
+    <string name="backup_restore_confirm">還原所選資料？</string>
+    <string name="backup_report_failed">已還原，但無法儲存報告。</string>
+    <string name="backup_theme_plain">主題 ZIP 包含背景圖片，未加密。</string>
+</resources>

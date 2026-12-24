@@ -40,7 +40,7 @@ internal data class BackupCatalog(val rows: Map<BackupPart, PartEstimate>, val f
         bytes(selected intersect (BackupPart.rime + Settings + Themes)) + (1L shl 20)
 }
 
-internal fun Set<BackupPart>.toggleGroup(parts: Set<BackupPart>): Set<BackupPart> =
+internal fun <T> Set<T>.toggleGroup(parts: Set<T>): Set<T> =
     if (containsAll(parts)) this - parts else this + parts
 
 internal class BackupSourceError(val part: BackupPart, cause: Exception) : java.io.IOException(cause)
