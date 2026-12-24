@@ -8,6 +8,12 @@
 # disable obfuscation
 -dontobfuscate
 
+# tools/release.py verifies both identifiers independently of UI string folding.
+-keep class ing.fuyaoskyrocket.keyboard.BuildConfig {
+    public static final java.lang.String VERSION_NAME;
+    public static final java.lang.String BUILD_GIT_HASH;
+}
+
 # Keep JNI interface
 -keep class ing.fuyaoskyrocket.keyboard.core.CandidateWord { *; }
 -keep class ing.fuyaoskyrocket.keyboard.rime.RimeFrame { *; }
