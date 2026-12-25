@@ -189,6 +189,21 @@ def verify(apks, commit, builds):
     return "".join(f"{sha256(apks[k])}  {apks[k].name}\n" for k in OUTPUTS)
 
 
+def check_sums(text, expected, message):
+    def parse(value):
+        rows = {}
+        lines = value.splitlines()
+        for line in lines:
+            digest, sep, name = line.partition("  ")
+            require(bool(sep) and re.fullmatch(r"[0-9a-f]{64}", digest) and name and name not in rows,
+                    message)
+            rows[name] = digest
+        require(len(rows) == len(lines), message)
+        return rows
+
+    require(parse(text) == parse(expected), message)
+
+
 def find_release():
     releases = json.loads(output("gh", "api", f"repos/{REPO}/releases?per_page=100"))
     matches = [r for r in releases if r["tag_name"] == TAG]
@@ -258,7 +273,7 @@ def stage_signed_packages(folder, commit):
     files = [*apks.values(), sums]
     require(set(folder.iterdir()) == set(files) and all(p.is_file() and not p.is_symlink() for p in files),
             "Unexpected signed CI package contents")
-    require(sums.read_text() == verify(apks, commit, builds), "Incorrect signed artifact digests")
+    check_sums(sums.read_text(), verify(apks, commit, builds), "Incorrect signed artifact digests")
     require(output("gh", "api", f"repos/{REPO}/commits/{TAG}", "--jq", ".sha") == commit,
             "Tag changed before creating the draft")
     subprocess.run(["gh", "release", "create", TAG, "--repo", REPO, "--verify-tag", "--draft", "--target", commit,
@@ -290,7 +305,7 @@ def publish(commit, signed_packages=None):
             with path.open("wb") as dest:
                 subprocess.run(["gh", "api", f"repos/{REPO}/releases/assets/{asset['id']}",
                                 "-H", "Accept: application/octet-stream"], stdout=dest, check=True)
-        require(sums.read_text() == verify(apks, commit, builds), "Incorrect SHA256SUMS")
+        check_sums(sums.read_text(), verify(apks, commit, builds), "Incorrect SHA256SUMS")
         current = find_release()
         check_draft(current, commit, files)
         require(current["id"] == release["id"], "Draft was replaced")
