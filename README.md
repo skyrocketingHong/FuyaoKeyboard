@@ -75,7 +75,7 @@ Place FuyaoUI 27.0.0 next to this checkout. Publish its local Maven artifacts be
 
 ```sh
 (cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
-./gradlew :app:assembleFuyaoLiteDebug
+./gradlew :app:assembleFuyaoLiteDebug :app:assembleFuyaoLiteRelease
 ```
 
 A fresh checkout builds the Lite edition with CPU voice support (`./gradlew :app:assembleFuyaoRelease :app:assembleMiuiRelease` builds all available Release APKs). For Qualcomm QNN NPU staging, signing setup (`signing.properties`), unit tests, and the tag-based release workflow, see the [Build & Release Guide](docs/BUILD.md).
