@@ -13,7 +13,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
-    id("ing.fuyaoskyrocket.ui.apk") version "27.0.0"
+    id("ing.fuyaoskyrocket.ui.apk") version "27.1.0"
 }
 
 fuyaoApk {
@@ -200,9 +200,9 @@ ksp {
 }
 
 dependencies {
-    debugImplementation("ing.fuyaoskyrocket.ui:diagnostics:27.0.0")
-    implementation("ing.fuyaoskyrocket.ui:liquidglass:27.0.0")
-    implementation("ing.fuyaoskyrocket.ui:alwave:27.0.0")
+    debugImplementation("ing.fuyaoskyrocket.ui:diagnostics:27.1.0")
+    implementation("ing.fuyaoskyrocket.ui:liquidglass:27.1.0")
+    implementation("ing.fuyaoskyrocket.ui:alwave:27.1.0")
     implementation(project(":skins:core"))
     implementation(project(":skins:classic"))
     implementation(project(":skins:gboard-pro"))
