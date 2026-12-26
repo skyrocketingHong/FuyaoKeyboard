@@ -1,5 +1,7 @@
 # FuyaoKeyboard 项目约定
 
+Apple 工程先读[平台方案](apple/PLAN_ZH.md)。Android 专项构建和界面规则仅适用于 `Android/`。
+
 Android 工程按下列主题先读[专项约定](agent-guides/topics.md)相关二级节，含调用方、测试和构包。APK、CI、变体同时查语音、MIUI 与 Rime。语音识别仅在非导出的 `:inference` 进程按需加载，禁止在键盘进程初始化。保留隐私遮罩和输入串行化。
 - 原生接口、输入方案、Rime 部署与备份
 - 键盘布局、皮肤、候选、工具栏、预览及静态分析

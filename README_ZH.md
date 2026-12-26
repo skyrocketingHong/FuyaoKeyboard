@@ -115,6 +115,7 @@ docs/                       使用指南、构建指南、图标与预览图
 
 ## 相关文档
 
+- [Apple 版建设方案](apple/PLAN_ZH.md) — iOS/iPadOS 和 macOS 的规划、代码路径、构建流程与验收要求。
 - [使用指南](docs/GUIDE_ZH.md)：选包与升级、Rime 配置更新、皮肤与字体、手势、符号与在线表情字体、离线语音听写、按键反馈与 HyperOS 诊断、跨设备词库合并。
 - [构建与发布指南](docs/BUILD_ZH.md)：构建变体说明、签名配置、高通 NPU 组件打包、JNI 复现编译、单测与标签发布流程。
 - [更新日志](CHANGELOG_ZH.md)：版本更新记录。

@@ -115,6 +115,7 @@ docs/                       User guide, build guide, icons, and preview image
 
 ## Related Documentation
 
+- [Apple platform plan](apple/PLAN.md) — Planned iOS/iPadOS and macOS clients, code layout, builds and acceptance criteria.
 - [User Guide](docs/GUIDE.md) — APK selection and upgrades, Rime config updates, skins and fonts, gestures, symbols and online emoji fonts, offline dictation, haptics and HyperOS diagnostics, and desktop dictionary sync.
 - [Build & Release Guide](docs/BUILD.md) — Build variants, signing setup, Qualcomm QNN NPU staging, JNI rebuilds, tests, and tag-based release publishing.
 - [Changelog](CHANGELOG.md) — Version history and net changes.
