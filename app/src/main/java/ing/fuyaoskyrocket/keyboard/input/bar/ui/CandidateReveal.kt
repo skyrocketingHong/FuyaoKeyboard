@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedCandidateLayout
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.ExpandedCandidateWindow
 
 import android.animation.Animator
@@ -56,7 +57,7 @@ internal class CandidateReveal(
             val window = ExpandedCandidateWindow()
             finish = windows.stageReveal(window, behind = false, ::cancel)
             val layout = window.candidateLayout
-            layout.drag = CandidateDrag(config, this) { expanded && !layout.recyclerView.canScrollVertically(-1) }
+            layout.drag = CandidateDrag(config, this) { expanded && layout.atTop }
             ui.showTabs(layout.tabs)
             window.prepareCandidates()
         }
@@ -80,10 +81,13 @@ internal class CandidateReveal(
         ui.revealTabs(value)
         if (finish == null) return
         // Complementary clips reveal the existing glass exactly once, even mid-drag.
-        val cut = (windows.bodyHeight * value).roundToInt()
-        container.getChildAt(0).clipBounds = Rect(0, cut, container.width, windows.bodyHeight)
+        val panel = container.getChildAt(1) as ExpandedCandidateLayout
+        panel.extensions.alpha = value
+        val extent = maxOf(windows.bodyHeight, panel.height - windows.barHeightPx)
+        val cut = (extent * value).roundToInt()
+        container.getChildAt(0).clipBounds = Rect(0, minOf(cut, windows.bodyHeight), container.width, windows.bodyHeight)
         // The candidate list starts behind the tabs. The keyboard starts below them.
-        container.getChildAt(1).clipBounds = Rect(0, 0, container.width, windows.barHeightPx + cut)
+        panel.clipBounds = Rect(0, 0, container.width, windows.barHeightPx + cut)
     }
 
     fun settle(open: Boolean, velocity: Float = 0f) {

@@ -58,6 +58,7 @@ private class PanelTransition(enter: Boolean) : Visibility() {
 sealed class InputWindow : Dependent {
 
     internal open val scrollsUnderTitle: Boolean = false
+    internal open val scrollsUnderDock: Boolean = false
     internal var titleInsetPx = 0
 
     protected val manager: DependencyManager = DependencyManager()
@@ -105,7 +106,7 @@ sealed class InputWindow : Dependent {
 
     abstract class ExtendedInputWindow<T : ExtendedInputWindow<T>>(
         override val scrollsUnderTitle: Boolean = false,
-        internal val scrollsUnderDock: Boolean = false
+        override val scrollsUnderDock: Boolean = false
     ) : IUniqueComponent<T>,
         InputWindow() {
 

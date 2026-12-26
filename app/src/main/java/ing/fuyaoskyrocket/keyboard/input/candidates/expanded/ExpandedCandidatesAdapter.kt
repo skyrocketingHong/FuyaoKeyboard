@@ -11,6 +11,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Space
 import android.widget.LinearLayout
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -37,22 +38,48 @@ internal class ExpandedCandidatesAdapter(
     private var rows = emptyList<GroupRow>()
     private var words = emptyList<IndexedWord>()
 
+    val rowHeightDp get() = if (mode == CandidateFilter.Emoji) maxOf(50, style.rowHeight) else style.rowHeight
+    val contentCount get() = if (mode.grouped) rows.size else words.size
+    val firstWordPosition get() = if (flow) 1 else 0
+
     @SuppressLint("NotifyDataSetChanged")
-    fun submit(groups: List<CandidateGroup>) {
+    fun submit(groups: List<CandidateGroup>, list: RecyclerView? = null) {
         if (mode.grouped) {
+            val layout = list?.layoutManager as? LinearLayoutManager
+            val first = layout?.findFirstVisibleItemPosition() ?: RecyclerView.NO_POSITION
+            val anchor = rows.getOrNull(first)?.cells?.firstOrNull()
+            val offset = layout?.findViewByPosition(first)?.let { layout.getDecoratedTop(it) - layout.paddingTop }
             rows = groups.flatMap { group ->
                 val lines = group.words.chunked(columns)
                 lines.mapIndexed { i, cells ->
                     GroupRow(if (i == 0) group.heading.orEmpty() else "", cells, i == lines.lastIndex)
                 }
             }
-        } else words = groups.firstOrNull()?.words.orEmpty()
-        notifyDataSetChanged()
+            notifyDataSetChanged()
+            // A larger radical can move ahead of the current one as a page arrives.
+            if (anchor != null && offset != null) {
+                val position = rows.indexOfFirst { row -> row.cells.any { it === anchor } }
+                if (position >= 0) layout.scrollToPositionWithOffset(position, offset)
+            }
+        } else {
+            val old = words
+            words = groups.firstOrNull()?.words.orEmpty()
+            // The initial snapshot is replaced even if its text matches. Selection
+            // handlers must point to the current IndexedWord instances.
+            if (old.isNotEmpty() && words.size >= old.size && old.indices.all { old[it] === words[it] }) {
+                if (words.size > old.size) notifyItemRangeInserted(firstWordPosition + old.size, words.size - old.size)
+            } else notifyDataSetChanged()
+        }
     }
 
     fun manager(context: Context): RecyclerView.LayoutManager = when {
         mode.grouped -> LinearLayoutManager(context)
-        flow -> FlexboxLayoutManager(context).apply { alignItems = AlignItems.FLEX_START }
+        // Flexbox stops filling at its padding. Represent the two insets as
+        // full-width flex lines, so rows are laid out through both blurred areas.
+        flow -> object : FlexboxLayoutManager(context) {
+            override fun getPaddingTop() = 0
+            override fun getPaddingBottom() = 0
+        }.apply { alignItems = AlignItems.FLEX_START }
         else -> GridLayoutManager(context, columns).apply {
             val paint = context.panelLabel(theme, "", style.font.toFloat()).paint
             val numberPaint = context.panelLabel(theme, "", style.indexSize.toFloat()).apply {
@@ -72,14 +99,42 @@ internal class ExpandedCandidatesAdapter(
         }
     }
 
+    private var before = 0
+    private var after = 0
+
+    fun updateInsets(top: Int, bottom: Int) {
+        if (!flow || (top == before && bottom == after)) return
+        before = top
+        after = bottom
+        if (itemCount > 0) {
+            notifyItemChanged(0)
+            notifyItemChanged(itemCount - 1)
+        }
+    }
+
     class Holder(view: View, val cells: List<CandidateItemUi>,
                  val header: android.widget.TextView? = null) : RecyclerView.ViewHolder(view)
 
-    override fun getItemCount() = if (mode.grouped) rows.size else words.size
+    override fun getItemCount() = if (flow && words.isNotEmpty()) words.size + 2 else contentCount
+
+    override fun getItemViewType(position: Int) = when {
+        !flow -> 0
+        position == 0 -> 1
+        position == itemCount - 1 -> 2
+        else -> 0
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val ctx = parent.context
-        val height = ctx.dp(if (mode == CandidateFilter.Emoji) maxOf(50, style.rowHeight) else style.rowHeight)
+        if (viewType != 0) {
+            val space = Space(ctx).apply {
+                tag = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                layoutParams = FlexboxLayoutManager.LayoutParams(-1, 0).apply { flexShrink = 0f }
+            }
+            return Holder(space, emptyList())
+        }
+        val height = ctx.dp(rowHeightDp)
         fun cell() = CandidateItemUi(ctx, theme, style, compact = mode != CandidateFilter.All)
         if (!mode.grouped) {
             val ui = cell()
@@ -101,11 +156,15 @@ internal class ExpandedCandidatesAdapter(
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
+        if (holder.itemView is Space) {
+            holder.itemView.layoutParams.height = if (position == 0) before else after
+            return
+        }
         val group = rows.getOrNull(position)
         holder.header?.text = group?.header
         holder.itemView.tag = group?.last
         holder.cells.forEachIndexed { column, cell ->
-            val word = if (group == null) words[position] else group.cells.getOrNull(column)
+            val word = if (group == null) words[position - firstWordPosition] else group.cells.getOrNull(column)
             cell.root.cancelGestures()
             cell.root.visibility = if (word == null) View.INVISIBLE else View.VISIBLE
             if (word != null) {

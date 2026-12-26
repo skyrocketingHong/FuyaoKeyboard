@@ -23,7 +23,7 @@ internal fun panelBackdropHeight(panelTop: Int, panelHeight: Int, extra: Int, wi
 
 internal class KeyboardBottomBackdrop(
     private val input: InputView,
-    private val panel: FrameLayout
+    val panel: FrameLayout
 ) {
     private val location = IntArray(2)
     private var requested = 0

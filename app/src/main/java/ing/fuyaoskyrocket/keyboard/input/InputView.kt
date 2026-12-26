@@ -81,6 +81,8 @@ class InputView(
     private var bottomBarInset = 0
     private val windowLocation = IntArray(2)
     private val bottomBackdrop: KeyboardBottomBackdrop
+    internal val candidateBackdrop get() = bottomBackdrop.panel
+    internal val customDock get() = dock != null
     internal val navigationInset get() = navigationBarSpace.height
 
     private val placeholderOnClickListener = OnClickListener { }

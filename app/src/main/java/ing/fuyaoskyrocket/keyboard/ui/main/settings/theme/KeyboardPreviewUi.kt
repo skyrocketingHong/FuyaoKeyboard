@@ -192,7 +192,7 @@ class KeyboardPreviewUi internal constructor(
             header.expandButton.iconRotation = 180f
             fakeInputView.apply {
                 add(panel, lParams(matchConstraints, 0) {
-                    topToTop = fakeKawaiiBar.id
+                    topOfParent()
                     centerHorizontally()
                 })
                 fakeKawaiiBar.bringToFront()
@@ -406,10 +406,6 @@ class KeyboardPreviewUi internal constructor(
             horizontalMargin = size.sidePaddingPx
         }
         val voice = bar == PreviewBar.Spectrum
-        table?.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            height = barHeight + size.heightPx
-            horizontalMargin = size.sidePaddingPx
-        }
         fakeKeyboardWindow.visibility = if (voice || table != null) View.INVISIBLE else View.VISIBLE
         spectrum?.let { view ->
             val style = spectrumStyle
@@ -434,6 +430,16 @@ class KeyboardPreviewUi internal constructor(
         dock?.preview(sizeDraft)
         dock?.recording(bar == PreviewBar.LiveSpectrum || bar == PreviewBar.Spectrum)
         dock?.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = size.bottomPaddingPx }
+        table?.let { panel ->
+            val localDock = dock?.let { it.rowHeight + size.bottomPaddingPx + clearance } ?: 0
+            panel.previewInsets(integratedHeight + barHeight, localDock)
+            panel.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                height = integratedHeight + barHeight + size.heightPx + localDock
+                horizontalMargin = size.sidePaddingPx
+            }
+            if (style.integrated) preedit?.bringToFront()
+            dock?.bringToFront()
+        }
         intrinsicHeight = barHeight + size.heightPx + size.bottomPaddingPx + clearance + bubbleHeight +
             (dock?.rowHeight ?: 0)
         fakeInputView.updateLayoutParams<FrameLayout.LayoutParams> {

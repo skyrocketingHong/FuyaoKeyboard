@@ -6,6 +6,7 @@ package ing.fuyaoskyrocket.keyboard.input.wm
 
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -25,7 +26,6 @@ import org.mechdancer.dependency.DynamicScope
 import org.mechdancer.dependency.manager.must
 import org.mechdancer.dependency.minusAssign
 import org.mechdancer.dependency.plusAssign
-import splitties.views.dsl.core.matchParent
 import timber.log.Timber
 
 class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<InputWindowManager, FrameLayout>(),
@@ -121,24 +121,21 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
         private set
     internal val bodyHeight get() = (view.height - barHeightPx - dockInsetPx).coerceAtLeast(0)
 
-    // The host spans the keyboard and its local bottom padding. Only scrolling text panels
-    // use that extra space; keys and the candidate reveal keep the original body height.
+    // A reveal can resize while both windows are mounted. Keep each child's own insets.
+    private class PanelParams(val underDock: Boolean) : FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
     internal fun resize(body: Int, dock: Int) {
         val total = body + barHeightPx + dock
         if (view.layoutParams.height != total) view.updateLayoutParams { height = total }
         if (dockInsetPx == dock) return
         dockInsetPx = dock
         for (child in view.children) {
-            val underDock = child === currentView &&
-                (currentWindow as? InputWindow.ExtendedInputWindow<*>)?.scrollsUnderDock == true
-            child.updateLayoutParams<FrameLayout.LayoutParams> { bottomMargin = if (underDock) 0 else dock }
+            child.updateLayoutParams<PanelParams> { bottomMargin = if (underDock) 0 else dock }
         }
     }
 
-    private fun panelParams(window: InputWindow) = FrameLayout.LayoutParams(view.matchParent, view.matchParent).apply {
-        val panel = window as? InputWindow.ExtendedInputWindow<*>
+    private fun panelParams(window: InputWindow) = PanelParams(window.scrollsUnderDock).apply {
         topMargin = barHeightPx - window.titleInsetPx
-        bottomMargin = if (panel?.scrollsUnderDock == true) 0 else dockInsetPx
+        bottomMargin = if (underDock) 0 else dockInsetPx
     }
 
     private fun create(window: InputWindow): View {

@@ -7,9 +7,6 @@ package ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window
 
 import ing.fuyaoskyrocket.keyboard.input.candidates.candidateStyle
 
-import ing.fuyaoskyrocket.keyboard.utils.alpha
-import kotlin.math.roundToInt
-
 import android.content.res.Configuration
 import android.view.View
 import androidx.lifecycle.lifecycleScope
@@ -42,6 +39,7 @@ import splitties.dimensions.dp
 internal class ExpandedCandidateWindow :
     InputWindow.SimpleInputWindow<ExpandedCandidateWindow>(), InputBroadcastReceiver {
     override val scrollsUnderTitle = true
+    override val scrollsUnderDock get() = input.customDock
     private val service by manager.inputMethodService()
     private val theme by manager.theme()
     private val rime by manager.rimeConnection()
@@ -57,6 +55,7 @@ internal class ExpandedCandidateWindow :
     private var load: Job? = null
     private var filtering: Job? = null
     private var failed = false
+    private var manual = false
     private var disposed = false
     private lateinit var adapter: ExpandedCandidatesAdapter
     lateinit var candidateLayout: ExpandedCandidateLayout
@@ -69,11 +68,25 @@ internal class ExpandedCandidateWindow :
         }
     }
 
+    private val resize = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncInsets() }
+
+    private fun syncInsets() {
+        val extra = if (scrollsUnderDock) (input.candidateBackdrop.height - input.keyboardView.height).coerceAtLeast(0) else 0
+        candidateLayout.setInsets(input.compositionInset, if (scrollsUnderDock) windows.dockInsetPx else 0, extra)
+        candidateLayout.extensions.invalidate()
+    }
+
     override fun onCreateView(): View {
         candidateLayout = ExpandedCandidateLayout(context, theme, titleInsetPx, ::choose, ::stroke, ::erase, ::loadMore)
+        input.candidateBackdrop.addView(candidateLayout.extensions)
+        input.candidateBackdrop.addOnLayoutChangeListener(resize)
+        input.keyboardView.addOnLayoutChangeListener(resize)
+        candidateLayout.addOnLayoutChangeListener(resize)
+        syncInsets()
+        candidateLayout.recyclerView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> schedulePrefetch() }
         candidateLayout.recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(view: RecyclerView, dx: Int, dy: Int) {
-                if (dy > 0 && !view.canScrollVertically(1) && !failed) loadMore()
+                if (dy >= 0) schedulePrefetch()
             }
         })
         return candidateLayout
@@ -81,6 +94,9 @@ internal class ExpandedCandidateWindow :
 
     fun prepareCandidates() {
         service.freezeModelOrder()
+        input.dismissCandidateActions()
+        manual = false
+        failed = false
         load?.cancel()
         filtering?.cancel()
         prefix = ""
@@ -135,10 +151,40 @@ internal class ExpandedCandidateWindow :
         }
     }
 
+    // Inspect after layout, outside RecyclerView's scroll callback. Only count
+    // items intersecting the readable body, never the prelaid rows or flex gaps.
+    private val prefetch = Runnable {
+        val list = candidateLayout.recyclerView
+        if (disposed || failed || manual || next == null || load?.isActive == true || filtering?.isActive == true ||
+            !list.isAttachedToWindow || list.hasPendingAdapterUpdates()) return@Runnable
+        val layout = list.layoutManager ?: return@Runnable
+        var first = Int.MAX_VALUE
+        var last = -1
+        for (i in 0 until layout.childCount) {
+            val child = layout.getChildAt(i) ?: continue
+            if (layout.getDecoratedBottom(child) <= list.paddingTop ||
+                layout.getDecoratedTop(child) >= list.height - list.paddingBottom) continue
+            val index = layout.getPosition(child) - adapter.firstWordPosition
+            if (index !in 0 until adapter.contentCount) continue
+            first = minOf(first, index)
+            last = maxOf(last, index)
+        }
+        if (shouldPrefetchCandidates(first, last, adapter.contentCount)) loadMore()
+    }
+
+    private fun schedulePrefetch() {
+        if (next == null || failed || manual || disposed) return
+        candidateLayout.recyclerView.run {
+            removeCallbacks(prefetch)
+            post(prefetch)
+        }
+    }
+
     private fun loadMore() {
         val offset = next ?: return
         if (disposed || load?.isActive == true) return
         failed = false
+        manual = false
         candidateLayout.status(words.isEmpty(), true, false)
         load = service.lifecycleScope.launch {
             try {
@@ -147,7 +193,7 @@ internal class ExpandedCandidateWindow :
                 val batch = page.mapIndexed { i, word -> IndexedValue(offset + i, word) }
                 words = if (offset == 0) batch else words + batch
                 next = nextCandidatePage(offset, page.size, PAGE, horizontal.adapter.total)
-                filter(reset = false)
+                filter(reset = false, appended = offset > 0)
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
@@ -157,12 +203,13 @@ internal class ExpandedCandidateWindow :
         }
     }
 
-    private fun filter(reset: Boolean) {
+    private fun filter(reset: Boolean, appended: Boolean = false) {
         filtering?.cancel()
         val source = words
         val selected = mode
         val pattern = prefix
         if (reset) {
+            manual = false
             adapter.submit(emptyList())
             candidateLayout.recyclerView.scrollToPosition(0)
         }
@@ -172,9 +219,12 @@ internal class ExpandedCandidateWindow :
                 filterCandidates(source, selected, pattern, index)
             }
             ensureActive()
-            adapter.submit(groups)
-            val empty = adapter.itemCount == 0
-            candidateLayout.status(empty, source.isEmpty() && load?.isActive == true, next != null, failed)
+            val oldCount = adapter.contentCount
+            adapter.submit(groups, candidateLayout.recyclerView)
+            val empty = adapter.contentCount == 0
+            manual = appended && adapter.contentCount <= oldCount && next != null
+            candidateLayout.status(empty, load?.isActive == true, next != null, failed, manual)
+            schedulePrefetch()
         }
     }
 
@@ -210,6 +260,11 @@ internal class ExpandedCandidateWindow :
     override fun onDetached() {
         input.dismissCandidateActions()
         disposed = true
+        candidateLayout.recyclerView.removeCallbacks(prefetch)
+        candidateLayout.removeOnLayoutChangeListener(resize)
+        input.keyboardView.removeOnLayoutChangeListener(resize)
+        input.candidateBackdrop.removeOnLayoutChangeListener(resize)
+        input.candidateBackdrop.removeView(candidateLayout.extensions)
         load?.cancel()
         filtering?.cancel()
         words = emptyList()
@@ -218,3 +273,7 @@ internal class ExpandedCandidateWindow :
         )
     }
 }
+
+internal fun shouldPrefetchCandidates(first: Int, last: Int, count: Int): Boolean =
+    first >= 0 && first <= last && last < count && (first > 0 || last < count - 1) &&
+        count - last - 1 <= last - first + 1

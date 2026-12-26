@@ -3,6 +3,7 @@ package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.input.candidates.candidateWidth
 import ing.fuyaoskyrocket.keyboard.input.rowEdgeBandPx
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.shouldPrefetchCandidates
 
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateIndexStyle
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateStyle
@@ -15,12 +16,22 @@ import org.junit.Test
 
 class CandidateControlsTest {
     @Test fun expandedBlurFitsMeasuredRowsAndTheSpaceBetweenControls() {
-        assertEquals(14f, rowEdgeBandPx(42, 180, 1f), 0f)
-        assertEquals(50f, rowEdgeBandPx(150, 540, 3f), 0f)
-        assertEquals(36f, rowEdgeBandPx(90, 540, 3f), 0f)
-        assertEquals(54f, rowEdgeBandPx(192, 540, 3f), 0f)
+        assertEquals(21f, rowEdgeBandPx(42, 180, 1f), 0f)
+        assertEquals(75f, rowEdgeBandPx(150, 540, 3f), 0f)
+        assertEquals(48f, rowEdgeBandPx(90, 540, 3f), 0f)
+        assertEquals(84f, rowEdgeBandPx(192, 540, 3f), 0f)
         assertEquals(24f, rowEdgeBandPx(126, 96, 3f), 0f)
         assertEquals(0f, rowEdgeBandPx(126, -1, 3f), 0f)
+    }
+
+    @Test fun prefetchUsesTheVisibleBodyAndHandlesFlingAndSparseFilters() {
+        assertFalse(shouldPrefetchCandidates(219, 258, 300))
+        assertTrue(shouldPrefetchCandidates(220, 259, 300))
+        assertTrue(shouldPrefetchCandidates(260, 299, 300))
+        assertTrue(shouldPrefetchCandidates(0, 3, 8))
+        assertFalse(shouldPrefetchCandidates(0, 2, 3))
+        assertFalse(shouldPrefetchCandidates(Int.MAX_VALUE, -1, 0))
+        assertFalse(shouldPrefetchCandidates(-1, 0, 1))
     }
 
     @Test fun longWordsAndNumberedLabelsKeepTheSameInset() {

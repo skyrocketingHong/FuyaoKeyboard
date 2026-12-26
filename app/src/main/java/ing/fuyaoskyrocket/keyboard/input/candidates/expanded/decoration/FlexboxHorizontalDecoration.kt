@@ -17,7 +17,7 @@ class FlexboxHorizontalDecoration(val drawable: Drawable) : RecyclerView.ItemDec
         parent: RecyclerView,
         state: RecyclerView.State
     ) {
-        if (view.tag != false) outRect.bottom = drawable.intrinsicHeight
+        outRect.bottom = if (view.tag == false) 0 else drawable.intrinsicHeight
     }
 
     override fun onDraw(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
