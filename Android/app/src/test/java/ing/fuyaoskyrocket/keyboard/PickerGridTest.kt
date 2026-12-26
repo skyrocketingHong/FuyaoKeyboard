@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard
 
+import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.input.keyboard.FuyaoKeySwipe
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
@@ -86,7 +87,37 @@ class PickerGridTest {
         assertTrue(index.search("流星", catalog).isNotEmpty())
     }
 
+    @Test fun searchSwitchesRecoverTheRealSchemaAndKeepLocalChoices() {
+        val english = InputMethodEntry("keyboard-us", "En")
+        val numeric = InputMethodEntry("rime", "Rime", "九键", "t9")
+        val japanese = numeric.copy(schemaName = "日本語", schemaId = "custom_jp")
+        val changes = mutableListOf<InputMethodEntry>()
+        val input = EmojiSearchInput(english, numeric) { changes.add(it) }
+        input.toggle()
+        assertEquals(numeric, input.entry)
+        input.select(japanese)
+        input.toggle()
+        assertTrue(input.entry.ascii)
+        input.toggle()
+        assertEquals(listOf(numeric, japanese, english, japanese), changes)
+        val unconfigured = EmojiSearchInput(english, null) { fail() }
+        unconfigured.toggle()
+        assertEquals(english, unconfigured.entry)
+    }
+
+    @Test fun translatedWordsOutrankRawAliasesWithoutLosingFallbacks() {
+        val local = EmojiKeywords(sequenceOf("🐱\t猫", "🐶\t狗"))
+        val aliases = EmojiKeywords(sequenceOf("🐶\tmao", "🐱\tmao cat"))
+        val catalog = listOf("🐶", "🐱")
+        assertEquals(listOf("🐱", "🐶"), emojiMatches("mao", listOf("猫", "猫"), catalog, local, aliases, emptyMap()))
+        assertEquals(catalog, emojiMatches("mao", emptyList(), catalog, local, aliases, emptyMap()))
+    }
+
     @Test fun localizedKeywordsFollowTheInputLanguage() {
+        assertEquals("zh-Hans", emojiLocale(java.util.Locale.forLanguageTag("zh-CN")))
+        assertEquals("zh-Hant", emojiLocale(java.util.Locale.forLanguageTag("zh-HK")))
+        assertEquals("zh-Hans", emojiLocale(java.util.Locale.forLanguageTag("zh-Hans-TW")))
+        assertEquals("ja", emojiLocale(java.util.Locale.forLanguageTag("ja-JP")))
         val file = File("src/main/res/raw/emoji_locales.tsv")
         val catalog = listOf("🚀", "🐒")
         for ((language, word) in listOf("ja" to "ロケット", "zh-Hant" to "火箭", "yue" to "火箭",

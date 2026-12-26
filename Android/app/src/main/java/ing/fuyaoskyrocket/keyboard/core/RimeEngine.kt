@@ -67,7 +67,9 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private var bypass = false
     private var paged = false
     private var workspaceBusy = false
-    private var schema = ""
+    @Volatile override var activeSchemaCached: InputMethodEntry? = null
+        private set
+    private val schema get() = activeSchemaCached?.schemaId.orEmpty()
     private var ascii = false
     private var restoreMode = false
     private var hasCandidates = false
@@ -566,7 +568,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
 
     private fun clearMenu() {
         changeBinding(null)
-        schema = ""
+        activeSchemaCached = null
         support = null
         spellingRules = FuzzyPinyin.None
         activeSpelling = FuzzyPinyin.None
@@ -582,14 +584,12 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     }
 
     private suspend fun updateMode(frame: RimeFrame) {
-        if (schema != frame.schemaId) {
-            clearMenu()
-            schema = frame.schemaId
+        if (schema != frame.schemaId) clearMenu()
+        if (frame.schemaId.isNotBlank() && activeSchemaCached?.schemaName != frame.schemaName) {
+            activeSchemaCached = chinese.copy(schemaName = frame.schemaName, schemaId = frame.schemaId)
         }
         ascii = frame.ascii
-        updateEntry(if (ascii) english else chinese.copy(
-            schemaName = frame.schemaName, schemaId = frame.schemaId
-        ))
+        updateEntry(if (ascii) english else activeSchemaCached ?: chinese)
     }
 
     private suspend fun updateEntry(entry: InputMethodEntry) {
@@ -639,9 +639,11 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
     }
 
-    override suspend fun searchWords(input: String) = onEngine {
-        if (!canInput() || schema.isBlank() || input.isBlank() || input.length > 48) emptyList()
-        else RimeNative.searchWords(schema, input).orEmpty().map { it.text }.filter(String::isNotBlank)
+    override suspend fun searchWords(input: String, schemaId: String) = onEngine {
+        if (!canInput() || schemaId.isBlank() || input.isBlank() || input.length > 48) return@onEngine emptyList()
+        if (schemaId != schema && installedInputs().none { it.schemaId == schemaId }) return@onEngine emptyList()
+        // This lookup uses a separate incognito session, never the editor's composition.
+        RimeNative.searchWords(schemaId, input).orEmpty().map { it.text }.filter(String::isNotBlank)
     }
 
     private fun installedInputs() = RimeNative.getEnabledSchemas().orEmpty().mapNotNull { row ->

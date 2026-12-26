@@ -62,6 +62,7 @@ class PickerWindow(
     private var loaded: Any? = null
     private var refresh: Job? = null
     private var search: EmojiSearch? = null
+    internal val searchInput get() = search?.input
     private lateinit var layout: PickerLayout
     private val gridCells by lazy { cells() }
 
@@ -131,7 +132,7 @@ class PickerWindow(
     override fun onImeUpdate(ime: InputMethodEntry) {
         if (!::layout.isInitialized) return
         layout.setAscii(ime.ascii)
-        search?.setLanguage(ime)
+        searchInput?.select(ime)
         if (key == Key.Symbol && gridCells.profile != ime.profile()) {
             gridCells.profile = ime.profile()
             gridCells.notifyItemRangeChanged(0, gridCells.itemCount)

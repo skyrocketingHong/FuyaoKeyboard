@@ -34,6 +34,29 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.dimensions.dp
 
+/** A local switch changes both the search keyboard and vocabulary, not the editor. */
+internal class EmojiSearchInput(
+    initial: InputMethodEntry,
+    activeSchema: InputMethodEntry?,
+    private val changed: (InputMethodEntry) -> Unit
+) {
+    var entry = initial
+        private set
+    private var lastSchema = if (initial.ascii) activeSchema else initial
+
+    fun select(next: InputMethodEntry) {
+        if (entry == next) return
+        if (!next.ascii) lastSchema = next
+        entry = next
+        changed(next)
+    }
+
+    fun toggle() {
+        if (entry.ascii) lastSchema?.let(::select)
+        else select(InputMethodEntry("keyboard-us", "En"))
+    }
+}
+
 /** No EditText or InputConnection. The host remains the IME target while filtering. */
 internal class EmojiSearch(
     private val context: Context, private val theme: Theme, private val layout: PickerLayout,
@@ -58,7 +81,9 @@ internal class EmojiSearch(
         }
     }
 
-    private var active = false
+    var input: EmojiSearchInput? = null
+        private set
+    private val active get() = input != null
     private var query = ""
     private var matches = emptyList<String>()
     private var confirmPending = false
@@ -135,24 +160,10 @@ internal class EmojiSearch(
     private val empty by lazy { context.panelLabel(theme, context.getString(R.string.picker_no_result)) }
     private val keys = FrameLayout(context)
     private var keyboard: BaseKeyboard? = null
-    private var ime = rime.runImmediately { inputMethodEntryCached }
-    private var ascii = ime.ascii
-
-    fun setLanguage(entry: InputMethodEntry) {
-        if (entry == ime) return
-        ime = entry
-        ascii = entry.ascii
-        if (active) {
-            showKeyboard(layoutForInput(ime, false))
-            update(query)
-        }
-    }
-
     private fun showKeyboard(name: String) {
         keyboard?.onDetach()
         keys.removeAllViews()
-        val entry = if (ascii) InputMethodEntry("keyboard-us", "En")
-            else if (ime.ascii) InputMethodEntry("rime", "Rime") else ime
+        val entry = checkNotNull(input).entry
         val current = if (name == NumberKeyboard.Name) NumberKeyboard(context, theme) else TextKeyboard(context, theme)
         keyboard = current
         current.popupActionListener = popup
@@ -176,11 +187,7 @@ internal class EmojiSearch(
                 else -> RimeKeys.unicode(action.sym).takeIf { it > 0 }?.let { append(Character.toString(it)) }
             }
             KeyAction.Enter -> confirm()
-            KeyAction.ToggleAscii, KeyAction.LangSwitchAction -> {
-                ascii = !ascii
-                showKeyboard(if (ascii) TextKeyboard.Name else ime.profile().keyboard)
-                update(query)
-            }
+            KeyAction.ToggleAscii, KeyAction.LangSwitchAction -> input?.toggle()
             is KeyAction.LayoutSwitchAction -> if (action.act == PickerWindow.Key.Symbol.name)
                 switch(PickerWindow.Key.Symbol) else showKeyboard(action.act)
             is KeyAction.PickerSwitchAction -> if (action.key == PickerWindow.Key.Symbol)
@@ -214,10 +221,13 @@ internal class EmojiSearch(
 
     private fun open() {
         if (active) return
-        active = true
+        val entry = rime.runImmediately { inputMethodEntryCached }
+        input = EmojiSearchInput(entry, rime.runImmediately { activeSchemaCached }) { selected ->
+            showKeyboard(layoutForInput(selected, false))
+            update(query)
+        }
         layout.search(panel)
-        ascii = ime.ascii
-        showKeyboard(layoutForInput(ime, false))
+        showKeyboard(layoutForInput(entry, false))
         dispatcher = bar.findOnBackInvokedDispatcher()
         dispatcher?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, back)
         update("")
@@ -226,7 +236,7 @@ internal class EmojiSearch(
 
     fun cancel(): Boolean {
         if (!active) return false
-        active = false
+        input = null
         dispatcher?.unregisterOnBackInvokedCallback(back)
         dispatcher = null
         cursor.removeCallbacks(blink)
@@ -251,7 +261,7 @@ internal class EmojiSearch(
         label.text = text.ifEmpty { context.getString(R.string.picker_search) }
         label.setTextColor(if (text.isEmpty()) theme.keyTextColor.alpha(.72f) else theme.keyTextColor)
         field.contentDescription = label.text
-        if (!active) return
+        val entry = input?.entry ?: return
         // The cursor follows the measured label even when a long query scales to fit.
         cursor.translationX = if (text.isEmpty()) 0f else
             label.paint.measureText(text).coerceAtMost(label.width.toFloat()) + context.dp(6f)
@@ -260,26 +270,17 @@ internal class EmojiSearch(
         cells.submit(emptyList())
         empty.isVisible = false
         job = layout.findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
-            val language = if (ascii) "en" else when (val profile = ime.profile()) {
-                InputProfile.Numeric -> "zh-Hans"
-                InputProfile.Other -> context.resources.configuration.locales[0].language
+            val language = when (val profile = entry.profile()) {
+                InputProfile.Other -> emojiLocale(context.resources.configuration.locales[0])
                 else -> profile.tag
             }
-            val terms = if (text.isNotBlank() && !ascii && language != "en") {
+            val terms = if (text.isNotBlank() && !entry.ascii && entry.schemaId.isNotBlank()) {
                 kotlinx.coroutines.delay(70)
-                rime.runOnReady { searchWords(text) }
+                rime.runOnReady { searchWords(text, entry.schemaId) }
             } else emptyList()
             matches = withContext(Dispatchers.Default) {
                 if (text.isBlank()) source else {
-                    val local = keywords(language)
-                    val hits = linkedSetOf<String>()
-                    hits.addAll(local.search(text, source))
-                    hits.addAll(aliases.search(text, source, names))
-                    for (term in terms.distinct()) {
-                        hits.addAll(local.search(term, source))
-                        hits.addAll(aliases.search(term, source))
-                    }
-                    hits.toList()
+                    emojiMatches(text, terms, source, keywords(language), aliases, names)
                 }
             }
             if (confirmPending) {
@@ -291,6 +292,27 @@ internal class EmojiSearch(
             results.scrollToPosition(0)
         }
     }
+}
+
+internal fun emojiMatches(
+    text: String, terms: List<String>, catalog: List<String>,
+    local: EmojiKeywords, aliases: EmojiKeywords, names: Map<String, String>
+): List<String> {
+    val hits = linkedSetOf<String>()
+    // Preserve the selected schema's candidate order ahead of raw spelling aliases.
+    for (term in terms.distinct()) {
+        hits.addAll(local.search(term, catalog))
+        hits.addAll(aliases.search(term, catalog))
+    }
+    hits.addAll(local.search(text, catalog))
+    hits.addAll(aliases.search(text, catalog, names))
+    return hits.toList()
+}
+
+internal fun emojiLocale(locale: java.util.Locale): String = when {
+    locale.language != "zh" -> locale.language
+    locale.script == "Hant" || (locale.script.isEmpty() && locale.country in listOf("TW", "HK", "MO")) -> "zh-Hant"
+    else -> "zh-Hans"
 }
 
 internal fun localizedEmojiLines(lines: Sequence<String>, language: String): Sequence<String> = sequence {

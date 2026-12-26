@@ -395,6 +395,8 @@ class InputView(
         if (isVisible) requestApplyInsets()
     }
 
+    internal val emojiSearchInput get() = emojiPicker.searchInput
+
     internal fun closePickerOverlay() = cardMenu.dismiss() || emojiPicker.closeOverlay() || symbolPicker.closeOverlay()
 
     internal fun returnToKeys() {

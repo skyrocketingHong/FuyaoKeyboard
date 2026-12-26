@@ -399,9 +399,14 @@ open class KeyboardService : LifecycleInputMethodService() {
         val editor = currentInputEditorInfo ?: return
         val connection = currentInputConnection ?: return
         closeLanguagePicker()
+        val search = host.emojiSearchInput
         fun valid() = inputView === host && currentInputEditorInfo === editor &&
-            currentInputConnection === connection && keyboardShortcutAllowed()
+            currentInputConnection === connection && host.emojiSearchInput === search && keyboardShortcutAllowed()
         suspend fun RimeApi.select(entry: InputMethodEntry) {
+            if (search != null) {
+                withContext(Dispatchers.Main.immediate) { if (valid()) search.select(entry) }
+                return
+            }
             if (!withContext(Dispatchers.Main.immediate) { valid() }) return
             val success = if (entry.ascii) {
                 activateIme(entry.uniqueName)
@@ -415,7 +420,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         }
         val request = postRimeJob {
             val entries = inputSchemas() + enabledIme().filter { it.ascii }
-            val current = currentIme()
+            val current = if (search == null) currentIme() else withContext(Dispatchers.Main.immediate) { search.entry }
             if (cycle) {
                 nextKeyboard(entries, current)?.let { select(it) }
             } else withContext(Dispatchers.Main.immediate) {

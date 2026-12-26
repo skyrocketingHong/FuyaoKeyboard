@@ -22,6 +22,9 @@ interface RimeApi {
 
     val inputMethodEntryCached: InputMethodEntry
 
+    /** The editor's actual schema is retained while its keys are in ASCII mode. */
+    val activeSchemaCached: InputMethodEntry?
+
     val statusAreaActionsCached: Array<Action>
 
     val clientPreeditCached: FormattedText
@@ -53,7 +56,7 @@ interface RimeApi {
     suspend fun isEmpty(): Boolean
     suspend fun reset()
     suspend fun moveCursor(position: Int)
-    suspend fun searchWords(input: String): List<String>
+    suspend fun searchWords(input: String, schemaId: String): List<String>
 
     /** Active Rime session choices, independent of Android's two stable subtypes. */
     suspend fun inputSchemas(): List<InputMethodEntry>
