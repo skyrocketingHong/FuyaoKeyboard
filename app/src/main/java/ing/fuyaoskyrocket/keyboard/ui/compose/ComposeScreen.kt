@@ -199,6 +199,15 @@ fun InfoRow(
     }
 }
 
+/** Standalone rows need the same outer gutter that SettingsGroup gives its children. */
+@Composable
+internal fun PageNote(text: String, modifier: Modifier = Modifier) =
+    NoteText(text, modifier.padding(horizontal = AppUiTheme.spacing.paneOuterInset))
+
+@Composable
+internal fun PageProgress(text: String, modifier: Modifier = Modifier) =
+    ProgressRow(text, modifier.padding(horizontal = AppUiTheme.spacing.paneOuterInset))
+
 /** A line of secondary text, for a status or a message. */
 @Composable
 fun NoteText(text: String, modifier: Modifier = Modifier) {

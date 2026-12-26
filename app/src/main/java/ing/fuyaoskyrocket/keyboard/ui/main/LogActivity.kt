@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
+import ing.fuyaoskyrocket.keyboard.ui.compose.PageNote
 import ing.fuyaoskyrocket.keyboard.ui.compose.PrivateLazyPage
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
@@ -201,7 +201,7 @@ class LogActivity : ComponentActivity() {
                             }
                         }
                         if (readFailed || lines.isEmpty()) item {
-                            NoteText(stringResource(if (readFailed) R.string.logs_read_failed else R.string.logs_empty))
+                            PageNote(stringResource(if (readFailed) R.string.logs_read_failed else R.string.logs_empty))
                         }
                         items(lines.size) { index -> LogLine(lines[index]) }
                     }

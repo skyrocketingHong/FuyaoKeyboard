@@ -102,7 +102,7 @@ class ModelLogFragment : ComposeFragment(R.string.lm_log) {
                         }, Modifier.weight(1f), enabled = entries.isNotEmpty())
                     }
                 }
-                if (entries.isEmpty()) item { NoteText(stringResource(R.string.logs_empty)) }
+                if (entries.isEmpty()) item { PageNote(stringResource(R.string.logs_empty)) }
                 // Newest first on screen. Exports retain chronological order.
                 val snapshot = entries
                 items(snapshot.size) { index -> LogLine(snapshot[snapshot.lastIndex - index]) }

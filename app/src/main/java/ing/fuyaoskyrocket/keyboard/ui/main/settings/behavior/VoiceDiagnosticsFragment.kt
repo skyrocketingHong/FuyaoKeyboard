@@ -62,7 +62,7 @@ class VoiceDiagnosticsFragment : ComposeFragment(R.string.voice_diagnostics) {
         SectionHeader(stringResource(R.string.voice_history)) {
             if (info.records.isNotEmpty()) DeleteButton(R.string.voice_erase, free) { tools.confirm = Action.ClearHistory }
         }
-        if (info.records.isEmpty()) NoteText(stringResource(R.string.voice_summary_empty))
+        if (info.records.isEmpty()) PageNote(stringResource(R.string.voice_summary_empty))
         else History(info.records)
     }
 }
@@ -95,5 +95,5 @@ private fun History(records: List<Performance>) {
         samples.last().failure?.let { NoteText(context.problemLabel(it)) }
         rows.forEach { (name, value) -> InfoRow(name, value, selectable = true) }
     }
-    NoteText(stringResource(R.string.voice_rtf_note))
+    PageNote(stringResource(R.string.voice_rtf_note))
 }

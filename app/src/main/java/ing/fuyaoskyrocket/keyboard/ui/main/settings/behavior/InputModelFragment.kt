@@ -189,8 +189,8 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
                 Modifier.fillMaxWidth().padding(horizontal = inset).padding(bottom = 8.dp), enabled = tools.free)
             if (tools.message != 0) {
                 val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                if (!tools.free) ProgressRow(stringResource(tools.message), live)
-                else NoteText(stringResource(tools.message), live)
+                if (!tools.free) PageProgress(stringResource(tools.message), live)
+                else PageNote(stringResource(tools.message), live)
             }
 
             DeviceSettings(status, tools, preferred)

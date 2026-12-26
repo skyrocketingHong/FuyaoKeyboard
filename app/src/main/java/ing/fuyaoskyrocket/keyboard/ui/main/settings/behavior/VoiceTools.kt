@@ -90,10 +90,10 @@ internal fun VoiceTools.Page(content: @Composable ColumnScope.(Inventory, Boolea
         val info = inventory
         val error = readError ?: failure
         when {
-            error != null -> NoteText(context.problemLabel(error))
-            fallback != null -> NoteText(context.fallbackLabel(checkNotNull(fallback)))
-            !free && task == null -> NoteText(context.problemLabel(Problem.Busy))
-            info == null -> ProgressRow(stringResource(R.string.loading))
+            error != null -> PageNote(context.problemLabel(error))
+            fallback != null -> PageNote(context.fallbackLabel(checkNotNull(fallback)))
+            !free && task == null -> PageNote(context.problemLabel(Problem.Busy))
+            info == null -> PageProgress(stringResource(R.string.loading))
         }
         if (info != null) content(info, free)
     }

@@ -165,7 +165,7 @@ class LearningTransferFragment : ComposeFragment(R.string.sync_page) {
                         SettingsAction(R.string.sync_stop) { LearningTransfers.stop() }
                     }
                     if (states.isEmpty()) {
-                        ProgressRow(stringResource(R.string.loading))
+                        PageProgress(stringResource(R.string.loading))
                     } else if (draft == null) {
                         for (mode in TransferMode.entries) key(mode) {
                             val state = states[mode] ?: LearningTransferState()

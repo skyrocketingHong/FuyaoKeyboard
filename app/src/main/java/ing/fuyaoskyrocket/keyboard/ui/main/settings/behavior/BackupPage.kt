@@ -193,12 +193,12 @@ private fun ExportSelection(
     model: UserDataViewModel, catalog: BackupCatalog?, selected: Set<BackupPart>, navigate: (SettingsRoute) -> Unit
 ) {
     if (catalog == null) {
-        ProgressRow(stringResource(R.string.transfer_scan))
+        PageProgress(stringResource(R.string.transfer_scan))
         return
     }
     val required = catalog.required(selected)
-    if (required > catalog.free) NoteText(stringResource(R.string.backup_space, sizeLabel(required), sizeLabel(catalog.free)))
-    if (catalog.available.isEmpty()) NoteText(stringResource(R.string.portable_empty))
+    if (required > catalog.free) PageNote(stringResource(R.string.backup_space, sizeLabel(required), sizeLabel(catalog.free)))
+    if (catalog.available.isEmpty()) PageNote(stringResource(R.string.portable_empty))
     Selection(catalog.available, selected, model::toggle, catalog)
     SettingsGroup {
         InfoRow(stringResource(R.string.backup_free), sizeLabel(catalog.free))
@@ -220,7 +220,7 @@ private fun TransferDetails(page: TransferState, model: UserDataViewModel, navig
     val context = LocalContext.current
     when (page) {
         is TransferState.ThemeChoice -> {
-            if (page.themes.isEmpty()) NoteText(stringResource(R.string.portable_empty))
+            if (page.themes.isEmpty()) PageNote(stringResource(R.string.portable_empty))
             else FuyaoSettingsGroup(stringResource(R.string.backup_theme_plain), Modifier.selectableGroup()) {
                 page.themes.forEachIndexed { index, theme ->
                     FuyaoChoiceRow(theme.name, null, index == page.index,
@@ -298,7 +298,7 @@ private fun TransferDetails(page: TransferState, model: UserDataViewModel, navig
             }
         }
         is TransferState.Running -> TransferStatus(page.progress)
-        is TransferState.Imported -> NoteText(stringResource(R.string.user_data_imported, formatDateTime(page.timestamp)))
+        is TransferState.Imported -> PageNote(stringResource(R.string.user_data_imported, formatDateTime(page.timestamp)))
         is TransferState.Save -> {
             SettingsGroup {
                 NoteText(page.filename)

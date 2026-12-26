@@ -22,7 +22,8 @@ import ing.fuyaoskyrocket.keyboard.lm.*
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
-import ing.fuyaoskyrocket.keyboard.ui.compose.ProgressRow
+import ing.fuyaoskyrocket.keyboard.ui.compose.PageNote
+import ing.fuyaoskyrocket.keyboard.ui.compose.PageProgress
 import ing.fuyaoskyrocket.keyboard.ui.compose.PrivateLazyPage
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
@@ -251,15 +252,17 @@ class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
         SettingsScaffold(scrollState = list, allowSampling = false) { padding ->
             PrivateLazyPage(padding.calculateTopPadding(), list, padding) {
                 item {
+                    val spacing = AppUiTheme.spacing
+                    val gutter = spacing.paneOuterInset.takeIf { it > 0.dp } ?: spacing.contentInset
                     FuyaoFormField(query, { query = it.take(64) },
-                        Modifier.fillMaxWidth().padding(horizontal = AppUiTheme.spacing.contentInset, vertical = 8.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = 8.dp),
                         label = stringResource(R.string.learn_search))
                 }
-                if (state.error) item { NoteText(stringResource(R.string.lm_personal_failed)) }
+                if (state.error) item { PageNote(stringResource(R.string.lm_personal_failed)) }
                 if (view == null) {
-                    if (!state.error) item { ProgressRow(stringResource(R.string.loading)) }
+                    if (!state.error) item { PageProgress(stringResource(R.string.loading)) }
                 } else if (words.isEmpty()) {
-                    item { NoteText(stringResource(R.string.lm_dictionary_empty)) }
+                    item { PageNote(stringResource(R.string.lm_dictionary_empty)) }
                 } else {
                     items(words, key = { it }) { id ->
                         val choice = view.decisions[id]?.choice ?: Choice.Normal
