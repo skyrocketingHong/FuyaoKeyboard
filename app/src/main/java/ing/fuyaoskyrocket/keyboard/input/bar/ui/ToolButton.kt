@@ -39,6 +39,8 @@ class ToolButton(
     private val theme: Theme,
 ) : CustomGestureView(context) {
 
+    @DrawableRes private var iconId = icon
+    private var toolbar = false
     private val image = imageView {
         isClickable = false
         isFocusable = false
@@ -59,6 +61,28 @@ class ToolButton(
         setPressHighlightColor(theme.keyPressHighlightColor)
         val size = dp(AppPrefs.getInstance().keyboard.toolbarIconSize.getValue().coerceIn(ToolbarAction.iconSizeRange))
         add(image, lParams(size, size, gravityCenter))
+    }
+
+    internal fun alignInToolbar(sizeDp: Int) {
+        toolbar = true
+        resizeIcon(sizeDp)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (toolbar) centerIcon()
+    }
+
+    private fun centerIcon() {
+        if (image.width == 0 || image.height == 0) return
+        val center = ToolbarIcons.center(context, iconId)
+        val mirror = image.drawable.isAutoMirrored && image.layoutDirection == LAYOUT_DIRECTION_RTL
+        // Align the rotation pivot itself. Both rotation and icon swaps then
+        // leave the visible center at the exact center of the unmodified slot.
+        image.pivotX = image.width * if (mirror) 1f - center.x else center.x
+        image.pivotY = image.height * center.y
+        image.translationX = width / 2f - image.left - image.pivotX
+        image.translationY = height / 2f - image.top - image.pivotY
     }
 
     internal fun useHeaderStyle(microphone: Boolean = false) {
@@ -124,7 +148,9 @@ class ToolButton(
     }
 
     fun setIcon(@DrawableRes icon: Int) {
+        iconId = icon
         image.imageResource = icon
+        if (toolbar) centerIcon()
     }
 
     fun setPressHighlightColor(@ColorInt color: Int) {

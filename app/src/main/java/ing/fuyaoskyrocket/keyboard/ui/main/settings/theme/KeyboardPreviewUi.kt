@@ -274,7 +274,8 @@ class KeyboardPreviewUi internal constructor(
             val end = ToolButton(ctx, R.drawable.ic_ms_keyboard_hide, theme)
             buttons.root.visibility = if (open) View.VISIBLE else View.INVISIBLE
             addView(ToolbarRow(ctx, start, buttons.root, end, buttons,
-                draft(keyboardPrefs.toolbarInset), draft(keyboardPrefs.toolbarSlotWidth)), LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
+                draft(keyboardPrefs.toolbarInset), draft(keyboardPrefs.toolbarSlotWidth), draft(keyboardPrefs.toolbarIconSize)),
+                LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
         }
     }
 
@@ -454,8 +455,6 @@ class KeyboardPreviewUi internal constructor(
         if (bar == PreviewBar.Toolbar) {
             showBar(previewTheme)
             recalculateSize()
-            val size = draft(keyboardPrefs.toolbarIconSize)
-            fakeKawaiiBar.allViews.filterIsInstance<ToolButton>().forEach { it.resizeIcon(size) }
         } else {
             if (bar.showsPickerSamples) {
                 val label = draft(keyboardPrefs.keyLabelPercent) / 100f

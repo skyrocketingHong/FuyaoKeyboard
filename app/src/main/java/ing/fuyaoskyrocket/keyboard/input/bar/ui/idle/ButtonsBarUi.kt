@@ -22,8 +22,9 @@ import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
 
-class ButtonsBarUi(override val ctx: Context, internal val theme: Theme) : Ui {
+class ButtonsBarUi(override val ctx: Context, theme: Theme) : Ui {
     private val buttons = LinearLayout(ctx).apply {
+        isBaselineAligned = false
         gravity = Gravity.CENTER_VERTICAL
         orientation = LinearLayout.HORIZONTAL
     }
@@ -52,7 +53,10 @@ class ButtonsBarUi(override val ctx: Context, internal val theme: Theme) : Ui {
         for (action in items) {
             val icon = if (action in alternate) action.alternate else action.icon
             val button = if (action.option != null && action !in alternate) {
-                ctx.panelLabel(theme, "", 16f).apply { setPadding(dp(3), 0, dp(3), 0) }
+                ctx.panelLabel(theme, "", 16f).apply {
+                    useLetterMetrics = true
+                    setPadding(dp(3), 0, dp(3), 0)
+                }
             } else ToolButton(ctx, icon, theme).apply {
                 if (action == ToolbarAction.Voice) useHeaderStyle(microphone = true)
             }
@@ -83,10 +87,17 @@ class ButtonsBarUi(override val ctx: Context, internal val theme: Theme) : Ui {
             view.visibility = if (hidden) View.GONE else View.VISIBLE
             if (option != null) {
                 view.contentDescription = option.label
-                if (view is android.widget.TextView) {
-                    view.text = option.icon
-                    view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, prefs.toolbarIconSize.getValue() * .74f)
-                }
+                if (view is android.widget.TextView) view.text = option.icon
+            }
+        }
+    }
+
+    internal fun alignIcons(sizeDp: Int) {
+        for (button in buttons.children) {
+            when (button) {
+                is ToolButton -> button.alignInToolbar(sizeDp)
+                is android.widget.TextView -> button.setTextSize(TypedValue.COMPLEX_UNIT_DIP,
+                    sizeDp.coerceIn(ToolbarAction.iconSizeRange) * .74f)
             }
         }
     }

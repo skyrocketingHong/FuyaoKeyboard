@@ -2,6 +2,8 @@
 package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.toolbarSlots
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.toolbarInkCenter
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolbarIconCenter
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.middleGutter
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.barSideInset
 import ing.fuyaoskyrocket.keyboard.input.fitLabelScale
@@ -10,6 +12,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class KeyControlsTest {
+    @Test fun toolbarCentersUseVisiblePixelsAndIgnoreFaintFringes() {
+        val pixels = IntArray(8 * 8)
+        assertEquals(ToolbarIconCenter(.5f, .5f), toolbarInkCenter(pixels, 8))
+        pixels[0] = 0x08ffffff
+        pixels[1 * 8 + 2] = -1
+        pixels[4 * 8 + 7] = -1
+        assertEquals(ToolbarIconCenter(5f / 8, 3f / 8), toolbarInkCenter(pixels, 8))
+        pixels[7 * 8] = -1
+        assertEquals(ToolbarIconCenter(.5f, 4.5f / 8), toolbarInkCenter(pixels, 8))
+    }
+
     @Test fun toolbarCentersRemainEvenWithFixedEdges() {
         for (count in 1..9) for (width in 90..720) {
             val gutter = middleGutter(width, count, 44)
