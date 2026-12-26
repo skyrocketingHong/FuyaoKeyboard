@@ -29,8 +29,8 @@ Desktop.ini
 build/
 .cxx/
 .externalNativeBuild/
-/build-logic/convention/bin/
-/codegen/bin/
+**/build-logic/convention/bin/
+**/codegen/bin/
 
 # Packages and diagnostics
 *.apk
@@ -46,12 +46,12 @@ build/
 *.fkb
 
 # Generated app assets
-/app/src/main/assets/usr/
-/app/src/main/assets/descriptor.json
+**/app/src/main/assets/usr/
+**/app/src/main/assets/descriptor.json
 
 # Machine-specific SDK and environment settings
 local.properties
-/gradle/gradle-daemon-jvm.properties
+**/gradle/gradle-daemon-jvm.properties
 .env
 .env.*
 !.env.example
@@ -68,6 +68,6 @@ key.properties
 *.key
 
 # Private, application-only Qualcomm binary pack
-/app/voice-pack/
+voice-pack/
 .build-counter
 __pycache__/

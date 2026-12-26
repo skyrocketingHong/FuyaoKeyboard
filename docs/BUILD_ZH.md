@@ -8,6 +8,8 @@
 
 本文档介绍从源码构建 FuyaoKeyboard、暂存高通 QNN 加速组件、运行测试以及发布带校验的 Release。
 
+从仓库根目录运行 `cd Android`。下文的命令和项目路径均以这个 Gradle 工程目录为准。使用 Android Studio 时打开 `Android/`。已有工作区升级后，将本地的 `local.properties`、`signing.properties`、`.build-counter` 和已暂存的 `app/voice-pack/` 一并移到新工程的对应位置，保留构建计数及签名配置。
+
 ## 构建环境要求
 
 - **Android SDK**：Compile SDK `37.2`、Target / Min SDK `37`（Android 17）、Build Tools `37.0.0`
@@ -17,16 +19,16 @@
 
 预编译的 `librime` 和第三方静态库已随仓库提交在 `app/src/main/cpp/prebuilt/`，无需初始化 Git 子模块。
 
-文本推理库复用 APK 内的 ONNX Runtime。CMake 使用上述 NDK 的 `shader-tools` 中的 `glslc` 编译 [Vulkan 计算着色器](../app/src/main/cpp/text/projection.comp)。构建时若找不到编译器，请核对 NDK 版本和完整性。文本模型在隔离进程中加载。独立的非导出驱动进程只接收有尺寸上限的矩阵运算，使用 Vulkan、QNN HTP 或 NNAPI，不需要安装语音模型。Android 15 起 NNAPI 已弃用，设备可能不再提供专用驱动。构建成功只能确认库已编译，设备支持情况需在“输入模型”中验证。
+文本推理库复用 APK 内的 ONNX Runtime。CMake 使用上述 NDK 的 `shader-tools` 中的 `glslc` 编译 [Vulkan 计算着色器](../Android/app/src/main/cpp/text/projection.comp)。构建时若找不到编译器，请核对 NDK 版本和完整性。文本模型在隔离进程中加载。独立的非导出驱动进程只接收有尺寸上限的矩阵运算，使用 Vulkan、QNN HTP 或 NNAPI，不需要安装语音模型。Android 15 起 NNAPI 已弃用，设备可能不再提供专用驱动。构建成功只能确认库已编译，设备支持情况需在“输入模型”中验证。
 
 ## FuyaoUI 与 ALWave
 
 应用界面使用 `liquidglass`，频谱使用 `alwave`。两者共用 `ing.fuyaoskyrocket.ui` 坐标组。FuyaoUI 已包含 AppleLikeWavesKotlin 的固定源码，应用只负责录音、识别和频谱偏好。不要再同时编入独立的 `:alwave` 工程。构建公共库还需要 Android SDK 37.0。
 
-将 FuyaoUI 27.1.0 与本仓库放在同一父目录，检出 `.github/workflows/ci.yml` 中 `library` 指定的提交。首次构建或修改公共库后，先生成本地 Maven 制品，再构建应用。如果已有这组制品，可跳过第一条命令，在应用构建时用 `-PfuyaoRepository=<仓库 URI>` 指定位置。
+将 FuyaoUI 27.1.0 与本仓库放在同一父目录，按 [Android 工作流](../.github/workflows/ci.yml) 中检出 FuyaoUI 步骤的 `ref` 切换到对应提交。首次构建或修改公共库后，先生成本地 Maven 制品。已有制品时可跳过发布步骤，自定义仓库位置可用 `-PfuyaoRepository=<仓库 URI>` 指定。
 
 ```sh
-(cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
+(cd ../../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
 ./gradlew :app:assembleFuyaoLiteDebug :app:assembleFuyaoLiteRelease
 ```
 
@@ -61,11 +63,11 @@
 
 ## 签名配置
 
-将 [`signing.properties.example`](../signing.properties.example) 复制为 `signing.properties`（已被 Git 忽略）并填写密钥库路径、别名和密码。未配置 `signing.properties` 时，本地 Release 构建会自动回退到开发证书。真实签名配置和私钥仅保留在本机，不提交入库。
+将 [`signing.properties.example`](../Android/signing.properties.example) 复制为 `signing.properties`（已被 Git 忽略）并填写密钥库路径、别名和密码。未配置 `signing.properties` 时，本地 Release 构建会自动回退到开发证书。真实签名配置和私钥仅保留在本机，不提交入库。
 
 ## 构建高通 NPU 加速包
 
-带高通组件的 arm64 精简包和通用包都需要 `libQnnHtpPrepare.so` 在设备上编译键盘投影。只有通用包携带语音用的 `libmodel.so`。构建头文件按 [SHA-256 清单](../voice-native/qnn-headers.sha256) 核对，不打入 APK。已有旧版暂存目录时，设置下文的 `QNN_SDK_ROOT` 后运行 `python3 voice-native/stage-qnn.py --text-only`，会校验现有运行库并补齐缺失的编译组件。若校验失败，保留原目录并检查 SDK 版本。没有暂存组件的精简包仍可使用 Vulkan、NNAPI 和 CPU。
+带高通组件的 arm64 精简包和通用包都需要 `libQnnHtpPrepare.so` 在设备上编译键盘投影。只有通用包携带语音用的 `libmodel.so`。构建头文件按 [SHA-256 清单](../Android/voice-native/qnn-headers.sha256) 核对，不打入 APK。已有旧版暂存目录时，设置下文的 `QNN_SDK_ROOT` 后运行 `python3 voice-native/stage-qnn.py --text-only`，会校验现有运行库并补齐缺失的编译组件。若校验失败，保留原目录并检查 SDK 版本。没有暂存组件的精简包仍可使用 Vulkan、NNAPI 和 CPU。
 
 新检出目录默认内置 CPU 语音运行时，无需专有组件即可构建精简包。如需启用高通 QNN HTP（NPU）加速或构建通用模型包，需先将校验过的 QAIRT 组件和通用模型暂存到被 Git 忽略的 `app/voice-pack/` 目录。
 
@@ -77,7 +79,7 @@
 bash voice-native/fetch-qnn.sh
 ```
 
-脚本会自动下载 QAIRT 和通用模型，按 [`voice-native/qnn.sha256`](../voice-native/qnn.sha256) 逐文件校验 SHA-256 后暂存到 `app/voice-pack/`，并清理临时下载文件。若 `app/voice-pack/` 已存在，脚本会直接停止。
+脚本会自动下载 QAIRT 和通用模型，按 [`voice-native/qnn.sha256`](../Android/voice-native/qnn.sha256) 逐文件校验 SHA-256 后暂存到 `app/voice-pack/`，并清理临时下载文件。若 `app/voice-pack/` 已存在，脚本会直接停止。
 
 ### 手动暂存本地组件
 
@@ -96,7 +98,7 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
 ./gradlew :app:assembleFuyaoRelease :app:assembleMiuiRelease
 ```
 
-`stage-qnn.py` 会在生成 `app/voice-pack/` 前逐文件核对 [`voice-native/qnn.sha256`](../voice-native/qnn.sha256) 中的校验值。更换组件或恢复纯 CPU 构建时，先移走 `app/voice-pack/` 目录。不要单独分发高通 SDK。
+`stage-qnn.py` 会在生成 `app/voice-pack/` 前逐文件核对 [`voice-native/qnn.sha256`](../Android/voice-native/qnn.sha256) 中的校验值。更换组件或恢复纯 CPU 构建时，先移走 `app/voice-pack/` 目录。不要单独分发高通 SDK。
 
 ### 语音原生库
 
@@ -136,10 +138,12 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
 
 ## 打包与 GitHub Release
 
-完整产品版本取自 `Versions.kt`。常规版本展示时从右向左省略零段，例如 `27.0.0` 显示为 `27`。开发期间保留产品版本。每次构建由共享 APK 插件按 [上次正式构建基线](../build-baseline.properties) 和本地 `.build-counter` 预留一次编号，所有身份、机型与架构共用这次预留。保留累计计数。首次迁移基线来自已有安装包。后续仅在确认发布后将基线更新为正式版本、正式构建号、本次累计计数与正式版本码。
+完整产品版本取自 [`Versions.kt`](../Android/build-logic/convention/src/main/kotlin/Versions.kt)。常规版本展示时从右向左省略零段，例如 `27.0.0` 显示为 `27`。开发期间保留产品版本。每次构建由共享 APK 插件按 [上次正式构建基线](../Android/build-baseline.properties) 和本地 `.build-counter` 预留一次编号，所有身份、机型与架构共用这次预留。保留累计计数。首次迁移基线来自已有安装包。后续仅在确认发布后将基线更新为正式版本、正式构建号、本次累计计数与正式版本码。
 
 Beta 在列车标识与序号之间加 `9`，包名后缀为 `.beta`，应用名为 `Fuyao Keyboard Beta`。产品版本未变时，本地正式构建使用下一序号。正式补丁移除标记，功能版推进字母并从本轮开发批次数起算。版本码末五位为左侧补零的构建号数字段，Beta 保留标记。以正式版 `1A123` 后的第三次开发为例，Beta 为 `1A9125`，发补丁时为 `1A125`，发功能版时为 `1B3`。按包名分别核验版本码，勿按是否含数字 9 判断渠道。Beta 与原 Debug 的包名不同，不能直接覆盖或共享应用数据。
 
 核对两个渠道的 APK 签名和各自的历史版本码。Beta 保留 Android 和原生调试、BETA 角标和异常报告，正式版关闭调试且不含诊断库。
+
+[Android 工作流](../.github/workflows/ci.yml) 将 `Android/` 传给 FuyaoUI 的 `tools/android_ci.py`，用于构建、签名和校验 APK。标签校验和草稿发布由 [`tools/release.py`](../Android/tools/release.py) 负责。
 
 签名配置见 FuyaoUI 的 `docs/Integration_ZH.md`。正式标签工作流对同一提交的两种身份、两种模型、两个渠道及五种架构组合共 40 个 APK 分别签名。发布脚本核对版本、时间、提交、包名、证书、原生组件和 SHA256SUMS。已有草稿时只复核原草稿，缺少草稿时用已验签产物创建草稿。公开前再次下载并核对附件摘要与标签目标。手动运行仅保留构建产物。

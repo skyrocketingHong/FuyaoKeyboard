@@ -12,20 +12,120 @@ on:
     tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta*']
 permissions:
   contents: read
+concurrency: android-${{ github.repository }}-${{ github.ref }}
+
 jobs:
-  android:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      MODE: ${{ github.event_name == 'push' && github.ref_type == 'tag' && !contains(github.ref_name, '-') && 'both' || inputs.mode || 'beta' }}
+      APP: project/Android
+    steps:
+      - name: Check out the application
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: project
+          persist-credentials: false
+      - name: Check out the matching library and build tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: skyrocketingHong/FuyaoUI
+          ref: 4579f8015cb453b078e6fa72aeb0913f3abe87c7
+          path: FuyaoUI
+          persist-credentials: false
+      - name: Check out the upstream spectrum tests
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: skyrocketingHong/AppleLikeWavesKotlin
+          ref: b86fbe352684f90484d842d272a73d78c0f9739c
+          path: AppleLikeWavesKotlin
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Install SDK and native toolchains
+        run: |
+          packages=('platforms;android-37.0' 'platforms;android-37.2' 'build-tools;37.0.0')
+          packages+=('ndk;28.2.13676358' 'cmake;3.31.6')
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "${packages[@]}"
+      - name: Prepare FuyaoUI and run library checks
+        working-directory: FuyaoUI
+        run: |
+          ./gradlew --max-workers=3 :core:publishReleasePublicationToStagingRepository \
+            :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository \
+            :alwave:publishReleasePublicationToStagingRepository :alwave:testDebugUnitTest
+      - name: Check Kotlin spectrum
+        working-directory: AppleLikeWavesKotlin
+        run: ./gradlew --max-workers=3 testReleaseUnitTest
+      - name: Check release tag
+        if: github.event_name == 'push' && github.ref_type == 'tag' && !contains(github.ref_name, '-')
+        run: python3 "$APP/tools/release.py" check-tag
+      - name: Compile in isolation before signing
+        env:
+          BASE: ${{ vars.ANDROID_BUILD_BASE }}
+        run: |
+          BASE=${BASE:-0}
+          [[ "$BASE" =~ ^[0-9]{1,4}$ ]]
+          python3 FuyaoUI/tools/android_ci.py build FuyaoKeyboard "$APP" "$MODE" --floor "$((10#$BASE + GITHUB_RUN_NUMBER))"
+      - name: Sign each identity and verify every APK
+        env:
+          RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+          DEBUG_CERT_SHA256: ${{ vars.DEBUG_CERT_SHA256 }}
+          RELEASE_KEYSTORE_BASE64: ${{ env.MODE != 'beta' && secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ env.MODE != 'beta' && secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ env.MODE != 'beta' && secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ env.MODE != 'beta' && secrets.RELEASE_KEY_PASSWORD }}
+          DEBUG_KEYSTORE_BASE64: ${{ env.MODE != 'release' && secrets.DEBUG_KEYSTORE_BASE64 }}
+          DEBUG_STORE_PASSWORD: ${{ env.MODE != 'release' && secrets.DEBUG_STORE_PASSWORD }}
+          DEBUG_KEY_ALIAS: ${{ env.MODE != 'release' && secrets.DEBUG_KEY_ALIAS }}
+          DEBUG_KEY_PASSWORD: ${{ env.MODE != 'release' && secrets.DEBUG_KEY_PASSWORD }}
+        run: |
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != *-* ]]; then args+=(--tag "$GITHUB_REF_NAME"); fi
+          python3 FuyaoUI/tools/android_ci.py collect FuyaoKeyboard "$APP" "$MODE" --out packages "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: android-${{ env.MODE }}
+          path: packages/
+          if-no-files-found: error
+          compression-level: 0
+      - name: Save test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: test-results
+          path: '**/build/test-results/**/TEST-*.xml'
+          if-no-files-found: ignore
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !contains(github.ref_name, '-')
+    needs: build
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
-    uses: skyrocketingHong/FuyaoUI/.github/workflows/android.yml@4579f8015cb453b078e6fa72aeb0913f3abe87c7
-    with:
-      library: 4579f8015cb453b078e6fa72aeb0913f3abe87c7
-      mode: ${{ inputs.mode || 'beta' }}
-    secrets:
-      RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-      RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-      RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-      RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-      DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
-      DEBUG_STORE_PASSWORD: ${{ secrets.DEBUG_STORE_PASSWORD }}
-      DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
-      DEBUG_KEY_PASSWORD: ${{ secrets.DEBUG_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: android-both
+          path: packages
+      - name: Verify the signed Release and Beta set
+        working-directory: packages
+        run: |
+          sha256sum --strict -c SHA256SUMS
+          [[ -n "$(find . -name '*[rR]elease.apk')" ]]
+          [[ -n "$(find . -name '*Beta.apk')" ]]
+          [[ -z "$(find . -iname '*unsigned*.apk')" ]]
+      - name: Verify and publish the maintainer-signed keyboard draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+          DEBUG_CERT_SHA256: ${{ vars.DEBUG_CERT_SHA256 }}
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;37.0.0'
+          python3 Android/tools/release.py publish --signed-packages packages

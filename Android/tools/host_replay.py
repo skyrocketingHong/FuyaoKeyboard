@@ -11,7 +11,7 @@ import threading
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "app/build/replay"
-LM = ROOT.parent / "FuyaoKeyboardLM"
+LM = ROOT.parents[1] / "FuyaoKeyboardLM"
 BASE = "b95fa64ae3b9e0eab0522c654362d6e765403905"
 
 

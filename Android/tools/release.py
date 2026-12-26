@@ -148,7 +148,7 @@ def check_apk(apk, key, commit, builds):
 
 
 def changelog(name):
-    sections = (ROOT / name).read_text().split("\n## ")
+    sections = (ROOT.parent / name).read_text().split("\n## ")
     heading = re.compile(re.escape(DISPLAY) + r"(?: \(\d{4}-\d{2}-\d{2}\)|（\d{4}-\d{2}-\d{2}）)?")
     entries = [s.partition("\n")[2].strip() for s in sections if heading.fullmatch(s.partition("\n")[0])]
     require(len(entries) == 1 and entries[0], f"Expected one ## {DISPLAY} entry in {name}")

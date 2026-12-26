@@ -71,10 +71,13 @@ Choose the signed Release APK for your ABI or the `universal` APK for all four A
 
 ### Build from source
 
-Place FuyaoUI 27.1.0 next to this checkout and use the commit pinned by `library` in `.github/workflows/ci.yml`. Publish its local Maven artifacts before the first build and after library changes. If the artifacts already exist, skip the first command and pass `-PfuyaoRepository=<repository URI>` to the app build.
+Place FuyaoUI 27.1.0 next to this checkout and use the commit pinned by `ref` in the FuyaoUI checkout step of the [Android workflow](.github/workflows/ci.yml). Publish local Maven artifacts before the first build and after library changes. Skip the publishing step if the artifacts already exist. To use a custom location, pass `-PfuyaoRepository=<repository URI>` to the app build.
+
+Start at the repository root and run subsequent app builds inside `Android/`.
 
 ```sh
 (cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
+cd Android
 ./gradlew :app:assembleFuyaoLiteDebug :app:assembleFuyaoLiteRelease
 ```
 
@@ -87,7 +90,7 @@ A fresh checkout builds the Lite edition with CPU voice support (`./gradlew :app
 - **System integration**: HyperOS bottom-bar coloring, native keyboard haptics, and RichTap use reflection when supported and fall back to public Android APIs.
 
 ```text
-app/src/main/java/ing/fuyaoskyrocket/keyboard/
+Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/
 ├── core/           Rime engine API, event models, and lifecycle management
 ├── daemon/         Serialized Rime runtime daemon and connection dispatch
 ├── input/          IME service (KeyboardService), keyboard views, gestures, and remote input
@@ -95,18 +98,19 @@ app/src/main/java/ing/fuyaoskyrocket/keyboard/
 ├── data/           Themes, clipboard, emoji lists, haptics, and preference storage
 ├── hyperos/        HyperOS bottom bar, native haptics, and RichTap
 └── ui/             Compose + Miuix settings screens, live preview, and setup flow
-app/src/main/cpp/
+Android/app/src/main/cpp/
 ├── rimejni/        librime JNI bridge and native logging
 ├── prebuilt/       Prebuilt librime and third-party static libraries
 └── rime/           Shared defaults and Prelude punctuation, symbols, and key bindings
-skins/              Shared geometry plus separate Classic, Gboard Pro, and Apple renderers
-voice-native/       sherpa-onnx JNI source, reproducible build script, and QAIRT staging
-app/src/voice/      Offline diagnostic clip and voice license notices
-../FuyaoUI/              Settings, navigation and the Kotlin ALWave spectrum
-build-logic/        Gradle convention plugins and version definitions
-codegen/            KSP code generation for key mappings
-tools/              Release helper, emoji locale builder, and Gboard Pro table extractor
-docs/               User guide, build guide, icons, preview image, and engineering plan
+Android/skins/              Shared geometry plus separate Classic, Gboard Pro, and Apple renderers
+Android/voice-native/       sherpa-onnx JNI source, reproducible build script, and QAIRT staging
+Android/app/src/voice/      Offline diagnostic clip and voice license notices
+Android/store/              Android store icon
+Android/build-logic/        Gradle convention plugins and version definitions
+Android/codegen/            KSP code generation for key mappings
+Android/tools/              Release helper, emoji locale builder, and Gboard Pro table extractor
+docs/                       User guide, build guide, icons, and preview image
+../FuyaoUI/                 Settings, navigation and the Kotlin ALWave spectrum
 ```
 
 ## Related Documentation
@@ -122,13 +126,13 @@ docs/               User guide, build guide, icons, preview image, and engineeri
 - [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime): Online configuration update source and FuyaoKey v2 layout reference.
 - [Miuix](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06): Settings components and glass app bars.
 - [Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji): Optional monochrome emoji font.
-- [Gboard Pro (`3e352b84`)](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1) by Arafath Rahman ([GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)): Color, keycap, and toolbar motion parameters extracted into a Kotlin data table via [tools/extract-gboard-pro.py](tools/extract-gboard-pro.py). FuyaoKeyboard draws the skin locally without installing or patching Gboard.
-- Chinese noun index derived from [jieba 0.42.1](https://github.com/fxsjy/jieba/tree/v0.42.1) ([MIT](app/src/main/res/raw/clipboard_nouns_license.txt)) for offline clipboard segmentation.
+- [Gboard Pro (`3e352b84`)](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1) by Arafath Rahman ([GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)): Color, keycap, and toolbar motion parameters extracted into a Kotlin data table via [Android/tools/extract-gboard-pro.py](Android/tools/extract-gboard-pro.py). FuyaoKeyboard draws the skin locally without installing or patching Gboard.
+- Chinese noun index derived from [jieba 0.42.1](https://github.com/fxsjy/jieba/tree/v0.42.1) ([MIT](Android/app/src/main/res/raw/clipboard_nouns_license.txt)) for offline clipboard segmentation.
 - [Material Symbols Rounded](https://github.com/google/material-design-icons) by Google LLC ([Apache 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE)), converted to Android vectors for keyboard and app controls.
 - Gboard 18.8.3 (keycap and palette references) and [GKME RichTap notes](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md) (optional HyperOS haptics documentation).
 - Voice and archive components: [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) (Apache-2.0), [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3) (Apache-2.0), [ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), [SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) (FunASR Model License 1.1), optional Qualcomm QAIRT (AI Stack License), and [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/b86fbe352684f90484d842d272a73d78c0f9739c/LICENSE) (MIT, porting [apple-like-waves](https://github.com/kmgcc/apple-like-waves)).
 
-See [bundled voice notices](app/src/voice/assets/voice/licenses/) for speech dependency and recording attribution, and **About → Projects and resources** in the app for additional third-party licenses.
+See [bundled voice notices](Android/app/src/voice/assets/voice/licenses/) for speech dependency and recording attribution, and **About → Projects and resources** in the app for additional third-party licenses.
 
 ## License
 

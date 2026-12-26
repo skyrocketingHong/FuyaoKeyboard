@@ -71,10 +71,13 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 
 ### 本地构建
 
-将 FuyaoUI 27.1.0 与本仓库放在同一父目录，检出 `.github/workflows/ci.yml` 中 `library` 指定的提交。首次构建或修改公共库后，先生成本地 Maven 制品，再构建应用。如果已有这组制品，可跳过第一条命令，在应用构建时用 `-PfuyaoRepository=<仓库 URI>` 指定位置。
+将 FuyaoUI 27.1.0 与本仓库放在同一父目录，按 [Android 工作流](.github/workflows/ci.yml) 中检出 FuyaoUI 步骤的 `ref` 切换到对应提交。首次构建或修改公共库后，先生成本地 Maven 制品。已有制品时可跳过发布步骤，自定义仓库位置可用 `-PfuyaoRepository=<仓库 URI>` 指定。
+
+从仓库根目录开始，后续应用构建在 `Android/` 中执行。
 
 ```sh
 (cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
+cd Android
 ./gradlew :app:assembleFuyaoLiteDebug :app:assembleFuyaoLiteRelease
 ```
 
@@ -87,7 +90,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 - **厂商适配**：HyperOS 底栏配色、系统键盘触感和 RichTap 按需通过反射调用，不支持时自动回退到 Android 公开接口。
 
 ```text
-app/src/main/java/ing/fuyaoskyrocket/keyboard/
+Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/
 ├── core/           Rime 引擎抽象、事件模型与生命周期管理
 ├── daemon/         串行化的 Rime 运行时守护与连接调度
 ├── input/          输入法服务（KeyboardService）、键盘视图、手势与远程输入适配
@@ -95,18 +98,19 @@ app/src/main/java/ing/fuyaoskyrocket/keyboard/
 ├── data/           主题配色、剪贴板、表情清单、振动反馈与偏好存储
 ├── hyperos/        HyperOS 底栏、系统触感与 RichTap 适配
 └── ui/             Compose 与 Miuix 设置页面、实时预览及引导流程
-app/src/main/cpp/
+Android/app/src/main/cpp/
 ├── rimejni/        librime JNI 桥接与原生日志接入
 ├── prebuilt/       预编译 librime 及第三方静态库
 └── rime/           Rime 通用配置与 Prelude 标点、符号和按键规则
-skins/              共用几何与经典、Gboard Pro、Apple 三个独立渲染模块
-voice-native/       sherpa-onnx JNI 源码、构建脚本与 QAIRT 打包工具
-app/src/voice/      离线诊断片段与语音许可声明
-../FuyaoUI/              应用界面、导航及 Kotlin ALWave 频谱
-build-logic/        Gradle 约定插件与版本管理
-codegen/            KSP 键码映射代码生成
-tools/              发布脚本、表情词表生成与 Gboard Pro 参数提取工具
-docs/               使用指南、构建指南、图标、预览图与实施方案
+Android/skins/              共用几何与经典、Gboard Pro、Apple 三个独立渲染模块
+Android/voice-native/       sherpa-onnx JNI 源码、构建脚本与 QAIRT 打包工具
+Android/app/src/voice/      离线诊断片段与语音许可声明
+Android/store/              Android 商店图标
+Android/build-logic/        Gradle 约定插件与版本管理
+Android/codegen/            KSP 键码映射代码生成
+Android/tools/              发布脚本、表情词表生成与 Gboard Pro 参数提取工具
+docs/                       使用指南、构建指南、图标与预览图
+../FuyaoUI/                 应用界面、导航及 Kotlin ALWave 频谱
 ```
 
 ## 相关文档
@@ -122,13 +126,13 @@ docs/               使用指南、构建指南、图标、预览图与实施方
 - [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)：在线配置更新源与 FuyaoKey v2 布局参考。
 - [Miuix](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06)：设置页组件与玻璃顶栏。
 - [Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji)：可选单色表情字体。
-- Arafath Rahman 的 [Gboard Pro（`3e352b84`）](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1)（[GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)）：配色、键帽和工具栏动效参数来源，通过 [tools/extract-gboard-pro.py](tools/extract-gboard-pro.py) 提取为 Kotlin 参数表。应用自行绘制皮肤，无需安装或修改 Gboard。
-- [结巴分词 0.42.1](https://github.com/fxsjy/jieba/tree/v0.42.1) 的中文名词索引（[MIT](app/src/main/res/raw/clipboard_nouns_license.txt)），用于剪贴板离线分词。
+- Arafath Rahman 的 [Gboard Pro（`3e352b84`）](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1)（[GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)）：配色、键帽和工具栏动效参数来源，通过 [Android/tools/extract-gboard-pro.py](Android/tools/extract-gboard-pro.py) 提取为 Kotlin 参数表。应用自行绘制皮肤，无需安装或修改 Gboard。
+- [结巴分词 0.42.1](https://github.com/fxsjy/jieba/tree/v0.42.1) 的中文名词索引（[MIT](Android/app/src/main/res/raw/clipboard_nouns_license.txt)），用于剪贴板离线分词。
 - Google LLC 的 [Material Symbols Rounded](https://github.com/google/material-design-icons)（[Apache 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE)），转换为 Android 矢量资源，用于键盘和应用功能图标。
 - Gboard 18.8.3（键帽和配色参考）与 [GKME RichTap 文档](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md)（可选 HyperOS 振动接口参考）。
 - 语音与归档组件：[Apache Commons Compress](https://commons.apache.org/proper/commons-compress/)（Apache-2.0）、[sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3)（Apache-2.0）、[ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) 与 [Silero VAD](https://github.com/snakers4/silero-vad)（MIT）、[SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall)（FunASR 模型开源协议 1.1）、可选高通 QAIRT（AI Stack License），以及按 MIT 许可移植自 [apple-like-waves](https://github.com/kmgcc/apple-like-waves) 的 [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/b86fbe352684f90484d842d272a73d78c0f9739c/LICENSE)。
 
-语音组件与内置诊断录音的归属见[随包许可声明](app/src/voice/assets/voice/licenses/)，更多第三方组件许可可在应用内 **关于 → 项目与资源** 查看。
+语音组件与内置诊断录音的归属见[随包许可声明](Android/app/src/voice/assets/voice/licenses/)，更多第三方组件许可可在应用内 **关于 → 项目与资源** 查看。
 
 ## 许可证
 

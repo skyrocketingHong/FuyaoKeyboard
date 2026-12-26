@@ -8,6 +8,8 @@
 
 This guide covers building FuyaoKeyboard from source, staging optional Qualcomm QNN NPU components, running tests, and publishing tag-verified releases.
 
+Run `cd Android` from the repository root. Commands and project paths below are relative to this Gradle project directory. Open `Android/` in Android Studio. When updating an existing checkout, move any local `local.properties`, `signing.properties`, `.build-counter`, and staged `app/voice-pack/` to their corresponding locations under `Android/` to preserve the build counter and signing configuration.
+
 ## Build environment
 
 - **Android SDK**: Compile SDK `37.2`, Target/Min SDK `37` (Android 17), Build Tools `37.0.0`
@@ -17,16 +19,16 @@ This guide covers building FuyaoKeyboard from source, staging optional Qualcomm 
 
 Prebuilt `librime` and third-party static libraries are checked into `app/src/main/cpp/prebuilt/`, so no Git submodules are needed.
 
-The text inference library reuses the packaged ONNX Runtime. CMake compiles the [Vulkan compute shader](../app/src/main/cpp/text/projection.comp) with `glslc` from the pinned NDK’s `shader-tools`. Check the NDK version and installation if the compiler is missing. The isolated process loads the text model. A separate non-exported driver worker receives only bounded matrix operations for Vulkan, QNN HTP or NNAPI, independently of speech models. NNAPI has been deprecated since Android 15 and dedicated drivers may be absent. A successful build only confirms compilation. Check the actual device under **Input model**.
+The text inference library reuses the packaged ONNX Runtime. CMake compiles the [Vulkan compute shader](../Android/app/src/main/cpp/text/projection.comp) with `glslc` from the pinned NDK’s `shader-tools`. Check the NDK version and installation if the compiler is missing. The isolated process loads the text model. A separate non-exported driver worker receives only bounded matrix operations for Vulkan, QNN HTP or NNAPI, independently of speech models. NNAPI has been deprecated since Android 15 and dedicated drivers may be absent. A successful build only confirms compilation. Check the actual device under **Input model**.
 
 ## FuyaoUI and ALWave
 
 The app uses `liquidglass` for its UI and `alwave` for the spectrum, both under `ing.fuyaoskyrocket.ui`. FuyaoUI includes a pinned AppleLikeWavesKotlin snapshot. The keyboard owns recording, recognition and spectrum preferences. Do not also include a local `:alwave` project. Building the library requires Android SDK platform 37.0 alongside 37.2.
 
-Place FuyaoUI 27.1.0 next to this checkout and use the commit pinned by `library` in `.github/workflows/ci.yml`. Publish its local Maven artifacts before the first build and after library changes. If the artifacts already exist, skip the first command and pass `-PfuyaoRepository=<repository URI>` to the app build.
+Place FuyaoUI 27.1.0 next to this checkout and use the commit pinned by `ref` in the FuyaoUI checkout step of the [Android workflow](../.github/workflows/ci.yml). Publish local Maven artifacts before the first build and after library changes. Skip the publishing step if the artifacts already exist. To use a custom location, pass `-PfuyaoRepository=<repository URI>` to the app build.
 
 ```sh
-(cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
+(cd ../../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
 ./gradlew :app:assembleFuyaoLiteDebug :app:assembleFuyaoLiteRelease
 ```
 
@@ -61,7 +63,7 @@ Check the Beta and Release `output-metadata.json` files under `app/build/outputs
 
 ## Signing configuration
 
-Copy [`signing.properties.example`](../signing.properties.example) to `signing.properties` (ignored by Git) and fill in your keystore path, alias, and passwords. When `signing.properties` is absent, local Release builds fall back to the development certificate. Never commit real signing credentials.
+Copy [`signing.properties.example`](../Android/signing.properties.example) to `signing.properties` (ignored by Git) and fill in your keystore path, alias, and passwords. When `signing.properties` is absent, local Release builds fall back to the development certificate. Never commit real signing credentials.
 
 ## Building with Qualcomm QNN acceleration
 
@@ -69,7 +71,7 @@ A clean checkout builds Lite APKs with CPU speech support out of the box. To inc
 
 ### Automated staging
 
-Both Lite and Universal arm64 builds with Qualcomm components require `libQnnHtpPrepare.so` to compile text projections on the phone. Only Universal includes the speech library `libmodel.so`. Build headers are [verified by SHA-256](../voice-native/qnn-headers.sha256) and never packaged. To upgrade a legacy staging folder, set `QNN_SDK_ROOT` as described below and run `python3 voice-native/stage-qnn.py --text-only`. It verifies the existing runtime and adds the missing build components. If verification fails, keep the original folder and check the SDK version. Lite still supports Vulkan, NNAPI and CPU without these optional components.
+Both Lite and Universal arm64 builds with Qualcomm components require `libQnnHtpPrepare.so` to compile text projections on the phone. Only Universal includes the speech library `libmodel.so`. Build headers are [verified by SHA-256](../Android/voice-native/qnn-headers.sha256) and never packaged. To upgrade a legacy staging folder, set `QNN_SDK_ROOT` as described below and run `python3 voice-native/stage-qnn.py --text-only`. It verifies the existing runtime and adds the missing build components. If verification fails, keep the original folder and check the SDK version. Lite still supports Vulkan, NNAPI and CPU without these optional components.
 
 From a clean checkout without `app/voice-pack/`:
 
@@ -77,7 +79,7 @@ From a clean checkout without `app/voice-pack/`:
 bash voice-native/fetch-qnn.sh
 ```
 
-The script downloads QAIRT and the generic model, checks every SHA-256 against [`voice-native/qnn.sha256`](../voice-native/qnn.sha256), stages them into `app/voice-pack/`, and removes temporary downloads. It stops if `app/voice-pack/` already exists.
+The script downloads QAIRT and the generic model, checks every SHA-256 against [`voice-native/qnn.sha256`](../Android/voice-native/qnn.sha256), stages them into `app/voice-pack/`, and removes temporary downloads. It stops if `app/voice-pack/` already exists.
 
 ### Manual staging
 
@@ -96,7 +98,7 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
 ./gradlew :app:assembleFuyaoRelease :app:assembleMiuiRelease
 ```
 
-`stage-qnn.py` validates every file's SHA-256 against [`voice-native/qnn.sha256`](../voice-native/qnn.sha256) before writing `app/voice-pack/`. Move `app/voice-pack/` aside before switching versions or returning to CPU-only builds. Do not redistribute the Qualcomm SDK separately.
+`stage-qnn.py` validates every file's SHA-256 against [`voice-native/qnn.sha256`](../Android/voice-native/qnn.sha256) before writing `app/voice-pack/`. Move `app/voice-pack/` aside before switching versions or returning to CPU-only builds. Do not redistribute the Qualcomm SDK separately.
 
 ### Native speech libraries
 
@@ -136,10 +138,12 @@ The isolated process handles token lookup and output reduction. Vulkan records a
 
 ## Packaging and GitHub Releases
 
-Keep the full product version in `Versions.kt`. Stable display names omit trailing zero fields, so `27.0.0` appears as `27`. The product version stays fixed during development. The shared APK plugin reserves one build per Gradle invocation across identities, model deliveries and ABIs using the [release baseline](../build-baseline.properties) and the local `.build-counter`. Keep the cumulative counter. The migration baseline comes from an existing APK. After each confirmed release, record its product version, release build number, cumulative counter and release version code in the baseline.
+Keep the full product version in [`Versions.kt`](../Android/build-logic/convention/src/main/kotlin/Versions.kt). Stable display names omit trailing zero fields, so `27.0.0` appears as `27`. The product version stays fixed during development. The shared APK plugin reserves one build per Gradle invocation across identities, model deliveries and ABIs using the [release baseline](../Android/build-baseline.properties) and the local `.build-counter`. Keep the cumulative counter. The migration baseline comes from an existing APK. After each confirmed release, record its product version, release build number, cumulative counter and release version code in the baseline.
 
 Beta inserts a `9` marker between the train and sequence, uses the `.beta` package suffix and appears as **Fuyao Keyboard Beta**. An unchanged product version uses the next serial for local release builds. A patch drops the marker. A minor release advances the train letter and uses the number of development builds in this cycle. The last five digits of the version code contain the zero-padded numeric suffix including the Beta marker. For instance, after `1A123`, the third development build is `1A9125`, the corresponding patch is `1A125` and the alternative minor release is `1B3`. Compare version codes within each package ID and identify Beta by its channel. The former Debug app and Beta have different package IDs and separate data.
 
 Verify the APK signature and upgrade code against the previous build of each channel. Beta keeps Android and native debugging, the BETA ribbon and error reporting. Release disables debugging and excludes diagnostics.
+
+The [Android workflow](../.github/workflows/ci.yml) passes the `Android/` directory to FuyaoUI’s `tools/android_ci.py` to build, sign, and verify APKs. [`tools/release.py`](../Android/tools/release.py) validates tags and publishes drafts.
 
 Configure signing as described in FuyaoUI’s `docs/Integration.md`. A stable tag builds 40 signed APKs from one commit across two identities, two model flavors, two channels and five ABI choices. Validation covers versions, timestamps, source commits, package IDs, certificates, native libraries and SHA256SUMS. The workflow verifies an existing draft or creates one from verified signed packages. It downloads and checks the draft assets and tag again before publication. Manual runs produce workflow artifacts only.

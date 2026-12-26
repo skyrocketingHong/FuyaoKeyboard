@@ -1,6 +1,6 @@
 # FuyaoKeyboard 项目约定
 
-按下列主题先读[专项约定](agent-guides/topics.md)相关二级节，含调用方、测试和构包。APK、CI、变体同时查语音、MIUI 与 Rime。语音识别仅在非导出的 `:inference` 进程按需加载，禁止在键盘进程初始化。保留隐私遮罩和输入串行化。
+Android 工程按下列主题先读[专项约定](agent-guides/topics.md)相关二级节，含调用方、测试和构包。APK、CI、变体同时查语音、MIUI 与 Rime。语音识别仅在非导出的 `:inference` 进程按需加载，禁止在键盘进程初始化。保留隐私遮罩和输入串行化。
 - 原生接口、输入方案、Rime 部署与备份
 - 键盘布局、皮肤、候选、工具栏、预览及静态分析
 - 表情、符号、字体与索引
@@ -9,7 +9,7 @@
 - HyperOS、MIUI、Dock、振动与输入法接入
 
 - 查阅当前实现、[构建与签名](docs/BUILD_ZH.md)和[使用指南](docs/GUIDE_ZH.md)。只维护稳定的项目约定，不保留 AI 执行日志和续做提示词。
-- 根目录 `AGENTS.md` 随项目源码纳入 Git 管理。项目规则使用仓库相对路径，不写入个人目录、凭据或本机专用设置。`.idea/`、`.vscode/`、本地 SDK 和签名配置不入库，保留 `signing.properties.example`。
+- 根目录 `AGENTS.md` 随项目源码纳入 Git 管理。项目规则使用仓库相对路径，不写入个人目录、凭据或本机专用设置。`.idea/`、`.vscode/`、本地 SDK 和签名配置不入库，保留 `Android/signing.properties.example`。
 - 仅供参考、无需参与构建的源码、调研材料和历史归档统一放在根目录 `reference/`，由 `.gitignore` 排除。新检出目录没有本地参考资料时，以源码与提取工具固定的输入为准，不把缺失材料列为构建依赖。
 
 ## 版本号与升级规则
@@ -20,20 +20,20 @@
 - 发布后未要求发版或升版，修复、开发及提交只推进适用的构建编号。上次正式 Build Train T、序号 r，后续第 k 批（从 1 起，同批只计一次）n=r+k−1。Beta 的 Build Number 拼接 T、标记 9、n。正式版去标记，升 P 沿用 T 和 n（至少 r+1），升 M 字母递增（Z 后 AA），换年数字加一并回到 A，升 M 或换年序号为 n−r+1（至少 1）。
 - 按渠道识别标记，不凭数字含 9 判断。Beta 用独立包名后缀 `.beta` 和应用名后缀 ` Beta`，仅替换 Debug 对外名称，保留调试能力、诊断与签名隔离。末版 Beta 和正式版使用同一份业务源码，正式版关闭调试。Android versionCode 后缀对应构建号数字部分（含 Beta 标记 9），同包递增，跨包不强求递增。
 - 用项目权威工具同步清单、锁与派生文件，核对新发布标题、日志、提交与标签。项目特例优先，自动化冲突先说明。协议、API、数据、内容与依赖版本独立。交代前后版本或未改、依据与验证。
-- 产品版本取自 `build-logic/convention/src/main/kotlin/Versions.kt`。共享 APK 插件按 `build-baseline.properties` 和本地计数分配构建号。发布后仅凭正式回执更新基线。
+- 产品版本取自 `Android/build-logic/convention/src/main/kotlin/Versions.kt`。共享 APK 插件按 `Android/build-baseline.properties` 和本地计数分配构建号。发布后仅凭正式回执更新基线。
 
 ## 项目档案
 
-- 以包含 `settings.gradle.kts` 且项目名为 `FuyaoKeyboard` 的 Git 根目录为工作目录。当前构建包含 `app`、`codegen`、`skins` 下的 Android 库和组合构建 `build-logic`。界面及频谱通过 [FuyaoUI 本地 Maven 制品](docs/BUILD_ZH.md)接入。
+- 从 Git 根目录的 `Android/` 执行 Gradle、原生构建和打包工具。其 `settings.gradle.kts` 声明 `FuyaoKeyboard`，包含 `app`、`codegen`、`skins` 下的 Android 库和组合构建 `build-logic`。界面及频谱通过 [FuyaoUI 本地 Maven 制品](docs/BUILD_ZH.md)接入。
 - 定位：自用安卓输入法，只保留 Rime 一个输入引擎，基于 fcitx5-android 派生，支持方案管理与配置更新，按键样式和透明背景独立设置。
 - 本地构建命名：项目名 `FuyaoKeyboard`，应用名 `Fuyao Keyboard`，默认包名 `ing.fuyaoskyrocket.keyboard`，代码命名空间为 `ing.fuyaoskyrocket.keyboard`。Android 使用包名和服务类名保存输入法选择，保留原服务类作为兼容入口，逻辑放在 `input/KeyboardService.kt`。
 - 上游：`https://github.com/fcitx5-android/fcitx5-android`，基线提交 `0f4ef1d5`。
 - 最低系统和目标系统为 Android 17（API 37）。Miuix 0.9.5-rc06 要求编译平台 37.2。
 
-## 关键约束
+## Android 关键约束
 
 - 保留上游来源、许可证和版权声明。上游原始历史在本地归档，主分支保留 FuyaoKeyboard 项目开发记录。
-- 应用图标由各变体的 `app_icon` 和 `app_icon_round` 别名指向主资源集的 `ic_launcher` 和 `ic_launcher_round`，输入法子类型直接引用 `ic_launcher`。更换图标时同步核对日夜底色、单色层、双语 README 引用的 `docs/icon_*_512.png` 和商店图 `store/play_store_512.png`。
+- 应用图标由各变体的 `app_icon` 和 `app_icon_round` 别名指向主资源集的 `ic_launcher` 和 `ic_launcher_round`，输入法子类型直接引用 `ic_launcher`。更换图标时同步核对日夜底色、单色层、双语 README 引用的 `docs/icon_*_512.png` 和商店图 `Android/store/play_store_512.png`。
 - 界面语言使用 Android 的应用语言设置。输入语言列表取已启用的 Rime 方案和英文直输，按方案 ID 关联输入语言与键位，优先使用方案详情的手动选择。不同方案不新增 Android 输入法服务。字母副键、上下划、长按符号及横屏数字布局参考 FuyaoRime 的 FuyaoKey v2。
 - 新增、修改或审查 Android 页面、滚动容器、导航栏、固定工具栏或输入框时，主动调用 `edge-to-edge` 技能。检查窗口延伸、完整滚动视口、系统栏与输入法（IME）避让及内容裁切。安全区留白优先放在 `verticalScroll` 内侧或列表的 `contentPadding` 中，避免缩小视口。公共布局问题优先在公共组件中修复。
 - `ComposeFragment` 在 `ComposeView` 的接收者作用域内显式调用 Fragment 的 `Content()`，避免同名方法递归。
@@ -42,7 +42,7 @@
 - 不引入项目已有依赖能够覆盖的第三方库；网络请求用 `HttpURLConnection`，JSON 用 `kotlinx-serialization`。
 - Gradle 仅保留 release 和 debug（Beta）。Beta 保留原生调试、BETA 角标与异常报告。正式版关闭调试并排除诊断库。签名配置仅存于受保护的本机文件和仓库加密 Secrets。先运行 `:app:testFuyaoReleaseUnitTest` 和 `git diff --check`。小米精简版同时检查 `:app:assembleMiuiLiteDebug` 和 `:app:assembleMiuiLiteRelease`。
 - 本地打包 Beta（Gradle 的 debug 变体）时，在同一次 Gradle 调用中构建对应变体的签名 Beta 和 Release，分别核验签名。测试打包不升产品版本、不发布。推送到 `main`、`beta`、`beta/**` 或推送 `vY.M.P-beta…` 标签时，GitHub Actions 仅打包可调试的签名 Beta，产物保存在 Actions，不创建 Release。只有正式版本标签 `vY.M.P` 进入发布流程。 发布前校验签名 Release 与签名 Beta 的独立证书、包名、源码提交、构建号、ABI 和已复核的草稿摘要。
-- CI 使用固定提交的 FuyaoUI 构建本地 Maven 制品，独立检出的 AppleLikeWavesKotlin 只运行上游测试，使用 `voice-native/fetch-qnn.sh` 准备校验过的组件。两种身份和两种模型交付方式各自生成四种 ABI 及通用包。Ubuntu 构建与发布任务直接调用 `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`，避免依赖 runner 的 `PATH`。仅发布经复核的草稿 APK 和 `SHA256SUMS`，不发布临时签名或未签名产物。
+- CI 使用固定提交的 FuyaoUI 构建本地 Maven 制品，独立检出的 AppleLikeWavesKotlin 只运行上游测试，使用 `Android/voice-native/fetch-qnn.sh` 准备校验过的组件。两种身份和两种模型交付方式各自生成四种 ABI 及通用包。Ubuntu 构建与发布任务直接调用 `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`，避免依赖 runner 的 `PATH`。仅发布经复核的草稿 APK 和 `SHA256SUMS`，不发布临时签名或未签名产物。
 - 剪贴板数据库在应用启动时打开，Room 构造工厂直接引用 KSP 生成的 `ClipboardDatabase_Impl`。KSP 2.3.13 增量构建曾漏生成部分变体的数据库实现。调整 KSP、Room 或构建维度时，分别核对各变体的实现类、迁移代码和最终 APK，不能只用标准精简版单测判断其他变体。
 - 编译通过不代表真机行为已验证。HyperOS 相关行为用 `STATIC_DONE`、`DEVICE_PENDING`、`UNVERIFIED` 标注，视觉效果和实际输入由人工验收。
 - 按可独立审查的小功能或修复分批开发。每批完成必要验证后立即提交，再开始下一批。使用实际提交时间，不积压到最后集中提交。已获推送授权时逐批推送，默认不推送。创建 Release 和上传安装包分别按授权范围执行。

@@ -5,7 +5,7 @@ pluginManagement {
             forRepository {
                 maven {
                     url = uri(providers.gradleProperty("fuyaoRepository").orNull
-                        ?: rootDir.resolve("../FuyaoUI/build/repository"))
+                        ?: rootDir.resolve("../../FuyaoUI/build/repository"))
                 }
             }
             filter {
@@ -27,7 +27,7 @@ dependencyResolutionManagement {
             forRepository {
                 maven {
                     url = uri(providers.gradleProperty("fuyaoRepository").orNull
-                        ?: rootDir.resolve("../FuyaoUI/build/repository"))
+                        ?: rootDir.resolve("../../FuyaoUI/build/repository"))
                 }
             }
             filter { includeGroup("ing.fuyaoskyrocket.ui") }
