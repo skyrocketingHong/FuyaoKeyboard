@@ -9,6 +9,11 @@
     <string name="emoji_restore">恢复内置表情库</string>
     <string name="emoji_restored">已恢复内置表情库。</string>
     <string name="emoji_current">已是最新版本。</string>
+    <string name="emoji_access_limited">服务器拒绝访问或请求过于频繁，请稍后重试。</string>
+    <string name="emoji_timeout">请求超时，请重试。</string>
+    <string name="emoji_connection_failed">无法连接更新服务器，请检查网络。</string>
+    <string name="emoji_version_invalid">无法核实最新版本信息。</string>
+    <string name="emoji_download_failed">下载失败，请重试。</string>
     <string name="emoji_update_failed">操作失败，仍可使用当前表情库。</string>
     <string name="emoji_license">字体与数据许可</string>
     <string name="emoji_online_fonts">在线字体</string>

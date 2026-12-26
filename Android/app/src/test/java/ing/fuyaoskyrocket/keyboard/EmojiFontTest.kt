@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.data.emoji.*
+import ing.fuyaoskyrocket.keyboard.rime.update.HttpException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -41,6 +42,37 @@ class EmojiFontTest {
         }
         assertEquals(EmojiRevision(commit, 12345678, sha), update.revision)
         assertTrue(update.url.endsWith("/$commit/3D/fonts/Noto-3D-128.ttf"))
+    }
+
+    @Test fun rateLimitedApiResolvesTheFileFeedAndExactLfsRevision() = runBlocking {
+        val update = EmojiUpdates.latest(google, "18.0") { url ->
+            when {
+                url.startsWith("https://api.github.com/") -> throw HttpException(429, url)
+                url == "https://github.com/googlefonts/noto-emoji/commits/HEAD/3D/fonts/Noto-3D-128.ttf.atom" ->
+                    "<feed><id>head</id><entry>\n  <id>tag:github.com,2008:Grit::Commit/$commit</id></entry></feed>"
+                url == "https://raw.githubusercontent.com/googlefonts/noto-emoji/$commit/3D/fonts/Noto-3D-128.ttf" ->
+                    "version https://git-lfs.github.com/spec/v1\noid sha256:$sha\nsize 45678\n"
+                else -> error(url)
+            }.encodeToByteArray()
+        }
+        assertEquals(EmojiRevision(commit, 45678, sha), update.revision)
+    }
+
+    @Test fun webMetadataMustIdentifyTheExactFontAndFullDigest() {
+        val path = "ofl/notoemoji/NotoEmoji[wght].ttf"
+        val diff = "diff --git a/$path b/$path\nindex ${"c".repeat(40)}..$commit 100644\n"
+        assertEquals(commit, EmojiUpdates.monoBlob(diff))
+        assertThrows(IllegalArgumentException::class.java) {
+            EmojiUpdates.monoBlob(diff.replace(commit, commit.take(10)))
+        }
+        fun asset(name: String, digest: String) =
+            """<li><a href="/samuelngs/apple-emoji-ttf/releases/download/rev/$name.ttf"></a>$digest</li>"""
+        val windows = asset("AppleColorEmoji-Windows", "sha256:${"e".repeat(64)}")
+        val linux = asset("AppleColorEmoji-Linux", "sha256:$sha")
+        assertEquals(sha, EmojiUpdates.appleAssetDigest("rev", windows + linux))
+        assertThrows(NoSuchElementException::class.java) {
+            EmojiUpdates.appleAssetDigest("rev", asset("AppleColorEmoji-Linux", "") + windows)
+        }
     }
 
     @Test fun appleUsesOnlyTheMatchingStableReleaseAsset() {

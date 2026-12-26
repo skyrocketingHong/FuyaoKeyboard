@@ -9,6 +9,11 @@
     <string name="emoji_restore">Restaurar emojis originales</string>
     <string name="emoji_restored">Emojis originales restaurados.</string>
     <string name="emoji_current">Ya está actualizado.</string>
+    <string name="emoji_access_limited">Acceso denegado o demasiadas solicitudes. Inténtalo más tarde.</string>
+    <string name="emoji_timeout">Se agotó el tiempo de espera. Inténtalo de nuevo.</string>
+    <string name="emoji_connection_failed">No se pudo conectar al servidor de actualizaciones. Comprueba la conexión.</string>
+    <string name="emoji_version_invalid">No se pudo verificar la última versión.</string>
+    <string name="emoji_download_failed">Error de descarga. Inténtalo de nuevo.</string>
     <string name="emoji_update_failed">No se pudo aplicar el cambio. Se conservan los emojis actuales.</string>
     <string name="emoji_license">Licencias de fuente y datos</string>
     <string name="emoji_online_fonts">Fuentes en línea</string>

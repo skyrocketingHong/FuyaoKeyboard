@@ -13,7 +13,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import ing.fuyaoskyrocket.keyboard.rime.update.HttpException
 import java.io.File
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.SocketException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 
 /** One serialized update and one snapshot shared by settings, candidates and the picker. */
 internal object EmojiLibrary {
@@ -141,6 +147,8 @@ internal object EmojiLibrary {
 
     private suspend fun install(previous: State, update: EmojiUpdate): State {
         val source = update.source
+        // Waiting for download headers is already part of installation.
+        mutable.value = mutable.value.copy(percent = 0)
         var face: Typeface? = null
         var catalog: EmojiCatalog? = null
         val installed = store(source).install(update, { percent ->
@@ -192,10 +200,17 @@ internal object EmojiLibrary {
                 previous
             } catch (_: InsufficientEmojiSpace) {
                 previous.copy(result = R.string.emoji_font_no_space)
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                val progress = mutable.value.percent
                 previous.copy(result = when {
                     source == null -> R.string.emoji_font_failed
-                    mutable.value.percent < 0 -> R.string.rime_check_failed
+                    error is HttpException && error.statusCode in listOf(403, 429) -> R.string.emoji_access_limited
+                    error is SocketTimeoutException -> R.string.emoji_timeout
+                    error is UnknownHostException || error is SocketException || error is SSLException ->
+                        R.string.emoji_connection_failed
+                    progress < 0 && error is IOException -> R.string.emoji_connection_failed
+                    progress < 0 -> R.string.emoji_version_invalid
+                    progress < 100 -> R.string.emoji_download_failed
                     else -> R.string.emoji_update_failed
                 })
             }

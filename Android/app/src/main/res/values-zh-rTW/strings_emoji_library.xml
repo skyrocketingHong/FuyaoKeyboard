@@ -9,6 +9,11 @@
     <string name="emoji_restore">還原內建表情庫</string>
     <string name="emoji_restored">已還原內建表情庫。</string>
     <string name="emoji_current">已是最新版本。</string>
+    <string name="emoji_access_limited">伺服器拒絕存取或請求過於頻繁，請稍後再試。</string>
+    <string name="emoji_timeout">請求逾時，請再試一次。</string>
+    <string name="emoji_connection_failed">無法連線至更新伺服器，請檢查網路。</string>
+    <string name="emoji_version_invalid">無法驗證最新版本資訊。</string>
+    <string name="emoji_download_failed">下載失敗，請再試一次。</string>
     <string name="emoji_update_failed">操作失敗，仍可使用目前的表情庫。</string>
     <string name="emoji_license">字型與資料授權</string>
     <string name="emoji_online_fonts">線上字型</string>

@@ -9,6 +9,11 @@
     <string name="emoji_restore">Integrierte Emojis wiederherstellen</string>
     <string name="emoji_restored">Integrierte Emojis wiederhergestellt.</string>
     <string name="emoji_current">Bereits aktuell.</string>
+    <string name="emoji_access_limited">Zugriff verweigert oder zu viele Anfragen. Später erneut versuchen.</string>
+    <string name="emoji_timeout">Zeitüberschreitung. Erneut versuchen.</string>
+    <string name="emoji_connection_failed">Update-Server nicht erreichbar. Verbindung prüfen.</string>
+    <string name="emoji_version_invalid">Die neueste Version konnte nicht überprüft werden.</string>
+    <string name="emoji_download_failed">Download fehlgeschlagen. Erneut versuchen.</string>
     <string name="emoji_update_failed">Änderungen fehlgeschlagen. Bisherige Emojis bleiben verfügbar.</string>
     <string name="emoji_license">Lizenzen für Schrift und Daten</string>
     <string name="emoji_online_fonts">Online-Schriftarten</string>

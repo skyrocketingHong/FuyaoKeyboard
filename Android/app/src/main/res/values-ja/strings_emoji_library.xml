@@ -9,6 +9,11 @@
     <string name="emoji_restore">内蔵の絵文字に戻す</string>
     <string name="emoji_restored">内蔵の絵文字に戻しました。</string>
     <string name="emoji_current">最新です。</string>
+    <string name="emoji_access_limited">アクセスが拒否されたか、リクエストが多すぎます。しばらくしてから再試行してください。</string>
+    <string name="emoji_timeout">タイムアウトしました。再試行してください。</string>
+    <string name="emoji_connection_failed">更新サーバーに接続できません。ネットワークを確認してください。</string>
+    <string name="emoji_version_invalid">最新バージョンの情報を検証できませんでした。</string>
+    <string name="emoji_download_failed">ダウンロードに失敗しました。再試行してください。</string>
     <string name="emoji_update_failed">変更を適用できません。現在の絵文字は引き続き利用できます。</string>
     <string name="emoji_license">フォントとデータのライセンス</string>
     <string name="emoji_online_fonts">オンラインフォント</string>
