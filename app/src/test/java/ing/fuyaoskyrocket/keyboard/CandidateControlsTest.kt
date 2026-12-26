@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.input.candidates.candidateWidth
+import ing.fuyaoskyrocket.keyboard.input.rowEdgeBandPx
 
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateIndexStyle
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateStyle
@@ -13,6 +14,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CandidateControlsTest {
+    @Test fun expandedBlurFitsMeasuredRowsAndTheSpaceBetweenControls() {
+        assertEquals(14f, rowEdgeBandPx(42, 180, 1f), 0f)
+        assertEquals(50f, rowEdgeBandPx(150, 540, 3f), 0f)
+        assertEquals(36f, rowEdgeBandPx(90, 540, 3f), 0f)
+        assertEquals(54f, rowEdgeBandPx(192, 540, 3f), 0f)
+        assertEquals(24f, rowEdgeBandPx(126, 96, 3f), 0f)
+        assertEquals(0f, rowEdgeBandPx(126, -1, 3f), 0f)
+    }
+
     @Test fun longWordsAndNumberedLabelsKeepTheSameInset() {
         for (ink in listOf(18f, 36f, 72f, 216f)) for (number in listOf(0f, 12f, 34f)) {
             val width = candidateWidth(ink, number, 10, 2)

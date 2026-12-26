@@ -36,20 +36,26 @@ import timber.log.Timber
 
 /** Native counterpart of FuyaoScrollEdge. Only filter the view's own rendered pixels.
  * Never register an IME surface as a glass backdrop or capture the editor behind it. */
-internal fun ViewGroup.keyboardScrollEdge(titleInsetPx: Int = 0) {
+internal fun ViewGroup.keyboardScrollEdge(titleInsetPx: Int = 0, fitToRows: Boolean = false) {
     if (titleInsetPx > 0) {
         setPaddingRelative(paddingStart, paddingTop + titleInsetPx, paddingEnd, paddingBottom)
         clipToPadding = true
     }
-    addOnAttachStateChangeListener(KeyboardScrollEdge(this, titleInsetPx))
+    addOnAttachStateChangeListener(KeyboardScrollEdge(this, titleInsetPx, fitToRows))
 }
 
-private class KeyboardScrollEdge(private val view: ViewGroup, private val titleInsetPx: Int) : View.OnAttachStateChangeListener,
-    ViewTreeObserver.OnPreDrawListener, SharedPreferences.OnSharedPreferenceChangeListener {
+/** Keep at least the middle half of a short candidate viewport sharp. */
+internal fun rowEdgeBandPx(rowHeight: Int, bodyHeight: Int, density: Float): Float =
+    minOf((rowHeight / 3f).coerceIn(12f * density, 18f * density), bodyHeight.coerceAtLeast(0) / 4f)
+
+private class KeyboardScrollEdge(
+    private val view: ViewGroup, private val titleInsetPx: Int, private val fitToRows: Boolean
+) : View.OnAttachStateChangeListener, ViewTreeObserver.OnPreDrawListener, SharedPreferences.OnSharedPreferenceChangeListener {
     private var store: SharedPreferences? = null
     private var radius = 0f
     private var appliedTop = 0f
     private var appliedBottom = 0f
+    private var appliedBand = 0f
     private var footer = 0
     private var width = 0
     private var height = 0
@@ -135,25 +141,30 @@ private class KeyboardScrollEdge(private val view: ViewGroup, private val titleI
     override fun onPreDraw(): Boolean {
         if (!view.isShown) return true
         val density = view.resources.displayMetrics.density
-        val enabled = radius > 0f && view.width > 0 && view.height > 0
+        val padding = view.paddingBottom
+        // Rows have a uniform height within each filter, including emoji and preview drafts.
+        val band = if (fitToRows) {
+            rowEdgeBandPx(view.getChildAt(0)?.height ?: 0, view.height - titleInsetPx - padding, density)
+        } else 24f * density
+        val enabled = radius > 0f && view.width > 0 && view.height > 0 && band > 0f
         val top = if (enabled) radius * edgeStrength(topDistance(), 24f * density, 0f) else 0f
         val bottom = if (enabled) radius * edgeStrength(bottomDistance(), 24f * density, 0f) else 0f
-        val padding = view.paddingBottom
         // Unfiltered content must not show through a transparent title or footer.
         val clip = top == 0f && bottom == 0f
         val fixed = titleInsetPx > 0 || padding > 0
         if (appliedTop == top && appliedBottom == bottom && width == view.width && height == view.height &&
-            footer == padding && (!fixed || view.clipToPadding == clip)) return true
+            footer == padding && appliedBand == band && (!fixed || view.clipToPadding == clip)) return true
         width = view.width
         height = view.height
         footer = padding
+        appliedBand = band
         if (fixed) view.clipToPadding = clip
         if (top == 0f && bottom == 0f) {
             view.setRenderEffect(null)
         } else {
             try {
-                val effect = filter ?: KeyboardEdgeFilter().also { filter = it }
-                view.setRenderEffect(effect.create(width, height, titleInsetPx, footer, density, radius, top, bottom))
+                val effect = filter ?: KeyboardEdgeFilter(fadeWithScroll = fitToRows).also { filter = it }
+                view.setRenderEffect(effect.create(width, height, titleInsetPx, footer, radius, top, bottom, band))
             } catch (error: RuntimeException) {
                 Timber.w(error, "Keyboard scroll blur unavailable")
                 view.setRenderEffect(null)
@@ -245,19 +256,21 @@ private fun Modifier.keyboardEdges(
  * FuyaoUI's progressive blur. A weaker edge leans on the lighter levels instead of a
  * smaller kernel, so the pyramid is built once per radius. Unchanged parameters return
  * the same effect, so a settled viewport keeps its layer untouched. */
-private class KeyboardEdgeFilter {
+private class KeyboardEdgeFilter(fadeWithScroll: Boolean = false) {
     private data class Key(val width: Int, val height: Int, val title: Int, val footer: Int, val radius: Float,
                            val top: Float, val bottom: Float, val band: Float)
 
-    private val shader = RuntimeShader(EDGE)
+    private val shader = RuntimeShader(EDGE).apply {
+        setFloatUniform("fadeWithScroll", if (fadeWithScroll) 1f else 0f)
+    }
     private var layers: List<RenderEffect> = emptyList()
     private var key: Key? = null
     private var cached: RenderEffect? = null
     private var wrapped: androidx.compose.ui.graphics.RenderEffect? = null
 
-    fun create(width: Int, height: Int, title: Int, footer: Int, density: Float, maxRadius: Float,
-               top: Float, bottom: Float, bandDp: Float = 24f): RenderEffect {
-        val band = minOf(bandDp * density, (height - title - footer).coerceAtLeast(1) * .5f).coerceAtLeast(1f)
+    fun create(width: Int, height: Int, title: Int, footer: Int, maxRadius: Float,
+               top: Float, bottom: Float, bandPx: Float): RenderEffect {
+        val band = minOf(bandPx, (height - title - footer) * .5f).coerceAtLeast(1f)
         val next = Key(width, height, title, footer, maxRadius, top, bottom, band)
         key?.let { if (it == next) return checkNotNull(cached) }
         if (key?.radius != next.radius) {
@@ -289,7 +302,7 @@ private class KeyboardEdgeFilter {
     /** Wrap the platform effect once per change and hand Compose the same instance otherwise. */
     fun compose(width: Int, height: Int, title: Int, footer: Int, density: Float, maxRadius: Float,
                 top: Float, bottom: Float, bandDp: Float): androidx.compose.ui.graphics.RenderEffect {
-        val effect = create(width, height, title, footer, density, maxRadius, top, bottom, bandDp)
+        val effect = create(width, height, title, footer, maxRadius, top, bottom, bandDp * density)
         return wrapped ?: effect.asComposeRenderEffect().also { wrapped = it }
     }
 
@@ -303,6 +316,7 @@ private class KeyboardEdgeFilter {
             uniform float level;
             uniform float2 insets;
             uniform float2 strength;
+            uniform float fadeWithScroll;
             uniform float band;
             uniform float2 bounds;
             half4 main(float2 p) {
@@ -323,7 +337,9 @@ private class KeyboardEdgeFilter {
                              - smoothstep(0.0, 1.0, level - 1.0 - 3.0 * edge);
                 // Blend into the panel once behind fixed controls, keeping both controls sharp.
                 float inset = upper ? insets.x : insets.y;
-                float opacity = inset > 0.0 ? mix(0.62, 1.0, ramp) : 1.0;
+                // Candidate opacity follows the blur so the first pixel scrolled cannot dim a row at once.
+                float fade = mix(ramp, edge, fadeWithScroll);
+                float opacity = inset > 0.0 ? mix(0.62, 1.0, fade) : 1.0;
                 return child.eval(p) * half(weight * opacity);
             }
         """

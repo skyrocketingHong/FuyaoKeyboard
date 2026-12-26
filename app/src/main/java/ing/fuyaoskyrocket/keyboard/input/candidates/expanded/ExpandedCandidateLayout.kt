@@ -35,7 +35,7 @@ internal class ExpandedCandidateLayout(
         choose(CandidateFilter.entries[it])
     }
     val recyclerView = RecyclerView(context).apply {
-        keyboardScrollEdge(titleInsetPx)
+        keyboardScrollEdge(titleInsetPx, fitToRows = true)
         itemAnimator = null
         addItemDecoration(FlexboxHorizontalDecoration(ShapeDrawable(RectShape()).apply {
             intrinsicHeight = maxOf(1, dp(.5f).roundToInt())
