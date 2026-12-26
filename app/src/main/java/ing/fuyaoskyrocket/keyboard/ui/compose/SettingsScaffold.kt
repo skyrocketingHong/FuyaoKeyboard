@@ -22,9 +22,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ing.fuyaoskyrocket.ui.AppControlFamily
@@ -57,6 +65,14 @@ internal data class PageHeader(
 )
 internal val LocalPageHeader = staticCompositionLocalOf { PageHeader("", null) }
 
+/** Keep the full scroll range, but exclude the fixed actions and system area from drawing and hit testing. */
+private data class AboveBottomBar(val inset: Dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val bottom = (size.height - with(density) { inset.toPx() }).coerceAtLeast(0f)
+        return Outline.Rectangle(Rect(0f, 0f, size.width, bottom))
+    }
+}
+
 /** Each fragment owns its own bar and scroll position, including during predictive back. */
 @Composable
 internal fun SettingsScaffold(
@@ -67,16 +83,22 @@ internal fun SettingsScaffold(
     allowSampling: Boolean = true,
     contentWidth: Dp = 720.dp,
     actions: (@Composable RowScope.() -> Unit)? = LocalPageHeader.current.actions,
+    tabs: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit
 ) {
     val header = LocalPageHeader.current
     FuyaoScaffold(safeToRecord = allowSampling && !fixedPreview && (scrollState is ScrollState || scrollState is LazyListState),
         modifier = modifier, bottomBar = bottomBar, topBar = {
             val drag = if (fixedPreview && scrollState != null) Modifier.pageDrag(scrollState) else Modifier
-            FuyaoTopAppBar(header.title, modifier = drag, back = header.back, actions = actions,
-                titleModifier = Modifier, fixed = fixedPreview)
+            // Measure tabs together with the collapsing title, above the filtered body.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                FuyaoTopAppBar(header.title, modifier = drag, back = header.back, actions = actions,
+                    titleModifier = Modifier, fixed = fixedPreview)
+                if (tabs != null) Box(Modifier.widthIn(max = contentWidth)) { tabs() }
+            }
         }) { insets ->
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val body = if (bottomBar == null) Modifier else Modifier.clip(AboveBottomBar(insets.calculateBottomPadding()))
+        BoxWithConstraints(body.fillMaxSize()) {
             val padding = centeredPadding(insets, maxWidth, contentWidth)
             val viewport = scrollState?.takeUnless { fixedPreview || !allowSampling }?.let { Viewport(it, insets.calculateTopPadding()) }
             CompositionLocalProvider(LocalViewport provides viewport) { content(padding) }

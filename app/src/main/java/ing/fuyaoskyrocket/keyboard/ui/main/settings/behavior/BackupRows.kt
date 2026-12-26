@@ -8,12 +8,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.key
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import ing.fuyaoskyrocket.ui.LocalAppMotionEnabled
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.*
@@ -71,16 +72,15 @@ internal val BackupPart.restoreAction get() = when (this) {
 
 @Composable
 internal fun PartRow(label: Int, description: String, checked: Boolean, enabled: Boolean, toggle: () -> Unit) {
-    Row(Modifier.fillMaxWidth().FuyaoSettingsSurface()
-        .toggleable(checked, enabled, Role.Checkbox) { toggle() }
-        .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        FuyaoCheckbox(checked, null, enabled = enabled)
-        Column(Modifier.weight(1f)) {
-            FuyaoText(stringResource(label), color = if (enabled) AppUiTheme.palette.foreground else AppUiTheme.palette.muted)
-            FuyaoText(description, style = AppUiTheme.textStyles.metadata, color = AppUiTheme.palette.muted)
+    FuyaoPreference(
+        title = stringResource(label),
+        summary = description,
+        titleColor = if (enabled) Color.Unspecified else AppUiTheme.palette.muted,
+        modifier = Modifier.toggleable(checked, enabled, Role.Checkbox) { toggle() }.heightIn(min = 48.dp),
+        trailing = {
+            Box(Modifier.clearAndSetSemantics {}) { FuyaoCheckbox(checked, null, enabled = enabled) }
         }
-    }
+    )
 }
 
 @Composable
@@ -94,18 +94,19 @@ internal fun Selection(
             stringResource(if (selected.containsAll(parts)) R.string.backup_clear else R.string.schema_select_all),
             onClick = { toggle(parts) })
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = AppUiTheme.spacing.paneOuterInset),
-        verticalAlignment = Alignment.CenterVertically) {
-        FuyaoText(stringResource(if (manifest == null) R.string.portable_choose else R.string.backup_restore), Modifier.weight(1f))
-        select(available)
-    }
+    FuyaoPreference(
+        title = stringResource(if (manifest == null) R.string.portable_choose else R.string.backup_restore),
+        modifier = Modifier.padding(horizontal = AppUiTheme.spacing.paneOuterInset),
+        trailing = { select(available) }
+    )
     for (group in BackupGroup.entries) {
         val rows = group.parts.filter { manifest == null || it in manifest.selected }
         if (rows.isEmpty()) continue
         val possible = group.parts intersect available
         val count = possible.count { it in selected }
         val label = stringResource(group.title)
-        SectionHeader(if (possible.isEmpty()) label else "$label  $count/${possible.size}") { select(possible) }
+        SectionHeader(if (possible.isEmpty()) label else "$label  $count/${possible.size}",
+            modifier = Modifier.heightIn(min = 48.dp)) { select(possible) }
         SettingsGroup {
             for (part in rows) {
                 val info = catalog?.rows?.get(part)

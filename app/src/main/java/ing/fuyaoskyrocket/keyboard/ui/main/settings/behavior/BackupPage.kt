@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -17,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ing.fuyaoskyrocket.keyboard.R
@@ -30,6 +30,8 @@ import ing.fuyaoskyrocket.keyboard.utils.formatDateTime
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.FuyaoTabs
+import ing.fuyaoskyrocket.ui.LocalAppMotionEnabled
+import ing.fuyaoskyrocket.ui.app.LocalTabAnimation
 import ing.fuyaoskyrocket.ui.component.*
 import kotlinx.coroutines.launch
 
@@ -68,7 +70,8 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
     val saveZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip"), ::picked)
     val pager = rememberPagerState { 2 }
     val scope = rememberCoroutineScope()
-    val motion = ing.fuyaoskyrocket.ui.LocalAppMotionEnabled.current
+    val motion = LocalAppMotionEnabled.current
+    val animation = LocalTabAnimation.current
     val page = state
     var prompt by remember(page?.javaClass) { mutableIntStateOf(0) }
     val parent = LocalPageHeader.current
@@ -133,27 +136,32 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
         }
     }
     val backAction = if (canLeave) parent.back else ::back
+    val tabs: @Composable () -> Unit = {
+        FuyaoTabs(
+            titles = listOf(stringResource(R.string.backup_export), stringResource(R.string.backup_restore)),
+            selected = pager.currentPage,
+            onSelect = { index ->
+                scope.launch {
+                    if (motion) pager.animateScrollToPage(index, animationSpec = animation.spec)
+                    else pager.scrollToPage(index)
+                }
+            },
+            modifier = Modifier.pageDrag(viewport).padding(horizontal = AppUiTheme.spacing.paneOuterInset)
+        )
+    }
     CompositionLocalProvider(LocalPageHeader provides PageHeader(stringResource(title), backAction)) {
-        SettingsScaffold(scrollState = viewport, allowSampling = false, bottomBar = primary) { insets ->
+        SettingsScaffold(scrollState = viewport, allowSampling = false, bottomBar = primary,
+            tabs = if (page == null) tabs else null) { insets ->
             if (page == null) {
-                val tabs = listOf(stringResource(R.string.backup_export), stringResource(R.string.backup_restore))
-                Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding())) {
-                    FuyaoTabs(tabs, pager.currentPage, { index ->
-                        scope.launch { if (motion) pager.animateScrollToPage(index) else pager.scrollToPage(index) }
-                    })
-                    HorizontalPager(pager, modifier = Modifier.weight(1f)) { tab ->
-                        val padding = PaddingValues(start = insets.calculateStartPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
-                            end = insets.calculateEndPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
-                            bottom = insets.calculateBottomPadding() + 12.dp)
-                        PrivatePage(0.dp, if (tab == 0) scroll else restoreScroll, padding) {
-                            if (tab == 0) ExportSelection(model, catalog, selected, navigate)
-                            else {
-                                FuyaoSettingsGroup(stringResource(R.string.backup_restore)) {
-                                    NoteText(stringResource(R.string.portable_restore))
-                                    NoteText(".fkb  /  " + stringResource(R.string.backup_legacy))
-                                }
-                            }
+                FuyaoPager(pager, onSettled = {}) { tab ->
+                    PrivatePage(insets.calculateTopPadding(), if (tab == 0) scroll else restoreScroll, insets) {
+                        Spacer(Modifier.height(6.dp))
+                        if (tab == 0) ExportSelection(model, catalog, selected, navigate)
+                        else FuyaoSettingsGroup(stringResource(R.string.backup_restore)) {
+                            NoteText(stringResource(R.string.portable_restore))
+                            NoteText(".fkb  /  " + stringResource(R.string.backup_legacy))
                         }
+                        Spacer(Modifier.height(12.dp))
                     }
                 }
             } else key(page.javaClass) {
@@ -179,11 +187,22 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
 @Composable
 private fun Footer(label: Int, enabled: Boolean = true, summary: String? = null, action: () -> Unit) {
     Box(Modifier.fillMaxWidth().background(AppUiTheme.palette.background), contentAlignment = Alignment.Center) {
-        Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (summary != null) FuyaoText(summary, Modifier.weight(1f), style = AppUiTheme.textStyles.metadata)
-            FuyaoButton(stringResource(label), action, if (summary == null) Modifier.fillMaxWidth() else Modifier,
-                enabled = enabled)
+        val gutter = AppUiTheme.spacing.paneOuterInset.coerceAtLeast(12.dp)
+        BoxWithConstraints(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = gutter, vertical = 8.dp)) {
+            val text = stringResource(label)
+            if (summary == null) {
+                FuyaoButton(text, action, Modifier.fillMaxWidth(), enabled)
+            } else if (maxWidth < 300.dp * LocalDensity.current.fontScale) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FuyaoText(summary, Modifier.padding(horizontal = 16.dp), style = AppUiTheme.textStyles.body)
+                    FuyaoButton(text, action, Modifier.fillMaxWidth(), enabled)
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FuyaoText(summary, Modifier.weight(1f).padding(start = 16.dp), style = AppUiTheme.textStyles.body)
+                    FuyaoButton(text, action, Modifier.widthIn(min = 104.dp), enabled)
+                }
+            }
         }
     }
 }

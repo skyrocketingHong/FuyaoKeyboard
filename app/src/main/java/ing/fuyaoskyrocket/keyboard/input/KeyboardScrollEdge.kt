@@ -206,7 +206,7 @@ internal fun Modifier.keyboardScrollEdge(state: LazyListState, titlePx: Int, foo
 // their own RenderNode, with no backdrop registration or recorded graphics layer.
 @Composable
 internal fun Modifier.privatePageEdge(height: Dp, distance: () -> Float): Modifier =
-    keyboardEdges(with(LocalDensity.current) { height.roundToPx() }, 0, distance, { 0f }, 32f)
+    keyboardEdges(with(LocalDensity.current) { height.roundToPx() }, 0, distance, { 0f }, privatePage = true)
 
 // A zero height keeps FuyaoScrollEdge's scrollEndHaptic and Miuix rebound without
 // protectChrome, which would cut every blurred pixel above the title.
@@ -222,7 +222,7 @@ internal fun Modifier.privatePageEdge(height: Dp, state: LazyListState): Modifie
 
 @Composable
 private fun Modifier.keyboardEdges(
-    titlePx: Int, footerPx: Int, topDistance: () -> Float, bottomDistance: () -> Float, bandDp: Float = 24f
+    titlePx: Int, footerPx: Int, topDistance: () -> Float, bottomDistance: () -> Float, privatePage: Boolean = false
 ): Modifier {
     val appearance = LocalAppearance.current
     val enabled = appearance.style.effects && appearance.blur && LocalView.current.isHardwareAccelerated
@@ -230,7 +230,13 @@ private fun Modifier.keyboardEdges(
     if (!enabled || failed.value) return if (titlePx == 0 && footerPx == 0) this else drawWithContent {
         clipRect(top = titlePx.toFloat(), bottom = size.height - footerPx) { this@drawWithContent.drawContent() }
     }
-    val filter = remember { lazy(LazyThreadSafetyMode.NONE) { KeyboardEdgeFilter() } }
+    // Center the private page's transition on the header edge. With effects off,
+    // clipping above still uses the full measured height of the title and tabs.
+    val bandDp = if (privatePage) 32f else 24f
+    val startPx = if (privatePage) (titlePx - with(LocalDensity.current) { 16.dp.roundToPx() }).coerceAtLeast(0) else titlePx
+    val filter = remember(privatePage) {
+        lazy(LazyThreadSafetyMode.NONE) { KeyboardEdgeFilter(fadeWithScroll = privatePage) }
+    }
     val density = LocalDensity.current.density
     val radius = appearance.edgeRadius * density
     // Once the scroll passes the activation distance the effect stays unchanged.
@@ -242,7 +248,7 @@ private fun Modifier.keyboardEdges(
     }
     return graphicsLayer {
         renderEffect = if (size.isEmpty() || (top.value == 0f && bottom.value == 0f)) null else try {
-            filter.value.compose(size.width.toInt(), size.height.toInt(), titlePx, footerPx,
+            filter.value.compose(size.width.toInt(), size.height.toInt(), startPx, footerPx,
                 density, radius, top.value, bottom.value, bandDp)
         } catch (error: RuntimeException) {
             Timber.w(error, "Keyboard scroll blur unavailable")
@@ -337,7 +343,7 @@ private class KeyboardEdgeFilter(fadeWithScroll: Boolean = false) {
                              - smoothstep(0.0, 1.0, level - 1.0 - 3.0 * edge);
                 // Blend into the panel once behind fixed controls, keeping both controls sharp.
                 float inset = upper ? insets.x : insets.y;
-                // Candidate opacity follows the blur so the first pixel scrolled cannot dim a row at once.
+                // Candidate and private page opacity follow the blur from the first scrolled pixel.
                 float fade = mix(ramp, edge, fadeWithScroll);
                 float opacity = inset > 0.0 ? mix(0.62, 1.0, fade) : 1.0;
                 return child.eval(p) * half(weight * opacity);
