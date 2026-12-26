@@ -3,6 +3,7 @@ package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.input.candidates.candidateWidth
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.CandidateGridSpans
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.canDockStrokes
 import ing.fuyaoskyrocket.keyboard.input.rowEdgeBandPx
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.shouldPrefetchCandidates
 
@@ -37,6 +38,13 @@ class CandidateControlsTest {
         grid.clear()
         assertEquals(1, grid.slot(1, 720).row)
         assertEquals(3006, measurements)
+    }
+
+    @Test fun dockReservesBothSideButtonsAndFallsBackIfSevenActionsCannotFit() {
+        assertTrue(canDockStrokes(400 - 2 * (56 + 12), 48, 32))
+        assertTrue(canDockStrokes(360 - 2 * (56 + 12), 44, 32))
+        assertFalse(canDockStrokes(223, 48, 32))
+        assertFalse(canDockStrokes(264, 0, 32))
     }
 
     @Test fun expandedBlurFitsMeasuredRowsAndTheSpaceBetweenControls() {

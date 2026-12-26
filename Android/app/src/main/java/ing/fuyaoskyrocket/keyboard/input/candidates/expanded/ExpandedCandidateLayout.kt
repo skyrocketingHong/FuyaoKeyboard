@@ -11,6 +11,7 @@ import android.graphics.drawable.shapes.RectShape
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -28,6 +29,9 @@ import ing.fuyaoskyrocket.keyboard.input.panelLabel
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import kotlin.math.roundToInt
 import splitties.dimensions.dp
+
+internal fun canDockStrokes(width: Int, height: Int, minimum: Int): Boolean =
+    height >= minimum && width >= (STROKES.length + 2) * minimum
 
 internal class ExpandedCandidateLayout(
     context: Context, theme: Theme, private var titleInsetPx: Int, choose: (CandidateFilter) -> Unit,
@@ -75,6 +79,7 @@ internal class ExpandedCandidateLayout(
         setOnClickListener { stroke("") }
     }
     private val strokeBar = LinearLayout(context).apply {
+        isBaselineAligned = false
         addView(prefixButton, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1.55f))
         for (symbol in STROKES) {
             addView(context.panelLabel(theme, symbol.toString(), 20f).apply {
@@ -94,6 +99,70 @@ internal class ExpandedCandidateLayout(
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         addView(next, LayoutParams.MATCH_PARENT, dp(38))
         addView(strokeBar, LayoutParams.MATCH_PARENT, dp(42))
+    }
+
+    private var slot: FrameLayout? = null
+    private var showStrokes = true
+    private val docked get() = strokeBar.parent !== controls
+    private val moveStrokes = Runnable { placeStrokes() }
+    private val slotLayout = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> schedulePlacement() }
+    private val slotAttachment = object : OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) = schedulePlacement()
+        override fun onViewDetachedFromWindow(v: View) = schedulePlacement()
+    }
+
+    // A vendor slot may disappear or move to another parent during layout.
+    // Move the same controls only after that traversal has finished.
+    private fun schedulePlacement() {
+        removeCallbacks(moveStrokes)
+        post(moveStrokes)
+    }
+
+    fun bindDock(target: FrameLayout?) {
+        if (slot === target) return
+        removeCallbacks(moveStrokes)
+        slot?.removeOnLayoutChangeListener(slotLayout)
+        slot?.removeOnAttachStateChangeListener(slotAttachment)
+        slot = target
+        target?.addOnLayoutChangeListener(slotLayout)
+        target?.addOnAttachStateChangeListener(slotAttachment)
+        placeStrokes()
+    }
+
+    private fun placeStrokes() {
+        val minimum = dp(32)
+        val target = slot?.takeIf { it.isAttachedToWindow && canDockStrokes(it.width, it.height, minimum) }
+        val parent = target ?: controls
+        if (strokeBar.parent === parent) return
+        (strokeBar.parent as ViewGroup).removeView(strokeBar)
+        // Reserve a minimum for all seven actions before distributing spare width.
+        for (index in 0 until strokeBar.childCount) {
+            val params = strokeBar.getChildAt(index).layoutParams as LinearLayout.LayoutParams
+            val eraseKey = index == strokeBar.childCount - 1
+            params.width = when {
+                target != null -> minimum
+                eraseKey -> dp(44)
+                else -> 0
+            }
+            params.weight = when {
+                index == 0 -> 1.55f
+                eraseKey && target == null -> 0f
+                else -> 1f
+            }
+        }
+        parent.addView(strokeBar, LayoutParams.MATCH_PARENT, if (target != null) LayoutParams.MATCH_PARENT else dp(42))
+        updateStrokes()
+    }
+
+    fun reveal(progress: Float) {
+        extensions.alpha = progress
+        updateStrokes()
+    }
+
+    private fun updateStrokes() {
+        // The dock is outside the reveal clip. Do not leave live keys in it
+        // during a cancelled drag, in Emoji mode or after the panel closes.
+        strokeBar.isVisible = showStrokes && (!docked || extensions.alpha == 1f)
     }
 
     init {
@@ -142,7 +211,7 @@ internal class ExpandedCandidateLayout(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val footer = (if (next.isVisible) next.layoutParams.height else 0) +
-            (if (strokeBar.isVisible) strokeBar.layoutParams.height else 0)
+            (if (!docked && strokeBar.isVisible) strokeBar.layoutParams.height else 0)
         val adapter = recyclerView.adapter as? ExpandedCandidatesAdapter
         // One more row on each side keeps the blur kernel supplied during a fling.
         val extra = dp(adapter?.rowHeightDp ?: 42)
@@ -163,7 +232,8 @@ internal class ExpandedCandidateLayout(
 
     fun updateFilter(mode: CandidateFilter, prefix: String) {
         tabs.select(mode.ordinal)
-        strokeBar.isVisible = mode != CandidateFilter.Emoji
+        showStrokes = mode != CandidateFilter.Emoji
+        updateStrokes()
         prefixLabel.text = if (prefix.isEmpty()) context.getString(R.string.first_stroke)
             else (if (prefix.length > 6) "…" else "") + prefix.takeLast(6)
         clearIcon.isVisible = prefix.isNotEmpty()

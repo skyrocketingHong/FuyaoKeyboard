@@ -82,7 +82,7 @@ internal class CandidateReveal(
         if (finish == null) return
         // Complementary clips reveal the existing glass exactly once, even mid-drag.
         val panel = container.getChildAt(1) as ExpandedCandidateLayout
-        panel.extensions.alpha = value
+        panel.reveal(value)
         val extent = maxOf(windows.bodyHeight, panel.height - windows.barHeightPx)
         val cut = (extent * value).roundToInt()
         container.getChildAt(0).clipBounds = Rect(0, minOf(cut, windows.bodyHeight), container.width, windows.bodyHeight)

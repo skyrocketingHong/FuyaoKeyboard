@@ -33,6 +33,16 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
     var rowHeight = dp(heightPref.getValue().coerceIn(44, 80))
         private set
     private var side = dp(prefs.dockSide.getValue().coerceIn(0, 72))
+    private val buttonWidth = dp(56)
+    // The dock already applies the user's side padding. Reserve just the two
+    // fixed hit targets, including when the vendor reparents this whole row.
+    val candidateSlot = FrameLayout(context).also { slot ->
+        addView(slot, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
+            leftMargin = buttonWidth
+            rightMargin = buttonWidth
+        })
+    }
+
     private fun button(icon: Int, label: Int, gravity: Int, action: () -> Unit) =
         ToolButton(context, icon, theme).apply {
             contentDescription = context.getString(label)
@@ -43,7 +53,7 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
                 if (!dispatchingTouchClick && !hasTouch) InputFeedbacks.hapticFeedback(this)
                 action()
             }
-            this@KeyboardDock.addView(this, LayoutParams(dp(56), LayoutParams.MATCH_PARENT,
+            this@KeyboardDock.addView(this, LayoutParams(buttonWidth, LayoutParams.MATCH_PARENT,
                 gravity or Gravity.CENTER_VERTICAL))
         }
 
@@ -93,7 +103,7 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val x = minOf(side, (MeasureSpec.getSize(widthMeasureSpec) / 2 - dp(56)).coerceAtLeast(0))
+        val x = minOf(side, (MeasureSpec.getSize(widthMeasureSpec) / 2 - buttonWidth).coerceAtLeast(0))
         setPadding(x, 0, x, 0)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }

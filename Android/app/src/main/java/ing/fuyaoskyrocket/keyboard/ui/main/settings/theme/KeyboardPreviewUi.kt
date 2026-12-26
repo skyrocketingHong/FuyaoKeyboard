@@ -211,7 +211,10 @@ class KeyboardPreviewUi internal constructor(
     }
 
     private fun showBar(theme: Theme) {
-        table?.let { fakeInputView.removeView(it) }
+        table?.let {
+            it.bindDock(null)
+            fakeInputView.removeView(it)
+        }
         table = null
         val width = ctx.dp(44)
         val rowHeight = ctx.dp(draft(keyboardPrefs.barHeight).coerceIn(36, 64) - 2)
@@ -432,6 +435,7 @@ class KeyboardPreviewUi internal constructor(
         dock?.recording(bar == PreviewBar.LiveSpectrum || bar == PreviewBar.Spectrum)
         dock?.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = size.bottomPaddingPx }
         table?.let { panel ->
+            panel.bindDock(dock?.candidateSlot)
             val localDock = dock?.let { it.rowHeight + size.bottomPaddingPx + clearance } ?: 0
             panel.previewInsets(integratedHeight + barHeight, localDock)
             panel.updateLayoutParams<ConstraintLayout.LayoutParams> {
