@@ -209,6 +209,9 @@ private fun ExportSelection(
         SettingsDestination(R.string.rime_backup_title, stringResource(R.string.backup_exchange)) {
             navigate(SettingsRoute.RimeBackup)
         }
+        SettingsDestination(R.string.sync_page, stringResource(R.string.sync_overview)) {
+            navigate(SettingsRoute.LearningTransfer)
+        }
     }
 }
 
@@ -229,6 +232,7 @@ private fun TransferDetails(page: TransferState, model: UserDataViewModel, navig
         is TransferState.Report -> {
             val result = page.summary
             if (result.attention.isNotEmpty()) FuyaoSettingsGroup(stringResource(R.string.backup_action_required)) {
+                if (BackupPart.KeyCalibration in result.attention) NoteText(stringResource(R.string.learn_calibration_note))
                 if (BackupPart.Npu in result.attention) SettingsDestination(R.string.backup_prepare,
                     stringResource(R.string.portable_blocked)) { navigate(SettingsRoute.VoiceModels) }
                 if (BackupPart.PersonalModels in result.attention) SettingsDestination(R.string.backup_retrain,
@@ -245,6 +249,12 @@ private fun TransferDetails(page: TransferState, model: UserDataViewModel, navig
             if (page is TransferState.Options) {
                 SettingsGroup {
                     NoteText(page.filename)
+                    if (BackupPart.PersonalModels in page.selected) {
+                        FuyaoSwitchPreference(stringResource(R.string.backup_history), model.includeHistory,
+                            { model.includeHistory = it })
+                    }
+                    if (BackupPart.Associations in page.selected) NoteText(stringResource(R.string.learn_links_note))
+                    if (BackupPart.KeyCalibration in page.selected) NoteText(stringResource(R.string.learn_calibration_note))
                     InfoRow(stringResource(R.string.backup_estimate), sizeLabel(model.catalog.value?.bytes(page.selected) ?: 0))
                 }
             }

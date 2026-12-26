@@ -34,6 +34,8 @@ internal val BackupPart.label get() = when (this) {
     BackupPart.Learning -> R.string.portable_learning
     BackupPart.Vocabulary -> R.string.portable_vocabulary
     BackupPart.PersonalModels -> R.string.portable_personalmodels
+    BackupPart.KeyCalibration -> R.string.learn_calibration
+    BackupPart.Associations -> R.string.learn_links
     BackupPart.Speech -> R.string.portable_speech
     BackupPart.Npu -> R.string.portable_npu
     BackupPart.Font -> R.string.portable_font
@@ -60,7 +62,7 @@ internal val BackupGroup.title get() = when (this) {
 }
 
 internal val BackupPart.restoreAction get() = when (this) {
-    BackupPart.Dictionaries, BackupPart.Learning, BackupPart.Vocabulary, BackupPart.Phrases -> R.string.backup_merged
+    BackupPart.Dictionaries, BackupPart.Learning, BackupPart.Vocabulary, BackupPart.Associations, BackupPart.Phrases -> R.string.backup_merged
     BackupPart.Schemas -> R.string.backup_deploy
     BackupPart.PersonalModels -> R.string.backup_model_check
     BackupPart.TextModel, BackupPart.Speech, BackupPart.Npu, BackupPart.Font, BackupPart.Emoji -> R.string.backup_validated

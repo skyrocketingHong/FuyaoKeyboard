@@ -79,7 +79,13 @@ internal class KeyboardBackup(
         }
     }
 
-    suspend fun export(destination: File, selected: Set<BackupPart>): BackupManifest = with(source) {
+    suspend fun export(destination: File, selected: Set<BackupPart>, idleOnly: Boolean = false,
+                       includeHistory: Boolean = true): BackupManifest =
+        checkNotNull(exportSnapshot(destination, selected, idleOnly, includeHistory, null))
+
+    /** Pin the same files used for the archive before testing for an unchanged scheduled run. */
+    suspend fun exportSnapshot(destination: File, selected: Set<BackupPart>, idleOnly: Boolean,
+                               includeHistory: Boolean, unchanged: (suspend (String) -> Boolean)?): BackupManifest? = with(source) {
         val snapshot = work.resolve("snapshot")
         suspend fun collect(part: BackupPart, action: suspend () -> Unit) {
             report(TransferProgress(TransferProgress.Stage.Scan, category = part))
@@ -91,7 +97,7 @@ internal class KeyboardBackup(
             }
         }
 
-        if (selected.any { it in BackupPart.rime }) RimeRepository.portableSnapshot { sync ->
+        if (selected.any { it in BackupPart.rime }) RimeRepository.portableSnapshot(idleOnly = idleOnly) { sync ->
             for (part in selected intersect BackupPart.rime) collect(part) {
                 if (part == Dictionaries) {
                     val snapshots = sync.listFiles().orEmpty().filter { it.name.endsWith(".userdb.txt") }
@@ -105,24 +111,10 @@ internal class KeyboardBackup(
                 archive.snapshot(snapshot, setOf(part))
             }
         }
-        val personal = selected intersect BackupPart.personal
-        if (personal.isNotEmpty()) {
-            val data = LocalLearning.withSnapshot { it }
-            for (part in personal) collect(part) {
-                when (part) {
-                    Learning -> if (data.ledger != Ledger())
-                        protect(part, data.copy(terms = emptyMap(), versions = emptyList(), activeVersion = null).encode())
-                    Vocabulary -> if (data.terms.isNotEmpty() || data.ledger.preferences != Preferences())
-                        protect(part, data.copy(ledger = Ledger(data.ledger.preferences.copy(legacy = emptyMap())),
-                            versions = emptyList(), activeVersion = null).encode())
-                    PersonalModels -> if (data.versions.isNotEmpty())
-                        protect(part, LocalLearning.modelEvidence(data).encode())
-                    else -> error("Unexpected personal category")
-                }
-            }
-        }
+        val personal = selected intersect (BackupPart.personal + Associations)
         for (part in selected - BackupPart.rime - personal) collect(part) {
             when (part) {
+                KeyCalibration -> KeyLearning.snapshot()?.let { protect(part, it) }
                 Clipboard, Phrases -> PrivateRows { name, bytes -> protect(part, bytes, name) }.use { output ->
                     if (part == Clipboard) ClipboardManager.backupRows { output.append(Json.encodeToString(it)) }
                     else SavedPhrases.snapshot().forEach { output.append(Json.encodeToString(it)) }
@@ -148,6 +140,30 @@ internal class KeyboardBackup(
                 }
             }
         }
+        val payloads = mutableMapOf<BackupPart, PersonalBackup>()
+        if (personal.isNotEmpty()) {
+            val data = LocalLearning.withSnapshot { it }
+            for (part in personal) collect(part) {
+                when (part) {
+                    Learning -> if (data.ledger != Ledger())
+                        payloads[part] = data.copy(terms = emptyMap(), versions = emptyList(), activeVersion = null)
+                    Vocabulary -> if (data.terms.isNotEmpty() || data.ledger.preferences != Preferences())
+                        payloads[part] = data.copy(ledger = Ledger(data.ledger.preferences.copy(legacy = emptyMap())),
+                            versions = emptyList(), activeVersion = null)
+                    Associations -> payloads[part] = data.associations()
+                    PersonalModels -> if (data.versions.isNotEmpty()) {
+                        val models = if (includeHistory) data else data.copy(versions = data.versions.take(1))
+                        payloads[part] = LocalLearning.modelEvidence(models)
+                    }
+                    else -> error("Unexpected personal category")
+                }
+            }
+        }
+        if (unchanged != null && unchanged(backupFingerprint(selected, snapshot, payloads))) {
+            snapshot.deleteRecursively()
+            return@with null
+        }
+        for ((part, data) in payloads) collect(part) { protect(part, data.encode()) }
         val manifest = archive.manifest(selected, "${BuildConfig.MARKETING_VERSION} (${BuildConfig.VERSION_NAME})",
             Npu in selected && speech.universal)
         if (manifest.sizes.isNotEmpty()) archive.write(destination, manifest, protection)
@@ -161,15 +177,42 @@ internal class KeyboardBackup(
             !inventory.contains(Npu, "${speech.contextModel?.sha}.tar.bz2"))) setOf(Npu) else emptySet()
     }
 
-    suspend fun restore(selected: Set<BackupPart>): Boolean = with(source) {
+    suspend fun acceptsCalibration(): Boolean {
+        val data = readPrivate(KeyCalibration) { it.copyOf() }
+        return try { KeyLearning.validate(data) } finally { data.fill(0) }
+    }
+
+    suspend fun restore(selected: Set<BackupPart>): Boolean {
+        ModelPolicy.restoring = true
+        try {
+            return restoreLocked(selected)
+        } finally {
+            try {
+                if (KeyCalibration in selected) KeyLearning.reloaded()
+            } finally {
+                ModelPolicy.restoring = false
+            }
+        }
+    }
+
+    private suspend fun restoreLocked(selected: Set<BackupPart>): Boolean = with(source) {
         var complete = true
         stable(selected) {
             report(TransferProgress(TransferProgress.Stage.Restore))
             val tx = RestoreTransaction(privateDir)
-            val personal = (selected intersect BackupPart.personal).associateWith { part ->
+            if (KeyCalibration in selected) {
+                val encoded = readPrivate(KeyCalibration) { it.copyOf() }
+                try {
+                    require(KeyLearning.validate(encoded))
+                    val sealed = work.resolve("calibration.bin").apply { writeBytes(encoded) }
+                    tx.put(KeyLearning.calibrationFile(), sealed)
+                } finally { encoded.fill(0) }
+            }
+            val personal = (selected intersect (BackupPart.personal + Associations)).associateWith { part ->
                 readPrivate(part, decode = PersonalBackup::decode).also {
                     require(it.format == 2 && it.language == "zh-Hans")
-                    require(part == Vocabulary || it.terms.isEmpty())
+                    require(part == Vocabulary || part == Associations || it.terms.isEmpty())
+                    if (part == Associations) require(it.associations() == it)
                     require(part == PersonalModels || it.versions.isEmpty())
                     if (part == Vocabulary) require(it.ledger.receipts.isEmpty())
                 }
@@ -253,7 +296,7 @@ internal class KeyboardBackup(
             fun publish() = tx.apply(LocalLearning::committed) { id ->
                 if (deploy) RimeDaemon.deployRestoredData(snapshots)
                 if (personal.isNotEmpty()) complete = LocalLearning.restoreParts(
-                    personal[Learning], personal[Vocabulary], personal[PersonalModels], id)
+                    personal[Learning], personal[Vocabulary], personal[PersonalModels], id, personal[Associations])
             }
             if (Clipboard in selected) ClipboardManager.replaceHistory(::publish) else publish()
         }

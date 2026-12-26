@@ -7,6 +7,7 @@ import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
 import ing.fuyaoskyrocket.keyboard.data.clipboard.SavedPhrases
 import ing.fuyaoskyrocket.keyboard.input.voice.*
 import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
+import ing.fuyaoskyrocket.keyboard.lm.KeyLearning
 import ing.fuyaoskyrocket.keyboard.lm.TextModels
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import kotlinx.coroutines.CancellationException
@@ -17,7 +18,7 @@ import java.io.File
 internal enum class BackupGroup(vararg members: BackupPart) {
     Appearance(Settings, Themes),
     Rime(Schemas, Dictionaries, Removed),
-    Input(TextModel, Learning, PersonalModels, Vocabulary),
+    Input(TextModel, Learning, PersonalModels, Vocabulary, Associations, KeyCalibration),
     Voice(Speech, Npu),
     History(Clipboard, Phrases),
     Fonts(Font, Emoji);
@@ -67,6 +68,16 @@ internal class BackupSources {
             try {
                 when (part) {
                     Learning, Vocabulary, PersonalModels -> info.putAll(LocalLearning.backupEstimates())
+                    Associations -> {
+                        val counts = LocalLearning.backupEstimates()
+                        val bytes = counts.getValue(Learning).bytes + counts.getValue(Vocabulary).bytes
+                        val n = LocalLearning.memorySize()
+                        info[part] = if (n == 0) PartEstimate() else PartEstimate(n, bytes)
+                    }
+                    KeyCalibration -> {
+                        val bytes = KeyLearning.calibrationFile().length()
+                        info[part] = if (bytes > 0) PartEstimate(1, bytes) else PartEstimate()
+                    }
                     Clipboard -> info[part] = ClipboardManager.backupEstimate()
                     Phrases -> info[part] = SavedPhrases.backupEstimate()
                     Dictionaries -> {
@@ -131,7 +142,7 @@ internal class BackupSources {
             Emoji -> files.tree(part, privateDir.resolve("emoji-resources")) {
                 "download" !in it.split('/') && !it.endsWith(".tmp")
             }
-            Clipboard, Phrases, Dictionaries, Learning, PersonalModels, Vocabulary -> error("Needs a store snapshot")
+            Clipboard, Phrases, Dictionaries, Learning, PersonalModels, Vocabulary, Associations, KeyCalibration -> error("Needs a store snapshot")
         }
     }
 }

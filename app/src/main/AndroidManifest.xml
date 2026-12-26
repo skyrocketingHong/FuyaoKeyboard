@@ -16,6 +16,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- remove intent queries merged from library manifest (namely Android-Image-Cropper) -->
     <queries tools:node="removeAll" />
@@ -46,6 +48,8 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:exported="false" android:excludeFromRecents="true" />
         <service android:name=".lm.HistoryRefreshService" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name=".data.LearningTransferJob" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".lm.PersonalJobService" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />

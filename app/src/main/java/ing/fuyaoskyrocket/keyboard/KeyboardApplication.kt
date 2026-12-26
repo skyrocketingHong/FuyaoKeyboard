@@ -209,6 +209,7 @@ class KeyboardApplication : Application() {
         ClipboardManager.init(ctx)
         ThemeManager.init(resources.configuration)
         if (!isDirectBootMode) coroutineScope.launch {
+            ing.fuyaoskyrocket.keyboard.data.LearningTransfers.initialize()
             KeyboardFallback.load(this@KeyboardApplication)
             refreshLearning()
         }

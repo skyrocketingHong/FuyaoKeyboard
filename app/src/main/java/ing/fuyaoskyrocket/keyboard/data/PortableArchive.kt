@@ -18,11 +18,12 @@ import java.util.zip.ZipOutputStream
 
 internal enum class BackupPart {
     Settings, Clipboard, Phrases, Themes, Schemas, Dictionaries, Removed,
-    TextModel, Learning, Vocabulary, PersonalModels, Speech, Npu, Font, Emoji;
+    TextModel, Learning, Vocabulary, PersonalModels, Speech, Npu, Font, Emoji, Associations, KeyCalibration;
 
     fun directory(root: File) = root.resolve(name)
     companion object {
         val personal = setOf(Learning, Vocabulary, PersonalModels)
+        val defaults = entries.toSet() - setOf(KeyCalibration, Associations)
         val rime = setOf(Schemas, Dictionaries, Removed)
     }
 }

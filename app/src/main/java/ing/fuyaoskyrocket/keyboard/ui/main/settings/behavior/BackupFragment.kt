@@ -34,7 +34,7 @@ class BackupFragment : ComposeFragment(R.string.portable_title) {
 }
 
 internal val BackupSource.parts: Set<BackupPart> get() = when (this) {
-    BackupSource.All -> BackupPart.entries.toSet()
+    BackupSource.All -> BackupPart.defaults
     BackupSource.Input -> BackupPart.personal + BackupPart.TextModel
     BackupSource.Voice -> setOf(BackupPart.Speech, BackupPart.Npu)
     BackupSource.Rime -> BackupPart.rime

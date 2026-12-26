@@ -8,6 +8,9 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
@@ -64,7 +67,7 @@ internal sealed interface TransferState {
     data class Unlock(val failed: Boolean = false, val decision: CompletableDeferred<CharArray?> = CompletableDeferred()) : TransferState
     data class Inventory(
         val manifest: BackupManifest, val blocked: Set<BackupPart>,
-        val selected: Set<BackupPart> = manifest.sizes.keys - blocked,
+        val selected: Set<BackupPart> = manifest.sizes.keys - blocked - BackupPart.KeyCalibration,
         val decision: CompletableDeferred<Set<BackupPart>> = CompletableDeferred()
     ) : TransferState
     data class Save(
@@ -205,7 +208,7 @@ internal class UserDataViewModel : ViewModel() {
             is TransferState.Report -> {
                 reports.clear()
                 state.compareAndSet(current, null)
-                refresh(BackupPart.entries.toSet())
+                refresh(BackupPart.defaults)
             }
             is TransferState.Result -> {
                 state.compareAndSet(current, null)
@@ -220,6 +223,8 @@ internal class UserDataViewModel : ViewModel() {
         }
     }
 
+    var includeHistory by mutableStateOf(true)
+
     fun export() {
         val options = state.value as? TransferState.Options ?: return
         if (!valid || !password.text.contentEquals(repeat.text) || options.selected.isEmpty()) return
@@ -228,7 +233,7 @@ internal class UserDataViewModel : ViewModel() {
         start(stage, options, chars) { workspace ->
             val archive = workspace.resolve("backup.fkb")
             val manifest = BackupProtection(false, false, true, chars).use {
-                KeyboardBackup(workspace, it, ::report).export(archive, options.selected)
+                KeyboardBackup(workspace, it, ::report).export(archive, options.selected, includeHistory = includeHistory)
             }
             if (manifest.sizes.isEmpty()) {
                 state.value = TransferState.Result(TransferProgress(Stage.Scan), R.string.portable_empty, manifest)
@@ -332,13 +337,21 @@ internal class UserDataViewModel : ViewModel() {
                 }
                 if (firstInstall && BackupPart.Schemas !in parts) throw MissingSchema()
                 inventory.extract(parts, ::report)
+                val blocked = if (BackupPart.KeyCalibration in parts && !backup.acceptsCalibration())
+                    review.blocked + BackupPart.KeyCalibration else review.blocked
+                val compatible = parts - blocked
+                if (compatible.isEmpty()) {
+                    state.value = TransferState.Report(RestoreReport.portable(inventory.manifest, compatible, blocked,
+                        complete = true, prepareSpeech = false))
+                    return
+                }
                 beginCommit()
                 RimeRepository.importUserData {
-                    val complete = backup.restore(parts)
+                    val complete = backup.restore(compatible)
                     val prepare = BackupPart.Npu in inventory.manifest.selected &&
                         BackupPart.Npu !in inventory.manifest.sizes &&
                         inventory.manifest.bundledNpu
-                    restart(RestoreReport.portable(inventory.manifest, parts, review.blocked, complete, prepare))
+                    restart(RestoreReport.portable(inventory.manifest, compatible, blocked, complete, prepare))
                 }
                 return
             }
