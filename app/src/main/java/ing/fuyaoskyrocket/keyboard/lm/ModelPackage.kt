@@ -77,7 +77,7 @@ internal data class ModelVariant(val bytes: Long, val sha256: String)
 internal data class ModelDetails(
     val layers: Int, val width: Int, val length: Int, val vocabulary: Int, val int8: Boolean,
     val bytes: Long, val sha256: String, val devices: Map<ModelDevice, ModelVariant> = emptyMap(),
-    val resourceVersion: Int = 0, val priorResources: Boolean = false
+    val resourceVersion: Int = 0, val priorResources: Boolean = false, val vocabularyHash: String = ""
 ) {
     val unified get() = length == 256 && specialized
     val graphCode get() = if (unified) 4006 else layers
@@ -143,7 +143,8 @@ internal class ModelPackage(val file: File, val details: ModelDetails, val token
                 if (updates != null) codec?.extra = updates.current.entries
                 val details = ModelDetails(arch.layers, arch.width, arch.context_length, tokens.size, true,
                     devices.values.sumOf { it.bytes } + (joint?.length() ?: 0L) + (manifest.files["future.onnx"]?.bytes ?: 0L),
-                    dir.resolve("manifest.json").digest(), devices, updates?.current?.version ?: 0, updates?.previous == true)
+                    dir.resolve("manifest.json").digest(), devices, updates?.current?.version ?: 0, updates?.previous == true,
+                    manifest.files.getValue("vocabulary.json").sha256)
                 return ModelPackage(dir.resolve(variants.getValue(ModelDevice.Cpu)), details, tokens, joint, codec, updates)
             }
             require(manifest.input == "input_ids: int64[batch,length]" &&
@@ -152,7 +153,7 @@ internal class ModelPackage(val file: File, val details: ModelDetails, val token
             val expected = manifest.files.getValue(file.name)
             require(expected.bytes == file.length() && expected.sha256 == file.digest())
             val details = ModelDetails(arch.layers, arch.width, arch.context_length, tokens.size,
-                file.name == names.first(), expected.bytes, expected.sha256)
+                file.name == names.first(), expected.bytes, expected.sha256, vocabularyHash = dir.resolve("vocabulary.json").digest())
             return ModelPackage(file, details, tokens)
         }
 

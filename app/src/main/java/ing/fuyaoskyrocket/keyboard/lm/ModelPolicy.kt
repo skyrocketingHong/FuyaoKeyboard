@@ -18,8 +18,15 @@ internal object ModelPolicy {
     private val prefs get() = AppPrefs.getInstance().keyboard
     val current get() = gate.current
     fun invalidate() = gate.invalidate()
+    @Volatile var restoring = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
     fun enabled(ticket: Long = current) = gate.accepts(ticket, prefs.inputModel.getValue())
-    fun learning(ticket: Long = current) = enabled(ticket) && prefs.lmLearning.getValue()
+    fun learning(ticket: Long = current) = !restoring && enabled(ticket) && prefs.lmLearning.getValue()
+    fun keyLearning(ticket: Long = current) = learning(ticket) && prefs.lmKeyLearning.getValue()
 }
 
 /** The schema, not the alphabet on the physical keyboard, defines what a code means.

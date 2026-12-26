@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 import kotlin.math.exp
 import kotlin.math.ln1p
 
-private val digest = Regex("[a-f0-9]{24}")
+internal val digest = Regex("[a-f0-9]{24}")
 private val sourceId = Regex("[a-f0-9]{32}")
 internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
 
@@ -21,13 +21,22 @@ internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
     val key: Stamp, val time: Long, val word: String, val context: String = "",
     val rival: String = "", val position: Int = 0, val offered: Boolean = false,
     val accepted: Boolean = false, val pattern: String = "", val mixed: String = "",
-    val code: String = "", val hit: Boolean = false, val undo: Boolean = false
+    val code: String = "", val hit: Boolean = false, val undo: Boolean = false,
+    val memory: PhraseEvidence? = null, val undoOf: Stamp? = null
 ) {
     fun validate() {
         key.validate()
         require(key.number > 0 && time in 1..(System.currentTimeMillis() + 86400000L))
         require(digest.matches(word) && position in 0..1_000_000)
         require(listOf(context, rival, pattern, code).all { it.isEmpty() || digest.matches(it) })
+        memory?.let {
+            require(position > 0)
+            it.validate(key)
+        }
+        undoOf?.let {
+            it.validate()
+            require(undo && it.source == key.source && it < key)
+        }
         require(mixed.isEmpty() || mixed.length == 48 && mixed.all { it in "0123456789abcdef" })
     }
 }
@@ -37,10 +46,12 @@ internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
     val cleared: Stamp = Stamp(),
     val decisions: Map<String, Decision> = emptyMap(),
     val removed: Map<String, Stamp> = emptyMap(),
-    val legacy: Map<String, Int> = emptyMap()
+    val legacy: Map<String, Int> = emptyMap(),
+    val associationEpoch: Stamp = Stamp()
 ) {
     fun validate() {
         cleared.validate()
+        associationEpoch.validate()
         require(decisions.size <= 100000 && removed.size <= 100000 && legacy.size <= 2048)
         decisions.forEach { (word, rule) -> require(digest.matches(word)); rule.stamp.validate() }
         removed.forEach { (word, stamp) -> require(digest.matches(word)); stamp.validate() }
@@ -58,7 +69,7 @@ internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
         val old = legacy.toMutableMap()
         for ((k, v) in peer.legacy) old[k] = maxOf(v, old[k] ?: 0)
         old.keys.removeAll { it.take(24) in barriers }
-        return Preferences(cleared, latest, barriers, old).also { it.validate() }
+        return Preferences(cleared, latest, barriers, old, maxOf(associationEpoch, peer.associationEpoch)).also { it.validate() }
     }
 
     fun change(word: String, rule: Choice, stamp: Stamp): Preferences {

@@ -14,8 +14,20 @@ import kotlin.math.ln1p
     val versions: List<PersonalModel>,
     val language: String? = null,
     // Only the encrypted exchange format carries networks. Database metadata stays separate.
-    val networks: Map<Long, PersonalNetwork> = emptyMap()
+    val networks: Map<Long, PersonalNetwork> = emptyMap(),
+    val activeVersion: Long? = null
 ) {
+    // An independently restorable association needs its original receipt and its encrypted word.
+    // Preserve the original stamp so importing this alongside Learning does not count a choice twice.
+    fun associations(): PersonalBackup {
+        val links = ledger.receipts.filter { it.memory?.epoch == ledger.preferences.associationEpoch }
+        val needed = links.mapNotNullTo(hashSetOf()) { it.memory?.parent }
+        links.mapTo(needed) { it.key }
+        val rows = ledger.receipts.filter { it.key in needed || it.undoOf in needed }
+        val ids = rows.mapTo(hashSetOf()) { it.word }
+        return PersonalBackup(2, ledger.copy(receipts = rows), terms.filterKeys { it in ids }, emptyList(), "zh-Hans")
+    }
+
     fun encode(): ByteArray {
         val adapters = versions.mapNotNull { model ->
             if (model.format == 2) model.version to requireNotNull(model.network) else null
@@ -34,6 +46,7 @@ import kotlin.math.ln1p
             data.ledger.receipts.forEach(Receipt::validate)
             require(data.ledger.receipts.distinctBy { it.key }.size == data.ledger.receipts.size)
             require(data.versions.distinctBy { it.version }.size == data.versions.size)
+            require(data.activeVersion == null || data.versions.any { it.version == data.activeVersion })
             require(data.networks.keys == data.versions.filter { it.format == 2 }.map { it.version }.toSet())
             require(data.format != 1 || data.networks.isEmpty())
             return data.copy(versions = data.versions.map { it.copy(network = data.networks[it.version]) })
@@ -44,16 +57,18 @@ import kotlin.math.ln1p
      * permission to recover plaintext from a forgotten generation. */
     fun mergedTerms(local: Ledger, words: Map<String, String>, merged: Ledger): Map<String, String> {
         val prefs = merged.preferences
-        val allowed = merged.receipts.mapTo(hashSetOf()) { it.word }
-        allowed += prefs.decisions.filterValues { it.choice == Choice.Pin || it.choice == Choice.Ignore }.keys
         val result = sortedMapOf<String, String>()
         for ((origin, entries) in listOf(local.preferences to words, ledger.preferences to terms)) {
             if (origin.cleared != prefs.cleared) continue
             for ((id, text) in entries) {
-                if (id in allowed && origin.removed[id] == prefs.removed[id]) result[id] = text
+                // Vocabulary can legitimately arrive on its own, without a retained training row.
+                if (origin.removed[id] != prefs.removed[id] || prefs.decisions[id]?.choice == Choice.Delete) continue
+                val prior = result.put(id, text)
+                require(prior == null || prior == text)
             }
         }
-        return result.entries.take(10000).associate { it.key to it.value }
+        require(result.size <= 10000)
+        return result
     }
 
     /** A remote model may only be restored against its original examples. Mixed
@@ -62,16 +77,21 @@ import kotlin.math.ln1p
         if (merged != ledger || versions.isEmpty()) return emptyList()
         val pairs = personalPairs(merged.receipts)
         return versions.filter { model ->
+            if (model.features !in 1..2 || listOf(model.baseHash, model.vocabularyHash, model.evidenceHash)
+                    .any { it.isNotEmpty() && !it.matches(Regex("[0-9a-f]{64}")) }) return@filter false
             if (model.format !in 1..2 || !model.passed || model.version !in 1..(System.currentTimeMillis() + 86400000L) ||
                 model.weights.size > 18000 || model.millis < 0 || model.samples !in 16..pairs.size ||
                 model.validation !in 4..(pairs.size - model.samples)) return@filter false
             val total = model.samples + model.validation
             if (total / 5 != model.validation) return@filter false
+            if ((model.features == 2 || model.evidenceHash.isNotEmpty()) &&
+                model.evidenceHash != evidenceHash(pairs.take(total))) return@filter false
             val allowed = hashSetOf<String>()
             for (receipt in pairs.take(model.samples)) {
                 for (word in listOf(receipt.word, receipt.rival)) {
                     allowed += word
                     allowed += word + receipt.context
+                    if (model.features == 2 && receipt.code.isNotEmpty()) allowed += "k" + word + receipt.code
                 }
             }
             if (model.weights.any { (key, value) -> key !in allowed || value !in -1.0..1.0 }) return@filter false
@@ -80,7 +100,7 @@ import kotlin.math.ln1p
                 ln1p(exp(model.score(r.rival, r.context, r.code) - model.score(r.word, r.context, r.code)))
             }.average()
             checked < ln1p(1.0) && abs(checked - model.after) < 1e-6
-        }.sortedByDescending { it.version }
+        }.sortedWith(compareByDescending<PersonalModel> { it.version == activeVersion }.thenByDescending { it.version })
     }
 }
 
@@ -95,16 +115,7 @@ internal fun PersonalBackup.combine(
     var merged = learning?.let { ledger.merge(it.ledger) } ?: ledger
     if (dictionary != null) merged = merged.merge(dictionary.ledger)
     val prefs = merged.preferences
-    val words = sortedMapOf<String, String>()
-    for (source in listOfNotNull(this, dictionary)) {
-        val origin = source.ledger.preferences
-        if (origin.cleared != prefs.cleared) continue
-        for ((id, word) in source.terms) {
-            if (prefs.removed[id] == origin.removed[id] && prefs.decisions[id]?.choice != Choice.Delete)
-                words[id] = word
-        }
-    }
-    require(words.size <= 10000)
+    val words = (dictionary ?: this).mergedTerms(ledger, terms, merged)
     val unchanged = merged.receipts == ledger.receipts && prefs.removed == ledger.preferences.removed &&
         prefs.cleared == ledger.preferences.cleared
     val candidates = if (models != null && models.ledger.preferences.cleared == prefs.cleared &&
@@ -112,5 +123,6 @@ internal fun PersonalBackup.combine(
         (merged.receipts.isEmpty() || personalPairs(merged.receipts) == personalPairs(models.ledger.receipts))) {
         models.compatibleVersions(models.ledger)
     } else emptyList()
-    return PersonalBackup(2, merged, words, candidates.ifEmpty { if (unchanged) versions else emptyList() }, "zh-Hans")
+    val accepted = candidates.ifEmpty { if (unchanged) versions else emptyList() }
+    return PersonalBackup(2, merged, words, accepted, "zh-Hans", activeVersion = accepted.firstOrNull()?.version)
 }

@@ -3,28 +3,73 @@ package ing.fuyaoskyrocket.keyboard.lm
 
 import ing.fuyaoskyrocket.keyboard.rime.backup.RimeSyncArchive
 import java.io.File
+import java.util.TreeMap
 
-/** Rebuilt from the local, already merged sync export. No timestamp is inferred from Rime ticks. */
-internal class HistoryIndex private constructor(
-    private val counts: Map<String, Int>,
-    private val codes: Map<String, Int>
-) {
-    val size get() = counts.size
+/** Rebuilt from the local, already merged sync export. No timestamp is inferred from Rime ticks.
+ * Only short Han phrases can be recalled. Text lives in this in-memory index, never in the ledger. */
+internal class HistoryIndex private constructor(private val dictionaries: Map<String, Dictionary>) {
+    private class Reading(val text: String?, var count: Int)
+
+    private class Dictionary {
+        val counts = HashMap<String, Int>()
+        val codes = HashMap<String, Reading>()
+        val candidates = HashMap<String, MutableList<Reading>>()
+        val phrases = TreeMap<String, Int>()
+    }
+
+    val size = dictionaries.values.sumOf { it.counts.size }
+
     fun count(dictionary: String, code: String, word: String): Int {
-        if (dictionary.isBlank()) return 0
-        val key = learningId(dictionary) + learningId(word)
-        return codes[key + learningId(normalize(code))] ?: counts[key] ?: 0
+        val db = dictionaries[dictionary] ?: return 0
+        val key = learningId(word)
+        return db.codes[key + learningId(normalize(code))]?.count ?: db.counts[key] ?: 0
+    }
+
+    fun lookup(dictionary: String, code: String, allowed: (String) -> Boolean = { true }): List<String> {
+        val db = dictionaries[dictionary] ?: return emptyList()
+        val key = normalize(code)
+        if (key.isEmpty()) return emptyList()
+        return db.candidates[learningId(key)].orEmpty().asSequence().mapNotNull { it.text }
+            .filter(allowed).take(LIMIT).toList()
+    }
+
+    // Never guess which schema owns a phrase when multiple dictionaries are present.
+    fun next(context: String): List<String> =
+        dictionaries.keys.singleOrNull()?.let { next(context, it) }.orEmpty()
+
+    fun next(context: String, dictionary: String, allowed: (String) -> Boolean = { true }): List<String> {
+        val db = dictionaries[dictionary] ?: return emptyList()
+        val tail = context.takeLast(8).takeLastWhile { it in '㐀'..'鿿' }
+        val result = linkedSetOf<String>()
+        for (length in tail.length downTo 2) {
+            val prefix = tail.takeLast(length)
+            // A synced phrase proves only its own continuation. Never join unrelated dictionary rows.
+            val matches = db.phrases.tailMap(prefix).entries.asSequence()
+                .takeWhile { it.key.startsWith(prefix) }
+                .filter { it.key.length - length in 2..8 }
+                .sortedByDescending { it.value }
+            for ((word, _) in matches) {
+                val suffix = word.substring(length)
+                if (suffix !in result && allowed(word) && allowed(suffix)) result.add(suffix)
+                if (result.size == LIMIT) return result.toList()
+            }
+        }
+        return result.toList()
     }
 
     companion object {
-        val empty = HistoryIndex(emptyMap(), emptyMap())
+        private const val LIMIT = 8
+        val empty = HistoryIndex(emptyMap())
         private fun normalize(code: String) = code.filterNot { it.isWhitespace() || it == '\'' }
         private val frequency = Regex("""(?:^|\s)c=(-?\d+)(?:\s|$)""")
+
         fun read(snapshots: List<File>): HistoryIndex {
-            val counts = HashMap<String, Int>()
-            val codes = HashMap<String, Int>()
-            snapshots.forEach { file ->
-                val dictionary = learningId(RimeSyncArchive.validateLocalSnapshot(file))
+            val dictionaries = mutableMapOf<String, Dictionary>()
+            var words = 0
+            var readings = 0
+            for (file in snapshots.sortedBy { it.name }) {
+                val id = RimeSyncArchive.validateLocalSnapshot(file)
+                val db = dictionaries.getOrPut(id) { Dictionary() }
                 file.useLines { lines ->
                     for (line in lines) {
                         if (line.startsWith('#') || line.length !in 5..1024) continue
@@ -34,15 +79,33 @@ internal class HistoryIndex private constructor(
                         if (code.isEmpty()) continue
                         val count = frequency.find(fields[2])?.groupValues?.get(1)?.toIntOrNull() ?: continue
                         if (count <= 0) continue
-                        val key = dictionary + learningId(fields[1])
-                        val encoded = key + learningId(code)
-                        if (counts.size >= 100_000 && key !in counts || codes.size >= 200_000) continue
-                        counts[key] = maxOf(counts[key] ?: 0, count)
-                        codes[encoded] = maxOf(codes[encoded] ?: 0, count)
+                        val word = fields[1]
+                        val key = learningId(word)
+                        val codeId = learningId(code)
+                        val encoded = key + codeId
+                        val existing = db.codes[encoded]
+                        if (existing == null && readings >= 200_000) continue
+                        val previous = db.counts[key]
+                        if (previous == null && words >= 100_000) continue
+                        if (previous == null) words++
+                        val maximum = maxOf(previous ?: 0, count)
+                        db.counts[key] = maximum
+                        val recall = word.length in 2..16 && word.all { it in '㐀'..'鿿' }
+                        if (recall && word.length >= 4) db.phrases[word] = maximum
+                        if (existing != null) {
+                            existing.count = maxOf(existing.count, count)
+                        } else {
+                            readings++
+                            val reading = Reading(if (recall) word else null, count)
+                            db.codes[encoded] = reading
+                            if (recall) db.candidates.getOrPut(codeId) { mutableListOf() }.add(reading)
+                        }
                     }
                 }
             }
-            return HistoryIndex(counts, codes)
+            val byFrequency = compareByDescending<Reading> { it.count }.thenBy { it.text }
+            for (db in dictionaries.values) db.candidates.values.forEach { it.sortWith(byFrequency) }
+            return HistoryIndex(dictionaries)
         }
     }
 }

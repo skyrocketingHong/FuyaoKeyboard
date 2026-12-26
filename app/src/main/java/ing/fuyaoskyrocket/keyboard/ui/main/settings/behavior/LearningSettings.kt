@@ -47,6 +47,9 @@ private fun Receipt.date() = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefa
 private fun personalMetrics(model: PersonalModel) = listOf(
     ValueItem(DateFormat.getDateTimeInstance().format(Date(model.version)), model.version.toString()),
     ValueItem(stringResource(R.string.lm_metrics), "${model.samples} / ${model.validation} / ${model.millis} ms"),
+    ValueItem(stringResource(R.string.learn_features), model.features.toString()),
+    ValueItem(stringResource(R.string.learn_model_hash), model.baseHash.take(16).ifEmpty { "—" }),
+    ValueItem(stringResource(R.string.learn_vocab_hash), model.vocabularyHash.take(16).ifEmpty { "—" }),
     ValueItem(stringResource(R.string.lm_loss), "${model.before.pretty()} / ${model.after.pretty()}")
 )
 
@@ -62,9 +65,35 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
     var panel by rememberSaveable { mutableIntStateOf(0) }
     val state = rememberLearningState()
     val busy = state.busy
+    var confirm by rememberSaveable { mutableIntStateOf(0) }
+    var restore by rememberSaveable { mutableLongStateOf(0L) }
+    if (confirm != 0) FuyaoConfirmDialog(true, stringResource(confirm),
+        stringResource(if (restore != 0L) R.string.learn_switch_note else R.string.lm_confirm),
+        stringResource(android.R.string.ok), stringResource(android.R.string.cancel), {
+            val action = confirm
+            val version = restore
+            confirm = 0
+            restore = 0
+            state.perform {
+                when (action) {
+                    R.string.learn_reset_keys -> KeyLearning.clear()
+                    R.string.learn_reset_links -> LocalLearning.clearAssociations()
+                    R.string.learn_reset_model -> LocalLearning.resetModels()
+                    R.string.learn_switch_version -> LocalLearning.selectVersion(version)
+                }
+            }
+        }, { confirm = 0; restore = 0 })
     SettingsGroup {
         FuyaoSwitchPreference(stringResource(R.string.lm_learning),learning,prefs.lmLearning::setValue,
             summary=stringResource(R.string.lm_learning_note),enabled=local)
+        for ((title, pref) in listOf(R.string.learn_memory to prefs.lmMemory,
+            R.string.learn_association to prefs.lmAssociation, R.string.learn_recall to prefs.lmRecall,
+            R.string.learn_keys to prefs.lmKeyLearning)) {
+            val on = remember(prefRevision, title) { pref.getValue() }
+            FuyaoSwitchPreference(stringResource(title), on, pref::setValue,
+                summary = if (title == R.string.learn_keys) stringResource(R.string.learn_keys_note) else null,
+                enabled = enabled && (pref != prefs.lmAssociation || prefs.lmMemory.getValue()))
+        }
         FuyaoSwitchPreference(stringResource(R.string.lm_history),useHistory,prefs.lmHistory::setValue,enabled=enabled)
         if (useHistory) SettingsAction(R.string.lm_refresh, enabled && !busy) {
             state.perform { RimeRepository.refreshLearningHistory() }
@@ -104,6 +133,11 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
             summary = state.view?.let { stringResource(R.string.lm_term_count, it.terms.size) },
             materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_format_list_bulleted))
     }
+    SettingsGroup {
+        for (label in listOf(R.string.learn_reset_links, R.string.learn_reset_keys, R.string.learn_reset_model)) {
+            SettingsAction(label, !busy && !training.running, destructive = true) { confirm = label }
+        }
+    }
     val snapshot = state.view ?: return
     if (panel == 0) return
     val rows = remember(snapshot) { snapshot.receipts.filterNot { it.undo } }
@@ -128,9 +162,13 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
                         if (model.version == snapshot.versions.firstOrNull()?.version) NoteText(stringResource(R.string.lm_local))
                         if (!model.passed) NoteText(stringResource(R.string.lm_retained))
                         FuyaoValueTable(personalMetrics(model))
-                    }
-                    if (snapshot.versions.size > 1) SettingsAction(R.string.lm_personal_rollback,!busy && !training.running) {
-                        state.perform { LocalLearning.rollback() }
+                        if (snapshot.versions.drop(1).any { it.version == model.version }) {
+                            SettingsAction(R.string.learn_switch_version, !busy && !training.running) {
+                                restore = model.version
+                                panel = 0
+                                confirm = R.string.learn_switch_version
+                            }
+                        }
                     }
                 }
             }
@@ -146,6 +184,7 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
                 ValueItem(stringResource(R.string.lm_days),days),
                 ValueItem(stringResource(R.string.lm_terms),snapshot.terms.size.toString()),
                 ValueItem(stringResource(R.string.lm_history),snapshot.history.toString()),
+                ValueItem(stringResource(R.string.learn_links),LocalLearning.memorySize().toString()),
                 ValueItem(stringResource(R.string.lm_hits),ratio(rows.count { it.hit },rows.size)),
                 ValueItem(stringResource(R.string.lm_first),ratio(selected.count { it.position==1 },selected.size)),
                 ValueItem(stringResource(R.string.lm_position),if (selected.isEmpty()) "—" else selected.map { it.position }.average().pretty()),
@@ -200,8 +239,10 @@ class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
     @Composable override fun Content() {
         val state = rememberLearningState()
         val view = state.view
-        val words = remember(view) {
-            view?.terms?.keys?.sortedByDescending { view.counts[it] ?: 0 }.orEmpty()
+        var query by remember { mutableStateOf("") }
+        val words = remember(view, query) {
+            view?.terms?.filterValues { it.contains(query.trim(), ignoreCase = true) }
+                ?.keys?.sortedByDescending { view.counts[it] ?: 0 }.orEmpty()
         }
         val list = rememberLazyListState()
         var expanded by rememberSaveable { mutableStateOf<String?>(null) }
@@ -209,6 +250,11 @@ class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
         FuyaoBackHandler(expanded != null && deleting == null) { expanded = null }
         SettingsScaffold(scrollState = list, allowSampling = false) { padding ->
             PrivateLazyPage(padding.calculateTopPadding(), list, padding) {
+                item {
+                    FuyaoFormField(query, { query = it.take(64) },
+                        Modifier.fillMaxWidth().padding(horizontal = AppUiTheme.spacing.contentInset, vertical = 8.dp),
+                        label = stringResource(R.string.learn_search))
+                }
                 if (state.error) item { NoteText(stringResource(R.string.lm_personal_failed)) }
                 if (view == null) {
                     if (!state.error) item { ProgressRow(stringResource(R.string.loading)) }

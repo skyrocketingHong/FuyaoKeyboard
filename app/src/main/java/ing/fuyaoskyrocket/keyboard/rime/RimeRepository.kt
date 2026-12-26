@@ -19,7 +19,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.lm.HistoryRefresh
 import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
+import ing.fuyaoskyrocket.keyboard.lm.PersonalTraining
 import ing.fuyaoskyrocket.keyboard.daemon.RimeConnection
 import ing.fuyaoskyrocket.keyboard.daemon.RimeDaemon
 import ing.fuyaoskyrocket.keyboard.rime.backup.BackupAfterMergeException
@@ -294,11 +296,19 @@ object RimeRepository {
             }
         }
 
-    private suspend fun <T> withWorkspace(installing: Boolean = false, action: suspend () -> T): T = guarded {
+    private suspend fun <T> withWorkspace(installing: Boolean = false, action: suspend () -> T): T =
+        guarded { useWorkspace(installing = installing, action = action) }
+
+    /** Called under the repository mutex. Background maintenance must never clear a live composition. */
+    private suspend fun <T> useWorkspace(
+        installing: Boolean = false, idleOnly: Boolean = false, action: suspend () -> T
+    ): T {
+        if (idleOnly && PersonalTraining.typing) throw RimeInputBusyException()
         val api = connection
         if (installing) api.runOnReady { rimePrepareWorkspace() }
         else if (!ensureEngineLoaded(api)) throw IOException(engineFailure())
-        try {
+        if (idleOnly) return api.runOnReady { rimeWithIdleSession(action) }
+        return try {
             api.runOnReady { rimeSetWorkspaceBusy(true) }
             awaitIdleBeforeChange(api)
             action()
@@ -323,17 +333,35 @@ object RimeRepository {
         }
     }
 
-    /** Hold off input only through native sync and the copy of Rime files. */
-    internal suspend fun portableSnapshot(save: suspend (File) -> Unit) = withWorkspace {
-        withContext(NonCancellable + Dispatchers.IO) { syncLocked(connection) }
-        save(syncDirectory(connection))
+    /** Keep the repository mutex for stable snapshot reads, without keeping the input lock. */
+    internal suspend fun portableSnapshot(idleOnly: Boolean = false, save: suspend (File) -> Unit) = guarded {
+        val directory = useWorkspace(idleOnly = idleOnly) {
+            withContext(NonCancellable + Dispatchers.IO) {
+                syncLocked(connection)
+                syncDirectory(connection)
+            }
+        }
+        readHistory(directory)
+        save(directory)
     }
 
-    suspend fun sync() = withWorkspace {
-        withContext(NonCancellable) { syncLocked(connection) }
+    suspend fun sync() = portableSnapshot { }
+
+    internal suspend fun syncHistoryWhenIdle() = guarded {
+        if (!HistoryRefresh.enabled || !files.hasSchemaSource()) return@guarded
+        val directory = useWorkspace(idleOnly = true) {
+            if (!HistoryRefresh.enabled) return@useWorkspace null
+            withContext(NonCancellable + Dispatchers.IO) {
+                syncLocked(connection)
+                syncDirectory(connection)
+            }
+        }
+        if (directory != null) readHistory(directory)
     }
 
-    suspend fun deviceName(): String = withWorkspace {
+    suspend fun deviceName(): String = guarded {
+        if (!ensureEngineLoaded(connection)) throw IOException(engineFailure())
+        awaitIdleBeforeChange(connection)
         syncDirectory(connection).name
     }
 
@@ -342,41 +370,50 @@ object RimeRepository {
         device: String,
         snapshots: List<File> = emptyList(),
         mergeLearning: ((String) -> Unit)? = null,
+        idleOnly: Boolean = false,
         afterSync: (File) -> T
-    ): T = withWorkspace {
+    ): T = guarded {
         require(RimeSyncArchive.validDeviceName(device))
-        val api = connection
-        withContext(NonCancellable + Dispatchers.IO) {
-            val current = syncDirectory(api)
-            val installation = "installation.yaml"
-            val original = if (current.name != device) files.read(installation) else null
-            if (original != null) {
-                check(!Files.isSymbolicLink(rimeDir.resolve(installation).toPath()))
-                check(!current.resolveSibling(device).exists()) { "This device name is already in use" }
-                files.write(installation, renameInstallation(original, device))
-                try {
-                    syncLocked(api)
-                    check(syncDirectory(api).name == device) { "Rime did not accept the device name" }
-                } catch (error: Throwable) {
-                    runCatching {
-                        files.write(installation, original)
-                        syncLocked(api)
-                    }.exceptionOrNull()?.let(error::addSuppressed)
-                    throw error
+        var merged = false
+        try {
+            val output = useWorkspace(idleOnly = idleOnly) {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    val api = connection
+                    val current = syncDirectory(api)
+                    val installation = "installation.yaml"
+                    if (current.name != device) {
+                        check(!idleOnly) { "Device changed during background sync" }
+                        check(!Files.isSymbolicLink(rimeDir.resolve(installation).toPath()))
+                        check(!current.resolveSibling(device).exists()) { "This device name is already in use" }
+                        val original = files.read(installation)
+                        files.write(installation, renameInstallation(original, device))
+                        try {
+                            syncLocked(api)
+                            check(syncDirectory(api).name == device) { "Rime did not accept the device name" }
+                        } catch (error: Throwable) {
+                            runCatching {
+                                files.write(installation, original)
+                                syncLocked(api)
+                            }.exceptionOrNull()?.let(error::addSuppressed)
+                            throw error
+                        }
+                    }
+                    if (snapshots.isNotEmpty()) {
+                        api.runOnReady { rimeRestoreDictionaries(snapshots, mergeLearning) }
+                        merged = true
+                        HistoryRefresh.invalidateSnapshot()
+                    }
+                    if (current.name == device || merged) syncLocked(api)
+                    syncDirectory(api).also { check(it.name == device) }
                 }
             }
-            if (snapshots.isNotEmpty()) {
-                api.runOnReady { rimeRestoreDictionaries(snapshots, mergeLearning) }
-            }
-            try {
-                if (original == null || snapshots.isNotEmpty()) syncLocked(api)
-                val output = syncDirectory(api)
-                check(output.name == device)
+            withContext(NonCancellable + Dispatchers.IO) {
+                readHistory(output)
                 afterSync(output)
-            } catch (error: Exception) {
-                if (snapshots.isNotEmpty()) throw BackupAfterMergeException(error)
-                throw error
             }
+        } catch (error: Exception) {
+            if (merged) throw BackupAfterMergeException(error)
+            throw error
         }
     }
 
@@ -394,13 +431,23 @@ object RimeRepository {
         if (timedOut || api.runOnReady { rimeDeploymentOutcome() } != RimeDeploymentOutcome.Success.ordinal) {
             throw IOException(KeyboardApplication.getInstance().getString(R.string.rime_deployment_result_failed))
         }
+        HistoryRefresh.snapshotReady()
         refreshLocked(api)
-        runCatching { LocalLearning.updateHistory(syncDirectory(api)) }
-            .onFailure { LocalLearning.releaseHistory() }
     }
 
-    suspend fun refreshLearningHistory() = withWorkspace {
-        withContext(Dispatchers.IO) { LocalLearning.updateHistory(syncDirectory(connection)) }
+    private suspend fun readHistory(directory: File) = withContext(Dispatchers.IO) {
+        runCatching { LocalLearning.updateHistory(directory) }.onFailure { LocalLearning.releaseHistory() }
+        Unit
+    }
+
+    // Re-indexing a completed export is read-only. Do not acquire the workspace or reset the IME.
+    suspend fun refreshLearningHistory() = guarded {
+        withContext(Dispatchers.IO) {
+            if (!HistoryRefresh.enabled || HistoryRefresh.snapshotStale) return@withContext
+            if (!ensureEngineLoaded(connection)) throw IOException(engineFailure())
+            awaitIdleBeforeChange(connection)
+            LocalLearning.updateHistory(syncDirectory(connection))
+        }
     }
 
     /** Effective config of `configId` (patches from `<configId>.custom.yaml` included). */
@@ -617,7 +664,7 @@ object RimeRepository {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Timber.e(e, "Rime repository operation failed")
+                if (e !is RimeInputBusyException) Timber.e(e, "Rime repository operation failed")
                 throw e
             } finally {
                 _busy.value = false

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="learn_memory">個人用フレーズを記憶</string>
+    <string name="learn_association">文脈に応じた続きを学習</string>
+    <string name="learn_recall">学習したフレーズを候補に表示</string>
+    <string name="learn_keys">キー入力の傾向を学習</string>
+    <string name="learn_keys_note">確定した修正をもとに訂正候補を改善します。タッチの統計はこの端末にのみ保存し、Rime のあいまいピンイン候補を優先します。</string>
+    <string name="learn_calibration">キーの補正（現在のインストールのみ）</string>
+    <string name="learn_calibration_note">キーの補正は、現在インストールされているこのアプリでのみ復元できます。アンインストールすると端末の鍵は失効します。</string>
+    <string name="learn_links">フレーズの関連付け</string>
+    <string name="learn_links_note">関連する単語と元の学習履歴が含まれます。他の項目と一緒に復元しても、重複した履歴は一度だけ集計されます。</string>
+    <string name="learn_reset_keys">キーの補正をリセット</string>
+    <string name="learn_reset_links">フレーズの関連付けを消去</string>
+    <string name="learn_reset_model">学習履歴を残して個人モデルをリセット</string>
+    <string name="learn_features">特徴量のバージョン</string>
+    <string name="learn_model_hash">基本モデルのハッシュ値</string>
+    <string name="learn_vocab_hash">語彙表のハッシュ値</string>
+    <string name="learn_switch_note">保存済みの他のバージョンを残して、使用する個人モデルを切り替えますか？</string>
+    <string name="learn_switch_version">このバージョンを使用</string>
+    <string name="learn_search">個人辞書の単語を検索</string>
+</resources>

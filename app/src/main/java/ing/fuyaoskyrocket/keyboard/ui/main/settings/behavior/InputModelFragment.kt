@@ -233,7 +233,10 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
                     if (deleting) {
                         TextModels.remove()
                         prefs.inputModel.setValue(InputModel.Traditional)
-                    } else LocalLearning.clear()
+                    } else {
+                        LocalLearning.clear()
+                        KeyLearning.clear()
+                    }
                 }
             }, { confirm = 0 })
     }

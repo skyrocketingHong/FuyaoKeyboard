@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="learn_memory">記住個人短語</string>
+    <string name="learn_association">學習上下文關聯</string>
+    <string name="learn_recall">建議已學習的短語</string>
+    <string name="learn_keys">學習按鍵習慣</string>
+    <string name="learn_keys_note">根據已確認的改選改善糾錯，觸控統計僅保留在本機。優先保留 Rime 模糊拼音結果。</string>
+    <string name="learn_calibration">按鍵校正（僅限本機目前安裝的版本）</string>
+    <string name="learn_calibration_note">按鍵校正只能在本機目前安裝的應用程式中還原，解除安裝後裝置金鑰即失效。</string>
+    <string name="learn_links">上下文關聯</string>
+    <string name="learn_links_note">包含關聯詞條及對應的原始學習紀錄。與其他類別一起還原時，重複的紀錄只計算一次。</string>
+    <string name="learn_reset_keys">重設按鍵校正</string>
+    <string name="learn_reset_links">清除上下文關聯</string>
+    <string name="learn_reset_model">重設個人模型並保留學習紀錄</string>
+    <string name="learn_features">特徵版本</string>
+    <string name="learn_model_hash">基礎模型摘要</string>
+    <string name="learn_vocab_hash">詞表摘要</string>
+    <string name="learn_switch_note">切換目前的個人模型並保留其他已儲存的版本？</string>
+    <string name="learn_switch_version">使用此版本</string>
+    <string name="learn_search">搜尋個人詞條</string>
+</resources>

@@ -43,7 +43,7 @@ internal class PinyinLexicon private constructor(
                             for (length in 1 until code.length) partial.add(code.take(length))
                         }
                         offsets[count++] = (hash.toLong() shl 32) or start.toLong()
-                        if (wordSize in 6..15) words[wordCount++] = (wordHash.toLong() shl 32) or start.toLong()
+                        if (wordSize in 3..18) words[wordCount++] = (wordHash.toLong() shl 32) or start.toLong()
                     }
                     field++
                 } else if (field == 0) wordHash = wordHash * 31 + b
@@ -53,7 +53,7 @@ internal class PinyinLexicon private constructor(
             phrases = words.copyOf(wordCount).apply { sort() }
         }
 
-        fun contains(word: ByteArray): Boolean {
+        private inline fun matching(word: ByteArray, use: (String) -> Unit) {
             val hash = word.contentHashCode()
             var i = firstOffset(hash, phrases)
             while (i < phrases.size && phrases[i] shr 32 == hash.toLong()) {
@@ -62,8 +62,24 @@ internal class PinyinLexicon private constructor(
                     !word.indices.all { bytes[start + it] == word[it] }) continue
                 var end = start + word.size + 1
                 while (end < bytes.size && bytes[end] != LF && end - start < 160) end++
+                use(bytes.decodeToString(start + word.size + 1, end))
+            }
+        }
+
+        fun readings(word: ByteArray, add: (List<String>, Int) -> Unit) = matching(word) { entry ->
+            val fields = entry.split('\t')
+            if (fields.size != 2) return@matching
+            val syllables = fields.first().trim().split(' ')
+            if (syllables.size != word.size / 3 ||
+                syllables.any { it.length !in 1..6 || it.any { c -> c !in 'a'..'z' } }) return@matching
+            add(syllables, fields.last().trim().toIntOrNull() ?: 1)
+        }
+
+        fun contains(word: ByteArray): Boolean {
+            if (word.size !in 6..15) return false
+            matching(word) { entry ->
                 // Obscure names and partial phrases also occur in the base dictionary.
-                val frequency = bytes.decodeToString(start, end).substringAfterLast('\t').trim().toIntOrNull()
+                val frequency = entry.substringAfterLast('\t').trim().toIntOrNull()
                 if (frequency != null && frequency >= 1000) return true
             }
             return false
@@ -79,7 +95,7 @@ internal class PinyinLexicon private constructor(
             return i < index.size && index[i] shr 32 == hash.toLong()
         }
 
-        fun lookup(key: String, add: (String, Int) -> Unit) {
+        fun lookup(key: String, add: (String, Int, String) -> Unit) {
             val hash = key.hashCode()
             var i = firstOffset(hash)
             val limit = minOf(index.size, i + 512)
@@ -91,15 +107,60 @@ internal class PinyinLexicon private constructor(
                 if (parts.size != 3 || parts[1].replace(" ", "") != key) continue
                 val word = parts.first()
                 if (word.isEmpty() || word.length > 24 || !word.all { it in '㐀'..'鿿' }) continue
-                add(word, parts.last().trim().toIntOrNull()?.coerceAtLeast(1) ?: 1)
+                add(word, parts.last().trim().toIntOrNull()?.coerceAtLeast(1) ?: 1, parts[1])
             }
         }
     }
 
     fun frequencies(raw: String): Map<String, Int> = buildMap {
-        for (table in tables) table.lookup(raw) { word, frequency ->
+        for (table in tables) table.lookup(raw) { word, frequency, _ ->
             put(word, maxOf(get(word) ?: 0, frequency))
         }
+    }
+
+    // Reverse lookup is confined to the packaged tables, never the Rime user database.
+    fun reading(word: String, code: String): List<String>? {
+        val utf8 = word.encodeToByteArray()
+        var best: List<String>? = null
+        var quality = Int.MIN_VALUE
+        for (table in tables) table.readings(utf8) { syllables, frequency ->
+            val full = syllables.joinToString("")
+            val initials = syllables.joinToString("") { it.first().toString() }
+            val match = if (code.startsWith(full)) 2 else if (code.startsWith(initials)) 1 else 0
+            val score = match * 100000000 + frequency.coerceIn(1, 99999999)
+            if (score > quality) {
+                best = syllables
+                quality = score
+            }
+        }
+        return best
+    }
+
+    /** Check the actual first choice independently of typo search. A high-frequency exact
+     * alternative or disabled correction must not disable protection for native fuzzy input. */
+    fun nativeAlias(raw: String, word: String, fuzzy: FuzzyPinyin): Boolean {
+        if (!fuzzy.active || raw.length !in 1..128 || word.length !in 1..minOf(32, raw.length) ||
+            word.any { it !in '㐀'..'鿿' }) return false
+        // Walk the word and spelling together. Keep exact and fuzzy paths separate for polyphones.
+        val exact = Array(word.length + 1) { mutableSetOf<Int>() }
+        val accepted = Array(word.length + 1) { mutableSetOf<Int>() }
+        exact[0].add(0)
+        accepted[0].add(0)
+        for (start in word.indices) {
+            if (accepted[start].isEmpty()) continue
+            for (end in start+1..minOf(word.length, start+6)) {
+                val utf8 = word.substring(start,end).encodeToByteArray()
+                for (table in tables) table.readings(utf8) { parts, _ ->
+                    if (exact[start].isNotEmpty()) {
+                        val code = parts.joinToString("")
+                        for (offset in exact[start]) if (raw.startsWith(code, offset)) exact[end].add(offset+code.length)
+                    }
+                    accepted[end].addAll(fuzzy.advance(raw, accepted[start], parts))
+                }
+                if (raw.length in exact.last()) return false
+            }
+        }
+        return raw.length in accepted.last()
     }
 
     fun commonPhrase(word: String): Boolean {
@@ -135,7 +196,7 @@ internal class PinyinLexicon private constructor(
             for (end in start + 1..minOf(raw.length, start + 24)) {
                 val key = raw.substring(start, end)
                 val words = mutableListOf<Path>()
-                for (table in tables) table.lookup(key) { text, frequency ->
+                for (table in tables) table.lookup(key) { text, frequency, _ ->
                     words.add(Path(text, wordCost(text, frequency)))
                 }
                 val lexical = words.sortedBy { it.cost }
@@ -200,7 +261,7 @@ internal class PinyinLexicon private constructor(
             for (size in 1..minOf(remaining, 24)) {
                 val next = if (reverse) cut - size else cut + size
                 val key = if (reverse) raw.substring(next, cut) else raw.substring(cut, next)
-                for (table in tables) table.lookup(key) { word, frequency ->
+                for (table in tables) table.lookup(key) { word, frequency, _ ->
                     val cost = known.cost + wordCost(word, frequency)
                     if (cost < (paths[next]?.cost ?: Double.POSITIVE_INFINITY)) {
                         paths[next] = Path(if (reverse) word + known.text else known.text + word, cost)
@@ -211,14 +272,15 @@ internal class PinyinLexicon private constructor(
         return paths
     }
 
-    data class Repair(val text: String, val pattern: String, val cost: Double, val strongEdit: Boolean)
+    data class Repair(val text: String, val pattern: String, val cost: Double, val strongEdit: Boolean,
+                      val keyEdit: KeyEdit? = null, val keyBonus: Double = 0.0)
     enum class Spelling { Exact, Incomplete, Ambiguous, Invalid }
-    data class Repairs(val spelling: Spelling, val recalled: List<Repair>) {
+    data class Repairs(val spelling: Spelling, val recalled: List<Repair>, val nativeAlias: Boolean = false) {
         fun shortlist(native: Collection<String>, paths: List<String>, preference: (String) -> Double): List<Repair> {
             if (spelling == Spelling.Exact) return emptyList()
             val limit = if (spelling == Spelling.Invalid) 16 else 12
             return recalled.filterNot { it.text in native || it.text in paths }
-                .sortedBy { it.cost - preference(it.pattern) }.take(limit)
+                .sortedBy { it.cost - preference(it.pattern) - it.keyBonus }.take(limit)
         }
 
         fun display(candidates: List<Repair>, native: Collection<String>, paths: List<String>, raw: String,
@@ -260,7 +322,7 @@ internal class PinyinLexicon private constructor(
                     }
                 }
             }.sortedByDescending {
-                (scores[it.text] ?: -12f) - 0.12 * it.cost + preference(it.pattern) +
+                (scores[it.text] ?: -12f) - 0.12 * it.cost + preference(it.pattern) + it.keyBonus +
                     if (it.pattern.length == 3) 0.4 else 0.0
             }.take(limit)
         }
@@ -270,7 +332,8 @@ internal class PinyinLexicon private constructor(
     fun corrections(raw: String, checkActive: () -> Unit = {}): List<String> =
         repairs(raw, checkActive).recalled.map { it.text }
 
-    fun repairs(raw: String, checkActive: () -> Unit = {}, unified: Boolean = false): Repairs {
+    fun repairs(raw: String, checkActive: () -> Unit = {}, unified: Boolean = false,
+                evidence: KeyEvidence? = null): Repairs {
         val none = Repairs(Spelling.Exact, emptyList())
         if (raw.length !in 2..(if (unified) 128 else 80) || raw.any { it !in 'a'..'z' } || tables.isEmpty()) return none
         val exact = frequencies(raw)
@@ -288,20 +351,37 @@ internal class PinyinLexicon private constructor(
         val suffixes = fragments(raw, true, checkActive)
         val hits = mutableMapOf<String, Repair>()
         val syllables = mutableSetOf<String>()
-        fun collect(key: String, before: Path, after: Path, pattern: String, penalty: Double) {
+        val fuzzy = evidence?.fuzzy?.takeIf { it.active }
+        val aliases = mutableSetOf<String>()
+        fun collect(key: String, before: Path, after: Path, pattern: String, penalty: Double,
+                    offset: Int, position: Int, end: Int) {
             var single: Repair? = null
-            for (table in tables) table.lookup(key) { word, frequency ->
+            val edit = KeyEdit(offset + position, pattern)
+            for (table in tables) table.lookup(key) { word, frequency, reading ->
                 if (word.length == 1 && before.text.isEmpty() && after.text.isEmpty() &&
                     raw.length <= 3 && penalty > 0) return@lookup
+                val text = before.text + word + after.text
+                if (text in aliases) return@lookup
+                if (fuzzy != null && fuzzy.equivalent(raw.substring(offset, end), reading)) {
+                    aliases.add(text)
+                    hits.remove(text)
+                    return@lookup
+                }
                 val cost = before.cost + wordCost(word, frequency) + after.cost + penalty
                 if (original != null && cost + ln(2.0) >= original.cost) return@lookup
-                val text = before.text + word + after.text
                 // Splitting an accidental extra key into its own full syllable can look valid.
                 // Require a much cheaper complete parse, not just a different nearby letter.
                 val structural = pattern.length != 3 && original != null && cost + 10 < original.cost &&
                     word.length >= 2 && frequency >= 1000 && original.text.length > text.length
-                val repair = Repair(text, pattern, cost, structural)
-                if (text != original?.text && cost < (hits[text]?.cost ?: Double.POSITIVE_INFINITY)) hits[text] = repair
+                val prior = hits[text]
+                // Several edit paths can produce the same word. Never attribute an ambiguous
+                // substitution to the first matching letter in the input.
+                val unique = prior == null || prior.keyEdit == edit ||
+                    (prior.pattern == pattern && pattern.length != 3)
+                val repair = Repair(text, pattern, cost, structural, edit.takeIf { unique },
+                    if (unique) evidence?.bonus(edit) ?: 0.0 else 0.0)
+                if (text != original?.text && (prior == null || cost < prior.cost)) hits[text] = repair
+                else if (prior != null && !unique) hits[text] = prior.copy(keyEdit = null, keyBonus = 0.0)
                 if (original == null && text.length == 1 && cost < (single?.cost ?: Double.POSITIVE_INFINITY)) {
                     single = repair
                 }
@@ -329,7 +409,7 @@ internal class PinyinLexicon private constructor(
                         for (letter in 'a'..'z') {
                             val inserted = hash + (prefix * 30 + letter.code) * scale
                             if (tables.any { it.hasHash(inserted) })
-                                collect(key.replaceRange(pos, pos, letter.toString()), before, after, ">$letter", 1.2)
+                                collect(key.replaceRange(pos, pos, letter.toString()), before, after, ">$letter", 1.2, start, pos, end)
                         }
                     }
                     if (pos == key.length) break
@@ -338,34 +418,34 @@ internal class PinyinLexicon private constructor(
                     for (letter in neighbours.getValue(input)) {
                         val changed = hash + (letter - input) * unit
                         if (tables.any { it.hasHash(changed) })
-                            collect(key.replaceRange(pos, pos + 1, letter.toString()), before, after, "$input>$letter", 0.0)
+                            collect(key.replaceRange(pos, pos + 1, letter.toString()), before, after, "$input>$letter", 0.0, start, pos, end)
                     }
                     if (raw.length >= 3 && key.length > 1) {
                         val removed = hash - (prefix * 30 + input.code) * unit
                         if (tables.any { it.hasHash(removed) }) {
                             val repeated = key.getOrNull(pos - 1) == input || key.getOrNull(pos + 1) == input
                             collect(key.removeRange(pos, pos + 1), before, after,
-                                if (repeated) "$input$input>$input" else "$input>", if (repeated) 0.3 else 1.0)
+                                if (repeated) "$input$input>$input" else "$input>", if (repeated) 0.3 else 1.0, start, pos, end)
                         }
                         if (pos < key.lastIndex && input != key[pos + 1]) {
                             val other = key[pos + 1]
                             val swapped = hash + (other - input) * 30 * powers[key.lastIndex - pos - 1]
                             if (tables.any { it.hasHash(swapped) }) collect(
-                                key.replaceRange(pos, pos + 2, "$other$input"), before, after, "$input$other>$other$input", 0.5)
+                                key.replaceRange(pos, pos + 2, "$other$input"), before, after, "$input$other>$other$input", 0.5, start, pos, end)
                         }
                     }
                     prefix = prefix * 31 + input.code
                 }
             }
         }
-        val ordered = hits.values.sortedBy { it.cost }
+        val ordered = hits.values.sortedBy { it.cost - it.keyBonus }
         val primary = syllables.toMutableSet()
         for (item in ordered) {
             if (primary.size >= CORRECTION_LIMIT) break
             primary.add(item.text)
         }
         return Repairs(spelling, (ordered.filter { it.text in primary } +
-            ordered.filterNot { it.text in primary }).take(RECALL_LIMIT))
+            ordered.filterNot { it.text in primary }).take(RECALL_LIMIT), nativeAlias = aliases.isNotEmpty())
     }
 
     companion object {
@@ -384,6 +464,8 @@ internal class PinyinLexicon private constructor(
                 }.map { it.first }
             }
         }
+
+        internal fun adjacent(typed: Char, intended: Char) = intended in neighbours[typed].orEmpty()
 
         private const val LF: Byte = 10
         private const val TAB: Byte = 9

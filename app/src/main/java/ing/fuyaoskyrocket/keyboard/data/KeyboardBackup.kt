@@ -111,10 +111,10 @@ internal class KeyboardBackup(
             for (part in personal) collect(part) {
                 when (part) {
                     Learning -> if (data.ledger != Ledger())
-                        protect(part, data.copy(terms = emptyMap(), versions = emptyList()).encode())
+                        protect(part, data.copy(terms = emptyMap(), versions = emptyList(), activeVersion = null).encode())
                     Vocabulary -> if (data.terms.isNotEmpty() || data.ledger.preferences != Preferences())
                         protect(part, data.copy(ledger = Ledger(data.ledger.preferences.copy(legacy = emptyMap())),
-                            versions = emptyList()).encode())
+                            versions = emptyList(), activeVersion = null).encode())
                     PersonalModels -> if (data.versions.isNotEmpty())
                         protect(part, LocalLearning.modelEvidence(data).encode())
                     else -> error("Unexpected personal category")

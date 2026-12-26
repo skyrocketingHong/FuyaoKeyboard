@@ -82,6 +82,9 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     }
     private var touchStartX = 0f
     private var touchStartY = 0f
+    internal fun calibrationTap(expanded: Boolean) = if (!dispatchingTouchClick) null else
+        ing.fuyaoskyrocket.keyboard.lm.KeyTap.from(touchStartX, touchStartY, width, height,
+            resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE, expanded)
     var swipeThresholdX = 24f
     var swipeThresholdY = 24f
 

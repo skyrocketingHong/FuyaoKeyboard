@@ -65,6 +65,7 @@ class KeyboardApplication : Application() {
     }
 
     private fun refreshLearning() {
+        if (!isDirectBootMode) HistoryRefresh.settingsChanged()
         LocalLearning.prepare()
         if (isDirectBootMode || !ModelPolicy.learning() || !AppPrefs.getInstance().keyboard.lmHistory.getValue()) {
             LocalLearning.releaseHistory()
@@ -192,7 +193,7 @@ class KeyboardApplication : Application() {
         Timber.setupForest(verbose.getValue())
         verbose.registerOnChangeListener(verboseListener)
         with(AppPrefs.getInstance().keyboard) {
-            listOf(inputModel, lmLearning, lmHistory, lmTrain, lmContext, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice, schemaProfiles, modelExclusions)
+            listOf(inputModel, lmLearning, lmHistory, lmTrain, lmMemory, lmAssociation, lmRecall, lmKeyLearning, lmContext, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice, schemaProfiles, modelExclusions)
                 .forEach { it.registerOnChangeListener(modelListener) }
         }
 

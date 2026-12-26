@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="learn_memory">개인 문구 기억</string>
+    <string name="learn_association">문맥에 맞는 다음 문구 학습</string>
+    <string name="learn_recall">학습한 문구를 후보로 표시</string>
+    <string name="learn_keys">키 입력 습관 학습</string>
+    <string name="learn_keys_note">확정된 수정 내용을 바탕으로 교정 후보를 개선합니다. 터치 통계는 이 기기에만 보관하며 Rime의 유사 병음 후보를 우선합니다.</string>
+    <string name="learn_calibration">키 보정(현재 설치된 앱에서만 사용)</string>
+    <string name="learn_calibration_note">키 보정 데이터는 이 기기에 현재 설치된 앱에서만 복원할 수 있습니다. 앱을 삭제하면 기기 키가 사라집니다.</string>
+    <string name="learn_links">문맥별 문구 연결</string>
+    <string name="learn_links_note">연결된 단어와 원래 학습 기록이 포함됩니다. 다른 항목과 함께 복원해도 중복 기록은 한 번만 집계됩니다.</string>
+    <string name="learn_reset_keys">키 보정 초기화</string>
+    <string name="learn_reset_links">문맥별 문구 연결 삭제</string>
+    <string name="learn_reset_model">학습 기록을 유지하고 개인 모델 초기화</string>
+    <string name="learn_features">특성 버전</string>
+    <string name="learn_model_hash">기본 모델 해시</string>
+    <string name="learn_vocab_hash">어휘 목록 해시</string>
+    <string name="learn_switch_note">저장된 다른 버전을 유지하고 현재 개인 모델을 전환할까요?</string>
+    <string name="learn_switch_version">이 버전 사용</string>
+    <string name="learn_search">개인 사전 검색</string>
+</resources>

@@ -56,7 +56,7 @@ class TextKeyboard(
         var transformed = action
         when (action) {
             is KeyAction.CharacterAction -> when (source) {
-                KeyActionListener.Source.Keyboard -> {
+                KeyActionListener.Source.Keyboard, is KeyActionListener.Source.Tap -> {
                     when (capsState) {
                         CapsState.None -> {
                             transformed = action.copy(act = action.act.lowercase())

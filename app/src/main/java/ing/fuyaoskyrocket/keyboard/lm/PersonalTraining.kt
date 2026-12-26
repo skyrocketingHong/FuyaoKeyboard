@@ -75,11 +75,13 @@ internal object PersonalTraining {
                         return@launch
                     }
                 }
+                val base = TextModels.status.value.details
                 val candidate = fitPersonal(snapshot.receipts, snapshot.versions.firstOrNull()) {
                     checkResources()
                     state.value = PersonalRun(running=true,progress=it)
-                }
+                }?.copy(baseHash = base?.sha256.orEmpty(), vocabularyHash = base?.vocabularyHash.orEmpty())
                 checkResources()
+                if (base != TextModels.status.value.details) throw CancellationException()
                 val result = if (candidate != null && candidate.passed) {
                     LocalLearning.activate(candidate,revision,ticket)
                     "ACTIVE"

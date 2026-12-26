@@ -45,6 +45,8 @@
         <activity android:name=".input.voice.VoicePermissionActivity"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:exported="false" android:excludeFromRecents="true" />
+        <service android:name=".lm.HistoryRefreshService" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".lm.PersonalJobService" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".lm.TextModelService" android:isolatedProcess="true"

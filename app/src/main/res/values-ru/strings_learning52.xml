@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="learn_memory">Запоминать личные фразы</string>
+    <string name="learn_association">Запоминать продолжения фраз по контексту</string>
+    <string name="learn_recall">Предлагать выученные фразы</string>
+    <string name="learn_keys">Учитывать привычки набора</string>
+    <string name="learn_keys_note">Подтверждённые исправления помогают уточнять подсказки. Статистика касаний хранится только на этом устройстве. Приоритет у нечёткого ввода пиньиня в Rime.</string>
+    <string name="learn_calibration">Калибровка клавиш (только для этой установки)</string>
+    <string name="learn_calibration_note">Калибровку можно восстановить только в текущей установке приложения. При удалении приложения ключ устройства стирается.</string>
+    <string name="learn_links">Связи между фразами</string>
+    <string name="learn_links_note">Включает связанные слова и исходные записи обучения. При восстановлении нескольких категорий каждая запись учитывается один раз.</string>
+    <string name="learn_reset_keys">Сбросить калибровку клавиш</string>
+    <string name="learn_reset_links">Очистить связи между фразами</string>
+    <string name="learn_reset_model">Сбросить личные модели и сохранить историю обучения</string>
+    <string name="learn_features">Версия признаков</string>
+    <string name="learn_model_hash">Хеш базовой модели</string>
+    <string name="learn_vocab_hash">Хеш словаря модели</string>
+    <string name="learn_switch_note">Сменить активную личную модель и сохранить остальные версии?</string>
+    <string name="learn_switch_version">Использовать эту версию</string>
+    <string name="learn_search">Поиск в личном словаре</string>
+</resources>

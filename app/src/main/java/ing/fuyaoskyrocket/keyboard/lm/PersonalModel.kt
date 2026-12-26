@@ -3,6 +3,7 @@ package ing.fuyaoskyrocket.keyboard.lm
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import java.security.MessageDigest
 import kotlin.math.exp
 import kotlin.math.ln1p
 
@@ -10,20 +11,33 @@ import kotlin.math.ln1p
     val version: Long, val weights: Map<String, Double>, val samples: Int, val validation: Int,
     val before: Double, val after: Double, val millis: Long, val format: Int = 1,
     @Transient val network: PersonalNetwork? = null,
-    @Transient val preservesChoices: Boolean = true
+    @Transient val preservesChoices: Boolean = true,
+    val features: Int = 1, val evidenceHash: String = "",
+    val baseHash: String = "", val vocabularyHash: String = ""
 ) {
     fun score(word: String, context: String, key: String = "") = ((weights[word] ?: 0.0) +
+        (if (features == 2 && key.isNotEmpty()) weights["k" + word + key] ?: 0.0 else 0.0) +
         (network?.score(word, context, key) ?: 0.0) +
         (if (context.isEmpty()) 0.0 else weights[word + context] ?: 0.0)).coerceIn(-1.5,1.5)
     val passed get() = preservesChoices && validation >= 4 && after.isFinite() && after < minOf(before, ln1p(1.0)) - 1e-6
 }
 
 internal fun personalPairs(receipts: List<Receipt>): List<Receipt> {
-    val withdrawn = receipts.filter { it.undo }.mapTo(hashSetOf()) { Triple(it.key.source, it.time, it.word) }
+    val exact = receipts.mapNotNullTo(hashSetOf()) { if (it.undo) it.undoOf else null }
+    val withdrawn = receipts.filter { it.undo && it.undoOf == null }.mapTo(hashSetOf()) { Triple(it.key.source, it.time, it.word) }
     return receipts.filter {
-        it.position > 0 && it.rival.isNotEmpty() && it.rival != it.word && !it.undo &&
+        it.position > 0 && it.rival.isNotEmpty() && it.rival != it.word && !it.undo && it.key !in exact &&
             Triple(it.key.source, it.time, it.word) !in withdrawn
-    }.sortedBy { it.time }
+    }.sortedWith(compareBy({ it.time }, { it.key }))
+}
+
+// Hash exactly the ordered examples used in the fit. Arrival order is not a training feature.
+internal fun evidenceHash(pairs: List<Receipt>): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    for (r in pairs) {
+        digest.update("${r.key.source}/${r.key.number}/${r.time}/${r.word}/${r.rival}/${r.context}/${r.code}\n".encodeToByteArray())
+    }
+    return digest.digest().toHexString()
 }
 
 private fun PersonalModel.margin(r: Receipt) =
@@ -52,7 +66,8 @@ internal fun fitPersonal(
     val split = pairs.size - pairs.size / 5
     val holdout = pairs.drop(split)
     val weights = mutableMapOf<String, Double>()
-    val model = PersonalModel(System.currentTimeMillis(), weights, split, holdout.size, 0.0, 0.0, 0)
+    val model = PersonalModel(maxOf(System.currentTimeMillis(), (previous?.version ?: 0L) + 1), weights,
+        split, holdout.size, 0.0, 0.0, 0, features = 2, evidenceHash = evidenceHash(pairs))
     fun margin(m: PersonalModel?, r: Receipt) = m?.margin(r) ?: 0.0
     fun loss(m: PersonalModel?) = holdout.map { ln1p(exp(-margin(m, it))) }.average()
     // Refit retained pairs from scratch so deletions and previous holdouts never leak into a new fit.
@@ -66,6 +81,8 @@ internal fun fitPersonal(
             }
             change(word, if (r.context.isEmpty()) 1.0 else 0.25)
             if (r.context.isNotEmpty()) change(word + r.context, 1.0)
+            // For small histories learn an exact spelling bias before a network is available.
+            if (pairs.size < 500 && r.code.isNotEmpty()) change("k" + word + r.code, 0.65)
         }
         adjust(r.word, delta)
         adjust(r.rival, -delta)

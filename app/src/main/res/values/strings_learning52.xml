@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="learn_memory">Remember personal phrases</string>
+    <string name="learn_association">Learn phrase continuations</string>
+    <string name="learn_recall">Suggest learned phrases</string>
+    <string name="learn_keys">Learn typing patterns</string>
+    <string name="learn_keys_note">Use confirmed corrections to adapt suggestions. Touch statistics stay on this device. Rime fuzzy spelling takes priority.</string>
+    <string name="learn_calibration">Key calibration (this installation only)</string>
+    <string name="learn_calibration_note">Only this installation can reopen key calibration. Reinstalling removes the device key.</string>
+    <string name="learn_links">Phrase associations</string>
+    <string name="learn_links_note">Includes the linked words and their original learning records. Restoring overlapping categories counts each record once.</string>
+    <string name="learn_reset_keys">Reset key calibration</string>
+    <string name="learn_reset_links">Clear phrase associations</string>
+    <string name="learn_reset_model">Reset personal models and keep learning records</string>
+    <string name="learn_features">Feature version</string>
+    <string name="learn_model_hash">Base model digest</string>
+    <string name="learn_vocab_hash">Vocabulary digest</string>
+    <string name="learn_switch_note">Switch the active personal model and keep the other saved versions?</string>
+    <string name="learn_switch_version">Use this version</string>
+    <string name="learn_search">Search personal words</string>
+</resources>

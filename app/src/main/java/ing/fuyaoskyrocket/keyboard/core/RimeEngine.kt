@@ -19,8 +19,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
@@ -33,6 +31,7 @@ import ing.fuyaoskyrocket.keyboard.rime.RimeMenu
 import ing.fuyaoskyrocket.keyboard.rime.RimeNative
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.rime.RimeSchemaInfo
+import ing.fuyaoskyrocket.keyboard.rime.RimeSessionLock
 import ing.fuyaoskyrocket.keyboard.rime.backup.RimeBackups
 import ing.fuyaoskyrocket.keyboard.rime.backup.UserDictionaryTransaction
 import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
@@ -44,7 +43,7 @@ import java.util.concurrent.Executors
 class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private val dispatcher = Executors.newSingleThreadExecutor { Thread(it, "rime-main") }.asCoroutineDispatcher()
     // A slow UI collector may suspend emit(). Do not let a second job enter the same session then.
-    private val sessionLock = Mutex()
+    private val sessionLock = RimeSessionLock()
     private val lifecycleRegistry = RimeLifecycleRegistry()
     override val lifecycle: RimeLifecycle get() = lifecycleRegistry
     override val isReady get() = lifecycle.currentState == RimeLifecycle.State.READY
@@ -103,19 +102,36 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (id in prefs.modelExclusions.getValue() ||
             !LanguageBinding.eligible(id, frame.schemaName, prefs.schemaProfiles.getValue()) ||
             supportFor(id) == SchemaSupport.Native || RimeNative.getOption("traditionalization")) return null
-        return id.takeIf { runCatching { LanguageBinding.simplifiedOutput(schemaSwitches(id, false)) }.getOrDefault(false) }
+        val switches = runCatching { schemaSwitches(id, false) }.getOrNull() ?: return null
+        val protection = spellingRules.effective(switches)
+        if (protection !== activeSpelling) {
+            activeSpelling = protection
+            ownerTraceReset()
+            invalidateOrder()
+        }
+        return id.takeIf { LanguageBinding.simplifiedOutput(switches) }
     }
 
     private var support: SchemaSupport? = null
+    private var spellingRules = FuzzyPinyin.None
+    private var activeSpelling = FuzzyPinyin.None
+    private var keyEvidence: KeyEvidence? = null
+    private fun ownerTraceReset() { editor?.keyTrace?.clear() }
     private var dictionaryId = ""
     private var compositionCode = ""
 
     private fun feedback(index: Int): LearnFeedback? {
         if (binding == null || !ModelPolicy.learning(modelTicket) || editor?.valid != true || editor?.personalized != true || index < 0) return null
         val offered = order?.items?.take(4)?.firstOrNull { it.correction }
+        val chosen = order?.items?.getOrNull(index)
         return LearnFeedback(schema, dictionaryId, compositionCode, index + 1,
-            displayedHead.firstOrNull()?.text.orEmpty(), order?.items?.getOrNull(index)?.pattern,
-            offered != null, offered?.pattern, prediction = order?.predictions == true)
+            displayedHead.firstOrNull()?.text.orEmpty(), chosen?.pattern,
+            offered != null, offered?.pattern, prediction = order?.predictions == true).also {
+            if (!it.prediction && ModelPolicy.keyLearning(modelTicket) &&
+                (chosen?.correction != true || chosen.keyEdit != null)) {
+                it.keyUpdate = keyEvidence?.update(chosen?.keyEdit)
+            }
+        }
     }
 
     private fun supportFor(id: String): SchemaSupport {
@@ -124,6 +140,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         return SchemaSupport.detect(id, leaves).also {
             if (schema == id) {
                 support = it
+                spellingRules = FuzzyPinyin.from(leaves.orEmpty())
                 fun setting(key: String) = leaves?.firstOrNull {
                     leaf -> leaf.path.trimStart('/') == "translator/$key"
                 }?.value?.takeIf(String::isNotBlank)
@@ -159,6 +176,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         inference = null
         order = null
         lastFrame = null
+        keyEvidence = null
         compositionCode = ""
     }
 
@@ -217,7 +235,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             hasCandidates || inputPanelCached.preedit.isNotEmpty() ||
             !canPredictAfter(text)) return@onEngine
         invalidateOrder()
-        requestOrder(editor, null) { LocalCandidates.afterCommit(editor, text) }
+        val dictionary = dictionaryId
+        requestOrder(editor, null) { LocalCandidates.afterCommit(editor, text, dictionary) }
     }
     private val verbose get() = AppPrefs.getInstance().internal.verboseLog.getValue()
 
@@ -289,6 +308,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             if (snapshots.isNotEmpty()) {
                 check(RimeNative.closeDictionaries())
                 snapshots.forEach { check(RimeNative.restoreUserDictionary(it.absolutePath)) }
+                // The restored live databases supersede any pre-restore sync files.
+                HistoryRefresh.invalidateSnapshot()
             }
         } finally {
             RimeNative.stop()
@@ -384,7 +405,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                         return@onEngine
                     }
                 }
-                if (!up && visible?.predictions == true) clearPanel()
+                if (!up && visible?.predictions == true) {
+                    val firstTap = if (plain && states.virtual && sym.sym in 'a'.code..'z'.code) sym.sym.toChar() else null
+                    clearPanel(firstTap)
+                }
                 // In the normal typing path one JNI call processes the key and returns its output.
                 val frame = RimeNative.processKey(sym.sym, RimeKeys.modifiers(states, up), paged)
                 handled = frame?.handled == true
@@ -461,6 +485,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         val receipt = if (selected && frame.commit.isNotEmpty() && target == null &&
             expected == frame.commit) feedback(selectionIndex) else null
         invalidateOrder()
+        if (frame.preedit.isEmpty() || frame.commit.isNotEmpty() || selected || paged ||
+            frame.hasPrevious || frame.highlighted > 0) ownerTraceReset()
         if (frame.commit.isNotEmpty()) {
             commit(frame.commit, selected, target, owner = owner?.takeIf { localComposition && target == null },
                 receipt = receipt)
@@ -485,7 +511,19 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             !RimeNative.getOption("traditionalization") && frame.cursorBytes == frame.preedit.length
         val dictionary = dictionaryId
         val adapter = schema.takeIf { SpellingAdapter.supported(it) && frame.cursorBytes == frame.preedit.encodeToByteArray().size }
-        requestOrder(owner, frame) { LocalCandidates.rank(owner, raw, frame.candidates, generate, dictionary, adapter) }
+        val complete = schema.takeIf { frame.cursorBytes == frame.preedit.encodeToByteArray().size }.orEmpty()
+        val evidence = if (generate) {
+            val calibration = if (owner.keyTrace.hasTaps()) KeyLearning.current(modelTicket) else null
+            owner.keyTrace.evidence(raw, activeSpelling, calibration, frame.preedit)
+        } else {
+            ownerTraceReset()
+            null
+        }
+        keyEvidence = evidence
+        requestOrder(owner, frame) {
+            LocalCandidates.rank(owner, raw, frame.candidates, generate, dictionary, adapter,
+                schema = complete, keyEvidence = evidence)
+        }
     }
 
     private suspend fun publish(words: Array<CandidateWord>, frame: RimeFrame?, highlighted: Int) {
@@ -508,7 +546,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         events.emit(RimeEvent.InputPanelEvent(inputPanelCached))
     }
 
-    private suspend fun clearPanel() {
+    private suspend fun clearPanel(firstTap: Char? = null) {
+        editor?.keyTrace?.clear(firstTap)
         displayedHead = emptyArray()
         invalidateOrder()
         localComposition = false
@@ -529,6 +568,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         changeBinding(null)
         schema = ""
         support = null
+        spellingRules = FuzzyPinyin.None
+        activeSpelling = FuzzyPinyin.None
         dictionaryId = ""
         menu.clear()
         statusAreaActionsCached = emptyArray()
@@ -571,6 +612,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (expected != null && displayed(index) != expected) return false
         val shown = order
         if (shown != null && (binding != schema || !localRequested || editor?.valid != true)) return false
+        if (shown != null && expected == null && !shown.canConfirmImplicitly(index)) return false
         val actual = if (shown == null) index else shown.engineIndex(index)
         if (actual == null) {
             val item = shown?.items?.getOrNull(index) ?: return false
@@ -817,6 +859,13 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
 
     override suspend fun rimeDeploymentOutcome(): Int =
         onEngine { RimeNative.getDeploymentOutcome() }
+
+    override suspend fun <T> rimeWithIdleSession(action: suspend () -> T): T = withContext(dispatcher) {
+        sessionLock.whenIdle({
+            !workspaceBusy && !PersonalTraining.typing && editor?.valid != true &&
+                !hasCandidates && inputPanelCached.preedit.isEmpty() && !RimeNative.isMaintenanceMode()
+        }, action)
+    }
 
     override suspend fun rimeSetWorkspaceBusy(busy: Boolean) = onEngine {
         if (busy && !workspaceBusy) clearComposition()

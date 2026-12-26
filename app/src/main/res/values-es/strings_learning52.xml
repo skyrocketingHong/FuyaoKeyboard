@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="learn_memory">Recordar frases personales</string>
+    <string name="learn_association">Aprender continuaciones según el contexto</string>
+    <string name="learn_recall">Sugerir frases aprendidas</string>
+    <string name="learn_keys">Aprender hábitos de escritura</string>
+    <string name="learn_keys_note">Las correcciones confirmadas mejoran las sugerencias. Las estadísticas táctiles se guardan solo en este dispositivo. Se priorizan las coincidencias de pinyin aproximado de Rime.</string>
+    <string name="learn_calibration">Calibración de teclas (solo esta instalación)</string>
+    <string name="learn_calibration_note">La calibración solo se puede restaurar en esta instalación. Al desinstalar la aplicación se elimina la clave del dispositivo.</string>
+    <string name="learn_links">Asociaciones de frases</string>
+    <string name="learn_links_note">Incluye las palabras asociadas y sus registros de aprendizaje originales. Al restaurar varias categorías, cada registro se cuenta una sola vez.</string>
+    <string name="learn_reset_keys">Restablecer la calibración de teclas</string>
+    <string name="learn_reset_links">Borrar asociaciones de frases</string>
+    <string name="learn_reset_model">Restablecer los modelos personales y conservar el aprendizaje</string>
+    <string name="learn_features">Versión de características</string>
+    <string name="learn_model_hash">Huella del modelo base</string>
+    <string name="learn_vocab_hash">Huella del vocabulario</string>
+    <string name="learn_switch_note">¿Cambiar el modelo personal activo y conservar las demás versiones guardadas?</string>
+    <string name="learn_switch_version">Usar esta versión</string>
+    <string name="learn_search">Buscar en el diccionario personal</string>
+</resources>

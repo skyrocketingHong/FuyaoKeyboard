@@ -24,12 +24,15 @@ class ModelEditor(
     @Volatile internal var bound = false
         private set
     private val recent = ArrayDeque<String>()
+    internal val keyTrace = KeyTrace()
+    internal val canRecall get() = personalized && beforeCursor != null
 
     @Synchronized internal fun bind(active: Boolean): Long {
         val old = cacheId
         bound = active
         cacheId = nextCacheId.incrementAndGet()
         recent.clear()
+        keyTrace.clear()
         return old
     }
     @Synchronized internal fun remember(text: String) {
@@ -45,6 +48,7 @@ class ModelEditor(
         valid = false
         bound = false
         recent.clear()
+        keyTrace.clear()
         touches.incrementAndGet()
     }
 
@@ -89,10 +93,14 @@ internal fun canPredictAfter(text: String): Boolean {
     return lead.isEmpty() || lead.last() in '㐀'..'鿿'
 }
 
-internal data class LocalWord(val word: CandidateWord, val engineIndex: Int?, val correction: Boolean = false, val pattern: String? = null)
+internal data class LocalWord(val word: CandidateWord, val engineIndex: Int?, val correction: Boolean = false, val pattern: String? = null,
+                              val keyEdit: KeyEdit? = null, val requiresTap: Boolean = false)
 
 internal class LocalOrder(val items: List<LocalWord>, val originals: Int, val predictions: Boolean = false) {
-    val canConfirmFirst get() = !predictions && items.firstOrNull()?.correction == false
+    val canConfirmFirst get() = items.isNotEmpty() && canConfirmImplicitly(0)
+    // Explicit taps carry the displayed text; a shortcut must not accept an added suggestion.
+    fun canConfirmImplicitly(index: Int): Boolean = !predictions &&
+        (index >= items.size || items.getOrNull(index)?.let { !it.correction && !it.requiresTap } == true)
     val extra get() = items.size - originals
     val words get() = items.map { it.word }.toTypedArray()
 
@@ -138,12 +146,35 @@ internal fun orderPredictions(
     return visible + pending
 }
 
+/** Keep an inferred stop, but allow one confirmed long-prefix completion alongside its punctuation.
+ * Personal completions come from successful choices and must be scored by the same decoder. */
+internal fun orderContinuations(predictions: List<Prediction>, ending: String?, recall: List<Recall>,
+                                scores: Map<String, Float>, bonus: (String) -> Double): List<String> {
+    if (recall.isEmpty()) return orderPredictions(predictions, ending, bonus)
+    val stop = predictions.singleOrNull()?.takeIf { it.isSentenceMark() }
+    val extra = recall.mapNotNull { hit ->
+        val score = scores[hit.text]?.takeIf { it.isFinite() } ?: return@mapNotNull null
+        if (stop != null && !hit.exact || !hit.exact && score < -6.8f) return@mapNotNull null
+        val evidence = (if (hit.exact) 0.5 else 0.0) + 0.1 * hit.count.coerceAtMost(5)
+        Prediction(hit.text, score + evidence)
+    }
+    if (stop != null) {
+        val alternative = extra.maxByOrNull { it.score + bonus(it.text) }
+        return listOfNotNull(stop.text, alternative?.text)
+    }
+    val result = orderPredictions(predictions + extra, ending, bonus).toMutableList()
+    // A matching long prefix may introduce one weak hint even when the base list is already full.
+    val hint = extra.firstOrNull { item -> recall.any { it.text == item.text && it.exact } }
+    if (hint != null && hint.text !in result) result.add(minOf(3, result.size), hint.text)
+    return result.take(PREDICTION_LIMIT)
+}
+
 internal object LocalCandidates {
     private val prefs get() = AppPrefs.getInstance().keyboard
     private var lexicon: PinyinLexicon? = null
     private var stamp = 0L
 
-    @Synchronized private fun dictionary(): PinyinLexicon {
+    @Synchronized internal fun dictionary(): PinyinLexicon {
         val dir = RimeRepository.rimeDir
         val version = PinyinLexicon.stamp(dir)
         if (version != stamp || lexicon == null) {
@@ -156,7 +187,7 @@ internal object LocalCandidates {
     @Synchronized fun release() { lexicon = null }
 
     suspend fun rank(editor: ModelEditor, raw: String, base: Array<CandidateWord>, generate: Boolean,
-                     dictionaryId: String, adapter: String?): LocalOrder? {
+                     dictionaryId: String, adapter: String?, schema: String = "", keyEvidence: KeyEvidence? = null): LocalOrder? {
         if (!editor.valid || !editor.bound) return null
         val context = if (editor.bound && prefs.lmContext.getValue()) editor.context().orEmpty() else ""
         val long = (generate || adapter != null) && prefs.lmSentences.getValue()
@@ -167,9 +198,12 @@ internal object LocalCandidates {
         return TextModels.use(editor) { model ->
             val adapted = if (adapter == null) null else model.codec?.adapter?.resolve(adapter, raw, dictionary(), base.map { it.text })
             val dict = if (generate || adapted != null) dictionary() else null
+            val recall = if (learning && editor.canRecall && schema.isNotEmpty())
+                LocalLearning.recall(schema, dictionaryId, raw, if (generate) raw else adapted) else emptyList()
             rankWith(model, context, adapted ?: raw, base, dict, long, correct,
                 bonus = { editor.recentBonus(it) + (if (learning) LocalLearning.bonus(context, it, dictionaryId, raw) else 0.0) },
-                correctionBonus = { if (learning) LocalLearning.correctionBonus(it) else 0.0 }) {
+                correctionBonus = { if (learning) LocalLearning.correctionBonus(it) else 0.0 },
+                recall = recall, keyEvidence = keyEvidence.takeIf { adapted == null }) {
                 job.ensureActive()
                 if (!editor.valid) throw CancellationException()
             }
@@ -185,14 +219,15 @@ internal object LocalCandidates {
 
     internal fun pool(context: String, raw: String, native: List<String>, dict: PinyinLexicon?,
                       long: Boolean, correct: Boolean, joint: Boolean, correctionBonus: (String) -> Double,
-                      firstCost: ((String) -> Double)? = null, unified: Boolean = false, checkActive: () -> Unit): Pool {
+                      firstCost: ((String) -> Double)? = null, unified: Boolean = false,
+                      keyEvidence: KeyEvidence? = null, checkActive: () -> Unit): Pool {
         val paths = if (long) dict?.sentences(raw, checkActive, joint, firstCost).orEmpty() else emptyList()
         val mixed = dict?.isEnglish(raw) == true || (paths.none { it.all { ch -> ch in '㐀'..'鿿' } } && paths.any { phrase ->
             phrase.any { it in 'A'..'Z' } || (phrase.first() !in 'a'..'z' && phrase.any { it in 'a'..'z' })
         })
         val frequencies = dict?.frequencies(raw).orEmpty()
         val repairs = if (correct && !mixed && frequencies.values.none { it >= 1000 })
-            dict?.repairs(raw, checkActive, unified) else null
+            dict?.repairs(raw, checkActive, unified, keyEvidence) else null
         val recalled = repairs?.shortlist(native, paths, correctionBonus).orEmpty()
         checkActive()
         val first = native.firstOrNull().orEmpty()
@@ -204,15 +239,21 @@ internal object LocalCandidates {
     internal fun rankWith(model: CharacterModel, context: String, raw: String, base: Array<CandidateWord>,
                           dict: PinyinLexicon?, long: Boolean, correct: Boolean,
                           bonus: (String) -> Double, correctionBonus: (String) -> Double,
+                          recall: List<Recall> = emptyList(), keyEvidence: KeyEvidence? = null,
                           checkActive: () -> Unit = {}): LocalOrder? {
         if (model.codec == null && raw.length > 80) return null
         val native = base.map { it.text }
         val joint = model.joint != null && dict != null && raw.length in 2..(if (model.codec != null) 128 else 80) && raw.all { it in 'a'..'z' }
         val firstCost = if (joint && long && context.isNotBlank()) model.initialCosts(context, checkActive) else null
-        val basePool = pool(context, raw, native, dict, long, correct, joint, correctionBonus, firstCost, model.codec != null, checkActive)
+        val basePool = pool(context, raw, native, dict, long, correct, joint, correctionBonus, firstCost, model.codec != null, keyEvidence, checkActive)
         val extra = if (joint && long) model.codec?.extra?.get(raw).orEmpty() else emptyMap()
-        val pool = if (extra.isEmpty()) basePool else basePool.copy(
-            paths = (extra.keys + basePool.paths).distinct().take(16),
+        // Keep explicit correction and native slots. Only confirmed spelling hits may add a new path.
+        val personal = recall.map { it.text }.filter { word ->
+            word !in native && word !in extra && word !in basePool.paths &&
+                basePool.recalled.none { it.text == word }
+        }.distinct().take(3)
+        val pool = if (extra.isEmpty() && personal.isEmpty()) basePool else basePool.copy(
+            paths = (personal + extra.keys + basePool.paths).distinct().take(16),
             frequencies = basePool.frequencies + extra
         )
         val (paths, frequencies, repairs, recalled, choices) = pool
@@ -227,16 +268,21 @@ internal object LocalCandidates {
             .let { options ->
                 if (decision == null || options.size < 2) options else options.sortedByDescending {
                     (scores[it.text] ?: -12f) + decision.adjustment(it.text, options.first().text) - 0.12 * it.cost +
-                        correctionBonus(it.pattern)
+                        correctionBonus(it.pattern) + it.keyBonus
                 }
             }
-        val corrections = edits.map { LocalWord(CandidateWord("", it.text, "↺"), null, correction = true, pattern = it.pattern) }
+        val corrections = edits.map { LocalWord(CandidateWord("", it.text, "↺"), null, correction = true, pattern = it.pattern, keyEdit = it.keyEdit) }
+        val fuzzy = keyEvidence?.fuzzy
+        val protect = fuzzy != null && dict != null &&
+            dict.nativeAlias(raw, native.firstOrNull().orEmpty(), fuzzy)
         return rankCandidates(base, context, scores, frequencies, paths, corrections,
-            canPromote = dict != null, ambiguous = repairs?.spelling == PinyinLexicon.Spelling.Ambiguous, decision = decision, bonus = bonus)
+            canPromote = dict != null && !protect,
+            ambiguous = repairs?.spelling == PinyinLexicon.Spelling.Ambiguous, decision = decision,
+            personalPaths = personal.toSet(), bonus = bonus)
     }
 
-    suspend fun afterCommit(editor: ModelEditor, text: String): LocalOrder? {
-        if (!editor.bound || !prefs.lmNext.getValue()) return null
+    suspend fun afterCommit(editor: ModelEditor, text: String, dictionaryId: String = ""): LocalOrder? {
+        if (!editor.bound || !prefs.lmNext.getValue() || !canPredictAfter(text)) return null
         val context = editor.afterCommit(text) ?: return null
         if (!editor.valid || context.none { it in '㐀'..'鿿' }) return null
         val job = currentCoroutineContext()
@@ -246,8 +292,13 @@ internal object LocalCandidates {
             val lexicon = if (phrases) dictionary() else null
             val predicted = model.predictions(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
             val learning = editor.personalized && ModelPolicy.learning()
-            val ending = if (learning) lexicon?.englishCompletion(LocalLearning.endings(context)) else null
-            val sorted = orderPredictions(predicted, ending) {
+            val ending = if (learning && prefs.lmAssociation.getValue())
+                lexicon?.englishCompletion(LocalLearning.endings(context)) else null
+            val recall = if (phrases && learning && editor.canRecall)
+                LocalLearning.continuations(context, dictionaryId) else emptyList()
+            val scores = if (recall.isEmpty()) emptyMap() else
+                model.scores(context, recall.map { it.text }) { job.ensureActive() }
+            val sorted = orderContinuations(predicted, ending, recall, scores) {
                 if (learning) LocalLearning.bonus(context, it) + editor.recentBonus(it) else 0.0
             }
             if (sorted.isEmpty()) return@use null

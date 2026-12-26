@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="learn_memory">Persönliche Phrasen speichern</string>
+    <string name="learn_association">Fortsetzungen aus dem Kontext lernen</string>
+    <string name="learn_recall">Gelernte Phrasen vorschlagen</string>
+    <string name="learn_keys">Tippgewohnheiten lernen</string>
+    <string name="learn_keys_note">Bestätigte Korrekturen verbessern die Vorschläge. Berührungsstatistiken bleiben auf diesem Gerät. Die unscharfe Pinyin-Suche von Rime hat Vorrang.</string>
+    <string name="learn_calibration">Tastenkalibrierung (nur für diese Installation)</string>
+    <string name="learn_calibration_note">Nur die aktuelle Installation auf diesem Gerät kann die Kalibrierung wiederherstellen. Bei der Deinstallation wird der Geräteschlüssel gelöscht.</string>
+    <string name="learn_links">Phrasenverknüpfungen</string>
+    <string name="learn_links_note">Enthält verknüpfte Wörter und die ursprünglichen Lerndaten. Beim Wiederherstellen mehrerer Kategorien zählt jeder Eintrag nur einmal.</string>
+    <string name="learn_reset_keys">Tastenkalibrierung zurücksetzen</string>
+    <string name="learn_reset_links">Phrasenverknüpfungen löschen</string>
+    <string name="learn_reset_model">Persönliche Modelle zurücksetzen und Lerndaten behalten</string>
+    <string name="learn_features">Merkmalsversion</string>
+    <string name="learn_model_hash">Prüfsumme des Basismodells</string>
+    <string name="learn_vocab_hash">Prüfsumme des Vokabulars</string>
+    <string name="learn_switch_note">Aktives persönliches Modell wechseln und die anderen gespeicherten Versionen behalten?</string>
+    <string name="learn_switch_version">Diese Version verwenden</string>
+    <string name="learn_search">Persönliches Wörterbuch durchsuchen</string>
+</resources>

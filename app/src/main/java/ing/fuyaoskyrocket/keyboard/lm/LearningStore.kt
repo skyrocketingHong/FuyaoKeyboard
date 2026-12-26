@@ -22,7 +22,7 @@ internal fun dictionaryTerm(word: String) = word.length in 2..16 && word.all {
     it in '㐀'..'鿿' || it in 'a'..'z' || it in 'A'..'Z'
 }
 
-private object TermCipher {
+internal object TermCipher {
     private const val alias = "fuyao-learning-terms-v1"
     private val key by lazy {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -33,15 +33,18 @@ private object TermCipher {
             generateKey()
         }
     }
-    fun seal(id: String, text: String): ByteArray = Cipher.getInstance("AES/GCM/NoPadding").run {
+    fun seal(id: String, text: String) = sealBytes(id, text.encodeToByteArray())
+    fun open(id: String, bytes: ByteArray) = openBytes(id, bytes).decodeToString()
+
+    fun sealBytes(id: String, bytes: ByteArray): ByteArray = Cipher.getInstance("AES/GCM/NoPadding").run {
         init(Cipher.ENCRYPT_MODE, key)
         updateAAD(id.encodeToByteArray())
-        iv + doFinal(text.encodeToByteArray())
+        iv + doFinal(bytes)
     }
-    fun open(id: String, bytes: ByteArray): String = Cipher.getInstance("AES/GCM/NoPadding").run {
+    fun openBytes(id: String, bytes: ByteArray): ByteArray = Cipher.getInstance("AES/GCM/NoPadding").run {
         init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes, 0, 12))
         updateAAD(id.encodeToByteArray())
-        doFinal(bytes, 12, bytes.size - 12).decodeToString()
+        doFinal(bytes, 12, bytes.size - 12)
     }
 }
 
@@ -161,7 +164,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
         restored: List<PersonalModel> = emptyList(), evidence: List<Receipt> = emptyList()
     ) {
         val prefs = data.preferences
-        val next = maxOf(clock, prefs.cleared.number, prefs.decisions.values.maxOfOrNull { it.stamp.number } ?: 0,
+        val next = maxOf(clock, prefs.cleared.number, prefs.associationEpoch.number, prefs.decisions.values.maxOfOrNull { it.stamp.number } ?: 0,
             prefs.removed.values.maxOfOrNull { it.number } ?: 0, data.receipts.maxOfOrNull { it.key.number } ?: 0)
         transaction {
             db.execSQL("DELETE FROM receipts")
@@ -179,13 +182,14 @@ internal class LearningStore(private val legacy: Boolean = false) {
             data.receipts.forEach(::add)
             words.forEach { (key, value) -> term(key,value) }
             restored.forEach(::insertVersion)
+            put("activeVersion", restored.firstOrNull()?.version?.toString().orEmpty())
             if (transactionId != null) put("transaction",transactionId)
         }
         clock = next
     }
 
     fun saveDecision(prefs: Preferences) {
-        val next = prefs.decisions.values.maxOf { it.stamp.number }
+        val next = maxOf(prefs.associationEpoch.number, prefs.decisions.values.maxOfOrNull { it.stamp.number } ?: 0L)
         check(next > clock)
         transaction {
             put("prefs", Json.encodeToString(prefs))
@@ -197,6 +201,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
     fun acknowledge(id: String) = put("transaction", id)
 
     fun versions(): List<PersonalModel> {
+        val active = get("activeVersion")?.toLongOrNull()
         val sql = if (legacy) "SELECT payload,NULL FROM versions ORDER BY id DESC" else
             "SELECT v.payload,a.cipher FROM versions v LEFT JOIN adapters a ON v.id=a.id ORDER BY v.id DESC"
         return db.rawQuery(sql, null).use { c ->
@@ -214,7 +219,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
                         }
                     }
                 }
-            }
+            }.sortedByDescending { it.version == active }
         }
     }
 
@@ -236,14 +241,23 @@ internal class LearningStore(private val legacy: Boolean = false) {
     }
     fun activate(model: PersonalModel) = transaction {
         insertVersion(model)
+        put("activeVersion",model.version.toString())
         ranTraining(System.currentTimeMillis())
         db.execSQL("DELETE FROM versions WHERE id NOT IN (SELECT id FROM versions ORDER BY id DESC LIMIT 5)")
         pruneAdapters()
     }
-    fun rollback() = transaction {
-        val saved = versions()
-        check(saved.size > 1)
-        db.execSQL("DELETE FROM versions WHERE id>=?", arrayOf<Any>(saved.first().version))
-        pruneAdapters()
+    fun select(version: Long) = transaction {
+        require(versions().any { it.version == version })
+        put("activeVersion", version.toString())
     }
+
+    fun resetModels() = transaction {
+        db.execSQL("DELETE FROM versions")
+        db.execSQL("DELETE FROM model_evidence")
+        pruneAdapters()
+        put("activeVersion", "")
+        put("lastTraining", "0")
+    }
+
+    fun rollback() = select(versions()[1].version)
 }

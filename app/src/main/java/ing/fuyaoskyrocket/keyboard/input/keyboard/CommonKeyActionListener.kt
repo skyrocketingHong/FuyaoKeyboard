@@ -9,6 +9,7 @@ import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
 import ing.fuyaoskyrocket.keyboard.daemon.launchOnReady
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.input.broadcast.PreeditEmptyStateComponent
@@ -70,14 +71,14 @@ class CommonKeyActionListener :
     }
 
     val listener by lazy {
-        KeyActionListener { action, _ ->
+        KeyActionListener { action, source ->
             if (action == KeyAction.SecondCandidate || action is SymAction || action is CharacterAction)
                 service.freezeModelOrder()
             when (action) {
-                is CharacterAction -> service.postRimeJob {
+                is CharacterAction -> service.postKeyStroke(source, action.act.singleOrNull()?.takeIf { it in 'a'..'z' }) {
                     sendKey(action.act, action.states.states, action.code)
                 }
-                is SymAction -> service.postRimeJob {
+                is SymAction -> service.postKeyStroke(source, '\b'.takeIf { action.sym.sym == KeySymMapping.KeySym_BackSpace }) {
                     sendKey(action.sym, action.states)
                 }
                 is CommitAction -> service.postRimeJob { commitLiteral(action.text) }

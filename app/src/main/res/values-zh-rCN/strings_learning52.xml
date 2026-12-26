@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="learn_memory">个人短语记忆</string>
+    <string name="learn_association">上下文关联学习</string>
+    <string name="learn_recall">个性化候选召回</string>
+    <string name="learn_keys">按键习惯学习</string>
+    <string name="learn_keys_note">根据已确认的改选改善纠错，触点统计仅保留在本机。优先保留 Rime 模糊拼音结果。</string>
+    <string name="learn_calibration">按键校准（限本机当前安装）</string>
+    <string name="learn_calibration_note">按键校准仅限本机当前安装恢复，卸载后设备密钥失效。</string>
+    <string name="learn_links">上下文关联</string>
+    <string name="learn_links_note">包含关联词条及对应的原始学习记录。与其他分类一起还原时自动去重。</string>
+    <string name="learn_reset_keys">重置按键校准</string>
+    <string name="learn_reset_links">清除上下文关联</string>
+    <string name="learn_reset_model">重置个人模型，保留学习记录</string>
+    <string name="learn_features">特征版本</string>
+    <string name="learn_model_hash">基础模型摘要</string>
+    <string name="learn_vocab_hash">词表摘要</string>
+    <string name="learn_switch_note">切换当前个人模型并保留其他已存版本？</string>
+    <string name="learn_switch_version">使用此版本</string>
+    <string name="learn_search">搜索个人词条</string>
+</resources>

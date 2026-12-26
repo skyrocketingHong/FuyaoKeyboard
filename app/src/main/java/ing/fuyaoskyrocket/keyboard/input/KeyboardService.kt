@@ -89,6 +89,7 @@ import ing.fuyaoskyrocket.keyboard.input.voice.canRecord
 import ing.fuyaoskyrocket.keyboard.input.voice.requestVoicePermission
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.lm.*
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyActionListener
 import ing.fuyaoskyrocket.keyboard.utils.InputMethodUtil
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import ing.fuyaoskyrocket.keyboard.utils.forceShowSelf
@@ -151,6 +152,20 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var learningTicket = ModelPolicy.current
 
     internal fun freezeModelOrder() { modelEditor?.touches?.incrementAndGet() }
+
+    /** Read only a confirmed tap in an eligible editor. Queue the observation with its key
+     * so rapid taps cannot race an earlier candidate selection on the Rime dispatcher. */
+    internal fun postKeyStroke(source: KeyActionListener.Source, letter: Char?, send: suspend RimeApi.() -> Unit): Job {
+        val owner = modelEditor
+        val ticket = ModelPolicy.current
+        if (owner == null || !owner.valid || !owner.bound || access != ModelAccess.Context ||
+            !currentInputStarted || !ModelPolicy.keyLearning(ticket)) return postRimeJob(send)
+        val tap = (source as? KeyActionListener.Source.Tap)?.let { it.view.calibrationTap(it.expanded) }
+        return postRimeJob {
+            if (owner.valid && owner.bound && ModelPolicy.keyLearning(ticket)) owner.keyTrace.press(letter, tap)
+            send()
+        }
+    }
 
     private fun bindModelEditor(info: EditorInfo?) {
         modelEditor?.invalidate()
@@ -712,9 +727,9 @@ open class KeyboardService : LifecycleInputMethodService() {
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 if (ic.deleteSurroundingTextInCodePoints(1, 0) && prior != null)
-                    LocalLearning.undo(learningTicket,prior)
+                    undoLearning(prior)
             } else {
-                if (ic.deleteSurroundingText(1, 0) && prior != null) LocalLearning.undo(learningTicket,prior)
+                if (ic.deleteSurroundingText(1, 0) && prior != null) undoLearning(prior)
             }
         } else {
             ic.commitText("", 0)
@@ -769,6 +784,11 @@ open class KeyboardService : LifecycleInputMethodService() {
         TextAttribute.Builder().setTextSuggestionSelected(true).build()
     }
 
+    private fun undoLearning(id: String) {
+        LocalLearning.undo(learningTicket,id)
+        if (ModelPolicy.keyLearning(learningTicket)) KeyLearning.undo(learningTicket,id)
+    }
+
     fun commitText(text: String, cursor: Int = -1, selectedSuggestion: Boolean = false) {
         deliverText(text, cursor, selectedSuggestion)
     }
@@ -785,6 +805,9 @@ open class KeyboardService : LifecycleInputMethodService() {
         val enabled = bindingTicket == ticket && modelEditor?.bound == true && currentInputStarted && connection === currentInputConnection &&
             !KeyboardApplication.getInstance().isDirectBootMode && ModelPolicy.learning(ticket)
         learning.delivered(text, sent, enabled, access, feedback)
+        if (enabled && sent && access == ModelAccess.Context && feedback != null && text.isNotEmpty()) {
+            learning.lastId?.let { id -> KeyLearning.delivered(ticket, id, feedback.keyUpdate) }
+        }
         if (cursor != -1 && cursor != text.length) learning.reset()
         return sent
     }
@@ -1220,7 +1243,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         // onUpdateSelection can left behind when user types quickly enough, eg. long press backspace
         cursorUpdateIndex += 1
         learning.confirmedDeletion(oldSelStart, oldSelEnd, newSelStart, newSelEnd)?.let {
-            if (currentInputStarted && access == ModelAccess.Context) LocalLearning.undo(learningTicket, it)
+            if (currentInputStarted && access == ModelAccess.Context) undoLearning(it)
         }
         Timber.d("Selection changed")
         handleCursorUpdate(

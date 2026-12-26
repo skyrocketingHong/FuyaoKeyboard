@@ -234,7 +234,9 @@ abstract class BaseKeyboard(
                 when (it) {
                     is KeyDef.Behavior.Press -> {
                         setOnClickListener { _ ->
-                            onAction(it.action)
+                            if (dispatchingTouchClick && (def is AlphabetKey || def is BackspaceKey)) {
+                                onAction(it.action, KeyActionListener.Source.Tap(this, expandKeypressArea))
+                            } else onAction(it.action)
                         }
                     }
                     is KeyDef.Behavior.LongPress -> {
