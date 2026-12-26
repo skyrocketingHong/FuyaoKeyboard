@@ -26,6 +26,35 @@ import ing.fuyaoskyrocket.keyboard.utils.alpha
 import kotlin.math.ceil
 import splitties.dimensions.dp
 
+/**
+ * GridLayoutManager asks for the starting column when filling backwards.
+ * Its default lookup walks the entire prefix. Keep the geometry of measured
+ * words across page appends so reversing the scroll never remeasures them.
+ */
+internal class CandidateGridSpans(private val columns: Int, private val measure: (Int, Int) -> Int) {
+    data class Slot(val row: Int, val column: Int, val span: Int)
+
+    private val slots = ArrayList<Slot>()
+    private var width = 0
+
+    fun clear() = slots.clear()
+
+    fun slot(position: Int, available: Int): Slot {
+        if (width != available) {
+            width = available
+            clear()
+        }
+        while (slots.size <= position) {
+            val span = measure(slots.size, width).coerceIn(1, columns)
+            val previous = slots.lastOrNull()
+            val row = previous?.row ?: 0
+            val next = if (previous == null) 0 else previous.column + previous.span
+            slots.add(if (next + span > columns) Slot(row + 1, 0, span) else Slot(row, next, span))
+        }
+        return slots[position]
+    }
+}
+
 /** Virtualize each wrapped group row. An entire common radical may occupy many screens. */
 internal class ExpandedCandidatesAdapter(
     private val theme: Theme, private val mode: CandidateFilter, private val flow: Boolean,
@@ -37,6 +66,7 @@ internal class ExpandedCandidatesAdapter(
     private data class GroupRow(val header: String, val cells: List<IndexedWord>, val last: Boolean)
     private var rows = emptyList<GroupRow>()
     private var words = emptyList<IndexedWord>()
+    private var spans: CandidateGridSpans? = null
 
     val rowHeightDp get() = if (mode == CandidateFilter.Emoji) maxOf(50, style.rowHeight) else style.rowHeight
     val contentCount get() = if (mode.grouped) rows.size else words.size
@@ -68,7 +98,10 @@ internal class ExpandedCandidatesAdapter(
             // handlers must point to the current IndexedWord instances.
             if (old.isNotEmpty() && words.size >= old.size && old.indices.all { old[it] === words[it] }) {
                 if (words.size > old.size) notifyItemRangeInserted(firstWordPosition + old.size, words.size - old.size)
-            } else notifyDataSetChanged()
+            } else {
+                spans?.clear()
+                notifyDataSetChanged()
+            }
         }
     }
 
@@ -81,20 +114,24 @@ internal class ExpandedCandidatesAdapter(
             override fun getPaddingBottom() = 0
         }.apply { alignItems = AlignItems.FLEX_START }
         else -> GridLayoutManager(context, columns).apply {
+            if (mode != CandidateFilter.All) return@apply
             val paint = context.panelLabel(theme, "", style.font.toFloat()).paint
             val numberPaint = context.panelLabel(theme, "", style.indexSize.toFloat()).apply {
                 fontFeatureSettings = "tnum"
             }.paint
+            val grid = CandidateGridSpans(columns) { position, available ->
+                val word = words[position]
+                val number = if (style.indexSize == 0) 0f else
+                    numberPaint.measureText(style.format.format(word.index)) + context.dp(style.gap)
+                val desired = candidateWidth(paint.measureText(word.value.textWithComment()), number,
+                    context.dp(style.side), context.dp(CANDIDATE_GUTTER_DP))
+                ceil(desired * columns / available.coerceAtLeast(1)).toInt()
+            }
+            spans = grid
             spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-                override fun getSpanSize(position: Int): Int {
-                    if (mode != CandidateFilter.All) return 1
-                    val word = words[position]
-                    val number = if (style.indexSize == 0) 0f else
-                        numberPaint.measureText(style.format.format(word.index)) + context.dp(style.gap)
-                    val desired = candidateWidth(paint.measureText(word.value.textWithComment()), number,
-                        context.dp(style.side), context.dp(CANDIDATE_GUTTER_DP))
-                    return ceil(desired * columns / width.coerceAtLeast(1)).toInt().coerceIn(1, columns)
-                }
+                override fun getSpanSize(position: Int) = grid.slot(position, width).span
+                override fun getSpanIndex(position: Int, spanCount: Int) = grid.slot(position, width).column
+                override fun getSpanGroupIndex(position: Int, spanCount: Int) = grid.slot(position, width).row
             }
         }
     }

@@ -89,7 +89,7 @@ private class KeyboardScrollEdge(
         store?.unregisterOnSharedPreferenceChangeListener(this)
         store = null
         if (appliedTop != 0f || appliedBottom != 0f) v.setRenderEffect(null)
-        if (fixed) view.clipToPadding = true
+        if (fixed && !view.clipToPadding) view.clipToPadding = true
         appliedTop = 0f
         appliedBottom = 0f
         filter = null
@@ -103,7 +103,7 @@ private class KeyboardScrollEdge(
         // Unfiltered content must not show through a transparent title or footer.
         // The next pre-draw lifts the clip again as soon as the blur is applied.
         footer = view.paddingBottom
-        if (fixed) view.clipToPadding = true
+        if (fixed && !view.clipToPadding) view.clipToPadding = true
         view.invalidate()
     }
 
@@ -173,7 +173,9 @@ private class KeyboardScrollEdge(
         title = titleInsetPx
         footer = padding
         appliedBand = band
-        if (fixed) view.clipToPadding = clip
+        // RecyclerView requests a new layout even if assigned its current value.
+        // The edge strength can change on every frame of a reverse fling.
+        if (fixed && view.clipToPadding != clip) view.clipToPadding = clip
         if (top == 0f && bottom == 0f) {
             view.setRenderEffect(null)
         } else {
@@ -183,7 +185,7 @@ private class KeyboardScrollEdge(
             } catch (error: RuntimeException) {
                 Timber.w(error, "Keyboard scroll blur unavailable")
                 view.setRenderEffect(null)
-                if (fixed) view.clipToPadding = true
+                if (fixed && !view.clipToPadding) view.clipToPadding = true
                 radius = 0f
                 appliedTop = 0f
                 appliedBottom = 0f

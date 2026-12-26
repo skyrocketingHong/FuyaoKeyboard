@@ -50,6 +50,9 @@ internal class ExpandedCandidateLayout(
     }.apply {
         keyboardScrollEdge(titleInsetPx, fitToRows = true)
         itemAnimator = null
+        // The list extends beyond the touch surface. Stretching that oversized
+        // layer makes the visible rows jump when the scroll direction reverses.
+        overScrollMode = OVER_SCROLL_NEVER
         addItemDecoration(FlexboxHorizontalDecoration(ShapeDrawable(RectShape()).apply {
             intrinsicHeight = maxOf(1, dp(.5f).roundToInt())
             paint.color = theme.dividerColor.alpha(.22f)

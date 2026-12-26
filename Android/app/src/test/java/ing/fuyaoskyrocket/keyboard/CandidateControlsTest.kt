@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.input.candidates.candidateWidth
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.CandidateGridSpans
 import ing.fuyaoskyrocket.keyboard.input.rowEdgeBandPx
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.shouldPrefetchCandidates
 
@@ -15,6 +16,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CandidateControlsTest {
+    @Test fun reverseFillReusesSpansUntilWidthOrCandidatesChange() {
+        var measurements = 0
+        val widths = intArrayOf(2, 3, 1, 6, 4, 1)
+        val grid = CandidateGridSpans(5) { position, _ ->
+            measurements++
+            widths[position % widths.size]
+        }
+        val forward = List(3000) { grid.slot(it, 360) }
+        assertEquals(listOf(0, 0, 1, 2, 3, 3), forward.take(6).map { it.row })
+        assertEquals(listOf(0, 2, 0, 0, 0, 4), forward.take(6).map { it.column })
+        assertEquals(5, forward[3].span)
+        for (position in forward.indices.reversed()) assertSame(forward[position], grid.slot(position, 360))
+        assertEquals(3000, measurements)
+        grid.slot(3001, 360)
+        assertEquals(3002, measurements)
+        grid.slot(1, 720)
+        assertEquals(3004, measurements)
+        widths[0] = 5
+        grid.clear()
+        assertEquals(1, grid.slot(1, 720).row)
+        assertEquals(3006, measurements)
+    }
+
     @Test fun expandedBlurFitsMeasuredRowsAndTheSpaceBetweenControls() {
         assertEquals(21f, rowEdgeBandPx(42, 180, 1f), 0f)
         assertEquals(75f, rowEdgeBandPx(150, 540, 3f), 0f)
