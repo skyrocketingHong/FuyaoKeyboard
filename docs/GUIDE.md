@@ -20,7 +20,7 @@ FuyaoKeyboard requires Android 17 (API 37) or later and supports `arm64-v8a`, `a
 - **Standard vs. HyperOS**: Most devices should use **fuyaoLite**, including Xiaomi phones that already ship Baidu Input Method for Xiaomi. The HyperOS package reuses `com.baidu.input_mi`; if the preinstalled keyboard has a different signature and blocks installation, use Standard instead.
 - **Lite vs. Universal**: The two editions in each row share the same package name and app data—install only one. **Lite** keeps the APK smaller and downloads a chip-specific NPU model on supported Snapdragon devices. **Universal** includes a generic Qualcomm model inside the APK and compiles it on your phone during setup. Both editions support on-demand CPU speech models.
 - **Release and Beta** use separate signing certificates and application IDs. Beta adds `.beta` to the package IDs above. Select **Fuyao Keyboard Beta** when enabling the input method. Beta can coexist with Release and with the former Debug package. Each keeps its own app data.
-- **Verify your download** by comparing its SHA-256 with `SHA256SUMS` on the release page. Download the APK again if the hashes differ. In-place upgrades require the same package ID and signature and a version code at least as high as the installed one. Back up before uninstalling. Full data backups require the same package ID to restore. Use **Rime dictionary backup** to transfer user dictionaries across channels.
+- **Verify your download** by comparing its SHA-256 with `SHA256SUMS` on the release page. Download the APK again if the hashes differ. In-place upgrades require the same package ID and signature and a version code at least as high as the installed one. Back up before uninstalling. Encrypted `.fkb` backups support transfers among the standard, HyperOS and both Beta editions. Key calibration can only be restored to the original installation. Use **Rime dictionary backup** to exchange dictionaries with desktop Rime.
 
 ## First-time setup and Rime config updates
 
@@ -104,19 +104,34 @@ Rime candidates appear first. Ranking runs asynchronously. Sentence search uses 
 
 With sentence optimization enabled, type full Pinyin and an English word together. For example, `zhexieapp` can offer “这些app” and `zhexieapphenhao` can offer “这些app很好”. Complete Pinyin takes priority. Mixed phrases use the schema’s English dictionaries and a short list of common abbreviations. Chinese suggestions can follow a mixed phrase ending in an English word.
 
-With personalized learning, next-word prediction and phrase completion enabled, entering “这些app” can suggest `app` the next time you commit “这些”. At most one learned English word appears. The two preceding Chinese characters must match and the word must be in the current dictionary or the common abbreviation list. Turning off learning or clearing learned preferences stops these personalized English suggestions.
+With **Personalized ranking**, **Learn phrase continuations**, **Predict the next word** and **Complete short phrases** enabled, entering “这些app” can suggest `app` the next time you commit “这些”. At most one learned English word appears. The two preceding Chinese characters must match and the word must be in the current dictionary or the common abbreviation list. Turning off learning or clearing learned preferences stops these personalized English suggestions.
 
 Prediction and correction settings apply across apps. Ordinary text fields can provide up to 64 UTF-16 code units before the cursor. Search, filter, remote and app-completed fields, fields with system suggestions disabled and editors without readback use only the latest confirmed commit for predictions. Email, URL and unidentified non-remote editors do not use personal preferences. Password, verification, no-learning and direct-input fields remain protected. Switching fields invalidates pending predictions.
 
 To investigate missing predictions, open the keyboard in the affected field and return to **Input model → Learning and privacy → Last external input field**. This shows what the editor permits. Suggestions still depend on candidate confidence. Only the most recent permission category stays in memory. No app name, field identifier or text is kept for this check.
 
-Personalization is off by default. From Home, open Input model, choose the local model and enable learning. Only eligible, successful commits contribute, with up to 30,000 recent hashed events. Search and remote input use hashed counts only, without reading preceding text. Short terms selected in ordinary fields can enter the encrypted local dictionary. Password, verification, URL, email and no-learning fields and direct boot block learning. Legacy counts retain neither plaintext nor reconstructed dates.
+#### Personal phrases, continuations and typing patterns
 
-Enable Rime dictionary history to refresh the index after synchronization. The overview uses retained records and local dates for today, seven days and thirty days. A dash means no observations. Open **Personal dictionary** and scroll through the list. Tap a term to choose automatic ranking, pin it, ignore it or confirm deletion. Clearing personalization leaves the Rime dictionary intact.
+Choose **Local model** under **Input model**, then enable **Personalized ranking** under **Learning and privacy**. Personalization is off by default. When enabled, the first three options below default to on. Typing patterns, Rime dictionary history and automatic training each require a separate opt-in.
 
-After at least 20 selections that differ from the first choice, train manually or enable training while idle and charging. At 500 eligible choices, the keyboard also trains a small neural network and compares it with the existing ranker. Selecting a prediction can use a digest of the last eight UTF-16 units committed in this session. Training makes no additional editor reads.
+- **Remember personal phrases** saves terms you select and successfully commit in ordinary text fields. The keyboard can split phrases of 2–16 Chinese characters at word boundaries. The encrypted personal dictionary holds up to 10,000 entries.
+- **Learn phrase continuations** requires phrase memory. Selecting “这次的测试圆满成功” in one go can teach a continuation if the keyboard recognizes the word boundary. Selecting “这次的测试” followed by “圆满成功” can also establish the association. Matching uses up to 32 consecutive Chinese characters committed in the session. Shorter or weaker matches require repeated observations.
+- **Suggest learned phrases** lets learned terms enter the candidate list. The keyboard matches codes for the current schema and can also match full Pinyin or initials when the reading is known. With **Predict the next word** and **Complete short phrases** enabled, committing “这次的测试” again may suggest “圆满成功”. The model scores suggestions, and their position depends on context and previous choices.
+- **Learn typing patterns** uses confirmed corrections or backspace replacements on the full Pinyin touch keyboard. After successful commits, the keyboard aggregates errors separately by orientation and touch area settings. Repeated patterns can affect correction order. Key actions stay the same, and corrections marked ↺ still require a tap. The keyboard does not save tap sequences or raw coordinates.
 
-Training holds out the newest fifth of the choices. An update must reduce ranking loss without reducing the number of correctly ordered pairs. Automatic fits are spaced at least 24 hours apart. Each fit has a two-minute budget and stops during typing or thermal pressure. The next fit starts from retained observations. Up to five versions are retained. Open Personal model versions to roll back. If a fit fails to improve and the previous version wins on both of the latest two batches of 50 new choices, the keyboard restores it automatically. Neural weights are encrypted locally. Transfer them with an encrypted backup or retrain from merged observations.
+Native Rime candidates take priority. The keyboard recognizes a subset of initial and final substitutions in the current schema’s `speller/algebra` rules (`fuzz` and `derive`). It respects the direction of the rules and the schema’s recognized fuzzy spelling switch. This protects valid variants such as `z` and `zh`, or `in` and `ing`. Rime handles other custom rules. Switching schemas or redeploying reloads the configuration.
+
+The keyboard keeps up to 30,000 recent learning events as digests. Older counts retain no original text or reconstructed dates. Restricted fields such as search, filter and remote input contribute hashed counts only. They cannot add recoverable phrases or calibrate keys. Passwords, verification codes, URLs, email addresses, fields that disallow learning and direct boot block learning. Personal terms and key calibration are encrypted locally. Selected learning data leaves the app only through an export or a transfer you configure. Device sync excludes key calibration.
+
+#### Rime history and personal models
+
+Enable **Use Rime dictionary history** to rank candidates, find terms by code and complete phrases from the current dictionary’s local snapshot. Android schedules a local sync and index refresh every six hours, subject to charging, device idle time and sufficient storage. Actual timing varies. After a manual Rime sync, tap **Refresh history index** to reread the local snapshot. This operation sends no data to other devices.
+
+**Learning overview** uses retained records and local dates for today, seven days and thirty days. A dash means no observations. In **Personal dictionary**, search for a term and tap it to use automatic ranking, pin it, ignore it or delete it. You can clear phrase associations, reset key calibration or reset personal models while keeping learning records. **Clear learned preferences** clears local terms, records, personal models and key calibration, turns off the history index and leaves Rime user dictionaries intact.
+
+After at least 20 eligible selections that differ from the first choice, use **Train personal model** or **Train when charging and idle**. At 500 eligible choices, the keyboard also trains a small neural network and compares it with the existing ranker. Personal training adjusts local ranking preferences and leaves the base model weights unchanged. Selecting a prediction can use a digest of the last eight UTF-16 units committed in this session. Training makes no additional editor reads.
+
+Training holds out the newest fifth of the choices. An update must reduce ranking loss without reducing the number of correctly ordered pairs. Automatic fits are spaced at least 24 hours apart. Each fit has a two-minute budget and stops during typing or thermal pressure. **Personal model versions** retains up to five versions. Check validation results, the feature version and available base model and vocabulary digests. Tap **Use this version** to switch while keeping the other versions. If a fit fails to improve and the previous version wins on both of the latest two batches of 50 new choices, the keyboard restores it automatically. Neural weights are encrypted locally. Transfer them with an encrypted backup or retrain from merged observations.
 
 ### Clipboard suggestions
 
@@ -214,7 +229,7 @@ For remote desktop input, compatibility mode targets UU Remote (`com.netease.uur
 
 ## Importing and exporting user data
 
-Open **Backup and restore** from the settings home screen. The **Export** and **Restore** tabs share one workflow. The export page groups 15 categories into six sections and selects available data by default. Shortcuts in the input model, speech model, Rime and theme pages preselect related categories. Advanced settings opens the same page.
+Open **Backup and restore** from the settings home screen. The **Export** and **Restore** tabs share one workflow. The export page groups 17 categories into six sections. **Phrase associations** and **Key calibration** are separate options left unchecked by default. Shortcuts in the input model, speech model, Rime and theme pages preselect related categories. Advanced settings opens the same page.
 
 ### Export data
 
@@ -222,6 +237,8 @@ Open **Backup and restore** from the settings home screen. The **Export** and **
 2. Choose **Next**, check the filename and selection, and confirm a passphrase of 12–256 characters. It cannot be recovered. Store the file outside the app directory because it can contain clipboard history, personal vocabulary and phrases.
 3. Choose **Export user data**. If required, Rime syncs and takes a snapshot before compression and encryption. Check the inventory, then choose **Save**. Canceling the system picker returns to the prepared file. Pending actions expire after 15 minutes. Discarding the file, timing out or ending the app process requires a new export.
 4. The app reads the saved file back and compares SHA-256 digests. Retry verification or choose a different location if necessary. Wait for **Saved and verified** before sharing or moving the file. Use a readable and writable provider. Allow space for snapshots, compression, decryption, selected files and rollback. The inner archive uses single-volume ZIP32.
+
+To transfer continuations separately, select **Phrase associations**. This includes linked terms and their learning records. Restoring overlapping categories counts each record once. When exporting **Personal models and previous versions**, choose whether to **Include previous model versions**. **Key calibration** uses the current installation’s key. Leave it unchecked when changing devices or editions or reinstalling the app.
 
 Choose **Single theme (.zip)** on the export page to export a custom or dynamic theme. Theme ZIPs include associated backgrounds and are unencrypted. Use **Rime dictionary backup** on the same page to exchange dictionaries with a computer. Diagnostic logs remain separate in Developer settings.
 
@@ -236,6 +253,18 @@ Personal models include selection digests for validation. Restoring models alone
 
 Backups include installed CPU, voice detection and token files. New Lite downloads retain the verified official NPU archive for matching devices. Prepare the model on the target if the old installation has only cached binaries. Universal builds compile the bundled model locally.
 
+### Automatic backups and sync
+
+Open **Backup and restore** and select **Automatic backups and sync** on the **Export** tab. Configure, pause or run each schedule separately. Use a dedicated folder for each. Set a recovery passphrase of 12–256 characters and keep a separate copy. The app encrypts the credentials and passphrases needed for scheduled tasks on this device. Close the keyboard before starting a transfer.
+
+**Scheduled learning backups** use a folder you grant read and write access to in the system picker. Choose daily, weekly or monthly (30-day) backups and keep 1–30 copies. Backups include learning records, associations and personal vocabulary. You may also include Rime dictionaries, personal models and the installed base model. Background backups wait for charging, sufficient battery and available storage. Tap **Back up now** to check immediately. If the data is unchanged and the latest backup still passes verification, the app skips the write. It verifies new files by reading them back. Retention applies only to earlier files created by this installation whose digests still match. Open the encrypted `.fkb` file under **Restore**.
+
+Before choosing **Enable device sync**, enable **Personalized ranking** on each device. Give devices distinct labels and use the same dedicated folder and recovery passphrase. Choose a **Shared folder** accessible to all devices, or provide an existing **HTTPS WebDAV** folder URL, username and app password. A shared folder must support readback and renaming. The server must support HEAD requests and supply strong ETags and support conditional writes using `If-Match` and `If-None-Match`. The app does not create remote folders or follow redirects. You can choose **Require Wi-Fi**. Sync is scheduled at six-hour intervals. Tap **Sync now** to run it manually. If concurrent updates conflict, retry to merge the latest changes.
+
+Sync merges learning records, associations and personal vocabulary. It deduplicates events by source and sequence number and honors deletions. You can include Rime dictionaries and compatible personal models. The base model, key calibration and device keys remain on each device. Keep the sync folder’s index, records and data files intact. Desktop Rime cannot decrypt them directly. For desktop transfers, use the compatible archive described below.
+
+Turning off a source under **Paired devices** skips its snapshots and relayed selection events on this device. It cannot retract already merged words, deletion markers or aggregated Rime counts. **Disconnect this device** stops the selected schedule and removes its locally saved credentials. Files in the original folder remain. To revoke another device’s access, change permissions at the storage provider and move trusted devices to a new folder and passphrase.
+
 ## Cross-device Rime dictionary backup and merge
 
 You can merge user dictionaries in both directions between FuyaoKeyboard and desktop Rime using `.fuyaokeyboardbackup` archives:
@@ -249,7 +278,7 @@ To export your phone's dictionaries without importing first, tap **Back up and s
 
 ### Personal learning and encrypted backups
 
-For a phone-to-phone transfer, turn on **Sync personal learning and model** on both devices. Select **Include previous model versions** if you want the return archive to include retained versions. Enter the same passphrase of 12–256 characters on both devices. The app does not save this passphrase. A lost passphrase cannot be recovered.
+For a phone-to-phone transfer, turn on **Sync personal learning and model** on both devices. Select **Include previous model versions** if you want the return archive to include retained versions. Enter the same passphrase of 12–256 characters on both devices. This manual exchange does not save the passphrase. A lost passphrase cannot be recovered.
 
 In a compatible ZIP, the Rime dictionaries remain readable and the learning attachment `keyboard-learning-v1.bin` is encrypted separately. **Encrypt the entire backup** also protects dictionaries and filenames. Turn it on for both export and restore. Older clients and desktop Rime cannot read a fully encrypted package. Use a compatible backup for desktop transfers.
 
