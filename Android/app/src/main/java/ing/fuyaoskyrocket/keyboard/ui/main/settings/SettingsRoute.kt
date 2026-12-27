@@ -5,46 +5,47 @@
 
 package ing.fuyaoskyrocket.keyboard.ui.main.settings
 
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.PhrasesFragment
-
-import ing.fuyaoskyrocket.keyboard.rime.backup.RimeBackupFragment
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.PhrasesPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.BackupSettingsPage
+import ing.fuyaoskyrocket.keyboard.rime.backup.RimeBackupPage
 
 import android.os.Parcelable
-import androidx.navigation.NavController
-import androidx.navigation.createGraph
-import androidx.navigation.fragment.fragment
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import ing.fuyaoskyrocket.keyboard.ui.main.MainActivity
+import ing.fuyaoskyrocket.ui.app.SettingsPages
+import ing.fuyaoskyrocket.ui.app.fuyaoPage
+import kotlin.reflect.KClass
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
-import ing.fuyaoskyrocket.keyboard.ui.main.DeveloperFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.ModelLogFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.MainFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.AdvancedSettingsFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.ClipboardSettingsFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.TypingSettingsFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.InputModelFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.LearningTransferFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.PersonalDictionaryFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.FeedbackSettingsFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.KeyboardSettingsFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.VoiceSettingsFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.VoiceModelsFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.VoiceDiagnosticsFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.SymbolSettingsFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.HyperOsDiagnosticsFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.RimeFileEditorFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.RimeFilesFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.RimeHomeFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.RimeSchemaFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.RimeUpdateFragment
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.ThemeListFragment
+import ing.fuyaoskyrocket.keyboard.ui.main.DeveloperPage
+import ing.fuyaoskyrocket.keyboard.ui.main.ModelLogPage
+import ing.fuyaoskyrocket.keyboard.ui.main.LogPage
+import ing.fuyaoskyrocket.keyboard.ui.main.MainPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.AdvancedSettingsPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.ClipboardSettingsPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.TypingSettingsPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.InputModelPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.LearningTransferPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.PersonalDictionaryPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.FeedbackSettingsPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.KeyboardSettingsPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.VoiceSettingsPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.VoiceModelsPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.VoiceDiagnosticsPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.SymbolSettingsPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.HyperOsDiagnosticsPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.RimeFileEditorPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.RimeFilesPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.RimeHomePage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.RimeSchemaPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.rime.RimeUpdatePage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.ThemeListPage
 
 @Parcelize
 sealed class SettingsRoute : Parcelable {
-
-    /* ========== Index ========== */
-
-    @Serializable
-    data object Index : SettingsRoute()
 
     /* ========== Android ========== */
 
@@ -99,6 +100,9 @@ sealed class SettingsRoute : Parcelable {
     data object Developer : SettingsRoute()
 
     @Serializable
+    data class Log(val live: Boolean) : SettingsRoute()
+
+    @Serializable
     data class ModelLog(val source: String = "Model") : SettingsRoute()
 
     /* ========== Rime ========== */
@@ -127,41 +131,47 @@ sealed class SettingsRoute : Parcelable {
     data object HyperOsDiagnostics : SettingsRoute()
 
     companion object {
-        fun createGraph(controller: NavController) = controller.createGraph(Index) {
+        const val Index = "keyboard"
+    }
+}
 
-            /* ========== Index ========== */
-
-            fragment<MainFragment, Index> {}
-
-            /* ========== Android ========== */
-
-            fragment<ThemeListFragment, ClassicThemes> {}
-            fragment<KeyboardSettingsFragment, VirtualKeyboard> {}
-            fragment<FeedbackSettingsFragment, Feedback> {}
-            fragment<TypingSettingsFragment, Typing> {}
-            fragment<InputModelFragment, InputModel> {}
-            fragment<PersonalDictionaryFragment, PersonalDictionary> {}
-            fragment<VoiceSettingsFragment, Voice> {}
-            fragment<VoiceModelsFragment, VoiceModels> {}
-            fragment<VoiceDiagnosticsFragment, VoiceDiagnostics> {}
-            fragment<ClipboardSettingsFragment, Clipboard> {}
-            fragment<PhrasesFragment, Phrases> {}
-            fragment<SymbolSettingsFragment, Symbol> {}
-            fragment<ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.BackupFragment, Backup> {}
-            fragment<LearningTransferFragment, LearningTransfer> {}
-            fragment<AdvancedSettingsFragment, Advanced> {}
-            fragment<DeveloperFragment, Developer> {}
-            fragment<ModelLogFragment, ModelLog> {}
-
-            /* ========== Rime ========== */
-
-            fragment<RimeHomeFragment, Rime> {}
-            fragment<RimeBackupFragment, RimeBackup> {}
-            fragment<RimeSchemaFragment, RimeSchema> {}
-            fragment<RimeFilesFragment, RimeFiles> {}
-            fragment<RimeFileEditorFragment, RimeFile> {}
-            fragment<RimeUpdateFragment, RimeUpdate> {}
-            fragment<HyperOsDiagnosticsFragment, HyperOsDiagnostics> {}
+internal fun NavGraphBuilder.keyboardPages(
+    activity: MainActivity,
+    controller: NavHostController,
+    shared: SettingsPages,
+) {
+    shared.install(this)
+    fuyaoPage(SettingsRoute.Index) { entry ->
+        remember(entry) { KeyboardPage(activity, controller, entry) }.MainPage(shared.rows(entry))
+    }
+    fun detail(route: KClass<out SettingsRoute>, content: @Composable KeyboardPage.() -> Unit) {
+        fuyaoPage(route) { entry ->
+            remember(entry) { KeyboardPage(activity, controller, entry) }.content()
         }
     }
+    detail(SettingsRoute.ClassicThemes::class) { ThemeListPage() }
+    detail(SettingsRoute.VirtualKeyboard::class) { KeyboardSettingsPage() }
+    detail(SettingsRoute.Feedback::class) { FeedbackSettingsPage() }
+    detail(SettingsRoute.Typing::class) { TypingSettingsPage() }
+    detail(SettingsRoute.InputModel::class) { InputModelPage() }
+    detail(SettingsRoute.PersonalDictionary::class) { PersonalDictionaryPage() }
+    detail(SettingsRoute.Voice::class) { VoiceSettingsPage() }
+    detail(SettingsRoute.VoiceModels::class) { VoiceModelsPage() }
+    detail(SettingsRoute.VoiceDiagnostics::class) { VoiceDiagnosticsPage() }
+    detail(SettingsRoute.Clipboard::class) { ClipboardSettingsPage() }
+    detail(SettingsRoute.Phrases::class) { PhrasesPage() }
+    detail(SettingsRoute.Symbol::class) { SymbolSettingsPage() }
+    detail(SettingsRoute.Backup::class) { BackupSettingsPage() }
+    detail(SettingsRoute.LearningTransfer::class) { LearningTransferPage() }
+    detail(SettingsRoute.Advanced::class) { AdvancedSettingsPage() }
+    detail(SettingsRoute.Developer::class) { DeveloperPage() }
+    detail(SettingsRoute.Log::class) { LogPage() }
+    detail(SettingsRoute.ModelLog::class) { ModelLogPage() }
+    detail(SettingsRoute.Rime::class) { RimeHomePage() }
+    detail(SettingsRoute.RimeBackup::class) { RimeBackupPage() }
+    detail(SettingsRoute.RimeSchema::class) { RimeSchemaPage() }
+    detail(SettingsRoute.RimeFiles::class) { RimeFilesPage() }
+    detail(SettingsRoute.RimeFile::class) { RimeFileEditorPage() }
+    detail(SettingsRoute.RimeUpdate::class) { RimeUpdatePage() }
+    detail(SettingsRoute.HyperOsDiagnostics::class) { HyperOsDiagnosticsPage() }
 }

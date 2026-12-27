@@ -1,26 +1,25 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.fragment.app.activityViewModels
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.BackupPart
-import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute.BackupSource
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
-import ing.fuyaoskyrocket.keyboard.utils.lazyRoute
-import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 
-class BackupFragment : ComposeFragment(R.string.portable_title) {
-    private val route by lazyRoute<SettingsRoute.Backup>()
-    private val model by activityViewModels<UserDataViewModel>()
+@Composable
+internal fun KeyboardPage.BackupSettingsPage() {
+    val route = route<SettingsRoute.Backup>()
+    val model = viewModel<UserDataViewModel>(activity)
 
-    @Composable override fun Content() {
+    WithHeader(R.string.portable_title) {
         var initialized by rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             if (model.state.value == null && (!initialized || model.catalog.value == null)) {
@@ -29,7 +28,7 @@ class BackupFragment : ComposeFragment(R.string.portable_title) {
             }
             initialized = true
         }
-        BackupPage(model, navigate = { navigateWithAnim(it) })
+        BackupPage(model, navigate = { navigate(it) })
     }
 }
 

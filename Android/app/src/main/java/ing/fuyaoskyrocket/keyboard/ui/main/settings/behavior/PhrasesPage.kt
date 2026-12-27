@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.foundation.clickable
-import androidx.activity.compose.BackHandler
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -21,21 +21,24 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.ClipboardEditor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.clipboard.SavedPhrases
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
-import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
-import ing.fuyaoskyrocket.keyboard.utils.lazyRoute
 import kotlinx.coroutines.launch
 
-class PhrasesFragment : ComposeFragment(R.string.phrases) {
-    private val route by lazyRoute<SettingsRoute.Phrases>()
-    @Composable override fun Content() {
+internal const val PhraseShortcut = "phrase_shortcut"
+
+@Composable
+internal fun KeyboardPage.PhrasesPage() {
+    val route = route<SettingsRoute.Phrases>()
+    WithHeader(R.string.phrases) {
         val items by SavedPhrases.items.collectAsStateWithLifecycle()
         val exits = rememberDeleteEffects(items.orEmpty())
         val scope = rememberCoroutineScope()
@@ -72,18 +75,27 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
             }
         }
         var pendingEdit by rememberSaveable { mutableStateOf(route.editKey) }
-        LaunchedEffect(Unit) {
-            if (SavedPhrases.load() != R.string.done) {
-                error = R.string.phrase_problem
-                return@LaunchedEffect
-            }
-            pendingEdit?.let { key ->
-                pendingEdit = null
+        val requests = remember(entry) { entry.savedStateHandle.getStateFlow(PhraseShortcut, false) }
+        LaunchedEffect(entry) {
+            if (SavedPhrases.load() != R.string.done) error = R.string.phrase_problem
+            fun edit(key: String) {
                 val phrase = SavedPhrases.items.value?.firstOrNull { SavedPhrases.editKey(it) == key }
                 if (phrase != null) open(phrase) else error = R.string.phrase_problem
             }
+            pendingEdit?.let { edit(it) }
+            pendingEdit = null
+            entry.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                requests.collect { requested ->
+                    if (requested) {
+                        if (!editing && !deleting && !busy) {
+                            if (route.add) open(null) else route.editKey?.let { edit(it) }
+                        }
+                        entry.savedStateHandle[PhraseShortcut] = false
+                    }
+                }
+            }
         }
-        BackHandler(enabled = editing || deleting) { close() }
+        FuyaoBackHandler(enabled = editing || deleting) { close() }
         if (editing) {
             val focus = remember { FocusRequester() }
             val window = LocalWindowInfo.current
@@ -97,12 +109,14 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
                     }
                 }
             }
-            LaunchedEffect(window) {
-                withFrameNanos { }
-                snapshotFlow { window.isWindowFocused }.first { it }
-                if (focus.requestFocus()) controller?.show()
+            LaunchedEffect(entry, window) {
+                entry.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    withFrameNanos { }
+                    snapshotFlow { window.isWindowFocused }.first { it }
+                    if (focus.requestFocus()) controller?.show()
+                }
             }
-            return
+            return@WithHeader
         }
         SettingsScreen(privateContent = true, viewPort = Modifier.deleteViewport(exits)) {
             SettingsGroup {

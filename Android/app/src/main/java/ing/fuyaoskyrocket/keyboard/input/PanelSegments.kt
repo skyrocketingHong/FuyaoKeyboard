@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input
 
+import ing.fuyaoskyrocket.ui.motion.InputMotion
 import android.content.Context
 import android.graphics.Color
 import android.util.TypedValue
@@ -69,11 +70,8 @@ internal class PanelSegments(
         selected = index
         val child = row.getChildAt(index)
         child.mark(true)
-        thumb.animate().cancel()
-        val x = child.left.toFloat()
-        if (animate && isLaidOut && KeyboardMotion.shouldAnimate()) {
-            thumb.animate().translationX(x).setDuration(180).setInterpolator(KeyboardMotion.STANDARD_DECELERATE).start()
-        } else thumb.translationX = x
+        InputMotion.moveIndicator(thumb, child.left.toFloat(),
+            animate && isLaidOut && KeyboardMotion.shouldAnimate())
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

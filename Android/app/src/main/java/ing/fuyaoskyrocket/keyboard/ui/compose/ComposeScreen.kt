@@ -10,15 +10,6 @@ import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.FuyaoText
 import ing.fuyaoskyrocket.ui.component.FuyaoSectionHeading
 import ing.fuyaoskyrocket.ui.component.FuyaoCircularProgress
-import android.animation.Animator
-import android.os.Bundle
-import ing.fuyaoskyrocket.keyboard.ui.main.MainActivity
-import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
-import ing.fuyaoskyrocket.ui.app.PageBackAnimator
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -35,80 +26,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.Fragment
-import ing.fuyaoskyrocket.keyboard.ui.main.MainFragment
 import kotlinx.coroutines.flow.Flow
-
-/** A Fragment keeps the existing typed navigation graph and owns its Compose content. */
-abstract class ComposeFragment(@StringRes private val titleResource: Int) : Fragment() {
-    private var pageEffect: PageBackAnimator? = null
-
-    override fun onResume() {
-        super.onResume()
-        pageEffect?.onPageResumed()
-        pageEffect = null
-        (activity as? MainActivity)?.updatePageBackInput(this !is MainFragment)
-    }
-
-    override fun onDestroyView() {
-        pageEffect = null
-        super.onDestroyView()
-    }
-
-    override fun onCreateAnimator(transit: Int, enter: Boolean, nextAnim: Int): Animator? {
-        if (nextAnim != R.animator.settings_pop_enter_anim && nextAnim != R.animator.settings_pop_exit_anim) {
-            return super.onCreateAnimator(transit, enter, nextAnim)
-        }
-        // Resolve on pop so a restored stack also picks up subsequent appearance changes.
-        val store = requireContext().appearanceStore()
-        val appearance = keyboardAppearance(store)
-        val motion = appearance.motion && KeyboardMotion.shouldAnimate()
-        val input = (activity as? MainActivity)?.pageBackInput
-        val effect = PageBackAnimator(requireView(), appearance.copy(motion = motion), store, enter, input)
-        pageEffect = effect
-        return effect.animator
-    }
-
-    @Composable
-    protected open fun pageTitle(): String? = null
-
-    @Composable
-    abstract fun Content()
-
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        // Each back-stack entry owns its title. A transition can compose both pages at once.
-        val label = getString(titleResource)
-        val back: (() -> Unit)? = if (this is MainFragment) null else {
-            { activity?.onBackPressedDispatcher?.onBackPressed() }
-        }
-        return ComposeView(requireContext()).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
-                SettingsTheme {
-                    val header = PageHeader(pageTitle() ?: label, back)
-                    CompositionLocalProvider(LocalPageHeader provides header) {
-                        this@ComposeFragment.Content()
-                    }
-                }
-            }
-        }
-    }
-}
 
 /** Detail panes own editors, fixed actions and lazy lists. Keep those below the bar. */
 @Composable

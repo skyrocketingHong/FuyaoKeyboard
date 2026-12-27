@@ -5,11 +5,9 @@ import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.Color
-import ing.fuyaoskyrocket.ui.LocalAppMotionEnabled
+import ing.fuyaoskyrocket.ui.motion.motionProgress
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -169,8 +167,8 @@ internal fun TransferStatus(progress: TransferProgress) {
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             (progress.category?.label ?: progress.part?.label)?.let { FuyaoText(stringResource(it)) }
             val fraction = if (progress.total > 0) progress.bytes.toFloat() / progress.total else null
-            val amount = if (fraction != null && LocalAppMotionEnabled.current) key(progress.stage, progress.category) {
-                animateFloatAsState(fraction, tween(140), label = "transfer").value
+            val amount = if (fraction != null) key(progress.stage, progress.category) {
+                motionProgress(fraction).value
             } else fraction
             TransferProgressBar(amount)
             if (fraction != null) FuyaoText("${progress.bytes * 100 / progress.total}%    " +

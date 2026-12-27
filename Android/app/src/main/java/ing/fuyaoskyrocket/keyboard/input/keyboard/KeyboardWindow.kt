@@ -48,16 +48,9 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     override val key: EssentialWindow.Key
         get() = KeyboardWindow
 
-    override fun enterAnimation(lastWindow: InputWindow) = super.enterAnimation(lastWindow).takeIf {
-        // disable animation switching between picker
-        lastWindow !is PickerWindow
-    }
-
-    override fun exitAnimation(nextWindow: InputWindow) =
-        super.exitAnimation(nextWindow).takeIf {
-            // disable animation switching between picker
-            nextWindow !is PickerWindow
-        }
+    // Keyboard and picker exchange their content directly.
+    override fun animateEnter(lastWindow: InputWindow) = lastWindow !is PickerWindow
+    override fun animateExit(nextWindow: InputWindow) = nextWindow !is PickerWindow
 
     private lateinit var keyboardView: FrameLayout
 

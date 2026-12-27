@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.popup
 
+import ing.fuyaoskyrocket.ui.motion.InputMotion
 import android.graphics.Rect
 import android.view.View
 import androidx.core.view.doOnLayout
@@ -134,11 +135,7 @@ class PopupComponent :
         if (KeyboardMotion.shouldAnimate()) ui.root.doOnLayout { panel ->
             panel.pivotX = ui.triggerBounds.exactCenterX() - ui.triggerBounds.left - ui.offsetX
             panel.pivotY = panel.height.toFloat()
-            panel.scaleX = .9f
-            panel.scaleY = .9f
-            panel.alpha = 0f
-            panel.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(120L)
-                .setInterpolator(KeyboardMotion.EMPHASIZED_DECELERATE).start()
+            InputMotion.showOptions(panel)
         }
     }
 
@@ -160,7 +157,7 @@ class PopupComponent :
     private fun dismissPopupContainer(viewId: Int) {
         showingContainerUi[viewId]?.also {
             showingContainerUi.remove(viewId)
-            it.root.animate().cancel()
+            InputMotion.cancel(it.root)
             root.removeView(it.root)
         }
     }

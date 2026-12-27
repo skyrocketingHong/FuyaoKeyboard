@@ -19,7 +19,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Android-17%2B-3DDC84?logo=android&amp;logoColor=white" alt="Android 17+">
   <img src="https://img.shields.io/badge/Engine-librime%201.16.1-4F6B00" alt="librime 1.16.1">
-  <img src="https://img.shields.io/badge/version-27.3.2-blue" alt="Version 27.3.2">
+  <img src="https://img.shields.io/badge/version-27.3.3-blue" alt="Version 27.3.3">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-LGPL--2.1--or--later-blue" alt="LGPL-2.1-or-later license"></a>
 </p>
 
@@ -71,7 +71,7 @@ Choose the signed Release APK for your ABI or the `universal` APK for all four A
 
 ### Build from source
 
-Place FuyaoUI 27.2.0 next to this checkout and use the commit pinned by `ref` in the FuyaoUI checkout step of the [Android workflow](.github/workflows/ci.yml). Publish local Maven artifacts before the first build and after library changes. Skip the publishing step if the artifacts already exist. To use a custom location, pass `-PfuyaoRepository=<repository URI>` to the app build.
+Place FuyaoUI 27.2.1 next to this checkout and use the commit pinned by `ref` in the FuyaoUI checkout step of the [Android workflow](.github/workflows/ci.yml). Publish local Maven artifacts before the first build and after library changes. Skip the publishing step if the artifacts already exist. To use a custom location, pass `-PfuyaoRepository=<repository URI>` to the app build.
 
 Start at the repository root and run subsequent app builds inside `Android/`.
 

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import android.text.format.Formatter
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
-import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
@@ -33,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ing.fuyaoskyrocket.keyboard.R
@@ -108,10 +108,11 @@ internal class InputModelTools : ViewModel() {
     }
 }
 
-class InputModelFragment : ComposeFragment(R.string.lm_mode) {
-    private val tools by viewModels<InputModelTools>()
+@Composable
+internal fun KeyboardPage.InputModelPage() {
+    val tools = viewModel<InputModelTools>()
 
-    @Composable override fun Content() {
+    WithHeader(R.string.lm_mode) {
         val prefs = AppPrefs.getInstance().keyboard
         val revision = rememberPreferenceRevision(prefs)
         val active = remember(revision) { prefs.inputModel.getValue() }
@@ -200,11 +201,11 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
                 SectionHeader(stringResource(R.string.lm_privacy)) {
                     DeleteButton(R.string.lm_clear, tools.free) { confirm = R.string.lm_clear }
                 }
-                LearningSettings(active == InputModel.Local) { navigateWithAnim(it) }
+                LearningSettings(active == InputModel.Local) { navigate(it) }
             }
             SettingsGroup {
                 SettingsDestination(R.string.export_user_data, enabled = tools.free) {
-                    navigateWithAnim(SettingsRoute.Backup(SettingsRoute.BackupSource.Input))
+                    navigate(SettingsRoute.Backup(SettingsRoute.BackupSource.Input))
                 }
             }
             lastAccess?.let { access ->

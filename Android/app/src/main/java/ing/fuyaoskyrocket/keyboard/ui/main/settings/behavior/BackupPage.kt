@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.*
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
+import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
@@ -30,10 +32,8 @@ import ing.fuyaoskyrocket.keyboard.utils.formatDateTime
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.FuyaoTabs
-import ing.fuyaoskyrocket.ui.LocalAppMotionEnabled
-import ing.fuyaoskyrocket.ui.app.LocalTabAnimation
+import ing.fuyaoskyrocket.ui.app.rememberTabSelection
 import ing.fuyaoskyrocket.ui.component.*
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun InitialRestore(model: UserDataViewModel, setup: @Composable (@Composable (Boolean) -> Unit) -> Unit) {
@@ -69,10 +69,8 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream"), ::picked)
     val saveZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip"), ::picked)
     val pager = rememberPagerState { 2 }
-    val scope = rememberCoroutineScope()
-    val motion = LocalAppMotionEnabled.current
-    val animation = LocalTabAnimation.current
-    val page = state
+    val themeChoice = state as? TransferState.ThemeChoice
+    val page = state.takeUnless { it is TransferState.ThemeChoice }
     var prompt by remember(page?.javaClass) { mutableIntStateOf(0) }
     val parent = LocalPageHeader.current
     fun back() {
@@ -87,7 +85,6 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
     val canLeave = page is TransferState.Running && page.cancellable && !model.firstInstall
     FuyaoBackHandler(page != null && !canLeave && prompt == 0) { back() }
     val title = when (page) {
-        is TransferState.ThemeChoice -> R.string.backup_theme_zip
         is TransferState.Report -> R.string.backup_restore_report
         is TransferState.Options -> R.string.backup_confirm
         is TransferState.Save -> R.string.backup_save_pending
@@ -111,7 +108,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
             } else Footer(R.string.backup_pick) {
                 runCatching { picker.launch(arrayOf("*/*")) }.onFailure { context.toast(R.string.rime_backup_picker_failed) }
             }
-            is TransferState.ThemeChoice -> Footer(R.string.export, page.themes.isNotEmpty()) { model.exportTheme(page) }
+            is TransferState.ThemeChoice -> Unit
             is TransferState.Options -> Footer(R.string.export_user_data,
                 model.valid && model.password.text.contentEquals(model.repeat.text)) { model.export() }
             is TransferState.Unlock -> Footer(R.string.backup_unlock, model.valid) { model.unlock() }
@@ -140,12 +137,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
         FuyaoTabs(
             titles = listOf(stringResource(R.string.backup_export), stringResource(R.string.backup_restore)),
             selected = pager.currentPage,
-            onSelect = { index ->
-                scope.launch {
-                    if (motion) pager.animateScrollToPage(index, animationSpec = animation.spec)
-                    else pager.scrollToPage(index)
-                }
-            },
+            onSelect = rememberTabSelection(pager),
             modifier = Modifier.pageDrag(viewport).padding(horizontal = AppUiTheme.spacing.paneOuterInset)
         )
     }
@@ -168,6 +160,19 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
                 PrivatePage(insets.calculateTopPadding(), detailScroll, insets) {
                     TransferDetails(page, model, navigate)
                     Spacer(Modifier.height(16.dp))
+                }
+            }
+        }
+    }
+    FuyaoDialog(show = themeChoice != null, onDismissRequest = model::dismiss,
+        title = stringResource(R.string.backup_theme_zip)) {
+        if (themeChoice != null) {
+            Column {
+                Column(Modifier.weight(1f, fill = false).heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    TransferDetails(themeChoice, model, navigate)
+                }
+                DialogButtons(stringResource(R.string.export), themeChoice.themes.isNotEmpty(), model::dismiss) {
+                    model.exportTheme(themeChoice)
                 }
             }
         }
@@ -224,7 +229,7 @@ private fun ExportSelection(
         SettingsAction(R.string.rime_refresh) { model.refresh() }
     }
     SettingsGroup {
-        SettingsDestination(R.string.backup_theme_zip) { model.themes() }
+        SettingsAction(R.string.backup_theme_zip) { model.themes() }
         SettingsDestination(R.string.rime_backup_title, stringResource(R.string.backup_exchange)) {
             navigate(SettingsRoute.RimeBackup)
         }

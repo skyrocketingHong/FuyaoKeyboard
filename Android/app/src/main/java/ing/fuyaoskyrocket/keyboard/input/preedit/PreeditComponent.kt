@@ -4,13 +4,13 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.preedit
 
-import android.animation.ValueAnimator
+import ing.fuyaoskyrocket.ui.motion.InputMotion
+import android.animation.Animator
 import android.view.Gravity
 import android.view.View
 import android.util.TypedValue
 import android.widget.FrameLayout
 import android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
-import androidx.core.animation.doOnEnd
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
@@ -57,7 +57,7 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
         return rect
     }
     private var progress = 0f
-    private var animation: ValueAnimator? = null
+    private var animation: Animator? = null
     internal var onReveal: ((Float) -> Unit)? = null
     internal val reveal get() = progress
 
@@ -108,7 +108,6 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
     }
 
     private fun stopAnimation() {
-        animation?.removeAllListeners()
         animation?.cancel()
         animation = null
         view.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
@@ -154,13 +153,7 @@ class PreeditComponent : UniqueComponent<PreeditComponent>(), Dependent, InputBr
                 it.physicalWidth == mode?.physicalWidth && it.physicalHeight == mode.physicalHeight
             }?.maxOfOrNull { it.refreshRate } ?: View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
         }
-        animation = ValueAnimator.ofFloat(progress, endAlpha).apply {
-            interpolator = if (style.integrated) android.view.animation.AccelerateDecelerateInterpolator()
-                else KeyboardMotion.STANDARD_DECELERATE
-            duration = if (visible) 150L else 110L
-            addUpdateListener { render(it.animatedValue as Float) }
-            doOnEnd { finish() }
-            start()
-        }
+        animation = InputMotion.preedit(progress, visible, style.integrated, ::render, ::finish)
+        animation?.start()
     }
 }

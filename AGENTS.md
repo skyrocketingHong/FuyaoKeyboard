@@ -38,7 +38,7 @@ Android 工程按下列主题先读[专项约定](agent-guides/topics.md)相关�
 - 应用图标由各变体的 `app_icon` 和 `app_icon_round` 别名指向主资源集的 `ic_launcher` 和 `ic_launcher_round`，输入法子类型直接引用 `ic_launcher`。更换图标时同步核对日夜底色、单色层、双语 README 引用的 `docs/icon_*_512.png` 和商店图 `Android/store/play_store_512.png`。
 - 界面语言使用 Android 的应用语言设置。输入语言列表取已启用的 Rime 方案和英文直输，按方案 ID 关联输入语言与键位，优先使用方案详情的手动选择。不同方案不新增 Android 输入法服务。字母副键、上下划、长按符号及横屏数字布局参考 FuyaoRime 的 FuyaoKey v2。
 - 新增、修改或审查 Android 页面、滚动容器、导航栏、固定工具栏或输入框时，主动调用 `edge-to-edge` 技能。检查窗口延伸、完整滚动视口、系统栏与输入法（IME）避让及内容裁切。安全区留白优先放在 `verticalScroll` 内侧或列表的 `contentPadding` 中，避免缩小视口。公共布局问题优先在公共组件中修复。
-- `ComposeFragment` 在 `ComposeView` 的接收者作用域内显式调用 Fragment 的 `Content()`，避免同名方法递归。
+- 设置与公共子页共用 `FuyaoNavHost` 和 `SettingsPages`。用 `fuyaoPage` 注册类型化路由，按当前条目读取参数和持有标题。
 - 剪贴板敏感条目按偏好遮罩，始终跳过离线分词。原文和所选片段均经输入队列提交，清除提示不修改系统剪贴板与历史记录。置顶沿用剪贴板数据库，常用语单独存放在私有免备份目录，禁止将敏感条目保存为常用语。菜单颜色兼容主题颜色状态列表。
 - 仅注册原主键盘的 `InputMethodService`。工具栏麦克风和 HyperOS 底栏的 `miui.intent.action.START_IME_VOICE_INPUT` 在当前输入法内共用语音入口，按上屏方式打开面板或在键盘内听写，不注册独立语音输入法，不切换输入法或 Rime 子类型。底栏广播使用随主服务注册、注销的非导出接收器，校验目标包名。切换键盘对应中英切换，切换语言打开方案列表。密码框和隐私输入框不打开语音面板。
 - 不引入项目已有依赖能够覆盖的第三方库；网络请求用 `HttpURLConnection`，JSON 用 `kotlinx-serialization`。

@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import androidx.lifecycle.compose.LifecycleStartEffect
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import ing.fuyaoskyrocket.ui.component.*
 import ing.fuyaoskyrocket.ui.FuyaoTabs
-import ing.fuyaoskyrocket.ui.LocalAppMotionEnabled
-import ing.fuyaoskyrocket.ui.app.LocalTabAnimation
+import ing.fuyaoskyrocket.ui.app.rememberTabSelection
 import ing.fuyaoskyrocket.ui.component.FuyaoPager
 import ing.fuyaoskyrocket.ui.component.FuyaoScrollEdge
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableIntStateOf
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.produceState
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
@@ -52,7 +51,6 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.bottomPaddingRange
 import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardHeightRange
 import ing.fuyaoskyrocket.keyboard.input.keyboard.maxKeyboardSidePaddingDp
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditStyle
-import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
 import ing.fuyaoskyrocket.keyboard.ui.compose.centeredPadding
@@ -70,7 +68,6 @@ import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedCandidateSt
 import ing.fuyaoskyrocket.keyboard.input.candidates.floating.FloatingCandidatesMode
 import ing.fuyaoskyrocket.alwave.view.CapsuleSpectrumView
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.theme.ThemeOptions
-import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 
 private enum class KeyboardTab(val label: Int) {
     Style(R.string.theme), Background(R.string.tab_background), Keycaps(R.string.tab_keycaps),
@@ -82,9 +79,15 @@ private enum class KeyboardTab(val label: Int) {
     Floating(R.string.candidates_window)
 }
 
-class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
-    @Composable
-    override fun Content() {
+@Composable
+internal fun KeyboardPage.KeyboardSettingsPage() {
+    LifecycleStartEffect(Unit) {
+        onStopOrDispose {
+            ThemeManager.syncToDeviceEncryptedStorage()
+            AppPrefs.getInstance().syncToDeviceEncryptedStorage()
+        }
+    }
+    WithHeader(R.string.keyboard_settings) {
         val app = AppPrefs.getInstance()
         rememberPreferenceRevision(app.candidates)
         val tabs = KeyboardTab.entries.filter {
@@ -93,9 +96,6 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
         var selection by rememberSaveable { mutableStateOf(KeyboardTab.Style) }
         val pager = rememberPagerState(initialPage = tabs.indexOf(selection).coerceAtLeast(0)) { tabs.size }
         val tab = tabs.getOrElse(pager.settledPage) { KeyboardTab.Style }
-        val scope = rememberCoroutineScope()
-        val motion = LocalAppMotionEnabled.current
-        val animation = LocalTabAnimation.current
         var sizeDraft by remember(tab, LocalConfiguration.current.orientation) {
             mutableStateOf<KeyboardSizeDraft?>(null)
         }
@@ -159,7 +159,7 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                                     .padding(start = controlsStart, end = end, top = tabHeight + 6.dp, bottom = bottom + 12.dp)) {
                                     val preview: (KeyboardSizeDraft?) -> Unit = { sizeDraft = it }
                                     when (page) {
-                                        KeyboardTab.Style -> ThemeOptions { navigateWithAnim(SettingsRoute.ClassicThemes) }
+                                        KeyboardTab.Style -> ThemeOptions { navigate(SettingsRoute.ClassicThemes) }
                                         KeyboardTab.Background -> BackgroundOptions()
                                         KeyboardTab.Keycaps -> KeycapOptions()
                                         KeyboardTab.Keys -> with(app.keyboard) {
@@ -223,12 +223,7 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                             }
                         }
                         FuyaoTabs(tabs.map { stringResource(it.label) }, pager.currentPage.coerceIn(tabs.indices),
-                            { index ->
-                                scope.launch {
-                                    if (motion) pager.animateScrollToPage(index, animationSpec = animation.spec)
-                                    else pager.scrollToPage(index)
-                                }
-                            }, Modifier.fillMaxWidth().pageDrag(active)
+                            rememberTabSelection(pager), Modifier.fillMaxWidth().pageDrag(active)
                                 .padding(start = controlsStart + 12.dp, end = end + 12.dp)
                                 .onSizeChanged { barPixels = it.height })
                     }
@@ -252,12 +247,6 @@ class KeyboardSettingsFragment : ComposeFragment(R.string.keyboard_settings) {
                 }
             }
         }
-    }
-
-    override fun onStop() {
-        ThemeManager.syncToDeviceEncryptedStorage()
-        AppPrefs.getInstance().syncToDeviceEncryptedStorage()
-        super.onStop()
     }
 }
 

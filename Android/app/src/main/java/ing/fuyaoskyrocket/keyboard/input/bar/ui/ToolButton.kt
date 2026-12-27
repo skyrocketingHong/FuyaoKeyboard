@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
+import ing.fuyaoskyrocket.ui.motion.InputMotion
 import android.graphics.Color
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.proStyle
@@ -15,7 +16,6 @@ import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.view.ViewPropertyAnimator
 import android.widget.ImageView
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
@@ -116,10 +116,7 @@ class ToolButton(
             open -> 90f * direction
             else -> -90f * direction
         }
-        iconAnimate().cancel()
-        if (animate && angle != iconRotation && KeyboardMotion.shouldAnimate()) {
-            iconAnimate().rotation(angle).setDuration(200L).setInterpolator(KeyboardMotion.EMPHASIZED_DECELERATE).start()
-        } else iconRotation = angle
+        InputMotion.rotateIcon(image, angle, animate && KeyboardMotion.shouldAnimate())
     }
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
@@ -140,8 +137,6 @@ class ToolButton(
         params.height = size
         image.layoutParams = params
     }
-
-    fun iconAnimate(): ViewPropertyAnimator = image.animate()
 
     internal fun tintIcon(color: Int) {
         image.imageTintList = ColorStateList.valueOf(color)

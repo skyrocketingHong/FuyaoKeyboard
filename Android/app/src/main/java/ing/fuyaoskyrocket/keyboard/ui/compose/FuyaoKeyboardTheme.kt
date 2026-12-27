@@ -22,11 +22,11 @@ import androidx.compose.ui.platform.LocalContext
 /** The IME uses the same FuyaoUI controls without an Activity or a glass sampling layer. */
 @Composable
 internal fun FuyaoKeyboardTheme(content: @Composable () -> Unit) {
-    FuyaoAppearanceHost(settingsStore(), settingsCatalog, defaults) { _, _ -> content() }
+    FuyaoAppearanceHost(settingsStore(), settingsCatalog, settingsDefaults) { _, _ -> content() }
 }
 
-private val settingsCatalog = ThemeCatalog(default = FuyaoStyle.MIUIX)
-private val defaults = Appearance(style = FuyaoStyle.MIUIX, blur = true, systemFont = false, glass = true)
+internal val settingsCatalog = ThemeCatalog(default = FuyaoStyle.MIUIX)
+internal val settingsDefaults = Appearance(style = FuyaoStyle.MIUIX, blur = true, systemFont = false, glass = true)
 
 internal fun Context.appearanceStore(): SharedPreferences {
     // The crash log and clipboard editor are also available before first unlock.
@@ -34,7 +34,7 @@ internal fun Context.appearanceStore(): SharedPreferences {
     return storage.getSharedPreferences("app_theme", Context.MODE_PRIVATE)
 }
 
-internal fun keyboardAppearance(store: SharedPreferences) = settingsCatalog.read(store, defaults)
+internal fun keyboardAppearance(store: SharedPreferences) = settingsCatalog.read(store, settingsDefaults)
 
 @Composable
 private fun settingsStore(): SharedPreferences {
@@ -46,15 +46,15 @@ private fun settingsStore(): SharedPreferences {
  * retain the selected keyboard skin and the existing renderer. */
 @Composable
 fun SettingsTheme(content: @Composable () -> Unit) {
-    FuyaoAppearanceHost(settingsStore(), settingsCatalog, defaults) { _, _ ->
+    FuyaoAppearanceHost(settingsStore(), settingsCatalog, settingsDefaults) { _, _ ->
         LocalActivity.current?.window?.let { FuyaoSystemBars(it) }
         FuyaoGlassNavigation { content() }
     }
 }
 
-/** The installation form and an initialized keyboard expose the same settings. */
+/** The initial installation form has no keyboard destinations until a schema is ready. */
 @Composable
 internal fun KeyboardPreferences(root: @Composable SettingsScope.() -> Unit) {
-    FuyaoSettings(settingsStore(), catalog = settingsCatalog, defaults = defaults,
+    FuyaoSettings(settingsStore(), catalog = settingsCatalog, defaults = settingsDefaults,
         about = keyboardAbout(), appIcons = keyboardAppIcons(), root = root)
 }

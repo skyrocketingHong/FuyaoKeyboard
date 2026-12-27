@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
@@ -20,7 +21,6 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
 import ing.fuyaoskyrocket.keyboard.lm.*
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
-import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageNote
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageProgress
@@ -266,8 +266,9 @@ private fun rememberLearningState(): LearningState {
     return state
 }
 
-class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
-    @Composable override fun Content() {
+@Composable
+internal fun KeyboardPage.PersonalDictionaryPage() {
+    WithHeader(R.string.lm_terms) {
         val state = rememberLearningState()
         val view = state.view
         var query by remember { mutableStateOf("") }
@@ -336,12 +337,9 @@ class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
                         FuyaoSettingsGroup("", Modifier.deleteRow(exits, id, privateContent = true)) {
                             FuyaoPreference(text,
                                 summary = listOfNotNull(score, status).joinToString("   "),
-                                trailing = {
-                                    val icon = if (open) R.drawable.ic_ms_expand_less else R.drawable.ic_ms_expand_more
-                                    FuyaoIcon(ImageVector.vectorResource(icon), null, Modifier.size(24.dp))
-                                },
+                                trailing = { DisclosureArrow(open) },
                                 onClick = { expanded = if (open) null else id })
-                            if (open) {
+                            DisclosureContent(open) {
                                 Column(Modifier.selectableGroup()) {
                                     for ((mode, label) in listOf(Choice.Normal to R.string.automatic,
                                         Choice.Pin to R.string.lm_pin, Choice.Ignore to R.string.lm_ignore)) {
@@ -361,8 +359,8 @@ class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
                 }
             }
         }
-        val id = deleting ?: return
-        val term = words.firstOrNull { it.first == id }?.second ?: return
+        val id = deleting ?: return@WithHeader
+        val term = words.firstOrNull { it.first == id }?.second ?: return@WithHeader
         FuyaoConfirmDialog(true, stringResource(R.string.lm_terms), term, stringResource(R.string.delete),
             stringResource(android.R.string.cancel), {
                 deleting = null

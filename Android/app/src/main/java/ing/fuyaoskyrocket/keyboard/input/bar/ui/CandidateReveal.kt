@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
+import ing.fuyaoskyrocket.ui.motion.InputMotion
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedCandidateLayout
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.ExpandedCandidateWindow
 
 import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewConfiguration
@@ -14,7 +13,6 @@ import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateComponent
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal class CandidateReveal(
@@ -26,7 +24,7 @@ internal class CandidateReveal(
     private val keyboard get() = windows.getEssentialWindow(KeyboardWindow)
     private var progress = 0f
     private var origin = 0f
-    private var anim: ValueAnimator? = null
+    private var anim: Animator? = null
     private var finish: ((Boolean) -> Unit)? = null
     private var targetOpen = false
     val canReverse get() = finish != null && progress > 0f && progress < 1f
@@ -99,19 +97,11 @@ internal class CandidateReveal(
             complete(open)
             return
         }
-        anim = ValueAnimator.ofFloat(progress, end).apply {
-            duration = 260L - (abs(velocity) / windows.bodyHeight.coerceAtLeast(1) * 10).toLong().coerceAtMost(40)
-            interpolator = KeyboardMotion.EMPHASIZED_DECELERATE
-            addUpdateListener { render(it.animatedValue as Float) }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) { complete(open) }
-            })
-        }
+        anim = InputMotion.candidates(progress, open, velocity, windows.bodyHeight, ::render) { complete(open) }
         anim?.start()
     }
 
     private fun stopAnimation() {
-        anim?.removeAllListeners()
         anim?.cancel()
         anim = null
     }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -20,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
@@ -40,7 +41,7 @@ private val periods = listOf(1, 7, 30)
 private val periodLabels = listOf(R.string.sync_daily, R.string.sync_weekly, R.string.sync_monthly)
 private const val treeAccess = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
-/** Retained only for this fragment. Never write form values or credentials to saved instance state. */
+/** Retained only for this entry. Never write form values or credentials to saved instance state. */
 internal class TransferEditor : ViewModel() {
     var draft by mutableStateOf<TransferDraft?>(null)
         private set
@@ -136,10 +137,11 @@ internal class TransferDraft(val mode: TransferMode, private val initial: Transf
     }
 }
 
-class LearningTransferFragment : ComposeFragment(R.string.sync_page) {
-    private val editor by viewModels<TransferEditor>()
+@Composable
+internal fun KeyboardPage.LearningTransferPage() {
+    val editor = viewModel<TransferEditor>()
 
-    @Composable override fun Content() {
+    WithHeader(R.string.sync_page) {
         val states by LearningTransfers.states.collectAsStateWithLifecycle()
         val busy = states.values.any { it.busy }
         val running = states.values.any { it.busy && it.message == R.string.sync_running }

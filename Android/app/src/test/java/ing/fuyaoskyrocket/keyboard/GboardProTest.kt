@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard
 
-import ing.fuyaoskyrocket.keyboard.input.bar.ui.toolbarSpring
+import ing.fuyaoskyrocket.ui.motion.toolbarSpring
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.toolbarWave
 import kotlin.math.PI
 

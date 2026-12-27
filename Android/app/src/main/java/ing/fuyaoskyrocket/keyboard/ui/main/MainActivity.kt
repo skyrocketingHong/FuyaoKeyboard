@@ -20,10 +20,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
-import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigation.NavController
+import androidx.navigation.compose.rememberNavController
+import androidx.compose.runtime.LaunchedEffect
+import ing.fuyaoskyrocket.keyboard.ui.compose.settingsCatalog
+import ing.fuyaoskyrocket.keyboard.ui.compose.settingsDefaults
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.keyboardPages
+import ing.fuyaoskyrocket.ui.FuyaoAppearanceHost
+import ing.fuyaoskyrocket.ui.FuyaoSystemBars
+import ing.fuyaoskyrocket.ui.FuyaoThemeReveal
+import ing.fuyaoskyrocket.ui.app.FuyaoNavHost
+import ing.fuyaoskyrocket.ui.app.SettingsPages
+import ing.fuyaoskyrocket.ui.glass.FuyaoGlassNavigation
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.fragment.NavHostFragment
+import androidx.navigation.toRoute
 import ing.fuyaoskyrocket.keyboard.BuildConfig
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
@@ -35,9 +45,6 @@ import ing.fuyaoskyrocket.keyboard.rime.update.ui.FirstInstallScreen
 import ing.fuyaoskyrocket.keyboard.rime.update.ui.UpdateViewModel
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.ui.compose.appearanceStore
-import ing.fuyaoskyrocket.keyboard.ui.compose.keyboardAppearance
-import ing.fuyaoskyrocket.ui.BackAnimation
-import ing.fuyaoskyrocket.ui.app.PageBackInput
 import ing.fuyaoskyrocket.keyboard.ui.compose.LocalPageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
@@ -45,8 +52,8 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.hostedDialog
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.UserDataViewModel
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.InitialRestore
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.PhraseShortcut
 import ing.fuyaoskyrocket.keyboard.ui.setup.SetupActivity
-import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import ing.fuyaoskyrocket.keyboard.utils.parcelable
 import ing.fuyaoskyrocket.keyboard.utils.startActivity
 import kotlinx.coroutines.flow.first
@@ -61,28 +68,6 @@ open class MainActivity : AppCompatActivity() {
     private val backup by viewModels<UserDataViewModel>()
     private val installer by viewModels<UpdateViewModel>()
     private var hasPendingIntent = false
-
-    internal var pageBackInput: PageBackInput? = null
-        private set
-
-    // The root contains FuyaoSettings, which already remaps its own Compose gestures.
-    // Switch inputs only once the destination resumes, never during a preview.
-    internal fun updatePageBackInput(detail: Boolean) {
-        val appearance = keyboardAppearance(appearanceStore())
-        val scale = detail && appearance.style.effects && appearance.motion &&
-            appearance.backAnimation == BackAnimation.Scale
-        if (scale == (pageBackInput != null)) return
-        pageBackInput?.let { navigationEventDispatcher.removeInput(it) }
-        pageBackInput = if (scale) PageBackInput(onBackInvokedDispatcher).also {
-            navigationEventDispatcher.addInput(it, NavigationEventDispatcher.PRIORITY_DEFAULT)
-        } else null
-    }
-
-    override fun onDestroy() {
-        pageBackInput?.let { navigationEventDispatcher.removeInput(it) }
-        pageBackInput = null
-        super.onDestroy()
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val store = getSharedPreferences("app_theme", MODE_PRIVATE)
@@ -114,16 +99,35 @@ open class MainActivity : AppCompatActivity() {
                 install.disposeComposition()
             }
             val hasReport = backup.pendingReport()
-            lifecycle.withResumed {
-                val host = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
-                navController = host.navController
-                navController.graph = SettingsRoute.createGraph(navController)
-                findViewById<View>(R.id.nav_host_fragment).isVisible = true
-                if (hasReport && navController.currentDestination?.hasRoute<SettingsRoute.Index>() == true)
-                    navController.navigateWithAnim(SettingsRoute.Backup())
-                else if (hasPendingIntent || needsInstall) processIntent(intent)
-                if (this@MainActivity !is ImeSettingsActivity && intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true) {
-                    checkNotificationPermission()
+            val host = findViewById<ComposeView>(R.id.settings_host)
+            host.isVisible = true
+            val preferences = appearanceStore()
+            host.setContent {
+                val controller = rememberNavController()
+                FuyaoAppearanceHost(preferences, settingsCatalog, settingsDefaults) { appearance, change ->
+                    FuyaoSystemBars(window)
+                    FuyaoGlassNavigation {
+                        val shared = SettingsPages(controller, preferences, settingsCatalog, appearance, change,
+                            about = keyboardAbout(), appIcons = keyboardAppIcons())
+                        FuyaoThemeReveal {
+                            FuyaoNavHost(controller, SettingsRoute.Index) {
+                                keyboardPages(this@MainActivity, controller, shared)
+                            }
+                        }
+                    }
+                }
+                LaunchedEffect(controller) {
+                    controller.currentBackStackEntryFlow.first()
+                    lifecycle.withResumed {
+                        navController = controller
+                        if (hasReport && controller.currentDestination?.route == SettingsRoute.Index)
+                            controller.navigate(SettingsRoute.Backup())
+                        else if (hasPendingIntent || needsInstall) processIntent(intent)
+                        hasPendingIntent = false
+                        if (this@MainActivity !is ImeSettingsActivity && intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true) {
+                            checkNotificationPermission()
+                        }
+                    }
                 }
             }
         }
@@ -135,12 +139,30 @@ open class MainActivity : AppCompatActivity() {
         if (::navController.isInitialized) processIntent(intent) else hasPendingIntent = true
     }
 
+    private inline fun <reified T : SettingsRoute> hasEntry(): Boolean = try {
+        navController.getBackStackEntry<T>()
+        true
+    } catch (_: IllegalArgumentException) {
+        false
+    }
+
+    private fun hasGlassEditor(): Boolean = try {
+        navController.getBackStackEntry("fuyaoui/glass")
+        true
+    } catch (_: IllegalArgumentException) {
+        false
+    }
+
+    private fun returnToIndexIfSafe() {
+        // A shortcut may already cover an editor. Keep the whole stack, including other drafts above it.
+        if (hasEntry<SettingsRoute.RimeFile>() || hasEntry<SettingsRoute.Phrases>() ||
+            hasEntry<SettingsRoute.Backup>() || hasEntry<SettingsRoute.LearningTransfer>() || hasGlassEditor()) return
+        navController.popBackStack(SettingsRoute.Index, false)
+    }
+
     private fun processIntent(intent: Intent?) {
         if (this is ImeSettingsActivity && intent?.action != InputMethodInfo.ACTION_IME_LANGUAGE_SETTINGS) {
-            // Keep a live editor and its unsaved-change guard intact on a repeated system launch.
-            if (navController.currentDestination?.hasRoute<SettingsRoute.RimeFile>() != true) {
-                navController.popBackStack(SettingsRoute.Index, false)
-            }
+            returnToIndexIfSafe()
             return
         }
         val action = intent?.action ?: return
@@ -149,19 +171,24 @@ open class MainActivity : AppCompatActivity() {
                 startActivity<SetupActivity>()
             }
             InputMethodInfo.ACTION_IME_LANGUAGE_SETTINGS -> {
-                if (navController.currentDestination?.hasRoute<SettingsRoute.Index>() == true) {
-                    navController.navigateWithAnim(SettingsRoute.Rime)
+                if (navController.currentDestination?.route == SettingsRoute.Index) {
+                    navController.navigate(SettingsRoute.Rime)
                 }
             }
             Intent.ACTION_RUN -> {
                 val route = runCatching { intent.parcelable<SettingsRoute>(EXTRA_SETTINGS_ROUTE) }.getOrNull() ?: return
                 if (route !is SettingsRoute.Phrases &&
                     route !in listOf(SettingsRoute.VirtualKeyboard, SettingsRoute.Rime, SettingsRoute.Voice)) return
-                // A toolbar shortcut may originate in our own editor. Preserve its draft.
-                if (navController.currentDestination?.hasRoute<SettingsRoute.RimeFile>() != true) {
-                    navController.popBackStack(SettingsRoute.Index, false)
+                val current = navController.currentBackStackEntry
+                if (current != null && current.destination.hasRoute(route::class)) {
+                    if (route !is SettingsRoute.Phrases) return
+                    if (current.toRoute<SettingsRoute.Phrases>() == route) {
+                        if (route.add || route.editKey != null) current.savedStateHandle[PhraseShortcut] = true
+                        return
+                    }
                 }
-                navController.navigateWithAnim(route)
+                returnToIndexIfSafe()
+                navController.navigate(route)
             }
         }
     }

@@ -25,7 +25,7 @@ The text inference library reuses the packaged ONNX Runtime. CMake compiles the 
 
 The app uses `liquidglass` for its UI and `alwave` for the spectrum, both under `ing.fuyaoskyrocket.ui`. FuyaoUI includes a pinned AppleLikeWavesKotlin snapshot. The keyboard owns recording, recognition and spectrum preferences. Do not also include a local `:alwave` project. Building the library requires Android SDK platform 37.0 alongside 37.2.
 
-Place FuyaoUI 27.2.0 next to this checkout and use the commit pinned by `ref` in the FuyaoUI checkout step of the [Android workflow](../.github/workflows/ci.yml). Publish local Maven artifacts before the first build and after library changes. Skip the publishing step if the artifacts already exist. To use a custom location, pass `-PfuyaoRepository=<repository URI>` to the app build.
+Place FuyaoUI 27.2.1 next to this checkout and use the commit pinned by `ref` in the FuyaoUI checkout step of the [Android workflow](../.github/workflows/ci.yml). Publish local Maven artifacts before the first build and after library changes. Skip the publishing step if the artifacts already exist. To use a custom location, pass `-PfuyaoRepository=<repository URI>` to the app build.
 
 ```sh
 (cd ../../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)

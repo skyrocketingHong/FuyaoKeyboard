@@ -19,7 +19,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Android-17%2B-3DDC84?logo=android&amp;logoColor=white" alt="Android 17 及以上">
   <img src="https://img.shields.io/badge/Engine-librime%201.16.1-4F6B00" alt="librime 1.16.1">
-  <img src="https://img.shields.io/badge/version-27.3.2-blue" alt="版本 27.3.2">
+  <img src="https://img.shields.io/badge/version-27.3.3-blue" alt="版本 27.3.3">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-LGPL--2.1--or--later-blue" alt="LGPL-2.1-or-later 许可证"></a>
 </p>
 
@@ -71,7 +71,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 
 ### 本地构建
 
-将 FuyaoUI 27.2.0 与本仓库放在同一父目录，按 [Android 工作流](.github/workflows/ci.yml) 中检出 FuyaoUI 步骤的 `ref` 切换到对应提交。首次构建或修改公共库后，先生成本地 Maven 制品。已有制品时可跳过发布步骤，自定义仓库位置可用 `-PfuyaoRepository=<仓库 URI>` 指定。
+将 FuyaoUI 27.2.1 与本仓库放在同一父目录，按 [Android 工作流](.github/workflows/ci.yml) 中检出 FuyaoUI 步骤的 `ref` 切换到对应提交。首次构建或修改公共库后，先生成本地 Maven 制品。已有制品时可跳过发布步骤，自定义仓库位置可用 `-PfuyaoRepository=<仓库 URI>` 指定。
 
 从仓库根目录开始，后续应用构建在 `Android/` 中执行。
 

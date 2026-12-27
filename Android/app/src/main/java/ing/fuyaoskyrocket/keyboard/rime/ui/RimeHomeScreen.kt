@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
+import ing.fuyaoskyrocket.ui.app.NavigationTitleSource
+import ing.fuyaoskyrocket.ui.app.linkTitle
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.ReorderRows
@@ -12,8 +14,6 @@ import androidx.compose.foundation.ScrollState
 
 import android.content.ClipData
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +38,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
@@ -187,13 +186,9 @@ private fun CollapsibleGroup(
         val toggleLabel = stringResource(if (expanded) R.string.rime_collapse else R.string.rime_expand)
         FuyaoPreference(
             title, Modifier.semantics { stateDescription = toggleLabel; role = Role.Button },
-            summary = summary, onClick = onToggle, trailing = {
-                val angle = animateFloatAsState(if (expanded) 180f else 0f)
-                FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_expand_more), contentDescription = null,
-                    modifier = Modifier.graphicsLayer { rotationZ = angle.value })
-            }
+            summary = summary, onClick = onToggle, trailing = { DisclosureArrow(expanded) }
         )
-        AnimatedVisibility(visible = expanded) { Column { content() } }
+        DisclosureContent(expanded) { Column { content() } }
     }
     if (grouped) SettingsGroup(rows) else rows()
 }
@@ -454,59 +449,59 @@ private fun SchemaRow(
     onDelete: ((String) -> Unit)?,
     onOpen: (String) -> Unit,
 ) {
-    Column(Modifier.deleteRow(exits, schema.schemaId).then(if (active) Modifier else Modifier.FuyaoSettingsSurface())) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FuyaoCheckbox(
-                checked = active,
-                enabled = interactive,
-                onCheckedChange = { onToggle(schema.schemaId, it) },
-                modifier = Modifier.padding(12.dp).semantics { contentDescription = schema.name }
-            )
-            Column(
+    NavigationTitleSource({ onOpen(schema.schemaId) }) { open ->
+        Column(Modifier.deleteRow(exits, schema.schemaId).then(if (active) Modifier else Modifier.FuyaoSettingsSurface())) {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .clickable(onClickLabel = stringResource(R.string.rime_show_schema)) {
-                        onOpen(schema.schemaId)
-                    }
-                    .padding(vertical = 8.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FuyaoText(
-                        text = schema.name,
-                        modifier = Modifier.weight(1f, fill = false),
-                        style = AppUiTheme.textStyles.body
-                    )
-                    if (current) {
+                FuyaoCheckbox(
+                    checked = active,
+                    enabled = interactive,
+                    onCheckedChange = { onToggle(schema.schemaId, it) },
+                    modifier = Modifier.padding(12.dp).semantics { contentDescription = schema.name }
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClickLabel = stringResource(R.string.rime_show_schema), onClick = open)
+                        .padding(vertical = 8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         FuyaoText(
-                            text = stringResource(R.string.rime_schema_current),
-                            modifier = Modifier.padding(start = 8.dp),
-                            style = AppUiTheme.textStyles.metadata,
-                            color = AppUiTheme.palette.accent
+                            text = schema.name,
+                            modifier = Modifier.weight(1f, fill = false).linkTitle(),
+                            style = AppUiTheme.textStyles.body
+                        )
+                        if (current) {
+                            FuyaoText(
+                                text = stringResource(R.string.rime_schema_current),
+                                modifier = Modifier.padding(start = 8.dp),
+                                style = AppUiTheme.textStyles.metadata,
+                                color = AppUiTheme.palette.accent
+                            )
+                        }
+                    }
+                    FuyaoText(
+                        text = schema.schemaId,
+                        style = AppUiTheme.textStyles.body,
+                        color = AppUiTheme.palette.muted
+                    )
+                }
+                if (onDelete != null) {
+                    FuyaoIconButton(onClick = { onDelete(schema.schemaId) }) {
+                        FuyaoIcon(
+                            ImageVector.vectorResource(R.drawable.ic_ms_delete),
+                            contentDescription = stringResource(R.string.schema_delete_one, schema.name),
+                            tint = AppUiTheme.errorText
                         )
                     }
                 }
-                FuyaoText(
-                    text = schema.schemaId,
-                    style = AppUiTheme.textStyles.body,
-                    color = AppUiTheme.palette.muted
-                )
-            }
-            if (onDelete != null) {
-                FuyaoIconButton(onClick = { onDelete(schema.schemaId) }) {
-                    FuyaoIcon(
-                        ImageVector.vectorResource(R.drawable.ic_ms_delete),
-                        contentDescription = stringResource(R.string.schema_delete_one, schema.name),
-                        tint = AppUiTheme.errorText
-                    )
+                FuyaoIconButton(onClick = open) {
+                    FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_chevron_right), stringResource(R.string.rime_show_schema))
                 }
-            }
-            FuyaoIconButton(onClick = { onOpen(schema.schemaId) }) {
-                FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_chevron_right), stringResource(R.string.rime_show_schema))
             }
         }
     }
@@ -557,11 +552,10 @@ private fun DeploymentPanel(
                     style = AppUiTheme.textStyles.body
                 )
                 if (log.isNotBlank()) {
-                    FuyaoIconButton(onClick = { expanded = !expanded }) {
-                        FuyaoIcon(
-                            ImageVector.vectorResource(if (expanded) R.drawable.ic_ms_expand_less else R.drawable.ic_ms_expand_more),
-                            stringResource(if (expanded) R.string.rime_collapse else R.string.rime_expand)
-                        )
+                    val label = stringResource(if (expanded) R.string.rime_collapse else R.string.rime_expand)
+                    FuyaoIconButton(onClick = { expanded = !expanded },
+                        modifier = Modifier.semantics { contentDescription = label }) {
+                        DisclosureArrow(expanded)
                     }
                 }
                 if (result != null) {
@@ -578,7 +572,7 @@ private fun DeploymentPanel(
                     confirming = false
                     if (canClear) onClear(result)
                 }, { confirming = false })
-            AnimatedVisibility(visible = log.isNotBlank() && expanded) {
+            DisclosureContent(log.isNotBlank() && expanded) {
                 SelectionContainer {
                     FuyaoText(
                         text = log,

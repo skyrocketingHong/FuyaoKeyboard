@@ -4,14 +4,14 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
-import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceFragment
+import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferences
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.PreferenceGroup
 import ing.fuyaoskyrocket.ui.component.FuyaoSettingsGroup
@@ -19,15 +19,13 @@ import ing.fuyaoskyrocket.keyboard.utils.buildDocumentsProviderIntent
 import ing.fuyaoskyrocket.keyboard.utils.buildPrimaryStorageIntent
 import ing.fuyaoskyrocket.keyboard.utils.toast
 
-class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance().advanced) {
-    @Composable
-    override fun Preferences() = with(AppPrefs.getInstance().advanced) {
-        PreferenceGroup(R.string.settings_input_compat, remoteInputCompatibility, ignoreSystemCursor)
-        PreferenceGroup(R.string.settings_display, keyboardHeightPercentBase, disableAnimation)
-    }
-
-    @Composable
-    override fun ExtraSettings() {
+@Composable
+internal fun KeyboardPage.AdvancedSettingsPage() {
+    ManagedPreferences(R.string.settings_data_and_advanced) {
+        with(AppPrefs.getInstance().advanced) {
+            PreferenceGroup(R.string.settings_input_compat, remoteInputCompatibility, ignoreSystemCursor)
+            PreferenceGroup(R.string.settings_display, keyboardHeightPercentBase, disableAnimation)
+        }
         val ctx = LocalContext.current
         FuyaoSettingsGroup(stringResource(R.string.settings_local_data)) {
             SettingsDestination(
@@ -46,7 +44,7 @@ class AdvancedSettingsFragment : ManagedPreferenceFragment(AppPrefs.getInstance(
                     ctx.toast(e)
                 }
             }
-            SettingsDestination(R.string.portable_title) { navigateWithAnim(SettingsRoute.Backup()) }
+            SettingsDestination(R.string.portable_title) { navigate(SettingsRoute.Backup()) }
         }
     }
 }

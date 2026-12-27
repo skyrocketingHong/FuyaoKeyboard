@@ -13,7 +13,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
-    id("ing.fuyaoskyrocket.ui.apk") version "27.2.0"
+    id("ing.fuyaoskyrocket.ui.apk") version "27.2.1"
 }
 
 fuyaoApk {
@@ -106,6 +106,8 @@ val prepareRimeAssets by tasks.registering(Sync::class) {
 tasks.named("generateDataDescriptor") { dependsOn(prepareRimeAssets) }
 // The shared copy lint scans packaged JSON, including the generated asset index.
 tasks.named("lintFuyaoCopy") { dependsOn("generateDataDescriptor") }
+// Motion lint walks src too. Order it after scheduled asset writers without generating assets for lint alone.
+tasks.named("lintFuyaoMotion") { mustRunAfter(prepareRimeAssets, "generateDataDescriptor") }
 
 extensions.configure<ApplicationAndroidComponentsExtension> {
     // A checkout without the optional signed delivery inputs can still build Lite for CPU.
@@ -200,9 +202,9 @@ ksp {
 }
 
 dependencies {
-    debugImplementation("ing.fuyaoskyrocket.ui:diagnostics:27.2.0")
-    implementation("ing.fuyaoskyrocket.ui:liquidglass:27.2.0")
-    implementation("ing.fuyaoskyrocket.ui:alwave:27.2.0")
+    debugImplementation("ing.fuyaoskyrocket.ui:diagnostics:27.2.1")
+    implementation("ing.fuyaoskyrocket.ui:liquidglass:27.2.1")
+    implementation("ing.fuyaoskyrocket.ui:alwave:27.2.1")
     implementation(project(":skins:core"))
     implementation(project(":skins:classic"))
     implementation(project(":skins:gboard-pro"))
@@ -222,8 +224,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.androidx.lifecycle.common)
     implementation(libs.androidx.lifecycle.service)
-    implementation(libs.androidx.navigation.fragment)
-    implementation(libs.androidx.navigation.ui)
+    implementation(libs.androidx.navigation.compose)
     // Compose versions come from the BOM
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

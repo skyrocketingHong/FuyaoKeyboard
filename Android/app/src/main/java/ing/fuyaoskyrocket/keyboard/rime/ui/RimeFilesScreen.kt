@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
+import ing.fuyaoskyrocket.ui.app.NavigationTitleSource
+import ing.fuyaoskyrocket.ui.app.linkTitle
 import ing.fuyaoskyrocket.ui.component.FuyaoText
 import ing.fuyaoskyrocket.ui.component.FuyaoCard
 import ing.fuyaoskyrocket.ui.AppUiTheme
@@ -148,19 +150,20 @@ private fun Breadcrumb(path: String, onOpenDirectory: (String) -> Unit) {
 
 @Composable
 private fun Crumb(label: String, path: String, current: Boolean, onOpenDirectory: (String) -> Unit) {
-    val open: () -> Unit = { onOpenDirectory(path) }
-    FuyaoText(
-        text = label,
-        modifier = Modifier
-            .clip(ing.fuyaoskyrocket.keyboard.ui.compose.ContinuousCornerShape(10.dp))
-            .then(
-                if (current) Modifier
-                else Modifier.clickable(onClickLabel = stringResource(R.string.rime_open_folder, label), onClick = open)
-            )
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        style = AppUiTheme.textStyles.body,
-        color = if (current) AppUiTheme.palette.foreground else AppUiTheme.palette.accent
-    )
+    NavigationTitleSource({ onOpenDirectory(path) }) { open ->
+        FuyaoText(
+            text = label,
+            modifier = Modifier.linkTitle()
+                .clip(ing.fuyaoskyrocket.keyboard.ui.compose.ContinuousCornerShape(10.dp))
+                .then(
+                    if (current) Modifier
+                    else Modifier.clickable(onClickLabel = stringResource(R.string.rime_open_folder, label), onClick = open)
+                )
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            style = AppUiTheme.textStyles.body,
+            color = if (current) AppUiTheme.palette.foreground else AppUiTheme.palette.accent
+        )
+    }
 }
 
 /** A folder opens in place, a text file opens in the editor, and any other file is shown disabled. */
@@ -176,46 +179,49 @@ private fun FileRow(
     val details = if (info.isDirectory) null else remember(info.size, info.lastModified) {
         Formatter.formatShortFileSize(context, info.size) + "\n" + formatDateTime(info.lastModified)
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                enabled = openable,
-                onClickLabel = stringResource(
-                    if (info.isDirectory) R.string.rime_open_folder else R.string.rime_open_file, info.name
+    NavigationTitleSource({
+        if (info.isDirectory) onOpenDirectory(info.relativePath) else onOpenFile(info.relativePath)
+    }) { open ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    enabled = openable,
+                    onClickLabel = stringResource(
+                        if (info.isDirectory) R.string.rime_open_folder else R.string.rime_open_file, info.name
+                    ),
+                    onClick = open,
                 )
-            ) {
-                if (info.isDirectory) onOpenDirectory(info.relativePath) else onOpenFile(info.relativePath)
+                .padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val kind = when {
+                info.isDirectory -> R.string.rime_directory_label
+                entry.isText -> R.string.rime_text_label
+                else -> R.string.rime_readonly_label
             }
-            .padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val kind = when {
-            info.isDirectory -> R.string.rime_directory_label
-            entry.isText -> R.string.rime_text_label
-            else -> R.string.rime_readonly_label
-        }
-        val icon = when {
-            info.isDirectory -> R.drawable.ic_ms_folder
-            entry.isText -> R.drawable.ic_ms_description
-            else -> R.drawable.ic_ms_edit_off
-        }
-        FuyaoIcon(ImageVector.vectorResource(icon), null, Modifier.size(24.dp), tint = AppUiTheme.palette.foreground)
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            FuyaoText(text = info.name, style = AppUiTheme.textStyles.body)
-            FuyaoText(
-                text = listOfNotNull(stringResource(kind), details).joinToString("\n"),
-                style = AppUiTheme.textStyles.body,
-                color = AppUiTheme.palette.muted
-            )
-        }
-        if (info.isDirectory) {
-            FuyaoIcon(
-                imageVector = ImageVector.vectorResource(R.drawable.ic_ms_chevron_right),
-                contentDescription = null,
-                tint = AppUiTheme.palette.muted
-            )
+            val icon = when {
+                info.isDirectory -> R.drawable.ic_ms_folder
+                entry.isText -> R.drawable.ic_ms_description
+                else -> R.drawable.ic_ms_edit_off
+            }
+            FuyaoIcon(ImageVector.vectorResource(icon), null, Modifier.size(24.dp), tint = AppUiTheme.palette.foreground)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                FuyaoText(text = info.name, modifier = Modifier.linkTitle(), style = AppUiTheme.textStyles.body)
+                FuyaoText(
+                    text = listOfNotNull(stringResource(kind), details).joinToString("\n"),
+                    style = AppUiTheme.textStyles.body,
+                    color = AppUiTheme.palette.muted
+                )
+            }
+            if (info.isDirectory) {
+                FuyaoIcon(
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_ms_chevron_right),
+                    contentDescription = null,
+                    tint = AppUiTheme.palette.muted
+                )
+            }
         }
     }
 }

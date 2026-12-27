@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
+import ing.fuyaoskyrocket.ui.motion.InputMotion
 import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
 
 import android.content.Context
@@ -11,9 +12,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Space
 import android.widget.ViewAnimator
-import androidx.transition.Slide
-import androidx.transition.TransitionManager
-import androidx.transition.TransitionSet
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
@@ -23,7 +21,6 @@ import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.InlineSuggestionsUi
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.NumberRow
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupComponent
-import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.frameLayout
@@ -46,10 +43,6 @@ class IdleUi(
         private set
 
     private var inPrivate = false
-
-    private val translateDirection by lazy {
-        if (ctx.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_LTR) 1f else -1f
-    }
 
     val buttonsUi = ButtonsBarUi(ctx, theme)
     val menuButton = ToolButton(ctx, R.drawable.ic_ms_expand_more, theme).apply {
@@ -117,41 +110,7 @@ class IdleUi(
 
     private fun switchRow(index: Int, animate: Boolean) {
         if (animator.displayedChild == index && (index == 0 || currentState != State.Empty)) return
-        val old = animator.currentView ?: return
-        val next = animator.getChildAt(index)
-        val closing = index == 0
-        val target = if (closing) old else next
-        val shift = -ctx.dp(12f) * translateDirection
-        old.animate().cancel()
-        next.animate().cancel()
-        if (!animate) {
-            animator.displayedChild = index
-            next.alpha = 1f
-            next.translationX = 0f
-            return
-        }
-        if (!closing && target !== old) {
-            target.alpha = 0f
-            target.translationX = shift
-            animator.displayedChild = index
-        }
-        target.animate().alpha(if (closing) 0f else 1f).translationX(if (closing) shift else 0f)
-            .setDuration(if (closing) 120L else 180L)
-            .setInterpolator(KeyboardMotion.STANDARD_DECELERATE)
-            .withEndAction { if (closing) animator.displayedChild = index }.start()
-    }
-
-    private fun enableSlideTransition(inTarget: View, outTarget: View, inGravity: Int, outGravity: Int) {
-        val slideIn = Slide(inGravity).apply { duration = 180L; interpolator = KeyboardMotion.STANDARD_DECELERATE }
-        val slideOut = Slide(outGravity).apply { duration = 180L; interpolator = KeyboardMotion.STANDARD_DECELERATE }
-        slideIn.addTarget(inTarget)
-        slideOut.addTarget(outTarget)
-        val set = TransitionSet().apply {
-            ordering = TransitionSet.ORDERING_TOGETHER
-            addTransition(slideIn)
-            addTransition(slideOut)
-        }
-        TransitionManager.beginDelayedTransition(root, set)
+        InputMotion.switchRow(animator, index, closing = index == 0, animate = animate)
     }
 
     fun updateState(state: State, fromUser: Boolean = false) {
@@ -169,13 +128,13 @@ class IdleUi(
             numberRow.keyActionListener = commonKeyActionListener.listener
             numberRow.popupActionListener = popup.listener
             if (fromUser && KeyboardMotion.shouldAnimate()) {
-                enableSlideTransition(numberRow, idleBody, Gravity.END, Gravity.START)
+                InputMotion.slideRows(root, numberRow, idleBody, Gravity.END, Gravity.START)
             }
             numberRow.visibility = View.VISIBLE
             idleBody.visibility = View.GONE
         } else if (currentState == State.NumberRow) {
             if (fromUser && KeyboardMotion.shouldAnimate()) {
-                enableSlideTransition(idleBody, numberRow, Gravity.START, Gravity.END)
+                InputMotion.slideRows(root, idleBody, numberRow, Gravity.START, Gravity.END)
             }
             idleBody.visibility = View.VISIBLE
             numberRow.visibility = View.GONE

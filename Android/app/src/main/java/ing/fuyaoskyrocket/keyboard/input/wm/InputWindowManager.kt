@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.wm
 
+import ing.fuyaoskyrocket.ui.motion.InputMotion
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -13,9 +14,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.view.children
 import androidx.core.view.updateLayoutParams
-import androidx.transition.Transition
-import androidx.transition.TransitionManager
-import androidx.transition.TransitionSet
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
@@ -39,23 +37,6 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
 
     private var currentWindow: InputWindow? = null
     private var currentView: View? = null
-
-    private fun prepareAnimation(
-        exitAnimation: Transition?,
-        enterAnimation: Transition?,
-        remove: View,
-        add: View
-    ) {
-        if (!KeyboardMotion.shouldAnimate() ||
-            (enterAnimation == null && exitAnimation == null))
-            return
-        enterAnimation?.addTarget(add)
-        exitAnimation?.addTarget(remove)
-        TransitionManager.beginDelayedTransition(view, TransitionSet().apply {
-            enterAnimation?.let { addTransition(it) }
-            exitAnimation?.let { addTransition(it) }
-        })
-    }
 
     /**
      * Associate essential window with its key and add it to scope
@@ -178,11 +159,10 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
         if (currentWindow != null) {
             val oldWindow = currentWindow!!
             val oldView = currentView!!
-            if (animate) prepareAnimation(
-                oldWindow.exitAnimation(window),
-                window.enterAnimation(oldWindow),
-                oldView,
-                newView
+            if (animate && KeyboardMotion.shouldAnimate()) InputMotion.changePanels(
+                view,
+                incoming = newView.takeIf { window.animateEnter(oldWindow) },
+                outgoing = oldView.takeIf { oldWindow.animateExit(window) },
             )
             // notify the window that it will be detached
             oldWindow.onDetached()

@@ -4,6 +4,12 @@ English | [简体中文](./CHANGELOG_ZH.md)
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 27.3.3 (Unreleased)
+
+- Fixed differences in predictive back and title transitions between keyboard settings and shared settings. Tab changes, expandable rows and progress updates now follow the same motion preference.
+- Kept input feedback separate from settings motion. The keyboard still uses its own preference for candidate panels, the toolbar, key previews and clipboard menus.
+- Fixed missing first-word predictions when typing before the local model has finished warming up.
+
 ## 27.3.2 (2026-12-27)
 
 - Updated single-item deletion feedback for clipboard cards, saved phrases, Rime schemas, update sources and learned terms. Sensitive clipboard entries and learned terms leave without a snapshot.

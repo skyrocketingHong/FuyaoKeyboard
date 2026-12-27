@@ -5,8 +5,7 @@
 package ing.fuyaoskyrocket.keyboard.ui.setup
 
 import ing.fuyaoskyrocket.ui.AppUiTheme
-import ing.fuyaoskyrocket.ui.LocalAppMotionEnabled
-import ing.fuyaoskyrocket.ui.app.LocalTabAnimation
+import ing.fuyaoskyrocket.ui.app.rememberTabSelection
 import ing.fuyaoskyrocket.ui.component.FuyaoText
 import ing.fuyaoskyrocket.ui.component.FuyaoTopAppBar
 import ing.fuyaoskyrocket.ui.component.FuyaoScaffold
@@ -32,13 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationCompat
 import androidx.fragment.app.FragmentActivity
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.ui.compose.centeredPadding
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import ing.fuyaoskyrocket.keyboard.ui.setup.SetupPage.Companion.firstUndonePage
 import ing.fuyaoskyrocket.keyboard.utils.notificationManager
-import kotlinx.coroutines.launch
 
 class SetupActivity : FragmentActivity() {
 
@@ -63,15 +60,8 @@ class SetupActivity : FragmentActivity() {
     private fun Guide() {
         val pages = SetupPage.entries
         val pager = rememberPagerState(initialPage = firstUndonePage()?.ordinal ?: 0) { pages.size }
-        val scope = rememberCoroutineScope()
         val allDone = completed.size == pages.size
-        val animate = LocalAppMotionEnabled.current
-        val effect = LocalTabAnimation.current
-        fun go(index: Int) {
-            scope.launch {
-                if (animate && KeyboardMotion.shouldAnimate()) pager.animateScrollToPage(index, animationSpec = effect.spec) else pager.scrollToPage(index)
-            }
-        }
+        val go = rememberTabSelection(pager)
         FuyaoPager(pager, onSettled = {}) { index ->
             val page = pages[index]
             val done = page in completed

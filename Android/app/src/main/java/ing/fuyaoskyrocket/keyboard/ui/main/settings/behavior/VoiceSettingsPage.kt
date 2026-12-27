@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.res.stringResource
@@ -9,10 +10,10 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.*
 import ing.fuyaoskyrocket.keyboard.input.voice.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
-import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 
-class VoiceSettingsFragment : ComposeFragment(R.string.voice_input_title) {
-    @Composable override fun Content() {
+@Composable
+internal fun KeyboardPage.VoiceSettingsPage() {
+    WithHeader(R.string.voice_input_title) {
         val prefs = voicePrefs
         rememberPreferenceRevision(prefs)
         DisposableEffect(prefs) {
@@ -29,7 +30,7 @@ class VoiceSettingsFragment : ComposeFragment(R.string.voice_input_title) {
         SettingsScreen {
             with(prefs) {
                 FuyaoSettingsGroup(stringResource(R.string.voice_inference)) {
-                    SettingsDestination(R.string.voice_models, MODEL) { navigateWithAnim(SettingsRoute.VoiceModels) }
+                    SettingsDestination(R.string.voice_models, MODEL) { navigate(SettingsRoute.VoiceModels) }
                     FuyaoChoicePreference(
                         title = stringResource(R.string.voice_backend),
                         items = Device.entries.map { stringResource(it.stringRes) },

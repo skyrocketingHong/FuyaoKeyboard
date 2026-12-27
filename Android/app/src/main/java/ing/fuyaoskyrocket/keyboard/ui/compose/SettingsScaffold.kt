@@ -73,7 +73,7 @@ private data class AboveBottomBar(val inset: Dp) : Shape {
     }
 }
 
-/** Each fragment owns its own bar and scroll position, including during predictive back. */
+/** Each destination owns its own bar and scroll position, including during predictive back. */
 @Composable
 internal fun SettingsScaffold(
     modifier: Modifier = Modifier,

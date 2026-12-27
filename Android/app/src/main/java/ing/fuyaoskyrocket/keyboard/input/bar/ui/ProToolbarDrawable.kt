@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
-import android.animation.ValueAnimator
+import ing.fuyaoskyrocket.ui.motion.InputMotion
+import android.animation.Animator
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -23,9 +24,7 @@ import ing.fuyaoskyrocket.keyboard.utils.alpha
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 internal fun toolbarWave(angle: Double, pressure: Float, active: Float): Float {
     val depth = Spec.SUNBURST_DEPTH + pressure * (Spec.SUNBURST_PRESSED_DEPTH - Spec.SUNBURST_DEPTH)
@@ -33,18 +32,6 @@ internal fun toolbarWave(angle: Double, pressure: Float, active: Float): Float {
     val rays = depth * (1 - cos(angle * Spec.SUNBURST_WAVES))
     val lobes = leaf * (1 + cos(angle * Spec.CLOVER_WAVES))
     return (1 - rays * (1 - active) - lobes * active).toFloat()
-}
-
-internal fun toolbarSpring(fraction: Float): Float {
-    if (fraction <= 0f || fraction >= 1f) return fraction.coerceIn(0f, 1f)
-    val damping = Spec.DEFAULT_SPATIAL_DAMPING.toDouble()
-    val phase = 2 * PI * Spec.DEFAULT_SPATIAL_CYCLES
-    val frequency = sqrt(1 - damping * damping)
-    fun response(t: Double): Double {
-        val a = t * phase
-        return 1 - exp(-damping * a) * (cos(frequency * a) + damping / frequency * sin(frequency * a))
-    }
-    return (response(fraction.toDouble()) / response(1.0)).toFloat()
 }
 
 /** The sage glass a Glassmorphism toolbar button fills with, tinted toward the theme accent. */
@@ -72,7 +59,7 @@ internal class ProToolbarDrawable(
     private var pressure = 0f
     private var morph = 0f
     private var rotation = 0f
-    private var animator: ValueAnimator? = null
+    private var animator: Animator? = null
     private var opacity = 255
 
     override fun isStateful() = true
@@ -98,25 +85,15 @@ internal class ProToolbarDrawable(
             expanded -> 0f
             else -> ceil((startRotation + 1f) / tooth) * tooth
         }
-        animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = when {
-                morphing -> Spec.DURATION_DEFAULT_SPATIAL_MS
-                down -> Spec.DURATION_SUNBURST_PRESS_MS
-                else -> Spec.DURATION_FAST_SPATIAL_MS
-            }
-            interpolator = if (down && !morphing) KeyboardMotion.STANDARD_DECELERATE
-                else android.animation.TimeInterpolator(::toolbarSpring)
-            addUpdateListener {
-                val amount = it.animatedValue as Float
-                pressure = startPressure + ((if (down) 1f else 0f) - startPressure) * amount
-                morph = startMorph + ((if (expanded) 1f else 0f) - startMorph) * amount
-                rotation = startRotation + (turn - startRotation) * amount
-                if (amount == 1f && !down) rotation = 0f
-                outline()
-                invalidateSelf()
-            }
-            start()
+        animator = InputMotion.toolbarShape(down, morphing) { amount ->
+            pressure = startPressure + ((if (down) 1f else 0f) - startPressure) * amount
+            morph = startMorph + ((if (expanded) 1f else 0f) - startMorph) * amount
+            rotation = startRotation + (turn - startRotation) * amount
+            if (amount == 1f && !down) rotation = 0f
+            outline()
+            invalidateSelf()
         }
+        animator?.start()
         return true
     }
 

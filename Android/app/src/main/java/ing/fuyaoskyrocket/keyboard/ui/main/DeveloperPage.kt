@@ -4,8 +4,10 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main
 
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import ing.fuyaoskyrocket.ui.component.*
 import android.os.Debug
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -30,12 +32,9 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
-import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.utils.iso8601UTCDateTime
-import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
-import ing.fuyaoskyrocket.keyboard.utils.startActivity
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import java.io.File
 import java.io.IOException
@@ -43,10 +42,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class DeveloperFragment : ComposeFragment(R.string.developer) {
+@Composable
+internal fun KeyboardPage.DeveloperPage() {
     // Ask for the destination first so no temporary file has to survive the picker or a rotation.
-    private val heapDump = registerForActivityResult(CreateDocument("application/octet-stream")) { uri ->
-        if (uri == null) return@registerForActivityResult
+    val heapDump = rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
         val application = KeyboardApplication.getInstance()
         application.coroutineScope.launch {
             try {
@@ -68,8 +68,7 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
         }
     }
 
-    @Composable
-    override fun Content() {
+    WithHeader(R.string.developer) {
         val prefs = AppPrefs.getInstance().internal
         rememberPreferenceRevision(prefs)
         val controls = remember {
@@ -83,25 +82,25 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
                 for (source in LogSource.entries) {
                     SettingsDestination(source.title, summary = stringResource(
                         if (source.preference.getValue()) R.string.lm_recording else R.string.lm_paused
-                    )) { navigateWithAnim(SettingsRoute.ModelLog(source.name)) }
+                    )) { navigate(SettingsRoute.ModelLog(source.name)) }
                 }
                 SettingsDestination(R.string.real_time_logs, summary = stringResource(
                     if (prefs.liveLog.getValue()) R.string.lm_recording else R.string.lm_paused
-                )) { startActivity<LogActivity>() }
+                )) { navigate(SettingsRoute.Log(live = true)) }
                 SettingsDestination(R.string.crash_logs, summary = stringResource(
                     if (prefs.crashLog.getValue()) R.string.lm_recording else R.string.lm_paused
-                )) { startActivity<LogActivity> { putExtra(LogActivity.SAVED_CRASH, true) } }
+                )) { navigate(SettingsRoute.Log(live = false)) }
             }
             FuyaoSettingsGroup(stringResource(R.string.settings_diagnostics)) {
-                SettingsDestination(R.string.voice_diagnostics) { navigateWithAnim(SettingsRoute.VoiceDiagnostics) }
+                SettingsDestination(R.string.voice_diagnostics) { navigate(SettingsRoute.VoiceDiagnostics) }
                 SettingsDestination(R.string.rime_hyperos_diagnostics, summary = stringResource(R.string.rime_diagnostics_hint)) {
-                    navigateWithAnim(SettingsRoute.HyperOsDiagnostics)
+                    navigate(SettingsRoute.HyperOsDiagnostics)
                 }
             }
             ManagedSettings(prefs, controls, groupTitle = R.string.settings_debug)
             SettingsGroup {
                 SettingsAction(R.string.capture_heap_dump) {
-                    val ctx = requireContext()
+                    val ctx = activity
                     val timestamp = iso8601UTCDateTime().replace(':', '_')
                     runCatching { heapDump.launch("${ctx.packageName}_$timestamp.hprof") }
                         .onFailure { ctx.toast(it) }
@@ -122,30 +121,30 @@ class DeveloperFragment : ComposeFragment(R.string.developer) {
             }
         }
     }
+}
 
-    @Composable
-    private fun ConfirmAction(
-        @StringRes title: Int,
-        @StringRes message: Int,
-        @StringRes success: Int = R.string.done,
-        action: suspend () -> Unit
-    ) {
-        var confirming by rememberSaveable { mutableStateOf(false) }
-        val destructive = title != R.string.restart_rime_instance
-        SettingsAction(title, destructive = destructive) { confirming = true }
-        FuyaoDialog(show = confirming, onDismissRequest = { confirming = false },
-            title = stringResource(title), summary = stringResource(message)) {
-            DialogButtons(stringResource(title), true, { confirming = false },
-                destructive = destructive) {
-                confirming = false
-                val ctx = requireContext().applicationContext
-                lifecycleScope.launch {
-                    try {
-                        action()
-                        ctx.toast(success)
-                    } catch (error: Exception) {
-                        ctx.toast(error)
-                    }
+@Composable
+private fun KeyboardPage.ConfirmAction(
+    @StringRes title: Int,
+    @StringRes message: Int,
+    @StringRes success: Int = R.string.done,
+    action: suspend () -> Unit
+) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    val destructive = title != R.string.restart_rime_instance
+    SettingsAction(title, destructive = destructive) { confirming = true }
+    FuyaoDialog(show = confirming, onDismissRequest = { confirming = false },
+        title = stringResource(title), summary = stringResource(message)) {
+        DialogButtons(stringResource(title), true, { confirming = false },
+            destructive = destructive) {
+            confirming = false
+            val ctx = activity.applicationContext
+            entry.lifecycleScope.launch {
+                try {
+                    action()
+                    ctx.toast(success)
+                } catch (error: Exception) {
+                    ctx.toast(error)
                 }
             }
         }

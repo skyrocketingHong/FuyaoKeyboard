@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.rime.backup
 
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import ing.fuyaoskyrocket.ui.component.FuyaoLinearProgress
 import ing.fuyaoskyrocket.ui.component.FuyaoTextField
 import ing.fuyaoskyrocket.ui.component.FuyaoPasswordField
@@ -13,10 +15,8 @@ import ing.fuyaoskyrocket.ui.component.FuyaoText
 import ing.fuyaoskyrocket.ui.component.FuyaoSettingsSurface
 import ing.fuyaoskyrocket.ui.component.FuyaoButton
 import ing.fuyaoskyrocket.ui.AppUiTheme
-import androidx.fragment.app.viewModels as fragmentViewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 
 import android.content.Intent
 import android.net.Uri
@@ -70,12 +70,12 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class RimeBackupFragment : ComposeFragment(R.string.rime_backup_title) {
-    private val model: RimeBackupViewModel by fragmentViewModels()
+@Composable
+internal fun KeyboardPage.RimeBackupPage() {
+    val model = viewModel<RimeBackupViewModel>()
 
-    @Composable
-    override fun Content() {
-        BackupScreen(model) { requireActivity().onBackPressedDispatcher.onBackPressed() }
+    WithHeader(R.string.rime_backup_title) {
+        BackupScreen(model) { pop() }
     }
 }
 

@@ -9,7 +9,6 @@ import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.foundation.layout.Spacer
 import android.text.format.Formatter
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -301,7 +300,7 @@ private fun ResultRow(title: String, isError: Boolean, message: String?, details
         if (details != null) {
             FuyaoTextButton(stringResource(if (showDetails) R.string.rime_hide_details else R.string.rime_details),
                 onClick = { showDetails = !showDetails }, modifier = Modifier.padding(top = 4.dp))
-            AnimatedVisibility(showDetails) {
+            DisclosureContent(showDetails) {
                 SelectionContainer {
                     FuyaoText(
                         text = details,

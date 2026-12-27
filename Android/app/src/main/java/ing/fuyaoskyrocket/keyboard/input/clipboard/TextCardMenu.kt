@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
+import ing.fuyaoskyrocket.ui.motion.InputMotion
+import ing.fuyaoskyrocket.ui.motion.InputMenuContent
 import android.content.Context
 import android.content.Intent
 import android.view.View
@@ -8,8 +10,6 @@ import android.widget.FrameLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.core.view.doOnPreDraw
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -79,9 +79,7 @@ internal class TextCardMenu(context: Context, private val header: Int) : FrameLa
         motion = KeyboardMotion.shouldAnimate() && keyboardAppearance(context.appearanceStore()).motion
         pivotX = rect.center.x.toFloat()
         pivotY = rect.center.y.toFloat()
-        alpha = if (motion) 0f else 1f
-        scaleX = if (motion) .88f else 1f
-        scaleY = scaleX
+        InputMotion.prepareMenu(this, motion)
         visibility = VISIBLE
         dispatcher = findOnBackInvokedDispatcher()
         dispatcher?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, back)
@@ -95,24 +93,21 @@ internal class TextCardMenu(context: Context, private val header: Int) : FrameLa
         }
         addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         if (motion) panel.doOnPreDraw {
-            if (anchor === target) animate().alpha(1f).scaleX(1f).scaleY(1f)
-                .setInterpolator(KeyboardMotion.EMPHASIZED_DECELERATE).setDuration(190L).start()
+            if (anchor === target) InputMotion.showMenu(this)
         }
     }
 
     fun dismiss(immediate: Boolean = false): Boolean {
         val target = anchor
         if (target == null && !immediate) return false
-        animate().cancel()
+        InputMotion.cancel(this)
         target?.removeOnAttachStateChangeListener(this)
         target?.removeOnLayoutChangeListener(moved)
         anchor = null
         dispatcher?.unregisterOnBackInvokedCallback(back)
         dispatcher = null
         if (!immediate && motion && isShown && KeyboardMotion.shouldAnimate()) {
-            animate().alpha(0f).scaleX(.92f).scaleY(.92f)
-                .setInterpolator(KeyboardMotion.EMPHASIZED_ACCELERATE).setDuration(130L)
-                .withEndAction { clearMenu() }.start()
+            InputMotion.hideMenu(this, ::clearMenu)
         } else clearMenu()
         return target != null
     }
@@ -160,7 +155,7 @@ private fun AnchoredActions(
     Layout(modifier = Modifier.fillMaxSize(), content = {
         val shape = RoundedCornerShape(18.dp)
         FuyaoSurface(Modifier.shadow(8.dp, shape), shape = shape) {
-            Crossfade(confirming, animationSpec = tween(if (motion) 140 else 0), label = "menu actions") { deleting ->
+            InputMenuContent(confirming, motion) { deleting ->
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxWidth().keyboardScrollEdge(scroll)
                     .verticalScroll(scroll, overscrollEffect = null).padding(6.dp)) {

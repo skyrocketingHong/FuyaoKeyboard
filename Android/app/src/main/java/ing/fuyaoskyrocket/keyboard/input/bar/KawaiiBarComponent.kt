@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.bar
 
+import ing.fuyaoskyrocket.ui.motion.InputMotion
 import ing.fuyaoskyrocket.keyboard.core.Action
 import ing.fuyaoskyrocket.keyboard.lm.InputModel
 import ing.fuyaoskyrocket.keyboard.utils.toast
@@ -431,25 +432,8 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             titleUi.setTitle("")
             titleUi.removeExtension()
         }
-        view.currentView?.animate()?.cancel()
-        new.animate().cancel()
-        val expanding = new === idleUi.root
-        if (KeyboardMotion.shouldAnimate() && view.isLaidOut) {
-            if (new.alpha == 1f) {
-                new.alpha = 0f
-                new.scaleX = if (expanding) .97f else 1f
-                new.scaleY = new.scaleX
-            }
-            new.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                .setDuration(if (expanding) 220L else 110L)
-                .setInterpolator(if (expanding) KeyboardMotion.EMPHASIZED_DECELERATE
-                    else KeyboardMotion.STANDARD_DECELERATE)
-                .start()
-        } else {
-            new.alpha = 1f
-            new.scaleX = 1f
-            new.scaleY = 1f
-        }
+        InputMotion.showBar(view.currentView, new, expanding = new === idleUi.root,
+            animate = KeyboardMotion.shouldAnimate() && view.isLaidOut)
         view.displayedChild = index
         onBarChanged?.invoke()
     }

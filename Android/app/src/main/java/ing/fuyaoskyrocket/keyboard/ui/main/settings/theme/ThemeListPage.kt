@@ -4,9 +4,11 @@
  */
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
-import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.lifecycle.compose.LifecycleStartEffect
 import android.widget.ImageView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -64,14 +66,12 @@ import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 import ing.fuyaoskyrocket.keyboard.ui.compose.ContinuousCornerShape
 import ing.fuyaoskyrocket.keyboard.ui.compose.ProgressRow
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
 import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
-import ing.fuyaoskyrocket.keyboard.utils.navigateWithAnim
 import ing.fuyaoskyrocket.keyboard.utils.queryFileName
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import java.util.UUID
@@ -80,16 +80,39 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes) {
-    private var followSystem by ThemeManager.prefs.followSystemDayNightTheme
-    private var revision by mutableIntStateOf(0)
-    private var imageRevision by mutableIntStateOf(0)
-    private var loading by mutableStateOf(false)
-    private var errorMessage by mutableStateOf<String?>(null)
+private enum class Prompt { Add, Duplicate, Select, Error }
 
-    private val imageLauncher = registerForActivityResult(CustomThemeActivity.Contract()) { result ->
+@Composable
+internal fun KeyboardPage.ThemeListPage() {
+    var followSystem by ThemeManager.prefs.followSystemDayNightTheme
+    var revision by remember { mutableIntStateOf(0) }
+    var imageRevision by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    LifecycleStartEffect(Unit) {
+        ThemeManager.refreshThemes()
+        revision++
+        onStopOrDispose { ThemeManager.syncToDeviceEncryptedStorage() }
+    }
+
+    fun transfer(operation: suspend () -> Unit) {
+        entry.lifecycleScope.launch {
+            loading = true
+            try {
+                operation()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.localizedMessage ?: e.javaClass.simpleName
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    val imageLauncher = rememberLauncherForActivityResult(CustomThemeActivity.Contract()) { result ->
         when (result) {
-            null -> return@registerForActivityResult
+            null -> return@rememberLauncherForActivityResult
             is CustomThemeActivity.BackgroundResult.Created -> {
                 ThemeManager.saveTheme(result.theme)
                 if (!followSystem) ThemeManager.setNormalModeTheme(result.theme)
@@ -101,9 +124,9 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
         imageRevision++
     }
 
-    private val importLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri == null) return@registerForActivityResult
-        val context = requireContext()
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val context = activity
         val resolver = context.contentResolver
         transfer {
             val (_, _, migrated) = withContext(Dispatchers.IO) {
@@ -120,30 +143,7 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
         }
     }
 
-    private fun transfer(operation: suspend () -> Unit) {
-        lifecycleScope.launch {
-            loading = true
-            try {
-                operation()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                errorMessage = e.localizedMessage ?: e.javaClass.simpleName
-            } finally {
-                loading = false
-            }
-        }
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        ThemeManager.refreshThemes()
-    }
-
-    private enum class Prompt { Add, Duplicate, Select, Error }
-
-    @Composable
-    override fun Content() {
+    WithHeader(R.string.keyboard_skin_classic_themes) {
         DisposableEffect(Unit) {
             val listener = ThemeManager.OnThemeChangeListener { revision++ }
             ThemeManager.addOnChangedListener(listener)
@@ -185,7 +185,7 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         SettingsDestination(R.string.export_user_data, enabled = !loading) {
-                            navigateWithAnim(SettingsRoute.Backup(SettingsRoute.BackupSource.Theme))
+                            navigate(SettingsRoute.Backup(SettingsRoute.BackupSource.Theme))
                         }
                     }
                     if (loading) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -212,12 +212,12 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                             active -> R.drawable.ic_ms_check
                             else -> null
                         }
-                        ThemeTile(theme, indicator, modifier = Modifier.clickable(enabled = !loading) {
+                        ThemeTile(theme, indicator, imageRevision, Modifier.clickable(enabled = !loading) {
                             if (followSystem) {
                                 pending = theme
                                 open(Prompt.Select)
                             } else ThemeManager.setNormalModeTheme(theme)
-                        })
+                        }, if (loading) null else { value -> imageLauncher.launch(value) })
                     }
                 }
             }
@@ -269,7 +269,7 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             items(ThemeManager.BuiltinThemes, key = { it.name }) { theme ->
-                                ThemeTile(theme, null, Modifier.clickable {
+                                ThemeTile(theme, null, imageRevision, Modifier.clickable {
                                     ThemeManager.saveTheme(theme.deriveCustomNoBackground(UUID.randomUUID().toString()))
                                     revision++
                                     close()
@@ -294,80 +294,78 @@ class ThemeListFragment : ComposeFragment(R.string.keyboard_skin_classic_themes)
             }
         }
     }
+}
 
-    override fun onStop() {
-        ThemeManager.syncToDeviceEncryptedStorage()
-        super.onStop()
-    }
+@Composable
+private fun CancelButton(cancel: () -> Unit) {
+    FuyaoTextButton(stringResource(android.R.string.cancel), onClick = cancel, modifier = Modifier.fillMaxWidth())
+}
 
-    @Composable
-    private fun CancelButton(cancel: () -> Unit) {
-        FuyaoTextButton(stringResource(android.R.string.cancel), onClick = cancel, modifier = Modifier.fillMaxWidth())
-    }
-
-    @Composable
-    private fun ThemeTile(theme: Theme, indicator: Int?, modifier: Modifier) {
-        val shape = ContinuousCornerShape(16.dp)
-        val colors = AppUiTheme.palette
-        val badge = colors.secondarySurface.copy(alpha = .9f)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(
-                Modifier.fillMaxWidth().height(100.dp).clip(shape)
-                    .border(if (indicator == null) 1.dp else 3.dp,
-                        if (indicator == null) colors.divider else colors.accent, shape)
-                    .background(Color(theme.keyboardColor))
-                    .then(modifier)
-                    .semantics { contentDescription = theme.name; selected = indicator != null }
-            ) {
-                if (theme is Theme.Custom && theme.backgroundImage != null) {
-                    val drawable by produceState<android.graphics.drawable.Drawable?>(null, theme, imageRevision) {
-                        value = withContext(Dispatchers.IO) { theme.backgroundDrawable() }
-                    }
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
-                        update = { it.setImageDrawable(drawable) }
-                    )
+@Composable
+private fun ThemeTile(
+    theme: Theme, indicator: Int?, imageRevision: Int, modifier: Modifier,
+    onEdit: ((Theme.Custom) -> Unit)? = null,
+) {
+    val shape = ContinuousCornerShape(16.dp)
+    val colors = AppUiTheme.palette
+    val badge = colors.secondarySurface.copy(alpha = .9f)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier.fillMaxWidth().height(100.dp).clip(shape)
+                .border(if (indicator == null) 1.dp else 3.dp,
+                    if (indicator == null) colors.divider else colors.accent, shape)
+                .background(Color(theme.keyboardColor))
+                .then(modifier)
+                .semantics { contentDescription = theme.name; selected = indicator != null }
+        ) {
+            if (theme is Theme.Custom && theme.backgroundImage != null) {
+                val drawable by produceState<android.graphics.drawable.Drawable?>(null, theme, imageRevision) {
+                    value = withContext(Dispatchers.IO) { theme.backgroundDrawable() }
                 }
-                Box(Modifier.fillMaxWidth().height(18.dp).background(Color(theme.barColor)))
-                Column(
-                    Modifier.align(Alignment.BottomCenter).padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    repeat(2) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            repeat(8) {
-                                Box(Modifier.weight(1f).height(9.dp).background(Color(theme.keyBackgroundColor), ContinuousCornerShape(2.dp)))
-                            }
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
+                    update = { it.setImageDrawable(drawable) }
+                )
+            }
+            Box(Modifier.fillMaxWidth().height(18.dp).background(Color(theme.barColor)))
+            Column(
+                Modifier.align(Alignment.BottomCenter).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                repeat(2) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        repeat(8) {
+                            Box(Modifier.weight(1f).height(9.dp).background(Color(theme.keyBackgroundColor), ContinuousCornerShape(2.dp)))
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(Modifier.weight(1f).height(10.dp).background(Color(theme.spaceBarColor), ContinuousCornerShape(5.dp)))
-                        Box(Modifier.size(22.dp, 10.dp).background(Color(theme.accentKeyBackgroundColor), ContinuousCornerShape(5.dp)))
-                    }
                 }
-                if (theme is Theme.Monet) FuyaoIcon(
-                    ImageVector.vectorResource(R.drawable.ic_ms_auto_awesome), null,
-                    Modifier.padding(6.dp).background(badge, ContinuousCornerShape(12.dp)).padding(5.dp).size(18.dp),
-                    tint = colors.foreground
-                )
-                if (theme is Theme.Custom) FuyaoIconButton(
-                    onClick = { imageLauncher.launch(theme) }, enabled = !loading,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(badge, ContinuousCornerShape(24.dp))
-                ) {
-                    FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_edit), stringResource(R.string.edit_theme),
-                        tint = colors.foreground)
-                }
-                if (indicator != null) Box(
-                    modifier = Modifier.align(Alignment.Center).size(36.dp)
-                        .background(colors.accent, ContinuousCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    FuyaoIcon(ImageVector.vectorResource(indicator), null, Modifier.size(24.dp), tint = colors.onAccent)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.weight(1f).height(10.dp).background(Color(theme.spaceBarColor), ContinuousCornerShape(5.dp)))
+                    Box(Modifier.size(22.dp, 10.dp).background(Color(theme.accentKeyBackgroundColor), ContinuousCornerShape(5.dp)))
                 }
             }
-            FuyaoText(theme.name, Modifier.padding(horizontal = 4.dp), style = AppUiTheme.textStyles.body,
-                color = colors.foreground)
+            if (theme is Theme.Monet) FuyaoIcon(
+                ImageVector.vectorResource(R.drawable.ic_ms_auto_awesome), null,
+                Modifier.padding(6.dp).background(badge, ContinuousCornerShape(12.dp)).padding(5.dp).size(18.dp),
+                tint = colors.foreground
+            )
+            if (theme is Theme.Custom) FuyaoIconButton(
+                onClick = { onEdit?.invoke(theme) }, enabled = onEdit != null,
+                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(badge, ContinuousCornerShape(24.dp))
+            ) {
+                FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_edit), stringResource(R.string.edit_theme),
+                    tint = colors.foreground)
+            }
+            if (indicator != null) Box(
+                modifier = Modifier.align(Alignment.Center).size(36.dp)
+                    .background(colors.accent, ContinuousCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                FuyaoIcon(ImageVector.vectorResource(indicator), null, Modifier.size(24.dp), tint = colors.onAccent)
+            }
         }
+        FuyaoText(theme.name, Modifier.padding(horizontal = 4.dp), style = AppUiTheme.textStyles.body,
+            color = colors.foreground)
     }
 }

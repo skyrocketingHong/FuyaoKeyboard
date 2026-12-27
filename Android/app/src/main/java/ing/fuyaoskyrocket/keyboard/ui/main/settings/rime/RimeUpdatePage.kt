@@ -5,6 +5,8 @@
 
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.rime
 
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import ing.fuyaoskyrocket.ui.component.*
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,21 +17,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.rime.update.ui.UpdateScreen
 import ing.fuyaoskyrocket.keyboard.rime.update.ui.UpdateViewModel
-import ing.fuyaoskyrocket.keyboard.ui.compose.ComposeFragment
 
 /** The route `RimeUpdate`: the sources of Rime config packages and their versions. */
-class RimeUpdateFragment : ComposeFragment(R.string.rime_updates) {
+@Composable
+internal fun KeyboardPage.RimeUpdatePage() {
+    val viewModel = viewModel<UpdateViewModel>()
 
-    private val viewModel: UpdateViewModel by viewModels()
-
-    @Composable
-    override fun Content() {
+    WithHeader(R.string.rime_updates) {
         val state by viewModel.state.collectAsStateWithLifecycle()
         var pending by rememberSaveable { mutableStateOf<Uri?>(null) }
         var folder by rememberSaveable { mutableStateOf(false) }
@@ -55,13 +54,11 @@ class RimeUpdateFragment : ComposeFragment(R.string.rime_updates) {
             }
         }
     }
-
-    private companion object {
-        // archives are offered as any of these, depending on the provider
-        val ZIP_MIME_TYPES = arrayOf(
-            "application/zip",
-            "application/x-zip-compressed",
-            "application/octet-stream"
-        )
-    }
 }
+
+// archives are offered as any of these, depending on the provider
+private val ZIP_MIME_TYPES = arrayOf(
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/octet-stream"
+)

@@ -2,9 +2,6 @@
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
 import ing.fuyaoskyrocket.ui.component.*
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,8 +42,8 @@ internal fun FeedbackOptions(prefs: AppPrefs.Keyboard) {
             selectedIndex = mode.ordinal,
             onSelectedIndexChange = { prefs.hapticOnKeyPress.setValue(InputFeedbacks.InputFeedbackMode.entries[it]) }
         )
-        AnimatedVisibility(enabled) {
-            Column(Modifier.animateContentSize(tween(180))) {
+        SettingsReveal(enabled) {
+            Column() {
                 FuyaoChoicePreference(
                     title = stringResource(R.string.haptic_engine),
                     items = HapticEngine.entries.map { stringResource(it.stringRes) },
@@ -91,7 +88,7 @@ internal fun FeedbackOptions(prefs: AppPrefs.Keyboard) {
             SettingsAction(if (expanded) R.string.haptic_collapse else R.string.haptic_tune) {
                 expanded = !expanded
             }
-            AnimatedVisibility(expanded) {
+            DisclosureContent(expanded) {
                 Column {
                     preview?.let { Receipt(R.string.haptic_preview_request, it) }
                     keyboard?.let { Receipt(R.string.haptic_keyboard_request, it) }

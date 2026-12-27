@@ -8,7 +8,6 @@ import android.content.res.Configuration
 import android.view.View
 import androidx.annotation.StringRes
 import androidx.lifecycle.lifecycleScope
-import androidx.transition.Transition
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.core.KeySym
@@ -66,8 +65,8 @@ class PickerWindow(
     private lateinit var layout: PickerLayout
     private val gridCells by lazy { cells() }
 
-    override fun enterAnimation(lastWindow: InputWindow): Transition? = null
-    override fun exitAnimation(nextWindow: InputWindow): Transition? = null
+    override fun animateEnter(lastWindow: InputWindow) = false
+    override fun animateExit(nextWindow: InputWindow) = false
     override val showTitle = false
 
     private fun dispatch(action: KeyAction) {

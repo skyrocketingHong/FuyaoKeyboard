@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.popup
 
+import ing.fuyaoskyrocket.ui.motion.InputMotion
 import ing.fuyaoskyrocket.keyboard.input.keyboard.classicRect
 import android.os.SystemClock
 
@@ -40,24 +41,17 @@ internal class PopupEntryUi(override val ctx: Context, private val theme: Theme)
     }
     private var owner: KeyView? = null
     private var lastShow = 0L
-    private val finishClassic = Runnable { if (closing) onClosed?.invoke() }
     private var collapsed = 1f
     var closing = false
         private set
 
-    private var onClosed: (() -> Unit)? = null
-    private val retract = Runnable {
-        root.animate().alpha(0f).scaleX(collapsed).scaleY(.72f).translationY(ctx.dp(6f))
-            .setDuration(70L).setInterpolator(KeyboardMotion.STANDARD_DECELERATE)
-            .withEndAction { if (closing) onClosed?.invoke() }.start()
-    }
+    private var retraction: Runnable? = null
 
     private fun cancelRetraction() {
         closing = false
-        onClosed = null
-        root.removeCallbacks(retract)
-        root.removeCallbacks(finishClassic)
-        root.animate().cancel()
+        retraction?.let { root.removeCallbacks(it) }
+        retraction = null
+        InputMotion.cancel(root)
     }
 
     fun show(key: KeyView, face: Rect, outer: Rect, content: String) {
@@ -110,41 +104,28 @@ internal class PopupEntryUi(override val ctx: Context, private val theme: Theme)
         key.previewVisible(true)
         root.pivotX = face.exactCenterX()
         root.pivotY = height.toFloat()
-        val animate = KeyboardMotion.shouldAnimate()
-        if (!resume || !animate) {
-            root.alpha = 1f
-            root.scaleX = if (animate) collapsed else 1f
-            root.scaleY = if (animate) .72f else 1f
-            root.translationY = if (animate) ctx.dp(6f) else 0f
-        }
-        if (animate) root.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
-            .setInterpolator(KeyboardMotion.STANDARD_DECELERATE).setDuration(60L).start()
+        InputMotion.showPreview(root, collapsed, resume, KeyboardMotion.shouldAnimate())
     }
 
     fun setText(text: String) {
         if (closing || label.text.toString() == text) return
         label.text = text
         if (owner?.face?.skin == KeyboardSkin.Classic || !KeyboardMotion.shouldAnimate()) return
-        label.animate().cancel()
-        label.scaleX = .92f
-        label.scaleY = .92f
-        label.animate().scaleX(1f).scaleY(1f).setDuration(70L)
-            .setInterpolator(KeyboardMotion.STANDARD_DECELERATE).start()
+        InputMotion.changePreviewLabel(label)
     }
 
     fun dismiss(done: () -> Unit) {
         if (closing) return
         closing = true
         if (!KeyboardMotion.shouldAnimate()) return done()
-        onClosed = done
-        if (owner?.face?.skin == KeyboardSkin.Classic) {
-            root.postDelayed(finishClassic, (100L - (SystemClock.uptimeMillis() - lastShow)).coerceAtLeast(0))
-        } else root.postDelayed(retract, 45L)
+        retraction = InputMotion.dismissPreview(root, collapsed, owner?.face?.skin == KeyboardSkin.Classic, lastShow) {
+            if (closing) done()
+        }
     }
 
     fun clear() {
         cancelRetraction()
-        label.animate().cancel()
+        InputMotion.cancel(label)
         label.scaleX = 1f
         label.scaleY = 1f
         owner?.previewVisible(false)

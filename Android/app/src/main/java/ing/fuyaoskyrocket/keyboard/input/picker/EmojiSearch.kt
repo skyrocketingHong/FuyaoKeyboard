@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.picker
 
+import ing.fuyaoskyrocket.ui.motion.InputMotion
 import android.content.Context
 import android.view.Gravity
 import android.view.View
@@ -100,16 +101,7 @@ internal class EmojiSearch(
         setBackgroundColor(theme.keyTextColor)
         isVisible = false
     }
-    private val blink = object : Runnable {
-        override fun run() {
-            if (!active || !KeyboardMotion.shouldAnimate()) {
-                cursor.alpha = 1f
-                return
-            }
-            cursor.alpha = 1f - cursor.alpha
-            cursor.postDelayed(this, 500)
-        }
-    }
+    private var blink: Runnable? = null
     private val clear = ImageView(context).apply {
         setImageResource(R.drawable.ic_ms_close)
         setColorFilter(theme.keyTextColor)
@@ -231,7 +223,7 @@ internal class EmojiSearch(
         dispatcher = bar.findOnBackInvokedDispatcher()
         dispatcher?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, back)
         update("")
-        if (KeyboardMotion.shouldAnimate()) cursor.postDelayed(blink, 500)
+        blink = InputMotion.blinkCursor(cursor) { active && KeyboardMotion.shouldAnimate() }
     }
 
     fun cancel(): Boolean {
@@ -239,7 +231,8 @@ internal class EmojiSearch(
         input = null
         dispatcher?.unregisterOnBackInvokedCallback(back)
         dispatcher = null
-        cursor.removeCallbacks(blink)
+        blink?.let { cursor.removeCallbacks(it) }
+        blink = null
         keyboard?.onDetach()
         keys.removeAllViews()
         keyboard = null

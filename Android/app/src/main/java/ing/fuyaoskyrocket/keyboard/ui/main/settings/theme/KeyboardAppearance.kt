@@ -6,10 +6,6 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.theme
 
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -198,7 +194,7 @@ internal fun BackgroundOptions() = with(ThemeManager.prefs) {
             summary = stringResource(R.string.transparent_summary),
             checked = transparent, onChange = blurKeyboard::setValue
         )
-        AnimatedVisibility(transparent, enter = expandVertically(tween(220)), exit = shrinkVertically(tween(160))) {
+        SettingsReveal(transparent) {
             Column {
                 NumberSetting(stringResource(R.string.panel_transparency),
                     100 - hyperPanelOpacity.getValue().coerceIn(0, 99), 100 - hyperPanelOpacity.defaultValue, 1, 100, "%") {
