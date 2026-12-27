@@ -124,6 +124,12 @@ The isolated process handles token lookup and output reduction. Vulkan records a
 )
 ```
 
+From the FuyaoKeyboardLM root, compare raw tokens with the displayed candidates using the command below. Each independent synthetic JSONL row contains a scenario kind, context, a single target character and an empty pinyin string. Use a fresh output path. The report separates leading punctuation from punctuation-only results. Timings include JVM to Python communication.
+
+```sh
+python ../Keyboard/Android/tools/host_replay.py --compile --boundary --fuyao data/panel.jsonl --dictionary data/rime/source --model artifacts/export/keyboard.zip --output artifacts/boundary.json
+```
+
 - **HyperOS Lite release build verification**:
 
   ```sh

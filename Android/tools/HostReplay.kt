@@ -144,7 +144,7 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
     try {
         val reader = child.inputStream.bufferedReader()
         val writer = child.outputStream.bufferedWriter()
-        val calls = mutableMapOf<String,FloatArray>()
+        val calls = linkedMapOf<String,FloatArray>()
         val joint: ((LongArray) -> FloatArray)? = if (pack.joint == null) null else { packed ->
             writer.write("""{"packed":[${packed.joinToString()}]}""")
             writer.newLine()
@@ -169,6 +169,34 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
         val dict = PinyinLexicon.load(File(root))
         val previous = if (legacy) LegacyLexicon.load(File(root)) else null
         println(json.encodeToString(mapOf("cold_ns" to cold, "worker" to child.pid())))
+        if (mode == "boundary") {
+            // Feed only the prefix to the production decoder. Answers stay in the evaluator.
+            File(cases).forEachLine { line ->
+                val row = json.decodeFromString<Row>(line)
+                require(row.context.isNotEmpty() && row.target.isNotEmpty())
+                calls.clear()
+                val started = System.nanoTime()
+                val words = model.predict(row.context, true, dict::commonPhrase)
+                val elapsed = System.nanoTime() - started
+                val logits = calls.values.first()
+                require(logits.size == pack.tokens.size)
+                val raw = logits.indices.sortedByDescending { logits[it] }.take(8).map { pack.tokens[it] }
+                val marks = listOf("。", "！", "？")
+                val end = row.target in marks
+                fun rank(options: List<String>) = options.indexOfFirst { it.startsWith(row.target.first()) } + 1
+                val mixed = words.any { it in marks } && words.any { it !in marks }
+                println(json.encodeToString(mapOf(
+                    "group" to row.kind, "ns" to elapsed.toString(), "end" to end.toString(),
+                    "raw" to rank(raw).toString(), "visible" to rank(words).toString(),
+                    "mixed" to mixed.toString(), "mark" to (words.firstOrNull() in marks).toString(),
+                    "stopped" to (words.size == 1 && words.first() in marks).toString(),
+                    "calls" to calls.size.toString()
+                )))
+            }
+            writer.close()
+            check(child.waitFor() == 0)
+            return@runBlocking
+        }
         val phrases = linkedMapOf<String, Pair<String, String>>()
         fun phrase(context: String, target: String, kind: String) {
             if (target.length in 2..5 && target.all { it in '㐀'..'鿿' } &&

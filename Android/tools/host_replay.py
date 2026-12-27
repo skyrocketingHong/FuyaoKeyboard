@@ -146,10 +146,37 @@ def summary(inputs, output, *, group):
     return result
 
 
+def boundary_summary(grouped):
+    """Measure tap-only predictions separately from the raw first-token distribution."""
+    def stats(rows):
+        opened = [r for r in rows if r["end"] == "false"]
+        endings = [r for r in rows if r["end"] == "true"]
+        times = sorted(int(r["ns"]) / 1e6 for r in rows)
+        def hits(key, k):
+            return sum(0 < int(r[key]) <= k for r in opened)
+        return {
+            "open": len(opened), "end": len(endings),
+            "raw": {f"top{k}": hits("raw", k) for k in (1, 3, 8)},
+            "display": {f"top{k}": hits("visible", k) for k in (1, 3, 8)},
+            "open_mark_first": sum(r["mark"] == "true" for r in opened),
+            "open_mark_only": sum(r["stopped"] == "true" for r in opened),
+            "open_mixed": sum(r["mixed"] == "true" for r in opened),
+            "mixed_hit8": sum(r["mixed"] == "true" and 0 < int(r["visible"]) <= 8 for r in opened),
+            "end_mark_first": sum(r["mark"] == "true" for r in endings),
+            "end_mark_only": sum(r["stopped"] == "true" for r in endings),
+            "correct_mark_first": sum(r["visible"] == "1" for r in endings),
+            "mean_backbone_calls": statistics.mean(int(r["calls"]) for r in rows),
+            "host_predict_ms": {"median": statistics.median(times), "p95": times[(95 * len(times) - 1) // 100]},
+        }
+    return {"all": stats([r for rows in grouped.values() for r in rows]),
+            "groups": {name: stats(rows) for name, rows in grouped.items()}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compile", action="store_true")
     parser.add_argument("--single", action="store_true", help="One model without a comparison schema or personal history")
+    parser.add_argument("--boundary", action="store_true", help="Run a synthetic next-character JSONL panel")
     parser.add_argument("--fuyao", type=Path)
     parser.add_argument("--wanxiang", type=Path)
     parser.add_argument("--dictionary", type=Path)
@@ -163,7 +190,7 @@ def main():
         compile_runner()
         if args.fuyao is None:
             return
-    if args.single:
+    if args.single or args.boundary:
         if not all((args.fuyao, args.dictionary, args.model, args.output)) or args.history or args.chat:
             parser.error("Single mode requires --fuyao, --dictionary, --model and --output")
         if not args.output.resolve().is_relative_to((LM / "artifacts").resolve()) or args.output.exists():
@@ -172,10 +199,19 @@ def main():
         model = fit_path(args.model, "artifacts", ".zip")
         dictionary = fit_path(args.dictionary, "data", "source")
         rows = [json.loads(line) for line in path.read_text().splitlines()]
-        result, cold, _, peak = run_model(model, dictionary, path, "D", None, None)
-        stats = summary(rows, result["D"], group="D")
+        if args.boundary:
+            if args.single or not rows or any(len(r["target"]) != 1 or not r["context"] or not r["kind"] for r in rows):
+                parser.error("Boundary mode requires labeled nonempty contexts with one character per target")
+            result, cold, _, peak = run_model(model, dictionary, path, "boundary", None, None)
+            if sum(map(len, result.values())) != len(rows):
+                raise RuntimeError("Incomplete boundary replay")
+            stats = boundary_summary(result)
+        else:
+            result, cold, _, peak = run_model(model, dictionary, path, "D", None, None)
+            stats = summary(rows, result["D"], group="D")
+            stats["phrases"] = phrase_stats(result.get("phrases", []))
         with model.open("rb") as package, path.open("rb") as panel:
-            stats.update(phrases=phrase_stats(result.get("phrases", [])), cold_ms=cold, peak=peak,
+            stats.update(cold_ms=cold, peak=peak,
                          sha256=hashlib.file_digest(package, "sha256").hexdigest(),
                          panel=hashlib.file_digest(panel, "sha256").hexdigest())
         args.output.parent.mkdir(exist_ok=True, parents=True)

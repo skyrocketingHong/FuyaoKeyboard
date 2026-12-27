@@ -124,6 +124,12 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
 )
 ```
 
+从 FuyaoKeyboardLM 根目录使用下列主机命令比较原始词元和实际候选。输入仅限独立合成 JSONL，每行包含场景 kind、前文 context、单个目标字符 target 和空字符串 pinyin。必须使用新的报告路径。标点首选与只提供标点分别统计。主机时间含 JVM 与 Python 的通信开销。
+
+```sh
+python ../Keyboard/Android/tools/host_replay.py --compile --boundary --fuyao data/panel.jsonl --dictionary data/rime/source --model artifacts/export/keyboard.zip --output artifacts/boundary.json
+```
+
 - **HyperOS 精简版 Release 构建核验**：
 
   ```sh
