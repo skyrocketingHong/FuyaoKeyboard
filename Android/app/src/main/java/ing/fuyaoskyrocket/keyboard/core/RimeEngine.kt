@@ -93,7 +93,12 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         modelTicket = ModelPolicy.current
         editor?.let { owner ->
             val old = owner.bind(next != null)
-            lifecycle.lifecycleScope.launch { TextModels.forget(old) }
+            val mode = modelTicket
+            lifecycle.lifecycleScope.launch {
+                TextModels.forget(old)
+                // Warm the eligible binding without waiting for a cursor read or a second key.
+                if (next != null && owner.valid && owner.bound && ModelPolicy.enabled(mode)) TextModels.ready()
+            }
         }
     }
 
@@ -206,7 +211,9 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                 delay(12)
                 // GPU pipeline creation and hardware verification run once on
                 // cold open. Time only the editor read and actual inference.
-                if (!owner.valid || !owner.bound || !ModelPolicy.enabled(mode) || !TextModels.ready() || !ModelPolicy.enabled(mode)) return@launch
+                fun current() = owner.valid && owner.bound && touches == owner.touches.get() &&
+                    revision == TextModels.revision && ModelPolicy.enabled(mode)
+                if (!current() || !TextModels.ready() || !current()) return@launch
                 val started = System.nanoTime()
                 // A completed request can legitimately have no prediction.
                 var baseline: LocalOrder? = null
@@ -227,8 +234,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                 val elapsed = System.nanoTime() - started
                 ensureActive()
                 onEngine {
-                    if (!owner.bound || ticket != generation || editor !== owner || !owner.valid || touches != owner.touches.get() ||
-                        revision != TextModels.revision || !ModelPolicy.enabled(mode) || !canInput() || ascii) return@onEngine
+                    if (!current() || ticket != generation || editor !== owner || !canInput() || ascii) return@onEngine
                     val snapshot = TextModels.status.value
                     val event = if (frame == null) ModelEvent.Next else ModelEvent.Rank
                     val result = if (attempt == null || expired) baseline else attempt.getOrNull()

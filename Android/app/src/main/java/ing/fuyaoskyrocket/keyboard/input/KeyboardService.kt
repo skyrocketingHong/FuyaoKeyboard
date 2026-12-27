@@ -667,13 +667,16 @@ open class KeyboardService : LifecycleInputMethodService() {
                 }
                 // Selection may have changed while this literal waited for main-thread delivery.
                 if (target?.deferIfBusy(editorBusy()) == true) return
-                val bound = owner?.bound == true && data.bindingTicket == ModelPolicy.current && ing.fuyaoskyrocket.keyboard.lm.TextModels.matchesLanguage()
-                val sent = deliverText(data.text, data.cursor, data.selectedSuggestion, data.feedback, if (bound) data.bindingTicket else null)
+                val verified = data.learningTicket
+                val sent = deliverText(data.text, data.cursor, data.selectedSuggestion, data.feedback, verified)
                 if (!sent || data.last) target?.complete(sent)
-                if (sent && bound && owner.valid && data.bindingTicket == ModelPolicy.current) {
-                    if (ModelPolicy.learning(data.bindingTicket) && acceptableCommit(data.text,data.feedback?.technical == true))
-                        owner.remember(data.text)
-                    postRimeJob { if (data.bindingTicket == ModelPolicy.current) modelDelivered(owner, data.text) }
+                if (!sent) return
+                val bound = data.boundEditor ?: return
+                if (verified != null && ModelPolicy.learning(verified) && acceptableCommit(data.text, data.feedback?.technical == true)) {
+                    bound.remember(data.text)
+                }
+                postRimeJob {
+                    if (data.bindingTicket == ModelPolicy.current) modelDelivered(bound, data.text)
                 }
             }
             is RimeEvent.EditorKeyEvent -> sendDownUpKeyEvents(event.data)
