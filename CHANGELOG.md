@@ -4,9 +4,12 @@ English | [简体中文](./CHANGELOG_ZH.md)
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## 27.3.2 (Unreleased)
+## 27.3.2 (2026-12-27)
 
-- Updated deletion feedback for clipboard cards, phrases, Rime schemes, update sources and learned terms. Sensitive entries leave without a snapshot. Swipe and batch deletion keep their existing behavior.
+- Updated single-item deletion feedback for clipboard cards, saved phrases, Rime schemas, update sources and learned terms. Sensitive clipboard entries and learned terms leave without a snapshot.
+- Swipe and batch deletion, schema restoration and clipboard undo work as before. Customize deletion effects and colors in motion settings.
+
+[Full changelog](https://github.com/skyrocketingHong/FuyaoKeyboard/blob/v27.3.2/CHANGELOG.md)
 
 ## 27.3.1 (2026-12-27)
 
