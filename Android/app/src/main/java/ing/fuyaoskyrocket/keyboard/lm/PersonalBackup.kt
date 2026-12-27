@@ -115,6 +115,16 @@ import kotlin.math.ln1p
     }
 }
 
+/** Verify the original ordered training prefix. New unrelated receipts must not
+ * discard an otherwise usable local model. Never cross reset generations. */
+internal fun PersonalBackup.retainedVersions(merged: Ledger): List<PersonalModel> {
+    if (versions.isEmpty() || merged.preferences.cleared != ledger.preferences.cleared ||
+        merged.preferences.associationEpoch != ledger.preferences.associationEpoch) return emptyList()
+    if (merged.receipts == ledger.receipts && merged.preferences.removed == ledger.preferences.removed) return versions
+    val pairs = personalPairs(merged.receipts)
+    return versions.filter { it.hasEvidence(pairs) }
+}
+
 // Model-only exports include digests of the original ranking examples for validation.
 // Importing a model does not append those examples to the target's learning history.
 internal fun PersonalBackup.modelSnapshot(): PersonalBackup =
@@ -127,15 +137,13 @@ internal fun PersonalBackup.combine(
     if (dictionary != null) merged = merged.merge(dictionary.ledger)
     val prefs = merged.preferences
     val words = (dictionary ?: this).mergedTerms(ledger, terms, merged)
-    val unchanged = merged.receipts == ledger.receipts && prefs.removed == ledger.preferences.removed &&
-        prefs.cleared == ledger.preferences.cleared && prefs.associationEpoch == ledger.preferences.associationEpoch
     val candidates = if (models != null && models.ledger.preferences.cleared == prefs.cleared &&
         models.ledger.preferences.associationEpoch == prefs.associationEpoch &&
         prefs.removed.all { (key, stamp) -> models.ledger.preferences.removed[key] == stamp } &&
         (merged.receipts.isEmpty() || personalPairs(merged.receipts) == personalPairs(models.ledger.receipts))) {
         models.compatibleVersions(models.ledger)
     } else emptyList()
-    val accepted = candidates.ifEmpty { if (unchanged) versions else emptyList() }
+    val accepted = candidates.ifEmpty { retainedVersions(merged) }
     return PersonalBackup(2, merged, words, accepted, "zh-Hans", activeVersion = accepted.firstOrNull()?.version,
         uses = mergeUses(dictionary ?: this, prefs, words.keys))
 }

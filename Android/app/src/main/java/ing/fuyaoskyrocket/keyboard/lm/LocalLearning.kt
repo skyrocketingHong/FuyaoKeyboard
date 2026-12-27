@@ -421,7 +421,7 @@ internal object LocalLearning {
         rebuild()
         changed()
         PersonalTraining.reset()
-        if (invalidate) PersonalTraining.schedule()
+        if (invalidate && comparisons.size >= MIN_PAIRS) PersonalTraining.schedule()
     }
 
     private fun replace(
@@ -582,12 +582,13 @@ internal object LocalLearning {
             store.acknowledge(transactionId)
             return
         }
-        val restored = data.compatibleVersions(merged)
+        val restored = existing.retainedVersions(merged).ifEmpty { data.compatibleVersions(merged) }
         if (merged == local && words == existing.terms && uses == existing.uses && restored.isEmpty()) store.acknowledge(transactionId)
         else {
             PersonalTraining.reset()
-            replace(merged, words, transactionId, restored, uses = uses)
-            if (restored.isEmpty()) runCatching { PersonalTraining.schedule() }
+            val evidence = if (restored.isNotEmpty() && restored == versions) store.evidence() else emptyList()
+            replace(merged, words, transactionId, restored, evidence, uses)
+            if (comparisons.size >= MIN_PAIRS) PersonalTraining.schedule(trainingDelay(store.lastTraining,System.currentTimeMillis()))
         }
     }
 

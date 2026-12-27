@@ -83,4 +83,18 @@ class PersonalBackupTest {
             }
         } finally { file.delete() }
     }
+
+    @Test fun unrelatedAdditionsPreserveModelsButOldAssociationGenerationsCannotReturn() {
+        val rows = (1L..25).map(::row)
+        val ledger = Ledger(receipts=rows)
+        val active = requireNotNull(fitPersonal(rows,null) {})
+        val local = PersonalBackup(2,ledger,terms,listOf(active),"zh-Hans")
+        val appended = ledger.copy(receipts=rows + row(26).copy(rival="",position=1))
+        assertEquals(listOf(active),local.retainedVersions(appended))
+        val clean = ledger.withoutAssociations(Stamp(27,source))
+        assertTrue(local.retainedVersions(clean).isEmpty())
+        val after = local.copy(ledger=clean,versions=emptyList())
+        assertTrue(after.combine(local,local,local).versions.isEmpty())
+        assertTrue(local.retainedVersions(ledger.copy(receipts=rows.drop(1))).isEmpty())
+    }
 }

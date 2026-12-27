@@ -112,20 +112,26 @@ internal fun fitPersonal(
         weights.keys.retainAll(keep)
     }
     fun correct(candidate: PersonalModel) = holdout.count { margin(candidate, it) > 0.0 }
+    // A missed deep alternative costs more taps than a missed second choice. This is
+    // a position-weighted pair metric, not a reconstruction of the whole Rime list.
+    fun missedCost(candidate: PersonalModel?) = holdout.sumOf {
+        if (margin(candidate,it) > 0.0) 0.0 else ln1p(it.position.toDouble())
+    }
     val before = loss(previous)
     var best = model.copy(before = before, after = loss(model))
     if (pairs.size >= 500) {
         val network = PersonalNetwork.fit(pairs.take(split), model) { onProgress(85) }
         val combined = model.copy(format = 2, network = network)
         val after = loss(combined)
-        if (after < best.after - 1e-6 && correct(combined) >= correct(model)) {
+        if (after < best.after - 1e-6 && correct(combined) >= correct(model) && missedCost(combined) <= missedCost(model)) {
             best = combined.copy(before = before, after = after)
         }
     }
     onProgress(100)
     return best.copy(
         correctBefore = previous?.let(::correct) ?: 0, correctAfter = correct(best),
-        preservesChoices = previous == null || correct(best) >= correct(previous),
+        preservesChoices = previous == null ||
+            correct(best) >= correct(previous) && missedCost(best) <= missedCost(previous),
         millis = (System.nanoTime() - started) / 1_000_000L
     )
 }

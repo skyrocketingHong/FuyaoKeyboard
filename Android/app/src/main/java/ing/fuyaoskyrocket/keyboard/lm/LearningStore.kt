@@ -216,6 +216,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
         restored: List<PersonalModel> = emptyList(), evidence: List<Receipt> = emptyList(), uses: List<WordUse> = emptyList()
     ) {
         val prefs = data.preferences
+        val keepTrainingClock = !legacy && restored.isNotEmpty() && restored.first().version.toString() == get("activeVersion")
         val oldClear = Json.decodeFromString<Preferences>(requireNotNull(get("prefs"))).cleared
         val next = maxOf(clock, uses.maxOfOrNull { it.latest.number } ?: 0L, prefs.cleared.number, prefs.associationEpoch.number, prefs.decisions.values.maxOfOrNull { it.stamp.number } ?: 0,
             prefs.removed.values.maxOfOrNull { it.number } ?: 0, data.receipts.maxOfOrNull { it.key.number } ?: 0)
@@ -228,7 +229,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
                 db.execSQL("DELETE FROM model_evidence")
                 for (row in evidence) db.execSQL("INSERT INTO model_evidence(payload) VALUES (?)",
                     arrayOf(Json.encodeToString(row)))
-                resetTrainingClock()
+                if (!keepTrainingClock) resetTrainingClock()
             }
             put("prefs", Json.encodeToString(prefs))
             put("clock",next.toString())
