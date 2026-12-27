@@ -93,7 +93,7 @@ internal class WordIndex(private val db: SQLiteDatabase) {
         }
     }
 
-    fun lookup(keys: List<String>): List<Recall> {
+    fun lookup(keys: List<String>, cache: MutableMap<String,String>): List<Recall> {
         if (keys.isEmpty()) return emptyList()
         val placeholders = keys.joinToString(",") { "?" }
         val sql = """SELECT u.word, SUM(u.uses), t.cipher, MAX(u.touched) FROM
@@ -102,8 +102,11 @@ internal class WordIndex(private val db: SQLiteDatabase) {
             JOIN terms t ON t.id=u.word LEFT JOIN pins p ON u.word=p.word
             GROUP BY u.word ORDER BY p.word IS NOT NULL DESC,SUM(u.uses) DESC,MAX(u.touched) DESC,u.word LIMIT 16"""
         return db.rawQuery(sql, keys.toTypedArray()).use { c -> buildList {
-            while (c.moveToNext()) add(Recall(TermCipher.open(c.getString(0),c.getBlob(2)), true,
-                c.getLong(1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),c.getLong(3)))
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val text = cache.getOrPut(id) { TermCipher.open(id,c.getBlob(2)) }
+                add(Recall(text, true,c.getLong(1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),c.getLong(3)))
+            }
         } }
     }
 }

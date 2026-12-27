@@ -212,7 +212,7 @@ class KeyboardApplication : Application() {
             ing.fuyaoskyrocket.keyboard.data.LearningTransfers.initialize()
             KeyboardFallback.load(this@KeyboardApplication)
             refreshLearning()
-            PersonalTraining.settingsChanged()
+            PersonalTraining.settingsChanged(startup = true)
         }
         registerReceiver(shutdownReceiver, IntentFilter(Intent.ACTION_SHUTDOWN))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !isDirectBootMode) {

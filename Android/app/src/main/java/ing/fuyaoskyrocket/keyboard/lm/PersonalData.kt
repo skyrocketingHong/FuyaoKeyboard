@@ -132,11 +132,19 @@ internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
 internal class PersonalScores(var preferences: Preferences) {
     private val frequencies = HashMap<String, Double>()
     private val recent = HashMap<String, Long>()
-    val mixed = HashMap<String, Int>()
+    private val byContext = HashMap<String,MutableMap<String,Int>>()
+    fun endings(key: String) = byContext[key].orEmpty()
+    private fun addEnding(key: String, delta: Int) {
+        val context = key.takeLast(24)
+        val bucket = byContext.getOrPut(context) { mutableMapOf() }
+        val count = (bucket[key] ?: 0) + delta
+        if (count == 0) bucket.remove(key) else bucket[key] = count
+        if (bucket.isEmpty()) byContext.remove(context)
+    }
     init {
         preferences.legacy.forEach { (k, n) ->
             frequencies[k] = n.toDouble()
-            if (k.length == 48) mixed[k] = n
+            if (k.length == 48) addEnding(k,n)
         }
     }
     fun add(r: Receipt) = applyReceipt(r, 1)
@@ -164,10 +172,7 @@ internal class PersonalScores(var preferences: Preferences) {
         update(r.word, weight)
         if (r.context.isNotEmpty()) update(r.word + r.context, weight)
         if (r.code.isNotEmpty()) update(r.word + r.code, weight)
-        if (r.mixed.isNotEmpty()) {
-            val next = (mixed[r.mixed] ?: 0) + direction * weight.toInt()
-            if (next == 0) mixed.remove(r.mixed) else mixed[r.mixed] = next
-        }
+        if (r.mixed.isNotEmpty()) addEnding(r.mixed,direction * weight.toInt())
         if (r.pattern.isNotEmpty()) update("p" + r.pattern, if (r.accepted) weight else if (r.undo) 0.25 else -0.25)
     }
     fun count(id: String) = frequencies[id]?.toInt() ?: 0

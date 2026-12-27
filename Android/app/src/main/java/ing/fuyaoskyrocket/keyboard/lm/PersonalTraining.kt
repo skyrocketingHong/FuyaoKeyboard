@@ -40,7 +40,7 @@ internal object PersonalTraining {
         }.onFailure { ModelLog.add(ModelEvent.Training,code="QUEUE_FAILED") }
     }
 
-    fun settingsChanged() {
+    fun settingsChanged(startup: Boolean = false) {
         stop()
         val service = scheduler ?: return
         if (!ModelPolicy.learning() || !automatic) {
@@ -48,10 +48,12 @@ internal object PersonalTraining {
             service.cancel(PERIODIC)
             return
         }
-        if (service.getPendingJob(PERIODIC) == null)
-            service.schedule(job(PERIODIC).setPeriodic(AUTO_INTERVAL).build())
-        LocalLearning.prepare()
-        schedule()
+        runCatching {
+            if (service.getPendingJob(PERIODIC) == null &&
+                service.schedule(job(PERIODIC).setPeriodic(AUTO_INTERVAL).build()) != JobScheduler.RESULT_SUCCESS)
+                ModelLog.add(ModelEvent.Training,code="QUEUE_FAILED")
+        }.onFailure { ModelLog.add(ModelEvent.Training,code="QUEUE_FAILED") }
+        if (!startup) schedule()
     }
 
     fun reset() {

@@ -144,7 +144,7 @@ class PersonalDataTest {
         val scores = PersonalScores(clean.preferences)
         clean.receipts.forEach(scores::add)
         assertEquals(2, scores.count(nine))
-        assertTrue(scores.mixed.isEmpty())
+        assertTrue(scores.endings(ctx).isEmpty())
     }
 
     @Test fun rejectedInputCannotSupplyTheNextContextAndEventsAreDistinct() {

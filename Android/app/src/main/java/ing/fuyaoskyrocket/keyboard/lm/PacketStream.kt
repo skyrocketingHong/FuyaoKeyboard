@@ -42,7 +42,8 @@ private fun <T> pipe(write: (OutputStream) -> Unit, read: (InputStream) -> T): T
         writer.get()
     } catch (failure: java.util.concurrent.ExecutionException) {
         val cause = failure.cause ?: failure
-        if (cause is IOException && cause.message == "Pipe closed") result.getOrThrow()
+        if (cause is IOException && cause !is ing.fuyaoskyrocket.keyboard.rime.backup.BackupPasswordException)
+            result.getOrThrow()
         throw cause
     }
     return result.getOrThrow()

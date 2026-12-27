@@ -122,7 +122,9 @@ internal object LocalLearning {
     private var scores = PersonalScores(decisions)
     private var memory = PhraseMemory(decisions)
     private var historyRevision = 0L
-    private var loaded = false
+    @Volatile private var loaded = false
+    @Volatile private var transferring = false
+    val ready get() = loaded && !transferring
     private val comparisons = hashSetOf<Stamp>()
     private var latestSelection: Triple<String, Stamp, Int>? = null
     @Volatile private var history = HistoryIndex.empty
@@ -190,6 +192,7 @@ internal object LocalLearning {
     suspend fun clearAssociations() = withContext(writer) {
         synchronized(this@LocalLearning) {
             load()
+            ModelPolicy.invalidate()
             val clean = Ledger(decisions, receipts.toList()).withoutAssociations(next())
             applyEdit(clean, null, emptyList())
         }
@@ -207,7 +210,7 @@ internal object LocalLearning {
                 if (schema.isNotBlank() && dictionary.isNotBlank()) add(actualId(schema,dictionary,raw))
                 if (!pinyin.isNullOrEmpty()) add(spellingId(pinyin))
             }
-            val persistent = if (!loaded) emptyList() else store.index.lookup(keys).filterNot { decisions.blocks(learningId(it.text)) }
+            val persistent = if (!loaded) emptyList() else store.index.lookup(keys,terms).filterNot { decisions.blocks(learningId(it.text)) }
             (persistent + memory.lookup(schema, dictionary, raw, pinyin))
                 .filter { prefs.lmSpecial.getValue() || !technicalTerm(it.text) }
         } else emptyList()
@@ -224,11 +227,13 @@ internal object LocalLearning {
         return (personal + synced.map { Recall(it, false, 1) }).distinctBy { it.text }.take(16)
     }
 
-    @Synchronized fun endings(context: String) = learnedEndings(context, scores.mixed)
+    @Synchronized fun endings(context: String) = englishContext(context)?.let {
+        learnedEndings(context, scores.endings(it))
+    }.orEmpty()
     @Synchronized fun english(context: String): String? {
         if (!prefs.lmSpecial.getValue() || !prefs.lmRecall.getValue() || !ModelPolicy.associations) return null
         val prefix = englishContext(context) ?: return null
-        val keys = scores.mixed.filter { (key,n) -> n >= 2 && key.endsWith(prefix) }
+        val keys = scores.endings(prefix).filterValues { it >= 2 }
         if (keys.isEmpty()) return null
         for ((id,word) in terms.entries.toList().asReversed()) {
             val suffix = word.takeLastWhile { it in 'a'..'z' || it in 'A'..'Z' }
@@ -289,7 +294,7 @@ internal object LocalLearning {
                         if (association) mixedLearningKey(context, word).orEmpty() else "",
                         feedback?.let { if (it.prediction) it.priorKey.takeIf { association } else codeId(it.dictionary, it.code) }.orEmpty(),
                         scores.count(id) > 0 || (feedback != null && prefs.lmHistory.getValue() &&
-                            history.count(feedback.dictionary,feedback.code,word) > 0), memory = evidence, prediction = feedback?.prediction,
+                            history.count(feedback.dictionary,feedback.code,word) > 0), memory = evidence, prediction = feedback?.prediction == true,
                         personalOffered = feedback?.personalOffered == true, personalPicked = feedback?.personalPicked == true)
                     if (!ModelPolicy.learning(ticket)) return@launch
                     append(r, text, if (choice == Choice.Delete) decisions.change(id,Choice.Normal,r.key) else null)
@@ -437,6 +442,7 @@ internal object LocalLearning {
         synchronized(this@LocalLearning) {
             load()
             PersonalTraining.reset()
+            ModelPolicy.invalidate()
             replace(Ledger(Preferences(cleared=next())), emptyMap())
             releaseHistory()
         }
@@ -504,15 +510,25 @@ internal object LocalLearning {
         store.backupEstimates()
     }
 
-    @Synchronized fun snapshot(history: Boolean = true): PersonalBackup {
+    @Synchronized fun snapshot(history: Boolean = true, vocabulary: Boolean = true, links: Boolean = false): PersonalBackup {
         load()
-        return PersonalBackup(2, Ledger(decisions, receipts.toList()), store.terms(),
-            if (history) versions else versions.take(1), "zh-Hans", activeVersion = versions.firstOrNull()?.version, uses = store.index.snapshot())
+        transferring = true
+        try {
+            val ledger = Ledger(decisions,receipts.toList())
+            val words = when {
+                vocabulary -> store.terms()
+                links -> store.activeTerms(ledger.receipts)
+                else -> emptyMap()
+            }
+            return PersonalBackup(2,ledger,words, if (history) versions else versions.take(1),
+                "zh-Hans",activeVersion = versions.firstOrNull()?.version,
+                uses = if (vocabulary) store.index.snapshot() else emptyList())
+        } finally { transferring = false }
     }
 
 
-    suspend fun <T> withSnapshot(block: (PersonalBackup) -> T): T = withContext(writer) {
-        block(snapshot())
+    suspend fun <T> withSnapshot(vocabulary: Boolean = true, links: Boolean = false, block: (PersonalBackup) -> T): T = withContext(writer) {
+        block(snapshot(vocabulary = vocabulary,links = links))
     }
 
     // A standalone model can be exported again without turning validation examples into user history.

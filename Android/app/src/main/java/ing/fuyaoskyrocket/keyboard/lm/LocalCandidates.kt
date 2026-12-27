@@ -204,7 +204,7 @@ internal object LocalCandidates {
         val context = cursor?.left.orEmpty()
         val long = (generate || adapter != null) && prefs.lmSentences.getValue()
         val correct = (generate || adapter != null) && prefs.lmCorrection.getValue()
-        val learning = editor.personalized && ModelPolicy.learning()
+        val learning = editor.personalized && ModelPolicy.learning() && LocalLearning.ready
         if (!long && !correct && !prefs.lmContext.getValue() && !learning) return null
         val job = currentCoroutineContext()
         return TextModels.use(editor) { model ->
@@ -322,7 +322,7 @@ internal object LocalCandidates {
             val phrases = prefs.lmPhrases.getValue()
             val lexicon = if (phrases) dictionary() else null
             val predicted = model.predictions(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
-            val learning = editor.personalized && ModelPolicy.learning()
+            val learning = editor.personalized && ModelPolicy.learning() && LocalLearning.ready
             val ending = if (learning && ModelPolicy.associations)
                 lexicon?.let { it.englishCompletion(LocalLearning.endings(context))
                     ?: if (editor.canRecall) LocalLearning.english(context) else null } else null

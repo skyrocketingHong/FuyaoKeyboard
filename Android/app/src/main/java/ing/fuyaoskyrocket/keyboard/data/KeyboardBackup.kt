@@ -142,7 +142,7 @@ internal class KeyboardBackup(
         }
         val payloads = mutableMapOf<BackupPart, PersonalBackup>()
         if (personal.isNotEmpty()) {
-            val data = LocalLearning.withSnapshot { it }
+            val data = LocalLearning.withSnapshot(Vocabulary in personal, Associations in personal) { it }
             for (part in personal) collect(part) {
                 when (part) {
                     Learning -> if (data.ledger != Ledger())
