@@ -4,11 +4,14 @@ English | [简体中文](./CHANGELOG_ZH.md)
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## 27.3.3 (Unreleased)
+## 27.3.3 (2026-12-27)
 
 - Fixed differences in predictive back and title transitions between keyboard settings and shared settings. Tab changes, expandable rows and progress updates now follow the same motion preference.
 - Kept input feedback separate from settings motion. The keyboard still uses its own preference for candidate panels, the toolbar, key previews and clipboard menus.
 - Fixed missing first-word predictions when typing before the local model has finished warming up.
+- Corrected the production build train for 27.3 to `1D`. This release's Beta uses the previous `1B` train. Both channels keep their existing package IDs, signatures and update order.
+
+[Full changelog](https://github.com/skyrocketingHong/FuyaoKeyboard/blob/v27.3.3/CHANGELOG.md)
 
 ## 27.3.2 (2026-12-27)
 
