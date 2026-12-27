@@ -140,7 +140,9 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
 
 完整产品版本取自 [`Versions.kt`](../Android/build-logic/convention/src/main/kotlin/Versions.kt)。常规版本展示时从右向左省略零段，例如 `27.0.0` 显示为 `27`。开发期间保留产品版本。每次构建由共享 APK 插件按 [上次正式构建基线](../Android/build-baseline.properties) 和本地 `.build-counter` 预留一次编号，所有身份、机型与架构共用这次预留。保留累计计数。首次迁移基线来自已有安装包。后续仅在确认发布后将基线更新为正式版本、正式构建号、本次累计计数与正式版本码。
 
-Beta 在列车标识与序号之间加 `9`，包名后缀为 `.beta`，应用名为 `Fuyao Keyboard Beta`。产品版本未变时，本地正式构建使用下一序号。正式补丁移除标记，功能版推进字母并从本轮开发批次数起算。版本码末五位为左侧补零的构建号数字段，Beta 保留标记。以正式版 `1A123` 后的第三次开发为例，Beta 为 `1A9125`，发补丁时为 `1A125`，发功能版时为 `1B3`。按包名分别核验版本码，勿按是否含数字 9 判断渠道。Beta 与原 Debug 的包名不同，不能直接覆盖或共享应用数据。
+Beta 在列车标识与序号之间加 `9`，包名后缀为 `.beta`，应用名为 `Fuyao Keyboard Beta`。产品版本未变时，本地正式构建使用下一序号。正式字母按目标 M 从 0 对应 A 起算，Z 后为 AA。补丁版纠正历史字母时保留序号，功能版从本轮开发批次数起算。过渡批 Beta 使用上次正式回执的字母。版本码末五位为左侧补零的构建号数字段，Beta 保留标记。以正式版 `1A123` 后的第三次开发为例，Beta 为 `1A9125`，发补丁时为 `1A125`，发功能版时为 `1B3`。按包名分别核验版本码，勿按是否含数字 9 判断渠道。Beta 与原 Debug 的包名不同，不能直接覆盖或共享应用数据。
+
+在仓库根目录运行 `python3 ../FuyaoUI/tools/android_ci.py baseline FuyaoKeyboard . --tag vY.M.P`，将标签替换为目标版本。命令使用已登录的 GitHub CLI 核对上次正式 Release 的源码、附件和摘要。基线不符时停止发布。确认新版本发布后，将标签参数换成 `--write`，检查并提交四项基线变更，保留本地累计计数。
 
 核对两个渠道的 APK 签名和各自的历史版本码。Beta 保留 Android 和原生调试、BETA 角标和异常报告，正式版关闭调试且不含诊断库。
 

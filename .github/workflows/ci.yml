@@ -31,7 +31,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: skyrocketingHong/FuyaoUI
-          ref: ba6858b872b3a740f59b47b6d047408cfbbd587a
+          ref: 5f1c72cbe55880314aeff8a830aa0c4597b56e6d
           path: FuyaoUI
           persist-credentials: false
       - name: Check out the upstream spectrum tests
@@ -62,7 +62,11 @@ jobs:
         run: ./gradlew --max-workers=3 testReleaseUnitTest
       - name: Check release tag
         if: github.event_name == 'push' && github.ref_type == 'tag' && !contains(github.ref_name, '-')
-        run: python3 "$APP/tools/release.py" check-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 "$APP/tools/release.py" check-tag
+          python3 FuyaoUI/tools/android_ci.py baseline FuyaoKeyboard "$APP" --tag "$GITHUB_REF_NAME"
       - name: Compile in isolation before signing
         env:
           BASE: ${{ vars.ANDROID_BUILD_BASE }}

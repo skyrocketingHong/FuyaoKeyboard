@@ -3,12 +3,12 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
-import subprocess
 import shutil
+import subprocess
 import tempfile
 import zipfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "skyrocketingHong/FuyaoKeyboard"
@@ -48,9 +48,13 @@ def core(version):
     return tuple(map(int, version.split(".")))
 
 
-def next_letters(letters):
-    prefix = letters.rstrip("Z")
-    return (prefix[:-1] + chr(ord(prefix[-1]) + 1) if prefix else "A") + "A" * (len(letters) - len(prefix))
+def train_letters(minor):
+    letters = ""
+    index = minor + 1
+    while index:
+        index, digit = divmod(index - 1, 26)
+        letters = chr(65 + digit) + letters
+    return letters
 
 
 def pair(beta):
@@ -71,11 +75,15 @@ def pair(beta):
     n, r = int(marked[1]), int(serial)
     if current[0] > previous[0]:
         release_train, release_serial = f"{int(year) + 1}A", n - r + 1
-    elif current[1] > previous[1]:
-        release_train, release_serial = year + next_letters(letters), n - r + 1
+    elif current == previous:
+        release_train, release_serial = train, n + 1
     else:
-        release_train, release_serial = train, n + 1 if current == previous else max(r + 1, n)
+        target = train_letters(current[1])
+        require((len(target), target) >= (len(letters), letters), "Release train would regress")
+        release_train = year + target
+        release_serial = n - r + 1 if current[1] > previous[1] else max(r + 1, n)
     last_code = int(BASELINE["LAST_CODE"])
+    require(last_code % 100000 == r, "Incorrect baseline version code")
     base = (last_code // 100000 + 1) * 100000
     beta_code = base + int(f"9{n}")
     release_code = base + (100000 if current != previous else 0) + release_serial
@@ -167,12 +175,12 @@ def notes(apks):
     for variant in VARIANTS:
         for abi in ABIS:
             links = []
-            for kind in BUILDS:
+            for kind, label in BUILDS.items():
                 apk = apks[variant, kind, abi]
-                links.append(f"[{BUILDS[kind]}]({base}/{apk.name}) ({apk.stat().st_size / 2**20:.1f} MiB)")
+                links.append(f"[{label}]({base}/{apk.name}) ({apk.stat().st_size / 2**20:.1f} MiB)")
             rows.append(f"| {variant} | {abi} | {' | '.join(links)} |")
-    rows.extend(["", f"[SHA256SUMS]({base}/{SUMS}) | [安装指南]({docs}/README_ZH.md#首次使用) | "
-                 f"[Setup]({docs}/README.md#first-time-setup)", "", "## 简体中文", "",
+    rows.extend(["", (f"[SHA256SUMS]({base}/{SUMS}) | [安装指南]({docs}/README_ZH.md#首次使用) | "
+                      f"[Setup]({docs}/README.md#first-time-setup)"), "", "## 简体中文", "",
                  changelog("CHANGELOG_ZH.md"), "", "## English", "", changelog("CHANGELOG.md")])
     return "\n".join(rows)
 
