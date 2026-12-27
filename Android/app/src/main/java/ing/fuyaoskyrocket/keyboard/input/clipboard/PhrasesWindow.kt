@@ -7,6 +7,11 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.compose.runtime.*
 import androidx.lifecycle.lifecycleScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import ing.fuyaoskyrocket.ui.component.deleteViewport
+import ing.fuyaoskyrocket.ui.component.rememberDeleteEffects
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.DiffUtil
 import ing.fuyaoskyrocket.keyboard.R
@@ -62,6 +67,8 @@ internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>(sc
                 R.string.edit -> AppUtil.launchPhrases(context, editKey = SavedPhrases.editKey(phrase))
                 R.string.share -> service.sharePanelText(phrase)
                 R.string.delete -> service.lifecycleScope.launch {
+                    val current = service.currentInputEditorInfo
+                    target.captureCard(phrase, current == null || protectedEditor(current.inputType, current.imeOptions))
                     val result = SavedPhrases.update(phrase, null)
                     if (result != R.string.done) service.toast(result)
                 }
@@ -86,8 +93,11 @@ internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>(sc
             items?.isEmpty() == true -> R.string.phrase_empty
             else -> null
         }
-        TextPanelBody(phrases, theme, message, R.drawable.ic_ms_chat_bubble, titleInsetPx, windows.dockInsetPx,
-            action = if (failed) R.string.phrases else R.string.phrase_add) { AppUtil.launchPhrases(context, add = !failed) }
+        val exits = rememberDeleteEffects(items.orEmpty())
+        Box(Modifier.fillMaxSize().deleteViewport(exits)) {
+            TextPanelBody(phrases, theme, message, R.drawable.ic_ms_chat_bubble, titleInsetPx, windows.dockInsetPx, exits,
+                action = if (failed) R.string.phrases else R.string.phrase_add) { AppUtil.launchPhrases(context, add = !failed) }
+        }
     }
 
     override fun onCreateBarExtension() = LinearLayout(context).apply {

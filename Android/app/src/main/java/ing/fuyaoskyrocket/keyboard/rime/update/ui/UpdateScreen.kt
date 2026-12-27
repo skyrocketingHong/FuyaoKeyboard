@@ -87,6 +87,7 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
     val proxyInvalid = proxyTrimmed.isNotEmpty() && !isValidProxyPrefix(proxyTrimmed)
 
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    val exits = rememberDeleteEffects(sources.map { it.id })
     val target = sources.firstOrNull { it.id == removing }
     var replacing by rememberSaveable(selectedId) { mutableStateOf<String?>(null) }
     val action = stringResource(if (upToDate) R.string.rime_reinstall_full_package else R.string.rime_update)
@@ -95,7 +96,7 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
 
     val scroll = rememberScrollState()
     FuyaoScreen(scrollState = scroll) { insets ->
-        Column(Modifier.fillMaxSize().settingsScroll()
+        Column(Modifier.fillMaxSize().settingsScroll().deleteViewport(exits)
             .verticalScroll(scroll, overscrollEffect = null).padding(insets)) {
             selected?.let { SectionHeader(it.title) }
             if (selected != null) SettingsGroup {
@@ -149,7 +150,7 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
             SectionHeader(stringResource(R.string.rime_update_sources))
             SettingsGroup {
                 sources.forEach { source ->
-                    Row(Modifier.fillMaxWidth().FuyaoSettingsSurface(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().deleteRow(exits, source.id).FuyaoSettingsSurface(), verticalAlignment = Alignment.CenterVertically) {
                         FuyaoPreference(
                             title = source.title, modifier = Modifier.weight(1f),
                             summary = if (source.isFuyao) source.repository
@@ -189,7 +190,10 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
     FuyaoDialog(show = target != null, title = stringResource(R.string.rime_remove_source, target?.title.orEmpty()),
         summary = stringResource(R.string.rime_remove_confirm), onDismissRequest = { removing = null }) {
         DialogButtons(stringResource(R.string.rime_remove_action), !inProgress, { removing = null }, destructive = true) {
-            target?.let { viewModel.removeSource(it.id) }
+            target?.let {
+                exits.capture(it.id)
+                viewModel.removeSource(it.id)
+            }
             removing = null
         }
     }

@@ -4,6 +4,10 @@ English | [简体中文](./CHANGELOG_ZH.md)
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 27.3.2 (Unreleased)
+
+- Updated deletion feedback for clipboard cards, phrases, Rime schemes, update sources and learned terms. Sensitive entries leave without a snapshot. Swipe and batch deletion keep their existing behavior.
+
 ## 27.3.1 (2026-12-27)
 
 - Get suggestions when opening a field with existing text or moving the cursor. The keyboard can use text after the cursor to rank candidates when the app permits access.

@@ -306,10 +306,11 @@ class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
         }
         val list = rememberLazyListState()
         var expanded by rememberSaveable { mutableStateOf<String?>(null) }
+        val exits = rememberDeleteEffects(words.map { it.first })
         var deleting by rememberSaveable { mutableStateOf<String?>(null) }
         FuyaoBackHandler(expanded != null && deleting == null) { expanded = null }
         SettingsScaffold(scrollState = list, allowSampling = false) { padding ->
-            PrivateLazyPage(padding.calculateTopPadding(), list, padding) {
+            PrivateLazyPage(padding.calculateTopPadding(), list, padding, Modifier.deleteViewport(exits)) {
                 item {
                     val spacing = AppUiTheme.spacing
                     val gutter = spacing.paneOuterInset.takeIf { it > 0.dp } ?: spacing.contentInset
@@ -332,7 +333,7 @@ class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
                             Choice.Ignore -> stringResource(R.string.lm_ignore)
                             else -> null
                         }
-                        SettingsGroup {
+                        FuyaoSettingsGroup("", Modifier.deleteRow(exits, id, privateContent = true)) {
                             FuyaoPreference(text,
                                 summary = listOfNotNull(score, status).joinToString("   "),
                                 trailing = {
@@ -366,6 +367,7 @@ class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
             stringResource(android.R.string.cancel), {
                 deleting = null
                 expanded = null
+                exits.capture(id)
                 state.perform { LocalLearning.choose(id, Choice.Delete) }
             }, { deleting = null })
     }

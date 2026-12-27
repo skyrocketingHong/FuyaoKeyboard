@@ -46,7 +46,22 @@ internal fun Context.textPanel(content: @Composable () -> Unit) = ComposeView(th
     setContent { FuyaoKeyboardTheme(content) }
 }
 
-internal fun Context.textGrid(titleInsetPx: Int) = RecyclerView(this).apply {
+private class TextGrid(context: Context, val effects: DeleteEffects) : RecyclerView(context)
+
+internal fun View.captureCard(id: Any, privateContent: Boolean) {
+    val grid = parent as? TextGrid ?: return
+    val holder = grid.getChildViewHolder(this) as? TextCardHolder ?: return
+    if (holder.bindingAdapterPosition != RecyclerView.NO_POSITION && holder.boundId == id) {
+        grid.effects.captureView(id, this, privateContent)
+    }
+}
+
+private fun Context.textGrid(titleInsetPx: Int, exits: DeleteEffects) = TextGrid(this, exits).apply {
+    addOnScrollListener(object : RecyclerView.OnScrollListener() {
+        override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+            exits.scrollByPixels(dy)
+        }
+    })
     clipToPadding = false
     setPadding(dp(6), dp(2), dp(6), dp(8))
     keyboardScrollEdge(titleInsetPx)
@@ -62,11 +77,11 @@ internal fun Context.textGrid(titleInsetPx: Int) = RecyclerView(this).apply {
 @Composable
 internal fun TextPanelBody(
     adapter: RecyclerView.Adapter<*>, theme: Theme, emptyMessage: Int?, icon: Int, titleInsetPx: Int, dockInsetPx: Int,
-    onGrid: (RecyclerView) -> Unit = {}, action: Int? = null, onAction: () -> Unit = {}
+    exits: DeleteEffects, onGrid: (RecyclerView) -> Unit = {}, action: Int? = null, onAction: () -> Unit = {}
 ) {
     if (emptyMessage == null) {
         AndroidView(
-            factory = { ctx -> ctx.textGrid(titleInsetPx).also { it.adapter = adapter; onGrid(it) } },
+            factory = { ctx -> ctx.textGrid(titleInsetPx, exits).also { it.adapter = adapter; onGrid(it) } },
             modifier = Modifier.fillMaxSize(),
             update = { grid ->
                 val bottom = grid.dp(8) + dockInsetPx
@@ -95,15 +110,21 @@ internal fun TextPanelBody(
 }
 
 internal class TextCardHolder(parent: ViewGroup) : RecyclerView.ViewHolder(ComposeView(parent.context)) {
+    private val effects = (parent as? TextGrid)?.effects
+    var boundId: Any? = null
+        private set
     private val card get() = itemView as ComposeView
 
     fun bind(
         identity: Any, text: String, theme: Theme, paste: () -> Unit,
         longPress: (() -> Unit)? = null, pinned: Boolean = false, togglePin: (() -> Unit)? = null
     ) {
+        boundId = identity
         card.setContent {
             key(identity) {
-                AppPanel(Modifier.fillMaxWidth(), cornerRadius = 14.dp,
+                // Only the verified native View may be captured at the explicit delete action.
+                val row = effects?.let { Modifier.deleteRow(it, identity, privateContent = true) } ?: Modifier
+                AppPanel(row.fillMaxWidth(), cornerRadius = 14.dp,
                     color = Color(theme.frostedSurface(theme.clipboardEntryColor, GlassRole.Letter))) {
                     Box(Modifier.fillMaxWidth()) {
                         // Retain the keyboard's glyph fallback, long-press timing and haptic feedback.
@@ -151,5 +172,5 @@ internal class TextCardHolder(parent: ViewGroup) : RecyclerView.ViewHolder(Compo
         }
     }
 
-    fun clear() = card.setContent {}
+    fun clear() { boundId = null; card.setContent {} }
 }

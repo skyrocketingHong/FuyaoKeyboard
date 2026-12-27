@@ -5,6 +5,7 @@
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
 import android.app.Dialog
+import ing.fuyaoskyrocket.keyboard.input.keyboard.protectedEditor
 import android.view.View
 import android.widget.LinearLayout
 import androidx.compose.foundation.layout.*
@@ -58,6 +59,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
     private var attached = false
     override val title get() = context.getString(R.string.clipboard)
 
+    private var deletion: DeleteEffects? = null
     private val deleteAll by lazy {
         ToolButton(context, R.drawable.ic_ms_delete_sweep, theme).apply {
             visibility = View.INVISIBLE
@@ -84,6 +86,15 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
         val listening = prefs.clipboardListening.getValue()
         val mask = prefs.clipboardMaskSensitive.getValue()
         val adapter = remember(mask) { ClipboardAdapter(theme, mask, ::paste, ::togglePin, ::showMenu) }
+        var ids by remember(adapter) { mutableStateOf(emptyList<Int>()) }
+        val exits = rememberDeleteEffects(ids)
+        DisposableEffect(exits) {
+            deletion = exits
+            onDispose { if (deletion === exits) deletion = null }
+        }
+        LaunchedEffect(adapter) {
+            adapter.onPagesUpdatedFlow.collect { ids = adapter.snapshot().items.map { it.id } }
+        }
         var empty by remember(adapter) { mutableStateOf(ClipboardManager.itemCount == 0) }
         LaunchedEffect(adapter, listening) {
             if (listening) {
@@ -103,9 +114,9 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
         val showUndo = pending.isNotEmpty()
         val reserved = if (showUndo) dock else 0
         Column(Modifier.fillMaxSize().padding(bottom = with(LocalDensity.current) { reserved.toDp() })) {
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).deleteViewport(exits)) {
                 key(adapter) {
-                    TextPanelBody(adapter, theme, message, R.drawable.ic_ms_assignment, titleInsetPx, dock - reserved,
+                    TextPanelBody(adapter, theme, message, R.drawable.ic_ms_assignment, titleInsetPx, dock - reserved, exits,
                         onGrid = { allowSwipe(it, adapter) }, action = if (listening) null else R.string.clipboard_enable
                     ) { prefs.clipboardListening.setValue(true) }
                 }
@@ -165,7 +176,12 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
                     }
                     R.string.edit -> AppUtil.launchClipboardEdit(context, entry.id)
                     R.string.share -> service.sharePanelText(entry.text)
-                    R.string.delete -> delete(entry.id)
+                    R.string.delete -> {
+                        val editor = service.currentInputEditorInfo
+                        target.captureCard(entry.id, entry.sensitive || editor == null ||
+                            protectedEditor(editor.inputType, editor.imeOptions))
+                        delete(entry.id)
+                    }
                 }
             }
         }
@@ -197,6 +213,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
     private fun finishDeletion(undo: Boolean) {
         if (pending.isEmpty()) return
         val ids = pending.toIntArray()
+        if (undo) ids.forEach { deletion?.cancel(it) }
         pending = emptyList()
         service.lifecycleScope.launch {
             if (undo) ClipboardManager.undoDelete(*ids) else ClipboardManager.finishDelete(*ids)

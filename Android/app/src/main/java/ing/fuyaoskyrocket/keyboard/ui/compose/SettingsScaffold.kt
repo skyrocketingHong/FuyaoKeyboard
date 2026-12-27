@@ -130,7 +130,8 @@ internal fun centeredPadding(insets: PaddingValues, width: Dp, limit: Dp): Paddi
 }
 
 @Composable
-internal fun SettingsScreen(modifier: Modifier = Modifier, privateContent: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsScreen(modifier: Modifier = Modifier, privateContent: Boolean = false,
+    viewPort: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val scroll = rememberScrollState()
     SettingsScaffold(modifier, scrollState = scroll, allowSampling = !privateContent) { insets ->
         val body: @Composable ColumnScope.() -> Unit = {
@@ -138,7 +139,7 @@ internal fun SettingsScreen(modifier: Modifier = Modifier, privateContent: Boole
             Spacer(Modifier.height(12.dp))
         }
         // FuyaoPage clips everything above the bar, which would cut the private blur too.
-        if (privateContent) PrivatePage(insets.calculateTopPadding(), scroll, insets, content = body)
+        if (privateContent) PrivatePage(insets.calculateTopPadding(), scroll, insets, viewPort, content = body)
         else FuyaoPage(state = scroll, padding = insets, content = body)
     }
 }

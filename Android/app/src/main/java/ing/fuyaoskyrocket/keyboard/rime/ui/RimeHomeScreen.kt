@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,6 +106,12 @@ fun RimeHomeScreen(
     }
 
     val scroll = rememberScrollState()
+    // Keep membership stable through transient deployment/loading states.
+    val ready = schemas as? RimeSchemaState.Ready
+    var confirmed by remember { mutableStateOf(emptyList<String>()) }
+    val ids = ready?.available?.map { it.schemaId }
+    LaunchedEffect(ids) { if (ids != null) confirmed = ids }
+    val exits = rememberDeleteEffects(ids ?: confirmed)
     FuyaoScreen(
         scrollState = scroll,
         snackbarHostState = snackbarHostState,
@@ -122,7 +129,7 @@ fun RimeHomeScreen(
         },
     ) { insets ->
         Column(
-            modifier = Modifier.fillMaxSize().settingsScroll()
+            modifier = Modifier.fillMaxSize().settingsScroll().deleteViewport(exits)
                 .verticalScroll(scroll, overscrollEffect = null).padding(insets)
         ) {
             SettingsGroup {
@@ -148,6 +155,7 @@ fun RimeHomeScreen(
                 SettingsDestination(R.string.export_user_data, onClick = onBackup)
             }
             Schemas(
+                exits = exits,
                 scroll = scroll,
                 state = schemas,
                 pending = pendingSchemas,
@@ -263,6 +271,7 @@ private fun Actions(
 /** All available schemas: the enabled ones in their order, then the disabled ones. */
 @Composable
 private fun Schemas(
+    exits: DeleteEffects,
     scroll: ScrollState,
     state: RimeSchemaState,
     pending: List<String>,
@@ -283,6 +292,7 @@ private fun Schemas(
     var visible by rememberSaveable { mutableStateOf(false) }
     var usersExpanded by rememberSaveable { mutableStateOf(false) }
     var step by rememberSaveable { mutableStateOf(SchemaStep.Select) }
+    var individual by rememberSaveable { mutableStateOf(false) }
     var chosen by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val ready = state as? RimeSchemaState.Ready
     val eligible = ready?.removable.orEmpty()
@@ -291,6 +301,7 @@ private fun Schemas(
     val editable = applyEnabled && !hasPendingChanges && ready != null
 
     fun open(next: SchemaStep, id: String? = null) {
+        individual = id != null
         chosen = arrayListOf<String>().apply { if (id != null) add(id) }
         step = next
         visible = true
@@ -386,6 +397,7 @@ private fun Schemas(
                     SchemaStep.Select -> step = SchemaStep.Confirm
                     SchemaStep.Confirm -> {
                         visible = false
+                        if (individual) chosen.singleOrNull()?.let { exits.capture(it) }
                         onDelete(chosen.toSet())
                     }
                     SchemaStep.Restore -> {
@@ -405,7 +417,7 @@ private fun Schemas(
             fun Entry(schema: RimeSchemaInfo, active: Boolean) {
                 val id = schema.schemaId
                 val canDelete = editable && id in eligible && enabled.any { it.schemaId != id }
-                SchemaRow(schema, active, state.current == id, applyEnabled, onToggle,
+                SchemaRow(exits, schema, active, state.current == id, applyEnabled, onToggle,
                     if (canDelete) { _ -> open(SchemaStep.Confirm, id) } else null, onOpen)
             }
             if (enabled.isNotEmpty()) SettingsGroup {
@@ -433,6 +445,7 @@ private fun Schemas(
 /** The drag handle belongs to the enabled list. The checkbox only changes membership. */
 @Composable
 private fun SchemaRow(
+    exits: DeleteEffects,
     schema: RimeSchemaInfo,
     active: Boolean,
     current: Boolean,
@@ -441,7 +454,7 @@ private fun SchemaRow(
     onDelete: ((String) -> Unit)?,
     onOpen: (String) -> Unit,
 ) {
-    Column(if (active) Modifier else Modifier.FuyaoSettingsSurface()) {
+    Column(Modifier.deleteRow(exits, schema.schemaId).then(if (active) Modifier else Modifier.FuyaoSettingsSurface())) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

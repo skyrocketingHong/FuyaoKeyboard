@@ -37,6 +37,7 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
     private val route by lazyRoute<SettingsRoute.Phrases>()
     @Composable override fun Content() {
         val items by SavedPhrases.items.collectAsStateWithLifecycle()
+        val exits = rememberDeleteEffects(items.orEmpty())
         val scope = rememberCoroutineScope()
         var old by rememberSaveable { mutableStateOf<String?>(null) }
         var editing by rememberSaveable { mutableStateOf(route.add) }
@@ -61,8 +62,11 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
         fun save(value: String?) {
             if (busy) return
             busy = true
+            val original = old
+            if (value == null && original != null) exits.capture(original)
             scope.launch {
-                val result = SavedPhrases.update(old, value)
+                val result = SavedPhrases.update(original, value)
+                if (result != R.string.done && original != null) exits.cancel(original)
                 busy = false
                 if (result == R.string.done) close() else error = result
             }
@@ -100,12 +104,12 @@ class PhrasesFragment : ComposeFragment(R.string.phrases) {
             }
             return
         }
-        SettingsScreen(privateContent = true) {
+        SettingsScreen(privateContent = true, viewPort = Modifier.deleteViewport(exits)) {
             SettingsGroup {
                 SettingsAction(R.string.phrase_add) { open(null) }
                 if (!deleting && error != 0) FuyaoText(stringResource(error), Modifier.padding(16.dp))
                 items.orEmpty().forEach { phrase ->
-                    Row(Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().deleteRow(exits, phrase, privateContent = true).FuyaoSettingsSurface().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         FuyaoText(phrase, Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.edit)) {
                             open(phrase)
                         }.padding(vertical = 14.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
