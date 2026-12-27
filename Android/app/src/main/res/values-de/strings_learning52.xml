@@ -74,4 +74,6 @@
     <string name="sync_bad_key">Passphrase oder Inhalt konnte nicht bestätigt werden. Ungeprüfte Daten wurden nicht importiert.</string>
     <string name="lm_cursor">Vorschläge beim Öffnen oder Bewegen des Cursors</string>
     <string name="lm_right">Text nach dem Cursor berücksichtigen</string>
+    <string name="learn_special">Bestätigte Fachbegriffe lernen</string>
+    <string name="learn_special_note">Auch kurze Modellnamen wie ROS2.</string>
 </resources>

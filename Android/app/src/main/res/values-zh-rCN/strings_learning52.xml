@@ -74,4 +74,6 @@
     <string name="sync_bad_key">口令或内容认证失败，未导入未通过校验的数据。</string>
     <string name="lm_cursor">打开键盘或移动光标时联想</string>
     <string name="lm_right">结合光标后文优化候选</string>
+    <string name="learn_special">学习主动选中的专业词</string>
+    <string name="learn_special_note">允许记住 ROS2 等含字母和数字的短型号。</string>
 </resources>

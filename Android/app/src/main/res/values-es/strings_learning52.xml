@@ -74,4 +74,6 @@
     <string name="sync_bad_key">No se pudo autenticar la frase de recuperación o el contenido. No se importaron datos sin verificar.</string>
     <string name="lm_cursor">Sugerencias al abrir o mover el cursor</string>
     <string name="lm_right">Usar el texto posterior al cursor</string>
+    <string name="learn_special">Aprender términos técnicos elegidos</string>
+    <string name="learn_special_note">Incluye modelos alfanuméricos cortos como ROS2.</string>
 </resources>

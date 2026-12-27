@@ -17,6 +17,7 @@ internal fun rankCandidates(
     ambiguous: Boolean = false,
     decision: JointDecision? = null,
     personalPaths: Set<String> = emptySet(),
+    established: Set<String> = emptySet(),
     bonus: (String) -> Double
 ): LocalOrder? {
     val native = base.mapIndexed { index, word -> LocalWord(word, index) }.toMutableList()
@@ -79,7 +80,7 @@ internal fun rankCandidates(
             (first.length > 1 || context.length >= 2)
         val threshold = if (protectLexicalMatch && learned < 0.65) 0.95 else 0.6
         val supported = contextual && (decision == null || decision.accepts(best, first))
-        (best !in personalPaths || personal.getValue(best) >= 20.0) &&
+        (best !in personalPaths || best in established || personal.getValue(best) >= 20.0) &&
             (best != generated || learned >= 0) && (learned >= 0.65 || supported) && margin > threshold
     }
     if (0 in slots && (!promote || best == generated)) {
@@ -92,7 +93,7 @@ internal fun rankCandidates(
     var position = minOf(if (usefulPath) 2 else 3, native.size)
     for (text in alternatives) {
         native.add(if (promote && text == best) 0 else position, LocalWord(CandidateWord("", text, ""), null,
-            requiresTap = text in personalPaths && personal.getValue(text) < 20.0))
+            requiresTap = text in personalPaths && !(promote && text == best && text in established) && personal.getValue(text) < 20.0))
         position++
     }
     val edits = corrections.filter { seen.add(it.word.text) }

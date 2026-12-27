@@ -94,4 +94,18 @@ class CandidateRankingTest {
         assertEquals("写意", rank(true)?.words?.first()?.text)
         assertNull(rank(false))
     }
+
+    @Test fun promotionRequiresRecentPersonalEvidenceAndAnUnprotectedSlot() {
+        val known = Recall("九点",true,4,12345)
+        assertTrue(known.established(12346))
+        assertFalse(known.copy(count=3).established(12346))
+        assertFalse(known.established(12345+91L*86400000))
+        fun rank(allowed: Boolean) = requireNotNull(rankCandidates(arrayOf(base[0]),"",
+            mapOf("酒店" to -4f,"九点" to -3f),emptyMap(),listOf("九点"),emptyList(),allowed,
+            personalPaths=setOf("九点"),established=setOf("九点")) { if (it=="九点") 2.0 else 0.0 })
+        assertEquals("九点",rank(true).words.first().text)
+        assertTrue(rank(true).canConfirmFirst)
+        assertEquals("酒店",rank(false).words.first().text)
+        assertTrue(rank(false).items[1].requiresTap)
+    }
 }

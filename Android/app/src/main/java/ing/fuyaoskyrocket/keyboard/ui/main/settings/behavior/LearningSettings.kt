@@ -97,6 +97,8 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
                 summary = if (title == R.string.learn_keys) stringResource(R.string.learn_keys_note) else null,
                 enabled = enabled && (pref != prefs.lmAssociation || prefs.lmMemory.getValue()))
         }
+        FuyaoSwitchPreference(stringResource(R.string.learn_special),prefs.lmSpecial.getValue(),prefs.lmSpecial::setValue,
+            summary = stringResource(R.string.learn_special_note),enabled = enabled && prefs.lmMemory.getValue())
         FuyaoSwitchPreference(stringResource(R.string.lm_history),useHistory,prefs.lmHistory::setValue,enabled=enabled)
         if (useHistory) SettingsAction(R.string.lm_refresh, enabled && !busy) {
             state.perform { RimeRepository.refreshLearningHistory() }

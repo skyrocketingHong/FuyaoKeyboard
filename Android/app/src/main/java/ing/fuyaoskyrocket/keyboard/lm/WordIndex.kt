@@ -96,13 +96,13 @@ internal class WordIndex(private val db: SQLiteDatabase) {
     fun lookup(keys: List<String>): List<Recall> {
         if (keys.isEmpty()) return emptyList()
         val placeholders = keys.joinToString(",") { "?" }
-        val sql = """SELECT u.word, SUM(u.uses), t.cipher FROM word_use u
+        val sql = """SELECT u.word, SUM(u.uses), t.cipher, MAX(u.touched) FROM word_use u
             JOIN terms t ON t.id=u.word LEFT JOIN pins p ON u.word=p.word
             WHERE u.code IN ($placeholders) AND u.uses>0
             GROUP BY u.word ORDER BY p.word IS NOT NULL DESC,SUM(u.uses) DESC,MAX(u.touched) DESC,u.word LIMIT 16"""
         return db.rawQuery(sql, keys.toTypedArray()).use { c -> buildList {
             while (c.moveToNext()) add(Recall(TermCipher.open(c.getString(0),c.getBlob(2)), true,
-                c.getLong(1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()))
+                c.getLong(1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),c.getLong(3)))
         } }
     }
 }

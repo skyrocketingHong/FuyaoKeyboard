@@ -74,4 +74,6 @@
     <string name="sync_bad_key">Не удалось подтвердить пароль или подлинность содержимого. Непроверенные данные не импортированы.</string>
     <string name="lm_cursor">Подсказки при открытии и перемещении курсора</string>
     <string name="lm_right">Учитывать текст после курсора</string>
+    <string name="learn_special">Запоминать выбранные технические термины</string>
+    <string name="learn_special_note">Включая короткие названия моделей, например ROS2.</string>
 </resources>

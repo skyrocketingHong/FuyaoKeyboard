@@ -264,7 +264,7 @@ internal object LocalCandidates {
         val personal = recall.map { it.text }.filter { word ->
             word !in native && word !in extra && word !in basePool.paths &&
                 basePool.recalled.none { it.text == word }
-        }.distinct().take(3)
+        }.distinct().take(8)
         val pool = if (extra.isEmpty() && personal.isEmpty()) basePool else basePool.copy(
             paths = (personal + extra.keys + basePool.paths).distinct().take(16),
             frequencies = basePool.frequencies + extra
@@ -288,11 +288,14 @@ internal object LocalCandidates {
         val fuzzy = keyEvidence?.fuzzy
         val protect = fuzzy != null && dict != null &&
             dict.nativeAlias(raw, native.firstOrNull().orEmpty(), fuzzy)
+        val now = System.currentTimeMillis()
+        val established = recall.filter { it.established(now) }.associateBy { it.text }
         fun ranked(extra: Map<String,Double>) = rankCandidates(base, context, scores, frequencies, paths, corrections,
             canPromote = dict != null && !protect,
             ambiguous = repairs?.spelling == PinyinLexicon.Spelling.Ambiguous, decision = decision,
-            personalPaths = personal.toSet()) { word ->
-            bonus(word) + ((extra[word] ?: 0.0) * 0.45).coerceIn(-0.9,0.9)
+            personalPaths = personal.toSet(), established = established.keys) { word ->
+            val repeated = established[word]?.let { 0.45 * kotlin.math.ln1p(it.count.toDouble()).coerceAtMost(3.0) } ?: 0.0
+            bonus(word) + repeated + ((extra[word] ?: 0.0) * 0.45).coerceIn(-0.9,0.9)
         }
         val original = ranked(emptyMap())
         if (cursor == null || cursor.right.isBlank() || protect) return original

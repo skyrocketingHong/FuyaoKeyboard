@@ -620,7 +620,8 @@ open class KeyboardService : LifecycleInputMethodService() {
                 val sent = deliverText(data.text, data.cursor, data.selectedSuggestion, data.feedback, if (bound) data.bindingTicket else null)
                 if (!sent || data.last) target?.complete(sent)
                 if (sent && bound && owner.valid && data.bindingTicket == ModelPolicy.current) {
-                    if (ModelPolicy.learning(data.bindingTicket)) owner.remember(data.text)
+                    if (ModelPolicy.learning(data.bindingTicket) && acceptableCommit(data.text,data.feedback?.technical == true))
+                        owner.remember(data.text)
                     postRimeJob { if (data.bindingTicket == ModelPolicy.current) modelDelivered(owner, data.text) }
                 }
             }
@@ -861,6 +862,8 @@ open class KeyboardService : LifecycleInputMethodService() {
         val sent = sendText(text, cursor, selectedSuggestion)
         val enabled = bindingTicket == ticket && modelEditor?.bound == true && currentInputStarted && connection === currentInputConnection &&
             !KeyboardApplication.getInstance().isDirectBootMode && ModelPolicy.learning(ticket)
+        feedback?.technical = enabled && access == ModelAccess.Context && (feedback?.position ?: 0) > 0 &&
+            prefs.keyboard.lmMemory.getValue() && prefs.keyboard.lmSpecial.getValue()
         learning.delivered(text, sent, enabled, access, feedback)
         if (enabled && sent && access == ModelAccess.Context && feedback != null && text.isNotEmpty()) {
             learning.lastId?.let { id -> KeyLearning.delivered(ticket, id, feedback.keyUpdate) }

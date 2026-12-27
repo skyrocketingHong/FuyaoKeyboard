@@ -44,14 +44,16 @@ data class LearnFeedback(
     val correction: String? = null, val offeredCorrection: Boolean = false, val offeredPattern: String? = null,
     val prediction: Boolean = false, val priorKey: String = ""
 ) {
+    internal var technical = false
     internal var eventId = ""
     internal var keyUpdate: KeyUpdate? = null
     override fun toString() = "LearnFeedback(position=$position)"
 }
 
 /** Only text accepted by this input connection contributes. Never query the editor for training data. */
-internal fun acceptableCommit(text: String) = text.isNotBlank() && text.length <= 128 &&
-    text.none { it.isDigit() || it.isISOControl() || it == '@' }
+internal fun acceptableCommit(text: String, technical: Boolean = false) =
+    text.isNotBlank() && text.length <= 128 && safeContent(text) &&
+        (text.none(Char::isDigit) || technical && technicalTerm(text))
 
 internal class CommitLearning(private val record: (String, String, LearnFeedback?) -> Unit) {
     constructor(record: (String, String) -> Unit) : this({ prior, word, _ -> record(prior, word) })
@@ -79,7 +81,7 @@ internal class CommitLearning(private val record: (String, String, LearnFeedback
     }
 
     fun delivered(text: String, accepted: Boolean, enabled: Boolean, access: ModelAccess, feedback: LearnFeedback? = null) {
-        if (!accepted || !enabled || !access.personalized || !acceptableCommit(text)) {
+        if (!accepted || !enabled || !access.personalized || !acceptableCommit(text,access == ModelAccess.Context && feedback?.technical == true)) {
             reset()
             return
         }
@@ -88,7 +90,7 @@ internal class CommitLearning(private val record: (String, String, LearnFeedback
             newSource().also { feedback.eventId = it }
         } else null
         val event = if (access == ModelAccess.Context && feedback?.prediction == true)
-            feedback.copy(priorKey = predictionKey(previous)).also { it.keyUpdate = feedback.keyUpdate; it.eventId = feedback.eventId } else feedback
+            feedback.copy(priorKey = predictionKey(previous)).also { it.keyUpdate = feedback.keyUpdate; it.eventId = feedback.eventId; it.technical = feedback.technical } else feedback
         val limit = if (access == ModelAccess.Context) 32 else 2
         record(previous.takeLast(limit), text, event)
         previous = (previous + text.takeLast(limit)).takeLast(limit)
@@ -197,7 +199,8 @@ internal object LocalLearning {
                 if (!pinyin.isNullOrEmpty()) add(spellingId(pinyin))
             }
             val persistent = if (!loaded) emptyList() else store.index.lookup(keys).filterNot { decisions.blocks(learningId(it.text)) }
-            persistent + memory.lookup(schema, dictionary, raw, pinyin)
+            (persistent + memory.lookup(schema, dictionary, raw, pinyin))
+                .filter { prefs.lmSpecial.getValue() || !technicalTerm(it.text) }
         } else emptyList()
         val synced = if (dictionary.isNotBlank() && prefs.lmHistory.getValue())
             history.lookup(dictionary, raw, ::allowHistory) else emptyList()
@@ -216,6 +219,7 @@ internal object LocalLearning {
     @Synchronized fun correctionBonus(pattern: String) = scores.correction(pattern)
     @Synchronized fun bonus(context: String, word: String, dictionary: String = "", code: String = ""): Double {
         val id = learningId(word)
+        if (technicalTerm(word) && !prefs.lmSpecial.getValue()) return 0.0
         if (decisions.blocks(id)) return 0.0
         val prior = if (prefs.lmHistory.getValue() && id !in decisions.removed) history.count(dictionary,code,word) else 0
         val contextual = context.isNotEmpty() && ModelPolicy.associations
@@ -228,10 +232,11 @@ internal object LocalLearning {
 
     fun record(context: String, word: String, feedback: LearnFeedback? = null) {
         val ticket = ModelPolicy.current
-        if (!ModelPolicy.learning(ticket) || !acceptableCommit(word)) return
+        if (!ModelPolicy.learning(ticket) || !acceptableCommit(word,feedback?.technical == true)) return
         app.coroutineScope.launch(writer) {
             try {
                 if (!ModelPolicy.learning(ticket)) return@launch
+                if (word.any(Char::isDigit) && !prefs.lmSpecial.getValue()) return@launch
                 val choiceAllowed = feedback != null && feedback.position > 0 && prefs.lmMemory.getValue()
                 // Do not hold the score cache lock while reading packaged lexical tables.
                 val dictionary = if (choiceAllowed && isPhrase(word))
@@ -245,7 +250,7 @@ internal object LocalLearning {
                     val first = feedback?.first.orEmpty()
                     val text = word.takeIf { choiceAllowed && id !in terms && dictionaryTerm(it) }
                     val association = ModelPolicy.associations
-                    val evidence = if (choiceAllowed && isPhrase(word) &&
+                    val evidence = if (choiceAllowed && dictionaryTerm(word) &&
                         (text != null || id in terms)) {
                         val parent = receipts.lastOrNull()?.takeIf {
                             it.key.source == store.source && it.memory != null && !it.undo &&
@@ -256,7 +261,7 @@ internal object LocalLearning {
                     } else null
                     val r = Receipt(next(), System.currentTimeMillis(), id,
                         context.takeIf { association && it.isNotEmpty() }?.takeLast(2)?.let(::learningId).orEmpty(),
-                        first.takeIf { it.isNotBlank() && it != word }?.let(::learningId).orEmpty(),
+                        first.takeIf { it != word && acceptableCommit(it,feedback?.technical == true) }?.let(::learningId).orEmpty(),
                         feedback?.position ?: 0, feedback?.offeredCorrection == true, feedback?.correction != null,
                         (feedback?.correction ?: feedback?.offeredPattern)?.let(::learningId).orEmpty(),
                         if (association) mixedLearningKey(context, word).orEmpty() else "",

@@ -173,4 +173,16 @@ class PersonalDataTest {
         assertTrue(fit.hasEvidence(pairs + row(23)))
         assertFalse(fit.hasEvidence(pairs.drop(1)))
     }
+
+    @Test fun onlyShortConfirmedModelNamesPassTheNumberException() {
+        for (term in listOf("M20S","RM65","ROS2","H264","YOLOv8","Android17","RM65机械臂")) {
+            assertFalse(acceptableCommit(term))
+            assertTrue(acceptableCommit(term,true))
+            assertTrue(dictionaryTerm(term))
+        }
+        for (term in listOf("OTP123","PIN12","验证码1234","13800138000","A123456","123456789012345678",
+            "a@b.com","www.test.com","https://a.cn","password","token_abcdef","Bearer=abc")) {
+            assertFalse(acceptableCommit(term,true))
+        }
+    }
 }

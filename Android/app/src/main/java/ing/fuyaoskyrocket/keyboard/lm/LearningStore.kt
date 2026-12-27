@@ -18,7 +18,14 @@ import javax.crypto.spec.GCMParameterSpec
 import kotlinx.serialization.json.Json
 
 /** Only explicit short dictionary terms are recoverable. Never persist editor text or raw input codes. */
-internal fun dictionaryTerm(word: String) = word.length in 2..16 && word.all {
+private val technical = Regex("(?:[A-Z]{1,5}v?[0-9]{1,3}[A-Z]?|Android[0-9]{1,2})[㐀-鿿]{0,8}")
+private val sensitive = Regex("(?i)otp|pin|pass(?:word|code)?|token|secret|auth|key|验证码|口令|密码|动态码|账号|密钥|https?://|www[.]|[a-z][.][a-z]{2,}")
+internal fun technicalTerm(text: String) = technical.matches(text) && !sensitive.containsMatchIn(text)
+internal fun safeContent(text: String) = !sensitive.containsMatchIn(text) &&
+    text.none { it == '@' || it.isISOControl() || it == '/' || it == '=' || it == '_' } &&
+    text.split(' ').none { token -> token.length > 20 && token.all { it in 'A'..'Z' || it in 'a'..'z' } }
+
+internal fun dictionaryTerm(word: String) = technicalTerm(word) || word.length in 2..32 && word.all {
     it in '㐀'..'鿿' || it in 'a'..'z' || it in 'A'..'Z'
 }
 

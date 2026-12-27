@@ -74,4 +74,6 @@
     <string name="sync_bad_key">Passphrase or content authentication failed. No unverified data was imported.</string>
     <string name="lm_cursor">Suggest when opening or moving the cursor</string>
     <string name="lm_right">Use text after the cursor</string>
+    <string name="learn_special">Learn confirmed technical terms</string>
+    <string name="learn_special_note">Includes short model names with letters and numbers, such as ROS2.</string>
 </resources>

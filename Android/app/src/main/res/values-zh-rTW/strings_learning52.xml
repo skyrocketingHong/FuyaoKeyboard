@@ -74,4 +74,6 @@
     <string name="sync_bad_key">密碼或內容驗證失敗，未匯入未通過驗證的資料。</string>
     <string name="lm_cursor">開啟鍵盤或移動游標時聯想</string>
     <string name="lm_right">結合游標後文最佳化候選</string>
+    <string name="learn_special">學習主動選取的專業詞</string>
+    <string name="learn_special_note">允許記住 ROS2 等含字母和數字的短型號。</string>
 </resources>

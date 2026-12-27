@@ -74,4 +74,6 @@
     <string name="sync_bad_key">암호 또는 데이터 인증에 실패했습니다. 검증되지 않은 데이터는 가져오지 않았습니다.</string>
     <string name="lm_cursor">키보드를 열거나 커서를 옮길 때 추천</string>
     <string name="lm_right">커서 뒤의 내용 활용</string>
+    <string name="learn_special">선택한 전문 용어 학습</string>
+    <string name="learn_special_note">ROS2 같은 짧은 영숫자 모델명도 포함합니다.</string>
 </resources>

@@ -11,7 +11,7 @@ internal fun spellingId(code: String) = learningId("pinyin:$code")
 internal fun actualId(schema: String, dictionary: String, code: String) =
     learningId("actual:$schema\u0000$dictionary\u0000$code")
 
-internal fun isPhrase(text: String) = text.length in 2..16 && text.all { it in '㐀'..'鿿' }
+internal fun isPhrase(text: String) = text.length in 2..32 && text.all { it in '㐀'..'鿿' }
 
 private fun prefixKeys(text: String): List<String> {
     val suffix = text.takeLast(32).takeLastWhile { it in '㐀'..'鿿' }
@@ -38,7 +38,7 @@ private fun prefixKeys(text: String): List<String> {
             require(it.source == key.source && it < key && prefixes.isNotEmpty())
         }
         require(prefixes.size <= scales.size && prefixes.distinct().size == prefixes.size && prefixes.all(digest::matches))
-        require(cuts.size <= 13 && cuts.all { it in 2..14 } && cuts == cuts.distinct().sorted())
+        require(cuts.size <= 29 && cuts.all { it in 2..30 } && cuts == cuts.distinct().sorted())
         require(actual.isEmpty() || digest.matches(actual))
         require(spellings.size <= 3 && spellings.all { (cut, hashes) ->
             (cut == 0 || cut in cuts) && hashes.size in 1..2 && hashes.all(digest::matches)
@@ -49,11 +49,16 @@ private fun prefixKeys(text: String): List<String> {
         /** Use confirmed commits, dictionary word spans and ICU boundaries, never arbitrary character splits. */
         fun learn(word: String, context: String, choice: LearnFeedback, dictionary: PinyinLexicon?,
                   epoch: Stamp?, parent: Stamp?): PhraseEvidence {
-            require(isPhrase(word))
+            require(dictionaryTerm(word))
             val code = choice.code.takeIf { !choice.prediction && choice.correction == null &&
-                it.length in 2..128 && it.all { c -> c in 'a'..'z' || c in '2'..'9' } }.orEmpty()
+                it.length in 2..128 && it.all { c -> c in 'a'..'z' || c in '2'..'9' || technicalTerm(word) && c in '0'..'9' } }.orEmpty()
             val actual = if (code.isNotEmpty() && choice.schema.isNotBlank() && choice.dictionary.isNotBlank())
                 actualId(choice.schema, choice.dictionary, code) else ""
+            if (!isPhrase(word)) {
+                val aliases = if (technicalTerm(word) || word.all { it in 'a'..'z' || it in 'A'..'Z' })
+                    mapOf(0 to listOf(spellingId(word.lowercase()))) else emptyMap()
+                return PhraseEvidence(actual = actual, spellings = aliases)
+            }
             val cuts = sortedSetOf<Int>()
             val words = BreakIterator.getWordInstance(Locale.CHINESE).apply { setText(word) }
             var boundary = words.first()
@@ -101,7 +106,8 @@ private fun prefixKeys(text: String): List<String> {
     }
 }
 
-internal data class Recall(val text: String, val exact: Boolean, val count: Int) {
+internal data class Recall(val text: String, val exact: Boolean, val count: Int, val used: Long = 0) {
+    fun established(now: Long) = exact && count >= 4 && used > 0 && now - used in 0..(90L * 86400000)
     override fun toString() = "Recall(exact=$exact, count=$count)"
 }
 
@@ -166,7 +172,7 @@ internal class PhraseMemory(var preferences: Preferences) {
         }
         if (evidence.epoch == preferences.associationEpoch) {
             fun associate(keys: List<String>, word: String, owners: List<Source>) {
-                if (word.length > 12) return
+                if (word.length > 24) return
                 for ((i,key) in keys.withIndex()) link("n"+key,word,i == keys.lastIndex,owners)
             }
             for (cut in evidence.cuts) if (cut <= text.length - 2)
@@ -176,10 +182,10 @@ internal class PhraseMemory(var preferences: Preferences) {
             var prior = evidence.parent
             var phrase = text
             var chain = single
-            while (prior != null && chain.size < 4) {
+            while (prior != null && chain.size < 8) {
                 val before = sources[prior] ?: break
                 val anchor = before.row.memory ?: break
-                if (anchor.epoch != evidence.epoch || before.text.length + phrase.length > 12) break
+                if (anchor.epoch != evidence.epoch || before.text.length + phrase.length > 24) break
                 chain = chain + before
                 phrase = before.text + phrase
                 associate(anchor.prefixes, phrase, chain)
@@ -208,7 +214,7 @@ internal class PhraseMemory(var preferences: Preferences) {
         }
         return found.values.sortedWith(compareByDescending<Recall> {
             preferences.decisions[learningId(it.text)]?.choice == Choice.Pin
-        }.thenByDescending { it.exact }.thenByDescending { it.count }.thenByDescending { it.text.length }).take(8)
+        }.thenByDescending { it.exact }.thenByDescending { it.count }.thenByDescending { it.text.length }).take(16)
     }
 
     fun next(context: String): List<Recall> {
