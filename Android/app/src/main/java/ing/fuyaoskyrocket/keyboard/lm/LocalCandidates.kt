@@ -139,7 +139,11 @@ internal class LocalOrder(val items: List<LocalWord>, val originals: Int, val pr
 internal fun orderPredictions(
     predictions: List<Prediction>, ending: String?, bonus: (String) -> Double
 ): List<String> {
-    predictions.singleOrNull()?.takeIf { it.isSentenceMark() }?.let { return listOf(it.text) }
+    predictions.firstOrNull()?.takeIf { it.isSentenceMark() }?.let { mark ->
+        val alternatives = predictions.filterNot { it.isSentenceMark() }
+        if (alternatives.isEmpty()) return listOf(mark.text)
+        return listOf(mark.text) + orderPredictions(alternatives, null, bonus).take(PREDICTION_LIMIT - 1)
+    }
     val ordered = predictions.distinctBy { it.text }.map { item ->
         val bias = bonus(item.text)
         item.text to (item.score + if (bias >= 20.0) bias else bias.coerceIn(-1.0, 1.0))
@@ -163,7 +167,7 @@ internal fun orderPredictions(
 internal fun orderContinuations(predictions: List<Prediction>, ending: String?, recall: List<Recall>,
                                 scores: Map<String, Float>, bonus: (String) -> Double): List<String> {
     if (recall.isEmpty()) return orderPredictions(predictions, ending, bonus)
-    val stop = predictions.singleOrNull()?.takeIf { it.isSentenceMark() }
+    val stop = predictions.firstOrNull()?.takeIf { it.isSentenceMark() }
     val extra = recall.mapNotNull { hit ->
         val score = scores[hit.text]?.takeIf { it.isFinite() } ?: return@mapNotNull null
         if (stop != null && !hit.exact || !hit.exact && score < -6.8f) return@mapNotNull null
@@ -172,7 +176,8 @@ internal fun orderContinuations(predictions: List<Prediction>, ending: String?, 
     }
     if (stop != null) {
         val alternative = extra.maxByOrNull { it.score + bonus(it.text) }
-        return listOfNotNull(stop.text, alternative?.text)
+        val words = orderPredictions(predictions, null, bonus)
+        return (listOfNotNull(stop.text, alternative?.text) + words.drop(1)).distinct().take(PREDICTION_LIMIT)
     }
     val result = orderPredictions(predictions + extra, ending, bonus).toMutableList()
     // A matching long prefix may introduce one weak hint even when the base list is already full.

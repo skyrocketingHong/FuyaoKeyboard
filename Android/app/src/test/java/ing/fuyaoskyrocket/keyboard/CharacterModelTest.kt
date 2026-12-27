@@ -74,6 +74,42 @@ class CharacterModelTest {
         assertFalse(canPredictAfter("？"))
     }
 
+    @Test fun mixedBoundaryKeepsAStrongTextAlternativeWithoutDiscardingTheMark() {
+        val vocab = MutableList(16384) { "<$it>" }.apply {
+            tokens.take(4).forEachIndexed { i, token -> this[i] = token }
+            repeat(256) { this[128 + it] = "<0x" + it.toString(16).uppercase().padStart(2, '0') + ">" }
+            this[384] = "？"
+            this[385] = "明"
+            this[386] = "天"
+            this[387] = "还能"
+        }
+        val codec = HybridCodec(vocab, List(vocab.size) { 100 }, listOf("ming"))
+        var markScore = 0.25f
+        var stop = 0.2f
+        var winner = 384
+        val model = CharacterModel(vocab, 256, codec = codec, draft = { FloatArray(34).apply { this[32] = stop } }) { _, rows, _ ->
+            if (rows == 1) FloatArray(vocab.size) { -30f }.apply {
+                this[winner] = markScore
+                this[386] = 0f
+                this[387] = -0.1f
+            } else FloatArray(rows * 2).apply { repeat(rows) { this[2 * it] = 3f } }
+        }
+        val mixed = model.predictions("明", true)
+        assertEquals(listOf("？", "天", "还能"), orderPredictions(mixed, "app") { 0.0 })
+        assertEquals(listOf("？", "还能", "天"), orderContinuations(mixed, null,
+            listOf(Recall("还能", true, 3), Recall("不会", false, 5)),
+            mapOf("还能" to -1f, "不会" to -0.1f)) { 0.0 })
+        assertTrue(model.predict("明？", true).isEmpty())
+        stop = 0.9f
+        assertEquals(listOf("？"), model.predict("明", true))
+        stop = 0.1f
+        markScore = 1f
+        assertEquals(listOf("？"), model.predict("明", true))
+        winner = 3
+        markScore = 0.2f
+        assertEquals(listOf("？"), model.predict("明", true))
+    }
+
     @Test fun aLowerRankedQuestionMarkDoesNotHideTheNextWord() {
         val vocab = tokens + listOf("？", "，")
         val model = CharacterModel(vocab, 16) { _, _, _ ->

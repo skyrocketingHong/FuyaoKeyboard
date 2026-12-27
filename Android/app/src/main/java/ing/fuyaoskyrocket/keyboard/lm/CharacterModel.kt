@@ -83,21 +83,36 @@ internal class CharacterModel(
         }
     }
 
-    private fun heads(logits: FloatArray, winner: Int): List<Int> {
-        val top = mutableListOf<Int>()
+    private data class Heads(val ids: List<Int>, val logTotal: Double, val textMajority: Boolean)
+
+    private fun heads(logits: FloatArray, winner: Int): Heads {
+        val top = ArrayList<Int>(PREDICTION_LIMIT + 1)
+        val peak = logits[winner]
+        var text = 0.0
+        var other = 0.0
         for (id in logits.indices) {
-            if (!predictable[id] || top.size == PREDICTION_LIMIT && logits[id] <= logits[top.last()]) continue
-            top.add(id)
-            top.sortByDescending { logits[it] }
+            // One stable softmax denominator for both the boundary check and phrase scores.
+            val weight = exp((logits[id] - peak).toDouble())
+            if (!predictable[id]) {
+                other += weight
+                continue
+            }
+            text += weight
+            if (top.size == PREDICTION_LIMIT && logits[id] <= logits[top.last()]) continue
+            var i = top.size
+            while (i > 0 && logits[id] > logits[top[i - 1]]) i--
+            top.add(i, id)
             if (top.size > PREDICTION_LIMIT) top.removeAt(PREDICTION_LIMIT)
         }
-        if (top.isEmpty()) return emptyList()
-        val peak = logits[top.first()]
+        val logTotal = peak + ln(text + other)
         // A rare glyph overwhelming every common character indicates an unreliable prefix.
-        if (winner >= 4 && logits[winner] - peak > 3f) return emptyList()
-        val mass = logits.indices.sumOf { if (predictable[it]) exp((logits[it] - peak).toDouble()) else 0.0 }
+        if (top.isEmpty() || winner >= 4 && peak - logits[top.first()] > 3f) {
+            return Heads(emptyList(), logTotal, false)
+        }
         // Avoid filling the bar with the flat tail of a very peaked distribution.
-        return top.filter { exp((logits[it] - peak).toDouble()) >= maxOf(0.025, mass * 0.003) }
+        val best = logits[top.first()]
+        val minimum = maxOf(ln(0.025) + best, ln(0.003 * text) + peak)
+        return Heads(top.takeWhile { logits[it] >= minimum }, logTotal, text > other)
     }
 
     private fun next(input: List<Int>, checkActive: () -> Unit): FloatArray {
@@ -206,24 +221,27 @@ internal class CharacterModel(
                     checkActive: () -> Unit = {}): List<Prediction> {
         var start = prefix(context).takeLast(length)
         var logits = next(start, checkActive)
-        // Check the unfiltered winner before dropping punctuation. A sentence boundary
-        // is a reason to stop, even when a lower-ranked word passes the display cutoff.
+        // A literal mark stays first. Only mixed models can also offer text when
+        // its combined probability outweighs all punctuation and special tokens.
         val winner = logits.indices.maxBy { logits[it] }
-        if (context.isNotEmpty() && (winner == 3 || tokens[winner] in sentenceMarks)) {
-            return sentenceEnd(context, logits, tokens[winner])
-        }
-        var first = heads(logits, winner)
+        val boundary = context.isNotEmpty() && (winner == 3 || tokens[winner] in sentenceMarks)
+        val mark = if (boundary) sentenceEnd(context, logits, tokens[winner]) else emptyList()
+        if (boundary && (winner == 3 || codec == null || mark.isEmpty())) return mark
+        val options = heads(logits, winner)
+        if (boundary && (!options.textMajority || options.ids.isEmpty())) return mark
+        var first = options.ids
         if (first.isEmpty() && codec == null && context.isNotEmpty() && "，" in ids) {
             // Only legacy character models need the rare-glyph fallback. Mixed-token
             // predictions must use the actual prefix, including for the future heads.
             start = (start + ids.getValue("，")).takeLast(length)
             logits = next(start, checkActive)
-            first = heads(logits, logits.indices.maxBy { logits[it] })
+            first = heads(logits, logits.indices.maxBy { logits[it] }).ids
         }
-        if (!phrases) return first.filterNot { context.endsWith(tokens[it] + tokens[it]) }
+        if (!phrases) return mark + first.filterNot { context.endsWith(tokens[it] + tokens[it]) }
+            .take(PREDICTION_LIMIT - mark.size)
             .map { Prediction(tokens[it], (logits[it] - logits[first.first()]).toDouble()) }
 
-        if (codec != null) return predictMixed(context, start, first, logits, known, checkActive)
+        if (codec != null) return predictMixed(context, start, options, logits, mark, known, checkActive)
         if (joint != null && first.isNotEmpty()) return expandPhrases(context, start, first, logits, known, checkActive)
             .mapIndexed { rank, word -> Prediction(word, -ln(1.0 + rank)) }
 
@@ -264,25 +282,25 @@ internal class CharacterModel(
 
     // Future heads only prioritize branches. Every proposed continuation must
     // also survive the causal model, including when the two heads disagree.
-    private fun predictMixed(context: String, start: List<Int>, first: List<Int>, logits: FloatArray,
+    private fun predictMixed(context: String, start: List<Int>, options: Heads, logits: FloatArray,
+                             mark: List<Prediction>,
                              known: ((String) -> Boolean)?, checkActive: () -> Unit): List<Prediction> {
         checkActive()
         val proposal = checkNotNull(draft).invoke()
         require(proposal.size == 34 && proposal.all(Float::isFinite))
-        if (proposal[32] > 0.85f) return sentenceEnd(context, logits)
+        if (proposal[32] > 0.85f) return mark.ifEmpty { sentenceEnd(context, logits) }
+        val first = options.ids
         if (first.isEmpty()) return emptyList()
-        val peak = logits.max()
-        val mass = logits.sumOf { exp((it-peak).toDouble()) }
         val candidates = mutableMapOf<String,Double>()
         var current = first.mapNotNull { id ->
-            val score = logits[id] - peak - ln(mass)
+            val score = logits[id] - options.logTotal
             val word = tokens[id]
             if (word.length > 12 || score < -6.8 || context.endsWith(word)) null else {
                 candidates[word] = score
                 Branch(listOf(id),word,score)
             }
         }
-        var budget = if (proposal[33] > 0.65f) 4 else 12
+        var budget = if (mark.isNotEmpty() || proposal[33] > 0.65f) 4 else 12
         for (depth in 0..3) {
             if (budget == 0 || current.isEmpty()) break
             val batch = current.sortedByDescending { it.score }.take(minOf(budget, 8))
@@ -312,7 +330,7 @@ internal class CharacterModel(
                 }
             }
         }
-        return candidates.entries.sortedByDescending { it.value }.take(PREDICTION_LIMIT)
+        return mark + candidates.entries.sortedByDescending { it.value }.take(PREDICTION_LIMIT - mark.size)
             .map { Prediction(it.key, it.value) }
     }
 
