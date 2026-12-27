@@ -4,6 +4,14 @@ English | [简体中文](./CHANGELOG_ZH.md)
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 27.3.1 (2026-12-27)
+
+- Get suggestions when opening a field with existing text or moving the cursor. The keyboard can use text after the cursor to rank candidates when the app permits access.
+- The personal dictionary no longer has a 10,000-entry cap. It retains verified input codes and lets frequently used terms compete for first place. Phrase learning across selections and technical term learning are off by default. The keyboard Send action can reinforce verified words still in the field.
+- Improved backspace feedback, fuzzy Pinyin protection, touch calibration and Rime history suggestions. The learning overview shows eligible choices and training conditions. Automatic training can run when charging and idle after 20 eligible changes of selection.
+- Schedule encrypted backups and sync learning data through a shared folder or HTTPS WebDAV. Large dictionaries use authenticated blocks. Update both keyboards before transferring data because older clients may reject new fields or large dictionaries.
+- Improved scrolling in expanded candidates, stroke filtering and toolbar layout. Emoji search follows the selected language and input schema. Emoji font update checks are more reliable.
+
 ## 27.3 (2026-12-25)
 
 - Export and restore now share a page with grouped selections, estimates, confirmation and results. Shortcuts preselect related categories.
