@@ -72,4 +72,6 @@
     <string name="sync_conflict">远端数据已更新，请重试以合并最新变更。</string>
     <string name="sync_full">包含已安装的基础模型</string>
     <string name="sync_bad_key">口令或内容认证失败，未导入未通过校验的数据。</string>
+    <string name="lm_cursor">打开键盘或移动光标时联想</string>
+    <string name="lm_right">结合光标后文优化候选</string>
 </resources>

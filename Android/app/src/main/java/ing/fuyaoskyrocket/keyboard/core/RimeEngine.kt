@@ -194,7 +194,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
     }
 
-    private fun requestOrder(owner: ModelEditor, frame: RimeFrame?, calculate: suspend () -> LocalOrder?) {
+    private fun requestOrder(owner: ModelEditor, frame: RimeFrame?, calculate: suspend ((LocalOrder?) -> Unit) -> LocalOrder?) {
         val ticket = generation
         val touches = owner.touches.get()
         val revision = modelRevision
@@ -207,7 +207,21 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                 if (!owner.valid || !owner.bound || !ModelPolicy.enabled(mode) || !TextModels.ready() || !ModelPolicy.enabled(mode)) return@launch
                 val started = System.nanoTime()
                 // A completed request can legitimately have no prediction.
-                val attempt = withTimeoutOrNull(450) { Result.success(calculate()) }
+                var baseline: LocalOrder? = null
+                var optionalStarted = 0L
+                val attempt = try {
+                    withTimeoutOrNull(450) {
+                        Result.success(calculate {
+                            baseline = it
+                            optionalStarted = System.nanoTime()
+                        })
+                    }
+                } catch (failure: Exception) {
+                    ensureActive()
+                    if (optionalStarted == 0L) throw failure
+                    null
+                }
+                val expired = optionalStarted != 0L && System.nanoTime() - optionalStarted > 100_000_000L
                 val elapsed = System.nanoTime() - started
                 ensureActive()
                 onEngine {
@@ -215,7 +229,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                         revision != TextModels.revision || !ModelPolicy.enabled(mode) || !canInput() || ascii) return@onEngine
                     val snapshot = TextModels.status.value
                     val event = if (frame == null) ModelEvent.Next else ModelEvent.Rank
-                    val result = attempt?.getOrNull()
+                    val result = if (attempt == null || expired) baseline else attempt.getOrNull()
                     ModelLog.add(if (attempt == null) ModelEvent.Timeout else event,
                         snapshot.execution?.backend, snapshot.details,
                         if (attempt == null) event.name.uppercase() else if (result == null) "EMPTY" else "OK", elapsed)
@@ -231,6 +245,20 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
     }
 
+    override suspend fun predictAtCursor(editor: ModelEditor) = onEngine {
+        val prefs = AppPrefs.getInstance().keyboard
+        if (editor !== this.editor || !editor.valid || !editor.canRecall || !localRequested ||
+            !prefs.lmContext.getValue() || !prefs.lmNext.getValue() || !prefs.lmCursor.getValue() ||
+            !canInput() || ascii || bypass || paged || inputPanelCached.preedit.isNotEmpty()) return@onEngine
+        if (order?.predictions == true) clearPanel()
+        if (hasCandidates || localComposition) return@onEngine
+        if (!editor.bound) refresh()
+        if (!editor.bound || binding != schema || hasCandidates || inputPanelCached.preedit.isNotEmpty()) return@onEngine
+        invalidateOrder()
+        val dictionary = dictionaryId
+        requestOrder(editor,null) { preserve -> LocalCandidates.predict(editor,null,dictionary,preserve) }
+    }
+
     override suspend fun modelDelivered(editor: ModelEditor, text: String) = onEngine {
         if (binding != schema || !editor.bound || editor !== this.editor || !editor.valid || !canInput() || ascii || !localRequested ||
             supportFor(schema) == SchemaSupport.Native || !AppPrefs.getInstance().keyboard.lmNext.getValue() ||
@@ -238,7 +266,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             !canPredictAfter(text)) return@onEngine
         invalidateOrder()
         val dictionary = dictionaryId
-        requestOrder(editor, null) { LocalCandidates.afterCommit(editor, text, dictionary) }
+        requestOrder(editor, null) { preserve -> LocalCandidates.predict(editor, text, dictionary,preserve) }
     }
     private val verbose get() = AppPrefs.getInstance().internal.verboseLog.getValue()
 
@@ -522,9 +550,9 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             null
         }
         keyEvidence = evidence
-        requestOrder(owner, frame) {
+        requestOrder(owner, frame) { preserve ->
             LocalCandidates.rank(owner, raw, frame.candidates, generate, dictionary, adapter,
-                schema = complete, keyEvidence = evidence)
+                schema = complete, keyEvidence = evidence, preserve = preserve)
         }
     }
 

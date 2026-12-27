@@ -72,4 +72,6 @@
     <string name="sync_conflict">Los datos remotos han cambiado. Vuelve a intentarlo para combinar los últimos cambios.</string>
     <string name="sync_full">Incluir el modelo base instalado</string>
     <string name="sync_bad_key">No se pudo autenticar la frase de recuperación o el contenido. No se importaron datos sin verificar.</string>
+    <string name="lm_cursor">Sugerencias al abrir o mover el cursor</string>
+    <string name="lm_right">Usar el texto posterior al cursor</string>
 </resources>

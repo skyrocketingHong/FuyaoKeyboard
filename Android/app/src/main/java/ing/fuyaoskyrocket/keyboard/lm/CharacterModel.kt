@@ -15,7 +15,7 @@ internal fun Prediction.isSentenceMark() = text in sentenceMarks
 /** Mirrors FuyaoKeyboardLM encode_group and candidate_scores. Zero labels mask the prefix and padding. */
 internal class CharacterModel(
     private val tokens: List<String>,
-    private val length: Int,
+    internal val length: Int,
     val joint: ((LongArray) -> FloatArray)? = null,
     val codec: HybridCodec? = null,
     private val draft: (() -> FloatArray)? = null,
@@ -30,6 +30,7 @@ internal class CharacterModel(
     }
 
     internal fun encode(text: String) = codec?.encode(text) ?: text.codePoints().map { ids[Character.toString(it)] ?: 1 }.toArray()
+    internal fun scoreRight(input: LongArray, rows: Int, targets: IntArray) = infer(input,rows,targets)
     private fun prefix(context: String) = intArrayOf(2) + encode(context).takeLast(if (codec != null) 63 else 64)
 
     fun scores(context: String, choices: List<String>, checkActive: () -> Unit = {}): Map<String, Float> {

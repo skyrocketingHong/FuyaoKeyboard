@@ -161,6 +161,8 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val inputModel = enumList(R.string.lm_mode, "input_model", ing.fuyaoskyrocket.keyboard.lm.InputModel.Local)
         val lmDevice = enumList(R.string.lm_backend, "lm_device", ing.fuyaoskyrocket.keyboard.lm.ModelDevice.Auto)
         val lmContext = switch(R.string.lm_context, "lm_context", true)
+        val lmCursor = switch(R.string.lm_cursor, "lm_cursor", true)
+        val lmRight = switch(R.string.lm_right, "lm_right", true)
         val lmSentences = switch(R.string.lm_sentences, "lm_sentences", true)
         val lmCorrection = switch(R.string.lm_correction, "lm_correction", true)
         val lmNext = switch(R.string.lm_next, "lm_next", true)

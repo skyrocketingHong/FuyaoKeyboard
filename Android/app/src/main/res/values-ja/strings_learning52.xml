@@ -72,4 +72,6 @@
     <string name="sync_conflict">リモートのデータが更新されました。再試行して最新の変更を統合してください。</string>
     <string name="sync_full">インストール済みの基本モデルを含める</string>
     <string name="sync_bad_key">パスフレーズまたは内容を認証できませんでした。未検証のデータは取り込んでいません。</string>
+    <string name="lm_cursor">表示時とカーソル移動時に候補を表示</string>
+    <string name="lm_right">カーソル後の文字も考慮</string>
 </resources>

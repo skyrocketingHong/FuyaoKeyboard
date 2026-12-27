@@ -72,4 +72,6 @@
     <string name="sync_conflict">Die Daten am Ziel wurden aktualisiert. Versuche es erneut, um die neuesten Änderungen zusammenzuführen.</string>
     <string name="sync_full">Installiertes Basismodell einschließen</string>
     <string name="sync_bad_key">Passphrase oder Inhalt konnte nicht bestätigt werden. Ungeprüfte Daten wurden nicht importiert.</string>
+    <string name="lm_cursor">Vorschläge beim Öffnen oder Bewegen des Cursors</string>
+    <string name="lm_right">Text nach dem Cursor berücksichtigen</string>
 </resources>

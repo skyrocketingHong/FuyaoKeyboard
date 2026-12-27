@@ -52,6 +52,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.launch
@@ -151,7 +152,36 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     private var learningTicket = ModelPolicy.current
 
-    internal fun freezeModelOrder() { modelEditor?.touches?.incrementAndGet() }
+    private var cursorJob: Job? = null
+    private var initialCursorInfo: EditorInfo? = null
+    private var pendingCursorMove = false
+
+    internal fun freezeModelOrder() {
+        cursorJob?.cancel()
+        modelEditor?.touches?.incrementAndGet()
+    }
+
+    private fun predictAtRest() {
+        cursorJob?.cancel()
+        val owner = modelEditor ?: return
+        if (access != ModelAccess.Context || !currentInputStarted || editorBusy() ||
+            !prefs.keyboard.lmCursor.getValue() || !prefs.keyboard.lmContext.getValue() ||
+            !prefs.keyboard.lmNext.getValue() || !ModelPolicy.enabled()) return
+        val taps = owner.touches.get()
+        cursorJob = lifecycleScope.launch {
+            delay(85)
+            if (owner !== modelEditor || !owner.valid || editorBusy() || owner.touches.get() != taps ||
+                !isInputViewShown || !currentInputStarted) return@launch
+            postRimeJob { if (owner.touches.get() == taps) predictAtCursor(owner) }
+        }
+    }
+
+    private fun cursorEdit() {
+        freezeModelOrder()
+        initialCursorInfo = null
+        pendingCursorMove = true
+        learning.reset()
+    }
 
     /** Read only a confirmed tap in an eligible editor. Queue the observation with its key
      * so rapid taps cannot race an earlier candidate selection on the Rime dispatcher. */
@@ -168,6 +198,9 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private fun bindModelEditor(info: EditorInfo?) {
+        cursorJob?.cancel()
+        initialCursorInfo = null
+        pendingCursorMove = false
         modelEditor?.invalidate()
         learning.reset()
         val connection = currentInputConnection
@@ -175,7 +208,22 @@ open class KeyboardService : LifecycleInputMethodService() {
         val next = when {
             info == null || connection == null || selection.latest.isNotEmpty() ||
                 KeyboardApplication.getInstance().isDirectBootMode -> null
-            else -> access.editor { connection.getTextBeforeCursor(64, 0)?.toString() }
+            else -> access.editor { null }?.also { owner ->
+                if (access == ModelAccess.Context) owner.surrounding = read@{ right ->
+                    val state = withContext(Dispatchers.Main.immediate) {
+                        if (owner !== modelEditor || currentInputConnection !== connection || !owner.valid ||
+                            access != ModelAccess.Context || selection.latest.isNotEmpty()) return@withContext null
+                        val initial = initialCursorInfo
+                        initialCursorInfo = null
+                        Triple(selection.latest.start,initial,composingText.toString())
+                    } ?: return@read null
+                    val snapshot = readCursor(connection,state.second,state.first,right) ?: return@read null
+                    if (state.third.isEmpty()) snapshot
+                    else if (snapshot.left.endsWith(state.third))
+                        CursorText(snapshot.left.dropLast(state.third.length),snapshot.right)
+                    else null
+                }
+            }
         }
         modelEditor = next
         postRimeJob { setModelEditor(next) }
@@ -705,7 +753,7 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     private fun handleBackspaceKey() {
         val prior = learning.lastId
-        learning.reset()
+        cursorEdit()
         val info = currentInputEditorInfo ?: return
         val ic = currentInputConnection ?: return
         val lastSelection = selection.latest
@@ -764,6 +812,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private fun handleArrowKey(keyCode: Int) {
+        cursorEdit()
         val info = currentInputEditorInfo ?: return
         val ic = currentInputConnection ?: return
         val type = info.inputType and InputType.TYPE_MASK_CLASS
@@ -806,6 +855,9 @@ open class KeyboardService : LifecycleInputMethodService() {
             learning.reset()
             learningTicket = ticket
         }
+        cursorJob?.cancel()
+        initialCursorInfo = null
+        pendingCursorMove = false
         val sent = sendText(text, cursor, selectedSuggestion)
         val enabled = bindingTicket == ticket && modelEditor?.bound == true && currentInputStarted && connection === currentInputConnection &&
             !KeyboardApplication.getInstance().isDirectBootMode && ModelPolicy.learning(ticket)
@@ -929,6 +981,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     fun applySelectionOffset(offsetStart: Int, offsetEnd: Int = 0) {
+        cursorEdit()
         val lastSelection = selection.latest
         currentInputConnection?.also {
             val start = max(lastSelection.start + offsetStart, 0)
@@ -1209,7 +1262,15 @@ open class KeyboardService : LifecycleInputMethodService() {
         PersonalTraining.stop()
         if (!keepLiveDictation(info, restarting)) closeVoice()
         // Keep the stricter flags if the browser changed EditorInfo between callbacks.
-        if (modelEditor == null || modelAccess(info, remoteInput) < access) bindModelEditor(info)
+        val stricter = modelAccess(info, remoteInput) < access
+        if (stricter) {
+            val flags = CapabilityFlags.fromEditorInfo(info)
+            capabilityFlags = CapabilityFlags(capabilityFlags.flags or flags.flags)
+            val updated = capabilityFlags
+            postRimeJob { setCapFlags(updated) }
+        }
+        if (modelEditor == null || stricter) bindModelEditor(info)
+        if (!restarting && access == ModelAccess.Context && !editorBusy()) initialCursorInfo = info
         if (info.packageName != packageName && !KeyboardApplication.getInstance().isDirectBootMode) {
             lastModelAccess.value = access
         }
@@ -1218,6 +1279,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         postRimeJob {
             focus(true)
         }
+        predictAtRest()
         if (inputDeviceMgr.evaluateOnStartInputView(info, this)) {
             // because onStartInputView will always be called after onStartInput,
             // editorInfo and capFlags should be up-to-date
@@ -1251,6 +1313,8 @@ open class KeyboardService : LifecycleInputMethodService() {
             if (currentInputStarted && access == ModelAccess.Context) undoLearning(it)
         }
         Timber.d("Selection changed")
+        val previousEditor = modelEditor
+        initialCursorInfo = null
         handleCursorUpdate(
             newSelStart,
             newSelEnd,
@@ -1258,6 +1322,11 @@ open class KeyboardService : LifecycleInputMethodService() {
             candidatesEnd,
             cursorUpdateIndex
         )
+        if (newSelStart == newSelEnd && newSelStart >= 0 && candidatesStart < 0 &&
+            (previousEditor !== modelEditor || pendingCursorMove)) {
+            pendingCursorMove = false
+            predictAtRest()
+        }
         inputView?.updateSelection(newSelStart, newSelEnd)
         if (newSelStart == newSelEnd) dictation?.editorReady()
     }

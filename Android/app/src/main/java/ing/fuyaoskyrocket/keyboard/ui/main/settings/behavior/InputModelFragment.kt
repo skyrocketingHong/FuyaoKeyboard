@@ -196,7 +196,7 @@ class InputModelFragment : ComposeFragment(R.string.lm_mode) {
             DeviceSettings(status, tools, preferred)
             if (info != null) HardwareTest(info, tools, status.fastest)
             with(prefs) {
-                Group(R.string.lm_suggestions, lmContext, lmSentences, lmCorrection, lmNext, lmPhrases)
+                Group(R.string.lm_suggestions, lmContext, lmCursor, lmRight, lmSentences, lmCorrection, lmNext, lmPhrases)
                 SectionHeader(stringResource(R.string.lm_privacy)) {
                     DeleteButton(R.string.lm_clear, tools.free) { confirm = R.string.lm_clear }
                 }

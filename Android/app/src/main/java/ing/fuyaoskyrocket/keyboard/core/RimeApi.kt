@@ -49,6 +49,7 @@ interface RimeApi {
     suspend fun sendEditorKey(keyCode: Int)
     suspend fun refreshModel()
     suspend fun setModelEditor(editor: ModelEditor?)
+    suspend fun predictAtCursor(editor: ModelEditor)
     suspend fun modelDelivered(editor: ModelEditor, text: String)
     suspend fun select(idx: Int, expected: String? = null): Boolean
     /** Gestures select relative to the active Rime page, independent of candidate layout. */

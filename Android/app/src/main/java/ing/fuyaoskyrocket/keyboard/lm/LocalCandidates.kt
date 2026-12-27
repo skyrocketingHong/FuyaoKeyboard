@@ -18,7 +18,11 @@ class ModelEditor(
     internal val personalized: Boolean = true,
     private val beforeCursor: (() -> String?)? = null
 ) {
-    private companion object { val nextCacheId = AtomicLong() }
+    private companion object {
+        val nextCacheId = AtomicLong()
+        val reads = Dispatchers.IO.limitedParallelism(2)
+    }
+    internal var surrounding: (suspend (Boolean) -> CursorText?)? = null
     @Volatile internal var cacheId = nextCacheId.incrementAndGet()
         private set
     @Volatile internal var bound = false
@@ -52,36 +56,42 @@ class ModelEditor(
         touches.incrementAndGet()
     }
 
-    suspend fun context(): String? = withContext(Dispatchers.IO) {
+    internal suspend fun read(right: Boolean): CursorText? = withContext(reads) {
         if (!valid || beforeCursor == null) return@withContext null
         try {
-            beforeCursor.invoke()?.takeLast(64)?.takeIf { valid }
+            val provider = surrounding
+            val result = if (provider != null) provider(right) else beforeCursor.invoke()?.let {
+                CursorText(clipContext(it,128,true),"")
+            }
+            result?.takeIf { valid }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: RuntimeException) {
-            // Some custom InputConnections support commits but reject readback.
             null
         }
     }
 
-    // Some editors report a successful commit before their readback catches up.
-    // Never reuse another editor's text. Learning has its own delivery receipt.
-    internal suspend fun afterCommit(text: String): String? {
+    suspend fun context(): String? = read(false)?.left
+    internal suspend fun afterCommit(text: String): String? = confirmed(text,false)?.left
+
+    internal suspend fun confirmed(text: String, right: Boolean): CursorText? {
         if (!valid || text.isEmpty()) return null
-        val expected = text.takeLast(64)
-        var read = context()
-        if (valid && !read.isNullOrEmpty() && !read.endsWith(expected)) {
+        val expected = clipContext(text,128,true)
+        var snapshot = read(right)
+        if (valid && !snapshot?.left.isNullOrEmpty() && !snapshot.left.endsWith(expected)) {
             delay(24)
-            read = context()
+            snapshot = read(right)
         }
         if (!valid) return null
+        val left = snapshot?.left.orEmpty()
         return when {
-            read.isNullOrEmpty() -> expected
-            read.endsWith(expected) -> read
-            expected.endsWith(read) -> expected
+            left.isEmpty() -> CursorText(expected,"")
+            left.endsWith(expected) -> snapshot
+            expected.endsWith(left) -> CursorText(expected,"")
             else -> null
         }
     }
+
 }
 
 internal fun canPredictAfter(text: String): Boolean {
@@ -187,9 +197,11 @@ internal object LocalCandidates {
     @Synchronized fun release() { lexicon = null }
 
     suspend fun rank(editor: ModelEditor, raw: String, base: Array<CandidateWord>, generate: Boolean,
-                     dictionaryId: String, adapter: String?, schema: String = "", keyEvidence: KeyEvidence? = null): LocalOrder? {
+                     dictionaryId: String, adapter: String?, schema: String = "", keyEvidence: KeyEvidence? = null,
+                     preserve: (LocalOrder?) -> Unit = {}): LocalOrder? {
         if (!editor.valid || !editor.bound) return null
-        val context = if (editor.bound && prefs.lmContext.getValue()) editor.context().orEmpty() else ""
+        val cursor = if (editor.bound && prefs.lmContext.getValue()) editor.read(prefs.lmRight.getValue()) else null
+        val context = cursor?.left.orEmpty()
         val long = (generate || adapter != null) && prefs.lmSentences.getValue()
         val correct = (generate || adapter != null) && prefs.lmCorrection.getValue()
         val learning = editor.personalized && ModelPolicy.learning()
@@ -203,7 +215,7 @@ internal object LocalCandidates {
             rankWith(model, context, adapted ?: raw, base, dict, long, correct,
                 bonus = { if (learning) editor.recentBonus(it) + LocalLearning.bonus(context, it, dictionaryId, raw) else 0.0 },
                 correctionBonus = { if (learning) LocalLearning.correctionBonus(it) else 0.0 },
-                recall = recall, keyEvidence = keyEvidence.takeIf { adapted == null }) {
+                recall = recall, cursor = cursor, preserve = preserve, keyEvidence = keyEvidence.takeIf { adapted == null }) {
                 job.ensureActive()
                 if (!editor.valid) throw CancellationException()
             }
@@ -240,6 +252,7 @@ internal object LocalCandidates {
                           dict: PinyinLexicon?, long: Boolean, correct: Boolean,
                           bonus: (String) -> Double, correctionBonus: (String) -> Double,
                           recall: List<Recall> = emptyList(), keyEvidence: KeyEvidence? = null,
+                          cursor: CursorText? = null, preserve: (LocalOrder?) -> Unit = {},
                           checkActive: () -> Unit = {}): LocalOrder? {
         if (model.codec == null && raw.length > 80) return null
         val native = base.map { it.text }
@@ -275,16 +288,31 @@ internal object LocalCandidates {
         val fuzzy = keyEvidence?.fuzzy
         val protect = fuzzy != null && dict != null &&
             dict.nativeAlias(raw, native.firstOrNull().orEmpty(), fuzzy)
-        return rankCandidates(base, context, scores, frequencies, paths, corrections,
+        fun ranked(extra: Map<String,Double>) = rankCandidates(base, context, scores, frequencies, paths, corrections,
             canPromote = dict != null && !protect,
             ambiguous = repairs?.spelling == PinyinLexicon.Spelling.Ambiguous, decision = decision,
-            personalPaths = personal.toSet(), bonus = bonus)
+            personalPaths = personal.toSet()) { word ->
+            bonus(word) + ((extra[word] ?: 0.0) * 0.45).coerceIn(-0.9,0.9)
+        }
+        val original = ranked(emptyMap())
+        if (cursor == null || cursor.right.isBlank() || protect) return original
+        preserve(original)
+        val gains = model.insertionGains(cursor, (choices + paths).distinct(), checkActive)
+        return if (gains.isEmpty()) original else ranked(gains)
     }
 
-    suspend fun afterCommit(editor: ModelEditor, text: String, dictionaryId: String = ""): LocalOrder? {
-        if (!editor.bound || !prefs.lmNext.getValue() || !canPredictAfter(text)) return null
-        val context = editor.afterCommit(text) ?: return null
-        if (!editor.valid || context.none { it in '㐀'..'鿿' }) return null
+    suspend fun predict(editor: ModelEditor, text: String?, dictionaryId: String, preserve: (LocalOrder?) -> Unit): LocalOrder? {
+        if (!editor.bound || !prefs.lmNext.getValue()) return null
+        val contextual = prefs.lmContext.getValue()
+        val right = contextual && prefs.lmRight.getValue()
+        val cursor = when {
+            text == null -> if (contextual && editor.canRecall) editor.read(right) else null
+            !canPredictAfter(text) -> null
+            contextual -> editor.confirmed(text,right)
+            else -> CursorText(text,"")
+        } ?: return null
+        val context = cursor.left
+        if (!editor.valid || (context + cursor.right).none { it in '㐀'..'鿿' }) return null
         val job = currentCoroutineContext()
         return TextModels.use(editor) { model ->
             if (!editor.valid) return@use null
@@ -301,8 +329,13 @@ internal object LocalCandidates {
             val sorted = orderContinuations(predicted, ending, recall, scores) {
                 if (learning) LocalLearning.bonus(context, it) + editor.recentBonus(it) else 0.0
             }
-            if (sorted.isEmpty()) return@use null
-            LocalOrder(sorted.map { LocalWord(CandidateWord("", it, ""), null) }, 0, predictions = true)
+            fun menu(words: List<String>) = if (words.isEmpty()) null else
+                LocalOrder(words.map { LocalWord(CandidateWord("",it,""),null) },0,predictions=true)
+            val baseline = menu(sorted.filterNot { cursor.right.startsWith(it) }.takeIf { context.isNotBlank() }.orEmpty())
+            if (cursor.right.isBlank() || sorted.isEmpty()) return@use baseline
+            preserve(baseline)
+            val gains = model.insertionGains(cursor,sorted) { job.ensureActive() }
+            if (gains.isEmpty()) baseline else menu(refinePredictions(sorted,cursor.right,gains))
         }
     }
 }

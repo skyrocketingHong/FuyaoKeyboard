@@ -191,4 +191,29 @@ class CharacterModelTest {
     fun rejectsDuplicateTokens() {
         CharacterModel(tokens + "点", 8) { _, _, _ -> error("unexpected inference") }
     }
+
+    @Test fun rightContextTargetsOnlyTheOriginalSuffix() {
+        val model = CharacterModel(tokens,12) { input,rows,labels ->
+            assertEquals(3,rows)
+            assertArrayEquals(longArrayOf(2,6,0,0, 2,6,4,0, 2,6,6,7), input)
+            assertArrayEquals(intArrayOf(0,5,0,0, 0,0,5,0, 0,0,0,5),labels)
+            floatArrayOf(-2f,-0.1f,-3f)
+        }
+        val words = listOf("九","酒店")
+        val gains = model.insertionGains(CursorText("酒","点"),words) {}
+        assertEquals(listOf("九"),refinePredictions(words,"点",gains))
+        assertEquals(words,refinePredictions(words,"",emptyMap()))
+        assertTrue(refinePredictions(listOf("点"),"点",mapOf("点" to 1.0)).isEmpty())
+        assertTrue(model.insertionGains(CursorText("酒",""),words) {}.isEmpty())
+        assertEquals("九",clipContext("九𠮷",2,false))
+        assertEquals("点",clipContext("𠮷点",2,true))
+    }
+
+    @Test fun suffixFailureDoesNotDropLeftResultsOrForceAnInsertion() {
+        val fallback = CharacterModel(tokens,12) { _,_,_ -> error("backend unavailable") }
+        val cursor = CursorText("九","点")
+        val words = listOf("九","酒店")
+        assertEquals(words,refinePredictions(words,cursor.right,fallback.insertionGains(cursor,words) {}))
+        assertTrue(refinePredictions(words,cursor.right,mapOf("九" to -1.0,"酒店" to 0.0)).isEmpty())
+    }
 }

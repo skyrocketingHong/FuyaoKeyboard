@@ -72,4 +72,6 @@
     <string name="sync_conflict">Remote data changed. Retry to merge the latest changes.</string>
     <string name="sync_full">Include the installed base model</string>
     <string name="sync_bad_key">Passphrase or content authentication failed. No unverified data was imported.</string>
+    <string name="lm_cursor">Suggest when opening or moving the cursor</string>
+    <string name="lm_right">Use text after the cursor</string>
 </resources>
