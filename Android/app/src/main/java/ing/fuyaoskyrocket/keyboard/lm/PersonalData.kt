@@ -22,9 +22,11 @@ internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
     val rival: String = "", val position: Int = 0, val offered: Boolean = false,
     val accepted: Boolean = false, val pattern: String = "", val mixed: String = "",
     val code: String = "", val hit: Boolean = false, val undo: Boolean = false,
-    val memory: PhraseEvidence? = null, val undoOf: Stamp? = null
+    val memory: PhraseEvidence? = null, val undoOf: Stamp? = null,
+    val prediction: Boolean? = null, val partial: Boolean = false
 ) {
     fun validate() {
+        require(!partial || undo && undoOf != null)
         key.validate()
         require(key.number > 0 && time in 1..(System.currentTimeMillis() + 86400000L))
         require(digest.matches(word) && position in 0..1_000_000)
@@ -85,15 +87,32 @@ internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
     val preferences: Preferences = Preferences(),
     val receipts: List<Receipt> = emptyList()
 ) {
+    fun withoutAssociations(epoch: Stamp, legacyOnly: Boolean = false): Ledger {
+        val clean = preferences.copy(associationEpoch = epoch, legacy = preferences.legacy.filterKeys { it.length == 24 })
+        return Ledger(clean, receipts.map { r ->
+            if (legacyOnly && (r.prediction != null || r.memory?.epoch == epoch)) return@map r
+            // Older rows did not distinguish a next-word key from a spelling key.
+            val typed = r.prediction == false || !r.memory?.actual.isNullOrEmpty()
+            r.copy(context = "", mixed = "", code = if (typed) r.code else "",
+                memory = r.memory?.copy(epoch = null, prefixes = emptyList(), parent = null))
+        })
+    }
+
     fun merge(peer: Ledger): Ledger {
         peer.preferences.validate()
         require(peer.receipts.size <= LIMIT)
         peer.receipts.forEach { it.validate() }
+        val epoch = maxOf(preferences.associationEpoch, peer.preferences.associationEpoch)
+        if (preferences.cleared == peer.preferences.cleared && preferences.associationEpoch != peer.preferences.associationEpoch) {
+            fun Ledger.align() = if (preferences.associationEpoch == epoch) this else withoutAssociations(epoch)
+            return align().merge(peer.align())
+        }
         val prefs = preferences.merge(peer.preferences)
         val unique = mutableMapOf<Stamp, Receipt>()
         for (data in listOf(this, peer)) {
             if (data.preferences.cleared != prefs.cleared) continue
-            for (r in data.receipts) {
+            val normalized = if (epoch == Stamp()) data else data.withoutAssociations(prefs.associationEpoch, legacyOnly = true)
+            for (r in normalized.receipts) {
                 if (data.preferences.removed[r.word] != prefs.removed[r.word] ||
                     r.rival in prefs.removed && data.preferences.removed[r.rival] != prefs.removed[r.rival] ||
                     prefs.decisions[r.word]?.choice == Choice.Ignore) continue
@@ -119,7 +138,7 @@ internal class PersonalScores(var preferences: Preferences) {
     fun remove(r: Receipt) = applyReceipt(r, -1)
 
     private fun applyReceipt(r: Receipt, direction: Int) {
-        val weight = if (r.undo) -2.0 else 1.0
+        val weight = if (r.partial) -1.0 else if (r.undo) -2.0 else 1.0
         fun update(k: String, delta: Double) {
             val next = (frequencies[k] ?: 0.0) + direction * delta
             if (next == 0.0) {
@@ -137,7 +156,7 @@ internal class PersonalScores(var preferences: Preferences) {
             val next = (mixed[r.mixed] ?: 0) + direction * weight.toInt()
             if (next == 0) mixed.remove(r.mixed) else mixed[r.mixed] = next
         }
-        if (r.pattern.isNotEmpty()) update("p" + r.pattern, if (r.accepted) weight else -0.25)
+        if (r.pattern.isNotEmpty()) update("p" + r.pattern, if (r.accepted) weight else if (r.undo) 0.25 else -0.25)
     }
     fun count(id: String) = frequencies[id]?.toInt() ?: 0
     private fun value(id: String): Double {

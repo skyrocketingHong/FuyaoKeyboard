@@ -201,7 +201,7 @@ internal object LocalCandidates {
             val recall = if (learning && editor.canRecall && schema.isNotEmpty())
                 LocalLearning.recall(schema, dictionaryId, raw, if (generate) raw else adapted) else emptyList()
             rankWith(model, context, adapted ?: raw, base, dict, long, correct,
-                bonus = { editor.recentBonus(it) + (if (learning) LocalLearning.bonus(context, it, dictionaryId, raw) else 0.0) },
+                bonus = { if (learning) editor.recentBonus(it) + LocalLearning.bonus(context, it, dictionaryId, raw) else 0.0 },
                 correctionBonus = { if (learning) LocalLearning.correctionBonus(it) else 0.0 },
                 recall = recall, keyEvidence = keyEvidence.takeIf { adapted == null }) {
                 job.ensureActive()
@@ -292,7 +292,7 @@ internal object LocalCandidates {
             val lexicon = if (phrases) dictionary() else null
             val predicted = model.predictions(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
             val learning = editor.personalized && ModelPolicy.learning()
-            val ending = if (learning && prefs.lmAssociation.getValue())
+            val ending = if (learning && ModelPolicy.associations)
                 lexicon?.englishCompletion(LocalLearning.endings(context)) else null
             val recall = if (phrases && learning && editor.canRecall)
                 LocalLearning.continuations(context, dictionaryId) else emptyList()

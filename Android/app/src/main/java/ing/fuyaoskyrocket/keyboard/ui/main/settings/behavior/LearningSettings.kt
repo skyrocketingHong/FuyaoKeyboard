@@ -141,7 +141,7 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
     }
     val snapshot = state.view ?: return
     if (panel == 0) return
-    val rows = remember(snapshot) { snapshot.receipts.filterNot { it.undo } }
+    val rows = remember(snapshot) { effectiveReceipts(snapshot.receipts) }
     val title = stringResource(panel)
     fun dismiss() { panel = 0 }
     when (panel) {

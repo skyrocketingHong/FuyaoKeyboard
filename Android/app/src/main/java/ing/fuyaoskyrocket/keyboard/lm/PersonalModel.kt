@@ -22,13 +22,17 @@ import kotlin.math.ln1p
     val passed get() = preservesChoices && validation >= 4 && after.isFinite() && after < minOf(before, ln1p(1.0)) - 1e-6
 }
 
-internal fun personalPairs(receipts: List<Receipt>): List<Receipt> {
+internal fun personalPairs(receipts: List<Receipt>): List<Receipt> =
+    effectiveReceipts(receipts).filter { it.position > 0 && it.rival.isNotEmpty() && it.rival != it.word }
+        .sortedWith(compareBy({ it.time }, { it.key }))
+
+internal fun effectiveReceipts(receipts: List<Receipt>): List<Receipt> {
     val exact = receipts.mapNotNullTo(hashSetOf()) { if (it.undo) it.undoOf else null }
     val withdrawn = receipts.filter { it.undo && it.undoOf == null }.mapTo(hashSetOf()) { Triple(it.key.source, it.time, it.word) }
     return receipts.filter {
-        it.position > 0 && it.rival.isNotEmpty() && it.rival != it.word && !it.undo && it.key !in exact &&
+        !it.undo && it.key !in exact &&
             Triple(it.key.source, it.time, it.word) !in withdrawn
-    }.sortedWith(compareBy({ it.time }, { it.key }))
+    }
 }
 
 // Hash exactly the ordered examples used in the fit. Arrival order is not a training feature.
@@ -38,6 +42,12 @@ internal fun evidenceHash(pairs: List<Receipt>): String {
         digest.update("${r.key.source}/${r.key.number}/${r.time}/${r.word}/${r.rival}/${r.context}/${r.code}\n".encodeToByteArray())
     }
     return digest.digest().toHexString()
+}
+
+internal fun PersonalModel.hasEvidence(pairs: List<Receipt>): Boolean {
+    val n = samples + validation
+    return n in 1..pairs.size && evidenceHash.isNotEmpty() &&
+        evidenceHash == evidenceHash(pairs.take(n))
 }
 
 private fun PersonalModel.margin(r: Receipt) =

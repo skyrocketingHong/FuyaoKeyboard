@@ -132,4 +132,45 @@ class PersonalDataTest {
         }, versions))
         assertFalse(preferPrevious(fresh, listOf(active.copy(version = 101), old)))
     }
+
+    @Test fun clearingLinksSanitizesOldPeersAndPreservesTypingCounts() {
+        val data = Ledger(receipts=listOf(row(1).copy(mixed=nine+ctx, code=ctx, prediction=true),
+            row(2).copy(code=nine, prediction=false)))
+        val clean = data.withoutAssociations(Stamp(3,a))
+        assertEquals(clean, data.merge(clean))
+        assertEquals(clean, clean.merge(data))
+        assertTrue(clean.receipts.all { it.context.isEmpty() && it.mixed.isEmpty() })
+        assertEquals(listOf("",nine), clean.receipts.map { it.code })
+        val scores = PersonalScores(clean.preferences)
+        clean.receipts.forEach(scores::add)
+        assertEquals(2, scores.count(nine))
+        assertTrue(scores.mixed.isEmpty())
+    }
+
+    @Test fun rejectedInputCannotSupplyTheNextContextAndEventsAreDistinct() {
+        val results = mutableListOf<String>()
+        val learning = CommitLearning { prior, _ -> results.add(prior) }
+        val choice = LearnFeedback("full","main","jiudian",2,"酒店")
+        learning.delivered("九点",true,true,ModelAccess.Context,choice)
+        val first = learning.lastId
+        learning.delivered("敏感1234",true,true,ModelAccess.Context,choice)
+        assertNull(learning.lastId)
+        learning.delivered("九点",true,true,ModelAccess.Context,choice)
+        assertNotEquals(first, learning.lastId)
+        assertEquals(listOf("",""), results)
+    }
+
+    @Test fun partialEditWithdrawsWithoutPenalizingTheWholeSelection() {
+        val selected = row(1)
+        val partial = selected.copy(key=Stamp(2,a),undo=true,undoOf=selected.key,partial=true)
+        val scores = PersonalScores(Preferences())
+        scores.add(selected)
+        scores.add(partial)
+        assertEquals(0,scores.count(nine))
+        assertTrue(effectiveReceipts(listOf(selected,partial)).isEmpty())
+        val pairs = (1L..22).map { row(it) }
+        val fit = requireNotNull(fitPersonal(pairs,null) {})
+        assertTrue(fit.hasEvidence(pairs + row(23)))
+        assertFalse(fit.hasEvidence(pairs.drop(1)))
+    }
 }

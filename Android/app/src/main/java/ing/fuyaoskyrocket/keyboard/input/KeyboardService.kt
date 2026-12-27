@@ -572,7 +572,7 @@ open class KeyboardService : LifecycleInputMethodService() {
                 val sent = deliverText(data.text, data.cursor, data.selectedSuggestion, data.feedback, if (bound) data.bindingTicket else null)
                 if (!sent || data.last) target?.complete(sent)
                 if (sent && bound && owner.valid && data.bindingTicket == ModelPolicy.current) {
-                    owner.remember(data.text)
+                    if (ModelPolicy.learning(data.bindingTicket)) owner.remember(data.text)
                     postRimeJob { if (data.bindingTicket == ModelPolicy.current) modelDelivered(owner, data.text) }
                 }
             }

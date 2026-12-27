@@ -188,6 +188,38 @@ internal class LearningStore(private val legacy: Boolean = false) {
         clock = next
     }
 
+    fun edit(data: Ledger, old: List<Receipt>, deleted: String?, keep: List<PersonalModel>) {
+        val rows = data.receipts.associateBy { it.key }
+        val next = clock + 1
+        val retained = keep.mapTo(hashSetOf()) { it.version }
+        val discarded = versions().filterNot { it.version in retained }
+        val evidence = evidence()
+        transaction {
+            for (row in old) {
+                val fresh = rows[row.key]
+                if (row == fresh) continue
+                db.execSQL("DELETE FROM receipts WHERE seq=? AND source=?", arrayOf<Any>(row.key.number,row.key.source))
+                if (fresh != null) add(fresh)
+            }
+            if (deleted != null) db.execSQL("DELETE FROM terms WHERE id=?", arrayOf(deleted))
+            for (model in discarded) db.execSQL("DELETE FROM versions WHERE id=?", arrayOf<Any>(model.version))
+            if (discarded.isNotEmpty()) {
+                pruneAdapters()
+                put("activeVersion", keep.firstOrNull()?.version?.toString().orEmpty())
+                put("lastTraining", "0")
+            }
+            if (evidence.isNotEmpty()) {
+                val safe = evidence.filterNot { it.word in data.preferences.removed || it.rival in data.preferences.removed }
+                db.execSQL("DELETE FROM model_evidence")
+                if (keep.isNotEmpty()) for (row in safe)
+                    db.execSQL("INSERT INTO model_evidence(payload) VALUES (?)", arrayOf(Json.encodeToString(row)))
+            }
+            put("prefs", Json.encodeToString(data.preferences))
+            put("clock", next.toString())
+        }
+        clock = next
+    }
+
     fun saveDecision(prefs: Preferences) {
         val next = maxOf(prefs.associationEpoch.number, prefs.decisions.values.maxOfOrNull { it.stamp.number } ?: 0L)
         check(next > clock)

@@ -117,8 +117,9 @@ internal fun PersonalBackup.combine(
     val prefs = merged.preferences
     val words = (dictionary ?: this).mergedTerms(ledger, terms, merged)
     val unchanged = merged.receipts == ledger.receipts && prefs.removed == ledger.preferences.removed &&
-        prefs.cleared == ledger.preferences.cleared
+        prefs.cleared == ledger.preferences.cleared && prefs.associationEpoch == ledger.preferences.associationEpoch
     val candidates = if (models != null && models.ledger.preferences.cleared == prefs.cleared &&
+        models.ledger.preferences.associationEpoch == prefs.associationEpoch &&
         prefs.removed.all { (key, stamp) -> models.ledger.preferences.removed[key] == stamp } &&
         (merged.receipts.isEmpty() || personalPairs(merged.receipts) == personalPairs(models.ledger.receipts))) {
         models.compatibleVersions(models.ledger)

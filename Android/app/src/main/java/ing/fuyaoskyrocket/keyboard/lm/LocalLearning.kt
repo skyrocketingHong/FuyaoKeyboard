@@ -44,11 +44,15 @@ data class LearnFeedback(
     val correction: String? = null, val offeredCorrection: Boolean = false, val offeredPattern: String? = null,
     val prediction: Boolean = false, val priorKey: String = ""
 ) {
+    internal var eventId = ""
     internal var keyUpdate: KeyUpdate? = null
     override fun toString() = "LearnFeedback(position=$position)"
 }
 
 /** Only text accepted by this input connection contributes. Never query the editor for training data. */
+internal fun acceptableCommit(text: String) = text.isNotBlank() && text.length <= 128 &&
+    text.none { it.isDigit() || it.isISOControl() || it == '@' }
+
 internal class CommitLearning(private val record: (String, String, LearnFeedback?) -> Unit) {
     constructor(record: (String, String) -> Unit) : this({ prior, word, _ -> record(prior, word) })
     private var previous = ""
@@ -75,14 +79,16 @@ internal class CommitLearning(private val record: (String, String, LearnFeedback
     }
 
     fun delivered(text: String, accepted: Boolean, enabled: Boolean, access: ModelAccess, feedback: LearnFeedback? = null) {
-        if (!accepted || !enabled || !access.personalized || text.isEmpty()) {
+        if (!accepted || !enabled || !access.personalized || !acceptableCommit(text)) {
             reset()
             return
         }
         pendingDeletion = null
-        lastId = if (access == ModelAccess.Context && feedback != null) learningId(text) else null
+        lastId = if (access == ModelAccess.Context && feedback != null) {
+            newSource().also { feedback.eventId = it }
+        } else null
         val event = if (access == ModelAccess.Context && feedback?.prediction == true)
-            feedback.copy(priorKey = predictionKey(previous)).also { it.keyUpdate = feedback.keyUpdate } else feedback
+            feedback.copy(priorKey = predictionKey(previous)).also { it.keyUpdate = feedback.keyUpdate; it.eventId = feedback.eventId } else feedback
         val limit = if (access == ModelAccess.Context) 32 else 2
         record(previous.takeLast(limit), text, event)
         previous = (previous + text.takeLast(limit)).takeLast(limit)
@@ -109,6 +115,7 @@ internal object LocalLearning {
     private var memory = PhraseMemory(decisions)
     private var historyRevision = 0L
     private var loaded = false
+    private var latestSelection: Triple<String, Stamp, Int>? = null
     @Volatile private var history = HistoryIndex.empty
     val revision = MutableStateFlow(0L)
 
@@ -118,7 +125,10 @@ internal object LocalLearning {
     private fun load() {
         if (loaded) return
         check(!app.isDirectBootMode)
-        val data = store.read()
+        val stored = store.read()
+        val epoch = stored.preferences.associationEpoch
+        val data = if (epoch == Stamp()) stored else stored.withoutAssociations(epoch, legacyOnly = true)
+        if (data != stored) store.edit(data, stored.receipts, null, emptyList())
         decisions = data.preferences
         receipts = ArrayDeque(data.receipts)
         terms = store.terms().toMutableMap()
@@ -167,11 +177,8 @@ internal object LocalLearning {
     suspend fun clearAssociations() = withContext(writer) {
         synchronized(this@LocalLearning) {
             load()
-            val updated = decisions.copy(associationEpoch = next())
-            store.saveDecision(updated)
-            decisions = updated
-            rebuild()
-            changed()
+            val clean = Ledger(decisions, receipts.toList()).withoutAssociations(next())
+            applyEdit(clean, null, emptyList())
         }
     }
 
@@ -189,7 +196,7 @@ internal object LocalLearning {
     }
 
     @Synchronized fun continuations(context: String, dictionary: String): List<Recall> {
-        if (!ModelPolicy.learning() || !prefs.lmRecall.getValue() || !prefs.lmAssociation.getValue()) return emptyList()
+        if (!ModelPolicy.learning() || !prefs.lmRecall.getValue() || !ModelPolicy.associations) return emptyList()
         val personal = if (prefs.lmMemory.getValue()) memory.next(context) else emptyList()
         val synced = if (dictionary.isNotBlank() && prefs.lmHistory.getValue())
             history.next(context, dictionary, ::allowHistory) else emptyList()
@@ -202,7 +209,7 @@ internal object LocalLearning {
         val id = learningId(word)
         if (decisions.blocks(id)) return 0.0
         val prior = if (prefs.lmHistory.getValue() && id !in decisions.removed) history.count(dictionary,code,word) else 0
-        val contextual = context.isNotEmpty() && prefs.lmAssociation.getValue()
+        val contextual = context.isNotEmpty() && ModelPolicy.associations
         val ctx = if (contextual) learningId(context.takeLast(2)) else ""
         val key = if (contextual && code.isEmpty() && dictionary.isEmpty()) predictionKey(context) else codeId(dictionary, code)
         return scores.bonus(id, ctx, prior, versions.firstOrNull(), key) + scores.code(id, key)
@@ -212,8 +219,7 @@ internal object LocalLearning {
 
     fun record(context: String, word: String, feedback: LearnFeedback? = null) {
         val ticket = ModelPolicy.current
-        if (!ModelPolicy.learning(ticket) || word.isBlank() || word.length > 128 ||
-            word.any { it.isDigit() || it.isISOControl() || it == '@' }) return
+        if (!ModelPolicy.learning(ticket) || !acceptableCommit(word)) return
         app.coroutineScope.launch(writer) {
             try {
                 if (!ModelPolicy.learning(ticket)) return@launch
@@ -229,7 +235,7 @@ internal object LocalLearning {
                     if (choice == Choice.Ignore) return@launch
                     val first = feedback?.first.orEmpty()
                     val text = word.takeIf { choiceAllowed && id !in terms && terms.size < 10000 && dictionaryTerm(it) }
-                    val association = prefs.lmAssociation.getValue()
+                    val association = ModelPolicy.associations
                     val evidence = if (choiceAllowed && isPhrase(word) &&
                         (text != null || id in terms)) {
                         val parent = receipts.lastOrNull()?.takeIf {
@@ -247,9 +253,10 @@ internal object LocalLearning {
                         if (association) mixedLearningKey(context, word).orEmpty() else "",
                         feedback?.let { if (it.prediction) it.priorKey.takeIf { association } else codeId(it.dictionary, it.code) }.orEmpty(),
                         scores.count(id) > 0 || (feedback != null && prefs.lmHistory.getValue() &&
-                            history.count(feedback.dictionary,feedback.code,word) > 0), memory = evidence)
+                            history.count(feedback.dictionary,feedback.code,word) > 0), memory = evidence, prediction = feedback?.prediction)
                     if (!ModelPolicy.learning(ticket)) return@launch
                     append(r, text, if (choice == Choice.Delete) decisions.change(id,Choice.Normal,r.key) else null)
+                    latestSelection = feedback?.let { Triple(it.eventId, r.key, word.length) }
                     ModelLog.add(ModelEvent.Learning, code="RECORDED")
                     if (store.clock % 200L == 0L) PersonalTraining.schedule()
                 }
@@ -283,9 +290,12 @@ internal object LocalLearning {
                 synchronized(this@LocalLearning) {
                     if (!ModelPolicy.learning(ticket)) return@launch
                     val last = receipts.lastOrNull() ?: return@launch
-                    if (!last.undo && last.word == id && last.key.source == store.source &&
+                    val selected = latestSelection ?: return@launch
+                    if (!last.undo && selected.first == id && selected.second == last.key && last.key.source == store.source &&
                         System.currentTimeMillis() - last.time in 0..2500L) {
-                        append(last.copy(key=next(), undo=true, undoOf=last.key, memory=null), null,null)
+                        val partial = selected.third > 1
+                        append(last.copy(key=next(), undo=true, undoOf=last.key, memory=null, partial=partial), null,null)
+                        latestSelection = null
                     }
                 }
             }.onFailure { ModelLog.add(ModelEvent.Learning,code="UNDO_FAILED") }
@@ -311,10 +321,27 @@ internal object LocalLearning {
             return
         }
         val rows = receipts.filterNot { it.word == id || it.rival == id }
-        val words = if (choice == Choice.Delete) terms - id else terms
-        replace(Ledger(updated, rows), words)
+        val data = Ledger(updated, rows)
+        val keep = if (versions.isEmpty()) emptyList() else {
+            val pairs = personalPairs(rows)
+            val saved = personalPairs(store.evidence().filterNot { it.word == id || it.rival == id })
+            versions.filter { it.hasEvidence(pairs) || it.hasEvidence(saved) }
+        }
+        applyEdit(data, id.takeIf { choice == Choice.Delete }, keep)
+    }
+
+    private fun applyEdit(data: Ledger, deleted: String?, keep: List<PersonalModel>) {
+        val invalidate = versions.size != keep.size
+        store.edit(data, receipts.toList(), deleted, keep)
+        if (deleted != null) terms.remove(deleted)
+        decisions = data.preferences
+        receipts = ArrayDeque(data.receipts)
+        versions = keep
+        latestSelection = null
+        rebuild()
+        changed()
         PersonalTraining.reset()
-        PersonalTraining.schedule()
+        if (invalidate) PersonalTraining.schedule()
     }
 
     private fun replace(
