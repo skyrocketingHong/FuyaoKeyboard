@@ -31,7 +31,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: skyrocketingHong/FuyaoUI
-          ref: 14360e1a61b3bc9d002f5d247e2358d981077d86
+          ref: ba6858b872b3a740f59b47b6d047408cfbbd587a
           path: FuyaoUI
           persist-credentials: false
       - name: Check out the upstream spectrum tests
