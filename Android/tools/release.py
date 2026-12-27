@@ -272,6 +272,7 @@ def prepare(commit, upload):
 def stage_signed_packages(folder, commit):
     """Create a draft from the signed tag job, then re-read GitHub's attachment digests."""
     require(not folder.is_symlink() and folder.is_dir(), "Missing signed CI packages")
+    folder = folder.resolve()
     betas = {m[1] for path in folder.iterdir()
              if (m := re.search(r"-([1-9][0-9]*[A-Z]+9[1-9][0-9]*)-.*Beta\.apk$", path.name))}
     require(len(betas) == 1, "Expected one Beta build in the signed artifact")
