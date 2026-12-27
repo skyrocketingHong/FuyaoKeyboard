@@ -442,7 +442,6 @@ internal object LocalLearning {
             if (history) versions else versions.take(1), "zh-Hans", activeVersion = versions.firstOrNull()?.version, uses = store.index.snapshot())
     }
 
-    fun export(history: Boolean): ByteArray = snapshot(history).encode()
 
     suspend fun <T> withSnapshot(block: (PersonalBackup) -> T): T = withContext(writer) {
         block(snapshot())

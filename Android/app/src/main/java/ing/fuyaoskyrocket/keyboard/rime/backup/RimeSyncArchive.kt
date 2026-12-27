@@ -67,7 +67,7 @@ object RimeSyncArchive {
             if (parts.last().startsWith("keyboard-learning-") && name.endsWith(".bin")) {
                 if (attachment != null || parts.size != 2 || !validDeviceName(parts.first()) ||
                     parts.last() != BackupProtection.LEARNING ||
-                    entry.size !in 1L..BackupProtection.MAX_ATTACHMENT.toLong()
+                    entry.size !in 1L..BackupProtection.MAX_PACKET_ATTACHMENT.toLong()
                 ) invalid("Invalid or duplicate learning attachment")
                 attachment = entry
                 continue
@@ -130,7 +130,7 @@ object RimeSyncArchive {
                 (file.name.endsWith(".yaml") || file.name.endsWith(".txt"))
         }.sortedBy { it.name }
         if (attachment != null) require(Files.isRegularFile(attachment.toPath(), NOFOLLOW_LINKS) &&
-            attachment.length() in 1L..BackupProtection.MAX_ATTACHMENT.toLong())
+            attachment.length() in 1L..BackupProtection.MAX_PACKET_ATTACHMENT.toLong())
         if (files.size + listOfNotNull(attachment).size > MAX_ENTRIES ||
             files.sumOf { it.length() } + (attachment?.length() ?: 0L) > MAX_BYTES) {
             invalid("Sync directory exceeds the size limit")

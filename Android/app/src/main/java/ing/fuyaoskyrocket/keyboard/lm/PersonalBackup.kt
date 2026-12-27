@@ -29,17 +29,22 @@ import kotlin.math.ln1p
         return PersonalBackup(2, ledger.copy(receipts = rows), terms.filterKeys { it in ids }, emptyList(), "zh-Hans")
     }
 
-    fun encode(): ByteArray {
+    internal fun portable(): PersonalBackup {
         val adapters = versions.mapNotNull { model ->
             if (model.format == 2) model.version to requireNotNull(model.network) else null
         }.toMap()
-        return Json.encodeToString(copy(networks = adapters)).encodeToByteArray()
+        return copy(networks = adapters)
     }
+
+    fun encode(): ByteArray = Json.encodeToString(portable()).encodeToByteArray()
 
     companion object {
         fun decode(bytes: ByteArray): PersonalBackup {
             require(bytes.size in 1..(32 shl 20))
-            val data = Json.decodeFromString<PersonalBackup>(bytes.decodeToString(throwOnInvalidSequence = true))
+            return validate(Json.decodeFromString<PersonalBackup>(bytes.decodeToString(throwOnInvalidSequence = true)))
+        }
+
+        internal fun validate(data: PersonalBackup): PersonalBackup {
             require((data.format == 1 && data.language == null || data.format == 2 && data.language == "zh-Hans") && data.versions.size <= 5)
             data.terms.forEach { (id, word) -> require(dictionaryTerm(word) && learningId(word) == id) }
             val seen = hashSetOf<Triple<String,String,String>>()

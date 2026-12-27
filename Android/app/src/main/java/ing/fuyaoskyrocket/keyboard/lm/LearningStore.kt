@@ -114,12 +114,13 @@ internal class LearningStore(private val legacy: Boolean = false) {
         val words = summary("SELECT COUNT(*), SUM(length(cipher)) FROM terms")
         val versions = summary("SELECT COUNT(*), SUM(length(payload)) FROM versions")
         val adapters = summary("SELECT COUNT(*), SUM(length(cipher)) FROM adapters")
-        fun estimate(n: Int, bytes: Long) = if (bytes > (32L shl 20))
+        fun estimate(n: Int, bytes: Long) = if (bytes > MAX_PACKET)
             PartEstimate(n, bytes, Availability.TooLarge) else PartEstimate(n, bytes)
+        val uses = summary("SELECT COUNT(*), SUM(length(word)+length(code)+length(origin)+104) FROM word_use")
         val policyBytes = if (prefs == Preferences()) 0L else raw.length.toLong()
         return mapOf(
             BackupPart.Learning to estimate(rows.count, rows.bytes + policyBytes),
-            BackupPart.Vocabulary to estimate(words.count, words.bytes + policyBytes),
+            BackupPart.Vocabulary to estimate(words.count, words.bytes + uses.bytes + policyBytes),
             BackupPart.PersonalModels to estimate(versions.count, versions.bytes + adapters.bytes)
         )
     }

@@ -64,4 +64,23 @@ class PersonalBackupTest {
             assertTrue(remote.copy(ledger = local, terms = emptyMap()).mergedTerms(old, terms, merged).isEmpty())
         }
     }
+
+    @Test fun authenticatedStreamingRoundTripAndInterruptedTransfer() {
+        val file = kotlin.io.path.createTempFile().toFile()
+        try {
+            val words = (1..35000).associate {
+                val term = "字" + (0x3400+it%20000).toChar() + (0x4e00+it/20000).toChar()
+                learningId(term) to term
+            }
+            val data = PersonalBackup(2, Ledger(), words, emptyList(), "zh-Hans")
+            BackupProtection(true,false,false,"synthetic passphrase".toCharArray()).use { p ->
+                data.protectTo(file,p,"Vocabulary")
+                val restored = readPacket(file,p,"Vocabulary")
+                assertEquals(data,restored)
+                assertEquals(data.contentHash(),restored.contentHash())
+                java.io.RandomAccessFile(file,"rw").use { it.setLength(it.length()-1) }
+                assertThrows(Exception::class.java) { readPacket(file,p,"Vocabulary") }
+            }
+        } finally { file.delete() }
+    }
 }

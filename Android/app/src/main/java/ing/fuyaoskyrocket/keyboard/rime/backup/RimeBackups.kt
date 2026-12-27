@@ -14,7 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
-import ing.fuyaoskyrocket.keyboard.lm.PersonalBackup
+import ing.fuyaoskyrocket.keyboard.lm.readPacket
+import ing.fuyaoskyrocket.keyboard.lm.protectTo
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.utils.appContext
 import ing.fuyaoskyrocket.keyboard.utils.queryFileName
@@ -67,11 +68,8 @@ object RimeBackups {
                     }
                 }
             }
-            val (snapshots, learning) = protection.read(archive, staging)
-            val personal = try {
-                learning?.let(PersonalBackup::decode)
-            } finally {
-                learning?.fill(0)
+            val (snapshots, personal) = protection.readArchive(archive, staging) {
+                readPacket(it,protection,BackupProtection.LEARNING)
             }
             val merge: ((String) -> Unit)? = personal?.let { data ->
                 { id -> LocalLearning.merge(data, id) }
@@ -90,12 +88,10 @@ object RimeBackups {
         val archive = shareRoot.resolve("FuyaoKeyboard-${System.currentTimeMillis()}.${RimeSyncArchive.EXTENSION}")
         val staging = Files.createTempDirectory(appContext.cacheDir.toPath(), "rime-export-").toFile()
         try {
-            val data = if (protection.learning) LocalLearning.export(protection.history) else null
-            try {
-                protection.write(deviceDirectory, archive, staging, data)
-            } finally {
-                data?.fill(0)
-            }
+            val attachment = if (protection.learning) staging.resolve(BackupProtection.LEARNING).also {
+                LocalLearning.snapshot(protection.history).protectTo(it, protection, BackupProtection.LEARNING)
+            } else null
+            protection.writeArchive(deviceDirectory,archive,staging,attachment)
             return archive
         } finally {
             staging.deleteRecursively()

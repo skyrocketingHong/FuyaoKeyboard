@@ -6,7 +6,7 @@ import ing.fuyaoskyrocket.keyboard.lm.mergeUses
 import ing.fuyaoskyrocket.keyboard.lm.Choice
 import ing.fuyaoskyrocket.keyboard.lm.PersonalBackup
 import ing.fuyaoskyrocket.keyboard.lm.PersonalModel
-import ing.fuyaoskyrocket.keyboard.input.voice.sha256
+import ing.fuyaoskyrocket.keyboard.lm.contentHash
 import kotlinx.serialization.Serializable
 
 private val blobId = Regex("[a-f0-9]{64}")
@@ -62,10 +62,7 @@ internal fun PersonalBackup.forSync(models: Boolean): PersonalBackup {
         activeVersion = allowed.firstOrNull()?.version)
 }
 
-internal fun PersonalBackup.fingerprint(): String {
-    val data = encode()
-    return try { data.sha256() } finally { data.fill(0) }
-}
+internal fun PersonalBackup.fingerprint() = contentHash()
 
 internal fun PersonalBackup.appendSince(head: SyncHead?): PersonalBackup? {
     if (head == null || head.files.size >= MAX_STEPS || head.count !in 1 until ledger.receipts.size) return null

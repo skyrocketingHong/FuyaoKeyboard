@@ -137,8 +137,8 @@ internal class LearningExchange(
     private suspend fun download(head: SyncHead): PersonalBackup {
         var data: PersonalBackup? = null
         for (id in head.files) {
-            val file = fetch(id, BackupProtection.MAX_ATTACHMENT.toLong())
-            val next = open(file, "learning/${head.source}", BackupProtection.MAX_LEARNING, PersonalBackup::decode)
+            val file = fetch(id, BackupProtection.MAX_PACKET_ATTACHMENT.toLong())
+            val next = cipher().use { readPacket(file,it,"learning/${head.source}") }
             require(next.format == 2 && next.language == "zh-Hans")
             data = data?.appendBatch(next) ?: next
         }
@@ -217,7 +217,8 @@ internal class LearningExchange(
         val fingerprint = data.fingerprint()
         val ids = if (intact?.content == fingerprint) intact.files else {
             val delta = data.appendSince(intact)
-            val packet = protect((delta ?: data).encode(), "learning/${config.source}")
+            val packet = temp()
+            cipher().use { (delta ?: data).protectTo(packet,it,"learning/${config.source}") }
             val prior = if (delta != null) checkNotNull(intact).files else emptyList()
             prior + publish(packet)
         }

@@ -163,7 +163,11 @@ internal class KeyboardBackup(
             snapshot.deleteRecursively()
             return@with null
         }
-        for ((part, data) in payloads) collect(part) { protect(part, data.encode()) }
+        for ((part, data) in payloads) collect(part) {
+            val file = work.resolve("${part.name}-data.bin")
+            data.protectTo(file,protection,part.name)
+            archive.add(part,file,"data")
+        }
         val manifest = archive.manifest(selected, "${BuildConfig.MARKETING_VERSION} (${BuildConfig.VERSION_NAME})",
             Npu in selected && speech.universal)
         if (manifest.sizes.isNotEmpty()) archive.write(destination, manifest, protection)
@@ -209,7 +213,7 @@ internal class KeyboardBackup(
                 } finally { encoded.fill(0) }
             }
             val personal = (selected intersect (BackupPart.personal + Associations)).associateWith { part ->
-                readPrivate(part, decode = PersonalBackup::decode).also {
+                readPacket(part.directory(work).resolve("data"),protection,part.name).also {
                     require(it.format == 2 && it.language == "zh-Hans")
                     require(part == Vocabulary || part == Associations || it.terms.isEmpty())
                     if (part == Associations) require(it.associations() == it)

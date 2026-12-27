@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.rime.backup
 
+import ing.fuyaoskyrocket.keyboard.lm.MAX_PACKET
 import ing.fuyaoskyrocket.keyboard.rime.update.ZipCentralDirectory
 import ing.fuyaoskyrocket.keyboard.rime.update.copyEntry
 import java.io.ByteArrayOutputStream
@@ -40,7 +41,6 @@ internal class BackupProtection(
     override fun close() = password.fill('\u0000')
 
     fun write(device: File, destination: File, staging: File, personal: ByteArray?) {
-        require(learning == (personal != null))
         val attachment = personal?.let {
             require(it.size in 1..MAX_LEARNING)
             staging.resolve(LEARNING).apply {
@@ -49,6 +49,11 @@ internal class BackupProtection(
                 }
             }
         }
+        writeArchive(device,destination,staging,attachment)
+    }
+
+    fun writeArchive(device: File, destination: File, staging: File, attachment: File?) {
+        require(learning == (attachment != null))
         val plain = staging.resolve("return.zip")
         RimeSyncArchive.write(device, plain, attachment)
         val result = if (full) {
@@ -68,6 +73,19 @@ internal class BackupProtection(
     }
 
     fun read(archive: File, staging: File): Pair<List<File>, ByteArray?> {
+        return readArchive(archive,staging) { attachment ->
+            require(attachment.length() <= MAX_ATTACHMENT)
+            val sink = object : ByteArrayOutputStream(attachment.length().toInt()) {
+                fun clear() = buf.fill(0)
+            }
+            try {
+                decrypt(attachment, sink, LEARNING, MAX_LEARNING)
+                sink.toByteArray()
+            } finally { sink.clear() }
+        }
+    }
+
+    fun <T> readArchive(archive: File, staging: File, decode: (File) -> T): Pair<List<File>, T?> {
         require(archive.length() <= MAX_ARCHIVE)
         val entries = ZipCentralDirectory.read(archive).entries
         val wrapper = entries.singleOrNull { it.name == WRAPPED }
@@ -83,19 +101,10 @@ internal class BackupProtection(
             }
         }
         val snapshots = Files.createDirectory(staging.resolve("snapshots").toPath()).toFile()
-        var personal: ByteArray? = null
+        var personal: T? = null
         val dictionaries = RimeSyncArchive.extract(plain, snapshots) { attachment ->
             if (!learning) throw BackupPasswordException()
-            // Keep learning plaintext out of cache directories, even on process death.
-            val sink = object : ByteArrayOutputStream(attachment.length().toInt()) {
-                fun clear() = buf.fill(0)
-            }
-            try {
-                decrypt(attachment, sink, LEARNING, MAX_LEARNING)
-                personal = sink.toByteArray()
-            } finally {
-                sink.clear()
-            }
+            personal = decode(attachment)
         }
         return dictionaries to personal
     }
@@ -189,6 +198,7 @@ internal class BackupProtection(
         const val MAX_LEARNING = 32 shl 20
         private const val BLOCK = 1 shl 20
         private const val TAG = 16
+        const val MAX_PACKET_ATTACHMENT = MAX_PACKET + 28 + (MAX_PACKET / BLOCK) * TAG
         const val MAX_ATTACHMENT = MAX_LEARNING + 28 + (MAX_LEARNING / BLOCK) * TAG
     }
 }
