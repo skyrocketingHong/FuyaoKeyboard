@@ -211,7 +211,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
                 db.execSQL("DELETE FROM model_evidence")
                 for (row in evidence) db.execSQL("INSERT INTO model_evidence(payload) VALUES (?)",
                     arrayOf(Json.encodeToString(row)))
-                put("lastTraining", "0")
+                resetTrainingClock()
             }
             put("prefs", Json.encodeToString(prefs))
             put("clock",next.toString())
@@ -244,7 +244,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
             if (discarded.isNotEmpty()) {
                 pruneAdapters()
                 put("activeVersion", keep.firstOrNull()?.version?.toString().orEmpty())
-                put("lastTraining", "0")
+                resetTrainingClock()
             }
             if (evidence.isNotEmpty()) {
                 val safe = evidence.filterNot { it.word in data.preferences.removed || it.rival in data.preferences.removed }
@@ -301,7 +301,16 @@ internal class LearningStore(private val legacy: Boolean = false) {
     }
 
     val lastTraining get() = get("lastTraining")?.toLongOrNull() ?: 0L
-    fun ranTraining(time: Long) = put("lastTraining", time.toString())
+    val lastEvidence get() = get("lastEvidence").orEmpty()
+    private fun resetTrainingClock() {
+        put("lastTraining","0")
+        put("lastEvidence","")
+    }
+
+    fun ranTraining(hash: String) = transaction {
+        put("lastTraining",System.currentTimeMillis().toString())
+        put("lastEvidence",hash)
+    }
 
     private fun insertVersion(model: PersonalModel) {
         check(model.passed)
@@ -315,7 +324,8 @@ internal class LearningStore(private val legacy: Boolean = false) {
     fun activate(model: PersonalModel) = transaction {
         insertVersion(model)
         put("activeVersion",model.version.toString())
-        ranTraining(System.currentTimeMillis())
+        put("lastTraining",System.currentTimeMillis().toString())
+        put("lastEvidence",model.evidenceHash)
         db.execSQL("DELETE FROM versions WHERE id NOT IN (SELECT id FROM versions ORDER BY id DESC LIMIT 5)")
         pruneAdapters()
     }
@@ -329,7 +339,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
         db.execSQL("DELETE FROM model_evidence")
         pruneAdapters()
         put("activeVersion", "")
-        put("lastTraining", "0")
+        resetTrainingClock()
     }
 
     fun rollback() = select(versions()[1].version)

@@ -78,4 +78,10 @@
     <string name="learn_special_note">ROS2 などの短い英数字の型番も対象です。</string>
     <string name="learn_sentence">連続した選択からフレーズを学習</string>
     <string name="learn_sentence_note">確定した語を組み合わせ、キーボードの送信時に残った語を優先します。</string>
+    <string name="learn_wait">充電中かつアイドル状態での実行を待機</string>
+    <string name="learn_fresh">新しい選択変更はありません</string>
+    <string name="learn_pairs">有効な選択変更</string>
+    <string name="learn_last">前回の学習</string>
+    <string name="learn_next">次回の自動学習可能日時</string>
+    <string name="learn_compare">正しい順位（学習前 / 学習後）</string>
 </resources>

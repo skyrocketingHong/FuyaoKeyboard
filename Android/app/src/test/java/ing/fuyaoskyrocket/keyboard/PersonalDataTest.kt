@@ -246,4 +246,19 @@ class PersonalDataTest {
         trail.clear()
         assertTrue(trail.snapshot(12).isEmpty())
     }
+
+    @Test fun scheduleUsesValidPairsAndOneDayCooldown() {
+        val first = (1L..500).map { row(it).copy(position=1,rival="") }
+        assertTrue(personalPairs(first).isEmpty())
+        val choices = (501L..520).map { row(it) }
+        assertNull(fitPersonal(first + choices.dropLast(1),null) {})
+        val trained = requireNotNull(fitPersonal(first+choices,null) {})
+        assertEquals(16,trained.samples)
+        assertEquals(4,trained.validation)
+        assertEquals(4,trained.correctAfter)
+        assertEquals(AUTO_INTERVAL-1,trainingDelay(100,101))
+        assertEquals(0L,trainingDelay(100,100+AUTO_INTERVAL))
+        assertEquals(0L,trainingDelay(0,101))
+        assertEquals(trained.evidenceHash,evidenceHash(personalPairs(choices+first)))
+    }
 }

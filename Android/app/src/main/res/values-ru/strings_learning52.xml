@@ -78,4 +78,10 @@
     <string name="learn_special_note">Включая короткие названия моделей, например ROS2.</string>
     <string name="learn_sentence">Учить фразы из последовательных выборов</string>
     <string name="learn_sentence_note">Объединять выбранные слова и повышать их вес при отправке с клавиатуры.</string>
+    <string name="learn_wait">Ожидание зарядки, простоя и ресурсов</string>
+    <string name="learn_fresh">Нет новых изменений выбора</string>
+    <string name="learn_pairs">Выбор других вариантов</string>
+    <string name="learn_last">Последнее обучение</string>
+    <string name="learn_next">Ближайшее возможное обучение</string>
+    <string name="learn_compare">Правильный порядок до / после</string>
 </resources>

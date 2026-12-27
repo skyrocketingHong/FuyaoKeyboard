@@ -78,4 +78,10 @@
     <string name="learn_special_note">Auch kurze Modellnamen wie ROS2.</string>
     <string name="learn_sentence">Aus Wortfolgen lernen</string>
     <string name="learn_sentence_note">Bestätigte Wörter kombinieren und beim Senden über die Tastatur stärker gewichten.</string>
+    <string name="learn_wait">Warten auf Laden, Leerlauf und Ressourcen</string>
+    <string name="learn_fresh">Keine neuen Auswahländerungen</string>
+    <string name="learn_pairs">Gültige Alternativwahlen</string>
+    <string name="learn_last">Letztes Training</string>
+    <string name="learn_next">Frühestes automatisches Training</string>
+    <string name="learn_compare">Richtige Reihenfolge vorher / nachher</string>
 </resources>

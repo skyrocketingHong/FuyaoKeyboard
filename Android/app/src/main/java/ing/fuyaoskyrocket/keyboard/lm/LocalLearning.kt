@@ -100,7 +100,8 @@ internal class CommitLearning(private val record: (String, String, LearnFeedback
 
 internal data class LearningView(
     val receipts: List<Receipt>, val termCount: Int, val decisions: Map<String, Decision>,
-    val versions: List<PersonalModel>, val history: Int, val bytes: Long
+    val versions: List<PersonalModel>, val history: Int, val bytes: Long,
+    val lastRun: Long, val pairs: Int, val unchanged: Boolean
 )
 
 /** SQLite is only accessed on a background dispatcher. Ranking reads the in-memory snapshot. */
@@ -120,6 +121,7 @@ internal object LocalLearning {
     private var memory = PhraseMemory(decisions)
     private var historyRevision = 0L
     private var loaded = false
+    private val comparisons = hashSetOf<Stamp>()
     private var latestSelection: Triple<String, Stamp, Int>? = null
     @Volatile private var history = HistoryIndex.empty
     val revision = MutableStateFlow(0L)
@@ -140,9 +142,13 @@ internal object LocalLearning {
         versions = store.versions()
         rebuild()
         loaded = true
+        if (comparisons.size >= MIN_PAIRS && store.lastEvidence != evidenceHash(personalPairs(receipts.toList())))
+            PersonalTraining.schedule(trainingDelay(store.lastTraining,System.currentTimeMillis()))
     }
 
     private fun rebuild() {
+        comparisons.clear()
+        personalPairs(receipts.toList()).mapTo(comparisons) { it.key }
         scores = PersonalScores(decisions)
         memory = PhraseMemory(decisions)
         for (row in receipts) {
@@ -274,7 +280,6 @@ internal object LocalLearning {
                     feedback?.committed = r.key
                     latestSelection = feedback?.let { Triple(it.eventId, r.key, word.length) }
                     ModelLog.add(ModelEvent.Learning, code="RECORDED")
-                    if (store.clock % 200L == 0L) PersonalTraining.schedule()
                 }
             } catch (_: Exception) { ModelLog.add(ModelEvent.Learning, code="WRITE_FAILED") }
         }
@@ -295,6 +300,11 @@ internal object LocalLearning {
             scores.remove(evict)
             memory.remove(evict.key)
         }
+        val removed = evict != null && comparisons.remove(evict.key)
+        val withdrew = r.undoOf?.let(comparisons::remove) == true
+        val learned = r.comparison() && comparisons.add(r.key)
+        if ((removed || withdrew || learned) && comparisons.size >= MIN_PAIRS)
+            PersonalTraining.schedule(trainingDelay(store.lastTraining,System.currentTimeMillis()))
         scores.add(r)
         memory.add(r, terms)
         changed()
@@ -422,21 +432,22 @@ internal object LocalLearning {
     @Synchronized fun view(): LearningView {
         load()
         return LearningView(receipts.toList(), store.termCount(), decisions.decisions,
-            versions,history.size, File(app.noBackupFilesDir,"zh-Hans/personal-v1.db").length())
+            versions,history.size, File(app.noBackupFilesDir,"zh-Hans/personal-v1.db").length(),
+            store.lastTraining,comparisons.size,comparisons.size >= MIN_PAIRS &&
+                store.lastEvidence == evidenceHash(personalPairs(receipts.toList())))
     }
 
     @Synchronized fun eventSource() = store.source
 
-    @Synchronized fun lastTraining() = store.lastTraining
-
-    @Synchronized fun finishTraining(expected: Long, ticket: Long, rollback: Boolean) {
+    @Synchronized fun finishTraining(expected: Long, ticket: Long, rollback: Boolean, hash: String) {
         check(revision.value == expected && ModelPolicy.learning(ticket))
         if (rollback) {
             store.rollback()
             versions = store.versions()
             changed()
         }
-        store.ranTraining(System.currentTimeMillis())
+        store.ranTraining(hash)
+        changed()
     }
 
     @Synchronized fun selectVersion(version: Long) {

@@ -78,4 +78,10 @@
     <string name="learn_special_note">Includes short model names with letters and numbers, such as ROS2.</string>
     <string name="learn_sentence">Learn phrases across selections</string>
     <string name="learn_sentence_note">Combine confirmed selections into short phrases. The keyboard Send action reinforces retained words.</string>
+    <string name="learn_wait">Waiting for charging, idle time and sufficient resources</string>
+    <string name="learn_fresh">No new eligible choices</string>
+    <string name="learn_pairs">Valid alternative selections</string>
+    <string name="learn_last">Last training</string>
+    <string name="learn_next">Earliest automatic training</string>
+    <string name="learn_compare">Correct preferences before / after</string>
 </resources>

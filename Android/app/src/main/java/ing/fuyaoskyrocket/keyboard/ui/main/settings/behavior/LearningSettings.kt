@@ -50,6 +50,8 @@ private fun Receipt.date() = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefa
 private fun personalMetrics(model: PersonalModel) = listOf(
     ValueItem(DateFormat.getDateTimeInstance().format(Date(model.version)), model.version.toString()),
     ValueItem(stringResource(R.string.lm_metrics), "${model.samples} / ${model.validation} / ${model.millis} ms"),
+    ValueItem(stringResource(R.string.learn_compare),if (model.correctAfter == null) "—" else
+        "${model.correctBefore ?: 0} / ${model.correctAfter}"),
     ValueItem(stringResource(R.string.learn_features), model.features.toString()),
     ValueItem(stringResource(R.string.learn_model_hash), model.baseHash.take(16).ifEmpty { "—" }),
     ValueItem(stringResource(R.string.learn_vocab_hash), model.vocabularyHash.take(16).ifEmpty { "—" }),
@@ -185,11 +187,24 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
             val today = LocalDate.now()
             val selected = rows.filter { it.position > 0 }
             val offered = rows.filter { it.offered }
+            fun date(time: Long) = if (time <= 0) "—" else DateFormat.getDateTimeInstance().format(Date(time))
+            val now = System.currentTimeMillis()
+            val wait = trainingDelay(snapshot.lastRun,now)
+            val next = when {
+                !auto || !enabled -> "—"
+                snapshot.pairs < MIN_PAIRS -> stringResource(R.string.lm_insufficient)
+                snapshot.unchanged -> stringResource(R.string.learn_fresh)
+                wait > 0 -> date(now+wait)
+                else -> stringResource(R.string.learn_wait)
+            }
             val days = listOf(1L,7L,30L).joinToString(" / ") { n ->
                 rows.count { it.date() > today.minusDays(n) && it.date() <= today }.toString()
             }
             FuyaoValueSheet(true,::dismiss,title,listOf(
                 ValueItem(stringResource(R.string.lm_days),days),
+                ValueItem(stringResource(R.string.learn_pairs),snapshot.pairs.toString()),
+                ValueItem(stringResource(R.string.learn_last),date(snapshot.lastRun)),
+                ValueItem(stringResource(R.string.learn_next),next),
                 ValueItem(stringResource(R.string.lm_terms),snapshot.termCount.toString()),
                 ValueItem(stringResource(R.string.lm_history),snapshot.history.toString()),
                 ValueItem(stringResource(R.string.learn_links),LocalLearning.memorySize().toString()),

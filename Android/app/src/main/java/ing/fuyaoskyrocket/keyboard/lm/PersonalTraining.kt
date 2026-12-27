@@ -19,22 +19,39 @@ internal data class PersonalRun(val running: Boolean = false, val progress: Int 
 
 internal object PersonalTraining {
     private const val ID = 478132
+    private const val PERIODIC = 478134
     private val scheduler get() = appContext.getSystemService(JobScheduler::class.java)
     private val automatic get() = AppPrefs.getInstance().keyboard.lmTrain.getValue()
     val state = MutableStateFlow(PersonalRun())
     @Volatile var typing = false
     private var task: Job? = null
 
-    fun schedule(delayMillis: Long = 0) {
-        if (!ModelPolicy.learning() || !automatic) return
-        val service = ComponentName(appContext, PersonalJobService::class.java)
-        scheduler?.schedule(JobInfo.Builder(ID,service).setRequiresCharging(true).setRequiresDeviceIdle(true)
-            .setMinimumLatency(delayMillis).setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build())
+    private fun job(id: Int) = JobInfo.Builder(id, ComponentName(appContext, PersonalJobService::class.java))
+        .setRequiresCharging(true).setRequiresDeviceIdle(true).setRequiresBatteryNotLow(true)
+        .setRequiresStorageNotLow(true).setPersisted(true)
+
+    @Synchronized fun schedule(delayMillis: Long = 0) {
+        if (!ModelPolicy.learning() || !automatic || KeyboardApplication.getInstance().isDirectBootMode) return
+        runCatching {
+            val service = scheduler ?: return
+            if (service.getPendingJob(ID) == null &&
+                service.schedule(job(ID).setMinimumLatency(delayMillis).build()) != JobScheduler.RESULT_SUCCESS)
+                ModelLog.add(ModelEvent.Training,code="QUEUE_FAILED")
+        }.onFailure { ModelLog.add(ModelEvent.Training,code="QUEUE_FAILED") }
     }
 
     fun settingsChanged() {
         stop()
-        if (!ModelPolicy.learning() || !automatic) scheduler?.cancel(ID) else schedule()
+        val service = scheduler ?: return
+        if (!ModelPolicy.learning() || !automatic) {
+            service.cancel(ID)
+            service.cancel(PERIODIC)
+            return
+        }
+        if (service.getPendingJob(PERIODIC) == null)
+            service.schedule(job(PERIODIC).setPeriodic(AUTO_INTERVAL).build())
+        LocalLearning.prepare()
+        schedule()
     }
 
     fun reset() {
@@ -68,10 +85,14 @@ internal object PersonalTraining {
                 val revision = LocalLearning.revision.value
                 val snapshot = LocalLearning.view()
                 if (defer != null) {
-                    val elapsed = System.currentTimeMillis() - LocalLearning.lastTraining()
-                    if (elapsed in 0L until 86_400_000L) {
+                    if (snapshot.unchanged || snapshot.pairs < MIN_PAIRS) {
                         state.value = PersonalRun()
-                        defer(86_400_000L - elapsed)
+                        return@launch
+                    }
+                    val wait = trainingDelay(snapshot.lastRun,System.currentTimeMillis())
+                    if (wait > 0L) {
+                        state.value = PersonalRun()
+                        defer(wait)
                         return@launch
                     }
                 }
@@ -88,7 +109,7 @@ internal object PersonalTraining {
                 } else {
                     val rollback = preferPrevious(snapshot.receipts, snapshot.versions)
                     checkResources()
-                    if (candidate != null) LocalLearning.finishTraining(revision, ticket, rollback)
+                    if (candidate != null) LocalLearning.finishTraining(revision, ticket, rollback,candidate.evidenceHash)
                     if (rollback) "ROLLED_BACK" else if (candidate == null) "INSUFFICIENT" else "RETAINED"
                 }
                 ModelLog.add(ModelEvent.Training,code=result,nanos=candidate?.millis?.times(1000000))
@@ -111,15 +132,15 @@ internal object PersonalTraining {
 }
 
 class PersonalJobService : JobService() {
-    private var running: Job? = null
+    private val running = mutableMapOf<Int, Job>()
     override fun onStartJob(params: JobParameters): Boolean {
         var delay = 0L
         val job = PersonalTraining.start { delay = it } ?: return false
-        running = job
+        running[params.jobId] = job
         job.invokeOnCompletion {
             mainExecutor.execute {
-                if (running === job) {
-                    running = null
+                if (running[params.jobId] === job) {
+                    running.remove(params.jobId)
                     jobFinished(params,it is CancellationException && ModelPolicy.learning())
                     if (it == null && delay > 0) PersonalTraining.schedule(delay)
                 }
@@ -128,8 +149,7 @@ class PersonalJobService : JobService() {
         return true
     }
     override fun onStopJob(params: JobParameters): Boolean {
-        running?.cancel()
-        running = null
+        running.remove(params.jobId)?.cancel()
         return ModelPolicy.learning()
     }
 }

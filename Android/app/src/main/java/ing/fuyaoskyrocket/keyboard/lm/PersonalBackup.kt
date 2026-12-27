@@ -92,6 +92,7 @@ import kotlin.math.ln1p
             if (model.format !in 1..2 || !model.passed || model.version !in 1..(System.currentTimeMillis() + 86400000L) ||
                 model.weights.size > 18000 || model.millis < 0 || model.samples !in 16..pairs.size ||
                 model.validation !in 4..(pairs.size - model.samples)) return@filter false
+            if (listOfNotNull(model.correctBefore,model.correctAfter).any { it !in 0..model.validation }) return@filter false
             val total = model.samples + model.validation
             if (total / 5 != model.validation) return@filter false
             if ((model.features == 2 || model.evidenceHash.isNotEmpty()) &&

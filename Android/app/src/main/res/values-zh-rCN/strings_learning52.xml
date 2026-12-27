@@ -78,4 +78,10 @@
     <string name="learn_special_note">允许记住 ROS2 等含字母和数字的短型号。</string>
     <string name="learn_sentence">连续选词与整句学习</string>
     <string name="learn_sentence_note">将连续确认的词组合为短语。点键盘发送键时，适当提高保留词语的权重。</string>
+    <string name="learn_wait">等待充电、设备空闲和资源充足</string>
+    <string name="learn_fresh">暂无新的有效改选</string>
+    <string name="learn_pairs">有效改选样本</string>
+    <string name="learn_last">上次训练</string>
+    <string name="learn_next">最早自动训练时间</string>
+    <string name="learn_compare">验证集正确排序次数（训练前 / 训练后）</string>
 </resources>

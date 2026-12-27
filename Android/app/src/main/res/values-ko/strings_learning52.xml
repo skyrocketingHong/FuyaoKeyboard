@@ -78,4 +78,10 @@
     <string name="learn_special_note">ROS2 같은 짧은 영숫자 모델명도 포함합니다.</string>
     <string name="learn_sentence">연속 선택으로 구문 학습</string>
     <string name="learn_sentence_note">확정한 단어를 조합하고 키보드 전송 시 남은 단어에 가중치를 부여합니다.</string>
+    <string name="learn_wait">충전 및 유휴 상태와 리소스 대기 중</string>
+    <string name="learn_fresh">새로 변경한 후보 없음</string>
+    <string name="learn_pairs">유효한 후보 변경</string>
+    <string name="learn_last">마지막 학습</string>
+    <string name="learn_next">다음 자동 학습 가능 시각</string>
+    <string name="learn_compare">올바른 순위 학습 전 / 후</string>
 </resources>

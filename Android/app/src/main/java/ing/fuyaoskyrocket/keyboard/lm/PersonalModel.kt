@@ -13,7 +13,8 @@ import kotlin.math.ln1p
     @Transient val network: PersonalNetwork? = null,
     @Transient val preservesChoices: Boolean = true,
     val features: Int = 1, val evidenceHash: String = "",
-    val baseHash: String = "", val vocabularyHash: String = ""
+    val baseHash: String = "", val vocabularyHash: String = "",
+    val correctBefore: Int? = null, val correctAfter: Int? = null
 ) {
     fun score(word: String, context: String, key: String = "") = ((weights[word] ?: 0.0) +
         (if (features == 2 && key.isNotEmpty()) weights["k" + word + key] ?: 0.0 else 0.0) +
@@ -22,8 +23,17 @@ import kotlin.math.ln1p
     val passed get() = preservesChoices && validation >= 4 && after.isFinite() && after < minOf(before, ln1p(1.0)) - 1e-6
 }
 
+internal const val MIN_PAIRS = 20
+internal const val AUTO_INTERVAL = 86_400_000L
+internal fun Receipt.comparison() = !undo && position > 0 && rival.isNotEmpty() && rival != word
+
+internal fun trainingDelay(last: Long, now: Long): Long {
+    val elapsed = now - last
+    return if (last > 0 && elapsed in 0L until AUTO_INTERVAL) AUTO_INTERVAL - elapsed else 0L
+}
+
 internal fun personalPairs(receipts: List<Receipt>): List<Receipt> =
-    effectiveReceipts(receipts).filter { it.position > 0 && it.rival.isNotEmpty() && it.rival != it.word }
+    effectiveReceipts(receipts).filter(Receipt::comparison)
         .sortedWith(compareBy({ it.time }, { it.key }))
 
 internal fun effectiveReceipts(receipts: List<Receipt>): List<Receipt> {
@@ -72,7 +82,7 @@ internal fun fitPersonal(
 ): PersonalModel? {
     val started = System.nanoTime()
     val pairs = personalPairs(receipts)
-    if (pairs.size < 20) return null
+    if (pairs.size < MIN_PAIRS) return null
     val split = pairs.size - pairs.size / 5
     val holdout = pairs.drop(split)
     val weights = mutableMapOf<String, Double>()
@@ -114,6 +124,7 @@ internal fun fitPersonal(
     }
     onProgress(100)
     return best.copy(
+        correctBefore = previous?.let(::correct) ?: 0, correctAfter = correct(best),
         preservesChoices = previous == null || correct(best) >= correct(previous),
         millis = (System.nanoTime() - started) / 1_000_000L
     )
