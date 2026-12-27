@@ -84,4 +84,8 @@
     <string name="learn_last">Letztes Training</string>
     <string name="learn_next">Frühestes automatisches Training</string>
     <string name="learn_compare">Richtige Reihenfolge vorher / nachher</string>
+    <string name="learn_counts">Gespeichert / gültig / lokal gesamt</string>
+    <string name="learn_positive">Erste Wahl / beim Senden behalten</string>
+    <string name="learn_new">Neue lokale Wörter in 7 Tagen</string>
+    <string name="learn_recalled">Auswahlen mit Vorschlägen / Annahme</string>
 </resources>

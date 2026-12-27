@@ -185,6 +185,9 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
         }
         else -> {
             val today = LocalDate.now()
+            val raw = snapshot.receipts.count { !it.undo && !it.derived && it.retained == null }
+            val recalled = rows.filter { it.personalOffered }
+            val sent = snapshot.receipts.count { it.retained != null }
             val selected = rows.filter { it.position > 0 }
             val offered = rows.filter { it.offered }
             fun date(time: Long) = if (time <= 0) "—" else DateFormat.getDateTimeInstance().format(Date(time))
@@ -202,12 +205,17 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
             }
             FuyaoValueSheet(true,::dismiss,title,listOf(
                 ValueItem(stringResource(R.string.lm_days),days),
+                ValueItem(stringResource(R.string.learn_counts), listOf(raw,rows.size,snapshot.lifetime).joinToString(" / ")),
                 ValueItem(stringResource(R.string.learn_pairs),snapshot.pairs.toString()),
+                ValueItem(stringResource(R.string.learn_positive), listOf(selected.count { it.position == 1 },sent).joinToString(" / ")),
+                ValueItem(stringResource(R.string.learn_new),snapshot.added.toString()),
+                ValueItem(stringResource(R.string.learn_recalled),recalled.size.toString() + " / " +
+                    ratio(recalled.count { it.personalPicked },recalled.size)),
                 ValueItem(stringResource(R.string.learn_last),date(snapshot.lastRun)),
                 ValueItem(stringResource(R.string.learn_next),next),
                 ValueItem(stringResource(R.string.lm_terms),snapshot.termCount.toString()),
                 ValueItem(stringResource(R.string.lm_history),snapshot.history.toString()),
-                ValueItem(stringResource(R.string.learn_links),LocalLearning.memorySize().toString()),
+                ValueItem(stringResource(R.string.learn_links),snapshot.links.toString()),
                 ValueItem(stringResource(R.string.lm_hits),ratio(rows.count { it.hit },rows.size)),
                 ValueItem(stringResource(R.string.lm_first),ratio(selected.count { it.position==1 },selected.size)),
                 ValueItem(stringResource(R.string.lm_position),if (selected.isEmpty()) "—" else selected.map { it.position }.average().pretty()),

@@ -129,6 +129,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         return LearnFeedback(schema, dictionaryId, compositionCode, index + 1,
             displayedHead.firstOrNull()?.text.orEmpty(), chosen?.pattern,
             offered != null, offered?.pattern, prediction = order?.predictions == true).also {
+            it.personalOffered = order?.items?.any { item -> item.personal } == true
+            it.personalPicked = chosen?.personal == true
             if (!it.prediction && ModelPolicy.keyLearning(modelTicket) &&
                 (chosen?.correction != true || chosen.keyEdit != null)) {
                 it.keyUpdate = keyEvidence?.update(chosen?.keyEdit)

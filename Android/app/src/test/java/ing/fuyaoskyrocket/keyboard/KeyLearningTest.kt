@@ -292,4 +292,12 @@ class KeyLearningTest {
             assertThrows(IllegalArgumentException::class.java) { KeyStatistics.decode(invalid) }
         }
     }
+
+    @Test fun consistentRepeatedSubstitutionsOutweighScatteredContacts() {
+        fun tap(x: Int) = KeyUpdate.of(KeyEdit(1,"g>h"),KeyTap(0,x,0))
+        val concentrated = List(8) { tap(0) }.fold(KeyStatistics(),KeyStatistics::add)
+        val scattered = List(8) { tap(if (it % 2 == 0) -3 else 3) }.fold(KeyStatistics(),KeyStatistics::add)
+        assertTrue(concentrated.bonus(tap(0)) > scattered.bonus(tap(0)))
+        assertTrue(concentrated.bonus(tap(0)) <= 0.6)
+    }
 }

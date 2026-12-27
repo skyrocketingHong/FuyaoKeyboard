@@ -84,4 +84,8 @@
     <string name="learn_last">Último entrenamiento</string>
     <string name="learn_next">Próximo entrenamiento posible</string>
     <string name="learn_compare">Preferencias correctas antes / después</string>
+    <string name="learn_counts">Conservadas / válidas / total local</string>
+    <string name="learn_positive">Primera opción / conservadas al enviar</string>
+    <string name="learn_new">Términos locales nuevos en 7 días</string>
+    <string name="learn_recalled">Selecciones con sugerencias / aceptación</string>
 </resources>

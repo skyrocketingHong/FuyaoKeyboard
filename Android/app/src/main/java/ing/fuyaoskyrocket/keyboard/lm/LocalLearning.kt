@@ -44,6 +44,8 @@ data class LearnFeedback(
     val correction: String? = null, val offeredCorrection: Boolean = false, val offeredPattern: String? = null,
     val prediction: Boolean = false, var priorKey: String = ""
 ) {
+    internal var personalOffered = false
+    internal var personalPicked = false
     internal var committed: Stamp? = null
     internal var technical = false
     internal var eventId = ""
@@ -101,7 +103,7 @@ internal class CommitLearning(private val record: (String, String, LearnFeedback
 internal data class LearningView(
     val receipts: List<Receipt>, val termCount: Int, val decisions: Map<String, Decision>,
     val versions: List<PersonalModel>, val history: Int, val bytes: Long,
-    val lastRun: Long, val pairs: Int, val unchanged: Boolean
+    val lastRun: Long, val pairs: Int, val unchanged: Boolean, val lifetime: Long, val added: Int, val links: Int
 )
 
 /** SQLite is only accessed on a background dispatcher. Ranking reads the in-memory snapshot. */
@@ -223,6 +225,19 @@ internal object LocalLearning {
     }
 
     @Synchronized fun endings(context: String) = learnedEndings(context, scores.mixed)
+    @Synchronized fun english(context: String): String? {
+        if (!prefs.lmSpecial.getValue() || !prefs.lmRecall.getValue() || !ModelPolicy.associations) return null
+        val prefix = englishContext(context) ?: return null
+        val keys = scores.mixed.filter { (key,n) -> n >= 2 && key.endsWith(prefix) }
+        if (keys.isEmpty()) return null
+        for ((id,word) in terms.entries.toList().asReversed()) {
+            val suffix = word.takeLastWhile { it in 'a'..'z' || it in 'A'..'Z' }
+            if (suffix.length !in 3..16 || !safeContent(suffix) || decisions.blocks(id) ||
+                decisions.blocks(learningId(suffix))) continue
+            if (learningId(suffix.lowercase()) + prefix in keys) return suffix
+        }
+        return null
+    }
     @Synchronized fun correctionBonus(pattern: String) = scores.correction(pattern)
     @Synchronized fun bonus(context: String, word: String, dictionary: String = "", code: String = ""): Double {
         val id = learningId(word)
@@ -231,7 +246,7 @@ internal object LocalLearning {
         val prior = if (prefs.lmHistory.getValue() && id !in decisions.removed) history.count(dictionary,code,word) else 0
         val contextual = context.isNotEmpty() && ModelPolicy.associations
         val ctx = if (contextual) learningId(context.takeLast(2)) else ""
-        val key = if (contextual && code.isEmpty() && dictionary.isEmpty()) predictionKey(context) else codeId(dictionary, code)
+        val key = if (contextual && code.isEmpty()) predictionKey(context) else codeId(dictionary, code)
         return scores.bonus(id, ctx, prior, versions.firstOrNull(), key) + scores.code(id, key)
     }
 
@@ -274,7 +289,8 @@ internal object LocalLearning {
                         if (association) mixedLearningKey(context, word).orEmpty() else "",
                         feedback?.let { if (it.prediction) it.priorKey.takeIf { association } else codeId(it.dictionary, it.code) }.orEmpty(),
                         scores.count(id) > 0 || (feedback != null && prefs.lmHistory.getValue() &&
-                            history.count(feedback.dictionary,feedback.code,word) > 0), memory = evidence, prediction = feedback?.prediction)
+                            history.count(feedback.dictionary,feedback.code,word) > 0), memory = evidence, prediction = feedback?.prediction,
+                        personalOffered = feedback?.personalOffered == true, personalPicked = feedback?.personalPicked == true)
                     if (!ModelPolicy.learning(ticket)) return@launch
                     append(r, text, if (choice == Choice.Delete) decisions.change(id,Choice.Normal,r.key) else null)
                     feedback?.committed = r.key
@@ -434,7 +450,8 @@ internal object LocalLearning {
         return LearningView(receipts.toList(), store.termCount(), decisions.decisions,
             versions,history.size, File(app.noBackupFilesDir,"zh-Hans/personal-v1.db").length(),
             store.lastTraining,comparisons.size,comparisons.size >= MIN_PAIRS &&
-                store.lastEvidence == evidenceHash(personalPairs(receipts.toList())))
+                store.lastEvidence == evidenceHash(personalPairs(receipts.toList())),
+            store.lifetime,store.newTerms(),memory.associations)
     }
 
     @Synchronized fun eventSource() = store.source

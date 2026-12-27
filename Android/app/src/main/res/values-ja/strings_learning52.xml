@@ -84,4 +84,8 @@
     <string name="learn_last">前回の学習</string>
     <string name="learn_next">次回の自動学習可能日時</string>
     <string name="learn_compare">正しい順位（学習前 / 学習後）</string>
+    <string name="learn_counts">保持中 / 有効 / 端末累計</string>
+    <string name="learn_positive">先頭候補 / 送信時の保持</string>
+    <string name="learn_new">過去 7 日の端末の新規単語</string>
+    <string name="learn_recalled">個人候補を含む選択回数 / 採用率</string>
 </resources>

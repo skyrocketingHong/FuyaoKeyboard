@@ -79,7 +79,13 @@ internal class KeyStatistics private constructor(private val bins: Map<Int, Bin>
             if (determinant <= 0.0) return 0.0
             exp(-0.5 * (d*dx*dx + a*dy*dy - 2*c*dx*dy) / determinant).coerceIn(0.0,1.0)
         }
-        return 0.6 * (b.count / (b.count + 5.0)) * similarity
+        // Closely clustered, repeated substitutions deserve more weight than scattered taps.
+        val stability = if (tap == null) 0.0 else {
+            val n = b.count.toDouble()
+            val spread = (b.xx + b.yy) / n - (b.sumX.toDouble()*b.sumX + b.sumY.toDouble()*b.sumY) / (n*n)
+            1.0 / (1.0 + spread.coerceAtLeast(0.0))
+        }
+        return 0.6 * (b.count / (b.count + 5.0 - 2.0 * stability)) * similarity
     }
 
     fun encode(): ByteArray {

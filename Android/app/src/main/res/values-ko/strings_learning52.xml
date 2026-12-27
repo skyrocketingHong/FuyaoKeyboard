@@ -84,4 +84,8 @@
     <string name="learn_last">마지막 학습</string>
     <string name="learn_next">다음 자동 학습 가능 시각</string>
     <string name="learn_compare">올바른 순위 학습 전 / 후</string>
+    <string name="learn_counts">보관 / 유효 / 기기 누계</string>
+    <string name="learn_positive">첫 후보 / 전송 시 유지</string>
+    <string name="learn_new">7일간 기기에서 추가한 단어</string>
+    <string name="learn_recalled">개인 후보 포함 선택 수 / 채택률</string>
 </resources>

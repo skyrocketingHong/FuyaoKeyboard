@@ -84,4 +84,8 @@
     <string name="learn_last">上次训练</string>
     <string name="learn_next">最早自动训练时间</string>
     <string name="learn_compare">验证集正确排序次数（训练前 / 训练后）</string>
+    <string name="learn_counts">保留上屏 / 有效上屏 / 本机累计</string>
+    <string name="learn_positive">接受首选 / 发送时保留</string>
+    <string name="learn_new">近 7 天本机新增词条</string>
+    <string name="learn_recalled">含个人召回的选词次数 / 采纳率</string>
 </resources>

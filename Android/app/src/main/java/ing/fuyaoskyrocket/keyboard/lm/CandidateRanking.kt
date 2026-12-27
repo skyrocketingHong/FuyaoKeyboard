@@ -93,7 +93,7 @@ internal fun rankCandidates(
     var position = minOf(if (usefulPath) 2 else 3, native.size)
     for (text in alternatives) {
         native.add(if (promote && text == best) 0 else position, LocalWord(CandidateWord("", text, ""), null,
-            requiresTap = text in personalPaths && !(promote && text == best && text in established) && personal.getValue(text) < 20.0))
+            personal = text in personalPaths, requiresTap = text in personalPaths && !(promote && text == best && text in established) && personal.getValue(text) < 20.0))
         position++
     }
     val edits = corrections.filter { seen.add(it.word.text) }

@@ -84,4 +84,8 @@
     <string name="learn_last">Last training</string>
     <string name="learn_next">Earliest automatic training</string>
     <string name="learn_compare">Correct preferences before / after</string>
+    <string name="learn_counts">Retained / effective / local lifetime</string>
+    <string name="learn_positive">First choices / retained on Send</string>
+    <string name="learn_new">New local terms in 7 days</string>
+    <string name="learn_recalled">Choices with personal suggestions / acceptance</string>
 </resources>

@@ -24,11 +24,13 @@ internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
     val code: String = "", val hit: Boolean = false, val undo: Boolean = false,
     val memory: PhraseEvidence? = null, val undoOf: Stamp? = null,
     val prediction: Boolean? = null, val partial: Boolean = false,
-    val derived: Boolean = false, val retained: Stamp? = null
+    val derived: Boolean = false, val retained: Stamp? = null,
+    val personalOffered: Boolean = false, val personalPicked: Boolean = false
 ) {
     fun validate() {
         if (derived || retained != null) require(position == 0 && rival.isEmpty() && !undo && !offered && !accepted)
         retained?.let { it.validate(); require(!derived && it.source == key.source && it < key && memory == null) }
+        require(!personalPicked || personalOffered && position > 0)
         require(!partial || undo && undoOf != null)
         key.validate()
         require(key.number > 0 && time in 1..(System.currentTimeMillis() + 86400000L))

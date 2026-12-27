@@ -95,6 +95,11 @@ internal class LearningStore(private val legacy: Boolean = false) {
             index.restore(read(),emptyList())
             put("wordIndex","1")
         }
+        if (!legacy && get("lifetime") == null) transaction {
+            db.execSQL("CREATE TABLE IF NOT EXISTS added(id TEXT PRIMARY KEY, time INTEGER NOT NULL)")
+            val localSource = get("source")
+            put("lifetime",read().receipts.count { !it.undo && !it.derived && it.retained == null && it.key.source == localSource }.toString())
+        }
         old.delete()
     }
 
@@ -140,6 +145,12 @@ internal class LearningStore(private val legacy: Boolean = false) {
         return Ledger(prefs, receipts)
     }
 
+    val lifetime get() = get("lifetime")?.toLongOrNull() ?: 0L
+    fun newTerms(): Int {
+        val since = java.time.LocalDate.now().minusDays(6).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        return android.database.DatabaseUtils.longForQuery(db,"SELECT COUNT(*) FROM added WHERE time>=?",arrayOf(since.toString())).toInt()
+    }
+
     fun termCount() = android.database.DatabaseUtils.longForQuery(db,"SELECT COUNT(*) FROM terms",null).toInt()
 
     fun page(after: String): List<Triple<String,String,Long>> = db.rawQuery(
@@ -181,7 +192,12 @@ internal class LearningStore(private val legacy: Boolean = false) {
     fun append(r: Receipt, text: String?, evicted: Receipt?, prefs: Preferences?, original: Receipt?) {
         transaction {
             add(r)
-            if (text != null) term(r.word, text)
+            if (!r.undo && !r.derived && r.retained == null) put("lifetime",(lifetime+1).toString())
+            if (text != null) {
+                db.execSQL("INSERT OR IGNORE INTO added SELECT ?,? WHERE NOT EXISTS(SELECT 1 FROM terms WHERE id=?)",
+                    arrayOf<Any>(r.word,r.time,r.word))
+                term(r.word,text)
+            }
             index.update(r, original)
             if (evicted != null) db.execSQL("DELETE FROM receipts WHERE seq=? AND source=?",
                 arrayOf<Any>(evicted.key.number,evicted.key.source))
@@ -200,6 +216,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
         restored: List<PersonalModel> = emptyList(), evidence: List<Receipt> = emptyList(), uses: List<WordUse> = emptyList()
     ) {
         val prefs = data.preferences
+        val oldClear = Json.decodeFromString<Preferences>(requireNotNull(get("prefs"))).cleared
         val next = maxOf(clock, uses.maxOfOrNull { it.latest.number } ?: 0L, prefs.cleared.number, prefs.associationEpoch.number, prefs.decisions.values.maxOfOrNull { it.stamp.number } ?: 0,
             prefs.removed.values.maxOfOrNull { it.number } ?: 0, data.receipts.maxOfOrNull { it.key.number } ?: 0)
         transaction {
@@ -217,7 +234,13 @@ internal class LearningStore(private val legacy: Boolean = false) {
             put("clock",next.toString())
             data.receipts.forEach(::add)
             words.forEach { (key, value) -> term(key,value) }
-            if (!legacy) index.restore(data, uses)
+            if (!legacy) {
+                index.restore(data, uses)
+                if (oldClear != prefs.cleared) {
+                    put("lifetime","0")
+                    db.execSQL("DELETE FROM added")
+                } else db.execSQL("DELETE FROM added WHERE id NOT IN (SELECT id FROM terms)")
+            }
             restored.forEach(::insertVersion)
             put("activeVersion", restored.firstOrNull()?.version?.toString().orEmpty())
             if (transactionId != null) put("transaction",transactionId)
@@ -239,6 +262,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
                 if (fresh != null) add(fresh)
             }
             data.preferences.decisions.entries.firstOrNull { it.value.stamp.number == next }?.let { index.forget(it.key) }
+            if (deleted != null) db.execSQL("DELETE FROM added WHERE id=?", arrayOf(deleted))
             if (deleted != null) db.execSQL("DELETE FROM terms WHERE id=?", arrayOf(deleted))
             for (model in discarded) db.execSQL("DELETE FROM versions WHERE id=?", arrayOf<Any>(model.version))
             if (discarded.isNotEmpty()) {

@@ -104,7 +104,7 @@ internal fun canPredictAfter(text: String): Boolean {
 }
 
 internal data class LocalWord(val word: CandidateWord, val engineIndex: Int?, val correction: Boolean = false, val pattern: String? = null,
-                              val keyEdit: KeyEdit? = null, val requiresTap: Boolean = false)
+                              val keyEdit: KeyEdit? = null, val requiresTap: Boolean = false, val personal: Boolean = false)
 
 internal class LocalOrder(val items: List<LocalWord>, val originals: Int, val predictions: Boolean = false) {
     val canConfirmFirst get() = items.isNotEmpty() && canConfirmImplicitly(0)
@@ -324,16 +324,18 @@ internal object LocalCandidates {
             val predicted = model.predictions(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
             val learning = editor.personalized && ModelPolicy.learning()
             val ending = if (learning && ModelPolicy.associations)
-                lexicon?.englishCompletion(LocalLearning.endings(context)) else null
+                lexicon?.let { it.englishCompletion(LocalLearning.endings(context))
+                    ?: if (editor.canRecall) LocalLearning.english(context) else null } else null
             val recall = if (phrases && learning && editor.canRecall)
                 LocalLearning.continuations(context, dictionaryId) else emptyList()
             val scores = if (recall.isEmpty()) emptyMap() else
                 model.scores(context, recall.map { it.text }) { job.ensureActive() }
             val sorted = orderContinuations(predicted, ending, recall, scores) {
-                if (learning) LocalLearning.bonus(context, it) + editor.recentBonus(it) else 0.0
+                if (learning) LocalLearning.bonus(context, it, dictionaryId) + editor.recentBonus(it) else 0.0
             }
             fun menu(words: List<String>) = if (words.isEmpty()) null else
-                LocalOrder(words.map { LocalWord(CandidateWord("",it,""),null) },0,predictions=true)
+                LocalOrder(words.map { word -> LocalWord(CandidateWord("",word,""),null,
+                    personal = word == ending || recall.any { it.text == word }) },0,predictions=true)
             val baseline = menu(sorted.filterNot { cursor.right.startsWith(it) }.takeIf { context.isNotBlank() }.orEmpty())
             if (cursor.right.isBlank() || sorted.isEmpty()) return@use baseline
             preserve(baseline)

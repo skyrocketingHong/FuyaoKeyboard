@@ -84,4 +84,8 @@
     <string name="learn_last">Последнее обучение</string>
     <string name="learn_next">Ближайшее возможное обучение</string>
     <string name="learn_compare">Правильный порядок до / после</string>
+    <string name="learn_counts">Хранятся / действуют / всего локально</string>
+    <string name="learn_positive">Первый вариант / при отправке</string>
+    <string name="learn_new">Новые слова за 7 дней</string>
+    <string name="learn_recalled">Выбор с личными вариантами / принятие</string>
 </resources>
