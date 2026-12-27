@@ -190,6 +190,7 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     private var cursorJob: Job? = null
     private var initialCursorInfo: EditorInfo? = null
+    private var firstView = false
     private var pendingCursorMove = false
 
     internal fun freezeModelOrder() {
@@ -227,9 +228,10 @@ open class KeyboardService : LifecycleInputMethodService() {
         val owner = modelEditor
         val current = currentInputConnection
         return postRimeJob {
-            if (withContext(Dispatchers.Main.immediate) {
-                    currentInputStarted && modelEditor === owner && current === currentInputConnection
-                }) send()
+            val active = withContext(Dispatchers.Main.immediate) {
+                currentInputStarted && modelEditor === owner && current === currentInputConnection
+            }
+            if (active) send()
         }
     }
 
@@ -933,6 +935,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         }
         cursorJob?.cancel()
         initialCursorInfo = null
+        firstView = false
         pendingCursorMove = false
         val start = if (composing.isEmpty()) selection.latest.start else composing.start
         val sent = sendText(text, cursor, selectedSuggestion)
@@ -1324,6 +1327,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         capabilityFlags = flags
         access = modelAccess(attribute, remoteInput)
         bindModelEditor(attribute)
+        firstView = !restarting
         // EditorInfo may change between onStartInput and onStartInputView
         inputDeviceMgr.notifyOnStartInput(attribute)
         Timber.d("onStartInput: restarting=$restarting")
@@ -1359,7 +1363,8 @@ open class KeyboardService : LifecycleInputMethodService() {
             postRimeJob { setCapFlags(updated) }
         }
         if (modelEditor == null || stricter) bindModelEditor(info)
-        if (!restarting && access == ModelAccess.Context && !editorBusy()) initialCursorInfo = info
+        if (firstView && !restarting && access == ModelAccess.Context && !editorBusy()) initialCursorInfo = info
+        firstView = false
         if (info.packageName != packageName && !KeyboardApplication.getInstance().isDirectBootMode) {
             lastModelAccess.value = access
         }
@@ -1403,6 +1408,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         }
         Timber.d("Selection changed")
         val previousEditor = modelEditor
+        firstView = false
         initialCursorInfo = null
         handleCursorUpdate(
             newSelStart,

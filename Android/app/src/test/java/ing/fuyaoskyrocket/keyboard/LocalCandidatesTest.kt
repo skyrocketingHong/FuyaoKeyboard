@@ -297,4 +297,16 @@ class LocalCandidatesTest {
         assertFalse(modelChecksum.matches("f".repeat(63)))
         assertFalse(modelChecksum.matches("g".repeat(64)))
     }
+
+    @Test fun delayedSurroundingReadCannotCrossCursorOrBindingChanges() = runBlocking {
+        val editor = ModelEditor { null }
+        editor.bind(true)
+        editor.surrounding = { editor.touches.incrementAndGet(); CursorText("旧","位置") }
+        assertNull(editor.read(true))
+        editor.surrounding = { editor.bind(false); CursorText("旧","输入框") }
+        assertNull(editor.read(true))
+        editor.invalidate()
+        editor.surrounding = { error("invalidated connection") }
+        assertNull(editor.read(true))
+    }
 }

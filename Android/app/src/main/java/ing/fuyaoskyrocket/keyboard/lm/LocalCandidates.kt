@@ -58,12 +58,14 @@ class ModelEditor(
 
     internal suspend fun read(right: Boolean): CursorText? = withContext(reads) {
         if (!valid || beforeCursor == null) return@withContext null
+        val owner = cacheId
+        val touched = touches.get()
         try {
             val provider = surrounding
             val result = if (provider != null) provider(right) else beforeCursor.invoke()?.let {
                 CursorText(clipContext(it,128,true),"")
             }
-            result?.takeIf { valid }
+            result?.takeIf { valid && owner == cacheId && touches.get() == touched }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: RuntimeException) {
