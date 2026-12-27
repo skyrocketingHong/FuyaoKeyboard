@@ -15,7 +15,8 @@ import kotlin.math.ln1p
     val language: String? = null,
     // Only the encrypted exchange format carries networks. Database metadata stays separate.
     val networks: Map<Long, PersonalNetwork> = emptyMap(),
-    val activeVersion: Long? = null
+    val activeVersion: Long? = null,
+    val uses: List<WordUse> = emptyList()
 ) {
     // An independently restorable association needs its original receipt and its encrypted word.
     // Preserve the original stamp so importing this alongside Learning does not count a choice twice.
@@ -39,8 +40,13 @@ import kotlin.math.ln1p
         fun decode(bytes: ByteArray): PersonalBackup {
             require(bytes.size in 1..(32 shl 20))
             val data = Json.decodeFromString<PersonalBackup>(bytes.decodeToString(throwOnInvalidSequence = true))
-            require((data.format == 1 && data.language == null || data.format == 2 && data.language == "zh-Hans") && data.terms.size <= 10000 && data.versions.size <= 5)
+            require((data.format == 1 && data.language == null || data.format == 2 && data.language == "zh-Hans") && data.versions.size <= 5)
             data.terms.forEach { (id, word) -> require(dictionaryTerm(word) && learningId(word) == id) }
+            val seen = hashSetOf<Triple<String,String,String>>()
+            for (entry in data.uses) {
+                entry.validate()
+                require(entry.word in data.terms && seen.add(entry.identity))
+            }
             data.ledger.preferences.validate()
             require(data.ledger.receipts.size <= Ledger.LIMIT)
             data.ledger.receipts.forEach(Receipt::validate)
@@ -67,7 +73,6 @@ import kotlin.math.ln1p
                 require(prior == null || prior == text)
             }
         }
-        require(result.size <= 10000)
         return result
     }
 
@@ -107,7 +112,7 @@ import kotlin.math.ln1p
 // Model-only exports include digests of the original ranking examples for validation.
 // Importing a model does not append those examples to the target's learning history.
 internal fun PersonalBackup.modelSnapshot(): PersonalBackup =
-    copy(terms = emptyMap(), ledger = ledger.copy(receipts = personalPairs(ledger.receipts).sortedBy { it.key }))
+    copy(terms = emptyMap(), uses = emptyList(), ledger = ledger.copy(receipts = personalPairs(ledger.receipts).sortedBy { it.key }))
 
 internal fun PersonalBackup.combine(
     learning: PersonalBackup?, dictionary: PersonalBackup?, models: PersonalBackup?
@@ -125,5 +130,6 @@ internal fun PersonalBackup.combine(
         models.compatibleVersions(models.ledger)
     } else emptyList()
     val accepted = candidates.ifEmpty { if (unchanged) versions else emptyList() }
-    return PersonalBackup(2, merged, words, accepted, "zh-Hans", activeVersion = accepted.firstOrNull()?.version)
+    return PersonalBackup(2, merged, words, accepted, "zh-Hans", activeVersion = accepted.firstOrNull()?.version,
+        uses = mergeUses(dictionary ?: this, prefs, words.keys))
 }

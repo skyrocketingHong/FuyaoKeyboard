@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard.data
 
 import ing.fuyaoskyrocket.keyboard.lm.Ledger
+import ing.fuyaoskyrocket.keyboard.lm.mergeUses
 import ing.fuyaoskyrocket.keyboard.lm.Choice
 import ing.fuyaoskyrocket.keyboard.lm.PersonalBackup
 import ing.fuyaoskyrocket.keyboard.lm.PersonalModel
@@ -74,7 +75,7 @@ internal fun PersonalBackup.appendSince(head: SyncHead?): PersonalBackup? {
 }
 
 internal fun PersonalBackup.appendBatch(batch: PersonalBackup): PersonalBackup {
-    require(batch.format == 2 && batch.language == "zh-Hans" && batch.terms.isEmpty() && batch.versions.isEmpty())
+    require(batch.format == 2 && batch.language == "zh-Hans" && batch.terms.isEmpty() && batch.uses.isEmpty() && batch.versions.isEmpty())
     require(batch.ledger.receipts.isNotEmpty() && batch.ledger.preferences == Ledger().preferences)
     val rows = ledger.receipts + batch.ledger.receipts
     require(rows.size <= Ledger.LIMIT && rows.zipWithNext().all { (left, right) -> left.key < right.key })
@@ -91,7 +92,8 @@ internal fun PersonalBackup.withoutSources(blocked: Set<String>): PersonalBackup
     val words = rows.mapTo(hashSetOf()) { it.word }
     words.addAll(decisions.filterValues { it.choice == Choice.Pin }.keys)
     return PersonalBackup(2, Ledger(prefs.copy(decisions = decisions, legacy = emptyMap()), rows),
-        terms.filterKeys { it in words }, emptyList(), "zh-Hans")
+        terms.filterKeys { it in words }, emptyList(), "zh-Hans",
+        uses = uses.filter { it.word in words && it.latest.source !in blocked })
 }
 
 internal fun combineSources(left: PersonalBackup, right: PersonalBackup): PersonalBackup {
@@ -101,5 +103,5 @@ internal fun combineSources(left: PersonalBackup, right: PersonalBackup): Person
     val compatible = listOf(left, right).flatMap { it.compatibleVersions(merged) }
         .maxByOrNull(PersonalModel::version)
     return PersonalBackup(2, merged, terms, listOfNotNull(compatible), "zh-Hans",
-        activeVersion = compatible?.version)
+        activeVersion = compatible?.version, uses = left.mergeUses(right,merged.preferences,terms.keys))
 }

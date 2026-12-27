@@ -38,6 +38,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private fun Double.pretty() = "%.3f".format(this)
@@ -131,7 +133,7 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
             ModelAction(id, icon, available) { panel = id }
         }
         FuyaoNavigationPreference(stringResource(R.string.lm_terms), { open(SettingsRoute.PersonalDictionary) },
-            summary = state.view?.let { stringResource(R.string.lm_term_count, it.terms.size) },
+            summary = state.view?.let { stringResource(R.string.lm_term_count, it.termCount) },
             materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_format_list_bulleted))
     }
     SettingsGroup {
@@ -183,7 +185,7 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
             }
             FuyaoValueSheet(true,::dismiss,title,listOf(
                 ValueItem(stringResource(R.string.lm_days),days),
-                ValueItem(stringResource(R.string.lm_terms),snapshot.terms.size.toString()),
+                ValueItem(stringResource(R.string.lm_terms),snapshot.termCount.toString()),
                 ValueItem(stringResource(R.string.lm_history),snapshot.history.toString()),
                 ValueItem(stringResource(R.string.learn_links),LocalLearning.memorySize().toString()),
                 ValueItem(stringResource(R.string.lm_hits),ratio(rows.count { it.hit },rows.size)),
@@ -241,9 +243,38 @@ class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
         val state = rememberLearningState()
         val view = state.view
         var query by remember { mutableStateOf("") }
-        val words = remember(view, query) {
-            view?.terms?.filterValues { it.contains(query.trim(), ignoreCase = true) }
-                ?.keys?.sortedByDescending { view.counts[it] ?: 0 }.orEmpty()
+        val words = remember(view, query) { mutableStateListOf<Triple<String,String,Long>>() }
+        var after by remember(view,query) { mutableStateOf("") }
+        var more by remember(view,query) { mutableStateOf(true) }
+        var failed by remember(view,query) { mutableStateOf(false) }
+        var requested by remember(view,query) { mutableIntStateOf(1) }
+        LaunchedEffect(view, query, requested) {
+            if (view == null || !more) return@LaunchedEffect
+            if (query.isNotBlank() && after.isEmpty()) delay(160)
+            try {
+                val start = after
+                val filter = query.trim()
+                val (results, cursor, again) = withContext(Dispatchers.IO) {
+                    val found = mutableListOf<Triple<String,String,Long>>()
+                    var cursor = start
+                    var again: Boolean
+                    do {
+                        ensureActive()
+                        val rows = LocalLearning.page(cursor)
+                        found += rows.filter { it.second.contains(filter,ignoreCase=true) }
+                        cursor = rows.lastOrNull()?.first ?: cursor
+                        again = rows.size == 64
+                    } while (again && found.size < 48)
+                    Triple(found,cursor,again)
+                }
+                after = cursor
+                more = again
+                words.addAll(results)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                failed = true
+            }
         }
         val list = rememberLazyListState()
         var expanded by rememberSaveable { mutableStateOf<String?>(null) }
@@ -258,23 +289,23 @@ class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
                         Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = 8.dp),
                         label = stringResource(R.string.learn_search))
                 }
-                if (state.error) item { PageNote(stringResource(R.string.lm_personal_failed)) }
+                if (state.error || failed) item { PageNote(stringResource(R.string.lm_personal_failed)) }
                 if (view == null) {
                     if (!state.error) item { PageProgress(stringResource(R.string.loading)) }
-                } else if (words.isEmpty()) {
+                } else if (words.isEmpty() && !more) {
                     item { PageNote(stringResource(R.string.lm_dictionary_empty)) }
                 } else {
-                    items(words, key = { it }) { id ->
+                    items(words, key = { it.first }) { (id, text, uses) ->
                         val choice = view.decisions[id]?.choice ?: Choice.Normal
                         val open = expanded == id
-                        val score = stringResource(R.string.lm_term_score, view.counts.getValue(id))
+                        val score = stringResource(R.string.lm_term_score, uses)
                         val status = when (choice) {
                             Choice.Pin -> stringResource(R.string.lm_pin)
                             Choice.Ignore -> stringResource(R.string.lm_ignore)
                             else -> null
                         }
                         SettingsGroup {
-                            FuyaoPreference(view.terms.getValue(id),
+                            FuyaoPreference(text,
                                 summary = listOfNotNull(score, status).joinToString("   "),
                                 trailing = {
                                     val icon = if (open) R.drawable.ic_ms_expand_less else R.drawable.ic_ms_expand_more
@@ -295,10 +326,14 @@ class PersonalDictionaryFragment : ComposeFragment(R.string.lm_terms) {
                         }
                     }
                 }
+                if (view != null && more && !failed && words.isNotEmpty()) item {
+                    LaunchedEffect(words.size) { requested++ }
+                    PageProgress(stringResource(R.string.loading))
+                }
             }
         }
         val id = deleting ?: return
-        val term = view?.terms?.get(id) ?: return
+        val term = words.firstOrNull { it.first == id }?.second ?: return
         FuyaoConfirmDialog(true, stringResource(R.string.lm_terms), term, stringResource(R.string.delete),
             stringResource(android.R.string.cancel), {
                 deleting = null

@@ -97,7 +97,11 @@ class SyncJournalTest {
         }
         val dictionary = packet(0).copy(terms = terms)
         assertEquals(terms, combineSources(dictionary, dictionary).terms)
-        assertThrows(IllegalArgumentException::class.java) { combineSources(dictionary, packet(1, tablet)) }
+        val joined = combineSources(dictionary, packet(1, tablet))
+        assertEquals(10001,joined.terms.size)
+        assertEquals(joined,combineSources(packet(1,tablet),dictionary))
+        assertEquals(joined,combineSources(joined,dictionary))
+        assertEquals(joined,PersonalBackup.decode(joined.encode()))
     }
 
     @Test fun modelsRequireOriginalTrainingPairsAndRespectSharingScope() {
@@ -133,5 +137,20 @@ class SyncJournalTest {
         assertEquals(data.ledger, data.ledger.merge(links.ledger))
         assertTrue(data.copy(ledger = data.ledger.copy(preferences =
             Preferences(associationEpoch = Stamp(3, phone)))).associations().terms.isEmpty())
+    }
+
+    @Test fun durableCountersMergeByOriginAndRespectUndoAndDeletion() {
+        val first = WordUse(word,code,Stamp(10,phone),7,10)
+        val old = packet(0).copy(uses=listOf(first))
+        val revoked = old.copy(uses=listOf(first.copy(latest=Stamp(11,phone),count=6)))
+        val other = packet(0).copy(uses=listOf(first.copy(latest=Stamp(3,tablet),count=1)))
+        val both = combineSources(combineSources(old,other),revoked)
+        assertEquals(7L,both.uses.sumOf { it.count })
+        assertEquals(both,combineSources(both,old))
+        assertEquals(both,PersonalBackup.decode(both.encode()))
+        val barrier = Preferences().change(word,Choice.Delete,Stamp(15,phone))
+        val removed = packet(0).copy(ledger=Ledger(barrier),terms=emptyMap())
+        assertTrue(combineSources(both,removed).uses.isEmpty())
+        assertTrue(both.modelSnapshot().uses.isEmpty())
     }
 }

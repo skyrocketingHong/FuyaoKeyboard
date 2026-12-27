@@ -146,7 +146,7 @@ internal class KeyboardBackup(
             for (part in personal) collect(part) {
                 when (part) {
                     Learning -> if (data.ledger != Ledger())
-                        payloads[part] = data.copy(terms = emptyMap(), versions = emptyList(), activeVersion = null)
+                        payloads[part] = data.copy(terms = emptyMap(), uses = emptyList(), versions = emptyList(), activeVersion = null)
                     Vocabulary -> if (data.terms.isNotEmpty() || data.ledger.preferences != Preferences())
                         payloads[part] = data.copy(ledger = Ledger(data.ledger.preferences.copy(legacy = emptyMap())),
                             versions = emptyList(), activeVersion = null)

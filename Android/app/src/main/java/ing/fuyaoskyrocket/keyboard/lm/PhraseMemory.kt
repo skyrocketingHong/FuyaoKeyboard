@@ -7,8 +7,8 @@ import kotlinx.serialization.Serializable
 
 private val scales = listOf(2, 4, 8, 16, 32)
 private fun contextId(value: String) = learningId("prefix:$value")
-private fun spellingId(code: String) = learningId("pinyin:$code")
-private fun actualId(schema: String, dictionary: String, code: String) =
+internal fun spellingId(code: String) = learningId("pinyin:$code")
+internal fun actualId(schema: String, dictionary: String, code: String) =
     learningId("actual:$schema\u0000$dictionary\u0000$code")
 
 internal fun isPhrase(text: String) = text.length in 2..16 && text.all { it in '㐀'..'鿿' }
