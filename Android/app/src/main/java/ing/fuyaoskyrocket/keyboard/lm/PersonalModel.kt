@@ -30,7 +30,7 @@ internal fun effectiveReceipts(receipts: List<Receipt>): List<Receipt> {
     val exact = receipts.mapNotNullTo(hashSetOf()) { if (it.undo) it.undoOf else null }
     val withdrawn = receipts.filter { it.undo && it.undoOf == null }.mapTo(hashSetOf()) { Triple(it.key.source, it.time, it.word) }
     return receipts.filter {
-        !it.undo && it.key !in exact &&
+        !it.undo && !it.derived && it.retained == null && it.key !in exact &&
             Triple(it.key.source, it.time, it.word) !in withdrawn
     }
 }

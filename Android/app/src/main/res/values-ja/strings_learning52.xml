@@ -76,4 +76,6 @@
     <string name="lm_right">カーソル後の文字も考慮</string>
     <string name="learn_special">選んだ専門用語を学習</string>
     <string name="learn_special_note">ROS2 などの短い英数字の型番も対象です。</string>
+    <string name="learn_sentence">連続した選択からフレーズを学習</string>
+    <string name="learn_sentence_note">確定した語を組み合わせ、キーボードの送信時に残った語を優先します。</string>
 </resources>

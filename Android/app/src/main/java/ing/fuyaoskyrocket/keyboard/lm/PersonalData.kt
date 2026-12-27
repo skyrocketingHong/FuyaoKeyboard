@@ -23,16 +23,19 @@ internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
     val accepted: Boolean = false, val pattern: String = "", val mixed: String = "",
     val code: String = "", val hit: Boolean = false, val undo: Boolean = false,
     val memory: PhraseEvidence? = null, val undoOf: Stamp? = null,
-    val prediction: Boolean? = null, val partial: Boolean = false
+    val prediction: Boolean? = null, val partial: Boolean = false,
+    val derived: Boolean = false, val retained: Stamp? = null
 ) {
     fun validate() {
+        if (derived || retained != null) require(position == 0 && rival.isEmpty() && !undo && !offered && !accepted)
+        retained?.let { it.validate(); require(!derived && it.source == key.source && it < key && memory == null) }
         require(!partial || undo && undoOf != null)
         key.validate()
         require(key.number > 0 && time in 1..(System.currentTimeMillis() + 86400000L))
         require(digest.matches(word) && position in 0..1_000_000)
         require(listOf(context, rival, pattern, code).all { it.isEmpty() || digest.matches(it) })
         memory?.let {
-            require(position > 0)
+            require(position > 0 || derived)
             it.validate(key)
         }
         undoOf?.let {
@@ -138,6 +141,13 @@ internal class PersonalScores(var preferences: Preferences) {
     fun remove(r: Receipt) = applyReceipt(r, -1)
 
     private fun applyReceipt(r: Receipt, direction: Int) {
+        if (r.retained != null) {
+            val key = "s" + r.word
+            val n = (frequencies[key] ?: 0.0) + direction
+            if (n == 0.0) { frequencies.remove(key); recent.remove(key) }
+            else { frequencies[key] = n; if (direction > 0) recent[key] = r.time }
+            return
+        }
         val weight = if (r.partial) -1.0 else if (r.undo) -2.0 else 1.0
         fun update(k: String, delta: Double) {
             val next = (frequencies[k] ?: 0.0) + direction * delta
@@ -174,7 +184,7 @@ internal class PersonalScores(var preferences: Preferences) {
         }
         val global = maxOf(if (id !in preferences.removed) ln1p(history.toDouble()) else 0.0,
             value(id).coerceAtLeast(0.0))
-        return 0.18 * global + 0.18 * value(id).coerceAtMost(0.0) +
+        return 0.12 * value("s" + id).coerceIn(0.0,2.0) + 0.18 * global + 0.18 * value(id).coerceAtMost(0.0) +
             (if (ctx.isEmpty()) 0.0 else 0.5 * value(id + ctx)) + (model?.score(id, ctx, key) ?: 0.0)
     }
 }

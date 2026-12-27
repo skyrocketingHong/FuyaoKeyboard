@@ -27,6 +27,7 @@ internal object ModelPolicy {
     fun enabled(ticket: Long = current) = gate.accepts(ticket, prefs.inputModel.getValue())
     fun learning(ticket: Long = current) = !restoring && enabled(ticket) && prefs.lmLearning.getValue()
     val associations get() = prefs.lmMemory.getValue() && prefs.lmAssociation.getValue()
+    val sentences get() = associations && prefs.lmSentenceLearning.getValue()
     fun keyLearning(ticket: Long = current) = learning(ticket) && prefs.lmKeyLearning.getValue()
 }
 

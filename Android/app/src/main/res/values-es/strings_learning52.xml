@@ -76,4 +76,6 @@
     <string name="lm_right">Usar el texto posterior al cursor</string>
     <string name="learn_special">Aprender términos técnicos elegidos</string>
     <string name="learn_special_note">Incluye modelos alfanuméricos cortos como ROS2.</string>
+    <string name="learn_sentence">Aprender frases de selecciones consecutivas</string>
+    <string name="learn_sentence_note">Combina palabras confirmadas y las refuerza al usar Enviar en el teclado.</string>
 </resources>

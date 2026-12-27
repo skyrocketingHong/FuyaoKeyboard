@@ -76,4 +76,6 @@
     <string name="lm_right">Use text after the cursor</string>
     <string name="learn_special">Learn confirmed technical terms</string>
     <string name="learn_special_note">Includes short model names with letters and numbers, such as ROS2.</string>
+    <string name="learn_sentence">Learn phrases across selections</string>
+    <string name="learn_sentence_note">Combine confirmed selections into short phrases. The keyboard Send action reinforces retained words.</string>
 </resources>

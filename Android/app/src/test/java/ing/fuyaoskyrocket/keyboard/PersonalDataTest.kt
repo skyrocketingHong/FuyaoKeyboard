@@ -185,4 +185,65 @@ class PersonalDataTest {
             assertFalse(acceptableCommit(term,true))
         }
     }
+
+    @Test fun retainedInputCannotIncludeDraftTextAndCannotCountTwice() {
+        val trail = EditTrail()
+        var cursor = 4
+        for ((word,code) in listOf("电力" to "dianli","巡检" to "xunjian","机器人" to "jiqiren")) {
+            val feedback = LearnFeedback("full","main",code,1,word).also { it.eventId = newSource() }
+            trail.append(cursor,word,feedback)
+            cursor += word.length
+        }
+        assertTrue(trail.snapshot(cursor).isEmpty())
+        assertFalse(trail.verify(cursor,"原草稿不同"))
+        assertTrue(trail.verify(cursor,"已有草稿电力巡检机器人"))
+        val kept = trail.snapshot(cursor)
+        val words = compounds(kept,null)
+        assertEquals(setOf("电力巡检","巡检机器人","电力巡检机器人"), words.map { it.word }.toSet())
+        assertEquals("dianlixunjianjiqiren",words.last().code)
+        kept.forEach { it.combined = true }
+        assertTrue(compounds(kept,null).isEmpty())
+        trail.edited(cursor-1)
+        assertTrue(trail.snapshot(cursor).isEmpty())
+        assertTrue(trail.snapshot(cursor-1).isEmpty())
+    }
+
+    @Test fun aFailedOrIneligibleActionNeverReinforcesOrResends() {
+        var actions = 0
+        var signals = 0
+        submitOnce(true,{ actions++; false }) { signals++ }
+        submitOnce(false,{ actions++; true }) { signals++ }
+        assertEquals(2,actions)
+        assertEquals(0,signals)
+        submitOnce(true,{ actions++; true }) { signals++ }
+        assertEquals(3,actions)
+        assertEquals(1,signals)
+        val base = row(1)
+        val sent = Receipt(Stamp(2,a),2,base.word,retained=base.key)
+        assertEquals(listOf(base),effectiveReceipts(listOf(base,sent)))
+        val score = PersonalScores(Preferences())
+        score.add(base)
+        score.add(sent)
+        assertEquals(1,score.count(base.word))
+    }
+
+    @Test fun repeatedWordsAndEditsKeepOnlyContiguousConfirmedChoices() {
+        val trail = EditTrail()
+        fun add(at: Int, word: String) {
+            val selection = LearnFeedback("full","main","",1,word).also { it.eventId = newSource() }
+            trail.append(at,word,selection)
+        }
+        add(0,"下午")
+        add(2,"三点")
+        trail.edited(3)
+        trail.edited(2)
+        add(2,"四点")
+        assertTrue(trail.verify(4,"下午四点"))
+        assertEquals(listOf("下午四点"),compounds(trail.snapshot(4),null).map { it.word })
+        add(10,"四点")
+        assertTrue(trail.verify(12,"其他文字四点"))
+        assertEquals(1,trail.snapshot(12).size)
+        trail.clear()
+        assertTrue(trail.snapshot(12).isEmpty())
+    }
 }

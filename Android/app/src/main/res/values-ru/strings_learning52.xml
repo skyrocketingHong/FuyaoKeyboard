@@ -76,4 +76,6 @@
     <string name="lm_right">Учитывать текст после курсора</string>
     <string name="learn_special">Запоминать выбранные технические термины</string>
     <string name="learn_special_note">Включая короткие названия моделей, например ROS2.</string>
+    <string name="learn_sentence">Учить фразы из последовательных выборов</string>
+    <string name="learn_sentence_note">Объединять выбранные слова и повышать их вес при отправке с клавиатуры.</string>
 </resources>

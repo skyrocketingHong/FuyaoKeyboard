@@ -76,4 +76,6 @@
     <string name="lm_right">Text nach dem Cursor berücksichtigen</string>
     <string name="learn_special">Bestätigte Fachbegriffe lernen</string>
     <string name="learn_special_note">Auch kurze Modellnamen wie ROS2.</string>
+    <string name="learn_sentence">Aus Wortfolgen lernen</string>
+    <string name="learn_sentence_note">Bestätigte Wörter kombinieren und beim Senden über die Tastatur stärker gewichten.</string>
 </resources>

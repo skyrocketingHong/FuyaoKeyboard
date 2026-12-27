@@ -76,4 +76,6 @@
     <string name="lm_right">커서 뒤의 내용 활용</string>
     <string name="learn_special">선택한 전문 용어 학습</string>
     <string name="learn_special_note">ROS2 같은 짧은 영숫자 모델명도 포함합니다.</string>
+    <string name="learn_sentence">연속 선택으로 구문 학습</string>
+    <string name="learn_sentence_note">확정한 단어를 조합하고 키보드 전송 시 남은 단어에 가중치를 부여합니다.</string>
 </resources>

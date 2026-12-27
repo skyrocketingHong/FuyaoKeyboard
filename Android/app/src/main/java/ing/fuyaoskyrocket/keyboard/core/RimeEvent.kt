@@ -94,7 +94,9 @@ sealed class RimeEvent<T>(open val data: T) {
             val states: KeyStates,
             val unicode: Int,
             val up: Boolean,
-            val timestamp: Int
+            val timestamp: Int,
+            val owner: ing.fuyaoskyrocket.keyboard.lm.ModelEditor? = null,
+            val ticket: Long = ing.fuyaoskyrocket.keyboard.lm.ModelPolicy.current
         )
     }
 

@@ -152,6 +152,42 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     private var learningTicket = ModelPolicy.current
 
+    private val trail = EditTrail()
+    private var verification: Job? = null
+
+    private fun discardTrail() {
+        verification?.cancel()
+        trail.clear()
+    }
+
+    private fun verifyTrail(ticket: Long) {
+        verification?.cancel()
+        val owner = modelEditor ?: return
+        val connection = currentInputConnection ?: return
+        val end = trail.end ?: return
+        verification = lifecycleScope.launch {
+            delay(60)
+            fun current() = currentInputStarted && owner === modelEditor && owner.valid && owner.bound &&
+                access == ModelAccess.Context && !editorBusy() && end == selection.latest.start &&
+                connection === currentInputConnection && ModelPolicy.learning(ticket) && ModelPolicy.sentences
+            if (!current()) return@launch
+            val left = owner.read(false)?.left
+            if (!current() || !trail.verify(end,left)) return@launch
+            // An app may send without an editor action. Only confirmed text can form words.
+            delay(2600)
+            if (current() && trail.verify(end,owner.read(false)?.left) && current())
+                LocalLearning.finish(ticket,trail.snapshot(end),false)
+        }
+    }
+
+    private fun finishTrail(cursor: Int, sent: Boolean) {
+        val snapshot = trail.snapshot(cursor)
+        discardTrail()
+        if (access == ModelAccess.Context && ModelPolicy.learning(learningTicket) && ModelPolicy.sentences)
+            LocalLearning.finish(learningTicket,snapshot,sent)
+        learning.reset()
+    }
+
     private var cursorJob: Job? = null
     private var initialCursorInfo: EditorInfo? = null
     private var pendingCursorMove = false
@@ -176,7 +212,9 @@ open class KeyboardService : LifecycleInputMethodService() {
         }
     }
 
-    private fun cursorEdit() {
+    private fun cursorEdit(deleting: Boolean = false) {
+        verification?.cancel()
+        if (deleting) trail.edited(selection.latest.start - 1) else trail.clear()
         freezeModelOrder()
         initialCursorInfo = null
         pendingCursorMove = true
@@ -185,6 +223,16 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     /** Read only a confirmed tap in an eligible editor. Queue the observation with its key
      * so rapid taps cannot race an earlier candidate selection on the Rime dispatcher. */
+    internal fun postReturn(send: suspend RimeApi.() -> Unit): Job {
+        val owner = modelEditor
+        val current = currentInputConnection
+        return postRimeJob {
+            if (withContext(Dispatchers.Main.immediate) {
+                    currentInputStarted && modelEditor === owner && current === currentInputConnection
+                }) send()
+        }
+    }
+
     internal fun postKeyStroke(source: KeyActionListener.Source, letter: Char?, send: suspend RimeApi.() -> Unit): Job {
         val owner = modelEditor
         val ticket = ModelPolicy.current
@@ -198,6 +246,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private fun bindModelEditor(info: EditorInfo?) {
+        discardTrail()
         cursorJob?.cancel()
         initialCursorInfo = null
         pendingCursorMove = false
@@ -631,7 +680,8 @@ open class KeyboardService : LifecycleInputMethodService() {
                     // KeyEvent from virtual keyboard
                     when (it.sym.sym) {
                         KeySymMapping.KeySym_BackSpace -> handleBackspaceKey()
-                        KeySymMapping.KeySym_Return -> handleReturnKey()
+                        KeySymMapping.KeySym_Return -> if (it.owner === modelEditor)
+                            handleReturnKey(it.ticket)
                         KeySymMapping.KeySym_Left -> handleArrowKey(KeyEvent.KEYCODE_DPAD_LEFT)
                         KeySymMapping.KeySym_Right -> handleArrowKey(KeyEvent.KEYCODE_DPAD_RIGHT)
                         else -> if (it.unicode > 0) {
@@ -741,6 +791,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private fun handleDeleteSurrounding(before: Int, after: Int) {
+        cursorEdit()
         val ic = currentInputConnection ?: return
         if (before > 0) {
             selection.predictOffset(-before)
@@ -754,7 +805,7 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     private fun handleBackspaceKey() {
         val prior = learning.lastId
-        cursorEdit()
+        cursorEdit(deleting = true)
         val info = currentInputEditorInfo ?: return
         val ic = currentInputConnection ?: return
         val lastSelection = selection.latest
@@ -790,24 +841,47 @@ open class KeyboardService : LifecycleInputMethodService() {
         }
     }
 
-    private fun handleReturnKey() {
+    private fun handleReturnKey(actionTicket: Long) {
         val info = currentInputEditorInfo ?: return
         val ic = currentInputConnection ?: return
         info.run {
+            val at = selection.latest.start
+            val eligible = actionTicket == learningTicket && ModelPolicy.learning(actionTicket) &&
+                ModelPolicy.sentences && access == ModelAccess.Context && !editorBusy() && modelEditor?.bound == true
             if (inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL ||
                 imeOptions.hasFlag(EditorInfo.IME_FLAG_NO_ENTER_ACTION)
             ) {
+                if (eligible) finishTrail(at,false) else { discardTrail(); learning.reset() }
                 sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
                 return
             }
             if (actionLabel?.isNotEmpty() == true && actionId != EditorInfo.IME_ACTION_UNSPECIFIED) {
+                discardTrail()
+                learning.reset()
                 ic.performEditorAction(actionId)
                 return
             }
             when (val action = imeOptions and EditorInfo.IME_MASK_ACTION) {
                 EditorInfo.IME_ACTION_UNSPECIFIED,
-                EditorInfo.IME_ACTION_NONE -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
-                else -> ic.performEditorAction(action)
+                EditorInfo.IME_ACTION_NONE -> {
+                    if (eligible) finishTrail(at,false) else { discardTrail(); learning.reset() }
+                    sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                }
+                EditorInfo.IME_ACTION_SEND -> {
+                    val selected = if (eligible) trail.snapshot(at) else emptyList()
+                    discardTrail()
+                    learning.reset()
+                    submitOnce(eligible, { ic.performEditorAction(action) }) {
+                        if (ic === currentInputConnection && ModelPolicy.learning(actionTicket))
+                            LocalLearning.finish(actionTicket,selected,true)
+                    }
+                }
+                else -> {
+                    if (ic.performEditorAction(action) && eligible && action == EditorInfo.IME_ACTION_DONE)
+                        finishTrail(at,false)
+                    else discardTrail()
+                    learning.reset()
+                }
             }
         }
     }
@@ -854,21 +928,32 @@ open class KeyboardService : LifecycleInputMethodService() {
         val ticket = ModelPolicy.current
         if (learningTicket != ticket) {
             learning.reset()
+            discardTrail()
             learningTicket = ticket
         }
         cursorJob?.cancel()
         initialCursorInfo = null
         pendingCursorMove = false
+        val start = if (composing.isEmpty()) selection.latest.start else composing.start
         val sent = sendText(text, cursor, selectedSuggestion)
         val enabled = bindingTicket == ticket && modelEditor?.bound == true && currentInputStarted && connection === currentInputConnection &&
             !KeyboardApplication.getInstance().isDirectBootMode && ModelPolicy.learning(ticket)
-        feedback?.technical = enabled && access == ModelAccess.Context && (feedback?.position ?: 0) > 0 &&
+        feedback?.technical = enabled && access == ModelAccess.Context && feedback.position > 0 &&
             prefs.keyboard.lmMemory.getValue() && prefs.keyboard.lmSpecial.getValue()
         learning.delivered(text, sent, enabled, access, feedback)
         if (enabled && sent && access == ModelAccess.Context && feedback != null && text.isNotEmpty()) {
             learning.lastId?.let { id -> KeyLearning.delivered(ticket, id, feedback.keyUpdate) }
         }
-        if (cursor != -1 && cursor != text.length) learning.reset()
+        val boundary = text.length == 1 && text[0] in "。！？；.!?\n"
+        when {
+            !sent || cursor != -1 && cursor != text.length -> { discardTrail(); learning.reset() }
+            boundary && connection === currentInputConnection -> finishTrail(start,false)
+            enabled && access == ModelAccess.Context && feedback != null && ModelPolicy.sentences -> {
+                trail.append(start,text,feedback)
+                verifyTrail(ticket)
+            }
+            else -> discardTrail()
+        }
         return sent
     }
 
@@ -956,6 +1041,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     fun deleteSelection() {
+        cursorEdit()
         val lastSelection = selection.latest
         if (lastSelection.isEmpty()) return
         selection.predict(lastSelection.start)

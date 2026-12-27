@@ -78,7 +78,9 @@ class CommonKeyActionListener :
                 is CharacterAction -> service.postKeyStroke(source, action.act.singleOrNull()?.takeIf { it in 'a'..'z' }) {
                     sendKey(action.act, action.states.states, action.code)
                 }
-                is SymAction -> service.postKeyStroke(source, '\b'.takeIf { action.sym.sym == KeySymMapping.KeySym_BackSpace }) {
+                is SymAction -> if (action.sym.sym == KeySymMapping.KeySym_Return) {
+                    service.postReturn { sendKey(action.sym, action.states) }
+                } else service.postKeyStroke(source, '\b'.takeIf { action.sym.sym == KeySymMapping.KeySym_BackSpace }) {
                     sendKey(action.sym, action.states)
                 }
                 is CommitAction -> service.postRimeJob { commitLiteral(action.text) }

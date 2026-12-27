@@ -169,6 +169,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val lmPhrases = switch(R.string.lm_phrases, "lm_phrases", true)
         val lmMemory = switch(R.string.learn_memory, "lm_memory", true)
         val lmSpecial = switch(R.string.learn_special, "lm_special", false)
+        val lmSentenceLearning = switch(R.string.learn_sentence, "lm_sentence_learning", false)
         val lmAssociation = switch(R.string.learn_association, "lm_association", true)
         val lmRecall = switch(R.string.learn_recall, "lm_recall", true)
         val lmKeyLearning = switch(R.string.learn_keys, "lm_keys", false)

@@ -451,7 +451,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                 val unicode = RimeKeys.unicode(sym)
                 if (states.virtual && unicode > 0) finishBeforeLiteral()
                 events.emit(RimeEvent.KeyEvent(
-                    RimeEvent.KeyEvent.Data(sym, states, unicode, up, timestamp)
+                    RimeEvent.KeyEvent.Data(sym, states, unicode, up, timestamp, editor, modelTicket)
                 ))
             }
         }

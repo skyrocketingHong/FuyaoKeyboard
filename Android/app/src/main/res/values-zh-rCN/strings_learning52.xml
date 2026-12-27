@@ -76,4 +76,6 @@
     <string name="lm_right">结合光标后文优化候选</string>
     <string name="learn_special">学习主动选中的专业词</string>
     <string name="learn_special_note">允许记住 ROS2 等含字母和数字的短型号。</string>
+    <string name="learn_sentence">连续选词与整句学习</string>
+    <string name="learn_sentence_note">将连续确认的词组合为短语。点键盘发送键时，适当提高保留词语的权重。</string>
 </resources>

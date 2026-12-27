@@ -42,8 +42,9 @@ internal fun predictionKey(prior: String) =
 data class LearnFeedback(
     val schema: String, val dictionary: String, val code: String, val position: Int, val first: String,
     val correction: String? = null, val offeredCorrection: Boolean = false, val offeredPattern: String? = null,
-    val prediction: Boolean = false, val priorKey: String = ""
+    val prediction: Boolean = false, var priorKey: String = ""
 ) {
+    internal var committed: Stamp? = null
     internal var technical = false
     internal var eventId = ""
     internal var keyUpdate: KeyUpdate? = null
@@ -90,7 +91,7 @@ internal class CommitLearning(private val record: (String, String, LearnFeedback
             newSource().also { feedback.eventId = it }
         } else null
         val event = if (access == ModelAccess.Context && feedback?.prediction == true)
-            feedback.copy(priorKey = predictionKey(previous)).also { it.keyUpdate = feedback.keyUpdate; it.eventId = feedback.eventId; it.technical = feedback.technical } else feedback
+            feedback.also { it.priorKey = predictionKey(previous) } else feedback
         val limit = if (access == ModelAccess.Context) 32 else 2
         record(previous.takeLast(limit), text, event)
         previous = (previous + text.takeLast(limit)).takeLast(limit)
@@ -248,10 +249,10 @@ internal object LocalLearning {
                     val choice = decisions.decisions[id]?.choice
                     if (choice == Choice.Ignore) return@launch
                     val first = feedback?.first.orEmpty()
-                    val text = word.takeIf { choiceAllowed && id !in terms && dictionaryTerm(it) }
+                    val recoverable = choiceAllowed && (word.length <= 16 || ModelPolicy.sentences) && dictionaryTerm(word)
+                    val text = word.takeIf { recoverable && id !in terms }
                     val association = ModelPolicy.associations
-                    val evidence = if (choiceAllowed && dictionaryTerm(word) &&
-                        (text != null || id in terms)) {
+                    val evidence = if (recoverable) {
                         val parent = receipts.lastOrNull()?.takeIf {
                             it.key.source == store.source && it.memory != null && !it.undo &&
                                 terms[it.word]?.let(context::endsWith) == true
@@ -270,6 +271,7 @@ internal object LocalLearning {
                             history.count(feedback.dictionary,feedback.code,word) > 0), memory = evidence, prediction = feedback?.prediction)
                     if (!ModelPolicy.learning(ticket)) return@launch
                     append(r, text, if (choice == Choice.Delete) decisions.change(id,Choice.Normal,r.key) else null)
+                    feedback?.committed = r.key
                     latestSelection = feedback?.let { Triple(it.eventId, r.key, word.length) }
                     ModelLog.add(ModelEvent.Learning, code="RECORDED")
                     if (store.clock % 200L == 0L) PersonalTraining.schedule()
@@ -296,6 +298,39 @@ internal object LocalLearning {
         scores.add(r)
         memory.add(r, terms)
         changed()
+    }
+
+    fun finish(ticket: Long, spans: List<SelectedSpan>, sent: Boolean) {
+        if (spans.isEmpty() || !ModelPolicy.learning(ticket) || !ModelPolicy.sentences) return
+        app.coroutineScope.launch(writer) {
+            runCatching {
+                if (!ModelPolicy.learning(ticket) || !ModelPolicy.sentences) return@launch
+                val dictionary = runCatching { LocalCandidates.dictionary() }.getOrNull()
+                synchronized(this@LocalLearning) {
+                    if (!ModelPolicy.learning(ticket) || !ModelPolicy.sentences) return@launch
+                    val owners = spans.map { it.feedback.committed ?: return@launch }
+                    val active = effectiveReceipts(receipts.takeLast(128)).associateBy { it.key }
+                    if (spans.indices.any { active[owners[it]]?.word != learningId(spans[it].text) }) return@launch
+                    for (compound in compounds(spans,dictionary)) {
+                        val word = compound.word
+                        val id = learningId(word)
+                        if (decisions.blocks(id) || id in decisions.removed || !ModelPolicy.learning(ticket)) continue
+                        val source = compound.owner.feedback
+                        val choice = LearnFeedback(source.schema,source.dictionary,compound.code,0,"")
+                        val evidence = PhraseEvidence.learn(word,"",choice,dictionary,decisions.associationEpoch,null)
+                        val code = codeId(source.dictionary,compound.code)
+                        append(Receipt(next(),System.currentTimeMillis(),id,code=code,memory=evidence,
+                            prediction=false,derived=true),word.takeUnless { id in terms },null)
+                    }
+                    spans.forEach { it.combined = true }
+                    if (sent) for (owner in owners) {
+                        val original = active.getValue(owner)
+                        if (!ModelPolicy.learning(ticket) || receipts.takeLast(128).any { it.retained == owner }) continue
+                        append(Receipt(next(),System.currentTimeMillis(),original.word,retained=owner),null,null)
+                    }
+                }
+            }.onFailure { ModelLog.add(ModelEvent.Learning,code="FINISH_FAILED") }
+        }
     }
 
     fun undo(ticket: Long, id: String) {
