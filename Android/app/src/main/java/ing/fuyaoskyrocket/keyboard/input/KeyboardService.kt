@@ -192,6 +192,17 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var initialCursorInfo: EditorInfo? = null
     private var firstView = false
     private var pendingCursorMove = false
+    private val predictionBackspace = PredictionBackspace()
+
+    internal fun dismissVisiblePrediction(): Boolean {
+        val view = if (inputDeviceMgr.isVirtualKeyboard) inputView else candidatesView
+        val id = view?.visiblePrediction ?: return false
+        if (!currentInputStarted || modelEditor?.valid != true || !predictionBackspace.claim(id, editorBusy())) return false
+        freezeModelOrder()
+        pendingCursorMove = false
+        postRimeJob { dismissPrediction(id) }
+        return true
+    }
 
     internal fun freezeModelOrder() {
         cursorJob?.cancel()
@@ -218,7 +229,9 @@ open class KeyboardService : LifecycleInputMethodService() {
         if (deleting) trail.edited(selection.latest.start - 1) else trail.clear()
         freezeModelOrder()
         initialCursorInfo = null
-        pendingCursorMove = true
+        // A deletion moves the cursor too, but must not start another prediction.
+        pendingCursorMove = !deleting
+        predictionBackspace.deletionPending = deleting && selection.latest.end > 0
         learning.reset()
     }
 
@@ -252,6 +265,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         cursorJob?.cancel()
         initialCursorInfo = null
         pendingCursorMove = false
+        predictionBackspace.deletionPending = false
         modelEditor?.invalidate()
         learning.reset()
         val connection = currentInputConnection
@@ -714,6 +728,9 @@ open class KeyboardService : LifecycleInputMethodService() {
                             )
                             return@event
                         }
+                        if (keyEvent.keyCode == KeyEvent.KEYCODE_DEL && keyEvent.action == KeyEvent.ACTION_DOWN) {
+                            predictionBackspace.deletionPending = true
+                        }
                         currentInputConnection?.sendKeyEvent(keyEvent)
                         if (KeyEvent.isModifierKey(keyEvent.keyCode)) {
                             when (keyEvent.action) {
@@ -940,6 +957,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         initialCursorInfo = null
         firstView = false
         pendingCursorMove = false
+        predictionBackspace.deletionPending = false
         val start = if (composing.isEmpty()) selection.latest.start else composing.start
         val sent = sendText(text, cursor, selectedSuggestion)
         val enabled = bindingTicket == ticket && modelEditor?.bound == true && currentInputStarted && connection === currentInputConnection &&
@@ -1220,6 +1238,13 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var pickerBack = false
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_DEL) {
+            val consumed = predictionBackspace.hardwareDown(
+                event.downTime, event.repeatCount, event.hasNoModifiers(), ::dismissVisiblePrediction
+            )
+            if (consumed) return true
+            freezeModelOrder()
+        }
         if (keyCode == KeyEvent.KEYCODE_SPACE || keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) freezeModelOrder()
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.repeatCount == 0) pickerBack = inputView?.closePickerOverlay() == true
@@ -1236,6 +1261,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_DEL && predictionBackspace.hardwareUp(event.downTime)) return true
         if (keyCode == KeyEvent.KEYCODE_BACK && pickerBack) {
             pickerBack = false
             return true
@@ -1410,6 +1436,7 @@ open class KeyboardService : LifecycleInputMethodService() {
             if (currentInputStarted && access == ModelAccess.Context) undoLearning(it)
         }
         Timber.d("Selection changed")
+        val deletion = predictionBackspace.cursorUpdate(oldSelStart, oldSelEnd, newSelStart, newSelEnd)
         val previousEditor = modelEditor
         firstView = false
         initialCursorInfo = null
@@ -1423,7 +1450,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         if (newSelStart == newSelEnd && newSelStart >= 0 && candidatesStart < 0 &&
             (previousEditor !== modelEditor || pendingCursorMove)) {
             pendingCursorMove = false
-            predictAtRest()
+            if (!deletion) predictAtRest()
         }
         inputView?.updateSelection(newSelStart, newSelEnd)
         if (newSelStart == newSelEnd) dictation?.editorReady()

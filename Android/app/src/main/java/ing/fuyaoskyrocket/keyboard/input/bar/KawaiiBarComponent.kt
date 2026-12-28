@@ -420,6 +420,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     internal var onBarChanged: (() -> Unit)? = null
+    internal val showingCandidates get() = view.displayedChild == KawaiiBarStateMachine.State.Candidate.ordinal
     internal val idle get() = view.displayedChild == KawaiiBarStateMachine.State.Idle.ordinal
 
     private fun switchUiByState(state: KawaiiBarStateMachine.State) {

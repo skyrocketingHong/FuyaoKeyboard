@@ -144,7 +144,10 @@ internal class ExpandedCandidateWindow :
 
     private fun erase() {
         if (prefix.isEmpty()) {
-            service.postRimeJob { sendKey(KeySym(KeySymMapping.KeySym_BackSpace), KeyStates.Virtual) }
+            if (!service.dismissVisiblePrediction()) {
+                service.freezeModelOrder()
+                service.postRimeJob { sendKey(KeySym(KeySymMapping.KeySym_BackSpace), KeyStates.Virtual) }
+            }
         } else {
             prefix = prefix.dropLast(1)
             candidateLayout.updateFilter(mode, prefix)

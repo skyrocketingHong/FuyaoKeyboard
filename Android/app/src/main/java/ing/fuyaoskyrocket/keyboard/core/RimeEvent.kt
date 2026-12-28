@@ -11,7 +11,7 @@ sealed class RimeEvent<T>(open val data: T) {
 
     abstract val eventType: EventType
 
-    data class CandidateListEvent(override val data: Data) :
+    data class CandidateListEvent(override val data: Data, val predictionId: Long? = null) :
         RimeEvent<CandidateListEvent.Data>(data) {
 
         override val eventType = EventType.Candidate
@@ -150,7 +150,7 @@ sealed class RimeEvent<T>(open val data: T) {
         data class Data(val before: Int, val after: Int)
     }
 
-    data class PagedCandidateEvent(override val data: Data) :
+    data class PagedCandidateEvent(override val data: Data, val predictionId: Long? = null) :
         RimeEvent<PagedCandidateEvent.Data>(data) {
 
         override val eventType = EventType.PagedCandidate

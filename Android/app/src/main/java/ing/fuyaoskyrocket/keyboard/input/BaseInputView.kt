@@ -53,6 +53,11 @@ abstract class BaseInputView(
         }
     }
 
+    protected var predictionId: Long? = null
+    protected abstract val showingCandidates: Boolean
+
+    internal val visiblePrediction get() = predictionId?.takeIf { handleEvents && isShown && showingCandidates }
+
     var handleEvents = false
         set(value) {
             field = value
@@ -62,6 +67,7 @@ abstract class BaseInputView(
                     setupRimeEventHandler()
                 }
             } else {
+                predictionId = null
                 eventHandlerJob?.cancel()
                 eventHandlerJob = null
             }

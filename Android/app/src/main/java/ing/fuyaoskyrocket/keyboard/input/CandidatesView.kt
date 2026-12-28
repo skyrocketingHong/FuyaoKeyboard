@@ -115,6 +115,8 @@ class CandidatesView(
         handleRimeEvent(RimeEvent.InputPanelEvent(inputPanelData))
     }
 
+    override val showingCandidates get() = inputPanel.preedit.isEmpty() && paged.candidates.isNotEmpty()
+
     override fun handleRimeEvent(it: RimeEvent<*>) {
         when (it) {
             is RimeEvent.InputPanelEvent -> {
@@ -122,6 +124,7 @@ class CandidatesView(
                 updateUi()
             }
             is RimeEvent.PagedCandidateEvent -> {
+                predictionId = it.predictionId
                 paged = it.data
                 updateUi()
             }

@@ -252,7 +252,10 @@ abstract class BaseKeyboard(
                     is KeyDef.Behavior.Repeat -> {
                         repeatEnabled = true
                         val action = it.action
-                        onRepeatListener = { onAction(action) }
+                        onRepeatListener = {
+                            if (def is BackspaceKey) onAction(action, KeyActionListener.Source.Repeat(this))
+                            else onAction(action)
+                        }
                     }
                     is KeyDef.Behavior.Swipe -> {
                         if (mappedSwipe != null) return@forEach

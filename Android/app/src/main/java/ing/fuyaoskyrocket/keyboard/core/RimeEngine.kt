@@ -253,6 +253,11 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
     }
 
+    // A dismissal queued behind another input must never reset that input or fall through to DEL.
+    override suspend fun dismissPrediction(id: Long) = onEngine {
+        if (generation == id && order?.predictions == true && inputPanelCached.preedit.isEmpty()) clearPanel()
+    }
+
     override suspend fun predictAtCursor(editor: ModelEditor) = onEngine {
         val prefs = AppPrefs.getInstance().keyboard
         if (editor !== this.editor || !editor.valid || !editor.canRecall || !localRequested ||
@@ -566,15 +571,16 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
 
     private suspend fun publish(words: Array<CandidateWord>, frame: RimeFrame?, highlighted: Int) {
         displayedHead = words
+        val predictionId = generation.takeIf { order?.predictions == true && words.isNotEmpty() }
         if (paged) {
             events.emit(RimeEvent.PagedCandidateEvent(RimeEvent.PagedCandidateEvent.Data(
                 words, highlighted, RimeEvent.PagedCandidateEvent.LayoutHint.NotSet,
                 frame?.hasPrevious == true, frame?.hasNext == true
-            )))
+            ), predictionId))
         } else {
             events.emit(RimeEvent.CandidateListEvent(RimeEvent.CandidateListEvent.Data(
                 if (frame?.hasNext == true) -1 else words.size, words
-            )))
+            ), predictionId))
         }
     }
 

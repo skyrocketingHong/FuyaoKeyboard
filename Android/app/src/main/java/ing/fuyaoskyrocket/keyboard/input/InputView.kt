@@ -458,9 +458,12 @@ class InputView(
         ).forEach { handleRimeEvent(it) }
     }
 
+    override val showingCandidates get() = preeditEmptyState.isEmpty && kawaiiBar.showingCandidates
+
     override fun handleRimeEvent(it: RimeEvent<*>) {
         when (it) {
             is RimeEvent.CandidateListEvent -> {
+                predictionId = it.predictionId
                 dismissCandidateActions()
                 broadcaster.onCandidateUpdate(it.data)
             }

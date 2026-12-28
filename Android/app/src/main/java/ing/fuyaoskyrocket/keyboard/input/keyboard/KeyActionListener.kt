@@ -9,7 +9,8 @@ fun interface KeyActionListener {
     sealed interface Source {
         data object Keyboard : Source
         data object Popup : Source
-        // Valid only while dispatching a physical tap. Do not retain the key view in a job.
+        // Valid only during synchronous gesture dispatch. Do not retain the key view in a job.
+        class Repeat internal constructor(internal val view: CustomGestureView) : Source
         class Tap internal constructor(internal val view: CustomGestureView, internal val expanded: Boolean) : Source
     }
 

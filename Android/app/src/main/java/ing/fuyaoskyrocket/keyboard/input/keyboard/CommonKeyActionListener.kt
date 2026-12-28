@@ -9,6 +9,7 @@ import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import ing.fuyaoskyrocket.keyboard.core.KeyStates
 import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
 import ing.fuyaoskyrocket.keyboard.daemon.launchOnReady
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
@@ -72,6 +73,12 @@ class CommonKeyActionListener :
 
     val listener by lazy {
         KeyActionListener { action, source ->
+            if (action is SymAction && action.sym.sym == KeySymMapping.KeySym_BackSpace &&
+                action.states == KeyStates.Virtual && service.dismissVisiblePrediction()) {
+                // Stop the entire hold, including its eventual UP, before the next repeat.
+                (source as? KeyActionListener.Source.Repeat)?.view?.cancelGestures()
+                return@KeyActionListener
+            }
             if (action == KeyAction.SecondCandidate || action is SymAction || action is CharacterAction)
                 service.freezeModelOrder()
             when (action) {
