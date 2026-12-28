@@ -4,6 +4,13 @@ English | [简体中文](./CHANGELOG_ZH.md)
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 27.3.4 (2026-12-28)
+
+- Emoji, symbol and emoticon pickers use the center of the custom bottom bar to make each grid row taller. Split text moves Select all and Paste to the bar while keeping the preview separate. The original layouts return when space is limited.
+- The symbol directory, status area and editor inspector can scroll behind the bottom bar while keeping the last row fully visible at the end.
+- Backspace dismisses visible next words, phrase completions and predicted punctuation without deleting text, even when held. Release and press again to delete. Repeated deletion no longer reopens predictions.
+- Improved punctuation predictions at sentence boundaries. Likely continuations remain available alongside punctuation.
+
 ## 27.3.3 (2026-12-27)
 
 - Fixed differences in predictive back and title transitions between keyboard settings and shared settings. Tab changes, expandable rows and progress updates now follow the same motion preference.
