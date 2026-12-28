@@ -11,6 +11,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PickerGridTest {
+    @Test fun dockKeepsTwoCategoriesAndBothSystemActionsTappable() {
+        val center = 360 - 2 * (56 + 12)
+        for (back in listOf(44, 54)) {
+            val fixed = back + 48 + 8
+            assertTrue(canDockPicker(center, 44, fixed, 44))
+            assertFalse(canDockPicker(fixed + 87, 48, fixed, 44))
+            assertFalse(canDockPicker(center, 43, fixed, 44))
+        }
+        assertFalse(canDockPicker(center, 48, 44 + 44 + 44 + 48 + 8, 44))
+    }
+
     @Test fun categoryStartsAtTheTopOfAColumnEvenAfterAddingRecents() {
         for (rows in 2..4) {
             val empty = PickerGrid(listOf(emptyList(), listOf("a", "b", "c"), listOf("x")), rows)

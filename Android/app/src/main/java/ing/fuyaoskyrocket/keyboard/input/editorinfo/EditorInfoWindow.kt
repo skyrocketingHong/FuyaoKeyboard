@@ -5,6 +5,8 @@
 package ing.fuyaoskyrocket.keyboard.input.editorinfo
 
 import android.content.ClipData
+import android.view.View
+import androidx.core.view.updatePadding
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
@@ -18,7 +20,7 @@ import splitties.views.dsl.core.add
 import splitties.views.dsl.core.horizontalLayout
 import splitties.views.dsl.core.lParams
 
-class EditorInfoWindow : InputWindow.ExtendedInputWindow<EditorInfoWindow>(scrollsUnderTitle = true) {
+class EditorInfoWindow : InputWindow.ExtendedInputWindow<EditorInfoWindow>(scrollsUnderTitle = true, scrollsUnderDock = true) {
 
     private val service: KeyboardService by manager.inputMethodService()
     private val theme by manager.theme()
@@ -58,6 +60,8 @@ class EditorInfoWindow : InputWindow.ExtendedInputWindow<EditorInfoWindow>(scrol
             add(copyButton, lParams(dp(40), dp(40)))
         }
     }
+
+    override fun onDockInsetChanged(root: View, inset: Int) = root.updatePadding(bottom = inset)
 
     override fun onCreateView() = ui.root
 

@@ -17,6 +17,7 @@ import ing.fuyaoskyrocket.keyboard.data.emoji.EmojiLibrary
 import ing.fuyaoskyrocket.keyboard.input.PanelSegments
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
+import ing.fuyaoskyrocket.keyboard.input.dependency.inputView
 import ing.fuyaoskyrocket.keyboard.input.dependency.rimeConnection
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener
@@ -37,7 +38,7 @@ class PickerWindow(
     private val data: () -> List<Pair<PickerData.Category, Array<String>>>,
     private val popupPreview: Boolean = true,
     private val policy: PickerPolicy = DefaultPickerPolicy()
-) : InputWindow.ExtendedInputWindow<PickerWindow>(), EssentialWindow, InputBroadcastReceiver {
+) : InputWindow.ExtendedInputWindow<PickerWindow>(scrollsUnderDock = true), EssentialWindow, InputBroadcastReceiver {
     enum class Key(@StringRes val label: Int) : EssentialWindow.Key {
         Symbol(R.string.picker_symbols),
         Emoji(R.string.picker_emoji),
@@ -46,6 +47,7 @@ class PickerWindow(
 
     private val modes = listOf(Key.Emoji, Key.Symbol, Key.Emoticon)
     private val theme by manager.theme()
+    private val input by manager.inputView()
     private val service by manager.inputMethodService()
     private val rime by manager.rimeConnection()
     private val windows: InputWindowManager by manager.must()
@@ -63,6 +65,7 @@ class PickerWindow(
     private var search: EmojiSearch? = null
     internal val searchInput get() = search?.input
     private lateinit var layout: PickerLayout
+    private lateinit var bar: View
     private val gridCells by lazy { cells() }
 
     override fun animateEnter(lastWindow: InputWindow) = false
@@ -97,6 +100,9 @@ class PickerWindow(
             EmojiLibrary.load()
             search = EmojiSearch(context, theme, layout, cells(), rime, popup.listener, ::switchMode) { commit(policy.transform(it)) }
         }
+        bar = search?.bar ?: layout.header(PanelSegments(
+            context, theme, modes.map { context.getString(it.label) }, modes.indexOf(key)
+        ) { switchMode(modes[it]) })
         return layout
     }
 
@@ -104,9 +110,7 @@ class PickerWindow(
         if (mode != key) dispatch(KeyAction.PickerSwitchAction(mode))
     }
 
-    override fun onCreateBarExtension(): View = search?.bar ?: PanelSegments(
-        context, theme, modes.map { context.getString(it.label) }, modes.indexOf(key)
-    ) { switchMode(modes[it]) }
+    override fun onCreateBarExtension(): View = bar
 
     private fun display() {
         val items = recent.items.take(recent.limit)
@@ -138,7 +142,10 @@ class PickerWindow(
         }
     }
 
+    override fun onDockInsetChanged(root: View, inset: Int) = layout.setDockInset(inset)
+
     override fun onAttached() {
+        layout.bindDock(input.panelDock)
         onImeUpdate(rime.runImmediately { inputMethodEntryCached })
         refreshCatalog()
         if (key == Key.Emoji) {
@@ -153,6 +160,7 @@ class PickerWindow(
     internal fun closeOverlay() = search?.cancel() == true || (::layout.isInitialized && layout.closeCategories())
 
     override fun onDetached() {
+        layout.bindDock(null)
         refresh?.cancel()
         refresh = null
         closeOverlay()

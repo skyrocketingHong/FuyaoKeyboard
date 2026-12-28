@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.R
@@ -25,6 +26,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.keyboard.NumberKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
+import ing.fuyaoskyrocket.keyboard.input.PanelDockBinding
 import ing.fuyaoskyrocket.keyboard.input.panelLabel
 import ing.fuyaoskyrocket.keyboard.utils.alpha
 import kotlin.math.abs
@@ -88,6 +90,10 @@ private class GridProgress(context: Context, theme: Theme) : View(context) {
     }
 }
 
+// Keep two complete category targets visible between the return and erase keys.
+internal fun canDockPicker(width: Int, height: Int, fixed: Int, tab: Int) =
+    height >= tab && width >= fixed + 2 * tab
+
 internal class PickerLayout(
     context: Context, theme: Theme, private val key: PickerWindow.Key, private val rows: Int,
     cells: PickerCells, switch: (String) -> Unit, erase: () -> Unit
@@ -119,6 +125,7 @@ internal class PickerLayout(
                     gridArea.isVisible = false
                     progress.isVisible = false
                     tabs.showOverview()
+                    setDockInset(bottomInset)
                     setIcon(R.drawable.ic_ms_expand_more)
                     contentDescription = context.getString(R.string.picker_hide_categories)
                     dispatcher = findOnBackInvokedDispatcher()
@@ -140,6 +147,68 @@ internal class PickerLayout(
         setOnClickListener { erase() }
     }
 
+    private val returnWidth = dp(if (key == PickerWindow.Key.Symbol) 44 else 54)
+    private val numbers = categoriesButton?.let {
+        context.panelLabel(theme, "123", 15f).apply {
+            contentDescription = context.getString(R.string.picker_number_pad)
+            onPickerClick { switch(NumberKeyboard.Name) }
+        }
+    }
+    private val controls = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(letters, returnWidth, -1)
+        numbers?.let { addView(it, dp(44), -1) }
+        addView(tabs.root, LayoutParams(0, -1, 1f))
+        categoriesButton?.let { addView(it, dp(44), -1) }
+        addView(backspace, dp(48), -1)
+    }
+    private val symbolHeader = numbers?.let { LinearLayout(context) }
+    private val dock = PanelDockBinding(this, { width, height ->
+        canDockPicker(width, height, returnWidth + dp(48) + tabs.root.paddingStart, dp(44))
+    }, ::place)
+    private var bottomInset = 0
+    private val docked get() = controls.parent !== content
+
+    fun header(modes: View): View {
+        val row = symbolHeader ?: return modes
+        row.addView(modes, LayoutParams(0, -1, 1f))
+        return row
+    }
+
+    fun bindDock(slot: FrameLayout?) = dock.bind(slot)
+
+    private fun place(slot: FrameLayout?) {
+        val parent = slot ?: content
+        if (controls.parent === parent) return
+        backspace.cancelGestures()
+        tabs.root.stopScroll()
+        if (symbolHeader != null && numbers != null && categoriesButton != null) {
+            if (slot != null) {
+                controls.removeView(numbers)
+                controls.removeView(categoriesButton)
+                symbolHeader.addView(numbers, 0, LayoutParams(dp(44), -1))
+                symbolHeader.addView(categoriesButton, dp(44), -1)
+            } else {
+                symbolHeader.removeView(numbers)
+                symbolHeader.removeView(categoriesButton)
+                controls.addView(numbers, 1, LayoutParams(dp(44), -1))
+                controls.addView(categoriesButton, controls.indexOfChild(backspace), LayoutParams(dp(44), -1))
+            }
+        }
+        (controls.parent as android.view.ViewGroup).removeView(controls)
+        parent.addView(controls, -1, if (slot == null) dp(44) else -1)
+        setDockInset(bottomInset)
+    }
+
+    fun setDockInset(inset: Int) {
+        bottomInset = inset
+        // Horizontal grids must keep every row tappable. Only the vertical
+        // directory can scroll behind the active dock, with its last row clear.
+        val extend = docked && tabs.overview?.isVisible == true
+        updatePadding(bottom = if (extend) 0 else inset)
+        tabs.overview?.updatePadding(bottom = if (extend) inset else 0)
+    }
+
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         if (!isVisible) {
@@ -155,6 +224,7 @@ internal class PickerLayout(
         dispatcher = null
         overview.stopScroll()
         overview.isVisible = false
+        setDockInset(bottomInset)
         gridArea.isVisible = true
         progress.visibility = list.visibility
         categoriesButton?.apply {
@@ -170,17 +240,6 @@ internal class PickerLayout(
         content.addView(gridArea, LayoutParams(-1, 0, 1f))
         tabs.overview?.let { content.addView(it, LayoutParams(-1, 0, 1f)) }
         content.addView(progress, LayoutParams(-1, dp(3)).apply { setMargins(dp(8), 0, dp(8), dp(2)) })
-        val controls = LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(letters, dp(if (key == PickerWindow.Key.Symbol) 44 else 54), -1)
-            if (key == PickerWindow.Key.Symbol) addView(context.panelLabel(theme, "123", 15f).apply {
-                contentDescription = context.getString(R.string.picker_number_pad)
-                onPickerClick { switch(NumberKeyboard.Name) }
-            }, dp(44), -1)
-            addView(tabs.root, LayoutParams(0, -1, 1f))
-            categoriesButton?.let { addView(it, dp(44), -1) }
-            addView(backspace, dp(48), -1)
-        }
         content.addView(controls, -1, dp(44))
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = sync()
@@ -203,6 +262,8 @@ internal class PickerLayout(
     fun search(panel: View?) {
         list.stopScroll()
         if (childCount > 1) removeViewAt(1)
+        backspace.cancelGestures()
+        controls.isVisible = panel == null
         content.isVisible = panel == null
         if (panel != null) addView(panel, -1, -1)
     }

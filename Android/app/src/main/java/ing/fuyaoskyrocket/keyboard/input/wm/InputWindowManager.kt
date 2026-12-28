@@ -103,20 +103,26 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
     internal val bodyHeight get() = (view.height - barHeightPx - dockInsetPx).coerceAtLeast(0)
 
     // A reveal can resize while both windows are mounted. Keep each child's own insets.
-    private class PanelParams(val underDock: Boolean) : FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+    private class PanelParams(val window: InputWindow) : FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT) {
+        fun inset(child: View, dock: Int) {
+            bottomMargin = if (window.scrollsUnderDock) 0 else dock
+            if (window.scrollsUnderDock) window.onDockInsetChanged(child, dock)
+        }
+    }
+
     internal fun resize(body: Int, dock: Int) {
         val total = body + barHeightPx + dock
         if (view.layoutParams.height != total) view.updateLayoutParams { height = total }
         if (dockInsetPx == dock) return
         dockInsetPx = dock
         for (child in view.children) {
-            child.updateLayoutParams<PanelParams> { bottomMargin = if (underDock) 0 else dock }
+            child.updateLayoutParams<PanelParams> { inset(child, dock) }
         }
     }
 
-    private fun panelParams(window: InputWindow) = PanelParams(window.scrollsUnderDock).apply {
+    private fun panelParams(window: InputWindow, child: View) = PanelParams(window).apply {
         topMargin = barHeightPx - window.titleInsetPx
-        bottomMargin = if (underDock) 0 else dockInsetPx
+        inset(child, dockInsetPx)
     }
 
     private fun create(window: InputWindow): View {
@@ -137,7 +143,7 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
         check(cancelReveal == null)
         val staged = create(target)
         val previous = checkNotNull(currentView)
-        view.addView(staged, if (behind) 0 else -1, panelParams(target))
+        view.addView(staged, if (behind) 0 else -1, panelParams(target, staged))
         cancelReveal = cancel
         return { commit ->
             cancelReveal = null
@@ -179,7 +185,7 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
         if (window is EssentialWindow)
             window.beforeAttached()
         // add the new window to layout
-        if (newView.parent == null) view.addView(newView, panelParams(window))
+        if (newView.parent == null) view.addView(newView, panelParams(window, newView))
         currentView = newView
         Timber.d("Attach ${window.javaClass.simpleName}")
         // notify the window it was attached

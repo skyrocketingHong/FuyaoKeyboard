@@ -39,7 +39,7 @@ import splitties.dimensions.dp
 internal class ExpandedCandidateWindow :
     InputWindow.SimpleInputWindow<ExpandedCandidateWindow>(), InputBroadcastReceiver {
     override val scrollsUnderTitle = true
-    override val scrollsUnderDock get() = input.candidateDock != null
+    override val scrollsUnderDock get() = input.panelDock != null
     private val service by manager.inputMethodService()
     private val theme by manager.theme()
     private val rime by manager.rimeConnection()
@@ -78,7 +78,7 @@ internal class ExpandedCandidateWindow :
 
     override fun onCreateView(): View {
         candidateLayout = ExpandedCandidateLayout(context, theme, titleInsetPx, ::choose, ::stroke, ::erase, ::loadMore)
-        candidateLayout.bindDock(input.candidateDock)
+        candidateLayout.bindDock(input.panelDock)
         input.candidateBackdrop.addView(candidateLayout.extensions)
         input.candidateBackdrop.addOnLayoutChangeListener(resize)
         input.keyboardView.addOnLayoutChangeListener(resize)

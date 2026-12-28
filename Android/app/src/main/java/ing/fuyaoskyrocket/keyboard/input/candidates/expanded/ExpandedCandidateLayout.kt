@@ -21,6 +21,7 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.input.rowScrollDistance
+import ing.fuyaoskyrocket.keyboard.input.PanelDockBinding
 import ing.fuyaoskyrocket.keyboard.input.PanelSegments
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateDrag
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
@@ -101,37 +102,14 @@ internal class ExpandedCandidateLayout(
         addView(strokeBar, LayoutParams.MATCH_PARENT, dp(42))
     }
 
-    private var slot: FrameLayout? = null
     private var showStrokes = true
     private val docked get() = strokeBar.parent !== controls
-    private val moveStrokes = Runnable { placeStrokes() }
-    private val slotLayout = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> schedulePlacement() }
-    private val slotAttachment = object : OnAttachStateChangeListener {
-        override fun onViewAttachedToWindow(v: View) = schedulePlacement()
-        override fun onViewDetachedFromWindow(v: View) = schedulePlacement()
-    }
+    private val binding = PanelDockBinding(this, { w, h -> canDockStrokes(w, h, dp(32)) }, ::placeStrokes)
 
-    // A vendor slot may disappear or move to another parent during layout.
-    // Move the same controls only after that traversal has finished.
-    private fun schedulePlacement() {
-        removeCallbacks(moveStrokes)
-        post(moveStrokes)
-    }
+    fun bindDock(target: FrameLayout?) = binding.bind(target)
 
-    fun bindDock(target: FrameLayout?) {
-        if (slot === target) return
-        removeCallbacks(moveStrokes)
-        slot?.removeOnLayoutChangeListener(slotLayout)
-        slot?.removeOnAttachStateChangeListener(slotAttachment)
-        slot = target
-        target?.addOnLayoutChangeListener(slotLayout)
-        target?.addOnAttachStateChangeListener(slotAttachment)
-        placeStrokes()
-    }
-
-    private fun placeStrokes() {
+    private fun placeStrokes(target: FrameLayout?) {
         val minimum = dp(32)
-        val target = slot?.takeIf { it.isAttachedToWindow && canDockStrokes(it.width, it.height, minimum) }
         val parent = target ?: controls
         if (strokeBar.parent === parent) return
         (strokeBar.parent as ViewGroup).removeView(strokeBar)

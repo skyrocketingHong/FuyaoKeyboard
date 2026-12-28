@@ -36,7 +36,7 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
     private val buttonWidth = dp(56)
     // The dock already applies the user's side padding. Reserve just the two
     // fixed hit targets, including when the vendor reparents this whole row.
-    val candidateSlot = FrameLayout(context).also { slot ->
+    val panelSlot = FrameLayout(context).also { slot ->
         addView(slot, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
             leftMargin = buttonWidth
             rightMargin = buttonWidth
@@ -113,6 +113,41 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
             button.isEnabled = !restricted
             button.alpha = if (restricted) .38f else 1f
         }
+    }
+}
+
+/** The same center slot can move between our spacer and a vendor-owned row.
+ * Recheck its measured bounds after traversal. Unbinding always releases controls immediately. */
+internal class PanelDockBinding(
+    private val owner: View,
+    private val fits: (width: Int, height: Int) -> Boolean,
+    private val place: (FrameLayout?) -> Unit
+) : View.OnAttachStateChangeListener {
+    private var slot: FrameLayout? = null
+    private val update = Runnable { refresh() }
+    private val layout = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> schedule() }
+
+    private fun schedule() {
+        owner.removeCallbacks(update)
+        owner.post(update)
+    }
+
+    override fun onViewAttachedToWindow(v: View) = schedule()
+    override fun onViewDetachedFromWindow(v: View) = schedule()
+
+    fun bind(target: FrameLayout?) {
+        if (slot === target) return
+        owner.removeCallbacks(update)
+        slot?.removeOnLayoutChangeListener(layout)
+        slot?.removeOnAttachStateChangeListener(this)
+        slot = target
+        target?.addOnLayoutChangeListener(layout)
+        target?.addOnAttachStateChangeListener(this)
+        refresh()
+    }
+
+    private fun refresh() {
+        place(slot?.takeIf { it.isAttachedToWindow && fits(it.width, it.height) })
     }
 }
 

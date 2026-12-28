@@ -5,6 +5,7 @@
 package ing.fuyaoskyrocket.keyboard.input.status
 
 import android.view.View
+import androidx.core.view.updatePadding
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.Action
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
@@ -23,7 +24,7 @@ import splitties.views.dsl.recyclerview.recyclerView
 import splitties.views.recyclerview.gridLayoutManager
 
 internal class StatusAreaWindow(private val launch: (ToolbarAction, View) -> Unit) :
-    InputWindow.ExtendedInputWindow<StatusAreaWindow>(scrollsUnderTitle = true), InputBroadcastReceiver {
+    InputWindow.ExtendedInputWindow<StatusAreaWindow>(scrollsUnderTitle = true, scrollsUnderDock = true), InputBroadcastReceiver {
     private val service by manager.inputMethodService()
     private val theme by manager.theme()
     private val commands by lazy { StatusActions(service) }
@@ -48,6 +49,8 @@ internal class StatusAreaWindow(private val launch: (ToolbarAction, View) -> Uni
         adapter.entries = (shortcuts.map { StatusAreaEntry.Shortcut(it, context.getString(it.label)) } +
             actions.map { StatusAreaEntry.fromAction(it) }).toTypedArray()
     }
+
+    override fun onDockInsetChanged(root: View, inset: Int) = root.updatePadding(bottom = inset)
 
     override fun onCreateView() = context.recyclerView {
         keyboardScrollEdge(titleInsetPx)

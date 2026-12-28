@@ -152,6 +152,8 @@ Tap the original clipboard suggestion to paste it, or hold it to edit. With clip
 
 Tap **Split text** on the suggestion bar or hold a history card and choose **Split text**. Tap to toggle individual pieces or swipe sideways to select a range. Hold a piece before dragging across rows. Drag near an edge to scroll automatically. Start on a selected piece to deselect a range, or reverse direction to shrink it. A normal vertical swipe scrolls the list. Review the preview, then tap **Paste**. Pieces keep their original order and the whitespace between adjacent selections. **Select all** restores the entire original text. Large documents are split only when you open the panel.
 
+When the custom bottom bar has room, **Select all** and **Paste** appear between the globe and microphone. The preview stays above them.
+
 Segmentation runs offline and inherits the previous number extraction setting. Entries marked sensitive are never segmented or saved as phrases.
 
 Tap a clipboard or phrase card to paste its full text. Hold a card to open its menu beside it. For saved phrases, choose Copy, Edit, Share or Delete. Deleting a phrase requires confirmation in the menu. Tap outside the menu or press Back to close it.
@@ -160,7 +162,9 @@ Tap the pin on a history card to pin or unpin it, or swipe to delete and use **U
 
 ### Offline symbol library
 
-Tap **#+=** to open the borderless symbol grid. Swipe the bottom category strip or tap the arrow next to Backspace to jump directly to any of 38 offline categories, including punctuation, math, units, phonetics, scripts, music, games, CJK radicals, and Japanese kana (hiragana, katakana, half-width, and historical forms). If the active font lacks a glyph, the key displays its Unicode code point and still inserts the original character when tapped.
+When the custom bottom bar has enough space, the emoji, symbol and emoticon pickers place the return key, category strip and Backspace between the globe and microphone. Each grid row gains space without changing the configured row count. During emoji search, Backspace edits only the search query.
+
+Tap **#+=** to open the borderless symbol grid. When the picker uses the custom bottom bar, the number pad shortcut and category arrow move to opposite ends of the top bar. Both stay below the grid if space is limited or the custom bar is off. Swipe the category strip or tap the arrow to jump directly to any of 38 offline categories, including punctuation, math, units, phonetics, scripts, music, games, CJK radicals, and Japanese kana (hiragana, katakana, half-width, and historical forms). If the active font lacks a glyph, the key displays its Unicode code point and still inserts the original character when tapped.
 
 ### Online emoji fonts and Unicode list
 

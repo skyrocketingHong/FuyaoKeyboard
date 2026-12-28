@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,6 +25,8 @@ import androidx.compose.ui.unit.sp
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
+import ing.fuyaoskyrocket.keyboard.input.PanelDockBinding
+import ing.fuyaoskyrocket.keyboard.input.dependency.inputView
 import ing.fuyaoskyrocket.keyboard.data.clipboard.*
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
@@ -48,9 +52,39 @@ internal class ClipboardPartsWindow(
     private val windows: InputWindowManager by manager.must()
     override val title get() = context.getString(R.string.clipboard_split)
 
+    private val input by manager.inputView()
+    private var parts by mutableStateOf<List<ClipboardPart>?>(null)
+    private var selection by mutableStateOf(BitSet())
+    private val result by derivedStateOf { selectedText(entry.text, parts.orEmpty(), selection) }
+    private var docked by mutableStateOf(false)
+    private val dockControls by lazy {
+        context.textPanel {
+            parts?.let {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Actions(it, inDock = true)
+                }
+            }
+        }
+    }
+    private val binding by lazy {
+        PanelDockBinding(input, { width, height ->
+            val density = context.resources.displayMetrics.density
+            val scale = context.resources.configuration.fontScale
+            width >= maxOf(200f, 144f * scale) * density && height >= 44 * density
+        }, ::place)
+    }
+
+    private fun place(slot: FrameLayout?) {
+        if (slot == null && !docked || slot === dockControls.parent) return
+        (dockControls.parent as? ViewGroup)?.removeView(dockControls)
+        slot?.addView(dockControls)
+        docked = slot != null
+    }
+
     override fun onCreateView() = context.textPanel {
-        val parts by produceState<List<ClipboardPart>?>(null) {
-            value = withContext(Dispatchers.Default) { splitClipboard(entry.text, entry.sensitive) }
+        LaunchedEffect(entry) {
+            parts = withContext(Dispatchers.Default) { splitClipboard(entry.text, entry.sensitive) }
         }
         val ready = parts
         if (ready == null) {
@@ -64,8 +98,6 @@ internal class ClipboardPartsWindow(
 
     @Composable
     private fun Picker(parts: List<ClipboardPart>) {
-        var selection by remember { mutableStateOf(BitSet()) }
-        val result = remember(selection) { selectedText(entry.text, parts, selection) }
         Box(Modifier.fillMaxSize()) {
             val density = LocalDensity.current
             val inset = with(density) { titleInsetPx.toDp() }
@@ -107,19 +139,33 @@ internal class ClipboardPartsWindow(
                     .padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val all = selection.cardinality() == parts.size
-                FuyaoTonalButton(stringResource(if (all) R.string.clear else android.R.string.selectAll),
-                    onClick = { selection = BitSet().apply { if (!all) set(0, parts.size) } })
-                FuyaoText(result.take(256), Modifier.weight(1f).padding(horizontal = 8.dp),
-                    color = Color(theme.keyTextColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                FuyaoButton(stringResource(android.R.string.paste), enabled = result.isNotEmpty(), onClick = {
-                    if (windows.isAttached(this@ClipboardPartsWindow) && !entry.sensitive && service.pasteClipboardText(result)) {
-                        consumed()
-                        windows.attachWindow(KeyboardWindow)
-                    }
-                })
+                if (docked) Preview() else Actions(parts, inDock = false)
             }
         }
+    }
+
+    @Composable
+    private fun RowScope.Preview() {
+        FuyaoText(result.take(256), Modifier.weight(1f).padding(horizontal = 8.dp),
+            color = Color(theme.keyTextColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+
+    @Composable
+    private fun RowScope.Actions(parts: List<ClipboardPart>, inDock: Boolean) {
+        val size = if (inDock) Modifier.weight(1f) else Modifier
+        val all = selection.cardinality() == parts.size
+        FuyaoTonalButton(stringResource(if (all) R.string.clear else android.R.string.selectAll),
+            modifier = size, onClick = { selection = BitSet().apply { if (!all) set(0, parts.size) } })
+        if (!inDock) Preview()
+        FuyaoButton(stringResource(android.R.string.paste), modifier = size,
+            enabled = result.isNotEmpty() && !entry.sensitive, onClick = {
+                val text = result
+                if (windows.isAttached(this@ClipboardPartsWindow) && !entry.sensitive && text.isNotEmpty() &&
+                    service.pasteClipboardText(text)) {
+                    consumed()
+                    windows.attachWindow(KeyboardWindow)
+                }
+            })
     }
 
     @Composable
@@ -144,6 +190,6 @@ internal class ClipboardPartsWindow(
         }
     }
 
-    override fun onAttached() = Unit
-    override fun onDetached() = Unit
+    override fun onAttached() = binding.bind(input.panelDock)
+    override fun onDetached() = binding.bind(null)
 }

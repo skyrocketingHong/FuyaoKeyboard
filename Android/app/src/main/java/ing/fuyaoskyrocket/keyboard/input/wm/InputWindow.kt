@@ -17,6 +17,7 @@ sealed class InputWindow : Dependent {
     internal open val scrollsUnderTitle: Boolean = false
     internal open val scrollsUnderDock: Boolean = false
     internal var titleInsetPx = 0
+    internal open fun onDockInsetChanged(root: View, inset: Int) {}
 
     protected val manager: DependencyManager = DependencyManager()
 
