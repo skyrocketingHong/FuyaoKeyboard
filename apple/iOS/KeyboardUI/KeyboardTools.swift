@@ -2,6 +2,7 @@
 import KeyboardCore
 import UIKit
 
+@MainActor
 struct KeyboardTool {
     let name: String
     let image: String

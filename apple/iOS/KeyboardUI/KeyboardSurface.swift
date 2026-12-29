@@ -2,13 +2,11 @@
 import KeyboardCore
 import UIKit
 
-func keyboardString(_ key: String.LocalizationValue) -> String {
-    String(localized: key)
-}
-
 enum ShiftState { case off, once, locked }
 
+@MainActor
 struct KeyTraits: Equatable {
+    var interfaceLanguage = InterfaceLanguage.current
     var field: KeyField = .text
     var wide = false
     var landscape = false
@@ -21,7 +19,7 @@ struct KeyTraits: Equatable {
 }
 
 extension KeyStroke {
-    func label(_ traits: KeyTraits) -> String {
+    @MainActor func label(_ traits: KeyTraits) -> String {
         switch self {
         case .key(let value): traits.shift == .off ? value : value.uppercased()
         case .literal(let value): value
@@ -45,7 +43,7 @@ extension KeyStroke {
         }
     }
 
-    func spokenLabel(_ traits: KeyTraits) -> String {
+    @MainActor func spokenLabel(_ traits: KeyTraits) -> String {
         switch self {
         case .letters: keyboardString("字母键盘")
         case .numbers: keyboardString("数字键盘")
@@ -59,7 +57,7 @@ extension KeyStroke {
         }
     }
 
-    func symbol(_ traits: KeyTraits) -> String? {
+    @MainActor func symbol(_ traits: KeyTraits) -> String? {
         switch self {
         case .shift: traits.shift == .locked ? "capslock.fill" : traits.shift == .once ? "shift.fill" : "shift"
         case .globe: "globe"

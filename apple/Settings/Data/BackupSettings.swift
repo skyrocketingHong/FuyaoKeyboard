@@ -3,17 +3,17 @@ import KeyboardCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-func transferMessage(_ error: Error) -> String {
+func transferMessage(_ error: Error) -> LocalizedStringKey {
     switch error {
-    case TransferError.password: String(localized: "请检查口令和备份文件是否完整。")
-    case TransferError.conflict: String(localized: "数据已更改，请重试。若持续冲突，请检查同步目录或 WebDAV 的强 ETag 支持。")
-    case TransferError.access: String(localized: "无法访问数据，请检查目录授权、凭据和学习权限。")
-    case TransferError.tooLarge: String(localized: "数据超出传输限制，请分批导出。")
-    case TransferError.empty: String(localized: "所选项目暂无数据。导出词库前请先生成本机 Rime 快照。")
-    case TransferError.sensitive: String(localized: "敏感内容不能保存为常用语。")
-    case TransferError.invalid: String(localized: "请检查文件格式或同步配置。")
-    case is CancellationError: String(localized: "已停止。")
-    default: String(localized: "操作未能完成，请检查文件、存储空间和网络连接。")
+    case TransferError.password: "请检查口令和备份文件是否完整。"
+    case TransferError.conflict: "数据已更改，请重试。若持续冲突，请检查同步目录或 WebDAV 的强 ETag 支持。"
+    case TransferError.access: "无法访问数据，请检查目录授权、凭据和学习权限。"
+    case TransferError.tooLarge: "数据超出传输限制，请分批导出。"
+    case TransferError.empty: "所选项目暂无数据。导出词库前请先生成本机 Rime 快照。"
+    case TransferError.sensitive: "敏感内容不能保存为常用语。"
+    case TransferError.invalid: "请检查文件格式或同步配置。"
+    case is CancellationError: "已停止。"
+    default: "操作未能完成，请检查文件、存储空间和网络连接。"
     }
 }
 
@@ -41,6 +41,7 @@ private extension ArchivePart {
 }
 
 struct BackupSettings: View {
+    @Environment(\.locale) private var locale
     let root: URL
     @State private var importing = false
     @State private var rimeOnly = false
@@ -55,7 +56,7 @@ struct BackupSettings: View {
     @State private var showExporter = false
     @State private var showImporter = false
     @State private var showRestore = false
-    @State private var status = ""
+    @State private var status: LocalizedStringKey?
     @State private var busy = false
 
     var body: some View {
@@ -70,7 +71,7 @@ struct BackupSettings: View {
             }
             if importing { restoreForm } else { exportForm }
             if busy { ProgressView() }
-            if !status.isEmpty { Text(status) }
+            if let status { Text(status) }
         }
         .disabled(busy)
         .formStyle(.grouped)
@@ -102,7 +103,7 @@ struct BackupSettings: View {
                         guard try url.resourceValues(forKeys: [.fileSizeKey]).fileSize == bytes.count,
                               try Data(contentsOf: url, options: .mappedIfSafe) == bytes else { throw TransferError.invalid }
                     }
-                } receive: { status = String(localized: "备份已保存并通过回读校验。") }
+                } receive: { status = "备份已保存并通过回读校验。" }
             } catch { status = transferMessage(error) }
         } onCancellation: {
             document = nil
@@ -118,8 +119,8 @@ struct BackupSettings: View {
                 } receive: {
                     clear()
                     status = parts.contains(.dictionaries)
-                        ? String(localized: "已恢复所选项目。导入的词库快照将在下次 Rime 同步时合并。")
-                        : String(localized: "已恢复所选项目。")
+                        ? "已恢复所选项目。导入的词库快照将在下次 Rime 同步时合并。"
+                        : "已恢复所选项目。"
                 }
             }
         }
@@ -185,8 +186,9 @@ struct BackupSettings: View {
                     if !preview.skipped.isEmpty {
                         Text("已跳过平台专属或暂不支持的分类")
                         Text(verbatim: preview.skipped.sorted().map { name in
-                            Bundle.main.localizedString(forKey: "archive." + name, value: name, table: nil)
-                        }.formatted(.list(type: .and))).foregroundStyle(.secondary)
+                            Bundle.main.localizedString(forKey: "archive." + name, value: name, table: nil,
+                                                        localizations: [locale.language])
+                        }.formatted(.list(type: .and).locale(locale))).foregroundStyle(.secondary)
                     }
                     Button("恢复所选项目") { showRestore = true }.disabled(restoreParts.isEmpty)
                 }
@@ -212,7 +214,7 @@ struct BackupSettings: View {
         password = ""
         confirm = ""
         document = nil
-        status = ""
+        status = nil
     }
 
     private nonisolated static func withAccess<T>(_ url: URL, _ action: () throws -> T) rethrows -> T {
@@ -223,7 +225,7 @@ struct BackupSettings: View {
 
     private func perform<T: Sendable>(_ work: @escaping @Sendable () throws -> T, receive: @escaping (T) -> Void) {
         busy = true
-        status = ""
+        status = nil
         Task {
             defer { busy = false }
             do { receive(try await Task.detached(priority: .userInitiated, operation: work).value) }

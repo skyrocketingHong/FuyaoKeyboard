@@ -49,7 +49,7 @@ private struct Field: Equatable {
 
     var mayReadContext: Bool { !sensitive && !remote && !search }
 
-    var title: String {
+    @MainActor var title: String {
         switch returnKey {
         case .go: keyboardString("前往")
         case .join: keyboardString("加入")
@@ -158,6 +158,7 @@ final class KeyboardViewController: UIInputViewController {
         endField()
         let next = Field(textDocumentProxy, fullAccess: hasFullAccess)
         field = next
+        traits.interfaceLanguage = .current
         traits.preferences = .load(from: KeyboardStorage.defaults)
         traits.literalReturn = next.returnKey == .default
         traits.returnTitle = next.title
@@ -665,7 +666,7 @@ final class KeyboardViewController: UIInputViewController {
         hasSecondBar = true
         panel.isHidden = false
         let modes = CandidateFilter.allCases
-        primary.modes(modes.map { String(localized: $0.title) }, label: String(localized: "筛选候选"),
+        primary.modes(modes.map { keyboardString($0.title) }, label: keyboardString("筛选候选"),
                       selected: filter.rawValue, leading: globe(), trailing: backButton()) { [weak self] index in
             guard let self, page == .expanded, modes.indices.contains(index), validate() else { return }
             feedback()
@@ -695,7 +696,7 @@ final class KeyboardViewController: UIInputViewController {
         let groups = HanIndex.bundled?.filter(session.candidates, mode: filter, prefix: prefix)
             ?? [CandidateGroup(words: session.candidates)]
         guard !groups.isEmpty else {
-            let reset = button(String(localized: "显示全部候选")) { owner in
+            let reset = button(keyboardString("显示全部候选")) { owner in
                 owner.prefix = ""
                 owner.filter = .all
                 owner.refresh()
@@ -795,15 +796,15 @@ final class KeyboardViewController: UIInputViewController {
         let next = button(keyboardString("下一页"), "chevron.right") { $0.goToWordPage(page + 1) }
         previous.isEnabled = page > 0
         next.isEnabled = page + 1 < count
-        let position = keyboardButton(String(localized: "\(page + 1) / \(count)")) {}
-        position.accessibilityLabel = String(localized: "第 \(page + 1) 页，共 \(count) 页")
+        let position = keyboardButton(keyboardString("\(page + 1) / \(count)")) {}
+        position.accessibilityLabel = keyboardString("第 \(page + 1) 页，共 \(count) 页")
         position.showsMenuAsPrimaryAction = true
         position.menu = UIMenu(children: [
-            UIAction(title: String(localized: "第一页")) { [weak self, weak clipboard] _ in
+            UIAction(title: keyboardString("第一页")) { [weak self, weak clipboard] _ in
                 guard let self, let clipboard, self.clipboard === clipboard else { return }
                 goToWordPage(0)
             },
-            UIAction(title: String(localized: "最后一页")) { [weak self, weak clipboard] _ in
+            UIAction(title: keyboardString("最后一页")) { [weak self, weak clipboard] _ in
                 guard let self, let clipboard, self.clipboard === clipboard else { return }
                 goToWordPage(count - 1)
             }

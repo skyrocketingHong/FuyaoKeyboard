@@ -23,9 +23,9 @@ final class QuickMenu: NSObject, NSMenuDelegate {
     func show(for input: InputSession, at point: NSPoint) {
         self.input = input
         if let catalog = KeyboardCatalog.bundled {
-            let categories = [(String(localized: "符号"), catalog.symbols, "number"),
-                              (String(localized: "表情"), catalog.emoji, "face.smiling"),
-                              (String(localized: "颜文字"), catalog.emoticons, "face.dashed")]
+            let categories = [(keyboardString("符号"), catalog.symbols, "number"),
+                              (keyboardString("表情"), catalog.emoji, "face.smiling"),
+                              (keyboardString("颜文字"), catalog.emoticons, "face.dashed")]
             for (title, groups, symbol) in categories {
                 let category = submenu(title, in: menu, symbol: symbol)
                 for group in groups {
@@ -37,12 +37,12 @@ final class QuickMenu: NSObject, NSMenuDelegate {
         }
         if clipboardAllowed {
             if !menu.items.isEmpty { menu.addItem(.separator()) }
-            let paste = menu.addItem(withTitle: String(localized: "粘贴并保存"),
+            let paste = menu.addItem(withTitle: keyboardString("粘贴并保存"),
                                      action: #selector(pasteAndSave), keyEquivalent: "")
             paste.target = self
             paste.image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: nil)
             for phrases in [false, true] {
-                let title = phrases ? String(localized: "常用语") : String(localized: "剪贴板")
+                let title = phrases ? keyboardString("常用语") : keyboardString("剪贴板")
                 let section = submenu(title, in: menu, symbol: phrases ? "text.quote" : "list.clipboard")
                 sections[ObjectIdentifier(section)] = .clips(phrases: phrases)
                 section.delegate = self
@@ -85,9 +85,9 @@ final class QuickMenu: NSObject, NSMenuDelegate {
                     item.representedObject = clip
                     if clip.pinned { item.image = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: nil) }
                 }
-                if entries.isEmpty { menu.addItem(withTitle: String(localized: "暂无内容"), action: nil, keyEquivalent: "") }
+                if entries.isEmpty { menu.addItem(withTitle: keyboardString("暂无内容"), action: nil, keyEquivalent: "") }
             } catch {
-                menu.addItem(withTitle: String(localized: "无法读取剪贴板记录"), action: nil, keyEquivalent: "")
+                menu.addItem(withTitle: keyboardString("无法读取剪贴板记录"), action: nil, keyEquivalent: "")
             }
         }
     }

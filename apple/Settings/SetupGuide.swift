@@ -8,6 +8,7 @@ enum KeyboardProduct {
 }
 
 struct SetupGuide: View {
+    @AppStorage(InterfaceLanguage.key, store: InterfaceLanguage.preferences) private var language = InterfaceLanguage.system
     @State private var sample = ""
     @State private var hasSchemes = false
     @Environment(\.scenePhase) private var phase
@@ -18,6 +19,14 @@ struct SetupGuide: View {
         Form {
             Section {
                 identity
+                Picker(selection: $language) {
+                    Text("跟随系统").tag(InterfaceLanguage.system)
+                    Text("language.zh-Hans").tag(InterfaceLanguage.simplifiedChinese)
+                    Text("language.en").tag(InterfaceLanguage.english)
+                } label: {
+                    Label("界面语言", systemImage: "globe")
+                }
+                .pickerStyle(.menu)
                 NavigationLink {
                     SchemeSettings()
                 } label: {

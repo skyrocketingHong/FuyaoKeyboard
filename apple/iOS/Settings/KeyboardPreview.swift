@@ -7,12 +7,13 @@ struct KeyboardPreview: UIViewRepresentable {
     let english: Bool
     let style: UIUserInterfaceStyle
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @AppStorage(InterfaceLanguage.key, store: InterfaceLanguage.preferences) private var language = InterfaceLanguage.system
 
     func makeUIView(context: Context) -> PreviewKeyboard { PreviewKeyboard() }
 
     func updateUIView(_ view: PreviewKeyboard, context: Context) {
         view.overrideUserInterfaceStyle = style
-        view.update(preferences: preferences, english: english, compactHeight: verticalSizeClass == .compact)
+        view.update(preferences: preferences, english: english, language: language, compactHeight: verticalSizeClass == .compact)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: PreviewKeyboard, context: Context) -> CGSize? {
@@ -49,13 +50,15 @@ final class PreviewKeyboard: UIView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func update(preferences: LayoutPreferences, english: Bool, compactHeight: Bool) {
-        if traits.english != english || traits.preferences != preferences {
+    func update(preferences: LayoutPreferences, english: Bool, language: InterfaceLanguage, compactHeight: Bool) {
+        if traits.english != english || traits.preferences != preferences || traits.interfaceLanguage != language {
             showingAction = false
             traits.field = .text
             traits.shift = .off
         }
         traits.english = english
+        traits.interfaceLanguage = language
+        traits.returnTitle = language.resolve("换行")
         traits.preferences = preferences
         self.compactHeight = compactHeight
         setNeedsLayout()

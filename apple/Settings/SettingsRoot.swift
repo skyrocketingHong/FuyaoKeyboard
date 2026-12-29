@@ -41,7 +41,7 @@ private enum Category: String, Identifiable {
 
     var searchTerms: [LocalizedStringResource] {
         switch self {
-        case .guide: ["启用键盘", "试输入", "系统听写"]
+        case .guide: ["界面语言", "language.zh-Hans", "language.en", "跟随系统", "启用键盘", "试输入", "系统听写"]
         case .schemes: ["输入语言", "默认方案", "编辑配置", "下载或更新 FuyaoRime", "导入本地 ZIP"]
         case .layout:
             #if os(iOS)
@@ -96,7 +96,9 @@ struct SettingsRoot: View {
     @SceneStorage("settings.category") private var selection: Category?
     @State private var column = NavigationSplitViewColumn.sidebar
     @State private var query = ""
-    @Environment(\.locale) private var locale
+    @Environment(\.locale) private var systemLocale
+    @AppStorage(InterfaceLanguage.key, store: InterfaceLanguage.preferences) private var language = InterfaceLanguage.system
+    private var locale: Locale { language.locale(following: systemLocale) }
     #if os(iOS)
     @AppStorage("didGuide") private var didGuide = false
     @Environment(\.horizontalSizeClass) private var size
@@ -114,6 +116,7 @@ struct SettingsRoot: View {
                 .id(selection)
         }
         .searchable(text: $query, placement: .sidebar, prompt: "搜索设置")
+        .environment(\.locale, locale)
         .onAppear {
             #if os(iOS)
             if !didGuide {

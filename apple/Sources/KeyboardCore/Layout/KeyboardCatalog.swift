@@ -5,7 +5,10 @@ public struct PickerGroup: Codable, Sendable {
     public let name: [String: String]
     public let mark: String
     public var items: [String]
-    public var title: String { name[Locale.current.language.languageCode?.identifier ?? "en"] ?? name["en"] ?? mark }
+    @MainActor public var title: String {
+        let locale = InterfaceLanguage.current.locale(following: .current)
+        return name[locale.language.languageCode?.identifier ?? "en"] ?? name["en"] ?? mark
+    }
 
     public init(title: String, mark: String, items: [String]) {
         self.name = ["en": title]

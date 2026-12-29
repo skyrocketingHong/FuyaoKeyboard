@@ -28,14 +28,14 @@ public extension CandidateFilter {
 public enum SchemaOptions {
     public static let standard = ["simplification", "full_shape", "ascii_punct"]
 
-    public static func title(_ key: String) -> String {
+    @MainActor public static func title(_ key: String) -> String {
         switch key {
-        case "simplification": String(localized: "简化字")
-        case "traditionalization": String(localized: "繁体字")
-        case "full_shape": String(localized: "全角字符")
-        case "ascii_punct": String(localized: "英文标点")
-        case "ascii_mode": String(localized: "英文直输")
-        case "emoji": String(localized: "表情")
+        case "simplification": keyboardString("简化字")
+        case "traditionalization": keyboardString("繁体字")
+        case "full_shape": keyboardString("全角字符")
+        case "ascii_punct": keyboardString("英文标点")
+        case "ascii_mode": keyboardString("英文直输")
+        case "emoji": keyboardString("表情")
         default: key
         }
     }

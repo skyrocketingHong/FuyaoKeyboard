@@ -21,6 +21,8 @@ After preparing dependencies, open [FuyaoKeyboard.xcodeproj](FuyaoKeyboard.xcode
 
 ## Schemes, models and data
 
+In Get Started, use App Language to follow the system, use Simplified Chinese or use English. Settings update immediately. The keyboard and input menus read the preference when next opened. Rime schemas and input languages stay unchanged.
+
 On first use, choose a trusted local ZIP or download FuyaoRime in Input Schemes. Deployment takes place in staging before the active snapshot changes. You can edit YAML and restore the previous version. Only bundled scripts run. Enable t9 in the schema list for the number keypad. Direct English input works without an installed schema. Dictation uses system controls and requires no microphone permission from the keyboard.
 
 Text Prediction offers traditional, local and Apple Intelligence modes. Local models use a format 4 package from the separate FuyaoKeyboardLM project. Use an isolated Python environment with its pipeline and apple extras. Run the following in that project, providing the backbone checkpoint, alignment weights, feature directory, tokenizer directory and a new output directory.

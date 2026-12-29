@@ -11,7 +11,7 @@ struct ClipboardSettings: View {
     @State private var draft = ""
     @State private var adding = false
     @State private var deletion: [ClipEntry]?
-    @State private var error: String?
+    @State private var error: LocalizedStringKey?
     @Environment(\.scenePhase) private var phase
 
     private var store: ClipStore { ClipStore(root: root) }
@@ -59,7 +59,7 @@ struct ClipboardSettings: View {
                                         Button("保存为常用语") { perform { try store.savePhrase(item) } }
                                     }
                                 }
-                                Button(item.pinned ? String(localized: "取消置顶") : String(localized: "置顶")) {
+                                Button(item.pinned ? LocalizedStringKey("取消置顶") : "置顶") {
                                     perform { try store.setPinned(!item.pinned, for: item) }
                                 }
                                 Button("删除", role: .destructive) { deletion = [item] }
@@ -94,7 +94,7 @@ struct ClipboardSettings: View {
                 if let error { Text(error).foregroundStyle(.red) }
             }
             .formStyle(.grouped)
-            .navigationTitle(phrases ? String(localized: "常用语") : String(localized: "剪贴板"))
+            .navigationTitle(phrases ? Text("常用语") : Text("剪贴板"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { editing = nil; adding = false; draft = ""; error = nil }
@@ -123,9 +123,9 @@ struct ClipboardSettings: View {
             rows = try store.entries(phrases: phrases)
             selection.removeAll()
         } catch TransferError.sensitive {
-            error = String(localized: "敏感内容不能保存为常用语。")
+            error = "敏感内容不能保存为常用语。"
         } catch {
-            self.error = String(localized: "无法读写条目。请解锁设备后重试。")
+            self.error = "无法读写条目。请解锁设备后重试。"
         }
     }
 }

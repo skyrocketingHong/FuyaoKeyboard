@@ -74,7 +74,7 @@ final class CandidatePanel: NSPanel {
                 button.action = #selector(confirmCandidate)
                 if input.canForget {
                     let menu = NSMenu()
-                    let forget = menu.addItem(withTitle: String(localized: "忘记此词"),
+                    let forget = menu.addItem(withTitle: keyboardString("忘记此词"),
                                               action: #selector(removeWord), keyEquivalent: "")
                     forget.target = self
                     forget.representedObject = word
@@ -85,7 +85,7 @@ final class CandidatePanel: NSPanel {
             }
         }
         if buttons.isEmpty {
-            let reset = NSButton(title: String(localized: "显示全部候选"), target: self, action: #selector(resetFilter))
+            let reset = NSButton(title: keyboardString("显示全部候选"), target: self, action: #selector(resetFilter))
             reset.bezelStyle = .accessoryBarAction
             candidates.stack.addArrangedSubview(reset)
         }
@@ -105,7 +105,7 @@ final class CandidatePanel: NSPanel {
     private func configurePager(_ input: InputSession) {
         guard input.page > 0 || !input.isLastPage else { return }
         for backward in [true, false] {
-            let title = backward ? String(localized: "上一页") : String(localized: "下一页")
+            let title = backward ? keyboardString("上一页") : keyboardString("下一页")
             let symbol = backward ? "chevron.left" : "chevron.right"
             let image = NSImage(systemSymbolName: symbol, accessibilityDescription: title) ?? NSImage()
             let button = NSButton(image: image, target: self, action: #selector(turnPage))
@@ -118,7 +118,7 @@ final class CandidatePanel: NSPanel {
             if backward {
                 let page = NSTextField(labelWithString: (input.page + 1).formatted())
                 page.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-                page.setAccessibilityLabel(String(localized: "第 \(input.page + 1) 页"))
+                page.setAccessibilityLabel(keyboardString("第 \(input.page + 1) 页"))
                 candidates.controls.addArrangedSubview(page)
             }
         }

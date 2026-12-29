@@ -21,7 +21,7 @@ final class CandidateButton: NSButton {
         setButtonType(.momentaryPushIn)
         setAccessibilityLabel(word.text)
         var hints = [String]()
-        if let number { hints.append(String(localized: "数字键 \(number)")) }
+        if let number { hints.append(keyboardString("数字键 \(number)")) }
         if !note.isEmpty { hints.append(note) }
         if !hints.isEmpty { setAccessibilityHelp(hints.formatted(.list(type: .and))) }
         toolTip = note.isEmpty ? word.text : [word.text, note].joined(separator: "\n")

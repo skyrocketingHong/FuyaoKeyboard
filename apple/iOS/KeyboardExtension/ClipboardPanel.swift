@@ -59,7 +59,7 @@ final class ClipboardPanel: UICollectionView, UICollectionViewDataSource, UIColl
         if case .words = content { allowsMultipleSelection = true }
         if collectionView(self, numberOfItemsInSection: 0) == 0 {
             let empty = UILabel()
-            empty.text = String(localized: "暂无内容")
+            empty.text = keyboardString("暂无内容")
             empty.font = .preferredFont(forTextStyle: .body)
             empty.adjustsFontForContentSizeCategory = true
             empty.textColor = .secondaryLabel
@@ -113,7 +113,7 @@ final class ClipboardPanel: UICollectionView, UICollectionViewDataSource, UIColl
             if let menu = menu?(entry) {
                 let more = UIButton(type: .system)
                 more.setImage(UIImage(systemName: "ellipsis.circle"), for: .normal)
-                more.accessibilityLabel = String(localized: "更多")
+                more.accessibilityLabel = keyboardString("更多")
                 more.menu = menu
                 more.showsMenuAsPrimaryAction = true
                 more.frame.size = CGSize(width: 44, height: 44)

@@ -7,7 +7,7 @@ struct SyncSettings: View {
     @State private var plan = SyncPlan()
     @State private var webDAV = false
     @State private var folder = ""
-    @State private var status = ""
+    @State private var status: LocalizedStringKey?
     @State private var chooseFolder = false
     @State private var disconnect = false
     @State private var active = false
@@ -71,7 +71,7 @@ struct SyncSettings: View {
                     Button("保存并立即同步") { save(now: true) }.disabled(!learning)
                     if active { Button("断开本机连接", role: .destructive) { disconnect = true } }
                 }
-                if !status.isEmpty { Text(status) }
+                if let status { Text(status) }
             } footer: {
                 Text("同步会合并个人词库、学习记录与删除标记。请先收起键盘，避免同时修改。")
             }
@@ -105,7 +105,7 @@ struct SyncSettings: View {
                         plan = SyncPlan()
                         active = false
                         folder = ""
-                        status = ""
+                        status = nil
                         try await BackupScheduler.update(root: root)
                     } catch { status = transferMessage(error) }
                 }
@@ -117,13 +117,13 @@ struct SyncSettings: View {
         var value = plan
         if webDAV { value.folder = nil }
         else {
-            guard value.folder != nil else { status = String(localized: "请选择共享目录。"); return }
+            guard value.folder != nil else { status = "请选择共享目录。"; return }
             value.address = ""
             value.username = ""
             value.secret = ""
         }
         busy = true
-        status = ""
+        status = nil
         operation = Task {
             defer { busy = false }
             do {
@@ -134,7 +134,7 @@ struct SyncSettings: View {
                                                                 allowed: { BackupScheduler.allowed })
                 }
                 try await BackupScheduler.update(root: root)
-                status = now ? String(localized: "同步完成。") : String(localized: "计划已保存。")
+                status = now ? "同步完成。" : "计划已保存。"
             } catch { status = transferMessage(error) }
         }
     }

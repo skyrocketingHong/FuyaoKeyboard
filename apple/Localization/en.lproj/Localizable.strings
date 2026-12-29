@@ -354,6 +354,9 @@
 "输入源已启用" = "Input source enabled";
 "运行 Mac 安装包即可同时安装设置应用和输入法。若已手动安装，请选择输入法应用。" = "Run the Mac installer to install both the settings app and the input method. If you installed it manually, choose the input method app.";
 "预览外观" = "Preview Appearance";
+"界面语言" = "App Language";
+"language.zh-Hans" = "简体中文";
+"language.en" = "English";
 "跟随系统" = "System";
 "浅色" = "Light";
 "深色" = "Dark";

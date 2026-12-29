@@ -220,7 +220,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             addInputCommands(to: menu, for: input)
             menu.addItem(.separator())
         }
-        item(menu, String(localized: "设置…"), symbol: "gearshape") {
+        item(menu, keyboardString("设置…"), symbol: "gearshape") {
             guard let id = Bundle.main.object(forInfoDictionaryKey: "FuyaoSettingsID") as? String,
                   let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
             NSWorkspace.shared.openApplication(at: url, configuration: .init())
@@ -230,9 +230,9 @@ final class InputController: IMKInputController, @unchecked Sendable {
 
     @MainActor private func addInputCommands(to menu: NSMenu, for input: InputSession) {
         let defaults = KeyboardStorage.defaults
-        item(menu, String(localized: "英文直输"), checked: input.isEnglish,
+        item(menu, keyboardString("英文直输"), checked: input.isEnglish,
              shortcut: defaults.string(forKey: "languageKey") ?? "j") { [weak input] in input?.toggleEnglish() }
-        let schemes = submenu(String(localized: "输入方案"), in: menu)
+        let schemes = submenu(keyboardString("输入方案"), in: menu)
         let order = defaults.stringArray(forKey: "schemaOrder") ?? []
         let installed = input.schemas
         for key in order + installed.keys.filter({ !order.contains($0) }).sorted() {
@@ -246,21 +246,21 @@ final class InputController: IMKInputController, @unchecked Sendable {
                 input.setOption(key, enabled: !input.option(key))
             }
         }
-        let modes = submenu(String(localized: "文字预测"), in: menu)
+        let modes = submenu(keyboardString("文字预测"), in: menu)
         for mode in PredictionMode.allCases {
-            item(modes, String(localized: mode.title), checked: mode == .preferred) { [weak input] in
+            item(modes, keyboardString(mode.title), checked: mode == .preferred) { [weak input] in
                 defaults.set(mode.rawValue, forKey: "predictionMode")
                 input?.refresh()
             }
         }
-        let filters = submenu(String(localized: "筛选候选"), in: menu)
+        let filters = submenu(keyboardString("筛选候选"), in: menu)
         for kind in CandidateFilter.allCases {
-            item(filters, String(localized: kind.title), checked: filter == kind) { [weak self] in
+            item(filters, keyboardString(kind.title), checked: filter == kind) { [weak self] in
                 self?.filter = kind
                 self?.render()
             }
         }
-        item(menu, String(localized: "快捷面板"), symbol: "square.grid.2x2",
+        item(menu, keyboardString("快捷面板"), symbol: "square.grid.2x2",
              shortcut: defaults.string(forKey: "panelKey") ?? "k") { [weak self, weak input] in
             guard let input else { return }
             self?.showQuickMenu(for: input)
