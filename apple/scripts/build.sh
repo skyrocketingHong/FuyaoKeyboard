@@ -11,8 +11,8 @@ fi
 sign=${FUYAO_SIGN:-0}
 case "$platform" in all|ios|simulator|macos) ;; *) echo "Choose all, ios, simulator or macos" >&2; exit 2 ;; esac
 case "$FUYAO_BUILD_PHASE" in
-    beta) config=Debug ;;
-    release) config=Release ;;
+    beta) config=Debug; app_name="Fuyao Keyboard Beta" ;;
+    release) config=Release; app_name="Fuyao Keyboard" ;;
     *) echo "Choose beta or release" >&2; exit 2 ;;
 esac
 case "$sign:$platform" in
@@ -82,7 +82,8 @@ elif [[ $sign == 0 ]]; then
     common+=(CODE_SIGNING_ALLOWED=NO)
 fi
 build_target() {
-    local target=$1 os=$2 dir=$3 sdk=$4 name=$5 app
+    local target=$1 os=$2 dir=$3 sdk=$4 name=$5 app product="$app_name"
+    if [[ $target == FuyaoInputMethod ]]; then product=$target; fi
     local flags=("${common[@]}" -scheme "$target" -destination "generic/platform=$os" -derivedDataPath "$output/$dir")
     if [[ $sign == 1 ]]; then
         local dest="$output/$FUYAO_BUILD_PHASE/$name/$CURRENT_PROJECT_VERSION"
@@ -96,13 +97,13 @@ build_target() {
             flags+=("FUYAO_MAC_IDENTITY=$FUYAO_MAC_IDENTITY" "MAC_PROFILE=$MAC_PROFILE" "IME_PROFILE=$IME_PROFILE")
         fi
         xcodebuild -quiet "${flags[@]}" -archivePath "$archive" archive
-        app="$archive/Products/Applications/$target.app"
+        app="$archive/Products/Applications/$product.app"
         if [[ $target == FuyaoInputMethod ]]; then app="$archive/Products/Library/Input Methods/$target.app"; fi
         bash scripts/verify-artifacts.sh "$app" | tee "$dest/$target.jsonl"
         printf '%s\n' "$revision" >"$dest/commit.txt"
     else
         xcodebuild -quiet "${flags[@]}" build
-        app="$output/$dir/Build/Products/$config$sdk/$target.app"
+        app="$output/$dir/Build/Products/$config$sdk/$product.app"
         local dest="$output/$check/$FUYAO_BUILD_PHASE/$name"
         mkdir -p "$dest"
         bash scripts/verify-artifacts.sh "--$check" "$app" | tee "$dest/$target.jsonl"
@@ -130,7 +131,7 @@ if [[ $platform == all || $platform == macos ]]; then
     if [[ $sign == 1 ]]; then
         dest="$output/$FUYAO_BUILD_PHASE/macos/$CURRENT_PROJECT_VERSION"
         bash scripts/package-macos.sh \
-            "$dest/FuyaoKeyboardMac.xcarchive/Products/Applications/FuyaoKeyboardMac.app" \
+            "$dest/FuyaoKeyboardMac.xcarchive/Products/Applications/$app_name.app" \
             "$dest/FuyaoInputMethod.xcarchive/Products/Library/Input Methods/FuyaoInputMethod.app" \
             "$dest/$package.pkg"
     else
@@ -140,7 +141,7 @@ if [[ $platform == all || $platform == macos ]]; then
         trap 'rm -rf "$stage"' EXIT
         if [[ $sign == local ]]; then package="$package-local"; fi
         preview="$package-unsigned.pkg"
-        bash scripts/package-macos.sh "--$check" "$products/FuyaoKeyboardMac.app" \
+        bash scripts/package-macos.sh "--$check" "$products/$app_name.app" \
             "$products/FuyaoInputMethod.app" "$stage/$preview" > "$stage/assembly.log" || {
             cat "$stage/assembly.log" >&2
             exit 1
