@@ -12,10 +12,10 @@ case "$FUYAO_BUILD_PHASE" in
     release) config=Release ;;
     *) echo "Choose beta or release" >&2; exit 2 ;;
 esac
-if [[ $sign != 0 && $sign != 1 ]] || [[ $sign == 1 && $platform == simulator ]]; then
-    echo "Invalid signing mode" >&2
-    exit 2
-fi
+case "$sign:$platform" in
+    0:*|1:ios|1:macos|1:all|local:macos) ;;
+    *) echo "Invalid signing mode. Local signing requires the macos target." >&2; exit 2 ;;
+esac
 
 output="$(cd .. && pwd)/build/apple"
 mkdir -p "$output"
@@ -66,6 +66,18 @@ common=(-project FuyaoKeyboard.xcodeproj -configuration "$config" -onlyUsePackag
     "MARKETING_VERSION=$MARKETING_VERSION" "CURRENT_PROJECT_VERSION=$CURRENT_PROJECT_VERSION"
     "FUYAO_BUILD_TRAIN=$FUYAO_BUILD_TRAIN")
 revision=$(git rev-parse HEAD)
+check=unsigned
+mac_dir=Mac
+if [[ $sign == local ]]; then
+    # Local testing only. Keep Developer ID builds and their profiles isolated.
+    check=local
+    mac_dir=LocalMac
+    common+=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=
+        CODE_SIGN_ENTITLEMENTS= ENABLE_APP_SANDBOX=NO ENABLE_DEBUG_DYLIB=NO)
+    if [[ $config == Release ]]; then common+=(CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO); fi
+elif [[ $sign == 0 ]]; then
+    common+=(CODE_SIGNING_ALLOWED=NO)
+fi
 build_target() {
     local target=$1 os=$2 dir=$3 sdk=$4 name=$5 app
     local flags=("${common[@]}" -scheme "$target" -destination "generic/platform=$os" -derivedDataPath "$output/$dir")
@@ -86,10 +98,11 @@ build_target() {
         bash scripts/verify-artifacts.sh "$app" | tee "$dest/$target.jsonl"
         printf '%s\n' "$revision" >"$dest/commit.txt"
     else
-        xcodebuild -quiet "${flags[@]}" CODE_SIGNING_ALLOWED=NO build
+        xcodebuild -quiet "${flags[@]}" build
         app="$output/$dir/Build/Products/$config$sdk/$target.app"
-        mkdir -p "$output/unsigned/$FUYAO_BUILD_PHASE/$name"
-        bash scripts/verify-artifacts.sh --unsigned "$app" | tee "$output/unsigned/$FUYAO_BUILD_PHASE/$name/$target.jsonl"
+        local dest="$output/$check/$FUYAO_BUILD_PHASE/$name"
+        mkdir -p "$dest"
+        bash scripts/verify-artifacts.sh "--$check" "$app" | tee "$dest/$target.jsonl"
     fi
 }
 if [[ $platform == all || $platform == ios ]]; then
@@ -101,8 +114,15 @@ if [[ $platform == all || $platform == simulator ]]; then
     fi
 fi
 if [[ $platform == all || $platform == macos ]]; then
-    build_target FuyaoKeyboardMac macOS Mac "" macos
-    build_target FuyaoInputMethod macOS Mac "" macos
+    products="$output/$mac_dir/Build/Products/$config"
+    build_target FuyaoInputMethod macOS "$mac_dir" "" macos
+    if [[ $sign == local ]]; then
+        # Bind the settings app to its exact ad-hoc companion before signing.
+        hash=$(codesign -dv --verbose=4 "$products/FuyaoInputMethod.app" 2>&1 | sed -n 's/^CDHash=//p')
+        [[ $hash =~ ^[0-9a-f]{40}$ ]] || exit 1
+        common+=("FUYAO_LOCAL_IME_CDHASH=$hash")
+    fi
+    build_target FuyaoKeyboardMac macOS "$mac_dir" "" macos
     package="FuyaoKeyboard-$MARKETING_VERSION-$FUYAO_BUILD_PHASE-$FUYAO_BUILD_TRAIN"
     if [[ $sign == 1 ]]; then
         dest="$output/$FUYAO_BUILD_PHASE/macos/$CURRENT_PROJECT_VERSION"
@@ -111,20 +131,24 @@ if [[ $platform == all || $platform == macos ]]; then
             "$dest/FuyaoInputMethod.xcarchive/Products/Library/Input Methods/FuyaoInputMethod.app" \
             "$dest/$package.pkg"
     else
-        # Replace only the disposable verification copy, never signed packages.
-        dest="$output/unsigned/$FUYAO_BUILD_PHASE/macos"
-        products="$output/Mac/Build/Products/$config"
+        # Only non-distribution builds may replace their previous local copy.
+        dest="$output/$check/$FUYAO_BUILD_PHASE/macos"
         stage=$(mktemp -d "$dest/.verification.XXXXXX")
         trap 'rm -rf "$stage"' EXIT
+        if [[ $sign == local ]]; then package="$package-local"; fi
         preview="$package-unsigned.pkg"
-        bash scripts/package-macos.sh --unsigned "$products/FuyaoKeyboardMac.app" \
+        bash scripts/package-macos.sh "--$check" "$products/FuyaoKeyboardMac.app" \
             "$products/FuyaoInputMethod.app" "$stage/$preview" > "$stage/assembly.log" || {
             cat "$stage/assembly.log" >&2
             exit 1
         }
         [[ ! -L "$dest/$preview" && ! -d "$dest/$preview" ]] || exit 1
         mv -f "$stage/$preview" "$dest/$preview"
-        echo "Unsigned structural check only; not for installation or distribution."
+        if [[ $sign == local ]]; then
+            echo "For local testing only. Both apps are ad-hoc signed. The installer is unsigned."
+        else
+            echo "Unsigned structural check only; not for installation or distribution."
+        fi
         shasum -a 256 "$dest/$preview"
     fi
 fi

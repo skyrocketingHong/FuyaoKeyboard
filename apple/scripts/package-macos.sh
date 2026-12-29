@@ -1,10 +1,13 @@
 #!/bin/bash
 # One product with a single, mandatory payload. Never install, launch or notarize.
 set -euo pipefail
-unsigned=0
-if [[ ${1:-} == --unsigned ]]; then unsigned=1; shift; fi
+mode=distribution
+case ${1:-} in
+    --unsigned) mode=unsigned; shift ;;
+    --local) mode=local; shift ;;
+esac
 if [[ $# != 3 || "${1##*/}" != FuyaoKeyboardMac.app || "${2##*/}" != FuyaoInputMethod.app || "$3" != *.pkg ]]; then
-    echo "Usage: package-macos.sh [--unsigned] <path/FuyaoKeyboardMac.app> <path/FuyaoInputMethod.app> <output.pkg>" >&2
+    echo "Usage: package-macos.sh [--unsigned|--local] <path/FuyaoKeyboardMac.app> <path/FuyaoInputMethod.app> <output.pkg>" >&2
     exit 2
 fi
 if [[ -e "$3" || -L "$3" ]]; then echo "Refusing to replace a package." >&2; exit 1; fi
@@ -15,7 +18,10 @@ work=$(mktemp -d "$out/.package.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 verify=("$here/verify-artifacts.sh")
-if [[ $unsigned == 1 ]]; then
+if [[ $mode == local ]]; then
+    [[ ${FUYAO_SIGN:-0} == local && "$3" == *-local-unsigned.pkg ]] || exit 2
+    verify+=(--local)
+elif [[ $mode == unsigned ]]; then
     [[ ${FUYAO_SIGN:-0} == 0 && "$3" == *-unsigned.pkg ]] || exit 2
     verify+=(--unsigned)
 else
@@ -57,11 +63,11 @@ PY
 
 identifier=$(plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist")
 product=(productbuild --product "$work/requirements.plist" --package "$work/Payload.pkg")
-if [[ $unsigned == 0 ]]; then product+=(--sign "$FUYAO_INSTALLER_IDENTITY" --timestamp); fi
+if [[ $mode == distribution ]]; then product+=(--sign "$FUYAO_INSTALLER_IDENTITY" --timestamp); fi
 pkgbuild --root "$root" --component-plist "$work/components.plist" --install-location / \
     --identifier "$identifier.pkg" --version "$CURRENT_PROJECT_VERSION" --ownership recommended "$work/Payload.pkg"
 "${product[@]}" "$work/Installer.pkg"
-if [[ $unsigned == 0 ]]; then
+if [[ $mode == distribution ]]; then
     pkgutil --check-signature "$work/Installer.pkg" > "$work/signature.txt"
     grep -Fq "$FUYAO_INSTALLER_IDENTITY" "$work/signature.txt"
 fi

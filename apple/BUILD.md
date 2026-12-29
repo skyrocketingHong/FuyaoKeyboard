@@ -61,6 +61,10 @@ Building `macos` or `all` automatically invokes the [packaging script](scripts/p
 
 Signed builds require Developer ID Application and Developer ID Installer identities from the same team. After `FUYAO_SIGN=1 bash apple/scripts/build.sh macos`, take the single PKG from `build/apple/<channel>/macos/<number>/`. Keep the Xcode archives, symbols and verification records for traceability. The build verifies the package signature, expands and compares the complete payload and verifies both apps again. The script never installs or submits for notarization. Check notarization, stapling and script and resource licenses before public distribution.
 
+For a local installation test, run `FUYAO_SIGN=local bash apple/scripts/build.sh macos`. The default channel is Beta. Also set `FUYAO_BUILD_PHASE=release` to replace an existing Release test build. Use the single `*-local-unsigned.pkg` in `build/apple/local/<channel>/macos/`. Xcode signs both apps ad hoc. The settings app checks the exact code directory hash of the paired input method. The installer is unsigned, unnotarized and for local testing only. Building it neither installs anything nor reserves a distribution build number.
+
+Local test builds lack App Sandbox and App Group entitlements. The apps share a folder in the current user's Application Support directory, with separate storage for Beta and Release. After switching to a team-signed build, import the schemes again into its App Group. Test features that depend on shared Keychain access in a team-signed build.
+
 Unsigned checks also assemble and expand `build/apple/unsigned/<channel>/macos/*-unsigned.pkg`. This replaceable file is for structural verification only. Do not use it for installation testing or distribution. A missing identity or failed verification stops the signed workflow.
 
 ## Dependencies and cleanup

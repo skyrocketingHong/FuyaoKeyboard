@@ -88,11 +88,23 @@ struct MacSourceGuide: View {
         var info: CFDictionary?
         guard SecStaticCodeCreateWithPath(Bundle.main.bundleURL as CFURL, [], &app) == errSecSuccess, let app,
               SecCodeCopySigningInformation(app, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
-              let team = (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] as? String,
-              team.wholeMatch(of: /[A-Z0-9]{10}/) != nil,
+              let signing = info as? [String: Any],
               identifier.wholeMatch(of: /[A-Za-z0-9.-]+/) != nil,
               SecStaticCodeCreateWithPath(url as CFURL, [], &ime) == errSecSuccess, let ime else { return false }
-        let rule = "anchor apple generic and identifier \"\(identifier)\" and certificate leaf[subject.OU] = \"\(team)\""
+        let rule: String
+        if let team = signing[kSecCodeInfoTeamIdentifier as String] as? String {
+            guard team.wholeMatch(of: /[A-Z0-9]{10}/) != nil else { return false }
+            rule = "anchor apple generic and identifier \"\(identifier)\" and certificate leaf[subject.OU] = \"\(team)\""
+        } else {
+            // The local installer has no team. Only its exact input method,
+            // pinned in the sealed settings app before signing, may register.
+            guard let flags = signing[kSecCodeInfoFlags as String] as? UInt32,
+                  SecCodeSignatureFlags(rawValue: flags).contains(.adhoc),
+                  SecStaticCodeCheckValidity(app, [], nil) == errSecSuccess,
+                  let hash = Bundle.main.object(forInfoDictionaryKey: "FuyaoLocalInputMethodCDHash") as? String,
+                  hash.wholeMatch(of: /[0-9a-f]{40}/) != nil else { return false }
+            rule = "identifier \"\(identifier)\" and cdhash H\"\(hash)\""
+        }
         var requirement: SecRequirement?
         guard SecRequirementCreateWithString(rule as CFString, [], &requirement) == errSecSuccess, let requirement else {
             return false

@@ -49,9 +49,13 @@ def directory_digest(root):
     return full.hexdigest()
 
 
+def verify_requirement(bundle, requirement):
+    # Without '=', codesign interprets requirement text as a filename.
+    run("codesign", "--verify", "--strict", "--deep", "-R=" + requirement, bundle)
+
+
 def verify_signature(bundle, info, mac, nested, base, team, phase):
-    run("codesign", "--verify", "--strict", "--deep", "-R",
-        f'anchor apple generic and certificate leaf[subject.OU] = "{team}"', bundle)
+    verify_requirement(bundle, f'anchor apple generic and certificate leaf[subject.OU] = "{team}"')
     signature = run("codesign", "-d", "--verbose=4", bundle, combined=True).decode()
     require("TeamIdentifier=" + team in signature.splitlines(), "team")
     if mac:
@@ -92,6 +96,28 @@ def verify_signature(bundle, info, mac, nested, base, team, phase):
         require(keychain == team + "." + base, "unprovisioned keychain prefix")
 
 
+def verify_local_signature(bundle, info, ime, phase):
+    """Return the companion hash from the signed settings plist or the IME itself."""
+    verify_requirement(bundle, f'identifier "{info["CFBundleIdentifier"]}"')
+    display = run("codesign", "-d", "--verbose=4", bundle, combined=True).decode()
+    require("Signature=adhoc" in display.splitlines() and "TeamIdentifier=not set" in display.splitlines(),
+            "local ad-hoc signature")
+    require(not (bundle / "Contents/embedded.provisionprofile").exists(), "unexpected local profile")
+    raw = run("codesign", "-d", "--entitlements", "-", "--xml", bundle)
+    rights = plistlib.loads(raw) if raw else {}
+    require(rights == ({"com.apple.security.get-task-allow": True} if phase == "beta" else {}),
+            "unexpected local entitlements")
+    if phase == "release":
+        require(re.search(r"flags=0x[0-9a-f]+\([^)]*runtime", display), "local hardened runtime")
+    if ime:
+        match = re.search(r"^CDHash=([0-9a-f]{40})$", display, re.MULTILINE)
+        require(match, "local input method code directory hash")
+        return match[1]
+    expected = info.get("FuyaoLocalInputMethodCDHash", "")
+    require(re.fullmatch("[0-9a-f]{40}", expected), "missing local input method binding")
+    return expected
+
+
 def verify_localizations(resources, target):
     # Xcode can emit UTF-16 or binary .strings depending on the destination.
     def table(language):
@@ -109,7 +135,7 @@ def verify_localizations(resources, target):
         require(formats[0] == formats[1] == formats[2], f"{target} invalid localization format: {key}")
 
 
-def verify(bundle, unsigned, phase, team):
+def verify(bundle, mode, phase, team):
     require(bundle.is_dir() and not bundle.is_symlink(), "missing bundle")
     mac = (bundle / "Contents").is_dir()
     require(bundle.suffix in (".app", ".appex"), "bundle extension")
@@ -125,7 +151,9 @@ def verify(bundle, unsigned, phase, team):
         suffix, target = (".extension", "FuyaoKeyboardExtension") if extension else ("", "FuyaoKeyboard")
     platform = info["DTPlatformName"]
     require(platform in (["macosx"] if mac else ["iphoneos", "iphonesimulator"]), "platform")
-    require(unsigned or platform != "iphonesimulator", "simulator cannot be distributed")
+    require(mode == "unsigned" or platform != "iphonesimulator", "simulator cannot be distributed")
+    require(mode != "local" or mac, "local signing is for macOS only")
+    require(mode == "local" or not info.get("FuyaoLocalInputMethodCDHash"), "unexpected local input method binding")
     expected = {
         "CFBundleIdentifier": base + suffix, "CFBundleExecutable": target,
         "CFBundleDisplayName": name, "CFBundlePackageType": "XPC!" if extension else "APPL",
@@ -148,7 +176,7 @@ def verify(bundle, unsigned, phase, team):
                     f"{target} {key} application icon")
         extensions = list((bundle / "PlugIns").glob("*.appex"))
         require(len(extensions) == 1 and extensions[0].name == "FuyaoKeyboardExtension.appex", "embedded extension")
-        verify(extensions[0], unsigned, phase, team)
+        verify(extensions[0], mode, phase, team)
     elif ime:
         require(info["TISInputSourceID"] == base + suffix and
                 info["InputMethodConnectionName"] == base + suffix + "_Connection" and
@@ -175,30 +203,43 @@ def verify(bundle, unsigned, phase, team):
     for file in ("Notices/third-party-notices.zip", "Notices/LICENSE.txt", "Notices/LICENSE.rime-ice",
                  "Notices/LICENSE.FuyaoRime", "Notices/lua/fuyao_radical.lua", "opencc/t2s.json"):
         require((native / file).is_file(), f"{target} missing {file}")
-    if not unsigned:
+    companion = None
+    if mode == "distribution":
         verify_signature(bundle, info, mac, ime or extension, base, team, phase)
+    elif mode == "local":
+        companion = verify_local_signature(bundle, info, ime, phase)
     print(json.dumps({"target": target, "identifier": base + suffix, "version": info["CFBundleShortVersionString"],
                       "build": info["CFBundleVersion"], "train": info["FuyaoBuildTrain"], "platform": platform,
-                      "architecture": "arm64", "signatureVerified": not unsigned,
+                      "architecture": "arm64", "signatureVerified": mode == "distribution",
+                      **({"localAdHocVerified": True, "inputMethodCDHash": companion} if companion else {}),
                       "executableSHA256": sha256(executable), "manifestSHA256": directory_digest(bundle)}))
+    return companion
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--unsigned", action="store_true", help="compile checks only, skip signature validation")
+    parser.set_defaults(mode="distribution")
+    signing = parser.add_mutually_exclusive_group()
+    signing.add_argument("--unsigned", dest="mode", action="store_const", const="unsigned",
+                         help="compile checks only, skip signature validation")
+    signing.add_argument("--local", dest="mode", action="store_const", const="local",
+                         help="verify the local ad-hoc build, without distribution credentials")
     parser.add_argument("bundles", nargs="+", type=Path)
     args = parser.parse_args()
     phase = env("FUYAO_BUILD_PHASE")
     require(phase in ("beta", "release"), "phase")
     require(re.fullmatch(r"[1-9][0-9]*", env("CURRENT_PROJECT_VERSION")), "numeric build number")
-    team = "" if args.unsigned else env("DEVELOPMENT_TEAM")
-    if not args.unsigned:
+    team = env("DEVELOPMENT_TEAM") if args.mode == "distribution" else ""
+    if args.mode == "distribution":
         require(re.fullmatch(r"[A-Z0-9]{10}", team), "developer team")
+    companions = set()
     for bundle in args.bundles:
         try:
-            verify(bundle.absolute(), args.unsigned, phase, team)
+            companions.add(verify(bundle.absolute(), args.mode, phase, team))
         except (OSError, KeyError, ValueError, plistlib.InvalidFileException, subprocess.CalledProcessError):
             raise SystemExit(f"Verification failed: invalid or incomplete {bundle.name}") from None
+    if args.mode == "local":
+        require(len(companions) == 1, "mismatched local input method")
 
 
 if __name__ == "__main__":
