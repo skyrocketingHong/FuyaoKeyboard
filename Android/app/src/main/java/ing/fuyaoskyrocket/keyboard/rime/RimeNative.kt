@@ -20,7 +20,8 @@ class RimeFrame(
     val hasPrevious: Boolean,
     val hasNext: Boolean,
     val candidates: Array<CandidateWord>,
-    val handled: Boolean
+    val handled: Boolean,
+    val wholeCandidate: Boolean
 )
 
 /** Direct bindings to the prebuilt librime. Only the serial engine dispatcher may call these. */
@@ -42,6 +43,7 @@ internal object RimeNative {
     @JvmStatic external fun processKey(key: Int, modifiers: Int, paged: Boolean): RimeFrame?
     @JvmStatic external fun clearComposition()
     @JvmStatic external fun commitComposition(): Boolean
+    @JvmStatic external fun convertChinese(directory: String, text: String, traditional: Boolean): String?
     @JvmStatic external fun searchWords(schema: String, input: String): Array<CandidateWord>?
     @JvmStatic external fun rawInput(): String?
     @JvmStatic external fun setCaret(position: Int)

@@ -1,0 +1,18 @@
+<resources>
+    <string name="convert_title">変換</string>
+    <string name="convert_automatic">自動変換候補</string>
+    <string name="convert_note">中国語の候補に数値、金額、日付、単位を表示します。展開矢印を長押しして手動で変換できます。</string>
+    <string name="convert_numbers">計算と金額</string>
+    <string name="convert_units">単位</string>
+    <string name="convert_date">日時</string>
+    <string name="convert_text">文字</string>
+    <string name="convert_code">基数と文字コード</string>
+    <string name="convert_radicals">部品</string>
+    <string name="convert_invalid">完全な候補か、192 文字以内の 1 行のテキストを選択してください。</string>
+    <string name="convert_components">部品のピンインを入力（例：mamama）</string>
+    <string name="convert_hint">結果をタップして入力</string>
+    <string name="convert_today">今日</string>
+    <string name="convert_time">時刻</string>
+    <string name="convert_lunar">旧暦</string>
+    <string name="convert_unix">タイムスタンプ</string>
+</resources>

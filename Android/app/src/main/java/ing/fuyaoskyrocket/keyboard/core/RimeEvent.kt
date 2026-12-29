@@ -51,11 +51,12 @@ sealed class RimeEvent<T>(open val data: T) {
             val target: LiteralTarget? = null, val last: Boolean = false,
             val modelEditor: ing.fuyaoskyrocket.keyboard.lm.ModelEditor? = null,
             val feedback: ing.fuyaoskyrocket.keyboard.lm.LearnFeedback? = null,
-            val bindingTicket: Long = ModelPolicy.current
+            val bindingTicket: Long = ModelPolicy.current,
+            val conversion: Boolean = false
         ) {
             // Prediction can wait for a cold model. Learning requires a verified language at delivery.
             internal val boundEditor get() = modelEditor?.takeIf {
-                it.valid && it.bound && bindingTicket == ModelPolicy.current
+                !conversion && it.valid && it.bound && bindingTicket == ModelPolicy.current
             }
             internal val learningTicket get() = bindingTicket.takeIf {
                 boundEditor != null && TextModels.matchesLanguage()

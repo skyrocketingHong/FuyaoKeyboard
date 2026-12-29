@@ -1,0 +1,18 @@
+<resources>
+    <string name="convert_title">Umwandeln</string>
+    <string name="convert_automatic">Automatische Umwandlung</string>
+    <string name="convert_note">Zahlen, Beträge, Daten und Einheiten neben chinesischen Vorschlägen anzeigen. Zum manuellen Umwandeln den Pfeil gedrückt halten.</string>
+    <string name="convert_numbers">Rechner</string>
+    <string name="convert_units">Einheiten</string>
+    <string name="convert_date">Datum und Uhrzeit</string>
+    <string name="convert_text">Text</string>
+    <string name="convert_code">Basis und Unicode</string>
+    <string name="convert_radicals">Komponenten</string>
+    <string name="convert_invalid">Einen vollständigen Vorschlag oder bis zu 192 Zeichen einer Zeile auswählen.</string>
+    <string name="convert_components">Pinyin der Komponenten eingeben, z. B. mamama</string>
+    <string name="convert_hint">Zum Einfügen auf ein Ergebnis tippen</string>
+    <string name="convert_today">Heute</string>
+    <string name="convert_time">Zeit</string>
+    <string name="convert_lunar">Mondkalender</string>
+    <string name="convert_unix">Zeitstempel</string>
+</resources>

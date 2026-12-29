@@ -76,6 +76,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private var editor: ModelEditor? = null
     private var localComposition = false
     private var order: LocalOrder? = null
+    private var conversions = emptyList<String>()
     private var inference: Job? = null
     private var generation = 0L
     private var lastFrame: RimeFrame? = null
@@ -168,12 +169,16 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         modelRevision = revision
         val previous = order
         val frame = lastFrame
+        val saved = conversions
         invalidateOrder()
         changeBinding(null)
         localComposition = false
         // Replay the captured menu only. Asking Rime for a new snapshot would consume a pending commit.
+        lastFrame = frame
         if (previous != null) {
-            val words = frame?.candidates ?: emptyArray()
+            conversions = saved
+            order = frame?.withConversions(null, saved)
+            val words = order?.words ?: frame?.candidates ?: emptyArray()
             hasCandidates = words.isNotEmpty()
             publish(words, frame, frame?.highlighted ?: -1)
         }
@@ -184,6 +189,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         inference?.cancel()
         inference = null
         order = null
+        conversions = emptyList()
         lastFrame = null
         keyEvidence = null
         compositionCode = ""
@@ -192,9 +198,9 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     override suspend fun setModelEditor(editor: ModelEditor?) = onEngine {
         if (this.editor !== editor) {
             this.editor?.cacheId?.let { id -> lifecycle.lifecycleScope.launch { TextModels.forget(id) } }
+            val hadOrder = order != null
             changeBinding(null)
             this.editor = editor
-            val hadOrder = order != null
             invalidateOrder()
             localComposition = false
             if (hadOrder && canInput()) refresh()
@@ -243,9 +249,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                         if (attempt == null) event.name.uppercase() else if (result == null) "EMPTY" else "OK", elapsed)
                     if (result == null) return@onEngine
                     if (result.predictions && inputPanelCached.preedit.isNotEmpty()) return@onEngine
-                    order = result
+                    val merged = frame?.withConversions(result, conversions) ?: result
+                    order = merged
                     hasCandidates = true
-                    publish(result.words, frame, if (result.predictions) -1 else 0)
+                    publish(merged.words, frame, if (result.predictions) -1 else 0)
                 }
             } catch (_: Exception) {
                 // Editor IPC, model failures and cancellation must never interrupt Rime.
@@ -503,9 +510,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
 
     private suspend fun commit(
         text: String, selected: Boolean = false, target: LiteralTarget? = null, last: Boolean = false,
-        owner: ModelEditor? = null, receipt: LearnFeedback? = null
+        owner: ModelEditor? = null, receipt: LearnFeedback? = null, conversion: Boolean = false
     ) {
-        events.emit(RimeEvent.CommitStringEvent(RimeEvent.CommitStringEvent.Data(text, -1, selected, target, last, owner, receipt)))
+        events.emit(RimeEvent.CommitStringEvent(RimeEvent.CommitStringEvent.Data(
+            text, -1, selected, target, last, owner, receipt, conversion = conversion)))
     }
 
     private suspend fun refresh(
@@ -524,15 +532,19 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             frame.ascii == previous.ascii && frame.cursorBytes == previous.cursorBytes &&
             frame.preedit == previous.preedit && frame.highlighted == previous.highlighted &&
             frame.hasPrevious == previous.hasPrevious && frame.hasNext == previous.hasNext &&
+            frame.wholeCandidate == previous.wholeCandidate &&
             frame.candidates.contentEquals(previous.candidates)) return
-        val receipt = if (selected && frame.commit.isNotEmpty() && target == null &&
+        val converted = frame.commit.isNotEmpty() && displayedHead.any {
+            it.isLuaConversion && it.text == frame.commit
+        }
+        val receipt = if (selected && !converted && frame.commit.isNotEmpty() && target == null &&
             expected == frame.commit) feedback(selectionIndex) else null
         invalidateOrder()
         if (frame.preedit.isEmpty() || frame.commit.isNotEmpty() || selected || paged ||
             frame.hasPrevious || frame.highlighted > 0) ownerTraceReset()
         if (frame.commit.isNotEmpty()) {
             commit(frame.commit, selected, target, owner = owner?.takeIf { localComposition && target == null },
-                receipt = receipt)
+                receipt = receipt, conversion = converted)
         }
         if (frame.preedit.isEmpty()) localComposition = false
         else if (inputPanelCached.preedit.isEmpty()) localComposition = owner != null && localRequested
@@ -542,7 +554,12 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         updatePanel(preedit)
         if (frame.candidates.isNotEmpty() || hasCandidates) {
             hasCandidates = frame.candidates.isNotEmpty()
-            publish(frame.candidates, frame, frame.highlighted)
+            if (frame.conversionSource() != null && editor?.valid == true && !bypass) {
+                lastFrame = frame
+                conversions = convert(frame)
+                order = frame.withConversions(null, conversions)
+            }
+            publish(order?.words ?: frame.candidates, frame, frame.highlighted)
         }
         if (!localComposition || owner == null || frame.preedit.isEmpty() || frame.hasPrevious ||
             frame.highlighted > 0 || paged) return
@@ -567,6 +584,23 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             LocalCandidates.rank(owner, raw, frame.candidates, generate, dictionary, adapter,
                 schema = complete, keyEvidence = evidence, preserve = preserve)
         }
+    }
+
+    private fun convert(frame: RimeFrame) = frame.conversionResults(
+        AppPrefs.getInstance().keyboard.automaticConversions.getValue(),
+        raw = { RimeNative.rawInput() },
+        fullPinyin = { supportFor(schema) == SchemaSupport.FullPinyin }
+    ) { text, pinyin -> SmartConversion.results(text, pinyin = pinyin) }
+
+    override suspend fun refreshConversions() = onEngine {
+        val frame = lastFrame ?: return@onEngine
+        if (editor?.valid != true || !canInput() || frame.conversionSource() == null) return@onEngine
+        val ranked = order?.takeIf { it.usesModel }?.let { menu ->
+            LocalOrder(menu.items.filterNot { it.conversion }, menu.originals)
+        }
+        conversions = convert(frame)
+        order = frame.withConversions(ranked, conversions)
+        publish(order?.words ?: frame.candidates, frame, frame.highlighted)
     }
 
     private suspend fun publish(words: Array<CandidateWord>, frame: RimeFrame?, highlighted: Int) {
@@ -653,15 +687,16 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (index < 0 || !canInput() || !hasCandidates) return false
         if (expected != null && displayed(index) != expected) return false
         val shown = order
-        if (shown != null && (binding != schema || !localRequested || editor?.valid != true)) return false
+        if (shown != null && (editor?.valid != true || shown.usesModel && (binding != schema || !localRequested))) return false
         if (shown != null && expected == null && !shown.canConfirmImplicitly(index)) return false
         val actual = if (shown == null) index else shown.engineIndex(index)
         if (actual == null) {
             val item = shown?.items?.getOrNull(index) ?: return false
             val owner = editor ?: return false
-            val receipt = feedback(index)
+            if (item.conversion && !AppPrefs.getInstance().keyboard.automaticConversions.getValue()) return false
+            val receipt = if (item.conversion) null else feedback(index)
             clearComposition()
-            commit(item.word.text, selected = true, owner = owner, receipt = receipt)
+            commit(item.word.text, selected = true, owner = owner, receipt = receipt, conversion = item.conversion)
             return true
         }
         val chosen = expected ?: displayed(index)
@@ -686,6 +721,37 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (schemaId != schema && installedInputs().none { it.schemaId == schemaId }) return@onEngine emptyList()
         // This lookup uses a separate incognito session, never the editor's composition.
         RimeNative.searchWords(schemaId, input).orEmpty().map { it.text }.filter(String::isNotBlank)
+    }
+
+    override suspend fun conversionInput() = onEngine {
+        if (!canInput()) return@onEngine null
+        val text = if (inputPanelCached.preedit.isEmpty()) ""
+            else lastFrame?.conversionSource() ?: return@onEngine null
+        ConversionInput(generation, text)
+    }
+
+    override suspend fun consumeConversion(input: ConversionInput) = onEngine {
+        if (!canInput() || input.revision != generation) return@onEngine false
+        if (input.text.isNotEmpty() && lastFrame?.conversionSource() != input.text) return@onEngine false
+        clearComposition()
+        true
+    }
+
+    override suspend fun chineseVariants(input: String) = onEngine {
+        if (!canInput() || input.length !in 1..192 ||
+            input.codePoints().noneMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.HAN })
+            return@onEngine emptyList()
+        val data = DataManager.dataDir.resolve("usr/share/opencc").absolutePath
+        listOfNotNull(RimeNative.convertChinese(data, input, false),
+            RimeNative.convertChinese(data, input, true)).filter { it != input }.distinct()
+    }
+
+    override suspend fun radicalCandidates(input: String) = onEngine {
+        if (!canInput() || input.length !in 2..48 || input.any { it !in 'a'..'z' }) return@onEngine emptyList()
+        // The radical schema is an auxiliary dependency, never a user-selectable keyboard.
+        if (!RimeRepository.rimeDir.resolve("build/radical_pinyin.schema.yaml").isFile) return@onEngine emptyList()
+        RimeNative.searchWords("radical_pinyin", input).orEmpty().map { it.text }
+            .filter { it.codePointCount(0, it.length) == 1 }.distinct()
     }
 
     private fun installedInputs() = RimeNative.getEnabledSchemas().orEmpty().mapNotNull { row ->
@@ -790,7 +856,11 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         order?.page(offset, limit, ::fetch) ?: fetch(offset, limit)
     }
 
+    private fun isConversion(idx: Int) = order?.items?.getOrNull(idx)?.conversion == true ||
+        displayedHead.getOrNull(idx)?.isLuaConversion == true
+
     override suspend fun getCandidateActions(idx: Int) = onEngine {
+        if (isConversion(idx)) return@onEngine emptyArray<CandidateAction>()
         if (order != null && order?.engineIndex(idx) == null && !ModelPolicy.learning(modelTicket))
             return@onEngine emptyArray<CandidateAction>()
         if (idx >= 0 && hasCandidates && canInput()) arrayOf(CandidateAction(
@@ -799,12 +869,12 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     }
 
     override suspend fun triggerCandidateAction(idx: Int, actionIdx: Int, expected: String?) = onEngine {
-        if (canInput() && hasCandidates && idx >= 0 && actionIdx == 0) {
+        if (canInput() && hasCandidates && idx >= 0 && actionIdx == 0 && !isConversion(idx)) {
             val word = displayed(idx) ?: return@onEngine
             if (expected != null && word != expected) return@onEngine
             val index = if (order == null) idx else order?.engineIndex(idx)
             if (index != null) RimeNative.deleteCandidate(index, paged)
-            if (editor?.valid == true && ModelPolicy.learning(modelTicket) && (localComposition || order != null)) {
+            if (editor?.valid == true && ModelPolicy.learning(modelTicket) && (localComposition || order?.usesModel == true)) {
                 val ticket = modelTicket
                 lifecycle.lifecycleScope.launch(Dispatchers.IO) { runCatching { LocalLearning.forget(word, ticket) } }
             }

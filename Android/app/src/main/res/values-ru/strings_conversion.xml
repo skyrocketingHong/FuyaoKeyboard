@@ -1,0 +1,18 @@
+<resources>
+    <string name="convert_title">Преобразовать</string>
+    <string name="convert_automatic">Автопреобразование</string>
+    <string name="convert_note">Показывать числа, суммы, даты и единицы рядом с китайскими вариантами. Для ручного ввода удерживайте стрелку раскрытия.</string>
+    <string name="convert_numbers">Расчёты</string>
+    <string name="convert_units">Единицы</string>
+    <string name="convert_date">Дата и время</string>
+    <string name="convert_text">Текст</string>
+    <string name="convert_code">Системы счисления и Юникод</string>
+    <string name="convert_radicals">Компоненты</string>
+    <string name="convert_invalid">Выберите полный вариант или до 192 символов в одной строке.</string>
+    <string name="convert_components">Введите пиньинь компонентов, например mamama</string>
+    <string name="convert_hint">Нажмите на результат для вставки</string>
+    <string name="convert_today">Сегодня</string>
+    <string name="convert_time">Время</string>
+    <string name="convert_lunar">Лунный календарь</string>
+    <string name="convert_unix">Метка времени</string>
+</resources>

@@ -1,0 +1,18 @@
+<resources>
+    <string name="convert_title">Convertir</string>
+    <string name="convert_automatic">Conversión automática</string>
+    <string name="convert_note">Muestra números, importes, fechas y unidades con los candidatos chinos. Mantén pulsada la flecha de expansión para convertir manualmente.</string>
+    <string name="convert_numbers">Cálculo</string>
+    <string name="convert_units">Unidades</string>
+    <string name="convert_date">Fecha y hora</string>
+    <string name="convert_text">Texto</string>
+    <string name="convert_code">Base y Unicode</string>
+    <string name="convert_radicals">Componentes</string>
+    <string name="convert_invalid">Elige un candidato completo o selecciona hasta 192 caracteres en una línea.</string>
+    <string name="convert_components">Escribe el pinyin de los componentes, p. ej. mamama</string>
+    <string name="convert_hint">Toca un resultado para insertarlo</string>
+    <string name="convert_today">Hoy</string>
+    <string name="convert_time">Hora</string>
+    <string name="convert_lunar">Lunar</string>
+    <string name="convert_unix">Marca de tiempo</string>
+</resources>

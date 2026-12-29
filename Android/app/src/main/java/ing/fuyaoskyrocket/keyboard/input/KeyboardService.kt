@@ -444,6 +444,10 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     @Keep
+    private val conversionListener = ManagedPreference.OnChangeListener<Boolean> { _, _ ->
+        postRimeJob { refreshConversions() }
+    }
+
     private val recreateInputViewListener = ManagedPreference.OnChangeListener<Any> { _, _ ->
         requestViewRefresh()
     }
@@ -493,6 +497,7 @@ open class KeyboardService : LifecycleInputMethodService() {
             it.registerOnChangeListener(recreateInputViewListener)
         }
         prefs.candidates.registerOnChangeListener(recreateCandidatesViewListener)
+        prefs.keyboard.automaticConversions.registerOnChangeListener(conversionListener)
         ThemeManager.addOnChangedListener(onThemeChangeListener)
         lifecycleScope.launch { KeyboardFallback.face.collect { refreshKeyboardFont() } }
         bottomShortcuts = HyperOsImeBridge.listenForShortcuts(this) { shortcut ->
@@ -512,6 +517,9 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var languageRequest: Job? = null
 
     private fun keyboardShortcutAllowed() = editorAllowsShortcut() && voiceTarget == null
+
+    internal fun canConvert(): Boolean = keyboardShortcutAllowed() && !remoteInput &&
+        (access == ModelAccess.Context || access == ModelAccess.CommitOnly && selection.latest.isEmpty())
 
     private fun closeLanguagePicker() {
         languageRequest?.cancel()
@@ -1882,6 +1890,7 @@ open class KeyboardService : LifecycleInputMethodService() {
             it.unregisterOnChangeListener(recreateInputViewListener)
         }
         prefs.candidates.unregisterOnChangeListener(recreateCandidatesViewListener)
+        prefs.keyboard.automaticConversions.unregisterOnChangeListener(conversionListener)
         ThemeManager.removeOnChangedListener(onThemeChangeListener)
         super.onDestroy()
         InputFeedbacks.releaseHaptics()

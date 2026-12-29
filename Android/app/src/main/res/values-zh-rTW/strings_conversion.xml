@@ -1,0 +1,18 @@
+<resources>
+    <string name="convert_title">轉換</string>
+    <string name="convert_automatic">自動轉換候選</string>
+    <string name="convert_note">輸入中文時建議數字、金額、日期及單位等寫法。長按候選展開箭頭可手動轉換。</string>
+    <string name="convert_numbers">計算與金額</string>
+    <string name="convert_units">單位</string>
+    <string name="convert_date">日期與時間</string>
+    <string name="convert_text">文字</string>
+    <string name="convert_code">進位與編碼</string>
+    <string name="convert_radicals">拆字</string>
+    <string name="convert_invalid">請使用完整候選，或選取不超過 192 個字元的單行文字。</string>
+    <string name="convert_components">輸入部件拼音，例如 mamama</string>
+    <string name="convert_hint">點選轉換結果輸入</string>
+    <string name="convert_today">今天</string>
+    <string name="convert_time">時間</string>
+    <string name="convert_lunar">農曆</string>
+    <string name="convert_unix">時間戳記</string>
+</resources>

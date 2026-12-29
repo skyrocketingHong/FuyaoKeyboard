@@ -43,7 +43,8 @@ internal class StatusAreaWindow(private val launch: (ToolbarAction, View) -> Uni
 
     override fun onStatusAreaUpdate(actions: Array<Action>) {
         val shortcuts = listOfNotNull(ToolbarAction.Palette, ToolbarAction.Rime, ToolbarAction.Reload,
-            ToolbarAction.Settings, ToolbarAction.Phrases, ToolbarAction.Inspector.takeIf {
+            ToolbarAction.Settings, ToolbarAction.Phrases, ToolbarAction.Convert.takeIf { service.canConvert() },
+            ToolbarAction.Inspector.takeIf {
                 AppPrefs.getInstance().internal.editorInfoInspector.getValue()
             })
         adapter.entries = (shortcuts.map { StatusAreaEntry.Shortcut(it, context.getString(it.label)) } +

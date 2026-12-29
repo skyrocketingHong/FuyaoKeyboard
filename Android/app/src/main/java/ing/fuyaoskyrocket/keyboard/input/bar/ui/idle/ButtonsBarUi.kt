@@ -83,6 +83,7 @@ class ButtonsBarUi(override val ctx: Context, theme: Theme) : Ui {
             val option = switches[action.option]
             val hidden = (action.option != null && option == null) ||
                 (privateField && (action == ToolbarAction.Voice || action == ToolbarAction.Phrases ||
+                    action == ToolbarAction.Convert ||
                     action.option != null || action == ToolbarAction.Schema || action == ToolbarAction.Model))
             view.visibility = if (hidden) View.GONE else View.VISIBLE
             if (option != null) {

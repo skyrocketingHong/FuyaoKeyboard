@@ -106,9 +106,12 @@ internal fun canPredictAfter(text: String): Boolean {
 }
 
 internal data class LocalWord(val word: CandidateWord, val engineIndex: Int?, val correction: Boolean = false, val pattern: String? = null,
-                              val keyEdit: KeyEdit? = null, val requiresTap: Boolean = false, val personal: Boolean = false)
+                              val keyEdit: KeyEdit? = null, val requiresTap: Boolean = false, val personal: Boolean = false,
+                              val conversion: Boolean = false)
 
-internal class LocalOrder(val items: List<LocalWord>, val originals: Int, val predictions: Boolean = false) {
+internal class LocalOrder(
+    val items: List<LocalWord>, val originals: Int, val predictions: Boolean = false, val usesModel: Boolean = true
+) {
     val canConfirmFirst get() = items.isNotEmpty() && canConfirmImplicitly(0)
     // Explicit taps carry the displayed text; a shortcut must not accept an added suggestion.
     fun canConfirmImplicitly(index: Int): Boolean = !predictions &&

@@ -4,6 +4,7 @@
  */
 
 #include "rime_bridge.h"
+#include <memory>
 
 using namespace fuyao::jni;
 
@@ -91,7 +92,7 @@ jobject snapshot(JNIEnv *env, RimeSessionId id, bool paged, bool handled = false
     if (!cls) return nullptr;
     const auto ctor = env->GetMethodID(cls, "<init>",
         "(Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;ZIZZ"
-        "[Ling/fuyaoskyrocket/keyboard/core/CandidateWord;Z)V");
+        "[Ling/fuyaoskyrocket/keyboard/core/CandidateWord;ZZ)V");
     if (!ctor) return nullptr;
     JRef<jstring> text(env, fromUtf8(env, commit.text ? commit.text : ""));
     JRef<jstring> preedit(env, fromUtf8(env, ctx.composition.preedit ? ctx.composition.preedit : ""));
@@ -107,9 +108,18 @@ jobject snapshot(JNIEnv *env, RimeSessionId id, bool paged, bool handled = false
     if (!paged && more) batch.resize(kFirstBatch);
     JRef<jobjectArray> items(env, words(env, batch));
     if (!items) return nullptr;
+    // A candidate can cover only a prefix. Rime's commit preview also contains the
+    // raw tail and previously selected segments. Never replace these with a conversion.
+    const auto &composition = ctx.composition;
+    const char *raw = ctx.commit_text_preview ? api->get_input(id) : nullptr;
+    const bool whole = raw && *raw && composition.sel_start == 0 &&
+                       composition.cursor_pos == composition.length &&
+                       ctx.menu.page_no == 0 && ctx.menu.highlighted_candidate_index == 0 &&
+                       !batch.empty() && batch.front()[1] == ctx.commit_text_preview &&
+                       api->get_caret_pos(id) == std::strlen(raw);
     return env->NewObject(cls, ctor, *text, *preedit, ctx.composition.cursor_pos,
                           *schema, *name, status.is_ascii_mode, ctx.menu.highlighted_candidate_index,
-                          ctx.menu.page_no > 0, more, *items, handled);
+                          ctx.menu.page_no > 0, more, *items, handled, whole);
 }
 
 } // namespace
@@ -257,7 +267,9 @@ JNIEXPORT jboolean JNICALL
 Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_switchSchema(JNIEnv *env, jclass, jstring schema) {
     return rimeGuard("switchSchema", false, [&] {
         auto id = fuyao::session();
-        return id && rimeApi()->select_schema(id, toStd(env, schema).c_str());
+        if (!id || !rimeApi()->select_schema(id, toStd(env, schema).c_str())) return false;
+        rimeApi()->set_option(id, "fuyao_host_conversion", true);
+        return true;
     });
 }
 
@@ -267,5 +279,34 @@ Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_commitComposition(JNIEnv *, jcl
     return rimeGuard("commitComposition", false, [] {
         auto id = fuyao::session();
         return id && rimeApi()->commit_composition(id);
+    });
+}
+
+// OpenCC is already linked into librime. Use only the C API and the immutable
+// application dictionaries, never a downloaded scheme's converter configuration.
+extern "C" {
+void *opencc_open(const char *);
+int opencc_close(void *);
+char *opencc_convert_utf8(void *, const char *, size_t);
+void opencc_convert_utf8_free(char *);
+}
+
+extern "C"
+JNIEXPORT jstring JNICALL
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_convertChinese(
+        JNIEnv *env, jclass, jstring directory, jstring text, jboolean traditional) {
+    return rimeGuard("convertChinese", static_cast<jstring>(nullptr), [&]() -> jstring {
+        const auto source = toStd(env, text);
+        if (source.empty() || source.size() > 576 || source.find('\0') != std::string::npos) return nullptr;
+        const auto config = toStd(env, directory) + (traditional ? "/s2t.json" : "/t2s.json");
+        auto converter = opencc_open(config.c_str());
+        if (!converter || converter == reinterpret_cast<void *>(-1)) return nullptr;
+        struct Close {
+            void *converter;
+            ~Close() { opencc_close(converter); }
+        } guard{converter};
+        std::unique_ptr<char, decltype(&opencc_convert_utf8_free)> result(
+            opencc_convert_utf8(converter, source.c_str(), source.size()), opencc_convert_utf8_free);
+        return result ? fromUtf8(env, result.get()) : nullptr;
     });
 }

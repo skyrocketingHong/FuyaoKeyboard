@@ -1,0 +1,18 @@
+<resources>
+    <string name="convert_title">Convert</string>
+    <string name="convert_automatic">Automatic conversions</string>
+    <string name="convert_note">Show numbers, amounts, dates and units beside Chinese candidates. Hold the expand arrow to convert manually.</string>
+    <string name="convert_numbers">Calculator</string>
+    <string name="convert_units">Units</string>
+    <string name="convert_date">Date &amp; time</string>
+    <string name="convert_text">Text</string>
+    <string name="convert_code">Base &amp; Unicode</string>
+    <string name="convert_radicals">Components</string>
+    <string name="convert_invalid">Use a complete candidate or select up to 192 characters on one line.</string>
+    <string name="convert_components">Type component Pinyin, e.g. mamama</string>
+    <string name="convert_hint">Tap a result to insert it</string>
+    <string name="convert_today">Today</string>
+    <string name="convert_time">Time</string>
+    <string name="convert_lunar">Lunar</string>
+    <string name="convert_unix">Timestamp</string>
+</resources>

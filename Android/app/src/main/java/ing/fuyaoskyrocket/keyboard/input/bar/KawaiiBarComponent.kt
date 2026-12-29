@@ -63,6 +63,7 @@ import ing.fuyaoskyrocket.keyboard.input.dependency.UniqueViewComponent
 import ing.fuyaoskyrocket.keyboard.input.dependency.context
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
+import ing.fuyaoskyrocket.keyboard.input.editing.ConversionWindow
 import ing.fuyaoskyrocket.keyboard.input.editing.TextEditingWindow
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
@@ -292,6 +293,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         statusActions.dismiss()
         when (action) {
             ToolbarAction.Clipboard -> windowManager.attachWindow(ClipboardWindow())
+            ToolbarAction.Convert -> ConversionWindow.open(service, windowManager)
             ToolbarAction.Edit -> windowManager.attachWindow(TextEditingWindow())
             ToolbarAction.Palette -> AppUtil.launchMainToThemeList(context)
             ToolbarAction.Settings -> AppUtil.launchMain(context)
@@ -373,7 +375,12 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         }
     }
 
-    private val candidateUi by lazy { CandidateUi(context, theme, horizontalCandidate.view) }
+    private val candidateUi by lazy {
+        CandidateUi(context, theme, horizontalCandidate.view).apply {
+            // While composing the strip replaces the normal toolbar.
+            expandButton.setOnLongClickListener { ConversionWindow.open(service, windowManager) }
+        }
+    }
     private val reveal by lazy { CandidateReveal(windowManager, horizontalCandidate, candidateUi) }
 
     internal fun releaseCandidates() {

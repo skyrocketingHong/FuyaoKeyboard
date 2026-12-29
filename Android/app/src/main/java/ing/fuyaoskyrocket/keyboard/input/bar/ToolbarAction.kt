@@ -16,6 +16,7 @@ internal data class ToolbarAction(
 ) {
     companion object : ManagedPreference.StringLikeCodec<List<ToolbarAction>> {
         val Clipboard = ToolbarAction("clipboard", R.string.clipboard, R.drawable.ic_ms_assignment, R.drawable.ic_ms_content_paste)
+        val Convert = ToolbarAction("convert", R.string.convert_title, R.drawable.ic_ms_functions, R.drawable.ic_ms_sync_alt)
         val Edit = ToolbarAction("edit", R.string.text_editing, R.drawable.ic_ms_edit_note, R.drawable.ic_ms_highlight_text_cursor)
         val Palette = ToolbarAction("palette", R.string.keyboard_settings, R.drawable.ic_ms_palette, R.drawable.ic_ms_format_paint)
         val Settings = ToolbarAction("settings", R.string.toolbar_settings, R.drawable.ic_ms_settings, R.drawable.ic_ms_tune)
@@ -35,7 +36,7 @@ internal data class ToolbarAction(
         val Model = ToolbarAction("input_model", R.string.lm_mode, R.drawable.ic_ms_auto_awesome, R.drawable.ic_ms_tune)
         val Inspector = ToolbarAction("inspector", R.string.editor_info_inspector, R.drawable.ic_ms_info, R.drawable.ic_ms_manage_search)
 
-        val entries = listOf(Clipboard, Phrases, Edit, Voice, Emoji, Symbols, Emoticons, Ascii, InputMethod,
+        val entries = listOf(Clipboard, Phrases, Edit, Convert, Voice, Emoji, Symbols, Emoticons, Ascii, InputMethod,
             Palette, Settings, Status, Rime, Schema, Reload, Deploy, Sync, Model, Inspector)
         fun option(name: String) = if (name == "ascii_mode") Ascii else ToolbarAction(
             "option:" + name.encodeToByteArray().toHexString(), R.string.rime_title, R.drawable.ic_ms_tune,

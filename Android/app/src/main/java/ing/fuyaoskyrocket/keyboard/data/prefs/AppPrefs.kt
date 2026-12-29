@@ -176,6 +176,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val lmTrain = switch(R.string.lm_incremental, "lm_incremental", false)
         val lmHistory = switch(R.string.lm_history, "lm_use_history", false)
         val lmLearning = switch(R.string.lm_learning, "lm_learning", false, R.string.lm_learning_note)
+        val automaticConversions = switch(R.string.convert_automatic, "automatic_conversions", true, R.string.convert_note)
         val inlineSuggestions = switch(R.string.inline_suggestions, "inline_suggestions", true)
         val toolbarNumRowOnPassword =
             switch(R.string.toolbar_num_row_on_password, "toolbar_num_row_on_password", true)
