@@ -105,7 +105,7 @@ struct DataVault: Sendable {
     func read<T: Decodable>(_ name: String, default empty: T) throws -> T {
         let url = directory.appending(path: name)
         guard FileManager.default.fileExists(atPath: url.path) else { return empty }
-        let data = try Data(contentsOf: url)
+        let data = try Data(contentsOf: url, options: .mappedIfSafe)
         let plain = try AES.GCM.open(.init(combined: data), using: key(create: false), authenticating: Data(name.utf8))
         return try JSONDecoder().decode(T.self, from: plain)
     }

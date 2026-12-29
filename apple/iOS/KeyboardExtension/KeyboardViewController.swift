@@ -90,8 +90,8 @@ final class KeyboardViewController: UIInputViewController {
     private var prefix = ""
     private var query = ""
     private var searchResults: EmojiSearchStrip?
-    private var selectedClip: ClipEntry?
-    private var selectedTokens = Set<Int>()
+    private var clipboard: ClipboardPanel?
+    private var clipboardLoad: Task<Void, Never>?
     private var message = ""
     private var hasSecondBar = false
     private var collapsed = false
@@ -132,7 +132,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
-        if page == .search || picker != nil { show(.keyboard) }
+        if page == .search || picker != nil || clipboard != nil || clipboardLoad != nil { show(.keyboard) }
         if let host { host.memoryWarning() }
         else { Task { await ModelStore.shared.unload() } }
     }
@@ -174,8 +174,7 @@ final class KeyboardViewController: UIInputViewController {
         host = nil
         field = nil
         page = .keyboard
-        selectedClip = nil
-        selectedTokens.removeAll()
+        closeClipboard()
         panel.set([])
         primary.set([])
         secondary.set([])
@@ -313,6 +312,7 @@ final class KeyboardViewController: UIInputViewController {
         let frame = CGRect(x: area.minX, y: area.minY + bar + extra, width: area.width, height: max(0, area.height - bar - extra))
         keys.frame = frame
         panel.frame = frame
+        clipboard?.frame = frame
         picker?.frame = frame
     }
 
@@ -422,10 +422,7 @@ final class KeyboardViewController: UIInputViewController {
     private func show(_ next: Page) {
         if page == .search && next != .search { stopSearch() }
         if case .picker = page { closePicker() }
-        if next != .parts {
-            selectedClip = nil
-            selectedTokens.removeAll()
-        }
+        closeClipboard()
         page = next
         if next == .expanded {
             filter = .all
@@ -437,6 +434,7 @@ final class KeyboardViewController: UIInputViewController {
         keys.cancelTouches()
         if case .picker(let kind) = next { openPicker(kind) }
         if next == .search { startSearch() }
+        if case .clips(let phrases) = next { loadClipboard(phrases: phrases) }
         refresh()
     }
 
@@ -539,8 +537,12 @@ final class KeyboardViewController: UIInputViewController {
             if input.isEnglish { english.setImage(UIImage(systemName: "checkmark"), for: .normal) }
             buttons.append(english)
             list(keyboardString("输入方案"), buttons: buttons)
-        case .clips(let phrases): clips(phrases)
-        case .parts: parts()
+        case .clips(let phrases): clipboardBar(phrases: phrases)
+        case .parts:
+            let submit = button(keyboardString("插入")) { $0.clipboard?.insertSelection() }
+            submit.isEnabled = clipboard?.hasSelection == true
+            clipboard?.selectionChanged = { [weak submit] enabled in submit?.isEnabled = enabled }
+            primary.set([submit], leading: globe(), trailing: backButton())
         case .notice: list(message, buttons: [])
         }
         if panelWasVisible && panel.isHidden { panel.set([]) }
@@ -728,74 +730,96 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func clips(_ phrases: Bool) {
+    private func clipboardBar(phrases: Bool) {
+        let head = keyboardButton(phrases ? keyboardString("常用语") : keyboardString("剪贴板")) {}
+        head.isUserInteractionEnabled = false
+        head.accessibilityTraits = .header
+        var items = [head]
+        if !phrases {
+            items.append(button(keyboardString("粘贴"), "doc.on.clipboard") { owner in
+                owner.show(.keyboard)
+                owner.dispatch(.paste)
+            })
+        }
+        primary.set(items, leading: globe(), trailing: backButton())
+    }
+
+    private func closeClipboard() {
+        clipboardLoad?.cancel()
+        clipboardLoad = nil
+        clipboard?.removeFromSuperview()
+        clipboard = nil
+    }
+
+    private func loadClipboard(phrases: Bool, split: ClipEntry? = nil) {
         guard field?.clipboard == true else { return }
-        do {
-            var buttons = try clipStore.entries(phrases: phrases).map { clip in
-                let item = button(clip.masked) { $0.host?.insert(clip.text); $0.show(.keyboard) }
-                item.titleLabel?.lineBreakMode = .byTruncatingTail
-                if clip.pinned { item.setImage(UIImage(systemName: "pin.fill"), for: .normal) }
-                var actions = [UIAction]()
-                if !clip.sensitive {
-                    actions.append(UIAction(title: keyboardString("分词")) { [weak self] _ in
-                        guard let self, validate() else { return }
-                        selectedClip = clip
-                        selectedTokens.removeAll()
-                        show(.parts)
-                    })
+        let store = clipStore
+        clipboardLoad?.cancel()
+        clipboardLoad = Task { [weak self] in
+            do {
+                let content = try await ClipboardPanel.Content.load(store: store, phrases: phrases, split: split)
+                guard !Task.isCancelled, let self, validate(), field?.clipboard == true else { return }
+                let list = ClipboardPanel(content: content)
+                list.menu = { [weak self, weak list] entry in
+                    guard let self, let list, clipboard === list else { return nil }
+                    return clipMenu(entry, in: list)
                 }
-                if hasFullAccess {
-                    actions.append(UIAction(title: clip.pinned ? keyboardString("取消置顶") : keyboardString("置顶")) { [weak self] _ in
-                        self?.editClips { try $0.setPinned(!clip.pinned, for: clip) }
-                    })
-                    if !clip.sensitive && !phrases {
-                        actions.append(UIAction(title: keyboardString("保存为常用语")) { [weak self] _ in
-                            self?.editClips { try $0.savePhrase(clip) }
-                        })
-                    }
+                list.insert = { [weak self, weak list] text in
+                    guard let self, let list, clipboard === list, validate(), field?.clipboard == true else { return }
+                    if page != .parts { feedback() }
+                    show(.keyboard)
+                    host?.insert(text)
                 }
-                if !actions.isEmpty { item.menu = UIMenu(children: actions) }
-                return item
+                let offset = clipboard?.contentOffset ?? .zero
+                clipboard?.removeFromSuperview()
+                clipboard = list
+                view.insertSubview(list, belowSubview: primary)
+                list.frame = panel.frame
+                list.contentOffset = offset
+                clipboardLoad = nil
+                refresh()
+            } catch {
+                guard !Task.isCancelled, let self, validate() else { return }
+                message = keyboardString("无法读取剪贴板记录")
+                show(.notice)
             }
-            if !phrases {
-                buttons.insert(button(keyboardString("粘贴")) { owner in
-                    owner.show(.keyboard)
-                    owner.dispatch(.paste)
-                }, at: 0)
+        }
+    }
+
+    private func clipMenu(_ clip: ClipEntry, in list: ClipboardPanel) -> UIMenu? {
+        var actions = [UIAction]()
+        if !clip.sensitive {
+            actions.append(UIAction(title: keyboardString("分词"), image: UIImage(systemName: "text.word.spacing")) {
+                [weak self, weak list] _ in
+                guard let self, let list, clipboard === list, validate(), field?.clipboard == true else { return }
+                show(.parts)
+                loadClipboard(phrases: clip.phrase, split: clip)
+            })
+        }
+        if hasFullAccess {
+            let pin = clip.pinned ? keyboardString("取消置顶") : keyboardString("置顶")
+            actions.append(UIAction(title: pin, image: UIImage(systemName: clip.pinned ? "pin.slash" : "pin")) {
+                [weak self, weak list] _ in
+                guard let self, let list, clipboard === list else { return }
+                editClips { try $0.setPinned(!clip.pinned, for: clip) }
+            })
+            if !clip.sensitive && !clip.phrase {
+                actions.append(UIAction(title: keyboardString("保存为常用语"), image: UIImage(systemName: "text.quote")) {
+                    [weak self, weak list] _ in
+                    guard let self, let list, clipboard === list else { return }
+                    editClips { try $0.savePhrase(clip) }
+                })
             }
-            list(phrases ? keyboardString("常用语") : keyboardString("剪贴板"), buttons: buttons)
-        } catch { list(keyboardString("无法读取剪贴板记录"), buttons: []) }
+        }
+        return actions.isEmpty ? nil : UIMenu(children: actions)
     }
 
     private func editClips(_ edit: (ClipStore) throws -> Void) {
-        guard validate(), field?.clipboard == true, hasFullAccess else { return }
-        do { try edit(clipStore); refresh() }
+        guard validate(), field?.clipboard == true, hasFullAccess, case .clips(let phrases) = page else { return }
+        do { try edit(clipStore); loadClipboard(phrases: phrases) }
         catch {
             message = keyboardString("记录已变更，请重新打开")
             show(.notice)
         }
-    }
-
-    private func parts() {
-        guard let clip = selectedClip, !clip.sensitive else { return }
-        panel.isHidden = false
-        let submit = button(keyboardString("插入")) { owner in
-            let text = clip.joined(owner.selectedTokens)
-            owner.host?.insert(text)
-            owner.show(.keyboard)
-        }
-        submit.isEnabled = !selectedTokens.isEmpty
-        primary.set([submit], leading: globe(), trailing: backButton())
-        panel.set([clip.tokens.enumerated().map { i, text in
-            let item = button(text) { owner in
-                if owner.selectedTokens.contains(i) { owner.selectedTokens.remove(i) } else { owner.selectedTokens.insert(i) }
-                owner.refresh()
-            }
-            if selectedTokens.contains(i) {
-                item.accessibilityTraits.insert(.selected)
-                item.backgroundColor = .tertiarySystemFill
-            }
-            return item
-        }], reset: false)
     }
 }

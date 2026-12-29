@@ -43,16 +43,18 @@ public struct ClipEntry: Codable, Identifiable, Hashable, Sendable {
         }
         func fill(until end: String.Index) {
             if cursor < end {
-                for range in tokenizer.tokens(for: cursor..<end) {
-                    guard range.lowerBound >= cursor, range.upperBound <= end else { continue }
+                tokenizer.enumerateTokens(in: cursor..<end) { range, _ in
+                    guard range.lowerBound >= cursor, range.upperBound <= end else { return true }
                     finishGap(until: range.lowerBound)
                     result.append(range)
                     cursor = range.upperBound
+                    return true
                 }
                 finishGap(until: end)
             }
         }
-        for match in text.matches(of: /(?i)https?:\/\/[^\s，。！？、]+|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|\d+(?:[.-]\d+)*/) {
+        let pattern = /(?i)https?:\/\/[^\s，。！？、]+|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|\d+(?:[.-]\d+)*/
+        while let match = text[cursor...].firstMatch(of: pattern) {
             fill(until: match.range.lowerBound)
             result.append(match.range)
             cursor = match.range.upperBound
@@ -61,19 +63,34 @@ public struct ClipEntry: Codable, Identifiable, Hashable, Sendable {
         return result
     }
 
-    public var tokens: [String] { ranges.map { String(text[$0]) } }
+    /// Immutable snapshot so selection changes never need a second tokenizer pass.
+    public struct Segments: RandomAccessCollection, Sendable {
+        fileprivate let text: String
+        fileprivate let ranges: [Range<String.Index>]
+
+        public var startIndex: Int { ranges.startIndex }
+        public var endIndex: Int { ranges.endIndex }
+        public subscript(position: Int) -> Substring { text[ranges[position]] }
+
+        public func joined(_ selected: Set<Int>) -> String {
+            guard !selected.isEmpty, !ranges.isEmpty else { return "" }
+            if selected.count >= ranges.count && indices.allSatisfy(selected.contains) { return text }
+            var output = ""
+            for index in indices where selected.contains(index) {
+                let start = index > 0 && selected.contains(index - 1)
+                    ? ranges[index - 1].upperBound : ranges[index].lowerBound
+                output += text[start..<ranges[index].upperBound]
+            }
+            return output
+        }
+    }
+
+    public var segments: Segments { Segments(text: sensitive ? "" : text, ranges: ranges) }
+    public var tokens: [String] { segments.map(String.init) }
 
     public func joined(_ selected: Set<Int>) -> String {
-        guard !sensitive, !selected.isEmpty else { return "" }
-        let tokens = ranges
-        if !tokens.isEmpty && tokens.indices.allSatisfy(selected.contains) { return text }
-        var output = ""
-        for index in tokens.indices where selected.contains(index) {
-            let start = index > 0 && selected.contains(index - 1)
-                ? tokens[index - 1].upperBound : tokens[index].lowerBound
-            output += text[start..<tokens[index].upperBound]
-        }
-        return output
+        guard !selected.isEmpty else { return "" }
+        return segments.joined(selected)
     }
 }
 
