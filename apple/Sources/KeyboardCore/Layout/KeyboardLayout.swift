@@ -15,6 +15,12 @@ public struct LayoutPreferences: Codable, Sendable, Equatable {
     public var holdDelay = 400
     public var bubbles = true
     public var moveCursor = true
+    // Older mobileLayout.v1 records omit this preference.
+    private var deleteByWord: Bool?
+    public var swipeDeleteByWord: Bool {
+        get { deleteByWord ?? true }
+        set { deleteByWord = newValue ? nil : false }
+    }
     public var languageKey = true
     public var languageCycles = false
     public var split = false
