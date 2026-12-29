@@ -16,6 +16,10 @@ import RimeKit
     }
     try files.copyItem(at: #require(Bundle.module.url(forResource: "Fixtures", withExtension: nil)), to: shared)
     try files.copyItem(at: RimeEngine.openCCDirectory, to: shared.appending(path: "opencc"))
+    let scripts = RimeEngine.scriptDirectory
+    #expect(files.fileExists(atPath: scripts.appending(path: "fuyao_radical.lua").path))
+    #expect(!files.fileExists(atPath: scripts.appending(path: "calc_translator.lua").path))
+    try files.copyItem(at: scripts, to: shared.appending(path: "lua"))
     let deployment = root.appending(path: "Deploy")
     let list = try await engine.deployAsync(shared: shared, user: deployment)
     #expect(list.map(\.id) == ["fuyao_test"])

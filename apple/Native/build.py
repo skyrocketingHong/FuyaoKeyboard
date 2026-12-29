@@ -34,7 +34,13 @@ def verify(path, expected):
 def fetch():
     repo = LOCK["packaging"]
     base = f"https://github.com/{repo}/releases/download/{LOCK['tag']}"
+    ice = LOCK["luaSources"]["iDvel/rime-ice"]
+    fuyao = LOCK["luaSources"]["skyrocketingHong/FuyaoRime"]
+    raw = f"https://raw.githubusercontent.com/skyrocketingHong/FuyaoRime/{fuyao}"
     sources = {
+        "rime-ice.tar.gz": f"https://codeload.github.com/iDvel/rime-ice/tar.gz/{ice}",
+        "fuyao_radical.lua": f"{raw}/overlay/lua/fuyao_radical.lua",
+        "LICENSE.FuyaoRime": f"{raw}/LICENSE",
         "librime.tar.gz": f"https://codeload.github.com/rime/librime/tar.gz/{LOCK['librime']}",
         "package.tar.gz": f"https://codeload.github.com/{repo}/tar.gz/{LOCK['revision']}",
         "lua-5.4.8.tar.gz": "https://www.lua.org/ftp/lua-5.4.8.tar.gz",
@@ -67,6 +73,24 @@ def resources(work):
                      "vcpkg/leveldb", "vcpkg/lua", "vcpkg/marisa-trie", "vcpkg/yaml-cpp"):
             if not archive.read(f"third-party-notices/{name}.txt"):
                 raise SystemExit("Missing license for " + name)
+
+    # Only ship these reviewed, unmodified GPL-3.0 sources. In particular, the
+    # expression evaluator, debugging and filesystem-writing scripts are not shipped.
+    run("tar", "xzf", CACHE / "rime-ice.tar.gz", "-C", work)
+    ice = work / ("rime-ice-" + LOCK["luaSources"]["iDvel/rime-ice"])
+    scripts = notices / "lua"
+    scripts.mkdir()
+    for stem in ("autocap_filter", "convert_ar_num_to_zh", "corrector", "date_translator", "force_gc",
+                 "long_word_filter", "lunar", "number_translator", "pin_cand_filter", "reduce_english_filter",
+                 "search", "select_character", "t9_preedit", "unicode", "uuid", "v_filter"):
+        shutil.copyfile(ice / "lua" / f"{stem}.lua", scripts / f"{stem}.lua")
+    shutil.copyfile(ice / "lua" / "lunar.db", scripts / "lunar.db")
+    shutil.copyfile(ice / "LICENSE", notices / "LICENSE.rime-ice")
+    shutil.copyfile(CACHE / "fuyao_radical.lua", scripts / "fuyao_radical.lua")
+    shutil.copyfile(CACHE / "LICENSE.FuyaoRime", notices / "LICENSE.FuyaoRime")
+    (notices / "LuaSources.txt").write_text("GPL-3.0\n" + "".join(
+        f"https://github.com/{name}/tree/{revision}\n"
+        for name, revision in LOCK["luaSources"].items()))
 
     run("tar", "xzf", CACHE / "package.tar.gz", "-C", work)
     package = work / ("librime-xcframework-" + LOCK["revision"])

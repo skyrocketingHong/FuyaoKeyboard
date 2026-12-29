@@ -109,6 +109,10 @@ public final class RimeEngine {
         Bundle.module.resourceURL!.appending(path: "opencc")
     }
 
+    public nonisolated static var scriptDirectory: URL {
+        Bundle.module.resourceURL!.appending(path: "Notices/lua")
+    }
+
     private struct Configuration: Equatable {
         let shared: URL
         let user: URL
