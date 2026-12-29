@@ -120,7 +120,11 @@ class RimeConfigInstaller {
                 }
             }
             val extracted = keyboard?.prepareModel(rimeDir, staging, modelZip, contents) ?: contents
-            val preserved = if (writeFuyaoMarker || keyboard != null) {
+            // An unversioned local full ZIP still carries the same editable patch names.
+            // Detect its layout independently of whether it can establish a release baseline.
+            val fuyaoLayout = "fuyao_rime.schema.yaml" in contents.fileEntries &&
+                "fuyao_rime.custom.dict.yaml" in contents.fileEntries
+            val preserved = if (writeFuyaoMarker || keyboard != null || fuyaoLayout) {
                 preserveUserPatches(root, stagingDir, extracted, keyboard != null)
             } else emptySet()
             val plan = Plan(
@@ -141,7 +145,7 @@ class RimeConfigInstaller {
             installation = PreparedInstallation(
                 result, workspace,
                 recordVersion = {
-                    if (manifest != null) {
+                    if (writeFuyaoMarker && manifest != null) {
                         Files.write(root.resolve(KeyboardPackage.MANIFEST), manifest, StandardOpenOption.CREATE_NEW)
                     } else if (writeFuyaoMarker) {
                         Files.writeString(

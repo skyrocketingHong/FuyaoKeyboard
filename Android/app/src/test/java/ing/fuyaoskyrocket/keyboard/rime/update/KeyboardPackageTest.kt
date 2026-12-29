@@ -65,6 +65,32 @@ class KeyboardPackageTest {
     }
 
     @Test
+    fun unversionedLocalImportsKeepPatchesWithoutEstablishingAnOfficialDiffBase() {
+        val dir = temp.newFolder()
+        val work = temp.newFolder()
+        val installer = RimeConfigInstaller()
+        val custom = "patch:\n  menu/page_size: 7\n"
+        val patch = dir.write("default.custom.yaml", custom)
+        val phrases = dir.write("custom_phrase.txt", "synthetic phrase")
+        dir.write(RimeConfigInstaller.VERSION_MARKER_FILE, V1.toString())
+        val full = zipOfText(File(temp.root, "fuyaorime-local.zip"),
+            "fuyao_rime.schema.yaml" to "schema: {}",
+            "fuyao_rime.custom.dict.yaml" to "name: fuyao_rime",
+            "default.custom.yaml" to "patch: {}",
+            "custom_phrase.txt" to "defaults",
+            KeyboardPackage.MODEL to model)
+        for (archive in listOf(full, keyboard(V2, "default.custom.yaml" to "patch: {}"))) {
+            val pending = installer.prepare(archive, dir, work, V2, writeFuyaoMarker = false)
+            pending.recordVersion()
+            pending.commit()
+            assertEquals(custom, patch.readText())
+            assertEquals("synthetic phrase", phrases.readText())
+            assertNull(RimeConfigInstaller.readKeyboardVersion(dir))
+            assertNull(RimeConfigInstaller.readLocalVersion(dir))
+        }
+    }
+
+    @Test
     fun rejectsMissingCorruptOrWrongEditionBeforeReplacingAnything() {
         val dir = temp.newFolder()
         val work = temp.newFolder()
