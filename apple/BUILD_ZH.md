@@ -39,9 +39,15 @@ python -m fuyao_keyboard_lm.export.coreml "$CHECKPOINT" "$ALIGNMENT" "$FEATURES"
 
 产品版本和发布基线分别来自 [Versions.kt](../Android/build-logic/convention/src/main/kotlin/Versions.kt) 与 [build-baseline.properties](../Android/build-baseline.properties)。Apple 的本地持久计数位于 apple/.build-counter，不能用清理构建目录的方式重置。签名构建通过 [reserve-build-number.py](scripts/reserve-build-number.py) 统一预留一次，再由 Xcode 在签名前写入四个目标。同一批次的数字构建号与展示号一致。正式发布后按核验过的发布回执更新基线。
 
-显式设置 FUYAO_SIGN=1 后，构建脚本才会签名归档。需要 DEVELOPMENT_TEAM，移动端需要 FUYAO_IOS_IDENTITY、IOS_PROFILE、EXTENSION_PROFILE，Mac 需要 FUYAO_MAC_IDENTITY、MAC_PROFILE、IME_PROFILE。使用已配置的签名身份和匹配的描述文件。归档、符号和核验记录位于 build/apple/ 下对应的渠道、平台和编号目录。检查记录中的提交、签名、架构、版本、应用组及 SHA-256。签名后不修改包内文件。
+显式设置 FUYAO_SIGN=1 后，构建脚本才会签名归档。需要 DEVELOPMENT_TEAM，移动端需要 FUYAO_IOS_IDENTITY、IOS_PROFILE、EXTENSION_PROFILE，Mac 需要 FUYAO_MAC_IDENTITY、FUYAO_INSTALLER_IDENTITY、MAC_PROFILE、IME_PROFILE。使用已配置的签名身份和匹配的描述文件。归档、符号和核验记录位于 build/apple/ 下对应的渠道、平台和编号目录。检查记录中的提交、签名、架构、版本、应用组及 SHA-256。签名后不修改包内文件。
 
-[Mac 安装包脚本](scripts/package-macos.sh)接收设置应用、输入法和新建 PKG 的路径，要求 Developer ID Application 签名、FUYAO_INSTALLER_IDENTITY 指定的 Developer ID Installer 证书和相同的版本核验环境。只在明确需要时执行。脚本不安装或提交公证。个人安装可使用 ~/Library/Input Methods/，系统级安装使用 /Library/Input Methods/。注册输入源后仍需用户在系统设置中添加。对外分发前还需核查签名、公证、票据、脚本和素材许可。
+### Mac 单包安装
+
+构建目标为 `macos` 或 `all` 时，构建脚本默认调用[安装包脚本](scripts/package-macos.sh)，把同一批次的设置应用和输入法装进一个适用于 Apple Silicon、macOS 27 及以上版本的 PKG。设置应用安装到 `/Applications/`，输入法安装到 `/Library/Input Methods/`。Beta 的两个应用文件名都带有 ` Beta` 后缀，与正式版分开安装。升级时核对标识和版本，保留沙盒及共享数据。安装包不运行后台脚本，用户仍需在系统设置的“键盘”中添加输入源，再按需部署自己的输入方案。
+
+签名构建使用同一团队的 Developer ID Application 和 Developer ID Installer 身份。执行 `FUYAO_SIGN=1 bash apple/scripts/build.sh macos` 后，在 `build/apple/<渠道>/macos/<编号>/` 取一个 PKG 即可。另存的 Xcode 归档、符号及验证记录用于追溯。构建会检查安装包签名，拆包对比完整内容，并再次核验两个应用。脚本不安装、不提交公证。对外分发前还需核查公证、票据以及脚本和素材许可。
+
+无签名检查也会组装并拆检 `build/apple/unsigned/<渠道>/macos/*-unsigned.pkg`。这份可重新生成的文件仅用于检查结构，不能用于安装验收或分发。签名流程缺少身份或验证失败时会停止。
 
 ## 依赖与清理
 

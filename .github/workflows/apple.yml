@@ -82,6 +82,16 @@ jobs:
         run: |
           bash apple/scripts/ci-check.sh
           bash apple/scripts/build-native.sh
+      - name: Check Mac installer identity before reserving a build
+        if: env.PLATFORM != 'ios'
+        env:
+          DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          FUYAO_INSTALLER_IDENTITY: ${{ secrets.APPLE_INSTALLER_IDENTITY }}
+        run: |
+          [[ -n "$DEVELOPMENT_TEAM" && "$FUYAO_INSTALLER_IDENTITY" == "Developer ID Installer: "*" ($DEVELOPMENT_TEAM)" ]] || {
+            echo "Configure APPLE_INSTALLER_IDENTITY for the application team." >&2
+            exit 1
+          }
       - name: Reserve and persist one number for the entire batch
         run: bash apple/scripts/ci-counter.sh
         env:
@@ -92,6 +102,7 @@ jobs:
           DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
           FUYAO_IOS_IDENTITY: ${{ secrets.APPLE_IOS_IDENTITY }}
           FUYAO_MAC_IDENTITY: ${{ secrets.APPLE_MAC_IDENTITY }}
+          FUYAO_INSTALLER_IDENTITY: ${{ secrets.APPLE_INSTALLER_IDENTITY }}
           APPLE_CERTIFICATES_BASE64: ${{ secrets.APPLE_CERTIFICATES_BASE64 }}
           APPLE_CERTIFICATES_PASSWORD: ${{ secrets.APPLE_CERTIFICATES_PASSWORD }}
           IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
@@ -102,14 +113,19 @@ jobs:
         run: |
           mkdir -p build/apple/artifacts
           cd "build/apple/$FUYAO_BUILD_PHASE"
-          for platform in ios macos; do
-            if [[ "$PLATFORM" == all || "$PLATFORM" == "$platform" ]]; then
-              ditto -c -k --keepParent "$platform" "../artifacts/$platform.zip"
-            fi
-          done
+          if [[ "$PLATFORM" != macos ]]; then
+            ditto -c -k --keepParent ios ../artifacts/ios.zip
+          fi
+          if [[ "$PLATFORM" != ios ]]; then
+            packages=(macos/*/FuyaoKeyboard-*.pkg)
+            [[ ${#packages[@]} == 1 && -f "${packages[0]}" && "${packages[0]}" != *-unsigned.pkg ]]
+            mv "${packages[0]}" ../artifacts/
+            ditto -c -k --keepParent macos ../artifacts/macos-archives.zip
+          fi
           cd ../artifacts
           printf '%s\n' "$GITHUB_SHA" > COMMIT
-          shasum -a 256 ./*.zip COMMIT > SHA256SUMS
+          shopt -s nullglob
+          shasum -a 256 ./*.zip ./*.pkg COMMIT > SHA256SUMS
           shasum -a 256 -c SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

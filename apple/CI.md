@@ -11,7 +11,7 @@ English | [简体中文](CI_ZH.md)
 | [Formal vY.M.P tag](../.github/workflows/apple-release.yml) | No path filter. The tag must match Versions.kt and its commit must be reachable from main. Tests and signed archives use separate jobs. Signing uses apple-release. |
 | Manual | Select all, ios, macos or simulator. The default verify channel builds without signing. The simulator only supports verify. Beta and release require a matching branch or tag as above. |
 
-Repository permissions for the workflow token are read-only. Both signing jobs share the apple-signing queue. The signed job checks out a fresh copy, verifies dependencies, reserves one build number and imports the selected channel’s certificates into a temporary keychain. It removes the profiles and keychain on exit. The common [build script](scripts/build.sh) validates the output before packaging. Actions retains ZIP archives, the commit ID and SHA-256 checksums for 14 days. The workflow does not install applications, publish a release, submit to Apple, notarize software or change the formal release baseline.
+Repository permissions for the workflow token are read-only. Both signing jobs share the apple-signing queue. The signed job checks out a fresh copy, verifies dependencies, reserves one build number and imports the selected channel’s certificates into a temporary keychain. It removes the profiles and keychain on exit. The common [build script](scripts/build.sh) validates the output before packaging. Signed Mac builds provide a single PKG containing the settings app and input method. Actions retains the installer, ZIP archives, commit ID and SHA-256 checksums for 14 days. Unsigned checks inspect the payload without uploading it. The workflow does not install applications, publish a release, submit to Apple, notarize software or change the formal release baseline.
 
 ## Protected configuration
 
@@ -22,7 +22,8 @@ Before enabling signing, configure required review and permitted branches or tag
 | APPLE_COUNTER_TOKEN | Fine-grained token restricted to this repository with Variables read and write. Used only for the shared counter. |
 | APPLE_TEAM_ID | Apple Developer team identifier. |
 | APPLE_CERTIFICATES_BASE64, APPLE_CERTIFICATES_PASSWORD | Base64-encoded password-protected PKCS#12 containing the channel’s signing identities and private keys, plus its password. |
-| APPLE_IOS_IDENTITY, APPLE_MAC_IDENTITY | Xcode signing identity for each selected platform. |
+| APPLE_IOS_IDENTITY, APPLE_MAC_IDENTITY | Xcode signing identity for each selected platform. Use Developer ID Application on Mac. |
+| APPLE_INSTALLER_IDENTITY | Full Developer ID Installer identity from the Mac application team. Include it and its private key in the PKCS#12. |
 | IOS_PROFILE_BASE64, EXTENSION_PROFILE_BASE64 | Separate base64 provisioning profiles for the iOS host and keyboard extension. |
 | MAC_PROFILE_BASE64, IME_PROFILE_BASE64 | Separate base64 provisioning profiles for the macOS settings app and input method. |
 

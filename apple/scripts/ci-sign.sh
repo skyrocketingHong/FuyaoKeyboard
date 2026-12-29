@@ -36,7 +36,7 @@ security unlock-keychain -p "$password" "$keychain"
 security list-keychains -d user -s "$keychain" "${original[@]}"
 printf '%s' "$APPLE_CERTIFICATES_BASE64" | base64 -D > "$scratch/cert.p12"
 security import "$scratch/cert.p12" -k "$keychain" -P "$APPLE_CERTIFICATES_PASSWORD" \
-    -T /usr/bin/codesign -T /usr/bin/security >/dev/null
+    -T /usr/bin/codesign -T /usr/bin/security -T /usr/bin/productbuild >/dev/null
 unset APPLE_CERTIFICATES_BASE64 APPLE_CERTIFICATES_PASSWORD
 rm "$scratch/cert.p12"
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null

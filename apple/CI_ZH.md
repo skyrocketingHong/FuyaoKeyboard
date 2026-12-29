@@ -11,7 +11,7 @@
 | [正式 vY.M.P 标签](../.github/workflows/apple-release.yml) | 不过滤路径。标签版本必须与 Versions.kt 一致，提交须已进入 main。测试和签名归档使用独立作业，签名在 apple-release 环境执行。 |
 | 手动运行 | 可选 all、ios、macos 或 simulator。默认 verify 只做无签名构建。模拟器仅支持 verify。选择 beta 或 release 时仍须满足上述分支或标签条件。 |
 
-工作流自带令牌对仓库只有读取权限。两个渠道共用 apple-signing 队列。签名作业重新检出源码、校验依赖、为整批目标预约一个构建号，再将当前渠道的证书导入临时钥匙串。作业退出时删除描述文件和临时钥匙串。共用的[构建脚本](scripts/build.sh)先验证产物，再打包。Actions 保留 ZIP 归档、提交号和 SHA-256 校验文件 14 天。工作流不安装应用、不创建发布、不提交 Apple 审核、不公证，也不更新正式发布基线。
+工作流自带令牌对仓库只有读取权限。两个渠道共用 apple-signing 队列。签名作业重新检出源码、校验依赖、为整批目标预约一个构建号，再将当前渠道的证书导入临时钥匙串。作业退出时删除描述文件和临时钥匙串。共用的[构建脚本](scripts/build.sh)先验证产物，再打包。Mac 签名构建单独提供一个包含设置应用和输入法的 PKG。Actions 保留该安装包、ZIP 归档、提交号和 SHA-256 校验文件 14 天。无签名检查只拆包验收，不上传安装包。工作流不安装应用、不创建发布、不提交 Apple 审核、不公证，也不更新正式发布基线。
 
 ## 受保护环境
 
@@ -22,7 +22,8 @@
 | APPLE_COUNTER_TOKEN | 仅授权本仓库 Variables 读写的细粒度令牌，只用于维护共享计数。 |
 | APPLE_TEAM_ID | Apple 开发者团队标识。 |
 | APPLE_CERTIFICATES_BASE64、APPLE_CERTIFICATES_PASSWORD | 用密码保护并经 Base64 编码的 PKCS#12 文件及其密码，文件包含当前渠道的签名身份和私钥。 |
-| APPLE_IOS_IDENTITY、APPLE_MAC_IDENTITY | 所选平台的 Xcode 签名身份。 |
+| APPLE_IOS_IDENTITY、APPLE_MAC_IDENTITY | 所选平台的 Xcode 签名身份。Mac 使用 Developer ID Application。 |
+| APPLE_INSTALLER_IDENTITY | 与 Mac 应用同团队的 Developer ID Installer 完整身份。签名用的 PKCS#12 需包含该身份及其私钥。 |
 | IOS_PROFILE_BASE64、EXTENSION_PROFILE_BASE64 | 分别用于 iOS 主应用和键盘扩展的 Base64 描述文件。 |
 | MAC_PROFILE_BASE64、IME_PROFILE_BASE64 | 分别用于 macOS 设置应用和输入法的 Base64 描述文件。 |
 

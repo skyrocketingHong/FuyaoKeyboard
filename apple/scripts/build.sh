@@ -35,7 +35,11 @@ if [[ $sign == 1 ]]; then
         : "${FUYAO_IOS_IDENTITY:?}" "${IOS_PROFILE:?}" "${EXTENSION_PROFILE:?}"
     fi
     if [[ $platform != ios ]]; then
-        : "${FUYAO_MAC_IDENTITY:?}" "${MAC_PROFILE:?}" "${IME_PROFILE:?}"
+        : "${FUYAO_MAC_IDENTITY:?}" "${MAC_PROFILE:?}" "${IME_PROFILE:?}" "${FUYAO_INSTALLER_IDENTITY:?}"
+        if [[ $FUYAO_INSTALLER_IDENTITY != "Developer ID Installer: "*" ($DEVELOPMENT_TEAM)" ]]; then
+            echo "Use a Developer ID Installer identity from the application team." >&2
+            exit 1
+        fi
     fi
     if [[ -n "${FUYAO_RESERVED_CONFIG:-}" ]]; then
         args+=(--reuse)
@@ -99,4 +103,28 @@ fi
 if [[ $platform == all || $platform == macos ]]; then
     build_target FuyaoKeyboardMac macOS Mac "" macos
     build_target FuyaoInputMethod macOS Mac "" macos
+    package="FuyaoKeyboard-$MARKETING_VERSION-$FUYAO_BUILD_PHASE-$FUYAO_BUILD_TRAIN"
+    if [[ $sign == 1 ]]; then
+        dest="$output/$FUYAO_BUILD_PHASE/macos/$CURRENT_PROJECT_VERSION"
+        bash scripts/package-macos.sh \
+            "$dest/FuyaoKeyboardMac.xcarchive/Products/Applications/FuyaoKeyboardMac.app" \
+            "$dest/FuyaoInputMethod.xcarchive/Products/Library/Input Methods/FuyaoInputMethod.app" \
+            "$dest/$package.pkg"
+    else
+        # Replace only the disposable verification copy, never signed packages.
+        dest="$output/unsigned/$FUYAO_BUILD_PHASE/macos"
+        products="$output/Mac/Build/Products/$config"
+        stage=$(mktemp -d "$dest/.verification.XXXXXX")
+        trap 'rm -rf "$stage"' EXIT
+        preview="$package-unsigned.pkg"
+        bash scripts/package-macos.sh --unsigned "$products/FuyaoKeyboardMac.app" \
+            "$products/FuyaoInputMethod.app" "$stage/$preview" > "$stage/assembly.log" || {
+            cat "$stage/assembly.log" >&2
+            exit 1
+        }
+        [[ ! -L "$dest/$preview" && ! -d "$dest/$preview" ]] || exit 1
+        mv -f "$stage/$preview" "$dest/$preview"
+        echo "Unsigned structural check only; not for installation or distribution."
+        shasum -a 256 "$dest/$preview"
+    fi
 fi

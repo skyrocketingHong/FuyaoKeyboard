@@ -1,44 +1,74 @@
 #!/bin/bash
-# Explicit Developer ID packaging only. This script never installs or notarizes.
+# One product with a single, mandatory payload. Never install, launch or notarize.
 set -euo pipefail
+unsigned=0
+if [[ ${1:-} == --unsigned ]]; then unsigned=1; shift; fi
 if [[ $# != 3 || "${1##*/}" != FuyaoKeyboardMac.app || "${2##*/}" != FuyaoInputMethod.app || "$3" != *.pkg ]]; then
-  echo "Usage: package-macos.sh <path/FuyaoKeyboardMac.app> <path/FuyaoInputMethod.app> <output.pkg>" >&2
-  exit 2
+    echo "Usage: package-macos.sh [--unsigned] <path/FuyaoKeyboardMac.app> <path/FuyaoInputMethod.app> <output.pkg>" >&2
+    exit 2
 fi
-: "${FUYAO_INSTALLER_IDENTITY:?Developer ID Installer certificate required}"
-: "${DEVELOPMENT_TEAM:?Apple team required}"
-if [[ -e "$3" || -L "$3" || "$FUYAO_INSTALLER_IDENTITY" != "Developer ID Installer: "*" ($DEVELOPMENT_TEAM)" ]]; then
-  echo "Refusing to replace a package or use a mismatched installer certificate." >&2
-  exit 1
-fi
+if [[ -e "$3" || -L "$3" ]]; then echo "Refusing to replace a package." >&2; exit 1; fi
+
 here=$(cd "$(dirname "$0")" && pwd)
-"$here/verify-artifacts.sh" "$1" "$2"
 out=$(cd "$(dirname "$3")" && pwd)
 work=$(mktemp -d "$out/.package.XXXXXX")
 trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+verify=("$here/verify-artifacts.sh")
+if [[ $unsigned == 1 ]]; then
+    [[ ${FUYAO_SIGN:-0} == 0 && "$3" == *-unsigned.pkg ]] || exit 2
+    verify+=(--unsigned)
+else
+    : "${FUYAO_INSTALLER_IDENTITY:?Developer ID Installer certificate required}"
+    : "${DEVELOPMENT_TEAM:?Apple team required}"
+    [[ "$FUYAO_INSTALLER_IDENTITY" == "Developer ID Installer: "*" ($DEVELOPMENT_TEAM)" ]] || exit 1
+fi
+"${verify[@]}" "$1" "$2" > "$work/original.jsonl"
 root="$work/root"
-mkdir -p "$root/Applications" "$root/Library/Input Methods"
 suffix=""
 if [[ "$FUYAO_BUILD_PHASE" == beta ]]; then suffix=" Beta"; fi
-ditto "$1" "$root/Applications/FuyaoKeyboardMac${suffix}.app"
-ditto "$2" "$root/Library/Input Methods/FuyaoInputMethod${suffix}.app"
+settings="Applications/FuyaoKeyboardMac${suffix}.app"
+ime="Library/Input Methods/FuyaoInputMethod${suffix}.app"
+mkdir -p "$root/Applications" "$root/Library/Input Methods"
+ditto "$1" "$root/$settings"
+ditto "$2" "$root/$ime"
 pkgbuild --analyze --root "$root" "$work/components.plist"
-python3 - "$work/components.plist" <<'PY'
+python3 - "$work" "$settings" "$ime" <<'PY'
 import plistlib
 import sys
 from pathlib import Path
-path = Path(sys.argv[1])
+
+work = Path(sys.argv[1])
+path = work / "components.plist"
 components = plistlib.loads(path.read_bytes())
+if len(components) != 2 or {item["RootRelativeBundlePath"] for item in components} != set(sys.argv[2:]):
+    raise SystemExit("Unexpected macOS components")
 for item in components:
     item.update(BundleIsRelocatable=False, BundleIsVersionChecked=True,
                 BundleHasStrictIdentifier=True, BundleOverwriteAction="upgrade")
 path.write_bytes(plistlib.dumps(components))
+for path, target in zip(sys.argv[2:], ("FuyaoKeyboardMac", "FuyaoInputMethod"), strict=True):
+    info = plistlib.loads((work / "root" / path / "Contents/Info.plist").read_bytes())
+    if info["CFBundleExecutable"] != target:
+        raise SystemExit("Unexpected application at the installation path")
+requirements = {"os": [info["LSMinimumSystemVersion"]], "arch": ["arm64"]}
+(work / "requirements.plist").write_bytes(plistlib.dumps(requirements))
 PY
+
 identifier=$(plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist")
+product=(productbuild --product "$work/requirements.plist" --package "$work/Payload.pkg")
+if [[ $unsigned == 0 ]]; then product+=(--sign "$FUYAO_INSTALLER_IDENTITY" --timestamp); fi
 pkgbuild --root "$root" --component-plist "$work/components.plist" --install-location / \
-  --identifier "$identifier.pkg" --version "$CURRENT_PROJECT_VERSION" --ownership recommended \
-  --sign "$FUYAO_INSTALLER_IDENTITY" --timestamp "$work/Installer.pkg"
-pkgutil --check-signature "$work/Installer.pkg" > "$work/signature.txt"
-grep -Fq "$FUYAO_INSTALLER_IDENTITY" "$work/signature.txt"
+    --identifier "$identifier.pkg" --version "$CURRENT_PROJECT_VERSION" --ownership recommended "$work/Payload.pkg"
+"${product[@]}" "$work/Installer.pkg"
+if [[ $unsigned == 0 ]]; then
+    pkgutil --check-signature "$work/Installer.pkg" > "$work/signature.txt"
+    grep -Fq "$FUYAO_INSTALLER_IDENTITY" "$work/signature.txt"
+fi
+pkgutil --expand-full "$work/Installer.pkg" "$work/expanded"
+payload="$work/expanded/Payload.pkg/Payload"
+diff -qr "$root" "$payload"
+"${verify[@]}" "$payload/$settings" "$payload/$ime" > "$work/installed.jsonl"
+cmp "$work/original.jsonl" "$work/installed.jsonl"
 ln "$work/Installer.pkg" "$3"
 shasum -a 256 "$3"
