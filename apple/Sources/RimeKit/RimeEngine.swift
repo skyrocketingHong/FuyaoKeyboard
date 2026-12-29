@@ -151,6 +151,12 @@ public final class RimeEngine {
         do {
             try initialize(shared: shared, user: readOnlyUser ?? user, prebuilt: compiled, deploying: false)
             configuration = next
+            if learningEnabled {
+                // LevelDB stamps the installation ID on first open. Resolve it
+                // before any session can create a personal dictionary.
+                api().deployer_initialize(nil)
+                guard api().run_task("installation_update") != 0 else { throw RimeError.syncFailed }
+            }
             installed = schemas()
             guard !installed.isEmpty else { throw RimeError.missingConfiguration }
         } catch {
@@ -213,8 +219,7 @@ public final class RimeEngine {
         let api = api()
         generation &+= 1
         api.cleanup_all_sessions()
-        api.deployer_initialize(nil)
-        guard api.run_task("installation_update") != 0, api.run_task("user_dict_sync") != 0 else {
+        guard api.run_task("user_dict_sync") != 0 else {
             throw RimeError.syncFailed
         }
     }

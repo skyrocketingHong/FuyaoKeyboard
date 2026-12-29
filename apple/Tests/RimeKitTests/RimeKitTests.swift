@@ -66,6 +66,9 @@ import RimeKit
     #expect(!files.fileExists(atPath: user.path))
     #expect(throws: RimeError.unavailable) { try engine.syncUserData() }
     try engine.start(shared: shared, user: user, learningEnabled: true)
+    let installation = user.appending(path: "installation.yaml")
+    let receipt = try String(contentsOf: installation, encoding: .utf8)
+    #expect(receipt.contains("installation_id:"))
     let replacement = try engine.makeSession()
     #expect(replacement.isValid)
     #expect(!first.isValid)
@@ -78,4 +81,7 @@ import RimeKit
     try engine.syncUserData()
     #expect(!replacement.isValid)
     #expect(files.fileExists(atPath: user.appending(path: "sync").path))
+    engine.stop()
+    try engine.start(shared: shared, user: user, learningEnabled: true)
+    #expect(try String(contentsOf: installation, encoding: .utf8) == receipt)
 }
