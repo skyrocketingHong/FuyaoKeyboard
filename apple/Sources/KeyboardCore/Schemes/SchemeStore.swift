@@ -50,7 +50,7 @@ public struct SchemeStore: Sendable {
     }
 
     private func transaction<T: Sendable>(_ body: () async throws -> T) async throws -> T {
-        try files.createDirectory(at: root, withIntermediateDirectories: true)
+        try files.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let lock = open(root.appending(path: ".install.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW, 0o600)
         guard lock >= 0 else { throw CocoaError(.fileWriteNoPermission) }
         defer { close(lock) }
