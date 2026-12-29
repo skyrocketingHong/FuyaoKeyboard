@@ -34,6 +34,7 @@ fi
 "${verify[@]}" "$1" "$2" > "$work/original.jsonl"
 root="$work/root"
 settings="Applications/${1##*/}"
+legacy_settings="Applications/FuyaoKeyboardMac${suffix}.app"
 ime="Library/Input Methods/FuyaoInputMethod${suffix}.app"
 mkdir -p "$root/Applications" "$root/Library/Input Methods"
 ditto "$1" "$root/$settings"
@@ -53,9 +54,8 @@ for item in components:
     item.update(BundleIsRelocatable=False, BundleIsVersionChecked=True,
                 BundleHasStrictIdentifier=item["RootRelativeBundlePath"] != sys.argv[3],
                 BundleOverwriteAction="upgrade")
-    if item["RootRelativeBundlePath"] == sys.argv[2]:
-        # macOS 27 Installer resolves the previous name against the same bundle ID.
-        item["BundlePreviousNames"] = [Path(sys.argv[2]).name.replace("Fuyao Keyboard", "FuyaoKeyboardMac")]
+    # PackageKit can use this hint to redirect the payload back to the old filename.
+    item.pop("BundlePreviousNames", None)
 path.write_bytes(plistlib.dumps(components))
 for path, target in zip(sys.argv[2:], (Path(sys.argv[2]).stem, "FuyaoInputMethod"), strict=True):
     info = plistlib.loads((work / "root" / path / "Contents/Info.plist").read_bytes())
@@ -69,7 +69,10 @@ identifier=$(plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist")
 source_id=$(plutil -extract TISInputSourceID raw "$2/Contents/Info.plist")
 method_id=$(plutil -extract CFBundleIdentifier raw "$2/Contents/Info.plist")
 mkdir "$work/scripts"
+[[ $MARKETING_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
 sed -e "s|@IME_PATH@|$ime|g" -e "s|@SETTINGS_ID@|$identifier|g" \
+    -e "s|@SETTINGS_PATH@|$settings|g" -e "s|@OLD_SETTINGS_PATH@|$legacy_settings|g" \
+    -e "s|@VERSION@|$MARKETING_VERSION|g" -e "s|@BUILD@|$CURRENT_PROJECT_VERSION|g" \
     -e "s|@LEGACY_ID@|$source_id|g" -e "s|@METHOD_ID@|$method_id|g" \
     "$here/preinstall-macos.sh" > "$work/scripts/preinstall"
 chmod 755 "$work/scripts/preinstall"
@@ -89,5 +92,14 @@ payload="$work/expanded/Payload.pkg/Payload"
 diff -qr "$root" "$payload"
 "${verify[@]}" "$payload/$settings" "$payload/$ime" > "$work/installed.jsonl"
 cmp "$work/original.jsonl" "$work/installed.jsonl"
+# Test the actual installer script against an upgrade that already has the new
+# executable and display name, but was previously installed under the old path.
+if grep -Fq '<previous-bundle-name' "$work/expanded/Payload.pkg/PackageInfo"; then exit 1; fi
+probe="$work/test-volume"
+mkdir -p "$probe/Applications"
+ditto "$root/$settings" "$probe/$legacy_settings"
+/bin/sh "$work/expanded/Payload.pkg/Scripts/preinstall" "$work/Installer.pkg" / "$probe"
+[[ ! -e "$probe/$legacy_settings" && -d "$probe/$settings" ]] || exit 1
+diff -qr "$root/$settings" "$probe/$settings"
 ln "$work/Installer.pkg" "$3"
 shasum -a 256 "$3"

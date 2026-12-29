@@ -73,7 +73,11 @@ python -m fuyao_keyboard_lm.export.coreml "$CHECKPOINT" "$ALIGNMENT" "$FEATURES"
 
 ### Mac 单包安装
 
-构建目标为 `macos` 或 `all` 时，构建脚本默认调用[安装包脚本](scripts/package-macos.sh)，把同一批次的设置应用和输入法装进一个适用于 Apple Silicon、macOS 27 及以上版本的 PKG。设置应用安装为 `/Applications/Fuyao Keyboard.app`，输入法安装到 `/Library/Input Methods/`。Beta 的两个应用文件名都带有 ` Beta` 后缀，与正式版分开安装。安装器按原应用标识和旧文件名识别同渠道的 FuyaoKeyboardMac.app，升级时核对版本并保留沙盒及共享数据。安装前的[只读检查](scripts/preinstall-macos.sh)允许原位置的同渠道输入法从 `.mac.inputmethod` 升级到 `.mac.inputmethod.Fuyao`。输入源 ID 和方案目录保持不变。若该位置已有其他应用，安装会中止。打开设置应用的“开始使用”时，如果系统还未识别输入法，应用会校验配套输入法的签名、标识和构建号，再为当前用户注册并回读系统输入源列表。手动安装仍可选取输入法应用。点按“添加到输入源”后，应用依次请求启用输入法和简体中文模式，核对系统已启用列表，保留当前输入源。若系统需要确认，打开“系统设置”的“键盘”，在“输入源”旁点按“编辑”和加号，选择“简体中文”中的“Fuyao Keyboard – 简体”。升级后若列表仍显示旧内容，重新打开系统设置。
+构建目标为 `macos` 或 `all` 时，构建脚本默认调用[安装包脚本](scripts/package-macos.sh)，把同一批次的设置应用和输入法装进一个适用于 Apple Silicon、macOS 27 及以上版本的 PKG。设置应用安装为 `/Applications/Fuyao Keyboard.app`，输入法安装到 `/Library/Input Methods/`。Beta 的两个应用文件名都带有 ` Beta` 后缀，与正式版分开安装。[安装前脚本](scripts/preinstall-macos.sh)先核对已有输入法的渠道和标识，支持从 `.mac.inputmethod` 升级到 `.mac.inputmethod.Fuyao`，保留输入源 ID 和方案目录。
+
+如果设置应用仍叫 `FuyaoKeyboardMac.app` 或 `FuyaoKeyboardMac Beta.app`，脚本会核对应用标识、可执行文件和版本，再在原目录改成同渠道的新名称。新旧路径同时存在、旧版构建号更高或路径校验失败时，脚本会中止安装并保留原文件。构建会在临时目录验证旧路径迁移和文件完整性。
+
+打开设置应用的“开始使用”时，如果系统还未识别输入法，应用会校验配套输入法的签名、标识和构建号，再为当前用户注册并回读系统输入源列表。手动安装仍可选取输入法应用。点按“添加到输入源”后，应用依次请求启用输入法和简体中文模式，核对系统已启用列表，保留当前输入源。若系统需要确认，打开“系统设置”的“键盘”，在“输入源”旁点按“编辑”和加号，选择“简体中文”中的“Fuyao Keyboard – 简体”。升级后若列表仍显示旧内容，重新打开系统设置。
 
 签名构建使用同一团队的 Developer ID Application 和 Developer ID Installer 身份。执行 `FUYAO_SIGN=1 bash apple/scripts/build.sh macos` 后，在 `build/apple/<渠道>/macos/<编号>/` 取一个 PKG 即可。另存的 Xcode 归档、符号及验证记录用于追溯。构建会检查安装包签名，拆包对比完整内容，并再次核验两个应用。脚本不安装、不提交公证。对外分发前还需核查公证、票据以及脚本和素材许可。
 
