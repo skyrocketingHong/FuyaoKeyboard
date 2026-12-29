@@ -133,7 +133,13 @@ def verify(bundle, unsigned, phase, team):
                 info["InputMethodConnectionName"] == base + suffix + "_Connection" and
                 info["InputMethodServerControllerClass"] == "FuyaoInputController" and
                 info["FuyaoSettingsID"] == base + ".mac", "input method registration")
-        require((directory / "Resources" / info["tsInputMethodIconFileKey"]).is_file(), "input source icon")
+        template = "InputSourceTemplate.tiff"
+        require(info.get("tsInputMethodIconFileKey") == template and
+                (directory / "Resources" / template).is_file(), "input source template icon")
+    if mac:
+        require(info.get("CFBundleIconName") == "AppIcon" and info.get("CFBundleIconFile") == "AppIcon" and
+                (directory / "Resources/AppIcon.icns").is_file() and
+                (directory / "Resources/Assets.car").is_file(), f"{target} application icon")
     executable = directory / "MacOS" / target if mac else directory / target
     for binary in [executable, *executable.parent.glob("*.dylib")]:
         require(run("xcrun", "lipo", "-archs", binary).split() == [b"arm64"], f"{binary.name} architecture")
