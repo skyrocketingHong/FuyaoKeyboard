@@ -5,7 +5,8 @@ import Security
 
 struct MacSourceRegistration: Sendable {
     enum Status: Equatable {
-        case checking, missing, mismatch, registered, enabled, unlisted, failed(OSStatus)
+        case checking, missing, mismatch, registered, enabling, enabled, unlisted, failed(OSStatus)
+        case enableFailed(OSStatus), awaitingApproval
     }
 
     let settings: Bundle
@@ -13,21 +14,24 @@ struct MacSourceRegistration: Sendable {
     private var sourceID: String? { settings.object(forInfoDictionaryKey: "FuyaoInputSourceID") as? String }
     private var methodID: String? { settings.object(forInfoDictionaryKey: "FuyaoInputMethodID") as? String }
 
-    @MainActor func currentStatus() -> Status {
-        guard let sourceID, let methodID else { return .mismatch }
+    @MainActor private func source(includingDisabled: Bool) -> TISInputSource? {
+        guard let sourceID, let methodID else { return nil }
         let filter = [kTISPropertyInputSourceID as String: sourceID,
                       kTISPropertyBundleID as String: methodID] as CFDictionary
-        for all in [false, true] {
-            if let list = TISCreateInputSourceList(filter, all)?.takeRetainedValue(), CFArrayGetCount(list) > 0 {
-                return all ? .registered : .enabled
-            }
-        }
-        return .missing
+        guard let found = TISCreateInputSourceList(filter, includingDisabled)?.takeRetainedValue() as? [TISInputSource],
+              found.count == 1 else { return nil }
+        return found.first
     }
 
-    @MainActor func register(selected: URL?) async -> Status {
+    @MainActor func currentStatus() -> Status {
+        guard sourceID != nil, methodID != nil else { return .mismatch }
+        if source(includingDisabled: false) != nil { return .enabled }
+        return source(includingDisabled: true) == nil ? .missing : .registered
+    }
+
+    @MainActor func register(selected: URL?, enable: Bool = false) async -> Status {
         let state = currentStatus()
-        guard state == .missing, let methodID else { return state }
+        guard state == .missing || (enable && state == .registered), let methodID else { return state }
         let beta = settings.bundleIdentifier?.hasSuffix(".beta.mac") == true
         let filename = beta ? "FuyaoInputMethod Beta.app" : "FuyaoInputMethod.app"
         let url = selected ?? URL(filePath: "/Library/Input Methods", directoryHint: .isDirectory)
@@ -37,11 +41,18 @@ struct MacSourceRegistration: Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else { return .missing }
         guard await matchesInstalledPair(url, identifier: methodID) else { return .mismatch }
         guard !Task.isCancelled else { return .missing }
-        let result = TISRegisterInputSource(url as CFURL)
-        // A successful call can still produce no usable input source.
-        let registered = currentStatus()
-        if registered != .missing { return registered }
-        return result == noErr ? .unlisted : .failed(result)
+        if state == .missing {
+            let result = TISRegisterInputSource(url as CFURL)
+            // A successful call can still produce no usable input source.
+            let registered = currentStatus()
+            if registered == .missing { return result == noErr ? .unlisted : .failed(result) }
+            guard enable, registered == .registered else { return registered }
+        }
+        // Only an explicit Add action reaches this point. Never switch the user's current source.
+        guard let input = source(includingDisabled: true) else { return .unlisted }
+        let result = TISEnableInputSource(input)
+        if currentStatus() == .enabled { return .enabled }
+        return result == noErr ? .awaitingApproval : .enableFailed(result)
     }
 
     // Only auto-register the matching signed companion in the package's system

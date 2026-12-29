@@ -176,7 +176,10 @@
 "macOS 尚未列出此输入源。请重新检查，若仍未出现，请注销后重新登录。" = "macOS hasn’t listed this input source yet. Check again. If it still doesn’t appear, log out and log back in.";
 "macOS 未能注册输入法（错误码 %@）。请检查安装位置。" = "macOS couldn’t register the input method (error %@). Check the installation folder.";
 "重新检查输入源" = "Check Input Source Again";
-"注册完成，请在系统设置中添加输入源。" = "Registered. Add the input source in System Settings.";
+"正在添加输入源" = "Adding Input Source";
+"添加到输入源" = "Add to Input Sources";
+"macOS 未能启用输入源（错误码 %@）。" = "macOS couldn’t enable this input source (error %@).";
+"若 macOS 要求确认，请在键盘设置中点按输入源旁的“编辑”，再点按加号，在简体中文中添加“%@”。" = "If macOS requires confirmation, open Keyboard settings, click Edit next to Input Sources, then click + and add “%@” under Chinese, Simplified.";
 "测试本机预测速度" = "Benchmark local predictions";
 "清空试输入" = "Clear sample";
 "清除个人词条、关联和排序记录？Rime 用户词库会保留。" = "Clear personal words, associations and ranking data? Rime dictionaries will be kept.";

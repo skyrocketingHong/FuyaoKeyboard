@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+import Carbon
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -14,10 +15,24 @@ struct MacSourceGuide: View {
             switch status {
             case .checking:
                 ProgressView("正在检查输入源")
+            case .enabling:
+                ProgressView("正在添加输入源")
             case .enabled:
                 Label("输入源已启用", systemImage: "checkmark.circle.fill")
-            case .registered:
-                Label("注册完成，请在系统设置中添加输入源。", systemImage: "keyboard")
+            case .registered, .enableFailed, .awaitingApproval:
+                if case let .enableFailed(code) = status {
+                    Label("macOS 未能启用输入源（错误码 \(String(code))）。", systemImage: "exclamationmark.triangle")
+                }
+                if status != .awaitingApproval {
+                    Button("添加到输入源", systemImage: "plus.circle") { status = .enabling }
+                        .buttonStyle(.borderedProminent)
+                }
+                Text("若 macOS 要求确认，请在键盘设置中点按输入源旁的“编辑”，再点按加号，在简体中文中添加“\(KeyboardProduct.name)”。")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if status == .awaitingApproval {
+                    Button("重新检查输入源", systemImage: "arrow.clockwise") { status = .checking }
+                }
             case .missing, .mismatch, .unlisted, .failed:
                 if let warning {
                     Label { Text(warning).fixedSize(horizontal: false, vertical: true) } icon: {
@@ -35,23 +50,42 @@ struct MacSourceGuide: View {
                 Label("打开键盘设置", systemImage: "keyboard")
             }
         }
-        .task(id: status == .checking) {
-            guard status == .checking else { return }
-            let result = await registration.register(selected: selected)
-            guard !Task.isCancelled else { return }
-            selected = nil
-            status = result
+        .task(id: status) {
+            switch status {
+            case .checking, .enabling:
+                let result = await registration.register(selected: selected, enable: status == .enabling)
+                guard !Task.isCancelled else { return }
+                if result != .registered { selected = nil }
+                status = result
+            case .awaitingApproval:
+                // Settings can take time to publish a user-approved source.
+                for _ in 0..<60 {
+                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                    if registration.currentStatus() == .enabled { status = .enabled; return }
+                }
+            default: break
+            }
         }
         .onChange(of: phase) {
-            guard phase == .active, status != .checking else { return }
-            let current = registration.currentStatus()
-            if current != .missing || warning == nil { status = current }
+            if phase == .active { checkStatus() }
+        }
+        .onReceive(DistributedNotificationCenter.default().publisher(
+            for: Notification.Name(kTISNotifyEnabledKeyboardInputSourcesChanged as String)
+        )) { _ in
+            checkStatus()
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.applicationBundle]) { result in
             guard case let .success(url) = result else { return }
             selected = url
             status = .checking
         }
+    }
+
+    private func checkStatus() {
+        guard status != .checking, status != .enabling else { return }
+        let current = registration.currentStatus()
+        if current == .registered, status == .awaitingApproval { return }
+        if current != .missing || warning == nil { status = current }
     }
 
     private var warning: LocalizedStringKey? {
