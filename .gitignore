@@ -81,3 +81,4 @@ apple/.swiftpm/
 *.provisionprofile
 apple/Config/Local.xcconfig
 /apple/Sources/RimeKit/Resources/
+/apple/.build-counter.lock
