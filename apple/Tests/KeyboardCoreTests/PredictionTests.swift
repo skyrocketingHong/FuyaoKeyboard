@@ -17,7 +17,22 @@ func checkCoreMLPackage() async throws {
     let store = ModelStore(root: root)
     try await store.install(from: URL(filePath: zip))
     let info = try #require(await store.information)
-    #expect(info.format == 4 && info.bytes > 0)
+    #expect([4, 5].contains(info.format) && info.bytes > 0)
+    if info.format == 5 {
+        #expect(info.modelVersion != nil)
+        let baseline = [Candidate(index: 7, text: "今晚一切"), Candidate(index: 9, text: "今晚")]
+        let plain = try await store.predict(context: "请问", code: "jwyqcf", words: baseline)
+        #expect(Set(plain.map(\.index)) == [7, 9])
+        let ranked = try await store.predict(context: String(repeating: "本地输入测试", count: 30),
+                                             code: "jwyqcf", words: baseline, fullPinyin: true)
+        #expect(Set(baseline.map(\.index)).isSubset(of: Set(ranked.map(\.index))))
+        if ProcessInfo.processInfo.environment["FUYAO_TEST_V6_PATHS"] == "1" {
+            for phrase in ["今晚一起吃饭", "今晚一起出发"] {
+                #expect(ranked.contains { $0.isModelPath && $0.text == phrase })
+            }
+            #expect(ranked.first?.index == 7)
+        }
+    }
     let words = [Candidate(index: 7, text: "你好"), Candidate(index: 8, text: "你")]
     let results = try await store.predict(context: "今天", code: "nihao", words: words)
     #expect(Set(results.map(\.index)) == [7, 8])

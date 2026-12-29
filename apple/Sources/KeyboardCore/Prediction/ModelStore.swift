@@ -17,18 +17,12 @@ public struct LocalModelInfo: Sendable {
 public actor ModelStore {
     public static let shared = ModelStore(root: KeyboardStorage.sharedRoot.appending(path: "Models"))
     let root: URL
-    private var runtime: FormatFour?
+    private var runtime: KeyboardModel?
     private static let networks = ["Decoder", "Joint", "Future"]
     private struct Receipt: Codable {
         let active: UUID
         let previous: UUID?
-    }
-    private struct Manifest: Codable {
-        let format: Int
-        let modelVersion: String?
-        let language: String
-        let window: Int
-        let files: [String: String]
+        let paths: Bool?
     }
     init(root: URL) { self.root = root }
     private var marker: URL { root.appending(path: "active.json") }
@@ -39,8 +33,9 @@ public actor ModelStore {
     private var activeDirectory: URL? {
         guard let id = receipt?.active else { return nil }
         let folder = root.appending(path: id.uuidString)
-        let required = ["manifest.json", "vocabulary.json", "costs.json", "syllables.json"] +
+        var required = ["manifest.json", "vocabulary.json", "costs.json", "syllables.json"] +
             Self.networks.map { $0 + ".mlmodelc" }
+        if receipt?.paths == true { required.append(PinyinGraph.file) }
         guard required.allSatisfy({ FileManager.default.fileExists(atPath: folder.appending(path: $0).path) })
         else { return nil }
         return folder
@@ -51,7 +46,7 @@ public actor ModelStore {
     public var information: LocalModelInfo? {
         guard let folder = activeDirectory,
               let data = try? Data(contentsOf: folder.appending(path: "manifest.json")),
-              let manifest = try? JSONDecoder().decode(Manifest.self, from: data),
+              let manifest = try? JSONDecoder().decode(KeyboardModelManifest.self, from: data),
               let contents = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey])
         else { return nil }
         var bytes: Int64 = 0
@@ -76,15 +71,26 @@ public actor ModelStore {
         var activated = false
         defer { if !activated { try? fm.removeItem(at: folder) } }
         let archive = try Archive(url: zip, accessMode: .read)
+        let entries = try BackupZIP.entries(archive, rime: false, bytesLimit: 128 << 20, entryLimit: 14)
+        guard let marker = entries["manifest.json"],
+              let manifest = try? JSONDecoder().decode(KeyboardModelManifest.self, from: BackupZIP.read(marker, in: archive, limit: 1 << 20))
+        else { throw ModelFailure.invalidPackage }
+        let implementation = try manifest.implementation()
         var allowed = Set(["manifest.json", "vocabulary.json", "costs.json", "syllables.json"])
         for network in Self.networks {
             for part in ["Manifest.json", "Data/com.apple.CoreML/model.mlmodel", "Data/com.apple.CoreML/weights/weight.bin"] {
                 allowed.insert("\(network).mlpackage/\(part)")
             }
         }
+        if implementation == .v6 {
+            guard let paths = entries[PinyinGraph.file], (1...UInt64(PinyinGraph.limit)).contains(paths.uncompressedSize)
+            else { throw ModelFailure.invalidPackage }
+            allowed.insert(PinyinGraph.file)
+        }
+        guard Set(entries.keys) == allowed else { throw ModelFailure.invalidPackage }
         var digests = [String: String]()
         var remaining = 128 << 20
-        for item in archive {
+        for item in entries.values {
             let path = item.path
             guard item.type == .file, allowed.remove(path) != nil,
                   item.uncompressedSize <= remaining,
@@ -111,9 +117,7 @@ public actor ModelStore {
                 digests[path] = hash.finalize().map { String(format: "%02x", $0) }.joined()
             }
         }
-        let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: folder.appending(path: "manifest.json")))
-        guard allowed.isEmpty, manifest.format == 4, manifest.language == "zh-Hans",
-              manifest.window == 64, manifest.files == digests else { throw ModelFailure.invalidPackage }
+        guard allowed.isEmpty, manifest.files == digests else { throw ModelFailure.invalidPackage }
         for name in Self.networks {
             try Task.checkCancellation()
             let source = folder.appending(path: "\(name).mlpackage")
@@ -131,12 +135,12 @@ public actor ModelStore {
 
     private func activate(_ id: UUID, previous: UUID?) throws {
         unload()
-        let engine = try FormatFour(folder: root.appending(path: id.uuidString))
+        let engine = try KeyboardModel(folder: root.appending(path: id.uuidString))
         let words = [Candidate(index: 0, text: "你好"), Candidate(index: 1, text: "你")]
-        _ = try engine.infer(context: "今天", code: "nihao", words: words)
-        _ = try engine.infer(context: "今天", code: "", words: [])
+        _ = try engine.rank(context: "今天", code: "nihao", words: words, fullPinyin: true)
+        _ = try engine.predict(context: "今天")
         try Task.checkCancellation()
-        try JSONEncoder().encode(Receipt(active: id, previous: previous)).write(to: marker, options: .atomic)
+        try JSONEncoder().encode(Receipt(active: id, previous: previous, paths: engine.hasPaths)).write(to: marker, options: .atomic)
     }
 
     public func rollBack() throws {
@@ -144,7 +148,7 @@ public actor ModelStore {
         try activate(prior, previous: current.active)
     }
 
-    func predict(context: String, code: String, words: [Candidate]) throws -> [Candidate] {
+    func predict(context: String, code: String, words: [Candidate], fullPinyin: Bool = false) throws -> [Candidate] {
         try Task.checkCancellation()
         guard let current = receipt else {
             unload()
@@ -153,11 +157,14 @@ public actor ModelStore {
         let path = root.appending(path: current.active.uuidString)
         if runtime?.folder != path {
             unload()
-            runtime = try FormatFour(folder: path)
+            runtime = try KeyboardModel(folder: path)
         }
         guard let runtime else { throw ModelFailure.noModel }
         do {
-            return try autoreleasepool { try runtime.infer(context: context, code: code, words: words) }
+            return try autoreleasepool {
+                if words.isEmpty { return code.isEmpty ? try runtime.predict(context: context) : [] }
+                return try runtime.rank(context: context, code: code, words: words, fullPinyin: fullPinyin)
+            }
         } catch ModelFailure.lowMemory {
             unload()
             throw ModelFailure.lowMemory

@@ -41,6 +41,7 @@ public final class InputSession {
     private let clientID: String?
     private let source: () -> SchemeRuntime
     private let defaults: UserDefaults
+    private let modelStore: ModelStore
     private let root: URL
     private var engine: RimeSession?
     private var state = RimeState()
@@ -48,6 +49,7 @@ public final class InputSession {
     private var inference: Task<Void, Never>?
     private var deadline: Task<Void, Never>?
     private var conversionID = Int.min
+    private var nextPathID = -1_000
     private var converted = [Candidate]()
     private var componentSession: RimeSession?
     private var selectionIsCurrent: (() -> Bool)?
@@ -77,12 +79,14 @@ public final class InputSession {
     }
 
     init(fullAccess: Bool, sensitive: Bool, remote: Bool, clientID: String?, defaults: UserDefaults,
-         root: URL, search: Bool = false, runtime: @escaping () -> SchemeRuntime) {
+         root: URL, search: Bool = false, modelStore: ModelStore = .shared,
+         runtime: @escaping () -> SchemeRuntime) {
         self.fullAccess = fullAccess
         self.sensitive = sensitive
         self.remote = remote
         self.clientID = clientID
         self.defaults = defaults
+        self.modelStore = modelStore
         self.root = root
         self.search = search
         self.source = runtime
@@ -99,7 +103,7 @@ public final class InputSession {
         persistent = mayLearn
         lastMode = preferred
         isEnglish = true
-        if !restricted && lastMode == .traditional { Task { await ModelStore.shared.unload() } }
+        if !restricted && lastMode == .traditional { Task { [modelStore] in await modelStore.unload() } }
         guard !sensitive, let folder = currentSource.folder else { return }
         do {
             if !search {
@@ -145,7 +149,7 @@ public final class InputSession {
         if preferred != lastMode {
             cancel()
             if lastMode == .local || preferred == .traditional {
-                Task { await ModelStore.shared.unload() }
+                Task { [modelStore] in await modelStore.unload() }
             }
             lastMode = preferred
             clearConversions()
@@ -180,7 +184,7 @@ public final class InputSession {
         clearConversions()
         showNativeWords()
         report(.traditional, "lowMemory")
-        Task { await ModelStore.shared.unload() }
+        Task { [modelStore] in await modelStore.unload() }
         onChange?()
     }
 
@@ -230,19 +234,22 @@ public final class InputSession {
         _ = onCommit?(text)
     }
 
-    public func select(_ index: Int) {
+    public func select(_ index: Int, explicit: Bool = true) {
         refresh()
         guard let item = candidates.first(where: { $0.index == index }) else { return }
         let code = rawInput
+        if item.isModelPath && !permitsPinyinPaths { return }
         if item.isConversion {
             guard canConvert, selectionIsCurrent?() != false else { endConversion(); return }
             engine?.clear()
             accept(item.text, code: code, selected: false)
         } else if search || index < 0 {
             engine?.clear()
-            accept(item.text, code: code, selected: true)
+            accept(item.text, code: code, selected: true, explicit: explicit)
         } else if engine?.select(index: index) == true {
-            if let text = engine?.takeCommit() { accept(text, code: code, selected: true) }
+            if let text = engine?.takeCommit() {
+                accept(text, code: code, selected: true, explicit: explicit && text == item.text)
+            }
             else { update() }
         }
     }
@@ -273,7 +280,9 @@ public final class InputSession {
         cancel()
         let consumed = engine.process(key: code, modifiers: modifiers)
         if let text = engine.takeCommit() {
-            accept(text, code: before, selected: !before.isEmpty && (code == 32 || (49...57).contains(code)))
+            let digit = (49...57).contains(code) && state.candidates.indices.contains(Int(code - 49)) &&
+                state.candidates[Int(code - 49)].text == text
+            accept(text, code: before, selected: !before.isEmpty && (code == 32 || digit), explicit: digit)
             return true
         }
         update()
@@ -281,9 +290,10 @@ public final class InputSession {
         return consumed
     }
 
-    private func accept(_ text: String, code: String, selected: Bool) {
-        let rival = nativeWords.first?.text
-        let correction = candidates.first(where: { $0.text == text && $0.comment.hasPrefix("↺") })?.comment
+    private func accept(_ text: String, code: String, selected: Bool, explicit: Bool = false) {
+        let visibleFirst = candidates.first(where: { !$0.isConversion })?.text
+        let rival = explicit || visibleFirst == text ? visibleFirst : nil
+        let correction = explicit ? candidates.first(where: { $0.text == text && !$0.editPattern.isEmpty })?.comment : nil
         cancel()
         clearConversions()
         state = engine?.state() ?? RimeState()
@@ -337,10 +347,26 @@ public final class InputSession {
     private func apply(_ result: Prediction) {
         guard !tracking else { pending = result; return }
         report(result.mode, result.reason)
-        let displayed = addingConversions(to: result.candidates)
+        // A late click must not select a different path at the same visual
+        // position after a key press. Rime's own absolute IDs never change.
+        let bound = result.candidates.map { item -> Candidate in
+            guard item.isModelPath else { return item }
+            defer { nextPathID -= 1 }
+            return Candidate(index: nextPathID, text: item.text, comment: item.comment)
+        }
+        let displayed = addingConversions(to: bound)
         guard candidates != displayed else { return }
         candidates = displayed
         onChange?()
+    }
+
+    private var permitsPinyinPaths: Bool {
+        guard !restricted, !isEnglish, conversionText == nil, page == 0, highlight == 0,
+              ["fuyao_rime", "rime_ice", "luna_pinyin"].contains(schemaID),
+              rawInput.wholeMatch(of: /[a-z]{2,128}/) != nil,
+              let first = wholeCandidate, first.wholeMatch(of: /[㐀-鿿]{1,32}/) != nil else { return false }
+        let code = rawInput
+        return !state.candidates.prefix(3).contains { $0.text.lowercased() == code }
     }
 
     private func request() {
@@ -353,6 +379,9 @@ public final class InputSession {
             (["fuyao_rime", "rime_ice", "t9", "luna_pinyin"].contains(schemaID) || schemaID.hasPrefix("double_pinyin"))
         guard compatible else { report(.traditional, "unsupported"); return }
         let code = rawInput
+        guard code.isEmpty || (!isEnglish && page == 0 && wholeCandidate != nil) else { return }
+        let fullPinyin = permitsPinyinPaths
+        let store = modelStore
         let id = generation
         let learning = mayLearn
         let includeHistory = defaults.bool(forKey: "historyIndex")
@@ -373,7 +402,7 @@ public final class InputSession {
                 // Only read host text after the pause. A cancelled key or an
                 // unavailable model without personal ranking needs no context
                 // and must not create a speculative Rime session.
-                let ready = mode == .local ? await ModelStore.shared.installed : true
+                let ready = mode == .local ? await store.installed : true
                 try Task.checkCancellation()
                 guard self?.generation == id, self?.preferred == mode, self?.mayLearn == learning else { return }
                 if !ready && !learning {
@@ -385,8 +414,9 @@ public final class InputSession {
                 guard !history.isEmpty || !code.isEmpty else { self?.deadline?.cancel(); return }
                 var result = Prediction(candidates: original, mode: .traditional, reason: "local.noModel")
                 if ready {
-                    let pool = self?.withCorrections(original, code: code) ?? original
-                    result = try await Predictor.run(mode: mode, context: history, code: code, words: pool, useLocal: local)
+                    let pool = fullPinyin ? self?.withCorrections(original, code: code) ?? original : original
+                    result = try await Predictor.run(mode: mode, context: history, code: code, words: pool,
+                                                     useLocal: local, store: store, fullPinyin: fullPinyin)
                     if result.mode == .traditional {
                         result = Prediction(candidates: original, mode: .traditional, reason: result.reason)
                     }
@@ -428,7 +458,7 @@ public final class InputSession {
                 if started.duration(to: .now) > .milliseconds(6) || options.count >= min(16, words.count + 3) { return options }
                 chars[i] = replacement
                 guard other.setInput(String(chars)), let first = other.state().candidates.first,
-                      first.text.count >= 2, !options.contains(where: { $0.text == first.text }) else { continue }
+                      other.completeCandidate == first.text, first.text.count >= 2, !options.contains(where: { $0.text == first.text }) else { continue }
                 options.append(Candidate(index: -50 - options.count, text: first.text, comment: "↺ \(letter)>\(replacement)"))
             }
             chars[i] = letter

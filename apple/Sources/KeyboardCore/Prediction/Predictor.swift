@@ -40,7 +40,7 @@ enum Predictor {
     }
 
     static func run(mode: PredictionMode, context: String, code: String, words: [Candidate],
-                    useLocal: Bool) async throws -> Prediction {
+                    useLocal: Bool, store: ModelStore, fullPinyin: Bool) async throws -> Prediction {
         var reason = ""
         if mode == .apple {
             do {
@@ -61,7 +61,7 @@ enum Predictor {
         }
         if useLocal && mode != .traditional {
             do {
-                let result = try await ModelStore.shared.predict(context: context, code: code, words: words)
+                let result = try await store.predict(context: context, code: code, words: words, fullPinyin: fullPinyin)
                 return Prediction(candidates: result, mode: .local, reason: reason)
             } catch ModelFailure.lowMemory {
                 throw ModelFailure.lowMemory

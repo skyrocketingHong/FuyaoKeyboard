@@ -92,6 +92,34 @@ extension EngineTests {
             session.endConversion()
             #expect(session.schemaID == "double_pinyin_flypy")
         }
+        if ProcessInfo.processInfo.environment["FUYAO_TEST_V6_PATHS"] == "1",
+           let model = ProcessInfo.processInfo.environment["FUYAO_TEST_MODEL"] {
+            let models = ModelStore(root: root.appending(path: "Models"))
+            try await models.install(from: URL(filePath: model))
+            let session = InputSession(fullAccess: false, sensitive: false, remote: false, clientID: nil,
+                                       defaults: settings, root: root, modelStore: models,
+                                       runtime: { SchemeRuntime(folder: store.activeURL, input: .init(mode: .smart)) })
+            var commits = [String]()
+            session.onCommit = { commits.append($0); return true }
+            session.switchSchema("fuyao_rime")
+            for (code, target) in [("jwyqcf", "今晚一起吃饭"), ("fyjp", "扶摇键盘"), ("xa", "西安")] {
+                for key in code.utf8 { session.key(Int32(key)) }
+                let initial = session.candidates
+                try await Task.sleep(for: .milliseconds(900))
+                #expect(session.actualMode == .local)
+                #expect(session.candidates.first == initial.first)
+                #expect(session.number(for: 0) == 1)
+                #expect(Set(initial.map(\.index)).isSubset(of: Set(session.candidates.map(\.index))))
+                let chosen = try #require(session.candidates.first { $0.text == target })
+                if chosen.isModelPath { #expect(session.number(for: chosen.index) == nil) }
+                session.select(chosen.index)
+                session.select(chosen.index)
+                #expect(commits.last == target && session.preedit.isEmpty)
+                session.reset()
+            }
+            #expect(commits == ["今晚一起吃饭", "扶摇键盘", "西安"])
+            await models.unload()
+        }
         let beforeCancel = received
         settings.set("local", forKey: "predictionMode")
         session.context = { Issue.record("Cancelled prediction read host text"); return "" }
