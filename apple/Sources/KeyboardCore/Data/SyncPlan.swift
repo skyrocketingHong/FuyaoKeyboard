@@ -112,9 +112,8 @@ public actor SyncCoordinator {
         let exchange = LearningExchange(vault: vault, storage: storage, cipher: BackupCipher(password: plan.passphrase),
                                         source: plan.source, label: plan.label, dictionaries: plan.dictionaries,
                                         allowed: allowed)
-        let result = try await exchange.run(previous: previous)
+        _ = try await exchange.run(previous: previous)
         if plan.dictionaries { KeyboardStorage.defaults.set(true, forKey: "syncRime") }
-        try vault.locked { try vault.save(result, name: name) }
         plan.lastSuccess = .now
         try keychain.save(JSONEncoder().encode(plan), account: "plan", replace: true)
         return plan

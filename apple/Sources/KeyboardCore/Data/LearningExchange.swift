@@ -177,13 +177,17 @@ struct LearningExchange: Sendable {
         }
 
         try check()
-        let state = try vault.locked {
+        // Do not expose peer data locally before publication succeeds. A failed
+        // ETag check, revoked access or lost connection must leave no partial merge.
+        let report = "sync-" + source
+        let (state, revision, reportRevision) = try vault.locked {
             var state = try vault.read(LexiconState.name, default: LexiconState())
             try state.merge(merged)
-            incoming["Personal/" + LexiconState.name] = try vault.encode(state, name: LexiconState.name)
-            try check()
-            try vault.replace(incoming)
-            return state
+            return (state, try vault.revision(LexiconState.name), try vault.revision(report))
+        }
+        func ensureCurrent() throws {
+            guard try vault.revision(LexiconState.name) == revision,
+                  try vault.revision(report) == reportRevision else { throw TransferError.conflict }
         }
         let bytes = try state.packet.checkpoint()
         let fingerprint = bytes.transferDigest
@@ -212,7 +216,18 @@ struct LearningExchange: Sendable {
         let result = SyncIndex(heads: others + [current])
         try result.validate(previous: remote)
         try check()
-        if changed { try await result.announce(current, storage: storage, tag: tag, cipher: cipher) }
+        if changed {
+            try vault.locked(write: false, ensureCurrent)
+            try await result.announce(current, storage: storage, tag: tag, cipher: cipher)
+        }
+        try check()
+        try vault.locked {
+            try ensureCurrent()
+            incoming["Personal/" + LexiconState.name] = try vault.encode(state, name: LexiconState.name)
+            incoming["Personal/" + report] = try vault.encode(result, name: report)
+            try check()
+            try vault.replace(incoming)
+        }
         return result
     }
 }
