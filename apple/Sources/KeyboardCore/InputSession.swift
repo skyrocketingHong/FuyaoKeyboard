@@ -1,0 +1,379 @@
+import Foundation
+import RimeKit
+
+/// The input queue is the main actor. Inference only receives immutable snapshots.
+@MainActor
+public final class InputSession {
+    public var onChange: (() -> Void)?
+    public var onCommit: ((String) -> Bool)?
+    public var context: (() -> String)?
+    public private(set) var candidates = [Candidate]()
+    public private(set) var isEnglish = true
+    public private(set) var actualMode = PredictionMode.traditional
+    public private(set) var fallback = ""
+    public var preedit: String { state.preedit }
+    public var rawInput: String { engine?.rawInput ?? "" }
+    public var caret: Int { engine?.caret ?? 0 }
+    public var schemas: [String: String] {
+        Dictionary((engine?.schemas ?? []).map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+    }
+    public var schemaID: String { engine?.schemaID ?? "" }
+    public var isLastPage: Bool { state.isLastPage }
+    public var page: Int { state.page }
+    public var highlight: Int { state.highlight }
+    public var showingSuggestions: Bool { state.preedit.isEmpty && !candidates.isEmpty }
+
+    private let fullAccess: Bool
+    private let sensitive: Bool
+    private let remote: Bool
+    private let search: Bool
+    private let clientID: String?
+    private let source: () -> URL?
+    private let defaults: UserDefaults
+    private let root: URL
+    private var engine: RimeSession?
+    private var state = RimeState()
+    private var generation = 0
+    private var inference: Task<Void, Never>?
+    private var deadline: Task<Void, Never>?
+    private var tracking = false
+    private var pending: Prediction?
+    private var lowMemory = false
+    private var confirmed = ""
+    private var currentSource: URL?
+    private var persistent = false
+    private var lastMode = PredictionMode.traditional
+    private var restricted: Bool { search || sensitive || remote || defaults.bool(forKey: "remoteInput") }
+    private var mayLearn: Bool { fullAccess && !restricted && defaults.bool(forKey: "personalLearning") }
+    private var preferred: PredictionMode {
+        restricted ? .traditional : PredictionMode(rawValue: defaults.string(forKey: "predictionMode") ?? "") ?? .local
+    }
+
+    public convenience init(fullAccess: Bool, sensitive: Bool = false, remote: Bool = false, clientID: String? = nil) {
+        self.init(fullAccess: fullAccess, sensitive: sensitive, remote: remote, clientID: clientID,
+                  defaults: KeyboardStorage.defaults, root: KeyboardStorage.writableRoot(fullAccess: fullAccess),
+                  source: { SchemeStore.current })
+    }
+
+    init(fullAccess: Bool, sensitive: Bool, remote: Bool, clientID: String?, defaults: UserDefaults,
+         root: URL, search: Bool = false, source: @escaping () -> URL?) {
+        self.fullAccess = fullAccess
+        self.sensitive = sensitive
+        self.remote = remote
+        self.clientID = clientID
+        self.defaults = defaults
+        self.root = root
+        self.search = search
+        self.source = source
+        connect()
+    }
+
+    isolated deinit { cancel() }
+
+    private func connect() {
+        reset()
+        engine?.close()
+        engine = nil
+        currentSource = source()
+        persistent = mayLearn
+        lastMode = preferred
+        isEnglish = true
+        guard !sensitive, let folder = currentSource else { return }
+        do {
+            if !search {
+                try RimeEngine.shared.start(shared: folder, user: root.appending(path: "RimeUser"),
+                                            learningEnabled: persistent)
+            }
+            let session = try RimeEngine.shared.makeSession()
+            engine = session
+            let perApp = defaults.bool(forKey: "rememberPerApp") ? clientID : nil
+            if let id = perApp.flatMap({ defaults.string(forKey: "schema." + $0) }) ?? defaults.string(forKey: "schemaID") {
+                _ = session.selectSchema(id)
+            }
+            isEnglish = !search && (perApp.map { defaults.bool(forKey: "ascii." + $0) } ?? false)
+            session.setOption("ascii_mode", enabled: false)
+            if persistent, defaults.bool(forKey: "syncRime") { synchronize() }
+        } catch { fallback = "rime.unavailable" }
+    }
+
+    private func synchronize() {
+        let schema = schemaID
+        do {
+            try RimeEngine.shared.syncUserData()
+            defaults.set(false, forKey: "syncRime")
+        } catch { fallback = "rime.syncFailed" }
+        if let newSession = try? RimeEngine.shared.makeSession() {
+            _ = newSession.selectSchema(schema)
+            engine = newSession
+        }
+    }
+
+    public func makeSearchSession() -> InputSession {
+        InputSession(fullAccess: false, sensitive: sensitive, remote: true, clientID: nil,
+                     defaults: defaults, root: root, search: true, source: source)
+    }
+
+    public func refresh() {
+        if engine?.isValid == false || source() != currentSource || persistent != mayLearn {
+            connect()
+        } else if preferred != lastMode {
+            cancel()
+            lastMode = preferred
+            candidates = nativeWords
+            onChange?()
+        }
+    }
+
+    private func cancel() {
+        generation &+= 1
+        inference?.cancel()
+        deadline?.cancel()
+        inference = nil
+        deadline = nil
+        pending = nil
+    }
+
+    public func reset() {
+        cancel()
+        engine?.clear()
+        state = RimeState()
+        candidates = []
+        tracking = false
+        confirmed = ""
+        onChange?()
+    }
+
+    public func memoryWarning() {
+        cancel()
+        lowMemory = true
+        candidates = nativeWords
+        report(.traditional, "lowMemory")
+        Task { await ModelStore.shared.unload() }
+        onChange?()
+    }
+
+    public func toggleEnglish() {
+        guard engine != nil else { return }
+        isEnglish.toggle()
+        if let clientID, fullAccess, !restricted, defaults.bool(forKey: "rememberPerApp") {
+            defaults.set(isEnglish, forKey: "ascii." + clientID)
+        }
+        reset()
+    }
+
+    public func switchSchema(_ id: String) {
+        guard engine?.selectSchema(id) == true else { return }
+        isEnglish = false
+        if fullAccess && !restricted {
+            let key = defaults.bool(forKey: "rememberPerApp") ? clientID.map { "schema." + $0 } : nil
+            defaults.set(id, forKey: key ?? "schemaID")
+        }
+        reset()
+    }
+
+    public func setOption(_ name: String, enabled: Bool) {
+        if name == "ascii_mode" {
+            if enabled != isEnglish { toggleEnglish() }
+            return
+        }
+        engine?.setOption(name, enabled: enabled)
+        update()
+    }
+    public func option(_ name: String) -> Bool { name == "ascii_mode" ? isEnglish : engine?.option(name) == true }
+    public func moveCaret(to byteOffset: Int) { engine?.setCaret(byteOffset); update() }
+    public func changePage(backward: Bool) { _ = engine?.changePage(backward: backward); update() }
+    public func forget(_ index: Int) {
+        guard mayLearn, let word = candidates.first(where: { $0.index == index }) else { return }
+        if index >= 0 { _ = engine?.delete(index: index) }
+        try? PersonalLexicon(root: root).forget(word.text)
+        update()
+    }
+
+    public func insert(_ text: String) {
+        guard !text.isEmpty else { return }
+        reset()
+        _ = onCommit?(text)
+    }
+
+    public func select(_ index: Int) {
+        refresh()
+        guard let item = candidates.first(where: { $0.index == index }) else { return }
+        let code = rawInput
+        if search || index < 0 {
+            engine?.clear()
+            accept(item.text, code: code, selected: true)
+        } else if engine?.select(index: index) == true {
+            if let text = engine?.takeCommit() { accept(text, code: code, selected: true) }
+            else { update() }
+        }
+    }
+
+    @discardableResult
+    public func key(_ code: Int32, modifiers: Int32 = 0) -> Bool {
+        refresh()
+        if showingSuggestions {
+            let suggestion = (49...57).contains(code) ? candidates.dropFirst(Int(code - 49)).first : nil
+            if let suggestion, clientID != nil { select(suggestion.index); return true }
+            cancel()
+            candidates = []
+            onChange?()
+            if code == 0xff08 || code == 0xff1b { return true }
+        }
+        guard let engine, !isEnglish else { return false }
+        let before = rawInput
+        if search {
+            // Search never calls Rime's commit path, even when the main session can learn.
+            if code == 0xff08 && !before.isEmpty { _ = engine.setInput(String(before.dropLast())) }
+            else if code == 32, let first = candidates.first { select(first.index); return true }
+            else if (97...122).contains(code) || (48...57).contains(code) || code == 39 {
+                _ = engine.setInput(before + String(UnicodeScalar(UInt32(code))!))
+            } else { return false }
+            update()
+            return true
+        }
+        cancel()
+        let consumed = engine.process(key: code, modifiers: modifiers)
+        if let text = engine.takeCommit() {
+            accept(text, code: before, selected: !before.isEmpty && (code == 32 || (49...57).contains(code)))
+            return true
+        }
+        update()
+        if !consumed { confirmed = "" }
+        return consumed
+    }
+
+    private func accept(_ text: String, code: String, selected: Bool) {
+        let rival = nativeWords.first?.text
+        let correction = candidates.first(where: { $0.text == text && $0.comment.hasPrefix("↺") })?.comment
+        cancel()
+        state = engine?.state() ?? RimeState()
+        candidates = nativeWords
+        let before = confirmed
+        let accepted = onCommit?(text) == true
+        if accepted && selected && !restricted {
+            confirmed = String((before + text).suffix(32))
+            if mayLearn {
+                let user = root
+                let pattern = defaults.bool(forKey: "keyLearning") ? correction : nil
+                Task { await Learner.shared.record(user, text, before, code, rival, pattern) }
+            }
+        } else { confirmed = "" }
+        onChange?()
+        if !preedit.isEmpty || (accepted && selected && !defaults.bool(forKey: "disableContinuation")) {
+            request()
+        }
+    }
+
+    private var nativeWords: [Candidate] {
+        state.candidates.map { Candidate(index: $0.index, text: $0.text, comment: $0.comment) }
+    }
+    private func update() {
+        cancel()
+        state = engine?.state() ?? RimeState()
+        candidates = nativeWords
+        onChange?()
+        if !rawInput.isEmpty && page == 0 { request() }
+    }
+
+    public func setTracking(_ active: Bool) {
+        tracking = active
+        if !active, let value = pending {
+            pending = nil
+            apply(value)
+        }
+    }
+
+    private func report(_ mode: PredictionMode, _ why: String) {
+        actualMode = mode
+        fallback = why
+        if fullAccess && !restricted {
+            defaults.set(mode.rawValue, forKey: "actualMode")
+            defaults.set(why, forKey: "modelReason")
+        }
+    }
+
+    private func apply(_ result: Prediction) {
+        guard !tracking else { pending = result; return }
+        candidates = result.candidates
+        report(result.mode, result.reason)
+        onChange?()
+    }
+
+    private func request() {
+        let mode = preferred
+        guard mode != .traditional, !lowMemory else { return }
+        let language = defaults.dictionary(forKey: "schemaLanguages")?[schemaID] as? String
+        let compatible = language.map { $0 == "zh-Hans" || $0 == "zh" } ??
+            (["fuyao_rime", "rime_ice", "t9", "luna_pinyin"].contains(schemaID) || schemaID.hasPrefix("double_pinyin"))
+        guard compatible else { report(.traditional, "unsupported"); return }
+        let code = rawInput
+        let history = String((context?() ?? confirmed).suffix(64))
+        guard !history.isEmpty || !code.isEmpty else { return }
+        let id = generation
+        let learning = mayLearn
+        let includeHistory = defaults.bool(forKey: "historyIndex")
+        let local = mode == .local || defaults.bool(forKey: "allowLocalFallback")
+        let original = candidates
+        let user = root
+        deadline = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(mode == .apple ? 1800 : 850))
+            guard !Task.isCancelled, let self, id == generation else { return }
+            cancel()
+            report(.traditional, "timeout")
+        }
+        inference = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(mode == .apple ? 260 : 55))
+                guard self?.generation == id else { return }
+                let pool = self?.withCorrections(original, code: code) ?? original
+                var result = try await Predictor.run(mode: mode, context: history, code: code, words: pool, useLocal: local)
+                if result.mode == .traditional { result = Prediction(candidates: original, mode: .traditional, reason: result.reason) }
+                if learning, let personal = try? await Learner.shared.apply(user, result.candidates, code, history, includeHistory) {
+                    result = Prediction(candidates: personal, mode: result.mode, reason: result.reason)
+                }
+                try Task.checkCancellation()
+                guard let self, generation == id, mayLearn == learning, preferred == mode, currentSource == source() else { return }
+                deadline?.cancel()
+                apply(result)
+            } catch { /* Cancellation keeps the original Rime page. */ }
+        }
+    }
+
+    private func withCorrections(_ words: [Candidate], code: String) -> [Candidate] {
+        guard ["fuyao_rime", "rime_ice"].contains(schemaID), (4...32).contains(code.count),
+              code.allSatisfy({ $0.isASCII && $0.isLetter }), let other = try? RimeEngine.shared.makeSession()
+        else { return words }
+        defer { other.close() }
+        _ = other.selectSchema(schemaID)
+        let keys = ["qwertyuiop", "asdfghjkl", "zxcvbnm"].enumerated().flatMap { row, chars in
+            chars.enumerated().map { ($1, $0 * 2 + row, row) }
+        }
+        var options = words
+        var chars = Array(code)
+        let started = ContinuousClock.now
+        for i in chars.indices.reversed() {
+            guard let (letter, x, y) = keys.first(where: { $0.0 == chars[i] }) else { continue }
+            for (replacement, u, v) in keys where abs(x - u) <= 2 && abs(y - v) <= 1 && replacement != letter {
+                if started.duration(to: .now) > .milliseconds(6) || options.count >= min(16, words.count + 3) { return options }
+                chars[i] = replacement
+                guard other.setInput(String(chars)), let first = other.state().candidates.first,
+                      first.text.count >= 2, !options.contains(where: { $0.text == first.text }) else { continue }
+                options.append(Candidate(index: -50 - options.count, text: first.text, comment: "↺ \(letter)>\(replacement)"))
+            }
+            chars[i] = letter
+        }
+        return options
+    }
+}
+
+private actor Learner {
+    static let shared = Learner()
+    func record(_ root: URL, _ word: String, _ before: String, _ code: String, _ rival: String?, _ pattern: String?) {
+        guard KeyboardStorage.defaults.bool(forKey: "personalLearning") else { return }
+        try? PersonalLexicon(root: root).learn(word, context: before, code: code)
+        try? PersonalRanking(root: root).selected(word: word, rival: rival, corrected: pattern)
+    }
+    func apply(_ root: URL, _ words: [Candidate], _ code: String, _ context: String, _ includeHistory: Bool) throws -> [Candidate] {
+        try PersonalRanking(root: root).apply(to: words, code: code, context: context, includeHistory: includeHistory)
+    }
+}
