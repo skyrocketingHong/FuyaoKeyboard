@@ -99,3 +99,48 @@ private func recordChoice(_ index: Int, _ model: PersonalRanking, reverse: Bool 
     #expect(try model.apply(to: [], code: "xiaoche", context: "", includeHistory: true).isEmpty)
     #expect(try model.apply(to: candidates, code: "cc", context: "", includeHistory: false, keyLearning: true) == candidates)
 }
+
+@Test func legacyEvidenceStaysReadableWithoutSeedingNewTraining() throws {
+    struct StoredVersion: Codable {
+        var weights: [String: Double]
+        var trainedThrough: Int
+        var validation: Int
+        var correct: Int
+    }
+    struct LegacyTrial: Codable {
+        let selected: String
+        let rival: String
+    }
+    struct LegacyRanking: Codable {
+        var trials = [LegacyTrial]()
+        var total = 0
+        var corrections = [String: Int]()
+        var history = [String: [String]]()
+        var versions = [StoredVersion]()
+        var forgotten = [String]()
+        var firstChoices = [String]()
+    }
+    let vault = testVault()
+    defer { try? FileManager.default.removeItem(at: vault.root) }
+    let model = PersonalRanking(vault: vault)
+    var old = LegacyRanking()
+    let rival = String(Data("小车".utf8).transferDigest.prefix(24))
+    old.firstChoices = Array(repeating: rival, count: 4)
+    old.trials = (0..<16).map { LegacyTrial(selected: "past\($0 % 2)", rival: rival) }
+    old.total = old.trials.count
+    old.versions = [StoredVersion(weights: ["old": 1], trainedThrough: 12, validation: 4, correct: 4)]
+    try vault.locked { try vault.save(old, name: "ranking.v1") }
+
+    #expect(try model.summary().samples == 0)
+    #expect(try model.summary().versions == 1)
+    #expect(throws: TransferError.empty) { try model.train() }
+    for index in 0..<8 { try recordChoice(index, model) }
+    try model.train()
+    let state = try vault.read("ranking.v1", default: LegacyRanking())
+    #expect(state.versions.count == 2)
+    #expect(state.versions.first?.weights["old"] == 1 && state.versions.last?.weights["old"] == nil)
+    #expect(state.firstChoices == old.firstChoices)
+    #expect(try model.summary().samples == 8)
+    try model.rollBack()
+    #expect(try model.summary().versions == 1)
+}

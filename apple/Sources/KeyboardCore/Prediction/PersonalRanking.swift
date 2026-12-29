@@ -6,6 +6,7 @@ public struct PersonalRanking: Sendable {
     private struct Trial: Codable {
         let selected: String
         let rival: String
+        let isolated: Bool?
     }
 
     private struct Version: Codable {
@@ -13,6 +14,7 @@ public struct PersonalRanking: Sendable {
         let trainedThrough: Int
         let validation: Int
         let correct: Int
+        let isolated: Bool?
     }
 
     private struct State: Codable {
@@ -24,6 +26,10 @@ public struct PersonalRanking: Sendable {
         var forgotten = Set<String>()
         // Optional fields keep encrypted ranking.v1 files from previous versions readable.
         var firstChoices: [String]?
+        var isolatedFirstChoices: [String]?
+        // Older builds did not distinguish Foundation Models output. Preserve
+        // their records and rollback versions without using them for fitting.
+        var eligible: [Trial] { trials.filter { $0.isolated == true } }
         var lastChoice: Date?
         var lastAttempt: Date?
         var evaluatedThrough: Int?
@@ -56,14 +62,14 @@ public struct PersonalRanking: Sendable {
             data.lastChoice = .now
             if rival == word {
                 // Guard accepted first choices without inventing a losing alternative.
-                var first = data.firstChoices ?? []
+                var first = data.isolatedFirstChoices ?? []
                 first.append(selected)
-                data.firstChoices = Array(first.suffix(512))
+                data.isolatedFirstChoices = Array(first.suffix(512))
             }
             if let rival, rival != word, rival.wholeMatch(of: /[㐀-鿿]{1,32}/) != nil {
                 let other = Self.id(rival)
                 if !data.forgotten.contains(other) {
-                    data.trials.append(Trial(selected: selected, rival: other))
+                    data.trials.append(Trial(selected: selected, rival: other, isolated: true))
                     data.total += 1
                     if data.trials.count > 30_000 { data.trials.removeFirst() }
                 }
@@ -82,6 +88,7 @@ public struct PersonalRanking: Sendable {
             let count = state.trials.count
             state.trials.removeAll { $0.selected == id || $0.rival == id }
             state.firstChoices?.removeAll { $0 == id }
+            state.isolatedFirstChoices?.removeAll { $0 == id }
             // Deletion can also shift a validation cutoff. No rollback may restore either side.
             if count != state.trials.count || state.versions.contains(where: { $0.weights[id] != nil }) {
                 state.evaluatedThrough = nil
@@ -94,7 +101,7 @@ public struct PersonalRanking: Sendable {
     public func summary() throws -> (samples: Int, versions: Int, corrections: Int, validation: Int, correct: Int) {
         try vault.locked(write: false) {
             let state = try read()
-            return (state.trials.count, state.versions.count, state.corrections.values.reduce(0, +),
+            return (state.eligible.count, state.versions.count, state.corrections.values.reduce(0, +),
                     state.versions.last?.validation ?? 0, state.versions.last?.correct ?? 0)
         }
     }
@@ -131,13 +138,14 @@ public struct PersonalRanking: Sendable {
         }
         // Count at most four confirmations per selected word toward the minimum.
         // Both sides of the chronological split must span more than one choice.
-        let validation = max(4, data.trials.count / 5)
+        let trials = data.eligible
+        let validation = max(4, trials.count / 5)
         let cutoff = data.total - validation
-        let previous = data.versions.last
-        let start = max(previous?.trainedThrough ?? 0, data.total - data.trials.count)
-        let train = data.trials.dropLast(validation)
-        let heldOut = data.trials.suffix(validation)
-        let counts = data.trials.reduce(into: [String: Int]()) { $0[$1.selected, default: 0] += 1 }
+        let previous = data.versions.last.flatMap { $0.isolated == true ? $0 : nil }
+        let start = max(previous?.trainedThrough ?? 0, data.total - trials.count)
+        let train = trials.dropLast(validation)
+        let heldOut = trials.suffix(validation)
+        let counts = trials.reduce(into: [String: Int]()) { $0[$1.selected, default: 0] += 1 }
         guard start < cutoff, counts.values.reduce(0, { $0 + min($1, 4) }) >= 8,
               Set(train.map(\.selected)).count > 1, Set(heldOut.map(\.selected)).count > 1 else {
             if automatic { return false }
@@ -178,14 +186,14 @@ public struct PersonalRanking: Sendable {
             let new = score(weights, rows)
             return new.correct >= old.correct && new.loss <= old.loss + 1e-9
         }
-        let first = (data.firstChoices ?? []).reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
+        let first = (data.isolatedFirstChoices ?? []).reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
         let protected = first.allSatisfy { id, count in
             count < 3 || (weights[id] ?? 0) >= min(0, prior[id] ?? 0) - 1.0 / 3
         }
         let accepted = stable && protected && after.loss < min(before.loss, Double(validation) * log(2.0)) - 1e-6
         if accepted {
             data.versions.append(Version(weights: weights, trainedThrough: cutoff,
-                                         validation: validation, correct: after.correct))
+                                         validation: validation, correct: after.correct, isolated: true))
             data.versions = Array(data.versions.suffix(5))
         }
         data.evaluatedThrough = data.total
