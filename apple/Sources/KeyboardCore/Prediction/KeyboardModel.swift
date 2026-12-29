@@ -276,16 +276,29 @@ final class KeyboardModel {
         [2] + Array(tokens.dropFirst().suffix(max(0, 64 - longest)))
     }
 
+    /// A concatenation has no whole-word frequency. Reserve only the last
+    /// available path slot for a direct abbreviation that would be clipped.
+    static func reserveAbbreviation(in items: inout [Candidate], paths: [PinyinGraph.Match], slots: Int) {
+        guard slots > 0, items.count > slots else { return }
+        let direct = paths.filter { path in
+            path.abbreviated && path.frequency != nil && items.contains { $0.text == path.text }
+        }
+        guard let best = direct.max(by: { ($0.frequency ?? 0) < ($1.frequency ?? 0) }),
+              let index = items.firstIndex(where: { $0.text == best.text }), index >= slots else { return }
+        items.swapAt(slots - 1, index)
+    }
+
     func rank(context: String, code: String, words: [Candidate], fullPinyin: Bool) throws -> [Candidate] {
         try Self.checkMemory()
         let native = words.filter { $0.index >= 0 }
         guard let first = native.first else { return [] }
         let paths = try generate(code: code, fullPinyin: fullPinyin)
         let existing = Set(native.map(\.text))
-        let generated = paths.enumerated().compactMap { index, match -> Candidate? in
+        var generated = paths.enumerated().compactMap { index, match -> Candidate? in
             guard !existing.contains(match.text) else { return nil }
             return Candidate(index: -1_000 - index, text: match.text)
         }
+        Self.reserveAbbreviation(in: &generated, paths: paths, slots: 6)
         let repairs = correct(words, paths: paths)
         var choices = Array(native.prefix(6))
         choices += generated.prefix(6)
@@ -349,7 +362,8 @@ final class KeyboardModel {
             output.removeAll { $0.index == winner.index }
             output.insert(winner, at: 0)
         }
-        let additions = order.map { pool[$0] }.filter { $0.isModelPath && $0 != output.first }
+        var additions = order.map { pool[$0] }.filter { $0.isModelPath && $0 != output.first }
+        Self.reserveAbbreviation(in: &additions, paths: paths, slots: 3)
         output.insert(contentsOf: additions.prefix(3), at: min(2, output.count))
         let edits = accepted.filter { !pool[$0].editPattern.isEmpty && scores[$0] >= -7.8 }
         output.insert(contentsOf: edits.prefix(3).map { pool[$0] }, at: min(1, output.count))

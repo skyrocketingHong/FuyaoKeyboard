@@ -115,3 +115,26 @@ import Testing
     #expect(Array(data[480..<486]) == [-300, 0, 0, 0, 3, 2])
     #expect(data[529] == 2)
 }
+
+@Test func directAbbreviationSurvivesBothLimitsWithoutChangingNativeOrLeadingSlots() {
+    let paths = ["甲乙", "甲丙", "乙丙", "甲丁", "乙丁", "丙丁", "丁戊", "丙戊"].enumerated().map { i, text in
+        PinyinGraph.Match(text: text, frequency: i == 4 ? nil : i + 1, cost: 1, abbreviated: i != 5)
+    }
+    // The native menu already contains the most frequent abbreviation.
+    let native = Candidate(index: 0, text: "丙戊")
+    var generated = paths.dropLast().enumerated().map { Candidate(index: -1000 - $0, text: $1.text) }
+    let original = generated
+    KeyboardModel.reserveAbbreviation(in: &generated, paths: paths, slots: 6)
+    #expect(generated.prefix(5) == original.prefix(5))
+    #expect(generated[5] == original[6])
+    var ranked = Array(generated.prefix(6))
+    KeyboardModel.reserveAbbreviation(in: &ranked, paths: paths, slots: 3)
+    #expect(Array(ranked.prefix(3)) == [original[0], original[1], original[6]])
+    #expect(!ranked.contains { $0.text == native.text })
+    let kept = ranked
+    KeyboardModel.reserveAbbreviation(in: &ranked, paths: paths, slots: 3)
+    #expect(ranked == kept)
+    var noMatch = original
+    KeyboardModel.reserveAbbreviation(in: &noMatch, paths: [paths[4], paths[5], paths[7]], slots: 3)
+    #expect(noMatch == original)
+}
