@@ -1,0 +1,19 @@
+{
+  "fill": { "solid": "extended-srgb:0.159,0.176,0.208,1.000" },
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "Keyboard.png",
+          "name": "FuyaoKeyboard",
+          "position": {
+            "scale": 2,
+            "translation-in-points": [0, 0]
+          }
+        }
+      ]
+    }
+  ],
+  "supported-platforms": { "squares": "shared" }
+}
