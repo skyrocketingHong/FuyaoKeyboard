@@ -9,6 +9,7 @@ public enum ModelFailure: Error, Sendable {
 
 public struct LocalModelInfo: Sendable {
     public let format: Int
+    public let modelVersion: String?
     public let checkpoint: String?
     public let bytes: Int64
 }
@@ -24,6 +25,7 @@ public actor ModelStore {
     }
     private struct Manifest: Codable {
         let format: Int
+        let modelVersion: String?
         let language: String
         let window: Int
         let files: [String: String]
@@ -60,7 +62,8 @@ public actor ModelStore {
         let metadata = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         let report = metadata?["verification"] as? [String: Any]
         let id = (report?["checkpoint"] as? String)?.wholeMatch(of: /[a-f0-9]{64}/)?.output
-        return LocalModelInfo(format: manifest.format, checkpoint: id.map { String($0.prefix(12)) }, bytes: bytes)
+        return LocalModelInfo(format: manifest.format, modelVersion: manifest.modelVersion,
+                              checkpoint: id.map { String($0.prefix(12)) }, bytes: bytes)
     }
     public var canRollBack: Bool { receipt?.previous != nil }
     public func unload() { runtime = nil }

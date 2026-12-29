@@ -75,7 +75,10 @@ struct ModelSettings: View {
                     else { Text("尚未安装") }
                 }
                 if let info {
-                    LabeledContent("模型格式") { Text(verbatim: "Core ML · v" + String(info.format)) }
+                    LabeledContent("模型格式") {
+                        Text(verbatim: "Core ML · F" + String(info.format) + (info.modelVersion.map { " · v" + $0 } ?? ""))
+                            .monospacedDigit().textSelection(.enabled)
+                    }
                     if let checkpoint = info.checkpoint {
                         LabeledContent("权重标识") { Text(verbatim: checkpoint).monospaced().textSelection(.enabled) }
                     }
