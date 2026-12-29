@@ -106,6 +106,33 @@ def resources(work):
         shutil.copyfile(file, opencc / name)
 
 
+def restrict_resources(work):
+    # The native resolver consumes schema/dictionary IDs *after* YAML patching.
+    # Validate here as well as at ZIP extraction, before either lookup or write.
+    src = work / ("librime-" + LOCK["librime"]) / "src" / "rime"
+    common = (src / "common.h").read_text()
+    # Keep upstream's exact path type and ABI, omitting unused Boost declarations.
+    common = common[:common.index("#include <rime/build_config.h>")] + (
+        "#include <filesystem>\nnamespace rime {\nusing std::string;\n" + common[common.index("class path :"):])
+    (src / "common.h").write_text(common)
+    source = (src / "resource.cc").read_text().replace("#include <boost/algorithm/string.hpp>", "")
+    source = re.sub(r"boost::(starts_with|ends_with)\((\w+), ", r"\2.\1(", source)
+    guard = """
+  const std::filesystem::path relative(resource_id);
+  if (relative.is_absolute() || resource_id.find('\\0') != string::npos)
+    return {};
+  for (const auto& part : relative)
+    if (part == "..") return {};
+"""
+    method = "path ResourceResolver::ResolvePath(const string& resource_id) {"
+    fallback = "auto default_path = ResourceResolver::ResolvePath(resource_id);"
+    if source.count(method) != 1 or source.count(fallback) != 1:
+        raise SystemExit("Unexpected upstream resource resolver")
+    source = source.replace(method, method + guard)
+    source = source.replace(fallback, fallback + "\n  if (default_path.empty()) return {};")
+    (src / "resource.cc").write_text(source)
+
+
 def build_slice(work, folder, sdk, target):
     source = work / "librime-static.xcframework" / folder / "librime.a"
     stage = work / sdk
@@ -125,7 +152,10 @@ def build_slice(work, folder, sdk, target):
         obj = stage / (module + ".c.o")
         run(*flags, "-Dl_system(cmd)=(-1)", "-c", work / "lua-5.4.8" / "src" / (module + ".c"), "-o", obj)
         objects.append(obj)
-    run("xcrun", "ar", "-r", binary, *objects)
+    src = work / ("librime-" + LOCK["librime"]) / "src"
+    resolver = stage / "resource.cc.o"
+    run(*flags, "-std=c++20", "-I", src, "-c", src / "rime/resource.cc", "-o", resolver)
+    run("xcrun", "ar", "-r", binary, *objects, resolver)
     run("xcrun", "ranlib", binary)
     symbols = run("xcrun", "nm", "-gU", binary)
     for symbol in ("_rime_get_api", "_luaL_newstate", "_opencc_open", "leveldb2DB4Open",
@@ -151,6 +181,7 @@ def build(work):
     fetch()
     resources(work)
     run("tar", "xzf", CACHE / "librime.tar.gz", "-C", work)
+    restrict_resources(work)
     run("tar", "xzf", CACHE / "lua-5.4.8.tar.gz", "-C", work)
     with zipfile.ZipFile(CACHE / "librime-static.xcframework.zip") as archive:
         archive.extractall(work)
