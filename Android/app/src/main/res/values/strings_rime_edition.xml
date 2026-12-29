@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_package_edition">Package edition</string>
+    <string name="rime_package_keyboard">Keyboard edition</string>
+    <string name="rime_package_standard">Full edition</string>
+</resources>

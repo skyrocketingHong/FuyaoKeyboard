@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_package_edition">패키지 종류</string>
+    <string name="rime_package_keyboard">키보드 전용</string>
+    <string name="rime_package_standard">전체 버전</string>
+</resources>

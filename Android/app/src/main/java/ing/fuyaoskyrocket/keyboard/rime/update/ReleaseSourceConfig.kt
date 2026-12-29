@@ -10,14 +10,20 @@ data class ReleaseSourceConfig(
     val owner: String,
     val repo: String,
     val assetPattern: String,
+    // Old saved sources used standard packages. The add form defaults new FuyaoRime sources to keyboard.
+    val keyboardEdition: Boolean = false,
 ) {
     val repository get() = "$owner/$repo"
     val isFuyao get() = repository.equals(FUYAO_REPOSITORY, ignoreCase = true)
-    val id get() = if (isFuyao) FuyaoRimeReleaseSource.ID else "github:$repository"
+    val id get() = when {
+        !isFuyao -> "github:$repository"
+        keyboardEdition -> FuyaoRimeReleaseSource.KEYBOARD_ID
+        else -> FuyaoRimeReleaseSource.ID
+    }
     val title get() = displayName.ifBlank { if (isFuyao) repo else repository }
 
     fun source(proxy: String?): RimeConfigSource = if (isFuyao) {
-        FuyaoRimeReleaseSource(owner, repo, proxy)
+        FuyaoRimeReleaseSource(owner, repo, proxy, keyboardEdition)
     } else {
         GenericReleaseSource(owner, repo, assetPattern, proxy, title)
     }

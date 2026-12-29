@@ -143,10 +143,10 @@ object RimeUpdateService {
      * Reports the recorded installed version; FuyaoRime uses its on-disk marker.
      */
     suspend fun localVersion(id: String): RimeReleaseVersion? = withContext(Dispatchers.IO) {
-        if (id == FuyaoRimeReleaseSource.ID) {
-            RimeConfigInstaller.readLocalVersion(RimeRepository.rimeDir)
-        } else {
-            storedVersion(id)
+        when (id) {
+            FuyaoRimeReleaseSource.ID -> RimeConfigInstaller.readLocalVersion(RimeRepository.rimeDir)
+            FuyaoRimeReleaseSource.KEYBOARD_ID -> RimeConfigInstaller.readKeyboardVersion(RimeRepository.rimeDir)
+            else -> storedVersion(id)
         }
     }
 

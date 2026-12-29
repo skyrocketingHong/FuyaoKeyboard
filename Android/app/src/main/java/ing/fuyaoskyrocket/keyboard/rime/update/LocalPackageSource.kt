@@ -4,6 +4,8 @@
  */
 package ing.fuyaoskyrocket.keyboard.rime.update
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -30,12 +32,21 @@ class LocalPackageSource(
         latest: RimeReleaseVersion,
         workDir: File,
         progress: DownloadProgress?
-    ): FetchedPackage = FetchedPackage.Full(file, target)
+    ): FetchedPackage = withContext(Dispatchers.IO) {
+        val manifest = KeyboardPackage.read(file, inspectPackage(file))
+        val namedKeyboard = file.name.startsWith("fuyaorime-keyboard-")
+        if (namedKeyboard && manifest == null || fuyaoVersion != null && manifest != null &&
+            (!namedKeyboard || manifest.version != fuyaoVersion.toString())) {
+            throw InvalidPackageException("The ZIP name and keyboard manifest disagree")
+        }
+        val version = manifest?.version?.let(RimeReleaseVersion::parse) ?: target
+        FetchedPackage.Full(file, version)
+    }
 
     companion object {
         const val ID = "local"
 
-        private val FILE_NAME_PATTERN = Regex("fuyaorime-([0-9]{8}(?:-v[0-9]+)?)(?:-diff-from-[0-9]{8}(?:-v[0-9]+)?)?\\.zip")
+        private val FILE_NAME_PATTERN = Regex("fuyaorime-(?:keyboard-)?([0-9]{8}(?:-v[0-9]+)?)(?:-diff-from-[0-9]{8}(?:-v[0-9]+)?)?\\.zip")
 
         fun versionFromFileName(fileName: String): RimeReleaseVersion? =
             FILE_NAME_PATTERN.matchEntire(fileName)?.let { RimeReleaseVersion.parse(it.groupValues[1]) }

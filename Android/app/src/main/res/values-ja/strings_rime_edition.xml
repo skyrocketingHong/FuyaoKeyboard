@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_package_edition">パッケージの種類</string>
+    <string name="rime_package_keyboard">キーボード専用版</string>
+    <string name="rime_package_standard">完全版</string>
+</resources>

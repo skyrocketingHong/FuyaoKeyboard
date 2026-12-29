@@ -91,7 +91,8 @@ class RimeConfigInstaller {
         rimeDir: File,
         workDir: File,
         target: RimeReleaseVersion,
-        writeFuyaoMarker: Boolean = true
+        writeFuyaoMarker: Boolean = true,
+        modelZip: File? = null
     ): PreparedInstallation {
         val root = rimeDir.canonicalFile.toPath()
         if (pendingWorkspace(workDir) != null) throw IOException("An earlier Rime update still needs recovery")
@@ -101,10 +102,16 @@ class RimeConfigInstaller {
         var installation: PreparedInstallation? = null
         try {
             // The package is unpacked and checked in staging; rimeDir stays untouched until all of that has passed.
-            val extracted = extractPackage(zip, stagingDir.toFile())
-            val readme = extracted.incrementalReadme
+            val staging = stagingDir.toFile()
+            val contents = extractPackage(zip, staging)
+            val keyboard = KeyboardPackage.read(staging)
+            if (keyboard != null && keyboard.version != target.toString()) {
+                throw InvalidPackageException("Unexpected keyboard package version")
+            }
+            val manifest = keyboard?.let { Files.readAllBytes(stagingDir.resolve(KeyboardPackage.MANIFEST)) }
+            val readme = contents.incrementalReadme
             if (readme != null) {
-                val local = readLocalVersion(rimeDir)
+                val local = if (keyboard != null) readKeyboardVersion(rimeDir) else readLocalVersion(rimeDir)
                 if (!readme.appliesTo(local, target)) {
                     throw InvalidPackageException(
                         "Diff package applies to ${readme.from} -> ${readme.to}, " +
@@ -112,11 +119,15 @@ class RimeConfigInstaller {
                     )
                 }
             }
+            val extracted = keyboard?.prepareModel(rimeDir, staging, modelZip, contents) ?: contents
+            val preserved = if (writeFuyaoMarker || keyboard != null) {
+                preserveUserPatches(root, stagingDir, extracted, keyboard != null)
+            } else emptySet()
             val plan = Plan(
                 isDiff = readme != null,
-                replacedTopLevel = if (readme == null) extracted.topLevelEntries else emptyList(),
-                overwrittenFiles = if (readme == null) emptyList() else extracted.fileEntries,
-                deletedPaths = if (readme == null) emptyList() else readme.deletions.filterNot(::isProtectedPath)
+                replacedTopLevel = if (readme == null) extracted.topLevelEntries - preserved else emptyList(),
+                overwrittenFiles = if (readme == null) emptyList() else extracted.fileEntries - preserved,
+                deletedPaths = readme?.deletions.orEmpty().filterNot { isProtectedPath(it) || it in preserved }
             )
             if (!rimeDir.isDirectory && !rimeDir.mkdirs()) throw IOException("Cannot create $rimeDir")
             // a diff merges into the directories below rimeDir, so nothing on the way may be a file or a symlink
@@ -130,7 +141,9 @@ class RimeConfigInstaller {
             installation = PreparedInstallation(
                 result, workspace,
                 recordVersion = {
-                    if (writeFuyaoMarker) {
+                    if (manifest != null) {
+                        Files.write(root.resolve(KeyboardPackage.MANIFEST), manifest, StandardOpenOption.CREATE_NEW)
+                    } else if (writeFuyaoMarker) {
                         Files.writeString(
                             root.resolve(VERSION_MARKER_FILE), target.toString(), StandardOpenOption.CREATE_NEW
                         )
@@ -240,6 +253,12 @@ class RimeConfigInstaller {
                 .onFailure { Timber.w(it, "Cannot remove the Rime install workspace") }
         }
 
+        /** An external standard updater may have replaced the edition and left its old manifest behind. */
+        fun readKeyboardVersion(rimeDir: File): RimeReleaseVersion? = runCatching {
+            if (readLocalVersion(rimeDir) != null) null
+            else KeyboardPackage.read(rimeDir)?.version?.let(RimeReleaseVersion::parse)
+        }.getOrNull()
+
         /** The version in the marker of [rimeDir], or null when the marker is missing, unreadable or malformed. */
         fun readLocalVersion(rimeDir: File): RimeReleaseVersion? = runCatching {
             File(rimeDir, VERSION_MARKER_FILE).takeIf {
@@ -264,6 +283,7 @@ class RimeConfigInstaller {
             (replacedTopLevel + deletedPaths).forEach { addAll(snapshot.atOrUnder(it)) }
             overwrittenFiles.forEach { addAll(snapshot.atOrUnder(it)) }
             addAll(snapshot.atOrUnder(VERSION_MARKER_FILE))
+            if (!isDiff) addAll(snapshot.atOrUnder(KeyboardPackage.MANIFEST))
             if (DEFAULT_CUSTOM_YAML in snapshot.paths) add(DEFAULT_CUSTOM_YAML)
         }
 
@@ -334,17 +354,70 @@ class RimeConfigInstaller {
     private fun apply(root: Path, staging: Path, plan: Plan) {
         // An interrupted update must not leave a version marker claiming its prior or intended version.
         deleteExisting(root, VERSION_MARKER_FILE)
+        if (!plan.isDiff) deleteExisting(root, KeyboardPackage.MANIFEST)
         if (plan.isDiff) {
             // every file is removed first, so the copy that follows can never go through an existing symlink
             for (path in plan.overwrittenFiles) deleteExisting(root, path)
-            for (path in plan.overwrittenFiles) copyTree(staging.resolve(path), root.resolve(path))
+            for (path in plan.overwrittenFiles) {
+                if (path != KeyboardPackage.MANIFEST) copyTree(staging.resolve(path), root.resolve(path))
+            }
             for (path in plan.deletedPaths) deleteExisting(root, path)
         } else {
             for (name in plan.replacedTopLevel) {
                 deleteExisting(root, name)
-                copyTree(staging.resolve(name), root.resolve(name))
+                if (name != KeyboardPackage.MANIFEST) copyTree(staging.resolve(name), root.resolve(name))
             }
         }
+    }
+
+    /**
+     * FuyaoRime ships defaults under user-editable names. Keep existing overrides and enabled
+     * schema order. Only the package-owned smart filter follows an edition switch.
+     */
+    private fun preserveUserPatches(
+        root: Path, staging: Path, extracted: ExtractedPackage, keyboard: Boolean
+    ): Set<String> = buildSet {
+        val paths = extracted.fileEntries + extracted.incrementalReadme?.deletions.orEmpty()
+        for (name in paths) {
+            if ('/' in name || !Files.isRegularFile(root.resolve(name), LinkOption.NOFOLLOW_LINKS)) continue
+            if (name == "custom_phrase.txt" || name == "user.yaml") {
+                add(name)
+                continue
+            }
+            if (!name.endsWith(".custom.yaml")) continue
+            val old = root.resolve(name)
+            val incoming = staging.resolve(name)
+            if (!Files.isRegularFile(incoming, LinkOption.NOFOLLOW_LINKS) ||
+                Files.size(old) > 1024 * 1024 || Files.size(incoming) > 1024 * 1024) {
+                add(name)
+                continue
+            }
+            val previous = Files.readString(old)
+            val next = Files.readString(incoming)
+            val filter = "lua_filter@*fuyao_smart"
+            if (keyboard && filter in previous) {
+                val cleaned = stripSmartFilter(previous)
+                if (filter in cleaned) throw InvalidPackageException("Unrecognized smart filter in a personal patch")
+                Files.writeString(incoming, cleaned)
+            } else if (filter !in next || filter in previous ||
+                stripSmartFilter(next).trim() != previous.trim()) {
+                add(name)
+            }
+        }
+    }
+
+    private fun stripSmartFilter(text: String): String {
+        val lines = text.lines().toMutableList()
+        val index = lines.indexOfFirst { it.substringBefore('#').trim() == "- lua_filter@*fuyao_smart" }
+        if (index < 0) return text
+        lines.removeAt(index)
+        if (index > 0 && lines[index - 1].substringBefore('#').trim().removeSuffix(":").trim('"') ==
+            "engine/filters/+" && lines.getOrNull(index)?.trimStart()?.startsWith("- ") != true) {
+            lines.removeAt(index - 1)
+        }
+        return if (lines.none { it.substringBefore('#').trim().let { key -> key.isNotEmpty() && key != "patch:" } }) {
+            "patch: {}\n"
+        } else lines.joinToString("\n")
     }
 
     private fun touchDefaultCustom(root: Path) {

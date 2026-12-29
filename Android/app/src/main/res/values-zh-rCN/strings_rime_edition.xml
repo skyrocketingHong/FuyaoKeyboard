@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_package_edition">方案版本</string>
+    <string name="rime_package_keyboard">键盘专用版</string>
+    <string name="rime_package_standard">完整版</string>
+</resources>

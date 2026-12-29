@@ -74,6 +74,7 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
     val sourceRepository by viewModel.newSourceRepository.collectAsStateWithLifecycle()
     val sourceAssetPattern by viewModel.newSourceAssetPattern.collectAsStateWithLifecycle()
     val sourceErrors by viewModel.sourceErrors.collectAsStateWithLifecycle()
+    val keyboardEdition by viewModel.newKeyboardEdition.collectAsStateWithLifecycle()
 
     val inProgress = state.isInProgress
     // the outcome of a check only tells about the source it was made for
@@ -99,9 +100,18 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
             .verticalScroll(scroll, overscrollEffect = null).padding(insets)) {
             selected?.let { SectionHeader(it.title) }
             if (selected != null) SettingsGroup {
+                if (selected.isFuyao) {
+                    EditionChoice(selected.keyboardEdition, !inProgress, viewModel::selectEdition)
+                }
+                val alternateVersion = if (selected.isFuyao) {
+                    localVersions?.get(selected.copy(keyboardEdition = !selected.keyboardEdition).id)
+                } else null
                 val installedText = when {
                     localVersions == null -> stringResource(R.string.rime_loading)
                     installed != null -> installed.toString()
+                    alternateVersion != null -> stringResource(
+                        if (selected.keyboardEdition) R.string.rime_package_standard else R.string.rime_package_keyboard
+                    ) + " " + alternateVersion
                     else -> stringResource(R.string.rime_not_installed)
                 }
                 InfoRow(
@@ -205,6 +215,8 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
     }
     AddSourceDialog(
         show = addingSource,
+        keyboardEdition = keyboardEdition,
+        onEditionChange = { viewModel.newKeyboardEdition.value = it },
         name = sourceName,
         repository = sourceRepository,
         assetPattern = sourceAssetPattern,
@@ -323,6 +335,8 @@ private fun AddSourceDialog(
     repository: String,
     assetPattern: String,
     errors: SourceErrors,
+    keyboardEdition: Boolean,
+    onEditionChange: (Boolean) -> Unit,
     onNameChange: (String) -> Unit,
     onRepositoryChange: (String) -> Unit,
     onAssetPatternChange: (String) -> Unit,
@@ -332,11 +346,23 @@ private fun AddSourceDialog(
     FuyaoDialog(show = show, onDismissRequest = onDismiss, title = stringResource(R.string.rime_add_source)) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SourceField(name, onNameChange, R.string.rime_source_display_name)
-            RepositoryFields(repository, assetPattern, errors, onRepositoryChange, onAssetPatternChange)
+            RepositoryFields(repository, assetPattern, errors, onRepositoryChange, onAssetPatternChange,
+                keyboardEdition, onEditionChange)
             if (errors.exists) FuyaoText(stringResource(R.string.rime_source_exists), color = AppUiTheme.errorText)
             DialogButtons(stringResource(R.string.rime_add), true, onDismiss, accept = onAdd)
         }
     }
+}
+
+@Composable
+private fun EditionChoice(keyboard: Boolean, enabled: Boolean, select: (Boolean) -> Unit) {
+    FuyaoChoicePreference(
+        title = stringResource(R.string.rime_package_edition),
+        items = listOf(stringResource(R.string.rime_package_keyboard), stringResource(R.string.rime_package_standard)),
+        selectedIndex = if (keyboard) 0 else 1,
+        enabled = enabled,
+        onSelectedIndexChange = { select(it == 0) },
+    )
 }
 
 @Composable
@@ -346,13 +372,17 @@ private fun RepositoryFields(
     errors: SourceErrors,
     onRepositoryChange: (String) -> Unit,
     onAssetPatternChange: (String) -> Unit,
+    keyboardEdition: Boolean,
+    onEditionChange: (Boolean) -> Unit,
 ) {
     val normalized = ReleaseSourceConfig.repositoryOf(repository)
     val invalid = errors.repository && normalized == null
     SourceField(repository, onRepositoryChange, R.string.rime_source_repository, KeyboardType.Uri)
     FuyaoText(stringResource(if (invalid) R.string.rime_source_repo_invalid else R.string.rime_source_repo_hint),
         color = if (invalid) AppUiTheme.errorText else AppUiTheme.palette.muted)
-    if (normalized != null && normalized != ReleaseSourceConfig.FUYAO_REPOSITORY) {
+    if (normalized == ReleaseSourceConfig.FUYAO_REPOSITORY) {
+        EditionChoice(keyboardEdition, true, onEditionChange)
+    } else if (normalized != null) {
         SourceField(assetPattern, onAssetPatternChange, R.string.rime_source_asset_pattern, KeyboardType.Ascii)
         val badPattern = errors.assetPattern && !ReleaseSourceConfig.acceptsPattern(assetPattern.trim())
         FuyaoText(stringResource(if (badPattern) R.string.rime_source_asset_invalid else R.string.rime_source_date_tags),
@@ -366,6 +396,7 @@ fun FirstInstallScreen(viewModel: UpdateViewModel, restore: @Composable (Boolean
     val repository by viewModel.newSourceRepository.collectAsStateWithLifecycle()
     val assetPattern by viewModel.newSourceAssetPattern.collectAsStateWithLifecycle()
     val errors by viewModel.sourceErrors.collectAsStateWithLifecycle()
+    val keyboardEdition by viewModel.newKeyboardEdition.collectAsStateWithLifecycle()
     val proxy by viewModel.proxyPrefix.collectAsStateWithLifecycle()
     val invalidProxy = proxy.isNotBlank() && !isValidProxyPrefix(proxy.trim())
     val action = stringResource(R.string.rime_download_install)
@@ -380,7 +411,8 @@ fun FirstInstallScreen(viewModel: UpdateViewModel, restore: @Composable (Boolean
                 if (!state.isInProgress) {
                     Column(Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         RepositoryFields(repository, assetPattern, errors,
-                            { viewModel.newSourceRepository.value = it }, { viewModel.newSourceAssetPattern.value = it })
+                            { viewModel.newSourceRepository.value = it }, { viewModel.newSourceAssetPattern.value = it },
+                            keyboardEdition, { viewModel.newKeyboardEdition.value = it })
                         SourceField(proxy, viewModel::setProxyPrefix, R.string.rime_setup_proxy, KeyboardType.Uri)
                         if (invalidProxy) FuyaoText(stringResource(R.string.rime_proxy_prefix_invalid),
                             color = AppUiTheme.errorText)

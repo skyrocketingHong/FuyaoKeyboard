@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_package_edition">Paketvariante</string>
+    <string name="rime_package_keyboard">Tastaturversion</string>
+    <string name="rime_package_standard">Vollversion</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_package_edition">Вариант пакета</string>
+    <string name="rime_package_keyboard">Для клавиатуры</string>
+    <string name="rime_package_standard">Полная версия</string>
+</resources>

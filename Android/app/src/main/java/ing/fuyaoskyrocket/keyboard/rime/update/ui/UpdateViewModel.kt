@@ -66,6 +66,7 @@ class UpdateViewModel : ViewModel() {
     val newSourceName = MutableStateFlow("")
     val newSourceRepository = MutableStateFlow("")
     val newSourceAssetPattern = MutableStateFlow("")
+    val newKeyboardEdition = MutableStateFlow(true)
     private val _sourceErrors = MutableStateFlow(SourceErrors())
     val sourceErrors: StateFlow<SourceErrors> = _sourceErrors.asStateFlow()
 
@@ -124,13 +125,14 @@ class UpdateViewModel : ViewModel() {
         newSourceName.value = ""
         newSourceRepository.value = ""
         newSourceAssetPattern.value = ""
+        newKeyboardEdition.value = true
         _sourceErrors.value = SourceErrors()
         addingSource.value = true
     }
 
     fun addSource() {
         val config = enteredSource() ?: return
-        if (_sources.value.any { it.id.equals(config.id, ignoreCase = true) }) {
+        if (_sources.value.any { it.repository.equals(config.repository, ignoreCase = true) }) {
             _sourceErrors.value = SourceErrors(exists = true)
             return
         }
@@ -144,8 +146,8 @@ class UpdateViewModel : ViewModel() {
     fun installFirstPackage() {
         if (state.value.isInProgress) return
         val config = enteredSource() ?: return
-        val existing = _sources.value.find { it.id.equals(config.id, ignoreCase = true) }
-        val source = existing?.copy(assetPattern = config.assetPattern) ?: config
+        val existing = _sources.value.find { it.repository.equals(config.repository, ignoreCase = true) }
+        val source = existing?.copy(assetPattern = config.assetPattern, keyboardEdition = config.keyboardEdition) ?: config
         saveSources(_sources.value.filterNot { it == existing } + source)
         selectSource(source.id)
         reinstallFullPackage()
@@ -166,7 +168,18 @@ class UpdateViewModel : ViewModel() {
             owner = repository.substringBefore('/'),
             repo = repository.substringAfter('/'),
             assetPattern = if (fuyao) "" else pattern,
+            keyboardEdition = fuyao && newKeyboardEdition.value,
         )
+    }
+
+    fun selectEdition(keyboard: Boolean) {
+        if (state.value.isInProgress) return
+        val source = sources.value.firstOrNull { it.id == selectedSourceId.value && it.isFuyao } ?: return
+        if (source.keyboardEdition == keyboard) return
+        val selected = source.copy(keyboardEdition = keyboard)
+        _resultSourceId.value = null
+        saveSources(sources.value.map { if (it == source) selected else it })
+        selectSource(selected.id)
     }
 
     fun removeSource(id: String) {
@@ -196,6 +209,10 @@ class UpdateViewModel : ViewModel() {
             _localVersions.value = buildMap {
                 for (source in _sources.value) {
                     service.localVersion(source.id)?.let { put(source.id, it) }
+                    if (source.isFuyao) {
+                        val otherId = source.copy(keyboardEdition = !source.keyboardEdition).id
+                        service.localVersion(otherId)?.let { put(otherId, it) }
+                    }
                 }
             }
         }

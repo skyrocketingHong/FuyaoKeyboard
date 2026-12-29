@@ -98,7 +98,7 @@ class RimeUpdateManager(
     fun check(source: RimeConfigSource): Job = startJob {
         _state.value = UpdateState.Checking
         val latest = source.fetchLatestVersion()
-        val local = withContext(Dispatchers.IO) { localVersionOf(source) }
+        val local = withContext(Dispatchers.IO) { localVersionOf(source, latest) }
         _state.value = when (val choice = choosePackage(local, latest)) {
             PackageChoice.UpToDate -> UpdateState.UpToDate(latest)
             is PackageChoice.LocalNewer -> UpdateState.LocalNewer(choice.local, latest)
@@ -111,7 +111,7 @@ class RimeUpdateManager(
     fun update(source: RimeConfigSource, forceFull: Boolean = false): Job = startJob {
         _state.value = UpdateState.Checking
         val latest = source.fetchLatestVersion()
-        val local = withContext(Dispatchers.IO) { localVersionOf(source) }
+        val local = withContext(Dispatchers.IO) { localVersionOf(source, latest) }
         when (val choice = choosePackage(local, latest)) {
             PackageChoice.UpToDate -> if (forceFull) {
                 withDownloadDirectory { installAndDeploy(source, null, latest, it) }
@@ -140,9 +140,17 @@ class RimeUpdateManager(
     }
 
     /** The FuyaoRime marker can also be written by the standalone updater. */
-    private fun localVersionOf(source: RimeConfigSource): RimeReleaseVersion? =
-        if (source.id == FuyaoRimeReleaseSource.ID) RimeConfigInstaller.readLocalVersion(rimeDir)
-        else localVersions.get(source.id)
+    private fun localVersionOf(source: RimeConfigSource, latest: RimeReleaseVersion): RimeReleaseVersion? {
+        if (source.id !in setOf(FuyaoRimeReleaseSource.ID, FuyaoRimeReleaseSource.KEYBOARD_ID)) {
+            return localVersions.get(source.id)
+        }
+        val standard = RimeConfigInstaller.readLocalVersion(rimeDir)
+        val keyboard = RimeConfigInstaller.readKeyboardVersion(rimeDir)
+        val current = keyboard ?: standard
+        // Never downgrade, including across an edition switch. Otherwise a switch requires a full package.
+        if (current != null && current > latest) return current
+        return if (source.id == FuyaoRimeReleaseSource.KEYBOARD_ID) keyboard else standard
+    }
 
     private suspend fun installAndDeploy(
         source: RimeConfigSource,
@@ -153,20 +161,38 @@ class RimeUpdateManager(
         val fetched = if (source is LocalPackageSource) {
             source.fetchPackage(local, latest, downloadDir, progress = null)
         } else {
-            fetch(source, local, latest, downloadDir)
+            try {
+                fetch(source, local, latest, downloadDir)
+            } catch (e: HttpException) {
+                // Only bootstrap a legacy release on a fresh installation. Never silently switch an existing one.
+                if (e.statusCode != 404 || source !is FuyaoRimeReleaseSource || !source.keyboardEdition ||
+                    withContext(Dispatchers.IO) {
+                        RimeConfigInstaller.readLocalVersion(rimeDir) != null ||
+                            RimeConfigInstaller.readKeyboardVersion(rimeDir) != null
+                    }) throw e
+                val standard = source.standardEdition()
+                deployPackage(standard.id, fetch(standard, null, latest, downloadDir), true)
+                return
+            }
         }
-        val isFuyao = source.id == FuyaoRimeReleaseSource.ID ||
+        val isFuyao = source.id == FuyaoRimeReleaseSource.ID || source.id == FuyaoRimeReleaseSource.KEYBOARD_ID ||
             source is LocalPackageSource && source.isFuyaoPackage
+        suspend fun install(pkg: FetchedPackage) {
+            val model = (source as? FuyaoRimeReleaseSource)?.fetchModelIfNeeded(pkg, rimeDir, downloadDir, progress)
+            deployPackage(source.id, pkg, isFuyao, model)
+        }
         try {
-            deployPackage(source.id, fetched, isFuyao)
+            install(fetched)
         } catch (e: InvalidPackageException) {
             if (fetched !is FetchedPackage.Diff) throw e
             Timber.w(e, "Diff package rejected by the installer, falling back to the full package")
-            deployPackage(source.id, fetch(source, null, latest, downloadDir), isFuyao)
+            install(fetch(source, null, latest, downloadDir))
         }
     }
 
-    private suspend fun deployPackage(sourceId: String, fetched: FetchedPackage, writeFuyaoMarker: Boolean) =
+    private suspend fun deployPackage(
+        sourceId: String, fetched: FetchedPackage, writeFuyaoMarker: Boolean, modelZip: File? = null
+    ) =
         withDeployment { redeploy ->
             val context = currentCoroutineContext()
             synchronized(lock) {
@@ -176,7 +202,8 @@ class RimeUpdateManager(
             withContext(NonCancellable) {
                 val installation = withContext(Dispatchers.IO) {
                     installer.prepare(
-                        fetched.file, rimeDir, File(workRoot, RIME_INSTALL_WORK_DIR), fetched.target, writeFuyaoMarker
+                        fetched.file, rimeDir, File(workRoot, RIME_INSTALL_WORK_DIR), fetched.target, writeFuyaoMarker,
+                        modelZip
                     )
                 }
                 var versionChanged = false
@@ -228,11 +255,12 @@ class RimeUpdateManager(
         downloadDir: File
     ): FetchedPackage {
         _state.value = UpdateState.Downloading(0f, 0, -1)
-        val progress = DownloadProgress { bytes, total ->
-            val fraction = if (total > 0) (bytes.toFloat() / total).coerceIn(0f, 1f) else 0f
-            _state.value = UpdateState.Downloading(fraction, bytes, total)
-        }
         return source.fetchPackage(local, latest, downloadDir, progress)
+    }
+
+    private val progress = DownloadProgress { bytes, total ->
+        val fraction = if (total > 0) (bytes.toFloat() / total).coerceIn(0f, 1f) else 0f
+        _state.value = UpdateState.Downloading(fraction, bytes, total)
     }
 
     /**
