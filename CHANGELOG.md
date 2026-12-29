@@ -6,6 +6,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
 
+- Android and Apple keyboards accept Format 5 models and retain Format 4 support. V6 adds Pinyin path search, consecutive initials and mixed spelling. Compatible models update independently.
+- Idle training defaults to on after personalization is enabled. Explicit opt-outs are retained. Training starts from eight eligible alternative choices, with repetition limits, independent validation and protection of accepted first choices.
 - Android and Apple keyboards now offer amount, playback speed, unit, date and arithmetic conversions. The manual tools accept a composition or selection. Converted results stay out of personal learning.
 - The FuyaoRime keyboard edition can be installed on its own. First setup offers online installation, offline import and backup restore. Wanxiang and FuyaoKeyboardLM can be managed independently.
 - Added Smart input and Hybrid enhancement. Traditional input lets you toggle Wanxiang. The keyboard displays actual activation status and reuses verified Wanxiang models.
