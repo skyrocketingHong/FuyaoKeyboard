@@ -10,6 +10,7 @@ public enum ArchivePart: String, CaseIterable, Sendable {
 public struct ArchivePreview: Sendable {
     public internal(set) var counts = [ArchivePart: Int]()
     public internal(set) var skipped = [String]()
+    var historyRevision: String?
     var history = [ClipEntry]()
     var phrases = [ClipEntry]()
     var packets = [ArchivePart: LearningPacket]()
@@ -22,7 +23,11 @@ public struct ArchivePreview: Sendable {
             func save<T: Encodable>(_ value: T, name: String) throws {
                 files["Personal/" + name] = try vault.encode(value, name: name)
             }
-            if parts.contains(.clipboard) { try save(history, name: ClipStore.name(false)) }
+            if parts.contains(.clipboard) {
+                let name = ClipStore.name(false)
+                guard let historyRevision, try vault.revision(name) == historyRevision else { throw TransferError.conflict }
+                try save(history, name: name)
+            }
             if parts.contains(.phrases) {
                 let name = ClipStore.name(true)
                 var local = try vault.read(name, default: [ClipEntry]())
@@ -229,7 +234,10 @@ public struct KeyboardArchive: Sendable {
                         }
                     }
                 }
-                result.history.sort { $0.timestamp > $1.timestamp }
+                if part == .clipboard {
+                    result.history.sort { $0.timestamp > $1.timestamp }
+                    result.historyRevision = try vault.locked { try vault.revision(ClipStore.name(false)) }
+                }
                 result.counts[part] = part == .clipboard ? result.history.count : result.phrases.count
             case .dictionaries:
                 for path in paths {

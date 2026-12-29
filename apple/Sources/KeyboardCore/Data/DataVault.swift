@@ -94,6 +94,14 @@ struct DataVault: Sendable {
         return try body()
     }
 
+    // Compare encrypted bytes, including the random nonce, so even a rewrite
+    // with the same plaintext invalidates an earlier preview or sync draft.
+    func revision(_ name: String) throws -> String {
+        let url = directory.appending(path: name)
+        guard FileManager.default.fileExists(atPath: url.path) else { return "" }
+        return try Data(contentsOf: url, options: .mappedIfSafe).transferDigest
+    }
+
     func read<T: Decodable>(_ name: String, default empty: T) throws -> T {
         let url = directory.appending(path: name)
         guard FileManager.default.fileExists(atPath: url.path) else { return empty }
@@ -114,15 +122,24 @@ struct DataVault: Sendable {
     }
 
     private func target(_ name: String) throws -> URL {
-        let segments = name.split(separator: "/", omittingEmptySubsequences: false)
-        guard segments.first == "Personal" || name.hasPrefix("RimeUser/sync/"),
-              segments.allSatisfy({ !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("\\") }) else {
+        let segments = name.components(separatedBy: "/")
+        let personal = segments.count == 2 && segments[0] == "Personal"
+        let snapshot = segments.count == 4 && segments[0] == "RimeUser" && segments[1] == "sync"
+            && segments[2].wholeMatch(of: /import-[a-f0-9]{64}/) != nil && segments[3].hasSuffix(".userdb.txt")
+        guard personal || snapshot,
+              segments.allSatisfy({ BackupZIP.validSegment($0) && !$0.hasPrefix(".") }) else {
             throw TransferError.invalid
         }
-        let url = root.appending(path: name)
-        guard url.resolvingSymlinksInPath().standardizedFileURL.path ==
-                root.resolvingSymlinksInPath().appending(path: name).standardizedFileURL.path else {
-            throw TransferError.invalid
+        var url = root
+        for (index, segment) in segments.enumerated() {
+            url.append(path: segment)
+            var info = stat()
+            if lstat(url.path, &info) != 0 {
+                guard errno == ENOENT else { throw TransferError.access }
+                continue
+            }
+            let expected = index == segments.count - 1 ? S_IFREG : S_IFDIR
+            guard info.st_mode & S_IFMT == expected else { throw TransferError.invalid }
         }
         return url
     }

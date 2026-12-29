@@ -65,6 +65,11 @@ private let sample = Data("#@/db_name\tdemo\n#@/db_type\tuserdb\n测试\tce shi\
     try review.restore([.learning, .vocabulary], vault: to)
     #expect(try PersonalLexicon(vault: to).matches(code: "sl", context: "") == ["示例"])
     #expect(try ClipStore(vault: to).entries().first?.text == "retain")
+    try ClipStore(vault: to).add("after preview")
+    #expect(throws: TransferError.conflict) { try review.restore([.clipboard], vault: to) }
+    #expect(try ClipStore(vault: to).entries().first?.text == "after preview")
+    try reader.inspect(file).restore([.clipboard], vault: to)
+    #expect(try ClipStore(vault: to).entries().first?.sensitive == true)
     try data.dropLast().write(to: file)
     #expect(throws: TransferError.invalid) { _ = try reader.inspect(file) }
 }
@@ -80,4 +85,20 @@ private let sample = Data("#@/db_name\tdemo\n#@/db_type\tuserdb\n测试\tce shi\
     #expect(throws: TransferError.invalid) { _ = try RimeSnapshots.validate(sample, name: "other.userdb.txt") }
     let zip = try BackupZIP.write(["../demo.userdb.txt": sample])
     #expect(throws: TransferError.invalid) { _ = try RimeSnapshots.inspect(zip, cipher: cipher) }
+}
+
+
+@Test func restoringSnapshotsRejectsSymlinkAncestors() throws {
+    let vault = testVault()
+    let outside = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer {
+        try? FileManager.default.removeItem(at: vault.root)
+        try? FileManager.default.removeItem(at: outside)
+    }
+    try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: false)
+    try FileManager.default.createDirectory(at: vault.root, withIntermediateDirectories: false)
+    try FileManager.default.createSymbolicLink(at: vault.root.appending(path: "RimeUser"), withDestinationURL: outside)
+    let files = try RimeSnapshots(files: ["sample/demo.userdb.txt": sample]).staged()
+    #expect(throws: TransferError.invalid) { try vault.locked { try vault.replace(files) } }
+    #expect(try FileManager.default.contentsOfDirectory(atPath: outside.path).isEmpty)
 }
