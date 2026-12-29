@@ -33,6 +33,11 @@ struct SetupGuide: View {
                     if hasSchemes { Label("管理输入方案", systemImage: "character.bubble") }
                     else { Label("选择并部署输入方案", systemImage: "arrow.down.circle") }
                 }
+                NavigationLink {
+                    ModelSettings().navigationTitle("文字预测").formStyle(.grouped)
+                } label: {
+                    Label("选择输入模式与导入自研模型", systemImage: "cpu")
+                }
             }
             Section("启用键盘") {
                 #if os(iOS)

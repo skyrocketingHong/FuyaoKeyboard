@@ -7,6 +7,7 @@ struct SchemeSettings: View {
     private let store = SchemeStore.shared
     @AppStorage("schemaID", store: KeyboardStorage.defaults) private var selection = ""
     @State private var snapshot: SchemeSnapshot?
+    @State private var input = InputConfiguration()
     @State private var edition = SchemeEdition.keyboard
     @State private var order = [String]()
     @State private var languages = [String: String]()
@@ -24,9 +25,10 @@ struct SchemeSettings: View {
             Section {
                 if let snapshot {
                     LabeledContent("方案版本") {
-                        if let version = snapshot.version { Text(verbatim: version).monospacedDigit() }
+                        if let version = snapshot.version ?? snapshot.wanxiang?.packageVersion { Text(verbatim: version).monospacedDigit() }
                         else { Text("本地导入") }
                     }
+                    if let grammar = snapshot.wanxiang { WanxiangDetails(status: grammar) }
                 }
                 if operation != nil && !editing {
                     ProgressView("正在准备和部署方案")
@@ -37,8 +39,27 @@ struct SchemeSettings: View {
                         Text("完整版").tag(SchemeEdition.full)
                     }
                     .onChange(of: edition) { current = false; error = nil }
+                    InputModeControls(input: $input)
+                        .onChange(of: input) { current = false; error = nil }
+                    if snapshot == nil && edition == .keyboard && input.usesWanxiang {
+                        Text("在线安装会一并下载万象模型。离线可先导入专用包，稍后补装模型。")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    if let snapshot {
+                        if input != snapshot.input {
+                            Button("应用输入模式", systemImage: "checkmark.circle") {
+                                perform { try await store.configure(input, for: snapshot.id) }
+                            }
+                        }
+                        if input.usesWanxiang, snapshot.wanxiang?.installed == false,
+                           snapshot.wanxiang?.packageVersion != nil {
+                            Button("下载并启用万象模型", systemImage: "arrow.down.circle") {
+                                perform { try await store.downloadWanxiang(for: snapshot, input: input) }
+                            }
+                        }
+                    }
                     Button("下载或更新 FuyaoRime", systemImage: "arrow.down.circle") {
-                        perform { current = try await !store.update(edition: edition) }
+                        perform { current = try await !store.update(edition: edition, input: input) }
                     }
                     Button("导入本地 ZIP", systemImage: "folder") { importing = true }
                     if store.canRollback {
@@ -48,10 +69,16 @@ struct SchemeSettings: View {
                 if current { Text("已是最新版本").foregroundStyle(.secondary) }
                 if let error, !editing { failureLabel(error) }
             } footer: {
-                Text("键盘专用版复用匹配的万象模型。首次离线导入时，同时选择专用包和同版模型 ZIP。")
+                Text("新版键盘专用包可独立使用。可同时选择同版万象模型 ZIP，或部署后单独导入模型。完整版已含万象模型。")
                 Text("仅导入可信方案。只使用应用内置脚本，更新会保留个人词库和已编辑的配置。未安装方案时可直接输入英文。")
             }
 
+            Section {
+                NavigationLink {
+                    ModelSettings().navigationTitle("文字预测").formStyle(.grouped)
+                } label: { Label("管理与导入自研模型", systemImage: "cpu") }
+            }
+            .disabled(operation != nil)
             if let snapshot {
                 Section("输入方案") {
                     Picker("默认方案", selection: $selection) {
@@ -117,8 +144,8 @@ struct SchemeSettings: View {
                 guard (1...2).contains(urls.count) else { throw SchemeError.invalidArchive }
                 let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
                 defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
-                if urls.count == 1 { try await store.install(urls[0]) }
-                else { try await store.installPair(urls[0], urls[1]) }
+                if urls.count == 1 { try await store.install(urls[0], input: input) }
+                else { try await store.installPair(urls[0], urls[1], input: input) }
             }
         }
         .confirmationDialog("恢复上一版方案和配置？", isPresented: $reverting) {
@@ -169,6 +196,7 @@ struct SchemeSettings: View {
 
     private func refresh() {
         snapshot = store.active
+        input = snapshot?.input ?? .initial()
         edition = .preferred(for: snapshot)
         let ids = snapshot?.schemas.map(\.id) ?? []
         let saved = KeyboardStorage.defaults.stringArray(forKey: "schemaOrder") ?? []
@@ -215,6 +243,7 @@ struct SchemeSettings: View {
         case SchemeError.unreadableArchive: "无法读取 ZIP。请将文件存到本机后重新选择。"
         case SchemeError.invalidArchive: "ZIP 已损坏或格式不受支持。请选择完整的方案包。"
         case SchemeError.archiveTooLarge: "方案包过大或包含的文件过多。请选择较小的完整方案包。"
+        case SchemeError.grammarConflict: "无法核验万象配置，请检查全拼补丁。原方案已保留。"
         case SchemeError.missingKeyboardEdition: "本次发布未提供键盘专用版。可选择完整版，或保留当前方案。"
         case SchemeError.missingModel: "缺少匹配的万象模型。请同时选择专用包和同版模型 ZIP。"
         case SchemeError.missingDefault: "ZIP 根目录缺少 default.yaml。请选择完整的方案包。"

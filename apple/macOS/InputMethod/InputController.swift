@@ -263,12 +263,15 @@ final class InputController: IMKInputController, @unchecked Sendable {
             addInputCommands(to: menu, for: input)
             menu.addItem(.separator())
         }
-        item(menu, keyboardString("设置…"), symbol: "gearshape") {
-            guard let id = Bundle.main.object(forInfoDictionaryKey: "FuyaoSettingsID") as? String,
-                  let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
-            NSWorkspace.shared.openApplication(at: url, configuration: .init())
-        }
+        item(menu, keyboardString("设置…"), symbol: "gearshape") { Self.openSettings() }
         return menu
+    }
+
+    @MainActor private static func openSettings(mode: InputMode? = nil) {
+        guard let id = Bundle.main.object(forInfoDictionaryKey: "FuyaoSettingsID") as? String,
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
+        if let mode { KeyboardStorage.defaults.set(mode.rawValue, forKey: "requestedInputMode") }
+        NSWorkspace.shared.openApplication(at: url, configuration: .init())
     }
 
     @MainActor private func addInputCommands(to menu: NSMenu, for input: InputSession) {
@@ -290,10 +293,22 @@ final class InputController: IMKInputController, @unchecked Sendable {
             }
         }
         let modes = submenu(keyboardString("文字预测"), in: menu)
-        for mode in PredictionMode.allCases {
-            item(modes, keyboardString(mode.title), checked: mode == .preferred) { [weak input] in
-                defaults.set(mode.rawValue, forKey: "predictionMode")
-                input?.refresh()
+        let store = SchemeStore.shared
+        let snapshot = store.active
+        let applied = snapshot?.input ?? .initial()
+        for mode in InputMode.allCases {
+            item(modes, keyboardString(mode.title), checked: mode == applied.mode) { [weak input] in
+                guard mode != applied.mode else { return }
+                var next = applied
+                next.mode = mode
+                Task { @MainActor in
+                    do {
+                        try await store.configure(next, for: snapshot?.id, mayDeploy: false)
+                        input?.refresh()
+                    } catch SchemeError.requiresSettings {
+                        Self.openSettings(mode: mode)
+                    } catch { NSSound.beep() }
+                }
             }
         }
         let filters = submenu(keyboardString("筛选候选"), in: menu)

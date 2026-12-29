@@ -49,7 +49,7 @@ private enum Category: String, Identifiable {
             #else
             ["候选窗口", "中英切换", "快捷面板", "按应用记住方案和中英状态"]
             #endif
-        case .model: ["Apple Intelligence", "本地小模型", "传统模型", "导入 Core ML 模型包…"]
+        case .model: ["Apple Intelligence", "本地小模型", "传统输入", "智能输入", "混合增强", "全拼万象模型", "导入 Core ML 模型包…"]
         case .learning: ["个人词库", "训练个人模型", "纠错记录", "清除学习数据"]
         case .clips: ["剪贴板历史", "常用语", "分词"]
         case .backup: ["多设备同步", "恢复口令", "导出数据", "HTTPS WebDAV", "共享目录"]
@@ -103,6 +103,7 @@ struct SettingsRoot: View {
     @AppStorage("didGuide") private var didGuide = false
     @Environment(\.horizontalSizeClass) private var size
     #else
+    @AppStorage("requestedInputMode", store: KeyboardStorage.defaults) private var requestedMode = ""
     var preferencesWindow = false
     #endif
 
@@ -117,6 +118,9 @@ struct SettingsRoot: View {
         }
         .searchable(text: $query, placement: .sidebar, prompt: "搜索设置")
         .environment(\.locale, locale)
+        #if os(macOS)
+        .onChange(of: requestedMode) { if !requestedMode.isEmpty { selection = .model } }
+        #endif
         .onAppear {
             #if os(iOS)
             if !didGuide {
@@ -127,7 +131,8 @@ struct SettingsRoot: View {
             }
             if selection != nil { column = .detail }
             #else
-            if selection == nil { selection = preferencesWindow ? .layout : .guide }
+            if !requestedMode.isEmpty { selection = .model }
+            else if selection == nil { selection = preferencesWindow ? .layout : .guide }
             #endif
         }
     }

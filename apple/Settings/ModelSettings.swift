@@ -4,7 +4,13 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ModelSettings: View {
-    @AppStorage("predictionMode", store: KeyboardStorage.defaults) private var mode = PredictionMode.local
+    @AppStorage("requestedInputMode", store: KeyboardStorage.defaults) private var requestedMode = ""
+    @State private var input = InputConfiguration()
+    @State private var applied = InputConfiguration()
+    @State private var snapshot: SchemeSnapshot?
+    @State private var info: LocalModelInfo?
+    @State private var deploying = false
+    private let schemes = SchemeStore.shared
     @AppStorage("allowLocalFallback", store: KeyboardStorage.defaults) private var fallback = false
     @AppStorage("disableContinuation", store: KeyboardStorage.defaults) private var noContinuation = false
     @AppStorage("disableSmartConversion", store: KeyboardStorage.defaults) private var noConversion = false
@@ -19,33 +25,72 @@ struct ModelSettings: View {
     var body: some View {
         Form {
             Section {
-                Picker("首选模式", selection: $mode) {
-                    ForEach(PredictionMode.allCases, id: \.self) { option in
-                        Text(option.title).tag(option)
+                InputModeControls(input: $input)
+                if input != applied || (snapshot != nil && snapshot?.input == nil) {
+                    Button("应用输入模式", systemImage: "checkmark.circle") {
+                        run(deployment: true) { try await schemes.configure(input, for: snapshot?.id) }
                     }
                 }
-                if mode == .apple {
+                LabeledContent("当前设置") { Text(applied.mode.title) }
+                if input.mode == .apple {
                     Toggle("不可用时使用本地小模型", isOn: $fallback)
                     let model = SystemLanguageModel.default
                     if model.availability != .available || !model.supportsLocale(Locale(identifier: "zh-Hans")) {
                         Text("当前系统模型不可用或不支持简体中文。")
                     }
                 }
-                if mode != .traditional { Toggle("关闭上屏联想", isOn: $noContinuation) }
+                if input.mode != .traditional { Toggle("关闭上屏联想", isOn: $noContinuation) }
                 Toggle("智能转换候选", isOn: Binding(get: { !noConversion }, set: { noConversion = !$0 }))
                 PredictionStatus()
             } footer: {
                 Text("键盘先显示 Rime 候选。预测只调整候选或给出可点选的联想，模型不可用时保留原始结果。")
             }
-            Section("本地小模型") {
+            .disabled(task != nil)
+            if let snapshot, let grammar = snapshot.wanxiang {
+                Section {
+                    WanxiangDetails(status: grammar)
+                    if !grammar.installed && input.usesWanxiang && grammar.packageVersion != nil {
+                        Button("下载并启用万象模型", systemImage: "arrow.down.circle") {
+                            run(deployment: true) { try await schemes.downloadWanxiang(for: snapshot, input: input) }
+                        }
+                        Text("缺少万象时仍可输入。也可在输入方案中导入同版万象模型 ZIP。")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(task != nil)
+            }
+            if task != nil || message != nil {
+                Section {
+                    if task != nil {
+                        if deploying { ProgressView("正在准备和部署方案") }
+                        else { ProgressView() }
+                        Button("停止") { task?.cancel() }
+                    }
+                    if let message { Text(message) }
+                }
+            }
+            Section("自研模型") {
                 LabeledContent("模型状态") {
                     if installed { Label("已安装", systemImage: "checkmark.circle") }
                     else { Text("尚未安装") }
                 }
-                if task != nil {
-                    ProgressView()
-                    Button("停止") { task?.cancel() }
-                } else {
+                if let info {
+                    LabeledContent("模型格式") { Text(verbatim: "Core ML · v" + String(info.format)) }
+                    if let checkpoint = info.checkpoint {
+                        LabeledContent("权重标识") { Text(verbatim: checkpoint).monospaced().textSelection(.enabled) }
+                    }
+                    LabeledContent("本机占用") { Text(info.bytes, format: .byteCount(style: .file)).monospacedDigit() }
+                }
+                LabeledContent("自研预测") {
+                    if applied.mode == .traditional || (applied.mode == .apple && !fallback) { Text("已关闭") }
+                    else if !installed { Text("尚未安装") }
+                    else if applied.mode == .apple { Text("仅在系统模型不可用时使用") }
+                    else { Text("已启用，按需加载") }
+                }
+                if !installed && applied.mode.predictor == .local {
+                    Text("尚未安装自研模型，当前使用 Rime 候选。").foregroundStyle(.secondary)
+                }
+                if task == nil {
                     Button("导入 Core ML 模型包…") { choosing = true }
                     if previous {
                         Button("恢复上一版") { run { try await store.rollBack() } }
@@ -54,7 +99,6 @@ struct ModelSettings: View {
                         Button("测试本机预测速度") { run { timing = try await store.benchmark() } }
                     }
                 }
-                if let message { Text(message) }
                 if let timing {
                     latency("首次预测", timing.cold)
                     latency("中位耗时（P50）", timing.median)
@@ -72,7 +116,8 @@ struct ModelSettings: View {
                 try await store.install(from: url)
             }
         }
-        .task { await refresh() }
+        .task { await refresh(); receiveMode() }
+        .onChange(of: requestedMode) { receiveMode() }
     }
 
     private func latency(_ title: LocalizedStringResource, _ milliseconds: Double) -> some View {
@@ -85,12 +130,24 @@ struct ModelSettings: View {
         }
     }
 
-    private func refresh() async {
+    private func receiveMode() {
+        guard let requested = InputMode(rawValue: requestedMode) else { return }
+        input.mode = requested
+        requestedMode = ""
+    }
+
+    private func refresh(preserveDraft: Bool = false) async {
+        snapshot = schemes.active
+        applied = snapshot?.input ?? .initial()
+        if !preserveDraft { input = applied }
+        info = await store.information
         installed = await store.installed
         previous = await store.canRollBack
     }
 
-    private func run(_ work: @escaping @MainActor () async throws -> Void) {
+    private func run(deployment: Bool = false, _ work: @escaping @MainActor () async throws -> Void) {
+        guard task == nil else { return }
+        deploying = deployment
         message = nil
         timing = nil
         task = Task {
@@ -98,8 +155,11 @@ struct ModelSettings: View {
                 try await work()
                 message = "操作完成"
             } catch is CancellationError { message = "已停止。" }
-            catch { message = "模型校验或推理失败，原有模型仍可使用。" }
-            await refresh()
+            catch SchemeError.grammarConflict { message = "无法核验万象配置，请检查全拼补丁。原方案已保留。" }
+            catch {
+                message = deployment ? "模式切换或万象下载失败，原方案已保留。" : "模型校验或推理失败，原有模型仍可使用。"
+            }
+            await refresh(preserveDraft: !deployment)
             task = nil
         }
     }
