@@ -41,6 +41,12 @@ struct FuyaoRimeRelease: Decodable, Sendable {
         return latest
     }
 
+    func downloadBytes(_ file: String) -> Int64? {
+        guard let asset = assets.first(where: { $0.name == file }),
+              (1...(SchemeArchive.limit + (32 << 20))).contains(asset.size) else { return nil }
+        return Int64(asset.size)
+    }
+
     func download(_ file: String) async throws -> URL {
         guard let asset = assets.first(where: { $0.name == file }), 0 < asset.size,
               asset.size <= SchemeArchive.limit + (32 << 20), let digest = asset.digest,
@@ -63,12 +69,83 @@ struct FuyaoRimeRelease: Decodable, Sendable {
     }
 }
 
+public struct SchemeDownload: Sendable, Identifiable {
+    public let id = UUID()
+    public let version: String
+    public let edition: SchemeEdition
+    public let archiveBytes: Int64?
+    public let deltaBytes: Int64?
+    public let modelBytes: Int64?
+    public let modelOnly: Bool
+    public let input: InputConfiguration
+    fileprivate let release: FuyaoRimeRelease
+    fileprivate let previous: UUID?
+    fileprivate let previousInput: InputConfiguration?
+
+    init(release: FuyaoRimeRelease, edition: SchemeEdition, snapshot: SchemeSnapshot?,
+         input: InputConfiguration, modelOnly: Bool) throws {
+        guard let version = try release.available(after: nil) else { throw SchemeError.updateUnavailable }
+        self.version = version
+        self.release = release
+        self.edition = edition
+        self.input = input
+        self.modelOnly = modelOnly
+        self.previous = snapshot?.id
+        self.previousInput = snapshot?.input
+        let prefix = "\(edition.prefix)-\(version)"
+        archiveBytes = modelOnly ? nil : release.downloadBytes(prefix + ".zip")
+        if !modelOnly, let local = snapshot?.version, .preferred(for: snapshot) == edition,
+           try release.available(after: local) != nil {
+            deltaBytes = release.downloadBytes("\(prefix)-diff-from-\(local).zip")
+        } else { deltaBytes = nil }
+        modelBytes = edition == .keyboard ? release.downloadBytes("fuyaorime-model-\(version).zip") : nil
+        if modelOnly {
+            guard version == snapshot?.wanxiang?.packageVersion, modelBytes != nil else {
+                throw SchemeError.updateUnavailable
+            }
+        } else if archiveBytes == nil && deltaBytes == nil {
+            throw edition == .keyboard ? SchemeError.missingKeyboardEdition : SchemeError.updateUnavailable
+        }
+    }
+}
+
 extension SchemeStore {
+    public func previewDownload(edition: SchemeEdition, input: InputConfiguration,
+                                modelOnly: Bool) async throws -> SchemeDownload {
+        let snapshot = active
+        let version = modelOnly ? snapshot?.wanxiang?.packageVersion : nil
+        guard !modelOnly || version != nil else { throw SchemeError.missingModel }
+        let release = try await FuyaoRimeRelease.fetch(version: version)
+        return try SchemeDownload(release: release, edition: edition, snapshot: snapshot,
+                                  input: input, modelOnly: modelOnly)
+    }
+
+    @discardableResult
+    public func installDownload(_ preview: SchemeDownload) async throws -> Bool {
+        let snapshot = active
+        guard snapshot?.id == preview.previous, snapshot?.input == preview.previousInput else {
+            throw SchemeError.invalidEdit
+        }
+        if preview.modelOnly {
+            guard let snapshot else { throw SchemeError.missingSnapshot }
+            try await downloadWanxiang(for: snapshot, input: preview.input, release: preview.release)
+            return true
+        }
+        return try await update(edition: preview.edition, input: preview.input, release: preview.release)
+    }
+
     public func downloadWanxiang(for snapshot: SchemeSnapshot, input: InputConfiguration) async throws {
+        guard let version = snapshot.wanxiang?.packageVersion else { throw SchemeError.missingModel }
+        let release = try await FuyaoRimeRelease.fetch(version: version)
+        try await downloadWanxiang(for: snapshot, input: input, release: release)
+    }
+
+    private func downloadWanxiang(for snapshot: SchemeSnapshot, input: InputConfiguration,
+                                  release: FuyaoRimeRelease) async throws {
         guard let version = snapshot.wanxiang?.packageVersion, snapshot.edition == .keyboard else {
             throw SchemeError.missingModel
         }
-        let release = try await FuyaoRimeRelease.fetch(version: version)
+        guard release.tag_name == "v" + version else { throw SchemeError.updateUnavailable }
         let file = try await release.download("fuyaorime-model-\(version).zip")
         defer { try? FileManager.default.removeItem(at: file) }
         try await configure(input, for: snapshot.id, model: file)
@@ -77,6 +154,11 @@ extension SchemeStore {
     @discardableResult
     public func update(edition requested: SchemeEdition? = nil, input: InputConfiguration? = nil) async throws -> Bool {
         let release = try await FuyaoRimeRelease.fetch()
+        return try await update(edition: requested, input: input, release: release)
+    }
+
+    private func update(edition requested: SchemeEdition?, input: InputConfiguration?,
+                        release: FuyaoRimeRelease) async throws -> Bool {
         let snapshot = active
         let edition = requested ?? .preferred(for: snapshot)
         let local = snapshot?.version
@@ -86,7 +168,7 @@ extension SchemeStore {
                 let desired = input ?? snapshot.input ?? .initial()
                 if desired.usesWanxiang, snapshot.wanxiang?.installed == false,
                    snapshot.wanxiang?.packageVersion != nil {
-                    try await downloadWanxiang(for: snapshot, input: desired)
+                    try await downloadWanxiang(for: snapshot, input: desired, release: release)
                     return true
                 }
                 if desired != snapshot.input {

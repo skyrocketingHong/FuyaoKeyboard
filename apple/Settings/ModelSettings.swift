@@ -50,8 +50,8 @@ struct ModelSettings: View {
                 Section {
                     WanxiangDetails(status: grammar)
                     if !grammar.installed && input.usesWanxiang && grammar.packageVersion != nil {
-                        Button("下载并启用万象模型", systemImage: "arrow.down.circle") {
-                            run(deployment: true) { try await schemes.downloadWanxiang(for: snapshot, input: input) }
+                        SchemeDownloadButton(edition: .keyboard, input: input, modelOnly: true) { plan in
+                            run(deployment: true) { try await schemes.installDownload(plan) }
                         }
                         Text("缺少万象时仍可输入。也可在输入方案中导入同版万象模型 ZIP。")
                             .foregroundStyle(.secondary)

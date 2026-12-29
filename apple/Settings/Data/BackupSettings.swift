@@ -59,6 +59,11 @@ struct BackupSettings: View {
     @State private var status: LocalizedStringKey?
     @State private var busy = false
 
+    init(root: URL, restoring: Bool = false) {
+        self.root = root
+        _importing = State(initialValue: restoring)
+    }
+
     var body: some View {
         Form {
             Section {

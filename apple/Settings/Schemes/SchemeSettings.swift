@@ -3,6 +3,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct SchemeSettings: View {
+    enum ImportSource { case zip, folder }
+    private let initialImport: ImportSource?
+    init(initialImport: ImportSource? = nil) { self.initialImport = initialImport }
+    @State private var openedPicker = false
+    @State private var folderImport = false
     @Environment(\.locale) private var locale
     private let store = SchemeStore.shared
     @AppStorage("schemaID", store: KeyboardStorage.defaults) private var selection = ""
@@ -24,6 +29,11 @@ struct SchemeSettings: View {
         Form {
             Section {
                 if let snapshot {
+                    LabeledContent("已安装方案") {
+                        if snapshot.edition == .keyboard { Text("键盘专用版") }
+                        else if snapshot.version != nil { Text("完整版") }
+                        else { Text("本地导入") }
+                    }
                     LabeledContent("方案版本") {
                         if let version = snapshot.version ?? snapshot.wanxiang?.packageVersion { Text(verbatim: version).monospacedDigit() }
                         else { Text("本地导入") }
@@ -53,15 +63,16 @@ struct SchemeSettings: View {
                         }
                         if input.usesWanxiang, snapshot.wanxiang?.installed == false,
                            snapshot.wanxiang?.packageVersion != nil {
-                            Button("下载并启用万象模型", systemImage: "arrow.down.circle") {
-                                perform { try await store.downloadWanxiang(for: snapshot, input: input) }
+                            SchemeDownloadButton(edition: .keyboard, input: input, modelOnly: true) { plan in
+                                perform { try await store.installDownload(plan) }
                             }
                         }
                     }
-                    Button("下载或更新 FuyaoRime", systemImage: "arrow.down.circle") {
-                        perform { current = try await !store.update(edition: edition, input: input) }
+                    SchemeDownloadButton(edition: edition, input: input) { plan in
+                        perform { current = try await !store.installDownload(plan) }
                     }
-                    Button("导入本地 ZIP", systemImage: "folder") { importing = true }
+                    Button("导入本地 ZIP", systemImage: "doc.zipper") { importing = true }
+                    Button("导入本地文件夹", systemImage: "folder") { folderImport = true }
                     if store.canRollback {
                         Button("恢复上一版", systemImage: "arrow.uturn.backward") { reverting = true }
                     }
@@ -70,6 +81,7 @@ struct SchemeSettings: View {
                 if let error, !editing { failureLabel(error) }
             } footer: {
                 Text("新版键盘专用包可独立使用。可同时选择同版万象模型 ZIP，或部署后单独导入模型。完整版已含万象模型。")
+                Text("导入文件夹时请选择包含 default.yaml 的方案根目录。")
                 Text("仅导入可信方案。只使用应用内置脚本，更新会保留个人词库和已编辑的配置。未安装方案时可直接输入英文。")
             }
 
@@ -134,7 +146,27 @@ struct SchemeSettings: View {
         }
         .formStyle(.grouped)
         .navigationTitle("输入方案")
-        .onAppear { refresh() }
+        .onAppear {
+            refresh()
+            guard !openedPicker else { return }
+            openedPicker = true
+            switch initialImport {
+            case .zip: importing = true
+            case .folder: folderImport = true
+            case nil: break
+            }
+        }
+        .fileImporter(isPresented: $folderImport, allowedContentTypes: [.folder]) { result in
+            perform {
+                let url: URL
+                do { url = try result.get() }
+                catch is CancellationError, CocoaError.userCancelled, URLError.cancelled { throw CancellationError() }
+                catch { throw SchemeError.invalidFolder }
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                try await store.installFolder(url, input: input)
+            }
+        }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.zip], allowsMultipleSelection: true) { result in
             perform {
                 let urls: [URL]
@@ -240,6 +272,7 @@ struct SchemeSettings: View {
 
     private func failureMessage(_ error: any Error) -> LocalizedStringKey {
         switch error {
+        case SchemeError.invalidFolder: "无法导入此目录。请检查访问权限并移除链接，选择包含 default.yaml 的本地文件夹。"
         case SchemeError.unreadableArchive: "无法读取 ZIP。请将文件存到本机后重新选择。"
         case SchemeError.invalidArchive: "ZIP 已损坏或格式不受支持。请选择完整的方案包。"
         case SchemeError.archiveTooLarge: "方案包过大或包含的文件过多。请选择较小的完整方案包。"

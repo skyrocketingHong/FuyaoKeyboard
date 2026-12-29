@@ -262,3 +262,73 @@ extension EngineTests {
         #expect(store.active?.id == active.id && store.active?.wanxiang?.enabled == true)
     }
 }
+
+extension EngineTests {
+    @Test func folderImportPreservesPatchesAndExcludesLiveAndExecutableFiles() async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let input = root.appending(path: "local")
+        let files = FileManager.default
+        defer { try? files.removeItem(at: root) }
+        func put(_ name: String, _ value: String) throws {
+            let url = input.appending(path: name)
+            try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(value.utf8).write(to: url)
+        }
+        try put("default.yaml", "config_version: '1'\nschema_list: [{schema: test}]\n")
+        try put("test.schema.yaml", "schema: {schema_id: test, name: Test, version: '1'}\n")
+        try put("cn_dicts/kept.txt", "synthetic")
+        let excluded = ["userdb/info.txt", "test.userdb/info.txt", "test.userdb.txt", "sync/test.txt",
+                        "installation.yaml", "user.yaml", "lua/remote.lua", "rime.lua", "build/old.yaml"]
+        for name in excluded { try put(name, "blocked") }
+        let store = SchemeStore(root: root.appending(path: "store"))
+        try await store.installFolder(input)
+        let first = try #require(store.active)
+        #expect(first.version == nil && first.schemas.map(\.id) == ["test"])
+        let destination = try #require(store.activeURL)
+        for name in excluded { #expect(!files.fileExists(atPath: destination.appending(path: name).path)) }
+        #expect(try String(contentsOf: destination.appending(path: "cn_dicts/kept.txt"), encoding: .utf8) == "synthetic")
+        let custom = "patch:\n  menu/page_size: 6\n"
+        try await store.save("default.custom.yaml", text: custom, in: first.id)
+        try put("default.custom.yaml", "patch: {}\n")
+        try await store.installFolder(input)
+        #expect(try store.yaml("default.custom.yaml") == custom)
+        let current = try #require(store.active)
+        let alias = input.appending(path: "linked.txt")
+        try files.createSymbolicLink(at: alias, withDestinationURL: input.appending(path: "cn_dicts/kept.txt"))
+        await #expect(throws: SchemeError.invalidFolder) { try await store.installFolder(input) }
+        try files.removeItem(at: alias)
+        try files.linkItem(at: input.appending(path: "cn_dicts/kept.txt"), to: alias)
+        await #expect(throws: SchemeError.invalidFolder) { try await store.installFolder(input) }
+        try files.removeItem(at: alias)
+        try put(SchemeArchive.instruction, "not a full scheme")
+        await #expect(throws: SchemeError.incompatibleDelta) { try await store.installFolder(input) }
+        try files.removeItem(at: input.appending(path: SchemeArchive.instruction))
+        try put("huge.txt", "")
+        let handle = try FileHandle(forWritingTo: input.appending(path: "huge.txt"))
+        try handle.truncate(atOffset: UInt64(SchemeArchive.limit + 1))
+        try handle.close()
+        await #expect(throws: SchemeError.archiveTooLarge) { try await store.installFolder(input) }
+        #expect(store.active?.id == current.id)
+    }
+}
+
+@Test func downloadPreviewUsesEditionAndExactDeltaBaseline() throws {
+    let snapshot = SchemeSnapshot(id: UUID(), version: "20261220", edition: .keyboard, schemas: [], edits: [])
+    let release = FuyaoRimeRelease(tag_name: "v20261221", assets: [
+        .init(name: "fuyaorime-keyboard-20261221.zip", size: 24, digest: nil),
+        .init(name: "fuyaorime-keyboard-20261221-diff-from-20261220.zip", size: 10, digest: nil),
+        .init(name: "fuyaorime-20261221.zip", size: 75, digest: nil),
+        .init(name: "fuyaorime-model-20261221.zip", size: 51, digest: nil)
+    ])
+    let keyboard = try SchemeDownload(release: release, edition: .keyboard, snapshot: snapshot,
+                                      input: .init(), modelOnly: false)
+    #expect(keyboard.version == "20261221" && keyboard.deltaBytes == 10)
+    #expect(keyboard.archiveBytes == 24 && keyboard.modelBytes == 51)
+    let full = try SchemeDownload(release: release, edition: .full, snapshot: snapshot,
+                                  input: .init(), modelOnly: false)
+    #expect(full.archiveBytes == 75 && full.deltaBytes == nil && full.modelBytes == nil)
+    #expect(throws: SchemeError.updateUnavailable) {
+        try SchemeDownload(release: release, edition: .keyboard, snapshot: snapshot,
+                           input: .init(), modelOnly: true)
+    }
+}

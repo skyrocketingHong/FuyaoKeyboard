@@ -42,7 +42,7 @@ private enum Category: String, Identifiable {
     var searchTerms: [LocalizedStringResource] {
         switch self {
         case .guide: ["界面语言", "language.zh-Hans", "language.en", "跟随系统", "启用键盘", "试输入", "系统听写"]
-        case .schemes: ["输入语言", "默认方案", "编辑配置", "下载或更新 FuyaoRime", "导入本地 ZIP"]
+        case .schemes: ["输入语言", "默认方案", "编辑配置", "下载或更新 FuyaoRime", "导入本地 ZIP", "导入本地文件夹"]
         case .layout:
             #if os(iOS)
             ["长按延迟", "按键气泡", "符号与表情", "按键音", "触感反馈", "工具栏顺序", "划动符号", "导入补字字体", "分隔键盘"]
@@ -52,7 +52,7 @@ private enum Category: String, Identifiable {
         case .model: ["Apple Intelligence", "本地小模型", "传统输入", "智能输入", "混合增强", "全拼万象模型", "导入 Core ML 模型包…"]
         case .learning: ["个人词库", "训练个人模型", "纠错记录", "清除学习数据"]
         case .clips: ["剪贴板历史", "常用语", "分词"]
-        case .backup: ["多设备同步", "恢复口令", "导出数据", "HTTPS WebDAV", "共享目录"]
+        case .backup: ["从备份恢复", "多设备同步", "恢复口令", "导出数据", "HTTPS WebDAV", "共享目录"]
         case .privacy: ["远程输入兼容", "停用键盘剪贴板", "个性化学习"]
         case .diagnostics: ["产品版本", "构建号", "开源许可", "最近实际模式"]
         }

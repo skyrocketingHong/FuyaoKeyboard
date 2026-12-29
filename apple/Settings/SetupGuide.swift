@@ -27,12 +27,26 @@ struct SetupGuide: View {
                     Label("界面语言", systemImage: "globe")
                 }
                 .pickerStyle(.menu)
-                NavigationLink {
-                    SchemeSettings()
-                } label: {
-                    if hasSchemes { Label("管理输入方案", systemImage: "character.bubble") }
-                    else { Label("选择并部署输入方案", systemImage: "arrow.down.circle") }
+            }
+            Section {
+                if hasSchemes {
+                    NavigationLink { SchemeSettings() } label: { Label("管理输入方案", systemImage: "character.bubble") }
+                } else {
+                    NavigationLink { SchemeSettings() } label: { Label("下载 FuyaoRime", systemImage: "arrow.down.circle") }
+                    NavigationLink { SchemeSettings(initialImport: .zip) } label: {
+                        Label("导入本地 ZIP", systemImage: "doc.zipper")
+                    }
+                    NavigationLink { SchemeSettings(initialImport: .folder) } label: {
+                        Label("导入本地文件夹", systemImage: "folder")
+                    }
                 }
+                NavigationLink { BackupSettings(root: KeyboardStorage.sharedRoot, restoring: true) } label: {
+                    Label("从备份恢复", systemImage: "arrow.counterclockwise")
+                }
+            } footer: {
+                Text("备份可恢复所选的词库快照、学习记录、个人词库、常用语与剪贴板历史。输入方案和模型需另行安装。")
+            }
+            Section {
                 NavigationLink {
                     ModelSettings().navigationTitle("文字预测").formStyle(.grouped)
                 } label: {

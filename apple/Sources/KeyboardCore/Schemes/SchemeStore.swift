@@ -4,7 +4,7 @@ import RimeKit
 public enum SchemeError: Error {
     case unreadableArchive, invalidArchive, archiveTooLarge, missingDefault, incompatibleDelta
     case storageUnavailable, insufficientSpace, updateUnavailable, deploymentBusy
-    case grammarConflict, requiresSettings
+    case grammarConflict, requiresSettings, invalidFolder
     case missingKeyboardEdition, missingModel, missingSnapshot, invalidEdit, engineUnavailable, deploymentFailed
 
     static func storage(_ error: any Error) -> Self {
@@ -161,6 +161,10 @@ public struct SchemeStore: Sendable {
         }
     }
 
+    public func installFolder(_ folder: URL, input: InputConfiguration? = nil) async throws {
+        try await install(folder, version: nil, base: nil, input: input, directory: true)
+    }
+
     public func installPair(_ first: URL, _ second: URL, input: InputConfiguration? = nil) async throws {
         if SchemeArchive.containsModel(first) { try await install(second, model: first, input: input) }
         else { try await install(first, model: second, input: input) }
@@ -203,7 +207,7 @@ public struct SchemeStore: Sendable {
     }
 
     func install(_ archive: URL, version: String?, base: String?, edition: SchemeEdition? = nil,
-                 model: URL? = nil, input: InputConfiguration? = nil) async throws {
+                 model: URL? = nil, input: InputConfiguration? = nil, directory: Bool = false) async throws {
         try await transaction { saved in
             let previous = saved?.active
             let sameEdition = (edition ?? .full) == (previous?.edition ?? .full)
@@ -216,7 +220,8 @@ public struct SchemeStore: Sendable {
             let edits = previous?.edits ?? []
             try await stage(replacing: previous, copyFiles: base != nil, version: version, edits: edits,
                             input: input, model: model, online: version != nil) { folder in
-                let package = try SchemeArchive.extract(archive, to: folder, base: base, version: version)
+                let package = try directory ? SchemeArchive.copyFolder(archive, to: folder)
+                    : SchemeArchive.extract(archive, to: folder, base: base, version: version)
                 let actual: SchemeEdition = package == nil ? .full : .keyboard
                 guard (edition == nil || edition == actual), (model == nil || package != nil),
                       base == nil || (previous?.edition ?? .full) == actual else { throw SchemeError.invalidArchive }

@@ -10,13 +10,17 @@ enum SchemeArchive {
         return archive[KeyboardPackage.model] != nil && archive["default.yaml"] == nil
     }
 
+    static func acceptsComponent(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        return BackupZIP.validSegment(name) && !lower.hasPrefix(".") &&
+            !["userdb", "sync", "installation.yaml", "user.yaml", "lua", "rime.lua", "fcitx5-themes"].contains(lower)
+            && !lower.hasSuffix(".userdb") && !lower.hasSuffix(".userdb.txt")
+    }
+
     static func allowed(_ path: String) -> Bool {
         let lower = path.lowercased()
         let parts = lower.components(separatedBy: "/")
-        guard parts.allSatisfy({ BackupZIP.validSegment($0) && !$0.hasPrefix(".") &&
-            !["userdb", "sync", "installation.yaml", "user.yaml", "lua", "rime.lua", "fcitx5-themes"].contains($0)
-            && !$0.hasSuffix(".userdb") && !$0.hasSuffix(".userdb.txt")
-        }) else { return false }
+        guard parts.allSatisfy(acceptsComponent) else { return false }
         if parts.first == "build" { return path == "build/zdict.reverse.bin" }
         if ["weasel.custom.yaml", "squirrel.custom.yaml", "fuyaorime-version.txt"].contains(lower) { return false }
         let dataSuffixes = [".yaml", ".txt", ".json", ".ocd2", ".gram", ".gram.version"]
