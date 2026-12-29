@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.lm
 
-import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import kotlinx.coroutines.*
 import java.util.concurrent.atomic.AtomicLong
-
-enum class InputModel(override val stringRes: Int) : ManagedPreferenceEnum {
-    Traditional(R.string.lm_traditional), Local(R.string.lm_local)
-}
 
 /** Invalidated synchronously by the IME, before any queued engine work can run. */
 class ModelEditor(

@@ -22,7 +22,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
-import ing.fuyaoskyrocket.keyboard.lm.InputModel
 
 @Composable
 internal fun KeyboardPage.MainPage(shared: SettingsScope) {
@@ -35,7 +34,7 @@ internal fun KeyboardPage.MainPage(shared: SettingsScope) {
         rememberPreferenceRevision(app.voice)
         rememberPreferenceRevision(app.clipboard)
         val mode = app.keyboard.inputModel.getValue()
-        val modelSummary = if (mode == InputModel.Local) {
+        val modelSummary = if (mode.local) {
             "${stringResource(mode.stringRes)} / ${stringResource(app.keyboard.lmDevice.getValue().stringRes)}"
         } else stringResource(mode.stringRes)
         SettingsScreen {

@@ -1,0 +1,25 @@
+<resources>
+    <string name="input_setup">安装输入方案</string>
+    <string name="input_mode_choice">输入模式</string>
+    <string name="input_traditional">传统输入</string>
+    <string name="input_traditional_hint">沿用 Rime 候选，关闭自研模型，可选万象。</string>
+    <string name="input_smart">智能输入</string>
+    <string name="input_smart_hint">使用自研模型排序和联想，关闭万象。</string>
+    <string name="input_hybrid">混合增强</string>
+    <string name="input_hybrid_hint">同时使用万象和自研模型。缺少模型时保留可用候选。</string>
+    <string name="input_waiting">等待可用的输入环境</string>
+    <string name="input_download_fuyao">下载 FuyaoRime</string>
+    <string name="input_size_unknown">大小未知</string>
+    <string name="input_delta">增量包</string>
+    <string name="wanxiang_enable">启用万象</string>
+    <string name="wanxiang_disable">关闭万象</string>
+    <string name="wanxiang_model">万象语言模型</string>
+    <string name="wanxiang_optional">仅在缺少匹配模型时下载，适用于扶摇全拼。</string>
+    <string name="wanxiang_bundled">完整版始终包含万象，此开关仅控制是否启用。</string>
+    <string name="wanxiang_import_note">关闭万象即可单独导入键盘专用包。启用时请同时选择匹配的万象模型 ZIP，已有匹配缓存可复用。</string>
+    <string name="wanxiang_unmanaged">由当前方案管理</string>
+    <string name="wanxiang_inactive">仅在扶摇全拼下生效</string>
+    <string name="wanxiang_required">需要匹配的万象模型，请在输入模型页安装。</string>
+    <string name="wanxiang_download">下载并启用</string>
+    <string name="wanxiang_zip">选择万象模型 ZIP</string>
+</resources>

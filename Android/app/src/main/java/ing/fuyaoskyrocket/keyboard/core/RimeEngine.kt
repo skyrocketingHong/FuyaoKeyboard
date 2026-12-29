@@ -98,7 +98,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             lifecycle.lifecycleScope.launch {
                 TextModels.forget(old)
                 // Warm the eligible binding without waiting for a cursor read or a second key.
-                if (next != null && owner.valid && owner.bound && ModelPolicy.enabled(mode)) TextModels.ready()
+                if (next != null && owner.valid && owner.bound && ModelPolicy.enabled(mode) && TextModels.ready())
+                    ModelPolicy.ready(mode, owner)
             }
         }
     }
@@ -220,6 +221,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                 fun current() = owner.valid && owner.bound && touches == owner.touches.get() &&
                     revision == TextModels.revision && ModelPolicy.enabled(mode)
                 if (!current() || !TextModels.ready() || !current()) return@launch
+                ModelPolicy.ready(mode, owner)
                 val started = System.nanoTime()
                 // A completed request can legitimately have no prediction.
                 var baseline: LocalOrder? = null

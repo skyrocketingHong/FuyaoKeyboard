@@ -84,7 +84,7 @@ open class MainActivity : AppCompatActivity() {
                 install.isVisible = true
                 install.setContent {
                     SettingsTheme {
-                        val title = stringResource(R.string.rime_setup_title)
+                        val title = stringResource(R.string.input_setup)
                         CompositionLocalProvider(LocalPageHeader provides PageHeader(title, null)) {
                             ing.fuyaoskyrocket.keyboard.ui.compose.KeyboardPreferences {
                                 InitialRestore(backup) { restore ->
@@ -178,7 +178,7 @@ open class MainActivity : AppCompatActivity() {
             Intent.ACTION_RUN -> {
                 val route = runCatching { intent.parcelable<SettingsRoute>(EXTRA_SETTINGS_ROUTE) }.getOrNull() ?: return
                 if (route !is SettingsRoute.Phrases &&
-                    route !in listOf(SettingsRoute.VirtualKeyboard, SettingsRoute.Rime, SettingsRoute.Voice)) return
+                    route !in listOf(SettingsRoute.VirtualKeyboard, SettingsRoute.Rime, SettingsRoute.Voice, SettingsRoute.InputModel)) return
                 val current = navController.currentBackStackEntry
                 if (current != null && current.destination.hasRoute(route::class)) {
                     if (route !is SettingsRoute.Phrases) return

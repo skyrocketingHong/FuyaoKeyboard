@@ -1,0 +1,25 @@
+<resources>
+    <string name="input_setup">Instalar esquemas de entrada</string>
+    <string name="input_mode_choice">Modo de entrada</string>
+    <string name="input_traditional">Tradicional</string>
+    <string name="input_traditional_hint">Usa Rime sin FuyaoKeyboardLM. Wanxiang es opcional.</string>
+    <string name="input_smart">Inteligente</string>
+    <string name="input_smart_hint">Ordena y predice con FuyaoKeyboardLM sin Wanxiang.</string>
+    <string name="input_hybrid">Híbrido</string>
+    <string name="input_hybrid_hint">Combina Wanxiang y FuyaoKeyboardLM. Si falta un modelo, se conservan los candidatos disponibles.</string>
+    <string name="input_waiting">Esperando un campo compatible</string>
+    <string name="input_download_fuyao">Descargar FuyaoRime</string>
+    <string name="input_size_unknown">Tamaño desconocido</string>
+    <string name="input_delta">ZIP incremental</string>
+    <string name="wanxiang_enable">Activar Wanxiang</string>
+    <string name="wanxiang_disable">Desactivar Wanxiang</string>
+    <string name="wanxiang_model">Modelo Wanxiang</string>
+    <string name="wanxiang_optional">Descarga el modelo solo si falta. Compatible con pinyin completo de Fuyao.</string>
+    <string name="wanxiang_bundled">El paquete completo siempre incluye Wanxiang. Este ajuste solo controla la activación.</string>
+    <string name="wanxiang_import_note">Desactiva Wanxiang para importar solo el ZIP de teclado. Si lo activas, añade el ZIP del modelo correspondiente o usa una copia verificada.</string>
+    <string name="wanxiang_unmanaged">Gestionado por el esquema actual</string>
+    <string name="wanxiang_inactive">Activo solo en pinyin completo de Fuyao</string>
+    <string name="wanxiang_required">Instala el modelo Wanxiang compatible en Modelos de entrada.</string>
+    <string name="wanxiang_download">Descargar y activar</string>
+    <string name="wanxiang_zip">Elegir ZIP de Wanxiang</string>
+</resources>

@@ -152,6 +152,7 @@ internal object TextModels {
     }
 
     private fun close() {
+        ModelPolicy.active.value = false
         loaded = null
         runCatching { remoteModel?.close() }
         runCatching { remoteDevice?.close() }
@@ -403,7 +404,7 @@ internal object TextModels {
                 if (loadCurrent() == null) status.value = ModelStatus()
                 // Reuse a verified accelerator for the next keystroke. The IME releases
                 // the session on memory pressure and shutdown.
-                if (AppPrefs.getInstance().keyboard.inputModel.getValue() != InputModel.Local) close()
+                if (!AppPrefs.getInstance().keyboard.inputModel.getValue().local) close()
             } catch (error: Exception) {
                 close()
                 currentCoroutineContext().ensureActive()

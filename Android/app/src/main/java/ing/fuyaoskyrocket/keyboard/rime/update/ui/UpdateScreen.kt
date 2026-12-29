@@ -7,6 +7,7 @@ package ing.fuyaoskyrocket.keyboard.rime.update.ui
 
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Spacer
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
@@ -55,13 +56,18 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
 import kotlinx.coroutines.flow.drop
 import ing.fuyaoskyrocket.keyboard.ui.compose.TransferProgressBar
+import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.WanxiangInfo
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.wanxiangState
 
 /**
  * The Updates screen: the sources, the proxy prefix, the versions of the selected source and the
  * actions.
  */
 @Composable
-fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirectory: () -> Unit) {
+fun UpdateScreen(viewModel: UpdateViewModel) {
+    var mode by rememberDraftMode()
+    val wanxiang = wanxiangState()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val sources by viewModel.sources.collectAsStateWithLifecycle()
     val selectedId by viewModel.selectedSourceId.collectAsStateWithLifecycle()
@@ -119,6 +125,7 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
                     value = installedText,
                     monospace = true
                 )
+                if (selected.isFuyao && wanxiang?.local != true) WanxiangInfo(wanxiang)
                 val outcome: Pair<String, Int>? = when (val current = state) {
                     is UpdateState.UpToDate -> if (resultIsForSelected) {
                         current.version.toString() to R.string.rime_up_to_date
@@ -191,9 +198,16 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
                     UpdateProgress(state, failureTitle)
                     if (state.canCancel) SettingsAction(R.string.rime_cancel, onClick = viewModel::cancel)
                 }
-                SettingsAction(R.string.rime_import_zip, enabled = !inProgress, onClick = onPickZip)
-                SettingsAction(R.string.rime_import_directory, enabled = !inProgress, onClick = onPickDirectory)
+                if (wanxiang?.local == true && wanxiang.canToggle) {
+                    val edition = stringResource(if (wanxiang.keyboardEdition) R.string.rime_package_keyboard
+                        else R.string.rime_package_standard)
+                    InfoRow(stringResource(R.string.rime_installed_version),
+                        listOfNotNull(edition, wanxiang.releaseVersion).joinToString("  "))
+                    WanxiangInfo(wanxiang)
+                }
+                LocalPackageImport(viewModel, !inProgress)
             }
+            LocalModelImport(enabled = !inProgress)
         }
     }
     FuyaoDialog(show = target != null, title = stringResource(R.string.rime_remove_source, target?.title.orEmpty()),
@@ -207,10 +221,17 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
         }
     }
     FuyaoDialog(show = replacing == selectedId && selected != null, title = selected?.title,
-        summary = stringResource(R.string.rime_replace_warning), onDismissRequest = { replacing = null }) {
-        DialogButtons(action, canInstall, { replacing = null }, destructive = true) {
-            replacing = null
-            if (upToDate) viewModel.reinstallFullPackage() else viewModel.update()
+        onDismissRequest = { replacing = null }) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            if (selected?.isFuyao == true && replacing != null && !proxyInvalid) {
+                DownloadSizes(selected.keyboardEdition, proxyPrefix, installed.takeUnless { upToDate })
+                InstallChoices(mode, selected.keyboardEdition, canInstall) { mode = it }
+            }
+            NoteText(stringResource(R.string.rime_replace_warning))
+            DialogButtons(action, canInstall, { replacing = null }, destructive = true) {
+                replacing = null
+                viewModel.install(mode, reinstall = upToDate)
+            }
         }
     }
     AddSourceDialog(
@@ -231,7 +252,7 @@ fun UpdateScreen(viewModel: UpdateViewModel, onPickZip: () -> Unit, onPickDirect
 
 /** The job that is running, or the result of the last one. */
 @Composable
-private fun UpdateProgress(state: UpdateState, failureTitle: Int?) {
+internal fun UpdateProgress(state: UpdateState, failureTitle: Int?) {
     when (val current = state) {
         UpdateState.Checking -> StatusLine(stringResource(R.string.rime_checking))
         UpdateState.Importing -> StatusLine(stringResource(R.string.rime_importing))
@@ -400,46 +421,67 @@ fun FirstInstallScreen(viewModel: UpdateViewModel, restore: @Composable (Boolean
     val proxy by viewModel.proxyPrefix.collectAsStateWithLifecycle()
     val invalidProxy = proxy.isNotBlank() && !isValidProxyPrefix(proxy.trim())
     val action = stringResource(R.string.rime_download_install)
+    val fuyao = ReleaseSourceConfig.repositoryOf(repository) == ReleaseSourceConfig.FUYAO_REPOSITORY
+    var online by rememberSaveable { mutableStateOf(false) }
+    var mode by rememberDraftMode()
     var confirm by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = online && !confirm && !state.isInProgress) { online = false }
 
     val scroll = rememberScrollState()
     FuyaoScreen(scrollState = scroll) { insets ->
         Column(Modifier.fillMaxSize().settingsScroll()
             .verticalScroll(scroll, overscrollEffect = null).padding(insets)) {
-            restore(!state.isInProgress)
-            FuyaoSettingsGroup(stringResource(R.string.rime_update_sources)) {
-                if (!state.isInProgress) {
-                    Column(Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        RepositoryFields(repository, assetPattern, errors,
-                            { viewModel.newSourceRepository.value = it }, { viewModel.newSourceAssetPattern.value = it },
-                            keyboardEdition, { viewModel.newKeyboardEdition.value = it })
-                        SourceField(proxy, viewModel::setProxyPrefix, R.string.rime_setup_proxy, KeyboardType.Uri)
-                        if (invalidProxy) FuyaoText(stringResource(R.string.rime_proxy_prefix_invalid),
-                            color = AppUiTheme.errorText)
+            val free = !state.isInProgress
+            if (!online) {
+                SettingsGroup {
+                    SettingsAction(R.string.input_download_fuyao, free) {
+                        if (repository.isBlank()) viewModel.newSourceRepository.value = "fuyaorime"
+                        online = true
                     }
+                    LocalPackageImport(viewModel, free)
                 }
-                if (state is UpdateState.LocalNewer) {
-                    InfoRow(stringResource(R.string.rime_installed_version), stringResource(R.string.rime_local_newer))
-                } else {
-                    UpdateProgress(state, R.string.rime_update_failed)
+                restore(free)
+            }
+            if (online && free) FuyaoSettingsGroup(stringResource(R.string.rime_update_sources)) {
+                Column(Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    RepositoryFields(repository, assetPattern, errors,
+                        { viewModel.newSourceRepository.value = it }, { viewModel.newSourceAssetPattern.value = it },
+                        keyboardEdition, { viewModel.newKeyboardEdition.value = it })
+                    SourceField(proxy, viewModel::setProxyPrefix, R.string.rime_setup_proxy, KeyboardType.Uri)
+                    if (invalidProxy) FuyaoText(stringResource(R.string.rime_proxy_prefix_invalid),
+                        color = AppUiTheme.errorText)
                 }
-                if (state.canCancel) {
-                    SettingsAction(R.string.rime_cancel, onClick = viewModel::cancel)
-                } else if (!state.isInProgress) {
+                if (fuyao) InstallChoices(mode, keyboardEdition, free) { mode = it }
+                SettingsActionRow {
+                    FuyaoTonalButton(stringResource(android.R.string.cancel), onClick = { online = false },
+                        modifier = Modifier.weight(1f))
                     FuyaoButton(action, onClick = { confirm = viewModel.validateSource() },
-                        enabled = repository.isNotBlank() && !invalidProxy,
-                        modifier = Modifier.fillMaxWidth().FuyaoSettingsSurface().padding(horizontal = 16.dp, vertical = 8.dp))
+                        enabled = repository.isNotBlank() && !invalidProxy, modifier = Modifier.weight(1f))
                 }
             }
+            if (state !is UpdateState.Idle) SettingsGroup {
+                if (state is UpdateState.LocalNewer) {
+                    InfoRow(stringResource(R.string.rime_installed_version), stringResource(R.string.rime_local_newer))
+                } else UpdateProgress(state, R.string.rime_update_failed)
+                if (state.canCancel) SettingsAction(R.string.rime_cancel, onClick = viewModel::cancel)
+            }
+            LocalModelImport(enabled = free)
             preferences()
             Spacer(Modifier.height(12.dp))
         }
     }
-    FuyaoConfirmDialog(confirm, ReleaseSourceConfig.repositoryOf(repository) ?: action,
-        stringResource(R.string.rime_replace_warning), action, stringResource(android.R.string.cancel), {
-            confirm = false
-            if (!state.isInProgress && !invalidProxy && viewModel.validateSource()) viewModel.installFirstPackage()
-        }, { confirm = false })
+    FuyaoDialog(show = confirm, title = ReleaseSourceConfig.repositoryOf(repository) ?: action,
+        onDismissRequest = { confirm = false }) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            if (confirm && fuyao && !invalidProxy) DownloadSizes(keyboardEdition, proxy)
+            NoteText(stringResource(R.string.rime_replace_warning))
+            DialogButtons(action, !state.isInProgress && !invalidProxy, { confirm = false }) {
+                confirm = false
+                if (viewModel.validateSource()) viewModel.installFirstPackage(mode)
+            }
+        }
+    }
 }
 
 @Composable

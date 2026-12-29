@@ -5,6 +5,8 @@
 package ing.fuyaoskyrocket.keyboard.data.prefs
 
 import ing.fuyaoskyrocket.keyboard.input.keyboard.InputProfile
+import ing.fuyaoskyrocket.keyboard.lm.InputMode
+import ing.fuyaoskyrocket.keyboard.lm.InputModel
 
 import ing.fuyaoskyrocket.keyboard.input.candidates.CandidateIndexStyle
 
@@ -158,7 +160,16 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             switch(R.string.reset_keyboard_on_focus_change, "reset_keyboard_on_focus_change", true)
         val expandToolbarByDefault =
             switch(R.string.expand_toolbar_by_default, "expand_toolbar_by_default", true)
-        val inputModel = enumList(R.string.lm_mode, "input_model", ing.fuyaoskyrocket.keyboard.lm.InputModel.Local)
+        val inputModel = list(R.string.lm_mode, "input_model", InputModel.Hybrid, InputModel,
+            InputModel.entries, InputModel.entries.map { it.stringRes })
+        val traditionalWanxiang = switch(R.string.wanxiang_enable, "traditional_wanxiang", true)
+        internal fun saveInputMode(mode: InputMode) {
+            sharedPreferences.edit {
+                putString(inputModel.key, mode.model.name)
+                putBoolean(traditionalWanxiang.key, mode.traditionalWanxiang)
+            }
+        }
+
         val lmDevice = enumList(R.string.lm_backend, "lm_device", ing.fuyaoskyrocket.keyboard.lm.ModelDevice.Auto)
         val lmContext = switch(R.string.lm_context, "lm_context", true)
         val lmCursor = switch(R.string.lm_cursor, "lm_cursor", true)

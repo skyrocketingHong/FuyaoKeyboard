@@ -69,6 +69,12 @@ object HttpDownloader {
             throw IOException("Too many redirects (more than $maxHops) starting from $url")
         }
 
+    /** Size previews never consume an archive. Unsupported HEAD is not a zero-byte package. */
+    internal suspend fun contentLength(url: String): Long? =
+        request(url, followRedirects = true, head = true) { connection, _ ->
+            connection.contentLengthLong.takeIf { connection.responseCode == 200 && it in 1..MAX_PACKAGE_FILE_BYTES }
+        }
+
     /**
      * Downloads [url] into [workDir], streaming to a temporary file that is renamed to the last path segment of
      * [url] once complete. Redirects are followed by [HttpURLConnection].
@@ -125,11 +131,12 @@ object HttpDownloader {
     private suspend fun <T> request(
         url: String,
         followRedirects: Boolean,
+        head: Boolean = false,
         block: (connection: HttpURLConnection, isCancelled: () -> Boolean) -> T
     ): T = withContext(Dispatchers.IO) {
         val job = currentCoroutineContext()[Job] ?: error("The coroutine has no job")
         val isCancelled = { !job.isActive }
-        val connection = awaitHeaders(url, followRedirects, isCancelled)
+        val connection = awaitHeaders(url, followRedirects, head, isCancelled)
         try {
             block(connection, isCancelled)
         } finally {
@@ -141,12 +148,14 @@ object HttpDownloader {
     private fun awaitHeaders(
         url: String,
         followRedirects: Boolean,
+        head: Boolean,
         isCancelled: () -> Boolean
     ): HttpURLConnection {
         val deadlineNanos = System.nanoTime() + READ_TIMEOUT_MILLIS * 1_000_000L
         while (true) {
             val connection = open(url, followRedirects)
             try {
+                if (head) connection.requestMethod = "HEAD"
                 connection.responseCode
                 return connection
             } catch (e: SocketTimeoutException) {

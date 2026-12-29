@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.lm.InputMode
 import ing.fuyaoskyrocket.keyboard.rime.update.ReleaseSourceConfig
 import ing.fuyaoskyrocket.keyboard.rime.update.RimeReleaseVersion
 import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
@@ -98,21 +99,25 @@ class UpdateViewModel : ViewModel() {
         start(R.string.rime_check_failed) { service.manager.check(source) }
     }
 
-    fun update() {
+    internal fun install(mode: InputMode, reinstall: Boolean) {
         val source = selectedSource() ?: return
-        start(R.string.rime_update_failed) { service.manager.update(source) }
-    }
-
-    fun reinstallFullPackage() {
-        val source = selectedSource() ?: return
-        start(R.string.rime_update_failed) { service.reinstallFull(source) }
+        start(R.string.rime_update_failed) {
+            val fuyao = source is ing.fuyaoskyrocket.keyboard.rime.update.FuyaoRimeReleaseSource
+            service.manager.update(source, forceFull = reinstall, useWanxiang = mode.wanxiang) {
+                if (fuyao) mode.publish()
+            }
+        }
     }
 
     fun cancel() = service.manager.cancel()
 
-    fun importZip(uri: Uri) = startImport { service.importZip(uri) }
+    internal fun importZip(uri: Uri, model: Uri?, mode: InputMode) = startImport {
+        service.importZip(uri, mode.wanxiang, model, mode::publish)
+    }
 
-    fun importDirectory(uri: Uri) = startImport { service.importDirectory(uri) }
+    internal fun importDirectory(uri: Uri, mode: InputMode) = startImport {
+        service.importDirectory(uri, mode.wanxiang, mode::publish)
+    }
 
     private inline fun startImport(job: () -> Job) {
         if (state.value.isInProgress) return
@@ -143,14 +148,14 @@ class UpdateViewModel : ViewModel() {
 
     fun validateSource() = enteredSource() != null
 
-    fun installFirstPackage() {
+    internal fun installFirstPackage(mode: InputMode) {
         if (state.value.isInProgress) return
         val config = enteredSource() ?: return
         val existing = _sources.value.find { it.repository.equals(config.repository, ignoreCase = true) }
         val source = existing?.copy(assetPattern = config.assetPattern, keyboardEdition = config.keyboardEdition) ?: config
         saveSources(_sources.value.filterNot { it == existing } + source)
         selectSource(source.id)
-        reinstallFullPackage()
+        install(mode, reinstall = true)
     }
 
     private fun enteredSource(): ReleaseSourceConfig? {

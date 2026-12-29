@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -130,21 +129,7 @@ internal fun KeyboardPage.InputModelPage() {
         }
         val info = status.details
         SettingsScreen {
-            FuyaoSettingsGroup("", Modifier.selectableGroup()) {
-                InputModel.entries.forEach { mode ->
-                    val local = mode == InputModel.Local
-                    FuyaoChoiceRow(
-                        title = stringResource(mode.stringRes),
-                        subtitle = stringResource(if (local) R.string.lm_local_hint else R.string.lm_rime_hint),
-                        selected = mode == active,
-                        onSelect = { if (mode != active) prefs.inputModel.setValue(mode) },
-                        leading = { ModelIcon(if (local) R.drawable.ic_ms_auto_awesome else R.drawable.ic_ms_keyboard,
-                            selected = mode == active) },
-                        subtitleMaxLines = Int.MAX_VALUE
-                    )
-                }
-            }
-
+            InputModes(InputMode.current(), tools.free)
             SectionHeader(stringResource(R.string.lm_files)) {
                 if (info != null || status.failed) DeleteButton(R.string.lm_delete, tools.free) {
                     confirm = R.string.lm_delete
@@ -201,7 +186,7 @@ internal fun KeyboardPage.InputModelPage() {
                 SectionHeader(stringResource(R.string.lm_privacy)) {
                     DeleteButton(R.string.lm_clear, tools.free) { confirm = R.string.lm_clear }
                 }
-                LearningSettings(active == InputModel.Local) { navigate(it) }
+                LearningSettings(active.local) { navigate(it) }
             }
             SettingsGroup {
                 SettingsDestination(R.string.export_user_data, enabled = tools.free) {
@@ -233,7 +218,6 @@ internal fun KeyboardPage.InputModelPage() {
                 tools.run {
                     if (deleting) {
                         TextModels.remove()
-                        prefs.inputModel.setValue(InputModel.Traditional)
                     } else {
                         LocalLearning.clear()
                         KeyLearning.clear()

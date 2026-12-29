@@ -11,7 +11,14 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.Action
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
+import ing.fuyaoskyrocket.keyboard.lm.InputMode
+import ing.fuyaoskyrocket.keyboard.lm.InputModel
+import ing.fuyaoskyrocket.keyboard.lm.ModeChange
+import ing.fuyaoskyrocket.keyboard.lm.applyMode
+import ing.fuyaoskyrocket.keyboard.lm.changeNeeded
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
+import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
+import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +30,58 @@ import kotlinx.coroutines.withContext
 internal class StatusActions(private val service: KeyboardService) {
     private var popup: PopupMenu? = null
     private var lookup: Job? = null
+
+    /** No network I/O or file pickers from the IME. The settings page confirms missing data. */
+    fun inputModes(anchor: View) {
+        dismiss()
+        val active = InputMode.current()
+        popup = PopupMenu(anchor.context, anchor).apply {
+            InputModel.entries.forEach { mode ->
+                menu.add(mode.stringRes).apply {
+                    isCheckable = true
+                    isChecked = mode == active.model
+                    setOnMenuItemClickListener {
+                        changeMode(active.copy(model = mode))
+                        true
+                    }
+                }
+            }
+            menu.add(R.string.lm_mode).setOnMenuItemClickListener {
+                AppUtil.launchMainToInputModel(service)
+                true
+            }
+            setOnDismissListener { if (popup === it) popup = null }
+            show()
+        }
+    }
+
+    private fun changeMode(requested: InputMode) {
+        lookup = service.lifecycleScope.launch {
+            try {
+                val updates = RimeUpdateService.manager.state
+                val before = updates.value
+                if (before.isInProgress || RimeRepository.busy.value) return@launch service.toast(R.string.lm_busy)
+                val state = RimeUpdateService.wanxiangStatus()
+                if (before !== updates.value || RimeRepository.busy.value) return@launch service.toast(R.string.lm_busy)
+                val next = requested.forInstalled(state)
+                if (next.changeNeeded(state) == ModeChange.ModelRequired) {
+                    service.toast(R.string.wanxiang_required)
+                    AppUtil.launchMainToInputModel(service)
+                    return@launch
+                }
+                val job = next.applyMode(state) { service.toast(next.model.stringRes) }
+                if (job != null) {
+                    job.join()
+                    if (updates.value is ing.fuyaoskyrocket.keyboard.rime.update.UpdateState.Failed)
+                        service.toast(R.string.rime_operation_failed)
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                service.toast(R.string.rime_operation_failed)
+            }
+        }
+    }
 
     fun open(anchor: View, shortcut: ToolbarAction) {
         dismiss()

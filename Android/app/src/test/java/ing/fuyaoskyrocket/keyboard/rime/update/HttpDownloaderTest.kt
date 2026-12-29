@@ -47,6 +47,21 @@ class HttpDownloaderTest {
     }
 
     @Test
+    fun sizeChecksNeverDownloadTheArchiveOrInventUnknownLengths(): Unit = runBlocking {
+        server.handle("/model.zip") {
+            it.responseHeaders.add("Content-Length", "12345")
+            it.sendResponseHeaders(200, -1)
+            it.close()
+        }
+        server.respond("/unsupported", 405)
+        server.respond("/unsized", 200)
+        assertEquals(12345L, HttpDownloader.contentLength("${server.base}/model.zip"))
+        assertEquals(null, HttpDownloader.contentLength("${server.base}/unsupported"))
+        assertEquals(null, HttpDownloader.contentLength("${server.base}/unsized"))
+        assertEquals(listOf("HEAD /model.zip", "HEAD /unsupported", "HEAD /unsized"), server.requests)
+    }
+
+    @Test
     fun followsTheRedirectChainHopByHop(): Unit = runBlocking {
         server.redirect("/start", "/hop/1", 301)
         server.redirect("/hop/1", "${server.base}/final", 302)

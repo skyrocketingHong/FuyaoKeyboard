@@ -4,20 +4,29 @@ package ing.fuyaoskyrocket.keyboard.lm
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigLeaf
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Tickets never become valid again, even after an immediate off/on toggle. */
 internal class ModelGate {
     private val revision = AtomicLong()
     val current get() = revision.get()
     fun invalidate() { revision.incrementAndGet() }
-    fun accepts(ticket: Long, mode: InputModel) = mode == InputModel.Local && ticket == current
+    fun accepts(ticket: Long, mode: InputModel) = mode.local && ticket == current
 }
 
 internal object ModelPolicy {
     private val gate = ModelGate()
     private val prefs get() = AppPrefs.getInstance().keyboard
     val current get() = gate.current
-    fun invalidate() = gate.invalidate()
+    // Verification and benchmarking also open a model. Only an eligible editor can mark it active.
+    val active = MutableStateFlow(false)
+    fun invalidate() {
+        gate.invalidate()
+        active.value = false
+    }
+    fun ready(ticket: Long, editor: ModelEditor) {
+        if (editor.valid && editor.bound && enabled(ticket)) active.value = true
+    }
     @Volatile var restoring = false
         set(value) {
             if (field == value) return

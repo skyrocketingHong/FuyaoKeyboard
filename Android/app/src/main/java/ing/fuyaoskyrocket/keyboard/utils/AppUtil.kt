@@ -41,6 +41,8 @@ object AppUtil {
     fun launchMainToKeyboard(context: Context) =
         launchMainToDest(context, SettingsRoute.VirtualKeyboard)
 
+    fun launchMainToInputModel(context: Context) = launchMainToDest(context, SettingsRoute.InputModel)
+
     fun launchMainToInputMethodList(context: Context) =
         launchMainToDest(context, SettingsRoute.Rime)
 

@@ -5,6 +5,7 @@ import ing.fuyaoskyrocket.keyboard.core.RimeEvent
 import ing.fuyaoskyrocket.keyboard.lm.*
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigLeaf
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigValueType
+import ing.fuyaoskyrocket.keyboard.rime.update.WanxiangStatus
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -38,12 +39,48 @@ class ModelPolicyTest {
     @Test fun lateResultsAndQueuedLearningNeverSurviveAToggle() {
         val gate = ModelGate()
         val first = gate.current
-        assertTrue(gate.accepts(first, InputModel.Local))
+        assertTrue(gate.accepts(first, InputModel.Hybrid))
+        assertTrue(gate.accepts(first, InputModel.Smart))
         assertFalse(gate.accepts(first, InputModel.Traditional))
         gate.invalidate()
         gate.invalidate()
-        assertFalse(gate.accepts(first, InputModel.Local))
-        assertTrue(gate.accepts(gate.current, InputModel.Local))
+        assertFalse(gate.accepts(first, InputModel.Hybrid))
+        assertTrue(gate.accepts(gate.current, InputModel.Hybrid))
+    }
+
+    @Test fun oldLocalMeansHybridAndTraditionalRetainsItsOwnGrammarChoice() {
+        assertEquals(InputModel.Hybrid, InputModel.decode("Local"))
+        for (mode in InputModel.entries) assertEquals(mode, InputModel.decode(InputModel.encode(mode)))
+        val traditional = InputMode(InputModel.Traditional, false)
+        assertFalse(traditional.model.local)
+        assertFalse(traditional.wanxiang)
+        assertTrue(traditional.withWanxiang(true).wanxiang)
+        assertFalse(traditional.withWanxiang(true).model.local)
+        val hybrid = traditional.copy(model = InputModel.Hybrid)
+        assertTrue(hybrid.model.local && hybrid.wanxiang)
+        val smart = hybrid.withWanxiang(false)
+        assertTrue(smart.model.local && !smart.wanxiang)
+        assertEquals(hybrid, smart.withWanxiang(true))
+        assertEquals(traditional, smart.copy(model = InputModel.Traditional))
+    }
+
+    @Test fun onlyManagedSchemesRedeployAndMissingFilesRequireExplicitConsent() {
+        val smart = InputMode(InputModel.Smart, true)
+        val hybrid = smart.withWanxiang(true)
+        val traditional = smart.copy(model = InputModel.Traditional)
+        val unmanaged = WanxiangStatus()
+        assertEquals(ModeChange.Preference, hybrid.changeNeeded(unmanaged))
+        val unloaded = WanxiangStatus(canToggle = true, configured = true, installed = false)
+        assertEquals(ModeChange.Redeploy, smart.changeNeeded(unloaded))
+        assertEquals(ModeChange.ModelRequired, hybrid.changeNeeded(unloaded))
+        assertFalse(traditional.forInstalled(unloaded).wanxiang)
+        val enabled = unloaded.copy(installed = true, enabled = true, compatible = false)
+        assertTrue(traditional.forInstalled(enabled).wanxiang)
+        assertEquals(ModeChange.Redeploy, smart.changeNeeded(enabled))
+        assertEquals(ModeChange.Preference, hybrid.changeNeeded(enabled))
+        val cached = enabled.copy(enabled = false, configured = false)
+        assertEquals(ModeChange.Redeploy, hybrid.changeNeeded(cached))
+        assertEquals(ModeChange.Preference, smart.changeNeeded(cached))
     }
 
     private fun support(id: String, dictionary: String, vararg extra: Pair<String, String>) =
