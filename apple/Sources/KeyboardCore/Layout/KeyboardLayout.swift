@@ -60,7 +60,7 @@ public struct LayoutPreferences: Codable, Sendable, Equatable {
 public enum KeyStroke: Equatable, Sendable {
     case key(String), literal(String)
     case shift, lock, tab, space, delete, enter, submit, second, copy, paste
-    case numbers, letters, symbols, emoji, language, nextSchema, globe
+    case numbers, letters, symbols, emoji, language, nextSchema, schemes, globe
 
     public var text: String? {
         switch self {
@@ -118,7 +118,7 @@ public struct KeyboardLayout: Sendable {
             let web = email || field == .url
             if wide { result.append(keys("1234567890") + [KeySlot(.delete, 1.5)]) }
             result.append((wide ? [KeySlot(.tab, 1.5)] : []) + keys("qwertyuiop"))
-            result.append(keys("asdfghjkl") + (wide ? keys(";'" ) : []))
+            result.append(keys("asdfghjkl") + (wide ? keys(";'") : []))
             var third = [KeySlot(.shift, 1.5)] + keys("zxcvbnm")
             if wide { third += keys(",./") }
             third.append(KeySlot(wide ? .shift : .delete, 1.5))

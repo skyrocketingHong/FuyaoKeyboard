@@ -29,7 +29,8 @@ extension KeyStroke {
         case .numbers: "123"
         case .symbols: "#+="
         case .emoji: keyboardString("表情")
-        case .language, .nextSchema: traits.english ? "英" : "中"
+        case .language, .nextSchema: traits.english ? keyboardString("英") : keyboardString("中")
+        case .schemes: keyboardString("输入方案")
         case .space: keyboardString("空格")
         case .delete: keyboardString("删除")
         case .shift: keyboardString("大写")
@@ -287,8 +288,7 @@ private final class KeyButton: UIControl {
         switch slot.action {
         case .shift: .lock
         case .emoji: .language
-        case .language: .nextSchema
-        case .nextSchema: .language
+        case .language, .nextSchema: .schemes
         case .enter: .emoji
         default: nil
         }
@@ -360,7 +360,8 @@ private final class KeyButton: UIControl {
         defer { finish() }
         guard !consumed, let point = touch?.location(in: self), slot.action != .globe else { return }
         if choosing {
-            if let choice = surface?.trackChoice(point, for: self) { surface?.action?(.literal(choice)) }
+            let selected = surface?.trackChoice(point, for: self) ?? (bounds.contains(point) ? choices.first : nil)
+            if let selected { surface?.action?(.literal(selected)) }
         } else if let alternate = resolve(point) {
             surface?.action?(alternate)
         } else if let action = heldAction, bounds.insetBy(dx: -10, dy: -10).contains(point) {
