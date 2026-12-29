@@ -16,6 +16,8 @@ func checkCoreMLPackage() async throws {
     defer { try? FileManager.default.removeItem(at: root) }
     let store = ModelStore(root: root)
     try await store.install(from: URL(filePath: zip))
+    let info = try #require(await store.information)
+    #expect(info.format == 4 && info.bytes > 0)
     let words = [Candidate(index: 7, text: "你好"), Candidate(index: 8, text: "你")]
     let results = try await store.predict(context: "今天", code: "nihao", words: words)
     #expect(Set(results.map(\.index)) == [7, 8])

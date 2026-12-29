@@ -102,3 +102,43 @@ extension EngineTests {
         #expect(received == beforeCancel)
     }
 }
+
+extension EngineTests {
+    @MainActor
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["FUYAO_TEST_OPTIONAL_RIME"] != nil &&
+                        ProcessInfo.processInfo.environment["FUYAO_TEST_RIME_MODEL"] != nil))
+    func optionalGrammarReplay() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let package = URL(filePath: try #require(env["FUYAO_TEST_OPTIONAL_RIME"]))
+        let model = URL(filePath: try #require(env["FUYAO_TEST_RIME_MODEL"]))
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let store = SchemeStore(root: root.appending(path: "store"))
+        defer {
+            RimeEngine.shared.stop()
+            try? FileManager.default.removeItem(at: root)
+        }
+        func check(installed: Bool, enabled: Bool, mode: InputMode) throws -> SchemeSnapshot {
+            let active = try #require(store.active)
+            let directory = try #require(store.activeURL)
+            let receipt = try #require(active.wanxiang)
+            #expect(receipt.installed == installed && receipt.enabled == enabled && receipt.bytes > 0)
+            #expect(active.input?.mode == mode)
+            let grammar = try RimeEngine.shared.compiledGrammar(in: directory.appending(path: "build/fuyao_rime.schema.yaml"))
+            #expect(grammar == (enabled ? "wanxiang-lts-zh-hans" : nil))
+            #expect(FileManager.default.fileExists(atPath: directory.appending(path: KeyboardPackage.model).path) == installed)
+            return active
+        }
+        try await store.install(package, input: InputConfiguration())
+        _ = try check(installed: false, enabled: false, mode: .hybrid)
+        try await store.install(model)
+        let withModel = try check(installed: true, enabled: true, mode: .hybrid)
+        try await store.configure(.init(mode: .smart), for: withModel.id)
+        let disabled = try check(installed: true, enabled: false, mode: .smart)
+        try await store.configure(.init(mode: .traditional, optionalWanxiang: false), for: disabled.id)
+        let traditional = try check(installed: true, enabled: false, mode: .traditional)
+        try await store.configure(.init(mode: .traditional), for: traditional.id)
+        _ = try check(installed: true, enabled: true, mode: .traditional)
+        try await store.rollback()
+        _ = try check(installed: true, enabled: false, mode: .traditional)
+    }
+}

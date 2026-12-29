@@ -4,6 +4,7 @@ import RimeKit
 public enum SchemeError: Error {
     case unreadableArchive, invalidArchive, archiveTooLarge, missingDefault, incompatibleDelta
     case storageUnavailable, insufficientSpace, updateUnavailable, deploymentBusy
+    case grammarConflict, requiresSettings
     case missingKeyboardEdition, missingModel, missingSnapshot, invalidEdit, engineUnavailable, deploymentFailed
 
     static func storage(_ error: any Error) -> Self {
@@ -26,6 +27,8 @@ public struct SchemeSnapshot: Sendable, Codable {
     public let edition: SchemeEdition?
     public let schemas: [RimeSchema]
     public let edits: Set<String>
+    public internal(set) var input: InputConfiguration?
+    public internal(set) var wanxiang: WanxiangStatus?
 }
 
 /// Only the pointer file changes in place. Readers never see a partially built
@@ -65,6 +68,11 @@ public struct SchemeStore: Sendable {
 
     public var active: SchemeSnapshot? { try? readIndex()?.active }
     var activeURL: URL? { active.map { source($0.id) } }
+    var runtime: SchemeRuntime {
+        let current = active
+        return SchemeRuntime(folder: current.map { source($0.id) }, input: current?.input)
+    }
+    public var input: InputConfiguration { active?.input ?? .initial() }
     public var canRollback: Bool {
         guard let previous = try? readIndex()?.previous else { return false }
         return (try? valid(previous)) == true
@@ -153,17 +161,49 @@ public struct SchemeStore: Sendable {
         }
     }
 
-    public func installPair(_ first: URL, _ second: URL) async throws {
-        if SchemeArchive.containsModel(first) { try await install(second, model: first) }
-        else { try await install(first, model: second) }
+    public func installPair(_ first: URL, _ second: URL, input: InputConfiguration? = nil) async throws {
+        if SchemeArchive.containsModel(first) { try await install(second, model: first, input: input) }
+        else { try await install(first, model: second, input: input) }
     }
 
-    public func install(_ archive: URL, model: URL? = nil) async throws {
-        try await install(archive, version: nil, base: nil, model: model)
+    public func install(_ archive: URL, model: URL? = nil, input: InputConfiguration? = nil) async throws {
+        if model == nil, SchemeArchive.containsModel(archive) {
+            guard let old = active else { throw SchemeError.missingSnapshot }
+            try await configure(input ?? old.input ?? .initial(), for: old.id, model: archive)
+        } else {
+            try await install(archive, version: nil, base: nil, model: model, input: input)
+        }
+    }
+
+    /// Menu-only changes may update the prediction preference atomically, but
+    /// heavy Rime deployment always belongs to the settings application.
+    public func configure(_ choice: InputConfiguration, for id: UUID?, model: URL? = nil,
+                          mayDeploy: Bool = true) async throws {
+        try await transaction { saved in
+            guard saved?.active.id == id else { throw SchemeError.invalidEdit }
+            guard let previous = saved?.active else {
+                guard model == nil else { throw SchemeError.missingSnapshot }
+                let defaults = KeyboardStorage.defaults
+                defaults.set(choice.optionalWanxiang, forKey: "optionalWanxiang")
+                defaults.set(choice.mode.rawValue, forKey: "predictionMode")
+                return
+            }
+            if model == nil, previous.input != nil,
+               previous.wanxiang.map({ $0.enabled == (choice.usesWanxiang && $0.installed) }) ?? true {
+                var updated = previous
+                updated.input = choice
+                try Task.checkCancellation()
+                try write(Index(active: updated, previous: saved?.previous))
+                return
+            }
+            guard mayDeploy else { throw SchemeError.requiresSettings }
+            try await stage(replacing: previous, copyFiles: true, version: previous.version,
+                            edits: previous.edits, input: choice, model: model) { _ in }
+        }
     }
 
     func install(_ archive: URL, version: String?, base: String?, edition: SchemeEdition? = nil,
-                 model: URL? = nil) async throws {
+                 model: URL? = nil, input: InputConfiguration? = nil) async throws {
         try await transaction { saved in
             let previous = saved?.active
             let sameEdition = (edition ?? .full) == (previous?.edition ?? .full)
@@ -174,12 +214,12 @@ public struct SchemeStore: Sendable {
                    before > after || (sameEdition && before == after) { throw SchemeError.incompatibleDelta }
             }
             let edits = previous?.edits ?? []
-            try await stage(replacing: previous, copyFiles: base != nil, version: version, edits: edits) { folder in
+            try await stage(replacing: previous, copyFiles: base != nil, version: version, edits: edits,
+                            input: input, model: model, online: version != nil) { folder in
                 let package = try SchemeArchive.extract(archive, to: folder, base: base, version: version)
                 let actual: SchemeEdition = package == nil ? .full : .keyboard
                 guard (edition == nil || edition == actual), (model == nil || package != nil),
                       base == nil || (previous?.edition ?? .full) == actual else { throw SchemeError.invalidArchive }
-                try package?.installModel(in: folder, from: previous.map { source($0.id) }, archive: model)
                 if let previous {
                     for name in edits {
                         guard BackupZIP.validSegment(name), name.hasSuffix(".yaml") else { throw SchemeError.invalidEdit }
@@ -192,6 +232,7 @@ public struct SchemeStore: Sendable {
     }
 
     private func stage(replacing previous: SchemeSnapshot?, copyFiles: Bool, version: String?, edits: Set<String>,
+                       input requested: InputConfiguration? = nil, model: URL? = nil, online: Bool = false,
                        apply: (URL) throws -> Void) async throws {
         let id = UUID()
         let folder = source(id)
@@ -214,6 +255,12 @@ public struct SchemeStore: Sendable {
             }
         }
         try apply(folder)
+        let input = requested ?? previous?.input ?? .initial()
+        let package = try KeyboardPackage.read(in: folder, version: version)
+        guard package != nil || model == nil else { throw SchemeError.invalidArchive }
+        try package?.installModel(in: folder, from: previous.map { source($0.id) }, archive: model,
+                                  allowMissing: !online || !input.usesWanxiang)
+        let grammar = try KeyboardPackage.prepareGrammar(in: folder, package: package, input: input)
         let scripts = folder.appending(path: "lua")
         try files.copyItem(at: RimeEngine.scriptDirectory, to: scripts)
         // Full packages reference this filter. The keyboard generates conversions
@@ -239,9 +286,15 @@ public struct SchemeStore: Sendable {
             try files.moveItem(at: item, to: target)
         }
         try files.removeItem(at: staging)
-        let keyboard = files.fileExists(atPath: folder.appending(path: KeyboardPackage.name).path)
-        let next = SchemeSnapshot(id: id, version: version, edition: keyboard ? .keyboard : .full,
-                                  schemas: schemas, edits: edits)
+        if let grammar {
+            let schema = build.appending(path: "fuyao_rime.schema.yaml")
+            let actual = try await RimeEngine.shared.compiledGrammar(in: schema)
+            guard actual == (grammar.enabled ? KeyboardPackage.language : nil) else {
+                throw SchemeError.grammarConflict
+            }
+        }
+        let next = SchemeSnapshot(id: id, version: version, edition: package == nil ? .full : .keyboard,
+                                  schemas: schemas, edits: edits, input: input, wanxiang: grammar)
         guard try valid(next), Set(schemas.map(\.id)).count == schemas.count,
               schemas.allSatisfy({ schema in
                   BackupZIP.validSegment(schema.id) &&

@@ -178,3 +178,87 @@ extension EngineTests {
             .available(after: "20261211", switching: true) == "20261211")
     }
 }
+
+@Test func inputProfilesPreserveAppleAndSeparatePredictionFromGrammar() throws {
+    let name = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    #expect(InputConfiguration.initial(defaults).mode == .hybrid)
+    defaults.set("local", forKey: "predictionMode")
+    #expect(InputConfiguration.initial(defaults).mode == .hybrid)
+    defaults.set("apple", forKey: "predictionMode")
+    #expect(InputConfiguration.initial(defaults).mode == .apple)
+    defaults.set("traditional", forKey: "predictionMode")
+    #expect(InputConfiguration.initial(defaults).mode == .traditional)
+    for value in [false, true] {
+        #expect(InputConfiguration(mode: .traditional, optionalWanxiang: value).usesWanxiang == value)
+        #expect(InputConfiguration(mode: .smart, optionalWanxiang: value).usesWanxiang == false)
+        #expect(InputConfiguration(mode: .hybrid, optionalWanxiang: value).usesWanxiang)
+    }
+    #expect(InputMode.traditional.predictor == .traditional)
+    #expect(InputMode.smart.predictor == .local)
+    #expect(InputMode.hybrid.predictor == .local)
+    #expect(InputMode.apple.predictor == .apple)
+}
+
+extension EngineTests {
+    @Test func optionalModelPreservesCustomEditsAndRejectsStaleOrInvalidWeights() async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let files = FileManager.default
+        try files.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: root) }
+        let store = SchemeStore(root: root.appending(path: "store"))
+        let package = root.appending(path: "scheme.zip")
+        let model = root.appending(path: "model.zip")
+        let bytes = Data("synthetic".utf8)
+        let digestURL = root.appending(path: "digest")
+        try bytes.write(to: digestURL)
+        let digest = try KeyboardPackage.digest(digestURL)
+        let line = "  # \"grammar/language\": \"wanxiang-lts-zh-hans\""
+        let patch = "patch:\n\(line)\n  \"menu/page_size\": 6\n"
+        func writePackage(version: String, checksum: String, length: Int) throws {
+            let metadata = Data("""
+            {"format":1,"variant":"keyboard","version":"\(version)","modelSha256":"\(checksum)",
+            "modelVersion":"20261210","modelOptional":true,"modelBytes":\(length)}
+            """.utf8)
+            try BackupZIP.write([
+                "default.yaml": Data("config_version: '1'\nschema_list: [{schema: fuyao_rime}]\n".utf8),
+                "fuyao_rime.schema.yaml": Data("schema: {schema_id: fuyao_rime, name: Test, version: '1'}\n".utf8),
+                KeyboardPackage.patchName: Data(patch.utf8), KeyboardPackage.name: metadata
+            ]).write(to: package)
+        }
+        try writePackage(version: "20261210", checksum: digest, length: bytes.count)
+        try await store.install(package, input: .init(mode: .hybrid))
+        let empty = try #require(store.active)
+        #expect(empty.wanxiang?.enabled == false && empty.wanxiang?.installed == false && empty.version == nil)
+        let user = patch + "  \"translator/comment_format\": []\n"
+        try await store.save(KeyboardPackage.patchName, text: user, in: empty.id)
+        let edited = try #require(store.active)
+        try BackupZIP.write([KeyboardPackage.model: bytes, KeyboardPackage.label: Data("20261210\n".utf8)]).write(to: model)
+        await #expect(throws: SchemeError.invalidEdit) {
+            try await store.configure(.init(), for: empty.id, model: model)
+        }
+        try await store.install(model)
+        let active = try #require(store.active)
+        #expect(active.wanxiang?.enabled == true)
+        #expect(try store.yaml(KeyboardPackage.patchName) == user.replacingOccurrences(of: "# ", with: ""))
+        #expect(edited.id != active.id)
+        try writePackage(version: "20261211", checksum: digest, length: bytes.count + 1)
+        await #expect(throws: SchemeError.invalidArchive) { try await store.installPair(package, model) }
+        #expect(store.active?.id == active.id)
+        await #expect(throws: SchemeError.missingModel) {
+            try await store.install(package, version: "20261211", base: nil, edition: .keyboard, input: .init())
+        }
+        #expect(store.active?.id == active.id)
+        try await store.install(package, version: "20261211", base: nil, edition: .keyboard, input: .init(mode: .smart))
+        let changed = try #require(store.active)
+        #expect(changed.wanxiang?.installed == false && changed.wanxiang?.enabled == false)
+        #expect(try store.yaml(KeyboardPackage.patchName) == user)
+        await #expect(throws: SchemeError.grammarConflict) {
+            try await store.save(KeyboardPackage.patchName, text: "patch:\n  \"grammar/language\": other\n", in: changed.id)
+        }
+        #expect(store.active?.id == changed.id)
+        try await store.rollback()
+        #expect(store.active?.id == active.id && store.active?.wanxiang?.enabled == true)
+    }
+}

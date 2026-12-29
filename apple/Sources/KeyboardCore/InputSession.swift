@@ -39,7 +39,7 @@ public final class InputSession {
     private let remote: Bool
     private let search: Bool
     private let clientID: String?
-    private let source: () -> URL?
+    private let source: () -> SchemeRuntime
     private let defaults: UserDefaults
     private let root: URL
     private var engine: RimeSession?
@@ -55,23 +55,29 @@ public final class InputSession {
     private var pending: Prediction?
     private var lowMemory = false
     private var confirmed = ""
-    private var currentSource: URL?
+    private var currentSource = SchemeRuntime(folder: nil, input: nil)
     private var persistent = false
     private var lastMode = PredictionMode.traditional
     private var restricted: Bool { search || sensitive || remote || defaults.bool(forKey: "remoteInput") }
     private var mayLearn: Bool { fullAccess && !restricted && defaults.bool(forKey: "personalLearning") }
     private var preferred: PredictionMode {
-        restricted ? .traditional : PredictionMode(rawValue: defaults.string(forKey: "predictionMode") ?? "") ?? .local
+        restricted ? .traditional : (currentSource.input ?? .initial(defaults)).mode.predictor
     }
 
     public convenience init(fullAccess: Bool, sensitive: Bool = false, remote: Bool = false, clientID: String? = nil) {
         self.init(fullAccess: fullAccess, sensitive: sensitive, remote: remote, clientID: clientID,
                   defaults: KeyboardStorage.defaults, root: KeyboardStorage.writableRoot(fullAccess: fullAccess),
-                  source: { SchemeStore.current })
+                  runtime: { SchemeStore.shared.runtime })
+    }
+
+    convenience init(fullAccess: Bool, sensitive: Bool, remote: Bool, clientID: String?, defaults: UserDefaults,
+                     root: URL, search: Bool = false, source: @escaping () -> URL?) {
+        self.init(fullAccess: fullAccess, sensitive: sensitive, remote: remote, clientID: clientID,
+                  defaults: defaults, root: root, search: search, runtime: { SchemeRuntime(folder: source(), input: nil) })
     }
 
     init(fullAccess: Bool, sensitive: Bool, remote: Bool, clientID: String?, defaults: UserDefaults,
-         root: URL, search: Bool = false, source: @escaping () -> URL?) {
+         root: URL, search: Bool = false, runtime: @escaping () -> SchemeRuntime) {
         self.fullAccess = fullAccess
         self.sensitive = sensitive
         self.remote = remote
@@ -79,7 +85,7 @@ public final class InputSession {
         self.defaults = defaults
         self.root = root
         self.search = search
-        self.source = source
+        self.source = runtime
         connect()
     }
 
@@ -93,7 +99,8 @@ public final class InputSession {
         persistent = mayLearn
         lastMode = preferred
         isEnglish = true
-        guard !sensitive, let folder = currentSource else { return }
+        if !restricted && lastMode == .traditional { Task { await ModelStore.shared.unload() } }
+        guard !sensitive, let folder = currentSource.folder else { return }
         do {
             if !search {
                 try RimeEngine.shared.start(shared: folder, user: root.appending(path: "RimeUser"),
@@ -125,13 +132,17 @@ public final class InputSession {
 
     public func makeSearchSession() -> InputSession {
         InputSession(fullAccess: false, sensitive: sensitive, remote: true, clientID: nil,
-                     defaults: defaults, root: root, search: true, source: source)
+                     defaults: defaults, root: root, search: true, runtime: source)
     }
 
     public func refresh() {
-        if engine?.isValid == false || source() != currentSource || persistent != mayLearn {
+        let next = source()
+        if engine?.isValid == false || next.folder != currentSource.folder || persistent != mayLearn {
             connect()
-        } else if preferred != lastMode {
+            return
+        }
+        currentSource = next
+        if preferred != lastMode {
             cancel()
             if lastMode == .local || preferred == .traditional {
                 Task { await ModelStore.shared.unload() }
@@ -334,7 +345,8 @@ public final class InputSession {
 
     private func request() {
         let mode = preferred
-        guard mode != .traditional, !lowMemory else { return }
+        guard !restricted, !lowMemory else { return }
+        guard mode != .traditional else { report(.traditional, ""); return }
         let schemaID = self.schemaID
         let language = defaults.dictionary(forKey: "schemaLanguages")?[schemaID] as? String
         let compatible = language.map { $0 == "zh-Hans" || $0 == "zh" } ??

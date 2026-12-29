@@ -175,6 +175,20 @@ public final class RimeEngine {
         }
     }
 
+    /// Read the actual compiled grammar with librime's YAML parser. A successful
+    /// deploy alone does not prove that a particular patch took effect.
+    public func compiledGrammar(in schema: URL) throws -> String? {
+        guard !deploying else { throw RimeError.engineBusy }
+        let yaml = try String(contentsOf: schema, encoding: .utf8)
+        var config = RimeConfig()
+        guard api().config_init(&config) != 0 else { throw RimeError.unavailable }
+        defer { _ = api().config_close(&config) }
+        guard !yaml.utf8.contains(0), api().config_load_string(&config, yaml) != 0 else {
+            throw RimeError.missingConfiguration
+        }
+        return api().config_get_cstring(&config, "grammar/language").map { String(cString: $0) }
+    }
+
     public func validateYAML(_ text: String) throws {
         guard !deploying else { throw RimeError.engineBusy }
         var config = RimeConfig()

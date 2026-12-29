@@ -7,6 +7,12 @@ public enum ModelFailure: Error, Sendable {
     case invalidPackage, noModel, unsupported, invalidOutput, unavailable, timeout, lowMemory
 }
 
+public struct LocalModelInfo: Sendable {
+    public let format: Int
+    public let checkpoint: String?
+    public let bytes: Int64
+}
+
 public actor ModelStore {
     public static let shared = ModelStore(root: KeyboardStorage.sharedRoot.appending(path: "Models"))
     let root: URL
@@ -28,7 +34,34 @@ public actor ModelStore {
         guard let data = try? Data(contentsOf: marker) else { return nil }
         return try? JSONDecoder().decode(Receipt.self, from: data)
     }
-    public var installed: Bool { receipt != nil }
+    private var activeDirectory: URL? {
+        guard let id = receipt?.active else { return nil }
+        let folder = root.appending(path: id.uuidString)
+        let required = ["manifest.json", "vocabulary.json", "costs.json", "syllables.json"] +
+            Self.networks.map { $0 + ".mlmodelc" }
+        guard required.allSatisfy({ FileManager.default.fileExists(atPath: folder.appending(path: $0).path) })
+        else { return nil }
+        return folder
+    }
+
+    public var installed: Bool { activeDirectory != nil }
+
+    public var information: LocalModelInfo? {
+        guard let folder = activeDirectory,
+              let data = try? Data(contentsOf: folder.appending(path: "manifest.json")),
+              let manifest = try? JSONDecoder().decode(Manifest.self, from: data),
+              let contents = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey])
+        else { return nil }
+        var bytes: Int64 = 0
+        for case let url as URL in contents {
+            guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]) else { return nil }
+            if values.isRegularFile == true { bytes += Int64(values.fileSize ?? 0) }
+        }
+        let metadata = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let report = metadata?["verification"] as? [String: Any]
+        let id = (report?["checkpoint"] as? String)?.wholeMatch(of: /[a-f0-9]{64}/)?.output
+        return LocalModelInfo(format: manifest.format, checkpoint: id.map { String($0.prefix(12)) }, bytes: bytes)
+    }
     public var canRollBack: Bool { receipt?.previous != nil }
     public func unload() { runtime = nil }
 

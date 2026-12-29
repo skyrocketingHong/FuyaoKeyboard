@@ -3,9 +3,7 @@ import FoundationModels
 
 public enum PredictionMode: String, CaseIterable, Sendable {
     case traditional, local, apple
-    public static var preferred: Self {
-        Self(rawValue: KeyboardStorage.defaults.string(forKey: "predictionMode") ?? "") ?? .local
-    }
+    public static var preferred: Self { SchemeStore.shared.input.mode.predictor }
 }
 
 struct Prediction: Sendable {

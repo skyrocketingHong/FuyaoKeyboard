@@ -19,13 +19,19 @@ struct FuyaoRimeRelease: Decodable, Sendable {
         return day * 10_000 + (match.2.flatMap { Int($0) } ?? 1)
     }
 
-    static func latest() async throws -> Self {
-        let endpoint = URL(string: "https://api.github.com/repos/skyrocketingHong/FuyaoRime/releases/latest")!
+    static func fetch(version: String? = nil) async throws -> Self {
+        var endpoint = URL(string: "https://api.github.com/repos/skyrocketingHong/FuyaoRime/releases")!
+        if let version {
+            guard ordinal(version) != nil else { throw SchemeError.invalidArchive }
+            endpoint.append(path: "tags/v" + version)
+        } else { endpoint.append(path: "latest") }
         let (data, response) = try await URLSession.shared.data(from: endpoint)
         guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 2 << 20 else {
             throw SchemeError.updateUnavailable
         }
-        return try JSONDecoder().decode(Self.self, from: data)
+        let release = try JSONDecoder().decode(Self.self, from: data)
+        if let version, release.tag_name != "v" + version { throw SchemeError.updateUnavailable }
+        return release
     }
 
     func available(after version: String?, switching: Bool = false) throws -> String? {
@@ -58,24 +64,48 @@ struct FuyaoRimeRelease: Decodable, Sendable {
 }
 
 extension SchemeStore {
+    public func downloadWanxiang(for snapshot: SchemeSnapshot, input: InputConfiguration) async throws {
+        guard let version = snapshot.wanxiang?.packageVersion, snapshot.edition == .keyboard else {
+            throw SchemeError.missingModel
+        }
+        let release = try await FuyaoRimeRelease.fetch(version: version)
+        let file = try await release.download("fuyaorime-model-\(version).zip")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try await configure(input, for: snapshot.id, model: file)
+    }
+
     @discardableResult
-    public func update(edition requested: SchemeEdition? = nil) async throws -> Bool {
-        let release = try await FuyaoRimeRelease.latest()
+    public func update(edition requested: SchemeEdition? = nil, input: InputConfiguration? = nil) async throws -> Bool {
+        let release = try await FuyaoRimeRelease.fetch()
         let snapshot = active
         let edition = requested ?? .preferred(for: snapshot)
         let local = snapshot?.version
         let switching = edition != .preferred(for: snapshot)
-        guard let target = try release.available(after: local, switching: switching) else { return false }
+        guard let target = try release.available(after: local, switching: switching) else {
+            if let snapshot, !switching {
+                let desired = input ?? snapshot.input ?? .initial()
+                if desired.usesWanxiang, snapshot.wanxiang?.installed == false,
+                   snapshot.wanxiang?.packageVersion != nil {
+                    try await downloadWanxiang(for: snapshot, input: desired)
+                    return true
+                }
+                if desired != snapshot.input {
+                    try await configure(desired, for: snapshot.id)
+                    return true
+                }
+            }
+            return false
+        }
         func apply(_ name: String, base: String?) async throws {
             let file = try await release.download(name)
             defer { try? FileManager.default.removeItem(at: file) }
             do {
-                try await install(file, version: target, base: base, edition: edition)
+                try await install(file, version: target, base: base, edition: edition, input: input)
             } catch SchemeError.missingModel {
                 try Task.checkCancellation()
                 let model = try await release.download("fuyaorime-model-\(target).zip")
                 defer { try? FileManager.default.removeItem(at: model) }
-                try await install(file, version: target, base: base, edition: edition, model: model)
+                try await install(file, version: target, base: base, edition: edition, model: model, input: input)
             }
         }
         let prefix = "\(edition.prefix)-\(target)"
