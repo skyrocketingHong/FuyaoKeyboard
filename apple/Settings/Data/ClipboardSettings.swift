@@ -59,7 +59,7 @@ struct ClipboardSettings: View {
                                         Button("保存为常用语") { perform { try store.savePhrase(item) } }
                                     }
                                 }
-                                Button(item.pinned ? "取消置顶" : "置顶") {
+                                Button(item.pinned ? String(localized: "取消置顶") : String(localized: "置顶")) {
                                     perform { try store.setPinned(!item.pinned, for: item) }
                                 }
                                 Button("删除", role: .destructive) { deletion = [item] }
@@ -96,7 +96,7 @@ struct ClipboardSettings: View {
                 if let error { Text(error).foregroundStyle(.red) }
             }
             .formStyle(.grouped)
-            .navigationTitle(phrases ? "常用语" : "剪贴板")
+            .navigationTitle(phrases ? String(localized: "常用语") : String(localized: "剪贴板"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { editing = nil; adding = false; draft = ""; error = nil }
