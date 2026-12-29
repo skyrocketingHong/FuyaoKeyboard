@@ -21,6 +21,10 @@ Prebuilt `librime` and third-party static libraries are checked into `app/src/ma
 
 The text inference library reuses the packaged ONNX Runtime. CMake compiles the [Vulkan compute shader](../Android/app/src/main/cpp/text/projection.comp) with `glslc` from the pinned NDK’s `shader-tools`. Check the NDK version and installation if the compiler is missing. The isolated process loads the text model. A separate non-exported driver worker receives only bounded matrix operations for Vulkan, QNN HTP or NNAPI, independently of speech models. NNAPI has been deprecated since Android 15 and dedicated drivers may be absent. A successful build only confirms compilation. Check the actual device under **Input model**.
 
+## Shared conversion rules
+
+Android and Apple use Lua rules compiled into the app. After editing `overlay/lua/fuyao_conversion.lua` and `tests/conversion_cases.tsv` in a sibling FuyaoRime checkout, run `python3 shared/sync-conversion.py ../FuyaoRime` from the keyboard repository root. Add `--check` for a read-only comparison. Commit the generated `shared/ConversionRules.inc` and `shared/ConversionCases.tsv` so a standalone build needs no external checkout.
+
 ## FuyaoUI and ALWave
 
 The app uses `liquidglass` for its UI and `alwave` for the spectrum, both under `ing.fuyaoskyrocket.ui`. FuyaoUI includes a pinned AppleLikeWavesKotlin snapshot. The keyboard owns recording, recognition and spectrum preferences. Do not also include a local `:alwave` project. Building the library requires Android SDK platform 37.0 alongside 37.2.

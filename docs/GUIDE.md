@@ -27,15 +27,23 @@ FuyaoKeyboard requires Android 17 (API 37) or later and supports `arm64-v8a`, `a
 The APK ships without input schemas or dictionaries so you can manage them independently.
 
 1. Open **Fuyao Keyboard** after installation. On **Download input schemas**, enter `fuyaorime` in **Repository** or paste the [FuyaoRime repository URL](https://github.com/skyrocketingHong/FuyaoRime). No asset pattern is required, and the proxy prefix is optional.
-2. Tap **Download and install** and confirm the source. The app downloads the full archive, validates its files, and deploys them. Setup proceeds once at least one enabled schema is ready; if a download fails, retry on the same screen.
+2. Tap **Download and install** and confirm the source. New FuyaoRime sources default to the keyboard edition. You can choose the full edition instead. The app downloads, verifies and deploys the required files. Setup proceeds once at least one enabled schema is ready; if a download fails, retry on the same screen.
 3. Follow the prompts to enable and select **Fuyao Keyboard** in Android's input method settings. If working schemas already exist on the device, setup skips the download.
 
 For ongoing updates, open **Rime → Check for updates**:
 
-- **FuyaoRime updates**: The updater automatically prefers a matching incremental diff package when available and falls back to a full package otherwise.
+- **FuyaoRime updates**: An existing full edition stays in place. Switching **Package edition** downloads the complete target configuration. Incremental updates require matching editions and base versions. The keyboard edition reuses the Wanxiang model if its digest matches, downloading the matching model otherwise. For a first offline install, use the full ZIP.
 - **Other sources**: You can add other date-tagged GitHub release repositories or import local ZIP archives and folders.
 - **Data safety**: Updates preserve your device identity (`installation.yaml`) and user dictionaries, and roll back automatically if anything fails. Removing a standalone schema also keeps your user dictionaries and patches.
 - **Storage path**: User Rime configuration files live in `Android/data/<package>/files/data/rime`.
+
+## Automatic conversions and manual tools
+
+Turn off **Automatic conversions** in the candidate settings under **Input and gestures**. By default the first choice stays in place. The keyboard suggests formats for amounts, fractions, dates, the lunar calendar, units, symbols and arithmetic. Type 一点五倍速 to choose `1.5倍速` or 两百块 to choose `200块钱`, `贰佰元整` or `¥200.00`. Money is never rounded to the nearest cent. Conversions also work in traditional mode with learning off.
+
+Open **Convert** from the toolbar menu or add it to the toolbar. During composition, hold the expand arrow to convert the complete first choice. Select text to switch Chinese scripts, case, character width or Unicode notation. With no selection, enter a number, unit, expression or component spelling in the panel. Tap a result to insert it, or go back to cancel. Component lookup requires an installed radical dictionary.
+
+Automatic suggestions require a complete Chinese candidate or a recognized full Pinyin or T9 spelling. Conversions are unavailable in restricted fields such as passwords. The panel accepts one line up to 192 UTF-16 code units within the current editor session.
 
 ## Skins, appearance, fonts, and custom bottom bar
 

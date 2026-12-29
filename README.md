@@ -28,6 +28,7 @@ FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the 
 ## Features
 
 - **Built-in Rime engine and schema management**: Chinese input schemas and direct English input share one local Rime session. Enable, reorder, switch, or batch-manage schemas, edit YAML config files, and inspect deployment logs in the app. The APK ships without schemas or dictionaries, and removing a standalone schema keeps your user dictionaries and custom patches.
+- **Offline conversions**. Type 一点五倍速 to offer `1.5倍速` or 两百块 to offer `200块钱`, `贰佰元整`, and `¥200.00`. The keyboard recognizes complete Chinese candidates across schemas. The **Convert** tool also works on selected text.
 - **In-app config updates and dictionary sync**: Update [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) directly from the app (preferring incremental diff packages when available), or pull from other date-tagged GitHub releases and local ZIPs/folders. Updates keep your device ID (`installation.yaml`) and user dictionaries, and roll back on failure. You can also merge user dictionaries both ways with desktop Rime using `.fuyaokeyboardbackup` archives.
 - **Classic, Gboard Pro, and Apple skins**: All three skins share the same letter and number layouts, touch targets, and gestures, while saving their own colors, blur, opacity, and corner radius. Classic keeps Fcitx5 key faces; Gboard Pro offers Material 3 Expressive, Liquid Glass, Glassmorphism, and Nothing styles; Apple brings an iOS-style layout and glass look. Toolbar, candidate bar, preedit box, and portrait/landscape dimensions can all be adjusted with a live preview.
 - **System fonts, 38-category symbols, and online emoji fonts**: Supports Android system fonts with an optional local TTF/OTF/TTC fallback font used only for missing glyphs. Tap `#+=` for a borderless 38-category offline symbol library (covering punctuation, math, phonetics, CJK radicals, and full Japanese kana), with missing glyphs shown by Unicode code point. Download monochrome Noto Emoji, Google Noto 3D Emoji, or Apple Color Emoji and update the Unicode emoji list in-app.
@@ -62,7 +63,7 @@ Pick **fuyaoLite** for most phones, including Xiaomi devices that already ship B
 ### First-time setup
 
 1. Open **Fuyao Keyboard** after installation. On **Download input schemas**, enter `fuyaorime` in **Repository** (or paste the [FuyaoRime repository URL](https://github.com/skyrocketingHong/FuyaoRime)).
-2. Tap **Download and install**, confirm the source, and wait for deployment to finish.
+2. New FuyaoRime sources default to the keyboard edition. You can also choose the full edition. Tap **Download and install**, confirm the source, and wait for deployment to finish.
 3. Follow the prompts to enable and select **Fuyao Keyboard** in Android's input method settings.
 
 User Rime configuration files live in `Android/data/<package>/files/data/rime`.

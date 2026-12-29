@@ -21,6 +21,10 @@
 
 文本推理库复用 APK 内的 ONNX Runtime。CMake 使用上述 NDK 的 `shader-tools` 中的 `glslc` 编译 [Vulkan 计算着色器](../Android/app/src/main/cpp/text/projection.comp)。构建时若找不到编译器，请核对 NDK 版本和完整性。文本模型在隔离进程中加载。独立的非导出驱动进程只接收有尺寸上限的矩阵运算，使用 Vulkan、QNN HTP 或 NNAPI，不需要安装语音模型。Android 15 起 NNAPI 已弃用，设备可能不再提供专用驱动。构建成功只能确认库已编译，设备支持情况需在“输入模型”中验证。
 
+## 共享转换规则
+
+Android 和 Apple 都通过随应用编译的 Lua 规则生成候选。修改同级 FuyaoRime 仓库的 `overlay/lua/fuyao_conversion.lua` 和 `tests/conversion_cases.tsv` 后，从 Keyboard 根目录运行 `python3 shared/sync-conversion.py ../FuyaoRime` 同步脚本和样例。追加 `--check` 可只核对差异。提交生成的 `shared/ConversionRules.inc` 和 `shared/ConversionCases.tsv`，独立构建不需要检出 FuyaoRime。
+
 ## FuyaoUI 与 ALWave
 
 应用界面使用 `liquidglass`，频谱使用 `alwave`。两者共用 `ing.fuyaoskyrocket.ui` 坐标组。FuyaoUI 已包含 AppleLikeWavesKotlin 的固定源码，应用只负责录音、识别和频谱偏好。不要再同时编入独立的 `:alwave` 工程。构建公共库还需要 Android SDK 37.0。

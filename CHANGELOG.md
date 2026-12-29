@@ -4,6 +4,11 @@ English | [简体中文](./CHANGELOG_ZH.md)
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## Unreleased
+
+- Android and Apple keyboards now offer amount, playback speed, unit, date and arithmetic conversions. The manual tools accept a composition or selection. Converted results stay out of personal learning.
+- Added a keyboard edition of FuyaoRime that reuses verified Wanxiang models. Existing full installations keep their edition. Switching editions installs the complete target configuration.
+
 ## 27.3.4 (2026-12-28)
 
 - Emoji, symbol and emoticon pickers use the center of the custom bottom bar to make each grid row taller. Split text moves Select all and Paste to the bar while keeping the preview separate. The original layouts return when space is limited.

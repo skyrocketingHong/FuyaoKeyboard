@@ -28,6 +28,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 ## 主要特性
 
 - **内置 Rime 引擎与方案管理**：中文输入方案和英文直输共用同一个本地 Rime 会话。应用内可直接启用、排序、切换或批量管理方案，编辑 YAML 配置文件并查看部署日志。APK 不预装输入方案和词典，删除独立方案时会保留个人词库和补丁。
+- **直接输入数字和单位**。输入“一点五倍速”可选 `1.5倍速`，输入“两百块”可选 `200块钱`、`贰佰元整` 或 `¥200.00`。转换在本机完成，支持完整中文候选和选中文字，切换输入方案后仍可使用工具栏的“转换”。
 - **应用内更新配置与词库合并**：内置更新器可直接安装和更新 [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)（有匹配的增量包时优先拉取增量包），也兼容其他带日期标签的 GitHub Release 源和本地 ZIP 或文件夹导入。更新会保留设备标识（`installation.yaml`）和个人词库，失败时自动回滚。还支持用 `.fuyaokeyboardbackup` 归档与电脑端 Rime 双向合并用户词库。
 - **经典、Gboard Pro 与 Apple 三套皮肤**：三套皮肤共用相同的字母和数字键位、触控区和手势，但各自独立保存配色、模糊、透明度和圆角。经典沿用 Fcitx5 键面，Gboard Pro 提供 Material 3 Expressive、液态玻璃、磨砂玻璃和 Nothing 黑红四种外观，Apple 提供 iOS 风格的键位和玻璃质感。工具栏、候选条、预输入框和横竖屏高度都带实时预览。
 - **系统字体、38 类离线符号与在线表情字体**：支持使用系统字体，并可导入本地 TTF、OTF 或 TTC 文件专门补全系统缺字。点按 `#+=` 可打开 38 个分类的无框离线符号库（覆盖标点、数学、音标、汉字部首和完整日文假名），缺字时显示 Unicode 码位且点选仍输入原字符。应用内可按需下载单色 Noto Emoji、Google Noto 3D Emoji 或 Apple Color Emoji，并更新 Unicode 表情清单。
@@ -62,7 +63,7 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 ### 首次使用
 
 1. 安装后打开 **Fuyao Keyboard**，在“下载输入方案”页面的“仓库”栏填写 `fuyaorime`（或粘贴 [FuyaoRime 仓库地址](https://github.com/skyrocketingHong/FuyaoRime)）。
-2. 点击“下载并安装”，确认来源并等待部署完成。
+2. 新增 FuyaoRime 来源默认使用键盘专用版，也可选择完整版。点击“下载并安装”，确认来源并等待部署完成。
 3. 按引导在系统输入法设置中启用并切换到 **Fuyao Keyboard**。
 
 本机 Rime 用户配置存放在 `Android/data/<包名>/files/data/rime`。
