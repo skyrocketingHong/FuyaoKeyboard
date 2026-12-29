@@ -23,6 +23,10 @@ enum KeyboardFont {
         if emoji && CTLineGetGlyphCount(line) != 1 { return false }
         guard let runs = CTLineGetGlyphRuns(line) as? [CTRun], !runs.isEmpty else { return false }
         for run in runs {
+            if let glyphs = CTRunGetGlyphsPtr(run) {
+                if UnsafeBufferPointer(start: glyphs, count: CTRunGetGlyphCount(run)).contains(0) { return false }
+                continue
+            }
             var glyphs = Array(repeating: CGGlyph(0), count: CTRunGetGlyphCount(run))
             CTRunGetGlyphs(run, CFRange(location: 0, length: 0), &glyphs)
             if glyphs.contains(0) { return false }
@@ -31,7 +35,7 @@ enum KeyboardFont {
     }
 }
 
-private final class SymbolCell: UICollectionViewCell {
+final class SymbolCell: UICollectionViewCell {
     let label = UILabel()
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -107,6 +111,10 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
         generation?.cancel()
         generation = nil
         variants.isHidden = true
+        variants.set([])
+        categories.set([])
+        categoryButtons = []
+        recent = []
         glyphCache.removeAll()
         supplement = nil
         groups = []
@@ -121,35 +129,12 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
         ascii = traits.english
         canRemember = remember
         recent = remember ? UserDefaults.standard.stringArray(forKey: historyKey) ?? [] : []
-        let size = CGFloat(preferences.pickerSize)
-        supplement = KeyboardFont.supplement(size)
         let p = preferences
         let rows = max(2, p.pickerRows - (traits.landscape ? 1 : 0) - (kind == .faces ? 1 : 0))
-        generation = Task { [weak self] in
-            let build = Task.detached(priority: .userInitiated) { () -> [PickerGroup] in
-                guard let catalog = KeyboardCatalog.bundled else { return [] }
-                switch kind {
-                case .symbols: return catalog.symbols
-                case .faces: return catalog.emoticons
-                case .emoji:
-                    var groups = EmojiRelease.installed(in: catalog)?.groups ?? catalog.emoji
-                    if p.hideUnsupported {
-                        let font = CTFontCreateUIFontForLanguage(.system, size, nil) ?? CTFontCreateWithName("Helvetica" as CFString, size, nil)
-                        let alternative = KeyboardFont.supplement(size)
-                        for index in groups.indices {
-                            if Task.isCancelled { return [] }
-                            groups[index].items = groups[index].items.filter { value in
-                                let display = EmojiRelease.tinted(value, tone: p.tone)
-                                return KeyboardFont.supports(display, font: font, emoji: true)
-                                    || alternative.map { KeyboardFont.supports(display, font: $0, emoji: true) } == true
-                            }
-                        }
-                    }
-                    return groups.filter { !$0.items.isEmpty }
-                }
-            }
-            let prepared = await withTaskCancellationHandler { await build.value } onCancel: { build.cancel() }
+        generation = Task(priority: .userInitiated) { [weak self] in
+            let (prepared, font) = await Self.prepare(kind, preferences: p)
             guard !Task.isCancelled, let self else { return }
+            supplement = font
             var all = prepared
             if !recent.isEmpty { all.insert(.init(title: keyboardString("最近"), mark: "◷", items: recent), at: 0) }
             groups = all
@@ -158,6 +143,37 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
             setNeedsLayout()
             collection.reloadData()
             collection.contentOffset = .zero
+        }
+    }
+
+    // Build and filter off the input queue, then transfer the same font to the
+    // visible cells. No second mapping of the optional font is needed.
+    @concurrent private static func prepare(_ kind: PickerKind, preferences p: LayoutPreferences) async
+        -> sending ([PickerGroup], CTFont?) {
+        guard !Task.isCancelled, let catalog = KeyboardCatalog.bundled else { return ([], nil) }
+        let size = CGFloat(p.pickerSize)
+        let alternative = KeyboardFont.supplement(size)
+        switch kind {
+        case .symbols: return (catalog.symbols, alternative)
+        case .faces: return (catalog.emoticons, alternative)
+        case .emoji:
+            var groups = EmojiRelease.installed(in: catalog)?.groups ?? catalog.emoji
+            if p.hideUnsupported {
+                let font = CTFontCreateUIFontForLanguage(.system, size, nil)
+                    ?? CTFontCreateWithName("Helvetica" as CFString, size, nil)
+                for index in groups.indices {
+                    guard !Task.isCancelled else { return ([], nil) }
+                    groups[index].items = groups[index].items.filter { value in
+                        guard !Task.isCancelled else { return false }
+                        return autoreleasepool {
+                            let display = EmojiRelease.tinted(value, tone: p.tone)
+                            return KeyboardFont.supports(display, font: font, emoji: true)
+                                || alternative.map { KeyboardFont.supports(display, font: $0, emoji: true) } == true
+                        }
+                    }
+                }
+            }
+            return (groups.filter { !$0.items.isEmpty }, alternative)
         }
     }
 
@@ -203,7 +219,8 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
         categories.frame = CGRect(x: 0, y: h, width: bounds.width, height: 44)
         variants.frame = categories.frame
         collection.frame = CGRect(x: 0, y: 0, width: bounds.width, height: h)
-        flow.itemSize = CGSize(width: columnsWidth, height: max(1, floor(h / CGFloat(grid.rows))))
+        let size = CGSize(width: columnsWidth, height: max(1, floor(h / CGFloat(grid.rows))))
+        if flow.itemSize != size { flow.itemSize = size }
     }
 
     private func value(at index: Int) -> String? {
@@ -248,6 +265,8 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "item", for: path) as! SymbolCell
         guard let value = value(at: path.item) else {
             cell.label.text = nil
+            cell.accessibilityLabel = nil
+            cell.accessibilityCustomActions = nil
             cell.isAccessibilityElement = false
             return cell
         }

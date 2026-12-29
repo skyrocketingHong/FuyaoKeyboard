@@ -64,29 +64,46 @@ public struct PickerGrid: Sendable {
 public struct EmojiKeywords: Sendable {
     private var words = [String: String]()
 
+    private static func key(_ value: String) -> String {
+        guard value.unicodeScalars.contains("\u{fe0f}") else { return value }
+        return String(value.unicodeScalars.filter { $0 != "\u{fe0f}" })
+    }
+
     public init(aliases: String, locales: String, language: String) {
-        for line in aliases.split(whereSeparator: \.isNewline) {
-            let parts = line.split(separator: "\t", maxSplits: 1)
+        self.init(aliases: Data(aliases.utf8), locales: Data(locales.utf8), language: language)
+    }
+
+    private init(aliases: Data, locales: Data, language: String) {
+        let tab = UInt8(ascii: "\t")
+        let newline = UInt8(ascii: "\n")
+        let carriageReturn = UInt8(ascii: "\r")
+        for line in aliases.split(whereSeparator: { $0 == newline || $0 == carriageReturn }) {
+            if Task.isCancelled { return }
+            let parts = line.split(separator: tab, maxSplits: 1)
             guard parts.count == 2 else { continue }
-            for key in parts[0].split(separator: " ") {
-                words[key.replacingOccurrences(of: "\u{fe0f}", with: ""), default: ""] += " " + parts[1].lowercased()
+            let tags = " " + String(decoding: parts[1], as: UTF8.self).lowercased()
+            for key in String(decoding: parts[0], as: UTF8.self).split(separator: " ") {
+                words[Self.key(String(key)), default: ""] += tags
             }
         }
-        let lines = locales.split(whereSeparator: \.isNewline)
-        guard let header = lines.first?.split(separator: "\t"),
-              let index = header.firstIndex(of: Substring(language)) ?? header.firstIndex(of: "en") else { return }
-        for line in lines.dropFirst() {
-            let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
+        // Only decode the requested column of the mapped multilingual table.
+        let rows = locales.split { $0 == newline || $0 == carriageReturn }
+        guard let header = rows.first?.split(separator: tab).map({ String(decoding: $0, as: UTF8.self) }),
+              let index = header.firstIndex(of: language) ?? header.firstIndex(of: "en") else { return }
+        for row in rows.dropFirst() {
+            if Task.isCancelled { return }
+            let parts = row.split(separator: tab, maxSplits: index + 1, omittingEmptySubsequences: false)
             if index < parts.count {
-                words[String(parts[0]), default: ""] += " " + parts[index].lowercased()
+                let key = String(decoding: parts[0], as: UTF8.self)
+                words[key, default: ""] += " " + String(decoding: parts[index], as: UTF8.self).lowercased()
             }
         }
     }
 
     public static func load(language: String) -> Self {
-        func resource(_ file: String) -> String {
-            guard let url = Bundle.main.url(forResource: file, withExtension: "tsv") else { return "" }
-            return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        func resource(_ file: String) -> Data {
+            guard let url = Bundle.main.url(forResource: file, withExtension: "tsv") else { return Data() }
+            return (try? Data(contentsOf: url, options: .mappedIfSafe)) ?? Data()
         }
         return Self(aliases: resource("emoji_keywords"), locales: resource("emoji_locales"), language: language)
     }
@@ -95,8 +112,7 @@ public struct EmojiKeywords: Sendable {
         let terms = query.lowercased().split(whereSeparator: \.isWhitespace)
         guard !terms.isEmpty else { return catalog }
         return catalog.filter { value in
-            let key = value.replacingOccurrences(of: "\u{fe0f}", with: "")
-            let tags = words[key] ?? ""
+            let tags = words[Self.key(value)] ?? ""
             return terms.allSatisfy { tags.contains($0) || names[value]?.contains($0) == true || value.contains($0) }
         }
     }
@@ -131,7 +147,7 @@ public struct EmojiRelease: Sendable {
             String(line.drop(while: { $0 != ":" }).dropFirst()).trimmingCharacters(in: .whitespaces)
         }
         for line in text.split(whereSeparator: \.isNewline) {
-            guard line.utf8.count <= 1024 else { return nil }
+            guard !Task.isCancelled, line.utf8.count <= 1024 else { return nil }
             if line.hasPrefix("# group:") {
                 let key = suffix(line)
                 guard seen.insert(key).inserted else { return nil }

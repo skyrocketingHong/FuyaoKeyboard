@@ -71,7 +71,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private let keys = KeyboardSurface()
-    private let picker = PickerPanel()
+    private var picker: PickerPanel?
     private let primary = KeyboardBar()
     private let secondary = KeyboardBar()
     private let panel = KeyboardPanel()
@@ -89,10 +89,7 @@ final class KeyboardViewController: UIInputViewController {
     private var filter = CandidateFilter.all
     private var prefix = ""
     private var query = ""
-    private var keywords: EmojiKeywords?
-    private var emoji = [String]()
-    private var emojiNames = [String: String]()
-    private var searchTask: Task<Void, Never>?
+    private var searchResults: EmojiSearchStrip?
     private var selectedClip: ClipEntry?
     private var selectedTokens = Set<Int>()
     private var message = ""
@@ -114,16 +111,12 @@ final class KeyboardViewController: UIInputViewController {
         height.priority = UILayoutPriority(999)
         height.isActive = true
         view.clipsToBounds = true
-        for child in [keys, panel, picker, primary, secondary] { view.addSubview(child) }
+        for child in [keys, panel, primary, secondary] { view.addSubview(child) }
         keys.installGlobe = { [weak self] button in self?.installGlobe(button) }
         keys.action = { [weak self] action in self?.dispatch(action) }
         keys.cursor = { [weak self] amount in self?.move(amount) }
         keys.feedback = { [weak self] in self?.feedback() }
         keys.tracking = { [weak self] value in self?.input?.setTracking(value) }
-        picker.back = { [weak self] in self?.show(.keyboard) }
-        picker.delete = { [weak self] in self?.dispatch(.delete) }
-        picker.flick = { [weak self] action in self?.dispatch(action) }
-        picker.select = { [weak self] value in self?.dispatch(.literal(value)) }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -139,10 +132,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
-        if page == .search || !picker.isHidden { show(.keyboard) }
-        keywords = nil
-        emoji = []
-        emojiNames = [:]
+        if page == .search || picker != nil { show(.keyboard) }
         if let host { host.memoryWarning() }
         else { Task { await ModelStore.shared.unload() } }
     }
@@ -179,7 +169,7 @@ final class KeyboardViewController: UIInputViewController {
         clearMark()
         stopSearch()
         keys.cancelTouches()
-        picker.close()
+        closePicker()
         host?.reset()
         host = nil
         field = nil
@@ -319,8 +309,11 @@ final class KeyboardViewController: UIInputViewController {
         if height.constant != requested { height.constant = requested }
         primary.frame = CGRect(x: area.minX, y: area.minY, width: area.width, height: bar)
         secondary.frame = CGRect(x: area.minX, y: area.minY + bar, width: area.width, height: extra)
+        searchResults?.frame = secondary.frame
         let frame = CGRect(x: area.minX, y: area.minY + bar + extra, width: area.width, height: max(0, area.height - bar - extra))
-        for child in [keys, panel, picker] { child.frame = frame }
+        keys.frame = frame
+        panel.frame = frame
+        picker?.frame = frame
     }
 
     private func feedback() {
@@ -428,7 +421,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func show(_ next: Page) {
         if page == .search && next != .search { stopSearch() }
-        if case .picker = page { picker.close() }
+        if case .picker = page { closePicker() }
         if next != .parts {
             selectedClip = nil
             selectedTokens.removeAll()
@@ -448,7 +441,22 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func openPicker(_ kind: PickerKind) {
+        let picker = picker ?? PickerPanel()
+        if self.picker == nil {
+            self.picker = picker
+            view.insertSubview(picker, belowSubview: primary)
+            picker.back = { [weak self] in self?.show(.keyboard) }
+            picker.delete = { [weak self] in self?.dispatch(.delete) }
+            picker.flick = { [weak self] action in self?.dispatch(action) }
+            picker.select = { [weak self] value in self?.dispatch(.literal(value)) }
+        }
         picker.open(kind, traits: traits, remember: field?.mayReadContext == true)
+    }
+
+    private func closePicker() {
+        picker?.close()
+        picker?.removeFromSuperview()
+        picker = nil
     }
 
     private func refresh() {
@@ -457,7 +465,7 @@ final class KeyboardViewController: UIInputViewController {
         updateMarkedText()
         if page == .expanded && input.preedit.isEmpty && input.candidates.isEmpty { page = .keyboard }
         keys.isHidden = page != .keyboard && page != .search
-        picker.isHidden = true
+        let panelWasVisible = !panel.isHidden
         panel.isHidden = true
         hasSecondBar = false
         switch page {
@@ -483,7 +491,6 @@ final class KeyboardViewController: UIInputViewController {
                 }
             }
         case .picker(let kind):
-            picker.isHidden = false
             let kinds: [PickerKind] = [.symbols, .emoji, .faces]
             var items = kinds.map { item in
                 let tool = KeyboardTool(item.rawValue)
@@ -536,7 +543,10 @@ final class KeyboardViewController: UIInputViewController {
         case .parts: parts()
         case .notice: list(message, buttons: [])
         }
-        secondary.isHidden = !hasSecondBar
+        if panelWasVisible && panel.isHidden { panel.set([]) }
+        let hideSecondary = !hasSecondBar || page == .search
+        if hideSecondary && !secondary.isHidden { secondary.set([]) }
+        secondary.isHidden = hideSecondary
         view.setNeedsLayout()
     }
 
@@ -666,30 +676,26 @@ final class KeyboardViewController: UIInputViewController {
         let defaults = KeyboardStorage.defaults
         let language = (defaults.dictionary(forKey: "schemaLanguages")?[host.schemaID] as? String)
             ?? (host.isEnglish ? "en" : "zh-Hans")
-        searchTask = Task { [weak self] in
-            let loaded = await Task.detached(priority: .userInitiated) {
-                let index = EmojiKeywords.load(language: language)
-                guard let catalog = KeyboardCatalog.bundled else { return (index, [String](), [String: String]()) }
-                let release = EmojiRelease.installed(in: catalog)
-                return (index, (release?.groups ?? catalog.emoji).flatMap(\.items), release?.names ?? [:])
-            }.value
-            guard !Task.isCancelled, let self, self.search === session else { return }
-            (keywords, emoji, emojiNames) = loaded
-            refresh()
+        let results = EmojiSearchStrip(language: language, tone: traits.preferences.tone)
+        results.select = { [weak self, weak session] value in
+            guard let self, let session, session === search, validate() else { return }
+            feedback()
+            show(.keyboard)
+            self.host?.insert(value)
         }
+        searchResults = results
+        view.addSubview(results)
     }
 
     private func stopSearch() {
-        searchTask?.cancel()
-        searchTask = nil
+        searchResults?.close()
+        searchResults?.removeFromSuperview()
+        searchResults = nil
         search?.onChange = nil
         search?.onCommit = nil
         search?.reset()
         search = nil
         query = ""
-        keywords = nil
-        emoji = []
-        emojiNames = [:]
     }
 
     private func searchBar(_ session: InputSession) {
@@ -699,25 +705,9 @@ final class KeyboardViewController: UIInputViewController {
             owner.query = ""
             owner.search?.reset()
         }
-        var matches = [String]()
-        var seen = Set<String>()
-        if let keywords {
-            let terms = session.candidates.prefix(4).map { query + $0.text } + [code]
-            for term in terms where !term.isEmpty {
-                for value in keywords.search(term, catalog: emoji, names: emojiNames) where seen.insert(value).inserted {
-                    matches.append(value)
-                }
-            }
-        }
-        let results = matches.prefix(80).map { value in
-            let glyph = EmojiRelease.tinted(value, tone: traits.preferences.tone)
-            return button(glyph) { owner in
-                owner.show(.keyboard)
-                owner.host?.insert(glyph)
-            }
-        }
+        let terms = session.candidates.prefix(4).map { query + $0.text } + [code]
+        searchResults?.update(terms.filter { !$0.isEmpty })
         primary.set([title] + session.candidates.map { choice($0, session: session) }, trailing: backButton())
-        secondary.set(results)
     }
 
     private var clipStore: ClipStore { ClipStore(root: KeyboardStorage.sharedRoot, writable: hasFullAccess) }
