@@ -3,7 +3,7 @@ import CoreML
 import Foundation
 
 struct KeyboardModelManifest: Decodable {
-    enum Runtime { case legacy, v6 }
+    enum Runtime { case legacy, v6, v61 }
 
     struct Architecture: Decodable {
         let vocab_size: Int
@@ -49,29 +49,51 @@ struct KeyboardModelManifest: Decodable {
         guard language == "zh-Hans", window == 64 else { throw ModelFailure.unsupported }
         if format == 4 {
             guard ranker == nil, runtime == nil, capabilities == nil, architecture == nil,
-                  maxCandidates == nil, !files.keys.contains(PinyinGraph.file) else { throw ModelFailure.invalidPackage }
+                  maxCandidates == nil, files[PinyinGraph.file] == nil, files[SearchWeights.file] == nil else { throw ModelFailure.invalidPackage }
             return .legacy
         }
-        let required = Set(["ranking", "prediction", "generation", "correction", "abbreviation"])
-        guard format == 5, runtime == "fuyao-gqa-v1", ranker == "v6",
-              let version = modelVersion, Self.validVersion(version), maxCandidates == 16,
-              let capabilities, capabilities.count == required.count, Set(capabilities) == required,
+        guard let version = modelVersion, Self.validVersion(version), maxCandidates == 16,
               let shape = architecture, shape.vocab_size == 16384, shape.context_length >= window,
-              shape.layers == 6, shape.width == 512, shape.ffn_width > 0,
-              shape.heads == 8, shape.kv_heads == 4, parameters ?? 0 > 0,
+              shape.width == 512, shape.heads == 8, shape.kv_heads == 4,
               files[PinyinGraph.file]?.wholeMatch(of: /[0-9a-f]{64}/) != nil
         else { throw ModelFailure.unsupported }
-        return .v6
+
+        let implementation: Runtime
+        var required = Set(["ranking", "prediction", "generation", "correction", "abbreviation"])
+        switch (format, runtime, ranker) {
+        case (5, "fuyao-gqa-v1", "v6"):
+            guard shape.layers == 6, shape.ffn_width > 0, parameters ?? 0 > 0,
+                  files[SearchWeights.file] == nil else { throw ModelFailure.unsupported }
+            implementation = .v6
+        case (6, "fuyao-gqa-v2", "v61"):
+            let count: Int
+            switch (shape.layers, shape.ffn_width) {
+            case (6, 1408): count = 29_109_232
+            case (12, 1344): count = 45_630_448
+            case (16, 1472): count = 60_183_536
+            default: throw ModelFailure.unsupported
+            }
+            guard version.utf8.count <= 96, shape.context_length == 256, parameters == count,
+                  files[SearchWeights.file]?.wholeMatch(of: /[0-9a-f]{64}/) != nil
+            else { throw ModelFailure.unsupported }
+            required.insert("lattice")
+            implementation = .v61
+        default: throw ModelFailure.unsupported
+        }
+        guard let capabilities, capabilities.count == required.count, Set(capabilities) == required
+        else { throw ModelFailure.unsupported }
+        return implementation
     }
 
-    // The KV layout and named tensors are the execution ABI. Model revisions,
-    // training context, internal FFN dimensions and total parameter count can vary.
-    static func validate(_ model: MLModel, name: String) throws {
+    // The KV tensors expose the decoder's actual number of layers.
+    var cacheShape: [Int] { [2 * (architecture?.layers ?? 6), 4, window, 64] }
+
+    func validate(_ model: MLModel, name: String) throws {
         let inputs: [String: [Int]], outputs: [String: [Int]]
         switch name {
         case "Decoder":
-            inputs = ["token": [1], "position": [1], "history": [12, 4, 64, 64]]
-            outputs = ["logits": [1, 16384], "cache": [12, 4, 64, 64], "hidden": [1, 512]]
+            inputs = ["token": [1], "position": [1], "history": cacheShape]
+            outputs = ["logits": [1, 16384], "cache": cacheShape, "hidden": [1, 512]]
         case "Joint":
             inputs = ["packed": [1, 1120]]
             outputs = ["scores": [1, 16, 3]]

@@ -45,6 +45,8 @@ On iPhone, iPad and Mac, KeyboardModel exposes rank, predict, correct and genera
 
 Format 5 requires runtime fuyao-gqa-v1, ranker v6 and all five capabilities (ranking, prediction, correction, generation and abbreviation). Import verifies file digests, the architecture, 16 candidate slots, a 64-token runtime window and the input and output tensors of Decoder, Joint and Future. A trial run precedes activation. A failed import leaves the previous model in place.
 
+V6.1 uses Format 6, runtime fuyao-gqa-v2 and ranker v61 with an additional lattice capability. Import validates the 6-, 12- or 16-layer decoder, feed-forward width, parameter count and actual cache shape. The ZIP and its uncompressed contents each have a 160 MiB limit. The two embedding tables in search.bin score transitions from the previous character while the search reserves slots for both full and abbreviated spelling. The keyboard reuses unchanged key prefixes within the same field and clears them on schema changes and session end. Thermal pressure and Low Power Mode narrow the search.
+
 The paths.tsv file contains a Chinese word, its space-separated syllables and frequency on each tab-separated line. Limits are 2 MiB and 40,000 rows. Full Pinyin can add words and phrases from complete spellings, consecutive initials or a mix. Native selection numbers remain stable. A rejected promotion keeps the first candidate in place.
 
 Export local models from the separate FuyaoKeyboardLM project. Use an isolated Python environment with its pipeline and apple extras. Run the following in that project, providing the backbone checkpoint, alignment weights, feature directory, tokenizer directory and a new output directory.

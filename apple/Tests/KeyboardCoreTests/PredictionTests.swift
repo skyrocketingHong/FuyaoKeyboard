@@ -17,8 +17,8 @@ func checkCoreMLPackage() async throws {
     let store = ModelStore(root: root)
     try await store.install(from: URL(filePath: zip))
     let info = try #require(await store.information)
-    #expect([4, 5].contains(info.format) && info.bytes > 0)
-    if info.format == 5 {
+    #expect([4, 5, 6].contains(info.format) && info.bytes > 0)
+    if info.format >= 5 {
         #expect(info.modelVersion != nil)
         let baseline = [Candidate(index: 7, text: "今晚一切"), Candidate(index: 9, text: "今晚")]
         let plain = try await store.predict(context: "请问", code: "jwyqcf", words: baseline)

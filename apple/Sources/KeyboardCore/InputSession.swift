@@ -42,6 +42,7 @@ public final class InputSession {
     private let source: () -> SchemeRuntime
     private let defaults: UserDefaults
     private let modelStore: ModelStore
+    private var modelSession: UUID?
     private let root: URL
     private var engine: RimeSession?
     private var state = RimeState()
@@ -98,7 +99,16 @@ public final class InputSession {
         connect()
     }
 
-    isolated deinit { cancel() }
+    isolated deinit {
+        cancel()
+        endModelSession()
+    }
+
+    private func endModelSession() {
+        guard let previous = modelSession else { return }
+        modelSession = nil
+        Task { [modelStore] in await modelStore.endSession(previous) }
+    }
 
     private func connect() {
         reset()
@@ -154,6 +164,7 @@ public final class InputSession {
         }
         if preferred != lastMode {
             cancel()
+            endModelSession()
             confirmed = ""
             if lastMode == .local || preferred == .traditional {
                 Task { [modelStore] in await modelStore.unload() }
@@ -176,6 +187,7 @@ public final class InputSession {
 
     public func reset() {
         cancel()
+        endModelSession()
         clearConversions()
         engine?.clear()
         state = RimeState()
@@ -389,6 +401,8 @@ public final class InputSession {
         guard code.isEmpty || (!isEnglish && page == 0 && wholeCandidate != nil) else { return }
         let fullPinyin = permitsPinyinPaths
         let store = modelStore
+        let session = modelSession ?? UUID()
+        modelSession = session
         let id = generation
         let learning = mayLearn
         let includeHistory = defaults.bool(forKey: "historyIndex")
@@ -423,7 +437,7 @@ public final class InputSession {
                 if ready {
                     let pool = fullPinyin ? self?.withCorrections(original, code: code) ?? original : original
                     result = try await Predictor.run(mode: mode, context: history, code: code, words: pool,
-                                                     useLocal: local, store: store, fullPinyin: fullPinyin)
+                                                     useLocal: local, store: store, fullPinyin: fullPinyin, session: session)
                     if result.mode == .traditional {
                         result = Prediction(candidates: original, mode: .traditional, reason: result.reason)
                     }

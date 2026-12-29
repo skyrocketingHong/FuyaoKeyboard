@@ -3,7 +3,7 @@ import Foundation
 
 /// One edge per syllable. The next edge, terminal range and maximum subtree
 /// frequency are stored as indices to keep the keyboard's resident trie small.
-struct PinyinGraph {
+final class PinyinGraph {
     static let file = "paths.tsv"
     static let limit = 2 << 20
 
@@ -38,7 +38,11 @@ struct PinyinGraph {
     private var nodes = [Node(syllable: 0)]
     private var entries = [Entry]()
 
-    init(data: Data) throws {
+    private let weights: SearchWeights?
+    private var history: History?
+
+    init(data: Data, weights: SearchWeights? = nil) throws {
+        self.weights = weights
         guard (1...Self.limit).contains(data.count), data.last == 10,
               let source = String(data: data, encoding: .utf8) else { throw ModelFailure.invalidPackage }
         var lines = 0, length = 0
@@ -124,14 +128,23 @@ struct PinyinGraph {
             if $0.cost != $1.cost { return $0.cost < $1.cost }
             return $0.text < $1.text
         }
-        return Array(sorted.filter { seen.insert($0.text).inserted }.prefix(width))
+        let unique = sorted.filter { seen.insert($0.text).inserted }
+        guard weights != nil, unique.count > width, let short = unique.firstIndex(where: \.abbreviated) else {
+            return Array(unique.prefix(width))
+        }
+        // Keep both ways of typing viable, filling unused slots from either side.
+        let full = min(short, max(width / 2, width - (unique.count - short)))
+        return Array(unique.prefix(full) + unique[short...].prefix(width - full))
     }
 
     /// Every returned path consumes every key. Abbreviated one-character
     /// fragments cannot form words by freely combining unrelated initials.
-    func lookup(_ raw: String) throws -> [Match] {
+    func lookup(_ raw: String, context: String = "", reduced: Bool = false) throws -> [Match] {
         guard (2...128).contains(raw.utf8.count), raw.utf8.allSatisfy({ (97...122).contains($0) }) else { return [] }
         let keys = raw.utf8.map { UInt32($0 - 96) }
+        if let weights {
+            return try lattice(keys, previous: context.unicodeScalars.last?.value ?? 0, weights: weights, reduced: reduced)
+        }
         let end = keys.count
         var paths = [[Match]](repeating: [], count: end + 1)
         paths[0] = [Match(text: "", frequency: nil, cost: 0, abbreviated: false)]
@@ -193,4 +206,100 @@ struct PinyinGraph {
         }
         return best(paths[end], width: 8)
     }
+}
+
+private extension PinyinGraph {
+    struct Arc {
+        let node: Int
+        let start: Int
+        let short: Int
+    }
+    struct Cut {
+        let arcs: [Arc]
+        let paths: [Match]
+        let visits: Int
+        let joins: Int
+    }
+    struct History {
+        let keys: [UInt32]
+        let previous: UInt32
+        let reduced: Bool
+        let cuts: [Cut]
+    }
+
+    /// Every transition ends at the current key, including unfinished words.
+    /// Suffix edits therefore leave all cuts through the common prefix valid.
+    func lattice(_ keys: [UInt32], previous: UInt32, weights: SearchWeights, reduced: Bool) throws -> [Match] {
+        let origin = Match(text: "", frequency: nil, cost: 0, abbreviated: false)
+        var cuts = [Cut(arcs: [], paths: [origin], visits: 0, joins: 0)]
+        if let history, previous == history.previous, reduced == history.reduced {
+            var common = 0
+            while common < min(keys.count, history.keys.count), keys[common] == history.keys[common] { common += 1 }
+            cuts = Array(history.cuts.prefix(common + 1))
+        }
+        // A warm search must respect the same work bounds as a cold replay.
+        var visits = cuts.last!.visits, joins = cuts.last!.joins
+        while cuts.count <= keys.count {
+            try Task.checkCancellation()
+            let end = cuts.count
+            var edges = [Arc]()
+            for pos in max(0, end - 6)..<end {
+                let key = keys[pos..<end].reversed().reduce(UInt32(0)) { $0 << 5 | $1 }
+                let abbreviated = pos + 1 == end || (pos + 2 == end && keys[pos + 1] == 8 &&
+                    (keys[pos] == 26 || keys[pos] == 3 || keys[pos] == 19))
+                func extend(_ arc: Arc) {
+                    var child = Int(nodes[arc.node].child)
+                    while child != 0 {
+                        visits += 1
+                        if visits > 500_000 || edges.count >= 8_192 { return }
+                        let sound = nodes[child].syllable
+                        if sound == key {
+                            edges.append(Arc(node: child, start: arc.start, short: arc.short))
+                        } else if abbreviated && sound & (pos + 1 == end ? 31 : 1023) == key {
+                            edges.append(Arc(node: child, start: arc.start, short: arc.short + 1))
+                        }
+                        child = Int(nodes[child].sibling)
+                    }
+                }
+                if !cuts[pos].paths.isEmpty { extend(Arc(node: 0, start: pos, short: 0)) }
+                for arc in cuts[pos].arcs { extend(arc) }
+                guard visits <= 500_000, edges.count < 8_192 else { return [] }
+            }
+            let width = reduced ? 8 : min(48, 8 + 2 * end)
+            var seen = Set<Int>()
+            let active = edges.sorted {
+                if $0.short != $1.short { return $0.short < $1.short }
+                return nodes[$0.node].maximum > nodes[$1.node].maximum
+            }.filter { seen.insert($0.node * 129 + $0.start).inserted }
+            let pending = active.lazy.filter { self.nodes[$0.node].child != 0 }.prefix(reduced ? 32 : 64)
+            var candidates = [Match]()
+            for arc in active.lazy.filter({ self.nodes[$0.node].count != 0 }).prefix(64) {
+                try Task.checkCancellation()
+                let node = nodes[arc.node]
+                for i in 0..<min(12, Int(node.count)) {
+                    let entry = entries[Int(node.offset) + i]
+                    if arc.short != 0 && entry.text.utf16.count == 1 { continue }
+                    let right = entry.text.unicodeScalars.first!.value
+                    for prefix in cuts[arc.start].paths where prefix.text.utf16.count + entry.text.utf16.count <= 32 {
+                        joins += 1
+                        guard joins <= 120_000 else { return [] }
+                        let left = prefix.text.unicodeScalars.last?.value ?? previous
+                        let cost = prefix.cost + entry.cost + 1.25 * Double(arc.short) - weights.transition(left, right)
+                        candidates.append(Match(text: prefix.text + entry.text,
+                            frequency: arc.start == 0 ? entry.frequency : nil, cost: cost,
+                            abbreviated: prefix.abbreviated || arc.short != 0))
+                    }
+                    if candidates.count > width * 4 { candidates = best(candidates, width: width) }
+                }
+            }
+            cuts.append(Cut(arcs: Array(pending), paths: best(candidates, width: width), visits: visits, joins: joins))
+        }
+        try Task.checkCancellation()
+        history = History(keys: keys, previous: previous, reduced: reduced, cuts: cuts)
+        return best(cuts[keys.count].paths, width: 24)
+    }
+}
+
+extension PinyinGraph {
+    func reset() { history = nil }
 }

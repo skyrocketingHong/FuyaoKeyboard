@@ -138,3 +138,70 @@ import Testing
     KeyboardModel.reserveAbbreviation(in: &noMatch, paths: [paths[4], paths[5], paths[7]], slots: 3)
     #expect(noMatch == original)
 }
+
+@Test func latticeUsesThePreviousScalarBeforePruningAndReusesOnlyValidCuts() throws {
+    let paths = Data("""
+    今晚\tjin wan\t2900
+    一起\tyi qi\t2500
+    吃饭\tchi fan\t1400
+    出发\tchu fa\t1600
+    西安\txi an\t1200
+    \n
+    """.dropLast().utf8)
+    var data = Data(repeating: 0, count: SearchWeights.bytes)
+    func put(_ scalar: Unicode.Scalar, in table: Int, value: Float) {
+        let start = (table * 4096 + Int(scalar.value % 4096)) * 64
+        withUnsafeBytes(of: value.bitPattern.littleEndian) {
+            data.replaceSubrange(start..<(start + 4), with: $0)
+        }
+    }
+    put("起", in: 0, value: 2)
+    put("吃", in: 1, value: 3)
+    let weights = try SearchWeights(data)
+    #expect(weights.transition(0x8d77, 0x5403) == 3)
+    let graph = try PinyinGraph(data: paths, weights: weights)
+    #expect(try graph.lookup("cf").first?.text == "出发")
+    #expect(try graph.lookup("cf", context: "一起").first?.text == "吃饭")
+    #expect(try graph.lookup("jwyqcf").first?.text == "今晚一起吃饭")
+    for code in ["jw", "jwyq", "jwyqchf", "jwyqcf", "jwyqcf", "jinwanyiqicf", "xa", "cf"] {
+        for reduced in [true, false] {
+            let cold = try PinyinGraph(data: paths, weights: weights).lookup(code, reduced: reduced)
+            #expect(try graph.lookup(code, reduced: reduced) == cold)
+        }
+    }
+    graph.reset()
+    #expect(try graph.lookup("cf").first?.text == "出发")
+    #expect(throws: ModelFailure.invalidPackage) { try SearchWeights(data.dropLast()) }
+    for invalid: Float in [.nan, .infinity, -.infinity, 8.1, -8.1] {
+        put("起", in: 0, value: invalid)
+        #expect(throws: ModelFailure.invalidPackage) { try SearchWeights(data) }
+    }
+}
+
+@Test func formatSixBindsEachProfileToItsDecoderCacheAndSearchTable() throws {
+    let digest = String(repeating: "0", count: 64)
+    let caps = ["ranking", "prediction", "generation", "correction", "abbreviation", "lattice"]
+    func read(_ layers: Int, _ width: Int, _ parameters: Int,
+              changes: [String: Any] = [:]) throws -> KeyboardModelManifest {
+        let fields: [String: Any] = [
+            "format": 6, "modelVersion": "6.1.0", "language": "zh-Hans", "window": 64,
+            "files": ["paths.tsv": digest, "search.bin": digest], "ranker": "v61",
+            "runtime": "fuyao-gqa-v2", "maxCandidates": 16, "capabilities": caps, "parameters": parameters,
+            "architecture": ["layers": layers, "width": 512, "ffn_width": width, "heads": 8, "kv_heads": 4,
+                             "context_length": 256, "vocab_size": 16_384]
+        ]
+        let data = try JSONSerialization.data(withJSONObject: fields.merging(changes) { _, value in value })
+        return try JSONDecoder().decode(KeyboardModelManifest.self, from: data)
+    }
+    for (layers, width, count) in [(6, 1408, 29_109_232), (12, 1344, 45_630_448), (16, 1472, 60_183_536)] {
+        let manifest = try read(layers, width, count)
+        #expect(try manifest.implementation() == .v61)
+        #expect(manifest.cacheShape == [layers * 2, 4, 64, 64])
+        #expect(throws: ModelFailure.unsupported) { try read(layers, width, count - 1).implementation() }
+        #expect(throws: ModelFailure.unsupported) { try read(layers, width + 1, count).implementation() }
+    }
+    for changes: [String: Any] in [["files": ["paths.tsv": digest]], ["runtime": "fuyao-gqa-v1"],
+                                  ["ranker": "v6"], ["capabilities": Array(caps.dropLast())]] {
+        #expect(throws: ModelFailure.unsupported) { try read(6, 1408, 29_109_232, changes: changes).implementation() }
+    }
+}

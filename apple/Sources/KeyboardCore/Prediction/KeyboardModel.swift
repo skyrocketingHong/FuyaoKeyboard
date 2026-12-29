@@ -1,4 +1,4 @@
-// Core ML package formats 4 and 5 share the token costs and 1120-element input layout with HybridCodec.kt.
+// Core ML package formats 4–6 share the token costs and 1120-element input layout with HybridCodec.kt.
 import CoreML
 import CryptoKit
 import Foundation
@@ -111,6 +111,8 @@ struct HybridCodec {
 final class KeyboardModel {
     private let graph: PinyinGraph?
     var hasPaths: Bool { graph != nil }
+    var hasLattice: Bool { descriptor.format == 6 }
+    private let descriptor: KeyboardModelManifest
     let folder: URL
     private let codec: HybridCodec
     private let decoder: MLModel
@@ -121,23 +123,30 @@ final class KeyboardModel {
         try Self.checkMemory(loading: true)
         self.folder = folder
         let descriptor = try KeyboardModelManifest.read(folder)
-        switch try descriptor.implementation() {
-        case .legacy: graph = nil
-        case .v6:
-            let url = folder.appending(path: PinyinGraph.file)
-            guard try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max <= PinyinGraph.limit else {
-                throw ModelFailure.invalidPackage
-            }
+        self.descriptor = descriptor
+        let runtime = try descriptor.implementation()
+        func resource(_ name: String, limit: Int) throws -> Data {
+            let url = folder.appending(path: name)
+            let file = try url.resourceValues(forKeys: [.fileSizeKey, .isSymbolicLinkKey, .isRegularFileKey])
+            guard file.isRegularFile == true, file.isSymbolicLink == false,
+                  let size = file.fileSize, (1...limit).contains(size) else { throw ModelFailure.invalidPackage }
             let data = try Data(contentsOf: url)
-            guard SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == descriptor.files[PinyinGraph.file]
+            guard SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == descriptor.files[name]
             else { throw ModelFailure.invalidPackage }
-            graph = try PinyinGraph(data: data)
+            return data
+        }
+        switch runtime {
+        case .legacy: graph = nil
+        case .v6, .v61:
+            let data = try resource(PinyinGraph.file, limit: PinyinGraph.limit)
+            let weights = runtime == .v61 ? try SearchWeights(resource(SearchWeights.file, limit: SearchWeights.bytes)) : nil
+            graph = try PinyinGraph(data: data, weights: weights)
         }
         codec = try HybridCodec(folder: folder)
-        decoder = try Self.load("Decoder", from: folder)
+        decoder = try Self.load("Decoder", from: folder, descriptor: descriptor)
     }
 
-    private static func load(_ name: String, from folder: URL) throws -> MLModel {
+    private static func load(_ name: String, from folder: URL, descriptor: KeyboardModelManifest) throws -> MLModel {
         try Task.checkCancellation()
         let config = MLModelConfiguration()
         #if os(iOS)
@@ -148,7 +157,7 @@ final class KeyboardModel {
         config.computeUnits = .cpuAndNeuralEngine
         #endif
         let model = try MLModel(contentsOf: folder.appending(path: name + ".mlmodelc"), configuration: config)
-        try KeyboardModelManifest.validate(model, name: name)
+        try descriptor.validate(model, name: name)
         return model
     }
 
@@ -203,7 +212,7 @@ final class KeyboardModel {
     }
 
     private func start() throws -> State {
-        let empty = try MLMultiArray(shape: [12, 4, 64, 64], dataType: .float32)
+        let empty = try MLMultiArray(shape: descriptor.cacheShape.map(NSNumber.init(value:)), dataType: .float32)
         empty.withUnsafeMutableBytes { buffer, _ in _ = buffer.initializeMemory(as: UInt8.self, repeating: 0) }
         return try step(2, 0, empty)
     }
@@ -236,7 +245,7 @@ final class KeyboardModel {
         let tokens = prefix(context)
         let result = try prefill(tokens)
         try Self.checkMemory()
-        let future = try future ?? Self.load("Future", from: folder)
+        let future = try future ?? Self.load("Future", from: folder, descriptor: descriptor)
         self.future = future
         let draft = try future.prediction(from: MLDictionaryFeatureProvider(dictionary: ["features": result.hidden]))
         let proposals = try values(draft, "proposals", 32768)
@@ -256,10 +265,14 @@ final class KeyboardModel {
 
     }
 
-    /// Pure lexical generation never reads host context or edits the composition.
-    func generate(code: String, fullPinyin: Bool) throws -> [PinyinGraph.Match] {
-        guard fullPinyin, let graph else { return [] }
-        return try graph.lookup(code)
+    func reset() { graph?.reset() }
+
+    /// The calling session supplies only the permitted context.
+    func generate(code: String, fullPinyin: Bool, context: String = "") throws -> [PinyinGraph.Match] {
+        guard fullPinyin, let graph else { self.graph?.reset(); return [] }
+        let process = ProcessInfo.processInfo
+        let reduced = process.isLowPowerModeEnabled || process.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+        return try graph.lookup(code, context: context, reduced: reduced)
     }
 
     /// Rime probes supply alternative spellings. Valid abbreviations and
@@ -292,19 +305,20 @@ final class KeyboardModel {
         try Self.checkMemory()
         let native = words.filter { $0.index >= 0 }
         guard let first = native.first else { return [] }
-        let paths = try generate(code: code, fullPinyin: fullPinyin)
+        let paths = try generate(code: code, fullPinyin: fullPinyin, context: context)
         let existing = Set(native.map(\.text))
         var generated = paths.enumerated().compactMap { index, match -> Candidate? in
             guard !existing.contains(match.text) else { return nil }
             return Candidate(index: -1_000 - index, text: match.text)
         }
-        Self.reserveAbbreviation(in: &generated, paths: paths, slots: 6)
+        let pathSlots = hasLattice ? 7 : 6
+        Self.reserveAbbreviation(in: &generated, paths: paths, slots: pathSlots)
         let repairs = correct(words, paths: paths)
         var choices = Array(native.prefix(6))
-        choices += generated.prefix(6)
+        choices += generated.prefix(pathSlots)
         choices += repairs
         choices += native.dropFirst(6)
-        choices += generated.dropFirst(6)
+        choices += generated.dropFirst(pathSlots)
         var pool = [Candidate](), encoded = [[Int]]()
         for item in choices where pool.count < 16 {
             guard (1...32).contains(item.text.unicodeScalars.count) else { continue }
@@ -334,7 +348,7 @@ final class KeyboardModel {
         }
         guard scores.allSatisfy(\.isFinite) else { throw ModelFailure.invalidOutput }
         try Self.checkMemory()
-        let joint = try joint ?? Self.load("Joint", from: folder)
+        let joint = try joint ?? Self.load("Joint", from: folder, descriptor: descriptor)
         self.joint = joint
         let packed = codec.pack(tokens, code, pool, scores, native: native, paths: paths)
         let input = try MLDictionaryFeatureProvider(dictionary: ["packed": vector(packed, row: true)])

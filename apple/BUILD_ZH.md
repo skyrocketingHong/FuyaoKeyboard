@@ -45,6 +45,8 @@ iPhone、iPad 和 Mac 通过 KeyboardModel 的 rank、predict、correct 和 gene
 
 Format 5 清单要求运行时 fuyao-gqa-v1、v6 排序器、ranking、prediction、correction、generation 和 abbreviation 五项能力。导入会检查文件摘要、架构、16 个候选槽、64 个词元的运行窗口、Decoder、Joint、Future 三张图的输入输出，并在切换前试运行。导入失败时保留原包。
 
+V6.1 使用 Format 6、运行时 fuyao-gqa-v2 和 v61 排序器，增加 lattice 能力。支持 6、12 或 16 层主干，导入时核对层数、前馈层尺寸、参数量和实际缓存形状。ZIP 和解压后总大小分别不得超过 160 MiB。search.bin 存放两张词边界向量表，搜索时结合前文给拼音路径打分，并分别为全拼和简拼保留名额。键盘可复用同一输入框内尚未改变的拼音前缀，切换方案或结束会话即清除。设备过热或开启低电量模式时缩小搜索范围。
+
 paths.tsv 每行依次为中文词、空格分隔的逐字拼音和频次，字段以制表符分隔。文件最多 2 MiB、40,000 行。全拼方案可补充整词、连续首字母和全简混合路径，保留原生候选的数字编号。模型拒绝提升时保留原首选。
 
 自研模型由独立的 FuyaoKeyboardLM 工程导出。使用隔离的 Python 环境和该工程的 pipeline、apple 可选依赖。在其根目录运行下列命令，五个变量依次指向主干检查点、对齐权重、特征目录、分词目录和未使用过的输出目录。

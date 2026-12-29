@@ -18,11 +18,13 @@ public actor ModelStore {
     public static let shared = ModelStore(root: KeyboardStorage.sharedRoot.appending(path: "Models"))
     let root: URL
     private var runtime: KeyboardModel?
+    private var owner: UUID?
     private static let networks = ["Decoder", "Joint", "Future"]
     private struct Receipt: Codable {
         let active: UUID
         let previous: UUID?
         let paths: Bool?
+        let lattice: Bool?
     }
     init(root: URL) { self.root = root }
     private var marker: URL { root.appending(path: "active.json") }
@@ -31,11 +33,12 @@ public actor ModelStore {
         return try? JSONDecoder().decode(Receipt.self, from: data)
     }
     private var activeDirectory: URL? {
-        guard let id = receipt?.active else { return nil }
-        let folder = root.appending(path: id.uuidString)
+        guard let receipt else { return nil }
+        let folder = root.appending(path: receipt.active.uuidString)
         var required = ["manifest.json", "vocabulary.json", "costs.json", "syllables.json"] +
             Self.networks.map { $0 + ".mlmodelc" }
-        if receipt?.paths == true { required.append(PinyinGraph.file) }
+        if receipt.paths == true { required.append(PinyinGraph.file) }
+        if receipt.lattice == true { required.append(SearchWeights.file) }
         guard required.allSatisfy({ FileManager.default.fileExists(atPath: folder.appending(path: $0).path) })
         else { return nil }
         return folder
@@ -61,7 +64,16 @@ public actor ModelStore {
                               checkpoint: id.map { String($0.prefix(12)) }, bytes: bytes)
     }
     public var canRollBack: Bool { receipt?.previous != nil }
-    public func unload() { runtime = nil }
+    public func unload() {
+        owner = nil
+        runtime = nil
+    }
+
+    func endSession(_ id: UUID) {
+        guard owner == id else { return }
+        runtime?.reset()
+        owner = nil
+    }
 
     public func install(from zip: URL) throws {
         let fm = FileManager.default
@@ -70,8 +82,11 @@ public actor ModelStore {
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         var activated = false
         defer { if !activated { try? fm.removeItem(at: folder) } }
+        let size = try zip.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+        guard size.isRegularFile == true, let bytes = size.fileSize, (1...(160 << 20)).contains(bytes)
+        else { throw ModelFailure.invalidPackage }
         let archive = try Archive(url: zip, accessMode: .read)
-        let entries = try BackupZIP.entries(archive, rime: false, bytesLimit: 128 << 20, entryLimit: 14)
+        let entries = try BackupZIP.entries(archive, rime: false, bytesLimit: 160 << 20, entryLimit: 15)
         guard let marker = entries["manifest.json"],
               let manifest = try? JSONDecoder().decode(KeyboardModelManifest.self, from: BackupZIP.read(marker, in: archive, limit: 1 << 20))
         else { throw ModelFailure.invalidPackage }
@@ -82,14 +97,19 @@ public actor ModelStore {
                 allowed.insert("\(network).mlpackage/\(part)")
             }
         }
-        if implementation == .v6 {
+        if implementation != .legacy {
             guard let paths = entries[PinyinGraph.file], (1...UInt64(PinyinGraph.limit)).contains(paths.uncompressedSize)
             else { throw ModelFailure.invalidPackage }
             allowed.insert(PinyinGraph.file)
         }
+        if implementation == .v61 {
+            guard entries[SearchWeights.file]?.uncompressedSize == UInt64(SearchWeights.bytes)
+            else { throw ModelFailure.invalidPackage }
+            allowed.insert(SearchWeights.file)
+        }
         guard Set(entries.keys) == allowed else { throw ModelFailure.invalidPackage }
         var digests = [String: String]()
-        var remaining = 128 << 20
+        var remaining = (implementation == .v61 ? 160 : 128) << 20
         for item in entries.values {
             let path = item.path
             guard item.type == .file, allowed.remove(path) != nil,
@@ -140,7 +160,8 @@ public actor ModelStore {
         _ = try engine.rank(context: "今天", code: "nihao", words: words, fullPinyin: true)
         _ = try engine.predict(context: "今天")
         try Task.checkCancellation()
-        try JSONEncoder().encode(Receipt(active: id, previous: previous, paths: engine.hasPaths)).write(to: marker, options: .atomic)
+        let next = Receipt(active: id, previous: previous, paths: engine.hasPaths, lattice: engine.hasLattice)
+        try JSONEncoder().encode(next).write(to: marker, options: .atomic)
     }
 
     public func rollBack() throws {
@@ -148,7 +169,8 @@ public actor ModelStore {
         try activate(prior, previous: current.active)
     }
 
-    func predict(context: String, code: String, words: [Candidate], fullPinyin: Bool = false) throws -> [Candidate] {
+    func predict(context: String, code: String, words: [Candidate], fullPinyin: Bool = false,
+                 session: UUID? = nil) throws -> [Candidate] {
         try Task.checkCancellation()
         guard let current = receipt else {
             unload()
@@ -160,6 +182,9 @@ public actor ModelStore {
             runtime = try KeyboardModel(folder: path)
         }
         guard let runtime else { throw ModelFailure.noModel }
+        if owner != session { runtime.reset() }
+        owner = session
+        defer { if session == nil { runtime.reset() } }
         do {
             return try autoreleasepool {
                 if words.isEmpty { return code.isEmpty ? try runtime.predict(context: context) : [] }
