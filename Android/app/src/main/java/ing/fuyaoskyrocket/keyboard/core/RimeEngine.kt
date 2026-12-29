@@ -278,7 +278,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (!editor.bound || binding != schema || hasCandidates || inputPanelCached.preedit.isNotEmpty()) return@onEngine
         invalidateOrder()
         val dictionary = dictionaryId
-        requestOrder(editor,null) { preserve -> LocalCandidates.predict(editor,null,dictionary,preserve) }
+        requestOrder(editor,null) { preserve -> KeyboardModel.predict(editor,null,dictionary,preserve) }
     }
 
     override suspend fun modelDelivered(editor: ModelEditor, text: String) = onEngine {
@@ -288,7 +288,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             !canPredictAfter(text)) return@onEngine
         invalidateOrder()
         val dictionary = dictionaryId
-        requestOrder(editor, null) { preserve -> LocalCandidates.predict(editor, text, dictionary,preserve) }
+        requestOrder(editor, null) { preserve -> KeyboardModel.predict(editor, text, dictionary,preserve) }
     }
     private val verbose get() = AppPrefs.getInstance().internal.verboseLog.getValue()
 
@@ -583,8 +583,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
         keyEvidence = evidence
         requestOrder(owner, frame) { preserve ->
-            LocalCandidates.rank(owner, raw, frame.candidates, generate, dictionary, adapter,
-                schema = complete, keyEvidence = evidence, preserve = preserve)
+            KeyboardModel.rank(owner, raw, frame.candidates, generate, dictionary, adapter,
+                schema = complete, keyEvidence = evidence, wholeCandidate = frame.wholeCandidate, preserve = preserve)
         }
     }
 

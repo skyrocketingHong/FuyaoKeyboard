@@ -18,6 +18,8 @@ internal fun rankCandidates(
     decision: JointDecision? = null,
     personalPaths: Set<String> = emptySet(),
     established: Set<String> = emptySet(),
+    complete: Set<String> = emptySet(),
+    abbreviated: Set<String> = emptySet(),
     bonus: (String) -> Double
 ): LocalOrder? {
     val native = base.mapIndexed { index, word -> LocalWord(word, index) }.toMutableList()
@@ -26,9 +28,15 @@ internal fun rankCandidates(
     val seen = base.mapTo(mutableSetOf()) { it.text }
     val personal = (seen + paths).associateWith(bonus)
     val firstScore = scores[first]
+    // At sentence start only whole, unambiguous Chinese paths can compete with the first
+    // choice. The graph certifies alignment. A user-preferred or fixed first word stays put.
+    val cold = !hasContext && canPromote && decision?.unified == true && firstScore != null &&
+        complete.isNotEmpty() && first.length in 4..32 && first.all { it in '㐀'..'鿿' } &&
+        personal.getValue(first) <= 0 && first !in abbreviated
+    val useEvidence = hasContext || cold
     val occurrences = base.groupingBy { it.text }.eachCount()
     fun confident(text: String): Boolean {
-        if ((frequencies[text] ?: 100) >= 100) return true
+        if (text in abbreviated || (frequencies[text] ?: 100) >= 100) return true
         // A rare but well-supported proper name can be a better continuation than a common homophone.
         val score = scores[text] ?: return false
         return context.length >= 2 && firstScore != null && score >= -3f && score - firstScore > 5f
@@ -55,31 +63,35 @@ internal fun rankCandidates(
         val lengthPenalty = if (text.length == first.length) 0.0 else 0.5
         val lm = if (hasContext && firstScore != null)
             ((scores[text] ?: firstScore) - firstScore).coerceIn(-10f, 10f).toDouble() else 0.0
-        val adjustment = if (hasContext) decision?.adjustment(text, first) ?: 0.0 else 0.0
-        if (decision?.unified == true && hasContext && firstScore != null) {
+        val adjustment = if (useEvidence) decision?.adjustment(text, first) ?: 0.0 else 0.0
+        if (decision?.unified == true && useEvidence && firstScore != null) {
             return ((scores[text] ?: firstScore) - firstScore).toDouble() + adjustment + personal.getValue(text)
         }
         return lm + adjustment + personal.getValue(text) + lexical + match - prior - lengthPenalty
     }
     val alternatives = paths.filter {
         it in scores && (confident(it) || personal.getValue(it) > 0) && seen.add(it)
-    }.sortedByDescending { if (hasContext) evidence(it, null) else scores.getValue(it) + personal.getValue(it) }.take(if (decision == null) 2 else 3)
+    }.sortedByDescending { if (useEvidence) evidence(it, null) else scores.getValue(it) + personal.getValue(it) }.take(if (decision == null) 2 else 3)
     val nativeScores = slots.associateWith { evidence(base[it].text, it) }
-    val ranking = if (hasContext || personal.values.any { it != 0.0 })
+    val ranking = if (useEvidence || personal.values.any { it != 0.0 })
         slots.sortedByDescending(nativeScores::getValue).toMutableList() else slots.toMutableList()
     val challenger = ranking.firstOrNull()
     val generated = alternatives.firstOrNull()
     val best = if (generated != null && challenger != null &&
         evidence(generated, null) > nativeScores.getValue(challenger)) generated
         else challenger?.let { base[it].text }
-    val promote = if (best == null || best == first || 0 !in slots || !canPromote) false else {
+    val promote = if (best == null || best == first || best in abbreviated || 0 !in slots || !canPromote) false else {
         val learned = personal.getValue(best) - personal.getValue(first)
         val margin = evidence(best, if (best == generated) null else challenger) - nativeScores.getValue(0)
         val protectLexicalMatch = first in frequencies && best !in frequencies
         val contextual = hasContext && firstScore != null && (scores[best] ?: Float.NEGATIVE_INFINITY) >= -6.8f &&
             (first.length > 1 || context.length >= 2)
         val threshold = if (protectLexicalMatch && learned < 0.65) 0.95 else 0.6
-        val supported = contextual && (decision == null || decision.accepts(best, first))
+        val sentence = cold && best in complete && best.length == first.length &&
+            best.all { it in '㐀'..'鿿' } && best !in personalPaths &&
+            (scores[best] ?: Float.NEGATIVE_INFINITY) >= -5.5f &&
+            decision?.accepts(best, first, if (protectLexicalMatch) 1.75f else 1.25f) == true
+        val supported = sentence || contextual && (decision == null || decision.accepts(best, first))
         (best !in personalPaths || best in established || personal.getValue(best) >= 20.0) &&
             (best != generated || learned >= 0) && (learned >= 0.65 || supported) && margin > threshold
     }
@@ -93,7 +105,7 @@ internal fun rankCandidates(
     var position = minOf(if (usefulPath) 2 else 3, native.size)
     for (text in alternatives) {
         native.add(if (promote && text == best) 0 else position, LocalWord(CandidateWord("", text, ""), null,
-            personal = text in personalPaths, requiresTap = text in personalPaths && !(promote && text == best && text in established) && personal.getValue(text) < 20.0))
+            personal = text in personalPaths, requiresTap = text in abbreviated || text in personalPaths && !(promote && text == best && text in established) && personal.getValue(text) < 20.0))
         position++
     }
     val edits = corrections.filter { seen.add(it.word.text) }

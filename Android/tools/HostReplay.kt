@@ -13,7 +13,8 @@ private data class Row(
     val context: String, val pinyin: String, val target: String, val input: String = pinyin,
     val preedit: String = "", val cursor_bytes: Int = 0, val candidates: List<String> = emptyList(),
     val comments: List<String> = emptyList(), val count: Int = 1, val first: String = "",
-    val typo: String? = null, val kind: String = "", val source_id: String = ""
+    val typo: String? = null, val kind: String = "", val source_id: String = "",
+    val teacher: List<String> = emptyList()
 )
 private val json = Json { ignoreUnknownKeys = true }
 private const val DICTIONARY = "fuyao_rime"
@@ -75,8 +76,10 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
     val start = System.nanoTime()
     if (mode == "features4") {
         val dict = PinyinLexicon.load(File(root))
+        require(args.size in 8..9)
+        val paths = args.getOrNull(8)?.let { PinyinPaths.read(File(it)) }
         val codec = HybridCodec(json.decodeFromString(file.resolve("vocabulary.json").readText()),
-            json.decodeFromString(file.resolve("costs.json").readText()), json.decodeFromString(File(args[6]).readText()))
+            json.decodeFromString(file.resolve("costs.json").readText()), json.decodeFromString(File(args[6]).readText()), paths)
         val table = java.io.DataInputStream(File(args[7]).inputStream().buffered())
         java.io.DataOutputStream(System.out.buffered()).use { out ->
             File(cases).forEachLine { line ->
@@ -91,7 +94,7 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
                 val first: ((String) -> Double)? = if (row.context.isBlank()) null else { word ->
                     costs[word.codePointAt(0)]?.toDouble() ?: 12.0
                 }
-                val pool = LocalCandidates.pool(row.context, raw, native, dict, true, true, true, { 0.0 }, first, true) {}
+                val pool = LocalCandidates.pool(row.context, raw, native, dict, true, true, true, { 0.0 }, first, true, graph = paths) {}
                 val items = pool.shortlist().filter { codec.encode(it).size in 1..128 }.associateWith { 0f }
                 val input = codec.pack(row.context,raw,native,pool,items)
                 if (input.words.isEmpty()) return@forEachLine
@@ -103,6 +106,16 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
                     val ids = codec.encode(word)
                     out.writeShort(if (word.isNotEmpty() && dict.commonPhrase(word)) 1 else 0)
                     repeat(128) { out.writeShort(ids.getOrNull(it) ?: 0) }
+                }
+                // Teacher labels are looked up only after the deployed candidate pool is frozen.
+                if (paths != null) {
+                    out.writeShort(input.words.indexOf(row.first))
+                    repeat(JointInput.COUNT) { index ->
+                        val word = input.words.getOrNull(index)
+                        val rank = if (word.isNullOrEmpty()) 0 else row.teacher.indexOf(word) + 1
+                        require(rank <= Short.MAX_VALUE)
+                        out.writeShort(rank)
+                    }
                 }
             }
             check(table.read()==-1)

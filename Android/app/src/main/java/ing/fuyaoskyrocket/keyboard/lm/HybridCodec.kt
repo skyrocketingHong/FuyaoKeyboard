@@ -5,7 +5,8 @@ import kotlin.math.ln1p
 import kotlin.math.roundToInt
 
 /** Deterministic minimum negative log-probability path. IDs 128..383 encode raw bytes. */
-internal class HybridCodec(val tokens: List<String>, private val cost: List<Int>, syllables: List<String>) {
+internal class HybridCodec(val tokens: List<String>, private val cost: List<Int>, syllables: List<String>,
+                           val paths: PinyinPaths? = null) {
     private val ids = tokens.withIndex().drop(384).associate { it.value to it.index }
     var extra: Map<String,Map<String,Int>> = emptyMap()
     val sounds = syllables.withIndex().associate { it.value to it.index + 2 }

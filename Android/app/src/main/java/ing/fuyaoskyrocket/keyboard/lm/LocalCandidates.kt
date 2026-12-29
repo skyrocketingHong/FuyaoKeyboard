@@ -2,7 +2,6 @@
 package ing.fuyaoskyrocket.keyboard.lm
 
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
-import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import kotlinx.coroutines.*
 import java.util.concurrent.atomic.AtomicLong
@@ -184,7 +183,6 @@ internal fun orderContinuations(predictions: List<Prediction>, ending: String?, 
 }
 
 internal object LocalCandidates {
-    private val prefs get() = AppPrefs.getInstance().keyboard
     private var lexicon: PinyinLexicon? = null
     private var stamp = 0L
 
@@ -200,69 +198,48 @@ internal object LocalCandidates {
 
     @Synchronized fun release() { lexicon = null }
 
-    suspend fun rank(editor: ModelEditor, raw: String, base: Array<CandidateWord>, generate: Boolean,
-                     dictionaryId: String, adapter: String?, schema: String = "", keyEvidence: KeyEvidence? = null,
-                     preserve: (LocalOrder?) -> Unit = {}): LocalOrder? {
-        if (!editor.valid || !editor.bound) return null
-        val cursor = if (editor.bound && prefs.lmContext.getValue()) editor.read(prefs.lmRight.getValue()) else null
-        val context = cursor?.left.orEmpty()
-        val long = (generate || adapter != null) && prefs.lmSentences.getValue()
-        val correct = (generate || adapter != null) && prefs.lmCorrection.getValue()
-        val learning = editor.personalized && ModelPolicy.learning() && LocalLearning.ready
-        if (!long && !correct && !prefs.lmContext.getValue() && !learning) return null
-        val job = currentCoroutineContext()
-        return TextModels.use(editor) { model ->
-            val adapted = if (adapter == null) null else model.codec?.adapter?.resolve(adapter, raw, dictionary(), base.map { it.text })
-            val dict = if (generate || adapted != null) dictionary() else null
-            val recall = if (learning && editor.canRecall && schema.isNotEmpty())
-                LocalLearning.recall(schema, dictionaryId, raw, if (generate) raw else adapted) else emptyList()
-            rankWith(model, context, adapted ?: raw, base, dict, long, correct,
-                bonus = { if (learning) editor.recentBonus(it) + LocalLearning.bonus(context, it, dictionaryId, raw) else 0.0 },
-                correctionBonus = { if (learning) LocalLearning.correctionBonus(it) else 0.0 },
-                recall = recall, cursor = cursor, preserve = preserve, keyEvidence = keyEvidence.takeIf { adapted == null }) {
-                job.ensureActive()
-                if (!editor.valid) throw CancellationException()
-            }
+    internal data class Pool(
+        val paths: List<String>, val frequencies: Map<String, Int>,
+        val repairs: PinyinLexicon.Repairs?, val recalled: List<PinyinLexicon.Repair>,
+        val choices: List<String>, val complete: Set<String> = emptySet(),
+        val abbreviated: Set<String> = emptySet(), val v6: Boolean = false
+    ) {
+        fun shortlist(): List<String> {
+            val nativeSlots = if (v6) 6 else 8
+            return (choices.take(nativeSlots) + paths.filterNot { it in choices }.take(13 - nativeSlots) +
+                recalled.take(3).map { it.text } + choices.drop(nativeSlots) + paths + recalled.map { it.text }).distinct()
         }
-    }
-
-    internal data class Pool(val paths: List<String>, val frequencies: Map<String, Int>,
-                             val repairs: PinyinLexicon.Repairs?, val recalled: List<PinyinLexicon.Repair>,
-                             val choices: List<String>) {
-        fun shortlist() = (choices.take(8) + paths.filterNot { it in choices }.take(5) +
-            recalled.take(3).map { it.text } + choices.drop(8) + paths + recalled.map { it.text }).distinct()
     }
 
     internal fun pool(context: String, raw: String, native: List<String>, dict: PinyinLexicon?,
                       long: Boolean, correct: Boolean, joint: Boolean, correctionBonus: (String) -> Double,
                       firstCost: ((String) -> Double)? = null, unified: Boolean = false,
-                      keyEvidence: KeyEvidence? = null, checkActive: () -> Unit): Pool {
-        val paths = if (long) dict?.sentences(raw, checkActive, joint, firstCost).orEmpty() else emptyList()
-        val mixed = dict?.isEnglish(raw) == true || (paths.none { it.all { ch -> ch in '㐀'..'鿿' } } && paths.any { phrase ->
-            phrase.any { it in 'A'..'Z' } || (phrase.first() !in 'a'..'z' && phrase.any { it in 'a'..'z' })
-        })
-        val frequencies = dict?.frequencies(raw).orEmpty()
-        val repairs = if (correct && !mixed && frequencies.values.none { it >= 1000 })
-            dict?.repairs(raw, checkActive, unified, keyEvidence) else null
+                      keyEvidence: KeyEvidence? = null, graph: PinyinPaths? = null, checkActive: () -> Unit): Pool {
+        val generated = KeyboardModel.generate(dict, raw, long, joint, firstCost, graph, checkActive)
+        val (paths, frequencies) = generated
+        val repairs = if (correct) KeyboardModel.correct(dict, raw, generated, unified, keyEvidence, checkActive) else null
         val recalled = repairs?.shortlist(native, paths, correctionBonus).orEmpty()
         checkActive()
         val first = native.firstOrNull().orEmpty()
-        val choices = native.filter { it.length == first.length || it in frequencies }
-            .take(if (context.isNotEmpty() && first.length == 1) 16 else 8)
-        return Pool(paths, frequencies, repairs, recalled, choices)
+        val choices = native.filter { it.length == first.length || it in frequencies ||
+            graph != null && it in paths }.take(if (graph != null || context.isNotEmpty() && first.length == 1) 16 else 8)
+        return Pool(paths, frequencies, repairs, recalled, choices, generated.complete, generated.abbreviated, graph != null)
     }
 
     internal fun rankWith(model: CharacterModel, context: String, raw: String, base: Array<CandidateWord>,
                           dict: PinyinLexicon?, long: Boolean, correct: Boolean,
                           bonus: (String) -> Double, correctionBonus: (String) -> Double,
                           recall: List<Recall> = emptyList(), keyEvidence: KeyEvidence? = null,
+                          v6Pinyin: Boolean = true, wholeCandidate: Boolean = true,
                           cursor: CursorText? = null, preserve: (LocalOrder?) -> Unit = {},
                           checkActive: () -> Unit = {}): LocalOrder? {
         if (model.codec == null && raw.length > 80) return null
         val native = base.map { it.text }
         val joint = model.joint != null && dict != null && raw.length in 2..(if (model.codec != null) 128 else 80) && raw.all { it in 'a'..'z' }
         val firstCost = if (joint && long && context.isNotBlank()) model.initialCosts(context, checkActive) else null
-        val basePool = pool(context, raw, native, dict, long, correct, joint, correctionBonus, firstCost, model.codec != null, keyEvidence, checkActive)
+        val graph = model.codec?.paths?.takeIf { v6Pinyin && long && joint }
+        val basePool = pool(context, raw, native, dict, long, correct, joint, correctionBonus, firstCost,
+            model.codec != null, keyEvidence, graph, checkActive)
         val extra = if (joint && long) model.codec?.extra?.get(raw).orEmpty() else emptyMap()
         // Keep explicit correction and native slots. Only confirmed spelling hits may add a new path.
         val personal = recall.map { it.text }.filter { word ->
@@ -270,11 +247,14 @@ internal object LocalCandidates {
                 basePool.recalled.none { it.text == word }
         }.distinct().take(8)
         val pool = if (extra.isEmpty() && personal.isEmpty()) basePool else basePool.copy(
-            paths = (personal + extra.keys + basePool.paths).distinct().take(16),
+            paths = (if (basePool.v6) personal.take(2) + extra.keys.take(2) + basePool.paths +
+                personal.drop(2) + extra.keys.drop(2) else personal + extra.keys + basePool.paths).distinct().take(16),
             frequencies = basePool.frequencies + extra
         )
         val (paths, frequencies, repairs, recalled, choices) = pool
-        val scores = model.scores(context, (choices + paths + recalled.map { it.text }).distinct(), checkActive)
+        val scoring = if (pool.v6) pool.shortlist().filter { it.length in 1..32 }.take(JointInput.COUNT)
+            else (choices + paths + recalled.map { it.text }).distinct()
+        val scores = model.scores(context, scoring, checkActive)
         val decision = if (joint && scores.isNotEmpty()) {
             val input = model.codec?.pack(context, raw, native, pool, scores) ?: JointInput.pack(model::encode, context, raw, pool.shortlist().filter { it in scores },
                 native, frequencies, paths, recalled, scores)
@@ -295,7 +275,8 @@ internal object LocalCandidates {
         val now = System.currentTimeMillis()
         val established = recall.filter { it.established(now) }.associateBy { it.text }
         fun ranked(extra: Map<String,Double>) = rankCandidates(base, context, scores, frequencies, paths, corrections,
-            canPromote = dict != null && !protect,
+            canPromote = dict != null && !protect && (!pool.v6 || wholeCandidate && dict.isEnglish(raw).not()),
+            complete = pool.complete, abbreviated = pool.abbreviated,
             ambiguous = repairs?.spelling == PinyinLexicon.Spelling.Ambiguous, decision = decision,
             personalPaths = personal.toSet(), established = established.keys) { word ->
             val repeated = established[word]?.let { 0.45 * kotlin.math.ln1p(it.count.toDouble()).coerceAtMost(3.0) } ?: 0.0
@@ -308,43 +289,4 @@ internal object LocalCandidates {
         return if (gains.isEmpty()) original else ranked(gains)
     }
 
-    suspend fun predict(editor: ModelEditor, text: String?, dictionaryId: String, preserve: (LocalOrder?) -> Unit): LocalOrder? {
-        if (!editor.bound || !prefs.lmNext.getValue()) return null
-        val contextual = prefs.lmContext.getValue()
-        val right = contextual && prefs.lmRight.getValue()
-        val cursor = when {
-            text == null -> if (contextual && editor.canRecall) editor.read(right) else null
-            !canPredictAfter(text) -> null
-            contextual -> editor.confirmed(text,right)
-            else -> CursorText(text,"")
-        } ?: return null
-        val context = cursor.left
-        if (!editor.valid || (context + cursor.right).none { it in '㐀'..'鿿' }) return null
-        val job = currentCoroutineContext()
-        return TextModels.use(editor) { model ->
-            if (!editor.valid) return@use null
-            val phrases = prefs.lmPhrases.getValue()
-            val lexicon = if (phrases) dictionary() else null
-            val predicted = model.predictions(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
-            val learning = editor.personalized && ModelPolicy.learning() && LocalLearning.ready
-            val ending = if (learning && ModelPolicy.associations)
-                lexicon?.let { it.englishCompletion(LocalLearning.endings(context))
-                    ?: if (editor.canRecall) LocalLearning.english(context) else null } else null
-            val recall = if (phrases && learning && editor.canRecall)
-                LocalLearning.continuations(context, dictionaryId) else emptyList()
-            val scores = if (recall.isEmpty()) emptyMap() else
-                model.scores(context, recall.map { it.text }) { job.ensureActive() }
-            val sorted = orderContinuations(predicted, ending, recall, scores) {
-                if (learning) LocalLearning.bonus(context, it, dictionaryId) + editor.recentBonus(it) else 0.0
-            }
-            fun menu(words: List<String>) = if (words.isEmpty()) null else
-                LocalOrder(words.map { word -> LocalWord(CandidateWord("",word,""),null,
-                    personal = word == ending || recall.any { it.text == word }) },0,predictions=true)
-            val baseline = menu(sorted.filterNot { cursor.right.startsWith(it) }.takeIf { context.isNotBlank() }.orEmpty())
-            if (cursor.right.isBlank() || sorted.isEmpty()) return@use baseline
-            preserve(baseline)
-            val gains = model.insertionGains(cursor,sorted) { job.ensureActive() }
-            if (gains.isEmpty()) baseline else menu(refinePredictions(sorted,cursor.right,gains))
-        }
-    }
 }

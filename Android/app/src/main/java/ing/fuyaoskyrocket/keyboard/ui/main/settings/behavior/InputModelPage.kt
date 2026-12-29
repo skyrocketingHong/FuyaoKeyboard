@@ -138,7 +138,7 @@ internal fun KeyboardPage.InputModelPage() {
             SettingsGroup {
                 if (info != null) {
                     FuyaoPreference(
-                        title = "FuyaoKeyboardLM ${info.sizeName} (${info.format})",
+                        title = info.displayName,
                         summary = "${Formatter.formatFileSize(LocalContext.current, info.bytes)}   ${info.sha256.take(12)}",
                         leading = { ModelIcon(R.drawable.ic_ms_deployed_code) },
                         trailing = { AppSymbolIcon(AppSymbol.Info, stringResource(R.string.lm_details)) },
@@ -252,7 +252,7 @@ internal fun ModelAction(label: Int, @DrawableRes icon: Int, enabled: Boolean, a
 private fun ModelDetailsSheet(info: ModelDetails, dismiss: () -> Unit) {
     val context = LocalContext.current
     FuyaoValueSheet(true, dismiss, stringResource(R.string.lm_details), listOf(
-        ValueItem("FuyaoKeyboardLM", "${info.sizeName} (${info.format})"),
+        ValueItem("FuyaoKeyboardLM", info.displayName.removePrefix("FuyaoKeyboardLM ")),
         ValueItem(stringResource(R.string.lm_weights), Formatter.formatFileSize(LocalContext.current, info.bytes)),
         ValueItem(stringResource(R.string.lm_layers_width), "${info.layers} × ${info.width}"),
         ValueItem(stringResource(R.string.lm_vocab), info.vocabulary.toString()),

@@ -37,7 +37,7 @@ internal fun LocalModelImport(enabled: Boolean) {
     SectionHeader(stringResource(R.string.lm_setup_optional))
     SettingsGroup {
         val value = status.details?.let {
-            "${it.sizeName} (${it.format})  ${Formatter.formatFileSize(context, it.bytes)}  ${it.sha256.take(12)}"
+            "${it.displayName}  ${Formatter.formatFileSize(context, it.bytes)}  ${it.sha256.take(12)}"
         }
         InfoRow(stringResource(R.string.lm_files), value ?: stringResource(R.string.lm_absent))
         SettingsAction(R.string.lm_zip, enabled && tools.free) {

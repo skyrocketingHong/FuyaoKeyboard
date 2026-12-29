@@ -55,9 +55,9 @@ internal class JointDecision(input: JointInput, output: FloatArray, scores: Map<
         return 0.7 * ((delta[word] ?: base) - base).toDouble().coerceIn(-5.0, 5.0)
     }
 
-    fun accepts(word: String, first: String): Boolean {
+    fun accepts(word: String, first: String, margin: Float = 0.55f): Boolean {
         val best = ranked[word] ?: return false
         val initial = ranked[first] ?: return false
-        return best > reject && best - initial > 0.55f
+        return best > reject && best - initial > margin
     }
 }
