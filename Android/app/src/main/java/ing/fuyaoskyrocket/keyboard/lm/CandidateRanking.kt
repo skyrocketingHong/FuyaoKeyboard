@@ -19,7 +19,7 @@ internal fun rankCandidates(
     personalPaths: Set<String> = emptySet(),
     established: Set<String> = emptySet(),
     complete: Set<String> = emptySet(),
-    abbreviated: Set<String> = emptySet(),
+    abbreviated: Map<String, Int> = emptyMap(),
     bonus: (String) -> Double
 ): LocalOrder? {
     val native = base.mapIndexed { index, word -> LocalWord(word, index) }.toMutableList()
@@ -69,9 +69,10 @@ internal fun rankCandidates(
         }
         return lm + adjustment + personal.getValue(text) + lexical + match - prior - lengthPenalty
     }
+    val limit = if (decision == null) 2 else 3
     val alternatives = paths.filter {
         it in scores && (confident(it) || personal.getValue(it) > 0) && seen.add(it)
-    }.sortedByDescending { if (useEvidence) evidence(it, null) else scores.getValue(it) + personal.getValue(it) }.take(if (decision == null) 2 else 3)
+    }.sortedByDescending { if (useEvidence) evidence(it, null) else scores.getValue(it) + personal.getValue(it) }.take(limit)
     val nativeScores = slots.associateWith { evidence(base[it].text, it) }
     val ranking = if (useEvidence || personal.values.any { it != 0.0 })
         slots.sortedByDescending(nativeScores::getValue).toMutableList() else slots.toMutableList()
@@ -103,7 +104,13 @@ internal fun rankCandidates(
     slots.forEachIndexed { i, slot -> native[slot] = sorted[i] }
     val usefulPath = hasContext && generated != null && (scores[generated] ?: -12f) >= -6f
     var position = minOf(if (usefulPath) 2 else 3, native.size)
-    for (text in alternatives) {
+    // Preserve one whole abbreviated phrase inside the existing display budget.
+    // This is a tap-only fallback, never a challenger to the first candidate.
+    val whole = abbreviated.entries.asSequence()
+        .filter { entry -> entry.value > 0 && entry.key !in occurrences }
+        .maxByOrNull { it.value }?.key
+    val visible = if (whole == null || whole in alternatives) alternatives else alternatives.take(limit - 1) + whole
+    for (text in visible) {
         native.add(if (promote && text == best) 0 else position, LocalWord(CandidateWord("", text, ""), null,
             personal = text in personalPaths, requiresTap = text in abbreviated || text in personalPaths && !(promote && text == best && text in established) && personal.getValue(text) < 20.0))
         position++

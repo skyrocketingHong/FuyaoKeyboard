@@ -40,7 +40,7 @@ internal object KeyboardModel {
 
     internal data class Generated(
         val words: List<String>, val frequencies: Map<String, Int>,
-        val complete: Set<String>, val abbreviated: Set<String>
+        val complete: Set<String>, val abbreviated: Map<String, Int>
     )
 
     fun generate(dict: PinyinLexicon?, raw: String, long: Boolean, joint: Boolean,
@@ -48,13 +48,14 @@ internal object KeyboardModel {
         val lexical = if (long) dict?.sentences(raw, checkActive, joint, firstCost).orEmpty() else emptyList()
         val frequencies = dict?.frequencies(raw).orEmpty()
         if (graph == null || !long || !joint || dict == null || dict.isEnglish(raw))
-            return Generated(lexical, frequencies, emptySet(), emptySet())
+            return Generated(lexical, frequencies, emptySet(), emptyMap())
         val found = graph.search(raw, checkActive)
         val full = lexical.toMutableSet()
-        val short = mutableSetOf<String>()
+        // Only a one-arc reading has a positive frequency. Keep it independent of term overlays.
+        val short = mutableMapOf<String, Int>()
         val counts = frequencies.toMutableMap()
         for (item in found) {
-            if (item.short) short.add(item.text) else full.add(item.text)
+            if (item.short) short[item.text] = item.frequency else full.add(item.text)
             if (item.frequency > 0) counts[item.text] = maxOf(counts[item.text] ?: 0, item.frequency)
         }
         // Retain both the new word graph and the installed scheme's exact segmentations.

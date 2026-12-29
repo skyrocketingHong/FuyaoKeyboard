@@ -202,7 +202,7 @@ internal object LocalCandidates {
         val paths: List<String>, val frequencies: Map<String, Int>,
         val repairs: PinyinLexicon.Repairs?, val recalled: List<PinyinLexicon.Repair>,
         val choices: List<String>, val complete: Set<String> = emptySet(),
-        val abbreviated: Set<String> = emptySet(), val v6: Boolean = false
+        val abbreviated: Map<String, Int> = emptyMap(), val v6: Boolean = false
     ) {
         fun shortlist(): List<String> {
             val nativeSlots = if (v6) 6 else 8

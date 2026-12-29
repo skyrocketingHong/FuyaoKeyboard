@@ -76,6 +76,30 @@ class PinyinPathsTest {
         assertFalse(menu.items[1].correction)
     }
 
+    @Test fun aWholeAbbreviationKeepsOneTapSlotWithoutRerankingNativeOrComposedPhrases() {
+        val original = listOf("放眼江畔", "风云纪片", "发言奖品")
+        val generated = listOf("反应键盘", "方言键盘", "法语键盘", "扶摇键盘", "翻译键盘")
+        val scores = (original + generated).mapIndexed { index, text -> text to -index.toFloat() }.toMap()
+        val joint = JointDecision(JointInput(scores.keys.toList(), LongArray(HybridCodec.WIDTH)), FloatArray(48), scores)
+        val singles = mapOf("扶摇键盘" to 60000, "翻译键盘" to 1000)
+        val composed = generated.take(3).associateWith { 0 }
+        fun show(abbreviated: Map<String, Int>, native: List<String> = original, paths: List<String> = generated) =
+            checkNotNull(rankCandidates(native.map { CandidateWord("", it, "") }.toTypedArray(),
+                "", scores, mapOf("法语键盘" to 1000000), paths, emptyList(), true,
+                decision = joint, abbreviated = abbreviated) { 0.0 })
+        val order = show(singles + composed)
+        assertEquals(original + generated.take(2) + "扶摇键盘", order.words.map { it.text })
+        assertEquals(0, order.engineIndex(0))
+        assertNull(order.engineIndex(5))
+        assertFalse(order.canConfirmImplicitly(5))
+        assertEquals(3, order.engineIndex(6))
+        assertEquals(1, show(singles, original + "扶摇键盘").words.count { it.text == "扶摇键盘" })
+        assertEquals(original + generated.take(3), show(composed).words.map { it.text })
+        assertEquals(original + generated.take(3), show(emptyMap()).words.map { it.text })
+        assertEquals(original + generated.take(2) + "扶摇键盘",
+            show(singles, paths = generated.take(3)).words.map { it.text })
+    }
+
     @Test fun coldPromotionNeedsFullCoverageMarginAndNoUserOrNativeProtection() {
         fun first(allow: Boolean = true, comment: String = "", preferred: Boolean = false,
                   complete: Boolean = true, score: Float = -1f, reject: Float = -9f,
