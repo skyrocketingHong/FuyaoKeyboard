@@ -70,3 +70,13 @@ extension EngineTests {
         }
     }
 }
+
+@Test func fuyaoReleaseOrdering() throws {
+    let release = FuyaoRimeRelease(tag_name: "v20261219-v10", assets: [])
+    #expect(try release.available(after: "20261219-v2") == "20261219-v10")
+    #expect(try release.available(after: "20261219-v10") == nil)
+    #expect(try release.available(after: "20261220") == nil)
+    #expect(FuyaoRimeRelease.ordinal("20260229") == nil)
+    #expect(FuyaoRimeRelease.ordinal("20261219-v0001") == nil)
+    #expect(FuyaoRimeRelease.ordinal("../unexpected") == nil)
+}

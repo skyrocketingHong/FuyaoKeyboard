@@ -113,6 +113,8 @@ public struct SchemeStore: Sendable {
         try await transaction {
             let previous = active
             guard base == nil || base == previous?.version else { throw SchemeError.incompatibleDelta }
+            if let version, let local = previous?.version, let before = FuyaoRimeRelease.ordinal(local),
+               let after = FuyaoRimeRelease.ordinal(version), before >= after { throw SchemeError.incompatibleDelta }
             let edits = previous?.edits ?? []
             try await stage(copy: base == nil ? nil : previous, version: version, edits: edits) { folder in
                 try SchemeArchive.extract(archive, to: folder, base: base, version: version)
