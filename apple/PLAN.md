@@ -4,7 +4,7 @@ English | [简体中文](PLAN_ZH.md)
 
 **The plan covers two native products.** iPhone and iPad share a containing app and a keyboard extension. Mac has a settings app and a system input method. Both products share a Swift input core, Rime, extended symbols and personal dictionaries. The mobile layout follows the iOS 27 and iPadOS 27 keyboards. Mac follows desktop conventions. Apple builds omit skins and use system Dictation by default.
 
-This document defines the proposed architecture and acceptance criteria. The Apple clients, signing and workflows still require implementation. The [Android guide](../docs/GUIDE.md) and current input behavior define the feature baseline, subject to the platform constraints below.
+This document defines the proposed architecture and acceptance criteria. See [builds and acceptance](BUILD.md) for the client projects, signing scripts and workflows. The [Android guide](../docs/GUIDE.md) and current input behavior define the feature baseline, subject to the platform constraints below.
 
 ## 1. Projects and dependencies
 
