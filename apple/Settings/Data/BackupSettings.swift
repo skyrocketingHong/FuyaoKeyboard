@@ -114,6 +114,7 @@ struct BackupSettings: View {
                 let destination = root
                 perform {
                     try review.restore(parts, root: destination)
+                    if parts.contains(.dictionaries) { KeyboardStorage.defaults.set(true, forKey: "syncRime") }
                 } receive: {
                     clear()
                     status = String(localized: "已恢复所选项目。导入的词库快照将在下次 Rime 同步时合并。")
