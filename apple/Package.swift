@@ -14,7 +14,8 @@ let package = Package(
                 resources: [.copy("Resources/Notices"), .copy("Resources/opencc")],
                 linkerSettings: [.linkedLibrary("c++")]),
         .testTarget(name: "RimeKitTests", dependencies: ["RimeKit"], resources: [.copy("Fixtures")]),
-        .target(name: "KeyboardCore", dependencies: ["ZIPFoundation", "RimeKit"]),
+        .target(name: "CConversion", dependencies: ["CRime"]),
+        .target(name: "KeyboardCore", dependencies: ["ZIPFoundation", "RimeKit", "CConversion"]),
         .testTarget(name: "KeyboardCoreTests", dependencies: ["KeyboardCore"])
     ]
 )

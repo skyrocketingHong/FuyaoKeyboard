@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 # CMake accepts only the numeric core. JNI receives the complete SemVer below.
 string(REGEX MATCH "^[0-9]+[.][0-9]+[.][0-9]+" VERSION_CORE "${VERSION_NAME}")
-project(fuyao-keyboard VERSION ${VERSION_CORE} LANGUAGES CXX)
+project(fuyao-keyboard VERSION ${VERSION_CORE} LANGUAGES C CXX)
 
 set(PREBUILT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/prebuilt")
 set(RIME_DIR "${PREBUILT_DIR}/librime/${ANDROID_ABI}")
@@ -13,12 +13,16 @@ set_target_properties(librime PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${RIME_DIR}/include"
         )
 
+set(CONVERSION_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../apple/Sources/CConversion")
 add_library(fuyao-rime SHARED
+        "${CONVERSION_DIR}/Conversion.c"
+        rimejni/conversion.cpp
         stderrlog.cpp
         rimejni/rime_jni.cpp
         rimejni/rime_engine.cpp
         rimejni/rime_input.cpp
         )
+target_include_directories(fuyao-rime PRIVATE "${CONVERSION_DIR}/include")
 target_compile_features(fuyao-rime PRIVATE cxx_std_17)
 target_compile_definitions(fuyao-rime PRIVATE FUYAO_VERSION="${VERSION_NAME}")
 target_link_options(fuyao-rime PRIVATE "LINKER:--hash-style=gnu,--build-id=none,--exclude-libs,ALL")

@@ -1,0 +1,102 @@
+auto	一点五倍速	1.5倍速	1.5×
+auto	零点七五倍速	0.75倍速	0.75×
+auto	两倍	2倍	2×
+auto	两百块	200块钱	200元	贰佰元整	¥200.00	200块	贰佰
+auto	兩百塊錢	200块钱	贰佰元整
+auto	一千五百元	1500元	¥1,500.00	人民币壹仟伍佰元整
+auto	十二块五	12.5元	¥12.50	壹拾贰元伍角
+auto	三块六毛五	3.65元	¥3.65	叁元陆角伍分
+auto	一百零二元五分	102.05元	壹佰零贰元零伍分
+auto	零元	零元整	¥0.00
+auto	一万零三元零五分	壹万零叁元零伍分	¥10,003.05
+auto	一千零一十元	壹仟零壹拾元整
+auto	一点五万元	1.5万元	15000元	¥15,000.00	壹万伍仟元整
+auto	一万两千三百	12300	12,300	壹万贰仟叁佰
+auto	三点五万	3.5万	35000
+auto	一亿零一万零五	100010005	壹亿零壹万零伍
+auto	百分之零点五	0.5%
+auto	千分之三	3‰
+auto	万分之五	0.05%	5‱
+auto	三分之一	1/3	⅓
+auto	四分之三	3/4	¾	75%
+auto	九折	9折	90%
+auto	八五折	8.5折	85%
+auto	十六比九	16:9
+auto	下午三点半	15:30	下午3点半
+auto	上午九点十五分	09:15
+auto	一个半小时	1.5小时	90分钟
+auto	两小时三十分	2小时30分	150分钟
+auto	二零二六年	2026年
+auto	二零二六年十二月二十九日	2026-12-29	2026年12月29日	星期二
+auto	一百加二十	120	100+20=120
+auto	三点五乘以四	14	3.5×4=14
+auto	一百除以八	12.5
+auto	二的十次方	1024	2¹⁰
+auto	根号二	√2	≈1.414214
+auto	两百的百分之十五	30
+auto	一百元打八五折	85元
+auto	一米八	1.8米	1.8m	180cm
+auto	三点五公里	3.5km	3500m
+auto	两百平方米	200平方米	200m²
+auto	三十六点五摄氏度	36.5℃
+auto	零下五度	-5℃
+auto	五百毫升	500mL	0.5L
+auto	两百二十伏	220V
+auto	十千伏	10kV	10000V
+auto	五十赫兹	50Hz
+auto	四十四点一千赫兹	44.1kHz	44100Hz
+auto	八十分贝	80dB
+auto	两兆帕	2MPa
+auto	三千瓦时	3kWh
+auto	十吉赫兹	10GHz
+auto	一百微秒	100μs
+auto	一百兆比特每秒	100Mbps
+auto	平方米	m²	㎡
+auto	立方米	m³	㎥
+auto	欧姆	Ω
+auto	阿尔法	α	Α
+auto	右箭头	→	⇒
+auto	罗马数字十二	Ⅻ	XII
+auto	带圈数字三	③
+auto	上标二	²
+auto	下标二	₂
+auto	两百块砖	200块砖
+manual	200	二百	贰佰	200元	贰佰元整	¥200.00	0xC8	0b11001000
+manual	0.1+0.2	0.3
+manual	(12+3)*4	60
+manual	2^3^2	512
+manual	0xFF	255	0b11111111
+manual	0b1011	11	0xB
+manual	U+1F680	🚀
+manual	中	U+4E2D
+manual	abc	ABC	ａｂｃ
+manual	ＡＢ	AB
+manual	3.5公里	3.5km	3500m
+pinyin	yidianwubeisu	1.5倍速
+pinyin	liang'bai'kuai	200块钱
+pinyin	sandianyisi	3.14
+pinyin	yibaijiaershi	120
+pinyin	baifenzhilingdianwu	0.5%
+pinyin	sankuailiumaowu	¥3.65
+pinyin	sishisidianyiqianhezi	44.1kHz
+pinyin	yiyuan
+pinyin	jiuzhe
+pinyin	yidianyisi
+pinyin	yidianwubeis
+pinyin	liangbaikuaizhuan
+auto	一点意思
+auto	一点也不
+auto	一点五花肉
+auto	一
+auto	一块儿
+auto	一百二
+auto	一点五分
+auto	一百元零
+auto	三点五六七元
+auto	二零二六年二月二十九日
+auto	一千元含税百分之十三
+auto	一除以零
+auto	零分之一
+auto	二的九十九次方
+auto	一百百元
+auto	二十点点三元
