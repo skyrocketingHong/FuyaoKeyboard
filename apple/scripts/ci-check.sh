@@ -1,0 +1,42 @@
+#!/bin/bash
+# GitHub hosted image toolchain and signing eligibility. Never select a different SDK silently.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+source apple/scripts/toolchain.sh
+echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+[[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]] || exit 1
+
+phase=${FUYAO_BUILD_PHASE:?}
+platform=${PLATFORM:?}
+case $platform in
+    all|ios|macos) ;;
+    simulator) [[ $phase == verify ]] || exit 1 ;;
+    *) exit 1 ;;
+esac
+if [[ $phase == verify ]]; then exit 0; fi
+
+# Recheck inside the protected job, even if a different workflow calls this one.
+[[ $GITHUB_EVENT_NAME == push || $GITHUB_EVENT_NAME == workflow_dispatch ]] || exit 1
+if [[ $GITHUB_REF_TYPE == tag ]]; then
+    [[ $(git rev-parse "$GITHUB_REF^{commit}") == "$GITHUB_SHA" ]] || exit 1
+    if [[ $phase == release ]]; then
+        git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+        python3 apple/scripts/reserve-build-number.py --phase release --tag "$GITHUB_REF_NAME"
+    else
+        [[ $phase == beta ]] || exit 1
+        python3 - "$GITHUB_REF_NAME" <<'CHECK'
+import re, sys
+match = re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+-(beta[0-9A-Za-z-]*(?:\.[0-9A-Za-z-]+)*)", sys.argv[1])
+if not match or any(part.isdigit() and len(part) > 1 and part.startswith("0") for part in match[1].split(".")):
+    raise SystemExit("Invalid beta tag")
+CHECK
+        python3 apple/scripts/reserve-build-number.py --phase beta --tag "${GITHUB_REF_NAME%%-beta*}"
+    fi
+else
+    [[ $phase == beta && $GITHUB_REF_TYPE == branch ]] || exit 1
+    case "$GITHUB_REF_NAME" in
+        main|beta|beta/*) ;;
+        *) exit 1 ;;
+    esac
+fi

@@ -1,0 +1,9 @@
+name: Apple release archives
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: read
+jobs:
+  archive:
+    uses: ./.github/workflows/apple.yml

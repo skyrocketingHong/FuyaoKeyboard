@@ -1,0 +1,120 @@
+name: Apple builds
+on:
+  pull_request:
+    paths: &apple-inputs
+      - 'apple/**'
+      - 'shared/**'
+      - '.github/workflows/apple*.yml'
+      - 'Android/build-baseline.properties'
+      - 'Android/build-logic/convention/src/main/kotlin/Versions.kt'
+      - 'Android/app/src/main/res/raw/**'
+      - 'Android/app/src/main/res/values*/strings_picker*.xml'
+      - 'Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/input/keyboard/**'
+      - 'Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/input/picker/**'
+      - 'Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/input/popup/PopupPreset.kt'
+  push:
+    branches: [main, beta, 'beta/**']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+-beta*']
+    paths: *apple-inputs
+  workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        description: Build platform
+        options: [all, ios, macos, simulator]
+        default: all
+      channel:
+        type: choice
+        description: Signing channel (release requires a matching version tag)
+        options: [verify, beta, release]
+        default: verify
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  PLATFORM: ${{ inputs.platform || 'all' }}
+  FUYAO_BUILD_PHASE: ${{ inputs.channel || github.event_name == 'pull_request' && 'verify' || github.ref_type == 'tag' && !contains(github.ref_name, '-') && 'release' || 'beta' }}
+
+jobs:
+  verify:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    outputs:
+      channel: ${{ steps.check.outputs.channel }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check toolchain, commit and version
+        id: check
+        run: |
+          bash apple/scripts/ci-check.sh
+          echo "channel=$FUYAO_BUILD_PHASE" >> "$GITHUB_OUTPUT"
+      - name: Test synthetic sessions and shared resources
+        run: |
+          python3 apple/scripts/test-ci-counter.py
+          bash apple/scripts/test.sh
+      - name: Compile without signing
+        run: bash apple/scripts/build.sh "$PLATFORM"
+        env:
+          FUYAO_BUILD_PHASE: ${{ steps.check.outputs.channel == 'release' && 'release' || 'beta' }}
+
+  sign:
+    needs: verify
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (needs.verify.outputs.channel == 'beta' || needs.verify.outputs.channel == 'release')
+    runs-on: xcode-27
+    timeout-minutes: 75
+    environment: apple-${{ needs.verify.outputs.channel }}
+    concurrency:
+      group: apple-signing
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify checkout and native dependencies
+        run: |
+          bash apple/scripts/ci-check.sh
+          bash apple/scripts/build-native.sh
+      - name: Reserve and persist one number for the entire batch
+        run: bash apple/scripts/ci-counter.sh
+        env:
+          GH_TOKEN: ${{ secrets.APPLE_COUNTER_TOKEN }}
+      - name: Sign and verify the selected targets
+        run: bash apple/scripts/ci-sign.sh
+        env:
+          DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          FUYAO_IOS_IDENTITY: ${{ secrets.APPLE_IOS_IDENTITY }}
+          FUYAO_MAC_IDENTITY: ${{ secrets.APPLE_MAC_IDENTITY }}
+          APPLE_CERTIFICATES_BASE64: ${{ secrets.APPLE_CERTIFICATES_BASE64 }}
+          APPLE_CERTIFICATES_PASSWORD: ${{ secrets.APPLE_CERTIFICATES_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          EXTENSION_PROFILE_BASE64: ${{ secrets.EXTENSION_PROFILE_BASE64 }}
+          MAC_PROFILE_BASE64: ${{ secrets.MAC_PROFILE_BASE64 }}
+          IME_PROFILE_BASE64: ${{ secrets.IME_PROFILE_BASE64 }}
+      - name: Preserve modes, symlinks and signatures
+        run: |
+          mkdir -p build/apple/artifacts
+          cd "build/apple/$FUYAO_BUILD_PHASE"
+          for platform in ios macos; do
+            if [[ "$PLATFORM" == all || "$PLATFORM" == "$platform" ]]; then
+              ditto -c -k --keepParent "$platform" "../artifacts/$platform.zip"
+            fi
+          done
+          cd ../artifacts
+          printf '%s\n' "$GITHUB_SHA" > COMMIT
+          shasum -a 256 ./*.zip COMMIT > SHA256SUMS
+          shasum -a 256 -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: apple-${{ env.FUYAO_BUILD_PHASE }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/apple/artifacts/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
