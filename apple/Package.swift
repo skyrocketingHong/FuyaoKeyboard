@@ -9,7 +9,12 @@ let package = Package(
         .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.21")
     ],
     targets: [
-        .target(name: "KeyboardCore", dependencies: ["ZIPFoundation"]),
+        .binaryTarget(name: "CRime", path: "Native/build/CRime.xcframework"),
+        .target(name: "RimeKit", dependencies: ["CRime"],
+                resources: [.copy("Resources/Notices"), .copy("Resources/opencc")],
+                linkerSettings: [.linkedLibrary("c++")]),
+        .testTarget(name: "RimeKitTests", dependencies: ["RimeKit"], resources: [.copy("Fixtures")]),
+        .target(name: "KeyboardCore", dependencies: ["ZIPFoundation", "RimeKit"]),
         .testTarget(name: "KeyboardCoreTests", dependencies: ["KeyboardCore"])
     ]
 )
