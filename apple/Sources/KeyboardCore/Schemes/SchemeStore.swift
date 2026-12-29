@@ -1,9 +1,22 @@
 import Foundation
 import RimeKit
-import ZIPFoundation
 
 public enum SchemeError: Error {
-    case invalidArchive, incompatibleDelta, updateUnavailable, deploymentBusy, missingSnapshot, invalidEdit
+    case unreadableArchive, invalidArchive, archiveTooLarge, missingDefault, incompatibleDelta
+    case storageUnavailable, insufficientSpace, updateUnavailable, deploymentBusy
+    case missingSnapshot, invalidEdit, engineUnavailable, deploymentFailed
+
+    static func storage(_ error: any Error) -> Self {
+        let causes = [error] + (error as NSError).underlyingErrors
+        for cause in causes {
+            switch cause {
+            case CocoaError.fileWriteOutOfSpace, POSIXError.ENOSPC, POSIXError.EDQUOT:
+                return .insufficientSpace
+            default: continue
+            }
+        }
+        return .storageUnavailable
+    }
 }
 
 public struct SchemeSnapshot: Sendable, Codable {
@@ -30,48 +43,78 @@ public struct SchemeStore: Sendable {
 
     private var pointer: URL { root.appending(path: "index.json") }
     private func source(_ id: UUID) -> URL { root.appending(path: id.uuidString) }
-    private func valid(_ snapshot: SchemeSnapshot) -> Bool {
-        files.fileExists(atPath: source(snapshot.id).appending(path: "build/default.yaml").path)
+    private func valid(_ snapshot: SchemeSnapshot) throws -> Bool {
+        let path = source(snapshot.id).appending(path: "build/default.yaml").path
+        var info = stat()
+        if lstat(path, &info) == 0 { return info.st_mode & S_IFMT == S_IFREG }
+        if errno == ENOENT { return false }
+        throw POSIXError(.init(rawValue: errno) ?? .EIO)
     }
-    private var index: Index? {
-        guard let data = try? Data(contentsOf: pointer), let saved = try? JSONDecoder().decode(Index.self, from: data)
-        else { return nil }
-        if valid(saved.active) { return saved }
-        guard let previous = saved.previous, valid(previous) else { return nil }
+
+    private func readIndex() throws -> Index? {
+        let data: Data
+        do { data = try Data(contentsOf: pointer) }
+        catch CocoaError.fileReadNoSuchFile { return nil }
+        guard let saved = try? JSONDecoder().decode(Index.self, from: data) else { throw SchemeError.missingSnapshot }
+        if try valid(saved.active) { return saved }
+        guard let previous = saved.previous, try valid(previous) else { throw SchemeError.missingSnapshot }
         return Index(active: previous)
     }
 
-    public var active: SchemeSnapshot? { index?.active }
+    public var active: SchemeSnapshot? { try? readIndex()?.active }
     var activeURL: URL? { active.map { source($0.id) } }
-    public var canRollback: Bool { index?.previous.map(valid) == true }
+    public var canRollback: Bool {
+        guard let previous = try? readIndex()?.previous else { return false }
+        return (try? valid(previous)) == true
+    }
 
     private func write(_ value: Index) throws {
         try JSONEncoder().encode(value).write(to: pointer, options: .atomic)
     }
 
-    private func transaction<T: Sendable>(_ body: () async throws -> T) async throws -> T {
-        try files.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let lock = open(root.appending(path: ".install.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW, 0o600)
-        guard lock >= 0 else { throw CocoaError(.fileWriteNoPermission) }
-        defer { close(lock) }
-        guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { throw SchemeError.deploymentBusy }
-        // A terminated writer may leave an unpublished directory. Never remove
-        // anything if a previously existing index can no longer be decoded.
-        let saved = index
-        if saved == nil && files.fileExists(atPath: pointer.path) { throw SchemeError.missingSnapshot }
+    private func transaction(_ body: (Index?) async throws -> Void) async throws {
+        try Task.checkCancellation()
+        do {
+            try files.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            let lock = open(root.appending(path: ".install.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
+            guard lock >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+            defer { close(lock) }
+            guard flock(lock, LOCK_EX | LOCK_NB) == 0 else {
+                if errno == EWOULDBLOCK { throw SchemeError.deploymentBusy }
+                throw POSIXError(.init(rawValue: errno) ?? .EIO)
+            }
+            // A terminated writer may leave an unpublished directory. Never
+            // prune snapshots if the index or the active scheme is unreadable.
+            let saved = try readIndex()
+            try removeUnpublishedSnapshots(keeping: saved)
+            try await body(saved)
+        } catch CocoaError.userCancelled {
+            throw CancellationError()
+        } catch let error where error is CocoaError || error is POSIXError {
+            throw SchemeError.storage(error)
+        } catch RimeError.engineBusy {
+            throw SchemeError.deploymentBusy
+        } catch RimeError.unavailable, RimeError.missingPlugin {
+            throw SchemeError.engineUnavailable
+        } catch is RimeError {
+            throw SchemeError.deploymentFailed
+        }
+    }
+
+    private func removeUnpublishedSnapshots(keeping saved: Index?) throws {
         for item in try files.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
             let name = item.lastPathComponent
             guard let id = UUID(uuidString: name), id != saved?.active.id, id != saved?.previous?.id else { continue }
             try files.removeItem(at: item)
         }
-        return try await body()
     }
 
     public func rollback() async throws {
-        try await transaction {
-            guard let saved = index, let previous = saved.previous, valid(previous) else {
+        try await transaction { saved in
+            guard let saved, let previous = saved.previous, try valid(previous) else {
                 throw SchemeError.missingSnapshot
             }
+            try Task.checkCancellation()
             try write(Index(active: previous, previous: saved.active))
         }
     }
@@ -93,13 +136,16 @@ public struct SchemeStore: Sendable {
     }
 
     public func save(_ name: String, text: String, in snapshot: UUID) async throws {
-        try await transaction {
-            guard let old = active, old.id == snapshot, editableFiles.contains(name),
-                  !text.isEmpty, text.utf8.count <= 1 << 20, !text.utf8.contains(0) else {
+        try await transaction { saved in
+            guard let old = saved?.active, old.id == snapshot, editableFiles.contains(name) else {
                 throw SchemeError.invalidEdit
             }
+            guard !text.isEmpty, text.utf8.count <= 1 << 20, !text.utf8.contains(0) else {
+                throw SchemeError.deploymentFailed
+            }
             try await RimeEngine.shared.validateYAML(text)
-            try await stage(copy: old, version: old.version, edits: old.edits.union([name])) { folder in
+            try await stage(replacing: old, copyFiles: true, version: old.version,
+                            edits: old.edits.union([name])) { folder in
                 try Data(text.utf8).write(to: folder.appending(path: name), options: .atomic)
             }
         }
@@ -110,13 +156,13 @@ public struct SchemeStore: Sendable {
     }
 
     func install(_ archive: URL, version: String?, base: String?) async throws {
-        try await transaction {
-            let previous = active
+        try await transaction { saved in
+            let previous = saved?.active
             guard base == nil || base == previous?.version else { throw SchemeError.incompatibleDelta }
             if let version, let local = previous?.version, let before = FuyaoRimeRelease.ordinal(local),
                let after = FuyaoRimeRelease.ordinal(version), before >= after { throw SchemeError.incompatibleDelta }
             let edits = previous?.edits ?? []
-            try await stage(copy: base == nil ? nil : previous, version: version, edits: edits) { folder in
+            try await stage(replacing: previous, copyFiles: base != nil, version: version, edits: edits) { folder in
                 try SchemeArchive.extract(archive, to: folder, base: base, version: version)
                 if let previous {
                     for name in edits {
@@ -129,7 +175,7 @@ public struct SchemeStore: Sendable {
         }
     }
 
-    private func stage(copy old: SchemeSnapshot?, version: String?, edits: Set<String>,
+    private func stage(replacing previous: SchemeSnapshot?, copyFiles: Bool, version: String?, edits: Set<String>,
                        apply: (URL) throws -> Void) async throws {
         let id = UUID()
         let folder = source(id)
@@ -138,8 +184,8 @@ public struct SchemeStore: Sendable {
         try files.createDirectory(at: folder, withIntermediateDirectories: false)
         var published = false
         defer { if !published { try? files.removeItem(at: folder) } }
-        if let old {
-            let original = source(old.id)
+        if copyFiles, let previous {
+            let original = source(previous.id)
             for item in try files.contentsOfDirectory(at: original, includingPropertiesForKeys: nil) {
                 let name = item.lastPathComponent
                 guard !["build", "lua"].contains(name) else { continue }
@@ -165,7 +211,7 @@ public struct SchemeStore: Sendable {
         try files.createDirectory(at: build, withIntermediateDirectories: true)
         for item in try files.contentsOfDirectory(at: compiled, includingPropertiesForKeys: [.isRegularFileKey]) {
             guard try item.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
-                throw SchemeError.invalidArchive
+                throw SchemeError.deploymentFailed
             }
             let target = build.appending(path: item.lastPathComponent)
             if files.fileExists(atPath: target.path) { try files.removeItem(at: target) }
@@ -173,13 +219,13 @@ public struct SchemeStore: Sendable {
         }
         try files.removeItem(at: staging)
         let next = SchemeSnapshot(id: id, version: version, schemas: schemas, edits: edits)
-        guard valid(next), Set(schemas.map(\.id)).count == schemas.count,
+        guard try valid(next), Set(schemas.map(\.id)).count == schemas.count,
               schemas.allSatisfy({ schema in
                   BackupZIP.validSegment(schema.id) &&
                   files.fileExists(atPath: build.appending(path: schema.id + ".schema.yaml").path)
-              }) else { throw SchemeError.invalidArchive }
+              }) else { throw SchemeError.deploymentFailed }
         try Task.checkCancellation()
-        try write(Index(active: next, previous: active))
+        try write(Index(active: next, previous: previous))
         published = true
     }
 }

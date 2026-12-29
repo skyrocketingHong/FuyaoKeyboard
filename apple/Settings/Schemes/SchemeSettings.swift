@@ -40,7 +40,7 @@ struct SchemeSettings: View {
                     }
                 }
                 if current { Text("已是最新版本").foregroundStyle(.secondary) }
-                if let error, !editing { Text(error).foregroundStyle(.red) }
+                if let error, !editing { failureLabel(error) }
             } footer: {
                 Text("仅导入可信方案。只使用应用内置脚本，更新会保留个人词库和已编辑的配置。未安装方案时可直接输入英文。")
             }
@@ -103,7 +103,10 @@ struct SchemeSettings: View {
         .onAppear { refresh() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.zip]) { result in
             perform {
-                let url = try result.get()
+                let url: URL
+                do { url = try result.get() }
+                catch is CancellationError, CocoaError.userCancelled, URLError.cancelled { throw CancellationError() }
+                catch { throw SchemeError.unreadableArchive }
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 try await store.install(url)
@@ -122,7 +125,7 @@ struct SchemeSettings: View {
                         .textInputAutocapitalization(.never)
                         #endif
                         .accessibilityLabel(Text(verbatim: fileName))
-                    if let error { Text(error).foregroundStyle(.red) }
+                    if let error { failureLabel(error) }
                     if operation != nil { ProgressView("正在部署") }
                 }
                 .padding()
@@ -189,6 +192,33 @@ struct SchemeSettings: View {
         KeyboardStorage.defaults.set(order, forKey: "schemaOrder")
     }
 
+    private func failureLabel(_ message: LocalizedStringKey) -> some View {
+        Label {
+            Text(message).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+        }
+    }
+
+    private func failureMessage(_ error: any Error) -> LocalizedStringKey {
+        switch error {
+        case SchemeError.unreadableArchive: "无法读取 ZIP。请将文件存到本机后重新选择。"
+        case SchemeError.invalidArchive: "ZIP 已损坏或格式不受支持。请选择完整的方案包。"
+        case SchemeError.archiveTooLarge: "方案包过大或包含的文件过多。请选择较小的完整方案包。"
+        case SchemeError.missingDefault: "ZIP 根目录缺少 default.yaml。请选择完整的方案包。"
+        case SchemeError.incompatibleDelta: "增量包无法单独导入。请下载完整包，或使用应用内更新。"
+        case SchemeError.storageUnavailable: "无法读写共享方案目录。请检查应用的安装和访问权限。"
+        case SchemeError.insufficientSpace: "存储空间不足，请腾出空间后重试。"
+        case SchemeError.deploymentBusy: "另一个窗口正在部署方案，请稍后再试。"
+        case SchemeError.invalidEdit: "配置已更新，请重新打开文件。"
+        case SchemeError.missingSnapshot: "找不到完整的方案快照，无法切换版本。"
+        case SchemeError.engineUnavailable: "Rime 引擎或所需插件不可用，请重新安装应用。"
+        case SchemeError.deploymentFailed: "Rime 无法部署方案，请检查方案文件和 YAML 格式。"
+        case SchemeError.updateUnavailable, is URLError, is DecodingError: "下载失败，请检查网络或导入本地 ZIP。"
+        default: "操作未完成，当前方案未更改。"
+        }
+    }
+
     private func perform(_ action: @escaping @MainActor () async throws -> Void) {
         guard operation == nil else { return }
         current = false
@@ -198,16 +228,11 @@ struct SchemeSettings: View {
             do {
                 try await action()
                 refresh()
-            } catch is CancellationError {
+            } catch is CancellationError, CocoaError.userCancelled, URLError.cancelled {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
-                switch error {
-                case SchemeError.deploymentBusy: self.error = "另一个窗口正在部署方案，请稍后再试。"
-                case SchemeError.invalidEdit: self.error = "配置已更新，请重新打开文件。"
-                case SchemeError.updateUnavailable, is URLError: self.error = "下载失败，请检查网络或导入本地 ZIP。"
-                default: self.error = "部署失败，请检查方案文件、YAML 格式和可用空间。"
-                }
+                self.error = failureMessage(error)
             }
         }
     }

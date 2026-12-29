@@ -38,12 +38,33 @@ enum SchemeArchive {
     }
 
     static func extract(_ file: URL, to folder: URL, base: String?, version: String?) throws {
-        let files = FileManager.default
-        guard let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= limit + (32 << 20) else {
-            throw SchemeError.invalidArchive
+        do {
+            try unpack(file, to: folder, base: base, version: version)
+        } catch {
+            switch error {
+            case TransferError.tooLarge: throw SchemeError.archiveTooLarge
+            case is SchemeError, is CancellationError, is CocoaError, is POSIXError: throw error
+            // Includes ZIPFoundation's private decompression errors.
+            default: throw SchemeError.invalidArchive
+            }
         }
-        let archive = try Archive(url: file, accessMode: .read)
-        let entries = try BackupZIP.entries(archive, rime: true, bytesLimit: UInt64(limit), entryLimit: 20_000)
+    }
+
+    private static func unpack(_ file: URL, to folder: URL, base: String?, version: String?) throws {
+        let files = FileManager.default
+        let archive: Archive
+        let entries: [String: Entry]
+        do {
+            let values = try file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            guard values.isRegularFile == true, let size = values.fileSize else { throw SchemeError.unreadableArchive }
+            guard size <= limit + (32 << 20) else { throw SchemeError.archiveTooLarge }
+            archive = try Archive(url: file, accessMode: .read)
+            entries = try BackupZIP.entries(archive, rime: true, bytesLimit: UInt64(limit), entryLimit: 20_000)
+        } catch CocoaError.userCancelled {
+            throw CancellationError()
+        } catch is CocoaError, is POSIXError {
+            throw SchemeError.unreadableArchive
+        }
         if let base, let version, let marker = entries[instruction] {
             let bytes = try BackupZIP.read(marker, in: archive, limit: 1 << 20)
             guard let text = String(data: bytes, encoding: .utf8) else { throw SchemeError.invalidArchive }
@@ -57,11 +78,11 @@ enum SchemeArchive {
                 }
             }
         } else {
-            guard base == nil, entries[instruction] == nil, entries["default.yaml"] != nil else {
-                throw SchemeError.incompatibleDelta
-            }
+            guard base == nil, entries[instruction] == nil else { throw SchemeError.incompatibleDelta }
+            guard entries["default.yaml"] != nil else { throw SchemeError.missingDefault }
         }
         for (name, entry) in entries where name != instruction && allowed(name) {
+            try Task.checkCancellation()
             let destination = folder.appending(path: name)
             try files.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             if files.fileExists(atPath: destination.path) {
@@ -70,7 +91,7 @@ enum SchemeArchive {
                 }
                 try files.removeItem(at: destination)
             }
-            guard files.createFile(atPath: destination.path, contents: nil) else { throw SchemeError.invalidArchive }
+            try Data().write(to: destination, options: .withoutOverwriting)
             let stream = try FileHandle(forWritingTo: destination)
             defer { try? stream.close() }
             var remaining = entry.uncompressedSize

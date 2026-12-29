@@ -47,14 +47,30 @@ extension EngineTests {
         #expect(try store.yaml("default.custom.yaml") == patch)
         let updated = try #require(store.activeURL)
         #expect(!files.fileExists(atPath: updated.appending(path: "obsolete.txt").path))
+        if geteuid() != 0 {
+            // A permission failure must not promote the rollback slot and
+            // then prune a still-published scheme as an abandoned directory.
+            let permissions = try #require(files.attributesOfItem(atPath: updated.path)[.posixPermissions])
+            try files.setAttributes([.posixPermissions: 0], ofItemAtPath: updated.path)
+            defer { try? files.setAttributes([.posixPermissions: permissions], ofItemAtPath: updated.path) }
+            await #expect(throws: SchemeError.storageUnavailable) { try await store.install(file) }
+        }
+        #expect(store.activeURL == updated)
         try await store.rollback()
         #expect(store.active?.id == edited.id)
+        await #expect(throws: SchemeError.incompatibleDelta) { try await store.install(file) }
         try BackupZIP.write(["../outside.yaml": Data()]).write(to: file)
-        await #expect(throws: (any Error).self) { try await store.install(file) }
+        await #expect(throws: SchemeError.invalidArchive) { try await store.install(file) }
         #expect(store.active?.id == edited.id)
         try BackupZIP.write(["default.yaml": Data("missing: true".utf8)]).write(to: file)
-        await #expect(throws: (any Error).self) { try await store.install(file) }
+        await #expect(throws: SchemeError.deploymentFailed) { try await store.install(file) }
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await store.install(file)
+        }
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
         #expect(store.active?.id == edited.id)
+        #expect(store.canRollback)
         #expect(try store.yaml("default.custom.yaml") == patch)
     }
 
@@ -69,6 +85,32 @@ extension EngineTests {
             try SchemeArchive.deletions(header + "  - ../a.yaml", from: "20261210-v2", to: "20261211")
         }
     }
+}
+
+@Test func schemeImportDistinguishesSourceAndDestinationFailures() async throws {
+    let files = FileManager.default
+    let root = files.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? files.removeItem(at: root) }
+    let folder = root.appending(path: "store")
+    let store = SchemeStore(root: folder)
+    let file = root.appending(path: "test.zip")
+    await #expect(throws: SchemeError.unreadableArchive) { try await store.install(file) }
+    try Data("truncated".utf8).write(to: file)
+    await #expect(throws: SchemeError.invalidArchive) { try await store.install(file) }
+    try BackupZIP.write(["nested/default.yaml": Data()]).write(to: file)
+    await #expect(throws: SchemeError.missingDefault) { try await store.install(file) }
+    #expect(try files.contentsOfDirectory(atPath: folder.path) == [".install.lock"])
+    let blocked = SchemeStore(root: file.appending(path: "store"))
+    await #expect(throws: SchemeError.storageUnavailable) { try await blocked.install(file) }
+    #expect(store.active == nil)
+}
+
+@Test func schemeStorageReportsFullVolumeAndQuota() {
+    #expect(SchemeError.storage(CocoaError(.fileWriteOutOfSpace)) == .insufficientSpace)
+    #expect(SchemeError.storage(POSIXError(.ENOSPC)) == .insufficientSpace)
+    let quota = CocoaError(.fileWriteUnknown, userInfo: [NSUnderlyingErrorKey: POSIXError(.EDQUOT)])
+    #expect(SchemeError.storage(quota) == .insufficientSpace)
+    #expect(SchemeError.storage(POSIXError(.EACCES)) == .storageUnavailable)
 }
 
 @Test func fuyaoReleaseOrdering() throws {

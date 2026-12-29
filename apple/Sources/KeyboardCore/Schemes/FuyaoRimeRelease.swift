@@ -77,11 +77,11 @@ extension SchemeStore {
                 defer { try? FileManager.default.removeItem(at: file) }
                 try await install(file, version: target, base: local)
                 return true
-            } catch SchemeError.deploymentBusy {
-                throw SchemeError.deploymentBusy
-            } catch {
+            } catch SchemeError.updateUnavailable, SchemeError.invalidArchive, SchemeError.incompatibleDelta,
+                    SchemeError.archiveTooLarge, SchemeError.deploymentFailed {
+                // A full archive can replace a bad delta, but cannot repair a
+                // locked or unwritable store. Never download it on cancellation.
                 try Task.checkCancellation()
-                // An absent, damaged or non-applicable delta falls back to a verified full release.
             }
         }
         let file = try await release.download("fuyaorime-\(target).zip")
