@@ -5,6 +5,11 @@ enum SchemeArchive {
     static let limit = 1 << 30
     static let instruction = "INCREMENTAL-README.txt"
 
+    static func containsModel(_ url: URL) -> Bool {
+        guard let archive = try? Archive(url: url, accessMode: .read, pathEncoding: nil) else { return false }
+        return archive[KeyboardPackage.model] != nil && archive["default.yaml"] == nil
+    }
+
     static func allowed(_ path: String) -> Bool {
         let lower = path.lowercased()
         let parts = lower.components(separatedBy: "/")
@@ -37,9 +42,11 @@ enum SchemeArchive {
         return paths
     }
 
-    static func extract(_ file: URL, to folder: URL, base: String?, version: String?) throws {
+    @discardableResult
+    static func extract(_ file: URL, to folder: URL, base: String?, version: String?,
+                        modelOnly: Bool = false) throws -> KeyboardPackage? {
         do {
-            try unpack(file, to: folder, base: base, version: version)
+            return try unpack(file, to: folder, base: base, version: version, modelOnly: modelOnly)
         } catch {
             switch error {
             case TransferError.tooLarge: throw SchemeError.archiveTooLarge
@@ -50,7 +57,8 @@ enum SchemeArchive {
         }
     }
 
-    private static func unpack(_ file: URL, to folder: URL, base: String?, version: String?) throws {
+    private static func unpack(_ file: URL, to folder: URL, base: String?, version: String?,
+                               modelOnly: Bool) throws -> KeyboardPackage? {
         let files = FileManager.default
         let archive: Archive
         let entries: [String: Entry]
@@ -65,7 +73,17 @@ enum SchemeArchive {
         } catch is CocoaError, is POSIXError {
             throw SchemeError.unreadableArchive
         }
-        if let base, let version, let marker = entries[instruction] {
+        var package: KeyboardPackage?
+        if let marker = entries[KeyboardPackage.name] {
+            let data = try BackupZIP.read(marker, in: archive, limit: 16 << 10)
+            package = try KeyboardPackage.checked(data, version: version)
+            guard entries.keys.allSatisfy({ !KeyboardPackage.modelFiles.contains($0.lowercased()) }) else {
+                throw SchemeError.invalidArchive
+            }
+        }
+        if modelOnly {
+            guard Set(entries.keys) == KeyboardPackage.modelFiles else { throw SchemeError.invalidArchive }
+        } else if let base, let version, let marker = entries[instruction] {
             let bytes = try BackupZIP.read(marker, in: archive, limit: 1 << 20)
             guard let text = String(data: bytes, encoding: .utf8) else { throw SchemeError.invalidArchive }
             for name in try deletions(text, from: base, to: version) {
@@ -103,5 +121,6 @@ enum SchemeArchive {
             }
             guard remaining == 0, checksum == entry.checksum else { throw SchemeError.invalidArchive }
         }
+        return package
     }
 }

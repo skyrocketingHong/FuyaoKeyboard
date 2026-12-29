@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 struct FuyaoRimeRelease: Decodable, Sendable {
@@ -29,10 +28,10 @@ struct FuyaoRimeRelease: Decodable, Sendable {
         return try JSONDecoder().decode(Self.self, from: data)
     }
 
-    func available(after version: String?) throws -> String? {
+    func available(after version: String?, switching: Bool = false) throws -> String? {
         let latest = String(tag_name.dropFirst())
         guard tag_name.hasPrefix("v"), let current = Self.ordinal(latest) else { throw SchemeError.updateUnavailable }
-        if let version, let previous = Self.ordinal(version), previous >= current { return nil }
+        if let version, let previous = Self.ordinal(version), previous > current || (!switching && previous == current) { return nil }
         return latest
     }
 
@@ -48,14 +47,7 @@ struct FuyaoRimeRelease: Decodable, Sendable {
                   try local.resourceValues(forKeys: [.fileSizeKey]).fileSize == asset.size else {
                 throw SchemeError.invalidArchive
             }
-            let reader = try FileHandle(forReadingFrom: local)
-            defer { try? reader.close() }
-            var hash = SHA256()
-            while let chunk = try reader.read(upToCount: 1 << 20) {
-                try Task.checkCancellation()
-                hash.update(data: chunk)
-            }
-            let actual = hash.finalize().map { String(format: "%02x", $0) }.joined()
+            let actual = try KeyboardPackage.digest(local)
             guard "sha256:" + actual == digest else { throw SchemeError.invalidArchive }
             return local
         } catch {
@@ -67,15 +59,28 @@ struct FuyaoRimeRelease: Decodable, Sendable {
 
 extension SchemeStore {
     @discardableResult
-    public func update() async throws -> Bool {
+    public func update(edition: SchemeEdition = .keyboard) async throws -> Bool {
         let release = try await FuyaoRimeRelease.latest()
-        let local = active?.version
-        guard let target = try release.available(after: local) else { return false }
-        if let local, FuyaoRimeRelease.ordinal(local) != nil {
+        let snapshot = active
+        let local = snapshot?.version
+        let switching = edition != (snapshot?.edition ?? .full)
+        guard let target = try release.available(after: local, switching: switching) else { return false }
+        func apply(_ name: String, base: String?) async throws {
+            let file = try await release.download(name)
+            defer { try? FileManager.default.removeItem(at: file) }
             do {
-                let file = try await release.download("fuyaorime-\(target)-diff-from-\(local).zip")
-                defer { try? FileManager.default.removeItem(at: file) }
-                try await install(file, version: target, base: local)
+                try await install(file, version: target, base: base, edition: edition)
+            } catch SchemeError.missingModel {
+                try Task.checkCancellation()
+                let model = try await release.download("fuyaorime-model-\(target).zip")
+                defer { try? FileManager.default.removeItem(at: model) }
+                try await install(file, version: target, base: base, edition: edition, model: model)
+            }
+        }
+        let prefix = "\(edition.prefix)-\(target)"
+        if !switching, let local, FuyaoRimeRelease.ordinal(local) != nil {
+            do {
+                try await apply("\(prefix)-diff-from-\(local).zip", base: local)
                 return true
             } catch SchemeError.updateUnavailable, SchemeError.invalidArchive, SchemeError.incompatibleDelta,
                     SchemeError.archiveTooLarge, SchemeError.deploymentFailed {
@@ -84,9 +89,7 @@ extension SchemeStore {
                 try Task.checkCancellation()
             }
         }
-        let file = try await release.download("fuyaorime-\(target).zip")
-        defer { try? FileManager.default.removeItem(at: file) }
-        try await install(file, version: target, base: nil)
+        try await apply("\(prefix).zip", base: nil)
         return true
     }
 }

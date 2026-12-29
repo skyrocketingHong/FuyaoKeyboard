@@ -7,6 +7,7 @@ struct SchemeSettings: View {
     private let store = SchemeStore.shared
     @AppStorage("schemaID", store: KeyboardStorage.defaults) private var selection = ""
     @State private var snapshot: SchemeSnapshot?
+    @State private var edition = SchemeEdition.keyboard
     @State private var order = [String]()
     @State private var languages = [String: String]()
     @State private var importing = false
@@ -31,8 +32,13 @@ struct SchemeSettings: View {
                     ProgressView("正在准备和部署方案")
                     Button("停止") { operation?.cancel() }
                 } else {
+                    Picker("下载版本", selection: $edition) {
+                        Text("键盘专用版").tag(SchemeEdition.keyboard)
+                        Text("完整版").tag(SchemeEdition.full)
+                    }
+                    .onChange(of: edition) { current = false }
                     Button("下载或更新 FuyaoRime", systemImage: "arrow.down.circle") {
-                        perform { current = try await !store.update() }
+                        perform { current = try await !store.update(edition: edition) }
                     }
                     Button("导入本地 ZIP", systemImage: "folder") { importing = true }
                     if store.canRollback {
@@ -42,6 +48,7 @@ struct SchemeSettings: View {
                 if current { Text("已是最新版本").foregroundStyle(.secondary) }
                 if let error, !editing { failureLabel(error) }
             } footer: {
+                Text("键盘专用版复用匹配的万象模型。首次离线导入时，同时选择专用包和同版模型 ZIP。")
                 Text("仅导入可信方案。只使用应用内置脚本，更新会保留个人词库和已编辑的配置。未安装方案时可直接输入英文。")
             }
 
@@ -101,15 +108,17 @@ struct SchemeSettings: View {
         .formStyle(.grouped)
         .navigationTitle("输入方案")
         .onAppear { refresh() }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.zip]) { result in
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.zip], allowsMultipleSelection: true) { result in
             perform {
-                let url: URL
-                do { url = try result.get() }
+                let urls: [URL]
+                do { urls = try result.get() }
                 catch is CancellationError, CocoaError.userCancelled, URLError.cancelled { throw CancellationError() }
                 catch { throw SchemeError.unreadableArchive }
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                try await store.install(url)
+                guard (1...2).contains(urls.count) else { throw SchemeError.invalidArchive }
+                let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
+                defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
+                if urls.count == 1 { try await store.install(urls[0]) }
+                else { try await store.installPair(urls[0], urls[1]) }
             }
         }
         .confirmationDialog("恢复上一版方案和配置？", isPresented: $reverting) {
@@ -160,6 +169,7 @@ struct SchemeSettings: View {
 
     private func refresh() {
         snapshot = store.active
+        edition = snapshot?.edition ?? (snapshot?.version == nil ? .keyboard : .full)
         let ids = snapshot?.schemas.map(\.id) ?? []
         let saved = KeyboardStorage.defaults.stringArray(forKey: "schemaOrder") ?? []
         var seen = Set<String>()
@@ -205,6 +215,7 @@ struct SchemeSettings: View {
         case SchemeError.unreadableArchive: "无法读取 ZIP。请将文件存到本机后重新选择。"
         case SchemeError.invalidArchive: "ZIP 已损坏或格式不受支持。请选择完整的方案包。"
         case SchemeError.archiveTooLarge: "方案包过大或包含的文件过多。请选择较小的完整方案包。"
+        case SchemeError.missingModel: "缺少匹配的万象模型。请同时选择专用包和同版模型 ZIP。"
         case SchemeError.missingDefault: "ZIP 根目录缺少 default.yaml。请选择完整的方案包。"
         case SchemeError.incompatibleDelta: "增量包无法单独导入。请下载完整包，或使用应用内更新。"
         case SchemeError.storageUnavailable: "无法读写共享方案目录。请检查应用的安装和访问权限。"

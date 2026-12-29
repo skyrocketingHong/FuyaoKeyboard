@@ -122,3 +122,55 @@ extension EngineTests {
     #expect(FuyaoRimeRelease.ordinal("20261219-v0001") == nil)
     #expect(FuyaoRimeRelease.ordinal("../unexpected") == nil)
 }
+
+extension EngineTests {
+    @Test func keyboardEditionRequiresVerifiedModelAndItsOwnDelta() async throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let files = FileManager.default
+        try files.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: root) }
+        let store = SchemeStore(root: root.appending(path: "store"))
+        let file = root.appending(path: "test.zip")
+        let model = root.appending(path: "model.zip")
+        let bytes = Data("synthetic".utf8)
+        try bytes.write(to: root.appending(path: "digest"))
+        let digest = try KeyboardPackage.digest(root.appending(path: "digest"))
+        func manifest(_ version: String) -> Data {
+            Data("""
+            {"format":1,"variant":"keyboard","version":"\(version)","modelSha256":"\(digest)","modelVersion":"20261210"}
+            """.utf8)
+        }
+        let common = [
+            "default.yaml": Data("config_version: '1'\nschema_list: [{schema: test}]\n".utf8),
+            "test.schema.yaml": Data("schema: {schema_id: test, name: Test, version: '1'}\n".utf8)
+        ]
+        var keyboard = common
+        keyboard[KeyboardPackage.name] = manifest("20261210")
+        try BackupZIP.write(keyboard).write(to: file)
+        await #expect(throws: SchemeError.missingModel) { try await store.install(file) }
+        #expect(store.active == nil)
+        let label = Data("20261210\n".utf8)
+        try BackupZIP.write([KeyboardPackage.model: Data("wrong".utf8), KeyboardPackage.label: label]).write(to: model)
+        await #expect(throws: SchemeError.invalidArchive) { try await store.installPair(file, model) }
+        try BackupZIP.write([KeyboardPackage.model: bytes, KeyboardPackage.label: label]).write(to: model)
+        try await store.installPair(model, file)
+        #expect(store.active?.edition == .keyboard)
+        try await store.install(file, version: "20261210", base: nil, edition: .keyboard)
+        let delta = [SchemeArchive.instruction: Data("适用版本: 20261210 -> 20261211\n".utf8),
+                     KeyboardPackage.name: manifest("20261211")]
+        try BackupZIP.write(delta).write(to: file)
+        await #expect(throws: SchemeError.incompatibleDelta) {
+            try await store.install(file, version: "20261211", base: "20261210", edition: .full)
+        }
+        try await store.install(file, version: "20261211", base: "20261210", edition: .keyboard)
+        try BackupZIP.write(common).write(to: file)
+        try await store.install(file, version: "20261211", base: nil, edition: .full)
+        #expect(store.active?.edition == .full)
+        try await store.rollback()
+        #expect(store.active?.edition == .keyboard && store.active?.version == "20261211")
+        let folder = try #require(store.activeURL)
+        #expect(try Data(contentsOf: folder.appending(path: KeyboardPackage.model)) == bytes)
+        #expect(try FuyaoRimeRelease(tag_name: "v20261211", assets: [])
+            .available(after: "20261211", switching: true) == "20261211")
+    }
+}

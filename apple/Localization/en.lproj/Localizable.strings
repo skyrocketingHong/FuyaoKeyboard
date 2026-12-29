@@ -382,3 +382,8 @@
 "第 %lld 页，共 %lld 页" = "Page %lld of %lld";
 "第一页" = "First Page";
 "最后一页" = "Last Page";
+"下载版本" = "Download edition";
+"键盘专用版" = "Keyboard edition";
+"完整版" = "Full edition";
+"键盘专用版复用匹配的万象模型。首次离线导入时，同时选择专用包和同版模型 ZIP。" = "The keyboard edition reuses a matching Wanxiang model. For an initial offline import, select both the keyboard and model ZIPs from the same release.";
+"缺少匹配的万象模型。请同时选择专用包和同版模型 ZIP。" = "No matching Wanxiang model was found. Select both the keyboard and model ZIPs from the same release.";

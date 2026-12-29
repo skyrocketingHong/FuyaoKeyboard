@@ -4,7 +4,7 @@ import RimeKit
 public enum SchemeError: Error {
     case unreadableArchive, invalidArchive, archiveTooLarge, missingDefault, incompatibleDelta
     case storageUnavailable, insufficientSpace, updateUnavailable, deploymentBusy
-    case missingSnapshot, invalidEdit, engineUnavailable, deploymentFailed
+    case missingModel, missingSnapshot, invalidEdit, engineUnavailable, deploymentFailed
 
     static func storage(_ error: any Error) -> Self {
         let causes = [error] + (error as NSError).underlyingErrors
@@ -22,6 +22,8 @@ public enum SchemeError: Error {
 public struct SchemeSnapshot: Sendable, Codable {
     public let id: UUID
     public let version: String?
+    // Snapshots written before separate editions used the full archive.
+    public let edition: SchemeEdition?
     public let schemas: [RimeSchema]
     public let edits: Set<String>
 }
@@ -151,19 +153,33 @@ public struct SchemeStore: Sendable {
         }
     }
 
-    public func install(_ archive: URL) async throws {
-        try await install(archive, version: nil, base: nil)
+    public func installPair(_ first: URL, _ second: URL) async throws {
+        if SchemeArchive.containsModel(first) { try await install(second, model: first) }
+        else { try await install(first, model: second) }
     }
 
-    func install(_ archive: URL, version: String?, base: String?) async throws {
+    public func install(_ archive: URL, model: URL? = nil) async throws {
+        try await install(archive, version: nil, base: nil, model: model)
+    }
+
+    func install(_ archive: URL, version: String?, base: String?, edition: SchemeEdition? = nil,
+                 model: URL? = nil) async throws {
         try await transaction { saved in
             let previous = saved?.active
-            guard base == nil || base == previous?.version else { throw SchemeError.incompatibleDelta }
-            if let version, let local = previous?.version, let before = FuyaoRimeRelease.ordinal(local),
-               let after = FuyaoRimeRelease.ordinal(version), before >= after { throw SchemeError.incompatibleDelta }
+            let sameEdition = (edition ?? .full) == (previous?.edition ?? .full)
+            guard base == nil || (sameEdition && base == previous?.version) else { throw SchemeError.incompatibleDelta }
+            if let version {
+                guard let after = FuyaoRimeRelease.ordinal(version) else { throw SchemeError.invalidArchive }
+                if let local = previous?.version, let before = FuyaoRimeRelease.ordinal(local),
+                   before > after || (sameEdition && before == after) { throw SchemeError.incompatibleDelta }
+            }
             let edits = previous?.edits ?? []
             try await stage(replacing: previous, copyFiles: base != nil, version: version, edits: edits) { folder in
-                try SchemeArchive.extract(archive, to: folder, base: base, version: version)
+                let package = try SchemeArchive.extract(archive, to: folder, base: base, version: version)
+                let actual: SchemeEdition = package == nil ? .full : .keyboard
+                guard (edition == nil || edition == actual), (model == nil || package != nil),
+                      base == nil || (previous?.edition ?? .full) == actual else { throw SchemeError.invalidArchive }
+                try package?.installModel(in: folder, from: previous.map { source($0.id) }, archive: model)
                 if let previous {
                     for name in edits {
                         guard BackupZIP.validSegment(name), name.hasSuffix(".yaml") else { throw SchemeError.invalidEdit }
@@ -198,7 +214,12 @@ public struct SchemeStore: Sendable {
             }
         }
         try apply(folder)
-        try files.copyItem(at: RimeEngine.scriptDirectory, to: folder.appending(path: "lua"))
+        let scripts = folder.appending(path: "lua")
+        try files.copyItem(at: RimeEngine.scriptDirectory, to: scripts)
+        // Full packages reference this filter. The keyboard generates conversions
+        // itself, including when a third-party schema is in use.
+        let passthrough = "return function(input) for candidate in input:iter() do yield(candidate) end end"
+        try Data(passthrough.utf8).write(to: scripts.appending(path: "fuyao_smart.lua"), options: .withoutOverwriting)
         let openCC = folder.appending(path: "opencc")
         try files.createDirectory(at: openCC, withIntermediateDirectories: true)
         for file in try files.contentsOfDirectory(at: RimeEngine.openCCDirectory, includingPropertiesForKeys: nil) {
@@ -218,7 +239,9 @@ public struct SchemeStore: Sendable {
             try files.moveItem(at: item, to: target)
         }
         try files.removeItem(at: staging)
-        let next = SchemeSnapshot(id: id, version: version, schemas: schemas, edits: edits)
+        let keyboard = files.fileExists(atPath: folder.appending(path: KeyboardPackage.name).path)
+        let next = SchemeSnapshot(id: id, version: version, edition: keyboard ? .keyboard : .full,
+                                  schemas: schemas, edits: edits)
         guard try valid(next), Set(schemas.map(\.id)).count == schemas.count,
               schemas.allSatisfy({ schema in
                   BackupZIP.validSegment(schema.id) &&
