@@ -1,8 +1,11 @@
 """Compile and run the real Android candidate functions against synthetic librime JSONL."""
 import argparse
 from collections import defaultdict
+from contextlib import contextmanager
 import hashlib
 import json
+import os
+import signal
 from pathlib import Path
 import statistics
 import subprocess
@@ -53,7 +56,25 @@ def fit_path(value, folder, suffix):
     return path
 
 
-def run_model(archive, dictionary, cases, group, history, chat):
+@contextmanager
+def replay_process(args):
+    # Stop the isolated JVM and its ORT child together on cancellation or malformed output.
+    with subprocess.Popen(args, cwd=LM, text=True, stdout=subprocess.PIPE, start_new_session=True) as job:
+        try:
+            yield job
+        finally:
+            if job.poll() is None:
+                try:
+                    os.killpg(job.pid, signal.SIGTERM)
+                    job.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    os.killpg(job.pid, signal.SIGKILL)
+                    job.wait()
+                except ProcessLookupError:
+                    job.wait()
+
+
+def run_model(archive, dictionary, cases, group, history, chat, progress=None):
     args = ["java", "-Xmx1g", "-cp", (WORK / "classpath").read_text(),
             "ing.fuyaoskyrocket.keyboard.lm.HostReplayKt", sys.executable, archive,
             dictionary, cases, group]
@@ -62,7 +83,7 @@ def run_model(archive, dictionary, cases, group, history, chat):
         args.append(chat)
     peak = []
     done = threading.Event()
-    with subprocess.Popen(args, cwd=LM, text=True, stdout=subprocess.PIPE) as job:
+    with replay_process(args) as job:
         def line():
             data = job.stdout.readline()
             if not data:
@@ -84,7 +105,15 @@ def run_model(archive, dictionary, cases, group, history, chat):
         monitor = threading.Thread(target=memory, daemon=True)
         monitor.start()
         try:
-            rows = [json.loads(data) for data in job.stdout]
+            rows = []
+            count = 0
+            for data in job.stdout:
+                row = json.loads(data)
+                rows.append(row)
+                if progress is not None and row["group"] == "D":
+                    count += 1
+                    if count == 1 or count % 128 == 0:
+                        progress(count)
             if job.wait():
                 raise RuntimeError("Incomplete replay")
         finally:

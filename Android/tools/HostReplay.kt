@@ -14,8 +14,23 @@ private data class Row(
     val preedit: String = "", val cursor_bytes: Int = 0, val candidates: List<String> = emptyList(),
     val comments: List<String> = emptyList(), val count: Int = 1, val first: String = "",
     val typo: String? = null, val kind: String = "", val source_id: String = "",
-    val teacher: List<String> = emptyList()
+    val teacher: List<String> = emptyList(), val adapter: String = "fuyao_rime"
 )
+@Serializable
+private data class PackedRow(
+    val index: Int, val words: List<String>, val native: List<String>,
+    val paths: List<String>, val repairs: List<String>
+)
+
+private fun Row.adapt(codec: HybridCodec?, dict: PinyinLexicon): String? {
+    if (input.length !in 2..128 || preedit.isEmpty() || cursor_bytes != preedit.encodeToByteArray().size)
+        return null
+    if (adapter == "fuyao_rime") return input.takeIf {
+        input.all { it in 'a'..'z' } && preedit.all { it in 'a'..'z' || it == ' ' || it == '\'' }
+    }
+    require(SpellingAdapter.supported(adapter))
+    return codec?.adapter?.resolve(adapter, input, dict, candidates)
+}
 private val json = Json { ignoreUnknownKeys = true }
 private const val DICTIONARY = "fuyao_rime"
 private fun key(code: String) = learningId("code:$DICTIONARY:$code")
@@ -76,49 +91,59 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
     val start = System.nanoTime()
     if (mode == "features4") {
         val dict = PinyinLexicon.load(File(root))
-        require(args.size in 8..9)
-        val paths = args.getOrNull(8)?.let { PinyinPaths.read(File(it)) }
+        require(args.size in 8..10)
+        val details = args.getOrNull(9)?.let { File(it).toPath() }
+        val paths = args.getOrNull(8)?.let {
+            val source = File(it)
+            PinyinPaths.read(source, details?.let { source.resolveSibling(PinyinPaths.SEARCH) })
+        }
         val codec = HybridCodec(json.decodeFromString(file.resolve("vocabulary.json").readText()),
             json.decodeFromString(file.resolve("costs.json").readText()), json.decodeFromString(File(args[6]).readText()), paths)
         val table = java.io.DataInputStream(File(args[7]).inputStream().buffered())
-        java.io.DataOutputStream(System.out.buffered()).use { out ->
-            File(cases).forEachLine { line ->
-                val row = json.decodeFromString<Row>(line)
-                val raw = row.input
-                val costs = mutableMapOf<Int,Float>()
-                repeat(64) { costs[table.readUnsignedShort()] = table.readFloat() }
-                if (raw.length !in 2..128 || raw.any { it !in 'a'..'z' } || row.preedit.isEmpty() ||
-                    row.cursor_bytes != row.preedit.length || row.preedit.any { it !in 'a'..'z' && it != ' ' && it != '\'' })
-                    return@forEachLine
-                val native = row.candidates.take(16)
-                val first: ((String) -> Double)? = if (row.context.isBlank()) null else { word ->
-                    costs[word.codePointAt(0)]?.toDouble() ?: 12.0
-                }
-                val pool = LocalCandidates.pool(row.context, raw, native, dict, true, true, true, { 0.0 }, first, true, graph = paths) {}
-                val items = pool.shortlist().filter { codec.encode(it).size in 1..128 }.associateWith { 0f }
-                val input = codec.pack(row.context,raw,native,pool,items)
-                if (input.words.isEmpty()) return@forEachLine
-                input.values.forEach { out.writeShort(it.toInt()) }
-                out.writeShort(input.words.indexOf(row.target))
-                out.writeShort(if (row.typo!=null) 1 else 0)
-                repeat(16) { i ->
-                    val word = input.words.getOrNull(i).orEmpty()
-                    val ids = codec.encode(word)
-                    out.writeShort(if (word.isNotEmpty() && dict.commonPhrase(word)) 1 else 0)
-                    repeat(128) { out.writeShort(ids.getOrNull(it) ?: 0) }
-                }
-                // Teacher labels are looked up only after the deployed candidate pool is frozen.
-                if (paths != null) {
-                    out.writeShort(input.words.indexOf(row.first))
-                    repeat(JointInput.COUNT) { index ->
-                        val word = input.words.getOrNull(index)
-                        val rank = if (word.isNullOrEmpty()) 0 else row.teacher.indexOf(word) + 1
-                        require(rank <= Short.MAX_VALUE)
-                        out.writeShort(rank)
+        details?.let { Files.newBufferedWriter(it, java.nio.file.StandardOpenOption.CREATE_NEW) }.use { report ->
+            java.io.DataOutputStream(System.out.buffered()).use { out ->
+                var index = -1
+                File(cases).forEachLine { line ->
+                    index++
+                    val row = json.decodeFromString<Row>(line)
+                    val costs = mutableMapOf<Int,Float>()
+                    repeat(64) { costs[table.readUnsignedShort()] = table.readFloat() }
+                    val raw = row.adapt(codec, dict) ?: return@forEachLine
+                    val native = row.candidates.take(16)
+                    val first: ((String) -> Double)? = if (row.context.isBlank()) null else { word ->
+                        costs[word.codePointAt(0)]?.toDouble() ?: 12.0
+                    }
+                    val pool = LocalCandidates.pool(row.context, raw, native, dict, true, true, true, { 0.0 }, first, true, graph = paths) {}
+                    val items = pool.shortlist().filter { codec.encode(it).size in 1..128 }.associateWith { 0f }
+                    val input = codec.pack(row.context,raw,native,pool,items)
+                    if (input.words.isEmpty()) return@forEachLine
+                    if (report != null) {
+                        report.write(json.encodeToString(PackedRow(index, input.words, native,
+                            pool.paths, pool.recalled.map { it.text })))
+                        report.newLine()
+                    }
+                    input.values.forEach { out.writeShort(it.toInt()) }
+                    out.writeShort(input.words.indexOf(row.target))
+                    out.writeShort(if (row.typo!=null) 1 else 0)
+                    repeat(16) { i ->
+                        val word = input.words.getOrNull(i).orEmpty()
+                        val ids = codec.encode(word)
+                        out.writeShort(if (word.isNotEmpty() && dict.commonPhrase(word)) 1 else 0)
+                        repeat(128) { out.writeShort(ids.getOrNull(it) ?: 0) }
+                    }
+                    // Teacher labels are looked up only after the deployed candidate pool is frozen.
+                    if (paths != null) {
+                        out.writeShort(input.words.indexOf(row.first))
+                        repeat(JointInput.COUNT) { index ->
+                            val word = input.words.getOrNull(index)
+                            val rank = if (word.isNullOrEmpty()) 0 else row.teacher.indexOf(word) + 1
+                            require(rank <= Short.MAX_VALUE)
+                            out.writeShort(rank)
+                        }
                     }
                 }
+                check(table.read()==-1)
             }
-            check(table.read()==-1)
         }
         table.close()
         return@runBlocking
@@ -220,13 +245,13 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
         File(cases).forEachLine { line ->
             val row = json.decodeFromString<Row>(line)
             if (row.typo == null) phrase(row.context, row.target, "replay")
-            val raw = row.input
+            val adapted = row.adapt(pack.codec, dict)
+            val raw = adapted ?: row.input
             val base = row.candidates.take(16).mapIndexed { i, text ->
                 CandidateWord("", text, row.comments.getOrNull(i).orEmpty())
             }.toTypedArray()
             val eligible = raw.length in 2..(if (pack.codec == null) 80 else 128) && row.preedit.isNotEmpty()
-            val generate = eligible && row.preedit.all { it in 'a'..'z' || it == ' ' || it == '\'' } &&
-                raw.all { it in 'a'..'z' } && row.cursor_bytes == row.preedit.length
+            val generate = eligible && adapted != null
             val frequencies = if (generate) dict.frequencies(raw) else emptyMap()
             val repairs = if (generate && row.typo != null && !legacy) dict.repairs(raw) else null
             calls.clear()
@@ -237,7 +262,7 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
                     previous != null -> if (generate) legacyRank(model, row.context, raw, base, previous) else null
                     else -> LocalCandidates.rankWith(model, row.context, raw, base, dict.takeIf { generate }, generate,
                         generate, { if (group == "D") 0.0 else checkNotNull(learner).bonus(row, it, group == "F") },
-                        { 0.0 })
+                        { 0.0 }, v6Pinyin = row.adapter == "fuyao_rime" || pack.codec?.paths?.neural == true)
                 }
                 val elapsed = System.nanoTime() - t
                 order?.let { menu ->
