@@ -34,7 +34,7 @@ public enum KeyboardStorage {
         let base = String(group.dropFirst("group.".count))
         guard base.wholeMatch(of: /[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/) != nil else { return nil }
         let domain = base + ".mac"
-        guard bundleID == domain || bundleID == domain + ".inputmethod" else { return nil }
+        guard bundleID == domain || bundleID == domain + ".inputmethod.Fuyao" else { return nil }
         return domain
     }
     #endif

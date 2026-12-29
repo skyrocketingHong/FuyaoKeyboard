@@ -16,7 +16,7 @@ import Security
     for base in ["org.example.keyboard", "org.example.keyboard.beta"] {
         let group = "group." + base
         let app = base + ".mac"
-        for bundle in [app, app + ".inputmethod"] {
+        for bundle in [app, app + ".inputmethod.Fuyao"] {
             #expect(KeyboardStorage.localDomain(for: bundle, group: group, signing: adHoc) == app)
             for rights: [String: Any] in [["com.apple.security.app-sandbox": true],
                                           ["com.apple.security.application-groups": [group]]] {

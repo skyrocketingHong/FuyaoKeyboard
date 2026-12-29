@@ -172,7 +172,10 @@
 "模型当前不可用，已使用备用模式。" = "The preferred model is unavailable. Using fallback.";
 "模型校验或推理失败，原有模型仍可使用。" = "Model validation or prediction failed. Existing installations are unchanged.";
 "模型状态" = "Model status";
-"注册失败，请检查输入法版本和路径。" = "Registration failed. Check the input method build and location.";
+"输入法与设置应用不匹配。请用同一个安装包更新两者。" = "The input method and settings app don’t match. Update both with the same installer.";
+"macOS 尚未列出此输入源。请重新检查，若仍未出现，请注销后重新登录。" = "macOS hasn’t listed this input source yet. Check again. If it still doesn’t appear, log out and log back in.";
+"macOS 未能注册输入法（错误码 %@）。请检查安装位置。" = "macOS couldn’t register the input method (error %@). Check the installation folder.";
+"重新检查输入源" = "Check Input Source Again";
 "注册完成，请在系统设置中添加输入源。" = "Registered. Add the input source in System Settings.";
 "测试本机预测速度" = "Benchmark local predictions";
 "清空试输入" = "Clear sample";

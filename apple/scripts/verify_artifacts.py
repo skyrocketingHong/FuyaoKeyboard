@@ -146,7 +146,8 @@ def verify(bundle, mode, phase, team):
     extension = bundle.suffix == ".appex"
     ime = mac and info.get("CFBundleExecutable") == "FuyaoInputMethod"
     if mac:
-        suffix, target = (".mac.inputmethod", "FuyaoInputMethod") if ime else (".mac", "FuyaoKeyboardMac")
+        source_id = base + ".mac.inputmethod"
+        suffix, target = (".mac.inputmethod.Fuyao", "FuyaoInputMethod") if ime else (".mac", "FuyaoKeyboardMac")
     else:
         suffix, target = (".extension", "FuyaoKeyboardExtension") if extension else ("", "FuyaoKeyboard")
     platform = info["DTPlatformName"]
@@ -178,13 +179,16 @@ def verify(bundle, mode, phase, team):
         require(len(extensions) == 1 and extensions[0].name == "FuyaoKeyboardExtension.appex", "embedded extension")
         verify(extensions[0], mode, phase, team)
     elif ime:
-        require(info["TISInputSourceID"] == base + suffix and
+        require(".inputmethod." in info["CFBundleIdentifier"] and info["TISInputSourceID"] == source_id and
                 info["InputMethodConnectionName"] == base + suffix + "_Connection" and
                 info["InputMethodServerControllerClass"] == "FuyaoInputController" and
                 info["FuyaoSettingsID"] == base + ".mac", "input method registration")
         template = "InputSourceTemplate.tiff"
         require(info.get("TISIconIsTemplate") is True and info.get("tsInputMethodIconFileKey") == template and
                 (directory / "Resources" / template).is_file(), "input source template icon")
+    elif mac:
+        require(info["FuyaoInputSourceID"] == source_id and info["FuyaoInputMethodID"] == source_id + ".Fuyao",
+                "settings app input method identifiers")
     if mac:
         require(info.get("CFBundleIconName") == "AppIcon" and info.get("CFBundleIconFile") == "AppIcon" and
                 (directory / "Resources/AppIcon.icns").is_file() and

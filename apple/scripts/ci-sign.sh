@@ -81,7 +81,7 @@ fi
 if [[ $PLATFORM != ios ]]; then
     : "${FUYAO_MAC_IDENTITY:?}"
     MAC_PROFILE=$(install_profile MAC_PROFILE_BASE64 "$base.mac" provisionprofile)
-    IME_PROFILE=$(install_profile IME_PROFILE_BASE64 "$base.mac.inputmethod" provisionprofile)
+    IME_PROFILE=$(install_profile IME_PROFILE_BASE64 "$base.mac.inputmethod.Fuyao" provisionprofile)
     export MAC_PROFILE IME_PROFILE
 fi
 unset IOS_PROFILE_BASE64 EXTENSION_PROFILE_BASE64 MAC_PROFILE_BASE64 IME_PROFILE_BASE64

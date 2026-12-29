@@ -27,7 +27,7 @@
 | IOS_PROFILE_BASE64、EXTENSION_PROFILE_BASE64 | 分别用于 iOS 主应用和键盘扩展的 Base64 描述文件。 |
 | MAC_PROFILE_BASE64、IME_PROFILE_BASE64 | 分别用于 macOS 设置应用和输入法的 Base64 描述文件。 |
 
-描述文件必须与团队、完整应用标识、App Group、钥匙串访问组和渠道匹配。正式版基础标识为 `ing.fuyaoskyrocket.keyboard`，Beta 为 `ing.fuyaoskyrocket.keyboard.beta`。其余三个目标分别追加 `.extension`、`.mac` 和 `.mac.inputmethod`。开发描述文件需包含计划测试的设备。签名归档可能包含设备授权信息，应限制访问范围。
+描述文件必须与团队、完整应用标识、App Group、钥匙串访问组和渠道匹配。正式版基础标识为 `ing.fuyaoskyrocket.keyboard`，Beta 为 `ing.fuyaoskyrocket.keyboard.beta`。其余三个目标分别追加 `.extension`、`.mac` 和 `.mac.inputmethod.Fuyao`。更换旧输入法标识后，两个渠道的 IME_PROFILE_BASE64 均须使用对应新标识的描述文件。开发描述文件需包含计划测试的设备。签名归档可能包含设备授权信息，应限制访问范围。
 
 ## 计数与恢复
 

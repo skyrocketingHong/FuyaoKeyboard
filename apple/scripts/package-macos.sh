@@ -51,7 +51,8 @@ if len(components) != 2 or {item["RootRelativeBundlePath"] for item in component
     raise SystemExit("Unexpected macOS components")
 for item in components:
     item.update(BundleIsRelocatable=False, BundleIsVersionChecked=True,
-                BundleHasStrictIdentifier=True, BundleOverwriteAction="upgrade")
+                BundleHasStrictIdentifier=item["RootRelativeBundlePath"] != sys.argv[3],
+                BundleOverwriteAction="upgrade")
 path.write_bytes(plistlib.dumps(components))
 for path, target in zip(sys.argv[2:], ("FuyaoKeyboardMac", "FuyaoInputMethod"), strict=True):
     info = plistlib.loads((work / "root" / path / "Contents/Info.plist").read_bytes())
@@ -62,9 +63,17 @@ requirements = {"os": [info["LSMinimumSystemVersion"]], "arch": ["arm64"]}
 PY
 
 identifier=$(plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist")
+source_id=$(plutil -extract TISInputSourceID raw "$2/Contents/Info.plist")
+method_id=$(plutil -extract CFBundleIdentifier raw "$2/Contents/Info.plist")
+mkdir "$work/scripts"
+sed -e "s|@IME_PATH@|$ime|g" -e "s|@SETTINGS_ID@|$identifier|g" \
+    -e "s|@LEGACY_ID@|$source_id|g" -e "s|@METHOD_ID@|$method_id|g" \
+    "$here/preinstall-macos.sh" > "$work/scripts/preinstall"
+chmod 755 "$work/scripts/preinstall"
+/bin/sh -n "$work/scripts/preinstall"
 product=(productbuild --product "$work/requirements.plist" --package "$work/Payload.pkg")
 if [[ $mode == distribution ]]; then product+=(--sign "$FUYAO_INSTALLER_IDENTITY" --timestamp); fi
-pkgbuild --root "$root" --component-plist "$work/components.plist" --install-location / \
+pkgbuild --root "$root" --component-plist "$work/components.plist" --scripts "$work/scripts" --install-location / \
     --identifier "$identifier.pkg" --version "$CURRENT_PROJECT_VERSION" --ownership recommended "$work/Payload.pkg"
 "${product[@]}" "$work/Installer.pkg"
 if [[ $mode == distribution ]]; then
@@ -72,6 +81,7 @@ if [[ $mode == distribution ]]; then
     grep -Fq "$FUYAO_INSTALLER_IDENTITY" "$work/signature.txt"
 fi
 pkgutil --expand-full "$work/Installer.pkg" "$work/expanded"
+cmp "$work/scripts/preinstall" "$work/expanded/Payload.pkg/Scripts/preinstall"
 payload="$work/expanded/Payload.pkg/Payload"
 diff -qr "$root" "$payload"
 "${verify[@]}" "$payload/$settings" "$payload/$ime" > "$work/installed.jsonl"

@@ -27,7 +27,7 @@ Before enabling signing, configure required review and permitted branches or tag
 | IOS_PROFILE_BASE64, EXTENSION_PROFILE_BASE64 | Separate base64 provisioning profiles for the iOS host and keyboard extension. |
 | MAC_PROFILE_BASE64, IME_PROFILE_BASE64 | Separate base64 provisioning profiles for the macOS settings app and input method. |
 
-Each profile must match its team, exact bundle identifier, App Group, Keychain groups and channel. The base identifier is `ing.fuyaoskyrocket.keyboard` for release or `ing.fuyaoskyrocket.keyboard.beta` for Beta. Append `.extension`, `.mac` and `.mac.inputmethod` to that base for the other three targets. Development profiles must include the intended test devices. Protect access to signed archives because they may contain provisioning data.
+Each profile must match its team, exact bundle identifier, App Group, Keychain groups and channel. The base identifier is `ing.fuyaoskyrocket.keyboard` for release or `ing.fuyaoskyrocket.keyboard.beta` for Beta. Append `.extension`, `.mac` and `.mac.inputmethod.Fuyao` to that base for the other three targets. Update IME_PROFILE_BASE64 in both channels to match the new input method identifier. Development profiles must include the intended test devices. Protect access to signed archives because they may contain provisioning data.
 
 ## Counter and recovery
 

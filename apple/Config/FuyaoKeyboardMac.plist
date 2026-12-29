@@ -26,6 +26,10 @@
 	<string>$(FUYAO_BUILD_TRAIN)</string>
 	<key>FuyaoLocalInputMethodCDHash</key>
 	<string>$(FUYAO_LOCAL_IME_CDHASH)</string>
+	<key>FuyaoInputMethodID</key>
+	<string>$(FUYAO_INPUT_METHOD_ID)</string>
+	<key>FuyaoInputSourceID</key>
+	<string>$(FUYAO_INPUT_SOURCE_ID)</string>
 	<key>FuyaoKeychainGroup</key>
 	<string>$(AppIdentifierPrefix)$(FUYAO_BASE_ID)</string>
 	<key>FuyaoTransferKeychainGroup</key>

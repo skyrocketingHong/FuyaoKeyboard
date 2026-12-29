@@ -113,7 +113,7 @@ Apple 提供通用端侧生成模型，未公开 QuickType 的完整预测接口
 
 产品版本读取 `Android/build-logic/convention/src/main/kotlin/Versions.kt`，核对 `Android/build-baseline.properties`。Apple 独立持久计数，同批仅预约一次，签名前写入 `CFBundleShortVersionString`、数字 `CFBundleVersion` 和展示号 `FuyaoBuildTrain`。主应用与扩展一致。正式基线只依据发布回执推进。
 
-建议移动端主标识为 `ing.fuyaoskyrocket.keyboard`，扩展追加 `.extension`。Mac 管理应用和输入法分别追加 `.mac` 与 `.mac.inputmethod`。Beta 主标识追加 `.beta`，其扩展使用对应主标识前缀。隔离 App Group、Keychain 和签名配置。用受保护环境与临时钥匙串，核验架构、嵌套签名、授权、渠道、版本和 SHA-256，清理凭据。
+建议移动端主标识为 `ing.fuyaoskyrocket.keyboard`，扩展追加 `.extension`。Mac 管理应用和输入法分别追加 `.mac` 与 `.mac.inputmethod.Fuyao`。Beta 主标识追加 `.beta`，其扩展使用对应主标识前缀。隔离 App Group、Keychain 和签名配置。用受保护环境与临时钥匙串，核验架构、嵌套签名、授权、渠道、版本和 SHA-256，清理凭据。
 
 `build/apple/` 按渠道和平台保存归档、符号、清单和校验结果。移动端自测使用已注册设备签名，TestFlight 和 App Store 走分发签名。Mac 对外分发按 [Apple 打包规范](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) 和 [公证要求](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) 检查 Developer ID、加固运行时、PKG 及票据。Apple 产物与 Android 发布草稿分开。
 
