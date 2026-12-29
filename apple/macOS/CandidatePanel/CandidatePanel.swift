@@ -3,6 +3,7 @@ import KeyboardCore
 
 @MainActor
 final class CandidatePanel: NSPanel {
+    private let backdrop = CandidateBackdrop()
     private let header = NSStackView()
     private let stack = NSStackView()
     private let scroll = NSScrollView()
@@ -10,6 +11,7 @@ final class CandidatePanel: NSPanel {
     private var buttons: [CandidateButton] = []
     private var focused: CandidateButton?
     private var lastCode = ""
+    private var lastPage = 0
     private(set) var browsing = false
     var clearFilter: (() -> Void)?
     var selection: Candidate? { focused?.word }
@@ -27,21 +29,15 @@ final class CandidatePanel: NSPanel {
         hidesOnDeactivate = false
         becomesKeyOnlyIfNeeded = true
 
-        let glass = NSGlassEffectView()
-        glass.style = .regular
-        glass.cornerRadius = 16
-        let content = NSView()
-        content.autoresizingMask = [.width, .height]
-        glass.contentView = content
-        contentView = glass
-        content.addSubview(header)
-        content.addSubview(scroll)
+        animationBehavior = .none
+        contentView = backdrop
+        backdrop.addSubview(header)
+        backdrop.addSubview(scroll)
         header.orientation = .horizontal
         header.alignment = .centerY
         header.edgeInsets = NSEdgeInsets(top: 6, left: 12, bottom: 0, right: 8)
         header.spacing = 6
-        stack.edgeInsets = NSEdgeInsets(top: 5, left: 5, bottom: 5, right: 5)
-        stack.spacing = 2
+        stack.spacing = 4
         scroll.drawsBackground = false
         scroll.documentView = stack
         scroll.autohidesScrollers = true
@@ -49,6 +45,8 @@ final class CandidatePanel: NSPanel {
     }
 
     func hide() {
+        stack.layer?.removeAllAnimations()
+        stack.alphaValue = 1
         orderOut(nil)
         session = nil
         focused = nil
@@ -59,7 +57,7 @@ final class CandidatePanel: NSPanel {
 
     private func removeItems() {
         buttons.removeAll(keepingCapacity: true)
-        for container in [header, stack] {
+        for container in [backdrop.controls, header, stack] {
             for view in container.arrangedSubviews {
                 container.removeArrangedSubview(view)
                 view.removeFromSuperview()
@@ -73,9 +71,13 @@ final class CandidatePanel: NSPanel {
         let showComment = !defaults.bool(forKey: "hideComments")
         let code = input.rawInput
         let previous = session === input && code == lastCode && browsing ? selection : nil
+        let reveal = !isVisible || lastPage != input.page
+        lastPage = input.page
         session = input
         lastCode = code
         removeItems()
+        let margin: CGFloat = vertical ? 9 : 6
+        stack.edgeInsets = NSEdgeInsets(top: 6, left: margin, bottom: 6, right: margin)
         stack.orientation = vertical ? .vertical : .horizontal
         stack.alignment = vertical ? .leading : .centerY
         configureHeader(input, showCode: !defaults.bool(forKey: "hidePreedit"))
@@ -116,6 +118,18 @@ final class CandidatePanel: NSPanel {
         focused?.current = true
         layoutContent(at: rect, in: screen.visibleFrame)
         revealFocus()
+        // Keep rapid typing, repositioning and prediction updates immediate.
+        if reveal && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            stack.alphaValue = 0.65
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.12
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                stack.animator().alphaValue = 1
+            }
+        } else {
+            stack.layer?.removeAllAnimations()
+            stack.alphaValue = 1
+        }
         orderFrontRegardless()
     }
 
@@ -140,14 +154,15 @@ final class CandidatePanel: NSPanel {
             button.isEnabled = backward ? input.page > 0 : !input.isLastPage
             button.toolTip = title
             button.setAccessibilityLabel(title)
-            header.addArrangedSubview(button)
+            backdrop.controls.addArrangedSubview(button)
             if backward {
                 let page = NSTextField(labelWithString: (input.page + 1).formatted())
                 page.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
                 page.setAccessibilityLabel(String(localized: "第 \(input.page + 1) 页"))
-                header.addArrangedSubview(page)
+                backdrop.controls.addArrangedSubview(page)
             }
         }
+        header.addArrangedSubview(backdrop.pager)
     }
 
     private func layoutContent(at caret: CGRect, in screen: CGRect) {

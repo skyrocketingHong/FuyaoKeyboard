@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import KeyboardCore
@@ -6,6 +7,13 @@ private let root = (0..<5).reduce(URL(fileURLWithPath: #filePath)) { value, _ in
 
 private func catalog() throws -> KeyboardCatalog {
     try JSONDecoder().decode(KeyboardCatalog.self, from: Data(contentsOf: root.appending(path: "shared/KeyboardCatalog.json")))
+}
+
+@Test func inkTracksTheResolvedSelectionColor() {
+    #expect(KeyboardContrast.useBlack(on: CGColor(gray: 1, alpha: 1)))
+    #expect(!KeyboardContrast.useBlack(on: CGColor(gray: 0, alpha: 1)))
+    #expect(KeyboardContrast.useBlack(on: CGColor(srgbRed: 0.61, green: 0.73, blue: 0.27, alpha: 1)))
+    #expect(!KeyboardContrast.useBlack(on: CGColor(srgbRed: 0.18, green: 0.25, blue: 0.8, alpha: 1)))
 }
 
 @Test func indexedActionsMatchAndroid() throws {
