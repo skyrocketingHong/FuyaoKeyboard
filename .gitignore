@@ -71,3 +71,13 @@ key.properties
 voice-pack/
 .build-counter
 __pycache__/
+
+# Apple package and Xcode user state
+apple/.build/
+apple/.swiftpm/
+**/xcuserdata/
+*.xcuserstate
+*.mobileprovision
+*.provisionprofile
+apple/Config/Local.xcconfig
+/apple/Sources/RimeKit/Resources/
