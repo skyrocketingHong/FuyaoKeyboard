@@ -62,6 +62,11 @@ struct Decoder {
                     if (targets[(row+i)*width+t]) first=t;
             auto *logits = decode(packed.data(), int(packed.size()), first, {shared,span});
             if (targets.empty() && rows == 1) return {logits, logits + vocabulary};
+            // Equal prefixes share the same vocabulary projection and denominator.
+            // Cache only until the next decode because unrelated requests may reuse
+            // the same positions while carrying completely different labels.
+            struct Normalizer { float peak; double logMass; bool ready; };
+            std::vector<Normalizer> normalizers(!targets.empty() && batch > 1 ? shared : 0);
             for (int i = 0; i < batch; ++i) {
                 double sum = 0;
                 int scored = 0;
@@ -70,6 +75,14 @@ struct Decoder {
                     if (!targets.empty() && !targets[index]) continue;
                     int position = t < shared ? t : t + i*span;
                     const float *p = logits + (position - first) * vocabulary;
+                    const int label = targets.empty() ? 0 : targets[index];
+                    if (label < 0 || label >= vocabulary) throw std::invalid_argument("TARGET_RANGE");
+                    auto *cached = position < int(normalizers.size()) ? &normalizers[position] : nullptr;
+                    if (cached && cached->ready) {
+                        sum += p[label] - cached->peak - cached->logMass;
+                        ++scored;
+                        continue;
+                    }
                     auto best = std::max_element(p, p + vocabulary);
                     double z = 0;
                     for (int j = 0; j < vocabulary; ++j) z += std::exp(p[j] - *best);
@@ -94,9 +107,9 @@ struct Decoder {
                             result.push_back(float(std::exp(p[leaders[j]] - *best) / z));
                         }
                     } else {
-                        int label = targets[index];
-                        if (label < 1 || label >= vocabulary) throw std::invalid_argument("TARGET_RANGE");
-                        sum += p[label] - *best - std::log(z);
+                        const double logMass = std::log(z);
+                        if (cached) *cached = {*best, logMass, true};
+                        sum += p[label] - *best - logMass;
                         ++scored;
                     }
                 }

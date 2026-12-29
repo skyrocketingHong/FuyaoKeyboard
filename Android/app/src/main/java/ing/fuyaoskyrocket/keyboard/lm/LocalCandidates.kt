@@ -215,7 +215,7 @@ internal object LocalCandidates {
                       long: Boolean, correct: Boolean, joint: Boolean, correctionBonus: (String) -> Double,
                       firstCost: ((String) -> Double)? = null, unified: Boolean = false,
                       keyEvidence: KeyEvidence? = null, graph: PinyinPaths? = null, checkActive: () -> Unit): Pool {
-        val generated = KeyboardModel.generate(dict, raw, long, joint, firstCost, graph, checkActive)
+        val generated = KeyboardModel.generate(dict, raw, long, joint, firstCost, graph, context, checkActive)
         val (paths, frequencies) = generated
         val repairs = if (correct) KeyboardModel.correct(dict, raw, generated, unified, keyEvidence, checkActive) else null
         val recalled = repairs?.shortlist(native, paths, correctionBonus).orEmpty()
@@ -236,8 +236,10 @@ internal object LocalCandidates {
         if (model.codec == null && raw.length > 80) return null
         val native = base.map { it.text }
         val joint = model.joint != null && dict != null && raw.length in 2..(if (model.codec != null) 128 else 80) && raw.all { it in 'a'..'z' }
-        val firstCost = if (joint && long && context.isNotBlank()) model.initialCosts(context, checkActive) else null
         val graph = model.codec?.paths?.takeIf { v6Pinyin && long && joint }
+        val budget = graph?.scoreLimit ?: JointInput.COUNT
+        val firstCost = if (joint && long && context.isNotBlank() && budget == JointInput.COUNT)
+            model.initialCosts(context, checkActive) else null
         val basePool = pool(context, raw, native, dict, long, correct, joint, correctionBonus, firstCost,
             model.codec != null, keyEvidence, graph, checkActive)
         val extra = if (joint && long) model.codec?.extra?.get(raw).orEmpty() else emptyMap()
@@ -248,11 +250,11 @@ internal object LocalCandidates {
         }.distinct().take(8)
         val pool = if (extra.isEmpty() && personal.isEmpty()) basePool else basePool.copy(
             paths = (if (basePool.v6) personal.take(2) + extra.keys.take(2) + basePool.paths +
-                personal.drop(2) + extra.keys.drop(2) else personal + extra.keys + basePool.paths).distinct().take(16),
+                personal.drop(2) + extra.keys.drop(2) else personal + extra.keys + basePool.paths).distinct().take(if (graph?.neural == true) 32 else 16),
             frequencies = basePool.frequencies + extra
         )
         val (paths, frequencies, repairs, recalled, choices) = pool
-        val scoring = if (pool.v6) pool.shortlist().filter { it.length in 1..32 }.take(JointInput.COUNT)
+        val scoring = if (pool.v6) pool.shortlist().filter { it.length in 1..32 }.take(budget)
             else (choices + paths + recalled.map { it.text }).distinct()
         val scores = model.scores(context, scoring, checkActive)
         val decision = if (joint && scores.isNotEmpty()) {

@@ -36,10 +36,25 @@ internal fun supportsModelVersion(value: String): Boolean {
 
 /** The version identifies weights. Only the runtime, tensor ABI and capabilities select execution. */
 private fun Manifest.checkRuntime() {
-    require(format in 1..5)
-    if (format == 5) {
-        require(runtime == "fuyao-gqa-v1" && ranker == "v6" && maxCandidates == JointInput.COUNT)
-        require(capabilities.size == supported.size && capabilities.toSet() == supported)
+    require(format in 1..6)
+    if (format >= 5) {
+        require(maxCandidates == JointInput.COUNT)
+        val expected = if (format == 6) {
+            require(runtime == "fuyao-gqa-v2" && ranker == "v61")
+            val profile = when (architecture.layers) {
+                6 -> 1408 to 29_109_232
+                12 -> 1344 to 45_630_448
+                16 -> 1472 to 60_183_536
+                else -> throw IllegalArgumentException("Unsupported GQA depth")
+            }
+            require(architecture == Architecture(16384, 256, architecture.layers, 512, 8, profile.first, 4))
+            require(parameters == profile.second)
+            supported + "lattice"
+        } else {
+            require(runtime == "fuyao-gqa-v1" && ranker == "v6")
+            supported
+        }
+        require(capabilities.size == expected.size && capabilities.toSet() == expected)
         require(supportsModelVersion(modelVersion) && parameters > 0)
     } else {
         require(runtime.isEmpty() && ranker.isEmpty() && capabilities.isEmpty() && maxCandidates == 0)
@@ -54,6 +69,7 @@ private val variants = mapOf(ModelDevice.Cpu to "model.cpu.onnx", ModelDevice.Gp
 private val extras = mapOf("terms.zip" to 4, "future.onnx" to 12, "costs.json" to 1, "syllables.json" to 1)
 private const val JOINT = "joint.onnx"
 private const val MIB = 1024 * 1024
+internal const val MODEL_ZIP_LIMIT = 448 * MIB
 
 internal fun InputStream.copyBounded(file: File, limit: Int) {
     file.outputStream().buffered().use { out ->
@@ -71,7 +87,7 @@ internal fun InputStream.copyBounded(file: File, limit: Int) {
 
 /** Only fixed filenames are materialized. Exports can be at the root or inside one directory. */
 internal fun extractModel(zip: File, stage: File) = ZipFile(zip).use { archive ->
-    require(archive.size() in 3..64)
+    require(zip.length() in 1L..MODEL_ZIP_LIMIT.toLong() && archive.size() in 3..64)
     val entries = archive.entries().asSequence().toList()
     val manifest = entries.single { it.name.substringAfterLast('/') == "manifest.json" }
     val base = manifest.name.removeSuffix("manifest.json")
@@ -88,10 +104,11 @@ internal fun extractModel(zip: File, stage: File) = ZipFile(zip).use { archive -
     manifestData.checkRuntime()
     when (manifestData.format) {
         1 -> extract(names.first { name -> entries.any { it.name == base + name } }, 128 * MIB)
-        2, 3, 4, 5 -> {
+        2, 3, 4, 5, 6 -> {
             variants.values.forEach { extract(it, 128 * MIB) }
             if (manifestData.format >= 3) extract(JOINT, 8 * MIB)
-            if (manifestData.format == 5) extract(PinyinPaths.FILE, PinyinPaths.LIMIT)
+            if (manifestData.format >= 5) extract(PinyinPaths.FILE, PinyinPaths.LIMIT)
+            if (manifestData.format == 6) extract(PinyinPaths.SEARCH, PinyinPaths.SEARCH_BYTES)
             if (manifestData.format >= 4) extras.forEach { (name, size) -> extract(name, size * MIB) }
         }
         else -> error("Unsupported model format")
@@ -107,7 +124,7 @@ internal data class ModelDetails(
     val packageFormat: Int = 1, val modelVersion: String = ""
 ) {
     val unified get() = length == 256 && specialized
-    val graphCode get() = if (unified) 4006 else layers
+    val graphCode get() = if (unified) 4000 + layers else layers
     val specialized get() = devices.isNotEmpty()
     val format get() = if (specialized) "INT8 / FP16" else if (int8) "INT8" else "FP32"
     val displayName get() = listOfNotNull("FuyaoKeyboardLM", modelVersion.ifBlank { null },
@@ -139,7 +156,8 @@ internal class ModelPackage(val file: File, val details: ModelDetails, val token
             val tokens = json.decodeFromString<List<String>>(dir.resolve("vocabulary.json").readText())
             require(tokens.size == manifest.active_vocab && tokens.size in 5..minOf(16384, arch.vocab_size))
             val unified = manifest.format >= 4
-            val graph = if (manifest.format == 5) dir.resolve(PinyinPaths.FILE) else null
+            val graph = if (manifest.format >= 5) dir.resolve(PinyinPaths.FILE) else null
+            val search = if (manifest.format == 6) dir.resolve(PinyinPaths.SEARCH) else null
             require(arch.context_length in 2..(if (unified) 256 else 128) && arch.layers > 0 && arch.width > 0)
             if (manifest.format >= 2) {
                 require(manifest.input == "input_ids: int64[t]" &&
@@ -148,16 +166,18 @@ internal class ModelPackage(val file: File, val details: ModelDetails, val token
                 if (unified) {
                     require(manifest.language == "zh-Hans" && manifest.model_id == "FuyaoKeyboardLM")
                     require(manifest.input_adapters.toSet() == setOf("pinyin","flypy","t9","text_only"))
-                    require(arch == Architecture(16384,256,6,512,8,1408,4) && tokens.size == 16384)
+                    require(tokens.size == 16384)
+                    if (manifest.format < 6) require(arch == Architecture(16384,256,6,512,8,1408,4))
                 } else require(arch.layers in listOf(4,6,8,10) && arch.layers == arch.heads &&
                     arch.width == arch.layers * 64 && arch.ffn_width == arch.width * 4 &&
                     arch.context_length == 128 && tokens.size == 8192 && arch.vocab_size == 8192)
                 val joint = if (manifest.format >= 3) dir.resolve(JOINT) else null
-                val expectedFiles = variants.values.toSet() + "vocabulary.json" + listOfNotNull(joint?.name, graph?.name) +
+                val expectedFiles = variants.values.toSet() + "vocabulary.json" + listOfNotNull(joint?.name, graph?.name, search?.name) +
                     if (unified) extras.keys else emptySet()
                 require(manifest.files.keys == expectedFiles)
                 if (joint != null) require(joint.length() in 1L..(8L * MIB))
                 if (graph != null) require(graph.length() in 1L..PinyinPaths.LIMIT.toLong())
+                if (search != null) require(search.length() == PinyinPaths.SEARCH_BYTES.toLong())
                 for ((name, expected) in manifest.files) {
                     val part = dir.resolve(name)
                     require(expected.bytes in 1L..((extras[name] ?: 128).toLong() * MIB) && expected.bytes == part.length() &&
@@ -170,11 +190,12 @@ internal class ModelPackage(val file: File, val details: ModelDetails, val token
                 }
                 val codec = if (unified) HybridCodec(tokens,
                     json.decodeFromString(dir.resolve("costs.json").readText()),
-                    json.decodeFromString(dir.resolve("syllables.json").readText()), graph?.let(PinyinPaths::read)) else null
+                    json.decodeFromString(dir.resolve("syllables.json").readText()), graph?.let { PinyinPaths.read(it, search) }) else null
                 val updates = if (unified) TermUpdates(dir, manifest.files.getValue("vocabulary.json").sha256) else null
                 if (updates != null) codec?.extra = updates.current.entries
                 val details = ModelDetails(arch.layers, arch.width, arch.context_length, tokens.size, true,
-                    devices.values.sumOf { it.bytes } + (joint?.length() ?: 0L) + (manifest.files["future.onnx"]?.bytes ?: 0L) + (graph?.length() ?: 0),
+                    devices.values.sumOf { it.bytes } + (joint?.length() ?: 0L) + (manifest.files["future.onnx"]?.bytes ?: 0L) +
+                        (graph?.length() ?: 0) + (search?.length() ?: 0),
                     dir.resolve("manifest.json").digest(), devices, updates?.current?.version ?: 0, updates?.previous == true,
                     manifest.files.getValue("vocabulary.json").sha256, manifest.format, manifest.modelVersion)
                 return ModelPackage(dir.resolve(variants.getValue(ModelDevice.Cpu)), details, tokens, joint, codec, updates)

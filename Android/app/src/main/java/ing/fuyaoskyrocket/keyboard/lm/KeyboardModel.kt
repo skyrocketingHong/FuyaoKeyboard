@@ -31,7 +31,7 @@ internal object KeyboardModel {
                 bonus = { if (learning) editor.recentBonus(it) + LocalLearning.bonus(context, it, dictionaryId, raw) else 0.0 },
                 correctionBonus = { if (learning) LocalLearning.correctionBonus(it) else 0.0 },
                 recall = recall, cursor = cursor, preserve = preserve,
-                v6Pinyin = generate, wholeCandidate = wholeCandidate, keyEvidence = keyEvidence.takeIf { adapted == null }) {
+                v6Pinyin = generate || (adapted != null && model.codec?.paths?.neural == true), wholeCandidate = wholeCandidate, keyEvidence = keyEvidence.takeIf { adapted == null }) {
                 job.ensureActive()
                 if (!editor.valid) throw CancellationException()
             }
@@ -44,12 +44,12 @@ internal object KeyboardModel {
     )
 
     fun generate(dict: PinyinLexicon?, raw: String, long: Boolean, joint: Boolean,
-                 firstCost: ((String) -> Double)?, graph: PinyinPaths?, checkActive: () -> Unit): Generated {
+                 firstCost: ((String) -> Double)?, graph: PinyinPaths?, context: String, checkActive: () -> Unit): Generated {
         val lexical = if (long) dict?.sentences(raw, checkActive, joint, firstCost).orEmpty() else emptyList()
         val frequencies = dict?.frequencies(raw).orEmpty()
         if (graph == null || !long || !joint || dict == null || dict.isEnglish(raw))
             return Generated(lexical, frequencies, emptySet(), emptyMap())
-        val found = graph.search(raw, checkActive)
+        val found = graph.search(raw, context, checkActive)
         val full = lexical.toMutableSet()
         // Only a one-arc reading has a positive frequency. Keep it independent of term overlays.
         val short = mutableMapOf<String, Int>()
@@ -60,7 +60,7 @@ internal object KeyboardModel {
         }
         // Retain both the new word graph and the installed scheme's exact segmentations.
         val words = (found.take(4).map { it.text } + lexical.take(4) +
-            found.drop(4).map { it.text } + lexical.drop(4)).distinct().take(16)
+            found.drop(4).map { it.text } + lexical.drop(4)).distinct().take(if (graph.neural) 32 else 16)
         return Generated(words, counts, full, short - full)
     }
 

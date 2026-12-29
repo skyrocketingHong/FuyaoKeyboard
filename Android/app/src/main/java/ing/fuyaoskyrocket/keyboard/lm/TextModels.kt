@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.RemoteException
 import android.os.SharedMemory
 import ing.fuyaoskyrocket.keyboard.BuildConfig
@@ -168,6 +169,7 @@ internal object TextModels {
 
     suspend fun forget(scope: Long) = withContext(Dispatchers.IO) {
         lock.withLock {
+            loaded?.model?.codec?.paths?.forget(scope)
             if (status.value.details?.specialized == true) {
                 runCatching { remoteModel?.forget(scope) }.onFailure { close() }
             }
@@ -420,11 +422,20 @@ internal object TextModels {
         lock.withLock {
             try {
                 if (!ModelPolicy.enabled(ticket)) return@withLock null
+                val power = if (status.value.details?.packageFormat == 6)
+                    appContext.getSystemService(PowerManager::class.java) else null
+                val thermal = power?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE
+                if (thermal >= PowerManager.THERMAL_STATUS_SEVERE) {
+                    close()
+                    return@withLock null
+                }
+                val constrained = thermal >= PowerManager.THERMAL_STATUS_MODERATE || power?.isPowerSaveMode == true
                 val ready = loaded?.takeIf { it.execution.preferred == preference.getValue() && matchesLanguage() }
                     ?: withContext(NonCancellable) { loadCurrent(typingTicket = ticket) } ?: return@withLock null
                 currentCoroutineContext().ensureActive()
                 if (editor?.valid == false || !ModelPolicy.enabled(ticket)) return@withLock null
                 inferenceScope = editor?.cacheId ?: 0L
+                ready.model.codec?.paths?.bind(inferenceScope, constrained)
                 val start = System.nanoTime()
                 try {
                     block(ready.model)
@@ -443,6 +454,7 @@ internal object TextModels {
                     currentCoroutineContext().ensureActive()
                     if (editor?.valid == false || !ModelPolicy.enabled(ticket)) return@withLock null
                     inferenceScope = editor?.cacheId ?: 0L
+                    cpu.model.codec?.paths?.bind(inferenceScope, constrained)
                     block(cpu.model)
                 }
             } catch (e: Exception) {
@@ -501,7 +513,7 @@ internal object TextModels {
     suspend fun importFrom(uri: Uri, tree: Boolean) = install { zip ->
         val resolver = appContext.contentResolver
         if (tree) writeDirectoryPackage(resolver, uri, zip)
-        else checkNotNull(resolver.openInputStream(uri)).use { it.copyBounded(zip, MAX_ARCHIVE) }
+        else checkNotNull(resolver.openInputStream(uri)).use { it.copyBounded(zip, MODEL_ZIP_LIMIT) }
     }
 
     suspend fun download(url: String, hash: String) = install { zip ->
@@ -514,14 +526,13 @@ internal object TextModels {
             connection.readTimeout = 30000
             connection.instanceFollowRedirects = false
             check(connection.responseCode == 200)
-            connection.inputStream.use { it.copyBounded(zip, MAX_ARCHIVE) }
+            connection.inputStream.use { it.copyBounded(zip, MODEL_ZIP_LIMIT) }
             require(hash.equals(zip.digest(), ignoreCase = true))
         } finally {
             connection.disconnect()
         }
     }
 
-    private const val MAX_ARCHIVE = 256 * 1024 * 1024
     private val installing = Mutex()
     private suspend fun install(source: suspend (File) -> Unit) = withContext(Dispatchers.IO) {
         installing.withLock {

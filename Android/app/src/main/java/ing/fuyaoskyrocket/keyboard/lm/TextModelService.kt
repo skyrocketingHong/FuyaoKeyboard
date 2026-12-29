@@ -70,7 +70,7 @@ private class Worker {
     }
 }
 
-internal const val PROJECTION_BYTES = 20 * 1024 * 1024
+internal const val PROJECTION_BYTES = 25 * 1024 * 1024
 
 class TextModelService : Service() {
     private val worker = Worker()
@@ -87,7 +87,7 @@ class TextModelService : Service() {
                             close()
                             val mapped = memory?.let(worker::map)
                             if (specialized) {
-                                require(vocabulary == (if (layers == 4006) 16384 else 8192) && (backend == 0) == (extra == null))
+                                require(vocabulary == (if (layers in setOf(4006, 4012, 4016)) 16384 else 8192) && (backend == 0) == (extra == null))
                                 NativeText.openDevices(file.fd, extra?.fd ?: -1, layers, backend, device, mapped)
                             } else NativeText.open(file.fd, vocabulary, layers, backend, device, mapped)
                         }

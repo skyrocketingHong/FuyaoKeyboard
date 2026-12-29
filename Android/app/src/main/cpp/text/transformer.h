@@ -14,23 +14,23 @@ constexpr int context = 128, vocabulary = 8192, headSize = 64;
 using Half = _Float16;
 
 struct Shape {
-    // ABI code 4006 is the selected six-layer GQA architecture. A legacy
-    // six-layer package still has width 384 and twelve width-sized KV planes.
+    // GQA uses code 4000 + depth. Legacy depth 6 still means 384-wide MHA.
     bool unified;
     int layers, d, limit, vocab, kv, heads, ffn;
 
-    explicit Shape(int depth) : unified(depth == 4006) {
-        if (unified) depth=6;
-        if (depth != 4 && depth != 6 && depth != 8 && depth != 10)
+    explicit Shape(int depth) : unified(depth == 4006 || depth == 4012 || depth == 4016) {
+        if (unified) depth -= 4000;
+        else if (depth != 4 && depth != 6 && depth != 8 && depth != 10)
             throw std::invalid_argument("GRAPH_DEPTH");
         layers = depth;
         d = unified ? 512 : depth * headSize;
         heads = d / headSize;
         kv = unified ? d/2 : d;
-        ffn = unified ? 1408 : 4*d;
+        ffn = !unified ? 4*d : depth == 6 ? 1408 : depth == 12 ? 1344 : 1472;
         limit = unified ? 256 : context;
         vocab = unified ? 16384 : vocabulary;
     }
+    int code() const { return unified ? 4000 + layers : layers; }
     size_t history() const { return 2 * layers * limit * kv; }
     size_t embedding() const { return (vocab + (unified ? 0 : limit)) * d; }
     size_t bytes(int backend) const {
@@ -74,9 +74,10 @@ struct Sequence {
     }
     float *kv(int plane) const { return cache + plane * shape.limit * shape.kv; }
 };
-static_assert((12 * 256 * 256 + 256 * 512 + 256 * 16384) * sizeof(float) <= 20 * 1024 * 1024);
+constexpr size_t graphArenaBytes = 25 * 1024 * 1024;
+static_assert((32 * 256 * 256 + 256 * 512 + 256 * 16384) * sizeof(float) <= graphArenaBytes);
 static_assert((2 * 10 * context * 640 + context * 640 + context * vocabulary) * sizeof(float)
-              <= 20 * 1024 * 1024);
+              <= graphArenaBytes);
 
 struct Graph {
     virtual ~Graph() = default;

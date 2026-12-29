@@ -406,7 +406,7 @@ struct HtpGraph final : Graph {
         CacheFile file;
         if (!api.contextCreateFromBinary || !api.graphRetrieve || !file.map(source)) return false;
         auto *header = file.header();
-        if (header[0] != 0x324d4c4b || header[1] != uint32_t(shape.unified ? 4006 : shape.layers) ||
+        if (header[0] != 0x324d4c4b || header[1] != uint32_t(shape.code()) ||
             header[2] != file.total-4096) return false;
         Qnn_ContextHandle_t restored = nullptr;
         if (api.contextCreateFromBinary(backend,device,nullptr,file.binary(),header[2],&restored,nullptr)
@@ -434,7 +434,7 @@ struct HtpGraph final : Graph {
             !written || written > length) return false;
         auto *header = file.header();
         header[0] = 0x324d4c4b;
-        header[1] = shape.unified ? 4006 : shape.layers;
+        header[1] = shape.code();
         header[2] = uint32_t(written);
         ports(header,true);
         return msync(file.address,file.total,MS_SYNC)==0 && ftruncate(file.fd,4096+written)==0;

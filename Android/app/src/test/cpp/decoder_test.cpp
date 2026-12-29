@@ -66,6 +66,18 @@ void compare(int rows, int width, int prefix) {
 }
 
 int main() {
+    for (int code : {4006, 4012, 4016}) {
+        Shape shape(code);
+        assert(shape.unified && shape.code() == code && shape.layers == code - 4000);
+        assert(shape.ffn == (code == 4006 ? 1408 : code == 4012 ? 1344 : 1472));
+        assert(shape.d == 512 && shape.kv == 256 && shape.heads == 8 && shape.vocab == 16384);
+        std::vector<uint8_t> arena(graphArenaBytes);
+        Sequence seq(shape, 0, 256, 0, arena.data(), {256,0});
+        std::fill_n(seq.output, shape.vocab * seq.count, 0.0f);
+    }
+    for (int code : {12, 16, 4004, 4010, 4014, 4020}) {
+        try { Shape bad(code); assert(false); } catch (const std::invalid_argument &) {}
+    }
     for (int width : {1,4,16,32,33,64,127,128})
         for (int prefix : {0,width/2,width-1,width})
             for (int rows : {2,4,8}) compare(rows,width,prefix);

@@ -155,5 +155,5 @@ internal fun schemaSource(path: String): Boolean {
 
 internal fun modelAsset(name: String) = name in setOf("manifest.json", "vocabulary.json", "model.onnx",
     "model.int8.onnx", "model.cpu.onnx", "model.gpu.fp16", "model.npu.int8", "joint.onnx",
-    "terms.zip", "future.onnx", "costs.json", "syllables.json", "paths.tsv", "overlay") ||
+    "terms.zip", "future.onnx", "costs.json", "syllables.json", "paths.tsv", "search.bin", "overlay") ||
     name.matches(Regex("terms-[a-f0-9]{64}\\.zip"))

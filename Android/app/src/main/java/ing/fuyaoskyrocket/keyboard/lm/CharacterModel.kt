@@ -40,8 +40,13 @@ internal class CharacterModel(
         if (words.isEmpty()) return emptyMap()
         val longest = words.values.maxOf { it.size }
         val start = prefix(context).takeLast(length + 1 - longest)
+        // Group similar lengths and leading tokens for shared KV branches. Keep
+        // the original shortlist order for ranking and tie breaking.
+        val grouped = if (codec?.paths?.neural == true) words.entries.sortedWith(
+            compareBy({ it.value.size }, { it.value.first() })
+        ) else words.entries
         return buildMap {
-            for (batch in words.entries.chunked(8)) {
+            for (batch in grouped.chunked(8)) {
                 val width = start.size + batch.maxOf { it.value.size } - 1
                 val input = LongArray(width * batch.size)
                 val targets = IntArray(input.size)

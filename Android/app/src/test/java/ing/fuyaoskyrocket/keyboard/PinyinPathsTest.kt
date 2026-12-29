@@ -4,6 +4,8 @@ package ing.fuyaoskyrocket.keyboard
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
 import ing.fuyaoskyrocket.keyboard.data.modelAsset
 import ing.fuyaoskyrocket.keyboard.lm.*
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.*
@@ -124,26 +126,58 @@ class PinyinPathsTest {
         assertEquals("西岸", first(pair = listOf("西岸", "西安")))
     }
 
+    @Test fun latticeEmbeddingsAffectBoundariesAndEditingMatchesColdDecoding() {
+        val weights = ByteBuffer.allocate(PinyinPaths.SEARCH_BYTES).order(ByteOrder.LITTLE_ENDIAN)
+        fun weight(c: Char, right: Boolean) = (c.code % 4096 + if (right) 4096 else 0) * 16 * Float.SIZE_BYTES
+        weights.putFloat(weight('起', false), 1f)
+        weights.putFloat(weight('出', true), 1f)
+        val table = temp.newFile().apply { writeText(sample) }
+        val file = temp.newFile().apply { writeBytes(weights.array()) }
+        fun graph() = PinyinPaths.read(table, file)
+        val warm = graph()
+        warm.bind(1)
+        assertEquals("今晚一起出发", warm.search("jwyqcf").first().text)
+        assertEquals("吃饭", warm.search("cf").first().text)
+        assertEquals("出发", warm.search("cf", "一起").first().text)
+        assertEquals("吃饭", warm.search("cf", "请").first().text)
+        val cold = graph()
+        for (code in listOf("jw", "jwy", "jwyq", "jwyqcf", "jwyqc", "jw", "jwyiqicf", "zhg", "xa")) {
+            assertEquals(cold.search(code), warm.search(code))
+        }
+        warm.forget(1)
+        warm.bind(2, true)
+        assertEquals("扶摇键盘", warm.search("fyjp").single().text)
+        assertTrue(modelAsset(PinyinPaths.SEARCH))
+        for (invalid in listOf(Float.NaN, Float.NEGATIVE_INFINITY, 8.1f, -9f)) {
+            file.writeBytes(weights.putFloat(0, invalid).array())
+            assertThrows(IllegalArgumentException::class.java) { graph() }
+        }
+        file.writeBytes(ByteArray(PinyinPaths.SEARCH_BYTES - 1))
+        assertThrows(IllegalArgumentException::class.java) { graph() }
+    }
+
+    @Test fun formatSixOnlyAcceptsTheThreeCompleteProfiles() {
+        for ((layers, ffn, params) in listOf(Triple(6, 1408, 29109232), Triple(12, 1344, 45630448),
+            Triple(16, 1472, 60183536))) {
+            val descriptor = """{"format":6,"opset":18,"input":"test","output":"test","active_vocab":16384,
+                "modelVersion":"6.1.0","runtime":"fuyao-gqa-v2","ranker":"v61","maxCandidates":16,
+                "capabilities":["ranking","prediction","correction","generation","abbreviation","lattice"],
+                "architecture":{"vocab_size":16384,"context_length":256,"layers":$layers,"width":512,
+                "heads":8,"kv_heads":4,"ffn_width":$ffn},"parameters":$params,"files":{}}"""
+            extract(descriptor)
+            for (invalid in listOf(descriptor.replace("lattice", "other"), descriptor.replace("gqa-v2", "gqa-v1"),
+                descriptor.replace(ffn.toString(), "1536"), descriptor.replace(params.toString(), "1"))) {
+                assertThrows(IllegalArgumentException::class.java) { extract(invalid) }
+            }
+        }
+    }
+
     @Test fun formatFiveSelectsAnAbiNotAFixedWeightRelease() {
         val descriptor = """{"format":5,"opset":18,"input":"test","output":"test","active_vocab":16384,
             "modelVersion":"6.0.0","runtime":"fuyao-gqa-v1","ranker":"v6","maxCandidates":16,
             "capabilities":["ranking","prediction","correction","generation","abbreviation"],
             "architecture":{"vocab_size":16384,"context_length":256,"layers":6,"width":512},
             "parameters":28978160,"files":{}}"""
-        fun extract(description: String) {
-            val zip = temp.newFile()
-            ZipOutputStream(zip.outputStream()).use { out ->
-                for (name in listOf("manifest.json","model.cpu.onnx","model.gpu.fp16","model.npu.int8",
-                    "joint.onnx","vocabulary.json","costs.json","terms.zip","future.onnx","syllables.json","paths.tsv")) {
-                    out.putNextEntry(ZipEntry(name))
-                    out.write((if (name == "manifest.json") description else "fixture").encodeToByteArray())
-                    out.closeEntry()
-                }
-            }
-            val stage = temp.newFolder()
-            extractModel(zip, stage)
-            assertTrue(stage.resolve("paths.tsv").isFile)
-        }
         extract(descriptor)
         extract(descriptor.replace("6.0.0","6.2.3-beta.2+v1").replace("28978160","29111000"))
         for ((from, to) in listOf("6.0.0" to "06.0.0", "6.0.0" to "6.0.0-beta.01",
@@ -151,5 +185,20 @@ class PinyinPathsTest {
             "prediction" to "other", "Candidates\":16" to "Candidates\":7", "format\":5" to "format\":4")) {
             assertThrows(IllegalArgumentException::class.java) { extract(descriptor.replace(from, to)) }
         }
+    }
+
+    private fun extract(description: String) {
+        val zip = temp.newFile()
+        ZipOutputStream(zip.outputStream()).use { out ->
+            for (name in listOf("manifest.json","model.cpu.onnx","model.gpu.fp16","model.npu.int8",
+                "joint.onnx","vocabulary.json","costs.json","terms.zip","future.onnx","syllables.json","paths.tsv","search.bin")) {
+                out.putNextEntry(ZipEntry(name))
+                out.write((if (name == "manifest.json") description else "fixture").encodeToByteArray())
+                out.closeEntry()
+            }
+        }
+        val stage = temp.newFolder()
+        extractModel(zip, stage)
+        assertTrue(stage.resolve("paths.tsv").isFile)
     }
 }
