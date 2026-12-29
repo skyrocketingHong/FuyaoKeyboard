@@ -247,11 +247,26 @@ class PersonalDataTest {
         assertTrue(trail.snapshot(12).isEmpty())
     }
 
-    @Test fun scheduleUsesValidPairsAndOneDayCooldown() {
+    @Test fun repeatedConfirmedFirstChoicesAreGuardsNotNegativePairs() {
+        val pairs = (1L..20).map { row(it).copy(code = ctx) }
+        val first = (21L..23).map { row(it).copy(word = hotel, position = 1, rival = "", code = ctx) }
+        assertEquals(pairs, personalPairs(pairs + first))
+        assertFalse(requireNotNull(fitPersonal(pairs + first, null) {}).passed)
+        assertTrue(requireNotNull(fitPersonal(pairs + first.map { it.copy(position = 0) }, null) {}).passed)
+    }
+
+    @Test fun scheduleUsesOnlyActiveChoicesAndRespectsCooldown() {
         val first = (1L..500).map { row(it).copy(position=1,rival="") }
         assertTrue(personalPairs(first).isEmpty())
         val choices = (501L..520).map { row(it) }
-        assertNull(fitPersonal(first + choices.dropLast(1),null) {})
+        assertNull(fitPersonal(first + choices.take(7),null) {})
+        val early = requireNotNull(fitPersonal(first + choices.take(8), null) {})
+        assertTrue(early.passed)
+        assertEquals(4, early.samples)
+        assertEquals(4, early.validation)
+        val ledger = Ledger(receipts = choices.take(8))
+        val saved = PersonalBackup(2, ledger, emptyMap(), listOf(early), "zh-Hans")
+        assertEquals(1, PersonalBackup.decode(saved.encode()).compatibleVersions(ledger).size)
         val trained = requireNotNull(fitPersonal(first+choices,null) {})
         assertEquals(16,trained.samples)
         assertEquals(4,trained.validation)

@@ -90,11 +90,11 @@ import kotlin.math.ln1p
             if (model.features !in 1..2 || listOf(model.baseHash, model.vocabularyHash, model.evidenceHash)
                     .any { it.isNotEmpty() && !it.matches(Regex("[0-9a-f]{64}")) }) return@filter false
             if (model.format !in 1..2 || !model.passed || model.version !in 1..(System.currentTimeMillis() + 86400000L) ||
-                model.weights.size > 18000 || model.millis < 0 || model.samples !in 16..pairs.size ||
+                model.weights.size > 18000 || model.millis < 0 || model.samples !in (MIN_PAIRS - validationPairs(MIN_PAIRS))..pairs.size ||
                 model.validation !in 4..(pairs.size - model.samples)) return@filter false
             if (listOfNotNull(model.correctBefore,model.correctAfter).any { it !in 0..model.validation }) return@filter false
             val total = model.samples + model.validation
-            if (total / 5 != model.validation) return@filter false
+            if (total < MIN_PAIRS || validationPairs(total) != model.validation) return@filter false
             if ((model.features == 2 || model.evidenceHash.isNotEmpty()) &&
                 model.evidenceHash != evidenceHash(pairs.take(total))) return@filter false
             val allowed = hashSetOf<String>()

@@ -78,7 +78,7 @@
     <string name="learn_special_note">Incluye modelos alfanuméricos cortos como ROS2.</string>
     <string name="learn_sentence">Aprender frases de selecciones consecutivas</string>
     <string name="learn_sentence_note">Combina palabras confirmadas y las refuerza al usar Enviar en el teclado.</string>
-    <string name="learn_wait">Esperando carga, inactividad y recursos</string>
+    <string name="learn_wait">Esperando inactividad, batería y espacio suficientes</string>
     <string name="learn_fresh">Sin nuevas elecciones válidas</string>
     <string name="learn_pairs">Elecciones alternativas válidas</string>
     <string name="learn_last">Último entrenamiento</string>

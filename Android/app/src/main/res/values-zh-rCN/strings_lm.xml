@@ -90,7 +90,7 @@
     <string name="lm_cache_skipped">本次使用 HTP，未保存编译缓存。</string>
     <string name="lm_unmeasured">暂无当前模型的测速结果，先使用 CPU。完成硬件测速后会自动选择设备。</string>
     <string name="lm_history">使用 Rime 历史词库</string>
-    <string name="lm_incremental">充电空闲时增量训练</string>
+    <string name="lm_incremental">空闲时自动训练</string>
     <string name="lm_overview">学习概览</string>
     <string name="lm_days">今天 / 近 7 天 / 近 30 天</string>
     <string name="lm_hits">个人词汇命中率</string>
@@ -107,7 +107,7 @@
     <string name="lm_loss">验证损失（训练前 / 训练后）</string>
     <string name="lm_personal_rollback">恢复上一个人模型</string>
     <string name="lm_train">训练个人模型</string>
-    <string name="lm_insufficient">至少需要 20 次改选其他候选的记录</string>
+    <string name="lm_insufficient">至少需要 8 次有效改选</string>
     <string name="lm_auto_rollback">已自动恢复上一版个人模型</string>
     <string name="lm_retained">验证结果未改善，保留原模型</string>
     <string name="lm_personal_stopped">训练已停止，可重新开始</string>

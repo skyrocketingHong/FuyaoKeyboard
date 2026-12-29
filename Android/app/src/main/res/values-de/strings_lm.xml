@@ -90,7 +90,7 @@
     <string name="lm_cache_skipped">HTP läuft ohne gespeicherten Cache.</string>
     <string name="lm_unmeasured">Bis zum Hardwaretest wird die CPU verwendet. Danach erfolgt die Auswahl automatisch.</string>
     <string name="lm_history">Rime-Wörterbuchverlauf verwenden</string>
-    <string name="lm_incremental">Im Leerlauf beim Laden trainieren</string>
+    <string name="lm_incremental">Im Leerlauf automatisch trainieren</string>
     <string name="lm_overview">Lernübersicht</string>
     <string name="lm_days">Heute / 7 Tage / 30 Tage</string>
     <string name="lm_hits">Persönliche Worttreffer</string>
@@ -107,7 +107,7 @@
     <string name="lm_loss">Validierungsverlust (vorher / nachher)</string>
     <string name="lm_personal_rollback">Vorheriges persönliches Modell wiederherstellen</string>
     <string name="lm_train">Persönliches Modell trainieren</string>
-    <string name="lm_insufficient">Mindestens 20 andere Kandidaten auswählen</string>
+    <string name="lm_insufficient">Mindestens 8-mal einen anderen Vorschlag wählen</string>
     <string name="lm_auto_rollback">Vorheriges persönliches Modell automatisch wiederhergestellt</string>
     <string name="lm_retained">Keine Verbesserung. Modell beibehalten.</string>
     <string name="lm_personal_stopped">Training gestoppt. Neustart möglich.</string>

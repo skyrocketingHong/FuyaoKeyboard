@@ -23,8 +23,9 @@ import kotlin.math.ln1p
     val passed get() = preservesChoices && validation >= 4 && after.isFinite() && after < minOf(before, ln1p(1.0)) - 1e-6
 }
 
-internal const val MIN_PAIRS = 20
-internal const val AUTO_INTERVAL = 86_400_000L
+internal const val MIN_PAIRS = 8
+internal fun validationPairs(count: Int) = maxOf(4, count / 5)
+internal const val AUTO_INTERVAL = 21_600_000L
 internal fun Receipt.comparison() = !undo && position > 0 && rival.isNotEmpty() && rival != word
 
 internal fun trainingDelay(last: Long, now: Long): Long {
@@ -83,7 +84,7 @@ internal fun fitPersonal(
     val started = System.nanoTime()
     val pairs = personalPairs(receipts)
     if (pairs.size < MIN_PAIRS) return null
-    val split = pairs.size - pairs.size / 5
+    val split = pairs.size - validationPairs(pairs.size)
     val holdout = pairs.drop(split)
     val weights = mutableMapOf<String, Double>()
     val model = PersonalModel(maxOf(System.currentTimeMillis(), (previous?.version ?: 0L) + 1), weights,
@@ -127,11 +128,27 @@ internal fun fitPersonal(
             best = combined.copy(before = before, after = after)
         }
     }
+    // Check the older and newer portions separately: a surge in one topic must not
+    // conceal a regression on the other. Neither portion is used to fit the model.
+    val stableWindows = previous == null || holdout.size < 8 ||
+        listOf(holdout.take(holdout.size / 2), holdout.drop(holdout.size / 2)).all { window ->
+            window.count { best.margin(it) > 0 } >= window.count { previous.margin(it) > 0 }
+        }
+    // Confirmed first choices are guards, never synthetic negative examples. Only
+    // compare repeated choices with the same spelling and allowed context.
+    val stableFirst = effectiveReceipts(receipts).asSequence()
+        .filter { it.position == 1 && it.rival.isEmpty() && it.code.isNotEmpty() && it.prediction != true }
+        .groupingBy { Triple(it.word, it.context, it.code) }.eachCount()
+        .all { (key, count) ->
+            val (word, context, code) = key
+            count < 3 || best.score(word, context, code) >=
+                minOf(0.0, previous?.score(word, context, code) ?: 0.0) - 1.0 / 3
+        }
     onProgress(100)
     return best.copy(
         correctBefore = previous?.let(::correct) ?: 0, correctAfter = correct(best),
-        preservesChoices = previous == null ||
-            correct(best) >= correct(previous) && missedCost(best) <= missedCost(previous),
+        preservesChoices = stableFirst && stableWindows && (previous == null ||
+            correct(best) >= correct(previous) && missedCost(best) <= missedCost(previous)),
         millis = (System.nanoTime() - started) / 1_000_000L
     )
 }

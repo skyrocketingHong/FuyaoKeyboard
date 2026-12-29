@@ -27,14 +27,15 @@ internal object PersonalTraining {
     private var task: Job? = null
 
     private fun job(id: Int) = JobInfo.Builder(id, ComponentName(appContext, PersonalJobService::class.java))
-        .setRequiresCharging(true).setRequiresDeviceIdle(true).setRequiresBatteryNotLow(true)
+        .setRequiresDeviceIdle(true).setRequiresBatteryNotLow(true)
         .setRequiresStorageNotLow(true).setPersisted(true)
 
     @Synchronized fun schedule(delayMillis: Long = 0) {
         if (!ModelPolicy.learning() || !automatic || KeyboardApplication.getInstance().isDirectBootMode) return
         runCatching {
             val service = scheduler ?: return
-            if (service.getPendingJob(ID) == null &&
+            // Replace old persisted jobs which still require charging.
+            if (service.getPendingJob(ID)?.isRequireCharging != false &&
                 service.schedule(job(ID).setMinimumLatency(delayMillis).build()) != JobScheduler.RESULT_SUCCESS)
                 ModelLog.add(ModelEvent.Training,code="QUEUE_FAILED")
         }.onFailure { ModelLog.add(ModelEvent.Training,code="QUEUE_FAILED") }
@@ -49,11 +50,12 @@ internal object PersonalTraining {
             return
         }
         runCatching {
-            if (service.getPendingJob(PERIODIC) == null &&
+            val periodic = service.getPendingJob(PERIODIC)
+            if ((periodic == null || periodic.isRequireCharging || periodic.intervalMillis != AUTO_INTERVAL) &&
                 service.schedule(job(PERIODIC).setPeriodic(AUTO_INTERVAL).build()) != JobScheduler.RESULT_SUCCESS)
                 ModelLog.add(ModelEvent.Training,code="QUEUE_FAILED")
         }.onFailure { ModelLog.add(ModelEvent.Training,code="QUEUE_FAILED") }
-        if (!startup) schedule()
+        if (!startup || service.getPendingJob(ID)?.isRequireCharging == true) schedule()
     }
 
     fun reset() {
@@ -77,7 +79,7 @@ internal object PersonalTraining {
                 if (System.nanoTime() - started > 120_000_000_000L ||
                     !ModelPolicy.learning(ticket) || typing || power == null || power.isPowerSaveMode ||
                     power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE ||
-                    battery == null || background && !battery.isCharging ||
+                    battery == null || background && !automatic ||
                     !battery.isCharging && battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) < 20) {
                     throw CancellationException()
                 }
@@ -143,7 +145,8 @@ class PersonalJobService : JobService() {
             mainExecutor.execute {
                 if (running[params.jobId] === job) {
                     running.remove(params.jobId)
-                    jobFinished(params,it is CancellationException && ModelPolicy.learning())
+                    jobFinished(params,it is CancellationException && ModelPolicy.learning() &&
+                        AppPrefs.getInstance().keyboard.lmTrain.getValue())
                     if (it == null && delay > 0) PersonalTraining.schedule(delay)
                 }
             }
@@ -152,6 +155,6 @@ class PersonalJobService : JobService() {
     }
     override fun onStopJob(params: JobParameters): Boolean {
         running.remove(params.jobId)?.cancel()
-        return ModelPolicy.learning()
+        return ModelPolicy.learning() && AppPrefs.getInstance().keyboard.lmTrain.getValue()
     }
 }

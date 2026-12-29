@@ -90,7 +90,7 @@
     <string name="lm_cache_skipped">HTP se ejecuta sin caché guardada.</string>
     <string name="lm_unmeasured">Se usa la CPU hasta terminar la prueba de rendimiento. Luego se elige el dispositivo automáticamente.</string>
     <string name="lm_history">Usar el historial de Rime</string>
-    <string name="lm_incremental">Entrenar en reposo durante la carga</string>
+    <string name="lm_incremental">Entrenar automáticamente en reposo</string>
     <string name="lm_overview">Resumen de aprendizaje</string>
     <string name="lm_days">Hoy / 7 días / 30 días</string>
     <string name="lm_hits">Aciertos del vocabulario personal</string>
@@ -107,7 +107,7 @@
     <string name="lm_loss">Pérdida de validación (antes / después)</string>
     <string name="lm_personal_rollback">Restaurar el modelo personal anterior</string>
     <string name="lm_train">Entrenar modelo personal</string>
-    <string name="lm_insufficient">Elige alternativas al menos 20 veces</string>
+    <string name="lm_insufficient">Elige alternativas al menos 8 veces</string>
     <string name="lm_auto_rollback">Se ha restaurado automáticamente el modelo personal anterior</string>
     <string name="lm_retained">Sin mejora. Se mantiene el modelo actual.</string>
     <string name="lm_personal_stopped">Entrenamiento detenido. Puedes reiniciarlo.</string>

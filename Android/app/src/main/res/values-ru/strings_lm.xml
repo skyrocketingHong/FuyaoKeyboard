@@ -90,7 +90,7 @@
     <string name="lm_cache_skipped">HTP работает без сохранённого кэша.</string>
     <string name="lm_unmeasured">До завершения теста используется CPU, затем устройство выбирается автоматически.</string>
     <string name="lm_history">Учитывать историю словаря Rime</string>
-    <string name="lm_incremental">Обучать в простое при зарядке</string>
+    <string name="lm_incremental">Автообучение в простое</string>
     <string name="lm_overview">Обзор обучения</string>
     <string name="lm_days">Сегодня / 7 дней / 30 дней</string>
     <string name="lm_hits">Совпадения с личным словарём</string>
@@ -107,7 +107,7 @@
     <string name="lm_loss">Потери на проверке (до / после)</string>
     <string name="lm_personal_rollback">Вернуть предыдущую личную модель</string>
     <string name="lm_train">Обучить личную модель</string>
-    <string name="lm_insufficient">Нужно не менее 20 выборов другого варианта</string>
+    <string name="lm_insufficient">Выберите другой вариант не менее 8 раз</string>
     <string name="lm_auto_rollback">Автоматически восстановлена предыдущая персональная модель</string>
     <string name="lm_retained">Улучшений нет. Сохранена текущая модель.</string>
     <string name="lm_personal_stopped">Обучение остановлено. Можно начать снова.</string>
