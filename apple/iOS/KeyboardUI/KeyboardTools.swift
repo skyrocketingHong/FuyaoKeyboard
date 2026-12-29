@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+import KeyboardCore
+import UIKit
+
+struct KeyboardTool {
+    let name: String
+    let image: String
+
+    init(_ id: String, split: Bool = false) {
+        (name, image) = switch id {
+        case "schemas": (keyboardString("输入方案", "Input schemes"), "character.bubble")
+        case "clipboard": (keyboardString("剪贴板", "Clipboard"), "clipboard")
+        case "phrases": (keyboardString("常用语", "Phrases"), "text.quote")
+        case "symbols": (keyboardString("符号", "Symbols"), "number")
+        case "emoji": (keyboardString("表情", "Emoji"), "face.smiling")
+        case "faces": (keyboardString("颜文字", "Emoticons"), "face.dashed")
+        case "options": (keyboardString("方案开关", "Scheme options"), "switch.2")
+        case "split": (split ? keyboardString("完整键盘", "Full keyboard") : keyboardString("分隔键盘", "Split keyboard"), "rectangle.split.2x1")
+        default: (id, "ellipsis")
+        }
+    }
+}
+
+@MainActor
+func keyboardButton(_ label: String, image: String? = nil, action: @escaping @MainActor () -> Void) -> UIButton {
+    let button = UIButton(type: .system)
+    button.accessibilityLabel = label
+    button.tintColor = .label
+    if let image {
+        button.setImage(UIImage(systemName: image), for: .normal)
+    } else {
+        button.setTitle(label, for: .normal)
+        button.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
+        button.titleLabel?.adjustsFontSizeToFitWidth = true
+    }
+    button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+    return button
+}
+
+@MainActor
+func candidateButton(_ word: Candidate, tracking: @escaping (Bool) -> Void,
+                     select: @escaping (Int) -> Void) -> UIButton {
+    let button = keyboardButton(word.text) { select(word.index) }
+    if !word.comment.isEmpty {
+        var config = UIButton.Configuration.plain()
+        config.title = word.text
+        config.subtitle = word.comment
+        config.titleAlignment = .center
+        config.contentInsets = .init(top: 0, leading: 4, bottom: 0, trailing: 4)
+        config.subtitleTextAttributesTransformer = .init { input in
+            var output = input
+            output.font = .systemFont(ofSize: 11)
+            return output
+        }
+        button.configuration = config
+        button.accessibilityLabel = word.text + " " + word.comment
+    } else {
+        button.titleLabel?.font = .systemFont(ofSize: 20)
+    }
+    button.addAction(UIAction { _ in tracking(true) }, for: .touchDown)
+    button.addAction(UIAction { _ in tracking(false) }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
+    return button
+}
+
+/// Keep the two edge actions stationary while the middle scrolls.
+final class KeyboardBar: UIView {
+    private let scroll = UIScrollView()
+    private var middle: [UIButton] = []
+    private var head: UIButton?
+    private var tail: UIButton?
+    private var spread = false
+    private var widths: [CGFloat] = []
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        scroll.showsHorizontalScrollIndicator = false
+        scroll.delaysContentTouches = false
+        scroll.contentInsetAdjustmentBehavior = .never
+        addSubview(scroll)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func set(_ buttons: [UIButton], leading: UIButton? = nil, trailing: UIButton? = nil,
+             distribute: Bool = false, reset: Bool = true) {
+        middle.forEach { $0.removeFromSuperview() }
+        head?.removeFromSuperview()
+        tail?.removeFromSuperview()
+        middle = buttons
+        head = leading
+        tail = trailing
+        if let leading { addSubview(leading) }
+        if let trailing { addSubview(trailing) }
+        for button in buttons { scroll.addSubview(button) }
+        widths = buttons.map { max(44, $0.intrinsicContentSize.width + 16) }
+        spread = distribute
+        if reset { scroll.contentOffset = .zero }
+        setNeedsLayout()
+    }
+
+    func tools(_ traits: KeyTraits, leading: UIButton? = nil, trailing: UIButton? = nil,
+               action: @escaping (String) -> Void) {
+        let p = traits.preferences
+        let tools = p.toolbar.filter { $0 != "split" || traits.wide }.map { id in
+            let item = KeyboardTool(id, split: p.split)
+            return keyboardButton(item.name, image: item.image) { action(id) }
+        }
+        set(tools, leading: leading, trailing: trailing, distribute: true, reset: false)
+    }
+
+    func reveal(_ index: Int) {
+        layoutIfNeeded()
+        guard middle.indices.contains(index) else { return }
+        scroll.scrollRectToVisible(middle[index].frame, animated: !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let h = bounds.height
+        let leading: CGFloat = head == nil ? 0 : 44
+        let trailing: CGFloat = tail == nil ? 0 : 44
+        head?.frame = CGRect(x: 0, y: 0, width: leading, height: h)
+        tail?.frame = CGRect(x: bounds.width - trailing, y: 0, width: trailing, height: h)
+        scroll.frame = CGRect(x: leading, y: 0, width: max(0, bounds.width - leading - trailing), height: h)
+        var x: CGFloat = 0
+        for (i, button) in middle.enumerated() {
+            let width = spread ? max(44, scroll.bounds.width / CGFloat(middle.count)) : widths[i]
+            button.frame = CGRect(x: x, y: 0, width: width, height: h)
+            x += width
+        }
+        scroll.contentSize = CGSize(width: x, height: h)
+    }
+}
+
+/// Wrapping rows for filtered candidates, scheme choices and clipboard fragments.
+final class KeyboardPanel: UIScrollView {
+    private var rows = [[UIButton]]()
+    private var fullWidth = false
+
+    func set(_ groups: [[UIButton]], fullWidth: Bool = false, reset: Bool = true) {
+        rows.joined().forEach { $0.removeFromSuperview() }
+        self.fullWidth = fullWidth
+        rows = groups
+        contentInsetAdjustmentBehavior = .never
+        delaysContentTouches = false
+        rows.joined().forEach { addSubview($0) }
+        if reset { contentOffset = .zero }
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let width = bounds.width
+        guard width > 0 else { return }
+        var y: CGFloat = 0
+        for row in rows where !row.isEmpty {
+            var x: CGFloat = 0
+            for button in row {
+                let w = fullWidth ? width : min(width, max(44, button.intrinsicContentSize.width + 20))
+                if x + w > width { x = 0; y += 44 }
+                button.frame = CGRect(x: x, y: y, width: w, height: 44)
+                x += w
+            }
+            y += 44
+        }
+        let next = CGSize(width: width, height: y)
+        if next != contentSize { contentSize = next }
+    }
+}
