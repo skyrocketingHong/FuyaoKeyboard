@@ -13,10 +13,13 @@ struct MacSourceRegistration: Sendable {
 
     private var sourceID: String? { settings.object(forInfoDictionaryKey: "FuyaoInputSourceID") as? String }
     private var methodID: String? { settings.object(forInfoDictionaryKey: "FuyaoInputMethodID") as? String }
+    private var modeID: String? { settings.object(forInfoDictionaryKey: "FuyaoInputModeID") as? String }
 
-    @MainActor private func source(includingDisabled: Bool) -> TISInputSource? {
-        guard let sourceID, let methodID else { return nil }
-        let filter = [kTISPropertyInputSourceID as String: sourceID,
+    @MainActor private func source(_ id: String, includingDisabled: Bool) -> TISInputSource? {
+        guard let methodID else { return nil }
+        let kind = id == modeID ? kTISTypeKeyboardInputMode as String : kTISTypeKeyboardInputMethodModeEnabled as String
+        let filter = [kTISPropertyInputSourceID as String: id,
+                      kTISPropertyInputSourceType as String: kind,
                       kTISPropertyBundleID as String: methodID] as CFDictionary
         guard let found = TISCreateInputSourceList(filter, includingDisabled)?.takeRetainedValue() as? [TISInputSource],
               found.count == 1 else { return nil }
@@ -24,9 +27,11 @@ struct MacSourceRegistration: Sendable {
     }
 
     @MainActor func currentStatus() -> Status {
-        guard sourceID != nil, methodID != nil else { return .mismatch }
-        if source(includingDisabled: false) != nil { return .enabled }
-        return source(includingDisabled: true) == nil ? .missing : .registered
+        guard let sourceID, let modeID, methodID != nil else { return .mismatch }
+        // A mode's default-state bit can be true before it is on the user's menu.
+        if source(modeID, includingDisabled: false) != nil,
+           source(sourceID, includingDisabled: false) != nil { return .enabled }
+        return source(modeID, includingDisabled: true) == nil ? .missing : .registered
     }
 
     @MainActor func register(selected: URL?, enable: Bool = false) async -> Status {
@@ -49,10 +54,16 @@ struct MacSourceRegistration: Sendable {
             guard enable, registered == .registered else { return registered }
         }
         // Only an explicit Add action reaches this point. Never switch the user's current source.
-        guard let input = source(includingDisabled: true) else { return .unlisted }
-        let result = TISEnableInputSource(input)
-        if currentStatus() == .enabled { return .enabled }
-        return result == noErr ? .awaitingApproval : .enableFailed(result)
+        guard let sourceID, let modeID else { return .mismatch }
+        // TIS requires the parent to be enabled before the selectable mode.
+        for id in [sourceID, modeID] where source(id, includingDisabled: false) == nil {
+            guard let input = source(id, includingDisabled: true) else { return .unlisted }
+            let result = TISEnableInputSource(input)
+            if source(id, includingDisabled: false) == nil {
+                return result == noErr ? .awaitingApproval : .enableFailed(result)
+            }
+        }
+        return currentStatus()
     }
 
     // Only auto-register the matching signed companion in the package's system

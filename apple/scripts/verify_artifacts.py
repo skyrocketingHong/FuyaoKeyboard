@@ -179,15 +179,29 @@ def verify(bundle, mode, phase, team):
         require(len(extensions) == 1 and extensions[0].name == "FuyaoKeyboardExtension.appex", "embedded extension")
         verify(extensions[0], mode, phase, team)
     elif ime:
+        connection = "FuyaoInputMethod" + ("_beta" if phase == "beta" else "") + "_Connection"
         require(".inputmethod." in info["CFBundleIdentifier"] and info["TISInputSourceID"] == source_id and
-                info["InputMethodConnectionName"] == base + suffix + "_Connection" and
+                info["InputMethodConnectionName"] == connection and info.get("LSUIElement") is True and
                 info["InputMethodServerControllerClass"] == "FuyaoInputController" and
                 info["FuyaoSettingsID"] == base + ".mac", "input method registration")
         template = "InputSourceTemplate.tiff"
         require(info.get("TISIconIsTemplate") is True and info.get("tsInputMethodIconFileKey") == template and
                 (directory / "Resources" / template).is_file(), "input source template icon")
+        modes = info["ComponentInputModeDict"]
+        mode_id = source_id + ".Hans"
+        hans = modes["tsInputModeListKey"][mode_id]
+        require(modes["tsVisibleInputModeOrderedArrayKey"] == [mode_id] and
+                hans["TISInputSourceID"] == mode_id and hans["TISIntendedLanguage"] == "zh-Hans" and
+                hans["tsInputModeIsVisibleKey"] is True and hans["tsInputModeDefaultStateKey"] is True and
+                hans["tsInputModeMenuIconFileKey"] == template and hans["tsInputModePaletteIconFileKey"] == template,
+                "visible Chinese input mode")
+        for language in ("en", "zh-Hans"):
+            path = directory / "Resources" / (language + ".lproj") / "InfoPlist.strings"
+            labels = json.loads(run("plutil", "-convert", "json", "-o", "-", path))
+            require(labels[mode_id].startswith(name + " "), "localized input mode name")
     elif mac:
-        require(info["FuyaoInputSourceID"] == source_id and info["FuyaoInputMethodID"] == source_id + ".Fuyao",
+        require(info["FuyaoInputSourceID"] == source_id and info["FuyaoInputMethodID"] == source_id + ".Fuyao" and
+                info["FuyaoInputModeID"] == source_id + ".Hans",
                 "settings app input method identifiers")
     if mac:
         require(info.get("CFBundleIconName") == "AppIcon" and info.get("CFBundleIconFile") == "AppIcon" and

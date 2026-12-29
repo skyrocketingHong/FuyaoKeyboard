@@ -9,6 +9,7 @@ FUYAO_BASE_ID = ing.fuyaoskyrocket.keyboard$(FUYAO_SUFFIX)
 // Keep the original TIS ID. macOS discovers app bundles with a named .inputmethod. component.
 FUYAO_INPUT_SOURCE_ID = $(FUYAO_BASE_ID).mac.inputmethod
 FUYAO_INPUT_METHOD_ID = $(FUYAO_INPUT_SOURCE_ID).Fuyao
+FUYAO_INPUT_MODE_ID = $(FUYAO_INPUT_SOURCE_ID).Hans
 FUYAO_IOS_IDENTITY = Apple Development
 FUYAO_MAC_IDENTITY = Apple Development
 #include? "Local.xcconfig"

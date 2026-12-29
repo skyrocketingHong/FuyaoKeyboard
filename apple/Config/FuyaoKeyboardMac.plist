@@ -30,6 +30,8 @@
 	<string>$(FUYAO_INPUT_METHOD_ID)</string>
 	<key>FuyaoInputSourceID</key>
 	<string>$(FUYAO_INPUT_SOURCE_ID)</string>
+	<key>FuyaoInputModeID</key>
+	<string>$(FUYAO_INPUT_MODE_ID)</string>
 	<key>FuyaoKeychainGroup</key>
 	<string>$(AppIdentifierPrefix)$(FUYAO_BASE_ID)</string>
 	<key>FuyaoTransferKeychainGroup</key>
