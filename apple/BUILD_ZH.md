@@ -35,6 +35,20 @@ python -m fuyao_keyboard_lm.export.coreml "$CHECKPOINT" "$ALIGNMENT" "$FEATURES"
 
 个人学习默认关闭。需要生成或恢复 Rime 词库时，在“个人学习”中请求同步，下次进入获准学习的输入会话时处理。管理应用只交换同步快照，不打开运行中的数据库。加密 .fkb 可迁移剪贴板、常用语、Rime 快照、学习记录和个人词库，也可恢复单独的上下文关联。恢复前核对分类和跳过项目。剪贴板恢复会替换现有历史。设备校准、密钥、Android 专属设置和模型不直接迁移。目录与 HTTPS WebDAV 同步处理学习数据和可选词库快照。后台调度时间由系统决定。
 
+## 外观与内存验收
+
+在“布局与手势”或 Mac 的“候选与快捷键”中切换跟随系统、浅色和深色预览。预览不修改宿主应用的外观，也不读取剪贴板。iPhone 和 iPad 试按字母、上下划、长按并滑动选符号，再在“开始使用”的试输入框里核对实际效果。扩展使用 [系统键盘材质](https://developer.apple.com/documentation/uikit/uiinputview/style/keyboard)，预览使用标准模糊材质。实际背景由系统与宿主共同决定。
+
+| 场景 | 检查重点 |
+|---|---|
+| iPhone 横竖屏、iPad 全宽、左右分隔、悬浮与分屏 | 切换时组字和大写状态连续，气泡不越过键盘边界。字号放大后仍能切换符号分类和候选筛选方式。 |
+| Mac 候选窗口 | 切换横竖排列、编码和注释，在浅色、深色、全屏和多屏边缘检查背景模糊与高亮。用方向键、数字键、空格和鼠标分别验证选词，确认焦点留在原输入框。 |
+| 辅助功能 | 用 VoiceOver 核对按键和长按操作。分别启用增强对比度、降低透明度和减弱动态效果，再组合检查。按住候选时，预测不得移动当前目标。 |
+
+在真机上用 Xcode 或 Instruments 观察 `FuyaoKeyboardExtension` 进程，分别记录冷启动、连续组字、切换方案、表情搜索、长文本分词和收起键盘后的占用。用相同样本比较传统、本地和系统模型。只保留脱敏的峰值、耗时和回退状态，避免记录输入正文。设备内存上限会变动，详见 [Apple 的键盘扩展说明](https://developer.apple.com/documentation/uikit/creating-a-custom-keyboard)。
+
+移动端本地模型采用 CPU 推理，按需加载重排和联想网络。运行时在冷启动和解码期间分别检查 24 MiB 与 6 MiB 的剩余空间，使用系统提供的[即时可用内存](https://developer.apple.com/documentation/os/os_proc_available_memory)。这些值是当前实现的预留量。余量不足或收到内存警告时，应保留 Rime 原始候选，能够继续输入且不重复上屏。关闭后重新打开键盘，确认可再次使用模型。
+
 ## 签名与分发
 
 产品版本和发布基线分别来自 [Versions.kt](../Android/build-logic/convention/src/main/kotlin/Versions.kt) 与 [build-baseline.properties](../Android/build-baseline.properties)。Apple 的本地持久计数位于 apple/.build-counter，不能用清理构建目录的方式重置。签名构建通过 [reserve-build-number.py](scripts/reserve-build-number.py) 统一预留一次，再由 Xcode 在签名前写入四个目标。同一批次的数字构建号与展示号一致。正式发布后按核验过的发布回执更新基线。

@@ -35,6 +35,20 @@ Default tests use synthetic data. For optional local checks, set FUYAO_TEST_RIME
 
 Personal learning is off by default. Request a Rime sync under Personal Learning to create or merge dictionary snapshots on the next eligible input session. The managing app exchanges snapshots only and leaves live databases to the input method. Encrypted .fkb transfers cover clipboard items, phrases, Rime snapshots, learning records and vocabulary. Separate contextual associations can also be restored. Check categories and skipped entries before restoring. Restoring clipboard history replaces current entries. Device calibration, keys, Android-specific settings and models do not migrate directly. Folder and HTTPS WebDAV sync cover learning and optional dictionary snapshots. The system controls background scheduling.
 
+## Appearance and memory checks
+
+In Layout & gestures, or Candidates and Shortcuts on Mac, switch the preview between System, Light and Dark. The preview leaves the host appearance unchanged and never reads the clipboard. On iPhone and iPad, tap letters, flick in both directions and hold a key to choose an alternate. Compare the result in the Get Started test field. The extension uses the [system keyboard material](https://developer.apple.com/documentation/uikit/uiinputview/style/keyboard) and the preview uses standard blur. The system and host determine the live backdrop.
+
+| Scenario | What to check |
+|---|---|
+| iPhone orientations and iPad full, split, floating and multitasking layouts | Keep composition and Shift state across transitions. Key previews stay inside the keyboard. Symbol categories and candidate filters remain accessible with larger text. |
+| Mac candidate panel | Toggle orientation, spelling and comments. Check blur and selection in Light Mode, Dark Mode, full screen and near display edges. Select with arrows, digits, Space and the mouse. Focus stays in the original text field. |
+| Accessibility | Verify keys and long-press actions with VoiceOver. Try Increase Contrast, Reduce Transparency and Reduce Motion individually and together. Prediction must not move a candidate while it is pressed. |
+
+Profile the `FuyaoKeyboardExtension` process on a device using Xcode or Instruments. Record cold start, sustained composition, switching schemes, emoji search, long clipboard selections and memory after dismissal. Compare traditional, local and system predictions with the same samples. Keep only anonymized peaks, timings and fallback status. Exclude typed text. Device limits vary as described in [Apple’s keyboard extension guidance](https://developer.apple.com/documentation/uikit/creating-a-custom-keyboard).
+
+The mobile local model runs on the CPU. Ranking and continuation networks load on demand. The runtime checks for 24 MiB of headroom at cold start and 6 MiB during decoding using [current available memory](https://developer.apple.com/documentation/os/os_proc_available_memory). These are implementation reserves. When headroom runs low or the system issues a warning, confirm that the original Rime candidates remain usable and text commits only once. Dismiss and reopen the keyboard to check that predictions can resume.
+
 ## Signing and distribution
 
 The marketing version and release baseline come from [Versions.kt](../Android/build-logic/convention/src/main/kotlin/Versions.kt) and [build-baseline.properties](../Android/build-baseline.properties). Preserve apple/.build-counter across clean builds. Signed builds use [reserve-build-number.py](scripts/reserve-build-number.py) once per batch. Xcode writes the same numeric and display build numbers to all targets before signing. Advance the baseline only after checking a release receipt.
