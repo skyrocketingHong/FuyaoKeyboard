@@ -142,6 +142,10 @@ def verify(bundle, unsigned, phase, team):
                 point["NSExtensionPrincipalClass"] == target + ".KeyboardViewController" and
                 point["NSExtensionAttributes"]["RequestsOpenAccess"] is True, "keyboard extension declaration")
     elif not mac:
+        for key in ("CFBundleIcons", "CFBundleIcons~ipad"):
+            icon = info[key]["CFBundlePrimaryIcon"]
+            require(icon.get("CFBundleIconName") == "AppIcon" and (directory / "Assets.car").is_file(),
+                    f"{target} {key} application icon")
         extensions = list((bundle / "PlugIns").glob("*.appex"))
         require(len(extensions) == 1 and extensions[0].name == "FuyaoKeyboardExtension.appex", "embedded extension")
         verify(extensions[0], unsigned, phase, team)

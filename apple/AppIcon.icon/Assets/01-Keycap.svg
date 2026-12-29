@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="ceramic" x1="0" y1="0" x2="0.18" y2="1">
+      <stop offset="0" stop-color="#fffef6"/>
+      <stop offset=".60" stop-color="#e7e0cf"/>
+      <stop offset="1" stop-color="#b9ad98"/>
+    </linearGradient>
+  </defs>
+  <rect x="130" y="134" width="764" height="766" rx="166" fill="url(#ceramic)"/>
+</svg>
