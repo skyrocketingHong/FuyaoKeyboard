@@ -15,7 +15,9 @@ final class InputController: IMKInputController, @unchecked Sendable {
     @MainActor private lazy var panel = CandidatePanel()
     @MainActor private var marked = ""
     @MainActor private var filter = CandidateFilter.all
-    @MainActor private var menuItems = [() -> Void]()
+    @MainActor private var menuItems = [Int: () -> Void]()
+    @MainActor private var menuTag = 0
+    @MainActor private var quickMenu: QuickMenu?
     private let replacement = NSRange(location: NSNotFound, length: 0)
 
     override func activateServer(_ sender: Any!) {
@@ -25,6 +27,8 @@ final class InputController: IMKInputController, @unchecked Sendable {
 
     override func deactivateServer(_ sender: Any!) {
         MainActor.assumeIsolated {
+            quickMenu?.dismiss()
+            menuItems.removeAll()
             input?.reset()
             input = nil
             panel.orderOut(nil)
@@ -86,8 +90,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
         if flags == [.control, .option] {
             let key = event.charactersIgnoringModifiers?.lowercased()
             if key == (defaults.string(forKey: "panelKey") ?? "k") {
-                menuItems.removeAll()
-                quickMenu().popUp(positioning: nil, at: anchor().origin, in: nil)
+                showQuickMenu(for: input)
                 return true
             }
             if key == (defaults.string(forKey: "languageKey") ?? "j") {
@@ -139,16 +142,23 @@ final class InputController: IMKInputController, @unchecked Sendable {
         panel.show(input, at: rect, screen: screen, filter: filter)
     }
 
-    @MainActor private func item(_ menu: NSMenu, _ title: String, checked: Bool = false, action: @escaping () -> Void) {
-        let entry = menu.addItem(withTitle: title, action: #selector(performMenu), keyEquivalent: "")
+    @MainActor private func item(_ menu: NSMenu, _ title: String, checked: Bool = false,
+                                 symbol: String? = nil, shortcut: String = "", action: @escaping () -> Void) {
+        let entry = menu.addItem(withTitle: title, action: #selector(performMenu), keyEquivalent: shortcut)
+        if !shortcut.isEmpty { entry.keyEquivalentModifierMask = [.control, .option] }
+        if let symbol { entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
         entry.target = self
-        entry.tag = menuItems.count
+        menuTag &+= 1
+        entry.tag = menuTag
         entry.state = checked ? .on : .off
-        menuItems.append(action)
+        menuItems[menuTag] = action
     }
 
-    @objc @MainActor private func performMenu(_ sender: NSMenuItem) {
-        if menuItems.indices.contains(sender.tag) { menuItems[sender.tag]() }
+    @objc @MainActor private func performMenu(_ sender: Any) {
+        // IMK forwards a command dictionary. AppKit also supports direct target-action.
+        let item = sender as? NSMenuItem ?? (sender as? NSDictionary)?[kIMKCommandMenuItemName] as? NSMenuItem
+        guard let item else { return }
+        menuItems[item.tag]?()
     }
 
     @MainActor private func submenu(_ name: String, in menu: NSMenu) -> NSMenu {
@@ -157,36 +167,12 @@ final class InputController: IMKInputController, @unchecked Sendable {
         return child
     }
 
-    @MainActor private func quickMenu() -> NSMenu {
-        let menu = NSMenu()
-        let catalog = KeyboardCatalog.bundled
-        for (name, groups) in [(String(localized: "符号"), catalog?.symbols),
-                               (String(localized: "表情"), catalog?.emoji),
-                               (String(localized: "颜文字"), catalog?.emoticons)] {
-            let category = submenu(name, in: menu)
-            for group in groups ?? [] {
-                let section = submenu(group.title, in: category)
-                for value in group.items {
-                    item(section, value) { [weak self] in self?.input?.insert(value) }
-                }
-            }
-        }
-        let defaults = KeyboardStorage.defaults
-        if !defaults.bool(forKey: "disableClipboard") && !defaults.bool(forKey: "remoteInput") {
-            let store = ClipStore(root: KeyboardStorage.sharedRoot)
-            item(menu, String(localized: "粘贴并保存")) { [weak self] in
-                guard let value = NSPasteboard.general.string(forType: .string) else { return }
-                _ = try? store.add(value)
-                self?.input?.insert(value)
-            }
-            for phrases in [false, true] {
-                let sub = submenu(phrases ? String(localized: "常用语") : String(localized: "剪贴板"), in: menu)
-                for clip in (try? store.entries(phrases: phrases)) ?? [] {
-                    item(sub, String(clip.masked.prefix(40))) { [weak self] in self?.input?.insert(clip.text) }
-                }
-            }
-        }
-        return menu
+    @MainActor private func showQuickMenu(for session: InputSession) {
+        guard session === input, quickMenu == nil else { return }
+        let quick = QuickMenu()
+        quickMenu = quick
+        defer { quickMenu = nil }
+        quick.show(for: session, at: anchor().origin)
     }
 
     override func menu() -> NSMenu! {
@@ -199,15 +185,30 @@ final class InputController: IMKInputController, @unchecked Sendable {
     @MainActor private func buildMenu() -> NSMenu {
         menuItems.removeAll()
         let menu = NSMenu()
-        guard let input else { return menu }
+        if let input {
+            addInputCommands(to: menu, for: input)
+            menu.addItem(.separator())
+        }
+        item(menu, String(localized: "设置…"), symbol: "gearshape") {
+            guard let id = Bundle.main.object(forInfoDictionaryKey: "FuyaoSettingsID") as? String,
+                  let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
+            NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        }
+        return menu
+    }
+
+    @MainActor private func addInputCommands(to menu: NSMenu, for input: InputSession) {
         let defaults = KeyboardStorage.defaults
-        item(menu, String(localized: "英文直输"), checked: input.isEnglish) { [weak input] in input?.toggleEnglish() }
+        item(menu, String(localized: "英文直输"), checked: input.isEnglish,
+             shortcut: defaults.string(forKey: "languageKey") ?? "j") { [weak input] in input?.toggleEnglish() }
         let schemes = submenu(String(localized: "输入方案"), in: menu)
         let order = defaults.stringArray(forKey: "schemaOrder") ?? []
-        for key in order + input.schemas.keys.filter({ !order.contains($0) }).sorted() {
-            guard let title = input.schemas[key] else { continue }
+        let installed = input.schemas
+        for key in order + installed.keys.filter({ !order.contains($0) }).sorted() {
+            guard let title = installed[key] else { continue }
             item(schemes, title, checked: key == input.schemaID) { [weak input] in input?.switchSchema(key) }
         }
+        if schemes.numberOfItems > 0 { schemes.addItem(.separator()) }
         for key in SchemaOptions.standard {
             item(schemes, SchemaOptions.title(key), checked: input.option(key)) { [weak input] in
                 guard let input else { return }
@@ -228,13 +229,10 @@ final class InputController: IMKInputController, @unchecked Sendable {
                 self?.render()
             }
         }
-        menu.addItem(withTitle: String(localized: "快捷面板"), action: nil, keyEquivalent: "").submenu = quickMenu()
-        menu.addItem(.separator())
-        item(menu, String(localized: "设置…")) {
-            guard let id = Bundle.main.object(forInfoDictionaryKey: "FuyaoSettingsID") as? String,
-                  let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
-            NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        item(menu, String(localized: "快捷面板"), symbol: "square.grid.2x2",
+             shortcut: defaults.string(forKey: "panelKey") ?? "k") { [weak self, weak input] in
+            guard let input else { return }
+            self?.showQuickMenu(for: input)
         }
-        return menu
     }
 }
