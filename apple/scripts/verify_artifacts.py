@@ -1,0 +1,177 @@
+"""Inspect Xcode products without launching, resigning or modifying any bundle."""
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import plistlib
+import re
+import subprocess
+from pathlib import Path
+
+
+def require(condition, description):
+    if not condition:
+        raise SystemExit(f"Verification failed: {description}")
+
+
+def env(key):
+    value = os.environ.get(key)
+    require(value, f"missing {key}")
+    return value
+
+
+def run(*args, combined=False):
+    return subprocess.check_output(args, stderr=subprocess.STDOUT if combined else subprocess.DEVNULL)
+
+
+def sha256(file):
+    with file.open("rb") as stream:
+        result = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            result.update(chunk)
+        return result.hexdigest()
+
+
+def directory_digest(root):
+    # Hash the sorted file manifest, including relative paths and symlink targets.
+    full = hashlib.sha256()
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink():
+            require(root in path.resolve(strict=True).parents, "external symlink")
+            item = "link:" + os.readlink(path)
+        elif path.is_file():
+            item = sha256(path)
+        else:
+            continue
+        full.update((path.relative_to(root).as_posix() + "\0" + item + "\0").encode())
+    return full.hexdigest()
+
+
+def verify_signature(bundle, info, mac, nested, base, team, phase):
+    run("codesign", "--verify", "--strict", "--deep", "-R",
+        f'anchor apple generic and certificate leaf[subject.OU] = "{team}"', bundle)
+    signature = run("codesign", "-d", "--verbose=4", bundle, combined=True).decode()
+    require("TeamIdentifier=" + team in signature.splitlines(), "team")
+    if mac:
+        require(re.search(r"flags=0x[0-9a-f]+\([^)]*runtime", signature), "hardened runtime")
+    if mac and os.environ.get("FUYAO_INSTALLER_IDENTITY"):
+        require("Authority=Developer ID Application:" in signature, "Developer ID Application")
+    entitlements = plistlib.loads(run("codesign", "-d", "--entitlements", "-", "--xml", bundle))
+    require(entitlements.get("com.apple.security.application-groups") == ["group." + base], "app group")
+    bundle_id = info["CFBundleIdentifier"]
+    keychain = info["FuyaoKeychainGroup"]
+    require(keychain.endswith("." + base), "keychain group suffix")
+    expected_groups = {keychain}
+    if not nested:
+        transfer = info["FuyaoTransferKeychainGroup"]
+        require(transfer == keychain[:-len(base)] + bundle_id + ".transfer", "private transfer group")
+        expected_groups.add(transfer)
+    require(set(entitlements.get("keychain-access-groups", [])) == expected_groups, "keychain access")
+    if phase == "release":
+        for key in ("get-task-allow", "com.apple.security.get-task-allow"):
+            require(not entitlements.get(key), "debug permission in release")
+    if mac and not nested:
+        require(entitlements.get("com.apple.security.app-sandbox"), "settings sandbox")
+    profile = bundle / ("Contents/embedded.provisionprofile" if mac else "embedded.mobileprovision")
+    if not mac or profile.exists():
+        receipt = plistlib.loads(run("security", "cms", "-D", "-i", profile))
+        require(team in receipt["TeamIdentifier"], "provisioning team")
+        expires = receipt["ExpirationDate"].replace(tzinfo=datetime.timezone.utc)
+        require(expires > datetime.datetime.now(datetime.timezone.utc), "expired provisioning profile")
+        groups = receipt.get("ApplicationIdentifierPrefix", [])
+        require(any(keychain == p + "." + base for p in groups), "profile keychain prefix")
+        app_key = "com.apple.application-identifier" if mac else "application-identifier"
+        identifier = entitlements.get(app_key)
+        approved = receipt["Entitlements"]
+        require(identifier == approved.get(app_key) and identifier in {p + "." + bundle_id for p in groups},
+                "provisioned bundle identifier")
+        require("group." + base in approved.get("com.apple.security.application-groups", []), "provisioned group")
+    else:
+        require(keychain == team + "." + base, "unprovisioned keychain prefix")
+
+
+def verify(bundle, unsigned, phase, team):
+    require(bundle.is_dir() and not bundle.is_symlink(), "missing bundle")
+    mac = (bundle / "Contents").is_dir()
+    require(bundle.suffix in (".app", ".appex"), "bundle extension")
+    directory = bundle / "Contents" if mac else bundle
+    info = plistlib.loads((directory / "Info.plist").read_bytes())
+    base = "ing.fuyaoskyrocket.keyboard" + (".beta" if phase == "beta" else "")
+    name = "Fuyao Keyboard" + (" Beta" if phase == "beta" else "")
+    extension = bundle.suffix == ".appex"
+    ime = mac and info.get("CFBundleExecutable") == "FuyaoInputMethod"
+    if mac:
+        suffix, target = (".mac.inputmethod", "FuyaoInputMethod") if ime else (".mac", "FuyaoKeyboardMac")
+    else:
+        suffix, target = (".extension", "FuyaoKeyboardExtension") if extension else ("", "FuyaoKeyboard")
+    platform = info["DTPlatformName"]
+    require(platform in (["macosx"] if mac else ["iphoneos", "iphonesimulator"]), "platform")
+    require(unsigned or platform != "iphonesimulator", "simulator cannot be distributed")
+    expected = {
+        "CFBundleIdentifier": base + suffix, "CFBundleExecutable": target,
+        "CFBundleDisplayName": name, "CFBundlePackageType": "XPC!" if extension else "APPL",
+        "CFBundleShortVersionString": env("MARKETING_VERSION"), "CFBundleVersion": env("CURRENT_PROJECT_VERSION"),
+        "FuyaoBuildTrain": env("FUYAO_BUILD_TRAIN"), "FuyaoAppGroup": "group." + base,
+        "LSMinimumSystemVersion" if mac else "MinimumOSVersion": "27.0",
+    }
+    for key, value in expected.items():
+        require(info.get(key) == value, f"{target} {key}")
+    require("NSMicrophoneUsageDescription" not in info, "unexpected microphone permission")
+    if extension:
+        point = info["NSExtension"]
+        require(point["NSExtensionPointIdentifier"] == "com.apple.keyboard-service" and
+                point["NSExtensionPrincipalClass"] == target + ".KeyboardViewController" and
+                point["NSExtensionAttributes"]["RequestsOpenAccess"] is True, "keyboard extension declaration")
+    elif not mac:
+        extensions = list((bundle / "PlugIns").glob("*.appex"))
+        require(len(extensions) == 1 and extensions[0].name == "FuyaoKeyboardExtension.appex", "embedded extension")
+        verify(extensions[0], unsigned, phase, team)
+    elif ime:
+        require(info["TISInputSourceID"] == base + suffix and
+                info["InputMethodConnectionName"] == base + suffix + "_Connection" and
+                info["InputMethodServerControllerClass"] == "FuyaoInputController" and
+                info["FuyaoSettingsID"] == base + ".mac", "input method registration")
+        require((directory / "Resources" / info["tsInputMethodIconFileKey"]).is_file(), "input source icon")
+    executable = directory / "MacOS" / target if mac else directory / target
+    for binary in [executable, *executable.parent.glob("*.dylib")]:
+        require(run("xcrun", "lipo", "-archs", binary).split() == [b"arm64"], f"{binary.name} architecture")
+        actual = run("xcrun", "vtool", "-show-build", binary).decode()
+        expected_platform = {"iphoneos": "IOS", "iphonesimulator": "IOSSIMULATOR", "macosx": "MACOS"}[platform]
+        require(re.search(r"platform\s+" + expected_platform + r"\b", actual), f"{binary.name} platform")
+    resources = directory / "Resources" if mac else directory
+    native = resources / "FuyaoKeyboardKit_RimeKit.bundle"
+    if mac:
+        native = native / "Contents/Resources"
+    for file in ("Notices/third-party-notices.zip", "Notices/LICENSE.txt", "Notices/LICENSE.rime-ice",
+                 "Notices/LICENSE.FuyaoRime", "Notices/lua/fuyao_radical.lua", "opencc/t2s.json"):
+        require((native / file).is_file(), f"{target} missing {file}")
+    if not unsigned:
+        verify_signature(bundle, info, mac, ime or extension, base, team, phase)
+    print(json.dumps({"target": target, "identifier": base + suffix, "version": info["CFBundleShortVersionString"],
+                      "build": info["CFBundleVersion"], "train": info["FuyaoBuildTrain"], "platform": platform,
+                      "architecture": "arm64", "signatureVerified": not unsigned,
+                      "executableSHA256": sha256(executable), "manifestSHA256": directory_digest(bundle)}))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--unsigned", action="store_true", help="compile checks only, skip signature validation")
+    parser.add_argument("bundles", nargs="+", type=Path)
+    args = parser.parse_args()
+    phase = env("FUYAO_BUILD_PHASE")
+    require(phase in ("beta", "release"), "phase")
+    require(re.fullmatch(r"[1-9][0-9]*", env("CURRENT_PROJECT_VERSION")), "numeric build number")
+    team = "" if args.unsigned else env("DEVELOPMENT_TEAM")
+    if not args.unsigned:
+        require(re.fullmatch(r"[A-Z0-9]{10}", team), "developer team")
+    for bundle in args.bundles:
+        try:
+            verify(bundle.absolute(), args.unsigned, phase, team)
+        except (OSError, KeyError, ValueError, plistlib.InvalidFileException, subprocess.CalledProcessError):
+            raise SystemExit(f"Verification failed: invalid or incomplete {bundle.name}") from None
+
+
+if __name__ == "__main__":
+    main()
