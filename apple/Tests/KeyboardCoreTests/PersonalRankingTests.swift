@@ -5,27 +5,62 @@ import Testing
 
 private let options = [Candidate(index: 7, text: "小车"), Candidate(index: 8, text: "校车")]
 
+private func recordChoice(_ index: Int, _ model: PersonalRanking, reverse: Bool = false) throws {
+    let pair = index.isMultiple(of: 2) ? ("校车", "小车") : ("花园", "画院")
+    try model.selected(word: reverse ? pair.1 : pair.0, rival: reverse ? pair.0 : pair.1, corrected: nil)
+}
+
+@Test func repeatedWordsCannotFillTheThresholdAndFirstChoicesDoNotTrain() throws {
+    let vault = testVault()
+    defer { try? FileManager.default.removeItem(at: vault.root) }
+    let model = PersonalRanking(vault: vault)
+    for _ in 0..<20 { try recordChoice(0, model) }
+    for _ in 0..<3 { try model.selected(word: "小车", rival: "小车", corrected: nil) }
+    #expect(try model.summary().samples == 20)
+    #expect(throws: TransferError.empty) { try model.train() }
+    for index in 0..<12 { try recordChoice(index, model) }
+    #expect(throws: TransferError.invalid) { try model.train() }
+    #expect(try model.summary().versions == 0)
+}
+
+@Test func automaticFitRespectsConsentIdleCooldownAndRollback() throws {
+    let vault = testVault()
+    defer { try? FileManager.default.removeItem(at: vault.root) }
+    let model = PersonalRanking(vault: vault)
+    for index in 0..<8 { try recordChoice(index, model) }
+    let now = Date.now
+    #expect(throws: TransferError.access) { try model.fit(now: now, automatic: true) { false } }
+    #expect(try !model.fit(now: now, automatic: true) { true })
+    #expect(try model.fit(now: now.addingTimeInterval(60), automatic: true) { true })
+    for index in 0..<10 { try recordChoice(index, model) }
+    #expect(try !model.fit(now: now.addingTimeInterval(120), automatic: true) { true })
+    #expect(try model.fit(now: now.addingTimeInterval(22_000), automatic: true) { true })
+    try model.rollBack()
+    #expect(try !model.fit(now: now.addingTimeInterval(50_000), automatic: true) { true })
+    #expect(try model.summary().versions == 1)
+}
+
 @Test func trainOnlyOnImprovedHeldOutPairsAndRollBack() throws {
     let vault = testVault()
     defer { try? FileManager.default.removeItem(at: vault.root) }
     let model = PersonalRanking(vault: vault)
-    for _ in 0..<19 { try model.selected(word: "校车", rival: "小车", corrected: nil) }
+    for index in 0..<7 { try recordChoice(index, model) }
     #expect(throws: TransferError.empty) { try model.train() }
-    try model.selected(word: "校车", rival: "小车", corrected: nil)
+    try recordChoice(7, model)
     try model.train()
     #expect(try model.summary().versions == 1)
     #expect(try model.summary().validation == 4)
     #expect(try model.summary().correct == 4)
     #expect(try model.apply(to: options, code: "xc", context: "", includeHistory: false).first?.index == 8)
     #expect(throws: TransferError.empty) { try model.train() }
-    for _ in 0..<20 { try model.selected(word: "花园", rival: "画院", corrected: nil) }
+    for index in 0..<20 { try recordChoice(index, model) }
     try model.train()
     #expect(try model.summary().versions == 2)
     try model.rollBack()
     #expect(try model.summary().versions == 1)
     try model.forget("校车")
     #expect(try model.summary().versions == 0)
-    #expect(try model.summary().samples == 20)
+    #expect(try model.summary().samples == 14)
     #expect(try model.apply(to: options, code: "xc", context: "", includeHistory: false) == options)
     try model.clear()
     #expect(try model.summary().samples == 0)
@@ -35,8 +70,8 @@ private let options = [Candidate(index: 7, text: "小车"), Candidate(index: 8, 
     let vault = testVault()
     defer { try? FileManager.default.removeItem(at: vault.root) }
     let model = PersonalRanking(vault: vault)
-    for _ in 0..<16 { try model.selected(word: "小车", rival: "校车", corrected: nil) }
-    for _ in 0..<4 { try model.selected(word: "校车", rival: "小车", corrected: nil) }
+    for index in 0..<16 { try recordChoice(index, model) }
+    for index in 0..<4 { try recordChoice(index, model, reverse: true) }
     #expect(throws: TransferError.invalid) { try model.train() }
     #expect(try model.summary().versions == 0)
 }

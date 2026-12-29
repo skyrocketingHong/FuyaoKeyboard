@@ -20,6 +20,22 @@ final class InputController: IMKInputController, @unchecked Sendable {
     @MainActor private var menuTag = 0
     @MainActor private var quickMenu: QuickMenu?
     private let replacement = NSRange(location: NSNotFound, length: 0)
+    @MainActor private static var idleTraining: Task<Void, Never>?
+
+    // The Mac input method can remain open when its settings window is closed.
+    // Debounce confirmed commits across all input clients. New keystrokes cancel a fit.
+    @MainActor private static func deferTraining() {
+        idleTraining?.cancel()
+        idleTraining = nil
+        guard PersonalRanking.automaticAllowed else { return }
+        idleTraining = Task(priority: .background) {
+            defer { if !Task.isCancelled { idleTraining = nil } }
+            do {
+                try await Task.sleep(for: .seconds(45))
+                try await PersonalRanking(root: KeyboardStorage.sharedRoot).trainWhenIdle()
+            } catch { /* Cancellations and edits leave the prior model active. */ }
+        }
+    }
 
     override func activateServer(_ sender: Any!) {
         super.activateServer(sender)
@@ -54,7 +70,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             guard let input, input.conversionText == nil, !input.preedit.isEmpty else { return }
             let selected = panel?.selection
             let word = selected?.isConversion == false ? selected : input.candidates.first { !$0.isConversion }
-            if let word { input.select(word.index) }
+            if let word { input.select(word.index, explicit: false) }
             else { input.insert(input.rawInput) }
         }
     }
@@ -73,7 +89,9 @@ final class InputController: IMKInputController, @unchecked Sendable {
             let n = text.utf16.count
             guard !KeyboardStorage.defaults.bool(forKey: "remoteInput"), range.location != NSNotFound,
                   range.length == 0, range.location >= n else { return false }
-            return client.attributedSubstring(from: NSRange(location: range.location - n, length: n))?.string == text
+            let confirmed = client.attributedSubstring(from: NSRange(location: range.location - n, length: n))?.string == text
+            if confirmed { Self.deferTraining() }
+            return confirmed
         }
         session.context = { [weak self] in
             guard let client = self?.client() else { return "" }
@@ -88,6 +106,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
     }
 
     @MainActor private func handleKey(_ event: KeyEvent) -> Bool {
+        if Self.idleTraining != nil { Self.deferTraining() }
         if input == nil { begin() }
         guard let input else { return false }
         let flags = event.modifierFlags.intersection([.control, .option, .command, .shift])
@@ -139,7 +158,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             case 36, 76, 49:
                 let confirmFirst = event.keyCode == 49 && !input.preedit.isEmpty
                 if (confirmFirst || panel.browsing), let word = panel.selection, input.candidates.contains(word) {
-                    input.select(word.index)
+                    input.select(word.index, explicit: panel.browsing)
                     return true
                 }
                 if confirmFirst && panel.selection == nil && !input.candidates.isEmpty {

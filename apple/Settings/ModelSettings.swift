@@ -170,6 +170,7 @@ struct ModelSettings: View {
 
 struct LearningSettings: View {
     @AppStorage("personalLearning", store: KeyboardStorage.defaults) private var enabled = false
+    @AppStorage(PersonalRanking.automaticKey, store: KeyboardStorage.defaults) private var automatic = true
     @AppStorage("keyLearning", store: KeyboardStorage.defaults) private var keys = false
     @AppStorage("historyIndex", store: KeyboardStorage.defaults) private var history = false
     @AppStorage("syncRime", store: KeyboardStorage.defaults) private var sync = false
@@ -196,13 +197,20 @@ struct LearningSettings: View {
             } footer: {
                 Text("默认关闭。只在允许学习的输入框中记录已确认的选词。快照同步在输入法内执行，管理应用不会打开活跃词库。")
             }
-            Section("个人排序") {
+            Section {
                 LabeledContent("改选样本") { Text(examples, format: .number) }
                 LabeledContent("纠错记录") { Text(corrections, format: .number) }
                 LabeledContent("保留版本") { Text(versions, format: .number) }
-                Button("训练个人模型") { perform { try ranking.train() } }.disabled(!enabled)
+                Toggle("空闲时自动训练", isOn: $automatic).disabled(!enabled)
+                Button("训练个人模型") {
+                    perform { try ranking.train { KeyboardStorage.defaults.bool(forKey: "personalLearning") } }
+                }.disabled(!enabled || examples < 8)
                 Button("恢复上一版") { perform { try ranking.rollBack() } }.disabled(versions == 0)
                 if let status { Text(status) }
+            } header: {
+                Text("个人排序")
+            } footer: {
+                Text("至少需要 8 次有效改选。同一个词最多计入 4 次，验证通过后才更新。")
             }
             Section("个人词库") {
                 TextField("搜索词条", text: $query)
@@ -255,7 +263,7 @@ struct LearningSettings: View {
                 examples = values.1.samples
                 corrections = values.1.corrections
                 versions = values.1.versions
-            } catch TransferError.empty { status = "索引需要可用的快照。首次训练至少需要 20 条改选记录，后续训练需要新样本。" }
+            } catch TransferError.empty { status = "索引需要可用的快照。训练需要不同词的有效改选和新的验证样本。" }
             catch TransferError.invalid { status = "验证未改善，保留原有排序。" }
             catch { status = "无法更新个人词库，请检查访问权限。" }
         }

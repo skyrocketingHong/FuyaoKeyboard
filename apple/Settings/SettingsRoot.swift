@@ -118,6 +118,7 @@ struct SettingsRoot: View {
         }
         .searchable(text: $query, placement: .sidebar, prompt: "搜索设置")
         .environment(\.locale, locale)
+        .modifier(PersonalTrainingLifecycle())
         #if os(macOS)
         .onChange(of: requestedMode) { if !requestedMode.isEmpty { selection = .model } }
         #endif

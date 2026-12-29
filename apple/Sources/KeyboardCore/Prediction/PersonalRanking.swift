@@ -22,6 +22,11 @@ public struct PersonalRanking: Sendable {
         var history = [String: [String]]()
         var versions = [Version]()
         var forgotten = Set<String>()
+        // Optional fields keep encrypted ranking.v1 files from previous versions readable.
+        var firstChoices: [String]?
+        var lastChoice: Date?
+        var lastAttempt: Date?
+        var evaluatedThrough: Int?
     }
 
     private let vault: DataVault
@@ -48,6 +53,13 @@ public struct PersonalRanking: Sendable {
         let selected = Self.id(word)
         try update { data in
             data.forgotten.remove(selected)
+            data.lastChoice = .now
+            if rival == word {
+                // Guard accepted first choices without inventing a losing alternative.
+                var first = data.firstChoices ?? []
+                first.append(selected)
+                data.firstChoices = Array(first.suffix(512))
+            }
             if let rival, rival != word, rival.wholeMatch(of: /[㐀-鿿]{1,32}/) != nil {
                 let other = Self.id(rival)
                 if !data.forgotten.contains(other) {
@@ -67,10 +79,12 @@ public struct PersonalRanking: Sendable {
         try update { state in
             state.forgotten.insert(id)
             state.history = state.history.mapValues { $0.filter { $0 != word } }.filter { !$0.value.isEmpty }
+            let count = state.trials.count
             state.trials.removeAll { $0.selected == id || $0.rival == id }
-            // A pair updates both weights. Discard versions trained on that pair
-            // so a rollback cannot restore either side of forgotten evidence.
-            if state.versions.contains(where: { $0.weights[id] != nil }) {
+            state.firstChoices?.removeAll { $0 == id }
+            // Deletion can also shift a validation cutoff. No rollback may restore either side.
+            if count != state.trials.count || state.versions.contains(where: { $0.weights[id] != nil }) {
+                state.evaluatedThrough = nil
                 state.versions.removeAll()
                 state.total = state.trials.count
             }
@@ -85,48 +99,114 @@ public struct PersonalRanking: Sendable {
         }
     }
 
-    /// Hold back the newest fifth. Only advance the previous model through new
-    /// training pairs. Compare both versions on exactly the same unseen tail.
-    public func train() throws {
-        try update { data in
-            let validation = data.trials.count / 5
-            let cutoff = data.total - validation
-            let previous = data.versions.last
-            let start = max(previous?.trainedThrough ?? 0, data.total - data.trials.count)
-            guard validation >= 4, start < cutoff else { throw TransferError.empty }
-            let examples = data.trials.dropLast(validation).suffix(cutoff - start)
-            let heldOut = data.trials.suffix(validation)
-            var weights = previous?.weights ?? [:]
-            for trial in examples {
-                try Task.checkCancellation()
-                let delta = (weights[trial.selected] ?? 0) - (weights[trial.rival] ?? 0)
-                let step = 0.2 / (1 + exp(delta))
-                weights[trial.selected] = min(1, (weights[trial.selected] ?? 0) + step)
-                weights[trial.rival] = max(-1, (weights[trial.rival] ?? 0) - step)
+    public static let automaticKey = "automaticPersonalTraining"
+    public static var automaticAllowed: Bool {
+        let settings = KeyboardStorage.defaults
+        return settings.bool(forKey: "personalLearning") &&
+            (settings.object(forKey: automaticKey) as? Bool ?? true) && !settings.bool(forKey: "remoteInput")
+    }
+
+    public func train(allowed: () -> Bool = { true }) throws {
+        _ = try fit(now: .now, automatic: false, allowed: allowed)
+    }
+
+    /// Background work runs on the cooperative pool, never the caller's UI actor.
+    @concurrent public func trainWhenIdle() async throws {
+        _ = try fit(now: .now, automatic: true) {
+            Self.automaticAllowed && !ProcessInfo.processInfo.isLowPowerModeEnabled &&
+                ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
+        }
+    }
+
+    @discardableResult
+    func fit(now: Date, automatic: Bool, allowed: () -> Bool) throws -> Bool {
+        guard allowed() else { throw TransferError.access }
+        let snapshot = try vault.locked(write: false) { (try read(), try vault.revision(name)) }
+        var data = snapshot.0
+        if automatic {
+            guard data.evaluatedThrough != data.total,
+                  now.timeIntervalSince(data.lastChoice ?? .distantPast) >= 30,
+                  data.lastAttempt.map({ now < $0 || now.timeIntervalSince($0) >= 21_600 }) ?? true
+            else { return false }
+        }
+        // Count at most four confirmations per selected word toward the minimum.
+        // Both sides of the chronological split must span more than one choice.
+        let validation = max(4, data.trials.count / 5)
+        let cutoff = data.total - validation
+        let previous = data.versions.last
+        let start = max(previous?.trainedThrough ?? 0, data.total - data.trials.count)
+        let train = data.trials.dropLast(validation)
+        let heldOut = data.trials.suffix(validation)
+        let counts = data.trials.reduce(into: [String: Int]()) { $0[$1.selected, default: 0] += 1 }
+        guard start < cutoff, counts.values.reduce(0, { $0 + min($1, 4) }) >= 8,
+              Set(train.map(\.selected)).count > 1, Set(heldOut.map(\.selected)).count > 1 else {
+            if automatic { return false }
+            throw TransferError.empty
+        }
+        // Only fit new pairs. Repeated choices have diminishing influence. Neither
+        // the base model nor words outside these pairs are updated.
+        var weights = previous?.weights ?? [:]
+        var occurrences = [String: Int]()
+        for (offset, trial) in train.enumerated() {
+            occurrences[trial.selected, default: 0] += 1
+            guard offset >= train.count - (cutoff - start) else { continue }
+            try Task.checkCancellation()
+            let delta = (weights[trial.selected] ?? 0) - (weights[trial.rival] ?? 0)
+            let repeatCount = Double(occurrences[trial.selected, default: 1])
+            let rate = min(1.0, sqrt(4 / repeatCount))
+            let step = 0.2 * rate / (1 + exp(delta))
+            let limit = min(1.0, Double(train.count) / 12.0)
+            weights[trial.selected] = min(limit, (weights[trial.selected] ?? 0) * 0.999 + step)
+            weights[trial.rival] = max(-limit, (weights[trial.rival] ?? 0) * 0.999 - step)
+        }
+        func score(_ model: [String: Double], _ rows: ArraySlice<Trial>) -> (loss: Double, correct: Int) {
+            var loss = 0.0
+            var correct = 0
+            for trial in rows {
+                let delta = (model[trial.selected] ?? 0) - (model[trial.rival] ?? 0)
+                loss += log1p(exp(-delta))
+                if delta * 3 > 1 { correct += 1 }
             }
-            func score(_ model: [String: Double]) -> (loss: Double, correct: Int) {
-                var loss = 0.0
-                var correct = 0
-                for trial in heldOut {
-                    let delta = (model[trial.selected] ?? 0) - (model[trial.rival] ?? 0)
-                    loss += log1p(exp(-delta))
-                    if delta * 3 > 1 { correct += 1 }
-                }
-                return (loss, correct)
-            }
-            let before = score(previous?.weights ?? [:])
-            let after = score(weights)
-            guard after.loss < before.loss, after.correct >= before.correct else { throw TransferError.invalid }
+            return (loss, correct)
+        }
+        let prior = previous?.weights ?? [:]
+        let before = score(prior, heldOut)
+        let after = score(weights, heldOut)
+        let groups = [heldOut.prefix(validation / 2), heldOut.dropFirst(validation / 2)]
+        let stable = groups.allSatisfy { rows in
+            let old = score(prior, rows)
+            let new = score(weights, rows)
+            return new.correct >= old.correct && new.loss <= old.loss + 1e-9
+        }
+        let first = (data.firstChoices ?? []).reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
+        let protected = first.allSatisfy { id, count in
+            count < 3 || (weights[id] ?? 0) >= min(0, prior[id] ?? 0) - 1.0 / 3
+        }
+        let accepted = stable && protected && after.loss < min(before.loss, Double(validation) * log(2.0)) - 1e-6
+        if accepted {
             data.versions.append(Version(weights: weights, trainedThrough: cutoff,
                                          validation: validation, correct: after.correct))
             data.versions = Array(data.versions.suffix(5))
         }
+        data.evaluatedThrough = data.total
+        data.lastAttempt = now
+        try Task.checkCancellation()
+        // The keyboard can continue collecting confirmed choices during fitting.
+        // Abandon a stale result after a new choice, deletion, import, or rollback.
+        try vault.locked {
+            guard allowed() else { throw TransferError.access }
+            guard try vault.revision(name) == snapshot.1 else { throw TransferError.conflict }
+            try vault.save(data, name: name)
+        }
+        if !accepted && !automatic { throw TransferError.invalid }
+        return accepted
     }
 
     public func rollBack() throws {
         try update {
             guard !$0.versions.isEmpty else { throw TransferError.empty }
             $0.versions.removeLast()
+            $0.evaluatedThrough = $0.total
         }
     }
 

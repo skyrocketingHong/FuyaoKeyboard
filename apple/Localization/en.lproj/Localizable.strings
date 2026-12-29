@@ -192,7 +192,7 @@
 "粘贴并保存" = "Paste and Save";
 "系统" = "System";
 "系统听写" = "System Dictation";
-"索引需要可用的快照。首次训练至少需要 20 条改选记录，后续训练需要新样本。" = "Indexing requires a snapshot. Initial training requires 20 alternative selections. Later runs need new samples.";
+"索引需要可用的快照。训练需要不同词的有效改选和新的验证样本。" = "Indexing requires a snapshot. Training requires choices across different words and fresh validation examples.";
 "纠错记录" = "Corrections";
 "纵向排列" = "Vertical layout";
 "英文直输" = "Direct English";
@@ -453,3 +453,5 @@
 "增量包不可用时会尝试同版整包。" = "If the delta cannot be applied, the full ZIP for this edition may be downloaded.";
 "确认下载" = "Confirm Download";
 "下载并部署" = "Download and Deploy";
+"空闲时自动训练" = "Train automatically when idle";
+"至少需要 8 次有效改选。同一个词最多计入 4 次，验证通过后才更新。" = "At least 8 confirmed choices of alternatives are needed. Each word counts up to 4 times. Only validated improvements are applied.";
