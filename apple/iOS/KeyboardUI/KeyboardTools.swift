@@ -68,7 +68,9 @@ func candidateButton(_ word: Candidate, tracking: @escaping (Bool) -> Void,
 /// Keep the two edge actions stationary while the middle scrolls.
 final class KeyboardBar: UIView {
     private let scroll = UIScrollView()
-    private var middle: [UIButton] = []
+    private var middle: [UIControl] = []
+    private var marker: UIView?
+    private var markedIndex: Int?
     private var head: UIButton?
     private var tail: UIButton?
     private var spread = false
@@ -86,8 +88,10 @@ final class KeyboardBar: UIView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    func set(_ buttons: [UIButton], leading: UIButton? = nil, trailing: UIButton? = nil,
+    func set(_ buttons: [UIControl], leading: UIButton? = nil, trailing: UIButton? = nil,
              distribute: Bool = false, reset: Bool = true) {
+        marker?.isHidden = true
+        markedIndex = nil
         middle.forEach { $0.removeFromSuperview() }
         head?.removeFromSuperview()
         tail?.removeFromSuperview()
@@ -118,10 +122,48 @@ final class KeyboardBar: UIView {
         set(tools, leading: leading, trailing: trailing, distribute: true, reset: false)
     }
 
-    func reveal(_ index: Int) {
+    func modes(_ titles: [String], label: String, selected: Int, leading: UIButton?, trailing: UIButton,
+               accessory: UIButton? = nil, action: @escaping (Int) -> Void) {
+        let selector: KeyboardSelector
+        if let active = middle.first as? KeyboardSelector, active.titles == titles,
+           (leading == nil) == (head == nil), (accessory == nil) == (middle.count == 1) {
+            selector = active
+        } else {
+            selector = KeyboardSelector(titles: titles, label: label)
+            var controls: [UIControl] = [selector]
+            if let accessory { controls.append(accessory) }
+            set(controls, leading: leading, trailing: trailing)
+        }
+        selector.select(selected)
+        selector.onChange = action
+    }
+
+    func mark(_ index: Int) {
+        guard middle.indices.contains(index), markedIndex != index else { return }
         layoutIfNeeded()
-        guard middle.indices.contains(index) else { return }
-        scroll.scrollRectToVisible(middle[index].frame, animated: !UIAccessibility.isReduceMotionEnabled && !traitCollection.systemPrefersReducedResourceUsage)
+        let indicator = marker ?? UIView()
+        if marker == nil {
+            indicator.isUserInteractionEnabled = false
+            indicator.backgroundColor = .secondarySystemFill
+            indicator.cornerConfiguration = .capsule()
+            scroll.insertSubview(indicator, at: 0)
+            marker = indicator
+        }
+        let animate = markedIndex != nil && !UIAccessibility.isReduceMotionEnabled &&
+            !traitCollection.systemPrefersReducedResourceUsage
+        if let previous = markedIndex { middle[previous].accessibilityTraits.remove(.selected) }
+        middle[index].accessibilityTraits.insert(.selected)
+        markedIndex = index
+        let frame = middle[index].frame
+        indicator.isHidden = false
+        guard frame.height > 8 else { return }
+        let target = frame.insetBy(dx: 2, dy: 4)
+        if animate {
+            UIView.animate(springDuration: 0.18, bounce: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+                indicator.frame = target
+            }
+        } else { indicator.frame = target }
+        scroll.scrollRectToVisible(frame, animated: animate)
     }
 
     override func layoutSubviews() {
@@ -134,11 +176,17 @@ final class KeyboardBar: UIView {
         scroll.frame = CGRect(x: leading, y: 0, width: max(0, bounds.width - leading - trailing), height: h)
         var x: CGFloat = 0
         for (i, button) in middle.enumerated() {
-            let width = spread ? max(widths[i], scroll.bounds.width / CGFloat(middle.count)) : widths[i]
+            let width: CGFloat
+            if button is KeyboardSelector {
+                width = max(44, scroll.bounds.width - widths.dropFirst().reduce(0, +))
+            } else {
+                width = spread ? max(widths[i], scroll.bounds.width / CGFloat(middle.count)) : widths[i]
+            }
             button.frame = CGRect(x: x, y: 0, width: width, height: h)
             x += width
         }
         scroll.contentSize = CGSize(width: x, height: h)
+        if let markedIndex, h > 8 { marker?.frame = middle[markedIndex].frame.insetBy(dx: 2, dy: 4) }
     }
 }
 

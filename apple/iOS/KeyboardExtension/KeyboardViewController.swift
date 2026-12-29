@@ -538,17 +538,14 @@ final class KeyboardViewController: UIInputViewController {
             }
         case .picker(let kind):
             let kinds: [PickerKind] = [.symbols, .emoji, .faces]
-            var items = kinds.map { item in
-                let tool = KeyboardTool(item.rawValue)
-                let choice = button(tool.name) { $0.show(.picker(item)) }
-                if kind == item {
-                    choice.tintColor = .systemBlue
-                    choice.accessibilityTraits.insert(.selected)
-                }
-                return choice
+            let search = button(keyboardString("搜索表情"), "magnifyingglass") { $0.show(.search) }
+            primary.modes(kinds.map { KeyboardTool($0.rawValue).name }, label: keyboardString("符号与表情"),
+                          selected: kinds.firstIndex(of: kind) ?? 0, leading: globe(), trailing: backButton(),
+                          accessory: search) { [weak self] index in
+                guard let self, case .picker = page, kinds.indices.contains(index), validate() else { return }
+                feedback()
+                show(.picker(kinds[index]))
             }
-            items.append(button(keyboardString("搜索表情"), "magnifyingglass") { $0.show(.search) })
-            primary.set(items, leading: globe(), trailing: backButton(), distribute: true)
         case .search: searchBar(input)
         case .expanded: expanded(input)
         case .options:
@@ -671,12 +668,15 @@ final class KeyboardViewController: UIInputViewController {
     private func expanded(_ session: InputSession) {
         hasSecondBar = true
         panel.isHidden = false
-        let modes = CandidateFilter.allCases.map { mode in
-            let item = button(String(localized: mode.title)) { owner in owner.filter = mode; owner.refresh() }
-            if mode == filter { item.tintColor = .systemBlue; item.accessibilityTraits.insert(.selected) }
-            return item
+        let modes = CandidateFilter.allCases
+        primary.modes(modes.map { String(localized: $0.title) }, label: String(localized: "筛选候选"),
+                      selected: filter.rawValue, leading: globe(), trailing: backButton()) { [weak self] index in
+            guard let self, page == .expanded, modes.indices.contains(index), validate() else { return }
+            feedback()
+            filter = modes[index]
+            refresh()
+            KeyboardAppearance.reveal(panel)
         }
-        primary.set(modes, leading: globe(), trailing: backButton(), distribute: true)
         let prev = button(keyboardString("上一页"), "chevron.left") { $0.host?.changePage(backward: true) }
         let next = button(keyboardString("下一页"), "chevron.right") { $0.host?.changePage(backward: false) }
         prev.isEnabled = session.page > 0
@@ -698,6 +698,15 @@ final class KeyboardViewController: UIInputViewController {
         secondary.set(strokes, leading: prev, trailing: next)
         let groups = HanIndex.bundled?.filter(session.candidates, mode: filter, prefix: prefix)
             ?? [CandidateGroup(words: session.candidates)]
+        guard !groups.isEmpty else {
+            let reset = button(String(localized: "显示全部候选")) { owner in
+                owner.prefix = ""
+                owner.filter = .all
+                owner.refresh()
+            }
+            panel.set([[reset]], fullWidth: true)
+            return
+        }
         panel.set(groups.map { group in
             var buttons = group.words.map { choice($0, session: session) }
             if let heading = group.heading {

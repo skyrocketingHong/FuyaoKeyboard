@@ -69,8 +69,7 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
     private lazy var collection = UICollectionView(frame: .zero, collectionViewLayout: flow)
     private var grid = PickerGrid(groups: [], rows: 4)
     private var groups = [PickerGroup]()
-    private var categoryButtons = [UIButton]()
-    private var current = 0
+    private var jumping = false
     private var kind = PickerKind.symbols
     private var preferences = LayoutPreferences()
     private var ascii = false
@@ -113,7 +112,7 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
         variants.isHidden = true
         variants.set([])
         categories.set([])
-        categoryButtons = []
+        jumping = false
         recent = []
         glyphCache.removeAll()
         supplement = nil
@@ -178,7 +177,7 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
     }
 
     private func configureCategories() {
-        categoryButtons = groups.enumerated().map { index, group in
+        let categoryButtons = groups.enumerated().map { index, group in
             let button = keyboardButton(group.mark) { [weak self] in self?.jump(to: index) }
             button.accessibilityLabel = group.title
             return button
@@ -187,31 +186,23 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
         close.accessibilityLabel = keyboardString("返回键盘")
         let remove = keyboardButton(keyboardString("删除"), image: "delete.backward") { [weak self] in self?.delete?() }
         categories.set(categoryButtons, leading: close, trailing: remove)
-        current = -1
-        updateCategory(0)
+        categories.mark(0)
     }
 
     private func jump(to index: Int) {
-        guard grid.starts.indices.contains(index) else { return }
-        collection.scrollToItem(at: IndexPath(item: grid.starts[index], section: 0), at: .left,
-                                animated: !UIAccessibility.isReduceMotionEnabled && !traitCollection.systemPrefersReducedResourceUsage)
-        updateCategory(index)
+        guard grid.starts.indices.contains(index), grid.cells.indices.contains(grid.starts[index]) else { return }
+        jumping = !UIAccessibility.isReduceMotionEnabled && !traitCollection.systemPrefersReducedResourceUsage
+        collection.scrollToItem(at: IndexPath(item: grid.starts[index], section: 0), at: .left, animated: jumping)
+        categories.mark(index)
     }
 
-    private func updateCategory(_ index: Int) {
-        guard current != index else { return }
-        current = index
-        for (i, button) in categoryButtons.enumerated() {
-            button.backgroundColor = i == index ? .tertiarySystemFill : .clear
-            button.layer.cornerRadius = 10
-            button.accessibilityTraits = i == index ? [.button, .selected] : .button
-        }
-        categories.reveal(index)
-    }
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { jumping = false }
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { jumping = false }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        guard !jumping else { return }
         let column = Int(max(0, scrollView.contentOffset.x) / columnsWidth)
-        updateCategory(grid.category(at: column * grid.rows))
+        categories.mark(grid.category(at: column * grid.rows))
     }
 
     override func layoutSubviews() {
