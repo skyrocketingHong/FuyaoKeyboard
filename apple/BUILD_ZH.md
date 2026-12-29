@@ -39,7 +39,15 @@ iOS 和 iPadOS 的键盘扩展不能设置第三方输入框的任意选区。�
 
 “文字预测”中的“智能转换候选”适用于所有输入模式。输入“一点五倍速”或“两百块”，在首选后点选“1.5倍速”或“200块钱”。也可以选中文字或保留完整组字，打开“转换工具”编辑并选择结果。iPhone 和 iPad 使用工具栏或组字栏按钮，Mac 使用快捷面板或 ⌃⌥T，可在“候选与快捷键”中修改。工具内可以直接输入算式、U+ 编码或拆字拼音。清空输入可选日期、时间戳和 UUID。取消时保留原来的组字。
 
-自研模型使用独立 FuyaoKeyboardLM 工程的 format 4 导出包。使用隔离的 Python 环境和该工程的 pipeline、apple 可选依赖。在其根目录运行下列命令，五个变量依次指向主干检查点、对齐权重、特征目录、分词目录和未使用过的输出目录。
+### Core ML 模型兼容性
+
+iPhone、iPad 和 Mac 通过 KeyboardModel 的 rank、predict、correct 和 generate 处理候选排序、联想、纠错和路径生成。兼容旧的 Format 4。V6 使用 Format 5，模型版本和键盘版本相互独立。只要运行时和模型接口兼容，即可在“文字预测”中更换模型包。
+
+Format 5 清单要求运行时 fuyao-gqa-v1、v6 排序器、ranking、prediction、correction、generation 和 abbreviation 五项能力。导入会检查文件摘要、架构、16 个候选槽、64 个词元的运行窗口、Decoder、Joint、Future 三张图的输入输出，并在切换前试运行。导入失败时保留原包。
+
+paths.tsv 每行依次为中文词、空格分隔的逐字拼音和频次，字段以制表符分隔。文件最多 2 MiB、40,000 行。全拼方案可补充整词、连续首字母和全简混合路径，保留原生候选的数字编号。模型拒绝提升时保留原首选。
+
+自研模型由独立的 FuyaoKeyboardLM 工程导出。使用隔离的 Python 环境和该工程的 pipeline、apple 可选依赖。在其根目录运行下列命令，五个变量依次指向主干检查点、对齐权重、特征目录、分词目录和未使用过的输出目录。
 
 ~~~sh
 python -m fuyao_keyboard_lm.export.coreml "$CHECKPOINT" "$ALIGNMENT" "$FEATURES" "$TOKENS" "$OUTPUT"
@@ -47,7 +55,7 @@ python -m fuyao_keyboard_lm.export.coreml "$CHECKPOINT" "$ALIGNMENT" "$FEATURES"
 
 检查点和输出应在该工程的 artifacts/ 下，特征和分词目录应在 data/ 下。工具检查权重与词表的对应关系，验证主干增量推理、重排和后继预测。校验成功后可在设置中导入生成的 KeyboardCoreML.zip。Android ONNX 包与 Apple 包格式不同。真实权重、词典、语料和模型包不提交到键盘仓库。
 
-默认测试仅使用合成数据。可将 FUYAO_TEST_RIME 和 FUYAO_TEST_MODEL 设为完整 FuyaoRime ZIP 和 KeyboardCoreML.zip 的绝对路径，再执行测试脚本。回放专用版时，FUYAO_TEST_RIME 指向专用 ZIP，新版专用包可单独回放。双包回放时另将 FUYAO_TEST_RIME_MODEL 设为同版万象模型 ZIP 的绝对路径。将 FUYAO_TEST_OPTIONAL_RIME 指向可选万象的专用 ZIP，并提供同版模型，可检查补装、启停、回滚和编译后的语法设置。两个新版包都检查七种双拼的金额转换、全拼和九键的倍速转换，以及跨方案拆字。完整回放在临时副本中启用九键，分别验证全拼、小鹤双拼和九键的首选、提交与取消，退出时删除测试目录。模型测试检查实际导入、重排、联想和坏包回滚。未提供对应文件时跳过该项。
+默认测试仅使用合成数据。可将 FUYAO_TEST_RIME 和 FUYAO_TEST_MODEL 设为完整 FuyaoRime ZIP 和 KeyboardCoreML.zip 的绝对路径，再执行测试脚本。回放专用版时，FUYAO_TEST_RIME 指向专用 ZIP，新版专用包可单独回放。双包回放时另将 FUYAO_TEST_RIME_MODEL 设为同版万象模型 ZIP 的绝对路径。将 FUYAO_TEST_OPTIONAL_RIME 指向可选万象的专用 ZIP，并提供同版模型，可检查补装、启停、回滚和编译后的语法设置。两个新版包都检查七种双拼的金额转换、全拼和九键的倍速转换，以及跨方案拆字。完整回放在临时副本中启用九键，分别验证全拼、小鹤双拼和九键的首选、提交与取消，退出时删除测试目录。模型测试检查实际导入、重排、联想和坏包回滚。未提供对应文件时跳过该项。使用含测试词条的 V6 包时，同时设置 FUYAO_TEST_V6_PATHS=1、FUYAO_TEST_MODEL 和 FUYAO_TEST_RIME 可回放 jwyqcf、fyjp 和 xa。该检查只验证模型与输入法的调用、选词和提交。
 
 个人学习默认关闭。开启个人学习后，“空闲时自动训练”默认打开，也可单独关闭。个人排序至少需要 8 次确认上屏的有效改选，同一个词最多计入 4 次。训练和验证都要覆盖不同词，最近五分之一的样本只用于验证，至少留出 4 次。排序损失改善、前后两段验证表现均未退步且没有明显压低用户反复接受的首选时，才启用新版本。后续自动训练需要新样本，并与上次训练至少间隔 6 小时。仍可手动训练或恢复上一版。
 
