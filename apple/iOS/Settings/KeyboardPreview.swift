@@ -42,6 +42,11 @@ final class PreviewKeyboard: UIView {
         addSubview(bar)
         addSubview(keys)
         keys.action = { [weak self] action in self?.show(action) }
+        keys.prepareDeletion = { [weak self] unit in
+            KeyboardDeletion(local: keyboardString("滑动删除示例"), unit: unit) { [weak self] remaining in
+                self?.showResult(remaining.isEmpty ? keyboardString("已清空示例") : remaining)
+            }
+        }
         keys.cursor = { [weak self] amount in
             self?.showResult(amount < 0 ? keyboardString("左移") : keyboardString("右移"))
         }

@@ -10,6 +10,12 @@ public struct SwipeDeleteRange: Sendable {
         public var spacing: Double { self == .character ? 10 : 44 }
         public var threshold: Double { self == .character ? 10 : 12 }
 
+        public func inwardDistance(dx: Double, dy: Double, keyOnLeft: Bool, active: Bool) -> Double? {
+            let distance = keyOnLeft ? dx : -dx
+            guard dx.isFinite, dy.isFinite, active || (distance >= threshold && distance > abs(dy)) else { return nil }
+            return max(0, distance)
+        }
+
         public func steps(at distance: Double, limit: Int) -> Int {
             guard distance.isFinite, distance >= threshold, limit > 0 else { return 0 }
             return min(limit, max(1, Int(min(distance / spacing, Double(limit)).rounded())))
@@ -134,7 +140,11 @@ public struct SwipeDeleteRange: Sendable {
         guard snapshot.document != nil, steps > 0, steps <= limit, !Task.isCancelled,
               read() == snapshot else { return false }
         var previous = snapshot
-        for _ in text(at: steps) {
+        for (offset, _) in text(at: steps).enumerated() {
+            if offset > 0, offset.isMultiple(of: 4) {
+                await Task.yield()
+                guard !Task.isCancelled, read() == previous else { return false }
+            }
             guard !Task.isCancelled else { return false }
             deleteBackward()
             guard var next = read() else { return false }

@@ -86,7 +86,7 @@ struct MobileLayoutSettings: View {
     }
 
     @ViewBuilder private var gestures: some View {
-        Section("滑动与反馈") {
+        Section {
             Picker("划动符号", selection: $settings.swipe) {
                 Text("丰富符号").tag(SwipeMode.rich)
                 Text("上划").tag(SwipeMode.up)
@@ -105,8 +105,13 @@ struct MobileLayoutSettings: View {
             step("长按延迟", $settings.holdDelay, 150...1200, by: 25, unit: .milliseconds)
             Toggle("按键气泡", isOn: $settings.bubbles)
             Toggle("空格滑动移光标", isOn: $settings.moveCursor)
+            Toggle("按词滑动删除", isOn: $settings.swipeDeleteByWord)
             Toggle("按键音", isOn: $settings.sound)
             Toggle("触感反馈", isOn: $settings.haptics)
+        } header: {
+            Text("滑动与反馈")
+        } footer: {
+            Text("从退格键向键盘内滑动，回滑可缩小范围，回到起点取消。松手后删除。关闭按词删除后，每格对应一个字符。")
         }
     }
 

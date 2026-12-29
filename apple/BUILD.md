@@ -21,6 +21,14 @@ After preparing dependencies, open [FuyaoKeyboard.xcodeproj](FuyaoKeyboard.xcode
 
 ## Schemes, models and data
 
+### Swipe to delete
+
+Try the backspace ruler in Layout & Gestures. Slide inward to extend the range, slide back to shorten it, return to the start to cancel, or lift to delete. The default is word by word. Turn off Swipe to Delete by Word to use individual characters. A stationary hold repeats backspace. Sliding after a hold starts from the new caret and cannot undo prior repeats.
+
+iOS and iPadOS extensions cannot set an arbitrary selection in another app. The preview stays on the keyboard. On release, each backspace checks the document, selection and surrounding text. If the host withholds context or fails to confirm a change, deletion stops and confirmed edits remain. Secure fields, remote compatibility mode and existing selections skip the document preview. Composition, emoji search and conversion drafts operate on their own temporary text.
+
+### Schemes and models
+
 In Get Started, use App Language to follow the system, use Simplified Chinese or use English. Settings update immediately. The keyboard and input menus read the preference when next opened. Rime schemas and input languages stay unchanged.
 
 On first use, choose a trusted local ZIP or download FuyaoRime in Input Schemes. Deployment takes place in staging before the active snapshot changes. You can edit YAML and restore the previous version. Only bundled scripts run. Enable t9 in the schema list for the number keypad. Direct English input works without an installed schema. Dictation uses system controls and requires no microphone permission from the keyboard.

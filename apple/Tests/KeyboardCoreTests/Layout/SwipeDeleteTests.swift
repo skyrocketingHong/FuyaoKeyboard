@@ -12,6 +12,11 @@ private func plan(_ text: String, _ unit: SwipeDeleteRange.Unit = .word) throws 
 
 @Test func swipeDeleteStepsAreReversibleAndBounded() throws {
     let range = try plan(sentence)
+    #expect(range.unit.inwardDistance(dx: -44, dy: 4, keyOnLeft: false, active: false) == 44)
+    #expect(range.unit.inwardDistance(dx: 44, dy: 4, keyOnLeft: true, active: false) == 44)
+    #expect(range.unit.inwardDistance(dx: 44, dy: 4, keyOnLeft: false, active: false) == nil)
+    #expect(range.unit.inwardDistance(dx: -30, dy: 50, keyOnLeft: false, active: false) == nil)
+    #expect(range.unit.inwardDistance(dx: 5, dy: 4, keyOnLeft: false, active: true) == 0)
     #expect(range.limit == 5)
     #expect(range.unit.steps(at: 11, limit: 5) == 0)
     #expect(range.unit.steps(at: 12, limit: 5) == 1)
