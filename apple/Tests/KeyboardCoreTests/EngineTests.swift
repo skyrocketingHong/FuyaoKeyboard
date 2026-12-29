@@ -48,6 +48,8 @@ extension EngineTests {
         #expect(committed.isEmpty)
         #expect(session.rawInput == "ni")
         session.changePage(backward: false)
+        #expect(session.number(for: 2) == 1 && session.number(for: 3) == 2)
+        #expect(session.number(for: 0) == nil && !session.canForget)
         session.select(2)
         session.select(2)
         #expect(committed == ["泥"])

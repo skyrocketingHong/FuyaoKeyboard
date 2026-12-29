@@ -3,11 +3,16 @@ import KeyboardCore
 
 @MainActor
 final class CandidatePanel: NSPanel {
+    private let header = NSStackView()
     private let stack = NSStackView()
     private let scroll = NSScrollView()
-    private var choose: ((Int) -> Void)?
-    private var forget: ((Int) -> Void)?
-    private var track: ((Bool) -> Void)?
+    private weak var session: InputSession?
+    private var buttons: [CandidateButton] = []
+    private var focused: CandidateButton?
+    private var lastCode = ""
+    private(set) var browsing = false
+    var clearFilter: (() -> Void)?
+    var selection: Candidate? { focused?.word }
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
@@ -20,82 +25,192 @@ final class CandidatePanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hidesOnDeactivate = false
-        let material = NSVisualEffectView()
-        material.material = .popover
-        material.state = .active
-        material.wantsLayer = true
-        material.layer?.cornerRadius = 12
-        material.layer?.masksToBounds = true
-        contentView = material
-        stack.edgeInsets = NSEdgeInsets(top: 6, left: 8, bottom: 6, right: 8)
-        stack.spacing = 3
+        becomesKeyOnlyIfNeeded = true
+
+        let glass = NSGlassEffectView()
+        glass.style = .regular
+        glass.cornerRadius = 16
+        let content = NSView()
+        content.autoresizingMask = [.width, .height]
+        glass.contentView = content
+        contentView = glass
+        content.addSubview(header)
+        content.addSubview(scroll)
+        header.orientation = .horizontal
+        header.alignment = .centerY
+        header.edgeInsets = NSEdgeInsets(top: 6, left: 12, bottom: 0, right: 8)
+        header.spacing = 6
+        stack.edgeInsets = NSEdgeInsets(top: 5, left: 5, bottom: 5, right: 5)
+        stack.spacing = 2
         scroll.drawsBackground = false
         scroll.documentView = stack
         scroll.autohidesScrollers = true
-        scroll.frame = material.bounds
-        scroll.autoresizingMask = [.width, .height]
-        material.addSubview(scroll)
+        scroll.scrollerStyle = .overlay
+    }
+
+    func hide() {
+        orderOut(nil)
+        session = nil
+        focused = nil
+        lastCode = ""
+        browsing = false
+        removeItems()
+    }
+
+    private func removeItems() {
+        buttons.removeAll(keepingCapacity: true)
+        for container in [header, stack] {
+            for view in container.arrangedSubviews {
+                container.removeArrangedSubview(view)
+                view.removeFromSuperview()
+            }
+        }
     }
 
     func show(_ input: InputSession, at rect: NSRect, screen: NSScreen, filter: CandidateFilter) {
         let defaults = KeyboardStorage.defaults
         let vertical = defaults.bool(forKey: "verticalCandidates")
+        let showComment = !defaults.bool(forKey: "hideComments")
+        let code = input.rawInput
+        let previous = session === input && code == lastCode && browsing ? selection : nil
+        session = input
+        lastCode = code
+        removeItems()
         stack.orientation = vertical ? .vertical : .horizontal
         stack.alignment = vertical ? .leading : .centerY
-        stack.arrangedSubviews.forEach { stack.removeArrangedSubview($0); $0.removeFromSuperview() }
-        choose = { [weak input] in input?.select($0) }
-        forget = { [weak input] in input?.forget($0) }
-        track = { [weak input] in input?.setTracking($0) }
-        if !input.preedit.isEmpty && !defaults.bool(forKey: "hidePreedit") {
-            let field = NSTextField(labelWithString: String(input.preedit.prefix(60)))
-            field.textColor = .secondaryLabelColor
-            stack.addArrangedSubview(field)
-        }
-        let groups = HanIndex.bundled?.filter(input.candidates, mode: filter) ??
-            [CandidateGroup(heading: nil, words: input.candidates)]
+        configureHeader(input, showCode: !defaults.bool(forKey: "hidePreedit"))
+        let groups = filter == .all ? [CandidateGroup(words: input.candidates)]
+            : HanIndex.bundled?.filter(input.candidates, mode: filter) ?? [CandidateGroup(words: input.candidates)]
         for group in groups {
-            if let header = group.heading { stack.addArrangedSubview(NSTextField(labelWithString: header)) }
-            for item in group.words {
-                let number = input.number(for: item.index)
-                let prefix = number.map { "\($0) " } ?? ""
-                let note = defaults.bool(forKey: "hideComments") || item.comment.isEmpty ? "" : "  " + item.comment
-                let button = NSButton(title: prefix + item.text + note, target: self, action: #selector(confirmCandidate))
-                button.bezelStyle = .push
-                button.font = .systemFont(ofSize: 16)
-                button.tag = item.index
-                button.setAccessibilityLabel(item.text)
-                if number == input.highlight + 1 { button.bezelColor = .controlAccentColor }
-                let menu = NSMenu()
-                let remove = menu.addItem(withTitle: String(localized: "忘记此词"), action: #selector(removeWord), keyEquivalent: "")
-                remove.target = self
-                remove.tag = item.index
-                button.menu = menu
+            if let heading = group.heading {
+                let label = NSTextField(labelWithString: heading)
+                label.font = .systemFont(ofSize: 12, weight: .semibold)
+                label.textColor = .secondaryLabelColor
+                stack.addArrangedSubview(label)
+            }
+            for word in group.words {
+                let button = CandidateButton(word: word, number: input.number(for: word.index), showComment: showComment)
+                button.target = self
+                button.action = #selector(confirmCandidate)
+                if input.canForget {
+                    let menu = NSMenu()
+                    let forget = menu.addItem(withTitle: String(localized: "忘记此词"),
+                                              action: #selector(removeWord), keyEquivalent: "")
+                    forget.target = self
+                    forget.representedObject = word
+                    button.menu = menu
+                }
+                buttons.append(button)
                 stack.addArrangedSubview(button)
             }
         }
-        let bounds = screen.visibleFrame.insetBy(dx: 6, dy: 6)
-        let size = stack.fittingSize
-        stack.setFrameSize(size)
-        scroll.hasHorizontalScroller = size.width > bounds.width
-        scroll.hasVerticalScroller = size.height > bounds.height
-        let w = min(bounds.width, max(size.width, 46))
-        let h = min(bounds.height, max(size.height, 38))
-        let x = min(max(bounds.minX, rect.minX), bounds.maxX - w)
-        let below = rect.minY - h - 4
-        let y = min(bounds.maxY - h, max(bounds.minY, below >= bounds.minY ? below : rect.maxY + 4))
-        setFrame(NSRect(x: x, y: y, width: w, height: h), display: true)
-        stack.scroll(NSPoint(x: 0, y: max(0, size.height - h)))
+        if buttons.isEmpty {
+            let reset = NSButton(title: String(localized: "显示全部候选"), target: self, action: #selector(resetFilter))
+            reset.bezelStyle = .accessoryBarAction
+            stack.addArrangedSubview(reset)
+        }
+        let kept = buttons.first { $0.word == previous }
+        browsing = kept != nil
+        let highlighted = input.highlight == 0 ? nil : buttons.first { input.number(for: $0.word.index) == input.highlight + 1 }
+        focused = kept ?? highlighted ?? buttons.first
+        focused?.current = true
+        layoutContent(at: rect, in: screen.visibleFrame)
+        revealFocus()
         orderFrontRegardless()
+    }
+
+    private func configureHeader(_ input: InputSession, showCode: Bool) {
+        if showCode && !input.preedit.isEmpty {
+            let field = NSTextField(labelWithString: String(input.preedit.prefix(60)))
+            field.lineBreakMode = .byTruncatingMiddle
+            field.font = .systemFont(ofSize: 13, weight: .medium)
+            field.textColor = .secondaryLabelColor
+            field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            header.addArrangedSubview(field)
+        }
+        guard input.page > 0 || !input.isLastPage else { return }
+        for backward in [true, false] {
+            let title = backward ? String(localized: "上一页") : String(localized: "下一页")
+            let symbol = backward ? "chevron.left" : "chevron.right"
+            let image = NSImage(systemSymbolName: symbol, accessibilityDescription: title) ?? NSImage()
+            let button = NSButton(image: image, target: self, action: #selector(turnPage))
+            button.bezelStyle = .accessoryBarAction
+            button.tag = backward ? -1 : 1
+            button.isEnabled = backward ? input.page > 0 : !input.isLastPage
+            button.toolTip = title
+            button.setAccessibilityLabel(title)
+            header.addArrangedSubview(button)
+            if backward {
+                let page = NSTextField(labelWithString: (input.page + 1).formatted())
+                page.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+                page.setAccessibilityLabel(String(localized: "第 \(input.page + 1) 页"))
+                header.addArrangedSubview(page)
+            }
+        }
+    }
+
+    private func layoutContent(at caret: CGRect, in screen: CGRect) {
+        let top = header.arrangedSubviews.isEmpty ? .zero : header.fittingSize
+        let list = stack.fittingSize
+        let size = NSSize(width: max(top.width, list.width), height: top.height + list.height)
+        let frame = CandidateLayout.frame(fitting: size, at: caret, in: screen)
+        setFrame(frame, display: false)
+        let height = max(0, frame.height - top.height)
+        header.frame = NSRect(x: 0, y: height, width: frame.width, height: top.height)
+        header.isHidden = top.height == 0
+        scroll.frame = NSRect(x: 0, y: 0, width: frame.width, height: height)
+        scroll.hasHorizontalScroller = list.width > frame.width
+        scroll.hasVerticalScroller = list.height > height
+        stack.setFrameSize(list)
+        stack.layoutSubtreeIfNeeded()
+        stack.scroll(NSPoint(x: 0, y: stack.isFlipped ? 0 : max(0, list.height - height)))
+    }
+
+    private func revealFocus() {
+        guard let focused else { return }
+        stack.scrollToVisible(focused.frame.insetBy(dx: -4, dy: -4))
+    }
+
+    func move(by amount: Int) -> Bool {
+        guard let focused, let index = buttons.firstIndex(of: focused), let session else { return false }
+        let next = index + amount
+        if !buttons.indices.contains(next) {
+            let backward = amount < 0
+            if backward ? session.page > 0 : !session.isLastPage {
+                session.changePage(backward: backward)
+                if backward, let last = buttons.last { focus(last) }
+            }
+        } else { focus(buttons[next]) }
+        return true
+    }
+
+    private func focus(_ button: CandidateButton) {
+        browsing = true
+        focused?.current = false
+        focused = button
+        button.current = true
+        revealFocus()
     }
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown || event.type == .rightMouseDown {
-            track?(true)
-            defer { track?(false) }
+            let input = session
+            input?.setTracking(true)
+            defer { input?.setTracking(false) }
             super.sendEvent(event)
         } else { super.sendEvent(event) }
     }
 
-    @objc private func confirmCandidate(_ sender: NSButton) { choose?(sender.tag) }
-    @objc private func removeWord(_ sender: NSMenuItem) { forget?(sender.tag) }
+    @objc private func confirmCandidate(_ sender: CandidateButton) {
+        guard buttons.contains(sender) else { return }
+        session?.select(sender.word.index)
+    }
+
+    @objc private func turnPage(_ sender: NSButton) { session?.changePage(backward: sender.tag < 0) }
+    @objc private func resetFilter() { clearFilter?() }
+    @objc private func removeWord(_ sender: NSMenuItem) {
+        guard let word = sender.representedObject as? Candidate, session?.candidates.contains(word) == true else { return }
+        session?.forget(word.index)
+    }
 }

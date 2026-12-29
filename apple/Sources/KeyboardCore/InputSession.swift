@@ -23,9 +23,11 @@ public final class InputSession {
     public var page: Int { state.page }
     public var highlight: Int { state.highlight }
     public func number(for index: Int) -> Int? {
-        let slots = state.preedit.isEmpty ? candidates : nativeWords
-        guard let pos = slots.firstIndex(where: { $0.index == index }), pos < 9 else { return nil }
-        return pos + 1
+        // Hardware digits always refer to Rime's original page, even after ranking.
+        let position = state.preedit.isEmpty
+            ? candidates.prefix(9).firstIndex { $0.index == index }
+            : state.candidates.prefix(9).firstIndex { $0.index == index }
+        return position.map { $0 + 1 }
     }
     public var showingSuggestions: Bool { state.preedit.isEmpty && !candidates.isEmpty }
 
@@ -191,6 +193,8 @@ public final class InputSession {
     public func option(_ name: String) -> Bool { name == "ascii_mode" ? isEnglish : engine?.option(name) == true }
     public func moveCaret(to byteOffset: Int) { engine?.setCaret(byteOffset); update() }
     public func changePage(backward: Bool) { _ = engine?.changePage(backward: backward); update() }
+    public var canForget: Bool { mayLearn }
+
     public func forget(_ index: Int) {
         guard mayLearn, let word = candidates.first(where: { $0.index == index }) else { return }
         if index >= 0 { _ = engine?.delete(index: index) }
@@ -304,8 +308,9 @@ public final class InputSession {
 
     private func apply(_ result: Prediction) {
         guard !tracking else { pending = result; return }
-        candidates = result.candidates
         report(result.mode, result.reason)
+        guard candidates != result.candidates else { return }
+        candidates = result.candidates
         onChange?()
     }
 

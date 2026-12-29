@@ -12,7 +12,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
         let charactersIgnoringModifiers: String?
     }
     @MainActor private var input: InputSession?
-    @MainActor private lazy var panel = CandidatePanel()
+    @MainActor private var panel: CandidatePanel?
     @MainActor private var marked = ""
     @MainActor private var markedCaret = 0
     @MainActor private var filter = CandidateFilter.all
@@ -32,7 +32,8 @@ final class InputController: IMKInputController, @unchecked Sendable {
             menuItems.removeAll()
             input?.reset()
             input = nil
-            panel.orderOut(nil)
+            panel?.hide()
+            panel = nil
         }
         super.deactivateServer(sender)
     }
@@ -51,7 +52,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
     override func commitComposition(_ sender: Any!) {
         MainActor.assumeIsolated {
             guard let input, !input.preedit.isEmpty else { return }
-            if let word = input.candidates.first { input.select(word.index) }
+            if let word = panel?.selection ?? input.candidates.first { input.select(word.index) }
             else { input.insert(input.rawInput) }
         }
     }
@@ -108,16 +109,30 @@ final class InputController: IMKInputController, @unchecked Sendable {
             123: 0xff51, 124: 0xff53, 125: 0xff54, 126: 0xff52, 116: 0xff55, 121: 0xff56,
             115: 0xff50, 119: 0xff57
         ]
+        if flags.isEmpty, let panel {
+            switch event.keyCode {
+            case 125, 126:
+                if panel.move(by: event.keyCode == 125 ? 1 : -1) { return true }
+            case 36, 76, 49:
+                let confirmFirst = event.keyCode == 49 && !input.preedit.isEmpty
+                if (confirmFirst || panel.browsing), let word = panel.selection, input.candidates.contains(word) {
+                    input.select(word.index)
+                    return true
+                }
+                if confirmFirst && panel.selection == nil && !input.candidates.isEmpty {
+                    filter = .all
+                    render()
+                    return true
+                }
+            default: break
+            }
+        }
         if let key = special[event.keyCode] {
             guard !input.preedit.isEmpty || !input.candidates.isEmpty else { return false }
             return input.key(key, modifiers: flags.contains(.shift) ? 1 : 0)
         }
         guard let chars = event.characters, chars.utf8.count == 1, let value = chars.utf8.first,
               (32...126).contains(value) else { return false }
-        if value == 32, !input.preedit.isEmpty, let word = input.candidates.first {
-            input.select(word.index)
-            return true
-        }
         return input.key(Int32(value), modifiers: flags.contains(.shift) ? 1 : 0)
     }
 
@@ -127,7 +142,10 @@ final class InputController: IMKInputController, @unchecked Sendable {
             let position = client.selectedRange().location
             _ = client.attributes(forCharacterIndex: position == NSNotFound ? 0 : position, lineHeightRectangle: &frame)
         }
-        if !frame.origin.x.isFinite || !frame.origin.y.isFinite || frame == .zero { frame = NSRect(origin: NSEvent.mouseLocation, size: .zero) }
+        if frame == .zero || !frame.minX.isFinite || !frame.minY.isFinite ||
+            !frame.maxX.isFinite || !frame.maxY.isFinite {
+            frame = NSRect(origin: NSEvent.mouseLocation, size: .zero)
+        }
         return frame
     }
 
@@ -138,10 +156,21 @@ final class InputController: IMKInputController, @unchecked Sendable {
             markedCaret = input.markedSelection.location
             client.setMarkedText(marked, selectionRange: input.markedSelection, replacementRange: replacement)
         }
-        guard !input.candidates.isEmpty else { panel.orderOut(nil); return }
+        guard !input.candidates.isEmpty else { panel?.hide(); return }
         let rect = anchor()
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(rect.origin) }) ?? NSScreen.main else { return }
-        panel.show(input, at: rect, screen: screen, filter: filter)
+        let screens = NSScreen.screens
+        guard let screen = screens.first(where: { $0.frame.contains(rect.origin) })
+                ?? screens.first(where: { $0.frame.intersects(rect) })
+                ?? screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main else { return }
+        if panel == nil {
+            let window = CandidatePanel()
+            window.clearFilter = { [weak self] in
+                self?.filter = .all
+                self?.render()
+            }
+            panel = window
+        }
+        panel?.show(input, at: rect, screen: screen, filter: filter)
     }
 
     @MainActor private func item(_ menu: NSMenu, _ title: String, checked: Bool = false,

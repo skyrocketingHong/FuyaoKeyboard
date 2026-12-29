@@ -338,3 +338,6 @@
 "制表符" = "Tab";
 "%lld pt" = "%lld pt";
 "已恢复所选项目。" = "Selected items restored.";
+"数字键 %lld" = "Number key %lld";
+"第 %lld 页" = "Page %lld";
+"显示全部候选" = "Show All Candidates";
