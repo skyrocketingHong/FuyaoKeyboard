@@ -159,6 +159,16 @@ public final class RimeEngine {
         }
     }
 
+    public func validateYAML(_ text: String) throws {
+        guard !deploying else { throw RimeError.engineBusy }
+        var config = RimeConfig()
+        guard api().config_init(&config) != 0 else { throw RimeError.unavailable }
+        defer { _ = api().config_close(&config) }
+        guard !text.utf8.contains(0), api().config_load_string(&config, text) != 0 else {
+            throw RimeError.missingConfiguration
+        }
+    }
+
     public func makeSession() throws -> RimeSession {
         guard configuration != nil else { throw RimeError.unavailable }
         let handle = api().create_session()

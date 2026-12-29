@@ -1,0 +1,86 @@
+import Foundation
+import ZIPFoundation
+
+enum SchemeArchive {
+    static let limit = 1 << 30
+    static let instruction = "INCREMENTAL-README.txt"
+
+    static func allowed(_ path: String) -> Bool {
+        let lower = path.lowercased()
+        let parts = lower.components(separatedBy: "/")
+        guard parts.allSatisfy({ BackupZIP.validSegment($0) && !$0.hasPrefix(".") &&
+            !["userdb", "sync", "installation.yaml", "user.yaml", "lua", "rime.lua", "fcitx5-themes"].contains($0)
+            && !$0.hasSuffix(".userdb") && !$0.hasSuffix(".userdb.txt")
+        }) else { return false }
+        if parts.first == "build" { return path == "build/zdict.reverse.bin" }
+        if ["weasel.custom.yaml", "squirrel.custom.yaml", "fuyaorime-version.txt"].contains(lower) { return false }
+        let dataSuffixes = [".yaml", ".txt", ".json", ".ocd2", ".gram", ".gram.version"]
+        return lower == "license" || dataSuffixes.contains { lower.hasSuffix($0) }
+    }
+
+    static func deletions(_ readme: String, from base: String, to version: String) throws -> [String] {
+        let lines = readme.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        let versions = lines.compactMap { $0.wholeMatch(of: /\s*适用版本\s*[:：]\s*(\S+)\s*->\s*(\S+)\s*/) }
+        guard versions.count == 1, let match = versions.first, match.1 == base, match.2 == version else {
+            throw SchemeError.incompatibleDelta
+        }
+        guard let header = lines.firstIndex(where: { $0.contains("已从配置包移除") }) else { return [] }
+        var paths = [String]()
+        for line in lines.dropFirst(header + 1) {
+            guard line.hasPrefix("  - ") else { break }
+            let path = String(line.dropFirst(4))
+            guard path.components(separatedBy: "/").allSatisfy(BackupZIP.validSegment) else {
+                throw SchemeError.invalidArchive
+            }
+            if allowed(path) { paths.append(path) }
+        }
+        return paths
+    }
+
+    static func extract(_ file: URL, to folder: URL, base: String?, version: String?) throws {
+        let files = FileManager.default
+        guard let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= limit + (32 << 20) else {
+            throw SchemeError.invalidArchive
+        }
+        let archive = try Archive(url: file, accessMode: .read)
+        let entries = try BackupZIP.entries(archive, rime: true, bytesLimit: UInt64(limit), entryLimit: 20_000)
+        if let base, let version, let marker = entries[instruction] {
+            let bytes = try BackupZIP.read(marker, in: archive, limit: 1 << 20)
+            guard let text = String(data: bytes, encoding: .utf8) else { throw SchemeError.invalidArchive }
+            for name in try deletions(text, from: base, to: version) {
+                let destination = folder.appending(path: name)
+                if files.fileExists(atPath: destination.path) {
+                    guard try destination.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                        throw SchemeError.invalidArchive
+                    }
+                    try files.removeItem(at: destination)
+                }
+            }
+        } else {
+            guard base == nil, entries[instruction] == nil, entries["default.yaml"] != nil else {
+                throw SchemeError.incompatibleDelta
+            }
+        }
+        for (name, entry) in entries where name != instruction && allowed(name) {
+            let destination = folder.appending(path: name)
+            try files.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if files.fileExists(atPath: destination.path) {
+                guard try destination.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                    throw SchemeError.invalidArchive
+                }
+                try files.removeItem(at: destination)
+            }
+            guard files.createFile(atPath: destination.path, contents: nil) else { throw SchemeError.invalidArchive }
+            let stream = try FileHandle(forWritingTo: destination)
+            defer { try? stream.close() }
+            var remaining = entry.uncompressedSize
+            let checksum = try archive.extract(entry, bufferSize: 65536) { chunk in
+                try Task.checkCancellation()
+                guard chunk.count <= remaining else { throw SchemeError.invalidArchive }
+                try stream.write(contentsOf: chunk)
+                remaining -= UInt64(chunk.count)
+            }
+            guard remaining == 0, checksum == entry.checksum else { throw SchemeError.invalidArchive }
+        }
+    }
+}

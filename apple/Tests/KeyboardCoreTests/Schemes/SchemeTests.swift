@@ -1,0 +1,72 @@
+import Foundation
+import Testing
+@testable import KeyboardCore
+
+extension EngineTests {
+    @Test func deployPatchUpdateAndRollback() async throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appending(path: UUID().uuidString)
+        try files.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: root) }
+        let store = SchemeStore(root: root.appending(path: "store"))
+        let file = root.appending(path: "test.zip")
+        try BackupZIP.write([
+            "default.yaml": Data("config_version: '1'\nschema_list: [{schema: test}]\n".utf8),
+            "test.schema.yaml": Data("schema: {schema_id: test, name: Test, version: '1'}\n".utf8),
+            "lua/remote.lua": Data("error()".utf8),
+            "build/default.yaml": Data(),
+            "rime.lua": Data(),
+            "installation.yaml": Data(),
+            "test.userdb/LOCK": Data(),
+            "obsolete.txt": Data()
+        ]).write(to: file)
+        try await store.install(file, version: "20261210", base: nil)
+        let first = try #require(store.active)
+        #expect(first.schemas.map(\.id) == ["test"])
+        let directory = try #require(store.activeURL)
+        for name in ["lua/remote.lua", "test.userdb", "rime.lua", "installation.yaml", ".deploy"] {
+            #expect(!files.fileExists(atPath: directory.appending(path: name).path))
+        }
+        #expect(files.fileExists(atPath: directory.appending(path: "lua/fuyao_radical.lua").path))
+        await #expect(throws: (any Error).self) {
+            try await store.save("default.custom.yaml", text: "patch: [", in: first.id)
+        }
+        #expect(store.active?.id == first.id)
+        let patch = "patch:\n  menu/page_size: 6\n"
+        try await store.save("default.custom.yaml", text: patch, in: first.id)
+        let edited = try #require(store.active)
+        #expect(first.id != edited.id)
+        #expect(try store.yaml("default.custom.yaml") == patch)
+        let readme = "适用版本: 20261210 -> 20261211\n已从配置包移除\n  - obsolete.txt\n"
+        try BackupZIP.write([
+            "INCREMENTAL-README.txt": Data(readme.utf8),
+            "default.custom.yaml": Data("patch: {}".utf8)
+        ]).write(to: file)
+        try await store.install(file, version: "20261211", base: "20261210")
+        #expect(store.active?.version == "20261211")
+        #expect(try store.yaml("default.custom.yaml") == patch)
+        let updated = try #require(store.activeURL)
+        #expect(!files.fileExists(atPath: updated.appending(path: "obsolete.txt").path))
+        try await store.rollback()
+        #expect(store.active?.id == edited.id)
+        try BackupZIP.write(["../outside.yaml": Data()]).write(to: file)
+        await #expect(throws: (any Error).self) { try await store.install(file) }
+        #expect(store.active?.id == edited.id)
+        try BackupZIP.write(["default.yaml": Data("missing: true".utf8)]).write(to: file)
+        await #expect(throws: (any Error).self) { try await store.install(file) }
+        #expect(store.active?.id == edited.id)
+        #expect(try store.yaml("default.custom.yaml") == patch)
+    }
+
+    @Test func incrementalReadme() throws {
+        let header = "适用版本：20261210-v2 -> 20261211\n新增文件\n  - added.yaml\n已从配置包移除\n"
+        let data = header + "  - installation.yaml\n  - a.userdb/x.txt\n  - a.yaml\n"
+        #expect(try SchemeArchive.deletions(data, from: "20261210-v2", to: "20261211") == ["a.yaml"])
+        #expect(throws: SchemeError.incompatibleDelta) {
+            try SchemeArchive.deletions(data, from: "20261210", to: "20261211")
+        }
+        #expect(throws: SchemeError.invalidArchive) {
+            try SchemeArchive.deletions(header + "  - ../a.yaml", from: "20261210-v2", to: "20261211")
+        }
+    }
+}
