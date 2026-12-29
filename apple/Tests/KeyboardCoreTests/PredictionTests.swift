@@ -21,6 +21,14 @@ func checkCoreMLPackage() async throws {
     #expect(Set(results.map(\.index)) == [7, 8])
     let next = try await store.predict(context: "我们", code: "", words: [])
     #expect(!next.isEmpty && next.allSatisfy { $0.index < 0 })
+    await store.unload()
+    let reloaded = try await store.predict(context: "今天", code: "nihao", words: words)
+    #expect(reloaded == results)
+    let cancelled = Task {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return try await store.predict(context: "我们", code: "", words: [])
+    }
+    await #expect(throws: CancellationError.self) { try await cancelled.value }
     await #expect(throws: (any Error).self) { try await store.install(from: root.appending(path: "active.json")) }
     #expect(await store.installed)
 }

@@ -42,6 +42,10 @@ extension EngineTests {
         let search = session.makeSearchSession()
         type("mao", using: search)
         #expect(search.candidates.first?.text == "猫")
+        let original = session.candidates
+        session.memoryWarning()
+        #expect(session.candidates == original && session.fallback == "lowMemory")
+        #expect(committed.isEmpty)
         #expect(session.rawInput == "ni")
         session.changePage(backward: false)
         session.select(2)

@@ -1,4 +1,5 @@
 import CoreML
+import CryptoKit
 import Foundation
 import ZIPFoundation
 
@@ -54,19 +55,25 @@ public actor ModelStore {
                   !path.hasSuffix(".json") || item.uncompressedSize <= 1 << 20 else {
                 throw ModelFailure.invalidPackage
             }
-            var data = Data()
-            let crc = try archive.extract(item) { chunk in
-                guard chunk.count <= remaining else { throw ModelFailure.invalidPackage }
-                remaining -= chunk.count
-                data.append(chunk)
-            }
-            guard crc == item.checksum, data.count == item.uncompressedSize else {
-                throw ModelFailure.invalidPackage
-            }
             let file = folder.appending(path: path)
             try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try data.write(to: file)
-            if path != "manifest.json" { digests[path] = data.transferDigest }
+            guard fm.createFile(atPath: file.path, contents: nil) else { throw ModelFailure.invalidPackage }
+            let stream = try FileHandle(forWritingTo: file)
+            defer { try? stream.close() }
+            var hash = SHA256()
+            var bytes = Int(item.uncompressedSize)
+            remaining -= bytes
+            let crc = try archive.extract(item, bufferSize: 65536) { chunk in
+                try Task.checkCancellation()
+                guard chunk.count <= bytes else { throw ModelFailure.invalidPackage }
+                bytes -= chunk.count
+                try stream.write(contentsOf: chunk)
+                hash.update(data: chunk)
+            }
+            guard crc == item.checksum, bytes == 0 else { throw ModelFailure.invalidPackage }
+            if path != "manifest.json" {
+                digests[path] = hash.finalize().map { String(format: "%02x", $0) }.joined()
+            }
         }
         let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: folder.appending(path: "manifest.json")))
         guard allowed.isEmpty, manifest.format == 4, manifest.language == "zh-Hans",
@@ -87,12 +94,13 @@ public actor ModelStore {
     }
 
     private func activate(_ id: UUID, previous: UUID?) throws {
+        unload()
         let engine = try FormatFour(folder: root.appending(path: id.uuidString))
         let words = [Candidate(index: 0, text: "你好"), Candidate(index: 1, text: "你")]
         _ = try engine.infer(context: "今天", code: "nihao", words: words)
         _ = try engine.infer(context: "今天", code: "", words: [])
+        try Task.checkCancellation()
         try JSONEncoder().encode(Receipt(active: id, previous: previous)).write(to: marker, options: .atomic)
-        runtime = nil
     }
 
     public func rollBack() throws {
@@ -101,11 +109,23 @@ public actor ModelStore {
     }
 
     func predict(context: String, code: String, words: [Candidate]) throws -> [Candidate] {
-        guard let current = receipt else { throw ModelFailure.noModel }
+        try Task.checkCancellation()
+        guard let current = receipt else {
+            unload()
+            throw ModelFailure.noModel
+        }
         let path = root.appending(path: current.active.uuidString)
-        if runtime?.folder != path { runtime = try FormatFour(folder: path) }
+        if runtime?.folder != path {
+            unload()
+            runtime = try FormatFour(folder: path)
+        }
         guard let runtime else { throw ModelFailure.noModel }
-        return try runtime.infer(context: context, code: code, words: words)
+        do {
+            return try autoreleasepool { try runtime.infer(context: context, code: code, words: words) }
+        } catch ModelFailure.lowMemory {
+            unload()
+            throw ModelFailure.lowMemory
+        }
     }
 }
 

@@ -65,6 +65,8 @@ enum Predictor {
             do {
                 let result = try await ModelStore.shared.predict(context: context, code: code, words: words)
                 return Prediction(candidates: result, mode: .local, reason: reason)
+            } catch ModelFailure.lowMemory {
+                throw ModelFailure.lowMemory
             } catch {
                 try Task.checkCancellation()
                 reason += " local.\((error as? ModelFailure) ?? .invalidOutput)"

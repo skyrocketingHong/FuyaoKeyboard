@@ -123,6 +123,9 @@ public final class InputSession {
             connect()
         } else if preferred != lastMode {
             cancel()
+            if lastMode == .local || preferred == .traditional {
+                Task { await ModelStore.shared.unload() }
+            }
             lastMode = preferred
             candidates = nativeWords
             onChange?()
@@ -334,6 +337,7 @@ public final class InputSession {
                 let pool = self?.withCorrections(original, code: code) ?? original
                 var result = try await Predictor.run(mode: mode, context: history, code: code, words: pool, useLocal: local)
                 if result.mode == .traditional { result = Prediction(candidates: original, mode: .traditional, reason: result.reason) }
+                try Task.checkCancellation()
                 if learning, let personal = try? await Learner.shared.apply(user, result.candidates, code, history, includeHistory) {
                     result = Prediction(candidates: personal, mode: result.mode, reason: result.reason)
                 }
@@ -341,6 +345,12 @@ public final class InputSession {
                 guard let self, generation == id, mayLearn == learning, preferred == mode, currentSource == source() else { return }
                 deadline?.cancel()
                 apply(result)
+            } catch ModelFailure.lowMemory {
+                guard !Task.isCancelled, let self, generation == id else { return }
+                deadline?.cancel()
+                // Keep the original page, without loading the personal index.
+                // A later key may retry if the system has reclaimed memory.
+                report(.traditional, "lowMemory")
             } catch { /* Cancellation keeps the original Rime page. */ }
         }
     }

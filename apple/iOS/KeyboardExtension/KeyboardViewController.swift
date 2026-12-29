@@ -133,6 +133,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         endField()
+        Task { await ModelStore.shared.unload() }
         super.viewWillDisappear(animated)
     }
 
@@ -142,7 +143,8 @@ final class KeyboardViewController: UIInputViewController {
         keywords = nil
         emoji = []
         emojiNames = [:]
-        host?.memoryWarning()
+        if let host { host.memoryWarning() }
+        else { Task { await ModelStore.shared.unload() } }
     }
 
     private func beginField() {

@@ -1,6 +1,9 @@
 // Format 4 shares the token costs and 1120-element input layout with HybridCodec.kt.
 import CoreML
 import Foundation
+#if os(iOS)
+import os
+#endif
 
 struct HybridCodec {
     let tokens: [String]
@@ -23,7 +26,7 @@ struct HybridCodec {
               costs.allSatisfy({ (1...65535).contains($0) }),
               (1...510).contains(syllables.count), Set(syllables).count == syllables.count
         else { throw ModelFailure.invalidPackage }
-        ids = Dictionary(tokens.enumerated().dropFirst(384).map { ($1, $0) }, uniquingKeysWith: min)
+        ids = Dictionary(tokens.enumerated().dropFirst(384).lazy.map { ($1, $0) }, uniquingKeysWith: min)
         sounds = Dictionary(uniqueKeysWithValues: syllables.enumerated().map { ($1, $0 + 2) })
     }
 
@@ -96,67 +99,115 @@ final class FormatFour {
     let folder: URL
     private let codec: HybridCodec
     private let decoder: MLModel
-    private let joint: MLModel
-    private let future: MLModel
+    private var joint: MLModel?
+    private var future: MLModel?
 
     init(folder: URL) throws {
+        try Self.checkMemory(loading: true)
         self.folder = folder
         codec = try HybridCodec(folder: folder)
+        decoder = try Self.load("Decoder", from: folder)
+    }
+
+    private static func load(_ name: String, from folder: URL) throws -> MLModel {
+        try Task.checkCancellation()
         let config = MLModelConfiguration()
+        #if os(iOS)
+        // Avoid reserving accelerator resources in the keyboard extension. Use
+        // the same backend when the companion app verifies an imported model.
+        config.computeUnits = .cpuOnly
+        #else
         config.computeUnits = .cpuAndNeuralEngine
-        func model(_ name: String) throws -> MLModel {
-            try MLModel(contentsOf: folder.appending(path: name + ".mlmodelc"), configuration: config)
-        }
-        decoder = try model("Decoder")
-        joint = try model("Joint")
-        future = try model("Future")
+        #endif
+        return try MLModel(contentsOf: folder.appending(path: name + ".mlmodelc"), configuration: config)
+    }
+
+    private static func checkMemory(loading: Bool = false) throws {
+        try Task.checkCancellation()
+        #if os(iOS) && !targetEnvironment(simulator)
+        // Headroom for the CPU runtime on cold start, or live decoder states
+        // and UI work between tokens. This is not a fixed process limit.
+        let required = (loading ? 24 : 6) * 1024 * 1024
+        guard os_proc_available_memory() >= required else { throw ModelFailure.lowMemory }
+        #endif
     }
 
     private func vector(_ values: [Int], row: Bool = false) throws -> MLMultiArray {
         let size = NSNumber(value: values.count)
         let result = try MLMultiArray(shape: row ? [1, size] : [size], dataType: .int32)
-        for (i, value) in values.enumerated() { result[i] = NSNumber(value: value) }
+        result.withUnsafeMutableBufferPointer(ofType: Int32.self) { buffer, _ in
+            for (i, value) in values.enumerated() { buffer[i] = Int32(clamping: value) }
+        }
         return result
     }
 
-    private func values(_ output: MLFeatureProvider, _ name: String, _ count: Int) throws -> [Double] {
+    private func values(_ output: MLFeatureProvider, _ name: String, _ count: Int) throws -> [Float] {
         guard let array = output.featureValue(for: name)?.multiArrayValue, array.count == count else {
             throw ModelFailure.invalidOutput
         }
-        let result = (0..<count).map { array[$0].doubleValue }
+        // Let Core ML handle strides, including noncontiguous hardware outputs.
+        let result = MLShapedArray<Float>(converting: array).scalars
         guard result.allSatisfy(\.isFinite) else { throw ModelFailure.invalidOutput }
         return result
     }
 
-    func infer(context: String, code: String, words: [Candidate]) throws -> [Candidate] {
-        let prefix = [2] + codec.encode(String(context.suffix(64))).suffix(63)
-        let tokens = Array(prefix)
-        let empty = try MLMultiArray(shape: [12, 4, 64, 64], dataType: .float32)
-        empty.withUnsafeMutableBytes { buffer, _ in _ = buffer.initializeMemory(as: UInt8.self, repeating: 0) }
-        func step(_ id: Int, _ pos: Int, _ cache: MLMultiArray) throws -> (MLMultiArray, MLMultiArray, [Double]) {
-            try Task.checkCancellation()
+    private struct State {
+        let cache: MLMultiArray
+        let hidden: MLMultiArray
+        let logits: [Float]
+    }
+
+    private func step(_ id: Int, _ position: Int, _ history: MLMultiArray) throws -> State {
+        try Self.checkMemory()
+        return try autoreleasepool {
             let input = try MLDictionaryFeatureProvider(dictionary: [
-                "token": vector([id]), "position": vector([pos]), "history": cache
+                "token": vector([id]), "position": vector([position]), "history": history
             ])
             let out = try decoder.prediction(from: input)
-            guard let next = out.featureValue(for: "cache")?.multiArrayValue, next.count == empty.count,
+            guard let next = out.featureValue(for: "cache")?.multiArrayValue, next.count == history.count,
                   let hidden = out.featureValue(for: "hidden")?.multiArrayValue, hidden.count == 512 else {
                 throw ModelFailure.invalidOutput
             }
-            return (next, hidden, try values(out, "logits", 16384))
+            return State(cache: next, hidden: hidden, logits: try values(out, "logits", 16384))
         }
-        var result = try step(2, 0, empty)
-        for i in tokens.indices.dropFirst() { result = try step(tokens[i], i, result.0) }
+    }
+
+    private func start() throws -> State {
+        let empty = try MLMultiArray(shape: [12, 4, 64, 64], dataType: .float32)
+        empty.withUnsafeMutableBytes { buffer, _ in _ = buffer.initializeMemory(as: UInt8.self, repeating: 0) }
+        return try step(2, 0, empty)
+    }
+
+    // Keep only the best 16 eligible tokens. Equal scores preserve vocabulary order.
+    private func continuations(_ logits: [Float]) -> [Int] {
+        var best = [Int]()
+        let eligible = /[㐀-鿿，。？！、]{1,8}/
+        for id in 384..<logits.count {
+            if best.count == 16, let last = best.last, logits[id] <= logits[last] { continue }
+            guard codec.tokens[id].wholeMatch(of: eligible) != nil else { continue }
+            let index = best.firstIndex { logits[id] > logits[$0] } ?? best.endIndex
+            best.insert(id, at: index)
+            if best.count > 16 { best.removeLast() }
+        }
+        return best
+    }
+
+    func infer(context: String, code: String, words: [Candidate]) throws -> [Candidate] {
+        try Self.checkMemory()
+        let tokens = [2] + Array(codec.encode(String(context.suffix(64))).suffix(63))
+        var result = try start()
+        for i in tokens.indices.dropFirst() { result = try step(tokens[i], i, result.cache) }
         if words.isEmpty {
-            let draft = try future.prediction(from: MLDictionaryFeatureProvider(dictionary: ["features": result.1]))
+            try Self.checkMemory()
+            let future = try future ?? Self.load("Future", from: folder)
+            self.future = future
+            let draft = try future.prediction(from: MLDictionaryFeatureProvider(dictionary: ["features": result.hidden]))
             let proposals = try values(draft, "proposals", 32768)
             let stops = try values(draft, "stops", 2)
-            let top = result.2.indices.filter { index in
-                index >= 384 && codec.tokens[index].wholeMatch(of: /[㐀-鿿，。？！、]{1,8}/) != nil
-            }.sorted { result.2[$0] > result.2[$1] }.prefix(16)
+            let top = continuations(result.logits)
             var suggestions = top.map { codec.tokens[$0] }
             if let first = top.first, tokens.count < 64, stops[0] < 0.5 {
-                let next = try step(first, tokens.count, result.0).2
+                let next = try step(first, tokens.count, result.cache).logits
                 if let id = next.indices.max(by: { next[$0] < next[$1] }),
                    id == proposals.indices.prefix(16384).max(by: { proposals[$0] < proposals[$1] }),
                    id >= 384, codec.tokens[id].wholeMatch(of: /[㐀-鿿]{1,8}/) != nil {
@@ -172,20 +223,23 @@ final class FormatFour {
             let ids = codec.encode(String(item.text.prefix(32)))
             var sum = 0.0
             for (offset, id) in ids.enumerated() {
-                let logits = state.2
-                let high = logits.max() ?? 0
-                sum += logits[id] - high - log(logits.reduce(0) { $0 + exp($1 - high) })
+                let logits = state.logits
+                let high = Double(logits.max() ?? 0)
+                sum += Double(logits[id]) - high - log(logits.reduce(0) { $0 + exp(Double($1) - high) })
                 if offset + 1 == ids.count || tokens.count + offset >= 64 {
                     return sum / Double(offset + 1)
                 }
-                state = try step(id, tokens.count + offset, state.0)
+                state = try step(id, tokens.count + offset, state.cache)
             }
             return -32.0
         }
         guard scores.allSatisfy(\.isFinite) else { throw ModelFailure.invalidOutput }
+        try Self.checkMemory()
+        let joint = try joint ?? Self.load("Joint", from: folder)
+        self.joint = joint
         let packed = codec.pack(tokens, code, pool, scores)
         let input = try MLDictionaryFeatureProvider(dictionary: ["packed": vector(packed, row: true)])
-        let deltas = try values(joint.prediction(from: input), "scores", 48)
+        let deltas = try values(joint.prediction(from: input), "scores", 48).map(Double.init)
         let order = pool.indices.sorted { scores[$0] + deltas[3 * $0] > scores[$1] + deltas[3 * $1] }
         guard let best = order.first, scores[best] + deltas[3 * best] > deltas[1] else { return words }
         return order.map { pool[$0] } + words.dropFirst(pool.count)
