@@ -41,6 +41,17 @@ func checkCoreMLPackage() async throws {
     await store.unload()
     let reloaded = try await store.predict(context: "今天", code: "nihao", words: words)
     #expect(reloaded == results)
+    let shared = ["今天一起吃饭", "今天一起出发", "今天", "今晚一起吃饭", "今晚一起出发"]
+        .enumerated().map { Candidate(index: $0, text: $1) }
+    let session = UUID()
+    for context in ["今天", "今天", "今天好", "昨天", ""] {
+        let warm = try await store.predict(context: context, code: "jt", words: shared, session: session)
+        let fresh = ModelStore(root: root)
+        let cold = try await fresh.predict(context: context, code: "jt", words: shared)
+        #expect(warm == cold)
+        await fresh.unload()
+    }
+    await store.endSession(session)
     let cancelled = Task {
         withUnsafeCurrentTask { $0?.cancel() }
         return try await store.predict(context: "我们", code: "", words: [])

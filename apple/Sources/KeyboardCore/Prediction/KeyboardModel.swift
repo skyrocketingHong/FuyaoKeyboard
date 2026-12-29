@@ -107,7 +107,7 @@ struct HybridCodec {
     }
 }
 
-/// Isolated by ModelStore. KV buffers are local to one request, never shared across clients.
+/// ModelStore isolates one editor's prefill. Candidate branches stay local to one request.
 final class KeyboardModel {
     private let graph: PinyinGraph?
     var hasPaths: Bool { graph != nil }
@@ -118,6 +118,12 @@ final class KeyboardModel {
     private let decoder: MLModel
     private var joint: MLModel?
     private var future: MLModel?
+    private var prefilled: (tokens: [Int], state: State)?
+
+    private var reduced: Bool {
+        let process = ProcessInfo.processInfo
+        return process.isLowPowerModeEnabled || process.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+    }
 
     init(folder: URL) throws {
         try Self.checkMemory(loading: true)
@@ -236,9 +242,76 @@ final class KeyboardModel {
     }
 
     private func prefill(_ tokens: [Int]) throws -> State {
-        var result = try start()
-        for i in tokens.indices.dropFirst() { result = try step(tokens[i], i, result.cache) }
+        try Self.checkMemory()
+        let cacheable = !reduced
+        // Compare actual token IDs. A changed word boundary can retokenize
+        // earlier characters even when the editor text simply grew.
+        var result: State
+        let first: Int
+        if cacheable, let saved = prefilled, tokens.starts(with: saved.tokens) {
+            result = saved.state
+            first = saved.tokens.count
+        } else {
+            prefilled = nil
+            result = try start()
+            first = 1
+        }
+        for i in first..<tokens.count { result = try step(tokens[i], i, result.cache) }
+        try Task.checkCancellation()
+        if cacheable { prefilled = (tokens, result) }
         return result
+    }
+
+    private struct Branch {
+        let state: State
+        let depth: Int
+        let sum: Double
+        private let peak: Double
+        private let normalizer: Double
+
+        init(state: State, depth: Int = 0, sum: Double = 0) {
+            self.state = state
+            self.depth = depth
+            self.sum = sum
+            let high = Double(state.logits.max() ?? 0)
+            peak = high
+            normalizer = log(state.logits.reduce(0) { $0 + exp(Double($1) - high) })
+        }
+
+        func score(_ id: Int) -> Double {
+            sum + (Double(state.logits[id]) - peak - normalizer)
+        }
+    }
+
+    /// Visit the token trie in lexical order. Retain one branching state
+    /// for the next path, keeping memory bounded even at 16 layers.
+    private func score(_ encoded: [[Int]], pool: [Candidate], prefix: [Int]) throws -> [Double] {
+        let base = Branch(state: try prefill(prefix))
+        var shared = base
+        var scores = [Double](repeating: 0, count: encoded.count)
+        let order = encoded.indices.sorted { encoded[$0].lexicographicallyPrecedes(encoded[$1]) }
+        for (position, index) in order.enumerated() {
+            let tokens = encoded[index]
+            var common = 0
+            if position + 1 < order.count {
+                let next = encoded[order[position + 1]]
+                while common + 1 < min(tokens.count, next.count), tokens[common] == next[common] { common += 1 }
+            }
+            var branch = shared
+            if common < branch.depth { shared = base }
+            for i in branch.depth..<tokens.count {
+                try Task.checkCancellation()
+                let sum = branch.score(tokens[i])
+                if i + 1 == tokens.count {
+                    scores[index] = sum / Double(pool[index].text.unicodeScalars.count)
+                } else {
+                    let state = try step(tokens[i], prefix.count + i, branch.state.cache)
+                    branch = Branch(state: state, depth: i + 1, sum: sum)
+                    if branch.depth == common { shared = branch }
+                }
+            }
+        }
+        return scores
     }
 
     func predict(context: String) throws -> [Candidate] {
@@ -265,13 +338,14 @@ final class KeyboardModel {
 
     }
 
-    func reset() { graph?.reset() }
+    func reset() {
+        prefilled = nil
+        graph?.reset()
+    }
 
     /// The calling session supplies only the permitted context.
     func generate(code: String, fullPinyin: Bool, context: String = "") throws -> [PinyinGraph.Match] {
         guard fullPinyin, let graph else { self.graph?.reset(); return [] }
-        let process = ProcessInfo.processInfo
-        let reduced = process.isLowPowerModeEnabled || process.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
         return try graph.lookup(code, context: context, reduced: reduced)
     }
 
@@ -311,16 +385,18 @@ final class KeyboardModel {
             guard !existing.contains(match.text) else { return nil }
             return Candidate(index: -1_000 - index, text: match.text)
         }
-        let pathSlots = hasLattice ? 7 : 6
+        let constrained = hasLattice && reduced
+        let nativeSlots = constrained ? 4 : 6
+        let pathSlots = constrained ? 3 : (hasLattice ? 7 : 6)
         Self.reserveAbbreviation(in: &generated, paths: paths, slots: pathSlots)
         let repairs = correct(words, paths: paths)
-        var choices = Array(native.prefix(6))
+        var choices = Array(native.prefix(nativeSlots))
         choices += generated.prefix(pathSlots)
         choices += repairs
-        choices += native.dropFirst(6)
+        choices += native.dropFirst(nativeSlots)
         choices += generated.dropFirst(pathSlots)
         var pool = [Candidate](), encoded = [[Int]]()
-        for item in choices where pool.count < 16 {
+        for item in choices where pool.count < (constrained ? 8 : 16) {
             guard (1...32).contains(item.text.unicodeScalars.count) else { continue }
             let ids = codec.encode(item.text)
             guard (1...64).contains(ids.count) else { continue }
@@ -330,22 +406,7 @@ final class KeyboardModel {
         guard pool.first == first, let longest = encoded.map(\.count).max() else { return native }
         let tokens = prefix(context)
         let scoring = Self.scoringPrefix(tokens, longest: longest)
-        let result = try prefill(scoring)
-        let scores = try pool.indices.map { index -> Double in
-            var state = result
-            let ids = encoded[index]
-            var sum = 0.0
-            for (offset, id) in ids.enumerated() {
-                try Task.checkCancellation()
-                let logits = state.logits
-                let high = Double(logits.max() ?? 0)
-                sum += Double(logits[id]) - high - log(logits.reduce(0) { $0 + exp(Double($1) - high) })
-                if offset + 1 < ids.count {
-                    state = try step(id, scoring.count + offset, state.cache)
-                }
-            }
-            return sum / Double(pool[index].text.unicodeScalars.count)
-        }
+        let scores = try score(encoded, pool: pool, prefix: scoring)
         guard scores.allSatisfy(\.isFinite) else { throw ModelFailure.invalidOutput }
         try Self.checkMemory()
         let joint = try joint ?? Self.load("Joint", from: folder, descriptor: descriptor)
