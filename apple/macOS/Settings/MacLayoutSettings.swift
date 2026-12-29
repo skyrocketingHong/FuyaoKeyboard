@@ -9,8 +9,21 @@ struct MacLayoutSettings: View {
     @AppStorage("languageKey", store: KeyboardStorage.defaults) private var language = "j"
     @AppStorage("panelKey", store: KeyboardStorage.defaults) private var panel = "k"
 
+    @State private var previewStyle = CandidatePreview.Style.system
+
     var body: some View {
         Form {
+            Section("候选预览") {
+                CandidatePreview(vertical: vertical, comments: !hide, spelling: !hideCode, style: previewStyle)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 6)
+                Picker("预览外观", selection: $previewStyle) {
+                    Text("跟随系统").tag(CandidatePreview.Style.system)
+                    Text("浅色").tag(CandidatePreview.Style.light)
+                    Text("深色").tag(CandidatePreview.Style.dark)
+                }
+                .pickerStyle(.segmented)
+            }
             Section("候选窗口") {
                 Toggle("纵向排列", isOn: $vertical)
                 Toggle("隐藏编码", isOn: $hideCode)
@@ -20,7 +33,7 @@ struct MacLayoutSettings: View {
             Section("快捷键") {
                 shortcut("中英切换", $language, except: panel)
                 shortcut("快捷面板", $panel, except: language)
-                Text("数字按原候选页编号选词，空格确认首选。方向键移动，Page Up 和 Page Down 翻页。")
+                Text("数字键按原页编号选词。按上下键选择候选，空格确认高亮项。左右键移动光标，Page Up 和 Page Down 翻页。")
             }
         }
     }

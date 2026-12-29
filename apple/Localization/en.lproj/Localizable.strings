@@ -150,7 +150,6 @@
 "操作完成" = "Done";
 "改选样本" = "Alternative selections";
 "敏感剪贴板内容默认遮罩，不能分词或存为常用语。诊断只显示版本、模型状态和性能数据。" = "Sensitive clipboard items are masked and cannot be segmented or saved as phrases. Diagnostics show only versions, model status and performance.";
-"数字按原候选页编号选词，空格确认首选。方向键移动，Page Up 和 Page Down 翻页。" = "Number keys use the original page order. Space selects the first candidate. Use arrows to move and Page Up or Page Down to change pages.";
 "数据使用" = "Data Use";
 "文字预测" = "Text Prediction";
 "文字预测只在本机运行。键盘不联网，方案更新和已启用的同步由管理应用执行。系统听写遵循系统隐私设置。" = "Prediction runs on this device. Only the management app connects to the network to update schemes or sync when enabled. System Dictation follows system privacy settings.";
@@ -354,3 +353,12 @@
 "搜索设置" = "Search Settings";
 "输入与学习" = "Input and Learning";
 "数据与隐私" = "Data and Privacy";
+"候选预览" = "Candidate Preview";
+"数字键按原页编号选词。按上下键选择候选，空格确认高亮项。左右键移动光标，Page Up 和 Page Down 翻页。" = "Number keys use the original page order. Select with Up and Down and confirm the highlighted candidate with Space. Left and Right move the cursor. Use Page Up and Page Down to change pages.";
+"候选示例编码" = "key";
+"候选示例一" = "key";
+"候选示例二" = "keys";
+"候选示例三" = "keyboard";
+"候选注释一" = "noun";
+"候选注释二" = "plural";
+"候选注释三" = "noun";

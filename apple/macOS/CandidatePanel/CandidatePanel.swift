@@ -3,10 +3,7 @@ import KeyboardCore
 
 @MainActor
 final class CandidatePanel: NSPanel {
-    private let backdrop = CandidateBackdrop()
-    private let header = NSStackView()
-    private let stack = NSStackView()
-    private let scroll = NSScrollView()
+    private let candidates = CandidateView()
     private weak var session: InputSession?
     private var buttons: [CandidateButton] = []
     private var focused: CandidateButton?
@@ -30,23 +27,11 @@ final class CandidatePanel: NSPanel {
         becomesKeyOnlyIfNeeded = true
 
         animationBehavior = .none
-        contentView = backdrop
-        backdrop.addSubview(header)
-        backdrop.addSubview(scroll)
-        header.orientation = .horizontal
-        header.alignment = .centerY
-        header.edgeInsets = NSEdgeInsets(top: 6, left: 12, bottom: 0, right: 8)
-        header.spacing = 6
-        stack.spacing = 4
-        scroll.drawsBackground = false
-        scroll.documentView = stack
-        scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
+        contentView = candidates
     }
 
     func hide() {
-        stack.layer?.removeAllAnimations()
-        stack.alphaValue = 1
+        candidates.endTransition()
         orderOut(nil)
         session = nil
         focused = nil
@@ -57,12 +42,7 @@ final class CandidatePanel: NSPanel {
 
     private func removeItems() {
         buttons.removeAll(keepingCapacity: true)
-        for container in [backdrop.controls, header, stack] {
-            for view in container.arrangedSubviews {
-                container.removeArrangedSubview(view)
-                view.removeFromSuperview()
-            }
-        }
+        candidates.clear()
     }
 
     func show(_ input: InputSession, at rect: NSRect, screen: NSScreen, filter: CandidateFilter) {
@@ -76,11 +56,9 @@ final class CandidatePanel: NSPanel {
         session = input
         lastCode = code
         removeItems()
-        let margin: CGFloat = vertical ? 9 : 6
-        stack.edgeInsets = NSEdgeInsets(top: 6, left: margin, bottom: 6, right: margin)
-        stack.orientation = vertical ? .vertical : .horizontal
-        stack.alignment = vertical ? .leading : .centerY
-        configureHeader(input, showCode: !defaults.bool(forKey: "hidePreedit"))
+        let preedit = defaults.bool(forKey: "hidePreedit") ? "" : input.preedit
+        candidates.configure(vertical: vertical, preedit: preedit)
+        configurePager(input)
         let groups = filter == .all ? [CandidateGroup(words: input.candidates)]
             : HanIndex.bundled?.filter(input.candidates, mode: filter) ?? [CandidateGroup(words: input.candidates)]
         for group in groups {
@@ -88,7 +66,7 @@ final class CandidatePanel: NSPanel {
                 let label = NSTextField(labelWithString: heading)
                 label.font = .systemFont(ofSize: 12, weight: .semibold)
                 label.textColor = .secondaryLabelColor
-                stack.addArrangedSubview(label)
+                candidates.stack.addArrangedSubview(label)
             }
             for word in group.words {
                 let button = CandidateButton(word: word, number: input.number(for: word.index), showComment: showComment)
@@ -103,46 +81,28 @@ final class CandidatePanel: NSPanel {
                     button.menu = menu
                 }
                 buttons.append(button)
-                stack.addArrangedSubview(button)
+                candidates.stack.addArrangedSubview(button)
             }
         }
         if buttons.isEmpty {
             let reset = NSButton(title: String(localized: "显示全部候选"), target: self, action: #selector(resetFilter))
             reset.bezelStyle = .accessoryBarAction
-            stack.addArrangedSubview(reset)
+            candidates.stack.addArrangedSubview(reset)
         }
         let kept = buttons.first { $0.word == previous }
         browsing = kept != nil
         let highlighted = input.highlight == 0 ? nil : buttons.first { input.number(for: $0.word.index) == input.highlight + 1 }
         focused = kept ?? highlighted ?? buttons.first
         focused?.current = true
-        layoutContent(at: rect, in: screen.visibleFrame)
-        revealFocus()
-        // Keep rapid typing, repositioning and prediction updates immediate.
-        if reveal && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            stack.alphaValue = 0.65
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.12
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                stack.animator().alphaValue = 1
-            }
-        } else {
-            stack.layer?.removeAllAnimations()
-            stack.alphaValue = 1
-        }
+        let frame = CandidateLayout.frame(fitting: candidates.contentSize, at: rect, in: screen.visibleFrame)
+        setFrame(frame, display: false)
+        candidates.layoutSubtreeIfNeeded()
+        candidates.reveal(focused)
+        candidates.transition(animated: reveal)
         orderFrontRegardless()
     }
 
-    private func configureHeader(_ input: InputSession, showCode: Bool) {
-        if showCode && !input.preedit.isEmpty {
-            let field = NSTextField(labelWithString: String(input.preedit.prefix(60)))
-            field.lineBreakMode = .byTruncatingMiddle
-            field.font = .systemFont(ofSize: 13, weight: .medium)
-            field.textColor = .secondaryLabelColor
-            field.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            header.addArrangedSubview(field)
-        }
+    private func configurePager(_ input: InputSession) {
         guard input.page > 0 || !input.isLastPage else { return }
         for backward in [true, false] {
             let title = backward ? String(localized: "上一页") : String(localized: "下一页")
@@ -154,37 +114,15 @@ final class CandidatePanel: NSPanel {
             button.isEnabled = backward ? input.page > 0 : !input.isLastPage
             button.toolTip = title
             button.setAccessibilityLabel(title)
-            backdrop.controls.addArrangedSubview(button)
+            candidates.controls.addArrangedSubview(button)
             if backward {
                 let page = NSTextField(labelWithString: (input.page + 1).formatted())
                 page.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
                 page.setAccessibilityLabel(String(localized: "第 \(input.page + 1) 页"))
-                backdrop.controls.addArrangedSubview(page)
+                candidates.controls.addArrangedSubview(page)
             }
         }
-        header.addArrangedSubview(backdrop.pager)
-    }
-
-    private func layoutContent(at caret: CGRect, in screen: CGRect) {
-        let top = header.arrangedSubviews.isEmpty ? .zero : header.fittingSize
-        let list = stack.fittingSize
-        let size = NSSize(width: max(top.width, list.width), height: top.height + list.height)
-        let frame = CandidateLayout.frame(fitting: size, at: caret, in: screen)
-        setFrame(frame, display: false)
-        let height = max(0, frame.height - top.height)
-        header.frame = NSRect(x: 0, y: height, width: frame.width, height: top.height)
-        header.isHidden = top.height == 0
-        scroll.frame = NSRect(x: 0, y: 0, width: frame.width, height: height)
-        scroll.hasHorizontalScroller = list.width > frame.width
-        scroll.hasVerticalScroller = list.height > height
-        stack.setFrameSize(list)
-        stack.layoutSubtreeIfNeeded()
-        stack.scroll(NSPoint(x: 0, y: stack.isFlipped ? 0 : max(0, list.height - height)))
-    }
-
-    private func revealFocus() {
-        guard let focused else { return }
-        stack.scrollToVisible(focused.frame.insetBy(dx: -4, dy: -4))
+        candidates.header.addArrangedSubview(candidates.pager)
     }
 
     func move(by amount: Int) -> Bool {
@@ -205,7 +143,7 @@ final class CandidatePanel: NSPanel {
         focused?.current = false
         focused = button
         button.current = true
-        revealFocus()
+        candidates.reveal(button)
     }
 
     override func sendEvent(_ event: NSEvent) {
