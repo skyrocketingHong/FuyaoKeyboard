@@ -118,10 +118,9 @@ final class KeyboardSurface: UIView {
         let rebuild = next.rows != layout?.rows
         let changePlane = layout != nil && value.field != traits.field
         traits = value
-        layout = next
         if rebuild {
-            cancelTouches()
-            for key in rows.joined() { key.removeFromSuperview() }
+            releaseInactiveLayout()
+            layout = next
             rows = next.rows.map { row in
                 row.map { slot in
                     let button = KeyButton(slot: slot, surface: self)
@@ -139,6 +138,13 @@ final class KeyboardSurface: UIView {
             }
         }
         setNeedsLayout()
+    }
+
+    func releaseInactiveLayout() {
+        cancelTouches()
+        for key in rows.joined() { key.removeFromSuperview() }
+        rows = []
+        layout = nil
     }
 
     func cancelTouches() {

@@ -43,6 +43,7 @@ extension EngineTests {
         #expect(received == Array(repeating: "你好", count: 3))
         #expect(!FileManager.default.fileExists(atPath: root.appending(path: "RimeUser").path))
         settings.set("local", forKey: "predictionMode")
+        session.context = { Issue.record("Cancelled prediction read host text"); return "" }
         session.switchSchema("fuyao_rime")
         for key in "nihao".utf8 { session.key(Int32(key)) }
         session.reset()

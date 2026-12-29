@@ -70,6 +70,15 @@ final class KeyboardViewController: UIInputViewController {
         case keyboard, picker(PickerKind), search, expanded, options, schemes, clips(Bool), parts, notice
     }
 
+    private struct ToolbarState: Equatable {
+        let collapsed: Bool
+        let wide: Bool
+        let split: Bool
+        let clipboard: Bool
+    }
+
+    private var toolbarState: ToolbarState?
+    private var dispatchingKey = false
     private let keys = KeyboardSurface()
     private var picker: PickerPanel?
     private let primary = KeyboardBar()
@@ -139,7 +148,10 @@ final class KeyboardViewController: UIInputViewController {
         super.didReceiveMemoryWarning()
         if page == .search || picker != nil || clipboard != nil || clipboardLoad != nil { show(.keyboard) }
         if let host { host.memoryWarning() }
-        else { Task { await ModelStore.shared.unload() } }
+        else {
+            keys.releaseInactiveLayout()
+            Task { await ModelStore.shared.unload() }
+        }
     }
 
     private func beginField() {
@@ -165,7 +177,7 @@ final class KeyboardViewController: UIInputViewController {
             return String(text.suffix(128))
         }
         session.onCommit = { [weak self] text in self?.commit(text, to: next) ?? false }
-        session.onChange = { [weak self] in self?.refresh() }
+        session.onChange = { [weak self] in self?.sessionChanged() }
         setAppearance()
         autocapitalize()
         refresh()
@@ -184,6 +196,7 @@ final class KeyboardViewController: UIInputViewController {
         field = nil
         page = .keyboard
         closeClipboard()
+        toolbarState = nil
         panel.set([])
         primary.set([])
         secondary.set([])
@@ -343,8 +356,16 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    private func sessionChanged() {
+        if !dispatchingKey { refresh() }
+    }
+
     private func dispatch(_ action: KeyStroke) {
         guard validate(), let session = input else { return }
+        // A key can reset composition, commit and change Shift in one pass.
+        // Paint the final state once. Async candidates update independently.
+        dispatchingKey = true
+        defer { dispatchingKey = false }
         switch action {
         case .key(let text):
             if text.unicodeScalars.count == 1, let scalar = text.unicodeScalars.first {
@@ -402,7 +423,8 @@ final class KeyboardViewController: UIInputViewController {
 
     private func orderedSchemas(_ session: InputSession) -> [String] {
         let saved = KeyboardStorage.defaults.stringArray(forKey: "schemaOrder") ?? []
-        return saved.filter { session.schemas[$0] != nil } + session.schemas.keys.filter { !saved.contains($0) }.sorted()
+        let installed = session.schemas
+        return saved.filter { installed[$0] != nil } + installed.keys.filter { !saved.contains($0) }.sorted()
     }
 
     private func installGlobe(_ button: UIControl) {
@@ -483,6 +505,7 @@ final class KeyboardViewController: UIInputViewController {
         if page == .expanded && input.preedit.isEmpty && input.candidates.isEmpty { page = .keyboard }
         keys.isHidden = page != .keyboard && page != .search
         if !keys.isHidden && view.subviews.last !== keys { view.bringSubviewToFront(keys) }
+        if page != .keyboard || !input.preedit.isEmpty || !input.candidates.isEmpty { toolbarState = nil }
         let panelWasVisible = !panel.isHidden
         panel.isHidden = true
         hasSecondBar = false
@@ -494,6 +517,10 @@ final class KeyboardViewController: UIInputViewController {
             } else if !input.candidates.isEmpty {
                 candidates(input, in: primary)
             } else {
+                let next = ToolbarState(collapsed: collapsed, wide: traits.wide,
+                                        split: traits.preferences.split, clipboard: field.clipboard)
+                guard toolbarState != next else { break }
+                toolbarState = next
                 let toggle = button(collapsed ? keyboardString("展开工具") : keyboardString("收起工具"),
                                     collapsed ? "chevron.right" : "chevron.left") { controller in
                     controller.collapsed.toggle()
@@ -539,8 +566,9 @@ final class KeyboardViewController: UIInputViewController {
             }
             list(keyboardString("方案开关"), buttons: buttons)
         case .schemes:
+            let installed = input.schemas
             var buttons = orderedSchemas(input).map { id in
-                let item = button(input.schemas[id] ?? id) { owner in
+                let item = button(installed[id] ?? id) { owner in
                     owner.overrideField = nil
                     owner.host?.switchSchema(id)
                     owner.show(.keyboard)
@@ -689,7 +717,7 @@ final class KeyboardViewController: UIInputViewController {
         if !host.schemaID.isEmpty && session.schemaID != host.schemaID { session.switchSchema(host.schemaID) }
         if session.isEnglish != host.isEnglish { session.toggleEnglish() }
         search = session
-        session.onChange = { [weak self] in self?.refresh() }
+        session.onChange = { [weak self] in self?.sessionChanged() }
         session.onCommit = { [weak self] text in
             if let self { query = String((query + text).suffix(64)) }
             return false

@@ -300,10 +300,11 @@ public final class InputSession {
     private func report(_ mode: PredictionMode, _ why: String) {
         actualMode = mode
         fallback = why
-        if fullAccess && !restricted {
+        guard fullAccess && !restricted else { return }
+        if defaults.string(forKey: "actualMode") != mode.rawValue {
             defaults.set(mode.rawValue, forKey: "actualMode")
-            defaults.set(why, forKey: "modelReason")
         }
+        if defaults.string(forKey: "modelReason") != why { defaults.set(why, forKey: "modelReason") }
     }
 
     private func apply(_ result: Prediction) {
@@ -317,13 +318,12 @@ public final class InputSession {
     private func request() {
         let mode = preferred
         guard mode != .traditional, !lowMemory else { return }
+        let schemaID = self.schemaID
         let language = defaults.dictionary(forKey: "schemaLanguages")?[schemaID] as? String
         let compatible = language.map { $0 == "zh-Hans" || $0 == "zh" } ??
             (["fuyao_rime", "rime_ice", "t9", "luna_pinyin"].contains(schemaID) || schemaID.hasPrefix("double_pinyin"))
         guard compatible else { report(.traditional, "unsupported"); return }
         let code = rawInput
-        let history = String((context?() ?? confirmed).suffix(64))
-        guard !history.isEmpty || !code.isEmpty else { return }
         let id = generation
         let learning = mayLearn
         let includeHistory = defaults.bool(forKey: "historyIndex")
@@ -334,15 +334,34 @@ public final class InputSession {
             try? await Task.sleep(for: .milliseconds(mode == .apple ? 1800 : 850))
             guard !Task.isCancelled, let self, id == generation else { return }
             cancel()
+            guard preferred == mode, mayLearn == learning, currentSource == source() else { return }
             report(.traditional, "timeout")
         }
         inference = Task { [weak self] in
             do {
                 try await Task.sleep(for: .milliseconds(mode == .apple ? 260 : 55))
-                guard self?.generation == id else { return }
-                let pool = self?.withCorrections(original, code: code) ?? original
-                var result = try await Predictor.run(mode: mode, context: history, code: code, words: pool, useLocal: local)
-                if result.mode == .traditional { result = Prediction(candidates: original, mode: .traditional, reason: result.reason) }
+                try Task.checkCancellation()
+                // Only read host text after the pause. A cancelled key or an
+                // unavailable model without personal ranking needs no context
+                // and must not create a speculative Rime session.
+                let ready = mode == .local ? await ModelStore.shared.installed : true
+                try Task.checkCancellation()
+                guard self?.generation == id, self?.preferred == mode, self?.mayLearn == learning else { return }
+                if !ready && !learning {
+                    self?.deadline?.cancel()
+                    self?.report(.traditional, "local.noModel")
+                    return
+                }
+                let history = String((self?.context?() ?? self?.confirmed ?? "").suffix(64))
+                guard !history.isEmpty || !code.isEmpty else { self?.deadline?.cancel(); return }
+                var result = Prediction(candidates: original, mode: .traditional, reason: "local.noModel")
+                if ready {
+                    let pool = self?.withCorrections(original, code: code) ?? original
+                    result = try await Predictor.run(mode: mode, context: history, code: code, words: pool, useLocal: local)
+                    if result.mode == .traditional {
+                        result = Prediction(candidates: original, mode: .traditional, reason: result.reason)
+                    }
+                }
                 try Task.checkCancellation()
                 if learning, let personal = try? await Learner.shared.apply(user, result.candidates, code, history, includeHistory) {
                     result = Prediction(candidates: personal, mode: result.mode, reason: result.reason)
@@ -354,6 +373,7 @@ public final class InputSession {
             } catch ModelFailure.lowMemory {
                 guard !Task.isCancelled, let self, generation == id else { return }
                 deadline?.cancel()
+                guard preferred == mode, mayLearn == learning, currentSource == source() else { return }
                 // Keep the original page, without loading the personal index.
                 // A later key may retry if the system has reclaimed memory.
                 report(.traditional, "lowMemory")
@@ -362,11 +382,11 @@ public final class InputSession {
     }
 
     private func withCorrections(_ words: [Candidate], code: String) -> [Candidate] {
-        guard ["fuyao_rime", "rime_ice"].contains(schemaID), (4...32).contains(code.count),
+        guard words.count < 16, ["fuyao_rime", "rime_ice"].contains(schemaID), (4...32).contains(code.count),
               code.allSatisfy({ $0.isASCII && $0.isLetter }), let other = try? RimeEngine.shared.makeSession()
         else { return words }
         defer { other.close() }
-        _ = other.selectSchema(schemaID)
+        if other.schemaID != schemaID && !other.selectSchema(schemaID) { return words }
         let keys = ["qwertyuiop", "asdfghjkl", "zxcvbnm"].enumerated().flatMap { row, chars in
             chars.enumerated().map { ($1, $0 * 2 + row, row) }
         }
