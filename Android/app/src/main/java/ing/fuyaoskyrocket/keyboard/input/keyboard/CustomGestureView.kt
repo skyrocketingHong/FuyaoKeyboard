@@ -129,6 +129,12 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 y < (height + touchSlop)
     }
 
+    // Keep repeatStarted set until UP. A stopped hold may still turn into a swipe, never a tap.
+    internal fun stopRepeating() {
+        repeatJob?.cancel()
+        repeatJob = null
+    }
+
     private fun resetState() {
         gestureActive = false
         touchMovedOutside = false
@@ -136,8 +142,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
         longPressJob?.cancel()
         longPressJob = null
         repeatStarted = false
-        repeatJob?.cancel()
-        repeatJob = null
+        stopRepeating()
         if (swipeEnabled) {
             if (swipeRepeatEnabled) {
                 swipeRepeatTriggered = false
@@ -248,15 +253,12 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                         longPressJob?.cancel()
                         longPressJob = null
                     }
-                    if (repeatEnabled) {
-                        repeatJob?.cancel()
-                        repeatJob = null
-                    }
+                    if (repeatEnabled) stopRepeating()
                     if (repeatStarted || !swipeEnabled) {
                         isPressed = false
                     }
                 }
-                if (!swipeEnabled || longPressTriggered || repeatStarted) return true
+                if (!swipeEnabled || longPressTriggered || (repeatStarted && !swipeRepeatEnabled)) return true
                 // A vertical space flick should not move the caret on its way to the threshold.
                 val movingUp = verticalFlick && swipeRepeatEnabled && !gestureConsumed &&
                     touchStartY - y > kotlin.math.abs(x - touchStartX)
@@ -318,10 +320,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 longPressJob?.cancel()
                 longPressJob = null
             }
-            if (repeatEnabled && !repeatStarted) {
-                repeatJob?.cancel()
-                repeatJob = null
-            }
+            if (repeatEnabled) stopRepeating()
         }
         when (axis) {
             SwipeAxis.X -> {

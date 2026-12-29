@@ -42,12 +42,20 @@ sealed class KeyAction {
         private var step = 0
         var limit = 0
             private set
+        var preparing = false
+            private set
         var refresh: (() -> Unit)? = null
         private var preview: ((Int) -> Unit)? = null
         var finish: ((Boolean) -> Unit)? = null
 
+        fun prepare(onEnd: (Boolean) -> Unit) {
+            preparing = true
+            finish = onEnd
+        }
+
         fun ready(count: Int, select: (Int) -> Unit) {
             if (finish == null) return
+            preparing = false
             limit = count
             step = 0
             preview = select
@@ -65,12 +73,14 @@ sealed class KeyAction {
 
         fun end(cancelled: Boolean) {
             val done = finish
+            val abort = cancelled || preparing || step == 0
             finish = null
             preview = null
             limit = 0
+            preparing = false
             if (cancelled) refresh?.invoke()
             refresh = null
-            done?.invoke(cancelled || step == 0)
+            done?.invoke(abort)
         }
     }
 

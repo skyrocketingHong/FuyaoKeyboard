@@ -1,13 +1,61 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import ing.fuyaoskyrocket.keyboard.core.CapabilityFlag
+import ing.fuyaoskyrocket.keyboard.core.CapabilityFlags
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
+import ing.fuyaoskyrocket.keyboard.lm.ModelAccess
+import ing.fuyaoskyrocket.keyboard.lm.modelAccess
 import org.junit.Assert.*
 import org.junit.Test
 
 class SwipeDeleteTest {
     private val sentence = "See you Friday after work"
     private val anchor = sentence.length
+
+    @Test fun aChatEditorCanDisableSuggestionsWithoutDisablingExplicitEdits() {
+        val text = InputType.TYPE_CLASS_TEXT
+        for (flag in listOf(InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE)) {
+            val type = text or flag
+            val access = modelAccess(type, EditorInfo.IME_ACTION_SEND,
+                CapabilityFlags(CapabilityFlag.NoSpellCheck), false, emptyList())
+            assertEquals(ModelAccess.CommitOnly, access)
+            assertTrue(canSwipeDelete(type, access, remote = false))
+            assertFalse(canSwipeDelete(type, access, remote = true))
+        }
+        for (access in listOf(ModelAccess.Blocked, ModelAccess.PredictionOnly)) {
+            assertFalse(canSwipeDelete(text, access, remote = false))
+        }
+        assertFalse(canSwipeDelete(InputType.TYPE_NULL, ModelAccess.CommitOnly, remote = false))
+        assertFalse(canSwipeDelete(InputType.TYPE_CLASS_NUMBER, ModelAccess.Context, remote = false))
+    }
+
+    @Test fun aPendingDragCannotDeleteWhenReleasedBeforeTheEditorResponds() {
+        val drag = KeyAction.SwipeDelete(true)
+        var aborted = false
+        drag.prepare { aborted = it }
+        assertTrue(drag.preparing)
+        assertFalse(drag.move(44f, 12f, 44f))
+        drag.end(false)
+        assertTrue(aborted)
+        assertFalse(drag.preparing)
+        drag.ready(4) { fail("late response") }
+        assertEquals(0, drag.limit)
+    }
+
+    @Test fun onlyTheLatestStepIsSelectedAfterTheEditorResponds() {
+        val drag = KeyAction.SwipeDelete(true)
+        val stops = mutableListOf<Int>()
+        drag.prepare { }
+        drag.refresh = { drag.move(44f, 12f, 44f) }
+        assertFalse(drag.move(88f, 12f, 44f))
+        drag.ready(4) { stops.add(it) }
+        assertFalse(drag.preparing)
+        assertEquals(listOf(1), stops)
+        drag.end(true)
+    }
 
     @Test fun reversingTheDragPreservesFridayAndOnlyCommitsOnce() {
         val range = requireNotNull(SwipeDeleteRange.capture(sentence, anchor, 0, anchor, true))

@@ -389,8 +389,10 @@ abstract class BaseKeyboard(
             if (action.move(distance, swipeThresholdX, spacing) && moving) {
                 InputFeedbacks.hapticFeedback(this, KeyFeedbackEvent.Repeat)
             }
-            if (moving && action.limit > 0) {
-                deleteRuler.show(this, distance.coerceAtMost(action.limit * spacing), spacing)
+            if (moving && (action.preparing || action.limit > 0)) {
+                // Follow the finger immediately. Only confirmed steps select text and vibrate.
+                val offset = if (action.preparing) distance else distance.coerceAtMost(action.limit * spacing)
+                deleteRuler.show(this, offset, spacing)
             }
         }
 

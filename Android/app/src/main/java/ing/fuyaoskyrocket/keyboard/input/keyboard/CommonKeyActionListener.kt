@@ -65,8 +65,8 @@ class CommonKeyActionListener :
             service.cancelSwipeDelete()
             if (action is SymAction && action.sym.sym == KeySymMapping.KeySym_BackSpace &&
                 action.states == KeyStates.Virtual && service.dismissVisiblePrediction()) {
-                // Stop the entire hold, including its eventual UP, before the next repeat.
-                (source as? KeyActionListener.Source.Repeat)?.view?.cancelGestures()
+                // Holding still only dismisses predictions. A later drag is an explicit selection.
+                (source as? KeyActionListener.Source.Repeat)?.view?.stopRepeating()
                 return@KeyActionListener
             }
             if (action == KeyAction.SecondCandidate || action is SymAction || action is CharacterAction)
@@ -90,7 +90,7 @@ class CommonKeyActionListener :
                 LangSwitchAction -> service.switchToNextIME()
                 is ShowInputMethodPickerAction -> showInputMethodPicker()
                 is KeyAction.SwipeDelete -> service.beginSwipeDelete(
-                    action, !preeditState.isEmpty || horizontalCandidate.adapter.total > 0
+                    action, !preeditState.isEmpty || horizontalCandidate.adapter.itemCount > 0
                 )
                 is PickerSwitchAction -> {
                     // update lastSymbolType only when specified explicitly
