@@ -62,8 +62,8 @@ FuyaoKeyboard 是一款面向 Android 17 及以上设备的个人输入法，沿
 
 ### 首次使用
 
-1. 安装后打开 **Fuyao Keyboard**，在“下载输入方案”页面的“仓库”栏填写 `fuyaorime`（或粘贴 [FuyaoRime 仓库地址](https://github.com/skyrocketingHong/FuyaoRime)）。
-2. 新增 FuyaoRime 来源默认使用键盘专用版，也可选择完整版。点击“下载并安装”，确认来源并等待部署完成。
+1. 打开 **Fuyao Keyboard**，选择“下载 FuyaoRime”、导入 ZIP、导入文件夹或从备份恢复。
+2. 新安装默认使用键盘专用版和混合增强。若只想下载方案和词库，选择智能输入，或选择传统输入并关闭万象。自研模型 FuyaoKeyboardLM 可独立导入，详见[使用指南](docs/GUIDE_ZH.md#输入模型)。
 3. 按引导在系统输入法设置中启用并切换到 **Fuyao Keyboard**。
 
 本机 Rime 用户配置存放在 `Android/data/<包名>/files/data/rime`。

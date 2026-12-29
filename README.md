@@ -62,8 +62,8 @@ Pick **fuyaoLite** for most phones, including Xiaomi devices that already ship B
 
 ### First-time setup
 
-1. Open **Fuyao Keyboard** after installation. On **Download input schemas**, enter `fuyaorime` in **Repository** (or paste the [FuyaoRime repository URL](https://github.com/skyrocketingHong/FuyaoRime)).
-2. New FuyaoRime sources default to the keyboard edition. You can also choose the full edition. Tap **Download and install**, confirm the source, and wait for deployment to finish.
+1. Open **Fuyao Keyboard** and choose **Download FuyaoRime**, **Import ZIP**, **Import folder**, or **Restore from a backup**.
+2. New installations default to the keyboard edition with Hybrid enhancement. To download just the schemas and dictionaries, use Smart input or turn off Wanxiang in Traditional input. Import FuyaoKeyboardLM separately as described in the [user guide](docs/GUIDE.md#input-model).
 3. Follow the prompts to enable and select **Fuyao Keyboard** in Android's input method settings.
 
 User Rime configuration files live in `Android/data/<package>/files/data/rime`.

@@ -26,13 +26,13 @@ FuyaoKeyboard requires Android 17 (API 37) or later and supports `arm64-v8a`, `a
 
 The APK ships without input schemas or dictionaries so you can manage them independently.
 
-1. Open **Fuyao Keyboard** after installation. On **Download input schemas**, enter `fuyaorime` in **Repository** or paste the [FuyaoRime repository URL](https://github.com/skyrocketingHong/FuyaoRime). No asset pattern is required, and the proxy prefix is optional.
-2. Tap **Download and install** and confirm the source. New FuyaoRime sources default to the keyboard edition. You can choose the full edition instead. The app downloads, verifies and deploys the required files. Setup proceeds once at least one enabled schema is ready; if a download fails, retry on the same screen.
+1. Open **Fuyao Keyboard** and choose **Download FuyaoRime**, **Import ZIP**, **Import folder**, or **Restore from a backup** containing input schemas. For online setup, review the source, package edition and input mode.
+2. Setup defaults to the keyboard edition with Hybrid enhancement. For a standalone keyboard ZIP, choose Smart input or disable Wanxiang in Traditional input. For offline Wanxiang support, select the keyboard ZIP and matching Wanxiang model ZIP together. A verified cached model can be reused. The full edition includes Wanxiang. Use the separate FuyaoKeyboardLM section to import a prediction model. Confirm and wait for verification and deployment.
 3. Follow the prompts to enable and select **Fuyao Keyboard** in Android's input method settings. If working schemas already exist on the device, setup skips the download.
 
-For ongoing updates, open **Rime → Check for updates**:
+Manage installed schemas and updates under **Rime → Updates**.
 
-- **FuyaoRime updates**: An existing full edition stays in place. Switching **Package edition** downloads the complete target configuration. Incremental updates require matching editions and base versions. The keyboard edition reuses the Wanxiang model if its digest matches, downloading the matching model otherwise. For a first offline install, use the full ZIP.
+- **FuyaoRime updates**. Existing full installations retain their edition. Switching editions downloads the complete target configuration. Incremental packages require matching editions and base versions. The keyboard edition downloads a model only when Wanxiang is enabled and a matching model is missing. Turning Wanxiang off allows the cached file to be verified and reused later.
 - **Other sources**: You can add other date-tagged GitHub release repositories or import local ZIP archives and folders.
 - **Data safety**: Updates preserve your device identity (`installation.yaml`) and user dictionaries, and roll back automatically if anything fails. Removing a standalone schema also keeps your user dictionaries and patches.
 - **Storage path**: User Rime configuration files live in `Android/data/<package>/files/data/rime`.
@@ -89,11 +89,21 @@ Open **Typing and gestures** to configure key behavior, shortcuts, and key feedb
 
 ### Input model
 
-Open **Input model** under **Input and models** on the settings home screen. The **Local model** is selected by default, with ranking, long sentences, spelling corrections, next-word prediction and phrase completion enabled. Upgrades preserve explicit choices. Rime works without an imported model. **Traditional model** keeps the current Rime schema. Only recognized full Pinyin configurations of Fuyao, Rime Ice and Wanxiang use full Pinyin dictionaries to generate additional candidates. Shuangpin, T9, Wubi and Cangjie retain their codes. Unrecognized configurations keep native results. An optional toolbar shortcut switches modes. Switching off restores native candidates without committing or clearing the current composition.
+Choose an input mode in **Input and models → Input model**. New installations use Hybrid enhancement. On upgrade, Local model maps to Hybrid enhancement and Traditional model maps to Traditional input.
+
+| Input mode | Wanxiang grammar | FuyaoKeyboardLM |
+| --- | --- | --- |
+| Traditional input | Optional | Off |
+| Smart input | Off | On |
+| Hybrid enhancement | On | On |
+
+Wanxiang scores phrase combinations in Fuyao full Pinyin. Changing the switch redeploys the configuration and checks the compiled result. The keyboard edition can download a matching Wanxiang ZIP or import one you select. Third-party schemas keep their own grammar settings. The full edition always includes the file even when Wanxiang is off.
+
+FuyaoKeyboardLM supports ranking, long sentences, spelling corrections, next-word prediction and phrase completion. If the model is missing or unavailable, the keyboard keeps the available Rime candidates. The input model page reports the actual state of both components. Shuangpin, T9, Wubi and Cangjie retain their native codes. Offline conversions work in all three modes.
 
 1. Export a three-model package using FuyaoKeyboardLM `export.devices`. The CPU, GPU and NPU files (`model.cpu.onnx`, `model.gpu.fp16`, `model.npu.int8`) come from one checkpoint and share `vocabulary.json`. The manifest lists layouts and digests. Keep the ZIP intact. Legacy exports with `model.int8.onnx` or `model.onnx` still work.
 2. Import the ZIP or folder, or enter a trusted direct HTTPS URL and the SHA-256 of the entire ZIP. Redirects are disabled. The limit is 128 MiB per model and 256 MiB per ZIP. Use only trusted models.
-3. The app checks files, vocabulary and layout, then runs a smoke test before activation. Select **Local model** to use it. One previous package is kept for rollback. Restoring or removing models preserves Rime dictionaries.
+3. The app checks files, vocabulary and layout, then runs a smoke test before activation. Select **Smart input** or **Hybrid enhancement** to use it. One previous package is kept for rollback. Restoring or removing models preserves Rime dictionaries.
 
 **Inference device** defaults to automatic selection. Importing an INT8 bundle or choosing automatic mode starts a benchmark if no matching result exists. The app minimizes the sum of median prediction and reranking times and breaks ties by the sum of P95 values. Setup time is separate. Only successful backends qualify. If testing stops or the model, system or app build changes, the app uses CPU until matching results exist. Run the hardware test to refresh the choice. Explicit manual selections are preserved.
 
@@ -127,7 +137,7 @@ To investigate missing predictions, open the keyboard in the affected field and 
 
 #### Personal phrases, continuations and typing patterns
 
-Choose **Local model** under **Input model**, then enable **Personalized ranking** under **Learning and privacy**. Personalization is off by default. When enabled, the first three options below default to on. Typing patterns, Rime dictionary history and automatic training each require a separate opt-in.
+Choose **Smart input** or **Hybrid enhancement** under **Input model**, then enable **Personalized ranking** under **Learning and privacy**. Personalization is off by default. When enabled, the first three options below default to on. Typing patterns, Rime dictionary history and automatic training each require a separate opt-in.
 
 - **Remember personal phrases** encrypts short terms that you select and successfully commit in ordinary fields. The dictionary has no fixed entry count. Storage and device resources still matter. Verified schema and spelling keys can outlive recent events. Older words without reliable codes may need another selection before code lookup works.
 - **Learn phrase continuations** requires phrase memory. Selecting “这次的测试圆满成功” in one go can teach a continuation if the keyboard recognizes the word boundary. Selecting “这次的测试” followed by “圆满成功” can also establish the association. Matching uses up to 32 consecutive Chinese characters committed in the session. Shorter or weaker matches require repeated observations.

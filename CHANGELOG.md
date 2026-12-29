@@ -7,7 +7,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## Unreleased
 
 - Android and Apple keyboards now offer amount, playback speed, unit, date and arithmetic conversions. The manual tools accept a composition or selection. Converted results stay out of personal learning.
-- Added a keyboard edition of FuyaoRime that reuses verified Wanxiang models. Existing full installations keep their edition. Switching editions installs the complete target configuration.
+- The FuyaoRime keyboard edition can be installed on its own. First setup offers online installation, offline import and backup restore. Wanxiang and FuyaoKeyboardLM can be managed independently.
+- Added Smart input and Hybrid enhancement. Traditional input lets you toggle Wanxiang. The keyboard displays actual activation status and reuses verified Wanxiang models.
 
 ## 27.3.4 (2026-12-28)
 
