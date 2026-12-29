@@ -1,0 +1,197 @@
+import FoundationModels
+import KeyboardCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct ModelSettings: View {
+    @AppStorage("predictionMode", store: KeyboardStorage.defaults) private var mode = "local"
+    @AppStorage("actualMode", store: KeyboardStorage.defaults) private var actual = ""
+    @AppStorage("modelReason", store: KeyboardStorage.defaults) private var reason = ""
+    @AppStorage("allowLocalFallback", store: KeyboardStorage.defaults) private var fallback = false
+    @AppStorage("disableContinuation", store: KeyboardStorage.defaults) private var noContinuation = false
+    @State private var installed = false
+    @State private var previous = false
+    @State private var choosing = false
+    @State private var task: Task<Void, Never>?
+    @State private var message: LocalizedStringKey?
+    @State private var timing: String?
+    private let store = ModelStore.shared
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("首选模式", selection: $mode) {
+                    Text("传统模型").tag("traditional")
+                    Text("本地小模型").tag("local")
+                    Text("Apple Intelligence").tag("apple")
+                }
+                if mode == "apple" {
+                    Toggle("不可用时使用本地小模型", isOn: $fallback)
+                    let model = SystemLanguageModel.default
+                    if model.availability != .available || !model.supportsLocale(Locale(identifier: "zh-Hans")) {
+                        Text("当前系统模型不可用或不支持简体中文。")
+                    }
+                }
+                if mode != "traditional" { Toggle("关闭上屏联想", isOn: $noContinuation) }
+                LabeledContent("最近实际模式", value: actual.isEmpty ? "—" : NSLocalizedString(actual, comment: ""))
+                if !reason.isEmpty { Text(explanation).foregroundStyle(.secondary) }
+            } footer: {
+                Text("键盘先显示 Rime 候选。预测只调整候选或给出可点选的联想，模型不可用时保留原始结果。")
+            }
+            Section("本地小模型") {
+                LabeledContent("模型状态") { Text(installed ? "已安装" : "尚未安装") }
+                if task != nil {
+                    ProgressView()
+                    Button("停止") { task?.cancel() }
+                } else {
+                    Button("导入 Core ML 模型包…") { choosing = true }
+                    if previous {
+                        Button("恢复上一版") { run { try await store.rollBack() } }
+                    }
+                    if installed {
+                        Button("测试本机预测速度") { run { timing = try await benchmark() } }
+                    }
+                }
+                if let message { Text(message) }
+                if let timing { Text(timing).monospacedDigit().textSelection(.enabled) }
+                Text("选择可信的 KeyboardCoreML.zip。应用会校验摘要并试运行，再切换模型。测速只使用固定样本。")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.zip]) { result in
+            run {
+                let url = try result.get()
+                let granted = url.startAccessingSecurityScopedResource()
+                defer { if granted { url.stopAccessingSecurityScopedResource() } }
+                try await store.install(from: url)
+            }
+        }
+        .task { await refresh() }
+    }
+
+    private var explanation: LocalizedStringKey {
+        if reason.contains("noModel") { return "本地模型尚未安装。" }
+        if reason.contains("timeout") { return "预测超时，已保留原候选。" }
+        if reason.contains("lowMemory") { return "内存不足，已卸载模型。" }
+        if reason.contains("unsupported") { return "当前输入语言不受支持。" }
+        return "模型当前不可用，已使用备用模式。"
+    }
+
+    private func refresh() async {
+        installed = await store.installed
+        previous = await store.canRollBack
+    }
+
+    private func run(_ work: @escaping @MainActor () async throws -> Void) {
+        message = nil
+        timing = nil
+        task = Task {
+            do {
+                try await work()
+                message = "操作完成"
+            } catch is CancellationError { message = "已停止。" }
+            catch { message = "模型校验或推理失败，原有模型仍可使用。" }
+            await refresh()
+            task = nil
+        }
+    }
+
+    private func benchmark() async throws -> String {
+        let times = try await store.benchmark()
+        return String(format: "Cold %.1f ms\nP50 %.1f ms · P95 %.1f ms", times.cold, times.median, times.p95)
+    }
+}
+
+struct LearningSettings: View {
+    @AppStorage("personalLearning", store: KeyboardStorage.defaults) private var enabled = false
+    @AppStorage("keyLearning", store: KeyboardStorage.defaults) private var keys = false
+    @AppStorage("historyIndex", store: KeyboardStorage.defaults) private var history = false
+    @AppStorage("syncRime", store: KeyboardStorage.defaults) private var sync = false
+    @State private var terms = [String: Int]()
+    @State private var query = ""
+    @State private var status: LocalizedStringKey?
+    @State private var versions = 0
+    @State private var examples = 0
+    @State private var corrections = 0
+    @State private var confirmClear = false
+    @State private var working = false
+    private let ranking = PersonalRanking(root: KeyboardStorage.sharedRoot)
+    private let lexicon = PersonalLexicon(root: KeyboardStorage.sharedRoot)
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("个性化学习", isOn: $enabled)
+                Toggle("记录纠错选择", isOn: $keys).disabled(!enabled)
+                Toggle("使用 Rime 历史词库", isOn: $history).disabled(!enabled)
+                Button("生成或合并 Rime 快照") { sync = true }.disabled(!enabled || sync)
+                if sync { Text("等待下次打开键盘时同步。") }
+                Button("刷新历史索引") { perform { try ranking.indexHistory() } }.disabled(!enabled || !history)
+            } footer: {
+                Text("默认关闭。只在允许学习的输入框中记录已确认的选词。快照同步在输入法内执行，管理应用不会打开活跃词库。")
+            }
+            Section("个人排序") {
+                LabeledContent("改选样本", value: String(examples))
+                LabeledContent("纠错记录", value: String(corrections))
+                LabeledContent("保留版本", value: String(versions))
+                Button("训练个人模型") { perform { try ranking.train() } }.disabled(!enabled)
+                Button("恢复上一版") { perform { try ranking.rollBack() } }.disabled(versions == 0)
+                if let status { Text(status) }
+            }
+            Section("个人词库") {
+                TextField("搜索词条", text: $query)
+                let words = terms.keys.filter { query.isEmpty || $0.localizedStandardContains(query) }.sorted()
+                ForEach(words, id: \.self) { word in
+                    HStack {
+                        Text(verbatim: word)
+                        Spacer()
+                        Text(String(terms[word] ?? 0)).foregroundStyle(.secondary)
+                        Button("忘记", role: .destructive) {
+                            perform {
+                                try ranking.forget(word)
+                                try lexicon.forget(word)
+                            }
+                        }.buttonStyle(.borderless)
+                    }
+                }
+                Button("清除学习数据", role: .destructive) { confirmClear = true }
+            }
+        }
+        .disabled(working)
+        .overlay { if working { ProgressView() } }
+        .confirmationDialog("清除个人词条、关联和排序记录？Rime 用户词库会保留。", isPresented: $confirmClear) {
+            Button("清除学习数据", role: .destructive) {
+                enabled = false
+                history = false
+                keys = false
+                perform {
+                    try ranking.clear()
+                    try lexicon.clear()
+                }
+            }
+        }
+        .task { perform {} }
+    }
+
+    private func perform(_ action: @escaping @Sendable () throws -> Void) {
+        working = true
+        status = nil
+        let store = lexicon
+        let model = ranking
+        Task {
+            defer { working = false }
+            do {
+                let values = try await Task.detached {
+                    try action()
+                    return (try store.words(), try model.summary())
+                }.value
+                terms = values.0
+                examples = values.1.samples
+                corrections = values.1.corrections
+                versions = values.1.versions
+            } catch TransferError.empty { status = "索引需要可用的快照。首次训练至少需要 20 条改选记录，后续训练需要新样本。" }
+            catch TransferError.invalid { status = "验证未改善，保留原有排序。" }
+            catch { status = "无法更新个人词库，请检查访问权限。" }
+        }
+    }
+}

@@ -191,6 +191,7 @@ public final class InputSession {
         guard mayLearn, let word = candidates.first(where: { $0.index == index }) else { return }
         if index >= 0 { _ = engine?.delete(index: index) }
         try? PersonalLexicon(root: root).forget(word.text)
+        try? PersonalRanking(root: root).forget(word.text)
         update()
     }
 

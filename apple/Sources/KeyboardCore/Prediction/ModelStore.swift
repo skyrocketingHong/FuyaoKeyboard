@@ -108,3 +108,22 @@ public actor ModelStore {
         return try runtime.infer(context: context, code: code, words: words)
     }
 }
+
+extension ModelStore {
+    public func benchmark() throws -> (cold: Double, median: Double, p95: Double) {
+        unload()
+        defer { unload() }
+        let terms = ["你好", "你", "拟", "泥"].enumerated().map { Candidate(index: $0, text: $1) }
+        var durations = [Double]()
+        for _ in 0...20 {
+            try Task.checkCancellation()
+            let start = ContinuousClock.now
+            _ = try predict(context: "今天", code: "nihao", words: terms)
+            let elapsed = start.duration(to: .now).components
+            durations.append(Double(elapsed.seconds) * 1_000 + Double(elapsed.attoseconds) / 1e15)
+        }
+        let cold = durations.removeFirst()
+        durations.sort()
+        return (cold, durations[9], durations[18])
+    }
+}
