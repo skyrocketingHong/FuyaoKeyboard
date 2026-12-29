@@ -4,9 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ModelSettings: View {
-    @AppStorage("predictionMode", store: KeyboardStorage.defaults) private var mode = "local"
-    @AppStorage("actualMode", store: KeyboardStorage.defaults) private var actual = ""
-    @AppStorage("modelReason", store: KeyboardStorage.defaults) private var reason = ""
+    @AppStorage("predictionMode", store: KeyboardStorage.defaults) private var mode = PredictionMode.local
     @AppStorage("allowLocalFallback", store: KeyboardStorage.defaults) private var fallback = false
     @AppStorage("disableContinuation", store: KeyboardStorage.defaults) private var noContinuation = false
     @State private var installed = false
@@ -14,32 +12,34 @@ struct ModelSettings: View {
     @State private var choosing = false
     @State private var task: Task<Void, Never>?
     @State private var message: LocalizedStringKey?
-    @State private var timing: String?
+    @State private var timing: (cold: Double, median: Double, p95: Double)?
     private let store = ModelStore.shared
 
     var body: some View {
         Form {
             Section {
                 Picker("首选模式", selection: $mode) {
-                    Text("传统模型").tag("traditional")
-                    Text("本地小模型").tag("local")
-                    Text("Apple Intelligence").tag("apple")
+                    ForEach(PredictionMode.allCases, id: \.self) { option in
+                        Text(option.title).tag(option)
+                    }
                 }
-                if mode == "apple" {
+                if mode == .apple {
                     Toggle("不可用时使用本地小模型", isOn: $fallback)
                     let model = SystemLanguageModel.default
                     if model.availability != .available || !model.supportsLocale(Locale(identifier: "zh-Hans")) {
                         Text("当前系统模型不可用或不支持简体中文。")
                     }
                 }
-                if mode != "traditional" { Toggle("关闭上屏联想", isOn: $noContinuation) }
-                LabeledContent("最近实际模式", value: actual.isEmpty ? "—" : NSLocalizedString(actual, comment: ""))
-                if !reason.isEmpty { Text(explanation).foregroundStyle(.secondary) }
+                if mode != .traditional { Toggle("关闭上屏联想", isOn: $noContinuation) }
+                PredictionStatus()
             } footer: {
                 Text("键盘先显示 Rime 候选。预测只调整候选或给出可点选的联想，模型不可用时保留原始结果。")
             }
             Section("本地小模型") {
-                LabeledContent("模型状态") { Text(installed ? "已安装" : "尚未安装") }
+                LabeledContent("模型状态") {
+                    if installed { Label("已安装", systemImage: "checkmark.circle") }
+                    else { Text("尚未安装") }
+                }
                 if task != nil {
                     ProgressView()
                     Button("停止") { task?.cancel() }
@@ -49,11 +49,15 @@ struct ModelSettings: View {
                         Button("恢复上一版") { run { try await store.rollBack() } }
                     }
                     if installed {
-                        Button("测试本机预测速度") { run { timing = try await benchmark() } }
+                        Button("测试本机预测速度") { run { timing = try await store.benchmark() } }
                     }
                 }
                 if let message { Text(message) }
-                if let timing { Text(timing).monospacedDigit().textSelection(.enabled) }
+                if let timing {
+                    latency("首次预测", timing.cold)
+                    latency("中位耗时（P50）", timing.median)
+                    latency("P95 耗时", timing.p95)
+                }
                 Text("选择可信的 KeyboardCoreML.zip。应用会校验摘要并试运行，再切换模型。测速只使用固定样本。")
                     .foregroundStyle(.secondary)
             }
@@ -69,12 +73,14 @@ struct ModelSettings: View {
         .task { await refresh() }
     }
 
-    private var explanation: LocalizedStringKey {
-        if reason.contains("noModel") { return "本地模型尚未安装。" }
-        if reason.contains("timeout") { return "预测超时，已保留原候选。" }
-        if reason.contains("lowMemory") { return "内存不足，已卸载模型。" }
-        if reason.contains("unsupported") { return "当前输入语言不受支持。" }
-        return "模型当前不可用，已使用备用模式。"
+    private func latency(_ title: LocalizedStringResource, _ milliseconds: Double) -> some View {
+        LabeledContent(title) {
+            Text(Measurement(value: milliseconds, unit: UnitDuration.milliseconds),
+                 format: .measurement(width: .abbreviated, usage: .asProvided,
+                                      numberFormatStyle: .number.precision(.fractionLength(1))))
+                .monospacedDigit()
+                .textSelection(.enabled)
+        }
     }
 
     private func refresh() async {
@@ -94,11 +100,6 @@ struct ModelSettings: View {
             await refresh()
             task = nil
         }
-    }
-
-    private func benchmark() async throws -> String {
-        let times = try await store.benchmark()
-        return String(format: "Cold %.1f ms\nP50 %.1f ms · P95 %.1f ms", times.cold, times.median, times.p95)
     }
 }
 
@@ -131,9 +132,9 @@ struct LearningSettings: View {
                 Text("默认关闭。只在允许学习的输入框中记录已确认的选词。快照同步在输入法内执行，管理应用不会打开活跃词库。")
             }
             Section("个人排序") {
-                LabeledContent("改选样本", value: String(examples))
-                LabeledContent("纠错记录", value: String(corrections))
-                LabeledContent("保留版本", value: String(versions))
+                LabeledContent("改选样本") { Text(examples, format: .number) }
+                LabeledContent("纠错记录") { Text(corrections, format: .number) }
+                LabeledContent("保留版本") { Text(versions, format: .number) }
                 Button("训练个人模型") { perform { try ranking.train() } }.disabled(!enabled)
                 Button("恢复上一版") { perform { try ranking.rollBack() } }.disabled(versions == 0)
                 if let status { Text(status) }
@@ -145,7 +146,7 @@ struct LearningSettings: View {
                     HStack {
                         Text(verbatim: word)
                         Spacer()
-                        Text(String(terms[word] ?? 0)).foregroundStyle(.secondary)
+                        Text(terms[word] ?? 0, format: .number).foregroundStyle(.secondary)
                         Button("忘记", role: .destructive) {
                             perform {
                                 try ranking.forget(word)

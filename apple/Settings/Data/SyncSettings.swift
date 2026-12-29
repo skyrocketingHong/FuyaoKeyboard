@@ -53,7 +53,7 @@ struct SyncSettings: View {
                     LabeledContent("上次成功同步") { Text(last, format: .dateTime) }
                 }
             } footer: {
-                if !learning { Text("请先在模型与学习中开启个性化学习。") }
+                if !learning { Text("请先在“个人学习”中开启个性化学习。") }
                 #if os(macOS)
                 Text("系统会在设置应用运行时安排同步。")
                 #else

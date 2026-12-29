@@ -98,8 +98,8 @@ struct MobileLayoutSettings: View {
             if UIDevice.current.userInterfaceIdiom == .pad {
                 Toggle(keyboardString("左右分隔"), isOn: $settings.split)
                 if settings.split {
-                    step(keyboardString("中央留白"), $settings.splitGap, 4...40, suffix: "%")
-                    step(keyboardString("左侧宽度"), $settings.splitBias, 40...60, suffix: "%")
+                    step(keyboardString("中央留白"), $settings.splitGap, 4...40, unit: .percent)
+                    step(keyboardString("左侧宽度"), $settings.splitBias, 40...60, unit: .percent)
                 }
             }
         }
@@ -122,7 +122,7 @@ struct MobileLayoutSettings: View {
             }
             step(keyboardString("普通划动距离"), $settings.ordinaryDistance, 8...60)
             step(keyboardString("丰富符号划动距离"), $settings.richDistance, 8...60)
-            step(keyboardString("长按延迟"), $settings.holdDelay, 150...1200, by: 25, suffix: " ms")
+            step(keyboardString("长按延迟"), $settings.holdDelay, 150...1200, by: 25, unit: .milliseconds)
             Toggle(keyboardString("按键气泡"), isOn: $settings.bubbles)
             Toggle(keyboardString("空格滑动移光标"), isOn: $settings.moveCursor)
             Toggle(keyboardString("按键音"), isOn: $settings.sound)
@@ -138,7 +138,7 @@ struct MobileLayoutSettings: View {
             Toggle(keyboardString("隐藏不支持的表情"), isOn: $settings.hideUnsupported)
             step(keyboardString("字号"), $settings.pickerSize, 14...48)
             step(keyboardString("格宽"), $settings.pickerWidth, 36...90)
-            step(keyboardString("行数"), $settings.pickerRows, 2...6, suffix: "")
+            step(keyboardString("行数"), $settings.pickerRows, 2...6, unit: .count)
             Button(hasFont ? keyboardString("更换补字字体") : keyboardString("导入补字字体")) {
                 filePicker = true
             }
@@ -156,13 +156,8 @@ struct MobileLayoutSettings: View {
                 }
             }.disabled(downloading)
             if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
-            ForEach(["cjk_notices", "emoji_licenses"], id: \.self) { file in
-                if let url = Bundle.main.url(forResource: file, withExtension: "txt") {
-                    NavigationLink(file == "cjk_notices" ? keyboardString("汉字数据许可") : keyboardString("表情数据许可")) {
-                        ScrollView { Text((try? String(contentsOf: url, encoding: .utf8)) ?? "").textSelection(.enabled).padding() }
-                    }
-                }
-            }
+            LicenseLink("汉字数据许可", file: "cjk_notices")
+            LicenseLink("表情数据许可", file: "emoji_licenses")
         }
     }
 
@@ -175,8 +170,14 @@ struct MobileLayoutSettings: View {
             EditButton()
         }
         Section(keyboardString("方案开关")) {
-            ForEach(settings.options, id: \.self) { name in Text(name).monospaced() }
-                .onDelete { offsets in settings.options.remove(atOffsets: offsets) }
+            ForEach(settings.options, id: \.self) { name in
+                let title = SchemaOptions.title(name)
+                VStack(alignment: .leading) {
+                    if title != name { Text(title) }
+                    Text(verbatim: name).font(.callout.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+            }
+            .onDelete { offsets in settings.options.remove(atOffsets: offsets) }
             HStack {
                 TextField(keyboardString("选项名"), text: $option)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -188,9 +189,26 @@ struct MobileLayoutSettings: View {
         }
     }
 
-    private func step(_ name: String, _ value: Binding<Int>, _ range: ClosedRange<Int>, by amount: Int = 1, suffix: String = " pt") -> some View {
+    private enum StepUnit { case points, percent, milliseconds, count }
+
+    private func step(_ name: String, _ value: Binding<Int>, _ range: ClosedRange<Int>,
+                      by amount: Int = 1, unit: StepUnit = .points) -> some View {
         Stepper(value: value, in: range, step: amount) {
-            LabeledContent(name, value: String(value.wrappedValue) + suffix)
+            LabeledContent(name) {
+                let number = value.wrappedValue
+                switch unit {
+                case .points:
+                    Text("\(number) pt", comment: "Keyboard spacing or type size in points")
+                case .percent:
+                    Text(Double(number) / 100, format: .percent)
+                case .milliseconds:
+                    Text(Measurement(value: Double(number), unit: UnitDuration.milliseconds),
+                         format: .measurement(width: .abbreviated, usage: .asProvided))
+                case .count:
+                    Text(number, format: .number)
+                }
+            }
+            .monospacedDigit()
         }
     }
 

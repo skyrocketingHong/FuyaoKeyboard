@@ -3,6 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct SchemeSettings: View {
+    @Environment(\.locale) private var locale
     private let store = SchemeStore.shared
     @AppStorage("schemaID", store: KeyboardStorage.defaults) private var selection = ""
     @State private var snapshot: SchemeSnapshot?
@@ -178,7 +179,7 @@ struct SchemeSettings: View {
 
     private func languageLabel(_ id: String) -> Text {
         guard let tag = languages[id] else { return Text("自动") }
-        return Text(verbatim: Locale.current.localizedString(forIdentifier: tag) ?? tag)
+        return Text(verbatim: locale.localizedString(forIdentifier: tag) ?? tag)
     }
 
     private func move(_ id: String, by offset: Int) {

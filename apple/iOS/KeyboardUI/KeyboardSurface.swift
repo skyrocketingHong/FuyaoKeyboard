@@ -2,8 +2,8 @@
 import KeyboardCore
 import UIKit
 
-func keyboardString(_ key: String) -> String {
-    NSLocalizedString(key, tableName: "Mobile", comment: "")
+func keyboardString(_ key: String.LocalizationValue) -> String {
+    String(localized: key)
 }
 
 enum ShiftState { case off, once, locked }
@@ -25,9 +25,9 @@ extension KeyStroke {
         switch self {
         case .key(let value): traits.shift == .off ? value : value.uppercased()
         case .literal(let value): value
-        case .letters: "ABC"
-        case .numbers: "123"
-        case .symbols: "#+="
+        case .letters: keyboardString("ABC")
+        case .numbers: keyboardString("123")
+        case .symbols: keyboardString("#+=")
         case .emoji: keyboardString("表情")
         case .language, .nextSchema: traits.english ? keyboardString("英") : keyboardString("中")
         case .schemes: keyboardString("输入方案")
@@ -42,6 +42,20 @@ extension KeyStroke {
         case .copy: keyboardString("复制")
         case .paste: keyboardString("粘贴")
         case .globe: keyboardString("切换键盘")
+        }
+    }
+
+    func spokenLabel(_ traits: KeyTraits) -> String {
+        switch self {
+        case .letters: keyboardString("字母键盘")
+        case .numbers: keyboardString("数字键盘")
+        case .symbols: keyboardString("符号键盘")
+        case .language: traits.english ? keyboardString("切换到中文") : keyboardString("切换到英文")
+        case .nextSchema: keyboardString("切换输入方案")
+        case .shift where traits.shift == .locked: keyboardString("锁定大写")
+        case .tab: keyboardString("制表符")
+        case .submit: keyboardString("换行")
+        default: label(traits)
         }
     }
 
@@ -209,7 +223,7 @@ private final class KeyButton: UIControl {
         let action = slot.action
         let p = value.preferences
         let label = action.label(value)
-        accessibilityLabel = action == .shift && value.shift == .locked ? KeyStroke.lock.label(value) : label
+        accessibilityLabel = action.spokenLabel(value)
         accessibilityTraits = action == .shift && value.shift != .off ? [.keyboardKey, .selected] : [.keyboardKey]
         image.image = action.symbol(value).flatMap { UIImage(systemName: $0) }
         main.text = image.image == nil ? label : nil
@@ -231,7 +245,7 @@ private final class KeyButton: UIControl {
         guard slot.action != .globe else { return }
         var actions = [UIAccessibilityCustomAction]()
         for alternate in [flick?.up, flick?.down, longAction].compactMap({ $0 }) + choices.map(KeyStroke.literal) {
-            actions.append(UIAccessibilityCustomAction(name: alternate.label(traits)) { [weak self] _ in
+            actions.append(UIAccessibilityCustomAction(name: alternate.spokenLabel(traits)) { [weak self] _ in
                 self?.surface?.action?(alternate)
                 return true
             })

@@ -2,18 +2,24 @@ import KeyboardCore
 import SwiftUI
 
 private enum Category: String, CaseIterable, Identifiable {
-    case guide = "开始使用"
-    case schemes = "输入方案"
-    case layout = "键盘与操作"
-    case model = "文字预测"
-    case learning = "个人学习"
-    case clips = "剪贴板与常用语"
-    case backup = "备份与同步"
-    case privacy = "隐私"
-    case diagnostics = "诊断与关于"
+    case guide, schemes, layout, model, learning, clips, backup, privacy, diagnostics
 
     var id: Self { self }
-    var label: LocalizedStringKey { LocalizedStringKey(rawValue) }
+
+    var label: LocalizedStringResource {
+        switch self {
+        case .guide: "开始使用"
+        case .schemes: "输入方案"
+        case .layout: "键盘与操作"
+        case .model: "文字预测"
+        case .learning: "个人学习"
+        case .clips: "剪贴板与常用语"
+        case .backup: "备份与同步"
+        case .privacy: "隐私"
+        case .diagnostics: "诊断与关于"
+        }
+    }
+
     var symbol: String {
         switch self {
         case .guide: "keyboard"
@@ -48,7 +54,7 @@ private enum Category: String, CaseIterable, Identifiable {
     }
 
     @MainActor var detail: some View {
-        page.navigationTitle(label)
+        page.navigationTitle(Text(label))
             .formStyle(.grouped)
     }
 }
@@ -149,8 +155,6 @@ private struct PrivacySettings: View {
 }
 
 private struct Diagnostics: View {
-    @AppStorage("actualMode", store: KeyboardStorage.defaults) private var mode = ""
-    @AppStorage("modelReason", store: KeyboardStorage.defaults) private var reason = ""
     private let info = Bundle.main.infoDictionary ?? [:]
     var body: some View {
         Form {
@@ -158,18 +162,13 @@ private struct Diagnostics: View {
                 LabeledContent("产品版本", value: info["CFBundleShortVersionString"] as? String ?? "—")
                 LabeledContent("构建号", value: info["FuyaoBuildTrain"] as? String ?? "—")
                 LabeledContent("系统", value: ProcessInfo.processInfo.operatingSystemVersionString)
-                LabeledContent("已部署方案", value: String(SchemeStore.shared.active?.schemas.count ?? 0))
-                LabeledContent("最近实际模式", value: mode.isEmpty ? "—" : NSLocalizedString(mode, comment: ""))
-                if !reason.isEmpty { Text(reason).font(.body.monospaced()).textSelection(.enabled) }
+                LabeledContent("已部署方案") { Text(SchemeStore.shared.active?.schemas.count ?? 0, format: .number) }
+                PredictionStatus()
             }
             Section("开源许可") {
-                ForEach(["ZIPFoundation", "cjk_notices", "emoji_licenses"], id: \.self) { name in
-                    if let url = Bundle.main.url(forResource: name, withExtension: "txt") {
-                        NavigationLink(name) {
-                            ScrollView { Text((try? String(contentsOf: url, encoding: .utf8)) ?? "").textSelection(.enabled).padding() }
-                        }
-                    }
-                }
+                LicenseLink("ZIPFoundation", file: "ZIPFoundation")
+                LicenseLink("汉字数据许可", file: "cjk_notices")
+                LicenseLink("表情数据许可", file: "emoji_licenses")
                 Link("FuyaoKeyboard", destination: URL(string: "https://github.com/skyrocketingHong/FuyaoKeyboard")!)
                 Link("librime", destination: URL(string: "https://github.com/rime/librime")!)
             }

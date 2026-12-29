@@ -208,22 +208,22 @@ final class InputController: IMKInputController, @unchecked Sendable {
             guard let title = input.schemas[key] else { continue }
             item(schemes, title, checked: key == input.schemaID) { [weak input] in input?.switchSchema(key) }
         }
-        for key in ["simplification", "full_shape", "ascii_punct"] {
-            item(schemes, key, checked: input.option(key)) { [weak input] in
+        for key in SchemaOptions.standard {
+            item(schemes, SchemaOptions.title(key), checked: input.option(key)) { [weak input] in
                 guard let input else { return }
                 input.setOption(key, enabled: !input.option(key))
             }
         }
         let modes = submenu(String(localized: "文字预测"), in: menu)
         for mode in PredictionMode.allCases {
-            item(modes, NSLocalizedString(mode.rawValue, comment: ""), checked: mode == .preferred) { [weak input] in
+            item(modes, String(localized: mode.title), checked: mode == .preferred) { [weak input] in
                 defaults.set(mode.rawValue, forKey: "predictionMode")
                 input?.refresh()
             }
         }
         let filters = submenu(String(localized: "筛选候选"), in: menu)
-        for (kind, name) in zip(CandidateFilter.allCases, ["全部", "单字", "部首", "笔画", "表情"]) {
-            item(filters, NSLocalizedString(name, comment: ""), checked: filter == kind) { [weak self] in
+        for kind in CandidateFilter.allCases {
+            item(filters, String(localized: kind.title), checked: filter == kind) { [weak self] in
                 self?.filter = kind
                 self?.render()
             }

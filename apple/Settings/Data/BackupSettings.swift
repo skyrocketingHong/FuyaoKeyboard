@@ -117,7 +117,9 @@ struct BackupSettings: View {
                     if parts.contains(.dictionaries) { KeyboardStorage.defaults.set(true, forKey: "syncRime") }
                 } receive: {
                     clear()
-                    status = String(localized: "已恢复所选项目。导入的词库快照将在下次 Rime 同步时合并。")
+                    status = parts.contains(.dictionaries)
+                        ? String(localized: "已恢复所选项目。导入的词库快照将在下次 Rime 同步时合并。")
+                        : String(localized: "已恢复所选项目。")
                 }
             }
         }
@@ -182,7 +184,9 @@ struct BackupSettings: View {
                     categories(ArchivePart.allCases.filter { preview.counts[$0] != nil }, selection: $restoreParts)
                     if !preview.skipped.isEmpty {
                         Text("已跳过平台专属或暂不支持的分类")
-                        Text(verbatim: preview.skipped.sorted().joined(separator: ", ")).foregroundStyle(.secondary)
+                        Text(verbatim: preview.skipped.sorted().map { name in
+                            Bundle.main.localizedString(forKey: "archive." + name, value: name, table: nil)
+                        }.formatted(.list(type: .and))).foregroundStyle(.secondary)
                     }
                     Button("恢复所选项目") { showRestore = true }.disabled(restoreParts.isEmpty)
                 }

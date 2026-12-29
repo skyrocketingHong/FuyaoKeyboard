@@ -92,6 +92,23 @@ def verify_signature(bundle, info, mac, nested, base, team, phase):
         require(keychain == team + "." + base, "unprovisioned keychain prefix")
 
 
+def verify_localizations(resources, target):
+    # Xcode can emit UTF-16 or binary .strings depending on the destination.
+    def table(language):
+        path = resources / (language + ".lproj") / "Localizable.strings"
+        require(path.is_file(), f"{target} missing {language} strings")
+        values = json.loads(run("plutil", "-convert", "json", "-o", "-", path))
+        require(isinstance(values, dict) and values and
+                all(isinstance(v, str) and v.strip() for v in values.values()), f"{target} empty strings")
+        return values
+
+    primary, english = table("zh-Hans"), table("en")
+    require(primary.keys() == english.keys(), f"{target} inconsistent localization keys")
+    for key in primary:
+        formats = [sorted(re.findall(r"%(?:lld|ld|d|@|f)", value)) for value in (key, primary[key], english[key])]
+        require(formats[0] == formats[1] == formats[2], f"{target} invalid localization format: {key}")
+
+
 def verify(bundle, unsigned, phase, team):
     require(bundle.is_dir() and not bundle.is_symlink(), "missing bundle")
     mac = (bundle / "Contents").is_dir()
@@ -147,6 +164,7 @@ def verify(bundle, unsigned, phase, team):
         expected_platform = {"iphoneos": "IOS", "iphonesimulator": "IOSSIMULATOR", "macosx": "MACOS"}[platform]
         require(re.search(r"platform\s+" + expected_platform + r"\b", actual), f"{binary.name} platform")
     resources = directory / "Resources" if mac else directory
+    verify_localizations(resources, target)
     native = resources / "FuyaoKeyboardKit_RimeKit.bundle"
     if mac:
         native = native / "Contents/Resources"

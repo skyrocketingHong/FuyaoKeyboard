@@ -183,7 +183,8 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
             button.accessibilityLabel = group.title
             return button
         }
-        let close = keyboardButton("ABC") { [weak self] in self?.back?() }
+        let close = keyboardButton(keyboardString("ABC")) { [weak self] in self?.back?() }
+        close.accessibilityLabel = keyboardString("返回键盘")
         let remove = keyboardButton(keyboardString("删除"), image: "delete.backward") { [weak self] in self?.delete?() }
         categories.set(categoryButtons, leading: close, trailing: remove)
         current = -1

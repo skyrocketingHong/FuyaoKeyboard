@@ -505,7 +505,7 @@ final class KeyboardViewController: UIInputViewController {
         case .expanded: expanded(input)
         case .options:
             let buttons = traits.preferences.options.map { name in
-                let item = button(name, nil) { owner in
+                let item = button(SchemaOptions.title(name)) { owner in
                     guard let session = owner.host else { return }
                     session.setOption(name, enabled: !session.option(name))
                     owner.refresh()
@@ -622,10 +622,8 @@ final class KeyboardViewController: UIInputViewController {
     private func expanded(_ session: InputSession) {
         hasSecondBar = true
         panel.isHidden = false
-        let labels = [keyboardString("全部"), keyboardString("单字"), keyboardString("部首"),
-                      keyboardString("笔画"), keyboardString("表情")]
         let modes = CandidateFilter.allCases.map { mode in
-            let item = button(labels[mode.rawValue]) { owner in owner.filter = mode; owner.refresh() }
+            let item = button(String(localized: mode.title)) { owner in owner.filter = mode; owner.refresh() }
             if mode == filter { item.tintColor = .systemBlue; item.accessibilityTraits.insert(.selected) }
             return item
         }
