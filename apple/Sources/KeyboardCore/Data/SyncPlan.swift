@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+import Foundation
+
+public struct SyncPlan: Codable, Sendable {
+    public var source = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+    public var label = ""
+    public var address = ""
+    public var username = ""
+    public var secret = ""
+    public var passphrase = ""
+    public var folder: Data?
+    public var wifiOnly = true
+    public var dictionaries = false
+    public var scheduled = false
+    public var lastSuccess: Date?
+
+    public init() {}
+
+    public mutating func select(_ url: URL) throws {
+        let granted = url.startAccessingSecurityScopedResource()
+        defer { if granted { url.stopAccessingSecurityScopedResource() } }
+        guard try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { throw TransferError.access }
+        #if os(macOS)
+        folder = try url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
+        #else
+        folder = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
+        #endif
+        address = ""
+        username = ""
+        secret = ""
+    }
+
+    public func directory() throws -> URL? {
+        guard let folder else { return nil }
+        var stale = false
+        #if os(macOS)
+        let options: URL.BookmarkResolutionOptions = [.withSecurityScope, .withoutUI]
+        #else
+        let options: URL.BookmarkResolutionOptions = [.withoutUI]
+        #endif
+        let url = try URL(resolvingBookmarkData: folder, options: options, relativeTo: nil, bookmarkDataIsStale: &stale)
+        guard !stale else { throw TransferError.access }
+        return url
+    }
+
+    func storage() throws -> SyncStorage {
+        guard source.wholeMatch(of: /[a-f0-9]{32}/) != nil, label.contains(where: { !$0.isWhitespace }),
+              label.utf16.count <= 48, label.rangeOfCharacter(from: .controlCharacters) == nil,
+              BackupCipher.valid(passphrase) else { throw TransferError.invalid }
+        if let url = try directory() {
+            guard address.isEmpty, username.isEmpty, secret.isEmpty else { throw TransferError.invalid }
+            return .directory(url)
+        }
+        return .dav(try SyncDAV(directory: address, username: username, password: secret, wifiOnly: wifiOnly))
+    }
+}
+
+/// A foreground sync and a system-scheduled sync share the same publication
+/// lock. Never put the server address, bookmark, passwords or device in logs.
+public actor SyncCoordinator {
+    public static let shared = SyncCoordinator()
+    private var keychain: DeviceKeychain {
+        get throws {
+            guard let group = Bundle.main.object(forInfoDictionaryKey: "FuyaoTransferKeychainGroup") as? String,
+                  !group.isEmpty else { throw TransferError.access }
+            return DeviceKeychain(service: "FuyaoKeyboard.sync.v1", group: group)
+        }
+    }
+    private var busy = false
+
+    public func plan() throws -> SyncPlan? {
+        guard let bytes = try keychain.read("plan") else { return nil }
+        return try JSONDecoder().decode(SyncPlan.self, from: bytes)
+    }
+
+    public func save(_ value: SyncPlan) throws -> SyncPlan {
+        guard !busy else { throw TransferError.conflict }
+        _ = try value.storage()
+        var plan = value
+        if let old = try self.plan() {
+            if old.address != value.address || old.folder != value.folder {
+                plan.source = SyncPlan().source
+                plan.lastSuccess = nil
+            } else {
+                plan.source = old.source
+            }
+        }
+        try keychain.save(JSONEncoder().encode(plan), account: "plan", replace: true)
+        return plan
+    }
+
+    public func disconnect() throws {
+        guard !busy else { throw TransferError.conflict }
+        try keychain.remove("plan")
+    }
+
+    public func run(root: URL, background: Bool, allowed: @escaping @Sendable () -> Bool) async throws -> SyncPlan {
+        guard !busy else { throw TransferError.conflict }
+        guard var plan = try plan(), allowed() else { throw TransferError.access }
+        if background && (!plan.scheduled || (plan.lastSuccess?.timeIntervalSinceNow ?? -.infinity) > -21_600) {
+            return plan
+        }
+        busy = true
+        defer { busy = false }
+        let vault = DataVault(root: root)
+        let name = "sync-" + plan.source
+        let previous = try vault.locked { try vault.read(name, default: SyncIndex(heads: [])) }
+        let storage = try plan.storage()
+        let folder = try plan.directory()
+        if let folder, !folder.startAccessingSecurityScopedResource() { throw TransferError.access }
+        defer { folder?.stopAccessingSecurityScopedResource() }
+        let exchange = LearningExchange(vault: vault, storage: storage, cipher: BackupCipher(password: plan.passphrase),
+                                        source: plan.source, label: plan.label, dictionaries: plan.dictionaries,
+                                        allowed: allowed)
+        let result = try await exchange.run(previous: previous)
+        try vault.locked { try vault.save(result, name: name) }
+        plan.lastSuccess = .now
+        try keychain.save(JSONEncoder().encode(plan), account: "plan", replace: true)
+        return plan
+    }
+}
