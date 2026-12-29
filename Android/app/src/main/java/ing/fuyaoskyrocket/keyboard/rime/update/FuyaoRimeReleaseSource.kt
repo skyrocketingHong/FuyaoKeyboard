@@ -112,9 +112,11 @@ class FuyaoRimeReleaseSource(
             manifest.matchesModel(rimeDir)
         }
         if (reuse) return null
-        val version = fetched.target
-        return HttpDownloader.download(downloadUrl("v$version", "fuyaorime-model-$version.zip"), workDir, progress)
+        return downloadModel(fetched.target, workDir, progress)
     }
+
+    internal suspend fun downloadModel(version: RimeReleaseVersion, workDir: File, progress: DownloadProgress?) =
+        HttpDownloader.download(downloadUrl("v$version", "fuyaorime-model-$version.zip"), workDir, progress)
 
     internal fun standardEdition() = FuyaoRimeReleaseSource(owner, repo, proxyPrefix)
 

@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import androidx.core.content.edit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,6 +25,7 @@ import ing.fuyaoskyrocket.keyboard.utils.queryFileName
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -150,42 +152,79 @@ object RimeUpdateService {
         }
     }
 
-    fun reinstallFull(source: RimeConfigSource): Job = manager.update(source, forceFull = true)
+    suspend fun wanxiangStatus(): WanxiangStatus {
+        val dir = RimeRepository.rimeDir
+        return try {
+            withContext(Dispatchers.IO) {
+                val receipt = WanxiangReceipt.read(dir) ?: return@withContext WanxiangStatus()
+                receipt.status(dir, RimeRepository.activeSchemaId(), installedSourceId == LocalPackageSource.ID)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Wanxiang deployment status is unavailable")
+            WanxiangStatus()
+        }
+    }
 
-    fun importZip(uri: Uri): Job = manager.installLocal { directory ->
+    fun setWanxiang(enabled: Boolean, modelZip: Uri? = null, onSuccess: () -> Unit = {}): Job {
+        val repository = ReleaseSourceConfig.FUYAO_REPOSITORY
+        val source = FuyaoRimeReleaseSource(repository.substringBefore('/'), repository.substringAfter('/'),
+            proxyPrefix(), keyboardEdition = true)
+        val import: (suspend (File) -> File)? = if (modelZip == null) null else { dir ->
+            withContext(Dispatchers.IO) { copyZip(modelZip, dir) }
+        }
+        return manager.setWanxiang(enabled, source, import, onSuccess)
+    }
+
+    fun reinstallFull(source: RimeConfigSource, useWanxiang: Boolean = true, onSuccess: () -> Unit = {}): Job =
+        manager.update(source, forceFull = true, useWanxiang = useWanxiang, onSuccess = onSuccess)
+
+    fun importZip(
+        uri: Uri, useWanxiang: Boolean = true, modelZip: Uri? = null, onSuccess: () -> Unit = {}
+    ): Job = manager.installLocal(useWanxiang, onSuccess) { directory ->
         withContext(Dispatchers.IO) {
-            val resolver = appContext.contentResolver
-            val name = resolver.queryFileName(uri)
-            // the name carries the version of a `fuyaorime-<version>.zip` package, so it is kept
-            val safeName = name?.replace(unsafeName, "_")?.take(120)
-                ?.takeUnless { it.isBlank() || it == "." || it == ".." } ?: "import.zip"
-            val target = File(directory, safeName)
-            val input = resolver.openInputStream(uri) ?: throw IOException("Cannot open the selected ZIP")
-            input.use { stream ->
-                target.outputStream().buffered().use { output ->
-                    var bytes = 0L
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val count = stream.read(buffer)
-                        if (count < 0) break
-                        bytes += count
-                        if (bytes > MAX_PACKAGE_FILE_BYTES) throw InvalidPackageException("ZIP exceeds the size limit")
-                        output.write(buffer, 0, count)
-                    }
+            val first = copyZip(uri, directory)
+            if (modelZip == null) LocalPackageSource(first)
+            else {
+                val folder = Files.createTempDirectory(directory.toPath(), "pair-").toFile()
+                LocalPackageSource.pair(first, copyZip(modelZip, folder))
+            }
+        }
+    }
+
+    private suspend fun copyZip(uri: Uri, directory: File): File {
+        val resolver = appContext.contentResolver
+        // Keep the release filename, even if the model was selected first.
+        val safeName = resolver.queryFileName(uri)?.replace(unsafeName, "_")?.take(120)
+            ?.takeUnless { it.isBlank() || it == "." || it == ".." } ?: "import.zip"
+        val target = File(directory, safeName)
+        val input = resolver.openInputStream(uri) ?: throw IOException("Cannot open the selected ZIP")
+        input.use { stream ->
+            target.outputStream().buffered().use { output ->
+                var bytes = 0L
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val count = stream.read(buffer)
+                    if (count < 0) break
+                    bytes += count
+                    if (bytes > MAX_PACKAGE_FILE_BYTES) throw InvalidPackageException("ZIP exceeds the size limit")
+                    output.write(buffer, 0, count)
                 }
             }
-            LocalPackageSource(target)
         }
+        return target
     }
 
-    fun importDirectory(uri: Uri): Job = manager.installLocal { directory ->
-        withContext(Dispatchers.IO) {
-            val target = File(directory, "import.zip")
-            writeDirectoryPackage(appContext.contentResolver, uri, target)
-            LocalPackageSource(target)
+    fun importDirectory(uri: Uri, useWanxiang: Boolean = true, onSuccess: () -> Unit = {}): Job =
+        manager.installLocal(useWanxiang, onSuccess) { directory ->
+            withContext(Dispatchers.IO) {
+                val target = File(directory, "import.zip")
+                writeDirectoryPackage(appContext.contentResolver, uri, target)
+                LocalPackageSource(target)
+            }
         }
-    }
 
     private fun storedVersion(sourceId: String): RimeReleaseVersion? {
         if (preferences.getString(KEY_INSTALLED_SOURCE, null) != sourceId) return null

@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.rime.update
 
+import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
@@ -43,6 +44,7 @@ class RimeConfigInstaller {
 
     internal class PreparedInstallation(
         val result: InstallResult,
+        val grammarEnabled: Boolean?,
         private val workspace: Path,
         val recordVersion: () -> Unit,
         private val restore: () -> Unit
@@ -87,13 +89,16 @@ class RimeConfigInstaller {
 
     /** Retains the backup until the caller confirms deployment. */
     internal fun prepare(
-        zip: File,
+        zip: File?,
         rimeDir: File,
         workDir: File,
         target: RimeReleaseVersion,
         writeFuyaoMarker: Boolean = true,
-        modelZip: File? = null
+        modelZip: File? = null,
+        useWanxiang: Boolean = true,
+        modelChange: WanxiangReceipt? = null,
     ): PreparedInstallation {
+        require((zip == null) == (modelChange != null))
         val root = rimeDir.canonicalFile.toPath()
         if (pendingWorkspace(workDir) != null) throw IOException("An earlier Rime update still needs recovery")
         val workspace = Files.createTempDirectory(Files.createDirectories(workDir.toPath()), "transaction-")
@@ -103,12 +108,23 @@ class RimeConfigInstaller {
         try {
             // The package is unpacked and checked in staging; rimeDir stays untouched until all of that has passed.
             val staging = stagingDir.toFile()
-            val contents = extractPackage(zip, staging)
-            val keyboard = KeyboardPackage.read(staging)
+            if (modelChange != null && modelChange != WanxiangReceipt.read(rimeDir)) {
+                throw InvalidPackageException("The active FuyaoRime package changed")
+            }
+            val contents = if (zip != null) extractPackage(zip, staging) else {
+                Files.createDirectory(stagingDir)
+                ExtractedPackage(emptyList(), emptyList(), null)
+            }
+            val keyboard = if (modelChange != null) modelChange.keyboard else KeyboardPackage.read(staging)
             if (keyboard != null && keyboard.version != target.toString()) {
                 throw InvalidPackageException("Unexpected keyboard package version")
             }
-            val manifest = keyboard?.let { Files.readAllBytes(stagingDir.resolve(KeyboardPackage.MANIFEST)) }
+            if (modelZip != null && keyboard == null) {
+                throw InvalidPackageException("A separate Wanxiang model requires a keyboard package manifest")
+            }
+            val manifest = if (keyboard != null && modelChange == null) {
+                Files.readAllBytes(stagingDir.resolve(KeyboardPackage.MANIFEST))
+            } else null
             val readme = contents.incrementalReadme
             if (readme != null) {
                 val local = if (keyboard != null) readKeyboardVersion(rimeDir) else readLocalVersion(rimeDir)
@@ -119,19 +135,39 @@ class RimeConfigInstaller {
                     )
                 }
             }
-            val extracted = keyboard?.prepareModel(rimeDir, staging, modelZip, contents) ?: contents
+            var extracted = keyboard?.prepareModel(rimeDir, staging, modelZip, contents, useWanxiang) ?: contents
             // An unversioned local full ZIP still carries the same editable patch names.
             // Detect its layout independently of whether it can establish a release baseline.
             val fuyaoLayout = "fuyao_rime.schema.yaml" in contents.fileEntries &&
                 "fuyao_rime.custom.dict.yaml" in contents.fileEntries
-            val preserved = if (writeFuyaoMarker || keyboard != null || fuyaoLayout) {
-                preserveUserPatches(root, stagingDir, extracted, keyboard != null)
-            } else emptySet()
+            val managed = modelChange != null || writeFuyaoMarker || keyboard != null || fuyaoLayout
+            val preserved = if (managed) {
+                preserveUserPatches(root, stagingDir, extracted, keyboard != null).toMutableSet()
+            } else mutableSetOf()
+            val patch = WanxiangReceipt.PATCH
+            val patchSource = if (patch in preserved || patch !in extracted.fileEntries) rimeDir else staging
+            val changed = managed && WanxiangReceipt.stagePatch(patchSource, staging, useWanxiang)
+            if (changed) {
+                preserved.remove(patch)
+                extracted = extracted.withFiles(listOf(patch))
+                if (keyboard == null && useWanxiang) {
+                    val model = (if (KeyboardPackage.MODEL in extracted.fileEntries) staging else rimeDir)
+                        .resolve(KeyboardPackage.MODEL)
+                    if (!Files.isRegularFile(model.toPath(), LinkOption.NOFOLLOW_LINKS) || model.length() == 0L) {
+                        throw InvalidPackageException("The FuyaoRime full package is missing its Wanxiang model")
+                    }
+                }
+            } else if (modelChange != null || keyboard?.modelOptional == true) {
+                throw InvalidPackageException("The FuyaoRime grammar setting is missing or customized")
+            }
+            val merge = readme != null || modelChange != null
             val plan = Plan(
-                isDiff = readme != null,
-                replacedTopLevel = if (readme == null) extracted.topLevelEntries - preserved else emptyList(),
-                overwrittenFiles = if (readme == null) emptyList() else extracted.fileEntries - preserved,
-                deletedPaths = readme?.deletions.orEmpty().filterNot { isProtectedPath(it) || it in preserved }
+                isDiff = merge,
+                replacedTopLevel = if (!merge) extracted.topLevelEntries - preserved else emptyList(),
+                overwrittenFiles = if (!merge) emptyList() else extracted.fileEntries - preserved,
+                deletedPaths = readme?.deletions.orEmpty().filterNot {
+                    isProtectedPath(it) || it in preserved || it.equals(WanxiangReceipt.LOCAL, ignoreCase = true)
+                }
             )
             if (!rimeDir.isDirectory && !rimeDir.mkdirs()) throw IOException("Cannot create $rimeDir")
             // a diff merges into the directories below rimeDir, so nothing on the way may be a file or a symlink
@@ -143,19 +179,25 @@ class RimeConfigInstaller {
             writeJournal(workspace, root, snapshot, plan)
             val result = InstallResult(target, plan.isDiff, extracted.fileEntries.size, plan.deletedPaths.size)
             installation = PreparedInstallation(
-                result, workspace,
+                result, useWanxiang.takeIf { changed }, workspace,
                 recordVersion = {
-                    if (writeFuyaoMarker && manifest != null) {
+                    if (modelChange != null) {
+                        // The model setting does not change the installed edition or update baseline.
+                    } else if (writeFuyaoMarker && manifest != null) {
                         Files.write(root.resolve(KeyboardPackage.MANIFEST), manifest, StandardOpenOption.CREATE_NEW)
                     } else if (writeFuyaoMarker) {
                         Files.writeString(
                             root.resolve(VERSION_MARKER_FILE), target.toString(), StandardOpenOption.CREATE_NEW
                         )
+                    } else if (!merge && (keyboard != null || fuyaoLayout)) {
+                        val receipt = WanxiangReceipt(target.toString(), keyboard)
+                        Files.writeString(root.resolve(WanxiangReceipt.LOCAL), Json.encodeToString(receipt),
+                            StandardOpenOption.CREATE_NEW)
                     }
                 },
                 restore = { rollback(root, snapshot, backupDir, plan) }
             )
-            apply(root, stagingDir, plan)
+            apply(root, stagingDir, plan, modelChange != null)
             touchDefaultCustom(root)
             Timber.i(
                 "Installed Rime config $target (${if (plan.isDiff) "diff" else "full"} package): " +
@@ -287,11 +329,14 @@ class RimeConfigInstaller {
             (replacedTopLevel + deletedPaths).forEach { addAll(snapshot.atOrUnder(it)) }
             overwrittenFiles.forEach { addAll(snapshot.atOrUnder(it)) }
             addAll(snapshot.atOrUnder(VERSION_MARKER_FILE))
-            if (!isDiff) addAll(snapshot.atOrUnder(KeyboardPackage.MANIFEST))
+            if (!isDiff) {
+                addAll(snapshot.atOrUnder(KeyboardPackage.MANIFEST))
+                addAll(snapshot.atOrUnder(WanxiangReceipt.LOCAL))
+            }
             if (DEFAULT_CUSTOM_YAML in snapshot.paths) add(DEFAULT_CUSTOM_YAML)
         }
 
-        fun mayCreate(path: String): Boolean = path == VERSION_MARKER_FILE ||
+        fun mayCreate(path: String): Boolean = path == VERSION_MARKER_FILE || path == WanxiangReceipt.LOCAL ||
             replacedTopLevel.any { root -> path == root || path.startsWith("$root/") } ||
             overwrittenFiles.any { file -> path == file || file.startsWith("$path/") }
     }
@@ -355,10 +400,13 @@ class RimeConfigInstaller {
         }
     }
 
-    private fun apply(root: Path, staging: Path, plan: Plan) {
+    private fun apply(root: Path, staging: Path, plan: Plan, modelOnly: Boolean) {
         // An interrupted update must not leave a version marker claiming its prior or intended version.
-        deleteExisting(root, VERSION_MARKER_FILE)
-        if (!plan.isDiff) deleteExisting(root, KeyboardPackage.MANIFEST)
+        if (!modelOnly) deleteExisting(root, VERSION_MARKER_FILE)
+        if (!plan.isDiff) {
+            deleteExisting(root, KeyboardPackage.MANIFEST)
+            deleteExisting(root, WanxiangReceipt.LOCAL)
+        }
         if (plan.isDiff) {
             // every file is removed first, so the copy that follows can never go through an existing symlink
             for (path in plan.overwrittenFiles) deleteExisting(root, path)

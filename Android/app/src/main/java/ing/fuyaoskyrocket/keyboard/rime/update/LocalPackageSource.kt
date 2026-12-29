@@ -16,7 +16,8 @@ import java.io.File
  */
 class LocalPackageSource(
     val file: File,
-    version: RimeReleaseVersion = RimeReleaseVersion.today()
+    version: RimeReleaseVersion = RimeReleaseVersion.today(),
+    val modelZip: File? = null,
 ) : RimeConfigSource {
 
     override val id = ID
@@ -47,6 +48,14 @@ class LocalPackageSource(
         const val ID = "local"
 
         private val FILE_NAME_PATTERN = Regex("fuyaorime-(?:keyboard-)?([0-9]{8}(?:-v[0-9]+)?)(?:-diff-from-[0-9]{8}(?:-v[0-9]+)?)?\\.zip")
+
+        /** The system picker does not promise selection order. Confirm the pair from its contents. */
+        internal fun pair(first: File, second: File): LocalPackageSource {
+            val config = listOf(first, second).singleOrNull { file ->
+                KeyboardPackage.read(file, inspectPackage(file)) != null
+            } ?: throw InvalidPackageException("Choose one keyboard package and its Wanxiang model ZIP")
+            return LocalPackageSource(config, modelZip = if (config == first) second else first)
+        }
 
         fun versionFromFileName(fileName: String): RimeReleaseVersion? =
             FILE_NAME_PATTERN.matchEntire(fileName)?.let { RimeReleaseVersion.parse(it.groupValues[1]) }

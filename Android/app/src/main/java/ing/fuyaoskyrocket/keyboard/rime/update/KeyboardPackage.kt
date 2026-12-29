@@ -18,10 +18,23 @@ internal data class KeyboardPackage(
     val version: String,
     val modelSha256: String,
     val modelVersion: String,
+    val modelOptional: Boolean = false,
+    val modelBytes: Long? = null,
 ) {
+    fun checked(): KeyboardPackage {
+        if (format != 1 || variant != "keyboard" || RimeReleaseVersion.parse(version) == null ||
+            !modelSha256.matches(Regex("[0-9a-f]{64}")) || !modelVersion.matches(Regex("[0-9]{8}")) ||
+            modelBytes != null && modelBytes !in 1..MAX_PACKAGE_CONTENT_BYTES ||
+            modelOptional && modelBytes == null) {
+            throw InvalidPackageException("Unsupported keyboard manifest")
+        }
+        return this
+    }
+
     fun matchesModel(directory: File): Boolean {
         val model = directory.resolve(MODEL)
-        if (!Files.isRegularFile(model.toPath(), NOFOLLOW_LINKS) || model.length() !in 1..MAX_PACKAGE_CONTENT_BYTES) {
+        if (!Files.isRegularFile(model.toPath(), NOFOLLOW_LINKS) || model.length() !in 1..MAX_PACKAGE_CONTENT_BYTES ||
+            modelBytes != null && modelBytes != model.length()) {
             return false
         }
         val hash = MessageDigest.getInstance("SHA-256")
@@ -37,9 +50,16 @@ internal data class KeyboardPackage(
     }
 
     /** Add just the verified model pair to the existing installation transaction. */
-    fun prepareModel(directory: File, staging: File, zip: File?, extracted: ExtractedPackage): ExtractedPackage {
+    fun prepareModel(
+        directory: File, staging: File, zip: File?, extracted: ExtractedPackage, enabled: Boolean
+    ): ExtractedPackage {
         if (extracted.incrementalReadme?.deletions?.any { it in MODEL_FILES || it == MANIFEST } == true) {
             throw InvalidPackageException("A keyboard diff cannot remove the model or its manifest")
+        }
+        if (!enabled && zip == null && extracted.topLevelEntries.none { it in MODEL_FILES }) {
+            // The model may stay cached, even across a release with a different digest. It must
+            // pass the new manifest before it can ever be activated. Never relabel a stale cache.
+            return extracted
         }
         if (zip != null) {
             if (extracted.topLevelEntries.any { it in MODEL_FILES } ||
@@ -51,7 +71,7 @@ internal data class KeyboardPackage(
         }
         val bundled = staging.resolve(MODEL).exists()
         if (!matchesModel(if (bundled) staging else directory)) {
-            throw InvalidPackageException("The matching Wanxiang model is required. For offline setup, import the full ZIP.")
+            throw InvalidPackageException("Choose the matching Wanxiang model ZIP or turn off Wanxiang.")
         }
         val versionFile = staging.resolve(MODEL_VERSION)
         if (versionFile.exists()) {
@@ -62,10 +82,7 @@ internal data class KeyboardPackage(
             versionFile.writeText("$modelVersion\n")
         }
         val files = if (bundled) MODEL_FILES else setOf(MODEL_VERSION)
-        return extracted.copy(
-            fileEntries = (extracted.fileEntries + files).distinct(),
-            topLevelEntries = (extracted.topLevelEntries + files).distinct(),
-        )
+        return extracted.withFiles(files)
     }
 
     companion object {
@@ -99,13 +116,12 @@ internal data class KeyboardPackage(
             } catch (e: IllegalArgumentException) {
                 throw InvalidPackageException("Invalid keyboard manifest", e)
             }
-            if (value.format != 1 || value.variant != "keyboard" ||
-                RimeReleaseVersion.parse(value.version) == null ||
-                !value.modelSha256.matches(Regex("[0-9a-f]{64}")) ||
-                !value.modelVersion.matches(Regex("[0-9]{8}"))) {
-                throw InvalidPackageException("Unsupported keyboard manifest")
-            }
-            return value
+            return value.checked()
         }
     }
 }
+
+internal fun ExtractedPackage.withFiles(files: Collection<String>) = copy(
+    fileEntries = (fileEntries + files).distinct(),
+    topLevelEntries = (topLevelEntries + files).distinct(),
+)

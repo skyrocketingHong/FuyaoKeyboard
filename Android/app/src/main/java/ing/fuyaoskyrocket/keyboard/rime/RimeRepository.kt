@@ -135,6 +135,13 @@ object RimeRepository {
         api.runOnReady { rimeHasUsableSchema() }
     }
 
+    /** Prefer the live session after a keyboard language switch. Never infer a schema while deploying. */
+    internal fun activeSchemaId(): String? {
+        if (busy.value || maintenance.value) return null
+        return connection.runImmediately { activeSchemaCached?.schemaId?.takeIf { it.isNotBlank() } }
+            ?: (schemas.value as? RimeSchemaState.Ready)?.current
+    }
+
     internal suspend fun toolbarOptions(): List<RimeMenuSwitch> = guarded {
         if (!ensureEngineLoaded(connection)) emptyList() else connection.runOnReady { toolbarSwitches() }
     }

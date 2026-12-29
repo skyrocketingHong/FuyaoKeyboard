@@ -108,27 +108,64 @@ class RimeUpdateManager(
     }
 
     /** Brings [source] to its latest version, or reports that there is nothing to do. */
-    fun update(source: RimeConfigSource, forceFull: Boolean = false): Job = startJob {
+    fun update(
+        source: RimeConfigSource, forceFull: Boolean = false, useWanxiang: Boolean = true,
+        onSuccess: () -> Unit = {},
+    ): Job = startJob(onSuccess) {
         _state.value = UpdateState.Checking
         val latest = source.fetchLatestVersion()
         val local = withContext(Dispatchers.IO) { localVersionOf(source, latest) }
         when (val choice = choosePackage(local, latest)) {
             PackageChoice.UpToDate -> if (forceFull) {
-                withDownloadDirectory { installAndDeploy(source, null, latest, it) }
+                withDownloadDirectory { installAndDeploy(source, null, latest, it, useWanxiang) }
             } else {
                 _state.value = UpdateState.UpToDate(latest)
             }
             is PackageChoice.LocalNewer -> _state.value = UpdateState.LocalNewer(choice.local, latest)
-            else -> withDownloadDirectory { installAndDeploy(source, local.takeUnless { forceFull }, latest, it) }
+            else -> withDownloadDirectory { installAndDeploy(source, local.takeUnless { forceFull }, latest, it, useWanxiang) }
         }
     }
 
     /** Reads and installs a selected package using the same queue as network updates. */
-    fun installLocal(import: suspend (File) -> LocalPackageSource): Job = startJob {
+    fun installLocal(
+        useWanxiang: Boolean = true, onSuccess: () -> Unit = {}, import: suspend (File) -> LocalPackageSource
+    ): Job = startJob(onSuccess) {
         _state.value = UpdateState.Importing
         withDownloadDirectory {
             val source = import(it)
-            installAndDeploy(source, null, source.target, it)
+            installAndDeploy(source, null, source.target, it, useWanxiang)
+        }
+    }
+
+    /** Change only the managed grammar setting and, if necessary, its verified model.
+     * Never fetch a newer dictionary release merely to turn the model on or off. */
+    internal fun setWanxiang(
+        enabled: Boolean,
+        source: FuyaoRimeReleaseSource,
+        import: (suspend (File) -> File)? = null,
+        onSuccess: () -> Unit = {},
+    ): Job = startJob(onSuccess) {
+        _state.value = UpdateState.Checking
+        val receipt = withContext(Dispatchers.IO) {
+            WanxiangReceipt.read(rimeDir)?.takeIf { WanxiangReceipt.grammarSetting(rimeDir) != null }
+        } ?: throw InvalidPackageException("Only the FuyaoRime grammar setting can be changed")
+        withDownloadDirectory { dir ->
+            val model = when {
+                !enabled -> null
+                import != null -> {
+                    _state.value = UpdateState.Importing
+                    import(dir)
+                }
+                receipt.keyboard != null && !withContext(Dispatchers.IO) { receipt.keyboard.matchesModel(rimeDir) } -> {
+                    _state.value = UpdateState.Downloading(0f, 0, -1)
+                    source.downloadModel(receipt.release, dir, progress)
+                }
+                else -> null
+            }
+            deploy(null) {
+                installer.prepare(null, rimeDir, File(workRoot, RIME_INSTALL_WORK_DIR), receipt.release,
+                    modelZip = model, useWanxiang = enabled, modelChange = receipt)
+            }
         }
     }
 
@@ -156,7 +193,8 @@ class RimeUpdateManager(
         source: RimeConfigSource,
         local: RimeReleaseVersion?,
         latest: RimeReleaseVersion,
-        downloadDir: File
+        downloadDir: File,
+        useWanxiang: Boolean,
     ) {
         val fetched = if (source is LocalPackageSource) {
             source.fetchPackage(local, latest, downloadDir, progress = null)
@@ -165,21 +203,25 @@ class RimeUpdateManager(
                 fetch(source, local, latest, downloadDir)
             } catch (e: HttpException) {
                 // Only bootstrap a legacy release on a fresh installation. Never silently switch an existing one.
-                if (e.statusCode != 404 || source !is FuyaoRimeReleaseSource || !source.keyboardEdition ||
+                if (!useWanxiang || e.statusCode != 404 || source !is FuyaoRimeReleaseSource || !source.keyboardEdition ||
                     withContext(Dispatchers.IO) {
-                        RimeConfigInstaller.readLocalVersion(rimeDir) != null ||
-                            RimeConfigInstaller.readKeyboardVersion(rimeDir) != null
+                        WanxiangReceipt.read(rimeDir) != null
                     }) throw e
                 val standard = source.standardEdition()
-                deployPackage(standard.id, fetch(standard, null, latest, downloadDir), true)
+                deployPackage(standard.id, fetch(standard, null, latest, downloadDir), true, null, true)
                 return
             }
         }
         val isFuyao = source.id == FuyaoRimeReleaseSource.ID || source.id == FuyaoRimeReleaseSource.KEYBOARD_ID ||
             source is LocalPackageSource && source.isFuyaoPackage
         suspend fun install(pkg: FetchedPackage) {
-            val model = (source as? FuyaoRimeReleaseSource)?.fetchModelIfNeeded(pkg, rimeDir, downloadDir, progress)
-            deployPackage(source.id, pkg, isFuyao, model)
+            val model = when {
+                source is LocalPackageSource -> source.modelZip
+                source is FuyaoRimeReleaseSource && useWanxiang ->
+                    source.fetchModelIfNeeded(pkg, rimeDir, downloadDir, progress)
+                else -> null
+            }
+            deployPackage(source.id, pkg, isFuyao, model, useWanxiang)
         }
         try {
             install(fetched)
@@ -191,8 +233,13 @@ class RimeUpdateManager(
     }
 
     private suspend fun deployPackage(
-        sourceId: String, fetched: FetchedPackage, writeFuyaoMarker: Boolean, modelZip: File? = null
-    ) =
+        sourceId: String, fetched: FetchedPackage, writeFuyaoMarker: Boolean, modelZip: File?, useWanxiang: Boolean
+    ) = deploy(sourceId) {
+        installer.prepare(fetched.file, rimeDir, File(workRoot, RIME_INSTALL_WORK_DIR), fetched.target,
+            writeFuyaoMarker, modelZip, useWanxiang)
+    }
+
+    private suspend fun deploy(sourceId: String?, prepare: () -> RimeConfigInstaller.PreparedInstallation) =
         withDeployment { redeploy ->
             val context = currentCoroutineContext()
             synchronized(lock) {
@@ -200,20 +247,24 @@ class RimeUpdateManager(
                 _state.value = UpdateState.Installing
             }
             withContext(NonCancellable) {
-                val installation = withContext(Dispatchers.IO) {
-                    installer.prepare(
-                        fetched.file, rimeDir, File(workRoot, RIME_INSTALL_WORK_DIR), fetched.target, writeFuyaoMarker,
-                        modelZip
-                    )
-                }
+                val installation = withContext(Dispatchers.IO) { prepare() }
                 var versionChanged = false
                 try {
                     _state.value = UpdateState.Deploying
                     redeploy()
                     withContext(Dispatchers.IO) {
+                        val expected = installation.grammarEnabled
+                        if (expected != null) {
+                            val actual = WanxiangReceipt.deployed(rimeDir)
+                            if (actual != null && actual != expected) {
+                                throw java.io.IOException("The deployed Wanxiang setting does not match the request")
+                            }
+                        }
                         installation.recordVersion()
-                        versionChanged = true
-                        localVersions.set(sourceId, installation.result.target)
+                        if (sourceId != null) {
+                            versionChanged = true
+                            localVersions.set(sourceId, installation.result.target)
+                        }
                         installation.commit()
                     }
                 } catch (error: Throwable) {
@@ -232,7 +283,7 @@ class RimeUpdateManager(
                     }
                     throw error
                 }
-                _state.value = UpdateState.Success(installation.result.target, installation.result.isDiff)
+                _state.value = UpdateState.Success(installation.result.target, sourceId != null && installation.result.isDiff)
             }
         }
 
@@ -266,13 +317,16 @@ class RimeUpdateManager(
     /**
      * Runs [action] as the only job. Calls made while a job is running are ignored and get a completed [Job].
      */
-    private fun startJob(action: suspend () -> Unit): Job = synchronized(lock) {
+    private fun startJob(onSuccess: () -> Unit = {}, action: suspend () -> Unit): Job = synchronized(lock) {
         val current = runningJob
         if (recoveryError != null || (current != null && !current.isCompleted)) return Job().apply { complete() }
         val job = scope.launch(start = CoroutineStart.LAZY) {
             val self = currentCoroutineContext()[Job]
             try {
                 action()
+                if (_state.value is UpdateState.Success) {
+                    runCatching(onSuccess).onFailure { Timber.e(it, "Could not save the input mode") }
+                }
             } catch (e: CancellationException) {
                 _state.value = UpdateState.Idle
                 throw e

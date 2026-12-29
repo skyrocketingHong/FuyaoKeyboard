@@ -102,6 +102,8 @@ fun inspectPackage(zip: File): PackageInspection {
         if (entry.isSymlink) throw InvalidPackageException("Symlink entry in package: '${entry.name}'")
         if (!entry.isDirectory) declaredBytes += entry.size
         if (path.isEmpty()) continue // the root directory entry
+        // A selected folder may contain our own receipt. Only the transaction can issue one.
+        if (path.substringBefore('/').equals(WanxiangReceipt.LOCAL, ignoreCase = true)) continue
         if (!paths.add(path)) throw InvalidPackageException("Duplicate entry in package: '$path'")
         if (!entry.isDirectory && path != IncrementalReadme.FILE_NAME &&
             path != RimeConfigInstaller.VERSION_MARKER_FILE && !isProtectedPath(path)
