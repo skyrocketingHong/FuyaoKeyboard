@@ -343,3 +343,8 @@
 "正在检查输入源" = "Checking the input source";
 "输入源已启用" = "Input source enabled";
 "运行 Mac 安装包即可同时安装设置应用和输入法。若已手动安装，请选择输入法应用。" = "Run the Mac installer to install both the settings app and the input method. If you installed it manually, choose the input method app.";
+"预览外观" = "Preview Appearance";
+"跟随系统" = "System";
+"浅色" = "Light";
+"深色" = "Dark";
+"点按、滑动或长按可查看按键动作。预览不会写入文字，实际键盘跟随输入框外观。" = "Tap, flick, or hold a key to preview its action without entering text. The live keyboard follows the text field’s appearance.";

@@ -78,7 +78,9 @@ final class KeyboardSurface: UIView {
     var feedback: (() -> Void)?
     var installGlobe: ((UIControl) -> Void)?
     var tracking: ((Bool) -> Void)?
-    private var traits = KeyTraits()
+    fileprivate private(set) var traits = KeyTraits()
+    fileprivate private(set) lazy var appearance = KeyboardAppearance(traitCollection)
+    var popupTopInset: CGFloat = 0
     private var layout: KeyboardLayout?
     private var rows = [[KeyButton]]()
     private var active = Set<ObjectIdentifier>()
@@ -90,20 +92,36 @@ final class KeyboardSurface: UIView {
         isMultipleTouchEnabled = true
         semanticContentAttribute = .forceLeftToRight
         addSubview(popup)
-        popup.isHidden = true
+        popup.dismiss()
+        KeyboardAppearance.observe(self, change: #selector(updateAppearance(_:)))
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { cancelTouches() }
+        updateAppearance(self)
+    }
+
+    @objc private func updateAppearance(_ sender: Any) {
+        appearance = KeyboardAppearance(traitCollection)
+        UIView.performWithoutAnimation {
+            for key in rows.joined() { key.updateAppearance() }
+            popup.updateAppearance(appearance)
+        }
+    }
 
     func configure(_ value: KeyTraits) {
         guard layout == nil || value != traits else { return }
         let next = KeyboardLayout(field: value.field, wide: value.wide, landscape: value.landscape,
                                   globe: value.globe, preferences: value.preferences)
         let rebuild = next.rows != layout?.rows
+        let changePlane = layout != nil && value.field != traits.field
         traits = value
         layout = next
         if rebuild {
             cancelTouches()
-            rows.flatMap { $0 }.forEach { $0.removeFromSuperview() }
+            for key in rows.joined() { key.removeFromSuperview() }
             rows = next.rows.map { row in
                 row.map { slot in
                     let button = KeyButton(slot: slot, surface: self)
@@ -114,13 +132,19 @@ final class KeyboardSurface: UIView {
             }
         }
         for key in rows.joined() { key.update(value) }
+        if changePlane && appearance.motion {
+            for key in rows.joined() { key.setLegendOpacity(0.65) }
+            UIView.animate(withDuration: 0.12, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) {
+                for key in self.rows.joined() { key.setLegendOpacity(1) }
+            }
+        }
         setNeedsLayout()
     }
 
     func cancelTouches() {
         for key in rows.joined() { key.cancelTracking(with: nil) }
         owner = nil
-        popup.isHidden = true
+        popup.dismiss()
     }
 
     override func layoutSubviews() {
@@ -128,8 +152,8 @@ final class KeyboardSurface: UIView {
         guard let layout, !rows.isEmpty else { return }
         let h = bounds.height / CGFloat(rows.count)
         let usable = bounds.width
-        let gap = layout.split ? usable * CGFloat(traits.preferences.splitGap) / 100 : 0
-        let left = (usable - gap) * CGFloat(traits.preferences.splitBias) / 100
+        let (left, gap) = KeyboardMetrics.halves(width: usable, gapPercent: traits.preferences.splitGap,
+                                                 biasPercent: traits.preferences.splitBias)
         for (index, row) in rows.enumerated() {
             for side in (layout.split ? [false, true] : [false]) {
                 let keys = row.filter { $0.slot.right == side }
@@ -157,8 +181,10 @@ final class KeyboardSurface: UIView {
 
     fileprivate func show(_ values: [String], for key: KeyButton) {
         guard !values.isEmpty else { return }
+        let newKey = owner !== key
         owner = key
-        popup.show(values, anchor: key.frame, in: bounds)
+        let area = bounds.inset(by: UIEdgeInsets(top: -popupTopInset, left: 0, bottom: 0, right: 0))
+        popup.show(values, anchor: key.frame, in: area, appearance: appearance, newKey: newKey)
     }
 
     fileprivate func trackChoice(_ point: CGPoint, for key: KeyButton) -> String? {
@@ -168,7 +194,7 @@ final class KeyboardSurface: UIView {
 
     fileprivate func finish(_ key: KeyButton) {
         if owner === key {
-            popup.isHidden = true
+            popup.dismiss()
             owner = nil
         }
         if active.remove(ObjectIdentifier(key)) != nil && active.isEmpty { tracking?(false) }
@@ -179,12 +205,12 @@ private final class KeyButton: UIControl {
     weak var surface: KeyboardSurface?
     let slot: KeySlot
     private let face = UIView()
-    private let main = UILabel()
-    private let image = UIImageView()
-    private let top = UILabel()
-    private let bottom = UILabel()
+    private var main: UILabel?
+    private var image: UIImageView?
+    private var top: UILabel?
+    private var bottom: UILabel?
     fileprivate var faceInsets = (CGFloat.zero, CGFloat.zero)
-    private var traits = KeyTraits()
+    private var traits: KeyTraits { surface?.traits ?? KeyTraits() }
     private var flick: Flick?
     private var start = CGPoint.zero
     private var cursorStep = 0
@@ -203,99 +229,168 @@ private final class KeyButton: UIControl {
         accessibilityTraits = [.keyboardKey]
         face.isUserInteractionEnabled = false
         addSubview(face)
-        for label in [main, top, bottom] {
-            label.textAlignment = .center
-            label.adjustsFontSizeToFitWidth = true
-            label.minimumScaleFactor = 0.48
-            face.addSubview(label)
-        }
-        image.contentMode = .scaleAspectFit
-        face.addSubview(image)
         face.layer.cornerCurve = .continuous
         face.layer.shadowOffset = CGSize(width: 0, height: 1)
-        face.layer.shadowOpacity = 0.16
-        face.layer.shadowRadius = 0.8
+        face.layer.shadowRadius = 0.7
+        accessibilityCustomActionsBlock = { [weak self] in self?.alternativeActions() }
     }
     required init?(coder: NSCoder) { fatalError() }
 
+    private func label(_ existing: UILabel?, text: String?) -> UILabel? {
+        guard let text else {
+            existing?.removeFromSuperview()
+            return nil
+        }
+        if let existing {
+            existing.text = text
+            return existing
+        }
+        let view = UILabel()
+        view.text = text
+        view.textAlignment = .center
+        view.adjustsFontSizeToFitWidth = true
+        view.minimumScaleFactor = 0.48
+        face.addSubview(view)
+        return view
+    }
+
     func update(_ value: KeyTraits) {
-        traits = value
         let action = slot.action
         let p = value.preferences
-        let label = action.label(value)
+        let title = action.label(value)
         accessibilityLabel = action.spokenLabel(value)
         accessibilityTraits = action == .shift && value.shift != .off ? [.keyboardKey, .selected] : [.keyboardKey]
-        image.image = action.symbol(value).flatMap { UIImage(systemName: $0) }
-        main.text = image.image == nil ? label : nil
+        if let name = action.symbol(value), let symbol = UIImage(systemName: name) {
+            if let image {
+                if image.image != symbol && surface?.appearance.motion == true && window != nil {
+                    image.setSymbolImage(symbol, contentTransition: .replace, options: .speed(2))
+                } else { image.image = symbol }
+            } else {
+                let icon = UIImageView(image: symbol)
+                icon.contentMode = .scaleAspectFit
+                face.addSubview(icon)
+                image = icon
+            }
+        } else {
+            main = label(main, text: title)
+        }
         let catalog = KeyboardCatalog.bundled
         flick = catalog?.flick(action, mode: p.swipe, english: value.english, literalReturn: value.literalReturn)
-        choices = action.text == nil ? [] : (catalog?.alternates(label) ?? [])
+        choices = action.text == nil ? [] : (catalog?.alternates(title) ?? [])
         if action == .key("."), [.url, .email].contains(value.field) { choices = [".com", ".cn", ".org", ".net"] }
         let showHints = p.hints && action != .space
         let rich = p.swipe == .rich
-        let normal = catalog?.flick(action, mode: .up, english: value.english, literalReturn: value.literalReturn).up
-        top.text = showHints ? (rich ? flick?.up : p.bottomHint ? nil : normal)?.label(value) : nil
-        bottom.text = showHints ? (rich ? flick?.down : p.bottomHint ? normal : nil)?.label(value) : nil
-        configureAccessibility()
+        let normal = rich || !showHints ? nil :
+            catalog?.flick(action, mode: .up, english: value.english, literalReturn: value.literalReturn).up
+        let upper = rich ? flick?.up : p.bottomHint ? nil : normal
+        let lower = rich ? flick?.down : p.bottomHint ? normal : nil
+        top = label(top, text: showHints ? upper?.label(value) : nil)
+        bottom = label(bottom, text: showHints ? lower?.label(value) : nil)
         refreshColor()
         setNeedsLayout()
     }
 
-    private func configureAccessibility() {
-        guard slot.action != .globe else { return }
-        var actions = [UIAccessibilityCustomAction]()
-        for alternate in [flick?.up, flick?.down, longAction].compactMap({ $0 }) + choices.map(KeyStroke.literal) {
-            actions.append(UIAccessibilityCustomAction(name: alternate.spokenLabel(traits)) { [weak self] _ in
-                self?.surface?.action?(alternate)
+    private func alternativeActions() -> [UIAccessibilityCustomAction]? {
+        guard slot.action != .globe else { return nil }
+        let alternatives = [flick?.up, flick?.down, longAction].compactMap { $0 } + choices.map(KeyStroke.literal)
+        return alternatives.map { alternate in
+            UIAccessibilityCustomAction(name: alternate.spokenLabel(traits)) { [weak self] _ in
+                guard let action = self?.surface?.action else { return false }
+                action(alternate)
                 return true
-            })
+            }
         }
-        accessibilityCustomActions = actions
     }
 
     override func accessibilityActivate() -> Bool {
-        surface?.action?(slot.action)
+        guard let action = surface?.action else { return false }
+        action(isLetter ? .key(slot.action.label(traits)) : slot.action)
         return true
     }
 
+    fileprivate func updateAppearance() {
+        face.layer.removeAllAnimations()
+        face.transform = .identity
+        refreshColor()
+        setNeedsLayout()
+    }
+
+    fileprivate func setLegendOpacity(_ opacity: CGFloat) {
+        main?.alpha = opacity
+        image?.alpha = opacity
+    }
+
     private func refreshColor() {
+        guard let style = surface?.appearance else { return }
         let special = slot.action.text == nil && slot.action != .space
         let accent = slot.action == .enter && !traits.literalReturn
         let lit = slot.action == .shift && traits.shift != .off
-        face.backgroundColor = isHighlighted ? .systemGray3 : accent ? .systemBlue :
-            lit ? .white : special ? .systemGray4 : .secondarySystemGroupedBackground
-        let color: UIColor = accent ? .white : lit ? .black : .label
-        main.textColor = color
-        image.tintColor = color
-        top.textColor = color.withAlphaComponent(traitCollection.accessibilityContrast == .high ? 1 : 0.78)
-        bottom.textColor = top.textColor
-        face.layer.borderWidth = traitCollection.accessibilityContrast == .high ? 1 : 0
-        face.layer.borderColor = UIColor.label.cgColor
+        face.backgroundColor = isHighlighted ? style.pressed : accent ? style.action :
+            lit ? .white : special ? style.modifier : style.key
+        let ink: UIColor = isHighlighted ? .label : accent ? style.actionInk : lit ? .black : .label
+        main?.textColor = ink
+        image?.tintColor = ink
+        let hint = style.contrast || accent ? ink : ink.withAlphaComponent(0.84)
+        top?.textColor = hint
+        bottom?.textColor = hint
+        face.layer.borderWidth = style.contrast ? 1 : 0
+        face.layer.borderColor = style.contrast ? ink.resolvedColor(with: traitCollection).cgColor : nil
+        face.layer.shadowOpacity = style.conserve || style.contrast || isHighlighted ? 0 : 0.14
     }
-    override var isHighlighted: Bool { didSet { refreshColor() } }
+
+    override var isHighlighted: Bool {
+        didSet {
+            guard oldValue != isHighlighted else { return }
+            // Feedback begins on touch-down. The control's hit region never moves.
+            refreshColor()
+            guard surface?.appearance.motion == true, window != nil else {
+                face.transform = .identity
+                return
+            }
+            let target = isHighlighted ? CGAffineTransform(scaleX: 0.96, y: 0.96) : .identity
+            UIView.animate(springDuration: isHighlighted ? 0.075 : 0.15, bounce: 0,
+                           options: [.allowUserInteraction, .beginFromCurrentState]) {
+                self.face.transform = target
+            }
+        }
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        guard bounds.width > 0, bounds.height > 0, let style = surface?.appearance else { return }
         let dx: CGFloat = bounds.width < 36 ? 2 : 3
         let dy: CGFloat = bounds.height < 42 ? 2 : 4
-        face.frame = bounds.inset(by: UIEdgeInsets(top: dy, left: dx + faceInsets.0, bottom: dy, right: dx + faceInsets.1))
-        let size = face.bounds.size
-        face.layer.cornerRadius = min(10, min(size.width, size.height) * 0.26)
-        face.layer.shadowPath = UIBezierPath(roundedRect: face.bounds, cornerRadius: face.layer.cornerRadius).cgPath
+        let rect = bounds.inset(by: UIEdgeInsets(top: dy, left: dx + faceInsets.0, bottom: dy, right: dx + faceInsets.1))
+        guard rect.width > 0, rect.height > 0 else { return }
+        face.center = CGPoint(x: rect.midX, y: rect.midY)
+        if face.bounds.size != rect.size {
+            face.bounds = CGRect(origin: .zero, size: rect.size)
+            face.layer.cornerRadius = min(traits.wide ? 12 : 10, min(rect.width, rect.height) * 0.28)
+        }
+        if style.conserve || style.contrast {
+            face.layer.shadowPath = nil
+        } else if face.layer.shadowPath?.boundingBox != face.bounds {
+            face.layer.shadowPath = UIBezierPath(roundedRect: face.bounds, cornerRadius: face.layer.cornerRadius).cgPath
+        }
+        let size = rect.size
         let hint = min(CGFloat(traits.preferences.hintSize), size.height / 4)
         let rich = traits.preferences.swipe == .rich
-        top.font = .systemFont(ofSize: hint, weight: .medium)
-        bottom.font = top.font
-        top.textAlignment = rich ? .center : .right
-        top.frame = CGRect(x: 2, y: 0, width: max(0, size.width - 5), height: hint + 1)
-        bottom.frame = CGRect(x: 2, y: size.height - hint - 1, width: max(0, size.width - 4), height: hint + 1)
-        let hinted = top.text != nil || bottom.text != nil
+        let hintFont = UIFont.systemFont(ofSize: hint, weight: style.bold ? .semibold : .medium)
+        top?.font = hintFont
+        bottom?.font = hintFont
+        top?.textAlignment = rich ? .center : .right
+        top?.frame = CGRect(x: 2, y: 0, width: max(0, size.width - 5), height: hint + 1)
+        bottom?.frame = CGRect(x: 2, y: size.height - hint - 1, width: max(0, size.width - 4), height: hint + 1)
+        let hinted = top != nil || bottom != nil
         let content = face.bounds.insetBy(dx: 1, dy: hinted ? hint * 0.85 : 0)
-        let maxSize: CGFloat = slot.action.text == nil ? 16 : traits.wide ? 27 : 23
-        main.font = .systemFont(ofSize: max(8, min(maxSize, content.height * 0.84)))
-        main.frame = content
-        image.frame = content.insetBy(dx: 2, dy: 1)
-        image.preferredSymbolConfiguration = .init(pointSize: min(22, max(10, content.height * 0.75)))
+        let limit: CGFloat = slot.action.text == nil ? 16 : traits.wide ? 27 : 23
+        let scaled = UIFontMetrics(forTextStyle: .body).scaledValue(for: limit, compatibleWith: traitCollection)
+        main?.font = .systemFont(ofSize: max(8, min(scaled, content.height * 0.84)),
+                                 weight: style.bold ? .semibold : .regular)
+        main?.frame = content
+        image?.frame = content.insetBy(dx: 2, dy: 1)
+        image?.preferredSymbolConfiguration = .init(pointSize: min(22, max(10, content.height * 0.75)),
+                                                     weight: style.bold ? .semibold : .regular)
     }
 
     private var longAction: KeyStroke? {
@@ -318,6 +413,7 @@ private final class KeyButton: UIControl {
         isHighlighted = true
         surface?.down(self)
         if traits.preferences.bubbles, slot.action.text != nil { surface?.show([slot.action.label(traits)], for: self) }
+        guard slot.action == .delete || longAction != nil || !choices.isEmpty else { return true }
         holdTask = Task { [weak self, delay = traits.preferences.holdDelay] in
             do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
             guard let self, !consumed else { return }
@@ -393,65 +489,5 @@ private final class KeyButton: UIControl {
     override func cancelTracking(with event: UIEvent?) {
         finish()
         super.cancelTracking(with: event)
-    }
-}
-
-private final class ChoicePopup: UIView {
-    private var labels: [UILabel] = []
-    private var count = 0
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = .secondarySystemGroupedBackground
-        layer.cornerCurve = .continuous
-        layer.cornerRadius = 12
-        layer.shadowOpacity = 0.22
-        layer.shadowRadius = 5
-        isUserInteractionEnabled = false
-        accessibilityElementsHidden = true
-    }
-    required init?(coder: NSCoder) { fatalError() }
-
-    func show(_ values: [String], anchor: CGRect, in area: CGRect) {
-        count = values.count
-        while labels.count < count {
-            let label = UILabel()
-            label.textAlignment = .center
-            label.adjustsFontSizeToFitWidth = true
-            label.minimumScaleFactor = 0.45
-            label.layer.cornerRadius = 8
-            label.clipsToBounds = true
-            addSubview(label)
-            labels.append(label)
-        }
-        let columns = max(1, min(count, Int(area.width / 34)))
-        let rows = (count + columns - 1) / columns
-        let w = min(area.width / CGFloat(columns), count == 1 ? 50 : 42)
-        let h = min(area.height / CGFloat(rows), count == 1 ? 48 : 40)
-        let width = w * CGFloat(columns), height = h * CGFloat(rows)
-        let x = max(0, min(area.width - width, anchor.midX - width / 2))
-        let y = anchor.minY >= height ? anchor.minY - height : max(0, min(area.height - height, anchor.maxY))
-        frame = CGRect(x: x, y: y, width: width, height: height)
-        for (i, label) in labels.enumerated() {
-            label.isHidden = i >= count
-            guard i < count else { continue }
-            label.text = values[i]
-            label.font = .systemFont(ofSize: count == 1 ? 26 : min(h * 0.8, 22))
-            label.frame = CGRect(x: CGFloat(i % columns) * w, y: CGFloat(i / columns) * h, width: w, height: h)
-            label.backgroundColor = .clear
-            label.textColor = .label
-        }
-        isHidden = false
-    }
-
-    func highlight(_ point: CGPoint) -> String? {
-        var selected: String?
-        for label in labels.prefix(count) {
-            let active = label.frame.contains(point)
-            label.backgroundColor = active ? .systemBlue : .clear
-            label.textColor = active ? .white : .label
-            if active { selected = label.text }
-        }
-        return selected
     }
 }

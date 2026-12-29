@@ -3,28 +3,6 @@ import KeyboardCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-private struct KeyboardPreview: UIViewRepresentable {
-    var preferences: LayoutPreferences
-    var english: Bool
-    var wide: Bool
-
-    func makeUIView(context: Context) -> UIStackView {
-        let stack = UIStackView(arrangedSubviews: [KeyboardBar(), KeyboardSurface()])
-        stack.axis = .vertical
-        stack.backgroundColor = .systemGroupedBackground
-        stack.arrangedSubviews.first?.heightAnchor.constraint(equalToConstant: 44).isActive = true
-        stack.isUserInteractionEnabled = false
-        stack.accessibilityElementsHidden = true
-        return stack
-    }
-
-    func updateUIView(_ stack: UIStackView, context: Context) {
-        let traits = KeyTraits(wide: wide, english: english, preferences: preferences)
-        (stack.arrangedSubviews[0] as? KeyboardBar)?.tools(traits) { _ in }
-        (stack.arrangedSubviews[1] as? KeyboardSurface)?.configure(traits)
-    }
-}
-
 struct MobileLayoutSettings: View {
     @State private var settings = LayoutPreferences.load(from: KeyboardStorage.defaults)
     @State private var english = false
@@ -35,23 +13,25 @@ struct MobileLayoutSettings: View {
     @State private var hasFont = FileManager.default.fileExists(atPath: KeyboardFont.location.path)
     @State private var confirmRemoval = false
     @State private var version = EmojiRelease.builtinVersion
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-
-    private var preview: some View {
-        GeometryReader { frame in
-            KeyboardPreview(preferences: settings, english: english,
-                            wide: UIDevice.current.userInterfaceIdiom == .pad && frame.size.width >= 600)
-        }
-        .frame(height: verticalSizeClass == .compact ? 180 : 264)
-        .listRowInsets(EdgeInsets())
-        .accessibilityLabel(keyboardString("键盘预览"))
-    }
+    @State private var previewStyle = UIUserInterfaceStyle.unspecified
 
     var body: some View {
         Form {
             Section {
-                preview
+                KeyboardPreview(preferences: settings, english: english, style: previewStyle)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(keyboardString("键盘预览"))
+                Picker("预览外观", selection: $previewStyle) {
+                    Text("跟随系统").tag(UIUserInterfaceStyle.unspecified)
+                    Text("浅色").tag(UIUserInterfaceStyle.light)
+                    Text("深色").tag(UIUserInterfaceStyle.dark)
+                }
+                .pickerStyle(.segmented)
                 Toggle(keyboardString("预览英文键盘"), isOn: $english)
+            } footer: {
+                Text("点按、滑动或长按可查看按键动作。预览不会写入文字，实际键盘跟随输入框外观。")
             }
             layout
             gestures

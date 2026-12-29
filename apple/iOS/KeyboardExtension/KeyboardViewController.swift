@@ -102,6 +102,10 @@ final class KeyboardViewController: UIInputViewController {
     override func loadView() {
         let root = KeyboardInputView(frame: .zero, inputViewStyle: .keyboard)
         root.allowsSelfSizing = true
+        let background = KeyboardBackdrop(previewing: false)
+        background.frame = root.bounds
+        background.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        root.addSubview(background)
         inputView = root
     }
 
@@ -300,24 +304,25 @@ final class KeyboardViewController: UIInputViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let area = view.safeAreaLayoutGuide.layoutFrame
-        let wide = traitCollection.userInterfaceIdiom == .pad && area.width >= 600
-        let landscape = traitCollection.verticalSizeClass == .compact
-        if traits.wide != wide || traits.landscape != landscape || traits.globe != needsInputModeSwitchKey {
-            traits.wide = wide
-            traits.landscape = landscape
+        let metrics = KeyboardMetrics(width: area.width, pad: traitCollection.userInterfaceIdiom == .pad,
+                                      compactHeight: traitCollection.verticalSizeClass == .compact,
+                                      split: traits.preferences.split, secondBar: hasSecondBar)
+        if traits.wide != metrics.wide || traits.landscape != metrics.landscape || traits.globe != needsInputModeSwitchKey {
+            traits.wide = metrics.wide
+            traits.landscape = metrics.landscape
             traits.globe = needsInputModeSwitchKey
             refresh()
             if case .picker(let kind) = page { openPicker(kind) }
         }
-        let bar: CGFloat = landscape ? 36 : 44
-        let extra: CGFloat = hasSecondBar ? (landscape ? 32 : 40) : 0
-        let body: CGFloat = wide ? (traits.preferences.split ? 276 : 300) : landscape ? 164 : 216
-        let requested = bar + extra + body + view.safeAreaInsets.bottom
+        let bar = metrics.bar
+        let extra = metrics.secondary
+        let requested = metrics.height + view.safeAreaInsets.top + view.safeAreaInsets.bottom
         if height.constant != requested { height.constant = requested }
         primary.frame = CGRect(x: area.minX, y: area.minY, width: area.width, height: bar)
         secondary.frame = CGRect(x: area.minX, y: area.minY + bar, width: area.width, height: extra)
         searchResults?.frame = secondary.frame
         let frame = CGRect(x: area.minX, y: area.minY + bar + extra, width: area.width, height: max(0, area.height - bar - extra))
+        keys.popupTopInset = bar + extra
         keys.frame = frame
         panel.frame = frame
         clipboard?.frame = frame
@@ -430,6 +435,7 @@ final class KeyboardViewController: UIInputViewController {
     private func show(_ next: Page) {
         if page == .search && next != .search { stopSearch() }
         if case .picker = page { closePicker() }
+        let previous = page
         closeClipboard()
         page = next
         if next == .expanded {
@@ -444,6 +450,11 @@ final class KeyboardViewController: UIInputViewController {
         if next == .search { startSearch() }
         if case .clips(let phrases) = next { loadClipboard(phrases: phrases) }
         refresh()
+        if next != previous {
+            if !panel.isHidden { KeyboardAppearance.reveal(panel) }
+            else if let picker { KeyboardAppearance.reveal(picker) }
+            else { KeyboardAppearance.reveal(primary) }
+        }
     }
 
     private func openPicker(_ kind: PickerKind) {
@@ -471,6 +482,7 @@ final class KeyboardViewController: UIInputViewController {
         updateMarkedText()
         if page == .expanded && input.preedit.isEmpty && input.candidates.isEmpty { page = .keyboard }
         keys.isHidden = page != .keyboard && page != .search
+        if !keys.isHidden && view.subviews.last !== keys { view.bringSubviewToFront(keys) }
         let panelWasVisible = !panel.isHidden
         panel.isHidden = true
         hasSecondBar = false
@@ -486,6 +498,7 @@ final class KeyboardViewController: UIInputViewController {
                                     collapsed ? "chevron.right" : "chevron.left") { controller in
                     controller.collapsed.toggle()
                     controller.refresh()
+                    KeyboardAppearance.reveal(controller.primary)
                 }
                 let hide = button(keyboardString("收起键盘"), "keyboard.chevron.compact.down") { $0.dismissKeyboard() }
                 if collapsed {
@@ -782,6 +795,7 @@ final class KeyboardViewController: UIInputViewController {
                 view.insertSubview(list, belowSubview: primary)
                 list.frame = panel.frame
                 list.contentOffset = offset
+                KeyboardAppearance.reveal(list)
                 clipboardLoad = nil
                 refresh()
             } catch {

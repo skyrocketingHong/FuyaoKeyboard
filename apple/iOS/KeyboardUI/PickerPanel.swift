@@ -194,7 +194,7 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
     private func jump(to index: Int) {
         guard grid.starts.indices.contains(index) else { return }
         collection.scrollToItem(at: IndexPath(item: grid.starts[index], section: 0), at: .left,
-                                animated: !UIAccessibility.isReduceMotionEnabled)
+                                animated: !UIAccessibility.isReduceMotionEnabled && !traitCollection.systemPrefersReducedResourceUsage)
         updateCategory(index)
     }
 

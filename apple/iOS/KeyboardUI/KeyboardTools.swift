@@ -26,11 +26,13 @@ func keyboardButton(_ label: String, image: String? = nil, action: @escaping @Ma
     let button = UIButton(type: .system)
     button.accessibilityLabel = label
     button.tintColor = .label
-    if let image {
-        button.setImage(UIImage(systemName: image), for: .normal)
+    if let image, let symbol = UIImage(systemName: image) {
+        button.setImage(symbol, for: .normal)
     } else {
         button.setTitle(label, for: .normal)
-        button.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
+        button.titleLabel?.font = UIFontMetrics(forTextStyle: .callout)
+            .scaledFont(for: .systemFont(ofSize: 16, weight: .medium), maximumPointSize: 21)
+        button.titleLabel?.adjustsFontForContentSizeCategory = true
         button.titleLabel?.adjustsFontSizeToFitWidth = true
     }
     button.addAction(UIAction { _ in action() }, for: .touchUpInside)
@@ -55,7 +57,8 @@ func candidateButton(_ word: Candidate, tracking: @escaping (Bool) -> Void,
         button.configuration = config
         button.accessibilityLabel = word.text + " " + word.comment
     } else {
-        button.titleLabel?.font = .systemFont(ofSize: 20)
+        button.titleLabel?.font = UIFontMetrics(forTextStyle: .title3)
+            .scaledFont(for: .systemFont(ofSize: 20), maximumPointSize: 25)
     }
     button.addAction(UIAction { _ in tracking(true) }, for: .touchDown)
     button.addAction(UIAction { _ in tracking(false) }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
@@ -77,6 +80,9 @@ final class KeyboardBar: UIView {
         scroll.delaysContentTouches = false
         scroll.contentInsetAdjustmentBehavior = .never
         addSubview(scroll)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self]) {
+            (bar: KeyboardBar, _) in bar.measureItems()
+        }
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -91,9 +97,14 @@ final class KeyboardBar: UIView {
         if let leading { addSubview(leading) }
         if let trailing { addSubview(trailing) }
         for button in buttons { scroll.addSubview(button) }
-        widths = buttons.map { max(44, $0.intrinsicContentSize.width + 16) }
+        measureItems()
         spread = distribute
         if reset { scroll.contentOffset = .zero }
+        setNeedsLayout()
+    }
+
+    private func measureItems() {
+        widths = middle.map { max(44, $0.intrinsicContentSize.width + 16) }
         setNeedsLayout()
     }
 
@@ -110,7 +121,7 @@ final class KeyboardBar: UIView {
     func reveal(_ index: Int) {
         layoutIfNeeded()
         guard middle.indices.contains(index) else { return }
-        scroll.scrollRectToVisible(middle[index].frame, animated: !UIAccessibility.isReduceMotionEnabled)
+        scroll.scrollRectToVisible(middle[index].frame, animated: !UIAccessibility.isReduceMotionEnabled && !traitCollection.systemPrefersReducedResourceUsage)
     }
 
     override func layoutSubviews() {
@@ -123,7 +134,7 @@ final class KeyboardBar: UIView {
         scroll.frame = CGRect(x: leading, y: 0, width: max(0, bounds.width - leading - trailing), height: h)
         var x: CGFloat = 0
         for (i, button) in middle.enumerated() {
-            let width = spread ? max(44, scroll.bounds.width / CGFloat(middle.count)) : widths[i]
+            let width = spread ? max(widths[i], scroll.bounds.width / CGFloat(middle.count)) : widths[i]
             button.frame = CGRect(x: x, y: 0, width: width, height: h)
             x += width
         }
@@ -131,7 +142,7 @@ final class KeyboardBar: UIView {
     }
 }
 
-/// Wrapping rows for filtered candidates, scheme choices and clipboard fragments.
+/// Wrapping rows for filtered candidates and scheme choices.
 final class KeyboardPanel: UIScrollView {
     private var rows = [[UIButton]]()
     private var fullWidth = false
