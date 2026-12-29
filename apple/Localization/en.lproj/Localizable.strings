@@ -362,3 +362,7 @@
 "候选注释一" = "noun";
 "候选注释二" = "plural";
 "候选注释三" = "noun";
+"%lld / %lld" = "%lld / %lld";
+"第 %lld 页，共 %lld 页" = "Page %lld of %lld";
+"第一页" = "First Page";
+"最后一页" = "Last Page";

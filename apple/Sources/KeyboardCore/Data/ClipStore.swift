@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 import Foundation
 import NaturalLanguage
+import RegexBuilder
 
 public struct ClipEntry: Codable, Identifiable, Hashable, Sendable {
     public let id: String
@@ -23,69 +24,111 @@ public struct ClipEntry: Codable, Identifiable, Hashable, Sendable {
     }
 
     static func isSensitive(_ text: String) -> Bool {
-        text.firstMatch(of: /(?i)验证码|动态码|密码|口令|密钥|one[- ]time|pass(word|code)|\b(otp|pin|token|secret)\b|^\s*[0-9]{4,8}\s*$/) != nil
+        if text.contains(/(?i)验证码|动态码|密码|口令|密钥|one[- ]time|pass(word|code)|^\s*[0-9]{4,8}\s*$/) {
+            return true
+        }
+        // Swift word boundaries follow the user's script. Build that index
+        // only if the text contains a potential stand-alone sensitive marker.
+        let marker = /(?i)otp|pin|token|secret/
+        guard text.contains(marker) else { return false }
+        return text.contains(Regex {
+            Anchor.wordBoundary
+            marker
+            Anchor.wordBoundary
+        })
     }
+
+    // Only try an email at the beginning of its local part. Otherwise every
+    // suffix of a long ASCII word would be scanned again looking for an @.
+    private static let protectedTokens = try! NSRegularExpression(
+        pattern: #"https?://[^\s，。！？、]+|(?<![a-z0-9._%+-])[a-z0-9._%+-]++@[a-z0-9.-]+\.[a-z]{2,}|[\p{N}\p{nt=Numeric}]+(?:[.-][\p{N}\p{nt=Numeric}]+)*"#,
+        options: .caseInsensitive)
 
     /// URLs, addresses and numbers stay intact. Every other token is a complete
     /// grapheme or a local NaturalLanguage word, never a partial UTF-16 range.
-    private var ranges: [Range<String.Index>] {
-        guard !sensitive else { return [] }
+    public var segments: Segments {
+        guard !sensitive, !Task.isCancelled, !text.isEmpty, text.utf8.count <= ClipStore.maximumBytes else {
+            return Segments(text: "", ends: [])
+        }
+        // A single Latin word has no internal boundaries. Avoid building
+        // tokenizer and regular-expression buffers for very long identifiers.
+        if text.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0) }) {
+            return Segments(text: text, ends: [UInt32(text.utf8.count)])
+        }
+        var ends = [UInt32]()
         let tokenizer = NLTokenizer(unit: .word)
-        tokenizer.string = text
-        var result: [Range<String.Index>] = []
         var cursor = text.startIndex
+        func append(through end: String.Index) {
+            // Validated clipboard entries are at most 1 MiB. Gaps between
+            // adjacent tokens contain only whitespace, so one offset suffices.
+            ends.append(UInt32(text.utf8.distance(from: text.startIndex, to: end)))
+            cursor = end
+        }
         func finishGap(until end: String.Index) {
-            while cursor < end {
+            while cursor < end && !Task.isCancelled {
                 let next = text.index(after: cursor)
-                if !text[cursor].isWhitespace { result.append(cursor..<next) }
-                cursor = next
+                if text[cursor].isWhitespace { cursor = next }
+                else { append(through: next) }
             }
         }
         func fill(until end: String.Index) {
-            if cursor < end {
+            guard cursor < end, !Task.isCancelled else { return }
+            if text[cursor..<end].contains(where: { $0.isLetter || $0.isNumber }) {
+                if tokenizer.string == nil { tokenizer.string = text }
                 tokenizer.enumerateTokens(in: cursor..<end) { range, _ in
-                    guard range.lowerBound >= cursor, range.upperBound <= end else { return true }
+                    guard !Task.isCancelled else { return false }
+                    guard range.lowerBound >= cursor, range.upperBound <= end,
+                          String.Index(range.lowerBound, within: text) != nil,
+                          String.Index(range.upperBound, within: text) != nil else { return true }
                     finishGap(until: range.lowerBound)
-                    result.append(range)
-                    cursor = range.upperBound
+                    append(through: range.upperBound)
                     return true
                 }
-                finishGap(until: end)
             }
+            finishGap(until: end)
         }
-        let pattern = /(?i)https?:\/\/[^\s，。！？、]+|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|\d+(?:[.-]\d+)*/
-        while let match = text[cursor...].firstMatch(of: pattern) {
-            fill(until: match.range.lowerBound)
-            result.append(match.range)
-            cursor = match.range.upperBound
+        Self.protectedTokens.enumerateMatches(in: text, range: NSRange(text.startIndex..., in: text)) { match, _, stop in
+            if Task.isCancelled { stop.pointee = true; return }
+            guard let match, let range = Range(match.range, in: text), range.lowerBound >= cursor,
+                  let start = String.Index(range.lowerBound, within: text) else { return }
+            let end = String.Index(range.upperBound, within: text)
+                ?? text.rangeOfComposedCharacterSequence(at: range.upperBound).upperBound
+            fill(until: start)
+            append(through: end)
         }
         fill(until: text.endIndex)
-        return result
+        guard !Task.isCancelled else { return Segments(text: "", ends: []) }
+        return Segments(text: text, ends: ends)
     }
 
     /// Immutable snapshot so selection changes never need a second tokenizer pass.
     public struct Segments: RandomAccessCollection, Sendable {
         fileprivate let text: String
-        fileprivate let ranges: [Range<String.Index>]
+        fileprivate let ends: [UInt32]
 
-        public var startIndex: Int { ranges.startIndex }
-        public var endIndex: Int { ranges.endIndex }
-        public subscript(position: Int) -> Substring { text[ranges[position]] }
+        public var startIndex: Int { ends.startIndex }
+        public var endIndex: Int { ends.endIndex }
+
+        private func span(_ index: Int) -> Substring {
+            let start = index == 0 ? 0 : Int(ends[index - 1])
+            let lower = text.utf8.index(text.startIndex, offsetBy: start)
+            let upper = text.utf8.index(text.startIndex, offsetBy: Int(ends[index]))
+            return text[lower..<upper]
+        }
+
+        public subscript(position: Int) -> Substring { span(position).drop(while: \.isWhitespace) }
 
         public func joined(_ selected: Set<Int>) -> String {
-            guard !selected.isEmpty, !ranges.isEmpty else { return "" }
-            if selected.count >= ranges.count && indices.allSatisfy(selected.contains) { return text }
+            guard !selected.isEmpty, !isEmpty else { return "" }
+            if selected.count >= count && indices.allSatisfy(selected.contains) { return text }
             var output = ""
-            for index in indices where selected.contains(index) {
-                let start = index > 0 && selected.contains(index - 1)
-                    ? ranges[index - 1].upperBound : ranges[index].lowerBound
-                output += text[start..<ranges[index].upperBound]
+            for index in selected.sorted() where indices.contains(index) {
+                output += index > 0 && selected.contains(index - 1) ? span(index) : self[index]
             }
             return output
         }
     }
 
-    public var segments: Segments { Segments(text: sensitive ? "" : text, ranges: ranges) }
     public var tokens: [String] { segments.map(String.init) }
 
     public func joined(_ selected: Set<Int>) -> String {
@@ -126,8 +169,10 @@ public struct ClipStore: Sendable {
         }
     }
 
+    fileprivate static let maximumBytes = 1 << 20
+
     static func validate(_ text: String) throws {
-        guard text.utf8.count <= 1 << 20 else { throw TransferError.tooLarge }
+        guard text.utf8.count <= maximumBytes else { throw TransferError.tooLarge }
         guard text.contains(where: { !$0.isWhitespace }) else { throw TransferError.empty }
     }
 

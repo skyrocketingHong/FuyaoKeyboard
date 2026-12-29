@@ -584,11 +584,7 @@ final class KeyboardViewController: UIInputViewController {
             buttons.append(english)
             list(keyboardString("输入方案"), buttons: buttons)
         case .clips(let phrases): clipboardBar(phrases: phrases)
-        case .parts:
-            let submit = button(keyboardString("插入")) { $0.clipboard?.insertSelection() }
-            submit.isEnabled = clipboard?.hasSelection == true
-            clipboard?.selectionChanged = { [weak submit] enabled in submit?.isEnabled = enabled }
-            primary.set([submit], leading: globe(), trailing: backButton())
+        case .parts: selectionBar()
         case .notice: list(message, buttons: [])
         }
         if panelWasVisible && panel.isHidden { panel.set([]) }
@@ -784,6 +780,41 @@ final class KeyboardViewController: UIInputViewController {
             host?.insert(text)
             _ = try? clipStore.add(text)
         }
+    }
+
+    private func selectionBar() {
+        let submit = button(keyboardString("插入")) { $0.clipboard?.insertSelection() }
+        submit.isEnabled = clipboard?.hasSelection == true
+        clipboard?.selectionChanged = { [weak submit] enabled in submit?.isEnabled = enabled }
+        primary.set([submit], leading: globe(), trailing: backButton())
+        guard let clipboard, clipboard.pageCount > 1 else { return }
+        hasSecondBar = true
+        let page = clipboard.wordPage
+        let count = clipboard.pageCount
+        let previous = button(keyboardString("上一页"), "chevron.left") { $0.goToWordPage(page - 1) }
+        let next = button(keyboardString("下一页"), "chevron.right") { $0.goToWordPage(page + 1) }
+        previous.isEnabled = page > 0
+        next.isEnabled = page + 1 < count
+        let position = keyboardButton(String(localized: "\(page + 1) / \(count)")) {}
+        position.accessibilityLabel = String(localized: "第 \(page + 1) 页，共 \(count) 页")
+        position.showsMenuAsPrimaryAction = true
+        position.menu = UIMenu(children: [
+            UIAction(title: String(localized: "第一页")) { [weak self, weak clipboard] _ in
+                guard let self, let clipboard, self.clipboard === clipboard else { return }
+                goToWordPage(0)
+            },
+            UIAction(title: String(localized: "最后一页")) { [weak self, weak clipboard] _ in
+                guard let self, let clipboard, self.clipboard === clipboard else { return }
+                goToWordPage(count - 1)
+            }
+        ])
+        secondary.set([position], leading: previous, trailing: next, distribute: true)
+    }
+
+    private func goToWordPage(_ number: Int) {
+        guard page == .parts, validate(), field?.clipboard == true else { return }
+        clipboard?.changePage(to: number)
+        refresh()
     }
 
     private func clipboardBar(phrases: Bool) {

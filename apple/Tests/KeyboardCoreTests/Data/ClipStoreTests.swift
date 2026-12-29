@@ -54,3 +54,24 @@ func testVault() -> DataVault {
     #expect(try store.entries().isEmpty)
     #expect(try store.entries(phrases: true).map(\.text) == [item.text])
 }
+
+@Test func segmentationRespectsWholeGraphemesAndCrossPageWhitespace() {
+    for symbol in ["1️⃣", "©️", "✋🏾", "🧑🏾‍🚀", "🇨🇳", "e\u{301}"] {
+        let text = ClipEntry(text: "  " + symbol + " 啦")
+        #expect(text.segments.first == Substring(symbol))
+    }
+    let mixed = ClipEntry(text: "🇨🇳🇭🇰 啦 123.45  test@example.org  ")
+    #expect(mixed.tokens == ["🇨🇳", "🇭🇰", "啦", "123.45", "test@example.org"])
+    let text = String(repeating: "word ", count: 512) + "last\n✋🏾"
+    let words = ClipEntry(text: text).segments
+    #expect(words.count == 514)
+    #expect(words.joined([513, 512, 511]) == "word last\n✋🏾")
+    #expect(words.joined([513, 0]) == "word✋🏾")
+    #expect(words.joined(Set(words.indices)) == text)
+    #expect(ClipEntry(text: String(repeating: "a", count: 16_000)).segments.count == 1)
+    for value in ["OTPไทย", "验证码", "oNe-Time", "SeCrEt", "口令", "  001234  "] {
+        #expect(ClipEntry(text: value).sensitive)
+        #expect(ClipEntry(text: value).segments.isEmpty)
+    }
+    #expect(!ClipEntry(text: "spin tokenized notebook").sensitive)
+}

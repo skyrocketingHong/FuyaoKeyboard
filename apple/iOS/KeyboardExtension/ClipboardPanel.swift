@@ -20,6 +20,18 @@ final class ClipboardPanel: UICollectionView, UICollectionViewDataSource, UIColl
     }
 
     private let content: Content
+    // Even with cell reuse, a flow layout may allocate attributes for every
+    // item. Limit its working set while keeping global indices for selection.
+    private static let pageSize = 512
+    private var selectedWords = Set<Int>()
+    private(set) var wordPage = 0
+    private var offset: Int { wordPage * Self.pageSize }
+
+    var pageCount: Int {
+        guard case .words(let words) = content else { return 1 }
+        return max(1, (words.count + Self.pageSize - 1) / Self.pageSize)
+    }
+
     var menu: ((ClipEntry) -> UIMenu?)?
     var insert: ((String) -> Void)?
     var selectionChanged: ((Bool) -> Void)?
@@ -60,17 +72,29 @@ final class ClipboardPanel: UICollectionView, UICollectionViewDataSource, UIColl
 
     required init?(coder: NSCoder) { fatalError() }
 
-    var hasSelection: Bool { indexPathsForSelectedItems?.isEmpty == false }
+    var hasSelection: Bool { !selectedWords.isEmpty }
+
+    func changePage(to page: Int) {
+        guard (0..<pageCount).contains(page), wordPage != page else { return }
+        for path in indexPathsForSelectedItems ?? [] { deselectItem(at: path, animated: false) }
+        wordPage = page
+        reloadData()
+        contentOffset = .zero
+        for index in selectedWords where (offset..<(offset + Self.pageSize)).contains(index) {
+            selectItem(at: IndexPath(item: index - offset, section: 0), animated: false, scrollPosition: [])
+        }
+        KeyboardAppearance.reveal(self)
+    }
 
     func insertSelection() {
-        guard case .words(let words) = content, let paths = indexPathsForSelectedItems, !paths.isEmpty else { return }
-        insert?(words.joined(Set(paths.map(\.item))))
+        guard case .words(let words) = content, hasSelection else { return }
+        insert?(words.joined(selectedWords))
     }
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
         switch content {
         case .entries(let rows): rows.count
-        case .words(let words): words.count
+        case .words(let words): min(Self.pageSize, words.count - offset)
         }
     }
 
@@ -98,7 +122,7 @@ final class ClipboardPanel: UICollectionView, UICollectionViewDataSource, UIColl
             return cell
         case .words(let words):
             let cell = dequeueReusableCell(withReuseIdentifier: "word", for: path) as! WordCell
-            cell.label.text = String(words[path.item].prefix(160))
+            cell.label.text = String(words[offset + path.item].prefix(160))
             cell.accessibilityLabel = cell.label.text
             return cell
         }
@@ -109,11 +133,14 @@ final class ClipboardPanel: UICollectionView, UICollectionViewDataSource, UIColl
         case .entries(let rows):
             deselectItem(at: path, animated: false)
             insert?(rows[path.item].text)
-        case .words: selectionChanged?(hasSelection)
+        case .words:
+            selectedWords.insert(offset + path.item)
+            selectionChanged?(hasSelection)
         }
     }
 
     func collectionView(_ collectionView: UICollectionView, didDeselectItemAt path: IndexPath) {
+        selectedWords.remove(offset + path.item)
         selectionChanged?(hasSelection)
     }
 
