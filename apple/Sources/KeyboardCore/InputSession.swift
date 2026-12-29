@@ -61,7 +61,12 @@ public final class InputSession {
     private var persistent = false
     private var lastMode = PredictionMode.traditional
     private var restricted: Bool { search || sensitive || remote || defaults.bool(forKey: "remoteInput") }
-    private var mayLearn: Bool { fullAccess && !restricted && defaults.bool(forKey: "personalLearning") }
+    // A ranked menu, an accepted completion and the next confirmed prefix can
+    // all carry Foundation Models output. Keep the whole session read-only,
+    // including local fallback, so Rime cannot persist these choices either.
+    private var mayLearn: Bool {
+        fullAccess && !restricted && preferred != .apple && defaults.bool(forKey: "personalLearning")
+    }
     var preferred: PredictionMode {
         restricted ? .traditional : (currentSource.input ?? .initial(defaults)).mode.predictor
     }
@@ -141,13 +146,15 @@ public final class InputSession {
 
     public func refresh() {
         let next = source()
-        if engine?.isValid == false || next.folder != currentSource.folder || persistent != mayLearn {
+        let changedFolder = currentSource.folder != next.folder
+        currentSource = next
+        if engine?.isValid == false || changedFolder || persistent != mayLearn {
             connect()
             return
         }
-        currentSource = next
         if preferred != lastMode {
             cancel()
+            confirmed = ""
             if lastMode == .local || preferred == .traditional {
                 Task { [modelStore] in await modelStore.unload() }
             }
@@ -302,7 +309,7 @@ public final class InputSession {
         let accepted = onCommit?(text) == true
         if accepted && selected && !restricted {
             confirmed = String((before + text).suffix(32))
-            if mayLearn {
+            if persistent && mayLearn && lastMode == preferred {
                 let user = root
                 let pattern = defaults.bool(forKey: "keyLearning") ? correction : nil
                 Task { await Learner.shared.record(user, text, before, code, rival, pattern) }

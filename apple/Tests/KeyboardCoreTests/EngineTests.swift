@@ -66,6 +66,29 @@ extension EngineTests {
         #expect(!fm.fileExists(atPath: root.appending(path: "RimeUser").path))
     }
 
+    @MainActor
+    @Test func appleSessionsDoNotCollectLearningSignalsEvenDuringFallback() throws {
+        let id = UUID().uuidString
+        let root = URL.temporaryDirectory.appending(path: id)
+        let defaults = try #require(UserDefaults(suiteName: id))
+        defer { defaults.removePersistentDomain(forName: id) }
+        defaults.set(true, forKey: "personalLearning")
+        defaults.set(true, forKey: "allowLocalFallback")
+        var mode = InputMode.smart
+        let input = InputSession(fullAccess: true, sensitive: false, remote: false, clientID: nil,
+                                 defaults: defaults, root: root, runtime: {
+            SchemeRuntime(folder: nil, input: InputConfiguration(mode: mode))
+        })
+        #expect(input.canForget)
+        mode = .apple
+        input.refresh()
+        #expect(input.preferred == .apple && !input.canForget)
+        #expect(defaults.bool(forKey: "personalLearning"))
+        mode = .hybrid
+        input.refresh()
+        #expect(input.canForget)
+    }
+
     @Test func modelCanOnlyReorderVisibleIdentifiers() throws {
         let words = [Candidate(index: 8, text: "你"), Candidate(index: 9, text: "拟")]
         #expect(try Predictor.rank("1", words: words).first?.index == 9)
