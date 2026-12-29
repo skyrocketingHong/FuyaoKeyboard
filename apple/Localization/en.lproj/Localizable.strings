@@ -132,7 +132,6 @@
 "在系统键盘设置中启用听写，使用系统提供的麦克风键。键盘扩展不录音。" = "Turn on Dictation in Keyboard settings and use the system microphone button. The keyboard extension does not record audio.";
 "在这里试试键盘" = "Try the keyboard here";
 "导入 Core ML 模型包…" = "Import Core ML package…";
-"将 FuyaoInputMethod.app 放入个人或系统资源库的 Input Methods 文件夹，注册后在系统设置的键盘面板中添加输入源。注册不会自动切换输入法。" = "Place FuyaoInputMethod.app in the Input Methods folder in your user or system Library. Register it here, then add the input source in Keyboard settings. Registration leaves the active input source unchanged.";
 "尚未安装" = "Not installed";
 "已安装" = "Installed";
 "已部署方案" = "Deployed schemes";
@@ -341,3 +340,6 @@
 "数字键 %lld" = "Number key %lld";
 "第 %lld 页" = "Page %lld";
 "显示全部候选" = "Show All Candidates";
+"正在检查输入源" = "Checking the input source";
+"输入源已启用" = "Input source enabled";
+"运行 Mac 安装包即可同时安装设置应用和输入法。若已手动安装，请选择输入法应用。" = "Run the Mac installer to install both the settings app and the input method. If you installed it manually, choose the input method app.";

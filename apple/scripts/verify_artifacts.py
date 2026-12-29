@@ -151,7 +151,7 @@ def verify(bundle, unsigned, phase, team):
                 info["InputMethodServerControllerClass"] == "FuyaoInputController" and
                 info["FuyaoSettingsID"] == base + ".mac", "input method registration")
         template = "InputSourceTemplate.tiff"
-        require(info.get("tsInputMethodIconFileKey") == template and
+        require(info.get("TISIconIsTemplate") is True and info.get("tsInputMethodIconFileKey") == template and
                 (directory / "Resources" / template).is_file(), "input source template icon")
     if mac:
         require(info.get("CFBundleIconName") == "AppIcon" and info.get("CFBundleIconFile") == "AppIcon" and

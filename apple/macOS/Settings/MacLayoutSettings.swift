@@ -1,32 +1,5 @@
-import Carbon
 import KeyboardCore
 import SwiftUI
-import UniformTypeIdentifiers
-
-struct MacSourceGuide: View {
-    @State private var choosing = false
-    @State private var status: OSStatus?
-    var body: some View {
-        Text("将 FuyaoInputMethod.app 放入个人或系统资源库的 Input Methods 文件夹，注册后在系统设置的键盘面板中添加输入源。注册不会自动切换输入法。")
-        Text(verbatim: "~/Library/Input Methods/\n/Library/Input Methods/").font(.body.monospaced()).textSelection(.enabled)
-        Button("选择并注册输入法…") { choosing = true }
-            .fileImporter(isPresented: $choosing, allowedContentTypes: [.applicationBundle]) { result in
-                guard case let .success(url) = result else { return }
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                guard let id = Bundle.main.bundleIdentifier, Bundle(url: url)?.bundleIdentifier == id + ".inputmethod" else {
-                    status = OSStatus(paramErr)
-                    return
-                }
-                status = TISRegisterInputSource(url as CFURL)
-            }
-        if let status {
-            if status == OSStatus(noErr) { Text("注册完成，请在系统设置中添加输入源。") }
-            else { Text("注册失败，请检查输入法版本和路径。").foregroundStyle(.red) }
-        }
-        Link("打开键盘设置", destination: URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!)
-    }
-}
 
 struct MacLayoutSettings: View {
     @AppStorage("verticalCandidates", store: KeyboardStorage.defaults) private var vertical = false
