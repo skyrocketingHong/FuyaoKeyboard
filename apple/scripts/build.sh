@@ -1,10 +1,13 @@
 #!/bin/bash
-# Compilation is unsigned unless explicitly requested. Never launches or installs a product.
+# A standalone local Mac build produces one test installer. Never launch or install.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/toolchain.sh
 platform=${1:-all}
 export FUYAO_BUILD_PHASE=${FUYAO_BUILD_PHASE:-beta}
+if [[ $platform == macos && -z ${CI:-} && -z ${FUYAO_SIGN+x} ]]; then
+    export FUYAO_SIGN=local
+fi
 sign=${FUYAO_SIGN:-0}
 case "$platform" in all|ios|simulator|macos) ;; *) echo "Choose all, ios, simulator or macos" >&2; exit 2 ;; esac
 case "$FUYAO_BUILD_PHASE" in

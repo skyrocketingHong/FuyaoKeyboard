@@ -12,7 +12,7 @@ iPhone 和 iPad 共用 FuyaoKeyboard 与 FuyaoKeyboardExtension。Mac 上的 Fuy
 
 ~~~sh
 bash apple/scripts/test.sh
-bash apple/scripts/build.sh all
+FUYAO_SIGN=0 bash apple/scripts/build.sh all
 ~~~
 
 首次构建需联网获取已锁定的依赖。工具链、依赖摘要、测试或包内字段不匹配时，脚本会报错退出。单平台可将 all 换为 ios、simulator 或 macos。默认使用 Debug（Beta），在构建命令前设置 FUYAO_BUILD_PHASE=release 可验证 Release。两种检查均不签名、不占用分发编号，不启动模拟器或设备。成功时每个包输出一条 JSON 记录，signatureVerified 为 false。核验记录在仓库根目录的 build/apple/unsigned/ 下。
@@ -61,11 +61,11 @@ python -m fuyao_keyboard_lm.export.coreml "$CHECKPOINT" "$ALIGNMENT" "$FEATURES"
 
 签名构建使用同一团队的 Developer ID Application 和 Developer ID Installer 身份。执行 `FUYAO_SIGN=1 bash apple/scripts/build.sh macos` 后，在 `build/apple/<渠道>/macos/<编号>/` 取一个 PKG 即可。另存的 Xcode 归档、符号及验证记录用于追溯。构建会检查安装包签名，拆包对比完整内容，并再次核验两个应用。脚本不安装、不提交公证。对外分发前还需核查公证、票据以及脚本和素材许可。
 
-在本机测试完整安装流程时，执行 `FUYAO_SIGN=local bash apple/scripts/build.sh macos`。默认生成 Beta。覆盖已有的 Release 测试版时，同时设置 `FUYAO_BUILD_PHASE=release`。从 `build/apple/local/<渠道>/macos/` 取一个 `*-local-unsigned.pkg`，其中两个应用都由 Xcode 做本机临时签名，设置应用还会核对输入法的代码签名摘要。安装包本身未签名、未公证，仅用于本机测试。构建不安装应用，也不占用分发编号。
+在本机单独执行 `bash apple/scripts/build.sh macos`，默认生成一个 Beta 测试安装包。覆盖已有的 Release 测试版时，执行 `FUYAO_BUILD_PHASE=release bash apple/scripts/build.sh macos`。从 `build/apple/local/<渠道>/macos/` 取一个 `*-local-unsigned.pkg`。Xcode 为两个应用做本机临时签名，设置应用还会核对输入法的代码签名摘要。安装包本身未签名、未公证，仅用于本机测试。构建不安装应用，也不占用分发编号。
 
 本机测试版没有 App Sandbox 和 App Group 授权。设置应用和输入法使用当前用户“应用程序支持”下同一渠道的目录，Beta 和 Release 各自独立。切换到团队签名版后需在对应的 App Group 中重新导入方案。需要共享钥匙串的功能应在团队签名版验收。
 
-无签名检查也会组装并拆检 `build/apple/unsigned/<渠道>/macos/*-unsigned.pkg`。这份可重新生成的文件仅用于检查结构，不能用于安装验收或分发。签名流程缺少身份或验证失败时会停止。
+可显式设置 `FUYAO_SIGN=local` 生成上述本机测试包。CI 验证、`all` 和显式设置 `FUYAO_SIGN=0` 的构建仍默认执行无签名检查，组装并拆检 `build/apple/unsigned/<渠道>/macos/*-unsigned.pkg`。这份文件仅用于检查结构，不能用于安装验收或分发。分发签名流程缺少身份或验证失败时会停止。
 
 ## 依赖与清理
 

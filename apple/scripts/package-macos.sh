@@ -22,7 +22,7 @@ if [[ $mode == local ]]; then
     [[ ${FUYAO_SIGN:-0} == local && "$3" == *-local-unsigned.pkg ]] || exit 2
     verify+=(--local)
 elif [[ $mode == unsigned ]]; then
-    [[ ${FUYAO_SIGN:-0} == 0 && "$3" == *-unsigned.pkg ]] || exit 2
+    [[ ${FUYAO_SIGN:-0} == 0 && "$3" == *-unsigned.pkg && "$3" != *-local-unsigned.pkg ]] || exit 2
     verify+=(--unsigned)
 else
     : "${FUYAO_INSTALLER_IDENTITY:?Developer ID Installer certificate required}"
