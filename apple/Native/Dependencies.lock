@@ -1,0 +1,21 @@
+{
+  "packaging": "ghostflyby/librime-xcframework",
+  "revision": "9fc829621a099eef980570adcc55a170c19d5bd0",
+  "tag": "1.18.0-pack.0.0.0",
+  "librime": "1c0a468e7fff2b2763400abe1e892ed66d08b00e",
+  "plugins": {
+    "lua": "6da5d6cedb853380ed1b5b9b6979cb1a9c028353",
+    "octagram": "57d18b9f58e5284bd891d559f6bdd16cf60341e9",
+    "predict": "920bd41ebf6f9bf6855d14fbe80212e54e749791"
+  },
+  "sha256": {
+    "librime-static.xcframework.zip": "9abea526a506ca343bdd46faef76af7cd5281f545232057596b0b094e1486194",
+    "build-metadata.json": "5d9d72e5eb695d70f00ee63cb39d8a5d31e871c55b320e2ed61856d94cfb5fd6",
+    "LICENSE.txt": "2d022e82aab5aab07ac9dab2cd8d8f14c39a2d9d26478247ae1a1b5b8ff58609",
+    "THIRD_PARTY_NOTICES.md": "273f004fc58ece11b1935949db017c0c7fa41234b31f6149b901ddeef89f13b6",
+    "third-party-notices.zip": "1f25c44c6b3c7ca977f060675119f50a97bed811cbc9e219f661de344463ed26",
+    "librime.tar.gz": "1c60dec9d82c4bab9f214cf28c3e9422267d7837bbb172845b7199da9aecf6bf",
+    "package.tar.gz": "a9e788ec6d51a23aeea4e5f3539b3218ba0792a18158417c7d1dbe49bdbb1f4c",
+    "lua-5.4.8.tar.gz": "4f18ddae154e793e46eeab727c59ef1c0c0c2b744e7b94219710d76f530629ae"
+  }
+}
