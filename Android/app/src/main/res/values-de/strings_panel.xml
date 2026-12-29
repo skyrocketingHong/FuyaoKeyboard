@@ -53,6 +53,8 @@
     <string name="rich_swipe_distance">Wischweg für erweiterte Symbole</string>
     <string name="symbol_swipe_distance">Wischweg für Symbole</string>
     <string name="cursor_swipe_distance">Abstand pro Cursorschritt</string>
+    <string name="swipe_delete_by_word">Wortweise löschen durch Wischen</string>
+    <string name="swipe_delete_by_word_summary">Von der Rücktaste zur Tastaturmitte wischen, um Text zu markieren. Zurückwischen verkleinert die Auswahl. Zum Löschen loslassen. Wenn deaktiviert, wird zeichenweise markiert.</string>
     <string name="tab_keycaps">Tastenkappen</string>
     <string name="tab_type">Schrift und Beschriftung</string>
     <string name="tab_candidate_index">Kandidatennummern</string>

@@ -19,14 +19,9 @@ import ing.fuyaoskyrocket.keyboard.input.dependency.context
 import ing.fuyaoskyrocket.keyboard.input.dependency.rimeConnection
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
 import ing.fuyaoskyrocket.keyboard.input.dialog.InputMethodPickerDialog
-import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Reset
-import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Selection
-import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener.BackspaceSwipeState.Stopped
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.CommitAction
-import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.DeleteSelectionAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.CharacterAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.LangSwitchAction
-import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.MoveSelectionAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.PickerSwitchAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.ShowInputMethodPickerAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.SpaceLongPressAction
@@ -43,10 +38,6 @@ import org.mechdancer.dependency.manager.must
 class CommonKeyActionListener :
     UniqueComponent<CommonKeyActionListener>(), Dependent, ManagedHandler by managedHandler() {
 
-    enum class BackspaceSwipeState {
-        Stopped, Selection, Reset
-    }
-
     private val context by manager.context()
     private val rimeConnection by manager.rimeConnection()
     private val service by manager.inputMethodService()
@@ -60,8 +51,6 @@ class CommonKeyActionListener :
 
     private val spaceKeyLongPressBehavior by kbdPrefs.spaceKeyLongPressBehavior
 
-    private var backspaceSwipeState = Stopped
-
     // there should be a new Rime API for this
     private fun showInputMethodPicker() {
         rimeConnection.launchOnReady {
@@ -73,6 +62,7 @@ class CommonKeyActionListener :
 
     val listener by lazy {
         KeyActionListener { action, source ->
+            service.cancelSwipeDelete()
             if (action is SymAction && action.sym.sym == KeySymMapping.KeySym_BackSpace &&
                 action.states == KeyStates.Virtual && service.dismissVisiblePrediction()) {
                 // Stop the entire hold, including its eventual UP, before the next repeat.
@@ -99,39 +89,9 @@ class CommonKeyActionListener :
                 KeyAction.ToggleAscii -> service.postRimeJob { toggleIme() }
                 LangSwitchAction -> service.switchToNextIME()
                 is ShowInputMethodPickerAction -> showInputMethodPicker()
-                is MoveSelectionAction -> {
-                    when (backspaceSwipeState) {
-                        Stopped -> {
-                            backspaceSwipeState = if (
-                                preeditState.isEmpty &&
-                                horizontalCandidate.adapter.total <= 0 // total is -1 on initialization
-                            ) {
-                                service.applySelectionOffset(action.start, action.end)
-                                Selection
-                            } else {
-                                Reset
-                            }
-                        }
-                        Selection -> {
-                            service.applySelectionOffset(action.start, action.end)
-                        }
-                        Reset -> {}
-                    }
-                }
-                KeyAction.CancelSelection -> {
-                    if (backspaceSwipeState == Selection) service.cancelSelection()
-                    backspaceSwipeState = Stopped
-                }
-                is DeleteSelectionAction -> {
-                    when (backspaceSwipeState) {
-                        Stopped -> {}
-                        Selection -> service.deleteSelection()
-                        Reset -> if (action.totalCnt < 0) { // swipe left
-                            service.postRimeJob { reset() }
-                        }
-                    }
-                    backspaceSwipeState = Stopped
-                }
+                is KeyAction.SwipeDelete -> service.beginSwipeDelete(
+                    action, !preeditState.isEmpty || horizontalCandidate.adapter.total > 0
+                )
                 is PickerSwitchAction -> {
                     // update lastSymbolType only when specified explicitly
                     val key = action.key?.also { k -> lastPickerType = k.name }

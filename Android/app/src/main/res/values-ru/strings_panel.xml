@@ -53,6 +53,8 @@
     <string name="rich_swipe_distance">Свайп дополнительных символов</string>
     <string name="symbol_swipe_distance">Свайп символов</string>
     <string name="cursor_swipe_distance">Шаг перемещения курсора</string>
+    <string name="swipe_delete_by_word">Удалять по словам свайпом</string>
+    <string name="swipe_delete_by_word_summary">Проведите от клавиши Backspace к центру клавиатуры, чтобы выделить текст. Ведите обратно, чтобы уменьшить выделение. Отпустите, чтобы удалить. Если отключить, текст выделяется по одному символу.</string>
     <string name="tab_keycaps">Клавиши</string>
     <string name="tab_type">Шрифт и подписи</string>
     <string name="tab_candidate_index">Номера вариантов</string>

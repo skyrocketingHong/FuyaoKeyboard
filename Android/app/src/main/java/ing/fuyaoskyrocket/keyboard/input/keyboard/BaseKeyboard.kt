@@ -26,7 +26,6 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView.OnGestureLis
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupAction
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupActionListener
 import kotlin.math.absoluteValue
-import kotlin.math.roundToInt
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.above
 import splitties.views.dsl.constraintlayout.below
@@ -59,6 +58,7 @@ abstract class BaseKeyboard(
 
     private val spaceSwipeMoveCursor = prefs.keyboard.spaceSwipeMoveCursor
     private val spaceKeys = mutableListOf<KeyView>()
+    private val deleteRuler = SwipeDeleteRuler()
     private val spaceSwipeChangeListener = ManagedPreference.OnChangeListener<Boolean> { _, v ->
         spaceKeys.forEach {
             it.swipeEnabled = v || it.verticalFlick
@@ -204,31 +204,7 @@ abstract class BaseKeyboard(
                     }
                 }
             } else if (def is BackspaceKey) {
-                swipeEnabled = true
-                swipeRepeatEnabled = true
-                swipeThresholdX = selectionSwipeThreshold
-                swipeThresholdY = disabledSwipeThreshold
-                onGestureListener = OnGestureListener { view, event ->
-                    when (event.type) {
-                        GestureType.Move -> {
-                            val count = event.countX
-                            if (count != 0) {
-                                onAction(KeyAction.MoveSelectionAction(count))
-                                InputFeedbacks.hapticFeedback(view, KeyFeedbackEvent.Repeat)
-                                true
-                            } else false
-                        }
-                        GestureType.Cancel -> {
-                            onAction(KeyAction.CancelSelection)
-                            true
-                        }
-                        GestureType.Up -> {
-                            onAction(KeyAction.DeleteSelectionAction(event.totalX))
-                            false
-                        }
-                        else -> false
-                    }
-                }
+                bindSwipeDelete()
             }
             def.behaviors.forEach {
                 when (it) {
@@ -392,6 +368,66 @@ abstract class BaseKeyboard(
         }
     }
 
+    private fun KeyView.bindSwipeDelete() {
+        swipeEnabled = true
+        swipeRepeatEnabled = true
+        swipeThresholdY = disabledSwipeThreshold
+        var origin = 0f
+        var byWord = true
+        var spacing = 0f
+        var drag: KeyAction.SwipeDelete? = null
+        var distance = 0f
+
+        fun finish(cancelled: Boolean) {
+            val action = drag ?: return
+            drag = null
+            action.end(cancelled)
+            deleteRuler.hide(animate = !cancelled)
+        }
+
+        fun update(action: KeyAction.SwipeDelete, moving: Boolean) {
+            if (action.move(distance, swipeThresholdX, spacing) && moving) {
+                InputFeedbacks.hapticFeedback(this, KeyFeedbackEvent.Repeat)
+            }
+            if (moving && action.limit > 0) {
+                deleteRuler.show(this, distance.coerceAtMost(action.limit * spacing), spacing)
+            }
+        }
+
+        fun move(x: Float, moving: Boolean) {
+            distance = (if (swipeDeleteToRight) x - origin else origin - x).coerceAtLeast(0f)
+            if (drag == null && moving && distance >= swipeThresholdX) {
+                val action = KeyAction.SwipeDelete(byWord)
+                drag = action
+                onHoldEnd = { cancelled -> if (cancelled) finish(true) }
+                action.refresh = {
+                    if (action.limit == 0) deleteRuler.hide(animate = false)
+                    else update(action, true)
+                }
+                onAction(action)
+            }
+            drag?.let { update(it, moving) }
+        }
+
+        onGestureListener = OnGestureListener { _, event ->
+            when (event.type) {
+                GestureType.Down -> {
+                    origin = event.x
+                    byWord = prefs.keyboard.swipeDeleteByWord.getValue()
+                    swipeThresholdX = if (byWord) dp(12f) else selectionSwipeThreshold
+                    spacing = if (byWord) dp(44f) else selectionSwipeThreshold
+                }
+                GestureType.Move -> move(event.x, true)
+                GestureType.Up -> {
+                    move(event.x, false)
+                    finish(false)
+                }
+                GestureType.Cancel -> finish(true)
+            }
+            drag != null
+        }
+    }
+
     @CallSuper
     protected open fun onAction(
         action: KeyAction,
@@ -442,6 +478,7 @@ abstract class BaseKeyboard(
     }
 
     open fun onDetach() {
+        deleteRuler.hide(animate = false)
         keyRows.forEach { row ->
             row.children.filterIsInstance<KeyView>().forEach { it.cancelGestures() }
         }

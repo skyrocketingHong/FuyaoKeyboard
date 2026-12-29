@@ -50,6 +50,8 @@ import androidx.autofill.inline.common.ViewStyle
 import androidx.autofill.inline.v1.InlineSuggestionUi
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -90,6 +92,8 @@ import ing.fuyaoskyrocket.keyboard.input.voice.canRecord
 import ing.fuyaoskyrocket.keyboard.input.voice.requestVoicePermission
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.lm.*
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
+import ing.fuyaoskyrocket.keyboard.input.keyboard.CustomGestureView
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyActionListener
 import ing.fuyaoskyrocket.keyboard.utils.InputMethodUtil
 import ing.fuyaoskyrocket.keyboard.utils.alpha
@@ -102,7 +106,6 @@ import ing.fuyaoskyrocket.keyboard.utils.withBatchEdit
 import splitties.bitflags.hasFlag
 import splitties.dimensions.dp
 import timber.log.Timber
-import kotlin.math.max
 
 open class KeyboardService : LifecycleInputMethodService() {
 
@@ -204,7 +207,10 @@ open class KeyboardService : LifecycleInputMethodService() {
         return true
     }
 
+    private var swipeDelete: KeyAction.SwipeDelete? = null
+
     internal fun freezeModelOrder() {
+        cancelSwipeDelete()
         cursorJob?.cancel()
         modelEditor?.touches?.incrementAndGet()
     }
@@ -224,9 +230,9 @@ open class KeyboardService : LifecycleInputMethodService() {
         }
     }
 
-    private fun cursorEdit(deleting: Boolean = false) {
+    private fun cursorEdit(deleting: Boolean = false, deletionStart: Int = selection.latest.start - 1) {
         verification?.cancel()
-        if (deleting) trail.edited(selection.latest.start - 1) else trail.clear()
+        if (deleting) trail.edited(deletionStart) else trail.clear()
         freezeModelOrder()
         initialCursorInfo = null
         // A deletion moves the cursor too, but must not start another prediction.
@@ -261,6 +267,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private fun bindModelEditor(info: EditorInfo?) {
+        cancelSwipeDelete()
         discardTrail()
         cursorJob?.cancel()
         initialCursorInfo = null
@@ -1064,12 +1071,91 @@ open class KeyboardService : LifecycleInputMethodService() {
         )
     }
 
-    fun deleteSelection() {
-        cursorEdit()
-        val lastSelection = selection.latest
-        if (lastSelection.isEmpty()) return
-        selection.predict(lastSelection.start)
-        currentInputConnection?.commitText("", 1)
+    internal fun cancelSwipeDelete() {
+        swipeDelete?.end(cancelled = true)
+    }
+
+    // A stalled editor can take seconds to answer. Bound the queue wait separately from Binder.
+    private suspend fun <T> swipeRead(read: () -> T): T? {
+        val request = lifecycleScope.async(Dispatchers.IO) { read() }
+        return try {
+            withTimeoutOrNull(180) { request.await() }
+        } finally {
+            request.cancel()
+        }
+    }
+
+    internal fun beginSwipeDelete(action: KeyAction.SwipeDelete, hasCandidates: Boolean) {
+        val editor = currentInputEditorInfo ?: return
+        val connection = currentInputConnection ?: return
+        if (!currentInputStarted) return
+        if (hasCandidates) {
+            // A swipe that started on a prediction must never clear a subsequent composition.
+            val prediction = inputView?.visiblePrediction
+            val panel = rimeConnection.runImmediately { inputPanelCached }
+            swipeDelete = action
+            action.finish = { cancelled ->
+                swipeDelete = null
+                if (!cancelled && currentInputEditorInfo === editor && connection === currentInputConnection) {
+                    if (prediction != null) {
+                        if (prediction == inputView?.visiblePrediction) dismissVisiblePrediction()
+                    } else postRimeJob { if (inputPanelCached === panel) reset() }
+                }
+            }
+            return
+        }
+
+        val owner = modelEditor ?: return
+        val anchor = selection.latest.start
+        if (access != ModelAccess.Context || editorBusy() || anchor <= 0) return
+        freezeModelOrder()
+        pendingCursorMove = false
+        initialCursorInfo = null
+        swipeDelete = action
+        var start = anchor
+        fun current() = owner.valid && owner === modelEditor && currentInputStarted &&
+            connection === currentInputConnection && editor === currentInputEditorInfo &&
+            access == ModelAccess.Context && composing.isEmpty() &&
+            selection.latest.rangeEquals(start, anchor)
+
+        fun select(next: Int) {
+            if (start == next || !current()) return
+            if (runCatching { connection.setSelection(next, anchor) }.getOrDefault(false)) {
+                start = next
+                selection.predict(next, anchor)
+            } else if (swipeDelete === action) cancelSwipeDelete()
+        }
+
+        fun confirm(range: SwipeDeleteRange) {
+            if (start >= anchor || !current()) return
+            postRimeJob {
+                if (!withContext(Dispatchers.Main.immediate) { current() }) return@postRimeJob
+                val matches = isEmpty() && swipeRead { range.confirmed(connection, start) } == true
+                withContext(Dispatchers.Main.immediate) {
+                    if (!current()) return@withContext
+                    if (matches && runCatching { connection.commitText("", 1) }.getOrDefault(false)) {
+                        cursorEdit(deleting = true, deletionStart = start)
+                        selection.predict(start)
+                    } else select(anchor)
+                }
+            }
+        }
+
+        // Releasing before an editor confirms the initial cursor cannot cause a late deletion.
+        action.finish = { swipeDelete = null }
+        postRimeJob {
+            if (!isEmpty() || !withContext(Dispatchers.Main.immediate) { swipeDelete === action && current() })
+                return@postRimeJob
+            val range = swipeRead { SwipeDeleteRange.read(connection, anchor, action.byWord) } ?: return@postRimeJob
+            withContext(Dispatchers.Main.immediate) {
+                if (swipeDelete !== action || !current()) return@withContext
+                action.finish = { cancelled ->
+                    swipeDelete = null
+                    if (cancelled) select(anchor) else confirm(range)
+                }
+                action.ready(range.limit) { step -> select(range.start(step)) }
+            }
+        }
     }
 
     fun sendCombinationKeyEvents(
@@ -1091,18 +1177,6 @@ open class KeyboardService : LifecycleInputMethodService() {
         if (shift) sendUpKeyEvent(eventTime, KeyEvent.KEYCODE_SHIFT_LEFT)
         if (ctrl) sendUpKeyEvent(eventTime, KeyEvent.KEYCODE_CTRL_LEFT)
         if (alt) sendUpKeyEvent(eventTime, KeyEvent.KEYCODE_ALT_LEFT)
-    }
-
-    fun applySelectionOffset(offsetStart: Int, offsetEnd: Int = 0) {
-        cursorEdit()
-        val lastSelection = selection.latest
-        currentInputConnection?.also {
-            val start = max(lastSelection.start + offsetStart, 0)
-            val end = max(lastSelection.end + offsetEnd, 0)
-            if (start > end) return
-            selection.predict(start, end)
-            it.setSelection(start, end)
-        }
     }
 
     fun cancelSelection() {
@@ -1238,6 +1312,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var pickerBack = false
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        cancelSwipeDelete()
         if (keyCode == KeyEvent.KEYCODE_DEL) {
             val consumed = predictionBackspace.hardwareDown(
                 event.downTime, event.repeatCount, event.hasNoModifiers(), ::dismissVisiblePrediction
@@ -1341,6 +1416,11 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        // The system may reuse the same connection for a new field.
+        swipeDelete?.finish = null
+        cancelSwipeDelete()
+        swipeDelete = null
+        inputView?.findViewById<CustomGestureView>(R.id.button_backspace)?.cancelGestures()
         closeLanguagePicker()
         if (!keepLiveDictation(attribute, restarting)) closeVoice()
         // update selection as soon as possible

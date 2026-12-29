@@ -53,6 +53,8 @@
     <string name="rich_swipe_distance">Deslizamiento de símbolos ampliados</string>
     <string name="symbol_swipe_distance">Deslizamiento de símbolos</string>
     <string name="cursor_swipe_distance">Distancia por paso del cursor</string>
+    <string name="swipe_delete_by_word">Deslizar para borrar por palabras</string>
+    <string name="swipe_delete_by_word_summary">Desliza desde la tecla de retroceso hacia el centro del teclado para seleccionar texto. Vuelve atrás para seleccionar menos y suelta para borrar. Desactiva esta opción para seleccionar carácter por carácter.</string>
     <string name="tab_keycaps">Teclas</string>
     <string name="tab_type">Fuentes y etiquetas</string>
     <string name="tab_candidate_index">Números de sugerencias</string>

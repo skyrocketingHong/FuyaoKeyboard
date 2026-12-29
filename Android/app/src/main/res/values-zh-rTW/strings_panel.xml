@@ -53,6 +53,8 @@
     <string name="rich_swipe_distance">豐富符號滑動距離</string>
     <string name="symbol_swipe_distance">符號滑動距離</string>
     <string name="cursor_swipe_distance">游標移動步距</string>
+    <string name="swipe_delete_by_word">按詞滑動刪除</string>
+    <string name="swipe_delete_by_word_summary">從退格鍵向鍵盤內滑動選取文字，往回滑可縮小選取範圍，放開即刪除。關閉後逐字選取。</string>
     <string name="tab_keycaps">鍵帽</string>
     <string name="tab_type">字型與標註</string>
     <string name="tab_candidate_index">候選序號</string>

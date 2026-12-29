@@ -209,6 +209,9 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             swipeSymbolDirection.getValue() in listOf(SwipeSymbolDirection.Up, SwipeSymbolDirection.Down)
         }
         val cursorThreshold = int(R.string.cursor_swipe_distance, "cursor_swipe_distance", 10, 4, 32, "dp")
+        val swipeDeleteByWord = switch(
+            R.string.swipe_delete_by_word, "swipe_delete_by_word", true, R.string.swipe_delete_by_word_summary
+        )
         val toolbarInset = int(R.string.toolbar_inset, "toolbar_inset", 0, 0, 72, "dp")
         val candidateInset = int(R.string.candidate_inset, "candidate_inset", 0, 0, 72, "dp")
         val barHeight = int(R.string.keyboard_bar_height, "keyboard_bar_height", 40, 36, 64, "dp")

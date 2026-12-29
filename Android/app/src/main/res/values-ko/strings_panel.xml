@@ -53,6 +53,8 @@
     <string name="rich_swipe_distance">확장 기호 스와이프 거리</string>
     <string name="symbol_swipe_distance">기호 스와이프 거리</string>
     <string name="cursor_swipe_distance">커서 이동 간격</string>
+    <string name="swipe_delete_by_word">밀어서 단어 단위로 삭제</string>
+    <string name="swipe_delete_by_word_summary">백스페이스 키에서 키보드 가운데로 밀어 텍스트를 선택하세요. 되돌리면 선택 범위가 줄어들고 손을 떼면 삭제됩니다. 끄면 한 글자씩 선택합니다.</string>
     <string name="tab_keycaps">키캡</string>
     <string name="tab_type">글꼴 및 표시</string>
     <string name="tab_candidate_index">후보 번호</string>

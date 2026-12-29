@@ -50,6 +50,8 @@
     <string name="rich_swipe_distance">Rich symbol swipe distance</string>
     <string name="symbol_swipe_distance">Symbol swipe distance</string>
     <string name="cursor_swipe_distance">Cursor step distance</string>
+    <string name="swipe_delete_by_word">Swipe to delete by word</string>
+    <string name="swipe_delete_by_word_summary">Slide from Backspace toward the center of the keyboard to select text. Slide back to select less, then release to delete. Turn off to select by character.</string>
     <string name="tab_keycaps">Keycaps</string>
     <string name="tab_type">Fonts and labels</string>
     <string name="tab_candidate_index">Candidate numbers</string>

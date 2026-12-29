@@ -17,7 +17,7 @@ internal fun KeyboardPage.TypingSettingsPage() {
         with(app.keyboard) {
             Group(R.string.keys_group, expandKeypressArea, langSwitchKeyBehavior, focusChangeResetKeyboard)
             Group(R.string.shortcuts_group, swipeSymbolDirection, richThreshold, symbolThreshold,
-                spaceSwipeMoveCursor, cursorThreshold,
+                spaceSwipeMoveCursor, cursorThreshold, swipeDeleteByWord,
                 spaceKeyLongPressBehavior, longPressDelay)
             Group(R.string.tab_toolbar, expandToolbarByDefault, toolbarNumRowOnPassword)
             Group(R.string.tab_candidates, inlineSuggestions)

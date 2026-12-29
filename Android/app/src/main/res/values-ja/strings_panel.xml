@@ -53,6 +53,8 @@
     <string name="rich_swipe_distance">拡張記号のフリック距離</string>
     <string name="symbol_swipe_distance">記号のフリック距離</string>
     <string name="cursor_swipe_distance">カーソルの移動間隔</string>
+    <string name="swipe_delete_by_word">スワイプで単語ごとに削除</string>
+    <string name="swipe_delete_by_word_summary">削除キーからキーボードの中央に向かってスワイプして文字を選択します。戻すと選択範囲が縮まり、指を離すと削除します。オフにすると1文字ずつ選択します。</string>
     <string name="tab_keycaps">キーの形状</string>
     <string name="tab_type">フォントとラベル</string>
     <string name="tab_candidate_index">候補番号</string>

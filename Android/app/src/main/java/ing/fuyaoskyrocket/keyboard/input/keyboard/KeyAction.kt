@@ -8,6 +8,7 @@ import ing.fuyaoskyrocket.keyboard.core.KeyStates
 import ing.fuyaoskyrocket.keyboard.core.KeySym
 import ing.fuyaoskyrocket.keyboard.core.ScancodeMapping
 import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
+import kotlin.math.roundToInt
 
 sealed class KeyAction {
 
@@ -36,11 +37,42 @@ sealed class KeyAction {
 
     data class LayoutSwitchAction(val act: String = "") : KeyAction()
 
-    data class MoveSelectionAction(val start: Int = 0, val end: Int = 0) : KeyAction()
+    // One drag. Detach UI callbacks as soon as the touch ends, before any queued edit.
+    internal class SwipeDelete(val byWord: Boolean) : KeyAction() {
+        private var step = 0
+        var limit = 0
+            private set
+        var refresh: (() -> Unit)? = null
+        private var preview: ((Int) -> Unit)? = null
+        var finish: ((Boolean) -> Unit)? = null
 
-    data object CancelSelection : KeyAction()
+        fun ready(count: Int, select: (Int) -> Unit) {
+            if (finish == null) return
+            limit = count
+            step = 0
+            preview = select
+            refresh?.invoke()
+        }
 
-    data class DeleteSelectionAction(val totalCnt: Int = 0) : KeyAction()
+        fun move(distance: Float, threshold: Float, spacing: Float): Boolean {
+            val requested = if (distance < threshold) 0 else (distance / spacing).roundToInt().coerceAtLeast(1)
+            val target = if (limit > 0) requested.coerceAtMost(limit) else requested
+            if (target == step) return false
+            step = target
+            preview?.invoke(target)
+            return preview != null
+        }
+
+        fun end(cancelled: Boolean) {
+            val done = finish
+            finish = null
+            preview = null
+            limit = 0
+            if (cancelled) refresh?.invoke()
+            refresh = null
+            done?.invoke(cancelled || step == 0)
+        }
+    }
 
     data class PickerSwitchAction(val key: PickerWindow.Key? = null) : KeyAction()
 

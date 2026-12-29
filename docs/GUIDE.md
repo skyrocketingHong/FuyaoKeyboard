@@ -76,6 +76,7 @@ Open **Typing and gestures** to configure key behavior, shortcuts, and key feedb
 
 - Secondary key labels, long-press symbols, and the landscape number layout follow FuyaoKey v2.
 - Swipe up on keys for mapped symbol shortcuts; swipe down on selected text to copy or paste.
+- Slide from Backspace toward the center of the keyboard. Each step on the ruler selects another word before the cursor. Slide back to shrink the selection or return to the starting point to cancel. Release to delete. Turn off **Shortcuts → Swipe to delete by word** to select one character at a time. Holding still repeats Backspace. Swipe deletion is unavailable in password and restricted fields or when the keyboard cannot verify the selection.
 - Slide on the spacebar to move the cursor or navigate candidates, and optionally turn off key popups under **Typing and gestures → Key feedback**.
 
 ### Input model
