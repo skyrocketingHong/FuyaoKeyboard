@@ -19,7 +19,8 @@ extension EngineTests {
             try? FileManager.default.removeItem(at: root)
         }
         let store = SchemeStore(root: root.appending(path: "Schemes"))
-        if let model = ProcessInfo.processInfo.environment["FUYAO_TEST_RIME_MODEL"] {
+        if let model = ProcessInfo.processInfo.environment["FUYAO_TEST_RIME_MODEL"],
+           ProcessInfo.processInfo.environment["FUYAO_TEST_OPTIONAL_RIME"] == nil {
             try await store.installPair(URL(filePath: path), URL(filePath: model))
             #expect(store.active?.edition == .keyboard)
         } else {
@@ -117,12 +118,28 @@ extension EngineTests {
             RimeEngine.shared.stop()
             try? FileManager.default.removeItem(at: root)
         }
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("apple", forKey: "predictionMode")
+        let session = InputSession(fullAccess: false, sensitive: false, remote: false, clientID: nil,
+                                   defaults: defaults, root: root, runtime: { store.runtime })
+        var commits = [String]()
+        session.onCommit = { commits.append($0); return true }
         func check(installed: Bool, enabled: Bool, mode: InputMode) throws -> SchemeSnapshot {
             let active = try #require(store.active)
             let directory = try #require(store.activeURL)
             let receipt = try #require(active.wanxiang)
             #expect(receipt.installed == installed && receipt.enabled == enabled && receipt.bytes > 0)
             #expect(active.input?.mode == mode)
+            session.refresh()
+            #expect(session.preferred == mode.predictor)
+            let count = commits.count
+            for key in "nihao".utf8 { session.key(Int32(key)) }
+            let first = try #require(session.candidates.first)
+            session.select(first.index)
+            #expect(commits.last == "你好" && commits.count == count + 1)
+            session.reset()
             let grammar = try RimeEngine.shared.compiledGrammar(in: directory.appending(path: "build/fuyao_rime.schema.yaml"))
             #expect(grammar == (enabled ? "wanxiang-lts-zh-hans" : nil))
             #expect(FileManager.default.fileExists(atPath: directory.appending(path: KeyboardPackage.model).path) == installed)

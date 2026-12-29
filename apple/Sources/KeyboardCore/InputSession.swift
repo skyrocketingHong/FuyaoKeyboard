@@ -60,7 +60,7 @@ public final class InputSession {
     private var lastMode = PredictionMode.traditional
     private var restricted: Bool { search || sensitive || remote || defaults.bool(forKey: "remoteInput") }
     private var mayLearn: Bool { fullAccess && !restricted && defaults.bool(forKey: "personalLearning") }
-    private var preferred: PredictionMode {
+    var preferred: PredictionMode {
         restricted ? .traditional : (currentSource.input ?? .initial(defaults)).mode.predictor
     }
 
