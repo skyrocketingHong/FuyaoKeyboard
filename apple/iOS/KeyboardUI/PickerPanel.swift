@@ -151,7 +151,7 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
             let prepared = await withTaskCancellationHandler { await build.value } onCancel: { build.cancel() }
             guard !Task.isCancelled, let self else { return }
             var all = prepared
-            if !recent.isEmpty { all.insert(.init(title: keyboardString("最近", "Recent"), mark: "◷", items: recent), at: 0) }
+            if !recent.isEmpty { all.insert(.init(title: keyboardString("最近"), mark: "◷", items: recent), at: 0) }
             groups = all
             grid = PickerGrid(groups: groups.map(\.items), rows: rows)
             configureCategories()
@@ -168,7 +168,7 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
             return button
         }
         let close = keyboardButton("ABC") { [weak self] in self?.back?() }
-        let remove = keyboardButton(keyboardString("删除", "Delete"), image: "delete.backward") { [weak self] in self?.delete?() }
+        let remove = keyboardButton(keyboardString("删除"), image: "delete.backward") { [weak self] in self?.delete?() }
         categories.set(categoryButtons, leading: close, trailing: remove)
         current = -1
         updateCategory(0)
@@ -282,7 +282,7 @@ final class PickerPanel: UIView, UICollectionViewDataSource, UICollectionViewDel
         let values = alternates(at: path.item)
         guard !values.isEmpty else { return }
         let choices = values.map { value in keyboardButton(value) { [weak self] in self?.commit(value) } }
-        let dismiss = keyboardButton(keyboardString("取消", "Cancel"), image: "xmark") { [weak self] in
+        let dismiss = keyboardButton(keyboardString("取消"), image: "xmark") { [weak self] in
             self?.variants.isHidden = true
         }
         variants.backgroundColor = .secondarySystemBackground

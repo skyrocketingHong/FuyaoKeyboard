@@ -2,8 +2,8 @@
 import KeyboardCore
 import UIKit
 
-func keyboardString(_ zh: String, _ en: String) -> String {
-    Locale.current.language.languageCode?.identifier == "zh" ? zh : en
+func keyboardString(_ key: String) -> String {
+    NSLocalizedString(key, tableName: "Mobile", comment: "")
 }
 
 enum ShiftState { case off, once, locked }
@@ -15,7 +15,7 @@ struct KeyTraits: Equatable {
     var globe = false
     var english = false
     var shift: ShiftState = .off
-    var returnTitle = keyboardString("换行", "return")
+    var returnTitle = keyboardString("换行")
     var literalReturn = true
     var preferences = LayoutPreferences()
 }
@@ -28,19 +28,19 @@ extension KeyStroke {
         case .letters: "ABC"
         case .numbers: "123"
         case .symbols: "#+="
-        case .emoji: keyboardString("表情", "Emoji")
+        case .emoji: keyboardString("表情")
         case .language, .nextSchema: traits.english ? "英" : "中"
-        case .space: keyboardString("空格", "space")
-        case .delete: keyboardString("删除", "Delete")
-        case .shift: keyboardString("大写", "Shift")
-        case .lock: keyboardString("锁定大写", "Caps Lock")
+        case .space: keyboardString("空格")
+        case .delete: keyboardString("删除")
+        case .shift: keyboardString("大写")
+        case .lock: keyboardString("锁定大写")
         case .tab: "⇥"
         case .enter: traits.returnTitle
         case .submit: "↵"
-        case .second: keyboardString("第二候选", "Second candidate")
-        case .copy: keyboardString("复制", "Copy")
-        case .paste: keyboardString("粘贴", "Paste")
-        case .globe: keyboardString("切换键盘", "Next keyboard")
+        case .second: keyboardString("第二候选")
+        case .copy: keyboardString("复制")
+        case .paste: keyboardString("粘贴")
+        case .globe: keyboardString("切换键盘")
         }
     }
 

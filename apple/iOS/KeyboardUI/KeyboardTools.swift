@@ -8,14 +8,14 @@ struct KeyboardTool {
 
     init(_ id: String, split: Bool = false) {
         (name, image) = switch id {
-        case "schemas": (keyboardString("输入方案", "Input schemes"), "character.bubble")
-        case "clipboard": (keyboardString("剪贴板", "Clipboard"), "clipboard")
-        case "phrases": (keyboardString("常用语", "Phrases"), "text.quote")
-        case "symbols": (keyboardString("符号", "Symbols"), "number")
-        case "emoji": (keyboardString("表情", "Emoji"), "face.smiling")
-        case "faces": (keyboardString("颜文字", "Emoticons"), "face.dashed")
-        case "options": (keyboardString("方案开关", "Scheme options"), "switch.2")
-        case "split": (split ? keyboardString("完整键盘", "Full keyboard") : keyboardString("分隔键盘", "Split keyboard"), "rectangle.split.2x1")
+        case "schemas": (keyboardString("输入方案"), "character.bubble")
+        case "clipboard": (keyboardString("剪贴板"), "clipboard")
+        case "phrases": (keyboardString("常用语"), "text.quote")
+        case "symbols": (keyboardString("符号"), "number")
+        case "emoji": (keyboardString("表情"), "face.smiling")
+        case "faces": (keyboardString("颜文字"), "face.dashed")
+        case "options": (keyboardString("方案开关"), "switch.2")
+        case "split": (split ? keyboardString("完整键盘") : keyboardString("分隔键盘"), "rectangle.split.2x1")
         default: (id, "ellipsis")
         }
     }
