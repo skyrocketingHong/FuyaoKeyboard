@@ -30,7 +30,7 @@ public struct LayoutPreferences: Codable, Sendable, Equatable {
     public var pickerRows = 4
     public var toolbar = Self.tools
     public var options = SchemaOptions.standard
-    public static let tools = ["schemas", "clipboard", "phrases", "symbols", "emoji", "faces", "options", "split"]
+    public static let tools = ["schemas", "convert", "clipboard", "phrases", "symbols", "emoji", "faces", "options", "split"]
     private static let key = "mobileLayout.v1"
 
     public init() {}

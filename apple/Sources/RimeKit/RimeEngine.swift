@@ -326,6 +326,20 @@ public final class RimeSession {
         return String(cString: commit.text)
     }
 
+    /// An injected candidate replaces the entire preedit. Reject a partially
+    /// selected prefix or an untranslated suffix, even when the caret is last.
+    public var completeCandidate: String? {
+        guard isValid, !rawInput.isEmpty, caret == rawInput.utf8.count else { return nil }
+        var preview = RimeCandidatePreview()
+        preview.data_size = dataSize(of: RimeCandidatePreview.self)
+        guard api().get_candidate_preview(id, &preview) != 0 else { return nil }
+        defer { _ = api().free_candidate_preview(&preview) }
+        guard preview.text_before_selection?.pointee ?? 0 == 0,
+              preview.text_after_selection?.pointee ?? 0 == 0,
+              let text = preview.selected_text else { return nil }
+        return String(cString: text)
+    }
+
     public func state() -> RimeState {
         var context = RimeContext()
         context.data_size = dataSize(of: RimeContext.self)

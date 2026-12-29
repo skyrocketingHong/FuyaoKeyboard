@@ -12,6 +12,7 @@ final class QuickMenu: NSObject, NSMenuDelegate {
     }
 
     private weak var input: InputSession?
+    var convert: (() -> Void)?
     private let menu = NSMenu()
     private var sections = [ObjectIdentifier: Contents]()
 
@@ -22,6 +23,12 @@ final class QuickMenu: NSObject, NSMenuDelegate {
 
     func show(for input: InputSession, at point: NSPoint) {
         self.input = input
+        if input.canConvert {
+            let item = menu.addItem(withTitle: keyboardString("转换工具"), action: #selector(conversion), keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath", accessibilityDescription: nil)
+            item.target = self
+            item.state = input.conversionText == nil ? .off : .on
+        }
         if let catalog = KeyboardCatalog.bundled {
             let categories = [(keyboardString("符号"), catalog.symbols, "number"),
                               (keyboardString("表情"), catalog.emoji, "face.smiling"),
@@ -91,6 +98,8 @@ final class QuickMenu: NSObject, NSMenuDelegate {
             }
         }
     }
+
+    @objc private func conversion() { if input != nil { convert?() } }
 
     @objc private func insertSymbol(_ sender: NSMenuItem) { input?.insert(sender.title) }
 

@@ -10,6 +10,7 @@ struct KeyboardTool {
     init(_ id: String, split: Bool = false) {
         (name, image) = switch id {
         case "schemas": (keyboardString("输入方案"), "character.bubble")
+        case "convert": (keyboardString("转换工具"), "arrow.triangle.2.circlepath")
         case "clipboard": (keyboardString("剪贴板"), "clipboard")
         case "phrases": (keyboardString("常用语"), "text.quote")
         case "symbols": (keyboardString("符号"), "number")

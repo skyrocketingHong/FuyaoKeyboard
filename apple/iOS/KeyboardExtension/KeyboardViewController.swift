@@ -307,10 +307,10 @@ final class KeyboardViewController: UIInputViewController {
         guard let field, let input else { return }
         let id = input.schemaID.lowercased().replacingOccurrences(of: "-", with: "_")
         let name = input.schemas[input.schemaID] ?? ""
-        let numeric = id == "t9" || id.hasSuffix("_t9") || name.contains("九键")
+        let numeric = input.conversionText == nil && (id == "t9" || id.hasSuffix("_t9") || name.contains("九键"))
         let base = search == nil ? field.kind : KeyField.text
         traits.field = overrideField ?? (numeric && !input.isEnglish && base == .text ? .numbers : base)
-        traits.english = input.isEnglish
+        traits.english = input.isEnglish || input.conversionText != nil
         traits.globe = needsInputModeSwitchKey
         keys.configure(traits)
     }
@@ -349,7 +349,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func move(_ amount: Int) {
-        guard validate(), let input else { return }
+        guard validate(), let input, input.conversionText == nil else { return }
         if !input.preedit.isEmpty {
             for _ in 0..<abs(amount) { _ = input.key(amount < 0 ? 0xff51 : 0xff53) }
         } else if search == nil {
@@ -367,6 +367,27 @@ final class KeyboardViewController: UIInputViewController {
         // Paint the final state once. Async candidates update independently.
         dispatchingKey = true
         defer { dispatchingKey = false }
+        if let draft = session.conversionText {
+            switch action {
+            case .key(let text), .literal(let text):
+                session.editConversion(draft + text)
+                if traits.shift == .once { traits.shift = .off }
+            case .space: session.editConversion(draft + " ")
+            case .delete: session.editConversion(String(draft.dropLast()))
+            case .numbers: overrideField = .numbers
+            case .letters: overrideField = .text
+            case .shift: traits.shift = traits.shift == .off ? .once : .off
+            case .lock: traits.shift = .locked
+            case .language, .schemes, .nextSchema: session.endConversion()
+            case .globe: advanceToNextInputMode()
+            case .symbols, .emoji:
+                show(.picker(action == .symbols ? .symbols : .emoji))
+                return
+            case .enter, .submit, .second, .tab, .copy, .paste: break
+            }
+            refresh()
+            return
+        }
         switch action {
         case .key(let text):
             if text.unicodeScalars.count == 1, let scalar = text.unicodeScalars.first {
@@ -380,7 +401,7 @@ final class KeyboardViewController: UIInputViewController {
         case .tab:
             if !session.key(0xff09) { session.insert("\t") }
         case .second:
-            if session.candidates.count > 1 { session.select(session.candidates[1].index) }
+            if let word = session.candidates.filter({ !$0.isConversion }).dropFirst().first { session.select(word.index) }
         case .delete:
             if !session.key(0xff08) {
                 if search != nil {
@@ -488,7 +509,10 @@ final class KeyboardViewController: UIInputViewController {
             picker.back = { [weak self] in self?.show(.keyboard) }
             picker.delete = { [weak self] in self?.dispatch(.delete) }
             picker.flick = { [weak self] action in self?.dispatch(action) }
-            picker.select = { [weak self] value in self?.dispatch(.literal(value)) }
+            picker.select = { [weak self] value in
+                self?.dispatch(.literal(value))
+                if self?.input?.conversionText != nil { self?.show(.keyboard) }
+            }
         }
         picker.open(kind, traits: traits, remember: field?.mayReadContext == true)
     }
@@ -512,7 +536,10 @@ final class KeyboardViewController: UIInputViewController {
         hasSecondBar = false
         switch page {
         case .keyboard:
-            if !input.preedit.isEmpty {
+            if let draft = input.conversionText {
+                toolbarState = nil
+                conversionBar(input, draft: draft)
+            } else if !input.preedit.isEmpty {
                 preeditBar(input)
                 candidates(input, in: secondary)
             } else if !input.candidates.isEmpty {
@@ -534,12 +561,13 @@ final class KeyboardViewController: UIInputViewController {
                 } else {
                     var tools = traits
                     if !field.clipboard { tools.preferences.toolbar.removeAll { ["clipboard", "phrases"].contains($0) } }
+                    if !input.canConvert { tools.preferences.toolbar.removeAll { $0 == "convert" } }
                     primary.tools(tools, leading: toggle, trailing: hide) { [weak self] id in self?.tool(id) }
                 }
             }
         case .picker(let kind):
             let kinds: [PickerKind] = [.symbols, .emoji, .faces]
-            let search = button(keyboardString("搜索表情"), "magnifyingglass") { $0.show(.search) }
+            let search = input.conversionText == nil ? button(keyboardString("搜索表情"), "magnifyingglass") { $0.show(.search) } : nil
             primary.modes(kinds.map { KeyboardTool($0.rawValue).name }, label: keyboardString("符号与表情"),
                           selected: kinds.firstIndex(of: kind) ?? 0, leading: globe(), trailing: backButton(),
                           accessory: search) { [weak self] index in
@@ -599,6 +627,7 @@ final class KeyboardViewController: UIInputViewController {
         guard validate() else { return }
         feedback()
         switch id {
+        case "convert": startConversion()
         case "schemas": show(.schemes)
         case "options": show(.options)
         case "clipboard", "phrases": show(.clips(id == "phrases"))
@@ -619,6 +648,35 @@ final class KeyboardViewController: UIInputViewController {
         panel.set(buttons.map { [$0] }, fullWidth: true)
     }
 
+    private func startConversion() {
+        guard let field, field.mayReadContext, matches(field), let host, host.canConvert else { return }
+        let composing = !host.rawInput.isEmpty
+        let selected = composing ? nil : textDocumentProxy.selectedText
+        host.beginConversion(selection: selected) { [weak self] in
+            guard let self, matches(field) else { return false }
+            return composing || textDocumentProxy.selectedText == selected
+        }
+    }
+
+    private func conversionBar(_ session: InputSession, draft: String) {
+        hasSecondBar = true
+        let title = keyboardButton(draft.isEmpty ? keyboardString("输入文字、数字或算式") : draft) {}
+        title.isUserInteractionEnabled = false
+        title.accessibilityTraits = .header
+        let close = button(keyboardString("返回键盘"), "xmark.circle") { $0.host?.endConversion() }
+        let clear = button(keyboardString("清空转换内容"), "delete.left") { $0.host?.editConversion("") }
+        var controls = [title, clear]
+        for (label, text) in [(keyboardString("日期"), "今天"), (keyboardString("时间戳"), "时间戳"),
+                              ("UUID", "uuid"), ("U+", "U+"), ("0x", "0x")] {
+            controls.append(button(label) { $0.host?.editConversion(text) })
+        }
+        for symbol in ["(", ")", "+", "-", "*", "/", "%"] {
+            controls.append(button(symbol) { $0.host?.editConversion(draft + symbol) })
+        }
+        primary.set(controls, leading: globe(), trailing: close)
+        if !isTrackingCandidate { secondary.set(session.candidates.map { choice($0, session: session) }) }
+    }
+
     private func preeditBar(_ session: InputSession) {
         hasSecondBar = true
         let left = button(keyboardString("左移"), "chevron.left") { $0.move(-1) }
@@ -630,6 +688,9 @@ final class KeyboardViewController: UIInputViewController {
         }
         edit.accessibilityHint = keyboardString("切换到输入串开头或末尾")
         var items = [edit]
+        if session.canConvert {
+            items.append(button(keyboardString("转换工具"), "arrow.triangle.2.circlepath") { $0.startConversion() })
+        }
         if session.caret < session.rawInput.utf8.count {
             let bytes = session.rawInput.utf8
             let before = String(decoding: bytes.prefix(session.caret), as: UTF8.self)

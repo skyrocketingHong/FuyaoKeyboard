@@ -19,10 +19,13 @@ public final class InputSession {
         Dictionary((engine?.schemas ?? []).map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
     }
     public var schemaID: String { engine?.schemaID ?? "" }
-    public var isLastPage: Bool { state.isLastPage }
-    public var page: Int { state.page }
-    public var highlight: Int { state.highlight }
+    public var isLastPage: Bool { conversionText != nil || state.isLastPage }
+    public var page: Int { conversionText == nil ? state.page : 0 }
+    public var highlight: Int { conversionText == nil ? state.highlight : 0 }
+    public private(set) var conversionText: String?
+    public var canConvert: Bool { !restricted && (rawInput.isEmpty || wholeCandidate != nil) }
     public func number(for index: Int) -> Int? {
+        guard conversionText == nil else { return nil }
         // Hardware digits always refer to Rime's original page, even after ranking.
         let position = state.preedit.isEmpty
             ? candidates.prefix(9).firstIndex { $0.index == index }
@@ -44,6 +47,10 @@ public final class InputSession {
     private var generation = 0
     private var inference: Task<Void, Never>?
     private var deadline: Task<Void, Never>?
+    private var conversionID = Int.min
+    private var converted = [Candidate]()
+    private var componentSession: RimeSession?
+    private var selectionIsCurrent: (() -> Bool)?
     private var tracking = false
     private var pending: Prediction?
     private var lowMemory = false
@@ -130,7 +137,8 @@ public final class InputSession {
                 Task { await ModelStore.shared.unload() }
             }
             lastMode = preferred
-            candidates = nativeWords
+            clearConversions()
+            showNativeWords()
             onChange?()
         }
     }
@@ -146,6 +154,7 @@ public final class InputSession {
 
     public func reset() {
         cancel()
+        clearConversions()
         engine?.clear()
         state = RimeState()
         candidates = []
@@ -157,7 +166,8 @@ public final class InputSession {
     public func memoryWarning() {
         cancel()
         lowMemory = true
-        candidates = nativeWords
+        clearConversions()
+        showNativeWords()
         report(.traditional, "lowMemory")
         Task { await ModelStore.shared.unload() }
         onChange?()
@@ -196,7 +206,7 @@ public final class InputSession {
     public var canForget: Bool { mayLearn }
 
     public func forget(_ index: Int) {
-        guard mayLearn, let word = candidates.first(where: { $0.index == index }) else { return }
+        guard mayLearn, let word = candidates.first(where: { $0.index == index }), !word.isConversion else { return }
         if index >= 0 { _ = engine?.delete(index: index) }
         try? PersonalLexicon(root: root).forget(word.text)
         try? PersonalRanking(root: root).forget(word.text)
@@ -213,7 +223,11 @@ public final class InputSession {
         refresh()
         guard let item = candidates.first(where: { $0.index == index }) else { return }
         let code = rawInput
-        if search || index < 0 {
+        if item.isConversion {
+            guard canConvert, selectionIsCurrent?() != false else { endConversion(); return }
+            engine?.clear()
+            accept(item.text, code: code, selected: false)
+        } else if search || index < 0 {
             engine?.clear()
             accept(item.text, code: code, selected: true)
         } else if engine?.select(index: index) == true {
@@ -260,8 +274,9 @@ public final class InputSession {
         let rival = nativeWords.first?.text
         let correction = candidates.first(where: { $0.text == text && $0.comment.hasPrefix("↺") })?.comment
         cancel()
+        clearConversions()
         state = engine?.state() ?? RimeState()
-        candidates = nativeWords
+        showNativeWords()
         let before = confirmed
         let accepted = onCommit?(text) == true
         if accepted && selected && !restricted {
@@ -283,8 +298,9 @@ public final class InputSession {
     }
     private func update() {
         cancel()
+        clearConversions()
         state = engine?.state() ?? RimeState()
-        candidates = nativeWords
+        showNativeWords()
         onChange?()
         if !rawInput.isEmpty && page == 0 { request() }
     }
@@ -310,8 +326,9 @@ public final class InputSession {
     private func apply(_ result: Prediction) {
         guard !tracking else { pending = result; return }
         report(result.mode, result.reason)
-        guard candidates != result.candidates else { return }
-        candidates = result.candidates
+        let displayed = addingConversions(to: result.candidates)
+        guard candidates != displayed else { return }
+        candidates = displayed
         onChange?()
     }
 
@@ -328,7 +345,7 @@ public final class InputSession {
         let learning = mayLearn
         let includeHistory = defaults.bool(forKey: "historyIndex")
         let local = mode == .local || defaults.bool(forKey: "allowLocalFallback")
-        let original = candidates
+        let original = nativeWords
         let user = root
         deadline = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(mode == .apple ? 1800 : 850))
@@ -417,5 +434,126 @@ private actor Learner {
     }
     func apply(_ root: URL, _ words: [Candidate], _ code: String, _ context: String, _ includeHistory: Bool) throws -> [Candidate] {
         try PersonalRanking(root: root).apply(to: words, code: code, context: context, includeHistory: includeHistory)
+    }
+}
+
+extension InputSession {
+    private var wholeCandidate: String? {
+        guard state.candidates.indices.contains(state.highlight),
+              let word = engine?.completeCandidate, word == state.candidates[state.highlight].text else { return nil }
+        return word
+    }
+
+    private func clearConversions() {
+        conversionText = nil
+        componentSession?.close()
+        componentSession = nil
+        selectionIsCurrent = nil
+        converted.removeAll(keepingCapacity: true)
+    }
+
+    private func makeConversions(_ texts: [String], excluding original: String) -> [Candidate] {
+        var seen = Set([original, ""])
+        return texts.compactMap { text in
+            guard seen.insert(text).inserted else { return nil }
+            defer { conversionID += 1 }
+            return Candidate(index: conversionID, text: text, comment: "〔转换〕")
+        }
+    }
+
+    private func showNativeWords() {
+        candidates = nativeWords
+        guard !restricted, !isEnglish, state.page == 0, state.highlight == 0,
+              !defaults.bool(forKey: "disableSmartConversion"), let text = wholeCandidate else { return }
+        converted = makeConversions(compositionResults(text), excluding: text)
+        candidates = addingConversions(to: candidates)
+    }
+
+    private func compositionResults(_ text: String) -> [String] {
+        let results = SmartConversion.results(text)
+        if results.isEmpty && ["fuyao_rime", "rime_ice", "luna_pinyin"].contains(schemaID) {
+            return SmartConversion.results(rawInput, pinyin: true)
+        }
+        return results
+    }
+
+    private func addingConversions(to words: [Candidate]) -> [Candidate] {
+        guard !converted.isEmpty, !words.isEmpty, !restricted, !defaults.bool(forKey: "disableSmartConversion") else {
+            return words
+        }
+        var displayed = words
+        let existing = Set(words.map(\.text))
+        let original = state.candidates.first?.text ?? ""
+        let shortNumber = original.count <= 2 && original.allSatisfy { "零〇一二两兩三四五六七八九十百千万萬亿億".contains($0) }
+        let extras = converted.lazy.filter { !existing.contains($0.text) }.prefix(8)
+        displayed.insert(contentsOf: extras, at: shortNumber ? min(3, words.count) : 1)
+        return displayed
+    }
+
+    /// Edits stay in this session until an explicit result is chosen. The host
+    /// selection and any existing Rime composition remain untouched on cancel.
+    @discardableResult
+    public func beginConversion(selection: String?, isCurrent: @escaping () -> Bool) -> Bool {
+        refresh()
+        guard canConvert, isCurrent() else { return false }
+        let text = wholeCandidate ?? selection ?? ""
+        guard Self.validDraft(text) else { return false }
+        cancel()
+        clearConversions()
+        selectionIsCurrent = isCurrent
+        conversionText = ""
+        editConversion(text)
+        return true
+    }
+
+    private static func validDraft(_ text: String) -> Bool {
+        text.utf8.count <= 576 && text.rangeOfCharacter(from: .controlCharacters) == nil
+    }
+
+    public func editConversion(_ text: String) {
+        guard conversionText != nil else { return }
+        guard !restricted, selectionIsCurrent?() == true else { endConversion(); return }
+        guard Self.validDraft(text) else { return }
+        conversionText = text
+        var items = [String]()
+        if !rawInput.isEmpty && wholeCandidate == text { items = compositionResults(text) }
+        items += SmartConversion.results(text, manual: true)
+        if text.isEmpty {
+            for key in ["今天", "时间戳", "uuid"] { items += SmartConversion.results(key, manual: true) }
+        } else {
+            if text.range(of: #"\p{Han}"#, options: .regularExpression) != nil {
+                let transform = StringTransform("Simplified-Traditional")
+                for reverse in [false, true] {
+                    if let value = text.applyingTransform(transform, reverse: reverse) { items.append(value) }
+                }
+            }
+            if text.wholeMatch(of: /[a-z']{3,64}/) != nil {
+                items += SmartConversion.results(text, pinyin: true)
+                items += componentMatches(text)
+            }
+        }
+        candidates = makeConversions(items, excluding: text)
+        onChange?()
+    }
+
+    private func componentMatches(_ code: String) -> [String] {
+        if componentSession?.isValid != true {
+            let installed = schemas
+            guard let id = ["fuyao_rime", "rime_ice"].first(where: { installed[$0] != nil }),
+                  let other = try? RimeEngine.shared.makeSession(),
+                  other.schemaID == id || other.selectSchema(id) else { return [] }
+            componentSession = other
+        }
+        guard let other = componentSession,
+              other.setInput("uU" + code.replacingOccurrences(of: "'", with: "")) else { return [] }
+        return other.state().candidates.compactMap {
+            $0.text.unicodeScalars.count == 1 && $0.text.range(of: #"\p{Han}"#, options: .regularExpression) != nil
+                ? $0.text : nil
+        }
+    }
+
+    public func endConversion() {
+        guard conversionText != nil else { return }
+        update()
     }
 }

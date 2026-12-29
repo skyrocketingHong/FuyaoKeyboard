@@ -49,14 +49,17 @@ final class CandidatePanel: NSPanel {
         let defaults = KeyboardStorage.defaults
         let vertical = defaults.bool(forKey: "verticalCandidates")
         let showComment = !defaults.bool(forKey: "hideComments")
-        let code = input.rawInput
+        let code = input.conversionText ?? input.rawInput
         let previous = session === input && code == lastCode && browsing ? selection : nil
         let reveal = !isVisible || lastPage != input.page
         lastPage = input.page
         session = input
         lastCode = code
         removeItems()
-        let preedit = defaults.bool(forKey: "hidePreedit") ? "" : input.preedit
+        let preedit: String
+        if let draft = input.conversionText {
+            preedit = draft.isEmpty ? keyboardString("输入文字、数字或算式") : String(draft.suffix(60))
+        } else { preedit = defaults.bool(forKey: "hidePreedit") ? "" : input.preedit }
         candidates.configure(vertical: vertical, preedit: preedit)
         configurePager(input)
         let groups = filter == .all ? [CandidateGroup(words: input.candidates)]
@@ -72,7 +75,7 @@ final class CandidatePanel: NSPanel {
                 let button = CandidateButton(word: word, number: input.number(for: word.index), showComment: showComment)
                 button.target = self
                 button.action = #selector(confirmCandidate)
-                if input.canForget {
+                if input.canForget && !word.isConversion {
                     let menu = NSMenu()
                     let forget = menu.addItem(withTitle: keyboardString("忘记此词"),
                                               action: #selector(removeWord), keyEquivalent: "")
@@ -84,7 +87,9 @@ final class CandidatePanel: NSPanel {
                 candidates.stack.addArrangedSubview(button)
             }
         }
-        if buttons.isEmpty {
+        if buttons.isEmpty, input.conversionText != nil {
+            candidates.stack.addArrangedSubview(NSTextField(labelWithString: keyboardString("暂无转换结果")))
+        } else if buttons.isEmpty {
             let reset = NSButton(title: keyboardString("显示全部候选"), target: self, action: #selector(resetFilter))
             reset.bezelStyle = .accessoryBarAction
             candidates.stack.addArrangedSubview(reset)
@@ -103,6 +108,18 @@ final class CandidatePanel: NSPanel {
     }
 
     private func configurePager(_ input: InputSession) {
+        if input.conversionText != nil {
+            for (title, symbol, action) in [(keyboardString("清空转换内容"), "delete.left", #selector(clearDraft)),
+                                             (keyboardString("取消"), "xmark", #selector(cancelConversion))] {
+                let image = NSImage(systemSymbolName: symbol, accessibilityDescription: title) ?? NSImage()
+                let button = NSButton(image: image, target: self, action: action)
+                button.bezelStyle = .accessoryBarAction
+                button.toolTip = title
+                candidates.controls.addArrangedSubview(button)
+            }
+            candidates.header.addArrangedSubview(candidates.pager)
+            return
+        }
         guard input.page > 0 || !input.isLastPage else { return }
         for backward in [true, false] {
             let title = backward ? keyboardString("上一页") : keyboardString("下一页")
@@ -160,6 +177,8 @@ final class CandidatePanel: NSPanel {
         session?.select(sender.word.index)
     }
 
+    @objc private func clearDraft() { session?.editConversion("") }
+    @objc private func cancelConversion() { session?.endConversion() }
     @objc private func turnPage(_ sender: NSButton) { session?.changePage(backward: sender.tag < 0) }
     @objc private func resetFilter() { clearFilter?() }
     @objc private func removeWord(_ sender: NSMenuItem) {

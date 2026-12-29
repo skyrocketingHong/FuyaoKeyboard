@@ -7,6 +7,7 @@ struct ModelSettings: View {
     @AppStorage("predictionMode", store: KeyboardStorage.defaults) private var mode = PredictionMode.local
     @AppStorage("allowLocalFallback", store: KeyboardStorage.defaults) private var fallback = false
     @AppStorage("disableContinuation", store: KeyboardStorage.defaults) private var noContinuation = false
+    @AppStorage("disableSmartConversion", store: KeyboardStorage.defaults) private var noConversion = false
     @State private var installed = false
     @State private var previous = false
     @State private var choosing = false
@@ -31,6 +32,7 @@ struct ModelSettings: View {
                     }
                 }
                 if mode != .traditional { Toggle("关闭上屏联想", isOn: $noContinuation) }
+                Toggle("智能转换候选", isOn: Binding(get: { !noConversion }, set: { noConversion = !$0 }))
                 PredictionStatus()
             } footer: {
                 Text("键盘先显示 Rime 候选。预测只调整候选或给出可点选的联想，模型不可用时保留原始结果。")

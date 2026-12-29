@@ -51,8 +51,10 @@ final class InputController: IMKInputController, @unchecked Sendable {
 
     override func commitComposition(_ sender: Any!) {
         MainActor.assumeIsolated {
-            guard let input, !input.preedit.isEmpty else { return }
-            if let word = panel?.selection ?? input.candidates.first { input.select(word.index) }
+            guard let input, input.conversionText == nil, !input.preedit.isEmpty else { return }
+            let selected = panel?.selection
+            let word = selected?.isConversion == false ? selected : input.candidates.first { !$0.isConversion }
+            if let word { input.select(word.index) }
             else { input.insert(input.rawInput) }
         }
     }
@@ -92,6 +94,10 @@ final class InputController: IMKInputController, @unchecked Sendable {
         let defaults = KeyboardStorage.defaults
         if flags == [.control, .option] {
             let key = event.charactersIgnoringModifiers?.lowercased()
+            if key == (defaults.string(forKey: "conversionKey") ?? "t") {
+                toggleConversion(input)
+                return true
+            }
             if key == (defaults.string(forKey: "panelKey") ?? "k") {
                 showQuickMenu(for: input)
                 return true
@@ -101,8 +107,25 @@ final class InputController: IMKInputController, @unchecked Sendable {
                 return true
             }
         }
-        guard flags.subtracting(.shift).isEmpty else { return false }
+        guard flags.subtracting(.shift).isEmpty else { input.endConversion(); return false }
         input.refresh()
+        if let draft = input.conversionText {
+            switch event.keyCode {
+            case 53: input.endConversion()
+            case 51: input.editConversion(String(draft.dropLast()))
+            case 125, 126: _ = panel?.move(by: event.keyCode == 125 ? 1 : -1)
+            case 36, 76:
+                if let word = panel?.selection, word.isConversion { input.select(word.index) }
+            default:
+                if let text = event.characters, text.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value < 127 }) {
+                    input.editConversion(draft + text)
+                } else {
+                    input.endConversion()
+                    return false
+                }
+            }
+            return true
+        }
         if input.isEnglish { return false }
         let special: [UInt16: Int32] = [
             36: 0xff0d, 76: 0xff0d, 48: 0xff09, 51: 0xff08, 53: 0xff1b, 117: 0xffff,
@@ -156,7 +179,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             markedCaret = input.markedSelection.location
             client.setMarkedText(marked, selectionRange: input.markedSelection, replacementRange: replacement)
         }
-        guard !input.candidates.isEmpty else { panel?.hide(); return }
+        guard !input.candidates.isEmpty || input.conversionText != nil else { panel?.hide(); return }
         let rect = anchor()
         let screens = NSScreen.screens
         guard let screen = screens.first(where: { $0.frame.contains(rect.origin) })
@@ -170,7 +193,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             }
             panel = window
         }
-        panel?.show(input, at: rect, screen: screen, filter: filter)
+        panel?.show(input, at: rect, screen: screen, filter: input.conversionText == nil ? filter : .all)
     }
 
     @MainActor private func item(_ menu: NSMenu, _ title: String, checked: Bool = false,
@@ -198,10 +221,30 @@ final class InputController: IMKInputController, @unchecked Sendable {
         return child
     }
 
+    @MainActor private func toggleConversion(_ session: InputSession) {
+        guard input === session else { return }
+        if session.conversionText != nil { session.endConversion(); return }
+        guard session.canConvert, let client = client() else { return }
+        let range = client.selectedRange()
+        let composing = !session.rawInput.isEmpty
+        guard composing || range.length <= 576 else { return }
+        let selection = composing || range.length == 0 || range.location == NSNotFound ? nil
+            : client.attributedSubstring(from: range)?.string
+        guard composing || range.length == 0 || selection?.utf16.count == range.length else { return }
+        session.beginConversion(selection: selection) { [weak self, weak session] in
+            guard let self, let session, input === session, let current = self.client(),
+                  current.selectedRange() == range else { return false }
+            return selection == nil || current.attributedSubstring(from: range)?.string == selection
+        }
+    }
+
     @MainActor private func showQuickMenu(for session: InputSession) {
         guard session === input, quickMenu == nil else { return }
         let quick = QuickMenu()
         quickMenu = quick
+        quick.convert = { [weak self, weak session] in
+            if let session { self?.toggleConversion(session) }
+        }
         defer { quickMenu = nil }
         quick.show(for: session, at: anchor().origin)
     }
@@ -258,6 +301,13 @@ final class InputController: IMKInputController, @unchecked Sendable {
             item(filters, keyboardString(kind.title), checked: filter == kind) { [weak self] in
                 self?.filter = kind
                 self?.render()
+            }
+        }
+        if input.canConvert {
+            item(menu, keyboardString("转换工具"), checked: input.conversionText != nil,
+                 symbol: "arrow.triangle.2.circlepath", shortcut: defaults.string(forKey: "conversionKey") ?? "t") {
+                [weak self, weak input] in
+                if let input { self?.toggleConversion(input) }
             }
         }
         item(menu, keyboardString("快捷面板"), symbol: "square.grid.2x2",
