@@ -361,6 +361,13 @@
 "language.zh-Hans" = "简体中文";
 "language.en" = "English";
 "跟随系统" = "System";
+"按词滑动删除" = "Swipe to Delete by Word";
+"从退格键向键盘内滑动，回滑可缩小范围，回到起点取消。松手后删除。关闭按词删除后，每格对应一个字符。" = "Slide inward from Delete, then lift to delete. Slide back to reduce the range or return to the start to cancel. Turn this off to delete by character.";
+"松手取消" = "Lift to cancel";
+"待删除 %lld" = "Delete · %lld";
+"删除上一个词" = "Delete Previous Word";
+"滑动删除示例" = "See you Friday after work";
+"已清空示例" = "Sample cleared";
 "浅色" = "Light";
 "深色" = "Dark";
 "点按、滑动或长按可查看按键动作。预览不会写入文字，实际键盘跟随输入框外观。" = "Tap, flick, or hold a key to preview its action without entering text. The live keyboard follows the text field’s appearance.";

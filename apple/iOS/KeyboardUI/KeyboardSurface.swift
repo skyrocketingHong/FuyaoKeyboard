@@ -74,6 +74,8 @@ final class KeyboardSurface: UIView {
     var action: ((KeyStroke) -> Void)?
     var cursor: ((Int) -> Void)?
     var feedback: (() -> Void)?
+    var prepareDeletion: ((SwipeDeleteRange.Unit) -> KeyboardDeletion?)?
+    var deletionTick: (() -> Void)?
     var installGlobe: ((UIControl) -> Void)?
     var tracking: ((Bool) -> Void)?
     fileprivate private(set) var traits = KeyTraits()
@@ -84,6 +86,7 @@ final class KeyboardSurface: UIView {
     private var active = Set<ObjectIdentifier>()
     private let popup = ChoicePopup()
     private weak var owner: KeyButton?
+    private var swipe: (key: KeyButton, deletion: KeyboardDeletion, ruler: SwipeDeleteRuler)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -102,6 +105,7 @@ final class KeyboardSurface: UIView {
     }
 
     @objc private func updateAppearance(_ sender: Any) {
+        cancelSwipe()
         appearance = KeyboardAppearance(traitCollection)
         UIView.performWithoutAnimation {
             for key in rows.joined() { key.updateAppearance() }
@@ -151,8 +155,13 @@ final class KeyboardSurface: UIView {
         popup.dismiss()
     }
 
+    func cancelSwipe() {
+        swipe?.key.cancelTracking(with: nil)
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
+        if let swipe, swipe.ruler.frame != bounds { cancelSwipe() }
         guard let layout, !rows.isEmpty else { return }
         let h = bounds.height / CGFloat(rows.count)
         let usable = bounds.width
@@ -178,9 +187,34 @@ final class KeyboardSurface: UIView {
     }
 
     fileprivate func down(_ key: KeyButton) {
+        if swipe?.key !== key { cancelSwipe() }
         active.insert(ObjectIdentifier(key))
         if active.count == 1 { tracking?(true) }
         feedback?()
+    }
+
+    fileprivate func beginDeletion(_ key: KeyButton, unit: SwipeDeleteRange.Unit) {
+        guard active.count == 1, active.contains(ObjectIdentifier(key)),
+              let row = rows.first(where: { $0.contains(key) }),
+              let deletion = prepareDeletion?(unit) else { return }
+        // Keep the ruler on the same half of a split iPad keyboard.
+        let strip = row.filter { $0.slot.right == key.slot.right }.reduce(key.frame) { $0.union($1.frame) }
+        let ruler = SwipeDeleteRuler(area: bounds, key: key.frame, row: strip, topInset: popupTopInset,
+                                     style: appearance, range: deletion.range)
+        swipe = (key, deletion, ruler)
+        addSubview(ruler)
+    }
+
+    fileprivate func updateDeletion(_ key: KeyButton, distance: CGFloat, moving: Bool) {
+        guard let swipe, swipe.key === key else { return }
+        if swipe.ruler.move(distance: distance, range: swipe.deletion.range), moving { deletionTick?() }
+    }
+
+    fileprivate func endDeletion(_ key: KeyButton, cancelled: Bool) {
+        guard let drag = swipe, drag.key === key else { return }
+        swipe = nil
+        drag.ruler.dismiss(animated: !cancelled)
+        if !cancelled, drag.ruler.step > 0 { drag.deletion.commit(drag.ruler.step) }
     }
 
     fileprivate func show(_ values: [String], for key: KeyButton) {
@@ -219,6 +253,7 @@ private final class KeyButton: UIControl {
     private var start = CGPoint.zero
     private var cursorStep = 0
     private var consumed = false
+    private var draggingDelete = false
     private var choosing = false
     private var holdTask: Task<Void, Never>?
     private var heldAction: KeyStroke?
@@ -296,6 +331,13 @@ private final class KeyButton: UIControl {
 
     private func alternativeActions() -> [UIAccessibilityCustomAction]? {
         guard slot.action != .globe else { return nil }
+        if slot.action == .delete {
+            return [UIAccessibilityCustomAction(name: keyboardString("删除上一个词")) { [weak self] _ in
+                guard let deletion = self?.surface?.prepareDeletion?(.word) else { return false }
+                deletion.commit(1)
+                return true
+            }]
+        }
         let alternatives = [flick?.up, flick?.down, longAction].compactMap { $0 } + choices.map(KeyStroke.literal)
         return alternatives.map { alternate in
             UIAccessibilityCustomAction(name: alternate.spokenLabel(traits)) { [weak self] _ in
@@ -412,6 +454,7 @@ private final class KeyButton: UIControl {
         start = touch.location(in: self)
         cursorStep = 0
         consumed = false
+        draggingDelete = false
         choosing = false
         heldAction = isLetter ? .key(slot.action.label(traits)) : slot.action
         isHighlighted = true
@@ -439,6 +482,32 @@ private final class KeyButton: UIControl {
     }
 
     private func displacement(_ point: CGPoint) -> (CGFloat, CGFloat) { (point.x - start.x, point.y - start.y) }
+
+    private func trackDeletion(_ point: CGPoint, moving: Bool) -> Bool {
+        guard slot.action == .delete, let surface, heldAction != nil else { return false }
+        let (x, y) = displacement(point)
+        // A landscape number pad puts Backspace on the left.
+        let unit: SwipeDeleteRange.Unit = traits.preferences.swipeDeleteByWord ? .word : .character
+        guard let distance = unit.inwardDistance(dx: x, dy: y, keyOnLeft: frame.midX < surface.bounds.midX,
+                                                 active: draggingDelete) else { return false }
+        if !draggingDelete {
+            guard moving else { return false }
+            // A drag may take over a long press. Repeated deletions already sent
+            // to the host are outside this new, reversible range.
+            holdTask?.cancel()
+            consumed = true
+            draggingDelete = true
+            isHighlighted = false
+            surface.beginDeletion(self, unit: unit)
+        }
+        if abs(y) > max(64, bounds.height * 1.5) {
+            surface.endDeletion(self, cancelled: true)
+        } else {
+            surface.updateDeletion(self, distance: distance, moving: moving)
+        }
+        return true
+    }
+
     private func resolve(_ point: CGPoint) -> KeyStroke? {
         let (x, y) = displacement(point)
         let p = traits.preferences
@@ -447,7 +516,9 @@ private final class KeyButton: UIControl {
 
     override func continueTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
         guard slot.action != .globe else { return true }
+        guard heldAction != nil else { return false }
         let point = touch.location(in: self)
+        if trackDeletion(point, moving: true) { return true }
         let (x, y) = displacement(point)
         if choosing {
             _ = surface?.trackChoice(point, for: self)
@@ -472,6 +543,11 @@ private final class KeyButton: UIControl {
 
     override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
         defer { finish() }
+        if draggingDelete {
+            if let touch { _ = trackDeletion(touch.location(in: self), moving: false) }
+            surface?.endDeletion(self, cancelled: touch == nil)
+            return
+        }
         guard !consumed, let point = touch?.location(in: self), slot.action != .globe else { return }
         if choosing {
             let selected = surface?.trackChoice(point, for: self) ?? (bounds.contains(point) ? choices.first : nil)
@@ -484,6 +560,8 @@ private final class KeyButton: UIControl {
     }
 
     private func finish() {
+        if draggingDelete { surface?.endDeletion(self, cancelled: true) }
+        draggingDelete = false
         holdTask?.cancel()
         holdTask = nil
         heldAction = nil

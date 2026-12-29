@@ -6,8 +6,10 @@ case ${1:-} in
     --unsigned) mode=unsigned; shift ;;
     --local) mode=local; shift ;;
 esac
-if [[ $# != 3 || "${1##*/}" != FuyaoKeyboardMac.app || "${2##*/}" != FuyaoInputMethod.app || "$3" != *.pkg ]]; then
-    echo "Usage: package-macos.sh [--unsigned|--local] <path/FuyaoKeyboardMac.app> <path/FuyaoInputMethod.app> <output.pkg>" >&2
+suffix=""
+if [[ ${FUYAO_BUILD_PHASE:-} == beta ]]; then suffix=" Beta"; fi
+if [[ $# != 3 || "${1##*/}" != "Fuyao Keyboard${suffix}.app" || "${2##*/}" != FuyaoInputMethod.app || "$3" != *.pkg ]]; then
+    echo "Usage: package-macos.sh [--unsigned|--local] <settings.app> <path/FuyaoInputMethod.app> <output.pkg>" >&2
     exit 2
 fi
 if [[ -e "$3" || -L "$3" ]]; then echo "Refusing to replace a package." >&2; exit 1; fi
@@ -31,9 +33,7 @@ else
 fi
 "${verify[@]}" "$1" "$2" > "$work/original.jsonl"
 root="$work/root"
-suffix=""
-if [[ "$FUYAO_BUILD_PHASE" == beta ]]; then suffix=" Beta"; fi
-settings="Applications/FuyaoKeyboardMac${suffix}.app"
+settings="Applications/${1##*/}"
 ime="Library/Input Methods/FuyaoInputMethod${suffix}.app"
 mkdir -p "$root/Applications" "$root/Library/Input Methods"
 ditto "$1" "$root/$settings"
@@ -53,8 +53,11 @@ for item in components:
     item.update(BundleIsRelocatable=False, BundleIsVersionChecked=True,
                 BundleHasStrictIdentifier=item["RootRelativeBundlePath"] != sys.argv[3],
                 BundleOverwriteAction="upgrade")
+    if item["RootRelativeBundlePath"] == sys.argv[2]:
+        # macOS 27 Installer resolves the previous name against the same bundle ID.
+        item["BundlePreviousNames"] = [Path(sys.argv[2]).name.replace("Fuyao Keyboard", "FuyaoKeyboardMac")]
 path.write_bytes(plistlib.dumps(components))
-for path, target in zip(sys.argv[2:], ("FuyaoKeyboardMac", "FuyaoInputMethod"), strict=True):
+for path, target in zip(sys.argv[2:], (Path(sys.argv[2]).stem, "FuyaoInputMethod"), strict=True):
     info = plistlib.loads((work / "root" / path / "Contents/Info.plist").read_bytes())
     if info["CFBundleExecutable"] != target:
         raise SystemExit("Unexpected application at the installation path")

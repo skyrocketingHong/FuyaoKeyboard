@@ -155,8 +155,11 @@ def verify(bundle, mode, phase, team):
     require(mode == "unsigned" or platform != "iphonesimulator", "simulator cannot be distributed")
     require(mode != "local" or mac, "local signing is for macOS only")
     require(mode == "local" or not info.get("FuyaoLocalInputMethodCDHash"), "unexpected local input method binding")
+    binary_name = target if ime or extension else name
+    if not ime and not extension:
+        require(bundle.name == name + ".app", "application filename")
     expected = {
-        "CFBundleIdentifier": base + suffix, "CFBundleExecutable": target,
+        "CFBundleIdentifier": base + suffix, "CFBundleExecutable": binary_name, "CFBundleName": name,
         "CFBundleDisplayName": name, "CFBundlePackageType": "XPC!" if extension else "APPL",
         "CFBundleShortVersionString": env("MARKETING_VERSION"), "CFBundleVersion": env("CURRENT_PROJECT_VERSION"),
         "FuyaoBuildTrain": env("FUYAO_BUILD_TRAIN"), "FuyaoAppGroup": "group." + base,
@@ -207,7 +210,7 @@ def verify(bundle, mode, phase, team):
         require(info.get("CFBundleIconName") == "AppIcon" and info.get("CFBundleIconFile") == "AppIcon" and
                 (directory / "Resources/AppIcon.icns").is_file() and
                 (directory / "Resources/Assets.car").is_file(), f"{target} application icon")
-    executable = directory / "MacOS" / target if mac else directory / target
+    executable = directory / "MacOS" / binary_name if mac else directory / binary_name
     for binary in [executable, *executable.parent.glob("*.dylib")]:
         require(run("xcrun", "lipo", "-archs", binary).split() == [b"arm64"], f"{binary.name} architecture")
         actual = run("xcrun", "vtool", "-show-build", binary).decode()

@@ -96,6 +96,7 @@ final class KeyboardViewController: UIInputViewController {
     private var marked = ""
     private var markedCaret = 0
     private var editingProxy = false
+    private var deletionTask: Task<Void, Never>?
     private var filter = CandidateFilter.all
     private var prefix = ""
     private var query = ""
@@ -130,7 +131,15 @@ final class KeyboardViewController: UIInputViewController {
         keys.action = { [weak self] action in self?.dispatch(action) }
         keys.cursor = { [weak self] amount in self?.move(amount) }
         keys.feedback = { [weak self] in self?.feedback() }
-        keys.tracking = { [weak self] value in self?.input?.setTracking(value) }
+        keys.tracking = { [weak self] value in
+            if value { self?.stopDeletion() }
+            self?.input?.setTracking(value)
+        }
+        keys.prepareDeletion = { [weak self] unit in self?.prepareDeletion(unit) }
+        keys.deletionTick = { [weak self] in
+            guard let self, traits.preferences.haptics else { return }
+            haptics.selectionChanged()
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -146,6 +155,8 @@ final class KeyboardViewController: UIInputViewController {
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
+        stopDeletion()
+        keys.cancelSwipe()
         if page == .search || picker != nil || clipboard != nil || clipboardLoad != nil { show(.keyboard) }
         if let host { host.memoryWarning() }
         else {
@@ -185,6 +196,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func endField() {
+        stopDeletion()
         host?.onChange = nil
         host?.onCommit = nil
         host?.context = nil
@@ -228,6 +240,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
+        if !editingProxy { keys.cancelSwipe() }
         guard !editingProxy, validate() else { return }
         setAppearance()
         autocapitalize()
@@ -236,6 +249,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func selectionDidChange(_ textInput: UITextInput?) {
         super.selectionDidChange(textInput)
+        if !editingProxy { keys.cancelSwipe() }
         guard !editingProxy, validate() else { return }
         // Host selection changes invalidate the old composition and all pending predictions.
         if !marked.isEmpty {
@@ -361,7 +375,82 @@ final class KeyboardViewController: UIInputViewController {
         if !dispatchingKey { refresh() }
     }
 
+    private func stopDeletion() {
+        deletionTask?.cancel()
+        deletionTask = nil
+    }
+
+    private func snapshot(for target: Field, session: InputSession) -> SwipeDeleteRange.Snapshot? {
+        guard target.mayReadContext, page == .keyboard, host === session, matches(target),
+              !editingProxy, session.preedit.isEmpty, session.rawInput.isEmpty,
+              marked.isEmpty, session.conversionText == nil else { return nil }
+        let proxy = textDocumentProxy
+        guard proxy.selectedText?.isEmpty != false else { return nil }
+        return .init(document: proxy.documentIdentifier, before: proxy.documentContextBeforeInput,
+                     after: proxy.documentContextAfterInput)
+    }
+
+    private func prepareDeletion(_ unit: SwipeDeleteRange.Unit) -> KeyboardDeletion? {
+        guard let target = field, let session = input, matches(target), !isTrackingCandidate,
+              page == .keyboard || page == .search else { return nil }
+        if let draft = session.conversionText {
+            return KeyboardDeletion(local: draft, unit: unit) { [weak self, weak session] remaining in
+                guard let self, let session, session === input, matches(target),
+                      session.conversionText == draft else { return }
+                session.editConversion(remaining)
+            }
+        }
+        if !session.preedit.isEmpty || !session.rawInput.isEmpty {
+            let raw = session.rawInput
+            let spelling = session.preedit
+            return KeyboardDeletion(local: spelling.isEmpty ? raw : spelling, unit: .composition) { [weak self, weak session] _ in
+                guard let self, let session, session === input, matches(target),
+                      session.rawInput == raw, session.preedit == spelling else { return }
+                session.reset()
+            }
+        }
+        if page == .search {
+            let original = query
+            return KeyboardDeletion(local: original, unit: unit) { [weak self, weak session] remaining in
+                guard let self, let session, session === search, matches(target), query == original,
+                      session.rawInput.isEmpty else { return }
+                query = remaining
+                session.reset()
+            }
+        }
+        guard let captured = snapshot(for: target, session: session),
+              let range = SwipeDeleteRange(captured, unit: unit) else { return nil }
+        return KeyboardDeletion(range: range) { [weak self, weak session] steps in
+            guard let self, let session else { return }
+            stopDeletion()
+            deletionTask = Task { [weak self, weak session] in
+                guard let self, let session else { return }
+                var sent = false
+                await range.commit(steps: steps) {
+                    self.snapshot(for: target, session: session)
+                } deleteBackward: {
+                    if !sent {
+                        // Discard predictions only after the document has passed validation.
+                        sent = true
+                        self.dispatchingKey = true
+                        session.reset()
+                        self.dispatchingKey = false
+                    }
+                    self.editingProxy = true
+                    self.textDocumentProxy.deleteBackward()
+                    self.editingProxy = false
+                }
+                guard !Task.isCancelled else { return }
+                deletionTask = nil
+                guard sent, session === host, matches(target) else { return }
+                autocapitalize()
+                refresh()
+            }
+        }
+    }
+
     private func dispatch(_ action: KeyStroke) {
+        stopDeletion()
         guard validate(), let session = input else { return }
         // A key can reset composition, commit and change Shift in one pass.
         // Paint the final state once. Async candidates update independently.
@@ -477,6 +566,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func show(_ next: Page) {
+        stopDeletion()
         if page == .search && next != .search { stopSearch() }
         if case .picker = page { closePicker() }
         let previous = page
