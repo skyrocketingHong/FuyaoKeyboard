@@ -12,6 +12,9 @@ class PersonalDataTest {
     private val hotel = learningId("酒店")
     private val ctx = learningId("改到")
     private fun row(n: Long, src: String = a) = Receipt(Stamp(n,src),n,nine,ctx,hotel,2)
+    private fun diverse(n: Long) = if (n % 2 == 0L) row(n) else row(n).copy(
+        word = learningId("校车"), rival = learningId("小车")
+    )
     @Test fun idempotentMergeAndRemovalBarriers() {
         val first = Ledger(receipts=listOf(row(1)))
         val second = Ledger(receipts=listOf(row(1,b)))
@@ -29,12 +32,12 @@ class PersonalDataTest {
         assertThrows(IllegalArgumentException::class.java) { first.merge(Ledger(receipts=listOf(row(2).copy(word="raw")))) }
     }
     @Test fun holdoutAndRegression() {
-        val samples = (1L..50).map { row(it) }
+        val samples = (1L..50).map(::diverse)
         val winner = requireNotNull(fitPersonal(samples,null) {})
         assertTrue(winner.passed)
         assertEquals(10,winner.validation)
         assertTrue(winner.score(nine,ctx) > winner.score(hotel,ctx))
-        val reversed = samples.take(40) + samples.drop(40).map { it.copy(word=hotel,rival=nine) }
+        val reversed = samples.take(40) + samples.drop(40).map { it.copy(word=it.rival,rival=it.word) }
         val failed = requireNotNull(fitPersonal(reversed,null) {})
         assertFalse(failed.passed)
         assertEquals(winner.weights, failed.weights)
@@ -121,7 +124,7 @@ class PersonalDataTest {
     }
 
     @Test fun rollbackRequiresTwoFreshWindowsOfWorseChoices() {
-        val old = requireNotNull(fitPersonal((1L..40).map { row(it) }, null) {}).copy(version = 1)
+        val old = requireNotNull(fitPersonal((1L..40).map(::diverse), null) {}).copy(version = 1)
         val active = old.copy(version = 2, weights = old.weights.mapValues { -it.value })
         val versions = listOf(active, old)
         val fresh = (3L..102).map { row(it) }
@@ -168,7 +171,7 @@ class PersonalDataTest {
         scores.add(partial)
         assertEquals(0,scores.count(nine))
         assertTrue(effectiveReceipts(listOf(selected,partial)).isEmpty())
-        val pairs = (1L..22).map { row(it) }
+        val pairs = (1L..22).map(::diverse)
         val fit = requireNotNull(fitPersonal(pairs,null) {})
         assertTrue(fit.hasEvidence(pairs + row(23)))
         assertFalse(fit.hasEvidence(pairs.drop(1)))
@@ -248,17 +251,28 @@ class PersonalDataTest {
     }
 
     @Test fun repeatedConfirmedFirstChoicesAreGuardsNotNegativePairs() {
-        val pairs = (1L..20).map { row(it).copy(code = ctx) }
+        val pairs = (1L..20).map { diverse(it).copy(code = ctx) }
         val first = (21L..23).map { row(it).copy(word = hotel, position = 1, rival = "", code = ctx) }
         assertEquals(pairs, personalPairs(pairs + first))
         assertFalse(requireNotNull(fitPersonal(pairs + first, null) {}).passed)
         assertTrue(requireNotNull(fitPersonal(pairs + first.map { it.copy(position = 0) }, null) {}).passed)
     }
 
+    @Test fun repeatedWordOrReplayedReceiptCannotFillTheTrainingAndValidationWindows() {
+        assertNull(fitPersonal((1L..100).map { row(it) }, null) {})
+        assertNull(fitPersonal(List(20) { diverse((it % 4).toLong() + 1) }, null) {})
+        assertNull(fitPersonal((1L..16).map(::diverse) + (17L..20).map { row(it) }, null) {})
+        val eligible = (1L..8).map(::diverse)
+        val fit = requireNotNull(fitPersonal(eligible, null) {})
+        assertTrue(fit.weights.values.all { kotlin.math.abs(it) <= 1.0 / 3 })
+        val trainingOnly = eligible.take(4) + eligible.drop(4).map { it.copy(word = it.rival, rival = it.word) }
+        assertEquals(fit.weights, requireNotNull(fitPersonal(trainingOnly, null) {}).weights)
+    }
+
     @Test fun scheduleUsesOnlyActiveChoicesAndRespectsCooldown() {
         val first = (1L..500).map { row(it).copy(position=1,rival="") }
         assertTrue(personalPairs(first).isEmpty())
-        val choices = (501L..520).map { row(it) }
+        val choices = (501L..520).map(::diverse)
         assertNull(fitPersonal(first + choices.take(7),null) {})
         val early = requireNotNull(fitPersonal(first + choices.take(8), null) {})
         assertTrue(early.passed)

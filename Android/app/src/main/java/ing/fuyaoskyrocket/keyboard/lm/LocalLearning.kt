@@ -103,7 +103,7 @@ internal class CommitLearning(private val record: (String, String, LearnFeedback
 internal data class LearningView(
     val receipts: List<Receipt>, val termCount: Int, val decisions: Map<String, Decision>,
     val versions: List<PersonalModel>, val history: Int, val bytes: Long,
-    val lastRun: Long, val pairs: Int, val unchanged: Boolean, val lifetime: Long, val added: Int, val links: Int
+    val lastRun: Long, val pairs: Int, val hasCoverage: Boolean, val unchanged: Boolean, val lifetime: Long, val added: Int, val links: Int
 )
 
 /** SQLite is only accessed on a background dispatcher. Ranking reads the in-memory snapshot. */
@@ -451,13 +451,19 @@ internal object LocalLearning {
 
     fun page(after: String) = store.page(after)
 
-    @Synchronized fun view(): LearningView {
-        load()
-        return LearningView(receipts.toList(), store.termCount(), decisions.decisions,
-            versions,history.size, File(app.noBackupFilesDir,"zh-Hans/personal-v1.db").length(),
-            store.lastTraining,comparisons.size,comparisons.size >= MIN_PAIRS &&
-                store.lastEvidence == evidenceHash(personalPairs(receipts.toList())),
-            store.lifetime,store.newTerms(),memory.associations)
+    fun view(): LearningView {
+        val (snapshot, evidence) = synchronized(this) {
+            load()
+            LearningView(receipts.toList(), store.termCount(), decisions.decisions,
+                versions, history.size, File(app.noBackupFilesDir,"zh-Hans/personal-v1.db").length(),
+                store.lastTraining, comparisons.size, hasCoverage = false, unchanged = false,
+                store.lifetime, store.newTerms(), memory.associations) to store.lastEvidence
+        }
+        // Ranking reads this cache synchronously. Sort and hash the immutable snapshot outside its lock.
+        if (snapshot.pairs < MIN_PAIRS) return snapshot
+        val pairs = personalPairs(snapshot.receipts)
+        return snapshot.copy(pairs = pairs.size, hasCoverage = hasTrainingCoverage(pairs),
+            unchanged = evidence == evidenceHash(pairs))
     }
 
     @Synchronized fun eventSource() = store.source

@@ -195,7 +195,7 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
             val wait = trainingDelay(snapshot.lastRun,now)
             val next = when {
                 !auto || !enabled -> "—"
-                snapshot.pairs < MIN_PAIRS -> stringResource(R.string.lm_insufficient)
+                !snapshot.hasCoverage -> stringResource(R.string.lm_insufficient)
                 snapshot.unchanged -> stringResource(R.string.learn_fresh)
                 wait > 0 -> date(now+wait)
                 else -> stringResource(R.string.learn_wait)

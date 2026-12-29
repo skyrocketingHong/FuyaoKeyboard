@@ -89,7 +89,7 @@ internal object PersonalTraining {
                 val revision = LocalLearning.revision.value
                 val snapshot = LocalLearning.view()
                 if (defer != null) {
-                    if (snapshot.unchanged || snapshot.pairs < MIN_PAIRS) {
+                    if (snapshot.unchanged || !snapshot.hasCoverage) {
                         state.value = PersonalRun()
                         return@launch
                     }
@@ -111,7 +111,7 @@ internal object PersonalTraining {
                     LocalLearning.activate(candidate,revision,ticket)
                     "ACTIVE"
                 } else {
-                    val rollback = preferPrevious(snapshot.receipts, snapshot.versions)
+                    val rollback = candidate != null && preferPrevious(snapshot.receipts, snapshot.versions)
                     checkResources()
                     if (candidate != null) LocalLearning.finishTraining(revision, ticket, rollback,candidate.evidenceHash)
                     if (rollback) "ROLLED_BACK" else if (candidate == null) "INSUFFICIENT" else "RETAINED"

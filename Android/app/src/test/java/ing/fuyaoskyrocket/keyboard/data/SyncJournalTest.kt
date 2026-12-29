@@ -105,7 +105,11 @@ class SyncJournalTest {
     }
 
     @Test fun modelsRequireOriginalTrainingPairsAndRespectSharingScope() {
-        val local = packet(30)
+        val local = packet(30).let { data ->
+            data.copy(ledger = Ledger(receipts = data.ledger.receipts.mapIndexed { index, row ->
+                if (index % 2 == 0) row else row.copy(word = learningId("校车"), rival = learningId("小车"))
+            }))
+        }
         val model = requireNotNull(fitPersonal(local.ledger.receipts, null) {})
         assertTrue(model.passed)
         assertTrue(model.score(word,"",code) > model.score(word,""))

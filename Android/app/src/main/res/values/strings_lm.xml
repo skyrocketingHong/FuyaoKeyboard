@@ -107,7 +107,7 @@
     <string name="lm_loss">Validation loss (before / after)</string>
     <string name="lm_personal_rollback">Restore previous personal model</string>
     <string name="lm_train">Train personal model</string>
-    <string name="lm_insufficient">Choose a candidate other than the first at least 8 times</string>
+    <string name="lm_insufficient">Choose different alternatives at least 8 times. Each word counts up to 4 times.</string>
     <string name="lm_auto_rollback">Restored the previous personal model automatically</string>
     <string name="lm_retained">No validation gain. Current model retained.</string>
     <string name="lm_personal_stopped">Training stopped. You can restart it.</string>

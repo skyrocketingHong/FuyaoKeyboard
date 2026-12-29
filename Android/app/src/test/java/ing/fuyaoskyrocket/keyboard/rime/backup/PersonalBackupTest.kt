@@ -12,9 +12,12 @@ class PersonalBackupTest {
     private val rival = learningId("酒店")
     private val terms = mapOf(word to "九点")
     private fun row(number: Long) = Receipt(Stamp(number, source), number, word, rival = rival, position = 1)
+    private fun varied(number: Long) = if (number % 2 == 0L) row(number) else row(number).copy(
+        word = learningId("校车"), rival = learningId("小车")
+    )
 
     @Test fun rechecksWeightsAgainstIndependentLabelsAndRejectsForeignOrMixedModels() {
-        val ledger = Ledger(receipts = (1L..48).map(::row))
+        val ledger = Ledger(receipts = (1L..48).map(::varied))
         val first = requireNotNull(fitPersonal(ledger.receipts.take(24), null) {})
         val second = requireNotNull(fitPersonal(ledger.receipts, first) {}).copy(version = first.version + 1)
         val backup = PersonalBackup(1, ledger, terms, listOf(first, second))
@@ -31,9 +34,12 @@ class PersonalBackupTest {
     }
 
     @Test fun encryptedPayloadCarriesValidatedNetworksWithoutImportingTrainingHistory() {
-        val rows = (1L..500).map { row(it).copy(context = word, code = rival, time = it) }
-        val linear = requireNotNull(fitPersonal(rows, null) {})
-        val neural = linear.copy(format = 2, network = PersonalNetwork(DoubleArray(384), emptyMap()))
+        val rows = (1L..500).map { varied(it).copy(context = word, code = rival, time = it) }
+        val fit = requireNotNull(fitPersonal(rows, null) {})
+        // A fitted network contributes to the held-out loss verified on import.
+        val neural = if (fit.network != null) fit else fit.copy(
+            format = 2, network = PersonalNetwork(DoubleArray(384), emptyMap())
+        )
         val original = PersonalBackup(2, Ledger(receipts = rows), terms, listOf(neural), "zh-Hans")
         val models = PersonalBackup.decode(original.modelSnapshot().encode())
         val fresh = PersonalBackup(2, Ledger(), emptyMap(), emptyList(), "zh-Hans")
@@ -85,7 +91,7 @@ class PersonalBackupTest {
     }
 
     @Test fun unrelatedAdditionsPreserveModelsButOldAssociationGenerationsCannotReturn() {
-        val rows = (1L..25).map(::row)
+        val rows = (1L..25).map(::varied)
         val ledger = Ledger(receipts=rows)
         val active = requireNotNull(fitPersonal(rows,null) {})
         val local = PersonalBackup(2,ledger,terms,listOf(active),"zh-Hans")

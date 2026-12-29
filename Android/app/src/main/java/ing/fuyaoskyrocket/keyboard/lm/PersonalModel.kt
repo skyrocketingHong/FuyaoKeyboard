@@ -6,6 +6,7 @@ import kotlinx.serialization.Transient
 import java.security.MessageDigest
 import kotlin.math.exp
 import kotlin.math.ln1p
+import kotlin.math.sqrt
 
 @Serializable internal data class PersonalModel(
     val version: Long, val weights: Map<String, Double>, val samples: Int, val validation: Int,
@@ -34,8 +35,18 @@ internal fun trainingDelay(last: Long, now: Long): Long {
 }
 
 internal fun personalPairs(receipts: List<Receipt>): List<Receipt> =
-    effectiveReceipts(receipts).filter(Receipt::comparison)
+    effectiveReceipts(receipts).filter(Receipt::comparison).distinctBy { it.key }
         .sortedWith(compareBy({ it.time }, { it.key }))
+
+/** A burst of a single word cannot qualify a model or be its only test. */
+internal fun hasTrainingCoverage(pairs: List<Receipt>): Boolean {
+    if (pairs.size < MIN_PAIRS) return false
+    val split = pairs.size - validationPairs(pairs.size)
+    val train = pairs.subList(0, split)
+    val test = pairs.subList(split, pairs.size)
+    return train.any { it.word != train.first().word } && test.any { it.word != test.first().word } &&
+        pairs.groupingBy { it.word }.eachCount().values.sumOf { minOf(it, 4) } >= MIN_PAIRS
+}
 
 internal fun effectiveReceipts(receipts: List<Receipt>): List<Receipt> {
     val exact = receipts.mapNotNullTo(hashSetOf()) { if (it.undo) it.undoOf else null }
@@ -83,7 +94,7 @@ internal fun fitPersonal(
 ): PersonalModel? {
     val started = System.nanoTime()
     val pairs = personalPairs(receipts)
-    if (pairs.size < MIN_PAIRS) return null
+    if (!hasTrainingCoverage(pairs)) return null
     val split = pairs.size - validationPairs(pairs.size)
     val holdout = pairs.drop(split)
     val weights = mutableMapOf<String, Double>()
@@ -92,13 +103,17 @@ internal fun fitPersonal(
     fun margin(m: PersonalModel?, r: Receipt) = m?.margin(r) ?: 0.0
     fun loss(m: PersonalModel?) = holdout.map { ln1p(exp(-margin(m, it))) }.average()
     // Refit retained pairs from scratch so deletions and previous holdouts never leak into a new fit.
+    val occurrences = mutableMapOf<String, Int>()
+    val limit = minOf(1.0, split / 12.0)
     for (i in 0 until split) {
         if (i % 32 == 0) onProgress(i * 80 / split)
         val r = pairs[i]
-        val delta = 0.16 / (1.0 + exp(margin(model, r)))
+        val count = (occurrences[r.word] ?: 0) + 1
+        occurrences[r.word] = count
+        val delta = 0.16 * minOf(1.0, sqrt(4.0 / count)) / (1.0 + exp(margin(model, r)))
         fun adjust(word: String, direction: Double) {
             fun change(key: String, rate: Double) {
-                weights[key] = ((weights[key] ?: 0.0) * 0.999 + direction * rate).coerceIn(-1.0, 1.0)
+                weights[key] = ((weights[key] ?: 0.0) * 0.999 + direction * rate).coerceIn(-limit, limit)
             }
             change(word, if (r.context.isEmpty()) 1.0 else 0.25)
             if (r.context.isNotEmpty()) change(word + r.context, 1.0)
@@ -130,10 +145,10 @@ internal fun fitPersonal(
     }
     // Check the older and newer portions separately: a surge in one topic must not
     // conceal a regression on the other. Neither portion is used to fit the model.
-    val stableWindows = previous == null || holdout.size < 8 ||
-        listOf(holdout.take(holdout.size / 2), holdout.drop(holdout.size / 2)).all { window ->
-            window.count { best.margin(it) > 0 } >= window.count { previous.margin(it) > 0 }
-        }
+    val stableWindows = listOf(holdout.take(holdout.size / 2), holdout.drop(holdout.size / 2)).all { window ->
+        window.count { best.margin(it) > 0 } >= window.count { margin(previous, it) > 0 } &&
+            window.sumOf { ln1p(exp(-best.margin(it))) } <= window.sumOf { ln1p(exp(-margin(previous, it))) } + 1e-9
+    }
     // Confirmed first choices are guards, never synthetic negative examples. Only
     // compare repeated choices with the same spelling and allowed context.
     val stableFirst = effectiveReceipts(receipts).asSequence()

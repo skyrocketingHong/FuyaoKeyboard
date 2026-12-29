@@ -107,7 +107,7 @@
     <string name="lm_loss">驗證損失（訓練前 / 訓練後）</string>
     <string name="lm_personal_rollback">還原上一個個人模型</string>
     <string name="lm_train">訓練個人模型</string>
-    <string name="lm_insufficient">至少需要 8 次有效改選</string>
+    <string name="lm_insufficient">不同詞的有效改選至少 8 次，同一個詞最多計入 4 次</string>
     <string name="lm_auto_rollback">已自動還原上一版個人模型</string>
     <string name="lm_retained">驗證結果未改善，保留原模型</string>
     <string name="lm_personal_stopped">訓練已停止，可重新開始</string>

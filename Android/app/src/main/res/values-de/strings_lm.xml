@@ -107,7 +107,7 @@
     <string name="lm_loss">Validierungsverlust (vorher / nachher)</string>
     <string name="lm_personal_rollback">Vorheriges persönliches Modell wiederherstellen</string>
     <string name="lm_train">Persönliches Modell trainieren</string>
-    <string name="lm_insufficient">Mindestens 8-mal einen anderen Vorschlag wählen</string>
+    <string name="lm_insufficient">Mindestens 8 gültige Auswahlen verschiedener Alternativen, höchstens 4 pro Wort.</string>
     <string name="lm_auto_rollback">Vorheriges persönliches Modell automatisch wiederhergestellt</string>
     <string name="lm_retained">Keine Verbesserung. Modell beibehalten.</string>
     <string name="lm_personal_stopped">Training gestoppt. Neustart möglich.</string>
