@@ -205,3 +205,21 @@ import Testing
         #expect(throws: ModelFailure.unsupported) { try read(6, 1408, 29_109_232, changes: changes).implementation() }
     }
 }
+
+@Test func onlyVerifiedFlypyAndT9ReadingsReachTheLattice() throws {
+    let adapter = SpellingAdapter(syllables: ["ni", "mi", "hao", "zhong", "guo", "a", "ang", "ou", "da"])
+    let graph = try PinyinGraph(data: Data("你好\tni hao\t1000\n米好\tmi hao\t600\n中国\tzhong guo\t500\n".utf8))
+    let native = [Candidate(index: 3, text: "你好")]
+    func resolve(_ code: String, schema: String = "double_pinyin_flypy") -> String? {
+        adapter.resolve(code, schema: schema, native: native, graph: graph)
+    }
+    #expect(resolve("nihc") == "nihao")
+    #expect(resolve("vsgo") == "zhongguo")
+    #expect(resolve("aaahou") == "aangou")
+    #expect(resolve("64426", schema: "t9") == "nihao")
+    #expect(adapter.resolve("64426", schema: "t9", native: [], graph: graph) == nil)
+    #expect(resolve("nih") == nil)
+    #expect(resolve("nihc", schema: "double_pinyin") == nil)
+    #expect(resolve("64426", schema: "other_t9") == nil)
+    #expect(resolve("644261", schema: "t9") == nil)
+}

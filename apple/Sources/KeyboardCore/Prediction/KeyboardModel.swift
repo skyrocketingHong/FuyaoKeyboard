@@ -115,6 +115,7 @@ final class KeyboardModel {
     private let descriptor: KeyboardModelManifest
     let folder: URL
     private let codec: HybridCodec
+    private lazy var adapter = SpellingAdapter(syllables: codec.sounds.sorted { $0.value < $1.value }.map(\.key))
     private let decoder: MLModel
     private var joint: MLModel?
     private var future: MLModel?
@@ -375,11 +376,16 @@ final class KeyboardModel {
         items.swapAt(slots - 1, index)
     }
 
-    func rank(context: String, code: String, words: [Candidate], fullPinyin: Bool) throws -> [Candidate] {
+    func rank(context: String, code: String, words: [Candidate], fullPinyin: Bool, schema: String = "") throws -> [Candidate] {
         try Self.checkMemory()
         let native = words.filter { $0.index >= 0 }
         guard let first = native.first else { return [] }
-        let paths = try generate(code: code, fullPinyin: fullPinyin, context: context)
+        let adapted: String?
+        if hasLattice, let graph, SpellingAdapter.supports(schema, code: code) {
+            adapted = adapter.resolve(code, schema: schema, native: native, graph: graph)
+        } else { adapted = nil }
+        let spelling = adapted ?? code
+        let paths = try generate(code: spelling, fullPinyin: fullPinyin || adapted != nil, context: context)
         let existing = Set(native.map(\.text))
         var generated = paths.enumerated().compactMap { index, match -> Candidate? in
             guard !existing.contains(match.text) else { return nil }
@@ -411,7 +417,7 @@ final class KeyboardModel {
         try Self.checkMemory()
         let joint = try joint ?? Self.load("Joint", from: folder, descriptor: descriptor)
         self.joint = joint
-        let packed = codec.pack(tokens, code, pool, scores, native: native, paths: paths)
+        let packed = codec.pack(tokens, spelling, pool, scores, native: native, paths: paths)
         let input = try MLDictionaryFeatureProvider(dictionary: ["packed": vector(packed, row: true)])
         let deltas = try values(joint.prediction(from: input), "scores", 48).map(Double.init)
         let total = scores.indices.map { scores[$0] + deltas[$0 * 3] }

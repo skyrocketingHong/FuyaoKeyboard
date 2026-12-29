@@ -170,7 +170,7 @@ public actor ModelStore {
     }
 
     func predict(context: String, code: String, words: [Candidate], fullPinyin: Bool = false,
-                 session: UUID? = nil) throws -> [Candidate] {
+                 session: UUID? = nil, schema: String = "") throws -> [Candidate] {
         try Task.checkCancellation()
         guard let current = receipt else {
             unload()
@@ -188,7 +188,7 @@ public actor ModelStore {
         do {
             return try autoreleasepool {
                 if words.isEmpty { return code.isEmpty ? try runtime.predict(context: context) : [] }
-                return try runtime.rank(context: context, code: code, words: words, fullPinyin: fullPinyin)
+                return try runtime.rank(context: context, code: code, words: words, fullPinyin: fullPinyin, schema: schema)
             }
         } catch ModelFailure.lowMemory {
             unload()

@@ -109,6 +109,21 @@ final class PinyinGraph {
         }
     }
 
+    func contains(_ text: String, syllables: [String]) -> Bool {
+        guard text.unicodeScalars.count == syllables.count, syllables.count <= 12 else { return false }
+        var index = 0
+        for sound in syllables {
+            guard (1...6).contains(sound.utf8.count), sound.utf8.allSatisfy({ (97...122).contains($0) }) else { return false }
+            let key = sound.utf8.reversed().reduce(UInt32(0)) { $0 << 5 | UInt32($1 - 96) }
+            var child = Int(nodes[index].child)
+            while child != 0, nodes[child].syllable != key { child = Int(nodes[child].sibling) }
+            guard child != 0 else { return false }
+            index = child
+        }
+        let node = nodes[index]
+        return (0..<Int(node.count)).contains { entries[Int(node.offset) + $0].text == text }
+    }
+
     private func priority(_ a: Cursor, _ b: Cursor) -> Bool {
         if a.short != b.short { return a.short < b.short }
         if a.offset != b.offset { return a.offset > b.offset }

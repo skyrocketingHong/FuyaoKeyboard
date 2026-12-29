@@ -118,6 +118,20 @@ extension EngineTests {
                 session.reset()
             }
             #expect(commits == ["今晚一起吃饭", "扶摇键盘", "西安"])
+            if await models.information?.format == 6 {
+                for (id, code) in [("double_pinyin_flypy", "nihc"), ("t9", "64426")] {
+                    session.switchSchema(id)
+                    for byte in code.utf8 { session.key(Int32(byte)) }
+                    let initial = session.candidates
+                    try await Task.sleep(for: .milliseconds(900))
+                    #expect(session.actualMode == .local && session.rawInput == code)
+                    #expect(Set(initial.map(\.index)).isSubset(of: Set(session.candidates.map(\.index))))
+                    let word = try #require(session.candidates.first { $0.text == "你好" })
+                    session.select(word.index)
+                    #expect(commits.last == "你好" && session.preedit.isEmpty)
+                    session.reset()
+                }
+            }
             await models.unload()
         }
         let beforeCancel = received

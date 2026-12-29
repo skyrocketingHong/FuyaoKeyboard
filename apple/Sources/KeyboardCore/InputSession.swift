@@ -381,8 +381,8 @@ public final class InputSession {
 
     private var permitsPinyinPaths: Bool {
         guard !restricted, !isEnglish, conversionText == nil, page == 0, highlight == 0,
-              ["fuyao_rime", "rime_ice", "luna_pinyin"].contains(schemaID),
-              rawInput.wholeMatch(of: /[a-z]{2,128}/) != nil,
+              (["fuyao_rime", "rime_ice", "luna_pinyin"].contains(schemaID) &&
+               rawInput.wholeMatch(of: /[a-z]{2,128}/) != nil) || SpellingAdapter.supports(schemaID, code: rawInput),
               let first = wholeCandidate, first.wholeMatch(of: /[㐀-鿿]{1,32}/) != nil else { return false }
         let code = rawInput
         return !state.candidates.prefix(3).contains { $0.text.lowercased() == code }
@@ -399,7 +399,8 @@ public final class InputSession {
         guard compatible else { report(.traditional, "unsupported"); return }
         let code = rawInput
         guard code.isEmpty || (!isEnglish && page == 0 && wholeCandidate != nil) else { return }
-        let fullPinyin = permitsPinyinPaths
+        let pathSchema = permitsPinyinPaths ? schemaID : ""
+        let fullPinyin = !pathSchema.isEmpty && !SpellingAdapter.supports(pathSchema, code: code)
         let store = modelStore
         let session = modelSession ?? UUID()
         modelSession = session
@@ -437,7 +438,8 @@ public final class InputSession {
                 if ready {
                     let pool = fullPinyin ? self?.withCorrections(original, code: code) ?? original : original
                     result = try await Predictor.run(mode: mode, context: history, code: code, words: pool,
-                                                     useLocal: local, store: store, fullPinyin: fullPinyin, session: session)
+                                                     useLocal: local, store: store, fullPinyin: fullPinyin,
+                                                     session: session, schema: pathSchema)
                     if result.mode == .traditional {
                         result = Prediction(candidates: original, mode: .traditional, reason: result.reason)
                     }
