@@ -14,6 +14,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
     @MainActor private var input: InputSession?
     @MainActor private lazy var panel = CandidatePanel()
     @MainActor private var marked = ""
+    @MainActor private var markedCaret = 0
     @MainActor private var filter = CandidateFilter.all
     @MainActor private var menuItems = [Int: () -> Void]()
     @MainActor private var menuTag = 0
@@ -63,6 +64,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
         session.onCommit = { [weak self] text in
             guard let self, let client = self.client() else { return false }
             self.marked = ""
+            self.markedCaret = 0
             client.insertText(text, replacementRange: self.replacement)
             let range = client.selectedRange()
             let n = text.utf16.count
@@ -131,10 +133,10 @@ final class InputController: IMKInputController, @unchecked Sendable {
 
     @MainActor private func render() {
         guard let input, let client = client() else { return }
-        if input.preedit != marked {
+        if input.preedit != marked || input.markedSelection.location != markedCaret {
             marked = input.preedit
-            let cursor = NSRange(location: marked.utf16.count, length: 0)
-            client.setMarkedText(marked, selectionRange: cursor, replacementRange: replacement)
+            markedCaret = input.markedSelection.location
+            client.setMarkedText(marked, selectionRange: input.markedSelection, replacementRange: replacement)
         }
         guard !input.candidates.isEmpty else { panel.orderOut(nil); return }
         let rect = anchor()

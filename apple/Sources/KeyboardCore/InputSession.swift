@@ -12,6 +12,7 @@ public final class InputSession {
     public private(set) var actualMode = PredictionMode.traditional
     public private(set) var fallback = ""
     public var preedit: String { state.preedit }
+    public var markedSelection: NSRange { NSRange(location: state.cursorUTF16, length: 0) }
     public var rawInput: String { engine?.rawInput ?? "" }
     public var caret: Int { engine?.caret ?? 0 }
     public var schemas: [String: String] {

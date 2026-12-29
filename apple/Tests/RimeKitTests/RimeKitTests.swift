@@ -36,6 +36,9 @@ import RimeKit
     type("ni")
     try engine.start(shared: shared, user: user)
     #expect(first.rawInput == "ni")
+    first.setCaret(1)
+    #expect(first.state().cursorUTF16 == 1)
+    first.setCaret(2)
     #expect(other.state().preedit.isEmpty)
     #expect(first.state().candidates.map(\.text) == ["你", "拟"])
     #expect(first.changePage(backward: false))
@@ -84,4 +87,15 @@ import RimeKit
     engine.stop()
     try engine.start(shared: shared, user: user, learningEnabled: true)
     #expect(try String(contentsOf: installation, encoding: .utf8) == receipt)
+}
+
+@Test func preeditCaretConvertsOnlyWholeCharacters() {
+    let text = "汉🧑🏾‍🚀a"
+    let end = "汉🧑🏾‍🚀"
+    #expect(RimeState(preedit: text, cursorByteOffset: 0).cursorUTF16 == 0)
+    #expect(RimeState(preedit: text, cursorByteOffset: 3).cursorUTF16 == 1)
+    #expect(RimeState(preedit: text, cursorByteOffset: end.utf8.count).cursorUTF16 == end.utf16.count)
+    for invalid in [-1, 1, 7, text.utf8.count + 1] {
+        #expect(RimeState(preedit: text, cursorByteOffset: invalid).cursorUTF16 == text.utf16.count)
+    }
 }

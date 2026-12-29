@@ -24,6 +24,7 @@ public struct RimeCandidate: Equatable, Sendable {
 
 public struct RimeState: Equatable, Sendable {
     public let preedit: String
+    public let cursorUTF16: Int
     public let candidates: [RimeCandidate]
     public let page: Int
     /// Zero-based position within this page. Candidate indices are absolute.
@@ -31,8 +32,17 @@ public struct RimeState: Equatable, Sendable {
     public let isLastPage: Bool
 
     public init(preedit: String = "", candidates: [RimeCandidate] = [], page: Int = 0,
-                highlight: Int = 0, isLastPage: Bool = true) {
+                highlight: Int = 0, isLastPage: Bool = true, cursorByteOffset: Int? = nil) {
         self.preedit = preedit
+        // librime indexes the formatted preedit in UTF-8 bytes. Apple clients
+        // expect UTF-16 units, and a caret must not split a grapheme cluster.
+        if let offset = cursorByteOffset, offset >= 0,
+           let byte = preedit.utf8.index(preedit.startIndex, offsetBy: offset, limitedBy: preedit.endIndex),
+           let caret = String.Index(byte, within: preedit) {
+            cursorUTF16 = caret.utf16Offset(in: preedit)
+        } else {
+            cursorUTF16 = preedit.utf16.count
+        }
         self.candidates = candidates
         self.page = page
         self.highlight = highlight
@@ -331,6 +341,7 @@ public final class RimeSession {
         return RimeState(preedit: context.composition.preedit.map { String(cString: $0) } ?? "",
                          candidates: candidates, page: Int(menu.page_no),
                          highlight: Int(menu.highlighted_candidate_index),
-                         isLastPage: candidates.isEmpty || menu.is_last_page != 0)
+                         isLastPage: candidates.isEmpty || menu.is_last_page != 0,
+                         cursorByteOffset: Int(context.composition.cursor_pos))
     }
 }

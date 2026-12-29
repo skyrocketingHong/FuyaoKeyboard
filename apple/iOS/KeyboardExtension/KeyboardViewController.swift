@@ -85,6 +85,7 @@ final class KeyboardViewController: UIInputViewController {
     private var overrideField: KeyField?
     private var lastShift: TimeInterval = 0
     private var marked = ""
+    private var markedCaret = 0
     private var editingProxy = false
     private var filter = CandidateFilter.all
     private var prefix = ""
@@ -152,7 +153,11 @@ final class KeyboardViewController: UIInputViewController {
         session.context = { [weak self] in
             guard let self, next.mayReadContext, self.matches(next) else { return "" }
             var text = self.textDocumentProxy.documentContextBeforeInput ?? ""
-            if !self.marked.isEmpty, text.hasSuffix(self.marked) { text.removeLast(self.marked.count) }
+            if !self.marked.isEmpty {
+                let end = String.Index(utf16Offset: self.markedCaret, in: self.marked)
+                let prefix = self.marked[..<end]
+                if text.hasSuffix(prefix) { text.removeLast(prefix.count) }
+            }
             return String(text.suffix(128))
         }
         session.onCommit = { [weak self] text in self?.commit(text, to: next) ?? false }
@@ -219,6 +224,7 @@ final class KeyboardViewController: UIInputViewController {
             editingProxy = true
             textDocumentProxy.unmarkText()
             marked = ""
+            markedCaret = 0
             editingProxy = false
         }
         host?.reset()
@@ -235,6 +241,7 @@ final class KeyboardViewController: UIInputViewController {
         // insertText replaces a marked range. Unmarking it first commits the raw spelling too.
         textDocumentProxy.insertText(text)
         marked = ""
+        markedCaret = 0
         guard target.mayReadContext, matches(target),
               let after = textDocumentProxy.documentContextBeforeInput else { return false }
         return before != after && after.hasSuffix(text)
@@ -242,7 +249,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func clearMark() {
         guard !marked.isEmpty else { return }
-        defer { marked = "" }
+        defer { marked = ""; markedCaret = 0 }
         guard field?.document == textDocumentProxy.documentIdentifier else { return }
         editingProxy = true
         textDocumentProxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
@@ -252,11 +259,12 @@ final class KeyboardViewController: UIInputViewController {
 
     private func updateMarkedText() {
         guard let field, let host, traits.preferences.inlinePreedit, field.mayReadContext,
-              matches(field), !editingProxy, host.preedit != marked else { return }
+              matches(field), !editingProxy, host.preedit != marked || host.markedSelection.location != markedCaret else { return }
         guard !host.preedit.isEmpty else { clearMark(); return }
         editingProxy = true
         marked = host.preedit
-        textDocumentProxy.setMarkedText(marked, selectedRange: NSRange(location: marked.utf16.count, length: 0))
+        markedCaret = host.markedSelection.location
+        textDocumentProxy.setMarkedText(marked, selectedRange: host.markedSelection)
         editingProxy = false
     }
 
