@@ -64,13 +64,32 @@ extension EngineTests {
                 session.endConversion()
                 session.reset()
             }
+            #expect(received.suffix(2) == ["200块钱", "1.5倍速"])
+            let amounts = [
+                ("double_pinyin", "ldblky"), ("double_pinyin_abc", "ltblkc"),
+                ("double_pinyin_flypy", "llbdkk"), ("double_pinyin_jiajia", "lhbskx"),
+                ("double_pinyin_mspy", "ldblky"), ("double_pinyin_sogou", "ldblky"),
+                ("double_pinyin_ziguang", "lgbpky"), ("t9", "542642245824")
+            ]
+            for (schema, code) in amounts {
+                session.switchSchema(schema)
+                #expect(session.schemaID == schema)
+                for key in code.utf8 { session.key(Int32(key)) }
+                #expect(session.candidates.first?.text == "两百块")
+                #expect(session.candidates.dropFirst().first?.text == "200块钱")
+                session.reset()
+            }
+            for key in "9434269823478".utf8 { session.key(Int32(key)) }
+            let speed = try #require(session.candidates.dropFirst().first)
+            #expect(speed.text == "1.5倍速" && speed.isConversion)
+            session.select(speed.index)
+            #expect(received.last == "1.5倍速" && session.preedit.isEmpty)
             session.switchSchema("double_pinyin_flypy")
             #expect(session.beginConversion(selection: nil) { true })
             session.editConversion("mamama")
             #expect(session.candidates.contains { $0.text == "骉" || $0.text == "驫" })
             session.endConversion()
             #expect(session.schemaID == "double_pinyin_flypy")
-            #expect(received.suffix(2) == ["200块钱", "1.5倍速"])
         }
         let beforeCancel = received
         settings.set("local", forKey: "predictionMode")

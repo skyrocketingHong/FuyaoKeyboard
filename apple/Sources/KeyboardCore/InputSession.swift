@@ -471,10 +471,15 @@ extension InputSession {
 
     private func compositionResults(_ text: String) -> [String] {
         let results = SmartConversion.results(text)
-        if results.isEmpty && ["fuyao_rime", "rime_ice", "luna_pinyin"].contains(schemaID) {
-            return SmartConversion.results(rawInput, pinyin: true)
+        guard results.isEmpty else { return results }
+        let code = rawInput
+        if schemaID == "t9" {
+            guard code.utf8.allSatisfy({ (50...57).contains($0) }) else { return [] }
+        } else {
+            guard ["fuyao_rime", "rime_ice", "luna_pinyin"].contains(schemaID),
+                  code.first?.isLetter == true else { return [] }
         }
-        return results
+        return SmartConversion.results(code, pinyin: true)
     }
 
     private func addingConversions(to words: [Candidate]) -> [Candidate] {

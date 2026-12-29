@@ -37,7 +37,7 @@ python -m fuyao_keyboard_lm.export.coreml "$CHECKPOINT" "$ALIGNMENT" "$FEATURES"
 
 检查点和输出应在该工程的 artifacts/ 下，特征和分词目录应在 data/ 下。工具检查权重与词表的对应关系，验证主干增量推理、重排和后继预测。校验成功后可在设置中导入生成的 KeyboardCoreML.zip。Android ONNX 包与 Apple 包格式不同。真实权重、词典、语料和模型包不提交到键盘仓库。
 
-默认测试仅使用合成数据。可将 FUYAO_TEST_RIME 和 FUYAO_TEST_MODEL 设为完整 FuyaoRime ZIP 和 KeyboardCoreML.zip 的绝对路径，再执行测试脚本。回放专用版时，FUYAO_TEST_RIME 指向专用 ZIP，同时将 FUYAO_TEST_RIME_MODEL 设为同版万象模型 ZIP 的绝对路径。两版都检查倍速、金额转换及跨方案拆字。完整回放在临时副本中启用九键，分别验证全拼、小鹤双拼和九键的首选、提交与取消，退出时删除测试目录。模型测试检查实际导入、重排、联想和坏包回滚。未提供对应文件时跳过该项。
+默认测试仅使用合成数据。可将 FUYAO_TEST_RIME 和 FUYAO_TEST_MODEL 设为完整 FuyaoRime ZIP 和 KeyboardCoreML.zip 的绝对路径，再执行测试脚本。回放专用版时，FUYAO_TEST_RIME 指向专用 ZIP，同时将 FUYAO_TEST_RIME_MODEL 设为同版万象模型 ZIP 的绝对路径。两个新版包都检查七种双拼的金额转换、全拼和九键的倍速转换，以及跨方案拆字。完整回放在临时副本中启用九键，分别验证全拼、小鹤双拼和九键的首选、提交与取消，退出时删除测试目录。模型测试检查实际导入、重排、联想和坏包回滚。未提供对应文件时跳过该项。
 
 个人学习默认关闭。需要生成或恢复 Rime 词库时，在“个人学习”中请求同步，下次进入获准学习的输入会话时处理。管理应用只交换同步快照，不打开运行中的数据库。加密 .fkb 可迁移剪贴板、常用语、Rime 快照、学习记录和个人词库，也可恢复单独的上下文关联。恢复前核对分类和跳过项目。剪贴板恢复会替换现有历史。设备校准、密钥、Android 专属设置和模型不直接迁移。目录与 HTTPS WebDAV 同步处理学习数据和可选词库快照。后台调度时间由系统决定。
 
