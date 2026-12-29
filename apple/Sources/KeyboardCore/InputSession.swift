@@ -21,6 +21,11 @@ public final class InputSession {
     public var isLastPage: Bool { state.isLastPage }
     public var page: Int { state.page }
     public var highlight: Int { state.highlight }
+    public func number(for index: Int) -> Int? {
+        let slots = state.preedit.isEmpty ? candidates : nativeWords
+        guard let pos = slots.firstIndex(where: { $0.index == index }), pos < 9 else { return nil }
+        return pos + 1
+    }
     public var showingSuggestions: Bool { state.preedit.isEmpty && !candidates.isEmpty }
 
     private let fullAccess: Bool
