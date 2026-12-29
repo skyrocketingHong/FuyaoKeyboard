@@ -144,7 +144,6 @@
 "快捷键" = "Shortcuts";
 "快捷面板" = "Quick Panel";
 "打开应用设置" = "Open App Settings";
-"打开系统设置，依次选择通用、键盘、键盘、添加新键盘，然后选择 Fuyao Keyboard。输入时长按地球键切换。" = "Open Settings, then General, Keyboard, Keyboards, Add New Keyboard. Select Fuyao Keyboard. Hold the globe key to switch keyboards.";
 "打开键盘设置" = "Open Keyboard Settings";
 "按应用记住方案和中英状态" = "Remember scheme and language per app";
 "搜索词条" = "Search entries";
@@ -194,7 +193,6 @@
 "选择并注册输入法…" = "Choose and Register Input Method…";
 "选择并部署输入方案" = "Choose and Deploy an Input Scheme";
 "部首" = "Radical";
-"键盘与操作" = "Keyboard and Controls";
 "键盘先显示 Rime 候选。预测只调整候选或给出可点选的联想，模型不可用时保留原始结果。" = "Rime candidates appear immediately. Predictions reorder them or suggest optional completions. The original results remain available if a model fails.";
 "隐私" = "Privacy";
 "隐藏注释" = "Hide comments";
@@ -348,3 +346,11 @@
 "浅色" = "Light";
 "深色" = "Dark";
 "点按、滑动或长按可查看按键动作。预览不会写入文字，实际键盘跟随输入框外观。" = "Tap, flick, or hold a key to preview its action without entering text. The live keyboard follows the text field’s appearance.";
+"管理输入方案" = "Manage Input Schemes";
+"输入方案已就绪" = "Input schemes ready";
+"完全访问与安全输入" = "Full Access and secure input";
+"在系统设置中依次打开“通用”“键盘”“键盘”“添加新键盘”，选择“%@”。输入时长按地球键切换。" = "In Settings, go to General, Keyboard, Keyboards, then Add New Keyboard. Choose “%@”. Touch and hold the globe key to switch keyboards.";
+"候选与快捷键" = "Candidates and Shortcuts";
+"搜索设置" = "Search Settings";
+"输入与学习" = "Input and Learning";
+"数据与隐私" = "Data and Privacy";

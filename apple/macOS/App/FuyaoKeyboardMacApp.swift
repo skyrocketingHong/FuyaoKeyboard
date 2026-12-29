@@ -5,12 +5,13 @@ import SwiftUI
 struct FuyaoKeyboardMacApp: App {
     init() { BackupScheduler.register(root: KeyboardStorage.sharedRoot) }
     var body: some Scene {
-        Window("Fuyao Keyboard", id: "keyboard") {
+        Window(KeyboardProduct.name, id: "keyboard") {
             SettingsRoot().frame(minWidth: 680, minHeight: 500)
         }
-        .defaultSize(width: 860, height: 640)
+        .defaultSize(width: 900, height: 660)
+        .commands { SidebarCommands() }
         Settings {
-            SettingsRoot().frame(minWidth: 680, idealWidth: 800, minHeight: 480, idealHeight: 580)
+            SettingsRoot(preferencesWindow: true).frame(minWidth: 680, idealWidth: 800, minHeight: 480, idealHeight: 580)
         }
     }
 }

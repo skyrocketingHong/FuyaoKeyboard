@@ -10,7 +10,7 @@ struct ClipboardSettings: View {
     @State private var editing: ClipEntry?
     @State private var draft = ""
     @State private var adding = false
-    @State private var deletion: [ClipEntry] = []
+    @State private var deletion: [ClipEntry]?
     @State private var error: String?
     @Environment(\.scenePhase) private var phase
 
@@ -81,9 +81,7 @@ struct ClipboardSettings: View {
         .onChange(of: phase) { if phase == .active { perform {} } }
         .sheet(item: $editing) { item in editor(item) }
         .sheet(isPresented: $adding) { editor(nil) }
-        .confirmationDialog("删除后无法恢复", isPresented: Binding(
-            get: { !deletion.isEmpty }, set: { if !$0 { deletion.removeAll() } }
-        ), titleVisibility: .visible, presenting: deletion) { entries in
+        .confirmationDialog("删除后无法恢复", item: $deletion, titleVisibility: .visible) { entries in
             Button("删除", role: .destructive) { perform { try store.remove(entries) } }
         }
     }
@@ -110,6 +108,7 @@ struct ClipboardSettings: View {
                         }
                     }.disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
+                .visibilityPriority(.high)
             }
         }
         #if os(macOS)

@@ -1,7 +1,7 @@
 import KeyboardCore
 import SwiftUI
 
-private enum Category: String, CaseIterable, Identifiable {
+private enum Category: String, Identifiable {
     case guide, schemes, layout, model, learning, clips, backup, privacy, diagnostics
 
     var id: Self { self }
@@ -10,7 +10,12 @@ private enum Category: String, CaseIterable, Identifiable {
         switch self {
         case .guide: "开始使用"
         case .schemes: "输入方案"
-        case .layout: "键盘与操作"
+        case .layout:
+            #if os(iOS)
+            "布局与手势"
+            #else
+            "候选与快捷键"
+            #endif
         case .model: "文字预测"
         case .learning: "个人学习"
         case .clips: "剪贴板与常用语"
@@ -34,9 +39,37 @@ private enum Category: String, CaseIterable, Identifiable {
         }
     }
 
-    @MainActor @ViewBuilder var page: some View {
+    var searchTerms: [LocalizedStringResource] {
         switch self {
-        case .guide: Guide()
+        case .guide: ["启用键盘", "试输入", "系统听写"]
+        case .schemes: ["输入语言", "默认方案", "编辑配置", "下载或更新 FuyaoRime", "导入本地 ZIP"]
+        case .layout:
+            #if os(iOS)
+            ["长按延迟", "按键气泡", "符号与表情", "按键音", "触感反馈", "工具栏顺序", "划动符号", "导入补字字体", "分隔键盘"]
+            #else
+            ["候选窗口", "中英切换", "快捷面板", "按应用记住方案和中英状态"]
+            #endif
+        case .model: ["Apple Intelligence", "本地小模型", "传统模型", "导入 Core ML 模型包…"]
+        case .learning: ["个人词库", "训练个人模型", "纠错记录", "清除学习数据"]
+        case .clips: ["剪贴板历史", "常用语", "分词"]
+        case .backup: ["多设备同步", "恢复口令", "导出数据", "HTTPS WebDAV", "共享目录"]
+        case .privacy: ["远程输入兼容", "停用键盘剪贴板", "个性化学习"]
+        case .diagnostics: ["产品版本", "构建号", "开源许可", "最近实际模式"]
+        }
+    }
+
+    func matches(_ query: String, locale: Locale) -> Bool {
+        guard !query.isEmpty else { return true }
+        return ([label] + searchTerms).contains { item in
+            var term = item
+            term.locale = locale
+            return String(localized: term).localizedStandardContains(query)
+        }
+    }
+
+    @MainActor @ContentBuilder var page: some View {
+        switch self {
+        case .guide: SetupGuide()
         case .schemes: SchemeSettings()
         case .layout:
             #if os(iOS)
@@ -60,76 +93,68 @@ private enum Category: String, CaseIterable, Identifiable {
 }
 
 struct SettingsRoot: View {
-    @State private var selection: Category? = .guide
+    @SceneStorage("settings.category") private var selection: Category?
+    @State private var column = NavigationSplitViewColumn.sidebar
+    @State private var query = ""
+    @Environment(\.locale) private var locale
     #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var size
     @AppStorage("didGuide") private var didGuide = false
-    @State private var path = [Category]()
+    @Environment(\.horizontalSizeClass) private var size
+    #else
+    var preferencesWindow = false
     #endif
 
     var body: some View {
-        #if os(iOS)
-        if size == .compact {
-            NavigationStack(path: $path) {
-                List(Category.allCases) { item in
-                    NavigationLink(value: item) { Label(item.label, systemImage: item.symbol) }
-                }
-                .navigationTitle("Fuyao Keyboard")
-                .navigationDestination(for: Category.self) { $0.detail }
-            }
-            .onAppear {
-                if !didGuide { path = [.guide]; didGuide = true }
-            }
-        } else { split }
-        #else
-        split
-        #endif
-    }
-
-    private var split: some View {
-        NavigationSplitView {
-            List(Category.allCases, selection: $selection) { item in
-                Label(item.label, systemImage: item.symbol).tag(item)
-            }
-            .navigationTitle("Fuyao Keyboard")
-            .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 310)
+        NavigationSplitView(preferredCompactColumn: $column) {
+            sidebar
+                .navigationTitle(KeyboardProduct.name)
+                .navigationSplitViewColumnWidth(min: 205, ideal: 245, max: 340)
         } detail: {
-            NavigationStack { (selection ?? .guide).detail.id(selection) }
+            NavigationStack { (selection ?? .guide).detail }
+                .id(selection)
+        }
+        .searchable(text: $query, placement: .sidebar, prompt: "搜索设置")
+        .onAppear {
+            #if os(iOS)
+            if !didGuide {
+                selection = .guide
+                didGuide = true
+            } else if size == .regular && selection == nil {
+                selection = .guide
+            }
+            if selection != nil { column = .detail }
+            #else
+            if selection == nil { selection = preferencesWindow ? .layout : .guide }
+            #endif
         }
     }
-}
 
-private struct Guide: View {
-    @State private var sample = ""
-    var body: some View {
-        Form {
-            Section {
-                NavigationLink { SchemeSettings().navigationTitle("输入方案") } label: {
-                    Label("选择并部署输入方案", systemImage: "character.bubble")
-                }
-                Text("中文输入需要先部署方案。未安装方案时仍可输入英文。")
+    private var sidebar: some View {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let guide = Category.guide.matches(term, locale: locale)
+        let input = [Category.schemes, .layout, .model, .learning].filter { $0.matches(term, locale: locale) }
+        let personal = [Category.clips, .backup, .privacy].filter { $0.matches(term, locale: locale) }
+        let about = Category.diagnostics.matches(term, locale: locale)
+        return List(selection: $selection) {
+            if guide { Section { row(.guide) } }
+            if !input.isEmpty {
+                Section("输入与学习") { ForEach(input) { row($0) } }
             }
-            Section("启用键盘") {
-                #if os(iOS)
-                Text("打开系统设置，依次选择通用、键盘、键盘、添加新键盘，然后选择 Fuyao Keyboard。输入时长按地球键切换。")
-                Link("打开应用设置", destination: URL(string: UIApplication.openSettingsURLString)!)
-                Text("无需完全访问即可打字。完全访问允许键盘更新共享记录和使用剪贴板，请按需开启。系统可在安全输入框或电话键盘中接管输入。")
-                #else
-                MacSourceGuide()
-                #endif
+            if !personal.isEmpty {
+                Section("数据与隐私") { ForEach(personal) { row($0) } }
             }
-            Section("试输入") {
-                TextField("在这里试试键盘", text: $sample, axis: .vertical).lineLimit(2...5)
-                if !sample.isEmpty { Button("清空试输入") { sample = "" } }
-            }
-            Section("系统听写") {
-                #if os(iOS)
-                Text("在系统键盘设置中启用听写，使用系统提供的麦克风键。键盘扩展不录音。")
-                #else
-                Text("在系统设置的键盘面板中开启听写并设置快捷键。")
-                #endif
-            }
+            if about { Section { row(.diagnostics) } }
         }
+        .overlay {
+            if !guide && input.isEmpty && personal.isEmpty && !about { ContentUnavailableView.search(text: term) }
+        }
+    }
+
+    private func row(_ item: Category) -> some View {
+        NavigationLink(value: item) {
+            Label(item.label, systemImage: item.symbol)
+        }
+        .tag(item)
     }
 }
 
@@ -158,9 +183,11 @@ private struct Diagnostics: View {
     private let info = Bundle.main.infoDictionary ?? [:]
     var body: some View {
         Form {
-            Section("Fuyao Keyboard") {
+            Section(KeyboardProduct.name) {
                 LabeledContent("产品版本", value: info["CFBundleShortVersionString"] as? String ?? "—")
-                LabeledContent("构建号", value: info["FuyaoBuildTrain"] as? String ?? "—")
+                LabeledContent("构建号") {
+                    Text(verbatim: info["FuyaoBuildTrain"] as? String ?? "—").monospaced().textSelection(.enabled)
+                }
                 LabeledContent("系统", value: ProcessInfo.processInfo.operatingSystemVersionString)
                 LabeledContent("已部署方案") { Text(SchemeStore.shared.active?.schemas.count ?? 0, format: .number) }
                 PredictionStatus()

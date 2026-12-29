@@ -145,6 +145,7 @@ struct SchemeSettings: View {
                         }
                         .disabled(operation != nil)
                     }
+                    .visibilityPriority(.high)
                 }
             }
             .interactiveDismissDisabled()
