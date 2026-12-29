@@ -10,6 +10,39 @@ enum BackupZIP {
         name.rangeOfCharacter(from: CharacterSet.controlCharacters.union(.init(charactersIn: "\\/:"))) == nil
     }
 
+    // ZIPFoundation's iterator returns nil for an unreadable or encrypted
+    // entry as well as at EOF. Require the full single-disk directory count
+    // used by Android before accepting even a valid-looking prefix.
+    private static func declaredCount(_ archive: Archive) throws -> Int {
+        let maximum = 22 + 65_535
+        let tail: Data
+        let length: UInt64
+        if let bytes = archive.data {
+            tail = Data(bytes.suffix(maximum))
+            length = UInt64(bytes.count)
+        } else {
+            let file = try FileHandle(forReadingFrom: archive.url)
+            defer { try? file.close() }
+            length = try file.seekToEnd()
+            let count = Int(min(length, UInt64(maximum)))
+            try file.seek(toOffset: length - UInt64(count))
+            tail = try file.read(upToCount: count) ?? Data()
+            guard tail.count == count else { throw TransferError.invalid }
+        }
+        guard tail.count >= 22 else { throw TransferError.invalid }
+        func u16(_ at: Int) -> Int { Int(tail[at]) | Int(tail[at + 1]) << 8 }
+        func u32(_ at: Int) -> UInt64 { UInt64(u16(at)) | UInt64(u16(at + 2)) << 16 }
+        for offset in stride(from: tail.count - 22, through: 0, by: -1)
+            where u32(offset) == 0x06054b50 && offset + 22 + u16(offset + 20) == tail.count {
+            let count = u16(offset + 10)
+            guard u32(offset + 4) == 0, count != 65_535, u16(offset + 8) == count,
+                  u32(offset + 12) + u32(offset + 16) == length - UInt64(tail.count - offset)
+            else { throw TransferError.invalid }
+            return count
+        }
+        throw TransferError.invalid
+    }
+
     static func entries(_ archive: Archive, rime: Bool, bytesLimit: UInt64? = nil, entryLimit: Int? = nil) throws -> [String: Entry] {
         var paths = Set<String>()
         var files = [String: Entry]()
@@ -28,6 +61,7 @@ enum BackupZIP {
             guard entry.type == .file else { throw TransferError.invalid }
             files[path] = entry
         }
+        guard try declaredCount(archive) == paths.count else { throw TransferError.invalid }
         let regular = Set(files.keys.map { $0.lowercased() })
         for path in paths {
             for slash in path.indices where path[slash] == "/" {

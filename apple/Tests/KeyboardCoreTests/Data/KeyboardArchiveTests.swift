@@ -102,3 +102,13 @@ private let sample = Data("#@/db_name\tdemo\n#@/db_type\tuserdb\n测试\tce shi\
     #expect(throws: TransferError.invalid) { try vault.locked { try vault.replace(files) } }
     #expect(try FileManager.default.contentsOfDirectory(atPath: outside.path).isEmpty)
 }
+
+@Test func incompleteDirectoryDoesNotAcceptPrefix() throws {
+    var zip = try BackupZIP.write(["a/demo.userdb.txt": sample, "z/readme.txt": Data("test".utf8)])
+    let marker = Data([0x50, 0x4b, 0x01, 0x02])
+    let last = try #require(zip.range(of: marker, options: .backwards))
+    // An unsupported final entry makes the ZIP iterator stop after the valid snapshot.
+    zip[last.lowerBound + 8] |= 1
+    let cipher = BackupCipher(password: testPassword)
+    #expect(throws: TransferError.invalid) { _ = try RimeSnapshots.inspect(zip, cipher: cipher) }
+}
