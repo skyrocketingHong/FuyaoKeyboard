@@ -113,3 +113,20 @@ private func catalog() throws -> KeyboardCatalog {
     }
     #expect(EmojiRelease(data: Data(source.replacingOccurrences(of: "1F600", with: "000D").utf8), catalog: table) == nil)
 }
+
+@Test func groupedCandidatesPreserveAbsoluteIndices() throws {
+    let data = try Data(contentsOf: root.appending(path: "Android/app/src/main/res/raw/cjk_meta.bin"))
+    #expect(HanIndex(data.dropLast()) == nil)
+    let han = try #require(HanIndex(data))
+    let words = ["后面", "侯", "候", "厚", "吼", "喉", "后", "🐒", "𠀀", "A", "侯", "123 #*", "1️⃣", "👨‍👩‍👧"]
+        .enumerated().map { Candidate(index: $0.offset + 300, text: $0.element) }
+    let strokes = han.filter(words, mode: .strokes)
+    #expect(strokes.map(\.heading) == ["6", "7", "9", "10", "12", "?"])
+    #expect(strokes[2].words.map(\.index) == [301, 303, 310])
+    let groups = han.filter(words, mode: .radical)
+    #expect(groups.last?.heading == "?")
+    #expect(groups.first { $0.heading == "亻" }?.words.map(\.index) == [301, 302, 310])
+    #expect(han.filter(words, mode: .emoji, prefix: "一").first?.words.map(\.index) == [307, 312, 313])
+    #expect(han.filter(words, mode: .han, prefix: "丨┐一").first?.words.map(\.index) == [304, 305])
+    #expect(han.filter(words, mode: .all, prefix: "丿丿").first?.words.map(\.index) == [300, 306])
+}
