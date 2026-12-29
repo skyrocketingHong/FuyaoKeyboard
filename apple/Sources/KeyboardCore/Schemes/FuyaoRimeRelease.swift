@@ -59,11 +59,12 @@ struct FuyaoRimeRelease: Decodable, Sendable {
 
 extension SchemeStore {
     @discardableResult
-    public func update(edition: SchemeEdition = .keyboard) async throws -> Bool {
+    public func update(edition requested: SchemeEdition? = nil) async throws -> Bool {
         let release = try await FuyaoRimeRelease.latest()
         let snapshot = active
+        let edition = requested ?? .preferred(for: snapshot)
         let local = snapshot?.version
-        let switching = edition != (snapshot?.edition ?? .full)
+        let switching = edition != .preferred(for: snapshot)
         guard let target = try release.available(after: local, switching: switching) else { return false }
         func apply(_ name: String, base: String?) async throws {
             let file = try await release.download(name)
@@ -88,6 +89,9 @@ extension SchemeStore {
                 // locked or unwritable store. Never download it on cancellation.
                 try Task.checkCancellation()
             }
+        }
+        if edition == .keyboard && !release.assets.contains(where: { $0.name == "\(prefix).zip" }) {
+            throw SchemeError.missingKeyboardEdition
         }
         try await apply("\(prefix).zip", base: nil)
         return true

@@ -4,7 +4,7 @@ import RimeKit
 public enum SchemeError: Error {
     case unreadableArchive, invalidArchive, archiveTooLarge, missingDefault, incompatibleDelta
     case storageUnavailable, insufficientSpace, updateUnavailable, deploymentBusy
-    case missingModel, missingSnapshot, invalidEdit, engineUnavailable, deploymentFailed
+    case missingKeyboardEdition, missingModel, missingSnapshot, invalidEdit, engineUnavailable, deploymentFailed
 
     static func storage(_ error: any Error) -> Self {
         let causes = [error] + (error as NSError).underlyingErrors

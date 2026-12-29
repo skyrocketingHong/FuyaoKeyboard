@@ -387,3 +387,4 @@
 "完整版" = "Full edition";
 "键盘专用版复用匹配的万象模型。首次离线导入时，同时选择专用包和同版模型 ZIP。" = "The keyboard edition reuses a matching Wanxiang model. For an initial offline import, select both the keyboard and model ZIPs from the same release.";
 "缺少匹配的万象模型。请同时选择专用包和同版模型 ZIP。" = "No matching Wanxiang model was found. Select both the keyboard and model ZIPs from the same release.";
+"本次发布未提供键盘专用版。可选择完整版，或保留当前方案。" = "This release has no keyboard edition. Select the full edition or keep your current schemes.";

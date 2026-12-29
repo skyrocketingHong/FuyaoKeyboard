@@ -5,6 +5,11 @@ import Foundation
 public enum SchemeEdition: String, Codable, Sendable {
     case full, keyboard
 
+    public static func preferred(for installed: SchemeSnapshot?) -> Self {
+        guard let installed else { return .keyboard }
+        return installed.edition ?? .full
+    }
+
     var prefix: String { self == .keyboard ? "fuyaorime-keyboard" : "fuyaorime" }
 }
 

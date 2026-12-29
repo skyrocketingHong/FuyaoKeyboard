@@ -36,7 +36,7 @@ struct SchemeSettings: View {
                         Text("键盘专用版").tag(SchemeEdition.keyboard)
                         Text("完整版").tag(SchemeEdition.full)
                     }
-                    .onChange(of: edition) { current = false }
+                    .onChange(of: edition) { current = false; error = nil }
                     Button("下载或更新 FuyaoRime", systemImage: "arrow.down.circle") {
                         perform { current = try await !store.update(edition: edition) }
                     }
@@ -169,7 +169,7 @@ struct SchemeSettings: View {
 
     private func refresh() {
         snapshot = store.active
-        edition = snapshot?.edition ?? (snapshot?.version == nil ? .keyboard : .full)
+        edition = .preferred(for: snapshot)
         let ids = snapshot?.schemas.map(\.id) ?? []
         let saved = KeyboardStorage.defaults.stringArray(forKey: "schemaOrder") ?? []
         var seen = Set<String>()
@@ -215,6 +215,7 @@ struct SchemeSettings: View {
         case SchemeError.unreadableArchive: "无法读取 ZIP。请将文件存到本机后重新选择。"
         case SchemeError.invalidArchive: "ZIP 已损坏或格式不受支持。请选择完整的方案包。"
         case SchemeError.archiveTooLarge: "方案包过大或包含的文件过多。请选择较小的完整方案包。"
+        case SchemeError.missingKeyboardEdition: "本次发布未提供键盘专用版。可选择完整版，或保留当前方案。"
         case SchemeError.missingModel: "缺少匹配的万象模型。请同时选择专用包和同版模型 ZIP。"
         case SchemeError.missingDefault: "ZIP 根目录缺少 default.yaml。请选择完整的方案包。"
         case SchemeError.incompatibleDelta: "增量包无法单独导入。请下载完整包，或使用应用内更新。"
