@@ -330,7 +330,7 @@ public final class InputSession {
             if persistent && mayLearn && lastMode == preferred {
                 let user = root
                 let pattern = defaults.bool(forKey: "keyLearning") ? correction : nil
-                Task { await Learner.shared.record(user, text, before, code, rival, pattern) }
+                Task { await Learner.shared.record(user, text, before, code, rival, pattern, explicit) }
             }
         } else { confirmed = "" }
         onChange?()
@@ -511,10 +511,15 @@ public final class InputSession {
 
 private actor Learner {
     static let shared = Learner()
-    func record(_ root: URL, _ word: String, _ before: String, _ code: String, _ rival: String?, _ pattern: String?) {
-        guard KeyboardStorage.defaults.bool(forKey: "personalLearning") else { return }
-        try? PersonalLexicon(root: root).learn(word, context: before, code: code)
-        try? PersonalRanking(root: root).selected(word: word, rival: rival, corrected: pattern)
+    func record(_ root: URL, _ word: String, _ before: String, _ code: String,
+                _ rival: String?, _ pattern: String?, _ explicit: Bool) {
+        guard KeyboardStorage.defaults.bool(forKey: "personalLearning"), !ClipEntry.isSensitive(before),
+              !ClipEntry.isSensitive(code), !ClipEntry.isSensitive(word) else { return }
+        // An implicit first choice protects the current first slot. It does
+        // not create a new learned word or a pair with a synthetic rival.
+        if explicit { try? PersonalLexicon(root: root).learn(word, context: before, code: code) }
+        try? PersonalRanking(root: root).selected(word: word, rival: rival, corrected: pattern,
+                                                context: before, code: code)
     }
     func apply(_ root: URL, _ words: [Candidate], _ code: String, _ context: String, _ includeHistory: Bool) throws -> [Candidate] {
         try PersonalRanking(root: root).apply(to: words, code: code, context: context, includeHistory: includeHistory)

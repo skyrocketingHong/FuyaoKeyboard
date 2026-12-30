@@ -150,3 +150,78 @@ private func recordChoice(_ index: Int, _ model: PersonalRanking, reverse: Bool 
     try model.rollBack()
     #expect(try model.summary().versions == 1)
 }
+
+@Test func personalNetworkDisambiguatesContextsAndDecaysOverTime() throws {
+    let left = String(repeating: "a", count: 24)
+    let right = String(repeating: "1", count: 24)
+    let key = String(repeating: "7", count: 24)
+    let samples: [PersonalNetwork.Sample] = (0..<400).map { index in
+        let odd = index.isMultiple(of: 2)
+        return .init(selected: odd ? "a" : "b", rival: odd ? "b" : "a", context: odd ? left : right,
+                     spelling: key, recency: 1)
+    }
+    let net = try PersonalNetwork.fit(samples, weights: [:], allowed: { true })
+    #expect(net.score("a", context: left, spelling: key) > 0)
+    #expect(net.score("a", context: right, spelling: key) < 0)
+    #expect(net.score("other", context: right, spelling: key) == 0)
+    #expect(throws: TransferError.access) {
+        try PersonalNetwork.fit(samples, weights: [:], allowed: { false })
+    }
+    let now = Date.now
+    #expect(PersonalNetwork.decay(now, now: now) == 1)
+    #expect(PersonalNetwork.decay(now.addingTimeInterval(-45 * 86_400), now: now) < 0.37)
+}
+
+@Test func rankingKeepsOnlyDigestsAndSkipsSensitiveEvidence() throws {
+    let vault = testVault()
+    defer { try? FileManager.default.removeItem(at: vault.root) }
+    let model = PersonalRanking(vault: vault)
+    try model.selected(word: "测试", rival: "测试新词", corrected: nil, context: "验证码", code: "cs")
+    try model.selected(word: "密码", rival: "密麻", corrected: nil, code: "mima")
+    try model.selected(word: "5G网络", rival: "五个网络", corrected: nil, context: "测试", code: "5Gwangluo")
+    #expect(try model.summary().samples == 1)
+    struct Sample: Decodable { let context: String; let spelling: String }
+    struct Record: Decodable { var trials: [Sample] = [] }
+    let record = try vault.read("ranking.v1", default: Record())
+    let trial = try #require(record.trials.first)
+    #expect(trial.context.count == 24 && trial.spelling.count == 24)
+    #expect(trial.context == Data("测试".utf8).transferDigest.prefix(24))
+}
+
+@Test func validatedNetworkIsStoredOnlyUntilErasure() throws {
+    struct Trial: Codable {
+        let selected: String
+        let rival: String
+        let isolated: Bool
+        let context: String
+        let spelling: String
+    }
+    struct Version: Codable { let network: PersonalNetwork? }
+    struct Store: Codable {
+        var trials = [Trial]()
+        var total = 0
+        var corrections = [String: Int]()
+        var history = [String: [String]]()
+        var versions = [Version]()
+        var forgotten = Set<String>()
+    }
+    let vault = testVault()
+    defer { try? FileManager.default.removeItem(at: vault.root) }
+    let model = PersonalRanking(vault: vault)
+    let words = ["校车", "小车"].map { String(Data($0.utf8).transferDigest.prefix(24)) }
+    var state = Store()
+    for i in 0..<500 {
+        let choice = i % 2
+        let signal = String(repeating: choice == 0 ? "a" : "1", count: 24)
+        state.trials.append(Trial(selected: words[choice], rival: words[1 - choice], isolated: true,
+                                  context: signal, spelling: String(repeating: "7", count: 24)))
+    }
+    state.total = state.trials.count
+    try vault.locked { try vault.save(state, name: "ranking.v1") }
+    try model.train()
+    let saved = try vault.read("ranking.v1", default: Store())
+    #expect(saved.versions.last?.network != nil)
+    #expect(try model.summary().correct == 100)
+    try model.forget("小车")
+    #expect(try model.summary().versions == 0)
+}

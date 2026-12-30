@@ -7,6 +7,9 @@ public struct PersonalRanking: Sendable {
         let selected: String
         let rival: String
         let isolated: Bool?
+        var context: String?
+        var spelling: String?
+        var date: Date?
     }
 
     private struct Version: Codable {
@@ -15,6 +18,8 @@ public struct PersonalRanking: Sendable {
         let validation: Int
         let correct: Int
         let isolated: Bool?
+        var date: Date?
+        var network: PersonalNetwork?
     }
 
     private struct State: Codable {
@@ -54,8 +59,19 @@ public struct PersonalRanking: Sendable {
         }
     }
 
-    func selected(word: String, rival: String?, corrected: String?) throws {
-        guard word.wholeMatch(of: /[㐀-鿿]{1,32}/) != nil else { return }
+    private static func evidence(_ context: String, _ code: String) -> (String, String) {
+        (context.isEmpty ? "" : id(String(context.suffix(2))),
+         code.isEmpty ? "" : id("code:fuyao_rime:" + code.lowercased()))
+    }
+
+    private static func eligible(_ word: String) -> Bool {
+        (1...32).contains(word.unicodeScalars.count) && word.unicodeScalars.contains { (0x3400...0x9fff).contains($0.value) } &&
+            word.unicodeScalars.allSatisfy { (0x3400...0x9fff).contains($0.value) || ($0.isASCII && KnowledgeLexicon.literal(UInt8($0.value))) }
+            && !ClipEntry.isSensitive(word) && !word.contains(/[0-9]{4}/)
+    }
+
+    func selected(word: String, rival: String?, corrected: String?, context: String = "", code: String = "") throws {
+        guard Self.eligible(word), !ClipEntry.isSensitive(context), !ClipEntry.isSensitive(code) else { return }
         let selected = Self.id(word)
         try update { data in
             data.forgotten.remove(selected)
@@ -66,10 +82,12 @@ public struct PersonalRanking: Sendable {
                 first.append(selected)
                 data.isolatedFirstChoices = Array(first.suffix(512))
             }
-            if let rival, rival != word, rival.wholeMatch(of: /[㐀-鿿]{1,32}/) != nil {
+            if let rival, rival != word, Self.eligible(rival) {
                 let other = Self.id(rival)
                 if !data.forgotten.contains(other) {
-                    data.trials.append(Trial(selected: selected, rival: other, isolated: true))
+                    let (previous, spelling) = Self.evidence(context, code)
+                    data.trials.append(Trial(selected: selected, rival: other, isolated: true,
+                                             context: previous, spelling: spelling, date: data.lastChoice))
                     data.total += 1
                     if data.trials.count > 30_000 { data.trials.removeFirst() }
                 }
@@ -153,7 +171,9 @@ public struct PersonalRanking: Sendable {
         }
         // Only fit new pairs. Repeated choices have diminishing influence. Neither
         // the base model nor words outside these pairs are updated.
-        var weights = previous?.weights ?? [:]
+        let scale = PersonalNetwork.decay(previous?.date, now: now)
+        let prior = (previous?.weights ?? [:]).mapValues { $0 * scale }
+        var weights = prior
         var occurrences = [String: Int]()
         for (offset, trial) in train.enumerated() {
             occurrences[trial.selected, default: 0] += 1
@@ -162,38 +182,61 @@ public struct PersonalRanking: Sendable {
             let delta = (weights[trial.selected] ?? 0) - (weights[trial.rival] ?? 0)
             let repeatCount = Double(occurrences[trial.selected, default: 1])
             let rate = min(1.0, sqrt(4 / repeatCount))
-            let step = 0.2 * rate / (1 + exp(delta))
+            let step = 0.2 * rate * PersonalNetwork.decay(trial.date, now: now) / (1 + exp(delta))
             let limit = min(1.0, Double(train.count) / 12.0)
             weights[trial.selected] = min(limit, (weights[trial.selected] ?? 0) * 0.999 + step)
             weights[trial.rival] = max(-limit, (weights[trial.rival] ?? 0) * 0.999 - step)
         }
-        func score(_ model: [String: Double], _ rows: ArraySlice<Trial>) -> (loss: Double, correct: Int) {
+        func score(_ model: [String: Double], _ rows: ArraySlice<Trial>, _ network: PersonalNetwork?,
+                   gain: Double = 1) -> (loss: Double, correct: Int) {
             var loss = 0.0
             var correct = 0
             for trial in rows {
-                let delta = (model[trial.selected] ?? 0) - (model[trial.rival] ?? 0)
+                func value(_ id: String) -> Double {
+                    let extra = network?.score(id, context: trial.context ?? "", spelling: trial.spelling ?? "") ?? 0
+                    return (model[id] ?? 0) + gain * extra
+                }
+                let delta = value(trial.selected) - value(trial.rival)
                 loss += log1p(exp(-delta))
                 if delta * 3 > 1 { correct += 1 }
             }
             return (loss, correct)
         }
-        let prior = previous?.weights ?? [:]
-        let before = score(prior, heldOut)
-        let after = score(weights, heldOut)
+        let before = score(prior, heldOut, previous?.network, gain: scale)
         let groups = [heldOut.prefix(validation / 2), heldOut.dropFirst(validation / 2)]
-        let stable = groups.allSatisfy { rows in
-            let old = score(prior, rows)
-            let new = score(weights, rows)
-            return new.correct >= old.correct && new.loss <= old.loss + 1e-9
+        func stable(_ network: PersonalNetwork?) -> Bool {
+            groups.allSatisfy { rows in
+                let old = score(prior, rows, previous?.network, gain: scale)
+                let new = score(weights, rows, network)
+                return new.correct >= old.correct && new.loss <= old.loss + 1e-9
+            }
+        }
+        var network: PersonalNetwork?
+        var after = score(weights, heldOut, nil)
+        if trials.count >= 500 {
+            let samples = train.compactMap { row -> PersonalNetwork.Sample? in
+                let previous = row.context ?? "", spelling = row.spelling ?? ""
+                guard !previous.isEmpty || !spelling.isEmpty else { return nil }
+                return .init(selected: row.selected, rival: row.rival, context: previous, spelling: spelling,
+                             recency: PersonalNetwork.decay(row.date, now: now))
+            }
+            if samples.count >= 400 {
+                let candidate = try PersonalNetwork.fit(samples, weights: weights, allowed: allowed)
+                let combined = score(weights, heldOut, candidate)
+                if combined.loss < after.loss - 1e-6, combined.correct >= after.correct, stable(candidate) {
+                    network = candidate
+                    after = combined
+                }
+            }
         }
         let first = (data.isolatedFirstChoices ?? []).reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
         let protected = first.allSatisfy { id, count in
             count < 3 || (weights[id] ?? 0) >= min(0, prior[id] ?? 0) - 1.0 / 3
         }
-        let accepted = stable && protected && after.loss < min(before.loss, Double(validation) * log(2.0)) - 1e-6
+        let accepted = stable(network) && protected && after.loss < min(before.loss, Double(validation) * log(2.0)) - 1e-6
         if accepted {
-            data.versions.append(Version(weights: weights, trainedThrough: cutoff,
-                                         validation: validation, correct: after.correct, isolated: true))
+            data.versions.append(Version(weights: weights, trainedThrough: cutoff, validation: validation,
+                                         correct: after.correct, isolated: true, date: now, network: network))
             data.versions = Array(data.versions.suffix(5))
         }
         data.evaluatedThrough = data.total
@@ -271,7 +314,10 @@ public struct PersonalRanking: Sendable {
         for word in (extra + history).prefix(16) where !blocked(Self.id(word)) && known.insert(word).inserted {
             result.append(Candidate(index: -100 - result.count, text: word, comment: "★"))
         }
-        let weights = data.versions.last?.weights ?? [:]
+        let model = data.versions.last
+        let weights = model?.weights ?? [:]
+        let scale = PersonalNetwork.decay(model?.date, now: .now)
+        let (previous, spelling) = Self.evidence(context, code)
         guard !weights.isEmpty || (keyLearning && !data.corrections.isEmpty) else { return result }
         // The upstream decision has already checked the first option against
         // native rank, spelling, rejection and protected annotations. Personal
@@ -281,7 +327,8 @@ public struct PersonalRanking: Sendable {
             let id = Self.id(word.text)
             var score = Double(offset)
             if !blocked(id) {
-                score -= (weights[id] ?? 0) * 3
+                let residual = model?.network?.score(id, context: previous, spelling: spelling) ?? 0
+                score -= ((weights[id] ?? 0) + residual) * scale * 3
                 if keyLearning, (-99 ... -50).contains(word.index), let count = data.corrections[word.comment] {
                     score -= min(2.5, log1p(Double(count)))
                 }
