@@ -51,7 +51,10 @@ private func recordChoice(_ index: Int, _ model: PersonalRanking, reverse: Bool 
     #expect(try model.summary().versions == 1)
     #expect(try model.summary().validation == 4)
     #expect(try model.summary().correct == 4)
-    #expect(try model.apply(to: options, code: "xc", context: "", includeHistory: false).first?.index == 8)
+    #expect(try model.apply(to: options, code: "xc", context: "", includeHistory: false) == options)
+    let pinned = Candidate(index: 6, text: "小陈", comment: "置顶")
+    let ordered = try model.apply(to: [pinned] + options, code: "xc", context: "", includeHistory: false)
+    #expect(ordered == [pinned, options[1], options[0]])
     #expect(throws: TransferError.empty) { try model.train() }
     for index in 0..<20 { try recordChoice(index, model) }
     try model.train()
@@ -85,7 +88,10 @@ private func recordChoice(_ index: Int, _ model: PersonalRanking, reverse: Bool 
     for _ in 0..<2 { try model.selected(word: "校车", rival: nil, corrected: "↺ c>x") }
     #expect(try model.summary().corrections == 2)
     #expect(try model.apply(to: candidates, code: "cc", context: "", includeHistory: false, keyLearning: false) == candidates)
-    #expect(try model.apply(to: candidates, code: "cc", context: "", includeHistory: false, keyLearning: true).first?.index == -51)
+    #expect(try model.apply(to: candidates, code: "cc", context: "", includeHistory: false, keyLearning: true) == candidates)
+    let first = Candidate(index: 0, text: "乘车")
+    let sorted = try model.apply(to: [first] + candidates, code: "cc", context: "", includeHistory: false, keyLearning: true)
+    #expect(sorted == [first, candidates[1], candidates[0]])
 
     let path = vault.root.appending(path: "RimeUser/sync/demo")
     try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)

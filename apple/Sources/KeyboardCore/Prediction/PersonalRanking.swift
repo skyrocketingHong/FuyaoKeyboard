@@ -273,7 +273,11 @@ public struct PersonalRanking: Sendable {
         }
         let weights = data.versions.last?.weights ?? [:]
         guard !weights.isEmpty || (keyLearning && !data.corrections.isEmpty) else { return result }
-        let ranked = result.enumerated().map { offset, word -> (Int, Double, Candidate) in
+        // The upstream decision has already checked the first option against
+        // native rank, spelling, rejection and protected annotations. Personal
+        // evidence may rearrange alternatives but never override this decision.
+        let protected = words.isEmpty || code.isEmpty ? 0 : 1
+        let ranked = result.dropFirst(protected).enumerated().map { offset, word -> (Int, Double, Candidate) in
             let id = Self.id(word.text)
             var score = Double(offset)
             if !blocked(id) {
@@ -284,6 +288,7 @@ public struct PersonalRanking: Sendable {
             }
             return (offset, score, word)
         }
-        return ranked.sorted { $0.1 == $1.1 ? $0.0 < $1.0 : $0.1 < $1.1 }.map(\.2)
+        let alternatives = ranked.sorted { $0.1 == $1.1 ? $0.0 < $1.0 : $0.1 < $1.1 }.map(\.2)
+        return Array(result.prefix(protected)) + alternatives
     }
 }

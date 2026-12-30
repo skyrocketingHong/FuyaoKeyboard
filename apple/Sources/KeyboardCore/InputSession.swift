@@ -419,9 +419,14 @@ public final class InputSession {
         }
         inference = Task { [weak self] in
             do {
-                try await Task.sleep(for: .milliseconds(mode == .apple ? 260 : 55))
+                if mode == .apple {
+                    try await Task.sleep(for: .milliseconds(260))
+                } else {
+                    // Coalesce key bursts on the main actor without a fixed delay.
+                    await Task.yield()
+                }
                 try Task.checkCancellation()
-                // Only read host text after the pause. A cancelled key or an
+                // Only read host text after coalescing. A cancelled key or an
                 // unavailable model without personal ranking needs no context
                 // and must not create a speculative Rime session.
                 let ready = mode == .local ? await store.installed : true
