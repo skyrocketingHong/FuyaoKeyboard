@@ -569,12 +569,13 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         lastFrame = frame
         compositionCode = raw
         val generate = supportFor(schema) == SchemaSupport.FullPinyin &&
-            raw.all { it in 'a'..'z' } && frame.preedit.all { it in 'a'..'z' || it == ' ' || it == '\'' } &&
+            (raw.all { it in 'a'..'z' } || KnowledgeLexicon.mixed(raw)) &&
+            frame.preedit.all { KnowledgeLexicon.literal(it) || it == ' ' || it == '\'' } &&
             !RimeNative.getOption("traditionalization") && frame.cursorBytes == frame.preedit.length
         val dictionary = dictionaryId
         val adapter = schema.takeIf { SpellingAdapter.supported(it) && frame.cursorBytes == frame.preedit.encodeToByteArray().size }
         val complete = schema.takeIf { frame.cursorBytes == frame.preedit.encodeToByteArray().size }.orEmpty()
-        val evidence = if (generate) {
+        val evidence = if (generate && raw.all { it in 'a'..'z' }) {
             val calibration = if (owner.keyTrace.hasTaps()) KeyLearning.current(modelTicket) else null
             owner.keyTrace.evidence(raw, activeSpelling, calibration, frame.preedit)
         } else {

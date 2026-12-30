@@ -47,6 +47,8 @@ internal class JointDecision(input: JointInput, output: FloatArray, scores: Map<
     private val index = input.words.withIndex().associate { it.value to it.index }
     private val delta = index.mapValues { output[3 * it.value] }
     private val reject = output[1]
+    private val completed = index.filterValues { output[it * 3 + 2] > 0 }.keys
+    fun complete(word: String) = word in completed
     private val ranked = delta.mapValues { (word, value) -> value + scores.getValue(word) }
 
     fun adjustment(word: String, first: String): Double {

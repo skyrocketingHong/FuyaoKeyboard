@@ -79,12 +79,16 @@ internal class HybridCodec(val tokens: List<String>, private val cost: List<Int>
 
     fun pack(context: String, raw: String, native: List<String>, pool: LocalCandidates.Pool,
              scores: Map<String,Float>): JointInput {
-        require(raw.length in 1..128 && raw.all { it in 'a'..'z' })
+        require(raw.length in 1..128 && (raw.all { it in 'a'..'z' } ||
+            paths?.enhanced == true && KnowledgeLexicon.mixed(raw)))
+        // Formats 4–6 have only 32 key IDs. A literal occupies a full position
+        // with the existing unknown-key mask, while its original candidate survives.
+        val code = raw.lowercase().map { if (it in 'a'..'z') it else '?' }.joinToString("")
         val data = LongArray(WIDTH)
         data[0]=2
         encode(context).takeLast(63).forEachIndexed { i,id -> data[i+1]=id.toLong() }
-        raw.forEachIndexed { i,c -> data[64+i]=(c-'a'+1).toLong() }
-        val chunks=split(raw)
+        code.forEachIndexed { i,c -> data[64+i]=if (c == '?') 27L else (c-'a'+1).toLong() }
+        val chunks=split(code)
         var offset=0
         chunks.forEachIndexed { i,part ->
             if (i<32) data[192+i]=(sounds[part] ?: 1).toLong()
@@ -100,7 +104,7 @@ internal class HybridCodec(val tokens: List<String>, private val cost: List<Int>
             val rank=native.indexOf(word)
             val edit=pool.recalled.firstOrNull { it.text==word }
             val pattern=edit?.pattern.orEmpty()
-            val pos=pattern.substringBefore('>').takeIf { it.isNotEmpty() }?.let(raw::indexOf) ?: -1
+            val pos=pattern.substringBefore('>').takeIf { it.isNotEmpty() }?.let(code::indexOf) ?: -1
             val features=intArrayOf((scores.getValue(word).coerceIn(-32f,0f)*100).roundToInt(),
                 rank+1,(ln1p((pool.frequencies[word] ?: 0).toDouble())*100).roundToInt(),
                 if (word in pool.paths) 1 else 0, pattern.length, pos+1, letters.size, encode(word).size,

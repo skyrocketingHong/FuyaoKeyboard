@@ -202,11 +202,20 @@ internal object LocalCandidates {
         val paths: List<String>, val frequencies: Map<String, Int>,
         val repairs: PinyinLexicon.Repairs?, val recalled: List<PinyinLexicon.Repair>,
         val choices: List<String>, val complete: Set<String> = emptySet(),
-        val abbreviated: Map<String, Int> = emptyMap(), val v6: Boolean = false
+        val abbreviated: Map<String, Int> = emptyMap(), val v6: Boolean = false,
+        val grades: Map<String, Int> = emptyMap(), val enhanced: Boolean = false
     ) {
         fun shortlist(): List<String> {
             val nativeSlots = if (v6) 6 else 8
-            return (choices.take(nativeSlots) + paths.filterNot { it in choices }.take(13 - nativeSlots) +
+            val proposed = paths.filterNot { it in choices }.toMutableList()
+            if (enhanced) {
+                val whole = proposed.filter { grades[it] == 1 }.maxByOrNull { abbreviated[it] ?: 0 }
+                if (whole != null && (abbreviated[whole] ?: 0) > 0) {
+                    val index = proposed.indexOf(whole)
+                    if (index >= 13 - nativeSlots) java.util.Collections.swap(proposed, 12 - nativeSlots, index)
+                }
+            }
+            return (choices.take(nativeSlots) + proposed.take(13 - nativeSlots) +
                 recalled.take(3).map { it.text } + choices.drop(nativeSlots) + paths + recalled.map { it.text }).distinct()
         }
     }
@@ -214,16 +223,16 @@ internal object LocalCandidates {
     internal fun pool(context: String, raw: String, native: List<String>, dict: PinyinLexicon?,
                       long: Boolean, correct: Boolean, joint: Boolean, correctionBonus: (String) -> Double,
                       firstCost: ((String) -> Double)? = null, unified: Boolean = false,
-                      keyEvidence: KeyEvidence? = null, graph: PinyinPaths? = null, checkActive: () -> Unit): Pool {
-        val generated = KeyboardModel.generate(dict, raw, long, joint, firstCost, graph, context, checkActive)
+                      keyEvidence: KeyEvidence? = null, graph: PinyinPaths? = null, query: FloatArray? = null, checkActive: () -> Unit): Pool {
+        val generated = KeyboardModel.generate(dict, raw, long, joint, firstCost, graph, context, query, checkActive)
         val (paths, frequencies) = generated
         val repairs = if (correct) KeyboardModel.correct(dict, raw, generated, unified, keyEvidence, checkActive) else null
         val recalled = repairs?.shortlist(native, paths, correctionBonus).orEmpty()
         checkActive()
         val first = native.firstOrNull().orEmpty()
-        val choices = native.filter { it.length == first.length || it in frequencies ||
+        val choices = native.filter { generated.enhanced || it.length == first.length || it in frequencies ||
             graph != null && it in paths }.take(if (graph != null || context.isNotEmpty() && first.length == 1) 16 else 8)
-        return Pool(paths, frequencies, repairs, recalled, choices, generated.complete, generated.abbreviated, graph != null)
+        return Pool(paths, frequencies, repairs, recalled, choices, generated.complete, generated.abbreviated, graph != null, generated.grades, generated.enhanced)
     }
 
     internal fun rankWith(model: CharacterModel, context: String, raw: String, base: Array<CandidateWord>,
@@ -235,13 +244,16 @@ internal object LocalCandidates {
                           checkActive: () -> Unit = {}): LocalOrder? {
         if (model.codec == null && raw.length > 80) return null
         val native = base.map { it.text }
-        val joint = model.joint != null && dict != null && raw.length in 2..(if (model.codec != null) 128 else 80) && raw.all { it in 'a'..'z' }
+        val mixed = KnowledgeLexicon.mixed(raw)
+        if (mixed && model.codec?.paths?.enhanced != true) return null
+        val joint = model.joint != null && dict != null && raw.length in 2..(if (model.codec != null) 128 else 80) && (mixed || raw.all { it in 'a'..'z' })
         val graph = model.codec?.paths?.takeIf { v6Pinyin && long && joint }
         val budget = graph?.scoreLimit ?: JointInput.COUNT
+        var query: FloatArray? = null
         val firstCost = if (joint && long && context.isNotBlank() && budget == JointInput.COUNT)
-            model.initialCosts(context, checkActive) else null
+            model.initialCosts(context, checkActive) { query = it } else null
         val basePool = pool(context, raw, native, dict, long, correct, joint, correctionBonus, firstCost,
-            model.codec != null, keyEvidence, graph, checkActive)
+            model.codec != null, keyEvidence, graph, query, checkActive)
         val extra = if (joint && long) model.codec?.extra?.get(raw).orEmpty() else emptyMap()
         // Keep explicit correction and native slots. Only confirmed spelling hits may add a new path.
         val personal = recall.map { it.text }.filter { word ->
@@ -277,8 +289,8 @@ internal object LocalCandidates {
         val now = System.currentTimeMillis()
         val established = recall.filter { it.established(now) }.associateBy { it.text }
         fun ranked(extra: Map<String,Double>) = rankCandidates(base, context, scores, frequencies, paths, corrections,
-            canPromote = dict != null && !protect && (!pool.v6 || wholeCandidate && dict.isEnglish(raw).not()),
-            complete = pool.complete, abbreviated = pool.abbreviated,
+            canPromote = dict != null && !protect && !mixed && (!pool.v6 || wholeCandidate && dict.isEnglish(raw).not()),
+            complete = pool.complete, abbreviated = pool.abbreviated, grades = pool.grades, enhanced = pool.enhanced,
             ambiguous = repairs?.spelling == PinyinLexicon.Spelling.Ambiguous, decision = decision,
             personalPaths = personal.toSet(), established = established.keys) { word ->
             val repeated = established[word]?.let { 0.45 * kotlin.math.ln1p(it.count.toDouble()).coerceAtMost(3.0) } ?: 0.0

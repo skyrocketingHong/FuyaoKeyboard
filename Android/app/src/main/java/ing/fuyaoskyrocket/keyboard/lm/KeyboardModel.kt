@@ -40,16 +40,17 @@ internal object KeyboardModel {
 
     internal data class Generated(
         val words: List<String>, val frequencies: Map<String, Int>,
-        val complete: Set<String>, val abbreviated: Map<String, Int>
+        val complete: Set<String>, val abbreviated: Map<String, Int>,
+        val grades: Map<String, Int> = emptyMap(), val enhanced: Boolean = false
     )
 
     fun generate(dict: PinyinLexicon?, raw: String, long: Boolean, joint: Boolean,
-                 firstCost: ((String) -> Double)?, graph: PinyinPaths?, context: String, checkActive: () -> Unit): Generated {
+                 firstCost: ((String) -> Double)?, graph: PinyinPaths?, context: String, query: FloatArray?, checkActive: () -> Unit): Generated {
         val lexical = if (long) dict?.sentences(raw, checkActive, joint, firstCost).orEmpty() else emptyList()
         val frequencies = dict?.frequencies(raw).orEmpty()
-        if (graph == null || !long || !joint || dict == null || dict.isEnglish(raw))
+        if (graph == null || !long || !joint || dict == null || dict.isEnglish(raw) && !graph.enhanced)
             return Generated(lexical, frequencies, emptySet(), emptyMap())
-        val found = graph.search(raw, context, checkActive)
+        val found = graph.search(raw, context, query, checkActive)
         val full = lexical.toMutableSet()
         // Only a one-arc reading has a positive frequency. Keep it independent of term overlays.
         val short = mutableMapOf<String, Int>()
@@ -61,12 +62,14 @@ internal object KeyboardModel {
         // Retain both the new word graph and the installed scheme's exact segmentations.
         val words = (found.take(4).map { it.text } + lexical.take(4) +
             found.drop(4).map { it.text } + lexical.drop(4)).distinct().take(if (graph.neural) 32 else 16)
-        return Generated(words, counts, full, short - full)
+        val grades = if (graph.enhanced) found.associate { it.text to if (it.text in full) 0 else it.grade } else emptyMap()
+        return Generated(words, counts, full, short - full, grades, graph.enhanced)
     }
 
     fun correct(dict: PinyinLexicon?, raw: String, generated: Generated, unified: Boolean,
                 keyEvidence: KeyEvidence?, checkActive: () -> Unit): PinyinLexicon.Repairs? {
-        if (dict == null || generated.abbreviated.isNotEmpty() || generated.frequencies.values.any { it >= 1000 })
+        if (dict == null || (!generated.enhanced && generated.abbreviated.isNotEmpty()) ||
+            generated.frequencies.any { (word, count) -> word !in generated.abbreviated && count >= 1000 })
             return null
         val mixed = dict.isEnglish(raw) || (generated.words.none { it.all { ch -> ch in '㐀'..'鿿' } } &&
             generated.words.any { phrase -> phrase.any { it in 'A'..'Z' } ||

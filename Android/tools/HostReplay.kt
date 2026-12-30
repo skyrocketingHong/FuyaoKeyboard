@@ -4,6 +4,9 @@ package ing.fuyaoskyrocket.keyboard.lm
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
 import java.io.File
 import java.nio.file.Files
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -19,12 +22,84 @@ private data class Row(
 @Serializable
 private data class PackedRow(
     val index: Int, val words: List<String>, val native: List<String>,
-    val paths: List<String>, val repairs: List<String>
+    val paths: List<String>, val repairs: List<String>,
+    val grades: List<Int>, val code: String, val frequencies: List<Int>, val path: List<Int>,
+    val comments: List<String>, val allow: Boolean, val enhanced: Boolean
 )
+
+@Serializable
+private data class DecisionRow(
+    val context: String, val raw: String, val native: List<String>, val comments: List<String> = emptyList(),
+    val words: List<String>, val lm: List<Float>, val scores: List<Float>, val reject: Float,
+    val grades: List<Int>, val frequencies: List<Int>, val path: List<Int>, val allow: Boolean,
+    val enhanced: Boolean, val boundary: List<Float> = emptyList()
+)
+
+@Serializable
+private data class DecisionReceipt(val words: List<String>, val promoted: Boolean)
+
+private fun decide(r: DecisionRow): DecisionReceipt {
+    val n = r.words.size
+    require(n in 1..16 && r.words.distinct().size == n && r.native.size <= 16 &&
+        listOf(r.lm.size, r.scores.size, r.path.size, r.frequencies.size, r.grades.size).all { it == n })
+    require(r.grades.all { it in 0..4 } && r.path.all { it in 0..1 } && r.lm.all { it.isFinite() } &&
+        r.scores.all { it.isFinite() } && r.reject.isFinite())
+    require(r.boundary.isEmpty() || r.boundary.size == n && r.boundary.all { it.isFinite() })
+    val base = r.native.mapIndexed { i, text -> CandidateWord("", text, r.comments.getOrNull(i).orEmpty()) }.toTypedArray()
+    val lm = r.words.zip(r.lm).toMap()
+    val grades = r.words.zip(r.grades).toMap()
+    val frequencies = r.words.zip(r.frequencies).toMap().filterValues { it > 0 }
+    val paths = r.words.filterIndexed { i, _ -> r.path[i] == 1 }
+    val aligned = paths.filter { grades[it] == 0 }.toSet()
+    val short = paths.filter { grades[it] != 0 }.associateWith { frequencies[it] ?: 0 }
+    val output = FloatArray(48)
+    for (i in 0 until n) {
+        output[3*i] = r.scores[i] - r.lm[i]
+        output[3*i+1] = r.reject
+        output[3*i+2] = r.boundary.getOrNull(i) ?: 0f
+    }
+    val decision = JointDecision(JointInput(r.words, LongArray(HybridCodec.WIDTH)), output, lm)
+    val result = rankCandidates(base, r.context, lm, frequencies, paths, emptyList(),
+        r.allow && !KnowledgeLexicon.mixed(r.raw), decision = decision, complete = aligned,
+        abbreviated = short, grades = if (r.enhanced) grades else emptyMap(), enhanced = r.enhanced) { 0.0 }
+    val words = result?.items?.map { it.word.text } ?: r.native
+    return DecisionReceipt(words, words.firstOrNull() != r.native.firstOrNull())
+}
+
+@Serializable
+private data class Golden(val features: List<String>, val paths: List<List<String>>, val grades: List<List<Int>>)
+
+private fun golden(tokens: File, shared: File, sounds: File, dir: File): Golden {
+    val zero = dir.resolve("search.bin").apply { writeBytes(ByteArray(PinyinPaths.SEARCH_BYTES)) }
+    val graph = PinyinPaths.read(shared.resolve("GateTerms.tsv"), zero, experiment = true)
+    val codec = HybridCodec(json.decodeFromString(tokens.resolve("vocabulary.json").readText()),
+        json.decodeFromString(tokens.resolve("costs.json").readText()), json.decodeFromString(sounds.readText()), graph)
+    val expected = shared.resolve("GateCases.tsv").readLines().map { line ->
+        val (raw, words, levels) = line.split('\t')
+        val found = graph.search(raw).take(words.split(',').size)
+        check(found.map { it.text } == words.split(',') && found.map { it.grade } == levels.split(',').map { it.toInt() }) {
+            "mismatch $raw $found"
+        }
+        found
+    }
+    val features = shared.resolve("GateFeatures.tsv").readLines().map { line ->
+        val (raw, first, word) = line.split('\t')
+        val native = listOf(first)
+        val pool = LocalCandidates.Pool(listOf(word), mapOf(word to 2000), null, emptyList(), native, v6 = true)
+        val packed = codec.pack("", raw, native, pool, mapOf(first to -3.25f, word to -1.25f))
+        check(packed.words == listOf(first,word))
+        val bytes = ByteBuffer.allocate(1120 * 2).order(ByteOrder.LITTLE_ENDIAN)
+        packed.values.forEach { bytes.putShort(it.toShort()) }
+        MessageDigest.getInstance("SHA-256").digest(bytes.array()).toHexString()
+    }
+    return Golden(features, expected.map { group -> group.map { it.text } }, expected.map { group -> group.map { it.grade } })
+}
 
 private fun Row.adapt(codec: HybridCodec?, dict: PinyinLexicon): String? {
     if (input.length !in 2..128 || preedit.isEmpty() || cursor_bytes != preedit.encodeToByteArray().size)
         return null
+    if (adapter == "fuyao_rime" && codec?.paths?.enhanced == true && KnowledgeLexicon.mixed(input))
+        return input.takeIf { preedit.all { KnowledgeLexicon.literal(it) || it == ' ' || it == '\'' } }
     if (adapter == "fuyao_rime") return input.takeIf {
         input.all { it in 'a'..'z' } && preedit.all { it in 'a'..'z' || it == ' ' || it == '\'' }
     }
@@ -89,13 +164,27 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
     val learner = args[5].takeIf { it.isNotEmpty() }?.let { Learner(File(it), dir) }
     val file = File(archive)
     val start = System.nanoTime()
+    if (mode == "decide") {
+        File(cases).forEachLine { line -> println(json.encodeToString(decide(json.decodeFromString<DecisionRow>(line)))) }
+        return@runBlocking
+    }
+    if (mode == "golden") {
+        println(json.encodeToString(golden(file, File(root), File(cases), dir)))
+        return@runBlocking
+    }
     if (mode == "features4") {
         val dict = PinyinLexicon.load(File(root))
-        require(args.size in 8..10)
+        require(args.size in 8..12)
+        val knowledge = args.getOrNull(10)?.let { KnowledgeLexicon.open(File(it)) }
+        val vectors = args.getOrNull(11)?.let { file ->
+            val data = File(file)
+            require(data.length() <= 64L * 1_000_000 && data.length() % 64L == 0L)
+            ByteBuffer.wrap(data.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
+        }
         val details = args.getOrNull(9)?.let { File(it).toPath() }
         val paths = args.getOrNull(8)?.let {
             val source = File(it)
-            PinyinPaths.read(source, details?.let { source.resolveSibling(PinyinPaths.SEARCH) })
+            PinyinPaths.read(source, details?.let { source.resolveSibling(PinyinPaths.SEARCH) }, knowledge, experiment = knowledge != null)
         }
         val codec = HybridCodec(json.decodeFromString(file.resolve("vocabulary.json").readText()),
             json.decodeFromString(file.resolve("costs.json").readText()), json.decodeFromString(File(args[6]).readText()), paths)
@@ -108,18 +197,27 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
                     val row = json.decodeFromString<Row>(line)
                     val costs = mutableMapOf<Int,Float>()
                     repeat(64) { costs[table.readUnsignedShort()] = table.readFloat() }
+                    val query = vectors?.let { data -> FloatArray(16) { data.float.also { require(it in -8f..8f) } } }
                     val raw = row.adapt(codec, dict) ?: return@forEachLine
                     val native = row.candidates.take(16)
                     val first: ((String) -> Double)? = if (row.context.isBlank()) null else { word ->
                         costs[word.codePointAt(0)]?.toDouble() ?: 12.0
                     }
-                    val pool = LocalCandidates.pool(row.context, raw, native, dict, true, true, true, { 0.0 }, first, true, graph = paths) {}
+                    val pool = LocalCandidates.pool(row.context, raw, native, dict, true, true, true, { 0.0 }, first, true, graph = paths, query = query) {}
                     val items = pool.shortlist().filter { codec.encode(it).size in 1..128 }.associateWith { 0f }
                     val input = codec.pack(row.context,raw,native,pool,items)
                     if (input.words.isEmpty()) return@forEachLine
                     if (report != null) {
                         report.write(json.encodeToString(PackedRow(index, input.words, native,
-                            pool.paths, pool.recalled.map { it.text })))
+                            pool.paths, pool.recalled.map { it.text }, input.words.map { word ->
+                                pool.grades[word] ?: when {
+                                    word in pool.abbreviated -> 1
+                                    pool.recalled.any { it.text == word } && word !in native -> 3
+                                    else -> 0
+                                }
+                            }, raw, input.words.map { pool.frequencies[it] ?: 0 },
+                            input.words.map { if (it in pool.paths) 1 else 0 },
+                            row.comments.take(16), !dict.isEnglish(raw) && !KnowledgeLexicon.mixed(raw), pool.enhanced)))
                         report.newLine()
                     }
                     input.values.forEach { out.writeShort(it.toInt()) }
@@ -142,7 +240,7 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
                         }
                     }
                 }
-                check(table.read()==-1)
+                check(table.read()==-1 && vectors?.hasRemaining() != true)
             }
         }
         table.close()

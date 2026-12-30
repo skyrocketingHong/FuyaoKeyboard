@@ -127,10 +127,12 @@ internal class CharacterModel(
         }
     }
 
-    internal fun initialCosts(context: String, checkActive: () -> Unit): (String) -> Double {
+    internal fun initialCosts(context: String, checkActive: () -> Unit,
+                              onQuery: ((FloatArray) -> Unit)? = null): (String) -> Double {
         if (codec != null) {
-            val costs by lazy {
-                val logits = next(prefix(context).toList(), checkActive)
+            val ids = prefix(context)
+            fun compute(): DoubleArray {
+                val logits = next(ids.toList(), checkActive)
                 val peak = logits.max()
                 val mass = DoubleArray(65536)
                 for (id in 384 until tokens.size) {
@@ -144,9 +146,15 @@ internal class CharacterModel(
                 }
                 val cutoff = top.peek() ?: 0.0
                 val best = mass.max()
-                DoubleArray(mass.size) { i ->
+                return DoubleArray(mass.size) { i ->
                     if (mass[i] <= 0 || mass[i] < cutoff) 12.0 else ln(best / mass[i]).coerceAtMost(12.0)
                 }
+            }
+            val costs by lazy { codec.paths?.costs(ids, ::compute) ?: compute() }
+            if (codec.paths?.enhanced == true && onQuery != null) {
+                val heads = mutableListOf<Pair<Int,Double>>()
+                for (i in costs.indices) if (costs[i] < 12) heads.add(i to exp(-costs[i]))
+                onQuery(codec.paths.contextQuery(heads.sortedByDescending { it.second }.take(64)))
             }
             return { word -> costs[word.first().code] }
         }

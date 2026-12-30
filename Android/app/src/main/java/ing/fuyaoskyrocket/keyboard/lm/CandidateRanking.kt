@@ -20,6 +20,8 @@ internal fun rankCandidates(
     established: Set<String> = emptySet(),
     complete: Set<String> = emptySet(),
     abbreviated: Map<String, Int> = emptyMap(),
+    grades: Map<String, Int> = emptyMap(),
+    enhanced: Boolean = grades.isNotEmpty(),
     bonus: (String) -> Double
 ): LocalOrder? {
     val native = base.mapIndexed { index, word -> LocalWord(word, index) }.toMutableList()
@@ -31,7 +33,7 @@ internal fun rankCandidates(
     // At sentence start only whole, unambiguous Chinese paths can compete with the first
     // choice. The graph certifies alignment. A user-preferred or fixed first word stays put.
     val cold = !hasContext && canPromote && decision?.unified == true && firstScore != null &&
-        complete.isNotEmpty() && first.length in 4..32 && first.all { it in '㐀'..'鿿' } &&
+        complete.isNotEmpty() && first.length in (if (enhanced) 1 else 4)..32 && first.all { it in '㐀'..'鿿' } &&
         personal.getValue(first) <= 0 && first !in abbreviated
     val useEvidence = hasContext || cold
     val occurrences = base.groupingBy { it.text }.eachCount()
@@ -81,7 +83,28 @@ internal fun rankCandidates(
     val best = if (generated != null && challenger != null &&
         evidence(generated, null) > nativeScores.getValue(challenger)) generated
         else challenger?.let { base[it].text }
-    val promote = if (best == null || best == first || best in abbreviated || 0 !in slots || !canPromote) false else {
+    // A whole G1 spelling must win without personal or popularity bonuses.
+    // Partial, inferred and correction-only proposals cannot cross this final gate.
+    val promote = if (best == null || best == first || 0 !in slots || !canPromote) false
+    else if (best in abbreviated || (grades[best] ?: 0) > 0) {
+        grades[best] == 1 && hasContext && context.length >= 2 && personal.getValue(first) <= 0 &&
+            best.all { it in '㐀'..'鿿' } && first.all { it in '㐀'..'鿿' } &&
+            (scores[best] ?: -99f) > -5.5f && decision?.unified == true && decision.accepts(best, first, 1.75f)
+    } else if (enhanced) {
+        val exact = best in complete
+        val lexical = first in frequencies && best !in frequencies
+        val valid = first.all { it in '㐀'..'鿿' } && best.all { it in '㐀'..'鿿' } &&
+            (best.length == first.length || exact) && personal.getValue(first) < 20.0 &&
+            (best !in personalPaths || best in established)
+        val score = scores[best] ?: -99f
+        valid && decision?.unified == true && if (hasContext) {
+            (first.length > 1 || context.length >= 2) && score >= -6.8f &&
+                decision.accepts(best, first, if (lexical) 0.95f else 0.6f)
+        } else {
+            cold && exact && best.length == first.length && score >= -5.5f && decision.complete(best) &&
+                decision.accepts(best, first, if (lexical) 1.75f else 1.25f)
+        }
+    } else {
         val learned = personal.getValue(best) - personal.getValue(first)
         val margin = evidence(best, if (best == generated) null else challenger) - nativeScores.getValue(0)
         val protectLexicalMatch = first in frequencies && best !in frequencies
@@ -107,12 +130,14 @@ internal fun rankCandidates(
     // Preserve one whole abbreviated phrase inside the existing display budget.
     // This is a tap-only fallback, never a challenger to the first candidate.
     val whole = abbreviated.entries.asSequence()
-        .filter { entry -> entry.value > 0 && entry.key !in occurrences }
+        .filter { entry -> entry.value > 0 && entry.key !in occurrences && (!enhanced || grades[entry.key] == 1) }
         .maxByOrNull { it.value }?.key
     val visible = if (whole == null || whole in alternatives) alternatives else alternatives.take(limit - 1) + whole
     for (text in visible) {
         native.add(if (promote && text == best) 0 else position, LocalWord(CandidateWord("", text, ""), null,
-            personal = text in personalPaths, requiresTap = text in abbreviated || text in personalPaths && !(promote && text == best && text in established) && personal.getValue(text) < 20.0))
+            personal = text in personalPaths, requiresTap = (enhanced && text.any { it !in '㐀'..'鿿' }) ||
+                (text in abbreviated && !(promote && text == best)) ||
+                (text in personalPaths && !(promote && text == best && text in established) && personal.getValue(text) < 20.0)))
         position++
     }
     val edits = corrections.filter { seen.add(it.word.text) }
