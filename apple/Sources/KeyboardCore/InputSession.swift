@@ -296,6 +296,12 @@ public final class InputSession {
             update()
             return true
         }
+        if code == 32, modifiers == 0, !before.isEmpty, page == 0, highlight == 0,
+           let first = candidates.first, first.index != state.candidates.first?.index,
+           first.isModelPath || first.index >= 0 {
+            select(first.index, explicit: false)
+            return true
+        }
         cancel()
         let consumed = engine.process(key: code, modifiers: modifiers)
         if let text = engine.takeCommit() {
@@ -381,10 +387,18 @@ public final class InputSession {
 
     private var permitsPinyinPaths: Bool {
         guard !restricted, !isEnglish, conversionText == nil, page == 0, highlight == 0,
-              (["fuyao_rime", "rime_ice", "luna_pinyin"].contains(schemaID) &&
-               rawInput.wholeMatch(of: /[a-z]{2,128}/) != nil) || SpellingAdapter.supports(schemaID, code: rawInput),
-              let first = wholeCandidate, first.wholeMatch(of: /[㐀-鿿]{1,32}/) != nil else { return false }
+              let first = wholeCandidate else { return false }
         let code = rawInput
+        let full = ["fuyao_rime", "rime_ice", "luna_pinyin"].contains(schemaID)
+        if full && KnowledgeLexicon.mixed(code) {
+            // Mixed literal candidates may be shown only on a verified, whole
+            // composition. Rime still processes physical digits and T9 itself.
+            return (1...32).contains(first.unicodeScalars.count) && first.unicodeScalars.allSatisfy {
+                (0x3400...0x9fff).contains($0.value) || $0.isASCII && KnowledgeLexicon.literal(UInt8($0.value))
+            }
+        }
+        guard full && code.wholeMatch(of: /[a-z]{2,128}/) != nil || SpellingAdapter.supports(schemaID, code: code),
+              first.wholeMatch(of: /[㐀-鿿]{1,32}/) != nil else { return false }
         return !state.candidates.prefix(3).contains { $0.text.lowercased() == code }
     }
 

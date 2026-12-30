@@ -9,6 +9,8 @@ struct ModelSettings: View {
     @State private var applied = InputConfiguration()
     @State private var snapshot: SchemeSnapshot?
     @State private var info: LocalModelInfo?
+    @State private var knowledgeVersion: Int?
+    @State private var previousKnowledge = false
     @State private var deploying = false
     private let schemes = SchemeStore.shared
     @AppStorage("allowLocalFallback", store: KeyboardStorage.defaults) private var fallback = false
@@ -84,6 +86,9 @@ struct ModelSettings: View {
                     }
                     LabeledContent("本机占用") { Text(info.bytes, format: .byteCount(style: .file)).monospacedDigit() }
                 }
+                if let knowledgeVersion {
+                    LabeledContent("动态词库版本") { Text(verbatim: String(knowledgeVersion)).monospacedDigit() }
+                }
                 LabeledContent("自研预测") {
                     if applied.mode == .traditional || (applied.mode == .apple && !fallback) { Text("已关闭") }
                     else if !installed { Text("尚未安装") }
@@ -94,9 +99,12 @@ struct ModelSettings: View {
                     Text("尚未安装自研模型，当前使用 Rime 候选。").foregroundStyle(.secondary)
                 }
                 if task == nil {
-                    Button("导入 Core ML 模型包…") { choosing = true }
+                    Button("导入模型或动态词库…") { choosing = true }
                     if previous {
                         Button("恢复上一版") { run { try await store.rollBack() } }
+                    }
+                    if previousKnowledge {
+                        Button("恢复上一版动态词库") { run { try await store.rollBackKnowledge() } }
                     }
                     if installed {
                         Button("测试本机预测速度") { run { timing = try await store.benchmark() } }
@@ -107,7 +115,7 @@ struct ModelSettings: View {
                     latency("中位耗时（P50）", timing.median)
                     latency("P95 耗时", timing.p95)
                 }
-                Text("选择可信的 KeyboardCoreML.zip。应用会校验摘要并试运行，再切换模型。测速只使用固定样本。")
+                Text("导入 KeyboardCoreML.zip 或签名动态词库 ZIP。动态词库搭配格式 6 模型使用，可单独更新与回滚。测速只使用固定样本。")
                     .foregroundStyle(.secondary)
             }
         }
@@ -146,6 +154,8 @@ struct ModelSettings: View {
         info = await store.information
         installed = await store.installed
         previous = await store.canRollBack
+        knowledgeVersion = await store.knowledgeVersion
+        previousKnowledge = await store.canRollBackKnowledge
     }
 
     private func run(deployment: Bool = false, _ work: @escaping @MainActor () async throws -> Void) {

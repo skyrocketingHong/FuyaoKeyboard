@@ -141,7 +141,6 @@
 "在系统设置的键盘面板中开启听写并设置快捷键。" = "Turn on Dictation in System Settings under Keyboard and choose a shortcut.";
 "在系统键盘设置中启用听写，使用系统提供的麦克风键。键盘扩展不录音。" = "Turn on Dictation in Keyboard settings and use the system microphone button. The keyboard extension does not record audio.";
 "在这里试试键盘" = "Try the keyboard here";
-"导入 Core ML 模型包…" = "Import Core ML package…";
 "尚未安装" = "Not installed";
 "已安装" = "Installed";
 "已部署方案" = "Deployed schemes";
@@ -204,7 +203,6 @@
 "试输入" = "Try Typing";
 "远程输入兼容" = "Remote input compatibility";
 "远程输入兼容模式不会读取宿主前文、学习或访问剪贴板。关闭学习后保留原有记录，可在个人学习中清除。" = "Remote mode disables reading host text, learning and clipboard access. Disabling learning keeps existing records. Clear them in Personal Learning.";
-"选择可信的 KeyboardCoreML.zip。应用会校验摘要并试运行，再切换模型。测速只使用固定样本。" = "Choose a trusted KeyboardCoreML.zip. The app checks file digests and runs the model before switching. Benchmarks use fixed samples.";
 "选择并注册输入法…" = "Choose and Register Input Method…";
 "选择并部署输入方案" = "Choose and Deploy an Input Scheme";
 "部首" = "Radical";
@@ -455,3 +453,7 @@
 "下载并部署" = "Download and Deploy";
 "空闲时自动训练" = "Train automatically when idle";
 "至少需要 8 次有效改选。同一个词最多计入 4 次，验证通过后才更新。" = "At least 8 confirmed choices of alternatives are needed. Each word counts up to 4 times. Only validated improvements are applied.";
+"导入模型或动态词库…" = "Import Model or Dynamic Dictionary…";
+"恢复上一版动态词库" = "Restore Previous Dictionary";
+"动态词库版本" = "Dynamic dictionary version";
+"导入 KeyboardCoreML.zip 或签名动态词库 ZIP。动态词库搭配格式 6 模型使用，可单独更新与回滚。测速只使用固定样本。" = "Import KeyboardCoreML.zip or a signed dynamic dictionary ZIP. Dictionaries work with Format 6 models and update or roll back separately. Benchmarks use fixed samples.";

@@ -68,13 +68,13 @@ struct HybridCodec {
               native: [Candidate], paths: [PinyinGraph.Match]) -> [Int] {
         var packed = [Int](repeating: 0, count: 1120)
         for (i, token) in prefix.enumerated() { packed[i] = token }
-        let code = String(raw.lowercased().filter { $0.isASCII && $0.isLetter }.prefix(128))
+        let code = String(raw.lowercased().prefix(128).map { $0.isASCII && $0.isLetter ? $0 : "?" })
         let chunks = split(code, width: 6) { sounds[$0] != nil ? 1 : ($0.count == 1 ? 8 : nil) }
         var offset = 0
         for (i, chunk) in chunks.enumerated() {
             if i < 32 { packed[192 + i] = sounds[chunk] ?? 1 }
             for letter in chunk.utf8 {
-                packed[64 + offset] = Int(letter) - 96
+                packed[64 + offset] = letter == 63 ? 27 : Int(letter) - 96
                 packed[224 + offset] = min(32, i + 1)
                 offset += 1
             }
@@ -120,13 +120,14 @@ final class KeyboardModel {
     private var joint: MLModel?
     private var future: MLModel?
     private var prefilled: (tokens: [Int], state: State)?
+    private var queryCache: (tokens: [Int], query: [Float])?
 
     private var reduced: Bool {
         let process = ProcessInfo.processInfo
         return process.isLowPowerModeEnabled || process.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
     }
 
-    init(folder: URL) throws {
+    init(folder: URL, knowledge: KnowledgeLexicon? = nil) throws {
         try Self.checkMemory(loading: true)
         self.folder = folder
         let descriptor = try KeyboardModelManifest.read(folder)
@@ -147,7 +148,7 @@ final class KeyboardModel {
         case .v6, .v61:
             let data = try resource(PinyinGraph.file, limit: PinyinGraph.limit)
             let weights = runtime == .v61 ? try SearchWeights(resource(SearchWeights.file, limit: SearchWeights.bytes)) : nil
-            graph = try PinyinGraph(data: data, weights: weights)
+            graph = try PinyinGraph(data: data, weights: weights, knowledge: weights == nil ? nil : knowledge)
         }
         codec = try HybridCodec(folder: folder)
         decoder = try Self.load("Decoder", from: folder, descriptor: descriptor)
@@ -341,19 +342,32 @@ final class KeyboardModel {
 
     func reset() {
         prefilled = nil
+        queryCache = nil
         graph?.reset()
     }
 
     /// The calling session supplies only the permitted context.
     func generate(code: String, fullPinyin: Bool, context: String = "") throws -> [PinyinGraph.Match] {
         guard fullPinyin, let graph else { self.graph?.reset(); return [] }
-        return try graph.lookup(code, context: context, reduced: reduced)
+        var query: [Float]?
+        if graph.enhanced && !context.isEmpty && !reduced {
+            let tokens = prefix(context)
+            if let saved = queryCache, saved.tokens == tokens {
+                query = saved.query
+            } else if let vector = graph.contextQuery(tokens: codec.tokens, logits: try prefill(tokens).logits) {
+                query = vector
+                queryCache = (tokens, vector)
+            }
+        } else { queryCache = nil }
+        return try graph.lookup(code, context: context, reduced: reduced, query: query)
     }
 
     /// Rime probes supply alternative spellings. Valid abbreviations and
     /// frequent exact paths take precedence over speculative key substitutions.
     func correct(_ proposals: [Candidate], paths: [PinyinGraph.Match]) -> [Candidate] {
-        guard !paths.contains(where: { $0.abbreviated || ($0.frequency ?? 0) >= 1_000 }) else { return [] }
+        guard !paths.contains(where: {
+            $0.abbreviated ? graph?.enhanced != true : ($0.frequency ?? 0) >= 1_000
+        }) else { return [] }
         let covered = Set(paths.map(\.text))
         return Array(proposals.lazy.filter { !$0.editPattern.isEmpty && !covered.contains($0.text) }.prefix(3))
     }
@@ -369,11 +383,39 @@ final class KeyboardModel {
     static func reserveAbbreviation(in items: inout [Candidate], paths: [PinyinGraph.Match], slots: Int) {
         guard slots > 0, items.count > slots else { return }
         let direct = paths.filter { path in
-            path.abbreviated && path.frequency != nil && items.contains { $0.text == path.text }
+            path.grade == 1 && path.frequency != nil && items.contains { $0.text == path.text }
         }
         guard let best = direct.max(by: { ($0.frequency ?? 0) < ($1.frequency ?? 0) }),
               let index = items.firstIndex(where: { $0.text == best.text }), index >= slots else { return }
         items.swapAt(slots - 1, index)
+    }
+
+    /// Personal scores and trending bonuses never authorize a promotion. In
+    /// particular, only a fully aligned direct abbreviation can pass grade 1.
+    static func canPromote(first: Candidate, candidate: Candidate, path: PinyinGraph.Match?,
+                           context: String, mixed: Bool, enhanced: Bool, lexical: Bool,
+                           score: Double, margin: Double, accepted: Bool, boundary: Double) -> Bool {
+        guard !mixed, accepted, candidate.comment.isEmpty, first.comment.isEmpty, candidate != first,
+              candidate.editPattern.isEmpty, candidate.index >= 0 || candidate.isModelPath,
+              candidate.text.wholeMatch(of: /[㐀-鿿]{1,32}/) != nil,
+              first.text.wholeMatch(of: /[㐀-鿿]{1,32}/) != nil else { return false }
+        let contextual = context.contains { $0.isLetter || $0.isNumber }
+        if let path, path.abbreviated {
+            return enhanced && path.grade == 1 && contextual && context.utf16.count >= 2 &&
+                score > -5.5 && margin > 1.75
+        }
+        let exact = path?.grade == 0
+        guard candidate.text.count == first.text.count || exact else { return false }
+        if enhanced {
+            if contextual {
+                return (first.text.count > 1 || context.utf16.count >= 2) && score >= -6.8 &&
+                    margin > (lexical ? 0.95 : 0.6)
+            }
+            return exact && candidate.text.count == first.text.count && score >= -5.5 &&
+                margin > (lexical ? 1.75 : 1.25) && boundary > 0
+        }
+        return margin > 0.6 && score >= -6.8 &&
+            (contextual || (candidate.text.count >= 4 && exact && boundary > 0))
     }
 
     func rank(context: String, code: String, words: [Candidate], fullPinyin: Bool, schema: String = "") throws -> [Candidate] {
@@ -385,6 +427,8 @@ final class KeyboardModel {
             adapted = adapter.resolve(code, schema: schema, native: native, graph: graph)
         } else { adapted = nil }
         let spelling = adapted ?? code
+        let mixed = KnowledgeLexicon.mixed(spelling)
+        if mixed && graph?.enhanced != true { return native }
         let paths = try generate(code: spelling, fullPinyin: fullPinyin || adapted != nil, context: context)
         let existing = Set(native.map(\.text))
         var generated = paths.enumerated().compactMap { index, match -> Candidate? in
@@ -395,7 +439,7 @@ final class KeyboardModel {
         let nativeSlots = constrained ? 4 : 6
         let pathSlots = constrained ? 3 : (hasLattice ? 7 : 6)
         Self.reserveAbbreviation(in: &generated, paths: paths, slots: pathSlots)
-        let repairs = correct(words, paths: paths)
+        let repairs = mixed ? [] : correct(words, paths: paths)
         var choices = Array(native.prefix(nativeSlots))
         choices += generated.prefix(pathSlots)
         choices += repairs
@@ -427,18 +471,16 @@ final class KeyboardModel {
             guard let best = order.first, total[best] > deltas[1] else { return words }
             return order.map { pool[$0] } + native.filter { !selected.contains($0.index) }
         }
-        let contextual = context.contains { $0.isLetter || $0.isNumber }
-        // Keep every engine item and its original ID. Never promote a repair
-        // or abbreviation, or displace a user-annotated first candidate.
         var output = native
         let accepted = order.filter { total[$0] > deltas[1] }
-        let complete = Set(paths.filter { !$0.abbreviated }.map(\.text))
-        if let best = accepted.first, best != 0, first.comment.isEmpty,
-           total[best] - total[0] > 0.6, scores[best] >= -6.8, pool[best].comment.isEmpty,
-           pool[best].text.count == first.text.count || complete.contains(pool[best].text),
-           native.filter({ $0.text == first.text }).count == 1,
-           !paths.contains(where: { $0.abbreviated && $0.text == pool[best].text }),
-           contextual || (pool[best].text.count >= 4 && complete.contains(pool[best].text) && deltas[best * 3 + 2] > 0) {
+        let frequencies = Set(paths.compactMap { ($0.frequency != nil) ? $0.text : nil })
+        if let best = accepted.first, best != 0, native.filter({ $0.text == first.text }).count == 1,
+           Self.canPromote(first: first, candidate: pool[best],
+                           path: paths.first(where: { $0.text == pool[best].text }), context: context, mixed: mixed,
+                           enhanced: graph?.enhanced == true,
+                           lexical: frequencies.contains(first.text) && !frequencies.contains(pool[best].text),
+                           score: scores[best], margin: total[best] - total[0],
+                           accepted: total[best] > deltas[1], boundary: deltas[best * 3 + 2]) {
             let winner = pool[best]
             output.removeAll { $0.index == winner.index }
             output.insert(winner, at: 0)

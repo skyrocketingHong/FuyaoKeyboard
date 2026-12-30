@@ -12,6 +12,9 @@ final class PinyinGraph {
         let frequency: Int?
         let cost: Double
         let abbreviated: Bool
+        var singles = 0
+        var completion = 0
+        var grade: Int { completion != 0 ? completion : abbreviated ? 1 : 0 }
     }
 
     private struct Node {
@@ -24,7 +27,8 @@ final class PinyinGraph {
     }
 
     private struct Entry {
-        let text: String
+        let text: String?
+        let offset: Int?
         let frequency: Int
         let cost: Double
     }
@@ -39,22 +43,45 @@ final class PinyinGraph {
     private var entries = [Entry]()
 
     private let weights: SearchWeights?
+    private let knowledge: KnowledgeLexicon?
+    let enhanced: Bool
+
+    private func text(_ entry: Entry) -> String {
+        if let offset = entry.offset, let knowledge { return knowledge.word(at: offset) }
+        return entry.text ?? ""
+    }
+
+    private static func syllable(_ sound: Substring) -> UInt32 {
+        // Alphabetic syllables occupy the low 30 bits. Numeric and symbol
+        // literals have their own namespace and can never become initials.
+        if let first = sound.utf8.first, !(97...122).contains(first) { return 0x80000000 | UInt32(first) }
+        return sound.utf8.reversed().reduce(UInt32(0)) { $0 << 5 | UInt32($1 - 96) }
+    }
+
+    func contextQuery(tokens: [String], logits: [Float]) -> [Float]? {
+        guard enhanced, let weights else { return nil }
+        return weights.contextQuery(tokens: tokens, logits: logits)
+    }
+
     private var history: History?
 
-    init(data: Data, weights: SearchWeights? = nil) throws {
+    init(data: Data, weights: SearchWeights? = nil, knowledge: KnowledgeLexicon? = nil, experiment: Bool = false) throws {
         self.weights = weights
-        guard (1...Self.limit).contains(data.count), data.last == 10,
+        self.knowledge = knowledge
+        enhanced = weights != nil && (experiment || knowledge != nil)
+        guard (1...(experiment ? 8 << 20 : Self.limit)).contains(data.count), data.last == 10,
               let source = String(data: data, encoding: .utf8) else { throw ModelFailure.invalidPackage }
         var lines = 0, length = 0
         for byte in data {
             if byte == 10 {
                 lines += 1
-                guard lines <= 40_000, (1...129).contains(length) else { throw ModelFailure.invalidPackage }
+                guard lines <= (experiment ? 100_000 : 40_000), (1...129).contains(length) else { throw ModelFailure.invalidPackage }
                 length = 0
             } else { length += 1 }
         }
         struct Row {
             let reading: Substring
+            var offset: Int?
             let text: String
             let frequency: Int
         }
@@ -75,21 +102,30 @@ final class PinyinGraph {
             rows.append(Row(reading: parts[1], text: String(parts[0]), frequency: frequency))
         }
         guard rows.count == lines else { throw ModelFailure.invalidPackage }
+        if let knowledge, enhanced {
+            knowledge.visit { reading, frequency, offset in
+                rows.append(Row(reading: reading[...], offset: offset, text: knowledge.word(at: offset), frequency: frequency))
+            }
+        }
         rows.sort {
             if $0.reading != $1.reading { return $0.reading < $1.reading }
-            return $0.frequency == $1.frequency ? $0.text < $1.text : $0.frequency > $1.frequency
+            if $0.frequency != $1.frequency { return $0.frequency > $1.frequency }
+            if $0.text != $1.text { return $0.text < $1.text }
+            return $0.offset != nil && $1.offset == nil
         }
         // Sorted readings share their leading nodes. No dictionary per node.
         var stack = [0], previous = Substring(), seen = Set<String>()
+        var original = Set<String>()
         for row in rows {
             try Task.checkCancellation()
             if row.reading != previous {
                 seen.removeAll(keepingCapacity: true)
+                original.removeAll(keepingCapacity: true)
                 previous = row.reading
                 let sounds = row.reading.split(separator: " ")
                 for (level, sound) in sounds.enumerated() {
                     // Six lowercase letters fit in 30 bits, first letter first.
-                    let key = sound.utf8.reversed().reduce(UInt32(0)) { $0 << 5 | UInt32($1 - 96) }
+                    let key = Self.syllable(sound[...])
                     if stack.count > level + 1 && nodes[stack[level + 1]].syllable == key { continue }
                     stack.removeLast(stack.count - level - 1)
                     let parent = stack[level]
@@ -102,10 +138,11 @@ final class PinyinGraph {
                 for index in stack { nodes[index].maximum = max(nodes[index].maximum, Int32(row.frequency)) }
                 nodes[stack.last!].offset = Int32(entries.count)
             }
-            guard seen.insert(row.text).inserted else { throw ModelFailure.invalidPackage }
+            if row.offset == nil, !original.insert(row.text).inserted { throw ModelFailure.invalidPackage }
+            guard seen.insert(row.text).inserted else { continue }
             nodes[stack.last!].count += 1
             let base = row.text.count == 1 ? 21.0 : 17.0
-            entries.append(Entry(text: row.text, frequency: row.frequency, cost: max(1, base - log(Double(row.frequency)))))
+            entries.append(Entry(text: row.offset == nil ? row.text : nil, offset: row.offset, frequency: row.frequency, cost: max(1, base - log(Double(row.frequency)))))
         }
     }
 
@@ -114,14 +151,14 @@ final class PinyinGraph {
         var index = 0
         for sound in syllables {
             guard (1...6).contains(sound.utf8.count), sound.utf8.allSatisfy({ (97...122).contains($0) }) else { return false }
-            let key = sound.utf8.reversed().reduce(UInt32(0)) { $0 << 5 | UInt32($1 - 96) }
+            let key = Self.syllable(sound[...])
             var child = Int(nodes[index].child)
             while child != 0, nodes[child].syllable != key { child = Int(nodes[child].sibling) }
             guard child != 0 else { return false }
             index = child
         }
         let node = nodes[index]
-        return (0..<Int(node.count)).contains { entries[Int(node.offset) + $0].text == text }
+        return (0..<Int(node.count)).contains { self.text(entries[Int(node.offset) + $0]) == text }
     }
 
     private func priority(_ a: Cursor, _ b: Cursor) -> Bool {
@@ -139,7 +176,7 @@ final class PinyinGraph {
     private func best(_ items: [Match], width: Int) -> [Match] {
         var seen = Set<String>()
         let sorted = items.sorted {
-            if $0.abbreviated != $1.abbreviated { return !$0.abbreviated }
+            if $0.grade != $1.grade { return $0.grade < $1.grade }
             if $0.cost != $1.cost { return $0.cost < $1.cost }
             return $0.text < $1.text
         }
@@ -152,13 +189,21 @@ final class PinyinGraph {
         return Array(unique.prefix(full) + unique[short...].prefix(width - full))
     }
 
-    /// Every returned path consumes every key. Abbreviated one-character
-    /// fragments cannot form words by freely combining unrelated initials.
-    func lookup(_ raw: String, context: String = "", reduced: Bool = false) throws -> [Match] {
-        guard (2...128).contains(raw.utf8.count), raw.utf8.allSatisfy({ (97...122).contains($0) }) else { return [] }
-        let keys = raw.utf8.map { UInt32($0 - 96) }
+    /// Grades 0 and 1 consume every key. Partial suffixes (2) and one omitted
+    /// syllable (4) are tap-only alternatives, never reusable search prefixes.
+    func lookup(_ raw: String, context: String = "", reduced: Bool = false, query: [Float]? = nil) throws -> [Match] {
+        guard (2...128).contains(raw.utf8.count),
+              raw.utf8.allSatisfy({ (97...122).contains($0) }) || (enhanced && KnowledgeLexicon.mixed(raw))
+        else { return [] }
+        let keys = raw.lowercased().utf8.map {
+            (97...122).contains($0) ? UInt32($0 - 96) : 0x80000000 | UInt32($0)
+        }
+        if let query, !enhanced || query.count != 16 || !query.allSatisfy({ abs($0) <= 8 }) {
+            throw ModelFailure.invalidOutput
+        }
         if let weights {
-            return try lattice(keys, previous: context.unicodeScalars.last?.value ?? 0, weights: weights, reduced: reduced)
+            return try lattice(keys, previous: context.unicodeScalars.last?.value ?? 0,
+                               weights: weights, reduced: reduced, query: query)
         }
         let end = keys.count
         var paths = [[Match]](repeating: [], count: end + 1)
@@ -210,7 +255,7 @@ final class PinyinGraph {
                             joins += 1
                             guard joins <= 24_000 else { return [] }
                             let cost = head.cost + word.cost + 1.25 * Double(cursor.short)
-                            paths[cursor.offset].append(Match(text: head.text + word.text,
+                            paths[cursor.offset].append(Match(text: head.text + text(word),
                                 frequency: start == 0 ? word.frequency : nil, cost: cost,
                                 abbreviated: head.abbreviated || cursor.short > 0))
                         }
@@ -238,16 +283,17 @@ private extension PinyinGraph {
     struct History {
         let keys: [UInt32]
         let previous: UInt32
+        let query: [Float]?
         let reduced: Bool
         let cuts: [Cut]
     }
 
     /// Every transition ends at the current key, including unfinished words.
     /// Suffix edits therefore leave all cuts through the common prefix valid.
-    func lattice(_ keys: [UInt32], previous: UInt32, weights: SearchWeights, reduced: Bool) throws -> [Match] {
+    func lattice(_ keys: [UInt32], previous: UInt32, weights: SearchWeights, reduced: Bool, query: [Float]?) throws -> [Match] {
         let origin = Match(text: "", frequency: nil, cost: 0, abbreviated: false)
         var cuts = [Cut(arcs: [], paths: [origin], visits: 0, joins: 0)]
-        if let history, previous == history.previous, reduced == history.reduced {
+        if let history, previous == history.previous, reduced == history.reduced, history.query == query {
             var common = 0
             while common < min(keys.count, history.keys.count), keys[common] == history.keys[common] { common += 1 }
             cuts = Array(history.cuts.prefix(common + 1))
@@ -259,6 +305,7 @@ private extension PinyinGraph {
             let end = cuts.count
             var edges = [Arc]()
             for pos in max(0, end - 6)..<end {
+                if end - pos > 1 && keys[pos..<end].contains(where: { $0 > 31 }) { continue }
                 let key = keys[pos..<end].reversed().reduce(UInt32(0)) { $0 << 5 | $1 }
                 let abbreviated = pos + 1 == end || (pos + 2 == end && keys[pos + 1] == 8 &&
                     (keys[pos] == 26 || keys[pos] == 3 || keys[pos] == 19))
@@ -270,7 +317,7 @@ private extension PinyinGraph {
                         let sound = nodes[child].syllable
                         if sound == key {
                             edges.append(Arc(node: child, start: arc.start, short: arc.short))
-                        } else if abbreviated && sound & (pos + 1 == end ? 31 : 1023) == key {
+                        } else if abbreviated && sound < 0x80000000 && sound & (pos + 1 == end ? 31 : 1023) == key {
                             edges.append(Arc(node: child, start: arc.start, short: arc.short + 1))
                         }
                         child = Int(nodes[child].sibling)
@@ -288,30 +335,87 @@ private extension PinyinGraph {
             }.filter { seen.insert($0.node * 129 + $0.start).inserted }
             let pending = active.lazy.filter { self.nodes[$0.node].child != 0 }.prefix(reduced ? 32 : 64)
             var candidates = [Match]()
-            for arc in active.lazy.filter({ self.nodes[$0.node].count != 0 }).prefix(64) {
+            var singles = [(Arc, Entry, String)]()
+            var whole = 0
+            func add(_ arc: Arc, _ entry: Entry, _ word: String, lone: Bool) throws {
+                let right = word.unicodeScalars.first!.value
+                for prefix in cuts[arc.start].paths where prefix.text.utf16.count + word.utf16.count <= 32 {
+                    let count = prefix.singles + (lone ? 1 : 0)
+                    if count > 3 { continue }
+                    joins += 1
+                    if joins > 120_000 { throw ModelFailure.timeout }
+                    let left = prefix.text.unicodeScalars.last?.value ?? previous
+                    let gain = weights.transition(left, right, query: query)
+                    let cost = prefix.cost + entry.cost + 1.25 * Double(arc.short) - gain + (lone ? 2 : 0)
+                    candidates.append(Match(text: prefix.text + word, frequency: arc.start == 0 ? entry.frequency : nil,
+                                            cost: cost, abbreviated: prefix.abbreviated || arc.short != 0, singles: count))
+                }
+                if candidates.count > width * 4 { candidates = best(candidates, width: width) }
+            }
+            for arc in active {
                 try Task.checkCancellation()
                 let node = nodes[arc.node]
+                guard node.count > 0 else { continue }
+                let lone = arc.short > 0 && text(entries[Int(node.offset)]).utf16.count == 1
+                if lone && !enhanced { continue }
+                if !lone {
+                    guard whole < 64 else { continue }
+                    whole += 1
+                }
                 for i in 0..<min(12, Int(node.count)) {
                     let entry = entries[Int(node.offset) + i]
-                    if arc.short != 0 && entry.text.utf16.count == 1 { continue }
-                    let right = entry.text.unicodeScalars.first!.value
-                    for prefix in cuts[arc.start].paths where prefix.text.utf16.count + entry.text.utf16.count <= 32 {
-                        joins += 1
-                        guard joins <= 120_000 else { return [] }
-                        let left = prefix.text.unicodeScalars.last?.value ?? previous
-                        let cost = prefix.cost + entry.cost + 1.25 * Double(arc.short) - weights.transition(left, right)
-                        candidates.append(Match(text: prefix.text + entry.text,
-                            frequency: arc.start == 0 ? entry.frequency : nil, cost: cost,
-                            abbreviated: prefix.abbreviated || arc.short != 0))
-                    }
-                    if candidates.count > width * 4 { candidates = best(candidates, width: width) }
+                    if lone { singles.append((arc, entry, text(entry))) }
+                    else { try add(arc, entry, text(entry), lone: false) }
                 }
             }
+            singles.sort { $0.1.frequency == $1.1.frequency ? $0.2 < $1.2 : $0.1.frequency > $1.1.frequency }
+            for (arc, entry, word) in singles.prefix(8) { try add(arc, entry, word, lone: true) }
             cuts.append(Cut(arcs: Array(pending), paths: best(candidates, width: width), visits: visits, joins: joins))
         }
         try Task.checkCancellation()
-        history = History(keys: keys, previous: previous, reduced: reduced, cuts: cuts)
-        return best(cuts[keys.count].paths, width: 24)
+        history = History(keys: keys, previous: previous, query: query, reduced: reduced, cuts: cuts)
+        let complete = best(cuts[keys.count].paths.filter { !$0.abbreviated || $0.text.count > 1 }, width: 24)
+        guard enhanced else { return complete }
+        return try complete + completions(keys, cuts: cuts, existing: Set(complete.map(\.text)))
+    }
+
+    func completions(_ keys: [UInt32], cuts: [Cut], existing: Set<String>) throws -> [Match] {
+        var result = [Match]()
+        for n in 0...min(5, keys.count) where n != 1 {
+            let pos = keys.count - n
+            guard !keys[pos...].contains(where: { $0 > 31 }) else { continue }
+            let tail = keys[pos...].reversed().reduce(UInt32(0)) { $0 << 5 | $1 }
+            var starts = cuts[pos].arcs
+            if n > 0 { starts.append(Arc(node: 0, start: pos, short: 0)) }
+            for arc in starts {
+                try Task.checkCancellation()
+                guard let head = cuts[arc.start].paths.first else { continue }
+                var index = nodes[arc.node].child
+                while index != 0 {
+                    let node = nodes[Int(index)]
+                    index = node.sibling
+                    let sound = node.syllable
+                    guard sound < 0x80000000 else { continue }
+                    if n > 0 {
+                        let remaining = sound >> (5 * n)
+                        guard sound & ((1 << (5 * n)) - 1) == tail, (1...1023).contains(remaining),
+                              !(n == 2 && keys[pos + 1] == 8 && [26, 3, 19].contains(keys[pos])) else { continue }
+                    }
+                    for i in 0..<min(2, Int(node.count)) {
+                        let entry = entries[Int(node.offset) + i]
+                        let word = text(entry)
+                        guard (n > 0 || word.count >= 3), !existing.contains(word),
+                              word.unicodeScalars.allSatisfy({ (0x3400...0x9fff).contains($0.value) }),
+                              head.text.count + word.count <= 32, !existing.contains(head.text + word) else { continue }
+                        let grade = n == 0 ? 4 : 2
+                        result.append(Match(text: head.text + word, frequency: arc.start == 0 ? entry.frequency : nil,
+                                            cost: head.cost + 17 - log(Double(entry.frequency)) + Double(grade),
+                                            abbreviated: true, completion: grade))
+                    }
+                }
+            }
+        }
+        return best(result, width: 2)
     }
 }
 

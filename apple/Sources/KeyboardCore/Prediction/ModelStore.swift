@@ -18,6 +18,15 @@ public actor ModelStore {
     public static let shared = ModelStore(root: KeyboardStorage.sharedRoot.appending(path: "Models"))
     let root: URL
     private var runtime: KeyboardModel?
+    private let knowledge: KnowledgeStore
+    private var mappedVersion: UUID?
+    public var knowledgeVersion: Int? { knowledge.version }
+    public var canRollBackKnowledge: Bool { knowledge.canRollBack }
+
+    public func rollBackKnowledge() throws {
+        try knowledge.rollBack()
+        unload()
+    }
     private var owner: UUID?
     private static let networks = ["Decoder", "Joint", "Future"]
     private struct Receipt: Codable {
@@ -26,7 +35,10 @@ public actor ModelStore {
         let paths: Bool?
         let lattice: Bool?
     }
-    init(root: URL) { self.root = root }
+    init(root: URL, publisher: String = KnowledgeStore.publisher) {
+        self.root = root
+        knowledge = KnowledgeStore(root: root, trusted: publisher)
+    }
     private var marker: URL { root.appending(path: "active.json") }
     private var receipt: Receipt? {
         guard let data = try? Data(contentsOf: marker) else { return nil }
@@ -66,6 +78,7 @@ public actor ModelStore {
     public var canRollBack: Bool { receipt?.previous != nil }
     public func unload() {
         owner = nil
+        mappedVersion = nil
         runtime = nil
     }
 
@@ -87,6 +100,11 @@ public actor ModelStore {
         else { throw ModelFailure.invalidPackage }
         let archive = try Archive(url: zip, accessMode: .read)
         let entries = try BackupZIP.entries(archive, rime: false, bytesLimit: 160 << 20, entryLimit: 15)
+        if entries["lexicon.bin"] != nil {
+            try knowledge.install(zip)
+            unload()
+            return
+        }
         guard let marker = entries["manifest.json"],
               let manifest = try? JSONDecoder().decode(KeyboardModelManifest.self, from: BackupZIP.read(marker, in: archive, limit: 1 << 20))
         else { throw ModelFailure.invalidPackage }
@@ -177,9 +195,14 @@ public actor ModelStore {
             throw ModelFailure.noModel
         }
         let path = root.appending(path: current.active.uuidString)
-        if runtime?.folder != path {
+        let active = current.lattice == true ? knowledge.current : nil
+        if runtime?.folder != path || mappedVersion != active {
             unload()
-            runtime = try KeyboardModel(folder: path)
+            // Corruption or a concurrent resource switch must not take down
+            // the legacy package or make an unverified lexicon visible.
+            let symbols = active.flatMap { try? knowledge.load($0) }
+            runtime = try KeyboardModel(folder: path, knowledge: symbols)
+            mappedVersion = active
         }
         guard let runtime else { throw ModelFailure.noModel }
         if owner != session { runtime.reset() }
