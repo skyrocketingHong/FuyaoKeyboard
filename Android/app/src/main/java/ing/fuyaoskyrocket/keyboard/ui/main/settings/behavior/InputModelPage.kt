@@ -154,6 +154,12 @@ internal fun KeyboardPage.InputModelPage() {
                         tools.run { TextModels.rollbackTerms() }
                     }
                 }
+                if (info?.knowledgeVersion != null) {
+                    NoteText(stringResource(R.string.lm_knowledge_version, info.knowledgeVersion))
+                    if (info.priorKnowledge) ModelAction(R.string.lm_knowledge_restore, R.drawable.ic_ms_undo, tools.free) {
+                        tools.run { TextModels.rollbackKnowledge() }
+                    }
+                }
                 if (info != null && !info.declaredHans) {
                     val key = "legacy:" + info.sha256
                     FuyaoSwitchPreference(stringResource(R.string.lm_bind_hans), TextModels.matchesLanguage(info), { on ->

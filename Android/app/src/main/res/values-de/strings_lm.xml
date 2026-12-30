@@ -118,5 +118,7 @@
     <string name="lm_dictionary_empty">Das persönliche Wörterbuch ist noch leer.</string>
     <string name="lm_bind_hans">Modell für vereinfachtes Chinesisch</string>
     <string name="lm_terms_version">Wörterbuchversion %1$d. Signierte ZIP-Datei zum Aktualisieren importieren.</string>
+    <string name="lm_knowledge_version">Dynamisches Wörterbuch, Version %1$d</string>
+    <string name="lm_knowledge_restore">Vorheriges dynamisches Wörterbuch wiederherstellen</string>
     <string name="lm_terms_restore">Vorheriges Wörterbuch wiederherstellen</string>
 </resources>

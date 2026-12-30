@@ -118,5 +118,7 @@
     <string name="lm_dictionary_empty">Личный словарь пока пуст.</string>
     <string name="lm_bind_hans">Модель упрощённого китайского</string>
     <string name="lm_terms_version">Словарь версии %1$d. Для обновления импортируйте подписанный ZIP.</string>
+    <string name="lm_knowledge_version">Версия динамического словаря %1$d</string>
+    <string name="lm_knowledge_restore">Восстановить предыдущий динамический словарь</string>
     <string name="lm_terms_restore">Вернуть предыдущий словарь</string>
 </resources>

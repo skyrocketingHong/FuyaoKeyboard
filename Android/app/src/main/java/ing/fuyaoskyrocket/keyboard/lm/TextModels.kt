@@ -88,6 +88,19 @@ internal object TextModels {
     private val lock = Mutex()
     private val root get() = File(appContext.noBackupFilesDir, "keyboard-lm")
     private val pointer get() = root.resolve("active")
+    private val knowledge get() = KnowledgeStore(File(appContext.noBackupFilesDir, "keyboard-knowledge"))
+
+    private suspend fun readLocal(dir: File): ModelPackage {
+        val supplemental = try {
+            knowledge.load()
+        } catch (error: Exception) {
+            currentCoroutineContext().ensureActive()
+            // A corrupted optional index cannot disable a valid base model.
+            null
+        }
+        return ModelPackage.read(dir, supplemental)
+    }
+
     private var binding: Binding<ITextModel>? = null
     private var projectionBinding: Binding<IProjectionDevice>? = null
     private var remoteModel: ITextModel? = null
@@ -297,7 +310,7 @@ internal object TextModels {
             sweep(dirs)
             if (dirs.isEmpty()) status.value = ModelStatus()
             else status.value = try {
-                val pack = ModelPackage.read(dirs.first())
+                val pack = readLocal(dirs.first())
                 val details = pack.details
                 val previous = status.value.takeIf { it.details == details }
                 ModelStatus(details, dirs.size > 1, previous?.failed == true,
@@ -321,7 +334,7 @@ internal object TextModels {
             var state = Benchmark(expected)
             try {
                 close()
-                val pack = ModelPackage.read(installed().first())
+                val pack = readLocal(installed().first())
                 check(pack.details == expected)
                 for (device in Benchmark.devices) {
                     currentCoroutineContext().ensureActive()
@@ -379,7 +392,7 @@ internal object TextModels {
 
     private suspend fun loadCurrent(retry: List<Attempt> = emptyList(), typingTicket: Long? = null): Loaded? {
         val dirs = installed()
-        val pack = ModelPackage.read(dirs.firstOrNull() ?: return null)
+        val pack = readLocal(dirs.firstOrNull() ?: return null)
         if (typingTicket != null && !matchesLanguage(pack.details)) {
             status.value = ModelStatus(pack.details, dirs.size > 1)
             return null
@@ -469,7 +482,7 @@ internal object TextModels {
     }
 
     private suspend fun activate(dirs: List<File>) {
-        val pack = ModelPackage.read(dirs.first())
+        val pack = readLocal(dirs.first())
         try {
             val test = open(pack)
             currentCoroutineContext().ensureActive()
@@ -482,6 +495,20 @@ internal object TextModels {
         }
     }
 
+    private suspend fun updateKnowledge(dirs: List<File>, archive: File?) {
+        val dir = dirs.first()
+        require(ModelPackage.read(dir).details.packageFormat == 6)
+        if (archive == null) knowledge.rollback() else knowledge.install(archive)
+        close()
+        revision++
+        ModelPolicy.invalidate()
+        status.value = ModelStatus(readLocal(dir).details, dirs.size > 1)
+    }
+
+    suspend fun rollbackKnowledge() = withContext(Dispatchers.IO) {
+        lock.withLock { updateKnowledge(installed(), null) }
+    }
+
     private suspend fun updateTerms(dirs: List<File>, archive: File?) {
         val dir = dirs.first()
         val pack = ModelPackage.read(dir)
@@ -489,7 +516,7 @@ internal object TextModels {
         close()
         revision++
         ModelPolicy.invalidate()
-        status.value = ModelStatus(ModelPackage.read(dir).details, dirs.size > 1)
+        status.value = ModelStatus(readLocal(dir).details, dirs.size > 1)
     }
 
     suspend fun rollbackTerms() = withContext(Dispatchers.IO) {
@@ -542,9 +569,15 @@ internal object TextModels {
                 source(zip)
                 lock.withLock {
                     val old = installed()
-                    if (java.util.zip.ZipFile(zip).use { it.getEntry("overlay.json") != null }) {
-                        updateTerms(old, zip)
-                        return@withLock
+                    java.util.zip.ZipFile(zip).use { archive ->
+                        if (archive.getEntry("lexicon.bin") != null) {
+                            updateKnowledge(old, zip)
+                            return@withLock
+                        }
+                        if (archive.getEntry("overlay.json") != null) {
+                            updateTerms(old, zip)
+                            return@withLock
+                        }
                     }
                     val stage = Files.createTempDirectory(root.toPath(), "model-").toFile()
                     try {
