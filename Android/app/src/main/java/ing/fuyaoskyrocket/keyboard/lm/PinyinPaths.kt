@@ -104,7 +104,7 @@ internal class PinyinPaths private constructor(private val root: Node, private v
         }
 
         fun read(file: File, search: File? = null, knowledge: KnowledgeLexicon? = null,
-                 experiment: Boolean = false): PinyinPaths {
+                 experiment: Boolean = false, enhancedSearch: Boolean = experiment || knowledge != null): PinyinPaths {
             val limit = if (experiment) 8 * 1024 * 1024 else LIMIT
             require(file.isFile && file.length() in 1..limit.toLong())
             val source = file.inputStream().use { it.readNBytes(limit + 1) }
@@ -144,7 +144,7 @@ internal class PinyinPaths private constructor(private val root: Node, private v
             }
             knowledge?.visit { parts, frequency, offset -> insert(parts, Word(null, frequency, knowledge, offset)) }
             root.index()
-            return PinyinPaths(root, search?.let(::readWeights), search != null && (experiment || knowledge != null))
+            return PinyinPaths(root, search?.let(::readWeights), search != null && enhancedSearch)
         }
     }
 

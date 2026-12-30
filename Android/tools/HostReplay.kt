@@ -174,9 +174,13 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
     }
     if (mode == "features4") {
         val dict = PinyinLexicon.load(File(root))
-        require(args.size in 8..12)
-        val knowledge = args.getOrNull(10)?.let { KnowledgeLexicon.open(File(it)) }
-        val vectors = args.getOrNull(11)?.let { file ->
+        require(args.size in 8..13)
+        // Hold the expanded graph fixed while varying just the symbol resource or search policy.
+        val ablation = args.getOrNull(12)
+        require(ablation == null || ablation == "no-knowledge" || ablation == "legacy-search")
+        val experiment = args.size >= 11
+        val knowledge = args.getOrNull(10)?.takeUnless { ablation == "no-knowledge" }?.let { KnowledgeLexicon.open(File(it)) }
+        val vectors = args.getOrNull(11)?.takeUnless { ablation == "legacy-search" }?.let { file ->
             val data = File(file)
             require(data.length() <= 64L * 1_000_000 && data.length() % 64L == 0L)
             ByteBuffer.wrap(data.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
@@ -184,7 +188,8 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
         val details = args.getOrNull(9)?.let { File(it).toPath() }
         val paths = args.getOrNull(8)?.let {
             val source = File(it)
-            PinyinPaths.read(source, details?.let { source.resolveSibling(PinyinPaths.SEARCH) }, knowledge, experiment = knowledge != null)
+            PinyinPaths.read(source, details?.let { source.resolveSibling(PinyinPaths.SEARCH) }, knowledge,
+                experiment = experiment, enhancedSearch = experiment && ablation != "legacy-search")
         }
         val codec = HybridCodec(json.decodeFromString(file.resolve("vocabulary.json").readText()),
             json.decodeFromString(file.resolve("costs.json").readText()), json.decodeFromString(File(args[6]).readText()), paths)
