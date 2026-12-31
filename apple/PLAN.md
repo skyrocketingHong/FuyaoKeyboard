@@ -2,7 +2,7 @@ English | [简体中文](PLAN_ZH.md)
 
 # FuyaoKeyboard for Apple platforms
 
-**The plan covers two native products.** iPhone and iPad share a containing app and a keyboard extension. Mac has a settings app and a system input method. Both products share a Swift input core, Rime, extended symbols and personal dictionaries. The mobile layout follows the iOS 27 and iPadOS 27 keyboards. Mac follows desktop conventions. Apple builds omit skins and use system Dictation by default.
+**The plan covers two native products.** iPhone and iPad share a containing app and a keyboard extension. Mac has a settings app and a system input method. Both products share a Swift input core, Rime, extended symbols and personal dictionaries. The mobile layout follows the iOS 27 and iPadOS 27 system keyboards. Mac supports custom candidate panel themes. Both products use system Dictation by default.
 
 This document defines the proposed architecture and acceptance criteria. See [builds and acceptance](BUILD.md) for the client projects, signing scripts and workflows. The [Android guide](../docs/GUIDE.md) and current input behavior define the feature baseline, subject to the platform constraints below.
 
@@ -16,6 +16,7 @@ Start with Xcode 27.2, Swift 6, iOS/iPadOS 27.0 and macOS 27.0. Prioritize arm64
 | FuyaoKeyboardExtension | `apple/iOS/KeyboardExtension/`, `apple/iOS/KeyboardUI/` | UIKit keyboard, touch handling, composition, candidates and toolbar |
 | FuyaoKeyboardMac | `apple/macOS/App/`, `apple/macOS/Settings/` | SwiftUI settings, resource management and input source setup |
 | FuyaoInputMethod | `apple/macOS/InputMethod/`, `apple/macOS/CandidatePanel/` | InputMethodKit sessions, AppKit candidate and utility panels |
+| Mac candidate UI | `apple/macOS/CandidateUI/` | Shared layout, font fallback and theme settings for the preview and input method |
 | Shared core | `apple/Package.swift`, `apple/Sources/` | Start with KeyboardCore and RimeKit. Group prediction, learning, clipboard, symbols, backup, sync, preferences and diagnostics by dependency |
 | Native libraries | `apple/Native/` | Pin sources, digests and licenses. Build XCFrameworks with device, simulator and Mac slices |
 | Build and tests | `apple/FuyaoKeyboard.xcodeproj`, `apple/Config/`, `apple/scripts/`, `apple/Tests/` | Shared schemes, channel entitlements and common local and CI scripts for testing, packaging and signature checks |
@@ -52,12 +53,12 @@ Serialize Rime calls within each process. Isolate composition, candidates and pe
 | Mode | Behavior and fallback |
 |---|---|
 | Traditional | Use the current Rime schema, dictionaries, grammar and user frequencies. Keep this path available for every schema |
-| Local small model | Proposed default. Use FuyaoKeyboardLM for reranking, sentence optimization, spelling suggestions, next words and short completions. Keep Rime results if assets are missing, the schema is incompatible or memory is low |
+| Local small model | Smart mode and the default Hybrid mode use FuyaoKeyboardLM for reranking, sentence optimization, spelling suggestions, next words and short completions. Keep Rime results if assets are missing, the schema is incompatible or memory is low |
 | Apple Intelligence | Use [Foundation Models](https://developer.apple.com/documentation/foundationmodels) with `SystemLanguageModel.default` and `LanguageModelSession`. Rerank during pauses and offer optional continuations after commits. Fall back to the local model only when available and permitted, then to Rime |
 
 Apple exposes a general-purpose on-device model. QuickType's full prediction pipeline and personal dictionary have no public equivalent. Check [model availability](https://developer.apple.com/documentation/foundationmodels/detecting-available-apple-foundation-models), language support and actual runtime access. Bound context, execution time and candidate count. Permit one active request per session. Reranking may return only existing candidate IDs. Completions require explicit selection. Keep inference on device. Verify the actual extension and Mac input method separately. Show the preferred and active modes and any fallback reason.
 
-Add `fuyao_keyboard_lm/export/coreml.py` in the separate FuyaoKeyboardLM project. Export the backbone, joint ranker and multi-step predictor from the same weights and vocabulary. Include vocabulary, syllables, costs, manifest and verification results. Compare incremental inference, top choice agreement, completions and quantization error with reference outputs. Format 4 has about 28.09 million parameters, an estimated 26.8 MiB of INT8 weights alone. Measure cold start, time to first candidate, P50/P95 prediction latency, peak memory and sustained typing with full dictionaries before choosing quantization or a smaller profile. Validate and smoke-test models in the management app, keeping the previous version. Text prediction and speech recognition are independent.
+Add `fuyao_keyboard_lm/export/coreml.py` in the separate FuyaoKeyboardLM project. Export the backbone, joint ranker and multi-step predictor from the same weights and vocabulary. Include vocabulary, syllables, costs, manifest and verification results. Compare incremental inference, top choice agreement, completions and quantization error with reference outputs. Format 4 has about 28.09 million parameters, an estimated 26.8 MiB of INT8 weights alone. Measure cold start, time to first candidate, P50/P95 prediction latency, peak memory and sustained typing with full dictionaries before choosing quantization or a smaller profile. Validate and smoke-test models in the management app, keeping the previous version. The V7 preview uses Format 6. See [model compatibility](BUILD.md#core-ml-model-compatibility) for import requirements. Text prediction and speech recognition are independent.
 
 ## 3. iPhone and iPad keyboards
 
@@ -83,11 +84,13 @@ Follow [Apple's custom keyboard layout guidance](https://developer.apple.com/doc
 
 ## 4. macOS input method and native settings
 
-Use [InputMethodKit](https://developer.apple.com/documentation/inputmethodkit). One `IMKServer` manages a separate `IMKInputController` per client. Use `setMarkedText` for composition and `insertText` to commit. Prefer `IMKCandidates`, with nonactivating AppKit panels for segmentation, filters and tools. Include horizontal and vertical candidates, codes, annotations, digit selection, arrows, paging, mouse input and contextual actions. Check full screen, multiple displays, scaling and placement near screen edges.
+Use [InputMethodKit](https://developer.apple.com/documentation/inputmethodkit). One `IMKServer` manages a separate `IMKInputController` per client. Use `setMarkedText` for composition and `insertText` to commit. Use a nonactivating AppKit panel for candidates. Locate the current line using a UTF-16 offset within the composition. Align the panel with the start of the composition on one line and follow the insertion point after a wrap. Prefer the space below the line, moving above or reducing the visible area if needed. Check full screen, multiple displays, scaling and placement near screen edges.
+
+Default to compact horizontal layout and offer paged horizontal and vertical layouts. Expansion preserves absolute Rime indexes and page-relative digits. Support arrows, paging, mouse input and contextual actions. Share sizing, font order and rendering between the panel and preview. Keep independent light and dark palettes. Fall back through installed fonts in order, ending with the system font.
 
 Expose schemas, language mode, models, settings and tools in the input menu. Map touch features to configurable shortcuts or a symbol panel, preserving system shortcuts and avoiding global key monitoring. Support per-app input modes while isolating context across windows. Separate registration from user activation. Support per-user installation under `~/Library/Input Methods/` or system-wide installation under `/Library/Input Methods/`. Exchange snapshots with Squirrel and never share a live writable database.
 
-Use SwiftUI with `NavigationStack` and `Form` on iPhone, `NavigationSplitView` on iPad and a native `Settings` scene on Mac. Group schemas, layout and preview, gestures, prediction and learning, symbols and emoji, clipboard and snippets, backup and sync, privacy, diagnostics and About. Show applicable actions on each platform and omit Android settings controls and skin options.
+Use SwiftUI with `NavigationStack` and `Form` on iPhone, `NavigationSplitView` on iPad and a native `Settings` scene on Mac. Match Android’s settings groups with native Mac controls. Input and Models › Input Model brings together input modes, Wanxiang, local models, dynamic dictionaries and Personal Learning. Under Keyboard, use Keyboard Appearance for themes and previews and Typing and Shortcuts for input behavior. iPhone and iPad keep Layout & gestures, Text Prediction and Personal Learning.
 
 ## 5. Dictation, data and privacy
 
