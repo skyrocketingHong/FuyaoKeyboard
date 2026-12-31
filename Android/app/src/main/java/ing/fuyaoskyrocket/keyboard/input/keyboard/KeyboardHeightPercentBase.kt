@@ -33,7 +33,8 @@ internal data class KeyboardSize(
     val sidePaddingPx: Int,
     val bottomPaddingPx: Int,
     val avoidBottomBar: Boolean,
-    val bottomInsetOffsetPx: Int
+    val bottomInsetOffsetPx: Int,
+    val floatingWidthPx: Int
 )
 
 internal data class KeyboardSizeDraft(val field: ManagedPreference.PInt, val value: Int)
@@ -59,12 +60,20 @@ internal fun Context.keyboardSize(draft: KeyboardSizeDraft? = null): KeyboardSiz
         val side = value(keyboardSidePadding, keyboardSidePaddingLandscape)
         val bottom = value(keyboardBottomPadding, keyboardBottomPaddingLandscape)
         val offset = value(bottomInsetOffset, bottomInsetOffsetLandscape)
-        KeyboardSize(
-            keyboardHeightPx(base, value(keyboardHeightPercent, keyboardHeightPercentLandscape)),
-            dp(side.coerceIn(0, maxKeyboardSidePaddingDp(config.screenWidthDp, landscapeLayout().split))),
+        val layout = this@keyboardSize.landscapeLayout()
+        val body = keyboardHeightPx(base, value(keyboardHeightPercent, keyboardHeightPercentLandscape))
+        if (layout == LandscapeLayout.Floating) {
+            val width = (draft?.takeIf { it.field === floatingWidth }?.value ?: floatingWidth.getValue())
+                .coerceIn(280, 520)
+            // Leave docked offsets untouched for the next time the keyboard is pinned.
+            KeyboardSize(body.coerceIn(dp(112), dp(240)), 0, 0, false, 0, dp(width))
+        } else KeyboardSize(
+            body,
+            dp(side.coerceIn(0, maxKeyboardSidePaddingDp(config.screenWidthDp, layout.split))),
             dp(bottom.coerceIn(bottomPaddingRange)),
             !ignore.getValue(),
-            dp(offset.coerceIn(bottomInsetOffsetRange))
+            dp(offset.coerceIn(bottomInsetOffsetRange)),
+            0
         )
     }
 }

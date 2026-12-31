@@ -26,6 +26,7 @@ import androidx.core.view.updateLayoutParams
 import ing.fuyaoskyrocket.keyboard.core.CapabilityFlags
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent
 import ing.fuyaoskyrocket.keyboard.daemon.RimeConnection
+import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceProvider
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
@@ -76,13 +77,14 @@ class InputView(
 ) : BaseInputView(service, rimeConnection, theme) {
 
     private val panelEffects = context.panelEffects()
+    internal val floating get() = panelEffects.floating
     private val panelMaterial: HyperPanelMaterial?
     private var dispatchedBottomBarInset = 0
     private var bottomBarInset = 0
     private val windowLocation = IntArray(2)
     private val bottomBackdrop: KeyboardBottomBackdrop
     internal val candidateBackdrop get() = bottomBackdrop.panel
-    internal val panelDock get() = dock?.panelSlot
+    internal val panelDock get() = if (floating) null else dock?.panelSlot
     internal val navigationInset get() = navigationBarSpace.height
 
     private val placeholderOnClickListener = OnClickListener { }
@@ -138,15 +140,16 @@ class InputView(
 
     private val keyboardPrefs = AppPrefs.getInstance().keyboard
 
-    private val dock = if (keyboardPrefs.customDock.getValue()) KeyboardDock(context, theme, service) else null
-    private val placement = dock?.let { DockPlacement(this, bottomPaddingSpace, it) }
+    private val dock = if (floating || keyboardPrefs.customDock.getValue()) KeyboardDock(context, theme, service) else null
+    private val placement = dock?.takeUnless { floating }?.let { DockPlacement(this, bottomPaddingSpace, it) }
+    private val floatingKeyboard: FloatingKeyboard?
     private val focusChangeResetKeyboard by keyboardPrefs.focusChangeResetKeyboard
 
     private val advancedPrefs = AppPrefs.getInstance().advanced
     private lateinit var size: KeyboardSize
     private val keyboardSizePrefs = with(keyboardPrefs) {
         listOf(
-            keyboardHeightPercent, keyboardHeightPercentLandscape, advancedPrefs.keyboardHeightPercentBase,
+            keyboardHeightPercent, keyboardHeightPercentLandscape, floatingWidth, advancedPrefs.keyboardHeightPercentBase,
             keyboardSidePadding, keyboardSidePaddingLandscape, keyboardBottomPadding, keyboardBottomPaddingLandscape,
             ignoreSystemWindowInsets, ignoreSystemWindowInsetsLandscape, bottomInsetOffset, bottomInsetOffsetLandscape
         )
@@ -209,7 +212,7 @@ class InputView(
         }
         bottomBackdrop = KeyboardBottomBackdrop(this, panel)
         if (preedit.style.integrated) {
-            panel.roundKeyboardTop(panelEffects)
+            panel.clipKeyboardPanel(panelEffects)
             preedit.onReveal = { bottomBackdrop.reveal(topRow.top, it) }
             panel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                 bottomBackdrop.reveal(topRow.top, preedit.reveal)
@@ -224,7 +227,7 @@ class InputView(
             // although it should be default for apps targeting Honeycomb (3.0, API 11) and higher,
             // but it's not the case on some devices ... just set it here
             isMotionEventSplittingEnabled = true
-            roundKeyboardTop(panelEffects)
+            clipKeyboardPanel(panelEffects)
             add(panel, lParams {
                 centerVertically()
                 centerHorizontally()
@@ -276,11 +279,22 @@ class InputView(
         }
         updateKeyboardSize()
 
-        if (!preedit.style.integrated) add(preedit.view, lParams(matchParent, wrapContent) {
+        floatingKeyboard = dock?.handle?.let { handle ->
+            handle.setOnClickListener {
+                InputFeedbacks.hapticFeedback(it)
+                kawaiiBar.showLandscapeLayouts(it)
+            }
+            FloatingKeyboard(this, handle, preedit.view, preedit.style.integrated, windowManager) {
+                popup.dismissAll()
+                dismissCandidateActions()
+            }
+        }
+        if (!preedit.style.integrated) add(preedit.view, lParams(0, wrapContent) {
             above(keyboardView)
-            centerHorizontally()
+            startToStart = keyboardView.id
+            endToEnd = keyboardView.id
         })
-        add(keyboardView, lParams(0, wrapContent) {
+        add(keyboardView, lParams(size.floatingWidthPx, wrapContent) {
             centerHorizontally()
             bottomOfParent()
         })
@@ -295,7 +309,7 @@ class InputView(
 
     private fun updateKeyboardSize() {
         size = context.keyboardSize()
-        if (dock != null && dock.parent == null && !HyperOsImeBridge.hasVendorBottomArea) {
+        if (dock != null && dock.parent == null && (floating || !HyperOsImeBridge.hasVendorBottomArea)) {
             bottomPaddingSpace.addView(dock, FrameLayout.LayoutParams(-1, dock.rowHeight, android.view.Gravity.BOTTOM))
         }
         bottomPaddingSpace.updateLayoutParams {
@@ -352,6 +366,11 @@ class InputView(
     private fun updateBottomBarInset() {
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val windowInset = rootWindowInsets?.let(::getNavBarBottomInset) ?: dispatchedBottomBarInset
+        val navigation = maxOf(windowInset, dispatchedBottomBarInset)
+        if (floatingKeyboard != null) {
+            if (width > 0 && height > 0) floatingKeyboard.layout(size, bottomPaddingSpace.layoutParams.height, navigation)
+            return
+        }
         // Measure in the IME's own coordinates. Screen bounds can include areas the IME
         // cannot draw into (multi-window, vendor controls outside the window).
         val gap = if (height > 0) {
@@ -364,7 +383,6 @@ class InputView(
         )
         // MIUI may reserve a separate control row above the gesture inset. Only draw
         // where this IME window actually extends below our docked keyboard.
-        val navigation = maxOf(windowInset, dispatchedBottomBarInset)
         val vendorLimit = if (gap > navigation && HyperOsImeBridge.hasVendorBottomArea) keyboardView.height else 0
         bottomBackdrop.update(bottomBackdropHeight(navigation, gap, vendorLimit))
         placement?.update(gap, navigation, size.bottomPaddingPx)

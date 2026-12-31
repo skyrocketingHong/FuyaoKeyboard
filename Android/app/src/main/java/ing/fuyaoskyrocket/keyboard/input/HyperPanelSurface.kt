@@ -13,7 +13,6 @@ import android.graphics.RectF
 import android.view.RoundedRectBlurRegion
 import android.view.SurfaceHolder
 import android.view.SurfaceView
-import ing.fuyaoskyrocket.keyboard.utils.continuousRadius
 import timber.log.Timber
 
 /**
@@ -41,8 +40,7 @@ internal class HyperPanelSurface(
         runCatching {
             val region = RoundedRectBlurRegion(
                 RectF(0f, 0f, w.toFloat(), h.toFloat()),
-                if (allCorners) FloatArray(8) { continuousRadius(w.toFloat(), h.toFloat(), cornerPx) }
-                else glassPanelRadii(w.toFloat(), h.toFloat(), cornerPx),
+                glassPanelRadii(w.toFloat(), h.toFloat(), cornerPx, allCorners),
                 1f, radiusPx.toFloat()
             )
             setBlurRegions(listOf(region))

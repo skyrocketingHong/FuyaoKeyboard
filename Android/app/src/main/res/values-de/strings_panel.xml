@@ -27,6 +27,13 @@
     <string name="auto_avoid_bottom_bar">Systemleiste automatisch aussparen</string>
     <string name="landscape_layout">Tastatur im Querformat</string>
     <string name="landscape_full">Volle Breite</string>
+    <string name="landscape_floating">Schwebende Tastatur</string>
+    <string name="floating_width">Breite der schwebenden Tastatur</string>
+    <string name="floating_handle">Zum Verschieben ziehen. Zum Layoutwechsel tippen.</string>
+    <string name="floating_left">Tastatur nach links</string>
+    <string name="floating_right">Tastatur nach rechts</string>
+    <string name="floating_up">Tastatur nach oben</string>
+    <string name="floating_down">Tastatur nach unten</string>
     <string name="landscape_split">Geteilt mit freier Mitte</string>
     <string name="landscape_split_numbers">Geteilt mit Ziffernblock</string>
     <string name="bottom_inset_offset">Abstand zur Systemleiste anpassen</string>

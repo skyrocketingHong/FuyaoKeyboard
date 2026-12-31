@@ -14,6 +14,7 @@ import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
 
 internal enum class LandscapeLayout(override val stringRes: Int) : ManagedPreferenceEnum {
     Full(R.string.landscape_full),
+    Floating(R.string.landscape_floating),
     Split(R.string.landscape_split),
     SplitNumbers(R.string.landscape_split_numbers);
 
@@ -102,7 +103,8 @@ internal object KeyboardLayouts {
     fun numbers(landscape: Boolean) = if (landscape) landscapeDigits else digits
 
     fun numberRows(landscape: Boolean, layout: LandscapeLayout): List<KeyboardRow> {
-        val rows = numbers(landscape)
+        // The compact floating panel uses the phone keypad rather than eight narrow columns.
+        val rows = numbers(landscape && layout != LandscapeLayout.Floating)
         if (!landscape || !layout.split) return rows.map(::KeyboardRow)
         return rows.mapIndexed { index, row ->
             val left = row.dropLast(4)

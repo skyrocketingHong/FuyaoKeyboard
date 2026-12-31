@@ -27,6 +27,13 @@
     <string name="auto_avoid_bottom_bar">システムバーを自動的に避ける</string>
     <string name="landscape_layout">横向きのキーボード</string>
     <string name="landscape_full">全幅</string>
+    <string name="landscape_floating">フローティングキーボード</string>
+    <string name="floating_width">フローティングキーボードの幅</string>
+    <string name="floating_handle">ドラッグして移動、タップしてレイアウトを変更</string>
+    <string name="floating_left">キーボードを左に移動</string>
+    <string name="floating_right">キーボードを右に移動</string>
+    <string name="floating_up">キーボードを上に移動</string>
+    <string name="floating_down">キーボードを下に移動</string>
     <string name="landscape_split">左右分割（中央は空白）</string>
     <string name="landscape_split_numbers">左右分割（中央にテンキー）</string>
     <string name="bottom_inset_offset">下部の余白を微調整</string>

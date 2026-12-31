@@ -98,8 +98,7 @@ object HyperOsImeBridge {
         refreshBottomBarSupport()
     }
 
-    fun updateBottomBarColor(backgroundColor: Int, foregroundColor: Int, isDark: Boolean, transparent: Boolean) {
-        val colors = bottomBarColorArgs(backgroundColor, foregroundColor, transparent)
+    internal fun updateBottomBarColor(colors: BottomBarColorArgs, isDark: Boolean) {
         val submitted = call(
             customizeBottomViewColor, colors.flag, colors.background, colors.foreground, colors.secondary
         )

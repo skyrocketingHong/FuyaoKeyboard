@@ -41,7 +41,7 @@ internal class HyperPanelMaterial(
         } else if (surface == null) {
             runCatching {
                 val layer = HyperPanelSurface(
-                    host.context, effects.radiusPx, effects.cornerPx,
+                    host.context, effects.radiusPx, effects.cornerPx, allCorners = effects.floating,
                     onSubmitted = { record(true) }, onRejected = ::rejectSurface
                 )
                 surface = layer

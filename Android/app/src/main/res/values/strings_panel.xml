@@ -24,6 +24,13 @@
     <string name="auto_avoid_bottom_bar">Automatically avoid the system bar</string>
     <string name="landscape_layout">Landscape keyboard</string>
     <string name="landscape_full">Full width</string>
+    <string name="landscape_floating">Floating keyboard</string>
+    <string name="floating_width">Floating keyboard width</string>
+    <string name="floating_handle">Drag to move the keyboard. Tap to switch layouts.</string>
+    <string name="floating_left">Move keyboard left</string>
+    <string name="floating_right">Move keyboard right</string>
+    <string name="floating_up">Move keyboard up</string>
+    <string name="floating_down">Move keyboard down</string>
     <string name="landscape_split">Split with an empty center</string>
     <string name="landscape_split_numbers">Split with a number pad</string>
     <string name="bottom_inset_offset">Bottom inset adjustment</string>

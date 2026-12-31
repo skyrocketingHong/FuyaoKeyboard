@@ -27,6 +27,13 @@
     <string name="auto_avoid_bottom_bar">Автоматически учитывать системную панель</string>
     <string name="landscape_layout">Клавиатура в альбомном режиме</string>
     <string name="landscape_full">Во всю ширину</string>
+    <string name="landscape_floating">Плавающая клавиатура</string>
+    <string name="floating_width">Ширина плавающей клавиатуры</string>
+    <string name="floating_handle">Перетащите для перемещения клавиатуры. Нажмите для смены раскладки.</string>
+    <string name="floating_left">Сдвинуть клавиатуру влево</string>
+    <string name="floating_right">Сдвинуть клавиатуру вправо</string>
+    <string name="floating_up">Сдвинуть клавиатуру вверх</string>
+    <string name="floating_down">Сдвинуть клавиатуру вниз</string>
     <string name="landscape_split">Раздельная с пустым центром</string>
     <string name="landscape_split_numbers">Раздельная с цифровым блоком</string>
     <string name="bottom_inset_offset">Поправка к нижнему отступу</string>

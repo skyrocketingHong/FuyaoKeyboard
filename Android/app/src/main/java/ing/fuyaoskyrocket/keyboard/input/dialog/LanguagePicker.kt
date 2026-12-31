@@ -43,8 +43,8 @@ internal fun InputView.languagePicker(
 ): PopupWindow {
     val safe = rootWindowInsets?.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
     val location = IntArray(2)
-    (anchor ?: this).getLocationInWindow(location)
-    val anchorTop = if (anchor != null) location[1] else location[1] + height - navigationInset - dp(48)
+    (anchor ?: keyboardView).getLocationInWindow(location)
+    val anchorTop = if (anchor != null) location[1] else location[1] + keyboardView.height - navigationInset - dp(48)
     val bottom = maxOf(rootView.height - anchorTop, safe?.bottom ?: 0) + dp(4)
     val available = (rootView.height - bottom - (safe?.top ?: 0) - dp(8)).coerceAtLeast(1)
     val left = (safe?.left ?: 0) + dp(6)

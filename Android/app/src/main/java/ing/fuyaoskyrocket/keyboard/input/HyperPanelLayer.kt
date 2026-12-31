@@ -29,6 +29,8 @@ import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardSkin
+import ing.fuyaoskyrocket.keyboard.input.keyboard.LandscapeLayout
+import ing.fuyaoskyrocket.keyboard.input.keyboard.landscapeLayout
 import ing.fuyaoskyrocket.keyboard.utils.addContinuousRoundRect
 import ing.fuyaoskyrocket.keyboard.utils.continuousRadius
 import kotlin.math.ceil
@@ -40,15 +42,16 @@ internal data class PanelEffects(
     val opacity: Float,
     val radiusPx: Int,
     val cornerPx: Float,
-    val toolbarInsetPx: Int
+    val toolbarInsetPx: Int,
+    val floating: Boolean
 ) {
     val transparent: Boolean get() = radiusPx > 0
 }
 
-/** Share the exact two circular arcs supported by Android's RoundedRectBlurRegion with the View clip. */
-internal fun glassPanelRadii(width: Float, height: Float, requested: Float): FloatArray {
+/** Match the View clip to the arcs submitted to Android's RoundedRectBlurRegion. */
+internal fun glassPanelRadii(width: Float, height: Float, requested: Float, allCorners: Boolean = false): FloatArray {
     val r = continuousRadius(width, height, requested)
-    return floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+    return if (allCorners) FloatArray(8) { r } else floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
 }
 
 /** Clearance 8 dp below the top, using the same arc as the panel. */
@@ -65,25 +68,27 @@ internal fun resolvePanelEffects(
     blurDp: Int,
     density: Float,
     cornerDp: Int = 0,
-    widthDp: Int = Int.MAX_VALUE
+    widthDp: Int = Int.MAX_VALUE,
+    floating: Boolean = false
 ): PanelEffects {
     // A narrow window needs room for both 44 dp anchors and at least one toolbar action.
     // Solve (r - x)² + (r - 8)² = r² for the largest fitting circular corner.
     val x = ((widthDp - 3 * 44) / 2).coerceAtLeast(0)
     val limit = if (enabled && x < 96) x + 8 + sqrt(16.0 * x).toInt() else 96
-    val corner = cornerDp.coerceIn(0, minOf(96, limit))
+    val corner = if (floating) cornerDp.coerceIn(14, 24) else cornerDp.coerceIn(0, minOf(96, limit))
     return PanelEffects(
         if (enabled) opacityPercent.coerceIn(0, 99) / 100f else 1f,
         if (enabled) (blurDp.coerceIn(1, 160) * density).roundToInt().coerceAtLeast(1) else 0,
         (corner * density).toInt().toFloat(),
-        (toolbarCornerInset(corner, enabled) * density).toInt()
+        (toolbarCornerInset(corner, enabled) * density).toInt(), floating
     )
 }
 
 internal fun Context.panelEffects(): PanelEffects = with(ThemeManager.prefs) {
     resolvePanelEffects(
         blurKeyboard.getValue(), hyperPanelOpacity.getValue(), hyperBlurRadius.getValue(),
-        resources.displayMetrics.density, hyperPanelRadius.getValue(), resources.configuration.screenWidthDp
+        resources.displayMetrics.density, hyperPanelRadius.getValue(), resources.configuration.screenWidthDp,
+        floating = landscapeLayout() == LandscapeLayout.Floating
     )
 }
 
@@ -171,7 +176,7 @@ private class TopEdgeOutlineView(context: Context, private val corner: Float) : 
     }
 }
 
-internal fun View.roundKeyboardTop(effects: PanelEffects) {
+internal fun View.clipKeyboardPanel(effects: PanelEffects) {
     val radius = effects.cornerPx
     clipToOutline = radius > 0f
     outlineProvider = if (radius <= 0f) ViewOutlineProvider.BACKGROUND else object : ViewOutlineProvider() {
@@ -182,9 +187,9 @@ internal fun View.roundKeyboardTop(effects: PanelEffects) {
             val height = view.height.toFloat()
             path.reset()
             if (effects.transparent) {
-                path.addRoundRect(0f, 0f, width, height, glassPanelRadii(width, height, radius), Path.Direction.CW)
+                path.addRoundRect(0f, 0f, width, height, glassPanelRadii(width, height, radius, effects.floating), Path.Direction.CW)
             } else {
-                path.addContinuousRoundRect(0f, 0f, width, height, radius, topOnly = true)
+                path.addContinuousRoundRect(0f, 0f, width, height, radius, topOnly = !effects.floating)
             }
             outline.setPath(path)
         }

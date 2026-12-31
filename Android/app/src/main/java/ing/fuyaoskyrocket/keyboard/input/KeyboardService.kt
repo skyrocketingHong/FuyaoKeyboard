@@ -139,7 +139,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         } else {
             showStatusIcon(StatusIconMapping.fromEntry(rimeConnection.runImmediately { inputMethodEntryCached }))
         }
-        window.window?.applyKeyboardBars(ThemeManager.keyboardTheme, isVirtualKeyboard)
+        updateKeyboardBars(isVirtualKeyboard)
     }
 
     private var capabilityFlags = CapabilityFlags.DefaultFlags
@@ -390,12 +390,22 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     private fun replaceInputViews(theme: Theme) {
         closeLanguagePicker()
-        val target = window.window ?: return
+        if (window.window == null) return
         refreshPending = false
         renderedFont = keyboardSystemFont(this, refresh = true)
         replaceInputView(theme)
         replaceCandidateView(theme)
-        target.applyKeyboardBars(theme, inputDeviceMgr.isVirtualKeyboard)
+        updateKeyboardBars()
+    }
+
+    private fun updateKeyboardBars(virtual: Boolean = inputDeviceMgr.isVirtualKeyboard) {
+        val input = inputView ?: return
+        val mode = when {
+            !virtual -> ImeBarMode.Hardware
+            input.floating -> ImeBarMode.Floating
+            else -> ImeBarMode.Docked
+        }
+        window.window?.applyKeyboardBars(input.theme, mode)
     }
 
     private var refreshPending = false
@@ -1237,7 +1247,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         InputFeedbacks.syncSystemPrefs()
         HyperOsImeBridge.onKeyboardWindowShown()
         inputView?.requestApplyInsets()
-        window.window?.applyKeyboardBars(ThemeManager.keyboardTheme, inputDeviceMgr.isVirtualKeyboard)
+        updateKeyboardBars()
     }
 
     override fun onCreateInputView(): View? {
@@ -1272,17 +1282,28 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     override fun onComputeInsets(outInsets: Insets) {
         if (inputDeviceMgr.isVirtualKeyboard) {
-            inputView?.keyboardView?.getLocationInWindow(inputViewLocation)
+            val input = inputView
+            val panel = input?.keyboardView
+            panel?.getLocationInWindow(inputViewLocation)
             outInsets.apply {
-                contentTopInsets = inputViewLocation[1] + (inputView?.compositionInset ?: 0)
+                val floating = input?.floating == true
+                val top = inputViewLocation[1] + (input?.compositionInset ?: 0)
+                contentTopInsets = if (floating || panel == null) decorView.height else top
                 visibleTopInsets = contentTopInsets
-                val bubble = inputView?.preeditTouchBounds()
-                if (bubble == null) {
+                val bubble = input?.preeditTouchBounds()
+                touchableRegion.setEmpty()
+                if (!floating && bubble == null) {
                     touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
                 } else {
                     touchableInsets = Insets.TOUCHABLE_INSETS_REGION
-                    touchableRegion.set(0, contentTopInsets, decorView.width, decorView.height)
-                    touchableRegion.union(bubble)
+                    if (floating && panel != null) {
+                        // Leave the editor usable around the panel, including below it.
+                        val x = inputViewLocation[0]
+                        touchableRegion.set(x, top, x + panel.width, inputViewLocation[1] + panel.height)
+                    } else {
+                        touchableRegion.set(0, top, decorView.width, decorView.height)
+                    }
+                    if (bubble != null) touchableRegion.union(bubble)
                 }
             }
         } else {
@@ -1501,7 +1522,7 @@ open class KeyboardService : LifecycleInputMethodService() {
             // editorInfo and capFlags should be up-to-date
             inputView?.startInput(info, capabilityFlags, restarting)
             dictation?.editorReady()
-            window.window?.applyKeyboardBars(ThemeManager.keyboardTheme, inputDeviceMgr.isVirtualKeyboard)
+            updateKeyboardBars()
         } else {
             if (currentInputConnection?.monitorCursorAnchor() != true) {
                 if (!decorLocationUpdated) {

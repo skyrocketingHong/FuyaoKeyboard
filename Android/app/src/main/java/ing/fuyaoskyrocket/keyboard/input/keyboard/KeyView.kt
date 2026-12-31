@@ -37,11 +37,9 @@ abstract class KeyView internal constructor(
 
     private val cachedLocation = intArrayOf(0, 0)
     private val cachedBounds = Rect()
-    private var boundsValid = false
+    // Moving the floating panel changes window coordinates without laying out individual keys.
     val bounds: Rect
-        get() = cachedBounds.also {
-            if (!boundsValid) updateBounds()
-        }
+        get() = cachedBounds.also { updateBounds() }
 
     // Edge expansion enlarges the hit area without stretching the face.
     @FloatRange(0.0, 1.0)
@@ -85,12 +83,6 @@ abstract class KeyView internal constructor(
     fun updateBounds() {
         val (x, y) = cachedLocation.also { face.getLocationInWindow(it) }
         cachedBounds.set(x, y, x + face.width, y + face.height)
-        boundsValid = true
-    }
-
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        boundsValid = false
-        super.onLayout(changed, left, top, right, bottom)
     }
 }
 

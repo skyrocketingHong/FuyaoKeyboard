@@ -80,7 +80,7 @@ import ing.fuyaoskyrocket.keyboard.input.preedit.SoftPreeditView
 import ing.fuyaoskyrocket.keyboard.input.preedit.preeditStyle
 import ing.fuyaoskyrocket.keyboard.input.panelEffects
 import ing.fuyaoskyrocket.keyboard.input.remainingBottomBarInset
-import ing.fuyaoskyrocket.keyboard.input.roundKeyboardTop
+import ing.fuyaoskyrocket.keyboard.input.clipKeyboardPanel
 import splitties.dimensions.dp
 import splitties.views.backgroundColor
 import splitties.views.dsl.constraintlayout.below
@@ -141,6 +141,7 @@ class KeyboardPreviewUi internal constructor(
     private var previewTheme = theme
     private var renderedFont = keyboardSystemFont(ctx, refresh = true)
     private var effects = ctx.panelEffects()
+    internal val floating get() = effects.floating
     internal var sizeDraft: KeyboardSizeDraft? = null
     internal var preeditDraft: PreeditStyle? = null
     private var preedit: SoftPreeditView? = null
@@ -179,7 +180,8 @@ class KeyboardPreviewUi internal constructor(
             val panel = ExpandedCandidateLayout(ctx, theme, barHeight, {}, {}, {}, {})
             table = panel
             val flow = keyboardPrefs.expandedCandidateStyle.getValue() == ExpandedCandidateStyle.Flexbox
-            val width = ctx.resources.displayMetrics.widthPixels - 2 * ctx.keyboardSize(sizeDraft).sidePaddingPx
+            val size = ctx.keyboardSize(sizeDraft)
+            val width = previewWidth(size.floatingWidthPx) - 2 * size.sidePaddingPx
             val adapter = ExpandedCandidatesAdapter(theme, CandidateFilter.All, flow,
                 appearance.columns(landscape, width, ctx.dp(44)), {}, { _, _ -> }, appearance)
             panel.recyclerView.layoutManager = adapter.manager(ctx)
@@ -401,6 +403,11 @@ class KeyboardPreviewUi internal constructor(
         return wave
     }
 
+    private fun previewWidth(floatingWidth: Int): Int {
+        val screen = ctx.resources.displayMetrics.widthPixels
+        return if (floatingWidth == 0) screen else minOf(floatingWidth, (screen - ctx.dp(16)).coerceAtLeast(1))
+    }
+
     fun recalculateSize() {
         val size = ctx.keyboardSize(sizeDraft)
         val edge = maxOf(size.sidePaddingPx, effects.toolbarInsetPx)
@@ -426,7 +433,7 @@ class KeyboardPreviewUi internal constructor(
         val inset = root.rootWindowInsets?.bottomBarInset(landscape) ?: 0
         lastBottomInset = inset
         val clearance = remainingBottomBarInset(inset, inset, 0, landscape, size.avoidBottomBar, size.bottomInsetOffsetPx)
-        intrinsicWidth = ctx.resources.displayMetrics.widthPixels
+        intrinsicWidth = previewWidth(size.floatingWidthPx)
         val style = preeditDraft ?: keyboardPrefs.preeditStyle(previewTheme)
         val bubbleHeight = measurePreedit(size.sidePaddingPx, style).takeUnless { bar == PreviewBar.LiveSpectrum } ?: 0
         val integratedHeight = if (style.integrated) bubbleHeight else 0
@@ -435,7 +442,7 @@ class KeyboardPreviewUi internal constructor(
         dock?.recording(bar == PreviewBar.LiveSpectrum || bar == PreviewBar.Spectrum)
         dock?.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = size.bottomPaddingPx }
         table?.let { panel ->
-            panel.bindDock(dock?.panelSlot)
+            panel.bindDock(if (floating) null else dock?.panelSlot)
             val localDock = (dock?.rowHeight ?: 0) + size.bottomPaddingPx + clearance
             panel.previewInsets(integratedHeight + barHeight, localDock)
             panel.updateLayoutParams<ConstraintLayout.LayoutParams> {
@@ -501,7 +508,7 @@ class KeyboardPreviewUi internal constructor(
 
     private fun replacePanel(background: Drawable?) {
         effects = ctx.panelEffects()
-        fakeInputView.roundKeyboardTop(effects)
+        fakeInputView.clipKeyboardPanel(effects)
         bkg.removeAllViews()
         panelSample = previewBackground?.takeIf { effects.transparent }?.let { WallpaperBlur(it).apply {
             radius = effects.radiusPx
@@ -531,7 +538,7 @@ class KeyboardPreviewUi internal constructor(
                 below(fakeKawaiiBar)
                 centerHorizontally()
             })
-            if (keyboardPrefs.customDock.getValue()) {
+            if (floating || keyboardPrefs.customDock.getValue()) {
                 dock = KeyboardDock(ctx, theme).also { row ->
                     add(row, lParams(matchConstraints, row.rowHeight) {
                         below(fakeKeyboardWindow)

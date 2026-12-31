@@ -12,17 +12,25 @@ import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.data.theme.keyboardPanelColor
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
+import ing.fuyaoskyrocket.keyboard.hyperos.bottomBarColorArgs
 import ing.fuyaoskyrocket.keyboard.utils.DeviceUtil
+
+internal enum class ImeBarMode { Docked, Floating, Hardware }
 
 /** The IME window owns the backdrop. Skin opacity and the choice of dock controls never
  * change how much of it the system lets through. Hardware candidates have no panel below. */
-internal fun Window.applyKeyboardBars(theme: Theme, virtual: Boolean) {
+internal fun Window.applyKeyboardBars(theme: Theme, mode: ImeBarMode) {
+    val virtual = mode != ImeBarMode.Hardware
     val panel = theme.keyboardPanelColor(theme.hasKeyBorders)
     WindowCompat.setDecorFitsSystemWindows(this, !virtual)
     WindowCompat.getInsetsController(this, decorView).isAppearanceLightNavigationBars = !theme.isDark
     isNavigationBarContrastEnforced = false
     // One UI can reserve an opaque navigation strip outside the drawable IME area.
     @Suppress("DEPRECATION")
-    navigationBarColor = if (virtual && !DeviceUtil.isSamsungOneUI) Color.TRANSPARENT else panel
-    HyperOsImeBridge.updateBottomBarColor(panel, theme.keyTextColor, theme.isDark, transparent = virtual)
+    navigationBarColor = when (mode) {
+        ImeBarMode.Docked -> if (DeviceUtil.isSamsungOneUI) panel else Color.TRANSPARENT
+        ImeBarMode.Floating -> Color.TRANSPARENT
+        ImeBarMode.Hardware -> panel
+    }
+    HyperOsImeBridge.updateBottomBarColor(bottomBarColorArgs(panel, theme.keyTextColor, mode), theme.isDark)
 }

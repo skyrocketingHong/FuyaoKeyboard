@@ -45,6 +45,8 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
 
     inner class Internal : ManagedPreferenceInternal(sharedPreferences) {
         val firstRun = bool("first_run", true)
+        internal val floatingX = float("floating_keyboard_x", .9f)
+        internal val floatingY = float("floating_keyboard_y", .85f)
         val lastSymbolLayout = string("last_symbol_layout", PickerWindow.Key.Symbol.name)
         val lastPickerType = string("last_picker_type", PickerWindow.Key.Emoji.name)
         val verboseLog = bool("verbose_log", false)
@@ -291,6 +293,9 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val pickerScale get() = pickerItemScale.getValue().coerceIn(70, 140) / 100f
 
         internal val landscapeLayout = enumList(R.string.landscape_layout, "landscape_layout", LandscapeLayout.Full)
+        internal val floatingWidth = int(R.string.floating_width, "floating_keyboard_width", 360, 280, 520, "dp") {
+            landscapeLayout.getValue() == LandscapeLayout.Floating
+        }
         val keyboardHeightPercent = parameter("keyboard_height_percent", defaultKeyboardHeightPercent(false))
         val keyboardHeightPercentLandscape = parameter("keyboard_height_percent_landscape", defaultKeyboardHeightPercent(true))
         val keyboardSidePadding = parameter("keyboard_side_padding", 0)

@@ -287,6 +287,8 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     override fun onImeUpdate(ime: InputMethodEntry) = refreshPinnedOptions()
     override fun onStatusAreaUpdate(actions: Array<Action>) = refreshPinnedOptions()
 
+    internal fun showLandscapeLayouts(anchor: View) = statusActions.landscapeLayouts(anchor)
+
     private fun performToolbarAction(action: ToolbarAction, anchor: View) {
         statusActions.dismiss()
         when (action) {
@@ -300,7 +302,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             ToolbarAction.Phrases -> windowManager.attachWindow(PhrasesWindow())
             ToolbarAction.Rime -> AppUtil.launchMainToInputMethodList(context)
             ToolbarAction.Model -> statusActions.inputModes(anchor)
-            ToolbarAction.Landscape -> statusActions.landscapeLayouts(anchor)
+            ToolbarAction.Landscape -> showLandscapeLayouts(anchor)
             ToolbarAction.Ascii -> service.postRimeJob { toggleIme() }
             ToolbarAction.Inspector -> if (prefs.internal.editorInfoInspector.getValue())
                 windowManager.attachWindow(EditorInfoWindow())

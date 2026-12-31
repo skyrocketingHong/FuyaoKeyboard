@@ -20,6 +20,8 @@ import ing.fuyaoskyrocket.keyboard.utils.alpha
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
+import ing.fuyaoskyrocket.keyboard.input.keyboard.LandscapeLayout
+import ing.fuyaoskyrocket.keyboard.input.keyboard.landscapeLayout
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import splitties.dimensions.dp
@@ -27,13 +29,15 @@ import splitties.dimensions.dp
 /** The panel owns the background and the navigation inset. This layer draws only controls. */
 internal class KeyboardDock(context: Context, private val theme: Theme, private val service: KeyboardService? = null) : FrameLayout(context) {
     private val prefs = AppPrefs.getInstance().keyboard
+    private val floating = context.landscapeLayout() == LandscapeLayout.Floating
+    private val controls = prefs.customDock.getValue()
     private val heightPref = prefs.dockHeight.let {
         if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) it.second else it.first
     }
-    var rowHeight = dp(heightPref.getValue().coerceIn(44, 80))
+    var rowHeight = dp(if (controls) heightPref.getValue().coerceIn(44, 80) else 44)
         private set
     private var side = dp(prefs.dockSide.getValue().coerceIn(0, 72))
-    private val buttonWidth = dp(56)
+    private val buttonWidth = if (controls) dp(56) else 0
     // The dock already applies the user's side padding. Reserve just the two
     // fixed hit targets, including when the vendor reparents this whole row.
     val panelSlot = FrameLayout(context).also { slot ->
@@ -42,6 +46,18 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
             rightMargin = buttonWidth
         })
     }
+
+    val handle = if (floating) FrameLayout(context).apply {
+        contentDescription = context.getString(R.string.floating_handle)
+        isFocusable = true
+        addView(View(context).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(3f)
+                setColor(this@KeyboardDock.theme.keyTextColor.alpha(.58f))
+            }
+        }, LayoutParams(dp(52), dp(5), Gravity.CENTER))
+        panelSlot.addView(this)
+    } else null
 
     private fun button(icon: Int, label: Int, gravity: Int, action: () -> Unit) =
         ToolButton(context, icon, theme).apply {
@@ -53,7 +69,7 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
                 if (!dispatchingTouchClick && !hasTouch) InputFeedbacks.hapticFeedback(this)
                 action()
             }
-            this@KeyboardDock.addView(this, LayoutParams(buttonWidth, LayoutParams.MATCH_PARENT,
+            if (controls) this@KeyboardDock.addView(this, LayoutParams(buttonWidth, LayoutParams.MATCH_PARENT,
                 gravity or Gravity.CENTER_VERTICAL))
         }
 
@@ -94,7 +110,7 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
 
     fun preview(draft: KeyboardSizeDraft?) {
         fun read(field: ManagedPreference.PInt) = draft?.takeIf { it.field === field }?.value ?: field.getValue()
-        rowHeight = dp(read(heightPref).coerceIn(44, 80))
+        rowHeight = dp(if (controls) read(heightPref).coerceIn(44, 80) else 44)
         side = dp(read(prefs.dockSide).coerceIn(0, 72))
         val size = read(prefs.dockIconSize)
         languages.resizeIcon(size)
@@ -103,7 +119,8 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val x = minOf(side, (MeasureSpec.getSize(widthMeasureSpec) / 2 - buttonWidth).coerceAtLeast(0))
+        val handleSpace = if (floating) dp(40) else 0
+        val x = minOf(side, (MeasureSpec.getSize(widthMeasureSpec) / 2 - buttonWidth - handleSpace).coerceAtLeast(0))
         setPadding(x, 0, x, 0)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }

@@ -153,13 +153,15 @@ private class PreviewHost(context: android.content.Context, private var snapshot
         val widthPx = keyboard.intrinsicWidth
         val heightPx = keyboard.intrinsicHeight
         if (widthPx <= 0 || heightPx <= 0) return
-        val scale = minOf(width.toFloat() / widthPx, height * .92f / heightPx)
+        val floating = keyboard.floating
+        val available = if (floating) width * .84f else width.toFloat()
+        val scale = minOf(available / widthPx, height * .92f / heightPx)
         keyboard.root.pivotX = 0f
         keyboard.root.pivotY = 0f
         keyboard.root.scaleX = scale
         keyboard.root.scaleY = scale
         keyboard.root.translationX = (width - widthPx * scale) / 2
-        keyboard.root.translationY = height - heightPx * scale
+        keyboard.root.translationY = (height - heightPx * scale) * if (floating) .5f else 1f
         keyboard.invalidateSamples()
     }
 }

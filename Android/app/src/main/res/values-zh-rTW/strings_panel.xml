@@ -27,6 +27,13 @@
     <string name="auto_avoid_bottom_bar">自動避開系統底部列</string>
     <string name="landscape_layout">橫向鍵盤</string>
     <string name="landscape_full">全寬鍵盤</string>
+    <string name="landscape_floating">浮動鍵盤</string>
+    <string name="floating_width">浮動鍵盤寬度</string>
+    <string name="floating_handle">拖移以移動鍵盤，點一下切換配置</string>
+    <string name="floating_left">鍵盤左移</string>
+    <string name="floating_right">鍵盤右移</string>
+    <string name="floating_up">鍵盤上移</string>
+    <string name="floating_down">鍵盤下移</string>
     <string name="landscape_split">分離式鍵盤（中間留空）</string>
     <string name="landscape_split_numbers">分離式鍵盤（數字九宮格）</string>
     <string name="bottom_inset_offset">避讓高度微調</string>

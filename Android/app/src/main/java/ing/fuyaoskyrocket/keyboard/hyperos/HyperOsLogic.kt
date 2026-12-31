@@ -8,6 +8,7 @@ package ing.fuyaoskyrocket.keyboard.hyperos
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import ing.fuyaoskyrocket.keyboard.input.ImeBarMode
 
 // Pure logic of HyperOsImeBridge: no framework access, so it is unit-tested on the host JVM.
 
@@ -39,8 +40,11 @@ internal data class BottomBarColorArgs(
 internal fun bottomBarColorArgs(
     backgroundColor: Int,
     foregroundColor: Int,
-    transparent: Boolean
+    mode: ImeBarMode
 ): BottomBarColorArgs {
+    // In floating mode release the vendor customization altogether. There is no dock
+    // under the keys, and no panel color to apply at the bottom of the screen.
+    if (mode == ImeBarMode.Floating) return BottomBarColorArgs(false, 0, 0, 0)
     val panel = Color(backgroundColor or 0xff000000.toInt())
     val base = panel.luminance()
     fun contrast(ink: Color): Float {
@@ -56,7 +60,7 @@ internal fun bottomBarColorArgs(
     }
     val muted = (icon and 0xffffff) or 0xb8000000.toInt()
     val secondary = if (contrast(Color(muted).compositeOver(panel)) >= 3f) muted else icon
-    return BottomBarColorArgs(true, if (transparent) 0 else backgroundColor, icon, secondary)
+    return BottomBarColorArgs(true, if (mode == ImeBarMode.Docked) 0 else backgroundColor, icon, secondary)
 }
 
 /** Argument of `setMiuiPhraseThemeFollowInputMethod(int)`. */

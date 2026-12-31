@@ -46,6 +46,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
+import ing.fuyaoskyrocket.keyboard.input.keyboard.LandscapeLayout
 import ing.fuyaoskyrocket.keyboard.input.keyboard.bottomInsetOffsetRange
 import ing.fuyaoskyrocket.keyboard.input.keyboard.bottomPaddingRange
 import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardHeightRange
@@ -274,10 +275,11 @@ private fun AppPrefs.Keyboard.LayoutSizeOptions(landscape: Boolean, preview: (Ke
         }
     }
     SectionHeader(stringResource(if (landscape) R.string.landscape else R.string.portrait))
-    if (landscape) Group(null, landscapeLayout)
+    if (landscape) Group(null, landscapeLayout, floatingWidth, preview = preview)
     SettingsGroup {
         slider(R.string.keyboard_height, if (landscape) keyboardHeightPercentLandscape else keyboardHeightPercent,
             keyboardHeightRange, "%")
+        if (landscape && landscapeLayout.getValue() == LandscapeLayout.Floating) return@SettingsGroup
         slider(R.string.keyboard_side_padding, if (landscape) keyboardSidePaddingLandscape else keyboardSidePadding,
             0..maxKeyboardSidePaddingDp(width, landscape && landscapeLayout.getValue().split).coerceAtLeast(1))
         FuyaoSwitchPreference(
