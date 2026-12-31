@@ -140,7 +140,17 @@ struct CandidateStyle: Codable, Equatable {
 
     // The paged row uses larger numbers and a roomier selection than the capsule.
     func standard(for metric: Metric) -> CGFloat {
-        if mode == .compact, metric == .width { return 428 }
+        if metric == .opacity, blur { return 18 }
+        if mode == .compact {
+            switch metric {
+            case .width: return 398
+            case .wordSize: return 16
+            case .numberSize: return 8
+            case .numberGap, .padding: return 5
+            case .gap: return 4
+            default: break
+            }
+        }
         guard mode == .paged else { return metric.standard }
         switch metric {
         case .rowHeight: return 36
@@ -163,6 +173,10 @@ struct CandidateStyle: Codable, Equatable {
     func color(_ ink: Ink, dark: Bool) -> NSColor {
         let fallback: UInt32
         switch (mode, ink, dark) {
+        case (.compact, .selection, false): fallback = 0x97B34AFF
+        case (.compact, .text, false): fallback = 0x242424FF
+        case (.compact, .number, false): fallback = 0x707070FF
+        case (.compact, .separator, false): fallback = 0x00000010
         case (.paged, .selection, false): fallback = 0xAAC357FF
         case (.paged, .selectedText, false), (.paged, .selectedNumber, false): fallback = 0x000000FF
         case (.paged, .number, false): fallback = 0x393939FF

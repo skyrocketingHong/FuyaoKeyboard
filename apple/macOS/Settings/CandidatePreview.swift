@@ -126,7 +126,7 @@ struct CandidatePreview: View {
                 if page == 1 { return ["我局", "我接", "我将", "我就", "我叫", "我家"] }
                 return style.mode == .paged
                     ? ["我觉得", "我决定", "我绝对", "我觉", "我绝", "莴苣", "卧具", "蜗居", "我局"]
-                    : ["的", "到", "对", "✅", "道", "多", "得", "🉐"]
+                    : ["多少啊", "打算", "大事", "大师", "大赛", "大叔", "打扫", "大声", "打算好", "大树", "大使", "大山"]
             }
             switch tab {
             case .frequency:
@@ -140,13 +140,13 @@ struct CandidatePreview: View {
         }
 
         @MainActor func populate(_ view: CandidateView, target: Sample.Coordinator) {
-            let code = expanded ? (tab == .components ? "ma ma ma" : "d d") : (style.mode == .paged ? "wo jue d" : "d")
+            let code = expanded ? (tab == .components ? "ma ma ma" : "d d") : (style.mode == .paged ? "wo jue d" : "d s a")
             view.configure(style: style, expanded: expanded, canExpand: true, tab: tab,
                            preedit: style.showCode ? code : "", page: page, last: page == 1, conversion: false,
                            darkOverride: dark)
             let examples = words.enumerated().map { index, text in
                 let note = switch text {
-                case "的": "de"
+                case "多少啊": "duō shǎo a"
                 case "得到": "dé dào"
                 case "我觉得": "wǒ jué de"
                 default: ""

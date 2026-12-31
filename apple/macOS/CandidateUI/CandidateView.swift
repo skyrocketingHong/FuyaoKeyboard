@@ -96,7 +96,8 @@ final class CandidateView: NSView {
         wantsLayer = true
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
-        blur.material = .popover
+        // A nonactivating panel must sample the actual client window underneath it.
+        blur.material = .menu
         blur.blendingMode = preview ? .withinWindow : .behindWindow
         blur.state = .active
         tint.wantsLayer = true
@@ -148,8 +149,8 @@ final class CandidateView: NSView {
 
     private func applyDisplayOptions() {
         let settings = NSWorkspace.shared
-        let opaque = settings.accessibilityDisplayShouldReduceTransparency
         let contrast = settings.accessibilityDisplayShouldIncreaseContrast
+        let opaque = settings.accessibilityDisplayShouldReduceTransparency || contrast
         blur.isHidden = opaque || !style.blur
         pager.effectIsInteractive = !settings.accessibilityDisplayShouldReduceMotion && !opaque
         effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -163,7 +164,7 @@ final class CandidateView: NSView {
             document.separator = line
             document.thickness = contrast ? max(1, style[.separator]) : style[.separator]
             let ink = contrast ? NSColor.labelColor : style.color(.control, dark: dark)
-            disclosure.contentTintColor = ink.withAlphaComponent(contrast ? 1 : ink.alphaComponent * 0.5)
+            disclosure.contentTintColor = ink.withAlphaComponent(contrast ? 1 : ink.alphaComponent * 0.36)
             for case let button as NSButton in controls.arrangedSubviews { button.contentTintColor = ink }
             for case let label as NSTextField in controls.arrangedSubviews { label.textColor = ink }
             for case let label as NSTextField in header.arrangedSubviews {
@@ -269,7 +270,7 @@ final class CandidateView: NSView {
         }
         let title = expanded ? keyboardString("收起候选") : keyboardString("展开候选")
         disclosure.image = NSImage(systemSymbolName: expanded ? "chevron.up" : "chevron.down", accessibilityDescription: title)?
-            .withSymbolConfiguration(.init(pointSize: style[.controlSize] * 0.72, weight: .semibold))
+            .withSymbolConfiguration(.init(pointSize: style[.controlSize] * 0.65, weight: .bold))
         disclosure.setAccessibilityLabel(title)
         disclosure.toolTip = title
         applyDisplayOptions()
