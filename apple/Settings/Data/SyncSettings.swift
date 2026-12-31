@@ -8,6 +8,8 @@ struct SyncSettings: View {
     private enum Location { case rime, directory, webDAV }
     #if os(macOS)
     @State private var location = Location.rime
+    @State private var installedName: String?
+    private let pendingName: LocalizedStringKey = "设备名称尚未生效。请点“保存并立即同步”完成改名。"
     #else
     @State private var location = Location.directory
     #endif
@@ -31,6 +33,16 @@ struct SyncSettings: View {
                     Text("共享目录").tag(Location.directory)
                     Text("HTTPS WebDAV").tag(Location.webDAV)
                 }
+                #if os(macOS)
+                if location == .rime {
+                    // Display the existing ID without pinning it in an unedited legacy plan.
+                    TextField("设备名称", text: Binding(
+                        get: { plan.rimeDeviceName ?? installedName ?? "" },
+                        set: { plan.rimeDeviceName = $0 }
+                    ), prompt: Text("自动生成"))
+                    .autocorrectionDisabled()
+                }
+                #endif
                 if location != .rime { TextField("设备名称", text: $plan.label) }
                 if location == .webDAV {
                     TextField("HTTPS 目录地址", text: $plan.address)
@@ -58,7 +70,8 @@ struct SyncSettings: View {
                 }
             } footer: {
                 if location == .rime {
-                    Text("选择与鼠须管相同的同步根目录。各设备按安装标识保存明文词库快照，请仅选择可信目录。")
+                    Text("选择与鼠须管共用的可信同步目录。明文词库快照保存在以设备名称命名的子目录中。")
+                    Text("留空沿用本机的 Rime 标识，首次使用时自动生成。点击“保存并立即同步”后改名，原目录和文件会保留。")
                     if includeLearning {
                         Text("学习记录和个人排序模型单独加密，各台 Mac 使用相同的 12 至 256 个字符的恢复口令。")
                     }
@@ -100,7 +113,7 @@ struct SyncSettings: View {
                 if let status { Text(status) }
             } footer: {
                 if location == .rime {
-                    Text("同步时由输入法合并词库，不会替换方案和设备标识。其他 Rime 客户端也需要执行同步。")
+                    Text("同步时由输入法合并词库，不会替换方案。其他 Rime 客户端也需要执行同步。")
                 } else {
                     Text("同步会合并个人词库、学习记录与删除标记。请先收起键盘，避免同时修改。")
                 }
@@ -109,6 +122,9 @@ struct SyncSettings: View {
         .formStyle(.grouped)
         .navigationTitle("多设备同步")
         .task {
+            #if os(macOS)
+            installedName = SyncPlan.currentRimeDeviceName(root: root)
+            #endif
             do {
                 if let saved = try await SyncCoordinator.shared.plan() {
                     plan = saved
@@ -152,6 +168,18 @@ struct SyncSettings: View {
     private func save(now: Bool) {
         var value = plan
         value.rimeLearning = location == .rime ? includeLearning : nil
+        #if os(macOS)
+        if location == .rime, let name = value.rimeDeviceName?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !name.isEmpty {
+            guard SyncPlan.validRimeDeviceName(name) else {
+                status = "设备名称不能以点开头，也不能包含斜线、反斜线或冒号。请换一个简短的名称。"
+                return
+            }
+            value.rimeDeviceName = name
+        } else {
+            value.rimeDeviceName = nil
+        }
+        #endif
         if location == .webDAV { value.folder = nil }
         else {
             guard value.folder != nil else { status = "请选择共享目录。"; return }
@@ -162,7 +190,12 @@ struct SyncSettings: View {
         busy = true
         status = nil
         operation = Task {
-            defer { busy = false }
+            defer {
+                #if os(macOS)
+                if now && location == .rime { installedName = SyncPlan.currentRimeDeviceName(root: root) }
+                #endif
+                busy = false
+            }
             do {
                 plan = try await SyncCoordinator.shared.save(value)
                 active = true
@@ -172,10 +205,22 @@ struct SyncSettings: View {
                 }
                 try await BackupScheduler.update(root: root)
                 status = now ? "同步完成。" : "计划已保存。"
+                #if os(macOS)
+                if !now, location == .rime, let name = plan.rimeDeviceName, name != installedName {
+                    status = pendingName
+                }
+                #endif
             } catch {
                 #if os(macOS)
-                if error is RimeFolderError {
-                    status = "本机词库未完成同步。请确认已启用个性化学习，在非远程、非 Apple Intelligence 模式下切换到扶摇输入法后重试。"
+                if let failure = error as? RimeFolderError {
+                    switch failure {
+                    case .deviceNameConflict:
+                        status = "同步目录中已有同名设备，请换一个设备名称。"
+                    case .deviceNamePending:
+                        status = pendingName
+                    case .inputUnavailable, .mergeFailed:
+                        status = "本机词库未完成同步。请确认已启用个性化学习，在非远程、非 Apple Intelligence 模式下切换到扶摇输入法后重试。"
+                    }
                     return
                 }
                 #endif

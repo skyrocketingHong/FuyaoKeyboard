@@ -83,7 +83,9 @@ Request a Rime sync under Personal Learning to create or merge dictionary snapsh
 
 ### Share a dictionary with other Rime clients on Mac
 
-Enable Personal Learning, then open Backup and sync › Sync across devices. Choose Rime sync folder and select the same sync root as Squirrel or another Rime client. Choose the parent of the device folders and save the plan with immediate sync. Each installation keeps its own ID. Only use a trusted folder because Rime snapshots in `<installation_id>/*.userdb.txt` are plain text. Run sync in the other clients as well.
+Enable Personal Learning, then open Backup and sync › Sync across devices. Choose Rime sync folder and select the parent of the device folders used by Squirrel or another Rime client. Use a trusted folder because Rime snapshots in `<device name>/*.userdb.txt` are plain text. Run sync in the other clients as well.
+
+Device name sets the local `installation_id` in `installation.yaml`. Use a distinct name on each device. Leave it blank to keep the existing ID or let Rime generate one on first use. Choose Save and Sync Now to apply a rename. Background sync never renames a device. Pick another name if a directory already uses it. The previous folder and its files remain intact.
 
 The Mac input method merges snapshots when idle. If prompted, switch to Fuyao Keyboard and finish composing within 30 seconds. Remote input and Apple Intelligence mode keep the personal dictionary read-only.
 

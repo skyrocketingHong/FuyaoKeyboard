@@ -60,18 +60,62 @@ extension EngineTests {
         #expect(try fm.contentsOfDirectory(atPath: folder.path) == [id])
         #expect(try fm.contentsOfDirectory(atPath: snapshot.deletingLastPathComponent().path) == ["fuyao_test.userdb.txt"])
         engine.stop()
-        let peer = RimeFolderSync(vault: b, directory: folder, cipher: nil, allowed: { true })
+        let requested = "书房 Mac (2)"
+        let peer = RimeFolderSync(vault: b, directory: folder, cipher: nil, allowed: { true }, deviceName: requested)
         try await peer.run { snapshots in
-            try await RimeSyncRequest.run(vault: b, snapshots: snapshots, allowed: { true }) {
+            try await RimeSyncRequest.run(vault: b, snapshots: snapshots, deviceName: requested, allowed: { true }) {
                 await RimeSyncRequest.fulfill(vault: b, shared: shared)
             }
         }
         let peerID = try RimeSnapshots.installationID(root: b.root)
-        #expect(peerID != id)
+        #expect(peerID == requested)
         let output = folder.appending(path: peerID + "/fuyao_test.userdb.txt")
         #expect(try String(contentsOf: output, encoding: .utf8).contains("拟"))
         #expect(try String(contentsOf: snapshot, encoding: .utf8) == initial)
+        let renamed = "起居室 Mac"
+        var changed = peer
+        changed.deviceName = renamed
+        try await changed.run { snapshots in
+            try await RimeSyncRequest.run(vault: b, snapshots: snapshots, deviceName: renamed, allowed: { true }) {
+                await RimeSyncRequest.fulfill(vault: b, shared: shared)
+            }
+        }
+        #expect(SyncPlan.currentRimeDeviceName(root: b.root) == renamed)
+        #expect(fm.fileExists(atPath: output.path))
+        let current = folder.appending(path: renamed + "/fuyao_test.userdb.txt")
+        #expect(try String(contentsOf: current, encoding: .utf8).contains("拟"))
+        let installation = b.root.appending(path: "RimeUser/installation.yaml")
+        let before = try Data(contentsOf: installation)
+        #expect(throws: RimeFolderError.mergeFailed) {
+            try RimeSnapshots.withDeviceName("临时设备", root: b.root) { throw RimeFolderError.mergeFailed }
+        }
+        #expect(try Data(contentsOf: installation) == before)
+        try engine.reloadInstallation(user: b.root.appending(path: "RimeUser"), device: renamed)
+        #expect(throws: RimeFolderError.deviceNameConflict) {
+            try RimeSnapshots.withDeviceName(requested, root: b.root) { Issue.record("Reused local sync directory") }
+        }
+        engine.stop()
+        try engine.start(shared: shared, user: b.root.appending(path: "RimeUser"), learningEnabled: true)
+        try engine.reloadInstallation(user: b.root.appending(path: "RimeUser"), device: renamed)
     }
+}
+
+@Test func rimeDeviceNameProtectsOtherDevicesAndBackgroundTasks() async throws {
+    let vault = testVault(), folder = try temporaryFolder()
+    defer { for root in [vault.root, folder] { try? FileManager.default.removeItem(at: root) } }
+    try nativeSnapshot(vault, id: "original")
+    try FileManager.default.createDirectory(at: folder.appending(path: "Mac A"), withIntermediateDirectories: false)
+    var plan = RimeFolderSync(vault: vault, directory: folder, cipher: nil, allowed: { true }, deviceName: "mac a")
+    await #expect(throws: RimeFolderError.deviceNameConflict) {
+        try await plan.run { _ in Issue.record("Collision reached the input method") }
+    }
+    plan.deviceName = "Mac B"
+    plan.background = true
+    await #expect(throws: RimeFolderError.deviceNamePending) {
+        try await plan.run { _ in Issue.record("Background task renamed the device") }
+    }
+    #expect(SyncPlan.currentRimeDeviceName(root: vault.root) == "original")
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["Mac A"])
 }
 
 private func nativeSnapshot(_ vault: DataVault, id: String) throws {
@@ -192,6 +236,15 @@ private func nativeSnapshot(_ vault: DataVault, id: String) throws {
     var plan = SyncPlan()
     try plan.select(folder)
     plan.rimeLearning = false
+    #expect(plan.rimeDeviceName == nil)
+    for invalid in ["", " ", ".hidden", "a/b", "one:two", "a\\b", "a\nb", "__MACOSX",
+                    "import-" + String(repeating: "a", count: 64), String(repeating: "中", count: 86)] {
+        plan.rimeDeviceName = invalid
+        #expect(throws: TransferError.invalid) { _ = try plan.storage() }
+    }
+    plan.rimeDeviceName = "我的 Mac"
+    let saved = try JSONDecoder().decode(SyncPlan.self, from: JSONEncoder().encode(plan))
+    #expect(saved.rimeDeviceName == "我的 Mac" && saved.label.isEmpty)
     guard case .directory(let selected) = try plan.storage() else { Issue.record("Expected a folder"); return }
     #expect(selected.standardizedFileURL.path == folder.standardizedFileURL.path)
     plan.rimeLearning = true

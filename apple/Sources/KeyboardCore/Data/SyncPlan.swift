@@ -13,6 +13,20 @@ public struct SyncPlan: Codable, Sendable {
     public var dictionaries = false
     // nil preserves the encrypted protocol used by previously saved plans.
     public var rimeLearning: Bool?
+    #if os(macOS)
+    // nil keeps the existing installation ID, including plans saved before
+    // native device naming was available. Never reuse a WebDAV display label.
+    public var rimeDeviceName: String?
+
+    public static func currentRimeDeviceName(root: URL) -> String? {
+        try? RimeSnapshots.installationID(root: root)
+    }
+
+    public static func validRimeDeviceName(_ name: String) -> Bool {
+        RimeSnapshots.validDevice(name) && name == name.trimmingCharacters(in: .whitespacesAndNewlines)
+            && name.lowercased().wholeMatch(of: /import-[a-f0-9]{64}/) == nil
+    }
+    #endif
     public var scheduled = false
     public var lastSuccess: Date?
 
@@ -48,6 +62,7 @@ public struct SyncPlan: Codable, Sendable {
     func storage() throws -> SyncStorage {
         #if os(macOS)
         if let rimeLearning {
+            if let rimeDeviceName, !Self.validRimeDeviceName(rimeDeviceName) { throw TransferError.invalid }
             guard let url = try directory(), address.isEmpty, username.isEmpty, secret.isEmpty else { throw TransferError.invalid }
             guard !rimeLearning || BackupCipher.valid(passphrase) else { throw TransferError.password }
             return .directory(url)
@@ -94,6 +109,9 @@ public actor SyncCoordinator {
             } else {
                 plan.source = old.source
             }
+            #if os(macOS)
+            if old.rimeDeviceName != plan.rimeDeviceName { plan.lastSuccess = nil }
+            #endif
         }
         try keychain.save(JSONEncoder().encode(plan), account: "plan", replace: true)
         return plan
@@ -126,8 +144,10 @@ public actor SyncCoordinator {
         #if os(macOS)
         if let learning = plan.rimeLearning, let folder {
             let cipher = learning ? BackupCipher(password: plan.passphrase) : nil
-            try await RimeFolderSync(vault: vault, directory: folder, cipher: cipher, allowed: allowed).run { snapshots in
-                try await RimeSyncRequest.run(vault: vault, snapshots: snapshots, allowed: allowed)
+            let name = plan.rimeDeviceName
+            try await RimeFolderSync(vault: vault, directory: folder, cipher: cipher, allowed: allowed,
+                                     deviceName: name, background: background).run { snapshots in
+                try await RimeSyncRequest.run(vault: vault, snapshots: snapshots, deviceName: name, allowed: allowed)
             }
         } else {
             try await exchange(plan, vault: vault, storage: storage, allowed: allowed)

@@ -568,8 +568,13 @@
 "收起候选" = "Collapse Candidates";
 "Rime 同步目录" = "Rime sync folder";
 "附加个人学习和排序模型" = "Include personal learning and ranking model";
-"选择与鼠须管相同的同步根目录。各设备按安装标识保存明文词库快照，请仅选择可信目录。" = "Choose the same sync root as Squirrel. Each installation stores plaintext dictionary snapshots under its ID. Use only a trusted folder.";
 "学习记录和个人排序模型单独加密，各台 Mac 使用相同的 12 至 256 个字符的恢复口令。" = "Learning records and the personal ranking model are encrypted separately. Use the same 12–256 character passphrase on each Mac.";
 "正在等待本机词库。请切换到扶摇输入法并结束组字。" = "Waiting for the local dictionary. Switch to Fuyao Keyboard and finish composing.";
-"同步时由输入法合并词库，不会替换方案和设备标识。其他 Rime 客户端也需要执行同步。" = "The input method merges dictionaries without replacing schemas or installation IDs. Run sync on your other Rime clients too.";
 "本机词库未完成同步。请确认已启用个性化学习，在非远程、非 Apple Intelligence 模式下切换到扶摇输入法后重试。" = "Dictionary sync did not finish. Enable personal learning, turn off remote input and Apple Intelligence mode, switch to Fuyao Keyboard and try again.";
+"自动生成" = "Generate automatically";
+"选择与鼠须管共用的可信同步目录。明文词库快照保存在以设备名称命名的子目录中。" = "Choose a trusted sync folder shared with Squirrel. Plaintext dictionary snapshots are stored in a subfolder named after this device.";
+"留空沿用本机的 Rime 标识，首次使用时自动生成。点击“保存并立即同步”后改名，原目录和文件会保留。" = "Leave blank to keep the local Rime ID or generate one on first use. Click “Save and sync now” to apply a new name. The old folder and its files are kept.";
+"同步时由输入法合并词库，不会替换方案。其他 Rime 客户端也需要执行同步。" = "The input method merges dictionaries without replacing schemas. Run sync on your other Rime clients too.";
+"设备名称不能以点开头，也不能包含斜线、反斜线或冒号。请换一个简短的名称。" = "Choose a short device name that doesn’t start with a period or contain slashes, backslashes or colons.";
+"同步目录中已有同名设备，请换一个设备名称。" = "A device with this name already exists in the sync folder. Choose a different name.";
+"设备名称尚未生效。请点“保存并立即同步”完成改名。" = "The new device name is pending. Click “Save and sync now” to apply it.";

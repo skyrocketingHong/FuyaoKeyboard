@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 import Foundation
 import ZIPFoundation
+#if os(macOS)
+import RimeKit
+#endif
 
 enum BackupZIP {
     static let limit = 256 << 20
@@ -139,18 +142,92 @@ struct RimeSnapshots: Sendable {
         return bytes
     }
 
-    static func installationID(root: URL) throws -> String {
+    // librime writes a flat installation.yaml. Retain the scalar's range so
+    // a rename leaves the other fields, comments and line endings intact.
+    private static func installation(root: URL) throws -> (file: URL, yaml: String, value: Substring, device: String) {
         let user = root.appending(path: "RimeUser")
         let installation = user.appending(path: "installation.yaml")
         guard FileManager.default.fileExists(atPath: installation.path) else { throw TransferError.empty }
+        let flags = try installation.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard flags.isRegularFile == true, flags.isSymbolicLink != true else { throw TransferError.invalid }
         let yaml = try String(contentsOf: installation, encoding: .utf8)
-        let names = yaml.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("installation_id:") }
-        guard names.count == 1 else { throw TransferError.invalid }
-        let device = names[0].dropFirst("installation_id:".count)
-            .trimmingCharacters(in: .whitespaces.union(.init(charactersIn: "\"'")))
+        let names = yaml.split(whereSeparator: \.isNewline).compactMap {
+            $0.wholeMatch(of: /installation_id[ \t]*:[ \t]*(.*)/)?.1
+        }
+        guard names.count == 1,
+              let value = names[0].wholeMatch(of: /("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^'"].*?)(?:[ \t]+#.*)?[ \t]*/)?.1
+        else { throw TransferError.invalid }
+        let device: String
+        if value.first == "\"" {
+            device = try JSONDecoder().decode(String.self, from: Data(value.utf8))
+        } else if value.first == "'" {
+            device = value.dropFirst().dropLast().replacingOccurrences(of: "''", with: "'")
+        } else {
+            device = String(value)
+        }
         guard validDevice(device) else { throw TransferError.invalid }
-        return device
+        return (installation, yaml, value, device)
     }
+
+    static func installationID(root: URL) throws -> String {
+        try installation(root: root).device
+    }
+
+    #if os(macOS)
+    /// The input method holds the vault lock and has no live Rime sessions.
+    /// Only librime updates the database metadata when it writes a snapshot.
+    @MainActor static func withDeviceName<T>(_ requested: String?, root: URL, perform: () throws -> T) throws -> T {
+        let user = root.appending(path: "RimeUser")
+        let sync = user.appending(path: "sync")
+        let previous = try installation(root: root)
+        let device = requested ?? previous.device
+        guard SyncPlan.validRimeDeviceName(device) else { throw TransferError.invalid }
+        let rename = !device.utf8.elementsEqual(previous.device.utf8)
+        let output = sync.appending(path: device)
+        func isDirectory(_ url: URL) throws -> Bool {
+            var info = stat()
+            if lstat(url.path, &info) != 0 {
+                guard errno == ENOENT else { throw TransferError.access }
+                return false
+            }
+            guard info.st_mode & S_IFMT == S_IFDIR else { throw TransferError.invalid }
+            return true
+        }
+        guard try isDirectory(user) else { throw TransferError.invalid }
+        let hasSync = try isDirectory(sync)
+        if rename {
+            let names = hasSync ? try FileManager.default.contentsOfDirectory(atPath: sync.path) : []
+            guard previous.device.caseInsensitiveCompare(device) != .orderedSame,
+                  !names.contains(where: { $0.caseInsensitiveCompare(device) == .orderedSame }) else {
+                throw RimeFolderError.deviceNameConflict
+            }
+        } else if hasSync {
+            _ = try isDirectory(output)
+        }
+        let engine = RimeEngine.shared
+        try engine.reloadInstallation(user: user, device: previous.device)
+        guard rename else { return try perform() }
+        let quoted = String(decoding: try JSONEncoder().encode(device), as: UTF8.self)
+        var yaml = previous.yaml
+        yaml.replaceSubrange(previous.value.startIndex..<previous.value.endIndex, with: quoted)
+        try Data(yaml.utf8).write(to: previous.file, options: .atomic)
+        do {
+            try engine.reloadInstallation(user: user, device: device)
+            let result = try perform()
+            guard try installationID(root: root) == device, try isDirectory(output) else { throw TransferError.conflict }
+            return result
+        } catch {
+            do {
+                try Data(previous.yaml.utf8).write(to: previous.file, options: .atomic)
+                try engine.reloadInstallation(user: user, device: previous.device)
+            } catch {
+                engine.stop()
+                throw error
+            }
+            throw error
+        }
+    }
+    #endif
 
     static func local(root: URL) throws -> Self {
         let user = root.appending(path: "RimeUser")

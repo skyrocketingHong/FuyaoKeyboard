@@ -241,6 +241,25 @@ public final class RimeEngine {
         }.value
     }
 
+    #if os(macOS)
+    /// Reload the installation before opening a session under a new ID. Keep
+    /// the IME's database and sync directory local to its own user workspace.
+    package func reloadInstallation(user: URL, device: String) throws {
+        guard isIdle else { throw RimeError.engineBusy }
+        guard configuration?.learning == true, configuration?.user.path == user.path else {
+            throw RimeError.unavailable
+        }
+        let api = api()
+        guard api.run_task("installation_update") != 0, let id = api.get_user_id(),
+              String(validatingCString: id) == device else { throw RimeError.syncFailed }
+        var path = [CChar](repeating: 0, count: Int(PATH_MAX))
+        api.get_user_data_sync_dir(&path, path.count)
+        let expected = user.appending(path: "sync").appending(path: device).path
+        let actual = path.withUnsafeBytes { String(validating: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        guard path.last == 0, actual == expected else { throw RimeError.syncFailed }
+    }
+    #endif
+
     /// Sync closes all sessions. Use the task results, not the scheduling receipt.
     public func syncUserData() throws {
         guard configuration?.learning == true else { throw RimeError.unavailable }

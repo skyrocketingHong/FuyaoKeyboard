@@ -3,7 +3,7 @@
 import Foundation
 import RimeKit
 
-public enum RimeFolderError: Error { case inputUnavailable, mergeFailed }
+public enum RimeFolderError: Error { case inputUnavailable, mergeFailed, deviceNameConflict, deviceNamePending }
 
 /// Only the settings app can resolve the user's folder bookmark. The IME
 /// owns the active Rime databases. Notifications convey no data or authority.
@@ -12,6 +12,10 @@ public enum RimeSyncRequest {
     private static func request(_ root: URL) -> URL { root.appending(path: ".rime-request") }
     private static func receipt(_ root: URL, _ token: String) -> URL { root.appending(path: ".rime-receipt-" + token) }
     private static func inbox(_ token: String) -> String { ".rime-inbox-" + token }
+    private struct Transfer: Codable {
+        let files: [String: Data]
+        let deviceName: String?
+    }
 
     @MainActor public static func observe() {
         _ = DistributedNotificationCenter.default().addObserver(forName: wake, object: nil, queue: .main) { _ in
@@ -47,29 +51,32 @@ public enum RimeSyncRequest {
         guard !FileManager.default.fileExists(atPath: result.path) else { return }
         do {
             try engine.start(shared: shared, user: root.appending(path: "RimeUser"), learningEnabled: true)
-            // Instantiate the active schema on a fresh installation before
-            // user_dict_sync enumerates the available user dictionaries.
-            let session = try engine.makeSession()
-            session.close()
             try vault.locked {
-                guard let files = try vault.read(inbox(token), default: [String: Data]?.none) else {
+                guard let transfer = try vault.read(inbox(token), default: Transfer?.none) else {
                     throw TransferError.conflict
                 }
-                let staged = try RimeSnapshots(files: files).staged()
+                let staged = try RimeSnapshots(files: transfer.files).staged()
                 @MainActor func merge() throws {
                     guard try String(contentsOf: file, encoding: .utf8) == token else { throw TransferError.conflict }
-                    try engine.syncUserData()
+                    try RimeSnapshots.withDeviceName(transfer.deviceName, root: root) {
+                        // Open the first user dictionary only after resolving its native user ID.
+                        let session = try engine.makeSession()
+                        session.close()
+                        try engine.syncUserData()
+                    }
                 }
                 if staged.isEmpty { try merge() }
                 else { try vault.replace(staged, applying: merge) }
             }
             try Data(token.utf8).write(to: result, options: .atomic)
+        } catch RimeFolderError.deviceNameConflict {
+            try? Data(("conflict:" + token).utf8).write(to: result, options: .atomic)
         } catch {
             try? Data(("!" + token).utf8).write(to: result, options: .atomic)
         }
     }
 
-    static func run(vault: DataVault, snapshots: RimeSnapshots, allowed: @Sendable () -> Bool,
+    static func run(vault: DataVault, snapshots: RimeSnapshots, deviceName: String? = nil, allowed: @Sendable () -> Bool,
                     notify: @Sendable () async -> Void = {
                         DistributedNotificationCenter.default().postNotificationName(wake, object: nil, userInfo: nil,
                                                                                        deliverImmediately: true)
@@ -82,7 +89,7 @@ public enum RimeSyncRequest {
         try vault.locked {
             guard allowed() else { throw TransferError.access }
             try Task.checkCancellation()
-            try vault.save(snapshots.files, name: inbox(token))
+            try vault.save(Transfer(files: snapshots.files, deviceName: deviceName), name: inbox(token))
         }
         defer {
             if (try? String(contentsOf: file, encoding: .utf8)) == token { try? FileManager.default.removeItem(at: file) }
@@ -95,6 +102,7 @@ public enum RimeSyncRequest {
             guard allowed() else { throw TransferError.access }
             if let result = try? String(contentsOf: response, encoding: .utf8) {
                 if result == token { return }
+                if result == "conflict:" + token { throw RimeFolderError.deviceNameConflict }
                 if result == "!" + token { throw RimeFolderError.mergeFailed }
             }
             if step.isMultiple(of: 10) { await notify() }
@@ -111,6 +119,8 @@ struct RimeFolderSync: Sendable {
     let directory: URL
     let cipher: BackupCipher?
     let allowed: @Sendable () -> Bool
+    var deviceName: String?
+    var background = false
     private static let modelName = "keyboard-ranking-v1.bin"
 
     private struct Attachment: Codable {
@@ -153,6 +163,11 @@ struct RimeFolderSync: Sendable {
         guard destination != home, !destination.hasPrefix(home + "/") else { throw TransferError.invalid }
         let installation = vault.root.appending(path: "RimeUser/installation.yaml")
         let priorDevice = fm.fileExists(atPath: installation.path) ? try RimeSnapshots.installationID(root: vault.root) : nil
+        let renaming = deviceName != nil && deviceName != priorDevice
+        if let deviceName {
+            guard SyncPlan.validRimeDeviceName(deviceName) else { throw TransferError.invalid }
+            guard !renaming || !background else { throw RimeFolderError.deviceNamePending }
+        }
         var observed = [String: String]()
         var incoming = RimeSnapshots()
         var merged = LearningPacket()
@@ -160,8 +175,12 @@ struct RimeFolderSync: Sendable {
         var budget = BackupZIP.limit
         var peers = 0
 
-        for folder in try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-                                                  options: [.skipsHiddenFiles]).sorted(by: { $0.path < $1.path }) {
+        let folders = try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                                                 options: [.skipsHiddenFiles])
+        if renaming, let deviceName, folders.contains(where: {
+            $0.lastPathComponent.caseInsensitiveCompare(deviceName) == .orderedSame
+        }) { throw RimeFolderError.deviceNameConflict }
+        for folder in folders.sorted(by: { $0.path < $1.path }) {
             let device = folder.lastPathComponent
             guard RimeSnapshots.validDevice(device) else { continue }
             let flags = try folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
@@ -197,7 +216,7 @@ struct RimeFolderSync: Sendable {
         try await synchronize(incoming)
         try check()
         let device = try RimeSnapshots.installationID(root: vault.root)
-        guard priorDevice == nil || priorDevice == device else { throw TransferError.conflict }
+        if let expected = deviceName ?? priorDevice, expected != device { throw TransferError.conflict }
         let local = try RimeSnapshots.local(root: vault.root)
         var outgoing = [String: Data]()
         for (name, bytes) in local.files {
@@ -230,6 +249,7 @@ struct RimeFolderSync: Sendable {
         }
         let own = directory.appending(path: device)
         try check()
+        if renaming && fm.fileExists(atPath: own.path) { throw RimeFolderError.deviceNameConflict }
         if !fm.fileExists(atPath: own.path) { try fm.createDirectory(at: own, withIntermediateDirectories: false) }
         try validateDirectory(own)
         try vault.locked(write: false, ensureCurrent)
