@@ -91,6 +91,20 @@ The Mac input method merges snapshots when idle. If prompted, switch to Fuyao Ke
 
 Dictionary-only sync needs no passphrase. To include personal learning and the ranking model, enter the same 12–256 character passphrase on each Mac. The device folder also holds encrypted learning data in `keyboard-learning-v1.bin` and the validated personal ranker in `keyboard-ranking-v1.bin`. A received ranker is a fallback when no local model exists. Local training takes precedence. Other Rime clients can continue using the dictionary snapshots.
 
+### Input Switching and Indicators on Mac
+
+Switch to Fuyao once to start the input method process. Rules keep working when the settings window closes. Open Keyboard › Input Switching and Indicators, choose Add App, select a running app or an application bundle and pick an enabled source. Initially there are no rules and other apps keep the current source. If you also use [Input Source Pro](https://github.com/runjuu/InputSourcePro), configure each app in only one utility.
+
+| Behavior | On entering the app | After a manual switch |
+|---|---|---|
+| Lock Input Source | Select the specified source | Restore the specified source |
+| On Activation | Select the specified source | Keep the temporary choice until the next activation |
+| Remember Last | Use the specified source the first time, then restore the last choice | Remember the choice for this app until the input method exits |
+
+Use the input menu to lock the current source for the app. Unlocking restores the previous rule. Pause automatic switching or remove individual rules in settings. Automatic switching pauses during macOS secure input. These rules select macOS input sources. Fuyao’s internal Rime schema and language preferences remain under Typing and Shortcuts.
+
+Enable the indicator to display a keycap, icon, or icon and name when switching input sources or toggling Fuyao’s English mode. Preview it near the caret, by the pointer, or at the top or bottom of the display. Choose a duration or keep it visible. The caret comes from the active Fuyao input client and falls back to the pointer. Focus and Caps Lock updates rely on events delivered to Fuyao. Reduce Motion disables fades. Enable the menu bar item separately.
+
 ## Appearance and memory checks
 
 On Mac, open Keyboard › Keyboard Appearance. The pinned preview shares the input method’s drawing and sizing code. The default compact horizontal layout uses a minimum row height of 29 pt and shows composition in the host text field. You can also choose paged horizontal or vertical layout. Click the arrow on the compact row to expand. In all layouts, press ⌥↓ to expand and ⌥↑ or Esc to collapse. Horizontal rows and the expanded grid default to six candidates per row, with five visible rows when expanded. Set the count and starting width in Layout. The width stays the same when you expand or collapse the panel. Filter by frequency, radical, stroke count, emoji or character components. The input menu retains the Single Han filter. Component lookup requires an installed component dictionary.
@@ -129,6 +143,8 @@ Building `macos` or `all` automatically invokes the [packaging script](scripts/p
 For `FuyaoKeyboardMac.app` or `FuyaoKeyboardMac Beta.app`, the script checks the identifier, executable and version, then renames the app in place within its channel. If both names exist, the previous build is newer or a path check fails, installation stops and preserves the existing files. Each build tests this migration and compares the resulting files in a temporary directory.
 
 When you open Get Started, the settings app checks for the input source. If missing, it verifies the companion’s signature, identifier and build number, registers it for the current user and checks the system input source list. For a manual installation, you can still choose the input method app. Click Add to Input Sources to request activation of the input method and its Simplified Chinese mode. The app rechecks the enabled list and leaves the current source selected. If macOS requires confirmation, open System Settings › Keyboard, click Edit next to Input Sources, then click + and add Fuyao Keyboard – Simplified under Chinese, Simplified. Reopen System Settings if it still lists the previous build.
+
+After an upgrade, reopen Get Started. If the previous input method is still running, finish composing and choose Reload Input Method. The settings app checks the channel, application path and signatures, switches keyboards temporarily if needed, then restores and verifies the selection. Log out and back in if the running version cannot be verified.
 
 Signed builds require Developer ID Application and Developer ID Installer identities from the same team. After `FUYAO_SIGN=1 bash apple/scripts/build.sh macos`, take the single PKG from `build/apple/<channel>/macos/<number>/`. Keep the Xcode archives, symbols and verification records for traceability. The build verifies the package signature, expands and compares the complete payload and verifies both apps again. The script never installs or submits for notarization. Check notarization, stapling and script and resource licenses before public distribution.
 

@@ -16,6 +16,7 @@
 | FuyaoKeyboardExtension | `apple/iOS/KeyboardExtension/`、`apple/iOS/KeyboardUI/` | UIKit 键盘、触控、预编辑、候选和工具栏 |
 | FuyaoKeyboardMac | `apple/macOS/App/`、`apple/macOS/Settings/` | SwiftUI 设置、资源管理和输入源启用引导 |
 | FuyaoInputMethod | `apple/macOS/InputMethod/`、`apple/macOS/CandidatePanel/` | InputMethodKit 会话、AppKit 候选和工具面板 |
+| Mac 输入源 | `apple/macOS/InputSources/` | 系统输入源、应用规则与菜单图标。输入法进程执行切换，设置应用维护规则和预览。 |
 | Mac 候选界面 | `apple/macOS/CandidateUI/` | 设置预览与输入法共用候选排版、字体回退和皮肤参数 |
 | 共享核心 | `apple/Package.swift`、`apple/Sources/` | 从 KeyboardCore 和 RimeKit 开始，按实际依赖划分预测、学习、剪贴板、符号、备份、同步、偏好和诊断 |
 | 原生库 | `apple/Native/` | 锁定源码版本、摘要和许可，构建真机、模拟器和 Mac 各自的 XCFramework |
@@ -89,6 +90,8 @@ Apple 提供通用端侧生成模型，未公开 QuickType 的完整预测接口
 默认紧凑横排，也支持分页横排和纵向排列。横排和展开列表共用每行候选数，按实际字宽排版。长词向右伸展，展开与收起时窗口等宽。淡入淡出和尺寸变化共用显示时钟，可在过渡中途改变方向。组字时支持方向键、翻页、鼠标和右键操作。上屏后只显示首个联想词，单按空格确认，其他操作取消联想。候选窗口与设置预览共用尺寸、字体顺序和绘制代码。浅色和深色分别配色，缺字按已安装字体顺序回退，最后使用系统字体。
 
 输入法菜单提供方案、中英状态、模型、设置和快捷面板。用可配置的组合键或符号面板承接触屏操作，避开系统快捷键，不依赖全局键盘监听。支持逐应用记忆输入状态，切换窗口时隔离上下文。输入源注册与用户启用分开，个人安装可用 `~/Library/Input Methods/`，全机安装使用 `/Library/Input Methods/`。与鼠须管共用同步根目录，按安装标识交换词库快照。手动同步时可用设备名称设置本机安装标识。禁止共写活跃数据库。可在同一设备目录附加加密的个人学习记录和排序模型。
+
+按应用切换和输入源提示参考 [Input Source Pro 的交互](https://github.com/runjuu/InputSourcePro/tree/9f83badd50526eb3ad43d6a6c52bb270def7bffc)，用 NSWorkspace、公开的 Text Input Sources 接口和 AppKit 实现。输入法进程只响应应用及输入源变更，切换前复核前台进程和安全输入状态，切换后回读实际输入源。切换规则不采集按键、宿主文本或浏览器地址。常驻图标和提示默认关闭。
 
 设置采用 SwiftUI。iPhone 用 `NavigationStack` 和 `Form`，iPad 用 `NavigationSplitView`，Mac 用原生 `Settings` 场景。Mac 参照 Android 的设置分组，使用原生控件。“输入与模型”中的“输入模型”集中管理输入模式、万象、自研模型、动态词库和个人学习。“键盘”中的“键盘外观”负责皮肤与预览，“输入与快捷键”负责输入行为。iPhone 和 iPad 保留“布局与手势”“文字预测”和“个人学习”入口。
 

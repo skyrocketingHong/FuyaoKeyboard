@@ -4,7 +4,7 @@ import SwiftUI
 private enum Category: String, Identifiable {
     case guide, schemes, layout, model, clips, backup, privacy, diagnostics
     #if os(macOS)
-    case typing
+    case typing, sources
     #else
     case learning
     #endif
@@ -18,6 +18,7 @@ private enum Category: String, Identifiable {
         #if os(macOS)
         case .layout: "键盘外观"
         case .typing: "输入与快捷键"
+        case .sources: "输入法切换与提示"
         case .model: "输入模型"
         #else
         case .layout: "布局与手势"
@@ -38,6 +39,7 @@ private enum Category: String, Identifiable {
         #if os(macOS)
         case .layout: "paintpalette"
         case .typing: "command"
+        case .sources: "keyboard.lock"
         case .model: "cpu"
         #else
         case .layout: "hand.tap"
@@ -51,6 +53,23 @@ private enum Category: String, Identifiable {
         }
     }
 
+    #if os(macOS)
+    var iconColor: Color {
+        switch self {
+        case .guide: .blue
+        case .schemes: .teal
+        case .layout: .pink
+        case .typing: .indigo
+        case .sources: .blue
+        case .model: .purple
+        case .clips: .orange
+        case .backup: .green
+        case .privacy: .cyan
+        case .diagnostics: .gray
+        }
+    }
+    #endif
+
     var searchTerms: [LocalizedStringResource] {
         switch self {
         case .guide: ["界面语言", "language.zh-Hans", "language.en", "跟随系统", "启用键盘", "试输入", "系统听写"]
@@ -59,6 +78,7 @@ private enum Category: String, Identifiable {
         case .backup: ["从备份恢复", "多设备同步", "恢复口令", "导出数据", "HTTPS WebDAV", "共享目录"]
         #if os(macOS)
         case .layout: ["候选窗口", "候选预览", "archive.Themes", "archive.Font", "字体回退顺序", "纵向排列", "隐藏编码", "隐藏注释"]
+        case .sources: ["锁定输入法", "应用规则", "输入法图标", "显示输入法提示", "默认输入法"]
         case .typing: ["中英切换", "快捷面板", "按应用记住方案和中英状态", "智能转换候选", "转换工具"]
         case .model: ["输入模式", "文字预测", "Apple Intelligence", "本地小模型", "传统输入", "智能输入",
                       "混合增强", "全拼万象模型", "自研模型", "导入模型或动态词库…", "导入万象模型…",
@@ -93,6 +113,7 @@ private enum Category: String, Identifiable {
         #if os(macOS)
         case .layout: MacLayoutSettings()
         case .typing: MacTypingSettings()
+        case .sources: MacSourceSettings()
         #else
         case .layout: MobileLayoutSettings()
         case .learning: LearningSettings()
@@ -122,6 +143,7 @@ struct SettingsRoot: View {
     @Environment(\.horizontalSizeClass) private var size
     #else
     @AppStorage("requestedInputMode", store: KeyboardStorage.defaults) private var requestedMode = ""
+    @AppStorage("requestedSourceSettings", store: KeyboardStorage.defaults) private var requestedSources = false
     var preferencesWindow = false
     #endif
 
@@ -138,6 +160,9 @@ struct SettingsRoot: View {
         .environment(\.locale, locale)
         .modifier(PersonalTrainingLifecycle())
         #if os(macOS)
+        .onChange(of: requestedSources) {
+            if requestedSources { openSources() }
+        }
         .onChange(of: requestedMode) {
             guard !requestedMode.isEmpty else { return }
             query = ""
@@ -154,18 +179,27 @@ struct SettingsRoot: View {
             }
             if selection != nil { column = .detail }
             #else
-            if !requestedMode.isEmpty { selection = .model }
+            if requestedSources { openSources() }
+            else if !requestedMode.isEmpty { selection = .model }
             else if selection == nil { selection = preferencesWindow ? .layout : .guide }
             #endif
         }
     }
+
+    #if os(macOS)
+    private func openSources() {
+        query = ""
+        selection = .sources
+        requestedSources = false
+    }
+    #endif
 
     private var sidebar: some View {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let guide = Category.guide.matches(term, locale: locale)
         #if os(macOS)
         let input = [Category.schemes, .model].filter { $0.matches(term, locale: locale) }
-        let keyboard = [Category.layout, .typing, .clips].filter { $0.matches(term, locale: locale) }
+        let keyboard = [Category.layout, .typing, .sources, .clips].filter { $0.matches(term, locale: locale) }
         let tools = [Category.backup, .privacy, .diagnostics].filter { $0.matches(term, locale: locale) }
         let empty = !guide && input.isEmpty && keyboard.isEmpty && tools.isEmpty
         #else
@@ -203,7 +237,22 @@ struct SettingsRoot: View {
 
     private func row(_ item: Category) -> some View {
         NavigationLink(value: item) {
+            #if os(macOS)
+            Label {
+                Text(item.label)
+            } icon: {
+                Group {
+                    if item == .sources { Image.inputSourceLock(filled: selection == .sources) }
+                    else { Image(systemName: item.symbol) }
+                }
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: 23, height: 23)
+                .background(item.iconColor.gradient, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+            #else
             Label(item.label, systemImage: item.symbol)
+            #endif
         }
         .tag(item)
     }

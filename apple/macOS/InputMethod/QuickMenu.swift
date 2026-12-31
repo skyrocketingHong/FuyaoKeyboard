@@ -25,7 +25,7 @@ final class QuickMenu: NSObject, NSMenuDelegate {
         self.input = input
         if input.canConvert {
             let item = menu.addItem(withTitle: keyboardString("转换工具"), action: #selector(conversion), keyEquivalent: "")
-            item.image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath", accessibilityDescription: nil)
+            item.image = MenuSymbol.image("arrow.triangle.2.circlepath")
             item.target = self
             item.state = input.conversionText == nil ? .off : .on
         }
@@ -47,7 +47,7 @@ final class QuickMenu: NSObject, NSMenuDelegate {
             let paste = menu.addItem(withTitle: keyboardString("粘贴并保存"),
                                      action: #selector(pasteAndSave), keyEquivalent: "")
             paste.target = self
-            paste.image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: nil)
+            paste.image = MenuSymbol.image("doc.on.clipboard")
             for phrases in [false, true] {
                 let title = phrases ? keyboardString("常用语") : keyboardString("剪贴板")
                 let section = submenu(title, in: menu, symbol: phrases ? "text.quote" : "list.clipboard")
@@ -65,7 +65,7 @@ final class QuickMenu: NSObject, NSMenuDelegate {
 
     private func submenu(_ title: String, in parent: NSMenu, symbol: String? = nil) -> NSMenu {
         let entry = parent.addItem(withTitle: title, action: nil, keyEquivalent: "")
-        if let symbol { entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
+        if let symbol { entry.image = MenuSymbol.image(symbol) }
         let child = NSMenu(title: title)
         entry.submenu = child
         return child
@@ -90,7 +90,7 @@ final class QuickMenu: NSObject, NSMenuDelegate {
                                             action: #selector(insertClip), keyEquivalent: "")
                     item.target = self
                     item.representedObject = clip
-                    if clip.pinned { item.image = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: nil) }
+                    if clip.pinned { item.image = MenuSymbol.image("pin.fill") }
                 }
                 if entries.isEmpty { menu.addItem(withTitle: keyboardString("暂无内容"), action: nil, keyEquivalent: "") }
             } catch {

@@ -9,4 +9,5 @@ guard let connection = Bundle.main.object(forInfoDictionaryKey: "InputMethodConn
     fatalError("Input method configuration is incomplete")
 }
 RimeSyncRequest.observe()
+SourceMonitor.shared.start()
 withExtendedLifetime(server) { application.run() }

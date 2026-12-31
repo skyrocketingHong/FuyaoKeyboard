@@ -48,6 +48,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
         MainActor.assumeIsolated {
             reposition?.cancel()
             lastAnchor = nil
+            SourceMonitor.shared.blur(self)
             quickMenu?.dismiss()
             menuItems.removeAll()
             input?.reset()
@@ -66,7 +67,12 @@ final class InputController: IMKInputController, @unchecked Sendable {
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
         guard let event else { return false }
         guard event.type == .keyDown else {
-            MainActor.assumeIsolated { input?.dismissSuggestions() }
+            let flags = event.modifierFlags
+            let changed = event.type == .flagsChanged
+            MainActor.assumeIsolated {
+                input?.dismissSuggestions()
+                if changed { SourceMonitor.shared.modifiersChanged(flags) }
+            }
             return false
         }
         let key = KeyEvent(keyCode: event.keyCode, modifierFlags: event.modifierFlags,
@@ -117,7 +123,11 @@ final class InputController: IMKInputController, @unchecked Sendable {
             return client.attributedSubstring(from: NSRange(location: end - count, length: count))?.string ?? ""
         }
         render()
+        SourceMonitor.shared.focus(self)
     }
+
+    @MainActor var sourceIsEnglish: Bool { input?.isEnglish == true }
+    @MainActor var sourceCaret: NSRect? { lastAnchor ?? anchor() }
 
     @MainActor private func handleKey(_ event: KeyEvent) -> Bool {
         if Self.idleTraining != nil { Self.deferTraining() }
@@ -149,6 +159,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             }
             if key == (defaults.string(forKey: "languageKey") ?? "j") {
                 input.toggleEnglish()
+                SourceMonitor.shared.languageChanged()
                 return true
             }
         }
@@ -263,6 +274,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             return
         }
         let screen = screens[index]
+        if lastAnchor != rect { SourceMonitor.shared.moved(self, to: rect) }
         lastAnchor = rect
         if positionOnly, let panel, panel.acceptsInput {
             panel.reposition(at: rect, screen: screen)
@@ -283,7 +295,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
                                  symbol: String? = nil, shortcut: String = "", action: @escaping () -> Void) {
         let entry = menu.addItem(withTitle: title, action: #selector(performMenu), keyEquivalent: shortcut)
         if !shortcut.isEmpty { entry.keyEquivalentModifierMask = [.control, .option] }
-        if let symbol { entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
+        if let symbol { entry.image = MenuSymbol.image(symbol) }
         entry.target = self
         menuTag &+= 1
         entry.tag = menuTag
@@ -298,9 +310,11 @@ final class InputController: IMKInputController, @unchecked Sendable {
         menuItems[item.tag]?()
     }
 
-    @MainActor private func submenu(_ name: String, in menu: NSMenu) -> NSMenu {
+    @MainActor private func submenu(_ name: String, symbol: String, in menu: NSMenu) -> NSMenu {
         let child = NSMenu(title: name)
-        menu.addItem(withTitle: name, action: nil, keyEquivalent: "").submenu = child
+        let item = menu.addItem(withTitle: name, action: nil, keyEquivalent: "")
+        item.image = MenuSymbol.image(symbol)
+        item.submenu = child
         return child
     }
 
@@ -347,41 +361,61 @@ final class InputController: IMKInputController, @unchecked Sendable {
             addInputCommands(to: menu, for: input)
             menu.addItem(.separator())
         }
+        let monitor = SourceMonitor.shared
+        let locked = monitor.locked
+        if monitor.canLock {
+            item(menu, locked ? keyboardString("解除此应用的输入法锁定") : keyboardString("锁定此应用的输入法"),
+                 symbol: locked ? "lock.open" : "keyboard.lock") { monitor.toggleLock() }
+        }
+        item(menu, keyboardString("显示输入法提示"), checked: SourceOptions.current.showIndicator,
+             symbol: "character.cursor.ibeam") { monitor.toggleIndicator() }
+        item(menu, keyboardString("输入法切换与提示"), symbol: "keyboard.badge.ellipsis") {
+            Self.openSettings(sources: true)
+        }
+        menu.addItem(.separator())
         item(menu, keyboardString("设置…"), symbol: "gearshape") { Self.openSettings() }
         return menu
     }
 
-    @MainActor private static func openSettings(mode: InputMode? = nil) {
+    @MainActor static func openSettings(mode: InputMode? = nil, sources: Bool = false) {
         guard let id = Bundle.main.object(forInfoDictionaryKey: "FuyaoSettingsID") as? String,
               let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
         if let mode { KeyboardStorage.defaults.set(mode.rawValue, forKey: "requestedInputMode") }
+        if sources { KeyboardStorage.defaults.set(true, forKey: "requestedSourceSettings") }
         NSWorkspace.shared.openApplication(at: url, configuration: .init())
     }
 
     @MainActor private func addInputCommands(to menu: NSMenu, for input: InputSession) {
         let defaults = KeyboardStorage.defaults
-        item(menu, keyboardString("英文直输"), checked: input.isEnglish,
-             shortcut: defaults.string(forKey: "languageKey") ?? "j") { [weak input] in input?.toggleEnglish() }
-        let schemes = submenu(keyboardString("输入方案"), in: menu)
+        item(menu, keyboardString("英文直输"), checked: input.isEnglish, symbol: "abc",
+             shortcut: defaults.string(forKey: "languageKey") ?? "j") { [weak input] in
+            input?.toggleEnglish()
+            SourceMonitor.shared.languageChanged()
+        }
+        let schemes = submenu(keyboardString("输入方案"), symbol: "character.bubble", in: menu)
         let order = defaults.stringArray(forKey: "schemaOrder") ?? []
         let installed = input.schemas
         for key in order + installed.keys.filter({ !order.contains($0) }).sorted() {
             guard let title = installed[key] else { continue }
-            item(schemes, title, checked: key == input.schemaID) { [weak input] in input?.switchSchema(key) }
+            item(schemes, title, checked: key == input.schemaID, symbol: key == "t9" ? "number" : "keyboard") { [weak input] in
+                input?.switchSchema(key)
+                SourceMonitor.shared.languageChanged()
+            }
         }
         if schemes.numberOfItems > 0 { schemes.addItem(.separator()) }
+        let optionSymbols = ["simplification": "character", "full_shape": "arrow.left.and.right", "ascii_punct": "text.quote"]
         for key in SchemaOptions.standard {
-            item(schemes, SchemaOptions.title(key), checked: input.option(key)) { [weak input] in
+            item(schemes, SchemaOptions.title(key), checked: input.option(key), symbol: optionSymbols[key]) { [weak input] in
                 guard let input else { return }
                 input.setOption(key, enabled: !input.option(key))
             }
         }
-        let modes = submenu(keyboardString("输入模式"), in: menu)
+        let modes = submenu(keyboardString("输入模式"), symbol: "square.3.layers.3d", in: menu)
         let store = SchemeStore.shared
         let snapshot = store.active
         let applied = snapshot?.input ?? .initial()
         for mode in InputMode.allCases {
-            item(modes, keyboardString(mode.title), checked: mode == applied.mode) { [weak input] in
+            item(modes, keyboardString(mode.title), checked: mode == applied.mode, symbol: MenuSymbol.mode(mode)) { [weak input] in
                 guard mode != applied.mode else { return }
                 var next = applied
                 next.mode = mode
@@ -395,9 +429,9 @@ final class InputController: IMKInputController, @unchecked Sendable {
                 }
             }
         }
-        let filters = submenu(keyboardString("筛选候选"), in: menu)
+        let filters = submenu(keyboardString("筛选候选"), symbol: "line.3.horizontal.decrease.circle", in: menu)
         for kind in CandidateFilter.allCases {
-            item(filters, keyboardString(kind.title), checked: filter == kind) { [weak self] in
+            item(filters, keyboardString(kind.title), checked: filter == kind, symbol: MenuSymbol.filter(kind)) { [weak self] in
                 guard let self else { return }
                 if let panel { panel.selectFilter(kind) }
                 else { filter = kind }
