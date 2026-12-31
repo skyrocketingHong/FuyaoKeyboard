@@ -9,7 +9,7 @@ import RimeKit
 
 extension EngineTests {
     @MainActor
-    @Test func commitOnlyOnceAndDiscardOldCandidates() throws {
+    @Test func commitOnlyOnceAndDiscardOldCandidates() async throws {
         let id = UUID().uuidString
         let root = URL.temporaryDirectory.appending(path: id)
         let source = root.appending(path: "Source")
@@ -91,6 +91,42 @@ extension EngineTests {
                                     defaults: settings, root: root, source: { source })
         #expect(password.isEnglish && !password.key(97))
         #expect(!fm.fileExists(atPath: root.appending(path: "RimeUser").path))
+
+        if let path = ProcessInfo.processInfo.environment["FUYAO_TEST_MODEL"] {
+            let models = ModelStore(root: root.appending(path: "Models"))
+            try await models.install(from: URL(filePath: path))
+            settings.set(["fuyao_test": "zh-Hans"], forKey: "schemaLanguages")
+            let input = InputSession(fullAccess: false, sensitive: false, remote: false, clientID: "test",
+                                     defaults: settings, root: root, modelStore: models,
+                                     runtime: { SchemeRuntime(folder: source, input: .init(mode: .smart)) })
+            input.context = { "我们" }
+            var commits = [String]()
+            input.onCommit = { commits.append($0); return true }
+            // A letter, explicit dismissal, a passed-through arrow and shortcut selection.
+            let cases: [(Int32, String, Bool)] = [(0x6e, "n", true), (0xff08, "", true), (0xff1b, "", true),
+                                                  (0xff54, "", false), (0x31, "", true)]
+            for (code, raw, handled) in cases {
+                input.reset()
+                type("ni", using: input)
+                input.select(0)
+                for _ in 0..<100 where !input.showingSuggestions {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+                try #require(input.showingSuggestions)
+                let first = try #require(input.candidates.first)
+                commits.removeAll()
+                var changes = [String]()
+                input.onChange = { [weak input] in changes.append(input?.rawInput ?? "") }
+                let consumed = input.key(code)
+                input.onChange = nil
+                #expect(consumed == handled)
+                #expect(changes == [raw])
+                #expect(commits == (code == 0x31 ? [first.text] : []))
+                #expect(!input.showingSuggestions)
+            }
+            input.reset()
+            await models.unload()
+        }
     }
 
     @MainActor

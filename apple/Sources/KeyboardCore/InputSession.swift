@@ -326,8 +326,11 @@ public final class InputSession {
             if let suggestion, clientID != nil { select(suggestion.index); return true }
             cancel()
             candidates = []
-            onChange?()
-            if code == 0xff08 || code == 0xff1b { return true }
+            // Normal Rime keys publish their final state in update() or accept(),
+            // even when unconsumed. Publishing an empty list first hides the panel.
+            let dismiss = code == 0xff08 || code == 0xff1b
+            if dismiss || engine == nil || isEnglish || search { onChange?() }
+            if dismiss { return true }
         }
         guard let engine, !isEnglish else { return false }
         let before = rawInput
