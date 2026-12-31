@@ -32,6 +32,9 @@ final class CandidateButton: NSButton {
     private let numberWidth: CGFloat
     private static let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
     private var hovered = false
+    var alignLeading = false {
+        didSet { if alignLeading != oldValue { needsDisplay = true } }
+    }
     var current = false {
         didSet {
             if current != oldValue { setAccessibilitySelected(current); needsDisplay = true }
@@ -100,8 +103,8 @@ final class CandidateButton: NSButton {
     override func draw(_ dirtyRect: NSRect) {
         let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let contrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        let selected = style.color(.selection, dark: dark)
-        let highContrast: NSColor = KeyboardContrast.useBlack(on: selected.cgColor) ? .black : .white
+        let selected = current ? style.color(.selection, dark: dark) : .clear
+        let highContrast: NSColor = current && KeyboardContrast.useBlack(on: selected.cgColor) ? .black : .white
         if current || isHighlighted || hovered {
             let radius = min(style[.highlightCorner], min(bounds.width, bounds.height) / 2)
             let path = NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius)
@@ -118,7 +121,8 @@ final class CandidateButton: NSButton {
         let showNote = noteLabel != nil && metrics.width + 2 <= bounds.width
         let natural = showNote ? metrics.width : numberWidth + wordBounds.width
         let opticalInset: CGFloat = style.mode == .compact && numberLabel != nil ? 1.5 : 0
-        var x = max(1, (bounds.width - natural) / 2 - opticalInset)
+        let centered = max(1, (bounds.width - natural) / 2 - opticalInset)
+        var x = alignLeading ? min(centered, max(8, style[.padding])) : centered
         func draw(_ label: NSAttributedString?, ink: CandidateStyle.Ink, selection: CandidateStyle.Ink) {
             guard let label else { return }
             let color = contrast ? (current ? highContrast : .labelColor)

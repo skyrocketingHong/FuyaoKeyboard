@@ -215,3 +215,47 @@ import Testing
     #expect(again.opacity(at: 0.15) == 1)
     #expect(CandidateFade(start: 0.5, showing: false, begin: 1, duration: 0).opacity(at: 1) == 0)
 }
+
+@MainActor @Test func suggestionsHugTheirTextAndLongCandidatesLeaveShortWordsIntact() {
+    let view = CandidateView(preview: true)
+    var style = CandidateStyle()
+    for mode in CandidateStyle.Mode.allCases {
+        style.mode = mode
+        view.configure(style: style, expanded: false, canExpand: false, tab: nil, preedit: "",
+                       page: 0, last: true, conversion: false)
+        let suggestion = view.addWord(Candidate(index: -1, text: "了"), numbered: false)
+        view.finishUpdates()
+        #expect(view.contentSize.width == 46)
+        #expect(!suggestion.alignLeading && view.shortcut(1) == nil)
+    }
+    style.mode = .compact
+    view.configure(style: style, expanded: true, canExpand: true, tab: .frequency, preedit: "",
+                   page: 0, last: true, conversion: false)
+    let words = ["请问今天下午三点可以一起讨论这个方案吗", "打算", "大事", "大师", "大赛", "大叔"]
+    let cells = words.enumerated().map { view.addWord(Candidate(index: $0.offset, text: $0.element)) }
+    view.finishUpdates()
+    view.frame.size = view.fittedSize(maxWidth: 320)
+    view.layoutSubtreeIfNeeded()
+    #expect(cells[0].height(for: cells[0].frame.width) > cells[0].intrinsicContentSize.height)
+    for cell in cells.dropFirst() {
+        #expect(cell.frame.minY == cells[0].frame.minY)
+        #expect(cell.height(for: cell.frame.width) == cell.intrinsicContentSize.height)
+    }
+}
+
+@MainActor @Test func candidateSelectionUsesReadableDefaultsWithoutOverridingSavedColors() {
+    for dark in [true, false] {
+        var style = CandidateStyle()
+        for fill in [NSColor.white, .black] {
+            style.setColor(fill, for: .selection, dark: dark)
+            let black = KeyboardContrast.useBlack(on: fill.cgColor)
+            for ink in [CandidateStyle.Ink.selectedText, .selectedNumber] {
+                #expect(style.color(ink, dark: dark) == (black ? NSColor.black : NSColor.white))
+            }
+        }
+        style.setColor(NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1), for: .selectedNumber, dark: dark)
+        let restored = CandidateStyle.load(style.encoded)
+        #expect(restored.color(.selectedNumber, dark: dark).greenComponent == 0)
+        #expect(restored.color(.selectedText, dark: dark) == NSColor.white)
+    }
+}

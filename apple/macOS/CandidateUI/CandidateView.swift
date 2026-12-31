@@ -127,6 +127,7 @@ final class CandidateView: NSView {
         scroll.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(didScroll),
             name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        controls.spacing = 5
         controls.edgeInsets = NSEdgeInsets(top: 1, left: 6, bottom: 1, right: 6)
         controls.autoresizingMask = [.width, .height]
         pager.style = .regular
@@ -139,6 +140,8 @@ final class CandidateView: NSView {
         disclosure.title = ""
         disclosure.target = self
         disclosure.action = #selector(toggle)
+        NotificationCenter.default.addObserver(self, selector: #selector(displayOptionsChanged),
+            name: NSColor.systemColorsDidChangeNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(displayOptionsChanged),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
@@ -172,7 +175,7 @@ final class CandidateView: NSView {
             document.separator = line
             document.thickness = contrast ? max(1, style[.separator]) : style[.separator]
             let ink = contrast ? NSColor.labelColor : style.color(.control, dark: dark)
-            disclosure.contentTintColor = ink.withAlphaComponent(contrast ? 1 : ink.alphaComponent * 0.36)
+            disclosure.contentTintColor = ink.withAlphaComponent(contrast ? 1 : ink.alphaComponent * 0.70)
             for case let button as NSButton in controls.arrangedSubviews { button.contentTintColor = ink }
             for case let label as NSTextField in controls.arrangedSubviews { label.textColor = ink }
             for case let label as NSTextField in header.arrangedSubviews {
@@ -259,6 +262,9 @@ final class CandidateView: NSView {
         }
         if !controls.arrangedSubviews.isEmpty {
             pager.frame.size = controls.fittingSize
+            let spacer = NSView()
+            spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+            header.addArrangedSubview(spacer)
             header.addArrangedSubview(pager)
         }
         naturalHeaderWidth = header.arrangedSubviews.isEmpty ? 0 : ceil(header.fittingSize.width)
@@ -343,13 +349,16 @@ final class CandidateView: NSView {
     func addWord(_ word: Candidate, numbered: Bool = true) -> CandidateButton {
         // Shortcuts follow the rendered list, not the engine's pre-ranking IDs.
         let position = pending.count - headings.count
+        let leading = !expanded && style.mode == .vertical && !singleColumn
         let number = numbered && position < 10 ? (position + 1) % 10 : nil
         if pending.count < reusable.count, let button = reusable[pending.count] as? CandidateButton,
            button.word == word, button.number == number {
+            button.alignLeading = leading
             add(button)
             return button
         }
         let button = CandidateButton(word: word, number: number, style: style, fonts: fonts)
+        button.alignLeading = leading
         add(button)
         return button
     }

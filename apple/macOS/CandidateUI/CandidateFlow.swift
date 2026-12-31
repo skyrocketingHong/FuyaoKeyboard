@@ -16,8 +16,12 @@ struct CandidateFlow {
     /// Size only the compact page. Loading more rows must never widen an open grid.
     static func preferredWidth(items: [CGSize], headings: Set<Int>, style: CandidateStyle,
                                singleColumn: Bool, disclosure: CGFloat) -> CGFloat {
+        // A post-commit suggestion has no number, disclosure or trailing slots.
+        if singleColumn, let item = items.first {
+            return max(46, ceil(item.width + 2 * style[.inset]))
+        }
         let vertical = style.mode == .vertical
-        let columns = vertical || singleColumn ? 1 : Int(style[.columns])
+        let columns = vertical ? 1 : Int(style[.columns])
         let first = items.indices.lazy.filter { !headings.contains($0) }.prefix(vertical ? Int(style[.rows]) : columns)
         let widths = first.map { max(style.minimumCellWidth, items[$0].width) }
         let required = columns == 1 ? widths.max() ?? 0 : widths.reduce(0, +) +
@@ -36,8 +40,8 @@ struct CandidateFlow {
         let minimum = style.minimumCellWidth
         let capacity = Int((available + disclosure - CandidateStyle.disclosureWidth) / minimum)
         let columns = max(1, min(requested, capacity))
-        let gap = columns > 1 ? min(style[.gap], (available - CGFloat(columns) * minimum) / CGFloat(columns - 1)) : 0
-        let space = available - CGFloat(columns - 1) * gap
+        let freeWidth = max(0, available - CGFloat(columns) * minimum)
+        let maximumGap = columns > 1 ? min(style[.gap], freeWidth / CGFloat(columns - 1)) : 0
         let compact = style.mode == .compact && !expanded && !singleColumn
         var y: CGFloat = 0
         var start = 0
@@ -50,8 +54,15 @@ struct CandidateFlow {
             let range = start..<end
             let extra = range.map { max(0, items[$0].width - minimum) }
             let total = extra.reduce(0, +)
-            let budget = max(0, space - CGFloat(columns) * minimum)
-            let scale = total > budget ? budget / total : 1
+            let gap = total > freeWidth ? min(2, maximumGap) : maximumGap
+            let budget = freeWidth - CGFloat(columns - 1) * gap
+            // Use the padding before breaking a short word. Give longer
+            // phrases a proportional share of the remaining space.
+            let reserve = min(budget / CGFloat(columns), style[.wordSize])
+            let padding = max(0, 2 * style[.padding] - 3)
+            let bases = extra.map { min(reserve, max(0, $0 - padding)) }
+            let reserved = bases.reduce(0, +)
+            let scale = total > budget && total > reserved ? max(0, budget - reserved) / (total - reserved) : 1
             let spare = max(0, budget - total) / CGFloat(columns)
             // Leave a little space before the disclosure. On rows of short
             // words, spread the remaining space between the hit targets.
@@ -59,7 +70,9 @@ struct CandidateFlow {
             var height = rowHeight
             var x = inset
             for (offset, index) in range.enumerated() {
-                let w = heading || columns == 1 ? available : minimum + extra[offset] * scale + (compact ? 0 : spare)
+                let base = bases[offset]
+                let allocated = minimum + base + (extra[offset] - base) * scale
+                let w = heading || columns == 1 ? available : allocated + (compact ? 0 : spare)
                 if !heading && items[index].width > w {
                     height = max(height, ceil(wrappedHeight(index, w) + 2 * inset))
                 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 import AppKit
 import KeyboardCore
+import KeyboardCore
 
 /// Stored in the channel's shared preferences. Only explicit size and color overrides
 /// are persisted, so new controls inherit the same defaults in both processes.
@@ -74,7 +75,7 @@ struct CandidateStyle: Codable, Equatable {
             switch self {
             case .background: ("面板背景", 0xEEEEEEFF, 0x2D2D30FF)
             case .text: ("候选文字", 0x252525FF, 0xF1F1F3FF)
-            case .number: ("候选序号", 0x727272FF, 0xB8B8BDFF)
+            case .number: ("候选序号", 0x626266FF, 0xB8B8BDFF)
             case .comment: ("候选注释", 0x616166FF, 0xBBBBBEFF)
             case .code: ("预输入编码", 0x48484AFF, 0xD5D5DAFF)
             case .selection: ("高亮背景", 0xA6BE5CFF, 0x789037FF)
@@ -170,19 +171,30 @@ struct CandidateStyle: Codable, Equatable {
         }
     }
 
-    func color(_ ink: Ink, dark: Bool) -> NSColor {
-        let fallback: UInt32
-        switch (mode, ink, dark) {
-        case (.compact, .selection, false): fallback = 0x97B34AFF
-        case (.compact, .text, false): fallback = 0x242424FF
-        case (.compact, .number, false): fallback = 0x707070FF
-        case (.compact, .separator, false): fallback = 0x00000010
-        case (.paged, .selection, false): fallback = 0xAAC357FF
-        case (.paged, .selectedText, false), (.paged, .selectedNumber, false): fallback = 0x000000FF
-        case (.paged, .number, false): fallback = 0x393939FF
-        default: fallback = dark ? ink.spec.2 : ink.spec.1
+    @MainActor func color(_ ink: Ink, dark: Bool) -> NSColor {
+        if let value = colors[(dark ? "dark." : "light.") + ink.rawValue] { return Self.color(value) }
+        switch ink {
+        case .selection:
+            // Resolve each swatch in its own appearance, even when the editor
+            // and the preview use different appearances.
+            var fill = NSColor.selectedContentBackgroundColor
+            NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
+                fill = fill.usingColorSpace(.sRGB) ?? fill
+            }
+            return fill
+        case .selectedText, .selectedNumber:
+            return KeyboardContrast.useBlack(on: color(.selection, dark: dark).cgColor) ? .black : .white
+        default: break
         }
-        let value = colors[(dark ? "dark." : "light.") + ink.rawValue] ?? fallback
+        switch (mode, ink, dark) {
+        case (.compact, .text, false): return Self.color(0x242424FF)
+        case (.compact, .separator, false): return Self.color(0x00000010)
+        case (.paged, .number, false): return Self.color(0x393939FF)
+        default: return Self.color(dark ? ink.spec.2 : ink.spec.1)
+        }
+    }
+
+    private static func color(_ value: UInt32) -> NSColor {
         func channel(_ shift: Int) -> CGFloat { CGFloat((value >> shift) & 255) / 255 }
         return NSColor(srgbRed: channel(24), green: channel(16), blue: channel(8), alpha: channel(0))
     }
