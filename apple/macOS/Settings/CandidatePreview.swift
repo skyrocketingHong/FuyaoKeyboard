@@ -67,13 +67,11 @@ struct CandidatePreview: View {
         func updateNSView(_ view: NSView, context: Context) {
             let coordinator = context.coordinator
             let locale = context.environment.locale
-            if progress < 1 {
-                let content = Content(style: style, dark: dark, locale: locale, expanded: false,
-                                      tab: .frequency, page: style.mode == .compact ? 0 : page)
-                if coordinator.rowContent != content {
-                    content.populate(coordinator.row, target: coordinator)
-                    coordinator.rowContent = content
-                }
+            let row = Content(style: style, dark: dark, locale: locale, expanded: false,
+                              tab: .frequency, page: style.mode == .compact ? 0 : page)
+            if coordinator.rowContent != row {
+                row.populate(coordinator.row, target: coordinator)
+                coordinator.rowContent = row
             }
             if progress > 0 {
                 let content = Content(style: style, dark: dark, locale: locale, expanded: true, tab: tab, page: 0)
@@ -88,25 +86,25 @@ struct CandidatePreview: View {
                 active.frame = view.bounds
                 view.subviews = [active]
             }
-            active.revealSize = progress > 0 && progress < 1 ? fitted(active.contentSize) : nil
+            active.revealSize = progress > 0 && progress < 1 ? gridSize(coordinator) : nil
             active.toggleExpanded = { expanded.toggle() }
             active.changeTab = { tab = $0 }
             active.pageAction = { page = min(1, max(0, page + $0)) }
         }
 
-        private func fitted(_ size: CGSize) -> CGSize {
-            CGSize(width: min(available.width, size.width), height: min(available.height, size.height))
+        private func gridSize(_ coordinator: Coordinator) -> CGSize {
+            let row = coordinator.row.fittedSize(maxWidth: available.width)
+            let grid = coordinator.grid.fittedSize(maxWidth: available.width, matching: row.width)
+            return CGSize(width: row.width, height: min(available.height, grid.height))
         }
 
         func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSView, context: Context) -> CGSize? {
             let coordinator = context.coordinator
-            let size: CGSize
-            if progress <= 0 { size = fitted(coordinator.row.contentSize) }
-            else if progress >= 1 { size = fitted(coordinator.grid.contentSize) }
-            else {
-                let row = fitted(coordinator.row.contentSize)
-                let grid = fitted(coordinator.grid.contentSize)
-                size = CGSize(width: grid.width, height: row.height + (grid.height - row.height) * progress)
+            var size = coordinator.row.fittedSize(maxWidth: available.width)
+            size.height = min(size.height, available.height)
+            if progress > 0 {
+                let grid = gridSize(coordinator)
+                size.height += (grid.height - size.height) * progress
             }
             return CGSize(width: min(proposal.width ?? size.width, size.width),
                           height: min(proposal.height ?? size.height, size.height))
@@ -121,16 +119,18 @@ struct CandidatePreview: View {
         let tab: CandidateTab
         let page: Int
 
+        private var rowWords: [String] {
+            if page == 1 { return ["我局", "我接", "我将", "我就", "我叫", "我家"] }
+            return style.mode == .paged
+                ? ["我觉得", "我决定", "我绝对", "我觉", "我绝", "莴苣", "卧具", "蜗居", "我局"]
+                : ["多少啊", "打算", "大事", "大师", "大赛", "大叔", "打扫", "大声", "打算好", "大树", "大使", "大山"]
+        }
+
         private var words: [String] {
-            if !expanded {
-                if page == 1 { return ["我局", "我接", "我将", "我就", "我叫", "我家"] }
-                return style.mode == .paged
-                    ? ["我觉得", "我决定", "我绝对", "我觉", "我绝", "莴苣", "卧具", "蜗居", "我局"]
-                    : ["多少啊", "打算", "大事", "大师", "大赛", "大叔", "打扫", "大声", "打算好", "大树", "大使", "大山"]
-            }
+            if !expanded { return rowWords }
             switch tab {
             case .frequency:
-                return ["得到", "到底", "达到", "单独", "登的", "多多", "大的", "夺得", "等待", "⌛️", "懂得", "当地",
+                return rowWords + ["得到", "到底", "达到", "单独", "登的", "多多", "大的", "夺得", "等待", "⌛️", "懂得", "当地",
                         "等到", "弟弟", "🧍", "等等", "大大", "对待", "打底", "对的", "地点", "多大", "到达", "淡定",
                         "痘痘", "点的", "党的", "懂的", "抵达", "道德", "电动", "大地", "单调", "叮咚", "当代", "点点"]
             case .radical, .strokes: return Array("得待到对道地单动淡定点党懂抵达打登多等弟").map(String.init)
@@ -140,7 +140,7 @@ struct CandidatePreview: View {
         }
 
         @MainActor func populate(_ view: CandidateView, target: Sample.Coordinator) {
-            let code = expanded ? (tab == .components ? "ma ma ma" : "d d") : (style.mode == .paged ? "wo jue d" : "d s a")
+            let code = tab == .components ? "ma ma ma" : (style.mode == .paged ? "wo jue d" : "d s a")
             view.configure(style: style, expanded: expanded, canExpand: true, tab: tab,
                            preedit: style.showCode ? code : "", page: page, last: page == 1, conversion: false,
                            darkOverride: dark)

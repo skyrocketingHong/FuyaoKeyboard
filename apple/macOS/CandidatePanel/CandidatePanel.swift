@@ -21,6 +21,11 @@ final class CandidatePanel: NSPanel {
     private var style = CandidateStyle()
     private var compactSize = NSSize.zero
     private var transition: CandidateTransition?
+    private var fade: CandidateFade?
+    private var expandingCells: [(button: CandidateButton, from: NSRect, to: NSRect)] = []
+    private var trackingClick = false
+    var acceptsInput: Bool { isVisible && session != nil }
+    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     private var displayClock: CADisplayLink?
     private var needsRefresh = false
     var changeFilter: ((CandidateFilter) -> Void)?
@@ -67,10 +72,12 @@ final class CandidatePanel: NSPanel {
         }
     }
 
-    func hide() {
+    func hide(immediately: Bool = false) {
+        guard session != nil || immediately else { return }
         stopTransition()
-        if isVisible { orderOut(nil) }
+        // The last frame can fade, but must not keep intercepting keys or clicks.
         session = nil
+        ignoresMouseEvents = true
         focused = nil
         lastCode = ""
         browsing = false
@@ -79,45 +86,68 @@ final class CandidatePanel: NSPanel {
         limit = 0
         presentation &+= 1
         buttons.removeAll(keepingCapacity: true)
+        candidates.more = nil
+        if immediately || !isVisible { finishHiding() }
+        else { setVisibleOpacity(false) }
+    }
+
+    private func finishHiding() {
+        fade = nil
+        if isVisible { orderOut(nil) }
         candidates.clear()
+        alphaValue = 0
+        updateClock()
     }
 
     func show(_ input: InputSession, at rect: NSRect, screen: NSScreen, filter: CandidateFilter) {
         let code = input.conversionText ?? input.rawInput
         let changed = session !== input || code != lastCode || input.page != lastPage || input.conversionText != nil
-        if !changed, transition != nil, currentFilter == filter, savedRect == rect,
-           screenBounds == screen.visibleFrame {
-            // A late ranking update must not restart the animation or move a pressed target.
+        if !changed, let transition, transition.kind != .resize, currentFilter == filter,
+           savedRect == rect, screenBounds == screen.visibleFrame {
             needsRefresh = true
             return
         }
+        let opening = session == nil
+        if opening && fade != nil { candidates.clear() }
         if changed {
+            if session !== input || code.isEmpty || lastCode.isEmpty || input.conversionText != nil {
+                expanded = false
+            }
             gridTab = nil
-            expanded = false
             limit = 0
             browsing = false
         }
+        let sameLine = savedRect == rect && screenBounds == screen.visibleFrame
         savedRect = rect
         screenBounds = screen.visibleFrame
         currentFilter = filter
         lastPage = input.page
         lastCode = code
         session = input
-        displayPage()
+        displayPage(opening: opening, resize: sameLine || opening, refit: changed)
     }
 
     func reposition(at rect: NSRect, screen: NSScreen) {
-        guard rect != savedRect || screenBounds != screen.visibleFrame else { return }
+        guard acceptsInput, rect != savedRect || screenBounds != screen.visibleFrame else { return }
         savedRect = rect
         screenBounds = screen.visibleFrame
+        if trackingClick { needsRefresh = true; return }
+        let size = transition?.kind == .collapse ? compactSize : measuredSize()
+        let next = panelFrame(for: size)
+        guard !next.isEmpty else { hide(immediately: true); return }
         if let transition {
-            let size = expanded ? candidates.contentSize : compactSize
-            if panelFrame(for: size) != transition.target { displayPage() }
-            return
-        }
-        let next = panelFrame(for: candidates.contentSize)
-        guard !next.isEmpty else { hide(); return }
-        if next != frame { setFrame(next, display: true) }
+            if next != transition.target { displayPage(preservingOffset: true) }
+        } else if next != frame { setFrame(next, display: true) }
+    }
+
+    private func measuredSize(refit: Bool = false) -> NSSize {
+        let limit = CandidateLayout.widthLimit(base: style.windowWidth, at: savedRect, in: screenBounds)
+        // New keystrokes may extend either layout. Opening the grid, switching
+        // tabs and loading another batch keep the width of the current input.
+        let size = candidates.fittedSize(maxWidth: limit, matching: expanded && !refit ? compactSize.width : nil)
+        if expanded { compactSize.width = size.width }
+        else { compactSize = size }
+        return size
     }
 
     private func panelFrame(for size: NSSize) -> NSRect {
@@ -130,7 +160,6 @@ final class CandidatePanel: NSPanel {
 
     func setExpanded(_ value: Bool) -> Bool {
         guard value != expanded, let session, !session.showingSuggestions, session.conversionText == nil else { return false }
-        if value && transition == nil { compactSize = candidates.contentSize }
         expanded = value
         gridTab = nil
         limit = 0
@@ -140,49 +169,93 @@ final class CandidatePanel: NSPanel {
             // Keep the grid laid out until its last visible row folds away.
             let gridSize = candidates.revealSize ?? frame.size
             stopTransition()
-            if !animate(to: panelFrame(for: compactSize), gridSize: gridSize) { displayPage() }
+            if !animate(to: panelFrame(for: compactSize), kind: .collapse, gridSize: gridSize) { displayPage() }
         }
         return true
     }
 
-    private func animate(to target: NSRect, gridSize: NSSize? = nil) -> Bool {
-        let duration = style.transitionDuration(expanding: expanded)
-        guard isVisible, !target.isEmpty, frame != target, duration > 0,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return false }
-        candidates.revealSize = gridSize ?? target.size
+    private func updateClock() {
+        if transition == nil && fade == nil {
+            displayClock?.invalidate()
+            displayClock = nil
+        } else if displayClock == nil {
+            let clock = displayLink(target: self, selector: #selector(advance(_:)))
+            displayClock = clock
+            clock.add(to: .main, forMode: .common)
+        }
+    }
+
+    private func setVisibleOpacity(_ showing: Bool) {
+        let duration = min(showing ? 0.10 : 0.08, style.transitionDuration(expanding: showing))
+        if reduceMotion || duration == 0 || alphaValue == (showing ? 1 : 0) {
+            fade = nil
+            if showing { alphaValue = 1; updateClock() }
+            else { finishHiding() }
+            return
+        }
+        fade = CandidateFade(start: alphaValue, showing: showing, begin: CACurrentMediaTime(), duration: duration)
+        updateClock()
+    }
+
+    private func animate(to target: NSRect, kind: CandidateTransition.Kind, gridSize: NSSize? = nil) -> Bool {
+        let duration = style.transitionDuration(expanding: kind != .collapse)
+        guard isVisible, !target.isEmpty, frame != target, duration > 0, !reduceMotion else { return false }
+        if kind == .resize { candidates.revealingWidth = true }
+        else { candidates.revealSize = gridSize ?? target.size }
         candidates.layoutSubtreeIfNeeded()
         let motion = CandidateTransition(from: frame, to: target, caret: savedRect,
-                                         begin: CACurrentMediaTime(), duration: duration)
+                                         begin: CACurrentMediaTime(), duration: duration, kind: kind)
         transition = motion
         if frame != motion.start { setFrame(motion.start, display: false) }
-        let clock = displayLink(target: self, selector: #selector(advance(_:)))
-        displayClock = clock
-        clock.add(to: .main, forMode: .common)
+        updateClock()
         return true
     }
 
     @objc private func advance(_ clock: CADisplayLink) {
-        guard clock === displayClock, let motion = transition else { return }
-        let next = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            ? motion.target : motion.frame(at: clock.targetTimestamp)
+        guard clock === displayClock, !trackingClick else { return }
+        let now = clock.targetTimestamp
+        let immediate = reduceMotion
+        if let fade {
+            alphaValue = immediate ? fade.target : fade.opacity(at: now)
+            if alphaValue == fade.target {
+                self.fade = nil
+                if !fade.showing { finishHiding(); return }
+                updateClock()
+            }
+        }
+        guard let motion = transition else { return }
+        let next = immediate ? motion.target : motion.frame(at: now)
         if next != frame {
             setFrame(next, display: false)
             candidates.layoutSubtreeIfNeeded()
         }
         if next == motion.target {
-            let refresh = needsRefresh || !expanded
+            let refresh = needsRefresh || motion.kind == .collapse
             stopTransition()
             if refresh { displayPage() }
             else { candidates.reveal(focused) }
+        } else if !expandingCells.isEmpty {
+            positionCells(at: motion.progress(at: now))
+        }
+    }
+
+    private func positionCells(at t: CGFloat) {
+        for cell in expandingCells {
+            var rect = cell.to
+            rect.origin.x = cell.from.minX + (cell.to.minX - cell.from.minX) * t
+            rect.size.width = cell.from.width + (cell.to.width - cell.from.width) * t
+            cell.button.frame = rect
         }
     }
 
     private func stopTransition() {
-        displayClock?.invalidate()
-        displayClock = nil
+        for cell in expandingCells { cell.button.frame = cell.to }
+        expandingCells.removeAll(keepingCapacity: true)
         transition = nil
         needsRefresh = false
+        candidates.revealingWidth = false
         candidates.revealSize = nil
+        updateClock()
     }
 
     func selectFilter(_ filter: CandidateFilter) {
@@ -191,9 +264,12 @@ final class CandidatePanel: NSPanel {
         changeFilter?(filter)
     }
 
-    private func displayPage(animateExpansion: Bool = false, preservingOffset: Bool = false) {
+    private func displayPage(animateExpansion: Bool = false, preservingOffset: Bool = false,
+                             opening: Bool = false, resize: Bool = false, refit: Bool = false) {
         guard let input = session else { return }
-        stopTransition()
+        let oldRow = animateExpansion && style.mode != .vertical && !filtered
+            ? buttons.prefix(Int(style[.columns])).map { ($0.word, $0.frame) } : []
+        if transition?.kind != .resize { stopTransition() }
         presentation &+= 1
         let revision = presentation
         let previous = browsing ? selection : nil
@@ -201,7 +277,7 @@ final class CandidatePanel: NSPanel {
         style = CandidateStyle.load(KeyboardStorage.defaults.data(forKey: CandidateStyle.key) ?? Data())
         if hasShadow != style.shadow { hasShadow = style.shadow }
         let draft = input.conversionText
-        let preedit = draft.map { $0.isEmpty ? keyboardString("输入文字、数字或算式") : String($0.suffix(60)) }
+        let preedit = draft.map { $0.isEmpty ? keyboardString("输入文字、数字或算式") : $0 }
             ?? (style.showCode ? input.preedit : "")
         let filter = input.showingSuggestions ? .all : gridTab?.filter ?? currentFilter
         let tab = gridTab ?? CandidateTab.allCases.first { $0.filter == filter }
@@ -265,15 +341,37 @@ final class CandidatePanel: NSPanel {
         if next !== focused { focused?.current = false }
         focused = next
         focused?.current = true
-        let target = panelFrame(for: candidates.contentSize)
-        guard !target.isEmpty else { hide(); return }
-        let animating = animateExpansion && animate(to: target)
-        if !animating, target != frame { setFrame(target, display: false) }
+        let size = measuredSize(refit: refit)
+        let target = panelFrame(for: size)
+        guard !target.isEmpty else { hide(immediately: true); return }
+        if opening {
+            ignoresMouseEvents = false
+            let base = NSSize(width: min(style.windowWidth, size.width), height: size.height)
+            setFrame(panelFrame(for: base), display: false)
+            if !isVisible {
+                alphaValue = reduceMotion || !style.animations ? 1 : 0.04
+                orderFrontRegardless()
+            }
+            setVisibleOpacity(true)
+        }
+        // Keep a running resize on a same-width rerank. A new target always
+        // starts at the actual interpolated frame, never the old end point.
+        if transition?.target != target || animateExpansion {
+            stopTransition()
+            if animateExpansion, animate(to: target, kind: .expand) {
+                for (old, button) in zip(oldRow, buttons) where old.0 == button.word {
+                    expandingCells.append((button, old.1, button.frame))
+                }
+                positionCells(at: 0)
+            } else if target != frame {
+                let resizing = resize && frame.width != target.width
+                if !resizing || !animate(to: target, kind: .resize) { setFrame(target, display: false) }
+            }
+        }
         candidates.layoutSubtreeIfNeeded()
         if preservingOffset { candidates.restoreOffset(offset) }
-        else if let focused { candidates.reveal(focused) }
+        else if let focused, transition?.kind != .resize { candidates.reveal(focused) }
         else { candidates.restoreOffset(.zero) }
-        if !isVisible { orderFrontRegardless() }
     }
 
     func move(by amount: Int) -> Bool {
@@ -310,8 +408,13 @@ final class CandidatePanel: NSPanel {
         }
         if event.type == .leftMouseDown || event.type == .rightMouseDown {
             let input = session
+            trackingClick = true
             input?.setTracking(true)
-            defer { input?.setTracking(false) }
+            defer {
+                trackingClick = false
+                input?.setTracking(false)
+                if needsRefresh && session === input { displayPage() }
+            }
             super.sendEvent(event)
         } else { super.sendEvent(event) }
     }

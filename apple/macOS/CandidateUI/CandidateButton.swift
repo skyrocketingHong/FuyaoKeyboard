@@ -28,6 +28,9 @@ final class CandidateButton: NSButton {
     private let noteLabel: NSAttributedString?
     private let style: CandidateStyle
     private let metrics: NSSize
+    private let wordSize: NSSize
+    private let numberWidth: CGFloat
+    private static let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
     private var hovered = false
     var current = false {
         didSet {
@@ -40,13 +43,17 @@ final class CandidateButton: NSButton {
         self.number = number
         self.style = style
         let note = style.showComments ? word.comment : ""
-        wordLabel = NSAttributedString(string: word.text, attributes: [.font: fonts.word])
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byCharWrapping
+        wordLabel = NSAttributedString(string: word.text, attributes: [.font: fonts.word, .paragraphStyle: paragraph])
         numberLabel = style.showNumbers ? number.map {
             NSAttributedString(string: String($0), attributes: [.font: fonts.number])
         } : nil
         noteLabel = note.isEmpty ? nil : NSAttributedString(string: note, attributes: [.font: fonts.note])
         let sizes = [numberLabel, wordLabel, noteLabel].compactMap { $0?.size() }
-        metrics = NSSize(width: ceil(sizes.reduce(0) { $0 + $1.width } + CGFloat(sizes.count - 1) * style[.numberGap]),
+        wordSize = wordLabel.size()
+        numberWidth = numberLabel.map { $0.size().width + style[.numberGap] } ?? 0
+        metrics = NSSize(width: (sizes.reduce(0) { $0 + $1.width } + CGFloat(sizes.count - 1) * style[.numberGap]).rounded(),
                          height: ceil(sizes.map(\.height).max() ?? 0))
         super.init(frame: .zero)
         isBordered = false
@@ -65,6 +72,20 @@ final class CandidateButton: NSButton {
 
     override var intrinsicContentSize: NSSize {
         NSSize(width: max(22, metrics.width + style[.padding] * 2), height: metrics.height + 2)
+    }
+
+    /// Width is constrained only at the screen edge or inside an already-open grid.
+    /// A note can move to the tooltip. A candidate must remain readable in full.
+    private func wordBounds(for width: CGFloat) -> NSSize {
+        let room = max(1, width - numberWidth - 2)
+        guard wordSize.width > room else { return wordSize }
+        let rect = wordLabel.boundingRect(with: NSSize(width: room, height: .greatestFiniteMagnitude),
+                                          options: Self.options)
+        return NSSize(width: room, height: ceil(rect.height))
+    }
+
+    func height(for width: CGFloat) -> CGFloat {
+        max(metrics.height, wordBounds(for: width).height) + 2
     }
 
     override func updateTrackingAreas() {
@@ -92,32 +113,24 @@ final class CandidateButton: NSButton {
                 NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: inner, yRadius: inner).stroke()
             }
         }
-        // Drop an optional note before truncating a word. Keep the number and
-        // the full accessibility label, tooltip and selection target intact.
         let gap = style[.numberGap]
-        let numberWidth = numberLabel.map { $0.size().width + gap } ?? 0
-        let natural = numberWidth + wordLabel.size().width
-        let padding = min(style[.padding], max(1, (bounds.width - natural) / 2))
-        let available = max(0, bounds.width - 2 * padding)
-        let showNote = metrics.width <= available
-        var x = max(padding, (bounds.width - (showNote ? metrics.width : natural)) / 2)
+        let wordBounds = wordBounds(for: bounds.width)
+        let showNote = noteLabel != nil && metrics.width + 2 <= bounds.width
+        let natural = showNote ? metrics.width : numberWidth + wordBounds.width
+        let opticalInset: CGFloat = style.mode == .compact && numberLabel != nil ? 1.5 : 0
+        var x = max(1, (bounds.width - natural) / 2 - opticalInset)
         func draw(_ label: NSAttributedString?, ink: CandidateStyle.Ink, selection: CandidateStyle.Ink) {
             guard let label else { return }
             let color = contrast ? (current ? highContrast : .labelColor)
                 : style.color(current ? selection : ink, dark: dark)
             let text = NSMutableAttributedString(attributedString: label)
             text.addAttribute(.foregroundColor, value: color, range: NSRange(location: 0, length: text.length))
-            let size = text.size()
-            let width = min(size.width, max(0, bounds.width - padding - x))
-            guard width > 0 else { return }
+            let size = label === wordLabel ? wordBounds : text.size()
             let origin = NSPoint(x: x, y: (bounds.height - size.height) / 2)
-            if width >= size.width {
-                text.draw(at: origin)
+            if label === wordLabel && wordSize.width > size.width {
+                text.draw(with: NSRect(origin: origin, size: size), options: Self.options)
             } else {
-                let paragraph = NSMutableParagraphStyle()
-                paragraph.lineBreakMode = .byTruncatingTail
-                text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
-                text.draw(in: NSRect(origin: origin, size: NSSize(width: width, height: ceil(size.height))))
+                text.draw(at: origin)
             }
             x += size.width + gap
         }

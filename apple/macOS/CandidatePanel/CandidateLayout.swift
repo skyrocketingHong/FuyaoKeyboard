@@ -79,6 +79,15 @@ enum CandidateLayout {
         return NSRect(x: start.origin.x, y: bottom, width: advance == 0 ? start.size.width : advance, height: top - bottom)
     }
 
+    /// Clamp the base capsule once. A longer candidate gets the remaining space
+    /// toward the trailing edge without pushing the leading edge back and forth.
+    static func widthLimit(base: CGFloat, at caret: CGRect, in visible: CGRect) -> CGFloat {
+        let safe = visible.insetBy(dx: min(4, visible.width / 4), dy: 0)
+        let space = caret.size.width < 0 ? floor(caret.origin.x + 5) - safe.minX
+                                        : safe.maxX - floor(caret.origin.x - 5)
+        return floor(min(safe.width, max(base, space)))
+    }
+
     /// AppKit uses global screen coordinates. Prefer the space below the caret,
     /// then the space above it. Scroll the content if neither side fits.
     static func frame(fitting size: CGSize, at caret: CGRect, in visible: CGRect, gap: CGFloat = 4,

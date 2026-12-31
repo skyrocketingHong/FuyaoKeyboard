@@ -42,7 +42,7 @@ import Testing
     }
 }
 
-@Test func fixedCellsKeepLongPhrasesAndHeadersInsideTheViewport() {
+@Test func fixedWordCountKeepsLongPhrasesAndHeadersInsideTheViewport() {
     var style = CandidateStyle()
     style[.columns] = 4
     let items = [52, 500, 32, 17, 20, 60, 42, 70].map { CGSize(width: $0, height: 21) }
@@ -51,7 +51,9 @@ import Testing
         #expect(flow.size.width == 380)
         #expect(flow.frames.prefix(4).allSatisfy { $0.minY == flow.frames[0].minY })
         #expect(flow.frames[4].minY == flow.frames[0].minY + flow.rowHeight)
-        #expect(flow.frames.allSatisfy { $0.maxX <= flow.size.width && $0.width == flow.frames[0].width })
+        #expect(flow.frames.allSatisfy { $0.maxX <= flow.size.width && $0.width >= style.minimumCellWidth })
+        #expect(flow.frames[1].width > flow.frames[0].width)
+        #expect(flow.frames[1].maxX < flow.frames[2].minX)
     }
     let grouped = CandidateFlow(items: items, headings: [0, 3], style: style, expanded: true, width: 410)
     #expect(grouped.frames[0].width == grouped.frames[3].width)
@@ -113,4 +115,103 @@ import Testing
     object["sizes"] = ["width": 375, "expandedWidth": 522]
     let custom = CandidateStyle.load(try JSONSerialization.data(withJSONObject: object))
     #expect(custom[.width] == 375)
+}
+
+@MainActor @Test func compactRowUsesNativeTextMetricsAndFitsLongWords() throws {
+    let view = CandidateView()
+    let style = CandidateStyle()
+    let words = ["多少啊", "打算", "大事", "大师", "大赛", "大叔"]
+    func display(_ list: [String], code: String = "") -> [CandidateButton] {
+        view.configure(style: style, expanded: false, canExpand: true, tab: .frequency,
+                       preedit: code, page: 0, last: false, conversion: false)
+        let buttons = list.enumerated().map { view.addWord(Candidate(index: $0.offset, text: $0.element)) }
+        view.finishUpdates()
+        view.frame.size = view.contentSize
+        view.layoutSubtreeIfNeeded()
+        return buttons
+    }
+    let effect = try #require(view.subviews.compactMap { $0 as? NSVisualEffectView }.first)
+    #expect(effect.blendingMode == .behindWindow && effect.material == .menu && effect.state == .active)
+    #expect(style.blur && style[.opacity] <= 20)
+    let sample = display(words)
+    #expect(view.contentSize == NSSize(width: 398, height: 29))
+    #expect(abs(sample[0].frame.width - 68) <= 1)
+    #expect(abs(sample[1].frame.minX - sample[0].frame.minX - 72) <= 1)
+    #expect(abs(sample[2].frame.minX - sample[1].frame.minX - 56) <= 1)
+    let long = "我们今天下午一起去开会讨论方案"
+    let buttons = display([long] + words.dropFirst())
+    #expect(view.contentSize.width > style.windowWidth + 120)
+    #expect(buttons[0].frame.width >= buttons[0].intrinsicContentSize.width)
+    #expect(buttons[5].frame.maxX <= view.contentSize.width - CandidateStyle.disclosureWidth)
+    #expect(view.shortcut(1)?.text == long)
+    _ = display(words, code: String(repeating: "abcdef", count: 24))
+    #expect(view.contentSize.width > 800)
+}
+
+@MainActor @Test func longRowsWrapAtTheScreenEdgeAndKeepTheirWidthOnExpansion() {
+    let view = CandidateView(preview: true)
+    let style = CandidateStyle()
+    let long = String(repeating: "今天下午会下雨", count: 7)
+    let labels = [long, "打算", "大事", "大师", "大赛", "大叔"]
+    func populate(expanded: Bool, code: String = "") -> [CandidateButton] {
+        view.configure(style: style, expanded: expanded, canExpand: true, tab: .frequency,
+                       preedit: code, page: 0, last: true, conversion: false)
+        let list = expanded ? labels + [String(repeating: long, count: 2)] : labels
+        let controls = list.enumerated().map { view.addWord(Candidate(index: $0.offset, text: $0.element)) }
+        view.finishUpdates()
+        return controls
+    }
+    let row = populate(expanded: false)
+    let size = view.fittedSize(maxWidth: 560)
+    view.frame.size = size
+    view.layoutSubtreeIfNeeded()
+    #expect(size.width == 560 && size.height > 29)
+    #expect(row[0].frame.height >= row[0].height(for: row[0].frame.width))
+    #expect(row[0].frame.maxX <= row[1].frame.minX)
+    #expect(row[5].frame.maxX <= 560 - CandidateStyle.disclosureWidth)
+    #expect(row[0].toolTip == long)
+    let grid = populate(expanded: true)
+    let expanded = view.fittedSize(maxWidth: 1200, matching: size.width)
+    view.frame.size = expanded
+    view.layoutSubtreeIfNeeded()
+    #expect(expanded.width == size.width)
+    #expect(grid[6].frame.minY > grid[0].frame.maxY)
+    #expect(grid[6].frame.height >= grid[6].height(for: grid[6].frame.width))
+    #expect(view.shortcut(1)?.text == long)
+    _ = populate(expanded: false, code: String(repeating: "ab", count: 120))
+    let withHeader = view.fittedSize(maxWidth: 560)
+    #expect(withHeader.width == 560 && withHeader.height > size.height + 30)
+}
+
+@Test func resizeIsNonlinearAnchoredAndRetargetableOnEitherDisplay() {
+    for screen in [CGRect(x: 0, y: 0, width: 1200, height: 900), CGRect(x: -1200, y: 0, width: 1200, height: 900)] {
+        for x in [100, 784, 1170] {
+            let caret = CGRect(x: screen.minX + CGFloat(x), y: 720, width: 0, height: 20)
+            let limit = CandidateLayout.widthLimit(base: 398, at: caret, in: screen)
+            let base = CandidateLayout.frame(fitting: CGSize(width: 398, height: 29), at: caret, in: screen)
+            let end = CandidateLayout.frame(fitting: CGSize(width: limit, height: 29), at: caret, in: screen)
+            #expect(end.minX == base.minX && end.maxX <= screen.maxX - 4)
+            let motion = CandidateTransition(from: base, to: end, caret: caret, begin: 0, duration: 0.2)
+            let middle = motion.frame(at: 0.1)
+            #expect(middle.minX == base.minX && middle.maxY == base.maxY)
+            #expect(middle.width >= (end.width + base.width) / 2)
+            #expect(motion.frame(at: 0.2) == end)
+            let reverse = CandidateTransition(from: middle, to: base, caret: caret, begin: 0.1, duration: 0.2)
+            #expect(reverse.frame(at: 0.1) == middle)
+            #expect(reverse.frame(at: 0.31) == base)
+        }
+    }
+}
+
+@Test func visibilityCanReverseWithoutFlashingAndReducedMotionFinishesImmediately() {
+    let opening = CandidateFade(start: 0, showing: true, begin: 0, duration: 0.1)
+    #expect(opening.opacity(at: 0.05) == 0.75)
+    #expect(opening.opacity(at: 0.1) == 1)
+    let closing = CandidateFade(start: 1, showing: false, begin: 0, duration: 0.08)
+    #expect(closing.opacity(at: 0.04) == 0.75)
+    #expect(closing.opacity(at: 0.08) == 0)
+    let again = CandidateFade(start: closing.opacity(at: 0.04), showing: true, begin: 0.04, duration: 0.1)
+    #expect(again.opacity(at: 0.04) == closing.opacity(at: 0.04))
+    #expect(again.opacity(at: 0.15) == 1)
+    #expect(CandidateFade(start: 0.5, showing: false, begin: 1, duration: 0).opacity(at: 1) == 0)
 }

@@ -47,6 +47,11 @@ final class CandidateView: NSView {
             if revealSize != oldValue { needsLayout = true }
         }
     }
+    // The scroll view clips the final text layout as the trailing edge moves.
+    // The disclosure follows the live window edge throughout the resize.
+    var revealingWidth = false {
+        didSet { if revealingWidth != oldValue { laidOutSize = nil; needsLayout = true } }
+    }
     private let canvas = NSView()
     private let header = NSStackView()
     private let scroll = NSScrollView()
@@ -77,6 +82,9 @@ final class CandidateView: NSView {
     private var reusable = [NSView]()
     private var laidOutSize: NSSize?
     private var sizing: CandidateFlow?
+    private var itemSizes = [NSSize]()
+    private var naturalHeaderWidth: CGFloat = 0
+    private var codeWidth: CGFloat = 0
     private var hasFooter: Bool { expanded && style.showFilters }
     private var dark: Bool { effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
     private var inset: CGFloat { style[.inset] }
@@ -198,6 +206,7 @@ final class CandidateView: NSView {
         clearControls()
         document.subviews = []
         headings.removeAll()
+        itemSizes.removeAll()
         sizing = nil
         scroll.contentView.scroll(to: .zero)
     }
@@ -227,9 +236,12 @@ final class CandidateView: NSView {
         case .dark: NSAppearance(named: .darkAqua)
         }
         if !preedit.isEmpty {
-            let field = NSTextField(labelWithString: String(preedit.prefix(60)))
-            field.lineBreakMode = .byTruncatingMiddle
+            let field = NSTextField(wrappingLabelWithString: preedit)
+            field.lineBreakMode = .byCharWrapping
+            field.maximumNumberOfLines = 0
             field.font = fonts.code
+            codeWidth = ceil((preedit as NSString).size(withAttributes: [.font: fonts.code]).width) + 4
+            field.preferredMaxLayoutWidth = codeWidth
             field.setContentHuggingPriority(.defaultLow, for: .horizontal)
             field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             header.addArrangedSubview(field)
@@ -249,6 +261,7 @@ final class CandidateView: NSView {
             pager.frame.size = controls.fittingSize
             header.addArrangedSubview(pager)
         }
+        naturalHeaderWidth = header.arrangedSubviews.isEmpty ? 0 : ceil(header.fittingSize.width)
         if hasFooter {
             let selectedTab = tab
             for (i, tab) in CandidateTab.allCases.enumerated() {
@@ -312,6 +325,7 @@ final class CandidateView: NSView {
         if !pending.elementsEqual(reusable, by: { $0 === $1 }) || pending.isEmpty {
             document.subviews = pending
         }
+        itemSizes = pending.map(\.intrinsicContentSize)
         pending.removeAll(keepingCapacity: true)
         reusable.removeAll()
         sizing = nil
@@ -348,19 +362,34 @@ final class CandidateView: NSView {
     }
 
     private func flow(width: CGFloat, disclosure: CGFloat) -> CandidateFlow {
-        CandidateFlow(items: document.subviews.map(\.intrinsicContentSize), headings: headings,
+        let views = document.subviews
+        return CandidateFlow(items: itemSizes, headings: headings,
                       style: style, expanded: expanded, width: width,
-                      singleColumn: !canExpand && configuration?.conversion == false, disclosure: disclosure)
+                      singleColumn: singleColumn, disclosure: disclosure) { index, cellWidth in
+            (views[index] as? CandidateButton)?.height(for: cellWidth) ?? 0
+        }
     }
 
-    var contentSize: NSSize {
-        // Keep a single width for both states, independent of candidate text.
-        let width = style.windowWidth
-        let list = sizing ?? flow(width: width, disclosure: arrowWidth)
+    private var singleColumn: Bool { !canExpand && configuration?.conversion == false }
+
+    var contentSize: NSSize { fittedSize() }
+
+    func fittedSize(maxWidth: CGFloat = .greatestFiniteMagnitude, matching rowWidth: CGFloat? = nil) -> NSSize {
+        let preferred = rowWidth ?? max(naturalHeaderWidth, CandidateFlow.preferredWidth(
+            items: itemSizes, headings: headings, style: style,
+            singleColumn: singleColumn, disclosure: canExpand && style.mode == .compact ? CandidateStyle.disclosureWidth : 0))
+        let width = min(floor(maxWidth), preferred)
+        if let field = header.arrangedSubviews.first as? NSTextField {
+            let limit = max(1, codeWidth - max(0, naturalHeaderWidth - width))
+            if field.preferredMaxLayoutWidth != limit { field.preferredMaxLayoutWidth = limit }
+        }
+        let arrow = expanded && !hasFooter ? CandidateStyle.disclosureWidth : arrowWidth
+        let list: CandidateFlow
+        if let sizing, sizing.size.width == width - arrow { list = sizing }
+        else { list = flow(width: width, disclosure: arrow) }
         sizing = list
-        let rows = expanded || style.mode == .vertical ? style[.rows] : 1
-        return NSSize(width: ceil(width),
-                      height: ceil(headerHeight + min(list.size.height, rows * list.rowHeight) + footerHeight))
+        let rows = expanded || style.mode == .vertical ? Int(style[.rows]) : 1
+        return NSSize(width: width, height: ceil(headerHeight + list.height(forRows: rows) + footerHeight))
     }
 
     override func layout() {
@@ -402,11 +431,11 @@ final class CandidateView: NSView {
         }
         footer.frame = NSRect(x: (w - footerWidth) / 2, y: 6, width: footerWidth, height: max(0, bottom - 12))
         let list: CandidateFlow
-        if let sizing, sizing.size.width == scroll.frame.width { list = sizing }
+        if let sizing, revealingWidth || sizing.size.width == scroll.frame.width { list = sizing }
         else { list = flow(width: w, disclosure: arrow) }
         document.lines = list.separators
         document.setFrameSize(list.size)
-        for (view, frame) in zip(document.subviews, list.frames) { view.frame = frame }
+        for (view, frame) in zip(document.subviews, list.frames) where view.frame != frame { view.frame = frame }
         // Keep the overlay scrollbar off the click target on compact rows.
         scroll.verticalLineScroll = list.rowHeight
         scroll.hasVerticalScroller = (expanded || style.mode == .vertical) && list.size.height > height

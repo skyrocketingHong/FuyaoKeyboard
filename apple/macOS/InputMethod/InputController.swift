@@ -52,7 +52,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             menuItems.removeAll()
             input?.reset()
             input = nil
-            panel?.hide()
+            panel?.hide(immediately: true)
             panel = nil
         }
         super.deactivateServer(sender)
@@ -127,7 +127,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
         let defaults = KeyboardStorage.defaults
         input.refresh()
         if input.showingSuggestions, flags.isEmpty, !event.modifierFlags.contains(.function), event.keyCode == 49,
-           panel?.isVisible == true, panel?.selection == input.candidates.first {
+           panel?.acceptsInput == true, panel?.selection == input.candidates.first {
             return input.key(32)
         }
         // Plain typing goes through key() in one update. Cancel requests even
@@ -176,7 +176,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             123: 0xff51, 124: 0xff53, 125: 0xff54, 126: 0xff52, 116: 0xff55, 121: 0xff56,
             115: 0xff50, 119: 0xff57
         ]
-        if flags.isEmpty, !input.showingSuggestions, let panel, panel.isVisible {
+        if flags.isEmpty, !input.showingSuggestions, let panel, panel.acceptsInput {
             // Resolve the number against the exact displayed order, including ranked
             // paths and conversions. The underlying Rime IDs remain absolute.
             if let chars = event.characters, chars.utf8.count == 1, let digit = Int(chars), input.schemaID != "t9" {
@@ -249,7 +249,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
                 if let rect = self.anchor() {
                     if rect != self.lastAnchor { self.present(input, at: rect, positionOnly: true) }
                 } else if self.lastAnchor == nil {
-                    self.panel?.hide()
+                    self.panel?.hide(immediately: true)
                 }
             }
         }
@@ -259,12 +259,12 @@ final class InputController: IMKInputController, @unchecked Sendable {
         let screens = NSScreen.screens
         guard let index = CandidateLayout.display(rect, in: screens.map(\.frame)) else {
             lastAnchor = nil
-            panel?.hide()
+            panel?.hide(immediately: true)
             return
         }
         let screen = screens[index]
         lastAnchor = rect
-        if positionOnly, let panel, panel.isVisible {
+        if positionOnly, let panel, panel.acceptsInput {
             panel.reposition(at: rect, screen: screen)
             return
         }
