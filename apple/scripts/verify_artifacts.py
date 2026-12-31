@@ -36,6 +36,7 @@ def sha256(file):
 
 def directory_digest(root):
     # Hash the sorted file manifest, including relative paths and symlink targets.
+    root = root.resolve(strict=True)
     full = hashlib.sha256()
     for path in sorted(root.rglob("*")):
         if path.is_symlink():
@@ -211,6 +212,15 @@ def verify(bundle, mode, phase, team):
                 (directory / "Resources/AppIcon.icns").is_file() and
                 (directory / "Resources/Assets.car").is_file(), f"{target} application icon")
     executable = directory / "MacOS" / binary_name if mac else directory / binary_name
+    if mode == "local":
+        # A deep signature check alone can pass even when dyld will reject a
+        # bundled library. Both ad-hoc executables link only system libraries.
+        libraries = run("xcrun", "otool", "-arch", "arm64", "-L", executable).decode().splitlines()[1:]
+        require(libraries, f"{target} missing dynamic library list")
+        for line in libraries:
+            path = line.strip().partition(" (compatibility version")[0]
+            require(path.startswith(("/System/Library/", "/usr/lib/")),
+                    f"{target} cannot load {path} with hardened ad-hoc signing")
     for binary in [executable, *executable.parent.glob("*.dylib")]:
         require(run("xcrun", "lipo", "-archs", binary).split() == [b"arm64"], f"{binary.name} architecture")
         actual = run("xcrun", "vtool", "-show-build", binary).decode()

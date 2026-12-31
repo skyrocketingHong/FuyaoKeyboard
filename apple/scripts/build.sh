@@ -124,7 +124,12 @@ if [[ $platform == all || $platform == macos ]]; then
         # Bind the settings app to its exact ad-hoc companion before signing.
         hash=$(codesign -dv --verbose=4 "$products/FuyaoInputMethod.app" 2>&1 | sed -n 's/^CDHash=//p')
         [[ $hash =~ ^[0-9a-f]{40}$ ]] || exit 1
-        common+=("FUYAO_LOCAL_IME_CDHASH=$hash")
+        # An ad-hoc app has no Team ID for hardened runtime library validation.
+        # The settings UI uses system symbols. Omit the baker's Swift references
+        # and let the linker discard the now-unused dynamic framework.
+        common+=("FUYAO_LOCAL_IME_CDHASH=$hash"
+            'EXCLUDED_SOURCE_FILE_NAMES=$(inherited) SFGiantBackports.swift'
+            'OTHER_LDFLAGS=$(inherited) -Wl,-dead_strip_dylibs')
     fi
     build_target FuyaoKeyboardMac macOS "$mac_dir" "" macos
     package="FuyaoKeyboard-$MARKETING_VERSION-$FUYAO_BUILD_PHASE-$FUYAO_BUILD_TRAIN"

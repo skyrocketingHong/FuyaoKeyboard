@@ -120,6 +120,8 @@ iPhone 和 iPad 在“布局与手势”中切换跟随系统、浅色和深色�
 
 在本机单独执行 `bash apple/scripts/build.sh macos`，默认生成一个 Beta 测试安装包。覆盖已有的 Release 测试版时，执行 `FUYAO_BUILD_PHASE=release bash apple/scripts/build.sh macos`。从 `build/apple/local/<渠道>/macos/` 取一个 `*-local-unsigned.pkg`。Xcode 为两个应用做本机临时签名，设置应用还会核对输入法的代码签名摘要。安装包本身未签名、未公证，仅用于本机测试。构建不安装应用，也不占用分发编号。
 
+本机临时签名没有团队标识。Mac 设置应用保留加固运行时，使用系统符号，编译时排除 SFGiantBaker 生成的 Swift 扩展，并在链接时移除未使用的动态库依赖。打包前和拆包后都会检查两个可执行文件的动态库列表，发现非系统依赖即停止。团队签名版和 iOS 版保留 SF Giant 集成。
+
 本机测试版没有 App Sandbox 和 App Group 授权。设置应用和输入法使用当前用户“应用程序支持”下同一渠道的目录，Beta 和 Release 各自独立。切换到团队签名版后需在对应的 App Group 中重新导入方案。需要共享钥匙串的功能应在团队签名版验收。
 
 可显式设置 `FUYAO_SIGN=local` 生成上述本机测试包。CI 验证、`all` 和显式设置 `FUYAO_SIGN=0` 的构建仍默认执行无签名检查，组装并拆检 `build/apple/unsigned/<渠道>/macos/*-unsigned.pkg`。这份文件仅用于检查结构，不能用于安装验收或分发。分发签名流程缺少身份或验证失败时会停止。
