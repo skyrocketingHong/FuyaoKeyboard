@@ -8,7 +8,11 @@ struct InputModeControls: View {
     var body: some View {
         Picker("输入模式", selection: $input.mode) {
             ForEach(InputMode.allCases, id: \.self) { option in
+                #if os(macOS)
+                Label { Text(option.title) } icon: { Image(systemName: MenuSymbol.mode(option)) }.tag(option)
+                #else
                 Text(option.title).tag(option)
+                #endif
             }
         }
         if input.mode == .traditional || input.mode == .apple {
@@ -32,7 +36,7 @@ struct WanxiangDetails: View {
 
     var body: some View {
         LabeledContent("全拼万象模型") {
-            if status.enabled { Label("已启用", systemImage: "checkmark.circle") }
+            if status.enabled { Label("已启用", systemImage: "checkmark.circle").symbolRenderingMode(.hierarchical) }
             else if status.installed { Text("已安装，未启用") }
             else { Text("尚未安装") }
         }

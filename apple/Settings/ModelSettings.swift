@@ -18,7 +18,7 @@ struct ModelSettings: View {
     @State private var info: LocalModelInfo?
     @State private var knowledgeVersion: Int?
     @State private var previousKnowledge = false
-    @State private var deploying = false
+    @State private var activeOperation: Operation = .maintenance
     private let schemes = SchemeStore.shared
     @AppStorage("allowLocalFallback", store: KeyboardStorage.defaults) private var fallback = false
     @AppStorage("disableContinuation", store: KeyboardStorage.defaults) private var noContinuation = false
@@ -42,11 +42,20 @@ struct ModelSettings: View {
             Section {
                 InputModeControls(input: $input)
                 if input != applied || (snapshot != nil && snapshot?.input == nil) {
-                    Button("应用输入模式", systemImage: "checkmark.circle") {
-                        run(.deployment) { try await schemes.configure(input, for: snapshot?.id) }
+                    #if os(macOS)
+                    LabeledContent("当前设置") { Text(applied.mode.title) }
+                    HStack {
+                        Spacer()
+                        if input != applied { Button("撤销更改") { input = applied } }
+                        applyButton.buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: .command)
                     }
+                    #else
+                    applyButton
+                    #endif
                 }
+                #if os(iOS)
                 LabeledContent("当前设置") { Text(applied.mode.title) }
+                #endif
                 if input.mode == .apple {
                     Toggle("不可用时使用本地小模型", isOn: $fallback)
                     let model = SystemLanguageModel.default
@@ -54,13 +63,21 @@ struct ModelSettings: View {
                         Text("当前系统模型不可用或不支持简体中文。")
                     }
                 }
-                if input.mode != .traditional { Toggle("关闭上屏联想", isOn: $noContinuation) }
+                if input.mode != .traditional {
+                    #if os(macOS)
+                    Toggle("上屏联想", isOn: Binding(get: { !noContinuation }, set: { noContinuation = !$0 }))
+                    #else
+                    Toggle("关闭上屏联想", isOn: $noContinuation)
+                    #endif
+                }
                 #if os(iOS)
                 Toggle("智能转换候选", isOn: Binding(get: { !noConversion }, set: { noConversion = !$0 }))
                 #endif
                 PredictionStatus()
             } footer: {
+                #if os(iOS)
                 Text("键盘先显示 Rime 候选。预测可调整排序或提供联想，模型不可用时保留原始结果。")
+                #endif
             }
             .disabled(task != nil)
             if let snapshot, let grammar = snapshot.wanxiang {
@@ -71,9 +88,11 @@ struct ModelSettings: View {
                             run(.deployment) { try await schemes.installDownload(plan) }
                         }
                         #if os(macOS)
-                        Button("导入万象模型…") {
-                            wanxiangTarget = snapshot.id
-                            choosing = true
+                        LabeledContent("本地文件") {
+                            Button("导入万象模型…") {
+                                wanxiangTarget = snapshot.id
+                                choosing = true
+                            }
                         }
                         Text("请选择与键盘专用版相同版本的万象模型 ZIP。导入后将应用所选输入模式。")
                             .foregroundStyle(.secondary)
@@ -84,13 +103,26 @@ struct ModelSettings: View {
                     }
                 }
                 .disabled(task != nil)
+                #if os(macOS)
+                .modifier(MacImportDrop(title: "导入万象模型并应用所选输入模式？",
+                                        enabled: task == nil && !choosing && input.usesWanxiang &&
+                                            !grammar.installed && grammar.packageVersion != nil) { urls in
+                    if let url = urls.first { importModel(.success(url), target: snapshot.id) }
+                })
+                #endif
             }
             if task != nil || message != nil {
                 Section {
                     if task != nil {
-                        if deploying { ProgressView("正在准备和部署方案") }
+                        #if os(macOS)
+                        MacTaskRow(title: activeOperation.deploysScheme ? "正在准备和部署方案" : "正在处理模型") {
+                            task?.cancel()
+                        }
+                        #else
+                        if activeOperation.deploysScheme { ProgressView("正在准备和部署方案") }
                         else { ProgressView() }
                         Button("停止") { task?.cancel() }
+                        #endif
                     }
                     if let message { Text(message) }
                 }
@@ -106,36 +138,46 @@ struct ModelSettings: View {
                             .monospacedDigit().textSelection(.enabled)
                     }
                     if let checkpoint = info.checkpoint {
-                        LabeledContent("权重标识") { Text(verbatim: checkpoint).monospaced().textSelection(.enabled) }
+                        LabeledContent("权重标识") {
+                            Text(verbatim: checkpoint).font(.callout.monospaced())
+                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     LabeledContent("本机占用") { Text(info.bytes, format: .byteCount(style: .file)).monospacedDigit() }
                 }
                 if let knowledgeVersion {
                     LabeledContent("动态词库版本") { Text(verbatim: String(knowledgeVersion)).monospacedDigit() }
                 }
-                LabeledContent("自研预测") {
-                    if applied.mode == .traditional || (applied.mode == .apple && !fallback) { Text("已关闭") }
-                    else if !installed { Text("尚未安装") }
-                    else if applied.mode == .apple { Text("仅在系统模型不可用时使用") }
-                    else { Text("已启用，按需加载") }
-                }
+                #if os(macOS)
+                if installed { predictionState }
+                #else
+                predictionState
+                #endif
                 if !installed && applied.mode.predictor == .local {
                     Text("尚未安装自研模型，当前使用 Rime 候选。").foregroundStyle(.secondary)
                 }
                 if task == nil {
-                    Button("导入模型或动态词库…") {
-                        wanxiangTarget = nil
-                        choosing = true
+                    #if os(macOS)
+                    LabeledContent("模型与动态词库") {
+                        Button("导入…") { chooseModel() }.keyboardShortcut("o")
                     }
-                    if previous {
-                        Button("恢复上一版") { run { try await store.rollBack() } }
+                    if installed {
+                        LabeledContent("预测性能") {
+                            Button("测试本机预测速度") { run { timing = try await store.benchmark() } }
+                        }
                     }
-                    if previousKnowledge {
-                        Button("恢复上一版动态词库") { run { try await store.rollBackKnowledge() } }
+                    if previous || previousKnowledge {
+                        LabeledContent("版本管理") {
+                            Menu("恢复上一版") { rollbackActions }.fixedSize()
+                        }
                     }
+                    #else
+                    Button("导入模型或动态词库…") { chooseModel() }
+                    rollbackActions
                     if installed {
                         Button("测试本机预测速度") { run { timing = try await store.benchmark() } }
                     }
+                    #endif
                 }
                 if let timing {
                     latency("首次预测", timing.cold)
@@ -145,9 +187,18 @@ struct ModelSettings: View {
             } header: {
                 Text("自研模型")
             } footer: {
+                #if os(macOS)
+                Text("可拖入 KeyboardCoreML.zip（格式 4 至 6）或已签名的动态词库 ZIP。动态词库需要格式 6 的模型。")
+                #else
                 Text("请选择 Apple 版 KeyboardCoreML.zip，支持 Core ML 格式 4 至 6。V7 预览版使用格式 6。")
                 Text("已签名的动态词库 ZIP 可单独导入和回滚，需搭配格式 6 的模型。测速只使用固定样本。")
+                #endif
             }
+            #if os(macOS)
+            .modifier(MacImportDrop(title: "导入这个模型或动态词库？", enabled: task == nil && !choosing) { urls in
+                if let url = urls.first { importModel(.success(url), target: nil) }
+            })
+            #endif
             #if os(macOS)
             Section("学习与隐私") {
                 NavigationLink {
@@ -162,17 +213,7 @@ struct ModelSettings: View {
             #endif
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.zip]) { result in
-            let target = wanxiangTarget
-            run(target == nil ? .importModel : .importWanxiang) {
-                let url = try result.get()
-                let granted = url.startAccessingSecurityScopedResource()
-                defer { if granted { url.stopAccessingSecurityScopedResource() } }
-                if let target {
-                    try await schemes.configure(input, for: target, model: url)
-                } else {
-                    try await store.install(from: url)
-                }
-            }
+            importModel(result, target: wanxiangTarget)
         }
         .alert("未能导入文件", isPresented: Binding(
             get: { importFailure != nil },
@@ -185,6 +226,53 @@ struct ModelSettings: View {
             receiveMode()
         }
         .onChange(of: requestedMode) { receiveMode() }
+    }
+
+    private var applyButton: some View {
+        Button("应用输入模式", systemImage: "checkmark.circle") {
+            run(.deployment) { try await schemes.configure(input, for: snapshot?.id) }
+        }
+    }
+
+    private var predictionState: some View {
+        LabeledContent("自研预测") {
+            if applied.mode == .traditional || (applied.mode == .apple && !fallback) { Text("已关闭") }
+            else if !installed { Text("尚未安装") }
+            else if applied.mode == .apple { Text("仅在系统模型不可用时使用") }
+            else { Text("已启用，按需加载") }
+        }
+    }
+
+    @ViewBuilder private var rollbackActions: some View {
+        if previous {
+            #if os(macOS)
+            Button("恢复上一版模型") { run { try await store.rollBack() } }
+            #else
+            Button("恢复上一版") { run { try await store.rollBack() } }
+            #endif
+        }
+        if previousKnowledge {
+            Button("恢复上一版动态词库") { run { try await store.rollBackKnowledge() } }
+        }
+    }
+
+    private func chooseModel() {
+        wanxiangTarget = nil
+        choosing = true
+    }
+
+    private func importModel(_ result: Result<URL, Error>, target: UUID?) {
+        run(target == nil ? .importModel : .importWanxiang) {
+            let url = try result.get()
+            guard url.isFileURL else { throw ModelFailure.invalidPackage }
+            let granted = url.startAccessingSecurityScopedResource()
+            defer { if granted { url.stopAccessingSecurityScopedResource() } }
+            if let target {
+                try await schemes.configure(input, for: target, model: url)
+            } else {
+                try await store.install(from: url)
+            }
+        }
     }
 
     private func latency(_ title: LocalizedStringResource, _ milliseconds: Double) -> some View {
@@ -248,7 +336,7 @@ struct ModelSettings: View {
 
     private func run(_ operation: Operation = .maintenance, _ work: @escaping @MainActor () async throws -> Void) {
         guard task == nil else { return }
-        deploying = operation.deploysScheme
+        activeOperation = operation
         message = nil
         timing = nil
         task = Task {
@@ -280,7 +368,11 @@ struct LearningSettings: View {
     @AppStorage("historyIndex", store: KeyboardStorage.defaults) private var history = false
     @AppStorage("syncRime", store: KeyboardStorage.defaults) private var sync = false
     @State private var terms = [String: Int]()
+    #if os(macOS)
+    @State private var browsing = false
+    #else
     @State private var query = ""
+    #endif
     @State private var status: LocalizedStringKey?
     @State private var versions = 0
     @State private var examples = 0
@@ -292,13 +384,35 @@ struct LearningSettings: View {
 
     var body: some View {
         Form {
+            #if os(macOS)
+            if let status {
+                Section {
+                    Label { Text(status).fixedSize(horizontal: false, vertical: true) } icon: {
+                        Image(systemName: "info.circle")
+                    }
+                    KeychainAccessButton(item: .personal) { perform {} }
+                }
+            }
+            #endif
             Section {
                 Toggle("个性化学习", isOn: $enabled)
                 Toggle("记录纠错选择", isOn: $keys).disabled(!enabled)
                 Toggle("使用 Rime 历史词库", isOn: $history).disabled(!enabled)
+                #if os(macOS)
+                LabeledContent("Rime 词库快照") {
+                    if sync { Text("等待下次打开键盘时同步。") }
+                    else { Button("生成或合并快照") { sync = true }.disabled(!enabled) }
+                }
+                if history {
+                    LabeledContent("历史索引") {
+                        Button("刷新历史索引") { perform { try ranking.indexHistory() } }.disabled(!enabled)
+                    }
+                }
+                #else
                 Button("生成或合并 Rime 快照") { sync = true }.disabled(!enabled || sync)
                 if sync { Text("等待下次打开键盘时同步。") }
                 Button("刷新历史索引") { perform { try ranking.indexHistory() } }.disabled(!enabled || !history)
+                #endif
             } footer: {
                 Text("默认关闭。只在允许学习的输入框中记录已确认的选词。快照同步在输入法内执行，管理应用不会打开活跃词库。")
             }
@@ -307,22 +421,34 @@ struct LearningSettings: View {
                 LabeledContent("纠错记录") { Text(corrections, format: .number) }
                 LabeledContent("保留版本") { Text(versions, format: .number) }
                 Toggle("空闲时自动训练", isOn: $automatic).disabled(!enabled)
-                Button("训练个人模型") {
-                    perform { try ranking.train { KeyboardStorage.defaults.bool(forKey: "personalLearning") } }
-                }.disabled(!enabled || examples < 8)
-                Button("恢复上一版") { perform { try ranking.rollBack() } }.disabled(versions == 0)
-                if let status {
-                    Text(status)
-                    #if os(macOS)
-                    KeychainAccessButton(item: .personal) { perform {} }
-                    #endif
+                #if os(macOS)
+                LabeledContent("个人模型") {
+                    HStack {
+                        if versions > 0 { restoreButton }
+                        trainButton
+                    }
                 }
+                #else
+                trainButton
+                restoreButton
+                #endif
+                #if os(iOS)
+                if let status { Text(status) }
+                #endif
             } header: {
                 Text("个人排序")
             } footer: {
                 Text("至少需要 8 次有效改选。同一个词最多计入 4 次，验证通过后才更新。")
             }
             Section("个人词库") {
+                #if os(macOS)
+                LabeledContent("已学习词条") {
+                    HStack {
+                        Text(terms.count, format: .number).foregroundStyle(.secondary).monospacedDigit()
+                        Button("管理词条…") { browsing = true }.disabled(terms.isEmpty)
+                    }
+                }
+                #else
                 TextField("搜索词条", text: $query)
                 let words = terms.keys.filter { query.isEmpty || $0.localizedStandardContains(query) }.sorted()
                 ForEach(words, id: \.self) { word in
@@ -338,6 +464,7 @@ struct LearningSettings: View {
                         }.buttonStyle(.borderless)
                     }
                 }
+                #endif
                 Button("清除学习数据", role: .destructive) { confirmClear = true }
             }
         }
@@ -355,9 +482,30 @@ struct LearningSettings: View {
             }
         }
         .task { perform {} }
+        #if os(macOS)
+        .sheet(isPresented: $browsing) {
+            MacPersonalDictionary(terms: terms, working: working, status: status) { word in
+                perform {
+                    try ranking.forget(word)
+                    try lexicon.forget(word)
+                }
+            }
+        }
+        #endif
+    }
+
+    private var trainButton: some View {
+        Button("训练个人模型") {
+            perform { try ranking.train { KeyboardStorage.defaults.bool(forKey: "personalLearning") } }
+        }.disabled(!enabled || examples < 8)
+    }
+
+    private var restoreButton: some View {
+        Button("恢复上一版") { perform { try ranking.rollBack() } }.disabled(versions == 0)
     }
 
     private func perform(_ action: @escaping @Sendable () throws -> Void) {
+        guard !working else { return }
         working = true
         status = nil
         let store = lexicon
