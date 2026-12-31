@@ -25,13 +25,14 @@ struct SchemeDownloadButton: View {
 
     @ViewBuilder private var control: some View {
         if loading != nil {
+            #if os(macOS)
+            MacTaskRow(title: "正在查询下载大小") { loading?.cancel() }
+            #else
             ProgressView("正在查询下载大小")
             Button("停止") { loading?.cancel() }
+            #endif
         } else {
-            Button(action: inspect) {
-                if modelOnly { Label("下载并启用万象模型", systemImage: "arrow.down.circle") }
-                else { Label("下载或更新 FuyaoRime", systemImage: "arrow.down.circle") }
-            }
+            downloadAction
             .sheet(item: $preview) { plan in
                 NavigationStack {
                     Form {
@@ -63,11 +64,32 @@ struct SchemeDownloadButton: View {
                     }
                 }
                 #if os(macOS)
-                .frame(minWidth: 420, minHeight: 360)
+                .frame(minWidth: 420, idealWidth: 480, minHeight: 360, idealHeight: 430)
                 #endif
             }
         }
-        if let failure { Text(failure).foregroundStyle(.secondary) }
+        if let failure {
+            Label { Text(failure).fixedSize(horizontal: false, vertical: true) } icon: {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
+        }
+    }
+
+    @ViewBuilder private var downloadAction: some View {
+        #if os(macOS)
+        LabeledContent(modelOnly ? LocalizedStringKey("万象模型包") : "在线更新") {
+            Button(action: inspect) {
+                if modelOnly { Text("下载并启用万象模型") }
+                else { Text("下载或更新 FuyaoRime") }
+            }
+            .disabled(loading != nil)
+        }
+        #else
+        Button(action: inspect) {
+            if modelOnly { Label("下载并启用万象模型", systemImage: "arrow.down.circle") }
+            else { Label("下载或更新 FuyaoRime", systemImage: "arrow.down.circle") }
+        }
+        #endif
     }
 
     private func bytes(_ title: LocalizedStringKey, _ value: Int64) -> some View {
@@ -86,6 +108,7 @@ struct SchemeDownloadButton: View {
                 try Task.checkCancellation()
                 preview = plan
             } catch SchemeError.missingKeyboardEdition {
+                guard !Task.isCancelled else { return }
                 failure = "本次发布未提供键盘专用版。可选择完整版，或保留当前方案。"
             } catch {
                 if !Task.isCancelled { failure = "下载失败，请检查网络或导入本地 ZIP。" }

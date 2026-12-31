@@ -26,6 +26,10 @@ struct SchemeSettings: View {
     @State private var editing = false
     @State private var fileName = ""
     @State private var yaml = ""
+    #if os(macOS)
+    @Environment(\.scenePhase) private var phase
+    @State private var configured = false
+    #endif
     @State private var error: LocalizedStringKey?
     @State private var current = false
     @State private var operation: Task<Void, Never>?
@@ -40,22 +44,41 @@ struct SchemeSettings: View {
                         else { Text("本地导入") }
                     }
                     LabeledContent("方案版本") {
-                        if let version = snapshot.version ?? snapshot.wanxiang?.packageVersion { Text(verbatim: version).monospacedDigit() }
+                        if let version = snapshot.version ?? snapshot.wanxiang?.packageVersion {
+                            Text(verbatim: version).monospacedDigit().textSelection(.enabled)
+                        }
                         else { Text("本地导入") }
                     }
                     #if os(iOS)
                     if let grammar = snapshot.wanxiang { WanxiangDetails(status: grammar) }
                     #endif
                 }
+                #if os(macOS)
+                if snapshot == nil {
+                    Label {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("尚未安装输入方案").fontWeight(.medium)
+                            Text("下载 FuyaoRime 或从访达拖入本地方案。").foregroundStyle(.secondary)
+                        }
+                    } icon: { Image(systemName: "character.book.closed") }
+                }
+                #endif
                 if operation != nil && !editing {
+                    #if os(macOS)
+                    MacTaskRow(title: "正在准备和部署方案") { operation?.cancel() }
+                    #else
                     ProgressView("正在准备和部署方案")
                     Button("停止") { operation?.cancel() }
+                    #endif
                 } else {
                     Picker("下载版本", selection: $edition) {
                         Text("键盘专用版").tag(SchemeEdition.keyboard)
                         Text("完整版").tag(SchemeEdition.full)
                     }
-                    .onChange(of: edition) { current = false; error = nil }
+                    .onChange(of: edition) {
+                        current = false
+                        error = nil
+                    }
                     #if os(iOS)
                     InputModeControls(input: $input)
                         .onChange(of: input) { current = false; error = nil }
@@ -80,18 +103,38 @@ struct SchemeSettings: View {
                     SchemeDownloadButton(edition: edition, input: input) { plan in
                         perform { current = try await !store.installDownload(plan) }
                     }
-                    Button("导入本地 ZIP", systemImage: "doc.zipper") { importing = true }
-                    Button("导入本地文件夹", systemImage: "folder") { folderImport = true }
+                    #if os(macOS)
+                    LabeledContent("本地方案") {
+                        Menu("导入…") { importActions }.fixedSize()
+                    }
+                    #else
+                    importActions
+                    #endif
                     if store.canRollback {
                         Button("恢复上一版", systemImage: "arrow.uturn.backward") { reverting = true }
                     }
                 }
-                if current { Text("已是最新版本").foregroundStyle(.secondary) }
+                if current {
+                    Label("已是最新版本", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+                }
+                #if os(macOS)
+                if configured && !current && error == nil {
+                    Label("方案已部署", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+                }
+                #endif
                 if let error, !editing { failureLabel(error) }
+            } header: {
+                #if os(macOS)
+                Text("安装与更新")
+                #endif
             } footer: {
+                #if os(macOS)
+                Text("可拖入方案文件夹或 ZIP，也可同时拖入同版万象模型 ZIP。文件夹须包含 default.yaml。仅导入可信方案，更新会保留个人词库和已编辑的配置。")
+                #else
                 Text("新版键盘专用包可独立使用。可同时选择同版万象模型 ZIP，或部署后单独导入模型。完整版已含万象模型。")
                 Text("导入文件夹时请选择包含 default.yaml 的方案根目录。")
                 Text("仅导入可信方案。只使用应用内置脚本，更新会保留个人词库和已编辑的配置。未安装方案时可直接输入英文。")
+                #endif
             }
 
             #if os(iOS)
@@ -111,52 +154,60 @@ struct SchemeSettings: View {
                         }
                     }
                     ForEach(order, id: \.self) { id in
-                        HStack {
+                        HStack(spacing: 10) {
                             Text(verbatim: title(id, snapshot))
-                            Spacer()
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 4)
+                            #if os(macOS)
+                            languagePicker(id)
+                                .labelsHidden()
+                                .accessibilityLabel(Text("\(title(id, snapshot))的输入语言"))
+                            ControlGroup { reorderActions(id) }
+                                .labelStyle(.iconOnly)
+                                .controlSize(.small)
+                            #else
                             Menu("调整方案", systemImage: "ellipsis.circle") {
-                                Picker("输入语言", selection: language(id)) {
-                                    Text("自动").tag("")
-                                    Text("简体中文").tag("zh-Hans")
-                                    Text("繁体中文").tag("zh-Hant")
-                                    Text("粤语").tag("yue")
-                                    Text("日语").tag("ja")
-                                    Text("英语").tag("en")
-                                }
-                                Button("上移", systemImage: "arrow.up") { move(id, by: -1) }
-                                    .disabled(id == order.first)
-                                Button("下移", systemImage: "arrow.down") { move(id, by: 1) }
-                                    .disabled(id == order.last)
+                                languagePicker(id)
+                                reorderActions(id)
                             }
                             .accessibilityValue(languageLabel(id))
+                            #endif
                         }
                     }
+                    #if os(macOS)
+                    .onMove { from, to in
+                        order.move(fromOffsets: from, toOffset: to)
+                        KeyboardStorage.defaults.set(order, forKey: "schemaOrder")
+                    }
+                    #endif
                 }
                 .disabled(operation != nil)
-                Section("编辑配置") {
-                    ForEach(store.editableFiles, id: \.self) { file in
-                        Button {
-                            do {
-                                yaml = try store.yaml(file)
-                                fileName = file
-                                error = nil
-                                editing = true
-                            } catch { self.error = "无法读取配置文件。" }
-                        } label: {
-                            HStack {
-                                Text(verbatim: file).monospaced()
-                                if snapshot.edits.contains(file) {
-                                    Image(systemName: "pencil").accessibilityLabel("已编辑")
-                                }
-                            }
-                        }
-                    }
+                Section {
+                    #if os(macOS)
+                    DisclosureGroup("编辑配置") { configurationFiles(snapshot) }
+                    #else
+                    configurationFiles(snapshot)
+                    #endif
+                } header: {
+                    #if os(iOS)
+                    Text("编辑配置")
+                    #endif
                 }
                 .disabled(operation != nil)
             }
         }
         .formStyle(.grouped)
         .navigationTitle("输入方案")
+        #if os(macOS)
+        .modifier(MacImportDrop(title: "导入并部署这些方案文件？",
+                                enabled: operation == nil && !editing && !reverting && !importing && !folderImport,
+                                maximum: 2) { urls in
+            importFiles(.success(urls))
+        })
+        .onChange(of: phase) {
+            if phase == .active, operation == nil, !editing, store.active?.id != snapshot?.id { refresh() }
+        }
+        #endif
         .onAppear {
             refresh()
             guard !openedPicker else { return }
@@ -168,28 +219,10 @@ struct SchemeSettings: View {
             }
         }
         .fileImporter(isPresented: $folderImport, allowedContentTypes: [.folder]) { result in
-            perform {
-                let url: URL
-                do { url = try result.get() }
-                catch is CancellationError, CocoaError.userCancelled, URLError.cancelled { throw CancellationError() }
-                catch { throw SchemeError.invalidFolder }
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                try await store.installFolder(url, input: input)
-            }
+            importFiles(result.map { [$0] }, folder: true)
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.zip], allowsMultipleSelection: true) { result in
-            perform {
-                let urls: [URL]
-                do { urls = try result.get() }
-                catch is CancellationError, CocoaError.userCancelled, URLError.cancelled { throw CancellationError() }
-                catch { throw SchemeError.unreadableArchive }
-                guard (1...2).contains(urls.count) else { throw SchemeError.invalidArchive }
-                let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
-                defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
-                if urls.count == 1 { try await store.install(urls[0], input: input) }
-                else { try await store.installPair(urls[0], urls[1], input: input) }
-            }
+            importFiles(result, folder: false)
         }
         .confirmationDialog("恢复上一版方案和配置？", isPresented: $reverting) {
             Button("恢复上一版") { perform { try await store.rollback() } }
@@ -226,14 +259,82 @@ struct SchemeSettings: View {
                             }
                         }
                         .disabled(operation != nil)
+                        #if os(macOS)
+                        .keyboardShortcut("s")
+                        .help("保存并部署")
+                        #endif
                     }
                     .visibilityPriority(.high)
                 }
             }
             .interactiveDismissDisabled()
             #if os(macOS)
-            .frame(minWidth: 440, minHeight: 340)
+            .frame(minWidth: 440, idealWidth: 660, minHeight: 340, idealHeight: 500)
             #endif
+        }
+    }
+
+    @ViewBuilder private var importActions: some View {
+        Button("导入本地 ZIP", systemImage: "doc.zipper") { importing = true }
+            #if os(macOS)
+            .keyboardShortcut("o", modifiers: .command)
+            #endif
+        Button("导入本地文件夹", systemImage: "folder") { folderImport = true }
+    }
+
+    private func importFiles(_ result: Result<[URL], Error>, folder: Bool? = nil) {
+        perform {
+            let urls: [URL]
+            do { urls = try result.get() }
+            catch is CancellationError, CocoaError.userCancelled, URLError.cancelled { throw CancellationError() }
+            catch { throw folder == true ? SchemeError.invalidFolder : SchemeError.unreadableArchive }
+            guard (1...2).contains(urls.count), urls.allSatisfy(\.isFileURL) else { throw SchemeError.invalidArchive }
+            let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
+            defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
+            let directory = folder ?? (urls.count == 1 && (try? urls[0].resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true)
+            if directory {
+                guard urls.count == 1 else { throw SchemeError.invalidFolder }
+                try await store.installFolder(urls[0], input: input)
+            } else if urls.count == 1 { try await store.install(urls[0], input: input) }
+            else { try await store.installPair(urls[0], urls[1], input: input) }
+        }
+    }
+
+    private func languagePicker(_ id: String) -> some View {
+        Picker("输入语言", selection: language(id)) {
+            Text("自动").tag("")
+            Text("简体中文").tag("zh-Hans")
+            Text("繁体中文").tag("zh-Hant")
+            Text("粤语").tag("yue")
+            Text("日语").tag("ja")
+            Text("英语").tag("en")
+        }
+    }
+
+    @ViewBuilder private func reorderActions(_ id: String) -> some View {
+        Button("上移", systemImage: "chevron.up") { move(id, by: -1) }
+            .disabled(id == order.first).help("上移")
+        Button("下移", systemImage: "chevron.down") { move(id, by: 1) }
+            .disabled(id == order.last).help("下移")
+    }
+
+    private func configurationFiles(_ snapshot: SchemeSnapshot) -> some View {
+        ForEach(store.editableFiles, id: \.self) { file in
+            Button {
+                do {
+                    yaml = try store.yaml(file)
+                    fileName = file
+                    error = nil
+                    editing = true
+                } catch { self.error = "无法读取配置文件。" }
+            } label: {
+                HStack {
+                    Text(verbatim: file).monospaced()
+                    if snapshot.edits.contains(file) {
+                        Image(systemName: "pencil").accessibilityLabel("已编辑")
+                    }
+                }
+            }
         }
     }
 
@@ -310,11 +411,17 @@ struct SchemeSettings: View {
         guard operation == nil else { return }
         current = false
         error = nil
+        #if os(macOS)
+        configured = false
+        #endif
         operation = Task {
             defer { operation = nil }
             do {
                 try await action()
                 refresh()
+                #if os(macOS)
+                configured = true
+                #endif
             } catch is CancellationError, CocoaError.userCancelled, URLError.cancelled {
                 return
             } catch {

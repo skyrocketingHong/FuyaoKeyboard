@@ -654,3 +654,15 @@
 "个人数据密钥和同步凭据保存在本机钥匙串。若需要重新授权，请在输入法菜单、个人学习或多设备同步中操作。" = "The personal data key and sync credentials stay in this Mac’s Keychain. If access expires, renew it in the input menu, Personal Learning or Sync across devices.";
 "版本 %@（%@）" = "Version %@ (%@)";
 "备份可恢复个人数据和词库快照。输入方案和模型需另行安装。" = "Backups restore personal data and dictionary snapshots. Install schemes and models separately.";
+"导入" = "Import";
+"无法导入所选文件" = "Can’t import the selected files";
+"尚未安装输入方案" = "No input schemes installed";
+"下载 FuyaoRime 或从访达拖入本地方案。" = "Download FuyaoRime or drag a local scheme here from Finder.";
+"本地方案" = "Local schemes";
+"导入…" = "Import…";
+"方案已部署" = "Schemes deployed";
+"安装与更新" = "Install and Update";
+"可拖入方案文件夹或 ZIP，也可同时拖入同版万象模型 ZIP。文件夹须包含 default.yaml。仅导入可信方案，更新会保留个人词库和已编辑的配置。" = "Drop a scheme folder or ZIP here, optionally with a matching Wanxiang ZIP. Folders must contain default.yaml. Only import trusted schemes. Updates preserve personal dictionaries and edited settings.";
+"导入并部署这些方案文件？" = "Import and deploy these scheme files?";
+"%@的输入语言" = "Input language for %@";
+"在线更新" = "Online update";
