@@ -205,18 +205,27 @@ internal object LocalCandidates {
         val abbreviated: Map<String, Int> = emptyMap(), val v6: Boolean = false,
         val grades: Map<String, Int> = emptyMap(), val enhanced: Boolean = false
     ) {
-        fun shortlist(): List<String> {
-            val nativeSlots = if (v6) 6 else 8
-            val proposed = paths.filterNot { it in choices }.toMutableList()
+        fun shortlist(reduced: Boolean = false): List<String> {
+            val constrained = enhanced && reduced
+            val nativeSlots = if (constrained) 4 else if (v6) 6 else 8
+            val pathSlots = if (constrained) 3 else 13 - nativeSlots
+            // A high-ranked path can also occur deep in the Rime page. Deduplicate
+            // against reserved slots only and retain the original engine index in pack().
+            val reserved = if (enhanced) choices.take(nativeSlots) else choices
+            val proposed = paths.filterNot { it in reserved }.toMutableList()
             if (enhanced) {
                 val whole = proposed.filter { grades[it] == 1 }.maxByOrNull { abbreviated[it] ?: 0 }
                 if (whole != null && (abbreviated[whole] ?: 0) > 0) {
                     val index = proposed.indexOf(whole)
-                    if (index >= 13 - nativeSlots) java.util.Collections.swap(proposed, 12 - nativeSlots, index)
+                    if (index >= pathSlots) java.util.Collections.swap(proposed, pathSlots - 1, index)
                 }
             }
-            return (choices.take(nativeSlots) + proposed.take(13 - nativeSlots) +
-                recalled.take(3).map { it.text } + choices.drop(nativeSlots) + paths + recalled.map { it.text }).distinct()
+            val edits = recalled.take(3).map { it.text }
+            val sentences = if (enhanced && !constrained && edits.size < 3) proposed.drop(pathSlots)
+                .filter { it.length >= 6 && it in complete && (grades[it] ?: 0) == 0 }
+                .take(3 - edits.size) else emptyList()
+            return (choices.take(nativeSlots) + proposed.take(pathSlots) + edits + sentences +
+                choices.drop(nativeSlots) + paths + recalled.map { it.text }).distinct()
         }
     }
 
@@ -266,7 +275,7 @@ internal object LocalCandidates {
             frequencies = basePool.frequencies + extra
         )
         val (paths, frequencies, repairs, recalled, choices) = pool
-        val scoring = if (pool.v6) pool.shortlist().filter { it.length in 1..32 }.take(budget)
+        val scoring = if (pool.v6) pool.shortlist(budget == 8).filter { it.length in 1..32 }.take(budget)
             else (choices + paths + recalled.map { it.text }).distinct()
         val scores = model.scores(context, scoring, checkActive)
         val decision = if (joint && scores.isNotEmpty()) {

@@ -210,6 +210,15 @@ internal class PinyinPaths private constructor(private val root: Node, private v
         return sorted.take(full) + sorted.subList(firstShort, firstShort + width - full)
     }
 
+    // Suffixes can cover fewer abbreviated syllables than a complete word.
+    // Keep a bounded opportunity for the latter before pruning the frontier.
+    private fun retainArcs(arcs: List<Arc>, capacity: Int): List<Arc> {
+        if (!enhanced || arcs.size <= capacity) return arcs.take(capacity)
+        val whole = arcs.asSequence().filter { it.start == 0 }.take(8).toList()
+        if (whole.isEmpty()) return arcs.take(capacity)
+        return whole + arcs.asSequence().filterNot { it in whole }.take(capacity - whole.size).toList()
+    }
+
     /** Each cut depends only on preceding keys. Appending, deleting or replacing a
      * suffix therefore leaves every earlier cut identical to a cold evaluation. */
     private fun lattice(raw: String, context: String, query: FloatArray?, checkActive: () -> Unit): List<Path> {
@@ -232,31 +241,51 @@ internal class PinyinPaths private constructor(private val root: Node, private v
             // Never complete a bare initial. A short chain may form a multi-character
             // spelling under the separate single-character budget.
             val active = edges.sortedWith(arcOrder).distinctBy { it.node to it.start }
-            val pending = active.filter { it.node.children != null }.take(if (reduced) 32 else 64)
+            val pending = retainArcs(active.filter { it.node.children != null }, if (reduced) 32 else 64)
             val complete = active.filter { it.node.words != null }
             val (single, multi) = complete.partition { it.shortened > 0 && it.node.words!!.first().text.length == 1 }
-            val singleWords = if (!enhanced) emptyList() else single.flatMap { arc ->
-                arc.node.words.orEmpty().map { arc to it }
-            }.sortedWith(compareByDescending<Pair<Arc, Word>> { it.second.frequency }.thenBy { it.second.text }).take(8)
-            fun add(arc: Arc, item: Word, lone: Boolean) {
-                val (word, frequency) = item
-                val cost = ((if (word.length == 1) 21.0 else 17.0) - ln(frequency.toDouble())).coerceAtLeast(1.0)
-                for (prefix in cuts[arc.start].paths) {
-                    val singles = prefix.singles + if (lone) 1 else 0
-                    if (singles > 3 || prefix.text.length + word.length > 32) continue
-                    val gain = transition(prefix.text.lastOrNull()?.code ?: previous, word.first().code, query)
-                    candidates.add(Path(prefix.text + word, prefix.cost + cost + 1.25 * arc.shortened - gain +
-                        (if (lone) 2.0 else 0.0), prefix.short || arc.shortened > 0,
-                        if (arc.start == 0) frequency else 0, singles = singles))
-                }
+            fun trim() {
                 if (candidates.size > width * 4) {
                     val best = prune(candidates, width)
                     candidates.clear()
                     candidates.addAll(best)
                 }
             }
-            for (arc in multi.take(64)) for (item in arc.node.words.orEmpty()) add(arc, item, false)
-            for ((arc, item) in singleWords) add(arc, item, true)
+            for (arc in retainArcs(multi, 64)) for ((word, frequency) in arc.node.words.orEmpty()) {
+                val cost = ((if (word.length == 1) 21.0 else 17.0) - ln(frequency.toDouble())).coerceAtLeast(1.0)
+                for (prefix in cuts[arc.start].paths) {
+                    if (prefix.text.length + word.length > 32) continue
+                    val gain = transition(prefix.text.lastOrNull()?.code ?: previous, word.first().code, query)
+                    // A complete syllable or a multi-character word ends a run of single initials.
+                    candidates.add(Path(prefix.text + word, prefix.cost + cost + 1.25 * arc.shortened - gain,
+                        prefix.short || arc.shortened > 0, if (arc.start == 0) frequency else 0))
+                }
+                trim()
+            }
+            if (enhanced) for ((start, arcs) in single.groupBy { it.start }) {
+                // Bound the frequency shortlist first, then apply the *prefix-specific*
+                // transition before retaining eight. Reuse the result for equal boundaries.
+                val shortlist = arcs.flatMap { it.node.words.orEmpty() }
+                    .sortedWith(compareByDescending<Word> { it.frequency }.thenBy { it.text })
+                    .distinctBy { it.text }.take(48)
+                val byBoundary = mutableMapOf<Int, List<Pair<Word, Double>>>()
+                for (prefix in cuts[start].paths) {
+                    if (prefix.singles >= 3 || prefix.text.length >= 32) continue
+                    val left = prefix.text.lastOrNull()?.code ?: previous
+                    val selected = byBoundary.getOrPut(left) {
+                        shortlist.map { entry ->
+                            val cost = 21.0 - ln(entry.frequency.toDouble()) -
+                                transition(left, entry.text.first().code, query)
+                            entry to cost
+                        }.sortedWith(compareBy<Pair<Word, Double>> { it.second }.thenBy { it.first.text }).take(8)
+                    }
+                    for ((item, cost) in selected) {
+                        candidates.add(Path(prefix.text + item.text, prefix.cost + cost + 1.25 + 2.0, true,
+                            if (start == 0) item.frequency else 0, singles = prefix.singles + 1))
+                    }
+                    trim()
+                }
+            }
             cuts.add(Cut(pending, prune(candidates, width)))
         }
         checkActive()

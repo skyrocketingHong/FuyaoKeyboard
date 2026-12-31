@@ -11,7 +11,7 @@ internal class HybridCodec(val tokens: List<String>, private val cost: List<Int>
     var extra: Map<String,Map<String,Int>> = emptyMap()
     val sounds = syllables.withIndex().associate { it.value to it.index + 2 }
 
-    val adapter by lazy { SpellingAdapter(sounds.keys) }
+    val adapter by lazy { SpellingAdapter(sounds.keys, paths?.enhanced == true) }
 
     init {
         require(tokens.size == 16384 && tokens.toSet().size == tokens.size && cost.size == tokens.size)
@@ -96,7 +96,7 @@ internal class HybridCodec(val tokens: List<String>, private val cost: List<Int>
         }
         val first=native.firstOrNull()
         val words=mutableListOf<String>()
-        for (word in pool.shortlist()) {
+        for (word in pool.shortlist(paths?.scoreLimit == 8)) {
             val letters=letters(word)
             if (letters.size !in 1..32 || word !in scores) continue
             val off=352+words.size*48

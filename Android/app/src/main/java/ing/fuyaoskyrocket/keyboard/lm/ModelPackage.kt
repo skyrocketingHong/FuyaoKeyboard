@@ -192,7 +192,11 @@ internal class ModelPackage(val file: File, val details: ModelDetails, val token
                 }
                 val codec = if (unified) HybridCodec(tokens,
                     json.decodeFromString(dir.resolve("costs.json").readText()),
-                    json.decodeFromString(dir.resolve("syllables.json").readText()), graph?.let { PinyinPaths.read(it, search, dynamic?.lexicon) }) else null
+                    json.decodeFromString(dir.resolve("syllables.json").readText()), graph?.let {
+                        // The preview exercises the new search policy with a standard-size, validated graph.
+                        val preview = manifest.format == 6 && arch.layers == 6 && manifest.modelVersion == "7.0.0-preview.1"
+                        PinyinPaths.read(it, search, dynamic?.lexicon, enhancedSearch = preview || dynamic != null)
+                    }) else null
                 val updates = if (unified) TermUpdates(dir, manifest.files.getValue("vocabulary.json").sha256) else null
                 if (updates != null) codec?.extra = updates.current.entries
                 val details = ModelDetails(arch.layers, arch.width, arch.context_length, tokens.size, true,

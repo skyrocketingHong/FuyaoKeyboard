@@ -2,7 +2,7 @@
 package ing.fuyaoskyrocket.keyboard.lm
 
 /** Only adapt deployed encodings with known key semantics. Keep native indexes and the original raw code. */
-internal class SpellingAdapter(syllables: Set<String>) {
+internal class SpellingAdapter(private val syllables: Set<String>, private val enhanced: Boolean = false) {
     private val numeric = syllables.groupBy { digits(it) }
     private val flypy = syllables.mapNotNull { s -> flyKey(s)?.let { it to s } }.groupBy({it.first},{it.second})
 
@@ -35,7 +35,48 @@ internal class SpellingAdapter(syllables: Set<String>) {
             val matches=words.filterValues { candidate in it }
             if (matches.isNotEmpty()) return matches.keys.singleOrNull()
         }
-        return null
+        if (!enhanced || id != "t9" || code.length !in 2..64 || code.any { it !in '2'..'9' }) return null
+
+        // A native sentence can be longer than any dictionary entry. Only
+        // accept a unique complete reading across the entire native shortlist.
+        var remaining = 8192
+        var unique: String? = null
+        for (word in native.take(8)) {
+            if (word.length !in 1..minOf(32, code.length) || word.any { it !in '㐀'..'鿿' }) continue
+            val path = aligned(word, code, dictionary) { --remaining >= 0 } ?: continue
+            if (path.isEmpty() || unique != null && unique != path) return null
+            unique = path
+        }
+        return unique
+    }
+
+    // One state per (character, digit offset). An empty reading after the
+    // origin marks an ambiguity; propagating it avoids enumerating paths.
+    private fun aligned(word: String, code: String, dictionary: PinyinLexicon, withinBudget: () -> Boolean): String? {
+        val states = Array(word.length + 1) { mutableMapOf<Int, String>() }
+        states[0][0] = ""
+        for (start in word.indices) {
+            if (states[start].isEmpty()) continue
+            for (end in start + 1..minOf(word.length, start + 6)) {
+                val complete = dictionary.forEachReading(word.substring(start, end)) { parts ->
+                    if (!parts.all { it in syllables }) return@forEachReading true
+                    val part = parts.joinToString("")
+                    val keys = digits(part)
+                    for ((offset, prefix) in states[start]) {
+                        if (!withinBudget()) return@forEachReading false
+                        val next = offset + keys.length
+                        if (code.length - next !in word.length - end..6 * (word.length - end) ||
+                            !code.startsWith(keys, offset)) continue
+                        val reading = if (start > 0 && prefix.isEmpty()) "" else prefix + part
+                        val old = states[end][next]
+                        states[end][next] = if (old == null || old == reading) reading else ""
+                    }
+                    true
+                }
+                if (!complete) return "" // Exhausted the bound. Leave native selection intact.
+            }
+        }
+        return states.last()[code.length]
     }
 
     companion object {

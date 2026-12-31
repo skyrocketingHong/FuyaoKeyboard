@@ -156,6 +156,79 @@ class PinyinPathsTest {
         assertThrows(IllegalArgumentException::class.java) { graph() }
     }
 
+    @Test fun enhancedShortlistMergesOnlyReservedNativeSlotsAndProtectsRepairs() {
+        val native = List(16) { "原生" + ('一' + it) }
+        val exact = "今天晚上一起吃饭"
+        val graph = listOf(native.last()) + List(7) { "词图" + ('一' + it) } + exact
+        val pool = LocalCandidates.Pool(graph, emptyMap(), null, emptyList(), native,
+            complete = setOf(exact), v6 = true, grades = mapOf(native.last() to 1), enhanced = true)
+        val words = pool.shortlist().take(16)
+        assertEquals(native.take(6), words.take(6))
+        assertEquals(native.last(), words[6])
+        assertEquals(native.last(), pool.shortlist(reduced = true)[4])
+        assertEquals(1, words.count { it == native.last() })
+        assertTrue(exact in words)
+        assertFalse(native.last() in pool.copy(enhanced = false).shortlist().take(16))
+        val edits = List(3) { PinyinLexicon.Repair("修正$it", "s>z", 1.0, true) }
+        assertEquals(edits.map { it.text }, pool.copy(recalled = edits).shortlist().take(16).takeLast(3))
+        val scores = words.associateWith { if (it == native.last()) -1f else -5f }
+        val output = FloatArray(48).apply { this[1] = -9f }
+        val decision = JointDecision(JointInput(words, LongArray(HybridCodec.WIDTH)), output, scores)
+        val menu = checkNotNull(rankCandidates(native.map { CandidateWord("", it, "") }.toTypedArray(),
+            "今天", scores, emptyMap(), graph, emptyList(), true, grades = pool.grades, decision = decision) { 0.0 })
+        assertEquals(15, menu.engineIndex(0))
+    }
+
+    @Test fun enhancedT9ResolvesOnlyUniquelyAlignedNativePhrases() {
+        val folder = temp.newFolder()
+        folder.resolve("cn_dicts").mkdir()
+        folder.resolve("cn_dicts/8105.dict.yaml").writeText("你\tni\t1\n米\tmi\t1\n好\thao\t1\n拟\tni\t1\n拟\tmi\t1\n")
+        folder.resolve("cn_dicts/base.dict.yaml").writeText("朋友\tpeng you\t1\n")
+        val dict = PinyinLexicon.load(folder)
+        val syllables = setOf("ni","mi","hao","you","peng")
+        fun resolve(keys: String, vararg words: String) =
+            SpellingAdapter(syllables, true).resolve("t9", keys, dict, words.toList())
+        assertNull(SpellingAdapter(syllables).resolve("t9", "64426", dict, listOf("你好")))
+        assertEquals("nihao", resolve("64426", "你好"))
+        assertEquals("nihaopengyou", resolve("644267364968", "你好朋友"))
+        assertNull(resolve("64426", "你好", "米好"))
+        assertNull(resolve("64426", "拟好"))
+        assertNull(resolve("64426", "你"))
+        assertNull(resolve("64426", "你好a"))
+        assertNull(resolve("64426", "你好你"))
+        assertNull(resolve("6442x", "你好"))
+    }
+
+    @Test fun singleInitialPruningUsesThePreviousCharacterBeforeTakingEight() {
+        val lows = "甲乙丙丁戊己庚辛壬"
+        val table = temp.newFile().apply { writeText("我\two\t2000\n" +
+           lows.mapIndexed { i, c -> "$c\tdan\t${1000 - i}\n" }.joinToString("")) }
+        val bytes = ByteBuffer.allocate(PinyinPaths.SEARCH_BYTES).order(ByteOrder.LITTLE_ENDIAN)
+        bytes.putFloat(('我'.code % 4096) * 64, 1f)
+        bytes.putFloat((4096 + '壬'.code % 4096) * 64, 3f)
+        val file = temp.newFile().apply { writeBytes(bytes.array()) }
+        val graph = PinyinPaths.read(table, file, enhancedSearch = true)
+        assertEquals("我壬", graph.search("wd").first().text)
+        assertFalse(PinyinPaths.read(table, file).search("wd").any { it.text == "我壬" })
+        assertThrows(IllegalArgumentException::class.java) {
+            val large = temp.newFile().apply { writeText("x".repeat(PinyinPaths.LIMIT + 1)) }
+            PinyinPaths.read(large, file, enhancedSearch = true)
+        }
+    }
+
+    @Test fun completeAbbreviationSurvivesHeavySuffixCompetition() {
+        val rows = buildString {
+            append("今晚\tjin wan\t2000\n今晚一起\tjin wan yi qi\t200000\n")
+            for (a in listOf("ya", "yi", "ye", "you", "yao", "yin", "yue", "yang"))
+                for (b in listOf("qi", "qu", "qin", "qing", "qiu", "qiang", "qian", "quan"))
+                    append("要求\t$a $b\t1000\n")
+        }
+        val table = temp.newFile().apply { writeText(rows) }
+        val file = temp.newFile().apply { writeBytes(ByteArray(PinyinPaths.SEARCH_BYTES)) }
+        val graph = PinyinPaths.read(table, file, enhancedSearch = true)
+        assertEquals(200000, graph.search("jwyq").first { it.text == "今晚一起" }.frequency)
+    }
+
     @Test fun formatSixOnlyAcceptsTheThreeCompleteProfiles() {
         for ((layers, ffn, params) in listOf(Triple(6, 1408, 29109232), Triple(12, 1344, 45630448),
             Triple(16, 1472, 60183536))) {

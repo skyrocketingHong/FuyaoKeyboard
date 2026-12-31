@@ -66,7 +66,7 @@ internal class PinyinLexicon private constructor(
             }
         }
 
-        fun readings(word: ByteArray, add: (List<String>, Int) -> Unit) = matching(word) { entry ->
+        inline fun readings(word: ByteArray, add: (List<String>, Int) -> Unit) = matching(word) { entry ->
             val fields = entry.split('\t')
             if (fields.size != 2) return@matching
             val syllables = fields.first().trim().split(' ')
@@ -116,6 +116,14 @@ internal class PinyinLexicon private constructor(
         for (table in tables) table.lookup(raw) { word, frequency, _ ->
             put(word, maxOf(get(word) ?: 0, frequency))
         }
+    }
+
+    fun forEachReading(word: String, visit: (List<String>) -> Boolean): Boolean {
+        val bytes = word.encodeToByteArray()
+        for (table in tables) table.readings(bytes) { parts, _ ->
+            if (!visit(parts)) return false
+        }
+        return true
     }
 
     // Reverse lookup is confined to the packaged tables, never the Rime user database.
