@@ -682,3 +682,10 @@
 "已学习词条" = "Learned words";
 "管理词条…" = "Manage Words…";
 "忘记这个词？" = "Forget this word?";
+"敏感条目" = "Sensitive item";
+"筛选条目" = "Filter items";
+"暂无常用语" = "No Phrases";
+"点按“添加常用语”或按 ⌘N 新建。" = "Click Add Phrase or press ⌘N to create one.";
+"暂无剪贴板记录" = "No Clipboard History";
+"点按“粘贴”保存需要的文字。" = "Click Paste to save text here.";
+"共 %lld 条常用语" = "Phrases: %lld";
