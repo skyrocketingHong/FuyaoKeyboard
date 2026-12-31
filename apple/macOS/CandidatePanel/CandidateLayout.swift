@@ -60,21 +60,20 @@ enum CandidateLayout {
         }
         // Anchor at the beginning of the composition only on the caret's line.
         // A wrap or a screen change must follow the insertion point instead.
-        if let start, !sameLine(start) { return insertion }
+        let start = start ?? insertion
+        guard sameLine(start) else { return insertion }
+        let bottom = min(start.minY, insertion.minY)
+        let top = max(start.maxY, insertion.maxY)
         // Some clients report the moving caret for index zero or momentarily
         // reverse the advance. Keep the original leading edge and direction.
         if let previous, sameLine(previous) {
-            // Keep the line's largest extent when switching between fonts.
-            let bottom = min(previous.minY, start?.minY ?? insertion.minY, insertion.minY)
-            let top = max(previous.maxY, start?.maxY ?? insertion.maxY, insertion.maxY)
             if bottom >= previous.minY - 1, top <= previous.maxY + 1 { return previous }
-            return NSRect(x: previous.origin.x, y: bottom, width: previous.size.width, height: top - bottom)
+            // Keep the line's largest extent when switching between fonts.
+            let y = min(previous.minY, bottom)
+            return NSRect(x: previous.origin.x, y: y, width: previous.size.width, height: max(previous.maxY, top) - y)
         }
-        guard let start else { return insertion }
-        let y = min(start.minY, insertion.minY)
         let advance = insertion.origin.x - start.origin.x
-        return NSRect(x: start.origin.x, y: y, width: advance == 0 ? start.size.width : advance,
-                      height: max(start.maxY, insertion.maxY) - y)
+        return NSRect(x: start.origin.x, y: bottom, width: advance == 0 ? start.size.width : advance, height: top - bottom)
     }
 
     /// AppKit uses global screen coordinates. Prefer the space below the caret,
