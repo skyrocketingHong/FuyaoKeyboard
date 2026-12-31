@@ -8,6 +8,13 @@ struct SourceIndicatorContent: Equatable {
     let icon: NSImage?
     let locked: Bool
     let capsLock: Bool
+
+    @MainActor var accessibilityTitle: String {
+        var labels = [title.isEmpty ? glyph : title]
+        if locked { labels.append(keyboardString("已锁定输入源")) }
+        if capsLock { labels.append(keyboardString("锁定大写")) }
+        return labels.formatted(.list(type: .and).locale(InterfaceLanguage.current.locale(following: .current)))
+    }
 }
 
 enum SourceIndicatorStyle: String, CaseIterable, Codable, Sendable {
@@ -98,6 +105,8 @@ enum SourceIndicatorPosition: String, CaseIterable, Codable, Sendable {
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
         setAccessibilityChildren([])
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(displayOptionsChanged),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         update(content: content, style: style)
     }
 
@@ -110,6 +119,11 @@ enum SourceIndicatorPosition: String, CaseIterable, Codable, Sendable {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
+        applyAppearance()
+    }
+
+    @objc private func displayOptionsChanged() {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { face.layer?.removeAnimation(forKey: "source") }
         applyAppearance()
     }
 
@@ -151,10 +165,7 @@ enum SourceIndicatorPosition: String, CaseIterable, Codable, Sendable {
         nameWidth = name.isHidden ? 0 : min(180, ceil(name.fittingSize.width))
         lock.isHidden = !content.locked
         caps.isHidden = !content.capsLock
-        var labels = [content.title.isEmpty ? content.glyph : content.title]
-        if content.locked { labels.append(keyboardString("已锁定输入源")) }
-        if content.capsLock { labels.append(keyboardString("锁定大写")) }
-        setAccessibilityLabel(labels.formatted(.list(type: .and)))
+        setAccessibilityLabel(content.accessibilityTitle)
         invalidateIntrinsicContentSize()
         needsLayout = true
     }

@@ -6,17 +6,22 @@ import UniformTypeIdentifiers
 
 struct MacSourceSettings: View {
     @Environment(\.scenePhase) private var phase
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var options = SourceOptions.current
     @State private var sources = MacInputSource.available
     @State private var chooseApp = false
     @State private var invalidApp = false
     @State private var preview = SourceIndicator()
+    @State private var previewSource = MacInputSource.current
+    @State private var expandedRule: String?
 
     private var running: [NSRunningApplication] {
-        NSWorkspace.shared.runningApplications.filter {
+        var seen = Set<String>()
+        return NSWorkspace.shared.runningApplications.filter {
             guard $0.activationPolicy == .regular, let id = $0.bundleIdentifier else { return false }
-            return id != Bundle.main.bundleIdentifier && options.rules[id] == nil
-        }.sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
+            return id != Bundle.main.bundleIdentifier && options.rules[id] == nil && seen.insert(id).inserted
+        }.sorted { ($0.localizedName ?? "").localizedStandardCompare($1.localizedName ?? "") == .orderedAscending }
     }
 
     var body: some View {
@@ -64,18 +69,20 @@ struct MacSourceSettings: View {
             Section {
                 Toggle("在菜单栏显示输入源", isOn: $options.showInMenuBar)
                 Toggle("显示输入法提示", isOn: $options.showIndicator)
-                if options.showIndicator {
-                    HStack {
-                        if let sample {
+                if let sample {
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
                             BadgePreview(content: sample, style: options.style).fixedSize()
+                            Spacer()
+                            previewButton(sample)
                         }
-                        Spacer()
-                        Button("预览提示", systemImage: "play.fill") {
-                            guard let sample else { return }
-                            preview.show(sample, style: options.style, position: options.position,
-                                         duration: options.duration == 0 ? 2 : options.duration)
+                        VStack(alignment: .leading, spacing: 8) {
+                            BadgePreview(content: sample, style: options.style)
+                            previewButton(sample)
                         }
                     }
+                }
+                if options.showIndicator {
                     Picker("图标样式", selection: $options.style) {
                         Label("简写键帽", systemImage: "abc").tag(SourceIndicatorStyle.compact)
                         Label("输入法图标", systemImage: "app").tag(SourceIndicatorStyle.icon)
@@ -89,7 +96,10 @@ struct MacSourceSettings: View {
                     }
                     Picker("显示时长", selection: $options.duration) {
                         ForEach([0.5, 1, 2, 3], id: \.self) { seconds in
-                            Text(Duration.seconds(seconds).formatted(.units(allowed: [.seconds], width: .wide, fractionalPart: .show(length: seconds < 1 ? 1 : 0)))).tag(seconds)
+                            Text(Duration.seconds(seconds).formatted(
+                                .units(allowed: [.seconds], width: .wide,
+                                       fractionalPart: .show(length: seconds < 1 ? 1 : 0)).locale(locale)
+                            )).tag(seconds)
                         }
                         Text("常驻显示").tag(0.0)
                     }
@@ -105,7 +115,13 @@ struct MacSourceSettings: View {
                 Text("首次切换到扶摇后，输入法进程会管理这些规则和提示。其他输入法无法提供光标位置时，提示显示在鼠标旁。")
             }
         }
-        .onChange(of: options) { if options != .current { options.save() } }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: options.showIndicator)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: options.duration == 0)
+        .onChange(of: options) {
+            preview.hide(immediately: true)
+            if let expandedRule, options.rules[expandedRule] == nil { self.expandedRule = nil }
+            if options != .current { options.save() }
+        }
         .onChange(of: phase) { if phase == .active { refresh() } }
         .onReceive(DistributedNotificationCenter.default().publisher(for: SourceOptions.changed)) { _ in
             options = .current
@@ -113,6 +129,9 @@ struct MacSourceSettings: View {
         .onReceive(DistributedNotificationCenter.default().publisher(
             for: .init(kTISNotifyEnabledKeyboardInputSourcesChanged as String)
         )) { _ in refresh() }
+        .onReceive(DistributedNotificationCenter.default().publisher(
+            for: .init(kTISNotifySelectedKeyboardInputSourceChanged as String)
+        )) { _ in previewSource = MacInputSource.current }
         .onDisappear { preview.hide(immediately: true) }
         .fileImporter(isPresented: $chooseApp, allowedContentTypes: [.applicationBundle]) { result in
             guard case .success(let url) = result else { return }
@@ -129,34 +148,39 @@ struct MacSourceSettings: View {
 
     private func refresh() {
         sources = MacInputSource.available
+        previewSource = MacInputSource.current
         options = .current
     }
 
     private var sample: SourceIndicatorContent? {
-        let current = MacInputSource.current
-        return (current ?? sources.first)?.content(english: false, locked: false,
+        (previewSource ?? sources.first)?.content(english: false, locked: false,
             capsLock: options.showCapsLock && NSEvent.modifierFlags.contains(.capsLock))
     }
 
+    private func previewButton(_ content: SourceIndicatorContent) -> some View {
+        Button("预览提示", systemImage: "play.fill") {
+            preview.show(content, style: options.style, position: options.position,
+                         duration: options.duration == 0 ? 2 : options.duration)
+        }
+        .fixedSize()
+    }
+
     private func add(_ id: String) {
-        guard options.rules[id] == nil, let initial = MacInputSource.current ?? sources.first else { return }
-        options.rules[id] = .init(sourceID: initial.id)
+        guard let initial = MacInputSource.current ?? sources.first else { return }
+        if options.rules[id] == nil { options.rules[id] = .init(sourceID: initial.id) }
+        expandedRule = id
     }
 
     private func appRow(_ id: String, rule: Binding<SourceOptions.Rule>) -> some View {
         let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
-        let title = url.map { FileManager.default.displayName(atPath: $0.path) } ?? id
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                if let url {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                        .resizable().frame(width: 24, height: 24).accessibilityHidden(true)
-                }
-                Text(verbatim: title).fontWeight(.medium)
-                Spacer()
-                Button("移除规则", systemImage: "minus.circle") { options.rules[id] = nil }
-                    .buttonStyle(.borderless).labelStyle(.iconOnly).help("移除规则")
-            }
+        let name = url.map { FileManager.default.displayName(atPath: $0.path) } ?? id
+        let title = name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+        let source = sources.first { $0.id == rule.wrappedValue.sourceID }
+        let expanded = Binding(
+            get: { expandedRule == id },
+            set: { expandedRule = $0 ? id : nil }
+        )
+        return DisclosureGroup(isExpanded: expanded) {
             Picker("切换方式", selection: rule.behavior) {
                 Label { Text("锁定输入法") } icon: { Image.inputSourceLock(filled: true) }
                     .tag(SourceOptions.Behavior.locked)
@@ -164,6 +188,33 @@ struct MacSourceSettings: View {
                 Label("记住上次", systemImage: "clock.arrow.circlepath").tag(SourceOptions.Behavior.remember)
             }
             sourcePicker("默认输入法", selection: rule.sourceID)
+            Button("移除规则", systemImage: "minus.circle", role: .destructive) { options.rules[id] = nil }
+        } label: {
+            HStack(spacing: 8) {
+                if let url {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                        .resizable().frame(width: 22, height: 22).accessibilityHidden(true)
+                }
+                Text(verbatim: title).lineLimit(1).truncationMode(.middle).help(title)
+                Spacer(minLength: 4)
+                if let source {
+                    Text(verbatim: source.name).lineLimit(1).truncationMode(.tail).help(source.name)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Label("此输入源未启用", systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                }
+                behaviorIcon(rule.wrappedValue.behavior)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 18)
+            }
+        }
+    }
+
+    @ViewBuilder private func behaviorIcon(_ behavior: SourceOptions.Behavior) -> some View {
+        switch behavior {
+        case .locked: Image.inputSourceLock(filled: true).accessibilityLabel("锁定输入法").help("锁定输入法")
+        case .onActivation: Image(systemName: "macwindow").accessibilityLabel("切入时使用").help("切入时使用")
+        case .remember: Image(systemName: "clock.arrow.circlepath").accessibilityLabel("记住上次").help("记住上次")
         }
     }
 

@@ -190,8 +190,8 @@ final class SourceMonitor: NSObject, NSMenuDelegate {
             button.image = locked ? MenuSymbol.image("keyboard.lock.fill") : image
             button.title = options.style == .icon && image != nil && !locked ? "" : info.glyph
             button.imagePosition = button.title.isEmpty ? .imageOnly : .imageLeading
-            button.toolTip = info.title
-            button.setAccessibilityLabel(info.title)
+            button.toolTip = info.accessibilityTitle
+            button.setAccessibilityLabel(info.accessibilityTitle)
         }
         guard options.showIndicator && (trigger || options.duration == 0) else { return }
         let caret = options.position == .caret && source.isFuyao ? client?.sourceCaret : nil
