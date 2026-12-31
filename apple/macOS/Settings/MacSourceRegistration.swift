@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+import AppKit
 import Carbon
 import Foundation
 import Security
@@ -7,6 +8,7 @@ struct MacSourceRegistration: Sendable {
     enum Status: Equatable {
         case checking, missing, mismatch, registered, enabling, enabled, unlisted, failed(OSStatus)
         case enableFailed(OSStatus), awaitingApproval, confirmMode, duplicate
+        case needsReload(NSRunningApplication), reloading, reloadFailed, restoreFailed, unverified
     }
 
     let settings: Bundle
@@ -51,7 +53,7 @@ struct MacSourceRegistration: Sendable {
         defer { if scoped { selected?.stopAccessingSecurityScopedResource() } }
         let url = location.resolvingSymlinksInPath()
         guard FileManager.default.fileExists(atPath: url.path) else { return .missing }
-        guard await matchesInstalledPair(url, identifier: methodID) else { return .mismatch }
+        guard await installedIdentity(url, identifier: methodID) != nil else { return .mismatch }
         guard !Task.isCancelled else { return .missing }
         // Another window or the system may have registered the source during verification.
         let verifiedState = currentStatus()
@@ -89,14 +91,113 @@ struct MacSourceRegistration: Sendable {
         return currentStatus()
     }
 
+    private struct Identity: Sendable {
+        let hash: Data
+        let team: String?
+
+        init?(_ code: SecStaticCode, identifier: String) {
+            var info: CFDictionary?
+            guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+                  let fields = info as? [String: Any],
+                  fields[kSecCodeInfoIdentifier as String] as? String == identifier,
+                  let hash = fields[kSecCodeInfoUnique as String] as? Data, !hash.isEmpty,
+                  let flags = fields[kSecCodeInfoFlags as String] as? UInt32 else { return nil }
+            team = fields[kSecCodeInfoTeamIdentifier as String] as? String
+            guard team != nil || SecCodeSignatureFlags(rawValue: flags).contains(.adhoc) else { return nil }
+            self.hash = hash
+        }
+
+        // Without the dynamic attribute Security can reopen the newly installed
+        // file at the same path instead of reading the running image's CDHash.
+        static func running(pid: pid_t, identifier: String) -> Self? {
+            let attributes: [String: Any] = [kSecGuestAttributePid as String: pid,
+                                             kSecGuestAttributeDynamicCode as String: true]
+            var guest: SecCode?
+            var code: SecStaticCode?
+            guard pid > 0, SecCodeCopyGuestWithAttributes(nil, attributes as CFDictionary, [], &guest) == errSecSuccess,
+                  let guest, SecCodeCheckValidity(guest, [], nil) == errSecSuccess,
+                  SecCodeCopyStaticCode(guest, [], &code) == errSecSuccess, let code else { return nil }
+            return Self(code, identifier: identifier)
+        }
+    }
+
+    @MainActor private func instances(_ id: String) -> [NSRunningApplication] {
+        NSRunningApplication.runningApplications(withBundleIdentifier: id).filter { !$0.isTerminated }
+    }
+
+    @MainActor func runtimeStatus() async -> Status {
+        guard let methodID else { return .mismatch }
+        let apps = instances(methodID)
+        guard let app = apps.first else { return .enabled }
+        guard apps.count == 1 else { return .duplicate }
+        let user = URL.libraryDirectory.appending(path: "Input Methods")
+        let system = URL(filePath: "/Library/Input Methods")
+        guard let folder = app.bundleURL?.resolvingSymlinksInPath(),
+              [user, system].contains(where: { $0.resolvingSymlinksInPath().path == folder.deletingLastPathComponent().path }),
+              app.executableURL?.resolvingSymlinksInPath().path == folder.appending(path: "Contents/MacOS/FuyaoInputMethod").path,
+              let installed = await installedIdentity(folder, identifier: methodID),
+              let running = Identity.running(pid: app.processIdentifier, identifier: methodID),
+              running.team == installed.team, instances(methodID) == [app] else { return .unverified }
+        return running.hash == installed.hash ? .enabled : .needsReload(app)
+    }
+
+    @MainActor private func id(_ source: TISInputSource) -> String? {
+        guard let value = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else { return nil }
+        return Unmanaged<CFString>.fromOpaque(value).takeUnretainedValue() as String
+    }
+
+    @MainActor private var selectedID: String? {
+        guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() else { return nil }
+        return id(source)
+    }
+
+    @MainActor private func select(_ source: TISInputSource, replacing previous: String) async -> Bool {
+        guard let next = id(source), selectedID == previous, TISSelectInputSource(source) == noErr else { return false }
+        for _ in 0..<10 where selectedID == previous { try? await Task.sleep(for: .milliseconds(50)) }
+        return selectedID == next
+    }
+
+    // Only a button press invokes this. Never target a process by name or PID
+    // alone, or overwrite a new keyboard selection made while waiting for exit.
+    @MainActor func reload(_ old: NSRunningApplication) async -> Status {
+        let verified = await runtimeStatus()
+        guard case let .needsReload(app) = verified, app == old else { return verified }
+        guard NSApp.isActive, let methodID, let modeID, currentStatus() == .enabled,
+              let original = selectedID, original != sourceID,
+              let mode = sources(modeID, includingDisabled: false).first else { return .reloadFailed }
+        var temporary: String?
+        if original == modeID {
+            guard let layout = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
+                  let layoutID = id(layout), await select(layout, replacing: original) else { return .reloadFailed }
+            temporary = layoutID
+        }
+        let sent = NSApp.isActive && selectedID == (temporary ?? original) && instances(methodID) == [app] && app.terminate()
+        if sent {
+            for _ in 0..<30 where !app.isTerminated { try? await Task.sleep(for: .milliseconds(100)) }
+        }
+        if let temporary, selectedID != original {
+            guard await select(mode, replacing: temporary) else { return .restoreFailed }
+        }
+        guard sent, app.isTerminated else { return .reloadFailed }
+        // An inactive input method may stay closed until the next selection.
+        if temporary != nil {
+            for _ in 0..<30 where instances(methodID).isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
+            guard !instances(methodID).isEmpty else { return .unverified }
+        }
+        let result = await runtimeStatus()
+        guard selectedID == original else { return .restoreFailed }
+        if case .needsReload = result { return .reloadFailed }
+        return result
+    }
+
     // Only auto-register the matching signed companion in the package's system
     // location. A manual installation remains an explicit file-picker action.
-    @concurrent private func matchesInstalledPair(_ url: URL, identifier: String) async -> Bool {
+    @concurrent private func installedIdentity(_ url: URL, identifier: String) async -> Identity? {
         guard let companion = Bundle(url: url), companion.bundleIdentifier == identifier,
               companion.object(forInfoDictionaryKey: "TISInputSourceID") as? String == sourceID,
               companion.object(forInfoDictionaryKey: "FuyaoSettingsID") as? String == settings.bundleIdentifier,
               let build = settings.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
-              companion.object(forInfoDictionaryKey: "CFBundleVersion") as? String == build else { return false }
+              companion.object(forInfoDictionaryKey: "CFBundleVersion") as? String == build else { return nil }
         var app: SecStaticCode?
         var ime: SecStaticCode?
         var info: CFDictionary?
@@ -104,10 +205,10 @@ struct MacSourceRegistration: Sendable {
               SecCodeCopySigningInformation(app, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
               let signing = info as? [String: Any],
               identifier.wholeMatch(of: /[A-Za-z0-9.-]+/) != nil,
-              SecStaticCodeCreateWithPath(url as CFURL, [], &ime) == errSecSuccess, let ime else { return false }
+              SecStaticCodeCreateWithPath(url as CFURL, [], &ime) == errSecSuccess, let ime else { return nil }
         let rule: String
         if let team = signing[kSecCodeInfoTeamIdentifier as String] as? String {
-            guard team.wholeMatch(of: /[A-Z0-9]{10}/) != nil else { return false }
+            guard team.wholeMatch(of: /[A-Z0-9]{10}/) != nil else { return nil }
             rule = "anchor apple generic and identifier \"\(identifier)\" and certificate leaf[subject.OU] = \"\(team)\""
         } else {
             // The local installer has no team. Only its exact input method,
@@ -116,13 +217,14 @@ struct MacSourceRegistration: Sendable {
                   SecCodeSignatureFlags(rawValue: flags).contains(.adhoc),
                   SecStaticCodeCheckValidity(app, [], nil) == errSecSuccess,
                   let hash = settings.object(forInfoDictionaryKey: "FuyaoLocalInputMethodCDHash") as? String,
-                  hash.wholeMatch(of: /[0-9a-f]{40}/) != nil else { return false }
+                  hash.wholeMatch(of: /[0-9a-f]{40}/) != nil else { return nil }
             rule = "identifier \"\(identifier)\" and cdhash H\"\(hash)\""
         }
         var requirement: SecRequirement?
         guard SecRequirementCreateWithString(rule as CFString, [], &requirement) == errSecSuccess, let requirement else {
-            return false
+            return nil
         }
-        return SecStaticCodeCheckValidity(ime, [], requirement) == errSecSuccess
+        guard SecStaticCodeCheckValidity(ime, [], requirement) == errSecSuccess else { return nil }
+        return Identity(ime, identifier: identifier)
     }
 }

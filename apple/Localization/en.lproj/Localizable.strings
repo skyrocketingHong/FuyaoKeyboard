@@ -578,3 +578,9 @@
 "设备名称不能以点开头，也不能包含斜线、反斜线或冒号。请换一个简短的名称。" = "Choose a short device name that doesn’t start with a period or contain slashes, backslashes or colons.";
 "同步目录中已有同名设备，请换一个设备名称。" = "A device with this name already exists in the sync folder. Choose a different name.";
 "设备名称尚未生效。请点“保存并立即同步”完成改名。" = "The new device name is pending. Click “Save and sync now” to apply it.";
+"仍在使用旧版输入法。请先结束组字，再重新载入。当前正在使用此输入法时，系统会短暂切换到其他键盘。" = "The previous input method is still running. Finish composing before reloading. If this input method is selected, macOS will briefly switch to another keyboard.";
+"重新载入输入法" = "Reload Input Method";
+"正在重新载入输入法" = "Reloading input method";
+"无法核实正在运行的输入法。请注销后重新登录，再检查输入源。" = "Couldn’t verify the running input method. Log out and back in, then check the input source again.";
+"未能重新载入输入法。请先切换到其他键盘，再重新检查。" = "Couldn’t reload the input method. Switch to another keyboard, then check again.";
+"未能恢复原输入源。请在输入法菜单中重新选择。" = "Couldn’t restore the previous input source. Select it again in the input menu.";
