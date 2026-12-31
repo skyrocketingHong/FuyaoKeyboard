@@ -55,7 +55,7 @@ struct CandidateStyle: Codable, Equatable {
             case .border: ("边框宽度", .effects, 0.75, 0...4, 0.25)
             case .separator: ("分隔线宽度", .effects, 0.5, 0...3, 0.25)
             case .opacity: ("背景不透明度 (%)", .effects, 72, 0...100, 1)
-            case .duration: ("过渡时长 (ms)", .effects, 120, 0...400, 10)
+            case .duration: ("过渡时长 (ms)", .effects, 200, 0...400, 10)
             }
         }
         var title: LocalizedStringResource { spec.0 }
@@ -117,8 +117,16 @@ struct CandidateStyle: Codable, Equatable {
 
     var encoded: Data { (try? JSONEncoder().encode(self)) ?? Data() }
 
+    func transitionDuration(expanding: Bool) -> Double {
+        guard animations else { return 0 }
+        let duration = Double(self[.duration]) / 1_000
+        // A custom duration applies in both directions.
+        return !expanding && sizes[Metric.duration.rawValue] == nil ? 0.24 : duration
+    }
+
     // The paged row uses larger numbers and a roomier selection than the capsule.
     func standard(for metric: Metric) -> CGFloat {
+        if mode == .compact, metric == .width { return Metric.expandedWidth.standard }
         guard mode == .paged else { return metric.standard }
         switch metric {
         case .rowHeight: return 36

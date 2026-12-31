@@ -34,11 +34,13 @@ private struct CandidateStyleEditor: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let margin: CGFloat = 20
+            let available = CGSize(width: max(0, geometry.size.width - margin * 2), height: geometry.size.height * 0.4)
             VStack(spacing: 0) {
                 VStack(spacing: 12) {
                     previewControls
-                    CandidatePreview(style: style, dark: dark, expanded: $expanded)
-                        .frame(maxWidth: .infinity, maxHeight: geometry.size.height * 0.4)
+                    CandidatePreview(style: style, dark: dark, expanded: $expanded, available: available)
+                        .frame(maxWidth: .infinity, alignment: .top)
                     HStack(spacing: 12) {
                         Picker("外观设置", selection: $tab) {
                             Text("布局").tag(Tab.layout)
@@ -51,7 +53,7 @@ private struct CandidateStyleEditor: View {
                         resetAll
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, margin)
                 .padding(.vertical, 12)
                 Divider()
                 Form {

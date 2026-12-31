@@ -18,7 +18,11 @@ final class CandidatePanel: NSPanel {
     private var savedRect = NSRect.zero
     private var screenBounds = NSRect.zero
     private var presentation = 0
-    private var lineGap: CGFloat = 4
+    private var style = CandidateStyle()
+    private var compactSize = NSSize.zero
+    private var transition: CandidateTransition?
+    private var displayClock: CADisplayLink?
+    private var needsRefresh = false
     var changeFilter: ((CandidateFilter) -> Void)?
     var explicitSelection: Bool { browsing || components }
     var selection: Candidate? { focused?.word }
@@ -47,7 +51,7 @@ final class CandidatePanel: NSPanel {
             gridTab = tab
             browsing = false
             limit = 0
-            displayPage(animated: true)
+            displayPage()
         }
         candidates.pageAction = { [weak self] direction in
             guard let input = self?.session else { return }
@@ -58,8 +62,8 @@ final class CandidatePanel: NSPanel {
     }
 
     func hide() {
-        candidates.endTransition()
-        orderOut(nil)
+        stopTransition()
+        if isVisible { orderOut(nil) }
         session = nil
         focused = nil
         lastCode = ""
@@ -74,7 +78,14 @@ final class CandidatePanel: NSPanel {
 
     func show(_ input: InputSession, at rect: NSRect, screen: NSScreen, filter: CandidateFilter) {
         let code = input.conversionText ?? input.rawInput
-        if session !== input || code != lastCode || input.page != lastPage || input.conversionText != nil {
+        let changed = session !== input || code != lastCode || input.page != lastPage || input.conversionText != nil
+        if !changed, transition != nil, currentFilter == filter, savedRect == rect,
+           screenBounds == screen.visibleFrame {
+            // A late ranking update must not restart the animation or move a pressed target.
+            needsRefresh = true
+            return
+        }
+        if changed {
             gridTab = nil
             expanded = false
             limit = 0
@@ -83,28 +94,89 @@ final class CandidatePanel: NSPanel {
         savedRect = rect
         screenBounds = screen.visibleFrame
         currentFilter = filter
-        let reveal = !isVisible || lastPage != input.page
         lastPage = input.page
         lastCode = code
         session = input
-        displayPage(animated: reveal)
+        displayPage()
     }
 
     func reposition(at rect: NSRect, screen: NSScreen) {
+        guard rect != savedRect || screenBounds != screen.visibleFrame else { return }
         savedRect = rect
         screenBounds = screen.visibleFrame
-        let next = CandidateLayout.frame(fitting: candidates.contentSize, at: rect, in: screenBounds, gap: lineGap)
+        if let transition {
+            let size = expanded ? candidates.contentSize : compactSize
+            if panelFrame(for: size) != transition.target { displayPage() }
+            return
+        }
+        let next = panelFrame(for: candidates.contentSize)
         guard !next.isEmpty else { hide(); return }
         if next != frame { setFrame(next, display: true) }
     }
 
+    private func panelFrame(for size: NSSize) -> NSRect {
+        // Keep an open panel above the text if it moved there to fit the grid.
+        // Re-evaluate the preferred side for the next composition.
+        let gap = style[.lineGap]
+        let above = isVisible && frame.minY == ceil(savedRect.maxY + gap)
+        return CandidateLayout.frame(fitting: size, at: savedRect, in: screenBounds, gap: gap, preferAbove: above)
+    }
+
     func setExpanded(_ value: Bool) -> Bool {
         guard value != expanded, let session, session.conversionText == nil else { return false }
+        if value && transition == nil { compactSize = candidates.contentSize }
         expanded = value
         gridTab = nil
         limit = 0
-        displayPage(animated: true)
+        if value {
+            displayPage(animateExpansion: true)
+        } else {
+            // Keep the grid laid out until its last visible row folds away.
+            let gridSize = candidates.revealSize ?? frame.size
+            stopTransition()
+            if !animate(to: panelFrame(for: compactSize), gridSize: gridSize) { displayPage() }
+        }
         return true
+    }
+
+    private func animate(to target: NSRect, gridSize: NSSize? = nil) -> Bool {
+        let duration = style.transitionDuration(expanding: expanded)
+        guard isVisible, !target.isEmpty, frame != target, duration > 0,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return false }
+        candidates.revealSize = gridSize ?? target.size
+        candidates.layoutSubtreeIfNeeded()
+        let motion = CandidateTransition(from: frame, to: target, caret: savedRect,
+                                         begin: CACurrentMediaTime(), duration: duration)
+        transition = motion
+        if frame != motion.start { setFrame(motion.start, display: false) }
+        let clock = displayLink(target: self, selector: #selector(advance(_:)))
+        displayClock = clock
+        clock.add(to: .main, forMode: .common)
+        return true
+    }
+
+    @objc private func advance(_ clock: CADisplayLink) {
+        guard clock === displayClock, let motion = transition else { return }
+        let next = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            ? motion.target : motion.frame(at: clock.targetTimestamp)
+        if next != frame {
+            setFrame(next, display: false)
+            candidates.layoutSubtreeIfNeeded()
+        }
+        if next == motion.target {
+            let refresh = needsRefresh || !expanded
+            stopTransition()
+            if refresh { displayPage() }
+            else { candidates.reveal(focused) }
+        }
+    }
+
+    private func stopTransition() {
+        displayClock?.invalidate()
+        displayClock = nil
+        transition = nil
+        needsRefresh = false
+        candidates.revealSize = nil
     }
 
     func selectFilter(_ filter: CandidateFilter) {
@@ -113,15 +185,15 @@ final class CandidatePanel: NSPanel {
         changeFilter?(filter)
     }
 
-    private func displayPage(animated: Bool, preservingOffset: Bool = false) {
+    private func displayPage(animateExpansion: Bool = false, preservingOffset: Bool = false) {
         guard let input = session else { return }
+        stopTransition()
         presentation &+= 1
         let revision = presentation
         let previous = browsing ? selection : nil
         let offset = candidates.offset
-        let style = CandidateStyle.load(KeyboardStorage.defaults.data(forKey: CandidateStyle.key) ?? Data())
-        lineGap = style[.lineGap]
-        hasShadow = style.shadow
+        style = CandidateStyle.load(KeyboardStorage.defaults.data(forKey: CandidateStyle.key) ?? Data())
+        if hasShadow != style.shadow { hasShadow = style.shadow }
         let draft = input.conversionText
         let preedit = draft.map { $0.isEmpty ? keyboardString("输入文字、数字或算式") : String($0.suffix(60)) }
             ?? (style.showCode ? input.preedit : "")
@@ -142,7 +214,7 @@ final class CandidatePanel: NSPanel {
                 candidates.more = { [weak self] in
                     guard let self, self.presentation == revision else { return }
                     limit = min(512, limit + batch)
-                    displayPage(animated: false, preservingOffset: true)
+                    displayPage(preservingOffset: true)
                 }
             }
         } else {
@@ -156,14 +228,14 @@ final class CandidatePanel: NSPanel {
                 let button = candidates.addWord(word, number: input.number(for: word.index))
                 button.target = self
                 button.action = #selector(confirmCandidate)
-                if input.canForget && !word.isConversion {
+                if input.canForget && !word.isConversion && button.menu == nil {
                     let menu = NSMenu()
                     let forget = menu.addItem(withTitle: keyboardString("忘记此词"),
                                               action: #selector(removeWord), keyEquivalent: "")
                     forget.target = self
                     forget.representedObject = word
                     button.menu = menu
-                }
+                } else if !input.canForget { button.menu = nil }
                 buttons.append(button)
             }
         }
@@ -174,20 +246,23 @@ final class CandidatePanel: NSPanel {
             reset.bezelStyle = .accessoryBarAction
             candidates.add(reset)
         }
+        candidates.finishUpdates()
         let kept = buttons.first { $0.word == previous }
         browsing = kept != nil
         let highlighted = input.highlight == 0 ? nil : buttons.first { input.number(for: $0.word.index) == input.highlight + 1 }
-        focused = kept ?? highlighted ?? buttons.first
+        let next = kept ?? highlighted ?? buttons.first
+        if next !== focused { focused?.current = false }
+        focused = next
         focused?.current = true
-        let frame = CandidateLayout.frame(fitting: candidates.contentSize, at: savedRect, in: screenBounds, gap: lineGap)
-        guard !frame.isEmpty else { hide(); return }
-        setFrame(frame, display: false)
+        let target = panelFrame(for: candidates.contentSize)
+        guard !target.isEmpty else { hide(); return }
+        let animating = animateExpansion && animate(to: target)
+        if !animating, target != frame { setFrame(target, display: false) }
         candidates.layoutSubtreeIfNeeded()
         if preservingOffset { candidates.restoreOffset(offset) }
-        else { candidates.reveal(focused) }
-        candidates.transition(animated: animated)
-        invalidateShadow()
-        orderFrontRegardless()
+        else if let focused { candidates.reveal(focused) }
+        else { candidates.restoreOffset(.zero) }
+        if !isVisible { orderFrontRegardless() }
     }
 
     func move(by amount: Int) -> Bool {

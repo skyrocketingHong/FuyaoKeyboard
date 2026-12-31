@@ -14,6 +14,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
     @MainActor private var input: InputSession?
     @MainActor private var panel: CandidatePanel?
     @MainActor private var reposition: Task<Void, Never>?
+    @MainActor private var lastAnchor: NSRect?
     @MainActor private var marked = ""
     @MainActor private var markedCaret = 0
     @MainActor private var filter = CandidateFilter.all
@@ -46,6 +47,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
     override func deactivateServer(_ sender: Any!) {
         MainActor.assumeIsolated {
             reposition?.cancel()
+            lastAnchor = nil
             quickMenu?.dismiss()
             menuItems.removeAll()
             input?.reset()
@@ -79,6 +81,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
 
     @MainActor private func begin() {
         guard let client = client() else { return }
+        lastAnchor = nil
         let session = InputSession(fullAccess: true, clientID: client.bundleIdentifier())
         input = session
         session.onChange = { [weak self] in self?.render() }
@@ -189,33 +192,46 @@ final class InputController: IMKInputController, @unchecked Sendable {
 
     @MainActor private func render() {
         guard let input, let client = client() else { return }
-        reposition?.cancel()
         let moved = input.preedit != marked || input.markedSelection.location != markedCaret
         if moved {
             marked = input.preedit
             markedCaret = input.markedSelection.location
             client.setMarkedText(marked, selectionRange: input.markedSelection, replacementRange: replacement)
         }
-        guard !input.candidates.isEmpty || input.conversionText != nil else { panel?.hide(); return }
+        guard !input.candidates.isEmpty || input.conversionText != nil else {
+            reposition?.cancel()
+            lastAnchor = nil
+            panel?.hide()
+            return
+        }
         let initial = anchor()
-        present(input, at: initial)
-        // Some hosts publish the new line geometry after setMarkedText returns.
+        // Some hosts return no geometry while replacing marked text. Refresh
+        // the words at the last valid anchor for one frame, never with stale text.
+        if let rect = initial ?? lastAnchor { present(input, at: rect) }
         if moved || initial == nil {
+            reposition?.cancel()
             reposition = Task { @MainActor [weak self, weak input] in
                 do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
-                guard let self, let input, self.input === input, let rect = self.anchor(), rect != initial else { return }
-                self.present(input, at: rect, positionOnly: true)
+                guard let self, let input, self.input === input else { return }
+                if let rect = self.anchor() {
+                    if rect != self.lastAnchor { self.present(input, at: rect, positionOnly: true) }
+                } else if initial == nil {
+                    self.lastAnchor = nil
+                    self.panel?.hide()
+                }
             }
         }
     }
 
-    @MainActor private func present(_ input: InputSession, at rect: NSRect?, positionOnly: Bool = false) {
+    @MainActor private func present(_ input: InputSession, at rect: NSRect, positionOnly: Bool = false) {
         let screens = NSScreen.screens
-        guard let rect, let screen = screens.first(where: { $0.frame.contains(NSPoint(x: rect.origin.x, y: rect.midY)) })
+        guard let screen = screens.first(where: { $0.frame.contains(NSPoint(x: rect.origin.x, y: rect.midY)) })
             ?? screens.first(where: { $0.frame.intersects(rect.standardized.insetBy(dx: -0.5, dy: 0)) }) else {
+            lastAnchor = nil
             panel?.hide()
             return
         }
+        lastAnchor = rect
         if positionOnly, let panel, panel.isVisible {
             panel.reposition(at: rect, screen: screen)
             return

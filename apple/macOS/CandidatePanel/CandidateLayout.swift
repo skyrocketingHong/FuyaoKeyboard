@@ -61,7 +61,8 @@ enum CandidateLayout {
 
     /// AppKit uses global screen coordinates. Prefer the space below the caret,
     /// then the space above it. Scroll the content if neither side fits.
-    static func frame(fitting size: CGSize, at caret: CGRect, in visible: CGRect, gap: CGFloat = 4) -> CGRect {
+    static func frame(fitting size: CGSize, at caret: CGRect, in visible: CGRect, gap: CGFloat = 4,
+                      preferAbove: Bool = false) -> CGRect {
         guard !visible.isEmpty, !visible.isInfinite, visible.minX.isFinite, visible.maxX.isFinite,
               visible.minY.isFinite, visible.maxY.isFinite, size.width.isFinite, size.height.isFinite,
               caret.origin.x.isFinite, caret.size.width.isFinite, caret.minY.isFinite, caret.maxY.isFinite
@@ -74,7 +75,7 @@ enum CandidateLayout {
         let upperEdge = max(safe.minY, ceil(caret.maxY + spacing))
         let below = lowerEdge - safe.minY
         let above = safe.maxY - upperEdge
-        let preferBelow = below >= height || below >= above
+        let preferBelow = preferAbove ? above < height && below > above : below >= height || below >= above
         let h = min(height, preferBelow ? below : above)
         guard h > 0 else { return .zero }
         let leading = caret.origin.x - (caret.size.width < 0 ? width - 5 : 5)

@@ -41,6 +41,13 @@ enum CandidateTab: CaseIterable {
 /// text metrics and scrolling. Only the source of the backdrop differs.
 @MainActor
 final class CandidateView: NSView {
+    // Keep the final grid geometry fixed while the window reveals its rows.
+    var revealSize: NSSize? {
+        didSet {
+            if revealSize != oldValue { needsLayout = true }
+        }
+    }
+    private let canvas = NSView()
     private let header = NSStackView()
     private let scroll = NSScrollView()
     private let document = CandidateDocument()
@@ -56,7 +63,19 @@ final class CandidateView: NSView {
     private var fonts = CandidateTypography(CandidateStyle())
     private var expanded = false
     private var canExpand = false
-    private var selectedTab: CandidateTab?
+    private struct Controls: Equatable {
+        let tab: CandidateTab?
+        let preedit: String
+        let page: Int
+        let last: Bool
+        let conversion: Bool
+        let darkOverride: Bool?
+        let language: InterfaceLanguage
+    }
+    private var configuration: Controls?
+    private var pending = [NSView]()
+    private var reusable = [NSView]()
+    private var laidOutSize: NSSize?
     private var sizing: CandidateFlow?
     private var hasFooter: Bool { expanded && style.showFilters }
     private var dark: Bool { effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
@@ -80,7 +99,9 @@ final class CandidateView: NSView {
         blur.state = .active
         tint.wantsLayer = true
         divider.wantsLayer = true
-        for view in [blur, tint, header, scroll, footer, divider, disclosure] { addSubview(view) }
+        canvas.autoresizesSubviews = false
+        for view in [blur, tint, canvas] { addSubview(view) }
+        for view in [header, scroll, footer, divider, disclosure] { canvas.addSubview(view) }
         for stack in [header, controls, footer] {
             stack.orientation = .horizontal
             stack.alignment = .centerY
@@ -121,7 +142,6 @@ final class CandidateView: NSView {
 
     @objc private func displayOptionsChanged() {
         applyDisplayOptions()
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { endTransition() }
     }
 
     private func applyDisplayOptions() {
@@ -159,11 +179,20 @@ final class CandidateView: NSView {
         for view in document.subviews { view.needsDisplay = true }
     }
 
-    func clear() {
-        more = nil
+    private func clearControls() {
         for stack in [controls, header, footer] {
             for view in stack.arrangedSubviews { stack.removeArrangedSubview(view); view.removeFromSuperview() }
         }
+    }
+
+    func clear() {
+        more = nil
+        revealSize = nil
+        configuration = nil
+        laidOutSize = nil
+        reusable.removeAll()
+        pending.removeAll()
+        clearControls()
         document.subviews = []
         headings.removeAll()
         sizing = nil
@@ -172,12 +201,22 @@ final class CandidateView: NSView {
 
     func configure(style: CandidateStyle, expanded: Bool, canExpand: Bool, tab: CandidateTab?,
                    preedit: String, page: Int, last: Bool, conversion: Bool, darkOverride: Bool? = nil) {
-        clear()
+        more = nil
+        headings.removeAll()
+        pending.removeAll(keepingCapacity: true)
+        let next = Controls(tab: tab, preedit: preedit, page: page, last: last,
+                            conversion: conversion, darkOverride: darkOverride, language: .current)
+        let sameStyle = self.style == style && configuration?.language == next.language
+        reusable = sameStyle ? document.subviews : []
+        guard !sameStyle || self.expanded != expanded || self.canExpand != canExpand || next != configuration else {
+            return
+        }
+        clearControls()
+        configuration = next
         self.style = style
         self.expanded = expanded
         self.canExpand = canExpand
-        selectedTab = tab
-        fonts = CandidateTypography(style)
+        if !sameStyle { fonts = CandidateTypography(style) }
         let override = darkOverride.map { $0 ? CandidateStyle.Appearance.dark : .light } ?? style.appearance
         appearance = switch override {
         case .system: nil
@@ -208,6 +247,7 @@ final class CandidateView: NSView {
             header.addArrangedSubview(pager)
         }
         if hasFooter {
+            let selectedTab = tab
             for (i, tab) in CandidateTab.allCases.enumerated() {
                 let title = keyboardString(tab.title)
                 let button = NSButton(title: title, target: self, action: #selector(filter(_:)))
@@ -260,9 +300,19 @@ final class CandidateView: NSView {
     }
 
     func add(_ view: NSView, heading: Bool = false) {
-        if heading { headings.insert(document.subviews.count) }
-        document.addSubview(view)
+        if heading { headings.insert(pending.count) }
+        pending.append(view)
+    }
+
+    /// Replace the visible list in one operation, preserving unchanged buttons.
+    func finishUpdates() {
+        if !pending.elementsEqual(reusable, by: { $0 === $1 }) || pending.isEmpty {
+            document.subviews = pending
+        }
+        pending.removeAll(keepingCapacity: true)
+        reusable.removeAll()
         sizing = nil
+        laidOutSize = nil
         needsLayout = true
     }
 
@@ -274,6 +324,11 @@ final class CandidateView: NSView {
     }
 
     func addWord(_ word: Candidate, number: Int?) -> CandidateButton {
+        if pending.count < reusable.count, let button = reusable[pending.count] as? CandidateButton,
+           button.word == word, button.number == number {
+            add(button)
+            return button
+        }
         let button = CandidateButton(word: word, number: number, style: style, fonts: fonts)
         add(button)
         return button
@@ -285,10 +340,13 @@ final class CandidateView: NSView {
     }
 
     var contentSize: NSSize {
-        let list = flow(width: style[.expandedWidth])
+        let list = sizing ?? flow(width: style[.expandedWidth])
         sizing = list
         let limit = expanded ? style[.expandedWidth] : style[.width]
-        let width = expanded ? limit : min(limit, max(header.fittingSize.width, list.size.width + arrowWidth))
+        // In compact mode a changing string must not drag the leading edge
+        // back and forth when the caret is near the right edge of a display.
+        let fixed = expanded || (canExpand && style.mode == .compact)
+        let width = fixed ? limit : min(limit, max(header.fittingSize.width, list.size.width + arrowWidth))
         let rows = expanded || style.mode == .vertical ? style[.rows] : 1
         return NSSize(width: ceil(width),
                       height: ceil(headerHeight + min(list.size.height, rows * list.rowHeight) + footerHeight))
@@ -296,15 +354,19 @@ final class CandidateView: NSView {
 
     override func layout() {
         super.layout()
-        let w = bounds.width
-        let h = bounds.height
+        let target = revealSize ?? bounds.size
+        let w = target.width
+        let h = target.height
+        layer?.cornerRadius = min(style[.corner], min(bounds.width, bounds.height) / 2)
+        blur.frame = bounds
+        tint.frame = bounds
+        canvas.frame = NSRect(x: 0, y: bounds.height - h, width: w, height: h)
+        guard laidOutSize != target else { return }
+        laidOutSize = target
         let minimumRow = sizing?.rowHeight ?? style[.rowHeight]
         let top = h >= headerHeight + minimumRow ? headerHeight : 0
         let bottom = h >= top + minimumRow + footerHeight ? footerHeight : 0
         let arrow = expanded && bottom == 0 ? 28 : arrowWidth
-        layer?.cornerRadius = min(style[.corner], min(w, h) / 2)
-        blur.frame = bounds
-        tint.frame = bounds
         header.frame = NSRect(x: 0, y: h - top, width: w, height: top)
         header.isHidden = top == 0
         let height = max(0, h - top - bottom)
@@ -350,22 +412,5 @@ final class CandidateView: NSView {
         scroll.contentView.scroll(to: scroll.contentView.constrainBoundsRect(
             NSRect(origin: offset, size: scroll.contentView.bounds.size)).origin)
         scroll.reflectScrolledClipView(scroll.contentView)
-    }
-
-    func endTransition() {
-        document.layer?.removeAllAnimations()
-        document.alphaValue = 1
-    }
-
-    func transition(animated: Bool) {
-        // Keep rapid typing, repositioning and prediction updates immediate.
-        if animated && style.animations && style[.duration] > 0 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            document.alphaValue = 0.65
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = Double(style[.duration]) / 1000
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                document.animator().alphaValue = 1
-            }
-        } else { endTransition() }
     }
 }

@@ -22,6 +22,7 @@ struct CandidateTypography {
 @MainActor
 final class CandidateButton: NSButton {
     let word: Candidate
+    let number: Int?
     private let wordLabel: NSAttributedString
     private let numberLabel: NSAttributedString?
     private let noteLabel: NSAttributedString?
@@ -36,6 +37,7 @@ final class CandidateButton: NSButton {
 
     init(word: Candidate, number: Int?, style: CandidateStyle, fonts: CandidateTypography) {
         self.word = word
+        self.number = number
         self.style = style
         let note = style.showComments ? word.comment : ""
         wordLabel = NSAttributedString(string: word.text, attributes: [.font: fonts.word])

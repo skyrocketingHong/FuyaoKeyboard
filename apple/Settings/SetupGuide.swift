@@ -74,9 +74,15 @@ struct SetupGuide: View {
                     .focused($tryingKeyboard)
                     .lineLimit(2...6)
                     .privacySensitive()
+                #if os(macOS)
+                // Keep the field in place when a composition starts or commits.
+                Button("清空试输入", systemImage: "xmark.circle") { sample = "" }
+                    .disabled(sample.isEmpty)
+                #else
                 if !sample.isEmpty {
                     Button("清空试输入", systemImage: "xmark.circle") { sample = "" }
                 }
+                #endif
             }
             Section {
                 DisclosureGroup("系统听写") {
