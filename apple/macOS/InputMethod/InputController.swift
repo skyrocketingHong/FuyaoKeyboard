@@ -187,6 +187,17 @@ final class InputController: IMKInputController, @unchecked Sendable {
             123: 0xff51, 124: 0xff53, 125: 0xff54, 126: 0xff52, 116: 0xff55, 121: 0xff56,
             115: 0xff50, 119: 0xff57
         ]
+        // Keep compact composition, T9 and scheme shortcuts on their existing paths.
+        if let panel, panel.acceptsInput, panel.expanded, !input.showingSuggestions {
+            if event.keyCode == 48, panel.cycleFilter(backward: flags.contains(.shift)) { return true }
+            if flags.isEmpty, input.schemaID != "t9" {
+                switch event.characters {
+                case "=", "]": panel.moveRow(backward: false); return true
+                case "-", "[": panel.moveRow(backward: true); return true
+                default: break
+                }
+            }
+        }
         if flags.isEmpty, !input.showingSuggestions, let panel, panel.acceptsInput {
             // Resolve the number against the exact displayed order, including ranked
             // paths and conversions. The underlying Rime IDs remain absolute.

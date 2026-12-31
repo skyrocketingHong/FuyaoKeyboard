@@ -378,6 +378,28 @@ final class CandidateView: NSView {
         for button in buttons { button.current = button === selected }
     }
 
+    func cycleTab(backward: Bool) -> Bool {
+        guard hasFooter, !footer.isHidden, let changeTab else { return false }
+        let tabs = CandidateTab.allCases
+        let current = tabs.firstIndex { $0 == configuration?.tab } ?? (backward ? 0 : -1)
+        changeTab(tabs[(current + (backward ? -1 : 1) + tabs.count) % tabs.count])
+        return true
+    }
+
+    /// Walk the actual rendered rows. Headings are not selectable, and the
+    /// final row of a group may contain fewer candidates than its neighbors.
+    func adjacentRow(to current: CandidateButton, backward: Bool) -> CandidateButton? {
+        guard expanded else { return nil }
+        let cells = document.subviews.compactMap { $0 as? CandidateButton }
+        guard let index = cells.firstIndex(of: current) else { return nil }
+        let y = current.frame.minY
+        let column = cells[..<index].reversed().prefix { $0.frame.minY == y }.count
+        let next = backward ? cells.last { $0.frame.minY < y } : cells.first { $0.frame.minY > y }
+        guard let next else { return nil }
+        let row = cells.filter { $0.frame.minY == next.frame.minY }
+        return row[min(column, row.count - 1)]
+    }
+
     func shortcut(_ digit: Int) -> Candidate? {
         for case let button as CandidateButton in document.subviews where button.number == digit {
             return button.word

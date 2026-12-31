@@ -380,7 +380,6 @@
 "输入与学习" = "Input and Learning";
 "数据与隐私" = "Data and Privacy";
 "候选预览" = "Candidate Preview";
-"组字时按显示的序号选词，或用上下键选择、空格确认。左右键移动光标，Page Up 和 Page Down 翻页。上屏后出现的联想词只能按空格确认，其他操作都会取消联想。" = "While composing, press the number shown or select with Up and Down and confirm with Space. Left and Right move the cursor. Page Up and Page Down change pages. Only Space accepts a suggestion after a commit. Any other action dismisses it.";
 "候选示例编码" = "key";
 "候选示例一" = "key";
 "候选示例二" = "keys";
@@ -635,3 +634,16 @@
 "预览内容" = "Preview sample";
 "减弱动态效果" = "Reduce Motion";
 "系统已开启“减弱动态效果”，候选窗口会直接切换。" = "Reduce Motion is on. Candidate window changes appear immediately.";
+"按序号选词" = "Select by number";
+"选择上一个或下一个词" = "Previous or next candidate";
+"移动组字光标" = "Move within composition";
+"翻页" = "Change page";
+"选词" = "Candidates";
+"按空格确认选词。上屏后的联想词也用空格确认，其他操作会取消联想。T9 的数字键用于输入。" = "Press Space to select a word. After committing text, only Space accepts the suggestion. Other actions dismiss it. T9 uses numbers for input.";
+"下一项筛选" = "Next filter";
+"上一项筛选" = "Previous filter";
+"上一行" = "Previous row";
+"下一行" = "Next row";
+"展开后浏览" = "Expanded Candidates";
+"显示筛选栏时可用 Tab 切换筛选方式。T9 保留原方案的换行按键。" = "Tab cycles through visible filters. T9 keeps its original bindings for the row keys.";
+"Tab" = "Tab";

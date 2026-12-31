@@ -81,7 +81,8 @@ private enum Category: String, Identifiable, CaseIterable {
         case .layout: ["候选窗口", "候选预览", "archive.Themes", "纵向排列", "紧凑横排", "分页横排", "隐藏编码", "隐藏注释"]
             + CandidatePreview.Example.allCases.map(\.title)
         case .sources: ["锁定输入法", "应用规则", "输入法图标", "显示输入法提示", "默认输入法"]
-        case .typing: ["中英切换", "快捷面板", "按应用记住方案和中英状态", "智能转换候选", "转换工具"]
+        case .typing: ["中英切换", "快捷面板", "按应用记住方案和中英状态", "智能转换候选", "转换工具",
+                       "按序号选词", "展开候选", "收起候选", "翻页", "移动组字光标", "展开后浏览", "下一项筛选", "Tab"]
         case .model: ["输入模式", "文字预测", "Apple Intelligence", "本地小模型", "传统输入", "智能输入",
                       "混合增强", "全拼万象模型", "自研模型", "导入模型或动态词库…", "导入万象模型…",
                       "Core ML", "最近实际模式", "个人学习", "个性化学习", "个人词库", "训练个人模型",
@@ -290,10 +291,36 @@ private struct MacTypingSettings: View {
                 shortcut("转换工具", $conversion, except: [language, panel])
             } header: {
                 Text("快捷键")
+            }
+            Section {
+                keyGuide("按序号选词", "1–9, 0")
+                keyGuide("选择上一个或下一个词", "↑ / ↓")
+                keyGuide("移动组字光标", "← / →")
+                keyGuide("翻页", "Page Up / Page Down")
+                keyGuide("展开候选", "⌥↓")
+                keyGuide("收起候选", "⌥↑ / Esc")
+            } header: {
+                Text("选词")
             } footer: {
-                Text("组字时按显示的序号选词，或用上下键选择、空格确认。左右键移动光标，Page Up 和 Page Down 翻页。上屏后出现的联想词只能按空格确认，其他操作都会取消联想。")
+                Text("按空格确认选词。上屏后的联想词也用空格确认，其他操作会取消联想。T9 的数字键用于输入。")
+            }
+            Section {
+                keyGuide("下一项筛选", "Tab")
+                keyGuide("上一项筛选", "⇧Tab")
+                keyGuide("上一行", "− / [")
+                keyGuide("下一行", "= / ]")
+            } header: {
+                Text("展开后浏览")
+            } footer: {
+                Text("显示筛选栏时可用 Tab 切换筛选方式。T9 保留原方案的换行按键。")
             }
         }
+    }
+
+    private func keyGuide(_ title: LocalizedStringKey, _ keys: String) -> some View {
+        LabeledContent {
+            Text(verbatim: keys).monospacedDigit().foregroundStyle(.secondary)
+        } label: { Text(title) }
     }
 
     private func shortcut(_ title: LocalizedStringKey, _ key: Binding<String>, except: [String]) -> some View {

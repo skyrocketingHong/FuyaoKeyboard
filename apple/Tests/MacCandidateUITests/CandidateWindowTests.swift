@@ -336,3 +336,38 @@ import Testing
         #expect(buttons.first?.current == true)
     }
 }
+
+@MainActor @Test func expandedNavigationUsesVisibleTabsAndSkipsHeadingRows() throws {
+    let view = CandidateView(preview: true)
+    var style = CandidateStyle()
+    style[.columns] = 3
+    var selected: CandidateTab?
+    view.changeTab = { selected = $0 }
+    func populate(expanded: Bool, tab: CandidateTab) -> [CandidateButton] {
+        view.configure(style: style, expanded: expanded, canExpand: true, tab: tab,
+                       preedit: "", page: 0, last: false, conversion: false)
+        var cells = [CandidateButton]()
+        for i in 0..<8 {
+            if i == 4 { view.addHeading("分组") }
+            cells.append(view.addWord(Candidate(index: i, text: "词" + String(i))))
+        }
+        view.finishUpdates()
+        view.frame.size = view.contentSize
+        view.layoutSubtreeIfNeeded()
+        return cells
+    }
+    let cells = populate(expanded: true, tab: .frequency)
+    #expect(view.adjacentRow(to: cells[0], backward: true) == nil)
+    #expect(view.adjacentRow(to: cells[2], backward: false) === cells[3])
+    #expect(view.adjacentRow(to: cells[3], backward: false) === cells[4])
+    #expect(view.adjacentRow(to: cells[6], backward: true) === cells[3])
+    #expect(view.adjacentRow(to: cells[7], backward: false) == nil)
+    #expect(view.cycleTab(backward: true) && selected == .components)
+    _ = populate(expanded: true, tab: .components)
+    #expect(view.cycleTab(backward: false) && selected == .frequency)
+    _ = populate(expanded: false, tab: .frequency)
+    #expect(!view.cycleTab(backward: false))
+    style.showFilters = false
+    _ = populate(expanded: true, tab: .frequency)
+    #expect(!view.cycleTab(backward: true))
+}

@@ -369,6 +369,21 @@ final class CandidatePanel: NSPanel {
         else { candidates.restoreOffset(.zero) }
     }
 
+    func cycleFilter(backward: Bool) -> Bool {
+        expanded && candidates.cycleTab(backward: backward)
+    }
+
+    func moveRow(backward: Bool) {
+        guard expanded, let current = focused else { return }
+        if let next = candidates.adjacentRow(to: current, backward: backward) {
+            focus(next)
+        } else if !backward, let more = candidates.more {
+            candidates.more = nil
+            more()
+            if let focused, let next = candidates.adjacentRow(to: focused, backward: false) { focus(next) }
+        }
+    }
+
     func move(by amount: Int) -> Bool {
         guard let focused, let index = buttons.firstIndex(of: focused), let session else { return false }
         let next = index + amount
