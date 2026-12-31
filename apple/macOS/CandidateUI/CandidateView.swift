@@ -1,53 +1,115 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 import AppKit
+import KeyboardCore
 
-/// Both the keyboard and the settings preview use a single semantic material.
-/// A standalone panel blends with the text client behind its own window.
+enum CandidateTab: CaseIterable {
+    case frequency, radical, strokes, emoji, components
+    var title: LocalizedStringResource {
+        switch self {
+        case .frequency: "词频"
+        case .radical: "部首"
+        case .strokes: "笔画"
+        case .emoji: "表情"
+        case .components: "拆字"
+        }
+    }
+    var filter: CandidateFilter {
+        switch self {
+        case .frequency, .components: .all
+        case .radical: .radical
+        case .strokes: .strokes
+        case .emoji: .emoji
+        }
+    }
+}
+
+@MainActor private final class CandidateDocument: NSView {
+    override var isFlipped: Bool { true }
+    var lines = [CGFloat]()
+    var thickness: CGFloat = 0
+    var separator = NSColor.separatorColor
+    override func draw(_ dirtyRect: NSRect) {
+        guard thickness > 0 else { return }
+        separator.setFill()
+        for y in lines where dirtyRect.minY <= y && dirtyRect.maxY >= y {
+            NSRect(x: 0, y: y, width: bounds.width, height: thickness).fill()
+        }
+    }
+}
+
+/// Both the keyboard and the settings preview use the same AppKit controls,
+/// text metrics and scrolling. Only the source of the backdrop differs.
 @MainActor
 final class CandidateView: NSView {
-    let header = NSStackView()
-    let stack = NSStackView()
+    private let header = NSStackView()
     private let scroll = NSScrollView()
+    private let document = CandidateDocument()
     private let blur = NSVisualEffectView()
-    let pager = NSGlassEffectView()
-    let controls = NSStackView()
+    private let tint = NSView()
+    private let disclosure = NSButton()
+    private let divider = NSView()
+    private let footer = NSStackView()
+    private let pager = NSGlassEffectView()
+    private let controls = NSStackView()
+    private var headings = Set<Int>()
+    private var style = CandidateStyle()
+    private var fonts = CandidateTypography(CandidateStyle())
+    private var expanded = false
+    private var canExpand = false
+    private var selectedTab: CandidateTab?
+    private var sizing: CandidateFlow?
+    private var hasFooter: Bool { expanded && style.showFilters }
+    private var dark: Bool { effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+    private var inset: CGFloat { style[.inset] }
+    private var headerHeight: CGFloat { header.arrangedSubviews.isEmpty ? 0 : ceil(header.fittingSize.height) + (style.mode == .paged ? 10 : 7) }
+    private var footerHeight: CGFloat { hasFooter ? max(38, style[.controlSize] + 22) : 0 }
+    private var arrowWidth: CGFloat { canExpand && !expanded && style.mode == .compact ? 28 : 0 }
+    var toggleExpanded: (() -> Void)?
+    var changeTab: ((CandidateTab) -> Void)?
+    var pageAction: ((Int) -> Void)?
+    var more: (() -> Void)?
+    var offset: NSPoint { scroll.contentView.bounds.origin }
 
     init(preview: Bool = false) {
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = 16
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
-        blur.frame = bounds
-        blur.autoresizingMask = [.width, .height]
         blur.material = .popover
         blur.blendingMode = preview ? .withinWindow : .behindWindow
         blur.state = .active
-        addSubview(blur)
-        addSubview(header)
-        addSubview(scroll)
-        header.orientation = .horizontal
-        header.alignment = .centerY
-        header.edgeInsets = NSEdgeInsets(top: 0, left: 12, bottom: 0, right: 8)
+        tint.wantsLayer = true
+        divider.wantsLayer = true
+        for view in [blur, tint, header, scroll, footer, divider, disclosure] { addSubview(view) }
+        for stack in [header, controls, footer] {
+            stack.orientation = .horizontal
+            stack.alignment = .centerY
+            stack.spacing = 0
+        }
         header.spacing = 6
-        stack.spacing = 4
+        header.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 8)
         scroll.drawsBackground = false
-        scroll.documentView = stack
+        scroll.documentView = document
         scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay
-
-        controls.orientation = .horizontal
-        controls.alignment = .centerY
-        controls.spacing = 2
-        controls.edgeInsets = NSEdgeInsets(top: 2, left: 4, bottom: 2, right: 4)
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(didScroll),
+            name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        controls.edgeInsets = NSEdgeInsets(top: 1, left: 6, bottom: 1, right: 6)
         controls.autoresizingMask = [.width, .height]
         pager.style = .regular
         pager.cornerRadius = 13
         pager.contentView = controls
+        footer.distribution = .fillEqually
+        footer.wantsLayer = true
+        footer.layer?.cornerRadius = 7
+        disclosure.isBordered = false
+        disclosure.title = ""
+        disclosure.target = self
+        disclosure.action = #selector(toggle)
         NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(displayOptionsChanged(_:)),
+            self, selector: #selector(displayOptionsChanged),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
-        applyDisplayOptions()
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -57,96 +119,253 @@ final class CandidateView: NSView {
         applyDisplayOptions()
     }
 
-    @objc private func displayOptionsChanged(_ notification: Notification) {
+    @objc private func displayOptionsChanged() {
         applyDisplayOptions()
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { endTransition() }
-        for view in stack.arrangedSubviews { view.needsDisplay = true }
     }
 
     private func applyDisplayOptions() {
         let settings = NSWorkspace.shared
         let opaque = settings.accessibilityDisplayShouldReduceTransparency
         let contrast = settings.accessibilityDisplayShouldIncreaseContrast
-        blur.isHidden = opaque
+        blur.isHidden = opaque || !style.blur
         pager.effectIsInteractive = !settings.accessibilityDisplayShouldReduceMotion && !opaque
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = opaque ? NSColor.windowBackgroundColor.cgColor : nil
-            layer?.borderColor = (contrast ? NSColor.labelColor : NSColor.separatorColor).cgColor
-            layer?.borderWidth = contrast ? 1 : 0.5
+            let fill = style.color(.background, dark: dark)
+            let alpha = opaque ? 1 : fill.alphaComponent * style[.opacity] / 100
+            tint.layer?.backgroundColor = fill.withAlphaComponent(alpha).cgColor
+            layer?.borderColor = (contrast ? NSColor.labelColor : style.color(.border, dark: dark)).cgColor
+            layer?.borderWidth = contrast ? max(1, style[.border]) : style[.border]
+            let line = contrast ? NSColor.separatorColor : style.color(.separator, dark: dark)
+            divider.layer?.backgroundColor = line.cgColor
+            document.separator = line
+            document.thickness = contrast ? max(1, style[.separator]) : style[.separator]
+            let ink = contrast ? NSColor.labelColor : style.color(.control, dark: dark)
+            disclosure.contentTintColor = ink.withAlphaComponent(contrast ? 1 : ink.alphaComponent * 0.5)
+            for case let button as NSButton in controls.arrangedSubviews { button.contentTintColor = ink }
+            for case let label as NSTextField in controls.arrangedSubviews { label.textColor = ink }
+            for case let label as NSTextField in header.arrangedSubviews {
+                label.textColor = contrast ? .labelColor : style.color(.code, dark: dark)
+            }
+            footer.layer?.backgroundColor = NSColor.quaternaryLabelColor.cgColor
+            for case let button as NSButton in footer.arrangedSubviews {
+                let active = button.state == .on
+                button.contentTintColor = contrast ? .labelColor : style.color(.filter, dark: dark)
+                button.layer?.backgroundColor = active ? NSColor.tertiaryLabelColor.cgColor : nil
+                button.setAccessibilitySelected(active)
+            }
         }
+        document.needsDisplay = true
+        for view in document.subviews { view.needsDisplay = true }
     }
 
     func clear() {
-        for container in [controls, header, stack] {
-            for view in container.arrangedSubviews {
-                container.removeArrangedSubview(view)
-                view.removeFromSuperview()
-            }
+        more = nil
+        for stack in [controls, header, footer] {
+            for view in stack.arrangedSubviews { stack.removeArrangedSubview(view); view.removeFromSuperview() }
         }
+        document.subviews = []
+        headings.removeAll()
+        sizing = nil
         scroll.contentView.scroll(to: .zero)
     }
 
-    func configure(vertical: Bool, preedit: String) {
-        let margin: CGFloat = vertical ? 9 : 6
-        stack.edgeInsets = NSEdgeInsets(top: 6, left: margin, bottom: 6, right: margin)
-        stack.orientation = vertical ? .vertical : .horizontal
-        stack.alignment = vertical ? .leading : .centerY
+    func configure(style: CandidateStyle, expanded: Bool, canExpand: Bool, tab: CandidateTab?,
+                   preedit: String, page: Int, last: Bool, conversion: Bool, darkOverride: Bool? = nil) {
+        clear()
+        self.style = style
+        self.expanded = expanded
+        self.canExpand = canExpand
+        selectedTab = tab
+        fonts = CandidateTypography(style)
+        let override = darkOverride.map { $0 ? CandidateStyle.Appearance.dark : .light } ?? style.appearance
+        appearance = switch override {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
         if !preedit.isEmpty {
             let field = NSTextField(labelWithString: String(preedit.prefix(60)))
             field.lineBreakMode = .byTruncatingMiddle
-            field.font = .systemFont(ofSize: 13, weight: .medium)
-            field.textColor = .secondaryLabelColor
+            field.font = fonts.code
             field.setContentHuggingPriority(.defaultLow, for: .horizontal)
             field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             header.addArrangedSubview(field)
         }
+        if conversion {
+            addControl("delete.left", keyboardString("清空转换内容"), -1)
+            addControl("xmark", keyboardString("取消"), 1)
+        } else if !expanded && style.mode != .compact && (page > 0 || !last) {
+            addControl("chevron.left", keyboardString("上一页"), -1, enabled: page > 0)
+            let number = NSTextField(labelWithString: (page + 1).formatted())
+            number.font = .monospacedDigitSystemFont(ofSize: style[.controlSize] - 1, weight: .regular)
+            number.setAccessibilityLabel(keyboardString("第 \(page + 1) 页"))
+            controls.addArrangedSubview(number)
+            addControl("chevron.right", keyboardString("下一页"), 1, enabled: !last)
+        }
+        if !controls.arrangedSubviews.isEmpty {
+            pager.frame.size = controls.fittingSize
+            header.addArrangedSubview(pager)
+        }
+        if hasFooter {
+            for (i, tab) in CandidateTab.allCases.enumerated() {
+                let title = keyboardString(tab.title)
+                let button = NSButton(title: title, target: self, action: #selector(filter(_:)))
+                button.isBordered = false
+                button.wantsLayer = true
+                button.layer?.cornerRadius = 6
+                button.setButtonType(.momentaryPushIn)
+                button.tag = i
+                button.font = .systemFont(ofSize: style[.controlSize], weight: .medium)
+                button.lineBreakMode = .byTruncatingTail
+                button.toolTip = title
+                button.state = selectedTab == tab ? .on : .off
+                button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+                footer.addArrangedSubview(button)
+                button.heightAnchor.constraint(equalTo: footer.heightAnchor).isActive = true
+            }
+        }
+        let title = expanded ? keyboardString("收起候选") : keyboardString("展开候选")
+        disclosure.image = NSImage(systemSymbolName: expanded ? "chevron.up" : "chevron.down", accessibilityDescription: title)?
+            .withSymbolConfiguration(.init(pointSize: style[.controlSize] * 0.72, weight: .semibold))
+        disclosure.setAccessibilityLabel(title)
+        disclosure.toolTip = title
+        applyDisplayOptions()
         needsLayout = true
     }
 
-    private var headerSize: NSSize { header.arrangedSubviews.isEmpty ? .zero : header.fittingSize }
-    // A center-aligned NSStackView doesn't reserve asymmetric vertical insets.
-    private var headerInset: CGFloat { header.arrangedSubviews.isEmpty ? 0 : 6 }
+    private func addControl(_ symbol: String, _ title: String, _ direction: Int, enabled: Bool = true) {
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: title) ?? NSImage()
+        let button = NSButton(image: image, target: self, action: #selector(turn(_:)))
+        button.bezelStyle = .accessoryBarAction
+        button.tag = direction
+        button.isEnabled = enabled
+        button.toolTip = title
+        button.setAccessibilityLabel(title)
+        controls.addArrangedSubview(button)
+    }
+
+    @objc private func turn(_ sender: NSButton) { pageAction?(sender.tag) }
+    @objc private func toggle() { toggleExpanded?() }
+    @objc private func filter(_ sender: NSButton) { changeTab?(CandidateTab.allCases[sender.tag]) }
+    @objc private func didScroll() {
+        guard expanded, offset.y > 0, scroll.documentVisibleRect.maxY >= document.bounds.height - 1,
+              let more else { return }
+        self.more = nil
+        // Rebuild only after the clip view finishes processing its scroll notification.
+        Task { @MainActor [weak self] in
+            guard let self, expanded, self.more == nil, !document.subviews.isEmpty else { return }
+            more()
+        }
+    }
+
+    func add(_ view: NSView, heading: Bool = false) {
+        if heading { headings.insert(document.subviews.count) }
+        document.addSubview(view)
+        sizing = nil
+        needsLayout = true
+    }
+
+    func addHeading(_ heading: String) {
+        let label = NSTextField(labelWithString: heading)
+        label.font = fonts.note
+        label.textColor = .secondaryLabelColor
+        add(label, heading: true)
+    }
+
+    func addWord(_ word: Candidate, number: Int?) -> CandidateButton {
+        let button = CandidateButton(word: word, number: number, style: style, fonts: fonts)
+        add(button)
+        return button
+    }
+
+    private func flow(width: CGFloat) -> CandidateFlow {
+        CandidateFlow(items: document.subviews.map(\.intrinsicContentSize), headings: headings,
+                      style: style, expanded: expanded, width: width)
+    }
 
     var contentSize: NSSize {
-        let top = headerSize
-        let list = stack.fittingSize
-        return NSSize(width: ceil(max(top.width, list.width)), height: ceil(headerInset + top.height + list.height))
+        let list = flow(width: style[.expandedWidth])
+        sizing = list
+        let limit = expanded ? style[.expandedWidth] : style[.width]
+        let width = expanded ? limit : min(limit, max(header.fittingSize.width, list.size.width + arrowWidth))
+        let rows = expanded || style.mode == .vertical ? style[.rows] : 1
+        return NSSize(width: ceil(width),
+                      height: ceil(headerHeight + min(list.size.height, rows * list.rowHeight) + footerHeight))
     }
 
     override func layout() {
         super.layout()
-        let top = headerSize
-        let list = stack.fittingSize
-        let height = max(0, bounds.height - headerInset - top.height)
-        header.frame = NSRect(x: 0, y: height, width: bounds.width, height: top.height)
-        header.isHidden = top.height == 0
-        scroll.frame = NSRect(x: 0, y: 0, width: bounds.width, height: height)
-        scroll.hasHorizontalScroller = list.width > bounds.width
-        scroll.hasVerticalScroller = list.height > height
-        stack.setFrameSize(list)
-        stack.layoutSubtreeIfNeeded()
+        let w = bounds.width
+        let h = bounds.height
+        let minimumRow = sizing?.rowHeight ?? style[.rowHeight]
+        let top = h >= headerHeight + minimumRow ? headerHeight : 0
+        let bottom = h >= top + minimumRow + footerHeight ? footerHeight : 0
+        let arrow = expanded && bottom == 0 ? 28 : arrowWidth
+        layer?.cornerRadius = min(style[.corner], min(w, h) / 2)
+        blur.frame = bounds
+        tint.frame = bounds
+        header.frame = NSRect(x: 0, y: h - top, width: w, height: top)
+        header.isHidden = top == 0
+        let height = max(0, h - top - bottom)
+        scroll.frame = NSRect(x: 0, y: bottom, width: max(0, w - arrow), height: height)
+        disclosure.isHidden = !canExpand || (!expanded && arrowWidth == 0)
+        disclosure.frame = NSRect(x: max(0, w - 28), y: 0, width: 28, height: bottom > 0 ? bottom : (expanded ? min(height, 32) : height))
+        divider.isHidden = arrow == 0
+        divider.frame = NSRect(x: max(0, w - arrow), y: 5, width: document.thickness, height: max(0, height - 10))
+        footer.isHidden = bottom == 0
+        let footerWidth = min(max(0, w - 60), max(302, footer.fittingSize.width))
+        if bottom > 0 {
+            let maxWidth = footerWidth / CGFloat(CandidateTab.allCases.count) - 5
+            let size = style[.controlSize]
+            let face = NSFont.systemFont(ofSize: size, weight: .medium)
+            for case let button as NSButton in footer.arrangedSubviews {
+                let measured = (button.title as NSString).size(withAttributes: [.font: face]).width
+                let adjusted = max(9, min(size, floor(size * maxWidth / max(measured, 1))))
+                if button.font?.pointSize != adjusted { button.font = .systemFont(ofSize: adjusted, weight: .medium) }
+            }
+        }
+        footer.frame = NSRect(x: (w - footerWidth) / 2, y: 6, width: footerWidth, height: max(0, bottom - 12))
+        let list = expanded && scroll.frame.width != style[.expandedWidth]
+            ? flow(width: scroll.frame.width) : sizing ?? flow(width: scroll.frame.width)
+        document.lines = list.separators
+        document.setFrameSize(list.size)
+        for (view, frame) in zip(document.subviews, list.frames) { view.frame = frame }
+        // Keep the overlay scrollbar off the click target on compact rows.
+        scroll.hasHorizontalScroller = height >= 28 && list.size.width > scroll.frame.width
+        scroll.hasVerticalScroller = list.size.height > height
     }
 
     func reveal(_ button: CandidateButton?) {
-        if let button { stack.scrollToVisible(button.frame.insetBy(dx: -4, dy: -4)) }
+        guard let button else { return }
+        let viewport = scroll.contentView.bounds.size
+        var frame = button.frame
+        if frame.width > viewport.width { frame.size.width = viewport.width }
+        if frame.height > viewport.height { frame.origin.y = frame.midY - viewport.height / 2; frame.size.height = viewport.height }
+        document.scrollToVisible(frame.insetBy(dx: -min(inset, max(0, (viewport.width - frame.width) / 2)),
+                                               dy: -min(inset, max(0, (viewport.height - frame.height) / 2))))
+    }
+
+    func restoreOffset(_ offset: NSPoint) {
+        scroll.contentView.scroll(to: scroll.contentView.constrainBoundsRect(
+            NSRect(origin: offset, size: scroll.contentView.bounds.size)).origin)
+        scroll.reflectScrolledClipView(scroll.contentView)
     }
 
     func endTransition() {
-        stack.layer?.removeAllAnimations()
-        stack.alphaValue = 1
+        document.layer?.removeAllAnimations()
+        document.alphaValue = 1
     }
 
     func transition(animated: Bool) {
         // Keep rapid typing, repositioning and prediction updates immediate.
-        if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            stack.alphaValue = 0.65
+        if animated && style.animations && style[.duration] > 0 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            document.alphaValue = 0.65
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.12
+                context.duration = Double(style[.duration]) / 1000
                 context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                stack.animator().alphaValue = 1
+                document.animator().alphaValue = 1
             }
-        } else {
-            endTransition()
-        }
+        } else { endTransition() }
     }
 }

@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+import AppKit
+import KeyboardCore
+
+/// Stored in the channel's shared preferences. Only explicit size and color overrides
+/// are persisted, so new controls inherit the same defaults in both processes.
+struct CandidateStyle: Codable, Equatable {
+    static let key = "macCandidateStyle.v1"
+    enum Mode: String, Codable, CaseIterable {
+        case compact, paged, vertical
+        var title: LocalizedStringResource {
+            switch self { case .compact: "紧凑横排"; case .paged: "分页横排"; case .vertical: "纵向排列" }
+        }
+    }
+    enum Appearance: String, Codable, CaseIterable {
+        case system, light, dark
+        var title: LocalizedStringResource {
+            switch self { case .system: "跟随系统"; case .light: "浅色"; case .dark: "深色" }
+        }
+    }
+    enum Weight: String, Codable, CaseIterable {
+        case regular, medium, semibold, bold
+        var title: LocalizedStringResource {
+            switch self { case .regular: "常规"; case .medium: "中等"; case .semibold: "半粗体"; case .bold: "粗体" }
+        }
+        var value: NSFont.Weight {
+            switch self { case .regular: .regular; case .medium: .medium; case .semibold: .semibold; case .bold: .bold }
+        }
+    }
+    enum Group { case layout, type, effects }
+    enum Metric: String, CaseIterable {
+        case width, expandedWidth, rows, columns, rowHeight, padding, gap, inset, numberGap, lineGap
+        case wordSize, numberSize, noteSize, codeSize, controlSize
+        case corner, highlightCorner, border, separator, opacity, duration
+
+        private var spec: (LocalizedStringResource, Group, CGFloat, ClosedRange<CGFloat>, CGFloat) {
+            switch self {
+            case .width: ("单行最大宽度", .layout, 680, 160...1440, 1)
+            case .expandedWidth: ("展开宽度", .layout, 398, 260...1200, 1)
+            case .rows: ("可见行数", .layout, 5, 1...12, 1)
+            case .columns: ("每行最多列数", .layout, 6, 1...12, 1)
+            case .rowHeight: ("最小行高", .layout, 29, 22...72, 1)
+            case .padding: ("候选左右留白", .layout, 6, 1...24, 0.5)
+            case .gap: ("词间距", .layout, 6.5, 0...24, 0.5)
+            case .inset: ("面板内边距", .layout, 2.5, 0...16, 0.5)
+            case .numberGap: ("序号与文字间距", .layout, 4.5, 0...16, 0.5)
+            case .lineGap: ("与输入行间距", .layout, 4, 0...32, 0.5)
+            case .wordSize: ("候选字号", .type, 15.5, 10...44, 0.5)
+            case .numberSize: ("序号字号", .type, 8.5, 7...26, 0.5)
+            case .noteSize: ("注释字号", .type, 11, 8...32, 0.5)
+            case .codeSize: ("编码字号", .type, 13, 9...32, 0.5)
+            case .controlSize: ("翻页与筛选字号", .type, 14, 10...22, 0.5)
+            case .corner: ("面板圆角", .effects, 15, 0...40, 0.5)
+            case .highlightCorner: ("高亮圆角", .effects, 12, 0...32, 0.5)
+            case .border: ("边框宽度", .effects, 0.75, 0...4, 0.25)
+            case .separator: ("分隔线宽度", .effects, 0.5, 0...3, 0.25)
+            case .opacity: ("背景不透明度 (%)", .effects, 72, 0...100, 1)
+            case .duration: ("过渡时长 (ms)", .effects, 120, 0...400, 10)
+            }
+        }
+        var title: LocalizedStringResource { spec.0 }
+        var group: Group { spec.1 }
+        var standard: CGFloat { spec.2 }
+        var range: ClosedRange<CGFloat> { spec.3 }
+        var step: CGFloat { spec.4 }
+        func validated(_ value: CGFloat) -> CGFloat {
+            guard value.isFinite else { return standard }
+            return min(range.upperBound, max(range.lowerBound, (value / step).rounded() * step))
+        }
+    }
+    enum Ink: String, CaseIterable {
+        case background, text, number, comment, code, selection, selectedText, selectedNumber, hover
+        case border, separator, control, filter
+        fileprivate var spec: (LocalizedStringResource, UInt32, UInt32) {
+            switch self {
+            case .background: ("面板背景", 0xEEEEEEFF, 0x2D2D30FF)
+            case .text: ("候选文字", 0x252525FF, 0xF1F1F3FF)
+            case .number: ("候选序号", 0x727272FF, 0xB8B8BDFF)
+            case .comment: ("候选注释", 0x616166FF, 0xBBBBBEFF)
+            case .code: ("预输入编码", 0x48484AFF, 0xD5D5DAFF)
+            case .selection: ("高亮背景", 0xA6BE5CFF, 0x789037FF)
+            case .selectedText: ("高亮文字", 0xFFFFFFFF, 0xFFFFFFFF)
+            case .selectedNumber: ("高亮序号", 0xFFFFFFFF, 0xFFFFFFFF)
+            case .hover: ("悬停背景", 0x00000012, 0xFFFFFF1F)
+            case .border: ("面板边框", 0x00000047, 0xFFFFFF48)
+            case .separator: ("分隔线", 0x00000018, 0xFFFFFF22)
+            case .control: ("翻页与展开按钮", 0x39393BFF, 0xE0E0E3FF)
+            case .filter: ("筛选文字", 0x171719FF, 0xF8F8FAFF)
+            }
+        }
+        var title: LocalizedStringResource { spec.0 }
+    }
+
+    var mode = Mode.compact
+    var appearance = Appearance.system
+    var fontNames: [String] = []
+    var weight = Weight.medium
+    var showCode = false
+    var showComments = false
+    var showNumbers = true
+    var showFilters = true
+    var shadow = true
+    var blur = true
+    var animations = true
+    private var sizes: [String: CGFloat] = [:]
+    private var colors: [String: UInt32] = [:]
+
+    static func load(_ data: Data) -> Self {
+        if !data.isEmpty, let style = try? JSONDecoder().decode(Self.self, from: data) { return style }
+        var style = Self()
+        let defaults = KeyboardStorage.defaults
+        if defaults.bool(forKey: "verticalCandidates") { style.mode = .vertical }
+        if defaults.object(forKey: "hidePreedit") != nil { style.showCode = !defaults.bool(forKey: "hidePreedit") }
+        if defaults.object(forKey: "hideComments") != nil { style.showComments = !defaults.bool(forKey: "hideComments") }
+        return style
+    }
+
+    var encoded: Data { (try? JSONEncoder().encode(self)) ?? Data() }
+
+    // The paged row uses larger numbers and a roomier selection than the capsule.
+    func standard(for metric: Metric) -> CGFloat {
+        guard mode == .paged else { return metric.standard }
+        switch metric {
+        case .rowHeight: return 36
+        case .numberSize: return 11.5
+        case .inset: return 4.5
+        case .padding: return 8
+        case .highlightCorner: return 10
+        default: return metric.standard
+        }
+    }
+
+    subscript(_ metric: Metric) -> CGFloat {
+        get { sizes[metric.rawValue].map(metric.validated) ?? standard(for: metric) }
+        set {
+            let value = metric.validated(newValue)
+            sizes[metric.rawValue] = value == standard(for: metric) ? nil : value
+        }
+    }
+
+    func color(_ ink: Ink, dark: Bool) -> NSColor {
+        let fallback: UInt32
+        switch (mode, ink, dark) {
+        case (.paged, .selection, false): fallback = 0xAAC357FF
+        case (.paged, .selectedText, false), (.paged, .selectedNumber, false): fallback = 0x000000FF
+        case (.paged, .number, false): fallback = 0x393939FF
+        default: fallback = dark ? ink.spec.2 : ink.spec.1
+        }
+        let value = colors[(dark ? "dark." : "light.") + ink.rawValue] ?? fallback
+        func channel(_ shift: Int) -> CGFloat { CGFloat((value >> shift) & 255) / 255 }
+        return NSColor(srgbRed: channel(24), green: channel(16), blue: channel(8), alpha: channel(0))
+    }
+
+    mutating func setColor(_ color: NSColor?, for ink: Ink, dark: Bool) {
+        let key = (dark ? "dark." : "light.") + ink.rawValue
+        colors[key] = color?.usingColorSpace(.sRGB).map {
+            [$0.redComponent, $0.greenComponent, $0.blueComponent, $0.alphaComponent].reduce(UInt32(0)) {
+                ($0 << 8) | UInt32((min(1, max(0, $1)) * 255).rounded())
+            }
+        }
+    }
+}

@@ -113,6 +113,8 @@ final class InputController: IMKInputController, @unchecked Sendable {
         guard let input else { return false }
         let flags = event.modifierFlags.intersection([.control, .option, .command, .shift])
         let defaults = KeyboardStorage.defaults
+        if flags == [.option], event.keyCode == 125 || event.keyCode == 126,
+           panel?.setExpanded(event.keyCode == 125) == true { return true }
         if flags == [.control, .option] {
             let key = event.charactersIgnoringModifiers?.lowercased()
             if key == (defaults.string(forKey: "conversionKey") ?? "t") {
@@ -153,19 +155,20 @@ final class InputController: IMKInputController, @unchecked Sendable {
             123: 0xff51, 124: 0xff53, 125: 0xff54, 126: 0xff52, 116: 0xff55, 121: 0xff56,
             115: 0xff50, 119: 0xff57
         ]
-        if flags.isEmpty, let panel {
+        if flags.isEmpty, let panel, panel.isVisible {
             switch event.keyCode {
+            case 53 where panel.expanded:
+                return panel.setExpanded(false)
             case 125, 126:
                 if panel.move(by: event.keyCode == 125 ? 1 : -1) { return true }
             case 36, 76, 49:
                 let confirmFirst = event.keyCode == 49 && !input.preedit.isEmpty
-                if (confirmFirst || panel.browsing), let word = panel.selection, input.candidates.contains(word) {
-                    input.select(word.index, explicit: panel.browsing)
+                if (confirmFirst || panel.explicitSelection), let word = panel.selection, input.containsCandidate(word) {
+                    input.select(word.index, explicit: panel.explicitSelection)
                     return true
                 }
                 if confirmFirst && panel.selection == nil && !input.candidates.isEmpty {
-                    filter = .all
-                    render()
+                    panel.selectFilter(.all)
                     return true
                 }
             default: break
@@ -201,22 +204,26 @@ final class InputController: IMKInputController, @unchecked Sendable {
             reposition = Task { @MainActor [weak self, weak input] in
                 do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
                 guard let self, let input, self.input === input, let rect = self.anchor(), rect != initial else { return }
-                self.present(input, at: rect)
+                self.present(input, at: rect, positionOnly: true)
             }
         }
     }
 
-    @MainActor private func present(_ input: InputSession, at rect: NSRect?) {
+    @MainActor private func present(_ input: InputSession, at rect: NSRect?, positionOnly: Bool = false) {
         let screens = NSScreen.screens
         guard let rect, let screen = screens.first(where: { $0.frame.contains(NSPoint(x: rect.origin.x, y: rect.midY)) })
             ?? screens.first(where: { $0.frame.intersects(rect.standardized.insetBy(dx: -0.5, dy: 0)) }) else {
             panel?.hide()
             return
         }
+        if positionOnly, let panel, panel.isVisible {
+            panel.reposition(at: rect, screen: screen)
+            return
+        }
         if panel == nil {
             let window = CandidatePanel()
-            window.clearFilter = { [weak self] in
-                self?.filter = .all
+            window.changeFilter = { [weak self] kind in
+                self?.filter = kind
                 self?.render()
             }
             panel = window
@@ -342,8 +349,9 @@ final class InputController: IMKInputController, @unchecked Sendable {
         let filters = submenu(keyboardString("筛选候选"), in: menu)
         for kind in CandidateFilter.allCases {
             item(filters, keyboardString(kind.title), checked: filter == kind) { [weak self] in
-                self?.filter = kind
-                self?.render()
+                guard let self else { return }
+                if let panel { panel.selectFilter(kind) }
+                else { filter = kind }
             }
         }
         if input.canConvert {

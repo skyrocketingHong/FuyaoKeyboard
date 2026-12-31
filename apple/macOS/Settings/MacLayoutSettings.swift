@@ -1,30 +1,296 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
 import KeyboardCore
 import SwiftUI
 
 struct MacLayoutSettings: View {
-    @AppStorage("verticalCandidates", store: KeyboardStorage.defaults) private var vertical = false
-    @AppStorage("hideComments", store: KeyboardStorage.defaults) private var hide = false
-    @AppStorage("hidePreedit", store: KeyboardStorage.defaults) private var hideCode = false
-    @State private var previewStyle = CandidatePreview.Style.system
+    @AppStorage(CandidateStyle.key, store: KeyboardStorage.defaults) private var styleData = Data()
 
     var body: some View {
-        Form {
-            Section("候选预览") {
-                CandidatePreview(vertical: vertical, comments: !hide, spelling: !hideCode, style: previewStyle)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 6)
-                Picker("预览外观", selection: $previewStyle) {
-                    Text("跟随系统").tag(CandidatePreview.Style.system)
-                    Text("浅色").tag(CandidatePreview.Style.light)
-                    Text("深色").tag(CandidatePreview.Style.dark)
+        CandidateStyleEditor(style: Binding(
+            get: { CandidateStyle.load(styleData) },
+            set: { styleData = $0.encoded }
+        ))
+    }
+}
+
+private struct CandidateStyleEditor: View {
+    private enum Tab { case layout, type, colors, effects }
+
+    @Binding var style: CandidateStyle
+    @Environment(\.colorScheme) private var scheme
+    @State private var tab = Tab.layout
+    @State private var previewAppearance: CandidateStyle.Appearance?
+    @State private var expanded = false
+    @State private var confirmingReset = false
+
+    private var dark: Bool? {
+        switch previewAppearance {
+        case .none: nil
+        case .system: scheme == .dark
+        case .light: false
+        case .dark: true
+        }
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                VStack(spacing: 12) {
+                    previewControls
+                    CandidatePreview(style: style, dark: dark, expanded: $expanded)
+                        .frame(maxWidth: .infinity, maxHeight: geometry.size.height * 0.4)
+                    HStack(spacing: 12) {
+                        Picker("外观设置", selection: $tab) {
+                            Text("布局").tag(Tab.layout)
+                            Text("字体").tag(Tab.type)
+                            Text("配色").tag(Tab.colors)
+                            Text("效果").tag(Tab.effects)
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        resetAll
+                    }
                 }
-                .pickerStyle(.segmented)
-            }
-            Section("候选窗口") {
-                Toggle("纵向排列", isOn: $vertical)
-                Toggle("隐藏编码", isOn: $hideCode)
-                Toggle("隐藏注释", isOn: $hide)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                Divider()
+                Form {
+                    switch tab {
+                    case .layout: layoutOptions
+                    case .type: fontOptions
+                    case .colors: colors
+                    case .effects: effects
+                    }
+                }
+                .formStyle(.grouped)
+                .id(tab)
+                .frame(maxHeight: .infinity)
             }
         }
+        .onChange(of: style.appearance) { previewAppearance = nil }
+    }
+
+    private var previewControls: some View {
+        HStack(spacing: 12) {
+            ViewThatFits(in: .horizontal) {
+                Text("候选预览").font(.headline).fixedSize()
+                Color.clear.frame(width: 0, height: 0)
+            }
+            Spacer(minLength: 0)
+            Picker("预览外观", selection: Binding(
+                get: { previewAppearance ?? style.appearance },
+                set: { previewAppearance = $0 }
+            )) {
+                ForEach(CandidateStyle.Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .labelsHidden()
+            .fixedSize()
+            Picker("预览布局", selection: $expanded) {
+                Text("单行").tag(false)
+                Text("展开").tag(true)
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .fixedSize()
+        }
+    }
+
+    private var resetAll: some View {
+        Button("还原全部外观设置", systemImage: "arrow.counterclockwise") { confirmingReset = true }
+            .labelStyle(.iconOnly)
+            .help("还原全部外观设置")
+            .disabled(style == CandidateStyle())
+            .confirmationDialog("还原全部外观设置？", isPresented: $confirmingReset, titleVisibility: .visible) {
+                Button("还原默认设置", role: .destructive) {
+                    style = CandidateStyle()
+                    previewAppearance = nil
+                    expanded = false
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("将还原候选窗口的布局、字体回退顺序、配色和效果。")
+            }
+    }
+
+    @ViewBuilder private var layoutOptions: some View {
+        Section("候选窗口") {
+            Picker("排列方式", selection: $style.mode) {
+                ForEach(CandidateStyle.Mode.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            Toggle("显示编码", isOn: $style.showCode)
+            Toggle("显示注释", isOn: $style.showComments)
+            Toggle("显示候选编号", isOn: $style.showNumbers)
+            Toggle("展开时显示筛选栏", isOn: $style.showFilters)
+        }
+        Section("尺寸与间距") { metrics(.layout) }
+    }
+
+    @ViewBuilder private var fontOptions: some View {
+        CandidateFontSettings(names: $style.fontNames)
+        Section {
+            Picker("系统字重", selection: $style.weight) {
+                ForEach(CandidateStyle.Weight.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            metrics(.type)
+        } header: {
+            Text("字号与字重")
+        } footer: {
+            if !style.fontNames.isEmpty { Text("手动添加的字体保留所选字重。") }
+        }
+    }
+
+    private var colors: some View {
+        Section {
+            ForEach(CandidateStyle.Ink.allCases, id: \.self) { ink in
+                HStack {
+                    Text(ink.title)
+                    Spacer(minLength: 8)
+                    swatch(ink, dark: false)
+                    swatch(ink, dark: true)
+                }
+            }
+        } header: {
+            HStack {
+                Text("配色")
+                Spacer()
+                Text("浅色").frame(width: 76)
+                Text("深色").frame(width: 76)
+            }
+        }
+    }
+
+    private func swatch(_ ink: CandidateStyle.Ink, dark: Bool) -> some View {
+        let appearance = dark ? Text("深色") : Text("浅色")
+        var restored = style
+        restored.setColor(nil, for: ink, dark: dark)
+        let color = Binding<Color>(
+            get: { Color(nsColor: style.color(ink, dark: dark)) },
+            set: {
+                style.setColor(NSColor($0), for: ink, dark: dark)
+                previewAppearance = dark ? .dark : .light
+            }
+        )
+        return HStack(spacing: 6) {
+            ColorPicker(selection: color, supportsOpacity: true) { Text("\(appearance)的\(Text(ink.title))") }
+                .labelsHidden()
+            Button("还原默认颜色", systemImage: "arrow.uturn.backward") {
+                style.setColor(nil, for: ink, dark: dark)
+                previewAppearance = dark ? .dark : .light
+            }
+            .buttonStyle(.borderless)
+            .labelStyle(.iconOnly)
+            .disabled(restored == style)
+            .accessibilityLabel(Text("还原\(appearance)的\(Text(ink.title))"))
+            .help("还原默认颜色")
+        }
+        .frame(width: 76)
+    }
+
+    @ViewBuilder private var effects: some View {
+        Section("窗口效果") {
+            Picker("窗口外观", selection: $style.appearance) {
+                ForEach(CandidateStyle.Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            Toggle("背景模糊", isOn: $style.blur)
+            Toggle("窗口阴影", isOn: $style.shadow)
+            Toggle("切换动画", isOn: $style.animations)
+        }
+        Section { metrics(.effects) }
+    }
+
+    private func metrics(_ group: CandidateStyle.Group) -> some View {
+        ForEach(CandidateStyle.Metric.allCases.filter { $0.group == group }, id: \.self) { metric in
+            CandidateMetricRow(metric: metric, standard: style.standard(for: metric), value: Binding(
+                get: { style[metric] },
+                set: { style[metric] = $0 }
+            ))
+        }
+    }
+}
+
+private struct CandidateMetricRow: View {
+    let metric: CandidateStyle.Metric
+    let standard: CGFloat
+    @Binding var value: CGFloat
+    @Environment(\.locale) private var locale
+    @ScaledMetric private var titleWidth: CGFloat = 128
+    @State private var draft: String?
+    @FocusState private var editing: Bool
+
+    private func formatted(_ number: CGFloat) -> String {
+        Double(number).formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(0...2)))
+    }
+
+    private var range: String {
+        "\(formatted(metric.range.lowerBound))–\(formatted(metric.range.upperBound))"
+    }
+
+    private var enteredValue: CGFloat? {
+        guard let draft else { return nil }
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: locale.decimalSeparator ?? ".", with: ".")
+        guard let number = Double(text), number.isFinite else { return nil }
+        return CGFloat(number)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    Text(metric.title)
+                        .frame(width: titleWidth, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    controls
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(metric.title)
+                    controls
+                }
+            }
+            if draft != nil, enteredValue.map(metric.range.contains) != true {
+                Label("请输入范围内的数值（\(range)）。", systemImage: "exclamationmark.circle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .onChange(of: editing) { if !editing { commitDraft() } }
+        .onChange(of: value) { draft = nil }
+        .onDisappear(perform: commitDraft)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 8) {
+            Slider(value: Binding(get: { value }, set: { draft = nil; value = $0 }),
+                   in: metric.range, step: metric.step) { Text(metric.title) }
+                .labelsHidden()
+                .frame(minWidth: 90)
+                .accessibilityValue(formatted(value))
+            TextField(text: Binding(get: { draft ?? formatted(value) }, set: { draft = $0 })) {
+                Text(metric.title)
+            }
+            .labelsHidden()
+            .multilineTextAlignment(.trailing)
+            .monospacedDigit()
+            .frame(width: 58)
+            .focused($editing)
+            .onSubmit(commitDraft)
+            .onExitCommand { draft = nil; editing = false }
+            .help(range)
+            Button("还原默认值", systemImage: "arrow.uturn.backward") {
+                draft = nil
+                value = standard
+            }
+            .buttonStyle(.borderless)
+            .labelStyle(.iconOnly)
+            .disabled(value == standard && draft == nil)
+            .accessibilityLabel(Text("还原\(Text(metric.title))"))
+            .help("默认值为 \(formatted(standard))")
+        }
+    }
+
+    private func commitDraft() {
+        // Manual edits use the same clamping and step rounding as the slider.
+        if let enteredValue { value = enteredValue }
+        draft = nil
     }
 }
