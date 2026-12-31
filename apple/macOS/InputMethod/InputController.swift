@@ -81,12 +81,15 @@ final class InputController: IMKInputController, @unchecked Sendable {
 
     @MainActor private func begin() {
         guard let client = client() else { return }
+        reposition?.cancel()
         lastAnchor = nil
         let session = InputSession(fullAccess: true, clientID: client.bundleIdentifier())
         input = session
         session.onChange = { [weak self] in self?.render() }
         session.onCommit = { [weak self] text in
             guard let self, let client = self.client() else { return false }
+            self.reposition?.cancel()
+            self.lastAnchor = nil
             self.marked = ""
             self.markedCaret = 0
             client.insertText(text, replacementRange: self.replacement)
@@ -187,36 +190,37 @@ final class InputController: IMKInputController, @unchecked Sendable {
     }
 
     @MainActor private func anchor() -> NSRect? {
-        CandidateLayout.anchor(client: client(), marked: marked, caret: markedCaret)
+        CandidateLayout.anchor(client: client(), marked: marked, caret: markedCaret, previous: lastAnchor)
     }
 
     @MainActor private func render() {
         guard let input, let client = client() else { return }
         let moved = input.preedit != marked || input.markedSelection.location != markedCaret
         if moved {
+            // Capture the insertion point before the client replaces the selection.
+            if marked.isEmpty { lastAnchor = anchor() }
+            if input.preedit.isEmpty { lastAnchor = nil }
             marked = input.preedit
             markedCaret = input.markedSelection.location
             client.setMarkedText(marked, selectionRange: input.markedSelection, replacementRange: replacement)
         }
         guard !input.candidates.isEmpty || input.conversionText != nil else {
             reposition?.cancel()
-            lastAnchor = nil
+            if marked.isEmpty { lastAnchor = nil }
             panel?.hide()
             return
         }
-        let initial = anchor()
-        // Some hosts return no geometry while replacing marked text. Refresh
-        // the words at the last valid anchor for one frame, never with stale text.
-        if let rect = initial ?? lastAnchor { present(input, at: rect) }
-        if moved || initial == nil {
+        // Reuse the last valid line for both keystrokes and ranking updates.
+        // Only the settled layout may move an existing panel to a different line.
+        if let rect = lastAnchor ?? anchor() { present(input, at: rect) }
+        if moved || lastAnchor == nil {
             reposition?.cancel()
             reposition = Task { @MainActor [weak self, weak input] in
                 do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
-                guard let self, let input, self.input === input else { return }
+                guard !Task.isCancelled, let self, let input, self.input === input else { return }
                 if let rect = self.anchor() {
                     if rect != self.lastAnchor { self.present(input, at: rect, positionOnly: true) }
-                } else if initial == nil {
-                    self.lastAnchor = nil
+                } else if self.lastAnchor == nil {
                     self.panel?.hide()
                 }
             }
@@ -225,12 +229,12 @@ final class InputController: IMKInputController, @unchecked Sendable {
 
     @MainActor private func present(_ input: InputSession, at rect: NSRect, positionOnly: Bool = false) {
         let screens = NSScreen.screens
-        guard let screen = screens.first(where: { $0.frame.contains(NSPoint(x: rect.origin.x, y: rect.midY)) })
-            ?? screens.first(where: { $0.frame.intersects(rect.standardized.insetBy(dx: -0.5, dy: 0)) }) else {
+        guard let index = CandidateLayout.display(rect, in: screens.map(\.frame)) else {
             lastAnchor = nil
             panel?.hide()
             return
         }
+        let screen = screens[index]
         lastAnchor = rect
         if positionOnly, let panel, panel.isVisible {
             panel.reposition(at: rect, screen: screen)

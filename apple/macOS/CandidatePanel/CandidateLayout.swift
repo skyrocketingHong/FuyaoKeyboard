@@ -3,38 +3,38 @@ import AppKit
 @preconcurrency import InputMethodKit
 
 enum CandidateLayout {
+    // A real insertion point may have zero width. Reject stale placeholders
+    // outside all displays, but keep negative origins and RTL advances.
+    static func display(_ rect: NSRect, in screens: [NSRect]) -> Int? {
+        guard rect.origin.x.isFinite, rect.size.width.isFinite, rect.minY.isFinite,
+              rect.maxY.isFinite, rect.height > 0 else { return nil }
+        if let screen = screens.firstIndex(where: {
+            $0.contains(NSPoint(x: rect.origin.x, y: rect.midY)) && rect.height <= $0.height
+        }) { return screen }
+        return screens.firstIndex {
+            $0.minX <= rect.origin.x && rect.origin.x <= $0.maxX &&
+            rect.maxY > $0.minY && rect.minY < $0.maxY && rect.height <= $0.height
+        }
+    }
+
     @MainActor static func anchor(client: (any IMKTextInput & NSObjectProtocol)?,
-                                  marked: String, caret: Int) -> NSRect? {
+                                  marked: String, caret: Int, previous: NSRect? = nil) -> NSRect? {
         guard let client else { return nil }
         let screens = NSScreen.screens.map(\.frame)
         let length = marked.utf16.count
         let offset = caret == NSNotFound ? 0 : min(length, max(0, caret))
-
-        // A real insertion point may have zero width. Reject stale placeholders
-        // outside all displays, but keep negative origins and RTL advances.
-        func display(_ rect: NSRect) -> NSRect? {
-            guard rect.origin.x.isFinite, rect.size.width.isFinite, rect.minY.isFinite,
-                  rect.maxY.isFinite, rect.height > 0 else { return nil }
-            if let screen = screens.first(where: {
-                $0.contains(NSPoint(x: rect.origin.x, y: rect.midY)) && rect.height <= $0.height
-            }) { return screen }
-            return screens.first {
-                $0.minX <= rect.origin.x && rect.origin.x <= $0.maxX &&
-                rect.maxY > $0.minY && rect.minY < $0.maxY && rect.height <= $0.height
-            }
-        }
 
         // IMK indexes the inline session in UTF-16. With no marked text, zero
         // requests the current selection. Only firstRect uses document offsets.
         func inline(_ index: Int) -> NSRect? {
             var rect = NSRect.zero
             _ = client.attributes(forCharacterIndex: index, lineHeightRectangle: &rect)
-            return display(rect) == nil ? nil : rect
+            return display(rect, in: screens) == nil ? nil : rect
         }
         func document(_ index: Int) -> NSRect? {
             guard index >= 0, index < NSNotFound else { return nil }
             let rect = client.firstRect(forCharacterRange: NSRange(location: index, length: 0), actualRange: nil)
-            return display(rect) == nil ? nil : rect
+            return display(rect, in: screens) == nil ? nil : rect
         }
 
         var start = inline(0)
@@ -48,11 +48,29 @@ enum CandidateLayout {
             }
             insertion = insertion ?? document(client.selectedRange().location)
         }
-        guard let insertion else { return start }
+        return compositionAnchor(start: start, insertion: insertion, previous: previous, screens: screens)
+    }
+
+    static func compositionAnchor(start: NSRect?, insertion: NSRect?, previous: NSRect?, screens: [NSRect]) -> NSRect? {
+        guard let insertion else { return previous ?? start }
+        let screen = display(insertion, in: screens)
+        func sameLine(_ rect: NSRect) -> Bool {
+            display(rect, in: screens) == screen &&
+                abs(rect.midY - insertion.midY) < min(rect.height, insertion.height) / 2
+        }
         // Anchor at the beginning of the composition only on the caret's line.
         // A wrap or a screen change must follow the insertion point instead.
-        guard let start, display(start) == display(insertion),
-              abs(start.midY - insertion.midY) < min(start.height, insertion.height) / 2 else { return insertion }
+        if let start, !sameLine(start) { return insertion }
+        // Some clients report the moving caret for index zero or momentarily
+        // reverse the advance. Keep the original leading edge and direction.
+        if let previous, sameLine(previous) {
+            // Keep the line's largest extent when switching between fonts.
+            let bottom = min(previous.minY, start?.minY ?? insertion.minY, insertion.minY)
+            let top = max(previous.maxY, start?.maxY ?? insertion.maxY, insertion.maxY)
+            if bottom >= previous.minY - 1, top <= previous.maxY + 1 { return previous }
+            return NSRect(x: previous.origin.x, y: bottom, width: previous.size.width, height: top - bottom)
+        }
+        guard let start else { return insertion }
         let y = min(start.minY, insertion.minY)
         let advance = insertion.origin.x - start.origin.x
         return NSRect(x: start.origin.x, y: y, width: advance == 0 ? start.size.width : advance,
