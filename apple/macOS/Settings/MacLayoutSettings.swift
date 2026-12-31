@@ -215,6 +215,7 @@ private struct CandidateMetricRow: View {
     let standard: CGFloat
     @Binding var value: CGFloat
     @Environment(\.locale) private var locale
+    @Environment(\.layoutDirection) private var direction
     @ScaledMetric private var titleWidth: CGFloat = 128
     @State private var draft: String?
     @FocusState private var editing: Bool
@@ -262,11 +263,25 @@ private struct CandidateMetricRow: View {
 
     private var controls: some View {
         HStack(spacing: 8) {
-            Slider(value: Binding(get: { value }, set: { draft = nil; value = $0 }),
-                   in: metric.range, step: metric.step) { Text(metric.title) }
+            // A stepped macOS slider lays out every tick, including over a thousand
+            // for the window width. Round only the selected value, as for typed edits.
+            Slider(value: Binding(get: { value }, set: setValue), in: metric.range) { Text(metric.title) }
                 .labelsHidden()
                 .frame(minWidth: 90)
+                .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { key in
+                    guard key.modifiers.isDisjoint(with: [.command, .control, .option, .shift]) else { return .ignored }
+                    let forward = direction == .rightToLeft ? KeyEquivalent.leftArrow : .rightArrow
+                    adjust(increasing: key.key == .upArrow || key.key == forward)
+                    return .handled
+                }
                 .accessibilityValue(formatted(value))
+                .accessibilityAdjustableAction { action in
+                    switch action {
+                    case .increment: adjust(increasing: true)
+                    case .decrement: adjust(increasing: false)
+                    @unknown default: break
+                    }
+                }
             TextField(text: Binding(get: { draft ?? formatted(value) }, set: { draft = $0 })) {
                 Text(metric.title)
             }
@@ -290,9 +305,18 @@ private struct CandidateMetricRow: View {
         }
     }
 
-    private func commitDraft() {
-        // Manual edits use the same clamping and step rounding as the slider.
-        if let enteredValue { value = enteredValue }
+    private func setValue(_ proposed: CGFloat) {
         draft = nil
+        let rounded = metric.validated(proposed)
+        if rounded != value { value = rounded }
+    }
+
+    private func adjust(increasing: Bool) {
+        setValue(value + (increasing ? metric.step : -metric.step))
+    }
+
+    private func commitDraft() {
+        if let enteredValue { setValue(enteredValue) }
+        else { draft = nil }
     }
 }
