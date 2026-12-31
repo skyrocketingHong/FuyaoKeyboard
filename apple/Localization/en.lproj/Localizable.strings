@@ -174,6 +174,8 @@
 "输入法与设置应用不匹配。请用同一个安装包更新两者。" = "The input method and settings app don’t match. Update both with the same installer.";
 "macOS 尚未列出此输入源。请重新检查，若仍未出现，请注销后重新登录。" = "macOS hasn’t listed this input source yet. Check again. If it still doesn’t appear, log out and log back in.";
 "macOS 未能注册输入法（错误码 %@）。请检查安装位置。" = "macOS couldn’t register the input method (error %@). Check the installation folder.";
+"检测到重复的输入源。请检查下列两个目录中是否有同一输入法的副本或符号链接，处理后重新打开系统设置。" = "Duplicate input sources detected. Check both folders below for extra copies or symbolic links to the same input method. Reopen System Settings after resolving the duplicates.";
+"请在输入法菜单中确认是否有“%@”。若菜单中没有，请在键盘设置中移除此输入源，再从简体中文中添加一次。" = "Check the Input menu for “%@”. If it’s missing, remove this input source in Keyboard settings and add it once under Chinese, Simplified.";
 "重新检查输入源" = "Check Input Source Again";
 "正在添加输入源" = "Adding Input Source";
 "添加到输入源" = "Add to Input Sources";

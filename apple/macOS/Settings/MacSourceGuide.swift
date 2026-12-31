@@ -19,6 +19,10 @@ struct MacSourceGuide: View {
                 ProgressView("正在添加输入源")
             case .enabled:
                 Label("输入源已启用", systemImage: "checkmark.circle.fill")
+            case .confirmMode:
+                Text("请在输入法菜单中确认是否有“\(KeyboardProduct.name)”。若菜单中没有，请在键盘设置中移除此输入源，再从简体中文中添加一次。")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             case .registered, .enableFailed, .awaitingApproval:
                 if case let .enableFailed(code) = status {
                     Label("macOS 未能启用输入源（错误码 \(String(code))）。", systemImage: "exclamationmark.triangle")
@@ -33,7 +37,7 @@ struct MacSourceGuide: View {
                 if status == .awaitingApproval {
                     Button("重新检查输入源", systemImage: "arrow.clockwise") { status = .checking }
                 }
-            case .missing, .mismatch, .unlisted, .failed:
+            case .missing, .mismatch, .unlisted, .failed, .duplicate:
                 if let warning {
                     Label { Text(warning).fixedSize(horizontal: false, vertical: true) } icon: {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
@@ -42,7 +46,9 @@ struct MacSourceGuide: View {
                 } else {
                     Text("运行 Mac 安装包即可同时安装设置应用和输入法。若已手动安装，请选择输入法应用。")
                 }
-                Button("选择并注册输入法…", systemImage: "folder") { choosing = true }
+                if status != .duplicate {
+                    Button("选择并注册输入法…", systemImage: "folder") { choosing = true }
+                }
                 Text(verbatim: "~/Library/Input Methods/\n/Library/Input Methods/")
                     .font(.callout.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
             }
@@ -61,13 +67,14 @@ struct MacSourceGuide: View {
                 // Settings can take time to publish a user-approved source.
                 for _ in 0..<60 {
                     do { try await Task.sleep(for: .seconds(1)) } catch { return }
-                    if registration.currentStatus() == .enabled { status = .enabled; return }
+                    let current = registration.currentStatus()
+                    if current == .enabled || current == .duplicate { status = current; return }
                 }
             default: break
             }
         }
         .onChange(of: phase) {
-            if phase == .active { checkStatus() }
+            if phase == .active, status != .confirmMode { checkStatus() }
         }
         .onReceive(DistributedNotificationCenter.default().publisher(
             for: Notification.Name(kTISNotifyEnabledKeyboardInputSourcesChanged as String)
@@ -90,6 +97,7 @@ struct MacSourceGuide: View {
 
     private var warning: LocalizedStringKey? {
         switch status {
+        case .duplicate: "检测到重复的输入源。请检查下列两个目录中是否有同一输入法的副本或符号链接，处理后重新打开系统设置。"
         case .mismatch: "输入法与设置应用不匹配。请用同一个安装包更新两者。"
         case .unlisted: "macOS 尚未列出此输入源。请重新检查，若仍未出现，请注销后重新登录。"
         case .failed(let code): "macOS 未能注册输入法（错误码 \(String(code))）。请检查安装位置。"
