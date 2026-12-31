@@ -52,16 +52,19 @@ enum CandidateLayout {
     }
 
     static func compositionAnchor(start: NSRect?, insertion: NSRect?, previous: NSRect?, screens: [NSRect]) -> NSRect? {
-        guard let insertion else { return previous ?? start }
-        let screen = display(insertion, in: screens)
+        guard let insertion, let screen = display(insertion, in: screens) else {
+            if let previous, display(previous, in: screens) != nil { return previous }
+            guard let start, display(start, in: screens) != nil else { return nil }
+            return start
+        }
         func sameLine(_ rect: NSRect) -> Bool {
             display(rect, in: screens) == screen &&
                 abs(rect.midY - insertion.midY) < min(rect.height, insertion.height) / 2
         }
         // Anchor at the beginning of the composition only on the caret's line.
-        // A wrap or a screen change must follow the insertion point instead.
-        let start = start ?? insertion
-        guard sameLine(start) else { return insertion }
+        // A wrap or screen change starts a new anchor at the insertion point.
+        // Subsequent keystrokes on that line must not chase the moving caret.
+        let start = start.flatMap { sameLine($0) ? $0 : nil } ?? insertion
         let bottom = min(start.minY, insertion.minY)
         let top = max(start.maxY, insertion.maxY)
         // Some clients report the moving caret for index zero or momentarily
