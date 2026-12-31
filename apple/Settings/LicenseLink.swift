@@ -15,7 +15,11 @@ struct LicenseLink: View {
             ScrollView {
                 if let url = Bundle.main.url(forResource: file, withExtension: "txt"),
                    let license = try? String(contentsOf: url, encoding: .utf8) {
-                    Text(verbatim: license).textSelection(.enabled).padding()
+                    Text(verbatim: license)
+                        #if os(macOS)
+                        .font(.callout.monospaced()).lineSpacing(3)
+                        #endif
+                        .textSelection(.enabled).padding()
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     ContentUnavailableView("无法读取许可文件。", systemImage: "doc.badge.ellipsis")
@@ -23,7 +27,11 @@ struct LicenseLink: View {
             }
             .navigationTitle(Text(title))
         } label: {
+            #if os(macOS)
+            Label { Text(title) } icon: { Image(systemName: "doc.text") }
+            #else
             Text(title)
+            #endif
         }
     }
 }

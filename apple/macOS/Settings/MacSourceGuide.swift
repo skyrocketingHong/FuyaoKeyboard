@@ -18,7 +18,11 @@ struct MacSourceGuide: View {
             case .enabling:
                 ProgressView("正在添加输入源")
             case .enabled:
-                Label("输入源已启用", systemImage: "checkmark.circle.fill")
+                LabeledContent {
+                    keyboardSettings.buttonStyle(.bordered)
+                } label: {
+                    Label("输入源已启用", systemImage: "checkmark.circle.fill").symbolRenderingMode(.multicolor)
+                }
             case .needsReload(let app):
                 Text("仍在使用旧版输入法。请先结束组字，再重新载入。当前正在使用此输入法时，系统会短暂切换到其他键盘。")
                     .fixedSize(horizontal: false, vertical: true)
@@ -65,10 +69,9 @@ struct MacSourceGuide: View {
                         .font(.callout.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                 }
             }
-            Link(destination: URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!) {
-                Label("打开键盘设置", systemImage: "keyboard")
-            }
+            if status != .enabled { keyboardSettings }
         }
+        .controlSize(.regular)
         .task(id: status) {
             switch status {
             case .checking, .enabling:
@@ -101,6 +104,12 @@ struct MacSourceGuide: View {
             guard case let .success(url) = result else { return }
             selected = url
             status = .checking
+        }
+    }
+
+    private var keyboardSettings: some View {
+        Link(destination: URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!) {
+            Label("打开键盘设置", systemImage: "arrow.up.forward.app")
         }
     }
 

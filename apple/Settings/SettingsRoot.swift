@@ -36,13 +36,14 @@ private enum Category: String, Identifiable, CaseIterable {
     var symbol: String {
         switch self {
         case .guide: "keyboard"
-        case .schemes: "character.bubble"
         #if os(macOS)
+        case .schemes: "character.book.closed"
         case .layout: "paintpalette"
         case .typing: "command"
         case .sources: "keyboard.lock"
-        case .model: "cpu"
+        case .model: "brain"
         #else
+        case .schemes: "character.bubble"
         case .layout: "hand.tap"
         case .model: "text.cursor"
         case .learning: "book"
@@ -53,23 +54,6 @@ private enum Category: String, Identifiable, CaseIterable {
         case .diagnostics: "info.circle"
         }
     }
-
-    #if os(macOS)
-    var iconColor: Color {
-        switch self {
-        case .guide: .blue
-        case .schemes: .teal
-        case .layout: .pink
-        case .typing: .indigo
-        case .sources: .blue
-        case .model: .purple
-        case .clips: .orange
-        case .backup: .green
-        case .privacy: .cyan
-        case .diagnostics: .gray
-        }
-    }
-    #endif
 
     var searchTerms: [LocalizedStringResource] {
         switch self {
@@ -87,7 +71,7 @@ private enum Category: String, Identifiable, CaseIterable {
                       "混合增强", "全拼万象模型", "自研模型", "导入模型或动态词库…", "导入万象模型…",
                       "Core ML", "最近实际模式", "个人学习", "个性化学习", "个人词库", "训练个人模型",
                       "纠错记录", "清除学习数据", "空闲时自动训练", "测试本机预测速度"]
-        case .privacy: ["远程输入兼容", "停用键盘剪贴板"]
+        case .privacy: ["远程输入兼容", "停用键盘剪贴板", "键盘剪贴板", "钥匙串", "个人数据"]
         case .diagnostics: ["产品版本", "构建号", "开源许可"]
         #else
         case .layout: ["长按延迟", "按词滑动删除", "按键气泡", "符号与表情", "按键音", "触感反馈", "工具栏顺序", "划动符号", "导入补字字体", "分隔键盘"]
@@ -150,6 +134,8 @@ struct SettingsRoot: View {
     #else
     @AppStorage("requestedInputMode", store: KeyboardStorage.defaults) private var requestedMode = ""
     @AppStorage("requestedSourceSettings", store: KeyboardStorage.defaults) private var requestedSources = false
+    @FocusState private var searchFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var preferencesWindow = false
     #endif
 
@@ -170,6 +156,10 @@ struct SettingsRoot: View {
         }
         #endif
         .searchable(text: $query, placement: .sidebar, prompt: "搜索设置")
+        #if os(macOS)
+        .searchFocused($searchFocused)
+        .focusedSceneValue(\.findKeyboardSetting, $searchFocused)
+        #endif
         .environment(\.locale, locale)
         .modifier(PersonalTrainingLifecycle())
         #if os(macOS)
@@ -243,6 +233,10 @@ struct SettingsRoot: View {
             if about { Section { row(.diagnostics) } }
             #endif
         }
+        #if os(macOS)
+        .listStyle(.sidebar)
+        .environment(\.defaultMinListRowHeight, 30)
+        #endif
         .overlay {
             if empty { ContentUnavailableView.search(text: term) }
         }
@@ -258,10 +252,10 @@ struct SettingsRoot: View {
                     if item == .sources { Image.inputSourceLock(filled: selection == .sources) }
                     else { Image(systemName: item.symbol) }
                 }
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: 23, height: 23)
-                .background(item.iconColor.gradient, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .symbolRenderingMode(.monochrome)
+                .symbolVariant(selection == item ? .fill : .none)
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                .accessibilityHidden(true)
             }
             #else
             Label(item.label, systemImage: item.symbol)
@@ -342,9 +336,15 @@ private struct PrivacySettings: View {
     var body: some View {
         Form {
             Section {
+                #if os(macOS)
+                Toggle(isOn: $remote) { Label("远程输入兼容", systemImage: "rectangle.connected.to.line.below") }
+                Toggle(isOn: Binding(get: { !remote && !clipsOff }, set: { clipsOff = !$0 })) {
+                    Label("键盘剪贴板", systemImage: "list.clipboard")
+                }
+                .disabled(remote)
+                #else
                 Toggle("远程输入兼容", isOn: $remote)
                 Toggle("停用键盘剪贴板", isOn: $clipsOff)
-                #if os(iOS)
                 Toggle("个性化学习", isOn: $learning)
                 #endif
             } footer: {
@@ -354,11 +354,31 @@ private struct PrivacySettings: View {
                 Text("远程输入兼容模式不会读取宿主前文、学习或访问剪贴板。关闭学习后保留原有记录，可在个人学习中清除。")
                 #endif
             }
-            Section("数据使用") {
-                Text("文字预测只在本机运行。键盘不联网，方案更新和已启用的同步由管理应用执行。系统听写遵循系统隐私设置。")
-                Text("敏感剪贴板内容默认遮罩，不能分词或存为常用语。诊断只显示版本、模型状态和性能数据。")
+            #if os(macOS)
+            Section("个人数据") {
+                NavigationLink {
+                    LearningSettings().navigationTitle("个人学习").formStyle(.grouped)
+                } label: { Label("个人学习", systemImage: "book") }
+                NavigationLink { SyncSettings(root: KeyboardStorage.sharedRoot) } label: {
+                    Label("多设备同步", systemImage: "arrow.triangle.2.circlepath")
+                }
             }
+            Section {
+                DisclosureGroup("钥匙串") {
+                    Text("个人数据密钥和同步凭据保存在本机钥匙串。若需要重新授权，请在输入法菜单、个人学习或多设备同步中操作。")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                DisclosureGroup("数据使用") { dataUse }
+            }
+            #else
+            Section("数据使用") { dataUse }
+            #endif
         }
+    }
+
+    @ViewBuilder private var dataUse: some View {
+        Text("文字预测只在本机运行。键盘不联网，方案更新和已启用的同步由管理应用执行。系统听写遵循系统隐私设置。")
+        Text("敏感剪贴板内容默认遮罩，不能分词或存为常用语。诊断只显示版本、模型状态和性能数据。")
     }
 }
 
@@ -366,23 +386,58 @@ private struct Diagnostics: View {
     private let info = Bundle.main.infoDictionary ?? [:]
     var body: some View {
         Form {
-            Section(KeyboardProduct.name) {
+            Section {
+                #if os(macOS)
+                MacProductHeader {
+                    let version = info["CFBundleShortVersionString"] as? String ?? "—"
+                    let build = info["FuyaoBuildTrain"] as? String ?? "—"
+                    Text("版本 \(version)（\(build)）")
+                        .monospacedDigit().textSelection(.enabled).foregroundStyle(.secondary)
+                }
+                #else
                 LabeledContent("产品版本", value: info["CFBundleShortVersionString"] as? String ?? "—")
+                    .textSelection(.enabled)
                 LabeledContent("构建号") {
                     Text(verbatim: info["FuyaoBuildTrain"] as? String ?? "—").monospaced().textSelection(.enabled)
                 }
+                #endif
                 LabeledContent("系统", value: ProcessInfo.processInfo.operatingSystemVersionString)
+                    .textSelection(.enabled)
                 LabeledContent("已部署方案") { Text(SchemeStore.shared.active?.schemas.count ?? 0, format: .number) }
                 #if os(iOS)
                 PredictionStatus()
+                #endif
+            } header: {
+                #if os(iOS)
+                Text(verbatim: KeyboardProduct.name)
                 #endif
             }
             Section("开源许可") {
                 LicenseLink("ZIPFoundation", file: "ZIPFoundation")
                 LicenseLink("汉字数据许可", file: "cjk_notices")
                 LicenseLink("表情数据许可", file: "emoji_licenses")
-                Link("FuyaoKeyboard", destination: URL(string: "https://github.com/skyrocketingHong/FuyaoKeyboard")!)
-                Link("librime", destination: URL(string: "https://github.com/rime/librime")!)
+                #if os(iOS)
+                projectLinks
+                #endif
+            }
+            #if os(macOS)
+            Section("项目主页") { projectLinks }
+            #endif
+        }
+    }
+
+    @ViewBuilder private var projectLinks: some View {
+        ForEach(["skyrocketingHong/FuyaoKeyboard", "rime/librime"], id: \.self) { path in
+            if let url = URL(string: "https://github.com/" + path) {
+                Link(destination: url) {
+                    HStack {
+                        Text(verbatim: url.lastPathComponent)
+                        #if os(macOS)
+                        Spacer()
+                        Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                        #endif
+                    }
+                }
             }
         }
     }

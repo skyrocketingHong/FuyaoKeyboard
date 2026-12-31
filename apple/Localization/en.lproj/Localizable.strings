@@ -647,3 +647,10 @@
 "展开后浏览" = "Expanded Candidates";
 "显示筛选栏时可用 Tab 切换筛选方式。T9 保留原方案的换行按键。" = "Tab cycles through visible filters. T9 keeps its original bindings for the row keys.";
 "Tab" = "Tab";
+"项目主页" = "Project Websites";
+"键盘剪贴板" = "Keyboard Clipboard";
+"钥匙串" = "Keychain";
+"个人数据" = "Personal Data";
+"个人数据密钥和同步凭据保存在本机钥匙串。若需要重新授权，请在输入法菜单、个人学习或多设备同步中操作。" = "The personal data key and sync credentials stay in this Mac’s Keychain. If access expires, renew it in the input menu, Personal Learning or Sync across devices.";
+"版本 %@（%@）" = "Version %@ (%@)";
+"备份可恢复个人数据和词库快照。输入方案和模型需另行安装。" = "Backups restore personal data and dictionary snapshots. Install schemes and models separately.";
