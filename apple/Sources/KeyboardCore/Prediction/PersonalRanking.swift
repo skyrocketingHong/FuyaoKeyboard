@@ -12,7 +12,7 @@ public struct PersonalRanking: Sendable {
         var date: Date?
     }
 
-    private struct Version: Codable {
+    struct Version: Codable {
         var weights: [String: Double]
         let trainedThrough: Int
         let validation: Int
@@ -20,6 +20,15 @@ public struct PersonalRanking: Sendable {
         let isolated: Bool?
         var date: Date?
         var network: PersonalNetwork?
+
+        func validateForSync() throws {
+            guard isolated == true, let date, date.timeIntervalSince1970 >= 0,
+                  date.timeIntervalSinceNow <= 86_400, trainedThrough > 0,
+                  (4...6000).contains(validation), (0...validation).contains(correct),
+                  !weights.isEmpty, weights.count <= 60_000,
+                  weights.allSatisfy({ $0.key.wholeMatch(of: /[a-f0-9]{24}/) != nil && (-1...1).contains($0.value) }),
+                  network?.validForSync != false else { throw TransferError.invalid }
+        }
     }
 
     private struct State: Codable {
@@ -28,6 +37,9 @@ public struct PersonalRanking: Sendable {
         var corrections = [String: Int]()
         var history = [String: [String]]()
         var versions = [Version]()
+        // A peer model is inference-only. Never train from, roll back into or
+        // re-export it as if its validation and sample indices were local.
+        var peerModel: Version?
         var forgotten = Set<String>()
         // Optional fields keep encrypted ranking.v1 files from previous versions readable.
         var firstChoices: [String]?
@@ -41,7 +53,8 @@ public struct PersonalRanking: Sendable {
     }
 
     private let vault: DataVault
-    private let name = "ranking.v1"
+    static let filename = "ranking.v1"
+    private var name: String { Self.filename }
     public init(root: URL) { vault = DataVault(root: root) }
     init(vault: DataVault) { self.vault = vault }
 
@@ -50,6 +63,15 @@ public struct PersonalRanking: Sendable {
     }
 
     private func read() throws -> State { try vault.read(name, default: State()) }
+
+    // The caller holds the same vault lock as the vocabulary checkpoint.
+    func syncModels(peer: Version?) throws -> (local: Version?, encoded: Data) {
+        var state = try read()
+        state.peerModel = peer
+        let local = state.versions.last.flatMap { $0.isolated == true && $0.date != nil ? $0 : nil }
+        try local?.validateForSync()
+        return (local, try vault.encode(state, name: name))
+    }
 
     private func update(_ edit: (inout State) throws -> Void) throws {
         try vault.locked {
@@ -102,6 +124,7 @@ public struct PersonalRanking: Sendable {
         let id = Self.id(word)
         try update { state in
             state.forgotten.insert(id)
+            state.peerModel = nil
             state.history = state.history.mapValues { $0.filter { $0 != word } }.filter { !$0.value.isEmpty }
             let count = state.trials.count
             state.trials.removeAll { $0.selected == id || $0.rival == id }
@@ -301,7 +324,7 @@ public struct PersonalRanking: Sendable {
         let extra = try PersonalLexicon(vault: vault).matches(code: code, context: context)
         let (data, rules) = try vault.locked(write: false) {
             let state = try read()
-            let needsPolicy = (includeHistory && state.history[code] != nil) || !state.versions.isEmpty ||
+            let needsPolicy = (includeHistory && state.history[code] != nil) || !state.versions.isEmpty || state.peerModel != nil ||
                 (keyLearning && !state.corrections.isEmpty)
             let rules = needsPolicy ? try vault.read(LexiconState.name, default: LexiconState()).packet.prefs :
                 LearningPacket.Preferences()
@@ -314,7 +337,7 @@ public struct PersonalRanking: Sendable {
         for word in (extra + history).prefix(16) where !blocked(Self.id(word)) && known.insert(word).inserted {
             result.append(Candidate(index: -100 - result.count, text: word, comment: "★"))
         }
-        let model = data.versions.last
+        let model = data.versions.last ?? data.peerModel
         let weights = model?.weights ?? [:]
         let scale = PersonalNetwork.decay(model?.date, now: .now)
         let (previous, spelling) = Self.evidence(context, code)

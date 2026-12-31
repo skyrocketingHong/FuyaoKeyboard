@@ -134,6 +134,8 @@ public final class RimeEngine {
     private var readOnlyUser: URL?
     private var deploying = false
     fileprivate var generation = 0
+    fileprivate var sessions = 0
+    public var isIdle: Bool { !deploying && sessions == 0 }
     fileprivate var installed: [RimeSchema] = []
 
     private init() {}
@@ -203,12 +205,14 @@ public final class RimeEngine {
         guard configuration != nil else { throw RimeError.unavailable }
         let handle = api().create_session()
         guard handle != 0 else { throw RimeError.unavailable }
+        sessions += 1
         return RimeSession(id: handle, generation: generation)
     }
 
     public func stop() {
         if configuration != nil {
             generation &+= 1
+            sessions = 0
             api().finalize()
             configuration = nil
             installed = []
@@ -242,6 +246,7 @@ public final class RimeEngine {
         guard configuration?.learning == true else { throw RimeError.unavailable }
         let api = api()
         generation &+= 1
+        sessions = 0
         api.cleanup_all_sessions()
         guard api.run_task("user_dict_sync") != 0 else {
             throw RimeError.syncFailed
@@ -266,7 +271,10 @@ public final class RimeSession {
     isolated deinit { close() }
 
     public func close() {
-        if isValid { _ = api().destroy_session(id) }
+        if isValid {
+            _ = api().destroy_session(id)
+            RimeEngine.shared.sessions -= 1
+        }
         id = 0
     }
 

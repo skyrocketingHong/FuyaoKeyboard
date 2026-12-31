@@ -128,6 +128,9 @@ public final class InputSession {
                 try RimeEngine.shared.start(shared: folder, user: root.appending(path: "RimeUser"),
                                             learningEnabled: persistent)
             }
+            #if os(macOS)
+            if persistent && !search { RimeSyncRequest.fulfill(root: root, shared: folder) }
+            #endif
             let session = try RimeEngine.shared.makeSession()
             engine = session
             let perApp = defaults.bool(forKey: "rememberPerApp") ? clientID : nil

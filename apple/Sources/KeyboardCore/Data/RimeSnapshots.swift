@@ -139,7 +139,7 @@ struct RimeSnapshots: Sendable {
         return bytes
     }
 
-    static func local(root: URL) throws -> Self {
+    static func installationID(root: URL) throws -> String {
         let user = root.appending(path: "RimeUser")
         let installation = user.appending(path: "installation.yaml")
         guard FileManager.default.fileExists(atPath: installation.path) else { throw TransferError.empty }
@@ -149,6 +149,12 @@ struct RimeSnapshots: Sendable {
         let device = names[0].dropFirst("installation_id:".count)
             .trimmingCharacters(in: .whitespaces.union(.init(charactersIn: "\"'")))
         guard validDevice(device) else { throw TransferError.invalid }
+        return device
+    }
+
+    static func local(root: URL) throws -> Self {
+        let user = root.appending(path: "RimeUser")
+        let device = try installationID(root: root)
         let folder = user.appending(path: "sync").appending(path: device)
         guard FileManager.default.fileExists(atPath: folder.path) else { throw TransferError.empty }
         guard folder.resolvingSymlinksInPath().path == user.resolvingSymlinksInPath()

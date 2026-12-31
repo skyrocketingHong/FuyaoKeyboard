@@ -15,6 +15,15 @@ struct DeviceKeychain {
     var group: String?
 
     private func query(_ account: String) -> [String: Any] {
+        #if os(macOS)
+        // A verified local ad-hoc pair has neither an app group nor keychain
+        // entitlements. The login keychain still enforces its normal ACL.
+        if let domain = KeyboardStorage.localDomain {
+            return [kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrService as String: domain + "." + service,
+                    kSecAttrAccount as String: account]
+        }
+        #endif
         var value: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
             kSecAttrAccount as String: account, kSecUseDataProtectionKeychain as String: true
@@ -35,7 +44,9 @@ struct DeviceKeychain {
 
     func save(_ data: Data, account: String, replace: Bool) throws {
         var params = query(account)
-        params[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        if params[kSecUseDataProtectionKeychain as String] != nil {
+            params[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        }
         params[kSecValueData as String] = data
         let status = SecItemAdd(params as CFDictionary, nil)
         if status == errSecDuplicateItem {

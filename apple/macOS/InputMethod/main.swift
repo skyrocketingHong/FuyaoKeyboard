@@ -1,5 +1,6 @@
 import AppKit
 import InputMethodKit
+import KeyboardCore
 
 let application = NSApplication.shared
 guard let connection = Bundle.main.object(forInfoDictionaryKey: "InputMethodConnectionName") as? String,
@@ -7,4 +8,5 @@ guard let connection = Bundle.main.object(forInfoDictionaryKey: "InputMethodConn
       let server = IMKServer(name: connection, bundleIdentifier: identifier) else {
     fatalError("Input method configuration is incomplete")
 }
+RimeSyncRequest.observe()
 withExtendedLifetime(server) { application.run() }

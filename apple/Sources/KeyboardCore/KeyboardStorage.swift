@@ -12,7 +12,7 @@ public enum KeyboardStorage {
     // macOS returns a group URL even without an entitlement. Only the local
     // ad-hoc pair shares Application Support. A provisioned app must never
     // switch stores on a transient filesystem error.
-    private static let localDomain: String? = {
+    static let localDomain: String? = {
         var process: SecCode?
         var code: SecStaticCode?
         var info: CFDictionary?

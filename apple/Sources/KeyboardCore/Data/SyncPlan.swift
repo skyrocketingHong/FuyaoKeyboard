@@ -11,6 +11,8 @@ public struct SyncPlan: Codable, Sendable {
     public var folder: Data?
     public var wifiOnly = true
     public var dictionaries = false
+    // nil preserves the encrypted protocol used by previously saved plans.
+    public var rimeLearning: Bool?
     public var scheduled = false
     public var lastSuccess: Date?
 
@@ -21,7 +23,7 @@ public struct SyncPlan: Codable, Sendable {
         defer { if granted { url.stopAccessingSecurityScopedResource() } }
         guard try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { throw TransferError.access }
         #if os(macOS)
-        folder = try url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
+        folder = try url.bookmarkData(options: KeyboardStorage.localDomain == nil ? .withSecurityScope : [], includingResourceValuesForKeys: nil, relativeTo: nil)
         #else
         folder = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
         #endif
@@ -34,7 +36,7 @@ public struct SyncPlan: Codable, Sendable {
         guard let folder else { return nil }
         var stale = false
         #if os(macOS)
-        let options: URL.BookmarkResolutionOptions = [.withSecurityScope, .withoutUI]
+        let options: URL.BookmarkResolutionOptions = KeyboardStorage.localDomain == nil ? [.withSecurityScope, .withoutUI] : [.withoutUI]
         #else
         let options: URL.BookmarkResolutionOptions = [.withoutUI]
         #endif
@@ -44,6 +46,13 @@ public struct SyncPlan: Codable, Sendable {
     }
 
     func storage() throws -> SyncStorage {
+        #if os(macOS)
+        if let rimeLearning {
+            guard let url = try directory(), address.isEmpty, username.isEmpty, secret.isEmpty else { throw TransferError.invalid }
+            guard !rimeLearning || BackupCipher.valid(passphrase) else { throw TransferError.password }
+            return .directory(url)
+        }
+        #endif
         guard source.wholeMatch(of: /[a-f0-9]{32}/) != nil, label.contains(where: { !$0.isWhitespace }),
               label.utf16.count <= 48, label.rangeOfCharacter(from: .controlCharacters) == nil,
               BackupCipher.valid(passphrase) else { throw TransferError.invalid }
@@ -77,8 +86,9 @@ public actor SyncCoordinator {
         guard !busy else { throw TransferError.conflict }
         _ = try value.storage()
         var plan = value
+        if plan.rimeLearning == false { plan.passphrase = "" }
         if let old = try self.plan() {
-            if old.address != value.address || old.folder != value.folder {
+            if old.address != value.address || old.folder != value.folder || old.rimeLearning != value.rimeLearning {
                 plan.source = SyncPlan().source
                 plan.lastSuccess = nil
             } else {
@@ -103,19 +113,41 @@ public actor SyncCoordinator {
         busy = true
         defer { busy = false }
         let vault = DataVault(root: root)
+        let storage = try plan.storage()
+        var folder: URL?
+        if case .directory(let directory) = storage { folder = directory }
+        let granted = folder?.startAccessingSecurityScopedResource() == true
+        #if os(macOS)
+        if folder != nil && !granted && KeyboardStorage.localDomain == nil { throw TransferError.access }
+        #else
+        if folder != nil && !granted { throw TransferError.access }
+        #endif
+        defer { if granted { folder?.stopAccessingSecurityScopedResource() } }
+        #if os(macOS)
+        if let learning = plan.rimeLearning, let folder {
+            let cipher = learning ? BackupCipher(password: plan.passphrase) : nil
+            try await RimeFolderSync(vault: vault, directory: folder, cipher: cipher, allowed: allowed).run {
+                try await RimeSyncRequest.run(root: root, allowed: allowed)
+            }
+        } else {
+            try await exchange(plan, vault: vault, storage: storage, allowed: allowed)
+        }
+        #else
+        try await exchange(plan, vault: vault, storage: storage, allowed: allowed)
+        #endif
+        plan.lastSuccess = .now
+        try keychain.save(JSONEncoder().encode(plan), account: "plan", replace: true)
+        return plan
+    }
+
+    private func exchange(_ plan: SyncPlan, vault: DataVault, storage: SyncStorage,
+                          allowed: @escaping @Sendable () -> Bool) async throws {
         let name = "sync-" + plan.source
         let previous = try vault.locked { try vault.read(name, default: SyncIndex(heads: [])) }
-        let storage = try plan.storage()
-        let folder = try plan.directory()
-        if let folder, !folder.startAccessingSecurityScopedResource() { throw TransferError.access }
-        defer { folder?.stopAccessingSecurityScopedResource() }
         let exchange = LearningExchange(vault: vault, storage: storage, cipher: BackupCipher(password: plan.passphrase),
                                         source: plan.source, label: plan.label, dictionaries: plan.dictionaries,
                                         allowed: allowed)
         _ = try await exchange.run(previous: previous)
         if plan.dictionaries { KeyboardStorage.defaults.set(true, forKey: "syncRime") }
-        plan.lastSuccess = .now
-        try keychain.save(JSONEncoder().encode(plan), account: "plan", replace: true)
-        return plan
     }
 }

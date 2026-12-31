@@ -17,6 +17,14 @@ struct PersonalNetwork: Codable {
     private var hidden: [Double]
     private var output: [String: [Double]]
 
+    var validForSync: Bool {
+        hidden.count == Self.width * Self.inputs && hidden.allSatisfy { (-1...1).contains($0) } &&
+        output.count <= 2048 && output.allSatisfy { id, values in
+            id.wholeMatch(of: /[0-9a-f]{24}/) != nil && values.count == Self.width &&
+            values.allSatisfy { (-0.5...0.5).contains($0) }
+        }
+    }
+
     static func decay(_ date: Date?, now: Date) -> Double {
         exp(-max(0, now.timeIntervalSince(date ?? now)) / (45 * 86_400))
     }

@@ -81,6 +81,14 @@ On iPhone and iPad, the containing app trains during quiet periods or when iOS g
 
 Request a Rime sync under Personal Learning to create or merge dictionary snapshots on the next eligible input session. The managing app exchanges snapshots only and leaves live databases to the input method. Encrypted .fkb transfers cover clipboard items, phrases, Rime snapshots, learning records and vocabulary. Separate contextual associations can also be restored. Check categories and skipped entries before restoring. Restoring clipboard history replaces current entries. Device calibration, keys, Android-specific settings and models do not migrate directly. Folder and HTTPS WebDAV sync cover learning and optional dictionary snapshots. The system controls background scheduling.
 
+### Share a dictionary with other Rime clients on Mac
+
+Enable Personal Learning, then open Backup and sync › Sync across devices. Choose Rime sync folder and select the same sync root as Squirrel or another Rime client. Choose the parent of the device folders and save the plan with immediate sync. Each installation keeps its own ID. Only use a trusted folder because Rime snapshots in `<installation_id>/*.userdb.txt` are plain text. Run sync in the other clients as well.
+
+The Mac input method merges snapshots when idle. If prompted, switch to Fuyao Keyboard and finish composing within 30 seconds. Remote input and Apple Intelligence mode keep the personal dictionary read-only.
+
+Dictionary-only sync needs no passphrase. To include personal learning and the ranking model, enter the same 12–256 character passphrase on each Mac. The device folder also holds encrypted learning data in `keyboard-learning-v1.bin` and the validated personal ranker in `keyboard-ranking-v1.bin`. A received ranker is a fallback when no local model exists. Local training takes precedence. Other Rime clients can continue using the dictionary snapshots.
+
 ## Appearance and memory checks
 
 On Mac, open Keyboard › Keyboard Appearance. The pinned preview shares the input method’s drawing and sizing code. The default compact horizontal layout uses a minimum row height of 29 pt and shows composition in the host text field. You can also choose paged horizontal or vertical layout. Click the arrow on the compact row to expand. In all layouts, press ⌥↓ to expand and ⌥↑ or Esc to collapse. By default, the expanded panel displays up to six columns and five visible rows. Filter by frequency, radical, stroke count, emoji or character components. The input menu retains the Single Han filter. Component lookup requires an installed component dictionary. Expansion preserves the current page’s digit shortcuts.
