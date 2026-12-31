@@ -102,10 +102,7 @@ extension EngineTests {
             input.context = { "我们" }
             var commits = [String]()
             input.onCommit = { commits.append($0); return true }
-            // A letter, explicit dismissal, a passed-through arrow and shortcut selection.
-            let cases: [(Int32, String, Bool)] = [(0x6e, "n", true), (0xff08, "", true), (0xff1b, "", true),
-                                                  (0xff54, "", false), (0x31, "", true)]
-            for (code, raw, handled) in cases {
+            func suggest() async throws -> Candidate {
                 input.reset()
                 type("ni", using: input)
                 input.select(0)
@@ -113,17 +110,47 @@ extension EngineTests {
                     try await Task.sleep(for: .milliseconds(10))
                 }
                 try #require(input.showingSuggestions)
-                let first = try #require(input.candidates.first)
                 commits.removeAll()
+                return try #require(input.candidates.first)
+            }
+            // Only an unmodified space may accept a Mac continuation.
+            // Negative cases also prove that the next composition is published only once.
+            #if os(macOS)
+            let cases: [(Int32, String, Bool)] = [(0x6e, "n", true), (0xff08, "", true), (0xff1b, "", true),
+                                                  (0xff54, "", false), (0xff0d, "", false), (0x31, "", false), (32, "", true)]
+            for (code, raw, handled) in cases {
+                let first = try await suggest()
+                #expect(input.number(for: first.index) == nil)
                 var changes = [String]()
                 input.onChange = { [weak input] in changes.append(input?.rawInput ?? "") }
                 let consumed = input.key(code)
                 input.onChange = nil
                 #expect(consumed == handled)
                 #expect(changes == [raw])
-                #expect(commits == (code == 0x31 ? [first.text] : []))
+                #expect(commits == (code == 32 ? [first.text] : []))
                 #expect(!input.showingSuggestions)
             }
+            let clicked = try await suggest()
+            input.select(clicked.index)
+            #expect(commits.isEmpty && !input.showingSuggestions)
+            let modified = try await suggest()
+            input.key(32, modifiers: 1)
+            #expect(!commits.contains(modified.text) && !input.showingSuggestions)
+            _ = try await suggest()
+            input.dismissSuggestions()
+            #expect(commits.isEmpty && !input.showingSuggestions)
+            // A mouse or keyboard action can precede the first inference turn.
+            var contextReads = 0
+            input.context = { contextReads += 1; return "我们" }
+            type("ni", using: input)
+            input.select(0)
+            input.dismissSuggestions()
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(contextReads == 0 && !input.showingSuggestions)
+            #else
+            let first = try await suggest()
+            #expect(input.key(0x31) && commits == [first.text])
+            #endif
             input.reset()
             await models.unload()
         }

@@ -60,7 +60,7 @@ struct ModelSettings: View {
                 #endif
                 PredictionStatus()
             } footer: {
-                Text("键盘先显示 Rime 候选。预测只调整候选或给出可点选的联想，模型不可用时保留原始结果。")
+                Text("键盘先显示 Rime 候选。预测可调整排序或提供联想，模型不可用时保留原始结果。")
             }
             .disabled(task != nil)
             if let snapshot, let grammar = snapshot.wanxiang {

@@ -26,13 +26,32 @@ public final class InputSession {
     public var canConvert: Bool { !restricted && (rawInput.isEmpty || wholeCandidate != nil) }
     public func number(for index: Int) -> Int? {
         guard conversionText == nil else { return nil }
-        // Hardware digits always refer to Rime's original page, even after ranking.
+        #if os(macOS)
+        guard !showingSuggestions else { return nil }
+        #endif
+        // Native page position for tracking Rime’s highlight, independent of presentation order.
         let position = state.preedit.isEmpty
             ? candidates.prefix(9).firstIndex { $0.index == index }
             : state.candidates.prefix(9).firstIndex { $0.index == index }
         return position.map { $0 + 1 }
     }
-    public var showingSuggestions: Bool { state.preedit.isEmpty && !candidates.isEmpty }
+    public var showingSuggestions: Bool {
+        conversionText == nil && state.preedit.isEmpty && state.candidates.isEmpty && !candidates.isEmpty
+    }
+
+    #if os(macOS)
+    /// An editor action can arrive before the continuation inference finishes.
+    public func dismissSuggestions() {
+        guard conversionText == nil, preedit.isEmpty, state.candidates.isEmpty,
+              showingSuggestions || inference != nil else { return }
+        cancel()
+        confirmed = ""
+        if !candidates.isEmpty {
+            candidates.removeAll()
+            onChange?()
+        }
+    }
+    #endif
 
     private let fullAccess: Bool
     private let sensitive: Bool
@@ -245,8 +264,8 @@ public final class InputSession {
     public func changePage(backward: Bool) { _ = engine?.changePage(backward: backward); update() }
     public var canForget: Bool { mayLearn }
 
-    /// Expand the ranked page lazily. Hardware numbers, inference and learning
-    /// still see the original page, even when a later native candidate is selected.
+    /// Expand the ranked page lazily. Inference and learning still see the
+    /// original page, even when a later native candidate is selected.
     public func expandedCandidates(limit: Int) -> [Candidate] {
         let count = min(max(limit, 0), 512)
         guard count > candidates.count, !restricted, !lowMemory, !isEnglish, conversionText == nil,
@@ -302,6 +321,9 @@ public final class InputSession {
 
     public func select(_ index: Int, explicit: Bool = true) {
         refresh()
+        #if os(macOS)
+        if showingSuggestions { dismissSuggestions(); return }
+        #endif
         guard let item = candidate(at: index) else { return }
         let code = rawInput
         if item.isModelPath && !permitsPinyinPaths { return }
@@ -325,8 +347,15 @@ public final class InputSession {
     public func key(_ code: Int32, modifiers: Int32 = 0) -> Bool {
         refresh()
         if showingSuggestions {
+            #if os(macOS)
+            if code == 32, modifiers == 0, let first = candidates.first {
+                accept(first.text, code: "", selected: true)
+                return true
+            }
+            #else
             let suggestion = (49...57).contains(code) ? candidates.dropFirst(Int(code - 49)).first : nil
             if let suggestion, clientID != nil { select(suggestion.index); return true }
+            #endif
             cancel()
             candidates = []
             // Normal Rime keys publish their final state in update() or accept(),

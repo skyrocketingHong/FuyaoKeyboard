@@ -208,7 +208,7 @@
 "选择并注册输入法…" = "Choose and Register Input Method…";
 "选择并部署输入方案" = "Choose and Deploy an Input Scheme";
 "部首" = "Radical";
-"键盘先显示 Rime 候选。预测只调整候选或给出可点选的联想，模型不可用时保留原始结果。" = "Rime candidates appear immediately. Predictions reorder them or suggest optional completions. The original results remain available if a model fails.";
+"键盘先显示 Rime 候选。预测可调整排序或提供联想，模型不可用时保留原始结果。" = "Rime candidates appear immediately. Predictions reorder them or suggest optional completions. The original results remain available if a model fails.";
 "隐私" = "Privacy";
 "隐藏注释" = "Hide comments";
 "隐藏编码" = "Hide spelling";

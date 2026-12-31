@@ -59,11 +59,16 @@ final class InputController: IMKInputController, @unchecked Sendable {
     }
 
     override func recognizedEvents(_ sender: Any!) -> Int {
-        Int(NSEvent.EventTypeMask.keyDown.rawValue)
+        let events: NSEvent.EventTypeMask = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+        return Int(events.rawValue)
     }
 
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
-        guard let event, event.type == .keyDown else { return false }
+        guard let event else { return false }
+        guard event.type == .keyDown else {
+            MainActor.assumeIsolated { input?.dismissSuggestions() }
+            return false
+        }
         let key = KeyEvent(keyCode: event.keyCode, modifierFlags: event.modifierFlags,
                            characters: event.characters, charactersIgnoringModifiers: event.charactersIgnoringModifiers)
         return MainActor.assumeIsolated { handleKey(key) }
@@ -71,7 +76,8 @@ final class InputController: IMKInputController, @unchecked Sendable {
 
     override func commitComposition(_ sender: Any!) {
         MainActor.assumeIsolated {
-            guard let input, input.conversionText == nil, !input.preedit.isEmpty else { return }
+            guard let input, input.conversionText == nil else { return }
+            guard !input.preedit.isEmpty else { input.dismissSuggestions(); return }
             let selected = panel?.selection
             let word = selected?.isConversion == false ? selected : input.candidates.first { !$0.isConversion }
             if let word { input.select(word.index, explicit: false) }
@@ -119,6 +125,16 @@ final class InputController: IMKInputController, @unchecked Sendable {
         guard let input else { return false }
         let flags = event.modifierFlags.intersection([.control, .option, .command, .shift])
         let defaults = KeyboardStorage.defaults
+        input.refresh()
+        if input.showingSuggestions, flags.isEmpty, !event.modifierFlags.contains(.function), event.keyCode == 49,
+           panel?.isVisible == true, panel?.selection == input.candidates.first {
+            return input.key(32)
+        }
+        // Plain typing goes through key() in one update. Cancel requests even
+        // when a shortcut or an unhandled key will bypass the engine entirely.
+        if !flags.isEmpty || event.keyCode == 49 || event.characters == " " || event.characters?.utf8.count != 1 {
+            input.dismissSuggestions()
+        }
         if flags == [.option], event.keyCode == 125 || event.keyCode == 126,
            panel?.setExpanded(event.keyCode == 125) == true { return true }
         if flags == [.control, .option] {
@@ -137,7 +153,6 @@ final class InputController: IMKInputController, @unchecked Sendable {
             }
         }
         guard flags.subtracting(.shift).isEmpty else { input.endConversion(); return false }
-        input.refresh()
         if let draft = input.conversionText {
             switch event.keyCode {
             case 53: input.endConversion()
@@ -161,7 +176,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             123: 0xff51, 124: 0xff53, 125: 0xff54, 126: 0xff52, 116: 0xff55, 121: 0xff56,
             115: 0xff50, 119: 0xff57
         ]
-        if flags.isEmpty, let panel, panel.isVisible {
+        if flags.isEmpty, !input.showingSuggestions, let panel, panel.isVisible {
             switch event.keyCode {
             case 53 where panel.expanded:
                 return panel.setExpanded(false)
@@ -181,11 +196,14 @@ final class InputController: IMKInputController, @unchecked Sendable {
             }
         }
         if let key = special[event.keyCode] {
-            guard !input.preedit.isEmpty || !input.candidates.isEmpty else { return false }
+            guard !input.preedit.isEmpty || !input.candidates.isEmpty else {
+                input.dismissSuggestions()
+                return false
+            }
             return input.key(key, modifiers: flags.contains(.shift) ? 1 : 0)
         }
         guard let chars = event.characters, chars.utf8.count == 1, let value = chars.utf8.first,
-              (32...126).contains(value) else { return false }
+              (32...126).contains(value) else { input.dismissSuggestions(); return false }
         return input.key(Int32(value), modifiers: flags.contains(.shift) ? 1 : 0)
     }
 
@@ -312,6 +330,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
     }
 
     @MainActor private func buildMenu() -> NSMenu {
+        input?.dismissSuggestions()
         menuItems.removeAll()
         let menu = NSMenu()
         if let input {

@@ -123,7 +123,7 @@ final class CandidatePanel: NSPanel {
     }
 
     func setExpanded(_ value: Bool) -> Bool {
-        guard value != expanded, let session, session.conversionText == nil else { return false }
+        guard value != expanded, let session, !session.showingSuggestions, session.conversionText == nil else { return false }
         if value && transition == nil { compactSize = candidates.contentSize }
         expanded = value
         gridTab = nil
@@ -197,13 +197,15 @@ final class CandidatePanel: NSPanel {
         let draft = input.conversionText
         let preedit = draft.map { $0.isEmpty ? keyboardString("输入文字、数字或算式") : String($0.suffix(60)) }
             ?? (style.showCode ? input.preedit : "")
-        let filter = gridTab?.filter ?? currentFilter
+        let filter = input.showingSuggestions ? .all : gridTab?.filter ?? currentFilter
         let tab = gridTab ?? CandidateTab.allCases.first { $0.filter == filter }
-        candidates.configure(style: style, expanded: expanded, canExpand: draft == nil, tab: tab,
+        candidates.configure(style: style, expanded: expanded, canExpand: draft == nil && !input.showingSuggestions, tab: tab,
                              preedit: preedit, page: input.page, last: input.isLastPage, conversion: draft != nil)
         buttons.removeAll(keepingCapacity: true)
         let words: [Candidate]
-        if components {
+        if input.showingSuggestions {
+            words = Array(input.candidates.prefix(1))
+        } else if components {
             words = input.componentCandidates()
         } else if expanded {
             let batch = max(64, Int(style[.rows] * style[.columns]) * 2)
@@ -228,14 +230,14 @@ final class CandidatePanel: NSPanel {
                 let button = candidates.addWord(word, number: input.number(for: word.index))
                 button.target = self
                 button.action = #selector(confirmCandidate)
-                if input.canForget && !word.isConversion && button.menu == nil {
+                if input.canForget && !input.showingSuggestions && !word.isConversion && button.menu == nil {
                     let menu = NSMenu()
                     let forget = menu.addItem(withTitle: keyboardString("忘记此词"),
                                               action: #selector(removeWord), keyEquivalent: "")
                     forget.target = self
                     forget.representedObject = word
                     button.menu = menu
-                } else if !input.canForget { button.menu = nil }
+                } else if !input.canForget || input.showingSuggestions { button.menu = nil }
                 buttons.append(button)
             }
         }
@@ -292,6 +294,11 @@ final class CandidatePanel: NSPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if let session, session.showingSuggestions,
+           [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel].contains(event.type) {
+            session.dismissSuggestions()
+            return
+        }
         if event.type == .leftMouseDown || event.type == .rightMouseDown {
             let input = session
             input?.setTracking(true)
