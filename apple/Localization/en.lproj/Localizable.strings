@@ -624,3 +624,8 @@
 "锁定此应用的输入法" = "Lock Input Source for This App";
 "已锁定输入源" = "Input source locked";
 "Input Source Pro 正在运行。请只在一处设置同一应用的切换规则。" = "Input Source Pro is running. Configure each app’s switching rules in just one utility.";
+"授权访问个人数据…" = "Authorize Access to Personal Data…";
+"授权访问同步凭据…" = "Authorize Access to Sync Credentials…";
+"钥匙串仍需授权。仅当信任当前应用时，才在系统提示中选择“始终允许”。" = "Keychain still needs permission. Choose “Always Allow” in the system prompt only if you trust this app.";
+"授权后可读取原有同步计划，并恢复已启用的后台同步。" = "Allow access to load your saved plan and resume scheduled sync.";
+"无法读取加密数据。请授权当前应用访问钥匙串。" = "Allow this app to access Keychain to read your encrypted data.";

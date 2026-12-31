@@ -311,7 +311,12 @@ struct LearningSettings: View {
                     perform { try ranking.train { KeyboardStorage.defaults.bool(forKey: "personalLearning") } }
                 }.disabled(!enabled || examples < 8)
                 Button("恢复上一版") { perform { try ranking.rollBack() } }.disabled(versions == 0)
-                if let status { Text(status) }
+                if let status {
+                    Text(status)
+                    #if os(macOS)
+                    KeychainAccessButton(item: .personal) { perform {} }
+                    #endif
+                }
             } header: {
                 Text("个人排序")
             } footer: {
@@ -370,7 +375,16 @@ struct LearningSettings: View {
                 versions = values.1.versions
             } catch TransferError.empty { status = "索引需要可用的快照。训练需要不同词的有效改选和新的验证样本。" }
             catch TransferError.invalid { status = "验证未改善，保留原有排序。" }
-            catch { status = "无法更新个人词库，请检查访问权限。" }
+            catch {
+                #if os(macOS)
+                if DeviceKeychain.personal.needsAuthorization {
+                    terms.removeAll()
+                    status = "无法读取加密数据。请授权当前应用访问钥匙串。"
+                    return
+                }
+                #endif
+                status = "无法更新个人词库，请检查访问权限。"
+            }
         }
     }
 }

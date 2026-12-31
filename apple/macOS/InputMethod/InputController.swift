@@ -373,6 +373,13 @@ final class InputController: IMKInputController, @unchecked Sendable {
             Self.openSettings(sources: true)
         }
         menu.addItem(.separator())
+        if DeviceKeychain.personal.needsAuthorization {
+            item(menu, keyboardString("授权访问个人数据…"), symbol: "key") {
+                // Avoid blocking IMK while the user responds to the system prompt.
+                // The menu keeps this command until a silent read succeeds.
+                Task { try? await DeviceKeychain.personal.authorize() }
+            }
+        }
         item(menu, keyboardString("设置…"), symbol: "gearshape") { Self.openSettings() }
         return menu
     }

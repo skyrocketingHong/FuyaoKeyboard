@@ -4,7 +4,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 func transferMessage(_ error: Error) -> LocalizedStringKey {
-    switch error {
+    #if os(macOS)
+    if error as? TransferError == .access, DeviceKeychain.personal.needsAuthorization {
+        return "无法读取加密数据。请授权当前应用访问钥匙串。"
+    }
+    #endif
+    return switch error {
     case TransferError.password: "请检查口令和备份文件是否完整。"
     case TransferError.conflict: "数据已更改，请重试。若持续冲突，请检查同步目录或 WebDAV 的强 ETag 支持。"
     case TransferError.access: "无法访问数据，请检查目录授权、凭据和学习权限。"
@@ -76,7 +81,12 @@ struct BackupSettings: View {
             }
             if importing { restoreForm } else { exportForm }
             if busy { ProgressView() }
-            if let status { Text(status) }
+            if let status {
+                Text(status)
+                #if os(macOS)
+                KeychainAccessButton(item: .personal) { self.status = nil }
+                #endif
+            }
         }
         .disabled(busy)
         .formStyle(.grouped)

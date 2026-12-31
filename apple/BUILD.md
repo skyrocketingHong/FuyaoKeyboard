@@ -154,6 +154,8 @@ Ad-hoc signatures have no Team ID. The local Mac settings app keeps the hardened
 
 Local test builds lack App Sandbox and App Group entitlements. The apps share a folder in the current user's Application Support directory, with separate storage for Beta and Release. After switching to a team-signed build, import the schemes again into its App Group. Test features that depend on shared Keychain access in a team-signed build.
 
+Local ad-hoc signatures change between builds. Typing, opening settings, idle training and background sync use the login keychain without prompting. If access needs approval, basic input remains available while features that need encrypted data pause. Choose “Authorize Access to Personal Data…” in the input method menu. The settings app needs separate approval under Personal Learning or Clipboard. For sync, choose “Authorize Access to Sync Credentials…” in multi-device sync under Backup & Sync. Choose “Always Allow” only if you trust the requesting app. A silent read verifies access. Authorization does not repeat a previous import, deletion or sync.
+
 You can select the Mac test installer explicitly with `FUYAO_SIGN=local`. CI verification and `all` still default to unsigned checks. Set `FUYAO_SIGN=0` to request these checks explicitly. They assemble and expand `build/apple/unsigned/<channel>/macos/*-unsigned.pkg` for structural verification only. Do not use that file for installation testing or distribution. A missing identity or failed verification stops the distribution workflow.
 
 ## Dependencies and cleanup

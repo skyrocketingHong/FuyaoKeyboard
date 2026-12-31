@@ -2,65 +2,9 @@
 import CryptoKit
 import Darwin
 import Foundation
-import Security
 
 public enum TransferError: Error, Equatable, Sendable {
     case invalid, password, access, conflict, unsupported, tooLarge, sensitive, empty
-}
-
-/// Only the installation key is shared with the keyboard. Transfer credentials
-/// use the managing app's own Keychain group and never enter shared defaults.
-struct DeviceKeychain {
-    let service: String
-    var group: String?
-
-    private func query(_ account: String) -> [String: Any] {
-        #if os(macOS)
-        // A verified local ad-hoc pair has neither an app group nor keychain
-        // entitlements. The login keychain still enforces its normal ACL.
-        if let domain = KeyboardStorage.localDomain {
-            return [kSecClass as String: kSecClassGenericPassword,
-                    kSecAttrService as String: domain + "." + service,
-                    kSecAttrAccount as String: account]
-        }
-        #endif
-        var value: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-            kSecAttrAccount as String: account, kSecUseDataProtectionKeychain as String: true
-        ]
-        if let group { value[kSecAttrAccessGroup as String] = group }
-        return value
-    }
-
-    func read(_ account: String) throws -> Data? {
-        var params = query(account)
-        params[kSecReturnData as String] = true
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(params as CFDictionary, &result)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = result as? Data else { throw TransferError.access }
-        return data
-    }
-
-    func save(_ data: Data, account: String, replace: Bool) throws {
-        var params = query(account)
-        if params[kSecUseDataProtectionKeychain as String] != nil {
-            params[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        }
-        params[kSecValueData as String] = data
-        let status = SecItemAdd(params as CFDictionary, nil)
-        if status == errSecDuplicateItem {
-            guard replace else { return }
-            let change = [kSecValueData as String: data]
-            guard SecItemUpdate(query(account) as CFDictionary, change as CFDictionary) == errSecSuccess
-            else { throw TransferError.access }
-        } else if status != errSecSuccess { throw TransferError.access }
-    }
-
-    func remove(_ account: String) throws {
-        let status = SecItemDelete(query(account) as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else { throw TransferError.access }
-    }
 }
 
 /// A single advisory lock covers keyboard edits and imports across processes.
@@ -74,15 +18,22 @@ struct DataVault: Sendable {
 
     private func key(create: Bool) throws -> SymmetricKey {
         if let testingKey { return testingKey }
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "FuyaoKeychainGroup") as? String,
-              !group.isEmpty else { throw TransferError.access }
-        let keychain = DeviceKeychain(service: "FuyaoKeyboard.personal.v1", group: group)
-        if let data = try keychain.read("key"), data.count == 32 { return SymmetricKey(data: data) }
-        guard create else { throw TransferError.access }
+        let keychain = DeviceKeychain.personal
+        if let data = try keychain.read() {
+            guard data.count == 32 else { throw TransferError.access }
+            return SymmetricKey(data: data)
+        }
+        // Missing or inaccessible keys must never split an existing vault
+        // between old and new keys, even on a write to a different file.
+        guard create, try canCreateKey() else { throw TransferError.access }
         let key = SymmetricKey(size: .bits256)
-        try keychain.save(key.withUnsafeBytes { Data($0) }, account: "key", replace: false)
-        guard let data = try keychain.read("key"), data.count == 32 else { throw TransferError.access }
+        try keychain.save(key.withUnsafeBytes { Data($0) })
+        guard let data = try keychain.read(), data.count == 32 else { throw TransferError.access }
         return SymmetricKey(data: data)
+    }
+
+    func canCreateKey() throws -> Bool {
+        try FileManager.default.contentsOfDirectory(atPath: directory.path).allSatisfy { $0 == ".DS_Store" }
     }
 
     func locked<T>(write: Bool = true, _ body: () throws -> T) throws -> T {

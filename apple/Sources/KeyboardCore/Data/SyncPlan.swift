@@ -83,17 +83,11 @@ public struct SyncPlan: Codable, Sendable {
 /// lock. Never put the server address, bookmark, passwords or device in logs.
 public actor SyncCoordinator {
     public static let shared = SyncCoordinator()
-    private var keychain: DeviceKeychain {
-        get throws {
-            guard let group = Bundle.main.object(forInfoDictionaryKey: "FuyaoTransferKeychainGroup") as? String,
-                  !group.isEmpty else { throw TransferError.access }
-            return DeviceKeychain(service: "FuyaoKeyboard.sync.v1", group: group)
-        }
-    }
+    private let keychain = DeviceKeychain.sync
     private var busy = false
 
     public func plan() throws -> SyncPlan? {
-        guard let bytes = try keychain.read("plan") else { return nil }
+        guard let bytes = try keychain.read() else { return nil }
         return try JSONDecoder().decode(SyncPlan.self, from: bytes)
     }
 
@@ -113,13 +107,13 @@ public actor SyncCoordinator {
             if old.rimeDeviceName != plan.rimeDeviceName { plan.lastSuccess = nil }
             #endif
         }
-        try keychain.save(JSONEncoder().encode(plan), account: "plan", replace: true)
+        try keychain.save(JSONEncoder().encode(plan))
         return plan
     }
 
     public func disconnect() throws {
         guard !busy else { throw TransferError.conflict }
-        try keychain.remove("plan")
+        try keychain.remove()
     }
 
     public func run(root: URL, background: Bool, allowed: @escaping @Sendable () -> Bool) async throws -> SyncPlan {
@@ -156,7 +150,7 @@ public actor SyncCoordinator {
         try await exchange(plan, vault: vault, storage: storage, allowed: allowed)
         #endif
         plan.lastSuccess = .now
-        try keychain.save(JSONEncoder().encode(plan), account: "plan", replace: true)
+        try keychain.save(JSONEncoder().encode(plan))
         return plan
     }
 

@@ -34,9 +34,14 @@ struct ClipboardSettings: View {
                     Text("只保存主动粘贴的文字。敏感条目会遮罩，不能分词或转存为常用语。")
                 }
             }
-            if let error { Text(error).foregroundStyle(.red) }
+            if let error {
+                Text(error).foregroundStyle(.red)
+                #if os(macOS)
+                KeychainAccessButton(item: .personal) { perform {} }
+                #endif
+            }
             if rows.isEmpty {
-                ContentUnavailableView("暂无内容", systemImage: "doc.on.clipboard")
+                if error == nil { ContentUnavailableView("暂无内容", systemImage: "doc.on.clipboard") }
             } else {
                 Section {
                     ForEach(rows) { item in
@@ -91,7 +96,12 @@ struct ClipboardSettings: View {
             Form {
                 TextField("内容", text: $draft, axis: .vertical)
                     .lineLimit(3...10).privacySensitive()
-                if let error { Text(error).foregroundStyle(.red) }
+                if let error {
+                    Text(error).foregroundStyle(.red)
+                    #if os(macOS)
+                    KeychainAccessButton(item: .personal) { self.error = nil }
+                    #endif
+                }
             }
             .formStyle(.grouped)
             .navigationTitle(phrases ? Text("常用语") : Text("剪贴板"))
@@ -125,6 +135,14 @@ struct ClipboardSettings: View {
         } catch TransferError.sensitive {
             error = "敏感内容不能保存为常用语。"
         } catch {
+            #if os(macOS)
+            if DeviceKeychain.personal.needsAuthorization {
+                rows.removeAll()
+                selection.removeAll()
+                self.error = "无法读取加密数据。请授权当前应用访问钥匙串。"
+                return
+            }
+            #endif
             self.error = "无法读写条目。请解锁设备后重试。"
         }
     }

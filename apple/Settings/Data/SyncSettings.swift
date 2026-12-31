@@ -19,12 +19,22 @@ struct SyncSettings: View {
     @State private var chooseFolder = false
     @State private var disconnect = false
     @State private var active = false
+    @State private var credentialsLocked = false
     @State private var busy = false
     @State private var operation: Task<Void, Never>?
     @AppStorage("personalLearning", store: KeyboardStorage.defaults) private var learning = false
 
     var body: some View {
         Form {
+            #if os(macOS)
+            if credentialsLocked {
+                Section {
+                    KeychainAccessButton(item: .sync) { Task { await loadPlan() } }
+                } footer: {
+                    Text("授权后可读取原有同步计划，并恢复已启用的后台同步。")
+                }
+            }
+            #endif
             Section {
                 Picker("存储位置", selection: $location) {
                     #if os(macOS)
@@ -79,7 +89,7 @@ struct SyncSettings: View {
                     Text("各设备使用同一专用目录和 12 至 256 个字符的恢复口令。密码、口令和目录授权仅存放在本机钥匙串中。")
                 }
             }
-            .disabled(busy)
+            .disabled(busy || credentialsLocked)
             Section {
                 if location != .rime {
                     Toggle("同时同步 Rime 词库快照", isOn: $plan.dictionaries)
@@ -96,7 +106,7 @@ struct SyncSettings: View {
                 Text("后台同步时间由系统决定。")
                 #endif
             }
-            .disabled(busy)
+            .disabled(busy || credentialsLocked)
             Section {
                 if busy {
                     ProgressView()
@@ -106,11 +116,17 @@ struct SyncSettings: View {
                     Button("停止") { operation?.cancel() }
                 } else {
                     Button("保存计划") { save(now: false) }
-                        .disabled(plan.scheduled && !learning)
-                    Button("保存并立即同步") { save(now: true) }.disabled(!learning)
-                    if active { Button("断开本机连接", role: .destructive) { disconnect = true } }
+                        .disabled(credentialsLocked || (plan.scheduled && !learning))
+                    Button("保存并立即同步") { save(now: true) }.disabled(credentialsLocked || !learning)
+                    if active && !credentialsLocked { Button("断开本机连接", role: .destructive) { disconnect = true } }
                 }
-                if let status { Text(status) }
+                if let status {
+                    Text(status)
+                    #if os(macOS)
+                    KeychainAccessButton(item: .sync) { self.status = nil }
+                    KeychainAccessButton(item: .personal) { self.status = nil }
+                    #endif
+                }
             } footer: {
                 if location == .rime {
                     Text("同步时由输入法合并词库，不会替换方案。其他 Rime 客户端也需要执行同步。")
@@ -125,20 +141,7 @@ struct SyncSettings: View {
             #if os(macOS)
             installedName = SyncPlan.currentRimeDeviceName(root: root)
             #endif
-            do {
-                if let saved = try await SyncCoordinator.shared.plan() {
-                    plan = saved
-                    active = true
-                    location = plan.folder == nil ? .webDAV : .directory
-                    #if os(macOS)
-                    if let learning = plan.rimeLearning {
-                        location = .rime
-                        includeLearning = learning
-                    }
-                    #endif
-                    folder = try plan.directory()?.path(percentEncoded: false) ?? ""
-                }
-            } catch { status = transferMessage(error) }
+            await loadPlan()
         }
         .onDisappear { operation?.cancel() }
         .fileImporter(isPresented: $chooseFolder, allowedContentTypes: [.folder]) { result in
@@ -162,6 +165,33 @@ struct SyncSettings: View {
                     } catch { status = transferMessage(error) }
                 }
             }
+        }
+    }
+
+    private func loadPlan() async {
+        do {
+            let saved = try await SyncCoordinator.shared.plan()
+            let reschedule = credentialsLocked
+            credentialsLocked = false
+            status = nil
+            if let saved {
+                plan = saved
+                active = true
+                location = plan.folder == nil ? .webDAV : .directory
+                #if os(macOS)
+                if let learning = plan.rimeLearning {
+                    location = .rime
+                    includeLearning = learning
+                }
+                #endif
+                folder = try plan.directory()?.path(percentEncoded: false) ?? ""
+            }
+            if reschedule { try await BackupScheduler.update(root: root) }
+        } catch {
+            #if os(macOS)
+            credentialsLocked = DeviceKeychain.sync.needsAuthorization
+            #endif
+            status = credentialsLocked ? nil : transferMessage(error)
         }
     }
 
