@@ -100,6 +100,7 @@ final class CandidatePanel: NSPanel {
         focused = kept ?? highlighted ?? buttons.first
         focused?.current = true
         let frame = CandidateLayout.frame(fitting: candidates.contentSize, at: rect, in: screen.visibleFrame)
+        guard !frame.isEmpty else { hide(); return }
         setFrame(frame, display: false)
         candidates.layoutSubtreeIfNeeded()
         candidates.reveal(focused)

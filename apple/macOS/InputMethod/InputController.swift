@@ -13,6 +13,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
     }
     @MainActor private var input: InputSession?
     @MainActor private var panel: CandidatePanel?
+    @MainActor private var reposition: Task<Void, Never>?
     @MainActor private var marked = ""
     @MainActor private var markedCaret = 0
     @MainActor private var filter = CandidateFilter.all
@@ -44,6 +45,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
 
     override func deactivateServer(_ sender: Any!) {
         MainActor.assumeIsolated {
+            reposition?.cancel()
             quickMenu?.dismiss()
             menuItems.removeAll()
             input?.reset()
@@ -178,32 +180,39 @@ final class InputController: IMKInputController, @unchecked Sendable {
         return input.key(Int32(value), modifiers: flags.contains(.shift) ? 1 : 0)
     }
 
-    @MainActor private func anchor() -> NSRect {
-        var frame = NSRect.zero
-        if let client = client() {
-            let position = client.selectedRange().location
-            _ = client.attributes(forCharacterIndex: position == NSNotFound ? 0 : position, lineHeightRectangle: &frame)
-        }
-        if frame == .zero || !frame.minX.isFinite || !frame.minY.isFinite ||
-            !frame.maxX.isFinite || !frame.maxY.isFinite {
-            frame = NSRect(origin: NSEvent.mouseLocation, size: .zero)
-        }
-        return frame
+    @MainActor private func anchor() -> NSRect? {
+        CandidateLayout.anchor(client: client(), marked: marked, caret: markedCaret)
     }
 
     @MainActor private func render() {
         guard let input, let client = client() else { return }
-        if input.preedit != marked || input.markedSelection.location != markedCaret {
+        reposition?.cancel()
+        let moved = input.preedit != marked || input.markedSelection.location != markedCaret
+        if moved {
             marked = input.preedit
             markedCaret = input.markedSelection.location
             client.setMarkedText(marked, selectionRange: input.markedSelection, replacementRange: replacement)
         }
         guard !input.candidates.isEmpty || input.conversionText != nil else { panel?.hide(); return }
-        let rect = anchor()
+        let initial = anchor()
+        present(input, at: initial)
+        // Some hosts publish the new line geometry after setMarkedText returns.
+        if moved || initial == nil {
+            reposition = Task { @MainActor [weak self, weak input] in
+                do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+                guard let self, let input, self.input === input, let rect = self.anchor(), rect != initial else { return }
+                self.present(input, at: rect)
+            }
+        }
+    }
+
+    @MainActor private func present(_ input: InputSession, at rect: NSRect?) {
         let screens = NSScreen.screens
-        guard let screen = screens.first(where: { $0.frame.contains(rect.origin) })
-                ?? screens.first(where: { $0.frame.intersects(rect) })
-                ?? screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main else { return }
+        guard let rect, let screen = screens.first(where: { $0.frame.contains(NSPoint(x: rect.origin.x, y: rect.midY)) })
+            ?? screens.first(where: { $0.frame.intersects(rect.standardized.insetBy(dx: -0.5, dy: 0)) }) else {
+            panel?.hide()
+            return
+        }
         if panel == nil {
             let window = CandidatePanel()
             window.clearFilter = { [weak self] in
@@ -265,7 +274,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             if let session { self?.toggleConversion(session) }
         }
         defer { quickMenu = nil }
-        quick.show(for: session, at: anchor().origin)
+        quick.show(for: session, at: anchor()?.origin ?? NSEvent.mouseLocation)
     }
 
     override func menu() -> NSMenu! {
