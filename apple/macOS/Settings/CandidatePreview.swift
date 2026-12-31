@@ -159,7 +159,7 @@ struct CandidatePreview: View {
                         "痘痘", "点的", "党的", "懂的", "抵达", "道德", "电动", "大地", "单调", "叮咚", "当代", "点点"]
             case .radical, .strokes: return Array("得待到对道地单动淡定点党懂抵达打登多等弟").map(String.init)
             case .emoji: return ["✅", "🉐", "⌛️", "🧍", "👏🏽", "❤️", "🌦️", "👩🏻‍💻"]
-            case .components: return ["骉", "驫"]
+            case .components: return ["十", "丝", "维", "石", "食", "纸", "展", "士", "店", "氏"]
             }
         }
 
@@ -171,7 +171,7 @@ struct CandidatePreview: View {
             case .words: style.mode == .paged ? "wo jue d" : "d s a"
             }
             view.configure(style: style, expanded: expanded, canExpand: !suggestion, tab: tab,
-                           preedit: style.showCode ? (tab == .components ? "ma ma ma" : code) : "",
+                           preedit: style.showCode ? (tab == .components ? "shi" : code) : "",
                            page: page, last: suggestion || page == 1, conversion: false,
                            darkOverride: dark)
             let examples = words.enumerated().map { index, text in
@@ -185,8 +185,7 @@ struct CandidatePreview: View {
                 return Candidate(index: index, text: text, comment: note)
             }
             let filter = expanded ? tab.filter : .all
-            let groups = filter == .all ? [CandidateGroup(words: examples)]
-                : HanIndex.bundled?.filter(examples, mode: filter) ?? [CandidateGroup(words: examples)]
+            let groups = filter.groups(examples)
             // Let the shared panel label keys in display order, including filtered groups.
             for group in groups {
                 if let heading = group.heading { view.addHeading(heading) }

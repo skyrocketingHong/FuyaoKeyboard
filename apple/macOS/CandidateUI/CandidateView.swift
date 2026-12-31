@@ -2,37 +2,18 @@
 import AppKit
 import KeyboardCore
 
-enum CandidateTab: CaseIterable {
-    case frequency, radical, strokes, emoji, components
-    var title: LocalizedStringResource {
-        switch self {
-        case .frequency: "词频"
-        case .radical: "部首"
-        case .strokes: "笔画"
-        case .emoji: "表情"
-        case .components: "拆字"
-        }
-    }
-    var filter: CandidateFilter {
-        switch self {
-        case .frequency, .components: .all
-        case .radical: .radical
-        case .strokes: .strokes
-        case .emoji: .emoji
-        }
-    }
-}
-
 @MainActor private final class CandidateDocument: NSView {
     override var isFlipped: Bool { true }
     var lines = [CGFloat]()
+    var groupWidth: CGFloat = 0
     var thickness: CGFloat = 0
     var separator = NSColor.separatorColor
     override func draw(_ dirtyRect: NSRect) {
         guard thickness > 0 else { return }
         separator.setFill()
+        if groupWidth > 0 { NSRect(x: groupWidth - thickness, y: 0, width: thickness, height: bounds.height).fill() }
         for y in lines where dirtyRect.minY <= y && dirtyRect.maxY >= y {
-            NSRect(x: 0, y: y, width: bounds.width, height: thickness).fill()
+            NSRect(x: groupWidth, y: y, width: bounds.width - groupWidth, height: thickness).fill()
         }
     }
 }
@@ -60,7 +41,9 @@ final class CandidateView: NSView {
     private let tint = NSView()
     private let disclosure = NSButton()
     private let divider = NSView()
-    private let footer = NSStackView()
+    private let footer = CandidateFilterBar()
+    private let footerLine = NSView()
+    private var enteringGroup = false
     private let pager = NSGlassEffectView()
     private let controls = NSStackView()
     private var headings = Set<Int>()
@@ -115,8 +98,8 @@ final class CandidateView: NSView {
         divider.wantsLayer = true
         canvas.autoresizesSubviews = false
         for view in [blur, tint, canvas] { addSubview(view) }
-        for view in [header, scroll, footer, divider, disclosure] { canvas.addSubview(view) }
-        for stack in [header, controls, footer] {
+        for view in [header, scroll, footer, footerLine, divider, disclosure] { canvas.addSubview(view) }
+        for stack in [header, controls] {
             stack.orientation = .horizontal
             stack.alignment = .centerY
             stack.spacing = 0
@@ -136,9 +119,9 @@ final class CandidateView: NSView {
         pager.style = .regular
         pager.cornerRadius = 13
         pager.contentView = controls
-        footer.distribution = .fillEqually
-        footer.wantsLayer = true
-        footer.layer?.cornerRadius = 7
+        footer.target = self
+        footer.action = #selector(filter(_:))
+        footerLine.wantsLayer = true
         disclosure.isBordered = false
         disclosure.title = ""
         disclosure.target = self
@@ -158,6 +141,9 @@ final class CandidateView: NSView {
     }
 
     @objc private func displayOptionsChanged() {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            for case let label as NSTextField in document.subviews { label.layer?.removeAnimation(forKey: "index") }
+        }
         applyDisplayOptions()
     }
 
@@ -184,20 +170,15 @@ final class CandidateView: NSView {
             for case let label as NSTextField in header.arrangedSubviews {
                 label.textColor = contrast ? .labelColor : style.color(.code, dark: dark)
             }
-            footer.layer?.backgroundColor = NSColor.quaternaryLabelColor.cgColor
-            for case let button as NSButton in footer.arrangedSubviews {
-                let active = button.state == .on
-                button.contentTintColor = contrast ? .labelColor : style.color(.filter, dark: dark)
-                button.layer?.backgroundColor = active ? NSColor.tertiaryLabelColor.cgColor : nil
-                button.setAccessibilitySelected(active)
-            }
+            footerLine.layer?.backgroundColor = line.cgColor
+            footer.setInk(contrast ? nil : style.overrideColor(.filter, dark: dark))
         }
         document.needsDisplay = true
         for view in document.subviews { view.needsDisplay = true }
     }
 
     private func clearControls() {
-        for stack in [controls, header, footer] {
+        for stack in [controls, header] {
             for view in stack.arrangedSubviews { stack.removeArrangedSubview(view); view.removeFromSuperview() }
         }
     }
@@ -223,6 +204,7 @@ final class CandidateView: NSView {
     func configure(style: CandidateStyle, expanded: Bool, canExpand: Bool, tab: CandidateTab?,
                    preedit: String, page: Int, last: Bool, conversion: Bool, darkOverride: Bool? = nil) {
         more = nil
+        enteringGroup = headings.isEmpty && expanded && (tab == .radical || tab == .strokes)
         headings.removeAll()
         pending.removeAll(keepingCapacity: true)
         let next = Controls(tab: tab, preedit: preedit, page: page, last: last,
@@ -274,25 +256,7 @@ final class CandidateView: NSView {
             header.addArrangedSubview(pager)
         }
         naturalHeaderWidth = header.arrangedSubviews.isEmpty ? 0 : ceil(header.fittingSize.width)
-        if hasFooter {
-            let selectedTab = tab
-            for (i, tab) in CandidateTab.allCases.enumerated() {
-                let title = keyboardString(tab.title)
-                let button = NSButton(title: title, target: self, action: #selector(filter(_:)))
-                button.isBordered = false
-                button.wantsLayer = true
-                button.layer?.cornerRadius = 6
-                button.setButtonType(.momentaryPushIn)
-                button.tag = i
-                button.font = .systemFont(ofSize: style[.controlSize], weight: .medium)
-                button.lineBreakMode = .byTruncatingTail
-                button.toolTip = title
-                button.state = selectedTab == tab ? .on : .off
-                button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-                footer.addArrangedSubview(button)
-                button.heightAnchor.constraint(equalTo: footer.heightAnchor).isActive = true
-            }
-        }
+        if hasFooter { footer.update(tab: tab) }
         let title = expanded ? keyboardString("收起候选") : keyboardString("展开候选")
         disclosure.image = NSImage(systemSymbolName: expanded ? "chevron.up" : "chevron.down", accessibilityDescription: title)?
             .withSymbolConfiguration(.init(pointSize: style[.controlSize] * 0.65, weight: .bold))
@@ -315,7 +279,11 @@ final class CandidateView: NSView {
 
     @objc private func turn(_ sender: NSButton) { pageAction?(sender.tag) }
     @objc private func toggle() { toggleExpanded?() }
-    @objc private func filter(_ sender: NSButton) { changeTab?(CandidateTab.allCases[sender.tag]) }
+    @objc private func filter(_ sender: NSSegmentedControl) {
+        let index = sender.selectedSegment
+        guard CandidateTab.allCases.indices.contains(index), CandidateTab.allCases[index] != configuration?.tab else { return }
+        changeTab?(CandidateTab.allCases[index])
+    }
     @objc private func didScroll() {
         guard expanded, offset.y > 0, scroll.documentVisibleRect.maxY >= document.bounds.height - 1,
               let more else { return }
@@ -349,24 +317,32 @@ final class CandidateView: NSView {
     }
 
     func addHeading(_ heading: String) {
+        if pending.count < reusable.count, let label = reusable[pending.count] as? NSTextField,
+           label.stringValue == heading {
+            add(label, heading: true)
+            return
+        }
         let label = NSTextField(labelWithString: heading)
         label.font = fonts.note
+        label.alignment = .center
         label.textColor = .secondaryLabelColor
+        label.wantsLayer = true
         add(label, heading: true)
     }
 
     func addWord(_ word: Candidate, numbered: Bool = true) -> CandidateButton {
         // Shortcuts follow the rendered list, not the engine's pre-ranking IDs.
         let position = pending.count - headings.count
-        let leading = !expanded && style.mode == .vertical && !singleColumn
+        let leading = expanded || (style.mode == .vertical && !singleColumn)
+        let component = expanded && configuration?.tab == .components
         let number = numbered && position < 10 ? (position + 1) % 10 : nil
         if pending.count < reusable.count, let button = reusable[pending.count] as? CandidateButton,
-           button.word == word, button.number == number {
+           button.word == word, button.number == number, button.component == component {
             button.alignLeading = leading
             add(button)
             return button
         }
-        let button = CandidateButton(word: word, number: number, style: style, fonts: fonts)
+        let button = CandidateButton(word: word, number: number, style: style, fonts: fonts, component: component)
         button.alignLeading = leading
         add(button)
         return button
@@ -412,7 +388,8 @@ final class CandidateView: NSView {
         let items = firstRow ? Array(itemSizes.prefix(Int(style[.columns]))) : itemSizes
         return CandidateFlow(items: items, headings: headings,
                       style: style, expanded: !firstRow && expanded, width: width,
-                      singleColumn: singleColumn, disclosure: disclosure) { index, cellWidth in
+                      singleColumn: singleColumn, components: expanded && configuration?.tab == .components,
+                      disclosure: disclosure) { index, cellWidth in
             (views[index] as? CandidateButton)?.height(for: cellWidth) ?? 0
         }
     }
@@ -443,7 +420,9 @@ final class CandidateView: NSView {
             }
         }
         let rows = expanded || style.mode == .vertical ? Int(style[.rows]) : 1
-        return NSSize(width: width, height: ceil(headerHeight + list.height(forRows: rows) + footerHeight))
+        // The filter remains under the pointer, even for a sparse emoji result.
+        let height = max(list.height(forRows: rows), hasFooter ? CGFloat(rows) * list.rowHeight : 0)
+        return NSSize(width: width, height: ceil(headerHeight + height + footerHeight))
     }
 
     override func layout() {
@@ -473,22 +452,19 @@ final class CandidateView: NSView {
         divider.isHidden = arrow == 0
         divider.frame = NSRect(x: max(0, w - arrow), y: 5, width: document.thickness, height: max(0, height - 10))
         footer.isHidden = bottom == 0
-        let footerWidth = min(max(0, w - 60), max(302, footer.fittingSize.width))
+        footerLine.isHidden = bottom == 0
         if bottom > 0 {
-            let maxWidth = footerWidth / CGFloat(CandidateTab.allCases.count) - 5
-            let size = style[.controlSize]
-            let face = NSFont.systemFont(ofSize: size, weight: .medium)
-            for case let button as NSButton in footer.arrangedSubviews {
-                let measured = (button.title as NSString).size(withAttributes: [.font: face]).width
-                let adjusted = max(9, min(size, floor(size * maxWidth / max(measured, 1))))
-                if button.font?.pointSize != adjusted { button.font = .systemFont(ofSize: adjusted, weight: .medium) }
-            }
+            let margin = min(buttonWidth, w / 4)
+            footer.position(in: NSRect(x: margin, y: 0, width: w - 2 * margin, height: bottom),
+                            pointSize: style[.controlSize])
+            footerLine.frame = NSRect(x: 0, y: bottom, width: w, height: document.thickness)
         }
-        footer.frame = NSRect(x: (w - footerWidth) / 2, y: 6, width: footerWidth, height: max(0, bottom - 12))
         let list: CandidateFlow
         if let sizing, revealingWidth || sizing.size.width == scroll.frame.width { list = sizing }
         else { list = flow(width: w, disclosure: arrow) }
         document.lines = list.separators
+        document.groupWidth = list.groupWidth
+        document.needsDisplay = true
         document.setFrameSize(list.size)
         for (index, view) in document.subviews.enumerated() where index < list.frames.count {
             let frame = list.frames[index]
@@ -500,9 +476,30 @@ final class CandidateView: NSView {
             }
         }
         positionFirstRow()
+        if enteringGroup {
+            enteringGroup = false
+            revealGroupLabels(width: list.groupWidth)
+        }
         // Keep the overlay scrollbar off the click target on compact rows.
         scroll.verticalLineScroll = list.rowHeight
         scroll.hasVerticalScroller = (expanded || style.mode == .vertical) && list.size.height > height
+    }
+
+    // In system Pinyin the words switch immediately. Only a newly shown
+    // index slides in. Switching between radicals and strokes keeps it in place.
+    private func revealGroupLabels(width: CGFloat) {
+        let duration = style.transitionDuration(expanding: true)
+        guard duration > 0, width > 0, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let slide = CABasicAnimation(keyPath: "transform.translation.x")
+        slide.fromValue = -width
+        slide.toValue = 0
+        slide.duration = duration
+        slide.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        let viewport = NSRect(origin: .zero, size: scroll.contentView.bounds.size)
+        let views = document.subviews
+        for index in headings where views.indices.contains(index) && views[index].frame.intersects(viewport) {
+            views[index].layer?.add(slide, forKey: "index")
+        }
     }
 
     // Use the visible height in both directions. The preview and IMK now

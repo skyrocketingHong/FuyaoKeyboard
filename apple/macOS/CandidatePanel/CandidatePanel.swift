@@ -302,8 +302,7 @@ final class CandidatePanel: NSPanel {
         } else {
             words = input.candidates
         }
-        let groups = filter == .all ? [CandidateGroup(words: words)]
-            : HanIndex.bundled?.filter(words, mode: filter) ?? [CandidateGroup(words: words)]
+        let groups = filter.groups(words)
         let numbered = draft == nil && !input.showingSuggestions && input.schemaID != "t9"
         for group in groups {
             if let heading = group.heading { candidates.addHeading(heading) }

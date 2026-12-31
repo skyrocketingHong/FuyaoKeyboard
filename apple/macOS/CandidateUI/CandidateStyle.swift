@@ -82,7 +82,7 @@ struct CandidateStyle: Codable, Equatable {
             case .numberSize: ("序号字号", .type, 8.5, 7...26, 0.5)
             case .noteSize: ("注释字号", .type, 11, 8...32, 0.5)
             case .codeSize: ("编码字号", .type, 13, 9...32, 0.5)
-            case .controlSize: ("翻页与筛选字号", .type, 14, 10...22, 0.5)
+            case .controlSize: ("翻页与筛选字号", .type, 15, 10...22, 0.5)
             case .corner: ("面板圆角", .effects, 15, 0...40, 0.5)
             case .highlightCorner: ("高亮圆角", .effects, 12, 0...32, 0.5)
             case .border: ("边框宽度", .effects, 0.75, 0...4, 0.25)
@@ -212,8 +212,12 @@ struct CandidateStyle: Codable, Equatable {
         }
     }
 
+    func overrideColor(_ ink: Ink, dark: Bool) -> NSColor? {
+        colors[(dark ? "dark." : "light.") + ink.rawValue].map(Self.color)
+    }
+
     @MainActor func color(_ ink: Ink, dark: Bool) -> NSColor {
-        if let value = colors[(dark ? "dark." : "light.") + ink.rawValue] { return Self.color(value) }
+        if let custom = overrideColor(ink, dark: dark) { return custom }
         switch ink {
         case .selection:
             // Resolve each swatch in its own appearance, even when the editor

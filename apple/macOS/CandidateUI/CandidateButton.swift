@@ -23,6 +23,7 @@ struct CandidateTypography {
 final class CandidateButton: NSButton {
     let word: Candidate
     let number: Int?
+    let component: Bool
     private let wordLabel: NSAttributedString
     private let numberLabel: NSAttributedString?
     private let noteLabel: NSAttributedString?
@@ -41,11 +42,18 @@ final class CandidateButton: NSButton {
         }
     }
 
-    init(word: Candidate, number: Int?, style: CandidateStyle, fonts: CandidateTypography) {
+    init(word: Candidate, number: Int?, style: CandidateStyle, fonts: CandidateTypography,
+         component: Bool = false) {
         self.word = word
+        self.component = component
         self.number = number
         self.style = style
-        let note = style.showComments ? word.comment : ""
+        let note: String
+        if component, let reading = word.text.applyingTransform(.mandarinToLatin, reverse: false), reading != word.text {
+            note = reading
+        } else {
+            note = style.showComments ? word.comment : ""
+        }
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byCharWrapping
         wordLabel = NSAttributedString(string: word.text, attributes: [.font: fonts.word, .paragraphStyle: paragraph])
@@ -122,7 +130,8 @@ final class CandidateButton: NSButton {
         let natural = showNote ? metrics.width : numberWidth + wordBounds.width
         let opticalInset: CGFloat = style.mode == .compact && numberLabel != nil ? 1.5 : 0
         let centered = max(1, (bounds.width - natural) / 2 - opticalInset)
-        var x = alignLeading ? min(centered, max(8, style[.padding])) : centered
+        let indent = numberLabel == nil && style.showNumbers ? style[.numberSize] + gap : 0
+        var x = alignLeading ? min(centered, max(3, style[.padding] - 2) + indent) : centered
         func draw(_ label: NSAttributedString?, ink: CandidateStyle.Ink, selection: CandidateStyle.Ink) {
             guard let label else { return }
             let color = contrast ? (current ? highContrast : .labelColor)
@@ -140,6 +149,9 @@ final class CandidateButton: NSButton {
         }
         draw(numberLabel, ink: .number, selection: .selectedNumber)
         draw(wordLabel, ink: .text, selection: .selectedText)
-        if showNote { draw(noteLabel, ink: .comment, selection: .selectedText) }
+        if showNote, let noteLabel {
+            if component { x = max(x, bounds.width - noteLabel.size().width - max(6, style[.padding])) }
+            draw(noteLabel, ink: .comment, selection: .selectedText)
+        }
     }
 }

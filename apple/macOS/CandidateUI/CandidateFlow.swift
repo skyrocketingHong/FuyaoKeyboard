@@ -2,11 +2,12 @@
 import Foundation
 
 /// Keep a fixed word count per row, but let each phrase use its own text width.
-/// Group headings always occupy a separate row.
+/// Group labels occupy a leading column beside the first row of each group.
 struct CandidateFlow {
     var frames = [CGRect]()
     var size = CGSize.zero
     let rowHeight: CGFloat
+    let groupWidth: CGFloat
     var separators = [CGFloat]()
 
     func height(forRows count: Int) -> CGFloat {
@@ -30,13 +31,14 @@ struct CandidateFlow {
     }
 
     init(items: [CGSize], headings: Set<Int>, style: CandidateStyle, expanded: Bool, width: CGFloat,
-         singleColumn: Bool = false, disclosure: CGFloat = 0,
+         singleColumn: Bool = false, components: Bool = false, disclosure: CGFloat = 0,
          wrappedHeight: (_ index: Int, _ width: CGFloat) -> CGFloat = { _, _ in 0 }) {
         let width = max(0, width - disclosure)
         let inset = min(style[.inset], width / 4)
         rowHeight = ceil(max((items.map(\.height).max() ?? 0) + 2 * inset, style[.rowHeight]))
-        let available = width - 2 * inset
-        let requested = singleColumn || (!expanded && style.mode == .vertical) ? 1 : Int(style[.columns])
+        groupWidth = headings.isEmpty ? 0 : min(width / 3, max(28, ceil(style[.noteSize] * 2 + 6)))
+        let available = max(0, width - 2 * inset - groupWidth)
+        let requested = singleColumn || (!expanded && style.mode == .vertical) ? 1 : (components ? 2 : Int(style[.columns]))
         let minimum = style.minimumCellWidth
         let capacity = Int((available + disclosure - CandidateStyle.disclosureWidth) / minimum)
         let columns = max(1, min(requested, capacity))
@@ -46,11 +48,18 @@ struct CandidateFlow {
         var y: CGFloat = 0
         var start = 0
         while start < items.count {
-            let heading = headings.contains(start)
-            var end = start + 1
-            if !heading {
-                while end < items.count, end - start < columns, !headings.contains(end) { end += 1 }
+            if headings.contains(start) {
+                let height = min(rowHeight, items[start].height)
+                frames.append(CGRect(x: 0, y: y + (rowHeight - height) / 2, width: groupWidth, height: height))
+                start += 1
+                if start == items.count || headings.contains(start) {
+                    y += rowHeight
+                    if start < items.count { separators.append(y) }
+                }
+                continue
             }
+            var end = start + 1
+            while end < items.count, end - start < columns, !headings.contains(end) { end += 1 }
             let range = start..<end
             let extra = range.map { max(0, items[$0].width - minimum) }
             let total = extra.reduce(0, +)
@@ -68,12 +77,14 @@ struct CandidateFlow {
             // words, spread the remaining space between the hit targets.
             let spacing = compact ? gap + max(0, spare - style[.inset]) : gap
             var height = rowHeight
-            var x = inset
+            var x = groupWidth + inset
             for (offset, index) in range.enumerated() {
                 let base = bases[offset]
                 let allocated = minimum + base + (extra[offset] - base) * scale
-                let w = heading || columns == 1 ? available : allocated + (compact ? 0 : spare)
-                if !heading && items[index].width > w {
+                let w = components || columns == 1
+                    ? (available - CGFloat(columns - 1) * gap) / CGFloat(columns)
+                    : allocated + (compact ? 0 : spare)
+                if items[index].width > w {
                     height = max(height, ceil(wrappedHeight(index, w) + 2 * inset))
                 }
                 frames.append(CGRect(x: x, y: y + inset, width: w, height: 0))

@@ -58,7 +58,10 @@ import Testing
     let grouped = CandidateFlow(items: items, headings: [0, 3], style: style, expanded: true, width: 410)
     #expect(grouped.frames[0].width == grouped.frames[3].width)
     #expect(grouped.frames[3].minY > grouped.frames[2].minY)
-    #expect(grouped.frames[4].minY > grouped.frames[3].minY)
+    #expect(grouped.frames[4].midY == grouped.frames[3].midY)
+    #expect(grouped.frames[3].maxX < grouped.frames[4].minX)
+    #expect(grouped.frames[1].midY == grouped.frames[0].midY)
+    #expect(grouped.groupWidth == 28)
     #expect(grouped.frames[4].minX == grouped.frames[1].minX)
 }
 
@@ -370,4 +373,44 @@ import Testing
     style.showFilters = false
     _ = populate(expanded: true, tab: .frequency)
     #expect(!view.cycleTab(backward: true))
+}
+
+@MainActor @Test func systemFilterBarStaysPutAndReadingsKeepTheOriginalCandidate() throws {
+    let view = CandidateView(preview: true)
+    var style = CandidateStyle()
+    style[.columns] = 9
+    let words = ["骉", "驫", "明"].enumerated().map { Candidate(index: -100 - $0.offset, text: $0.element) }
+    var initial: CGRect?
+    for (index, tab) in CandidateTab.allCases.enumerated() {
+        view.configure(style: style, expanded: true, canExpand: true, tab: tab, preedit: "",
+                       page: 0, last: true, conversion: false)
+        if tab == .radical || tab == .strokes { view.addHeading(tab == .radical ? "马" : "9") }
+        let buttons = words.map { view.addWord($0) }
+        view.finishUpdates()
+        view.frame.size = view.fittedSize(maxWidth: 420, matching: 420)
+        view.layoutSubtreeIfNeeded()
+        #expect(view.frame.height == 183)
+        let bar = try #require(view.subviews.flatMap(\.subviews).compactMap { $0 as? CandidateFilterBar }.first)
+        #expect(bar.role == .valueSelection && bar.selectedSegment == index)
+        if let initial { #expect(bar.frame == initial) } else { initial = bar.frame }
+        if tab == .components {
+            #expect(buttons[0].frame.minY == buttons[1].frame.minY)
+            #expect(buttons[2].frame.minY > buttons[0].frame.minY)
+            #expect(buttons[0].toolTip?.contains("biāo") == true)
+        }
+        #expect(view.shortcut(1) == words[0])
+    }
+}
+
+@Test func macRadicalIndexOrdersGroupsWithoutReorderingTheirWords() throws {
+    let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { value, _ in value.deletingLastPathComponent() }
+    let data = try Data(contentsOf: root.appending(path: "Android/app/src/main/res/raw/cjk_meta.bin"))
+    let index = try #require(HanIndex(data))
+    let words = ["河", "何", "候", "一", "三", "海", "水", "𠀀"].enumerated()
+        .map { Candidate(index: $0.offset, text: $0.element) }
+    let groups = CandidateFilter.radical.groups(words, index: index)
+    #expect(groups.first?.heading == "一")
+    #expect(groups.last?.heading == "?")
+    #expect(groups.first { $0.heading == "氵" }?.words.map(\.index) == [0, 5])
+    #expect(groups.first { $0.heading == "亻" }?.words.map(\.index) == [1, 2])
 }
