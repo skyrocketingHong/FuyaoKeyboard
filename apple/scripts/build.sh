@@ -125,9 +125,10 @@ if [[ $platform == all || $platform == macos ]]; then
         hash=$(codesign -dv --verbose=4 "$products/FuyaoInputMethod.app" 2>&1 | sed -n 's/^CDHash=//p')
         [[ $hash =~ ^[0-9a-f]{40}$ ]] || exit 1
         # An ad-hoc app has no Team ID for hardened runtime library validation.
-        # The settings UI uses system symbols. Omit the baker's Swift references
+        # Load custom templates from the app catalog. Omit the baker's Swift references
         # and let the linker discard the now-unused dynamic framework.
         common+=("FUYAO_LOCAL_IME_CDHASH=$hash"
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) FUYAO_LOCAL_MAC'
             'EXCLUDED_SOURCE_FILE_NAMES=$(inherited) SFGiantBackports.swift'
             'OTHER_LDFLAGS=$(inherited) -Wl,-dead_strip_dylibs')
     fi
