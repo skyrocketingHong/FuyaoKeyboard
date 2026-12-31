@@ -1,6 +1,15 @@
 {
-  "originHash" : "b7552aec303cf71fc1e14d9ecebdc5d46ff78b9cbb4a40b01d52405330c55ec4",
+  "originHash" : "18e31bb5896556395e2ca2ad797cb80e4536a6ada32e250e38facd4465dc2ed1",
   "pins" : [
+    {
+      "identity" : "sf-giant",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/edwardsanchez/sf-giant.git",
+      "state" : {
+        "revision" : "5458a089cb226a7f354038c03a402c1196d8171c",
+        "version" : "1.0.1"
+      }
+    },
     {
       "identity" : "zipfoundation",
       "kind" : "remoteSourceControl",

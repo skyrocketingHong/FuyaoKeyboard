@@ -15,6 +15,8 @@ bash apple/scripts/test.sh
 FUYAO_SIGN=0 bash apple/scripts/build.sh all
 ~~~
 
+FuyaoKeyboard 和 FuyaoKeyboardMac 已为共用的 SwiftUI 设置界面接入 [SF Giant](https://github.com/edwardsanchez/sf-giant)。首次用命令行编译应用前，请在 Xcode 中打开 [FuyaoKeyboard.xcodeproj](FuyaoKeyboard.xcodeproj)，构建任一主应用，按提示审核 `SFGiantBaker` 插件。确认信任后，命令行构建才能通过插件验证。两个应用都要保留 `Settings/Assets.xcassets`，以便 Xcode 编译插件生成的图标。
+
 首次构建需联网获取已锁定的依赖。工具链、依赖摘要、测试或包内字段不匹配时，脚本会报错退出。单平台可将 all 换为 ios、simulator 或 macos。默认使用 Debug（Beta），在构建命令前设置 FUYAO_BUILD_PHASE=release 可验证 Release。两种检查均不签名、不占用分发编号，不启动模拟器或设备。成功时每个包输出一条 JSON 记录，signatureVerified 为 false。核验记录在仓库根目录的 build/apple/unsigned/ 下。
 
 准备依赖后可打开 [FuyaoKeyboard.xcodeproj](FuyaoKeyboard.xcodeproj)。Xcode 直接构建使用本地检查生成的版本预览。共享 Scheme 支持独立编译输入法、设置应用和扩展。安装到移动设备时需要为主应用和扩展配置相同团队、匹配的开发描述文件、App Group 和钥匙串访问组。个人设置可放在已忽略的 Config/Local.xcconfig，切勿提交签名资料。
