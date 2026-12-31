@@ -331,6 +331,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     private val ignoreSystemCursor by prefs.advanced.ignoreSystemCursor
 
     private val recreateInputViewPrefs: Array<ManagedPreference<*>> = arrayOf(
+        prefs.keyboard.landscapeLayout,
         prefs.keyboard.expandKeypressArea,
         prefs.keyboard.swipeSymbolDirection,
         prefs.keyboard.keyLabelPercent,

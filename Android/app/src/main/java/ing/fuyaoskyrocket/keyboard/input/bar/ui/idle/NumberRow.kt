@@ -13,12 +13,13 @@ import ing.fuyaoskyrocket.keyboard.input.bar.KawaiiBarComponent
 import ing.fuyaoskyrocket.keyboard.input.keyboard.BaseKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardRow
 import splitties.dimensions.dp
 import timber.log.Timber
 import kotlin.math.abs
 
 @SuppressLint("ViewConstructor")
-class NumberRow(ctx: Context, theme: Theme) : BaseKeyboard(ctx, theme, Layout) {
+class NumberRow(ctx: Context, theme: Theme) : BaseKeyboard(ctx, theme, Layout.map(::KeyboardRow)) {
 
     private var gestureStartEvent: MotionEvent? = null
     private var collapseGestureTriggered: Boolean = false

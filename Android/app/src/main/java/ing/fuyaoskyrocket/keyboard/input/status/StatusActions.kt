@@ -9,7 +9,9 @@ import android.widget.PopupMenu
 import androidx.lifecycle.lifecycleScope
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.Action
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
+import ing.fuyaoskyrocket.keyboard.input.keyboard.LandscapeLayout
 import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
 import ing.fuyaoskyrocket.keyboard.lm.InputMode
 import ing.fuyaoskyrocket.keyboard.lm.InputModel
@@ -30,6 +32,27 @@ import kotlinx.coroutines.withContext
 internal class StatusActions(private val service: KeyboardService) {
     private var popup: PopupMenu? = null
     private var lookup: Job? = null
+
+    fun landscapeLayouts(anchor: View) {
+        dismiss()
+        val setting = AppPrefs.getInstance().keyboard.landscapeLayout
+        val current = setting.getValue()
+        popup = PopupMenu(anchor.context, anchor).apply {
+            LandscapeLayout.entries.forEach { layout ->
+                menu.add(layout.stringRes).apply {
+                    isCheckable = true
+                    isChecked = layout == current
+                    setOnMenuItemClickListener {
+                        if (anchor.isShown && anchor.isAttachedToWindow) setting.setValue(layout)
+                        true
+                    }
+                }
+            }
+            menu.setGroupCheckable(0, true, true)
+            setOnDismissListener { if (popup === it) popup = null }
+            show()
+        }
+    }
 
     /** No network I/O or file pickers from the IME. The settings page confirms missing data. */
     fun inputModes(anchor: View) {

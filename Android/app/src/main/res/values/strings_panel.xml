@@ -22,6 +22,10 @@
     <string name="about_miuix_use">Settings controls, glass edges and scrolling tabs.</string>
     <string name="use_system_font">Use system font</string>
     <string name="auto_avoid_bottom_bar">Automatically avoid the system bar</string>
+    <string name="landscape_layout">Landscape keyboard</string>
+    <string name="landscape_full">Full width</string>
+    <string name="landscape_split">Split with an empty center</string>
+    <string name="landscape_split_numbers">Split with a number pad</string>
     <string name="bottom_inset_offset">Bottom inset adjustment</string>
     <string name="clipboard_segmentation">Split clipboard text into links, words and numbers</string>
     <string name="clipboard_split">Split text</string>

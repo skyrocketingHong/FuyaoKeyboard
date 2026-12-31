@@ -22,6 +22,10 @@
     <string name="about_miuix_use">设置控件、玻璃边缘和滚动标签页。</string>
     <string name="use_system_font">使用系统字体</string>
     <string name="auto_avoid_bottom_bar">自动避让系统底栏</string>
+    <string name="landscape_layout">横屏键盘</string>
+    <string name="landscape_full">全宽键盘</string>
+    <string name="landscape_split">分裂键盘（中间留空）</string>
+    <string name="landscape_split_numbers">分裂键盘（数字九宫格）</string>
     <string name="bottom_inset_offset">避让高度微调</string>
     <string name="clipboard_segmentation">剪贴板智能分词</string>
     <string name="clipboard_split">分词</string>

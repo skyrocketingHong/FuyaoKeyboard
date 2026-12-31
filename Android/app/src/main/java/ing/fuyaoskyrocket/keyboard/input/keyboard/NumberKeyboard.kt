@@ -17,7 +17,10 @@ class NumberKeyboard(
     theme: Theme,
 ) : BaseKeyboard(
     context, theme,
-    KeyboardLayouts.numbers(context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE),
+    KeyboardLayouts.numberRows(
+        context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
+        context.landscapeLayout()
+    ),
     mainKeyboard = true
 ) {
 

@@ -4,8 +4,33 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.keyboard
 
+import android.content.Context
+import android.content.res.Configuration
+import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceEnum
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef.Appearance.Variant
 import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
+
+internal enum class LandscapeLayout(override val stringRes: Int) : ManagedPreferenceEnum {
+    Full(R.string.landscape_full),
+    Split(R.string.landscape_split),
+    SplitNumbers(R.string.landscape_split_numbers);
+
+    val split get() = this == Split || this == SplitNumbers
+}
+
+internal fun Context.landscapeLayout(): LandscapeLayout =
+    if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        AppPrefs.getInstance().keyboard.landscapeLayout.getValue()
+    else LandscapeLayout.Full
+
+/** A normal row uses the entire width. A split row anchors its two hands at opposite edges. */
+internal class KeyboardRow(
+    val left: List<KeyDef>,
+    val center: List<KeyDef> = emptyList(),
+    val right: List<KeyDef> = emptyList()
+)
 
 /** The keyboard owns the keys, their actions and their touch widths. Renderers only
  * receive the resulting rows. Orientation and user preferences are the layout inputs. */
@@ -60,7 +85,42 @@ internal object KeyboardLayouts {
         return alphabet + listOf(bottom)
     }
 
+    fun letterRows(behavior: LangSwitchBehavior, showLanguage: Boolean, layout: LandscapeLayout): List<KeyboardRow> {
+        val rows = letters(behavior, showLanguage)
+        if (!layout.split) return rows.map(::KeyboardRow)
+        // Split T/Y, G/H and V/B. Each thumb gets a space bar with the same gestures.
+        return rows.mapIndexed { index, row ->
+            val center = centerDigits(index, layout)
+            if (index < 3) KeyboardRow(row.take(5), center, row.drop(5))
+            else KeyboardRow(
+                row.take(3) + SpaceKey(.2f), center,
+                listOf(row[3], SpaceKey(if (showLanguage) .15f else .25f)) + row.drop(5)
+            )
+        }
+    }
+
     fun numbers(landscape: Boolean) = if (landscape) landscapeDigits else digits
+
+    fun numberRows(landscape: Boolean, layout: LandscapeLayout): List<KeyboardRow> {
+        val rows = numbers(landscape)
+        if (!landscape || !layout.split) return rows.map(::KeyboardRow)
+        return rows.mapIndexed { index, row ->
+            val left = row.dropLast(4)
+            val symbols = row.takeLast(4)
+            val center = centerDigits(index, layout)
+            if (center.isEmpty()) KeyboardRow(left, right = symbols)
+            else {
+                // Move the existing digits, keeping the mode key, decimal and all operators.
+                val controls = left.filterNot { it is NumPadKey && it.sym in 0xffb0..0xffb9 }
+                KeyboardRow(controls + symbols.first(), center, symbols.drop(1))
+            }
+        }
+    }
+
+    private fun centerDigits(row: Int, layout: LandscapeLayout): List<KeyDef> {
+        if (layout != LandscapeLayout.SplitNumbers) return emptyList()
+        return if (row == 3) listOf(digit(0)) else List(3) { digit(row * 3 + it + 1) }
+    }
 
     private val digits: List<List<KeyDef>> = listOf(
         listOf(

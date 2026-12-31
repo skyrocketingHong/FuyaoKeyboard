@@ -25,6 +25,10 @@
     <string name="about_miuix_use">設定、ガラスの縁、スクロールタブ。</string>
     <string name="use_system_font">システムフォントを使用</string>
     <string name="auto_avoid_bottom_bar">システムバーを自動的に避ける</string>
+    <string name="landscape_layout">横向きのキーボード</string>
+    <string name="landscape_full">全幅</string>
+    <string name="landscape_split">左右分割（中央は空白）</string>
+    <string name="landscape_split_numbers">左右分割（中央にテンキー）</string>
     <string name="bottom_inset_offset">下部の余白を微調整</string>
     <string name="clipboard_segmentation">クリップボードのテキストをリンク、単語、数字に分割</string>
     <string name="clipboard_split">テキスト分割</string>

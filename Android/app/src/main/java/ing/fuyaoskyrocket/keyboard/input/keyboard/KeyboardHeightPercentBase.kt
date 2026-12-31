@@ -61,7 +61,7 @@ internal fun Context.keyboardSize(draft: KeyboardSizeDraft? = null): KeyboardSiz
         val offset = value(bottomInsetOffset, bottomInsetOffsetLandscape)
         KeyboardSize(
             keyboardHeightPx(base, value(keyboardHeightPercent, keyboardHeightPercentLandscape)),
-            dp(side.coerceIn(0, maxKeyboardSidePaddingDp(config.screenWidthDp))),
+            dp(side.coerceIn(0, maxKeyboardSidePaddingDp(config.screenWidthDp, landscapeLayout().split))),
             dp(bottom.coerceIn(bottomPaddingRange)),
             !ignore.getValue(),
             dp(offset.coerceIn(bottomInsetOffsetRange))
@@ -70,7 +70,9 @@ internal fun Context.keyboardSize(draft: KeyboardSizeDraft? = null): KeyboardSiz
 }
 
 /** Leave at least 28 dp per letter on phones, or four-fifths of a very narrow window. */
-internal fun maxKeyboardSidePaddingDp(widthDp: Int): Int {
+internal fun maxKeyboardSidePaddingDp(widthDp: Int, split: Boolean = false): Int {
     val width = widthDp.coerceAtLeast(0)
-    return ((width - minOf(280, width * 4 / 5)) / 2).coerceIn(0, 300)
+    // Split hands share their width with a gutter and optionally three columns of digits.
+    val minimum = if (split) 440 else minOf(280, width * 4 / 5)
+    return ((width - minimum) / 2).coerceIn(0, 300)
 }

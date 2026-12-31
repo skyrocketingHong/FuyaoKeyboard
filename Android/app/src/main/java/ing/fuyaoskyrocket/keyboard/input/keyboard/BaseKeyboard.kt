@@ -5,6 +5,8 @@
 package ing.fuyaoskyrocket.keyboard.input.keyboard
 
 import android.content.Context
+import android.view.View
+import android.view.ViewGroup
 import androidx.annotation.CallSuper
 import androidx.annotation.DrawableRes
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -41,10 +43,10 @@ import splitties.views.dsl.constraintlayout.rightToLeftOf
 import splitties.views.dsl.constraintlayout.topOfParent
 import splitties.views.dsl.core.add
 
-abstract class BaseKeyboard(
+abstract class BaseKeyboard internal constructor(
     context: Context,
     protected val theme: Theme,
-    private val keyLayout: List<List<KeyDef>>,
+    keyLayout: List<KeyboardRow>,
     mainKeyboard: Boolean = false
 ) : ConstraintLayout(context) {
 
@@ -75,7 +77,7 @@ abstract class BaseKeyboard(
     // a rather large threshold effectively disables swipe of the direction
     private val disabledSwipeThreshold = dp(800f)
 
-    private val keyRows: List<ConstraintLayout>
+    private val keyRows: List<ViewGroup>
     private val swipeUpdates = mutableListOf<() -> Unit>()
     private var profile = InputProfile.Simplified
     private var enterIsLiteral = true
@@ -83,8 +85,12 @@ abstract class BaseKeyboard(
     init {
         isMotionEventSplittingEnabled = true
         val faces = KeyboardFaces(context, theme, mainKeyboard)
-        keyRows = keyLayout.mapIndexed { rowIndex, row ->
+        keyRows = keyLayout.mapIndexed { rowIndex, layout ->
+            val row = layout.left
             val geometry = faces.row(rowIndex, keyLayout.size, row.firstOrNull() is CapsKey)
+            if (layout.right.isNotEmpty()) {
+                return@mapIndexed SplitKeyRow(context, layout) { createKeyView(it, geometry) }
+            }
             val slots = touchSlots(row, expandKeypressArea)
             val keyViews = row.map { createKeyView(it, geometry) }
             // The phone Pinyin layout uses equal-width letters and centers the nine-key row.
@@ -132,6 +138,8 @@ abstract class BaseKeyboard(
             is KeyDef.Appearance.Text -> TextKeyView(context, theme, def.appearance, row)
             is KeyDef.Appearance.Image -> ImageKeyView(context, theme, def.appearance, row)
         }.apply {
+            // Long presses and concurrent key previews are keyed by view ID, including in split rows.
+            if (id == View.NO_ID || def is SpaceKey && spaceKeys.isNotEmpty()) id = View.generateViewId()
             if (def is EmojiKey) {
                 contentDescription = context.getString(R.string.picker_emoji)
                 ViewCompat.replaceAccessibilityAction(

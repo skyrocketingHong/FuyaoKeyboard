@@ -300,6 +300,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             ToolbarAction.Phrases -> windowManager.attachWindow(PhrasesWindow())
             ToolbarAction.Rime -> AppUtil.launchMainToInputMethodList(context)
             ToolbarAction.Model -> statusActions.inputModes(anchor)
+            ToolbarAction.Landscape -> statusActions.landscapeLayouts(anchor)
             ToolbarAction.Ascii -> service.postRimeJob { toggleIme() }
             ToolbarAction.Inspector -> if (prefs.internal.editorInfoInspector.getValue())
                 windowManager.attachWindow(EditorInfoWindow())
@@ -377,6 +378,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private val reveal by lazy { CandidateReveal(windowManager, horizontalCandidate, candidateUi) }
 
     internal fun releaseCandidates() {
+        statusActions.dismiss()
         reveal.cancel()
         if (reveal.expanded) windowManager.attachWindow(KeyboardWindow)
     }

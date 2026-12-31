@@ -274,11 +274,12 @@ private fun AppPrefs.Keyboard.LayoutSizeOptions(landscape: Boolean, preview: (Ke
         }
     }
     SectionHeader(stringResource(if (landscape) R.string.landscape else R.string.portrait))
+    if (landscape) Group(null, landscapeLayout)
     SettingsGroup {
         slider(R.string.keyboard_height, if (landscape) keyboardHeightPercentLandscape else keyboardHeightPercent,
             keyboardHeightRange, "%")
         slider(R.string.keyboard_side_padding, if (landscape) keyboardSidePaddingLandscape else keyboardSidePadding,
-            0..maxKeyboardSidePaddingDp(width).coerceAtLeast(1))
+            0..maxKeyboardSidePaddingDp(width, landscape && landscapeLayout.getValue().split).coerceAtLeast(1))
         FuyaoSwitchPreference(
             title = stringResource(R.string.auto_avoid_bottom_bar),
             checked = avoid, onChange = { ignore.setValue(!it) }

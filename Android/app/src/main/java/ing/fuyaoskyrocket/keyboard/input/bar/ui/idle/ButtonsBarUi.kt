@@ -9,6 +9,7 @@ import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
 import android.util.TypedValue
 
 import android.content.Context
+import android.content.res.Configuration
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout.LayoutParams
@@ -43,7 +44,11 @@ class ButtonsBarUi(override val ctx: Context, theme: Theme) : Ui {
     private val prefs = AppPrefs.getInstance().keyboard
     private val alternate = prefs.toolbarAlternateIcons.getValue()
     private val items = prefs.toolbarActions.getValue().filter {
-        it != ToolbarAction.Inspector || AppPrefs.getInstance().internal.editorInfoInspector.getValue()
+        when (it) {
+            ToolbarAction.Landscape -> ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            ToolbarAction.Inspector -> AppPrefs.getInstance().internal.editorInfoInspector.getValue()
+            else -> true
+        }
     }
     val needsSwitches = items.any { it.option != null }
     private var privateField = false

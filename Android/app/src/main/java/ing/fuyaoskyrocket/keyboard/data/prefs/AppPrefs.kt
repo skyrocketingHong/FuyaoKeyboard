@@ -29,6 +29,7 @@ import ing.fuyaoskyrocket.keyboard.input.candidates.floating.FloatingCandidatesO
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateMode
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardHeightPercentBase
 import ing.fuyaoskyrocket.keyboard.input.keyboard.defaultKeyboardHeightPercent
+import ing.fuyaoskyrocket.keyboard.input.keyboard.LandscapeLayout
 import ing.fuyaoskyrocket.keyboard.input.keyboard.LangSwitchBehavior
 import ing.fuyaoskyrocket.keyboard.input.keyboard.SpaceLongPressBehavior
 import ing.fuyaoskyrocket.keyboard.input.keyboard.SwipeSymbolDirection
@@ -289,6 +290,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val hintScale get() = keyHintPercent.getValue().coerceIn(60, 150) / 100f
         val pickerScale get() = pickerItemScale.getValue().coerceIn(70, 140) / 100f
 
+        internal val landscapeLayout = enumList(R.string.landscape_layout, "landscape_layout", LandscapeLayout.Full)
         val keyboardHeightPercent = parameter("keyboard_height_percent", defaultKeyboardHeightPercent(false))
         val keyboardHeightPercentLandscape = parameter("keyboard_height_percent_landscape", defaultKeyboardHeightPercent(true))
         val keyboardSidePadding = parameter("keyboard_side_padding", 0)

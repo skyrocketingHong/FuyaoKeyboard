@@ -25,6 +25,10 @@
     <string name="about_miuix_use">設定控件、玻璃邊緣和捲動標籤頁。</string>
     <string name="use_system_font">使用系統字體</string>
     <string name="auto_avoid_bottom_bar">自動避開系統底部列</string>
+    <string name="landscape_layout">橫向鍵盤</string>
+    <string name="landscape_full">全寬鍵盤</string>
+    <string name="landscape_split">分離式鍵盤（中間留空）</string>
+    <string name="landscape_split_numbers">分離式鍵盤（數字九宮格）</string>
     <string name="bottom_inset_offset">避讓高度微調</string>
     <string name="clipboard_segmentation">剪貼簿智慧分詞</string>
     <string name="clipboard_split">分詞</string>

@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.status
 
+import android.content.res.Configuration
 import android.view.View
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.Action
@@ -39,7 +40,9 @@ internal class StatusAreaWindow(private val launch: (ToolbarAction, View) -> Uni
     override val title get() = context.getString(R.string.status_area)
 
     override fun onStatusAreaUpdate(actions: Array<Action>) {
-        val shortcuts = listOfNotNull(ToolbarAction.Palette, ToolbarAction.Rime, ToolbarAction.Reload,
+        val shortcuts = listOfNotNull(
+            ToolbarAction.Landscape.takeIf { context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE },
+            ToolbarAction.Palette, ToolbarAction.Rime, ToolbarAction.Reload,
             ToolbarAction.Settings, ToolbarAction.Phrases, ToolbarAction.Convert.takeIf { service.canConvert() },
             ToolbarAction.Inspector.takeIf {
                 AppPrefs.getInstance().internal.editorInfoInspector.getValue()

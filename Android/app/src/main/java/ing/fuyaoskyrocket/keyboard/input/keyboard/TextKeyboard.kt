@@ -20,7 +20,7 @@ class TextKeyboard(
     context: Context,
     theme: Theme
 ) : BaseKeyboard(context, theme, with(AppPrefs.getInstance().keyboard) {
-    KeyboardLayouts.letters(langSwitchKeyBehavior.getValue(), showLangSwitchKey.getValue())
+    KeyboardLayouts.letterRows(langSwitchKeyBehavior.getValue(), showLangSwitchKey.getValue(), context.landscapeLayout())
 }, mainKeyboard = true) {
 
     enum class CapsState { None, Once, Lock }
@@ -103,7 +103,7 @@ class TextKeyboard(
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
         super.onInputMethodUpdate(ime)
-        space.showSpaceLabel(ime)
+        textKeys.forEach { if (it.def.viewId == R.id.button_space) it.showSpaceLabel(ime) }
         (lang as? TextKeyView)?.mainText?.text = when {
             ime.ascii -> "En"
             ime.profile() == InputProfile.Japanese -> "あ"

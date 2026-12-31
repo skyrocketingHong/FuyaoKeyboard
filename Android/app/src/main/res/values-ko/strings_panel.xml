@@ -25,6 +25,10 @@
     <string name="about_miuix_use">설정, 유리 테두리 및 스크롤 탭.</string>
     <string name="use_system_font">시스템 글꼴 사용</string>
     <string name="auto_avoid_bottom_bar">시스템 표시줄 자동으로 피하기</string>
+    <string name="landscape_layout">가로 화면 키보드</string>
+    <string name="landscape_full">전체 너비</string>
+    <string name="landscape_split">분할형(가운데 비움)</string>
+    <string name="landscape_split_numbers">분할형(가운데 숫자 키패드)</string>
     <string name="bottom_inset_offset">하단 여백 미세 조정</string>
     <string name="clipboard_segmentation">클립보드 텍스트를 링크, 단어, 숫자로 분리</string>
     <string name="clipboard_split">텍스트 분리</string>
