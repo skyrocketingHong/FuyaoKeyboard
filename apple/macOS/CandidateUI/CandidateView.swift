@@ -372,6 +372,12 @@ final class CandidateView: NSView {
         return button
     }
 
+    func highlight(_ word: Candidate?) {
+        let buttons = document.subviews.compactMap { $0 as? CandidateButton }
+        let selected = buttons.first { $0.word == word } ?? buttons.first
+        for button in buttons { button.current = button === selected }
+    }
+
     func shortcut(_ digit: Int) -> Candidate? {
         for case let button as CandidateButton in document.subviews where button.number == digit {
             return button.word

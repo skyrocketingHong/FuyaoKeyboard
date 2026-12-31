@@ -113,6 +113,8 @@ The compact row starts at 398 pt wide with 16 pt text and 8 pt numbers. Long phr
 
 During composition, keys 1 through 9 and 0 select the first ten candidates in display order, including after reranking, filtering or inserting model candidates. T9 keeps digits for input. After a commit, only the first suggestion appears, without a number. Press Space alone to accept it. Any other action dismisses it.
 
+Use the preview to switch between words, a sentence and a post-commit suggestion. You can expand, filter and select words or sentences. A suggestion shows just one item. The preview keeps your selection when adjusting colors or type size if the item is still present. Samples are fixed and never use your typing. Search for a setting such as “Selected text” or “Transition duration” and press Return to open the matching section.
+
 In Fonts, add installed Mac fonts and move them up or down in priority order. You can size candidates, numbers, comments, spelling and controls separately. Missing glyphs fall through the list and then to the system font. Unavailable fonts are skipped, and removing an entry leaves the font installed.
 
 Edit the light and dark palettes separately. Use Layout and Effects to adjust dimensions, padding, distance from the text line, corners, borders, blur, shadows and animation. Use the slider, enter a value or reset an individual control. Upgrades keep saved preferences for vertical layout, spelling and comments. Confirm the reset to restore the default layout, font order, colors and effects together.

@@ -5,6 +5,19 @@ import SwiftUI
 /// Synthetic examples exercise the actual panel controls without an input
 /// session, vocabulary, network access or a connection to the active client.
 struct CandidatePreview: View {
+    enum Example: CaseIterable {
+        case words, sentence, suggestion
+
+        var title: LocalizedStringResource {
+            switch self {
+            case .words: "短词"
+            case .sentence: "长句"
+            case .suggestion: "上屏联想"
+            }
+        }
+    }
+
+    let example: Example
     let style: CandidateStyle
     let dark: Bool?
     @Binding var expanded: Bool
@@ -14,15 +27,17 @@ struct CandidatePreview: View {
     @State private var page = 0
 
     var body: some View {
-        let duration = reduceMotion ? 0 : style.transitionDuration(expanding: expanded)
-        Reveal(progress: expanded ? 1 : 0) { progress in
-            Sample(style: style, dark: dark, expanded: $expanded, tab: $tab, page: $page,
-                   available: available, progress: duration > 0 ? progress : (expanded ? 1 : 0))
+        let open = expanded && example != .suggestion
+        let duration = reduceMotion || example == .suggestion ? 0 : style.transitionDuration(expanding: open)
+        Reveal(progress: open ? 1 : 0) { progress in
+            Sample(example: example, style: style, dark: dark, expanded: $expanded, tab: $tab, page: $page,
+                   available: available, progress: duration > 0 ? progress : (open ? 1 : 0))
         }
         .animation(duration > 0 ? .timingCurve(1.0 / 3, 2.0 / 3, 2.0 / 3, 1, duration: duration) : nil,
-                   value: expanded)
+                   value: open)
         .shadow(color: .black.opacity(style.shadow ? 0.17 : 0), radius: 6, y: 2)
         .onChange(of: style.mode) { page = 0 }
+        .onChange(of: example) { page = 0; tab = .frequency }
     }
 
     // Animate only the viewport. The grid keeps its final column widths, even
@@ -40,6 +55,7 @@ struct CandidatePreview: View {
     }
 
     private struct Sample: NSViewRepresentable {
+        let example: Example
         let style: CandidateStyle
         let dark: Bool?
         @Binding var expanded: Bool
@@ -56,25 +72,27 @@ struct CandidatePreview: View {
             lazy var grid = CandidateView(preview: true)
             var rowContent: Content?
             var gridContent: Content?
+            var selected: Candidate?
 
             @objc func select(_ sender: CandidateButton) {
-                for case let button as CandidateButton in sender.superview?.subviews ?? [] {
-                    button.current = button === sender
-                }
+                selected = sender.word
+                row.highlight(selected)
+                if gridContent != nil { grid.highlight(selected) }
             }
         }
 
         func updateNSView(_ view: NSView, context: Context) {
             let coordinator = context.coordinator
             let locale = context.environment.locale
-            let row = Content(style: style, dark: dark, locale: locale, expanded: false,
-                              tab: .frequency, page: style.mode == .compact ? 0 : page)
+            let row = Content(example: example, style: style, dark: dark, locale: locale, expanded: false,
+                              tab: .frequency, page: style.mode == .compact || example == .suggestion ? 0 : page)
             if coordinator.rowContent != row {
                 row.populate(coordinator.row, target: coordinator)
                 coordinator.rowContent = row
             }
             if progress > 0 {
-                let content = Content(style: style, dark: dark, locale: locale, expanded: true, tab: tab, page: 0)
+                let content = Content(example: example, style: style, dark: dark, locale: locale, expanded: true,
+                                      tab: tab, page: row.page)
                 if coordinator.gridContent != content {
                     content.populate(coordinator.grid, target: coordinator)
                     coordinator.gridContent = content
@@ -112,6 +130,7 @@ struct CandidatePreview: View {
     }
 
     private struct Content: Equatable {
+        let example: Example
         let style: CandidateStyle
         let dark: Bool?
         let locale: Locale
@@ -120,6 +139,11 @@ struct CandidatePreview: View {
         let page: Int
 
         private var rowWords: [String] {
+            if example == .suggestion { return ["一起去"] }
+            if example == .sentence {
+                return page == 0 ? ["今天下午三点开会", "今天", "今年", "明天", "今晚", "今日"]
+                    : ["开会", "会议", "三点", "下午", "时间", "安排"]
+            }
             if page == 1 { return ["我局", "我接", "我将", "我就", "我叫", "我家"] }
             return style.mode == .paged
                 ? ["我觉得", "我决定", "我绝对", "我觉", "我绝", "莴苣", "卧具", "蜗居", "我局"]
@@ -140,13 +164,20 @@ struct CandidatePreview: View {
         }
 
         @MainActor func populate(_ view: CandidateView, target: Sample.Coordinator) {
-            let code = tab == .components ? "ma ma ma" : (style.mode == .paged ? "wo jue d" : "d s a")
-            view.configure(style: style, expanded: expanded, canExpand: true, tab: tab,
-                           preedit: style.showCode ? code : "", page: page, last: page == 1, conversion: false,
+            let suggestion = example == .suggestion
+            let code: String = switch example {
+            case .suggestion: ""
+            case .sentence: "jin tian xia wu san dian kai hui"
+            case .words: style.mode == .paged ? "wo jue d" : "d s a"
+            }
+            view.configure(style: style, expanded: expanded, canExpand: !suggestion, tab: tab,
+                           preedit: style.showCode ? (tab == .components ? "ma ma ma" : code) : "",
+                           page: page, last: suggestion || page == 1, conversion: false,
                            darkOverride: dark)
             let examples = words.enumerated().map { index, text in
                 let note = switch text {
                 case "多少啊": "duō shǎo a"
+                case "今天": "jīn tiān"
                 case "得到": "dé dào"
                 case "我觉得": "wǒ jué de"
                 default: ""
@@ -157,18 +188,18 @@ struct CandidatePreview: View {
             let groups = filter == .all ? [CandidateGroup(words: examples)]
                 : HanIndex.bundled?.filter(examples, mode: filter) ?? [CandidateGroup(words: examples)]
             // Let the shared panel label keys in display order, including filtered groups.
-            var first = true
             for group in groups {
                 if let heading = group.heading { view.addHeading(heading) }
                 for word in group.words {
-                    let button = view.addWord(word)
-                    button.target = target
-                    button.action = #selector(Sample.Coordinator.select(_:))
-                    button.current = first
-                    first = false
+                    let button = view.addWord(word, numbered: !suggestion)
+                    if !suggestion {
+                        button.target = target
+                        button.action = #selector(Sample.Coordinator.select(_:))
+                    }
                 }
             }
             view.finishUpdates()
+            view.highlight(target.selected)
         }
     }
 }

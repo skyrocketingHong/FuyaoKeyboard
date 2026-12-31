@@ -28,7 +28,40 @@ struct CandidateStyle: Codable, Equatable {
             switch self { case .regular: .regular; case .medium: .medium; case .semibold: .semibold; case .bold: .bold }
         }
     }
-    enum Group { case layout, type, effects }
+    enum Group: String, CaseIterable {
+        case layout, type, colors, effects
+
+        var title: LocalizedStringResource {
+            switch self {
+            case .layout: "布局"
+            case .type: "字体"
+            case .colors: "配色"
+            case .effects: "效果"
+            }
+        }
+
+        private var terms: [LocalizedStringResource] {
+            let labels: [LocalizedStringResource] = switch self {
+            case .layout: ["排列方式", "显示编码", "显示注释", "显示候选编号", "展开时显示筛选栏", "尺寸与间距"]
+            case .type: ["字体回退顺序", "系统字重", "字号与字重", "添加字体…", "archive.Font"]
+            case .colors: ["浅色", "深色"] + Ink.allCases.map(\.title)
+            case .effects: ["窗口外观", "背景模糊", "窗口阴影", "切换动画", "减弱动态效果"]
+            }
+            return [title] + labels + Metric.allCases.filter { $0.group == self }.map(\.title)
+        }
+
+        static func matching(_ query: String, locale: Locale) -> Self? {
+            let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !term.isEmpty else { return nil }
+            return allCases.first { group in
+                group.terms.contains { resource in
+                    var name = resource
+                    name.locale = locale
+                    return String(localized: name).localizedStandardContains(term)
+                }
+            }
+        }
+    }
     enum Metric: String, CaseIterable {
         case width, rows, columns, rowHeight, padding, gap, inset, numberGap, lineGap
         case wordSize, numberSize, noteSize, codeSize, controlSize
@@ -54,8 +87,8 @@ struct CandidateStyle: Codable, Equatable {
             case .highlightCorner: ("高亮圆角", .effects, 12, 0...32, 0.5)
             case .border: ("边框宽度", .effects, 0.75, 0...4, 0.25)
             case .separator: ("分隔线宽度", .effects, 0.5, 0...3, 0.25)
-            case .opacity: ("背景不透明度 (%)", .effects, 72, 0...100, 1)
-            case .duration: ("过渡时长 (ms)", .effects, 200, 0...400, 10)
+            case .opacity: ("背景不透明度", .effects, 72, 0...100, 1)
+            case .duration: ("过渡时长", .effects, 200, 0...400, 10)
             }
         }
         var title: LocalizedStringResource { spec.0 }
@@ -63,6 +96,14 @@ struct CandidateStyle: Codable, Equatable {
         var standard: CGFloat { spec.2 }
         var range: ClosedRange<CGFloat> { spec.3 }
         var step: CGFloat { spec.4 }
+        var unit: String {
+            switch self {
+            case .columns, .rows: ""
+            case .duration: "ms"
+            case .opacity: "%"
+            default: "pt"
+            }
+        }
         func validated(_ value: CGFloat) -> CGFloat {
             guard value.isFinite else { return standard }
             return min(range.upperBound, max(range.lowerBound, (value / step).rounded() * step))

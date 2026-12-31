@@ -319,3 +319,20 @@ import Testing
         #expect(heights.count > 55)
     }
 }
+
+@MainActor @Test func previewKeepsTheHighlightedCandidateWithoutReusingItsPosition() {
+    let view = CandidateView(preview: true)
+    let words = [Candidate(index: 3, text: "今天"), Candidate(index: 1, text: "明天")]
+    for reversed in [false, true] {
+        var style = CandidateStyle()
+        style[.wordSize] = reversed ? 24 : 16
+        view.configure(style: style, expanded: reversed, canExpand: true, tab: .frequency,
+                       preedit: "", page: 0, last: true, conversion: false)
+        let buttons = (reversed ? Array(words.reversed()) : words).map { view.addWord($0) }
+        view.finishUpdates()
+        view.highlight(words[1])
+        #expect(buttons.filter(\.current).map(\.word) == [words[1]])
+        view.highlight(Candidate(index: 1, text: "其他"))
+        #expect(buttons.first?.current == true)
+    }
+}

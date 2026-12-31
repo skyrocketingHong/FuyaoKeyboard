@@ -3,10 +3,11 @@ import KeyboardCore
 import SwiftUI
 
 struct MacLayoutSettings: View {
+    var search = ""
     @AppStorage(CandidateStyle.key, store: KeyboardStorage.defaults) private var styleData = Data()
 
     var body: some View {
-        CandidateStyleEditor(style: Binding(
+        CandidateStyleEditor(search: search, style: Binding(
             get: { CandidateStyle.load(styleData) },
             set: { styleData = $0.encoded }
         ))
@@ -14,11 +15,15 @@ struct MacLayoutSettings: View {
 }
 
 private struct CandidateStyleEditor: View {
-    private enum Tab { case layout, type, colors, effects }
-
+    let search: String
     @Binding var style: CandidateStyle
     @Environment(\.colorScheme) private var scheme
-    @State private var tab = Tab.layout
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @SceneStorage("settings.candidateSection") private var savedTab = CandidateStyle.Group.layout
+    @State private var searchTab: CandidateStyle.Group?
+    private var tab: CandidateStyle.Group { searchTab ?? savedTab }
+    @State private var example = CandidatePreview.Example.words
     @State private var previewAppearance: CandidateStyle.Appearance?
     @State private var expanded = false
     @State private var confirmingReset = false
@@ -34,67 +39,132 @@ private struct CandidateStyleEditor: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let margin: CGFloat = 20
+            let margin: CGFloat = geometry.size.width < 370 ? 10 : 20
             let available = CGSize(width: max(0, geometry.size.width - margin * 2), height: geometry.size.height * 0.4)
             VStack(spacing: 0) {
                 VStack(spacing: 12) {
                     previewControls
-                    CandidatePreview(style: style, dark: dark, expanded: $expanded, available: available)
+                    CandidatePreview(example: example, style: style, dark: dark, expanded: $expanded, available: available)
                         .frame(maxWidth: .infinity, alignment: .top)
                     HStack(spacing: 12) {
-                        Picker("外观设置", selection: $tab) {
-                            Text("布局").tag(Tab.layout)
-                            Text("字体").tag(Tab.type)
-                            Text("配色").tag(Tab.colors)
-                            Text("效果").tag(Tab.effects)
+                        ViewThatFits(in: .horizontal) {
+                            sectionPicker.pickerStyle(.segmented).fixedSize()
+                            sectionPicker.pickerStyle(.menu)
                         }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
                         resetAll
                     }
                 }
                 .padding(.horizontal, margin)
                 .padding(.vertical, 12)
                 Divider()
-                Form {
-                    switch tab {
-                    case .layout: layoutOptions
-                    case .type: fontOptions
-                    case .colors: colors
-                    case .effects: effects
+                ZStack {
+                    Form {
+                        switch tab {
+                        case .layout: layoutOptions
+                        case .type: fontOptions
+                        case .colors: colors
+                        case .effects: effects
+                        }
                     }
+                    .formStyle(.grouped)
+                    .id(tab)
+                    .transition(.opacity)
                 }
-                .formStyle(.grouped)
-                .id(tab)
+                .animation(reduceMotion || !style.animations ? nil : .easeInOut(duration: 0.15), value: tab)
                 .frame(maxHeight: .infinity)
             }
         }
         .onChange(of: style.appearance) { previewAppearance = nil }
+        .onChange(of: search, initial: true) {
+            searchTab = CandidateStyle.Group.matching(search, locale: locale)
+            let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
+            for sample in CandidatePreview.Example.allCases {
+                var name = sample.title
+                name.locale = locale
+                if String(localized: name).localizedCaseInsensitiveCompare(term) == .orderedSame {
+                    example = sample
+                    break
+                }
+            }
+        }
+    }
+
+    private var sectionPicker: some View {
+        Picker("外观设置", selection: Binding(
+            get: { tab },
+            set: { savedTab = $0; searchTab = nil }
+        )) {
+            ForEach(CandidateStyle.Group.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        .labelsHidden()
     }
 
     private var previewControls: some View {
-        HStack(spacing: 12) {
-            ViewThatFits(in: .horizontal) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
                 Text("候选预览").font(.headline).fixedSize()
-                Color.clear.frame(width: 0, height: 0)
+                samplePicker
+                Spacer(minLength: 0)
+                appearancePicker
+                expansionPicker.pickerStyle(.segmented)
             }
-            Spacer(minLength: 0)
-            Picker("预览外观", selection: Binding(
-                get: { previewAppearance ?? style.appearance },
-                set: { previewAppearance = $0 }
-            )) {
-                ForEach(CandidateStyle.Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
+            HStack(spacing: 8) {
+                samplePicker
+                Spacer(minLength: 0)
+                appearancePicker
+                expansionPicker.pickerStyle(.segmented)
             }
-            .labelsHidden()
-            .fixedSize()
-            Picker("预览布局", selection: $expanded) {
-                Text("单行").tag(false)
-                Text("展开").tag(true)
+            HStack {
+                samplePicker
+                Spacer(minLength: 0)
+                previewMenu
             }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .fixedSize()
         }
+    }
+
+    private var samplePicker: some View {
+        Picker("预览内容", selection: $example) {
+            ForEach(CandidatePreview.Example.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        .labelsHidden()
+        .fixedSize()
+        .help("预览内容")
+    }
+
+    private var appearancePicker: some View {
+        Picker("预览外观", selection: Binding(
+            get: { previewAppearance ?? style.appearance },
+            set: { previewAppearance = $0 }
+        )) {
+            ForEach(CandidateStyle.Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        .labelsHidden()
+        .fixedSize()
+        .help("预览外观")
+    }
+
+    private var expansionPicker: some View {
+        Picker("预览布局", selection: Binding(
+            get: { expanded && example != .suggestion },
+            set: { expanded = $0 }
+        )) {
+            Text("收起").tag(false)
+            Text("展开").tag(true)
+        }
+        .labelsHidden()
+        .fixedSize()
+        .disabled(example == .suggestion)
+    }
+
+    private var previewMenu: some View {
+        Menu("候选预览", systemImage: "ellipsis.circle") {
+            appearancePicker.pickerStyle(.inline)
+            Divider()
+            expansionPicker.pickerStyle(.inline)
+        }
+        .menuStyle(.borderlessButton)
+        .labelStyle(.iconOnly)
+        .fixedSize()
     }
 
     private var resetAll: some View {
@@ -106,6 +176,7 @@ private struct CandidateStyleEditor: View {
                 Button("还原默认设置", role: .destructive) {
                     style = CandidateStyle()
                     previewAppearance = nil
+                    example = .words
                     expanded = false
                 }
                 Button("取消", role: .cancel) {}
@@ -196,6 +267,10 @@ private struct CandidateStyleEditor: View {
             Toggle("背景模糊", isOn: $style.blur)
             Toggle("窗口阴影", isOn: $style.shadow)
             Toggle("切换动画", isOn: $style.animations)
+            if reduceMotion && style.animations {
+                Label("系统已开启“减弱动态效果”，候选窗口会直接切换。", systemImage: "accessibility")
+                    .foregroundStyle(.secondary)
+            }
         }
         Section { metrics(.effects) }
     }
@@ -206,6 +281,7 @@ private struct CandidateStyleEditor: View {
                 get: { style[metric] },
                 set: { style[metric] = $0 }
             ))
+            .disabled(metric == .duration && (!style.animations || reduceMotion))
         }
     }
 }
@@ -274,7 +350,7 @@ private struct CandidateMetricRow: View {
                     adjust(increasing: key.key == .upArrow || key.key == forward)
                     return .handled
                 }
-                .accessibilityValue(formatted(value))
+                .accessibilityValue(Text(verbatim: [formatted(value), metric.unit].filter { !$0.isEmpty }.joined(separator: " ")))
                 .accessibilityAdjustableAction { action in
                     switch action {
                     case .increment: adjust(increasing: true)
@@ -288,11 +364,16 @@ private struct CandidateMetricRow: View {
             .labelsHidden()
             .multilineTextAlignment(.trailing)
             .monospacedDigit()
-            .frame(width: 58)
+            .frame(width: 50)
             .focused($editing)
             .onSubmit(commitDraft)
             .onExitCommand { draft = nil; editing = false }
             .help(range)
+            Text(verbatim: metric.unit)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(width: 19, alignment: .leading)
+                .accessibilityHidden(true)
             Button("还原默认值", systemImage: "arrow.uturn.backward") {
                 draft = nil
                 value = standard
@@ -316,7 +397,7 @@ private struct CandidateMetricRow: View {
     }
 
     private func commitDraft() {
-        if let enteredValue { setValue(enteredValue) }
+        if let enteredValue, metric.range.contains(enteredValue) { setValue(enteredValue) }
         else { draft = nil }
     }
 }

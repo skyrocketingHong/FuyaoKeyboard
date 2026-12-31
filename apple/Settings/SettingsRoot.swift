@@ -1,13 +1,14 @@
 import KeyboardCore
 import SwiftUI
 
-private enum Category: String, Identifiable {
-    case guide, schemes, layout, model, clips, backup, privacy, diagnostics
+private enum Category: String, Identifiable, CaseIterable {
+    case guide, schemes
     #if os(macOS)
-    case typing, sources
+    case model, layout, typing, sources
     #else
-    case learning
+    case layout, model, learning
     #endif
+    case clips, backup, privacy, diagnostics
 
     var id: Self { self }
 
@@ -77,7 +78,8 @@ private enum Category: String, Identifiable {
         case .clips: ["剪贴板历史", "常用语", "分词"]
         case .backup: ["从备份恢复", "多设备同步", "恢复口令", "导出数据", "HTTPS WebDAV", "共享目录"]
         #if os(macOS)
-        case .layout: ["候选窗口", "候选预览", "archive.Themes", "archive.Font", "字体回退顺序", "纵向排列", "隐藏编码", "隐藏注释"]
+        case .layout: ["候选窗口", "候选预览", "archive.Themes", "纵向排列", "紧凑横排", "分页横排", "隐藏编码", "隐藏注释"]
+            + CandidatePreview.Example.allCases.map(\.title)
         case .sources: ["锁定输入法", "应用规则", "输入法图标", "显示输入法提示", "默认输入法"]
         case .typing: ["中英切换", "快捷面板", "按应用记住方案和中英状态", "智能转换候选", "转换工具"]
         case .model: ["输入模式", "文字预测", "Apple Intelligence", "本地小模型", "传统输入", "智能输入",
@@ -98,6 +100,9 @@ private enum Category: String, Identifiable {
 
     func matches(_ query: String, locale: Locale) -> Bool {
         guard !query.isEmpty else { return true }
+        #if os(macOS)
+        if self == .layout, CandidateStyle.Group.matching(query, locale: locale) != nil { return true }
+        #endif
         return ([label] + searchTerms).contains { item in
             var term = item
             term.locale = locale
@@ -105,13 +110,13 @@ private enum Category: String, Identifiable {
         }
     }
 
-    @MainActor @ContentBuilder var page: some View {
+    @MainActor @ViewBuilder func page(search: String) -> some View {
         switch self {
         case .guide: SetupGuide()
         case .schemes: SchemeSettings()
         case .model: ModelSettings()
         #if os(macOS)
-        case .layout: MacLayoutSettings()
+        case .layout: MacLayoutSettings(search: search)
         case .typing: MacTypingSettings()
         case .sources: MacSourceSettings()
         #else
@@ -125,8 +130,8 @@ private enum Category: String, Identifiable {
         }
     }
 
-    @MainActor func detail(language: InterfaceLanguage) -> some View {
-        page.navigationTitle(Text(verbatim: language.resolve(label)))
+    @MainActor func detail(language: InterfaceLanguage, search: String) -> some View {
+        page(search: search).navigationTitle(Text(verbatim: language.resolve(label)))
             .formStyle(.grouped)
     }
 }
@@ -153,9 +158,16 @@ struct SettingsRoot: View {
                 .navigationTitle(KeyboardProduct.name)
                 .navigationSplitViewColumnWidth(min: 205, ideal: 245, max: 340)
         } detail: {
-            NavigationStack { (selection ?? .guide).detail(language: language) }
+            NavigationStack { (selection ?? .guide).detail(language: language, search: query) }
                 .id(selection)
         }
+        #if os(macOS)
+        .onSubmit(of: .search) {
+            let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !term.isEmpty, let first = Category.allCases.first(where: { $0.matches(term, locale: locale) }) else { return }
+            selection = first
+        }
+        #endif
         .searchable(text: $query, placement: .sidebar, prompt: "搜索设置")
         .environment(\.locale, locale)
         .modifier(PersonalTrainingLifecycle())

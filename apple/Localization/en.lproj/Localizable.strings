@@ -501,7 +501,6 @@
 "尺寸与间距" = "Size and Spacing";
 "窗口效果" = "Window Effects";
 "预览布局" = "Preview Layout";
-"单行" = "Single Row";
 "展开" = "Expanded";
 "还原默认设置" = "Restore Defaults";
 "将还原候选窗口的布局、字体回退顺序、配色和效果。" = "This restores the default candidate layout, font fallback order, colors, and effects.";
@@ -548,8 +547,8 @@
 "高亮圆角" = "Highlight radius";
 "边框宽度" = "Border width";
 "分隔线宽度" = "Separator width";
-"背景不透明度 (%)" = "Background opacity (%)";
-"过渡时长 (ms)" = "Transition duration (ms)";
+"背景不透明度" = "Background opacity";
+"过渡时长" = "Transition duration";
 "面板背景" = "Background";
 "候选文字" = "Candidate text";
 "候选序号" = "Candidate numbers";
@@ -629,3 +628,10 @@
 "钥匙串仍需授权。仅当信任当前应用时，才在系统提示中选择“始终允许”。" = "Keychain still needs permission. Choose “Always Allow” in the system prompt only if you trust this app.";
 "授权后可读取原有同步计划，并恢复已启用的后台同步。" = "Allow access to load your saved plan and resume scheduled sync.";
 "无法读取加密数据。请授权当前应用访问钥匙串。" = "Allow this app to access Keychain to read your encrypted data.";
+"短词" = "Words";
+"长句" = "Sentence";
+"上屏联想" = "Suggestion";
+"收起" = "Collapsed";
+"预览内容" = "Preview sample";
+"减弱动态效果" = "Reduce Motion";
+"系统已开启“减弱动态效果”，候选窗口会直接切换。" = "Reduce Motion is on. Candidate window changes appear immediately.";
