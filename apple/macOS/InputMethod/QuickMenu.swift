@@ -56,6 +56,10 @@ final class QuickMenu: NSObject, NSMenuDelegate {
             }
         }
         menu.popUp(positioning: nil, at: point, in: nil)
+        // Discard the local menu's payloads as soon as tracking finishes.
+        sections.removeAll()
+        menu.removeAllItems()
+        self.input = nil
     }
 
     func dismiss() {
@@ -78,6 +82,7 @@ final class QuickMenu: NSObject, NSMenuDelegate {
             guard menu.numberOfItems == 0 else { return }
             for value in values {
                 let item = menu.addItem(withTitle: value, action: #selector(insertSymbol), keyEquivalent: "")
+                item.attributedTitle = NSAttributedString(string: value, attributes: [.font: NSFont.systemFont(ofSize: 17)])
                 item.target = self
             }
         case .clips(let phrases):
@@ -85,18 +90,38 @@ final class QuickMenu: NSObject, NSMenuDelegate {
             guard clipboardAllowed else { return }
             do {
                 let entries = try ClipStore(root: KeyboardStorage.sharedRoot).entries(phrases: phrases)
+                var pinned = false
                 for clip in entries {
-                    let item = menu.addItem(withTitle: String(clip.masked.prefix(40)),
+                    if pinned && !clip.pinned { menu.addItem(.separator()) }
+                    pinned = clip.pinned
+                    let line = clip.masked.prefix(100).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                    let title = line.count > 40 ? String(line.prefix(39)) + "…" : line
+                    let item = menu.addItem(withTitle: title.isEmpty ? "…" : title,
                                             action: #selector(insertClip), keyEquivalent: "")
                     item.target = self
                     item.representedObject = clip
-                    if clip.pinned { item.image = MenuSymbol.image("pin.fill") }
+                    if clip.sensitive {
+                        item.image = MenuSymbol.image("lock.fill")
+                        item.setAccessibilityLabel(keyboardString("敏感条目"))
+                    } else if clip.pinned { item.image = MenuSymbol.image("pin.fill") }
                 }
                 if entries.isEmpty { menu.addItem(withTitle: keyboardString("暂无内容"), action: nil, keyEquivalent: "") }
             } catch {
-                menu.addItem(withTitle: keyboardString("无法读取剪贴板记录"), action: nil, keyEquivalent: "")
+                if DeviceKeychain.personal.needsAuthorization {
+                    let entry = menu.addItem(withTitle: keyboardString("授权访问个人数据…"),
+                                             action: #selector(authorize), keyEquivalent: "")
+                    entry.image = MenuSymbol.image("key")
+                    entry.target = self
+                } else {
+                    menu.addItem(withTitle: keyboardString("无法读取剪贴板记录"), action: nil, keyEquivalent: "")
+                }
             }
         }
+    }
+
+    @objc private func authorize() {
+        guard clipboardAllowed else { return }
+        Task { try? await DeviceKeychain.personal.authorize() }
     }
 
     @objc private func conversion() { if input != nil { convert?() } }

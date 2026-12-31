@@ -30,7 +30,9 @@ final class CandidatePanel: NSPanel {
     var changeFilter: ((CandidateFilter) -> Void)?
     var explicitSelection: Bool { browsing || components }
     var selection: Candidate? { focused?.word }
-    var filtered: Bool { components || (gridTab?.filter ?? currentFilter) != .all }
+    // Component lookup has its own Rime session and no corresponding input-menu filter.
+    var activeFilter: CandidateFilter? { components ? nil : gridTab?.filter ?? currentFilter }
+    var filtered: Bool { activeFilter != .all }
 
     func shortcut(_ digit: Int) -> Candidate? {
         candidates.shortcut(digit)

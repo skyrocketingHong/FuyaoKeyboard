@@ -247,6 +247,11 @@ final class SourceMonitor: NSObject, NSMenuDelegate {
             return entry
         }
         menu.autoenablesItems = false
+        if let source = MacInputSource.current {
+            let info = source.content(english: client?.sourceIsEnglish == true, locked: locked,
+                                      capsLock: options.showCapsLock && caps, includeIcon: false)
+            menu.addItem(.sectionHeader(title: info.accessibilityTitle))
+        }
         let lock = add(locked ? keyboardString("解除此应用的输入法锁定") : keyboardString("锁定此应用的输入法"),
                        locked ? "lock.open" : "keyboard.lock", #selector(toggleLock))
         lock.isEnabled = canLock

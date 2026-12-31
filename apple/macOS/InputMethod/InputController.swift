@@ -339,10 +339,11 @@ final class InputController: IMKInputController, @unchecked Sendable {
         menuItems[item.tag]?()
     }
 
-    @MainActor private func submenu(_ name: String, symbol: String, in menu: NSMenu) -> NSMenu {
+    @MainActor private func submenu(_ name: String, symbol: String, detail: String? = nil, in menu: NSMenu) -> NSMenu {
         let child = NSMenu(title: name)
         let item = menu.addItem(withTitle: name, action: nil, keyEquivalent: "")
         item.image = MenuSymbol.image(symbol)
+        item.subtitle = detail
         item.submenu = child
         return child
     }
@@ -428,11 +429,13 @@ final class InputController: IMKInputController, @unchecked Sendable {
              shortcut: defaults.string(forKey: "languageKey") ?? "j") { [weak self, weak input] in
             if let input { self?.toggleLanguage(input) }
         }
-        let schemes = submenu(keyboardString("输入方案"), symbol: "character.bubble", in: menu)
         let order = defaults.stringArray(forKey: "schemaOrder") ?? []
         let installed = input.schemas
-        for key in order + installed.keys.filter({ !order.contains($0) }).sorted() {
-            guard let title = installed[key] else { continue }
+        let schemes = submenu(keyboardString("输入方案"), symbol: "character.book.closed",
+                              detail: installed[input.schemaID], in: menu)
+        var seen = Set<String>()
+        for key in order + installed.keys.sorted() {
+            guard let title = installed[key], seen.insert(key).inserted else { continue }
             item(schemes, title, checked: key == input.schemaID, symbol: key == "t9" ? "number" : "keyboard") { [weak input] in
                 input?.switchSchema(key)
                 SourceMonitor.shared.languageChanged()
@@ -446,10 +449,11 @@ final class InputController: IMKInputController, @unchecked Sendable {
                 input.setOption(key, enabled: !input.option(key))
             }
         }
-        let modes = submenu(keyboardString("输入模式"), symbol: "square.3.layers.3d", in: menu)
         let store = SchemeStore.shared
         let snapshot = store.active
         let applied = snapshot?.input ?? .initial()
+        let modes = submenu(keyboardString("输入模式"), symbol: "brain",
+                            detail: keyboardString(applied.mode.title), in: menu)
         for mode in InputMode.allCases {
             item(modes, keyboardString(mode.title), checked: mode == applied.mode, symbol: MenuSymbol.mode(mode)) { [weak input] in
                 guard mode != applied.mode else { return }
@@ -465,9 +469,12 @@ final class InputController: IMKInputController, @unchecked Sendable {
                 }
             }
         }
-        let filters = submenu(keyboardString("筛选候选"), symbol: "line.3.horizontal.decrease.circle", in: menu)
+        let selected = panel?.acceptsInput == true ? panel?.activeFilter : filter
+        let detail = selected == .all ? nil : keyboardString(selected?.title ?? CandidateTab.components.title)
+        let filters = submenu(keyboardString("筛选候选"), symbol: "line.3.horizontal.decrease.circle",
+                              detail: detail, in: menu)
         for kind in CandidateFilter.allCases {
-            item(filters, keyboardString(kind.title), checked: filter == kind, symbol: MenuSymbol.filter(kind)) { [weak self] in
+            item(filters, keyboardString(kind.title), checked: selected == kind, symbol: MenuSymbol.filter(kind)) { [weak self] in
                 guard let self else { return }
                 if let panel { panel.selectFilter(kind) }
                 else { filter = kind }
