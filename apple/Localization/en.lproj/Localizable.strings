@@ -689,3 +689,5 @@
 "暂无剪贴板记录" = "No Clipboard History";
 "点按“粘贴”保存需要的文字。" = "Click Paste to save text here.";
 "共 %lld 条常用语" = "Phrases: %lld";
+"单按 Shift 切换中英文" = "Tap Shift to switch between Chinese and English";
+"单按左侧或右侧 Shift，在松开时切换。长按、组合键、组字和转换期间不切换。" = "Tap either Shift key and release to switch. Holding Shift, using shortcuts, composing and converting text won’t switch languages.";

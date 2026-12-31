@@ -65,7 +65,7 @@ private enum Category: String, Identifiable, CaseIterable {
         case .layout: ["候选窗口", "候选预览", "archive.Themes", "纵向排列", "紧凑横排", "分页横排", "隐藏编码", "隐藏注释"]
             + CandidatePreview.Example.allCases.map(\.title)
         case .sources: ["锁定输入法", "应用规则", "输入法图标", "显示输入法提示", "默认输入法"]
-        case .typing: ["中英切换", "快捷面板", "按应用记住方案和中英状态", "智能转换候选", "转换工具",
+        case .typing: ["中英切换", "单按 Shift 切换中英文", "快捷面板", "按应用记住方案和中英状态", "智能转换候选", "转换工具",
                        "按序号选词", "展开候选", "收起候选", "翻页", "移动组字光标", "展开后浏览", "下一项筛选", "Tab"]
         case .model: ["输入模式", "文字预测", "Apple Intelligence", "本地小模型", "传统输入", "智能输入",
                       "混合增强", "全拼万象模型", "自研模型", "导入模型或动态词库…", "导入万象模型…",
@@ -270,6 +270,7 @@ private struct MacTypingSettings: View {
     @AppStorage("rememberPerApp", store: KeyboardStorage.defaults) private var remember = false
     @AppStorage("disableSmartConversion", store: KeyboardStorage.defaults) private var noConversion = false
     @AppStorage("languageKey", store: KeyboardStorage.defaults) private var language = "j"
+    @AppStorage(ShiftKeyTap.preference, store: KeyboardStorage.defaults) private var shift = true
     @AppStorage("panelKey", store: KeyboardStorage.defaults) private var panel = "k"
     @AppStorage("conversionKey", store: KeyboardStorage.defaults) private var conversion = "t"
 
@@ -280,11 +281,14 @@ private struct MacTypingSettings: View {
                 Toggle("智能转换候选", isOn: Binding(get: { !noConversion }, set: { noConversion = !$0 }))
             }
             Section {
+                Toggle("单按 Shift 切换中英文", isOn: $shift)
                 shortcut("中英切换", $language, except: [panel, conversion])
                 shortcut("快捷面板", $panel, except: [language, conversion])
                 shortcut("转换工具", $conversion, except: [language, panel])
             } header: {
                 Text("快捷键")
+            } footer: {
+                if shift { Text("单按左侧或右侧 Shift，在松开时切换。长按、组合键、组字和转换期间不切换。") }
             }
             Section {
                 keyGuide("按序号选词", "1–9, 0")

@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 @preconcurrency import InputMethodKit
 import KeyboardCore
 
@@ -21,6 +22,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
     @MainActor private var menuItems = [Int: () -> Void]()
     @MainActor private var menuTag = 0
     @MainActor private var quickMenu: QuickMenu?
+    @MainActor private var shiftTap = ShiftKeyTap()
     private let replacement = NSRange(location: NSNotFound, length: 0)
     @MainActor private static var idleTraining: Task<Void, Never>?
 
@@ -48,6 +50,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
         MainActor.assumeIsolated {
             reposition?.cancel()
             lastAnchor = nil
+            shiftTap = ShiftKeyTap()
             SourceMonitor.shared.blur(self)
             quickMenu?.dismiss()
             menuItems.removeAll()
@@ -68,10 +71,18 @@ final class InputController: IMKInputController, @unchecked Sendable {
         guard let event else { return false }
         guard event.type == .keyDown else {
             let flags = event.modifierFlags
-            let changed = event.type == .flagsChanged
+            let key = event.type == .flagsChanged ? event.keyCode : nil
+            let timestamp = event.timestamp
             MainActor.assumeIsolated {
                 input?.dismissSuggestions()
-                if changed { SourceMonitor.shared.modifiersChanged(flags) }
+                guard let key else { shiftTap.cancel(); return }
+                SourceMonitor.shared.modifiersChanged(flags)
+                let enabled = KeyboardStorage.defaults.object(forKey: ShiftKeyTap.preference) as? Bool ?? true
+                guard shiftTap.flagsChanged(keyCode: key, flags: flags, timestamp: timestamp,
+                                            enabled: enabled && !IsSecureEventInputEnabled() && NSEvent.pressedMouseButtons == 0),
+                      let input, input.conversionText == nil, input.preedit.isEmpty, input.rawInput.isEmpty else { return }
+                input.refresh()
+                toggleLanguage(input)
             }
             return false
         }
@@ -92,6 +103,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
     }
 
     @MainActor private func begin() {
+        shiftTap = ShiftKeyTap()
         guard let client = client() else { return }
         reposition?.cancel()
         lastAnchor = nil
@@ -129,7 +141,14 @@ final class InputController: IMKInputController, @unchecked Sendable {
     @MainActor var sourceIsEnglish: Bool { input?.isEnglish == true }
     @MainActor var sourceCaret: NSRect? { lastAnchor ?? anchor() }
 
+    @MainActor private func toggleLanguage(_ session: InputSession) {
+        guard session === input else { return }
+        session.toggleEnglish()
+        SourceMonitor.shared.languageChanged()
+    }
+
     @MainActor private func handleKey(_ event: KeyEvent) -> Bool {
+        shiftTap.cancel()
         if Self.idleTraining != nil { Self.deferTraining() }
         if input == nil { begin() }
         guard let input else { return false }
@@ -158,8 +177,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
                 return true
             }
             if key == (defaults.string(forKey: "languageKey") ?? "j") {
-                input.toggleEnglish()
-                SourceMonitor.shared.languageChanged()
+                toggleLanguage(input)
                 return true
             }
         }
@@ -365,6 +383,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
     }
 
     @MainActor private func buildMenu() -> NSMenu {
+        shiftTap.cancel()
         input?.dismissSuggestions()
         menuItems.removeAll()
         let menu = NSMenu()
@@ -406,9 +425,8 @@ final class InputController: IMKInputController, @unchecked Sendable {
     @MainActor private func addInputCommands(to menu: NSMenu, for input: InputSession) {
         let defaults = KeyboardStorage.defaults
         item(menu, keyboardString("英文直输"), checked: input.isEnglish, symbol: "abc",
-             shortcut: defaults.string(forKey: "languageKey") ?? "j") { [weak input] in
-            input?.toggleEnglish()
-            SourceMonitor.shared.languageChanged()
+             shortcut: defaults.string(forKey: "languageKey") ?? "j") { [weak self, weak input] in
+            if let input { self?.toggleLanguage(input) }
         }
         let schemes = submenu(keyboardString("输入方案"), symbol: "character.bubble", in: menu)
         let order = defaults.stringArray(forKey: "schemaOrder") ?? []
