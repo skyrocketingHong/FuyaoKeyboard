@@ -1,49 +1,41 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 import Foundation
 
-/// The compact strip uses natural text widths. The grid gives longer phrases
-/// consecutive cells instead of clipping them to one column.
+/// Each word owns one cell. A group heading starts its own full-width row.
 struct CandidateFlow {
     var frames = [CGRect]()
     var size = CGSize.zero
     var rowHeight: CGFloat
     var separators = [CGFloat]()
 
-    init(items: [CGSize], headings: Set<Int>, style: CandidateStyle, expanded: Bool, width: CGFloat) {
-        let inset = style[.inset]
-        let gap = style[.gap]
-        let widest = items.map(\.width).max() ?? 0
-        let height = max(items.map(\.height).max() ?? 0, style[.rowHeight] - inset * 2)
-        rowHeight = height + 2 * inset
-        let vertical = !expanded && style.mode == .vertical
-        let minimum = max(36, style[.wordSize] * 2 + 2 * style[.padding] +
-                          (style.showNumbers ? style[.numberSize] + style[.numberGap] : 0))
-        let available = max(minimum, width - 2 * inset - 8)
-        let columns = max(1, min(Int(style[.columns]), Int((available + gap) / (minimum + gap))))
+    init(items: [CGSize], headings: Set<Int>, style: CandidateStyle, expanded: Bool, width: CGFloat,
+         singleColumn: Bool = false, disclosure: CGFloat = 0) {
+        let width = max(0, width - disclosure)
+        let inset = min(style[.inset], width / 4)
+        let height = max(items.map(\.height).max() ?? 0, style[.rowHeight] - 2 * inset)
+        rowHeight = ceil(height + 2 * inset)
+        let available = width - 2 * inset
+        let requested = singleColumn || (!expanded && style.mode == .vertical) ? 1 : Int(style[.columns])
+        // If the screen clips the window, both layouts still fit the same number of cells.
+        let minimum = style.minimumCellWidth
+        let capacity = Int((available + disclosure - CandidateStyle.disclosureWidth) / minimum)
+        let columns = max(1, min(requested, capacity))
+        let gap = columns > 1 ? min(style[.gap], (available - CGFloat(columns) * minimum) / CGFloat(columns - 1)) : 0
         let pitch = (available + gap) / CGFloat(columns)
         var row = 0
         var column = 0
-        var x = inset
-        var right: CGFloat = 0
-        for (i, item) in items.enumerated() {
-            var w = item.width
-            if expanded {
-                let span = headings.contains(i) ? columns : min(columns, max(1, Int(ceil((w + gap) / pitch))))
-                if column + span > columns { row += 1; column = 0 }
-                x = inset + CGFloat(column) * pitch
-                column += span
-                w = max(w, CGFloat(span) * pitch - gap)
-            } else if vertical {
-                row = i
-                w = widest
+        for index in items.indices {
+            let heading = headings.contains(index)
+            if column == columns || (heading && column > 0) {
+                row += 1
+                column = 0
+                separators.append(CGFloat(row) * rowHeight)
             }
-            let y = CGFloat(row) * rowHeight
-            if row > 0, separators.last != y { separators.append(y) }
-            frames.append(CGRect(x: x, y: y + inset, width: w, height: height))
-            right = max(right, x + w)
-            if !vertical && !expanded { x += w + gap }
+            let x = inset + CGFloat(column) * pitch
+            let w = heading ? available : pitch - gap
+            frames.append(CGRect(x: x, y: CGFloat(row) * rowHeight + inset, width: w, height: height))
+            column += heading ? columns : 1
         }
-        size = CGSize(width: ceil(max(expanded ? width : 0, right + inset)),
-                      height: ceil(CGFloat(row + 1) * rowHeight))
+        size = CGSize(width: width, height: ceil(CGFloat(row + 1) * rowHeight))
     }
 }

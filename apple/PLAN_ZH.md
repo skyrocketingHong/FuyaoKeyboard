@@ -46,7 +46,7 @@ flowchart TD
     K --> L["分别判断能否学习和继续联想"]
 ```
 
-一个进程内串行调用 Rime，每个输入会话持有独立的组字、候选和预测状态。按键、选词、符号和粘贴共用提交队列。软键盘保留 Rime 绝对索引，实体键盘数字选词沿用页内编号。切换输入框、方案或模型，重新部署或收紧权限时，取消旧任务并丢弃迟到结果。预测失败仅重试推理，不能重复上屏或学习。
+一个进程内串行调用 Rime，每个输入会话持有独立的组字、候选和预测状态。按键、选词、符号和粘贴共用提交队列。保留 Rime 绝对索引，Mac 数字键按候选窗口的显示顺序选词。切换输入框、方案或模型，重新部署或收紧权限时，取消旧任务并丢弃迟到结果。预测失败仅重试推理，不能重复上屏或学习。
 
 ### 文字预测
 
@@ -56,7 +56,7 @@ flowchart TD
 | 本地小模型 | 智能输入和默认的混合增强共用 FuyaoKeyboardLM 做候选重排、长句优化、拼写纠错、下一词预测和短句补全。资源缺失、方案不匹配或内存紧张时保留 Rime 结果 |
 | Apple Intelligence | 使用 [Foundation Models](https://developer.apple.com/documentation/foundationmodels) 的 `SystemLanguageModel.default` 和 `LanguageModelSession`，停顿后辅助排序，上屏后给出可选联想。失败时仅在本地小模型可用且获准时回退，否则沿用 Rime |
 
-Apple 提供通用端侧生成模型，未公开 QuickType 的完整预测接口或个人词库。运行时检查 [模型可用性](https://developer.apple.com/documentation/foundationmodels/detecting-available-apple-foundation-models)、语言和实际进程调用结果。限制上下文、耗时和候选数，同一会话一次仅保留一个有效请求。重排只接受当前候选标识，补全须点选。禁用云端推理。分别在真实键盘扩展和 Mac 输入法中验证，设置页同时显示首选模式、实际模式与回退原因。
+Apple 提供通用端侧生成模型，未公开 QuickType 的完整预测接口或个人词库。运行时检查 [模型可用性](https://developer.apple.com/documentation/foundationmodels/detecting-available-apple-foundation-models)、语言和实际进程调用结果。限制上下文、耗时和候选数，同一会话一次仅保留一个有效请求。重排只接受当前候选标识，补全须由用户确认。禁用云端推理。分别在真实键盘扩展和 Mac 输入法中验证，设置页同时显示首选模式、实际模式与回退原因。
 
 本地小模型在独立的 FuyaoKeyboardLM 项目中增加 `fuyao_keyboard_lm/export/coreml.py`，从同一权重和词表导出主干、联合排序及后继预测，连同词表、音节、代价表、清单和校验结果交付。对照参考输出检查增量推理、首选一致率、短句补全和量化误差。Format 4 约 2,809 万参数，仅 INT8 权重估算约 26.8 MiB。用完整词库和键盘实测冷启动、首候选、预测 P50/P95、峰值内存及连续输入稳定性，再决定量化和轻量规格。模型在管理应用内校验、试运行，保留上一版。V7 预览版使用 Format 6，导入条件见[模型兼容性](BUILD_ZH.md#core-ml-模型兼容性)。文字预测与语音识别相互独立。
 
@@ -84,11 +84,11 @@ Apple 提供通用端侧生成模型，未公开 QuickType 的完整预测接口
 
 ## 4. macOS 输入法与原生设置
 
-使用 [InputMethodKit](https://developer.apple.com/documentation/inputmethodkit)。一个 `IMKServer` 管理各客户端的 `IMKInputController`，通过 `setMarkedText` 预编辑，`insertText` 确认上屏。使用不抢焦点的 AppKit 面板显示候选。按组字内的 UTF-16 偏移获取光标所在行，同一行对齐组字起点，跨行跟随插入点。优先显示在文字下方，空间不足时上移或缩小可见区域。验证全屏、多屏、缩放和屏幕边缘定位。
+使用 [InputMethodKit](https://developer.apple.com/documentation/inputmethodkit)。一个 `IMKServer` 管理各客户端的 `IMKInputController`，通过 `setMarkedText` 预编辑，`insertText` 确认上屏。使用不抢焦点的 AppKit 面板显示候选。按组字内的 UTF-16 偏移获取光标所在行，同一行对齐组字起点，换行或切屏时以新的插入点为起点。优先显示在文字下方，空间不足时上移或缩小可见区域。验证全屏、多屏、缩放和屏幕边缘定位。
 
-默认紧凑横排，也支持分页横排和纵向排列。展开候选时保留 Rime 绝对索引和原页数字键，支持方向键、翻页、鼠标和右键操作。候选窗口与设置预览共用尺寸、字体顺序和绘制代码。浅色和深色分别配色，缺字按已安装字体顺序回退，最后使用系统字体。
+默认紧凑横排，也支持分页横排和纵向排列。横排和展开列表共用每行候选数，展开与收起时窗口等宽。组字时支持方向键、翻页、鼠标和右键操作。上屏后只显示首个联想词，单按空格确认，其他操作取消联想。候选窗口与设置预览共用尺寸、字体顺序和绘制代码。浅色和深色分别配色，缺字按已安装字体顺序回退，最后使用系统字体。
 
-输入法菜单提供方案、中英状态、模型、设置和快捷面板。用可配置的组合键或符号面板承接触屏操作，避开系统快捷键，不依赖全局键盘监听。支持逐应用记忆输入状态，切换窗口时隔离上下文。输入源注册与用户启用分开，个人安装可用 `~/Library/Input Methods/`，全机安装使用 `/Library/Input Methods/`。与鼠须管只交换快照，禁止共写活跃数据库。
+输入法菜单提供方案、中英状态、模型、设置和快捷面板。用可配置的组合键或符号面板承接触屏操作，避开系统快捷键，不依赖全局键盘监听。支持逐应用记忆输入状态，切换窗口时隔离上下文。输入源注册与用户启用分开，个人安装可用 `~/Library/Input Methods/`，全机安装使用 `/Library/Input Methods/`。与鼠须管共用同步根目录，按安装标识交换词库快照，禁止共写活跃数据库。可在同一设备目录附加加密的个人学习记录和排序模型。
 
 设置采用 SwiftUI。iPhone 用 `NavigationStack` 和 `Form`，iPad 用 `NavigationSplitView`，Mac 用原生 `Settings` 场景。Mac 参照 Android 的设置分组，使用原生控件。“输入与模型”中的“输入模型”集中管理输入模式、万象、自研模型、动态词库和个人学习。“键盘”中的“键盘外观”负责皮肤与预览，“输入与快捷键”负责输入行为。iPhone 和 iPad 保留“布局与手势”“文字预测”和“个人学习”入口。
 

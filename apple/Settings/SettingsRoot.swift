@@ -230,7 +230,7 @@ private struct MacTypingSettings: View {
             } header: {
                 Text("快捷键")
             } footer: {
-                Text("数字键按原页编号选词。按上下键选择候选，空格确认高亮项。左右键移动光标，Page Up 和 Page Down 翻页。")
+                Text("组字时按显示的序号选词，或用上下键选择、空格确认。左右键移动光标，Page Up 和 Page Down 翻页。上屏后出现的联想词只能按空格确认，其他操作都会取消联想。")
             }
         }
     }

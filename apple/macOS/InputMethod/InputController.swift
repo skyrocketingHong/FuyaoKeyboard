@@ -177,6 +177,16 @@ final class InputController: IMKInputController, @unchecked Sendable {
             115: 0xff50, 119: 0xff57
         ]
         if flags.isEmpty, !input.showingSuggestions, let panel, panel.isVisible {
+            // Resolve the number against the exact displayed order, including ranked
+            // paths and conversions. The underlying Rime IDs remain absolute.
+            if let chars = event.characters, chars.utf8.count == 1, let digit = Int(chars), input.schemaID != "t9" {
+                if let word = panel.shortcut(digit) {
+                    if input.containsCandidate(word) { input.select(word.index) }
+                    return true
+                }
+                // A filtered-out native candidate must not be picked by Rime.
+                if panel.filtered { return true }
+            }
             switch event.keyCode {
             case 53 where panel.expanded:
                 return panel.setExpanded(false)

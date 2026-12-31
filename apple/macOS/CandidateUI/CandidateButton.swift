@@ -92,7 +92,15 @@ final class CandidateButton: NSButton {
                 NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: inner, yRadius: inner).stroke()
             }
         }
-        var x = max(1, (bounds.width - metrics.width) / 2)
+        // Drop an optional note before truncating a word. Keep the number and
+        // the full accessibility label, tooltip and selection target intact.
+        let gap = style[.numberGap]
+        let numberWidth = numberLabel.map { $0.size().width + gap } ?? 0
+        let natural = numberWidth + wordLabel.size().width
+        let padding = min(style[.padding], max(1, (bounds.width - natural) / 2))
+        let available = max(0, bounds.width - 2 * padding)
+        let showNote = metrics.width <= available
+        var x = max(padding, (bounds.width - (showNote ? metrics.width : natural)) / 2)
         func draw(_ label: NSAttributedString?, ink: CandidateStyle.Ink, selection: CandidateStyle.Ink) {
             guard let label else { return }
             let color = contrast ? (current ? highContrast : .labelColor)
@@ -100,11 +108,21 @@ final class CandidateButton: NSButton {
             let text = NSMutableAttributedString(attributedString: label)
             text.addAttribute(.foregroundColor, value: color, range: NSRange(location: 0, length: text.length))
             let size = text.size()
-            text.draw(at: NSPoint(x: x, y: (bounds.height - size.height) / 2))
-            x += size.width + style[.numberGap]
+            let width = min(size.width, max(0, bounds.width - padding - x))
+            guard width > 0 else { return }
+            let origin = NSPoint(x: x, y: (bounds.height - size.height) / 2)
+            if width >= size.width {
+                text.draw(at: origin)
+            } else {
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.lineBreakMode = .byTruncatingTail
+                text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
+                text.draw(in: NSRect(origin: origin, size: NSSize(width: width, height: ceil(size.height))))
+            }
+            x += size.width + gap
         }
         draw(numberLabel, ink: .number, selection: .selectedNumber)
         draw(wordLabel, ink: .text, selection: .selectedText)
-        draw(noteLabel, ink: .comment, selection: .selectedText)
+        if showNote { draw(noteLabel, ink: .comment, selection: .selectedText) }
     }
 }

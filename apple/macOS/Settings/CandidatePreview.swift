@@ -106,8 +106,7 @@ struct CandidatePreview: View {
             else {
                 let row = fitted(coordinator.row.contentSize)
                 let grid = fitted(coordinator.grid.contentSize)
-                size = CGSize(width: row.width + (grid.width - row.width) * progress,
-                              height: row.height + (grid.height - row.height) * progress)
+                size = CGSize(width: grid.width, height: row.height + (grid.height - row.height) * progress)
             }
             return CGSize(width: min(proposal.width ?? size.width, size.width),
                           height: min(proposal.height ?? size.height, size.height))
@@ -157,14 +156,12 @@ struct CandidatePreview: View {
             let filter = expanded ? tab.filter : .all
             let groups = filter == .all ? [CandidateGroup(words: examples)]
                 : HanIndex.bundled?.filter(examples, mode: filter) ?? [CandidateGroup(words: examples)]
-            // Keyboard shortcuts belong to the source page, independently of grid width.
-            let numbered = expanded ? (tab == .components ? 0 : 6) : 9
+            // Let the shared panel label keys in display order, including filtered groups.
             var first = true
             for group in groups {
                 if let heading = group.heading { view.addHeading(heading) }
                 for word in group.words {
-                    let number = word.index < numbered ? word.index + 1 : nil
-                    let button = view.addWord(word, number: number)
+                    let button = view.addWord(word)
                     button.target = target
                     button.action = #selector(Sample.Coordinator.select(_:))
                     button.current = first

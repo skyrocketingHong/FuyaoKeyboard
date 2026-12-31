@@ -82,7 +82,9 @@ final class CandidateView: NSView {
     private var inset: CGFloat { style[.inset] }
     private var headerHeight: CGFloat { header.arrangedSubviews.isEmpty ? 0 : ceil(header.fittingSize.height) + (style.mode == .paged ? 10 : 7) }
     private var footerHeight: CGFloat { hasFooter ? max(38, style[.controlSize] + 22) : 0 }
-    private var arrowWidth: CGFloat { canExpand && !expanded && style.mode == .compact ? 28 : 0 }
+    private var arrowWidth: CGFloat {
+        canExpand && !expanded && style.mode == .compact ? CandidateStyle.disclosureWidth : 0
+    }
     var toggleExpanded: (() -> Void)?
     var changeTab: ((CandidateTab) -> Void)?
     var pageAction: ((Int) -> Void)?
@@ -323,7 +325,10 @@ final class CandidateView: NSView {
         add(label, heading: true)
     }
 
-    func addWord(_ word: Candidate, number: Int?) -> CandidateButton {
+    func addWord(_ word: Candidate, numbered: Bool = true) -> CandidateButton {
+        // Shortcuts follow the rendered list, not the engine's pre-ranking IDs.
+        let position = pending.count - headings.count
+        let number = numbered && position < 10 ? (position + 1) % 10 : nil
         if pending.count < reusable.count, let button = reusable[pending.count] as? CandidateButton,
            button.word == word, button.number == number {
             add(button)
@@ -334,19 +339,24 @@ final class CandidateView: NSView {
         return button
     }
 
-    private func flow(width: CGFloat) -> CandidateFlow {
+    func shortcut(_ digit: Int) -> Candidate? {
+        for case let button as CandidateButton in document.subviews where button.number == digit {
+            return button.word
+        }
+        return nil
+    }
+
+    private func flow(width: CGFloat, disclosure: CGFloat) -> CandidateFlow {
         CandidateFlow(items: document.subviews.map(\.intrinsicContentSize), headings: headings,
-                      style: style, expanded: expanded, width: width)
+                      style: style, expanded: expanded, width: width,
+                      singleColumn: !canExpand && configuration?.conversion == false, disclosure: disclosure)
     }
 
     var contentSize: NSSize {
-        let list = sizing ?? flow(width: style[.expandedWidth])
+        // Keep a single width for both states, independent of candidate text.
+        let width = style.windowWidth
+        let list = sizing ?? flow(width: width, disclosure: arrowWidth)
         sizing = list
-        let limit = expanded ? style[.expandedWidth] : style[.width]
-        // In compact mode a changing string must not drag the leading edge
-        // back and forth when the caret is near the right edge of a display.
-        let fixed = expanded || (canExpand && style.mode == .compact)
-        let width = fixed ? limit : min(limit, max(header.fittingSize.width, list.size.width + arrowWidth))
         let rows = expanded || style.mode == .vertical ? style[.rows] : 1
         return NSSize(width: ceil(width),
                       height: ceil(headerHeight + min(list.size.height, rows * list.rowHeight) + footerHeight))
@@ -366,13 +376,15 @@ final class CandidateView: NSView {
         let minimumRow = sizing?.rowHeight ?? style[.rowHeight]
         let top = h >= headerHeight + minimumRow ? headerHeight : 0
         let bottom = h >= top + minimumRow + footerHeight ? footerHeight : 0
-        let arrow = expanded && bottom == 0 ? 28 : arrowWidth
+        let buttonWidth = CandidateStyle.disclosureWidth
+        let arrow = expanded && bottom == 0 ? buttonWidth : arrowWidth
         header.frame = NSRect(x: 0, y: h - top, width: w, height: top)
         header.isHidden = top == 0
         let height = max(0, h - top - bottom)
         scroll.frame = NSRect(x: 0, y: bottom, width: max(0, w - arrow), height: height)
         disclosure.isHidden = !canExpand || (!expanded && arrowWidth == 0)
-        disclosure.frame = NSRect(x: max(0, w - 28), y: 0, width: 28, height: bottom > 0 ? bottom : (expanded ? min(height, 32) : height))
+        disclosure.frame = NSRect(x: max(0, w - buttonWidth), y: 0, width: buttonWidth,
+                                  height: bottom > 0 ? bottom : (expanded ? min(height, 32) : height))
         divider.isHidden = arrow == 0
         divider.frame = NSRect(x: max(0, w - arrow), y: 5, width: document.thickness, height: max(0, height - 10))
         footer.isHidden = bottom == 0
@@ -388,14 +400,15 @@ final class CandidateView: NSView {
             }
         }
         footer.frame = NSRect(x: (w - footerWidth) / 2, y: 6, width: footerWidth, height: max(0, bottom - 12))
-        let list = expanded && scroll.frame.width != style[.expandedWidth]
-            ? flow(width: scroll.frame.width) : sizing ?? flow(width: scroll.frame.width)
+        let list: CandidateFlow
+        if let sizing, sizing.size.width == scroll.frame.width { list = sizing }
+        else { list = flow(width: w, disclosure: arrow) }
         document.lines = list.separators
         document.setFrameSize(list.size)
         for (view, frame) in zip(document.subviews, list.frames) { view.frame = frame }
         // Keep the overlay scrollbar off the click target on compact rows.
-        scroll.hasHorizontalScroller = height >= 28 && list.size.width > scroll.frame.width
-        scroll.hasVerticalScroller = list.size.height > height
+        scroll.verticalLineScroll = list.rowHeight
+        scroll.hasVerticalScroller = (expanded || style.mode == .vertical) && list.size.height > height
     }
 
     func reveal(_ button: CandidateButton?) {

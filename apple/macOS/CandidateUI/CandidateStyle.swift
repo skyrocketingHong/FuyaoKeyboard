@@ -29,16 +29,15 @@ struct CandidateStyle: Codable, Equatable {
     }
     enum Group { case layout, type, effects }
     enum Metric: String, CaseIterable {
-        case width, expandedWidth, rows, columns, rowHeight, padding, gap, inset, numberGap, lineGap
+        case width, rows, columns, rowHeight, padding, gap, inset, numberGap, lineGap
         case wordSize, numberSize, noteSize, codeSize, controlSize
         case corner, highlightCorner, border, separator, opacity, duration
 
         private var spec: (LocalizedStringResource, Group, CGFloat, ClosedRange<CGFloat>, CGFloat) {
             switch self {
-            case .width: ("单行最大宽度", .layout, 680, 160...1440, 1)
-            case .expandedWidth: ("展开宽度", .layout, 398, 260...1200, 1)
+            case .width: ("候选窗口宽度", .layout, 680, 160...1440, 1)
             case .rows: ("可见行数", .layout, 5, 1...12, 1)
-            case .columns: ("每行最多列数", .layout, 6, 1...12, 1)
+            case .columns: ("每行候选数", .layout, 6, 1...12, 1)
             case .rowHeight: ("最小行高", .layout, 29, 22...72, 1)
             case .padding: ("候选左右留白", .layout, 6, 1...24, 0.5)
             case .gap: ("词间距", .layout, 6.5, 0...24, 0.5)
@@ -106,7 +105,12 @@ struct CandidateStyle: Codable, Equatable {
     private var colors: [String: UInt32] = [:]
 
     static func load(_ data: Data) -> Self {
-        if !data.isEmpty, let style = try? JSONDecoder().decode(Self.self, from: data) { return style }
+        if !data.isEmpty, var style = try? JSONDecoder().decode(Self.self, from: data) {
+            if let legacy = style.sizes.removeValue(forKey: "expandedWidth"), style.sizes[Metric.width.rawValue] == nil {
+                style[.width] = legacy
+            }
+            return style
+        }
         var style = Self()
         let defaults = KeyboardStorage.defaults
         if defaults.bool(forKey: "verticalCandidates") { style.mode = .vertical }
@@ -117,6 +121,16 @@ struct CandidateStyle: Codable, Equatable {
 
     var encoded: Data { (try? JSONEncoder().encode(self)) ?? Data() }
 
+    static let disclosureWidth: CGFloat = 28
+    var minimumCellWidth: CGFloat {
+        self[.wordSize] + (showNumbers ? self[.numberSize] + self[.numberGap] : 0) + 2 * self[.padding]
+    }
+    var windowWidth: CGFloat {
+        // Reserve the disclosure even when it moves into the footer.
+        let minimum = minimumCellWidth * self[.columns] + 2 * self[.inset] + Self.disclosureWidth
+        return ceil(max(self[.width], minimum))
+    }
+
     func transitionDuration(expanding: Bool) -> Double {
         guard animations else { return 0 }
         let duration = Double(self[.duration]) / 1_000
@@ -126,7 +140,7 @@ struct CandidateStyle: Codable, Equatable {
 
     // The paged row uses larger numbers and a roomier selection than the capsule.
     func standard(for metric: Metric) -> CGFloat {
-        if mode == .compact, metric == .width { return Metric.expandedWidth.standard }
+        if mode == .compact, metric == .width { return 428 }
         guard mode == .paged else { return metric.standard }
         switch metric {
         case .rowHeight: return 36

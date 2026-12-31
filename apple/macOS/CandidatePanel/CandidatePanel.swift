@@ -26,6 +26,12 @@ final class CandidatePanel: NSPanel {
     var changeFilter: ((CandidateFilter) -> Void)?
     var explicitSelection: Bool { browsing || components }
     var selection: Candidate? { focused?.word }
+    var filtered: Bool { components || (gridTab?.filter ?? currentFilter) != .all }
+
+    func shortcut(_ digit: Int) -> Candidate? {
+        candidates.shortcut(digit)
+    }
+
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
@@ -219,15 +225,18 @@ final class CandidatePanel: NSPanel {
                     displayPage(preservingOffset: true)
                 }
             }
+        } else if draft == nil && style.mode == .compact && filter == .all && input.candidates.count < Int(style[.columns]) {
+            words = input.expandedCandidates(limit: Int(style[.columns]))
         } else {
             words = input.candidates
         }
         let groups = filter == .all ? [CandidateGroup(words: words)]
             : HanIndex.bundled?.filter(words, mode: filter) ?? [CandidateGroup(words: words)]
+        let numbered = draft == nil && !input.showingSuggestions && input.schemaID != "t9"
         for group in groups {
             if let heading = group.heading { candidates.addHeading(heading) }
             for word in group.words {
-                let button = candidates.addWord(word, number: input.number(for: word.index))
+                let button = candidates.addWord(word, numbered: numbered)
                 button.target = self
                 button.action = #selector(confirmCandidate)
                 if input.canForget && !input.showingSuggestions && !word.isConversion && button.menu == nil {

@@ -59,7 +59,7 @@ This keyboard enables enhanced search after validating the model. A separate dyn
 
 Use the same control to import a publisher-signed `knowledge.zip` separately. The management app verifies the signature, revision and readings before an atomic switch. Restore Previous Dictionary rolls back the dictionary. The extension maps it read-only, independently of personal data. With Format 6, the lattice supports bounded single-character initials and mixed terms such as USB3.0接口 and 5G网络. Only fully aligned abbreviations with strong contextual and model evidence can become first. Omitted syllables and new mixed paths require a tap. Personal ranking preserves the approved first candidate.
 
-The paths.tsv file contains a Chinese word, its space-separated syllables and frequency on each tab-separated line. Limits are 2 MiB and 40,000 rows. Full Pinyin can add words and phrases from complete spellings, consecutive initials or a mix. Native selection numbers remain stable. A rejected promotion keeps the first candidate in place.
+The paths.tsv file contains a Chinese word, its space-separated syllables and frequency on each tab-separated line. Limits are 2 MiB and 40,000 rows. Full Pinyin can add words and phrases from complete spellings, consecutive initials or a mix. Rime candidate indexes remain stable. A rejected promotion keeps the first candidate in place.
 
 Export local models from the separate FuyaoKeyboardLM project. Use an isolated Python environment with its pipeline and apple extras. Run the following in that project, providing the backbone checkpoint, alignment weights, feature directory, tokenizer directory and a new output directory.
 
@@ -91,7 +91,9 @@ Dictionary-only sync needs no passphrase. To include personal learning and the r
 
 ## Appearance and memory checks
 
-On Mac, open Keyboard › Keyboard Appearance. The pinned preview shares the input method’s drawing and sizing code. The default compact horizontal layout uses a minimum row height of 29 pt and shows composition in the host text field. You can also choose paged horizontal or vertical layout. Click the arrow on the compact row to expand. In all layouts, press ⌥↓ to expand and ⌥↑ or Esc to collapse. By default, the expanded panel displays up to six columns and five visible rows. Filter by frequency, radical, stroke count, emoji or character components. The input menu retains the Single Han filter. Component lookup requires an installed component dictionary. Expansion preserves the current page’s digit shortcuts.
+On Mac, open Keyboard › Keyboard Appearance. The pinned preview shares the input method’s drawing and sizing code. The default compact horizontal layout uses a minimum row height of 29 pt and shows composition in the host text field. You can also choose paged horizontal or vertical layout. Click the arrow on the compact row to expand. In all layouts, press ⌥↓ to expand and ⌥↑ or Esc to collapse. Horizontal rows and the expanded grid default to six candidates per row, with five visible rows when expanded. Set the count and window width in Layout. The width stays the same when you expand or collapse the panel. Filter by frequency, radical, stroke count, emoji or character components. The input menu retains the Single Han filter. Component lookup requires an installed component dictionary.
+
+During composition, keys 1 through 9 and 0 select the first ten candidates in display order, including after reranking, filtering or inserting model candidates. T9 keeps digits for input. After a commit, only the first suggestion appears, without a number. Press Space alone to accept it. Any other action dismisses it.
 
 In Fonts, add installed Mac fonts and move them up or down in priority order. You can size candidates, numbers, comments, spelling and controls separately. Missing glyphs fall through the list and then to the system font. Unavailable fonts are skipped, and removing an entry leaves the font installed.
 
@@ -102,7 +104,7 @@ On iPhone and iPad, switch the preview between System, Light and Dark in Layout 
 | Scenario | What to check |
 |---|---|
 | iPhone orientations and iPad full, split, floating and multitasking layouts | Keep composition and Shift state across transitions. Key previews stay inside the keyboard. Symbol categories and candidate filters remain accessible with larger text. |
-| Mac candidate panel | Check alignment with the start of the composition on one line and the insertion point after a wrap. The default gap from the text line is 4 pt. When space below is tight, the panel moves above or shrinks. Check for overlap in full screen and across displays. Select with arrows, digits, Space and the mouse. Focus should stay in the original text field. |
+| Mac candidate panel | Check alignment with the start of the composition on one line and a stable position on the new line after a wrap. The default gap from the text line is 4 pt. When space below is tight, the panel moves above or shrinks. Check for overlap in full screen and across displays. Select with arrows, digits, Space and the mouse. Focus should stay in the original text field. |
 | Mac appearance and fonts | Check blur and selection across all three layouts, spelling and comment settings, and light and dark previews. Reorder fonts and check glyph fallback, sizing and committed text for Han characters, combining marks and emoji. Verify that restoring defaults works. |
 | Accessibility | Verify keys and long-press actions with VoiceOver. Try Increase Contrast, Reduce Transparency and Reduce Motion individually and together. Prediction must not move a candidate while it is pressed. |
 
