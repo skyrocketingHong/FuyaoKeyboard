@@ -22,7 +22,6 @@ final class CandidatePanel: NSPanel {
     private var compactSize = NSSize.zero
     private var transition: CandidateTransition?
     private var fade: CandidateFade?
-    private var expandingCells: [(button: CandidateButton, from: NSRect, to: NSRect)] = []
     private var trackingClick = false
     var acceptsInput: Bool { isVisible && session != nil }
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -145,8 +144,10 @@ final class CandidatePanel: NSPanel {
         // New keystrokes may extend either layout. Opening the grid, switching
         // tabs and loading another batch keep the width of the current input.
         let size = candidates.fittedSize(maxWidth: limit, matching: expanded && !refit ? compactSize.width : nil)
-        if expanded { compactSize.width = size.width }
-        else { compactSize = size }
+        if expanded {
+            compactSize.width = size.width
+            if let height = candidates.compactHeight { compactSize.height = height }
+        } else { compactSize = size }
         return size
     }
 
@@ -161,15 +162,17 @@ final class CandidatePanel: NSPanel {
     func setExpanded(_ value: Bool) -> Bool {
         guard value != expanded, let session, !session.showingSuggestions, session.conversionText == nil else { return false }
         expanded = value
-        gridTab = nil
-        limit = 0
-        if value {
+        if value && transition?.kind != .collapse {
+            gridTab = nil
+            limit = 0
             displayPage(animateExpansion: true)
         } else {
             // Keep the grid laid out until its last visible row folds away.
-            let gridSize = candidates.revealSize ?? frame.size
-            stopTransition()
-            if !animate(to: panelFrame(for: compactSize), kind: .collapse, gridSize: gridSize) { displayPage() }
+            // Reversing a fold reuses the live grid, scroll position and selection.
+            let gridSize = candidates.revealSize ?? transition?.target.size ?? frame.size
+            if transition?.kind == .resize { stopTransition() }
+            let target = panelFrame(for: value ? gridSize : compactSize)
+            if !animate(to: target, kind: value ? .expand : .collapse, gridSize: gridSize) { displayPage() }
         }
         return true
     }
@@ -186,8 +189,10 @@ final class CandidatePanel: NSPanel {
     }
 
     private func setVisibleOpacity(_ showing: Bool) {
-        let duration = min(showing ? 0.10 : 0.08, style.transitionDuration(expanding: showing))
-        if reduceMotion || duration == 0 || alphaValue == (showing ? 1 : 0) {
+        let full = min(showing ? 0.10 : 0.08, style.transitionDuration(expanding: showing))
+        let duration = CandidateTransition.remainingDuration(full, from: alphaValue, to: showing ? 1 : 0,
+                                                              fullDistance: 1)
+        if reduceMotion || duration == 0 {
             fade = nil
             if showing { alphaValue = 1; updateClock() }
             else { finishHiding() }
@@ -198,13 +203,18 @@ final class CandidatePanel: NSPanel {
     }
 
     private func animate(to target: NSRect, kind: CandidateTransition.Kind, gridSize: NSSize? = nil) -> Bool {
-        let duration = style.transitionDuration(expanding: kind != .collapse)
+        var duration = style.transitionDuration(expanding: kind != .collapse)
+        if kind != .resize, let gridSize, candidates.revealSize != nil {
+            duration = CandidateTransition.remainingDuration(duration, from: frame.height, to: target.height,
+                                                             fullDistance: gridSize.height - compactSize.height)
+        }
         guard isVisible, !target.isEmpty, frame != target, duration > 0, !reduceMotion else { return false }
         if kind == .resize { candidates.revealingWidth = true }
         else { candidates.revealSize = gridSize ?? target.size }
         candidates.layoutSubtreeIfNeeded()
         let motion = CandidateTransition(from: frame, to: target, caret: savedRect,
-                                         begin: CACurrentMediaTime(), duration: duration, kind: kind)
+                                         begin: CACurrentMediaTime(), duration: duration, kind: kind,
+                                         scale: backingScaleFactor)
         transition = motion
         if frame != motion.start { setFrame(motion.start, display: false) }
         updateClock()
@@ -234,23 +244,10 @@ final class CandidatePanel: NSPanel {
             stopTransition()
             if refresh { displayPage() }
             else { candidates.reveal(focused) }
-        } else if !expandingCells.isEmpty {
-            positionCells(at: motion.progress(at: now))
-        }
-    }
-
-    private func positionCells(at t: CGFloat) {
-        for cell in expandingCells {
-            var rect = cell.to
-            rect.origin.x = cell.from.minX + (cell.to.minX - cell.from.minX) * t
-            rect.size.width = cell.from.width + (cell.to.width - cell.from.width) * t
-            cell.button.frame = rect
         }
     }
 
     private func stopTransition() {
-        for cell in expandingCells { cell.button.frame = cell.to }
-        expandingCells.removeAll(keepingCapacity: true)
         transition = nil
         needsRefresh = false
         candidates.revealingWidth = false
@@ -267,8 +264,7 @@ final class CandidatePanel: NSPanel {
     private func displayPage(animateExpansion: Bool = false, preservingOffset: Bool = false,
                              opening: Bool = false, resize: Bool = false, refit: Bool = false) {
         guard let input = session else { return }
-        let oldRow = animateExpansion && style.mode != .vertical && !filtered
-            ? buttons.prefix(Int(style[.columns])).map { ($0.word, $0.frame) } : []
+        if !expanded { gridTab = nil; limit = 0 }
         if transition?.kind != .resize { stopTransition() }
         presentation &+= 1
         let revision = presentation
@@ -346,8 +342,12 @@ final class CandidatePanel: NSPanel {
         guard !target.isEmpty else { hide(immediately: true); return }
         if opening {
             ignoresMouseEvents = false
-            let base = NSSize(width: min(style.windowWidth, size.width), height: size.height)
-            setFrame(panelFrame(for: base), display: false)
+            // A keystroke can reverse the previous fade before orderOut.
+            // Keep its actual frame when the insertion point has not moved.
+            if !isVisible || frame.minX != target.minX || (frame.maxY != target.maxY && frame.minY != target.minY) {
+                let base = NSSize(width: min(style.windowWidth, size.width), height: size.height)
+                setFrame(panelFrame(for: base), display: false)
+            }
             if !isVisible {
                 alphaValue = reduceMotion || !style.animations ? 1 : 0.04
                 orderFrontRegardless()
@@ -358,14 +358,9 @@ final class CandidatePanel: NSPanel {
         // starts at the actual interpolated frame, never the old end point.
         if transition?.target != target || animateExpansion {
             stopTransition()
-            if animateExpansion, animate(to: target, kind: .expand) {
-                for (old, button) in zip(oldRow, buttons) where old.0 == button.word {
-                    expandingCells.append((button, old.1, button.frame))
-                }
-                positionCells(at: 0)
-            } else if target != frame {
-                let resizing = resize && frame.width != target.width
-                if !resizing || !animate(to: target, kind: .resize) { setFrame(target, display: false) }
+            let shouldAnimate = animateExpansion || (resize && frame.size != target.size)
+            if target != frame && (!shouldAnimate || !animate(to: target, kind: animateExpansion ? .expand : .resize)) {
+                setFrame(target, display: false)
             }
         }
         candidates.layoutSubtreeIfNeeded()

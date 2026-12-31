@@ -259,3 +259,63 @@ import Testing
         #expect(restored.color(.selectedText, dark: dark) == NSColor.white)
     }
 }
+
+@MainActor @Test func firstRowFollowsTheViewportThroughInterruptedExpansionAndCollapse() throws {
+    let view = CandidateView(preview: true)
+    let words = ["多少啊", "打算", "大事", "大师", "大赛", "大叔", "大树", "打扫", "到达"]
+    func display(expanded: Bool) -> [CandidateButton] {
+        view.configure(style: CandidateStyle(), expanded: expanded, canExpand: true, tab: .frequency,
+                       preedit: "", page: 0, last: false, conversion: false)
+        let buttons = words.enumerated().map { view.addWord(Candidate(index: $0.offset, text: $0.element)) }
+        view.finishUpdates()
+        return buttons
+    }
+    let buttons = display(expanded: false)
+    let compact = view.contentSize
+    view.frame.size = compact
+    view.layoutSubtreeIfNeeded()
+    let starts = buttons.prefix(6).map(\.frame)
+    let grid = display(expanded: true)
+    let size = view.fittedSize(maxWidth: compact.width, matching: compact.width)
+    #expect(view.compactHeight == compact.height)
+    view.frame.size = size
+    view.layoutSubtreeIfNeeded()
+    let targets = grid.prefix(6).map(\.frame)
+    #expect(starts != targets)
+    view.revealSize = size
+    for progress: CGFloat in [0, 0.2, 0.8, 0.5, 0.1, 0.5, 1, 0.8, 0] {
+        view.frame.size.height = compact.height + (size.height - compact.height) * progress
+        view.layoutSubtreeIfNeeded()
+        for i in 0..<6 {
+            let left = starts[i].minX + (targets[i].minX - starts[i].minX) * progress
+            let right = starts[i].maxX + (targets[i].maxX - starts[i].maxX) * progress
+            #expect(abs(grid[i].frame.minX - left) < 0.01)
+            #expect(abs(grid[i].frame.maxX - right) < 0.01)
+        }
+        #expect(view.shortcut(1)?.text == words[0])
+    }
+    view.revealSize = nil
+    view.frame.size = size
+    view.layoutSubtreeIfNeeded()
+    #expect(grid.prefix(6).map(\.frame) == targets)
+    #expect(CandidateTransition.remainingDuration(0.2, from: 75, to: 100, fullDistance: 100) == 0.1)
+    #expect(CandidateTransition.remainingDuration(0.2, from: 100, to: 0, fullDistance: 100) == 0.2)
+}
+
+@Test func wrappedRowMotionUsesDisplayPixelsAndStaysOnTheCorrectSideOfText() {
+    for above in [false, true] {
+        let caret = CGRect(x: -300, y: 600, width: 0, height: 20)
+        let from = CGRect(x: -450, y: above ? 624 : 567, width: 398, height: 29)
+        let to = CGRect(x: -450, y: above ? 624 : 513, width: 398, height: 83)
+        let resize = CandidateTransition(from: from, to: to, caret: caret, begin: 0, duration: 1, scale: 2)
+        var heights = Set<CGFloat>()
+        for tick in 0...120 {
+            let frame = resize.frame(at: Double(tick) / 120)
+            #expect(above ? frame.minY == 624 : frame.maxY == 596)
+            #expect(frame.width == 398 && frame.minX == -450)
+            #expect((frame.height * 2).rounded() == frame.height * 2)
+            heights.insert(frame.height)
+        }
+        #expect(heights.count > 55)
+    }
+}

@@ -11,16 +11,26 @@ struct CandidateTransition {
     let target: CGRect
     let begin: TimeInterval
     let duration: TimeInterval
+    private let scale: CGFloat
 
     init(from frame: CGRect, to target: CGRect, caret: CGRect, begin: TimeInterval, duration: TimeInterval,
-         kind: Kind = .resize) {
+         kind: Kind = .resize, scale: CGFloat = 1) {
         self.kind = kind
+        self.scale = scale.isFinite ? max(1, scale) : 1
         self.target = target
         self.begin = begin
         self.duration = duration
         var start = frame
         start.origin.y = target.maxY <= caret.minY ? target.maxY - frame.height : target.minY
         self.start = start
+    }
+
+    // Keep a short reversal responsive without making it as abrupt as a
+    // constant-speed cutoff. Full transitions retain the configured duration.
+    static func remainingDuration(_ duration: TimeInterval, from: CGFloat, to: CGFloat,
+                                  fullDistance: CGFloat) -> TimeInterval {
+        guard fullDistance > 0 else { return duration }
+        return duration * sqrt(min(1, abs(to - from) / fullDistance))
     }
 
     func progress(at time: TimeInterval) -> CGFloat {
@@ -33,7 +43,7 @@ struct CandidateTransition {
         let progress = progress(at: time)
         guard progress < 1 else { return target }
         func interpolate(_ a: CGFloat, _ b: CGFloat) -> CGFloat {
-            (a + (b - a) * progress).rounded()
+            ((a + (b - a) * progress) * scale).rounded() / scale
         }
         let left = interpolate(start.minX, target.minX)
         let bottom = interpolate(start.minY, target.minY)

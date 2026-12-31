@@ -44,7 +44,7 @@ final class CandidateView: NSView {
     // Keep the final grid geometry fixed while the window reveals its rows.
     var revealSize: NSSize? {
         didSet {
-            if revealSize != oldValue { needsLayout = true }
+            if revealSize != oldValue { laidOutSize = nil; needsLayout = true }
         }
     }
     // The scroll view clips the final text layout as the trailing edge moves.
@@ -82,6 +82,9 @@ final class CandidateView: NSView {
     private var reusable = [NSView]()
     private var laidOutSize: NSSize?
     private var sizing: CandidateFlow?
+    private var compactRow: CandidateFlow?
+    private var movingCells: [(view: NSView, row: CGRect, grid: CGRect)] = []
+    private(set) var compactHeight: CGFloat?
     private var itemSizes = [NSSize]()
     private var naturalHeaderWidth: CGFloat = 0
     private var codeWidth: CGFloat = 0
@@ -211,6 +214,9 @@ final class CandidateView: NSView {
         headings.removeAll()
         itemSizes.removeAll()
         sizing = nil
+        compactRow = nil
+        compactHeight = nil
+        movingCells.removeAll()
         scroll.contentView.scroll(to: .zero)
     }
 
@@ -335,6 +341,9 @@ final class CandidateView: NSView {
         pending.removeAll(keepingCapacity: true)
         reusable.removeAll()
         sizing = nil
+        compactRow = nil
+        compactHeight = nil
+        movingCells.removeAll(keepingCapacity: true)
         laidOutSize = nil
         needsLayout = true
     }
@@ -370,10 +379,11 @@ final class CandidateView: NSView {
         return nil
     }
 
-    private func flow(width: CGFloat, disclosure: CGFloat) -> CandidateFlow {
+    private func flow(width: CGFloat, disclosure: CGFloat, firstRow: Bool = false) -> CandidateFlow {
         let views = document.subviews
-        return CandidateFlow(items: itemSizes, headings: headings,
-                      style: style, expanded: expanded, width: width,
+        let items = firstRow ? Array(itemSizes.prefix(Int(style[.columns]))) : itemSizes
+        return CandidateFlow(items: items, headings: headings,
+                      style: style, expanded: !firstRow && expanded, width: width,
                       singleColumn: singleColumn, disclosure: disclosure) { index, cellWidth in
             (views[index] as? CandidateButton)?.height(for: cellWidth) ?? 0
         }
@@ -395,8 +405,15 @@ final class CandidateView: NSView {
         let arrow = expanded && !hasFooter ? CandidateStyle.disclosureWidth : arrowWidth
         let list: CandidateFlow
         if let sizing, sizing.size.width == width - arrow { list = sizing }
-        else { list = flow(width: width, disclosure: arrow) }
-        sizing = list
+        else {
+            list = flow(width: width, disclosure: arrow)
+            sizing = list
+            if expanded, style.mode == .compact, configuration?.tab == .frequency, headings.isEmpty {
+                let row = flow(width: width, disclosure: CandidateStyle.disclosureWidth, firstRow: true)
+                compactRow = row
+                compactHeight = ceil(headerHeight + row.height(forRows: 1))
+            }
+        }
         let rows = expanded || style.mode == .vertical ? Int(style[.rows]) : 1
         return NSSize(width: width, height: ceil(headerHeight + list.height(forRows: rows) + footerHeight))
     }
@@ -410,8 +427,9 @@ final class CandidateView: NSView {
         blur.frame = bounds
         tint.frame = bounds
         canvas.frame = NSRect(x: 0, y: bounds.height - h, width: w, height: h)
-        guard laidOutSize != target else { return }
+        guard laidOutSize != target else { positionFirstRow(); return }
         laidOutSize = target
+        movingCells.removeAll(keepingCapacity: true)
         let minimumRow = sizing?.rowHeight ?? style[.rowHeight]
         let top = h >= headerHeight + minimumRow ? headerHeight : 0
         let bottom = h >= top + minimumRow + footerHeight ? footerHeight : 0
@@ -444,10 +462,33 @@ final class CandidateView: NSView {
         else { list = flow(width: w, disclosure: arrow) }
         document.lines = list.separators
         document.setFrameSize(list.size)
-        for (view, frame) in zip(document.subviews, list.frames) where view.frame != frame { view.frame = frame }
+        for (index, view) in document.subviews.enumerated() where index < list.frames.count {
+            let frame = list.frames[index]
+            if revealSize != nil, let compactRow, index < compactRow.frames.count,
+               compactRow.frames[index].minY == compactRow.frames.first?.minY {
+                movingCells.append((view, compactRow.frames[index], frame))
+            } else if view.frame != frame {
+                view.frame = frame
+            }
+        }
+        positionFirstRow()
         // Keep the overlay scrollbar off the click target on compact rows.
         scroll.verticalLineScroll = list.rowHeight
         scroll.hasVerticalScroller = (expanded || style.mode == .vertical) && list.size.height > height
+    }
+
+    // Use the visible height in both directions. The preview and IMK now
+    // follow the same path even after a reversal between display refreshes.
+    private func positionFirstRow() {
+        guard !movingCells.isEmpty, let revealSize, let compactHeight else { return }
+        let distance = revealSize.height - compactHeight
+        let progress = distance > 0 ? min(1, max(0, (bounds.height - compactHeight) / distance)) : 1
+        for cell in movingCells {
+            var frame = cell.grid
+            frame.origin.x = cell.row.minX + (cell.grid.minX - cell.row.minX) * progress
+            frame.size.width = cell.row.width + (cell.grid.width - cell.row.width) * progress
+            if cell.view.frame != frame { cell.view.frame = frame }
+        }
     }
 
     func reveal(_ button: CandidateButton?) {
