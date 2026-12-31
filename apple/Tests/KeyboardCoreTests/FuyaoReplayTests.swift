@@ -91,6 +91,22 @@ extension EngineTests {
             #expect(session.candidates.contains { $0.text == "骉" || $0.text == "驫" })
             session.endConversion()
             #expect(session.schemaID == "double_pinyin_flypy")
+            session.switchSchema("fuyao_rime")
+            for byte in "mamama".utf8 { session.key(Int32(byte)) }
+            let page = session.candidates
+            let component = try #require(session.componentCandidates().first { $0.text == "骉" || $0.text == "驫" })
+            #expect(session.candidates == page && session.rawInput == "mamama" && session.containsCandidate(component))
+            #expect(session.componentCandidates().contains(component) && session.number(for: component.index) == nil)
+            let count = received.count
+            settings.set(true, forKey: "remoteInput")
+            #expect(session.componentCandidates().isEmpty && !session.containsCandidate(component))
+            session.select(component.index)
+            settings.set(false, forKey: "remoteInput")
+            session.select(component.index, explicit: false)
+            #expect(received.count == count)
+            session.select(component.index)
+            session.select(component.index)
+            #expect(received.count == count + 1 && received.last == component.text && session.rawInput.isEmpty)
         }
         if ProcessInfo.processInfo.environment["FUYAO_TEST_V6_PATHS"] == "1",
            let model = ProcessInfo.processInfo.environment["FUYAO_TEST_MODEL"] {

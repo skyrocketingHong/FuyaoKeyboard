@@ -328,6 +328,25 @@ public final class RimeSession {
         isValid && api().change_page(id, backward ? 1 : 0) != 0
     }
 
+    /// Read consecutive absolute candidate IDs without moving the active page or selection.
+    public func candidates(from start: Int, limit: Int) -> [RimeCandidate] {
+        guard isValid, limit > 0, start >= 0, start < Int(Int32.max) else { return [] }
+        let api = api()
+        var iterator = RimeCandidateListIterator()
+        guard api.candidate_list_from_index(id, &iterator, Int32(start)) != 0 else { return [] }
+        defer { api.candidate_list_end(&iterator) }
+        var words = [RimeCandidate]()
+        let count = min(limit, Int(Int32.max) - start)
+        while words.count < count, api.candidate_list_next(&iterator) != 0 {
+            let index = Int(iterator.index)
+            guard index == start + words.count, let text = iterator.candidate.text else { break }
+            // The iterator owns these strings until the next call to next/end.
+            words.append(RimeCandidate(index: index, text: String(cString: text),
+                                       comment: iterator.candidate.comment.map { String(cString: $0) } ?? ""))
+        }
+        return words
+    }
+
     public func clear() {
         if isValid { api().clear_composition(id) }
     }

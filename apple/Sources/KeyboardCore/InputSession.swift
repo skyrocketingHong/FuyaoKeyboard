@@ -52,6 +52,9 @@ public final class InputSession {
     private var conversionID = Int.min
     private var nextPathID = -1_000
     private var converted = [Candidate]()
+    private var followingWords = [Candidate]()
+    private var reachedEnd = false
+    private var componentWords: [Candidate]?
     private var componentSession: RimeSession?
     private var selectionIsCurrent: (() -> Bool)?
     private var tracking = false
@@ -170,7 +173,7 @@ public final class InputSession {
                 Task { [modelStore] in await modelStore.unload() }
             }
             lastMode = preferred
-            clearConversions()
+            clearAuxiliaryCandidates()
             showNativeWords()
             onChange?()
         }
@@ -188,7 +191,7 @@ public final class InputSession {
     public func reset() {
         cancel()
         endModelSession()
-        clearConversions()
+        clearAuxiliaryCandidates()
         engine?.clear()
         state = RimeState()
         candidates = []
@@ -200,7 +203,7 @@ public final class InputSession {
     public func memoryWarning() {
         cancel()
         lowMemory = true
-        clearConversions()
+        clearAuxiliaryCandidates()
         showNativeWords()
         report(.traditional, "lowMemory")
         Task { [modelStore] in await modelStore.unload() }
@@ -239,8 +242,49 @@ public final class InputSession {
     public func changePage(backward: Bool) { _ = engine?.changePage(backward: backward); update() }
     public var canForget: Bool { mayLearn }
 
+    /// Expand the ranked page lazily. Hardware numbers, inference and learning
+    /// still see the original page, even when a later native candidate is selected.
+    public func expandedCandidates(limit: Int) -> [Candidate] {
+        let count = min(max(limit, 0), 512)
+        guard count > candidates.count, !restricted, !lowMemory, !isEnglish, conversionText == nil,
+              !state.isLastPage, let engine, engine.isValid, let last = state.candidates.last else {
+            return Array(candidates.prefix(count))
+        }
+        let requested = count - candidates.count
+        if !reachedEnd, followingWords.count < requested {
+            let remaining = requested - followingWords.count
+            let batch = engine.candidates(from: last.index + 1 + followingWords.count, limit: remaining)
+            followingWords.append(contentsOf: batch.map { Candidate(index: $0.index, text: $0.text, comment: $0.comment) })
+            reachedEnd = batch.count < remaining
+        }
+        return candidates + followingWords.prefix(requested)
+    }
+
+    /// Reverse lookup has a private Rime session and separate, single-use IDs.
+    public func componentCandidates() -> [Candidate] {
+        guard !restricted, !lowMemory, !isEnglish, conversionText == nil, wholeCandidate != nil else { return [] }
+        if let componentWords { return componentWords }
+        let code = rawInput
+        guard code.wholeMatch(of: /[a-z][a-z']{0,63}/) != nil else { return [] }
+        let words = makeConversions(componentMatches(code), excluding: code, comment: "")
+        componentWords = words
+        return words
+    }
+
+    private func candidate(at index: Int) -> Candidate? {
+        if let current = candidates.first(where: { $0.index == index }) { return current }
+        guard !restricted, conversionText == nil, engine?.isValid == true else { return nil }
+        if index < 0 { return componentWords?.first { $0.index == index } }
+        return followingWords.first { $0.index == index }
+    }
+
+    public func containsCandidate(_ word: Candidate) -> Bool {
+        engine?.isValid != false && candidate(at: word.index) == word
+    }
+
     public func forget(_ index: Int) {
-        guard mayLearn, let word = candidates.first(where: { $0.index == index }), !word.isConversion else { return }
+        refresh()
+        guard mayLearn, let word = candidate(at: index), !word.isConversion else { return }
         if index >= 0 { _ = engine?.delete(index: index) }
         try? PersonalLexicon(root: root).forget(word.text)
         try? PersonalRanking(root: root).forget(word.text)
@@ -255,10 +299,11 @@ public final class InputSession {
 
     public func select(_ index: Int, explicit: Bool = true) {
         refresh()
-        guard let item = candidates.first(where: { $0.index == index }) else { return }
+        guard let item = candidate(at: index) else { return }
         let code = rawInput
         if item.isModelPath && !permitsPinyinPaths { return }
         if item.isConversion {
+            guard explicit || componentWords?.contains(item) != true else { return }
             guard canConvert, selectionIsCurrent?() != false else { endConversion(); return }
             engine?.clear()
             accept(item.text, code: code, selected: false)
@@ -320,7 +365,7 @@ public final class InputSession {
         let rival = explicit || visibleFirst == text ? visibleFirst : nil
         let correction = explicit ? candidates.first(where: { $0.text == text && !$0.editPattern.isEmpty })?.comment : nil
         cancel()
-        clearConversions()
+        clearAuxiliaryCandidates()
         state = engine?.state() ?? RimeState()
         showNativeWords()
         let before = confirmed
@@ -344,7 +389,7 @@ public final class InputSession {
     }
     private func update() {
         cancel()
-        clearConversions()
+        clearAuxiliaryCandidates()
         state = engine?.state() ?? RimeState()
         showNativeWords()
         onChange?()
@@ -533,7 +578,10 @@ extension InputSession {
         return word
     }
 
-    private func clearConversions() {
+    private func clearAuxiliaryCandidates() {
+        followingWords.removeAll()
+        reachedEnd = false
+        componentWords = nil
         conversionText = nil
         componentSession?.close()
         componentSession = nil
@@ -541,12 +589,12 @@ extension InputSession {
         converted.removeAll(keepingCapacity: true)
     }
 
-    private func makeConversions(_ texts: [String], excluding original: String) -> [Candidate] {
+    private func makeConversions(_ texts: [String], excluding original: String, comment: String = "〔转换〕") -> [Candidate] {
         var seen = Set([original, ""])
         return texts.compactMap { text in
             guard seen.insert(text).inserted else { return nil }
             defer { conversionID += 1 }
-            return Candidate(index: conversionID, text: text, comment: "〔转换〕")
+            return Candidate(index: conversionID, text: text, comment: comment)
         }
     }
 
@@ -593,7 +641,7 @@ extension InputSession {
         let text = wholeCandidate ?? selection ?? ""
         guard Self.validDraft(text) else { return false }
         cancel()
-        clearConversions()
+        clearAuxiliaryCandidates()
         selectionIsCurrent = isCurrent
         conversionText = ""
         editConversion(text)
