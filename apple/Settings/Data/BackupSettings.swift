@@ -72,7 +72,13 @@ struct BackupSettings: View {
     var body: some View {
         Form {
             Section {
+                #if os(macOS)
+                NavigationLink { SyncSettings(root: root) } label: {
+                    Label("多设备同步", systemImage: "arrow.triangle.2.circlepath")
+                }
+                #else
                 NavigationLink("多设备同步") { SyncSettings(root: root) }
+                #endif
                 Picker("操作", selection: $importing) {
                     Text("导出数据").tag(false)
                     Text("恢复数据").tag(true)
@@ -80,7 +86,7 @@ struct BackupSettings: View {
                 .pickerStyle(.segmented)
             }
             if importing { restoreForm } else { exportForm }
-            if busy { ProgressView() }
+            if busy { ProgressView("正在处理备份").controlSize(.small) }
             if let status {
                 Text(status)
                 #if os(macOS)
@@ -94,18 +100,13 @@ struct BackupSettings: View {
         .onChange(of: importing) { clear() }
         .onChange(of: password) { if preview != nil { preview = nil } }
         .onDisappear { if !showExporter && !showImporter { clear() } }
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.data]) { result in
-            do {
-                let url = try result.get()
-                let archive = KeyboardArchive(root: root, password: password)
-                perform {
-                    try Self.withAccess(url) { try archive.inspect(url) }
-                } receive: { review in
-                    preview = review
-                    restoreParts = Set(review.counts.keys).subtracting([.clipboard])
-                }
-            } catch { status = transferMessage(error) }
-        }
+        #if os(macOS)
+        .modifier(MacImportDrop(title: "读取并校验这个备份？",
+                                enabled: importing && !busy && !showImporter && !showRestore) { urls in
+            if let url = urls.first { inspect(.success(url)) }
+        })
+        #endif
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.data]) { inspect($0) }
         .fileExporter(isPresented: $showExporter, item: document,
                       contentTypes: [rimeOnly ? ArchiveDocument.snapshot : ArchiveDocument.personal],
                       defaultFilename: rimeOnly ? "FuyaoKeyboard.fuyaokeyboardbackup" : "FuyaoKeyboard.fkb") { result in
@@ -141,6 +142,22 @@ struct BackupSettings: View {
         }
     }
 
+    private func inspect(_ result: Result<URL, Error>) {
+        guard importing, !busy else { return }
+        preview = nil
+        do {
+            let url = try result.get()
+            guard url.isFileURL else { throw TransferError.access }
+            let archive = KeyboardArchive(root: root, password: password)
+            perform {
+                try Self.withAccess(url) { try archive.inspect(url) }
+            } receive: { review in
+                preview = review
+                restoreParts = Set(review.counts.keys).subtracting([.clipboard])
+            }
+        } catch { status = transferMessage(error) }
+    }
+
     private var exportForm: some View {
         Group {
             Section {
@@ -165,6 +182,12 @@ struct BackupSettings: View {
                 Section {
                     SecureField("恢复口令", text: $password)
                     SecureField("再次输入口令", text: $confirm)
+                    #if os(macOS)
+                    if !confirm.isEmpty && password != confirm {
+                        Label("两次输入的口令不一致。", systemImage: "exclamationmark.circle")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    #endif
                 } footer: {
                     Text("口令须为 12 至 256 个字符。手动备份不保存口令，遗失后无法恢复。")
                 }
@@ -179,6 +202,10 @@ struct BackupSettings: View {
                     showExporter = true
                 }
             }
+            #if os(macOS)
+            .buttonStyle(.borderedProminent)
+            .keyboardShortcut("s")
+            #endif
             .disabled((!rimeOnly && selected.isEmpty) || ((!rimeOnly || encrypt || includeLearning) &&
                 (!(12...256).contains(password.utf16.count) || password != confirm || !password.contains { !$0.isWhitespace })))
         }
@@ -192,8 +219,15 @@ struct BackupSettings: View {
                     preview = nil
                     showImporter = true
                 }
+                #if os(macOS)
+                .keyboardShortcut("o")
+                #endif
             } footer: {
+                #if os(macOS)
+                Text("也可从访达拖入 .fkb 或 .fuyaokeyboardbackup 文件。未加密且不含学习附件的词库备份可以留空口令。")
+                #else
                 Text("支持 .fkb 和 .fuyaokeyboardbackup。未加密且不含学习附件的词库备份可以留空口令。")
+                #endif
             }
             if let preview {
                 Section("可恢复的项目") {
@@ -221,6 +255,9 @@ struct BackupSettings: View {
                     if importing, let count = preview?.counts[part] { Text(count, format: .number).foregroundStyle(.secondary) }
                 }
             }
+            #if os(macOS)
+            .toggleStyle(.checkbox)
+            #endif
         }
     }
 
@@ -239,6 +276,7 @@ struct BackupSettings: View {
     }
 
     private func perform<T: Sendable>(_ work: @escaping @Sendable () throws -> T, receive: @escaping (T) -> Void) {
+        guard !busy else { return }
         busy = true
         status = nil
         Task {

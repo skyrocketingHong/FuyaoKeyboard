@@ -691,3 +691,13 @@
 "共 %lld 条常用语" = "Phrases: %lld";
 "单按 Shift 切换中英文" = "Tap Shift to switch between Chinese and English";
 "单按左侧或右侧 Shift，在松开时切换。长按、组合键、组字和转换期间不切换。" = "Tap either Shift key and release to switch. Holding Shift, using shortcuts, composing and converting text won’t switch languages.";
+"正在读取同步计划" = "Loading sync plan";
+"同步凭据需要授权" = "Sync credentials need authorization";
+"重新读取同步计划" = "Reload Sync Plan";
+"选择…" = "Choose…";
+"更改…" = "Change…";
+"正在处理同步计划" = "Processing sync plan";
+"正在处理备份" = "Processing backup";
+"读取并校验这个备份？" = "Read and verify this backup?";
+"两次输入的口令不一致。" = "The passphrases don’t match.";
+"也可从访达拖入 .fkb 或 .fuyaokeyboardbackup 文件。未加密且不含学习附件的词库备份可以留空口令。" = "You can also drop a .fkb or .fuyaokeyboardbackup file here from Finder. Leave the passphrase blank for unencrypted dictionary backups without learning data.";
