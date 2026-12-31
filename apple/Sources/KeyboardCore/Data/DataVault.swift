@@ -155,7 +155,12 @@ struct DataVault: Sendable {
         return url
     }
 
-    func replace(_ files: [String: Data]) throws {
+    func discardSyncInbox(_ name: String) {
+        guard name.hasPrefix(".rime-inbox-"), BackupZIP.validSegment(name) else { return }
+        try? FileManager.default.removeItem(at: directory.appending(path: name))
+    }
+
+    func replace(_ files: [String: Data], applying action: () throws -> Void = {}) throws {
         guard !files.isEmpty else { throw TransferError.empty }
         let fm = FileManager.default
         var before = [String: Data]()
@@ -172,6 +177,7 @@ struct DataVault: Sendable {
                 try data.write(to: url, options: .atomic)
                 guard try Data(contentsOf: url) == data else { throw TransferError.invalid }
             }
+            try action()
             try fm.removeItem(at: journal)
         } catch {
             try rollback()

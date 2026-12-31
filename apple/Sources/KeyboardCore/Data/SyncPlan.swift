@@ -126,8 +126,8 @@ public actor SyncCoordinator {
         #if os(macOS)
         if let learning = plan.rimeLearning, let folder {
             let cipher = learning ? BackupCipher(password: plan.passphrase) : nil
-            try await RimeFolderSync(vault: vault, directory: folder, cipher: cipher, allowed: allowed).run {
-                try await RimeSyncRequest.run(root: root, allowed: allowed)
+            try await RimeFolderSync(vault: vault, directory: folder, cipher: cipher, allowed: allowed).run { snapshots in
+                try await RimeSyncRequest.run(vault: vault, snapshots: snapshots, allowed: allowed)
             }
         } else {
             try await exchange(plan, vault: vault, storage: storage, allowed: allowed)

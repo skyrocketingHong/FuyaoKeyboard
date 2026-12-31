@@ -10,7 +10,8 @@ public enum RimeFolderError: Error { case inputUnavailable, mergeFailed }
 public enum RimeSyncRequest {
     private static let wake = Notification.Name("FuyaoKeyboard.RimeSyncRequest")
     private static func request(_ root: URL) -> URL { root.appending(path: ".rime-request") }
-    private static func receipt(_ root: URL) -> URL { root.appending(path: ".rime-receipt") }
+    private static func receipt(_ root: URL, _ token: String) -> URL { root.appending(path: ".rime-receipt-" + token) }
+    private static func inbox(_ token: String) -> String { ".rime-inbox-" + token }
 
     @MainActor public static func observe() {
         _ = DistributedNotificationCenter.default().addObserver(forName: wake, object: nil, queue: .main) { _ in
@@ -28,6 +29,11 @@ public enum RimeSyncRequest {
     /// A pending request is also checked on entering a learnable input session,
     /// including when the input method had not yet launched at notification time.
     @MainActor static func fulfill(root: URL, shared: URL) {
+        fulfill(vault: DataVault(root: root), shared: shared)
+    }
+
+    @MainActor static func fulfill(vault: DataVault, shared: URL) {
+        let root = vault.root
         let engine = RimeEngine.shared
         let file = request(root)
         guard engine.isIdle, FileManager.default.fileExists(atPath: file.path),
@@ -37,39 +43,61 @@ public enum RimeSyncRequest {
             let modified = flags.contentModificationDate, abs(modified.timeIntervalSinceNow) < 90,
             let token = try? String(contentsOf: file, encoding: .utf8), UUID(uuidString: token) != nil
         else { return }
-        if let previous = try? String(contentsOf: receipt(root), encoding: .utf8),
-           previous == token || previous == "!" + token { return }
+        let result = receipt(root, token)
+        guard !FileManager.default.fileExists(atPath: result.path) else { return }
         do {
             try engine.start(shared: shared, user: root.appending(path: "RimeUser"), learningEnabled: true)
             // Instantiate the active schema on a fresh installation before
             // user_dict_sync enumerates the available user dictionaries.
             let session = try engine.makeSession()
             session.close()
-            try engine.syncUserData()
-            try Data(token.utf8).write(to: receipt(root), options: .atomic)
+            try vault.locked {
+                guard let files = try vault.read(inbox(token), default: [String: Data]?.none) else {
+                    throw TransferError.conflict
+                }
+                let staged = try RimeSnapshots(files: files).staged()
+                @MainActor func merge() throws {
+                    guard try String(contentsOf: file, encoding: .utf8) == token else { throw TransferError.conflict }
+                    try engine.syncUserData()
+                }
+                if staged.isEmpty { try merge() }
+                else { try vault.replace(staged, applying: merge) }
+            }
+            try Data(token.utf8).write(to: result, options: .atomic)
         } catch {
-            try? Data(("!" + token).utf8).write(to: receipt(root), options: .atomic)
+            try? Data(("!" + token).utf8).write(to: result, options: .atomic)
         }
     }
 
-    static func run(root: URL, allowed: @Sendable () -> Bool) async throws {
+    static func run(vault: DataVault, snapshots: RimeSnapshots, allowed: @Sendable () -> Bool,
+                    notify: @Sendable () async -> Void = {
+                        DistributedNotificationCenter.default().postNotificationName(wake, object: nil, userInfo: nil,
+                                                                                       deliverImmediately: true)
+                    }) async throws {
         let token = UUID().uuidString
-        let file = request(root)
-        try Data(token.utf8).write(to: file, options: .atomic)
-        defer {
-            try? FileManager.default.removeItem(at: file)
-            try? FileManager.default.removeItem(at: receipt(root))
+        let file = request(vault.root)
+        let response = receipt(vault.root, token)
+        // Keep unconsumed snapshots out of Rime's permanent scan path and
+        // the history index until an eligible, idle input method handles them.
+        try vault.locked {
+            guard allowed() else { throw TransferError.access }
+            try Task.checkCancellation()
+            try vault.save(snapshots.files, name: inbox(token))
         }
+        defer {
+            if (try? String(contentsOf: file, encoding: .utf8)) == token { try? FileManager.default.removeItem(at: file) }
+            try? FileManager.default.removeItem(at: response)
+            vault.discardSyncInbox(inbox(token))
+        }
+        try Data(token.utf8).write(to: file, options: .atomic)
         for step in 0..<200 {
             try Task.checkCancellation()
             guard allowed() else { throw TransferError.access }
-            if let result = try? String(contentsOf: receipt(root), encoding: .utf8) {
+            if let result = try? String(contentsOf: response, encoding: .utf8) {
                 if result == token { return }
                 if result == "!" + token { throw RimeFolderError.mergeFailed }
             }
-            if step.isMultiple(of: 10) {
-                DistributedNotificationCenter.default().postNotificationName(wake, object: nil, userInfo: nil, deliverImmediately: true)
-            }
+            if step.isMultiple(of: 10) { await notify() }
             try await Task.sleep(for: .milliseconds(150))
         }
         throw RimeFolderError.inputUnavailable
@@ -99,6 +127,9 @@ struct RimeFolderSync: Sendable {
 
     private func read(_ url: URL, limit: Int) throws -> Data {
         try check()
+        // An atomic replacement can change the length behind an existing URL.
+        var url = url
+        url.removeAllCachedResourceValues()
         let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
         guard info.isRegularFile == true, info.isSymbolicLink != true, let size = info.fileSize,
               size > 0, size <= limit else { throw TransferError.invalid }
@@ -113,7 +144,7 @@ struct RimeFolderSync: Sendable {
         guard info.isDirectory == true, info.isSymbolicLink != true else { throw TransferError.invalid }
     }
 
-    func run(synchronize: @Sendable () async throws -> Void) async throws {
+    func run(synchronize: @Sendable (RimeSnapshots) async throws -> Void) async throws {
         try check()
         let fm = FileManager.default
         try validateDirectory(directory)
@@ -162,14 +193,8 @@ struct RimeFolderSync: Sendable {
                 }
             }
         }
-        // All external files were checked before staging anything. Rime reads
-        // only private copies. No remote path can point the engine at a live DB.
-        let staged = try incoming.staged()
         try check()
-        try vault.locked {
-            if !staged.isEmpty { try vault.replace(staged) }
-        }
-        try await synchronize()
+        try await synchronize(incoming)
         try check()
         let device = try RimeSnapshots.installationID(root: vault.root)
         guard priorDevice == nil || priorDevice == device else { throw TransferError.conflict }
@@ -184,11 +209,12 @@ struct RimeFolderSync: Sendable {
         if let cipher {
             let (packet, model) = try vault.locked {
                 var state = try vault.read(LexiconState.name, default: LexiconState())
+                let priorEpoch = state.packet.prefs.cleared
                 try state.merge(merged)
                 let epoch = state.packet.prefs.cleared
                 let fallback = models.filter { $0.cleared == epoch }.compactMap(\.model)
                     .max { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }
-                let ranking = try PersonalRanking(vault: vault).syncModels(peer: fallback)
+                let ranking = try PersonalRanking(vault: vault).syncModels(peer: fallback, cleared: epoch != priorEpoch)
                 updates["Personal/" + LexiconState.name] = try vault.encode(state, name: LexiconState.name)
                 updates["Personal/" + PersonalRanking.filename] = ranking.encoded
                 for name in [LexiconState.name, PersonalRanking.filename] { revisions[name] = try vault.revision(name) }

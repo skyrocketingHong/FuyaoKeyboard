@@ -37,18 +37,22 @@ extension EngineTests {
         #expect(session.select(index: 1))
         #expect(session.takeCommit() == "拟")
         let request = a.root.appending(path: ".rime-request")
-        let receipt = a.root.appending(path: ".rime-receipt")
         let token = UUID().uuidString
+        let receipt = a.root.appending(path: ".rime-receipt-" + token)
         try Data(token.utf8).write(to: request)
         RimeSyncRequest.fulfill(root: a.root, shared: shared)
         #expect(session.isValid && !fm.fileExists(atPath: receipt.path))
         session.close()
         #expect(engine.isIdle)
         let exchange = RimeFolderSync(vault: a, directory: folder, cipher: nil, allowed: { true })
-        try await exchange.run {
-            await RimeSyncRequest.fulfill(root: a.root, shared: shared)
+        try fm.removeItem(at: request)
+        try await exchange.run { snapshots in
+            try await RimeSyncRequest.run(vault: a, snapshots: snapshots, allowed: { true }) {
+                await RimeSyncRequest.fulfill(vault: a, shared: shared)
+                await RimeSyncRequest.fulfill(vault: a, shared: shared)
+            }
         }
-        #expect(try String(contentsOf: receipt, encoding: .utf8) == token)
+        #expect(!fm.fileExists(atPath: request.path))
         let id = try RimeSnapshots.installationID(root: a.root)
         let snapshot = folder.appending(path: id + "/fuyao_test.userdb.txt")
         let initial = try String(contentsOf: snapshot, encoding: .utf8)
@@ -57,12 +61,9 @@ extension EngineTests {
         #expect(try fm.contentsOfDirectory(atPath: snapshot.deletingLastPathComponent().path) == ["fuyao_test.userdb.txt"])
         engine.stop()
         let peer = RimeFolderSync(vault: b, directory: folder, cipher: nil, allowed: { true })
-        try await peer.run {
-            try await MainActor.run {
-                try engine.start(shared: shared, user: b.root.appending(path: "RimeUser"), learningEnabled: true)
-                let session = try engine.makeSession()
-                session.close()
-                try engine.syncUserData()
+        try await peer.run { snapshots in
+            try await RimeSyncRequest.run(vault: b, snapshots: snapshots, allowed: { true }) {
+                await RimeSyncRequest.fulfill(vault: b, shared: shared)
             }
         }
         let peerID = try RimeSnapshots.installationID(root: b.root)
@@ -99,28 +100,80 @@ private func nativeSnapshot(_ vault: DataVault, id: String) throws {
     let cipher = BackupCipher(password: "test-only-passphrase")
     let source = RimeFolderSync(vault: a, directory: folder, cipher: cipher, allowed: { true })
     let destination = RimeFolderSync(vault: b, directory: folder, cipher: cipher, allowed: { true })
-    try await source.run {}
+    try await source.run { _ in }
     let model = folder.appending(path: "mac-a/keyboard-ranking-v1.bin")
     let bytes = try Data(contentsOf: model)
     #expect(bytes.range(of: Data("weights".utf8)) == nil)
-    try await destination.run {}
+    try await destination.run { _ in }
     let other = PersonalRanking(vault: b)
     let alternatives = [Candidate(index: 6, text: "小陈"), Candidate(index: 7, text: "小车"), Candidate(index: 8, text: "校车")]
     #expect(try other.apply(to: alternatives, code: "xc", context: "", includeHistory: false).map(\.index) == [6, 8, 7])
     #expect(try other.summary().samples == 0)
     #expect(try PersonalLexicon(vault: b).words() == ["词库": 1])
-    try await source.run {}
+    try await source.run { _ in }
     #expect(try own.summary().versions == 1)
     #expect(try own.summary().samples == 8)
-    try await destination.run {}
+    try await destination.run { _ in }
     #expect(try PersonalLexicon(vault: b).words() == ["词库": 1])
     let before = try b.revision(PersonalRanking.filename)
     let wrong = RimeFolderSync(vault: b, directory: folder, cipher: BackupCipher(password: "other-passphrase"), allowed: { true })
-    await #expect(throws: TransferError.password) { try await wrong.run { Issue.record("Unexpected sync") } }
+    await #expect(throws: TransferError.password) { try await wrong.run { _ in Issue.record("Unexpected sync") } }
     #expect(try b.revision(PersonalRanking.filename) == before)
+    try other.clear()
+    try PersonalLexicon(vault: b).clear()
+    try await destination.run { _ in }
+    try await source.run { _ in }
+    #expect(try own.summary().versions == 0)
+    #expect(try own.summary().samples == 0)
+    try await destination.run { _ in }
+    #expect(try other.apply(to: alternatives, code: "xc", context: "", includeHistory: false) == alternatives)
+    let afterClear = try b.revision(PersonalRanking.filename)
     try Data("bad".utf8).write(to: model)
-    await #expect(throws: TransferError.invalid) { try await destination.run {} }
-    #expect(try b.revision(PersonalRanking.filename) == before)
+    await #expect(throws: TransferError.invalid) { try await destination.run { _ in } }
+    #expect(try b.revision(PersonalRanking.filename) == afterClear)
+}
+
+@Test func failedHandoffNeverLeavesPeerDictionariesInTheMergeDirectory() async throws {
+    let a = testVault(), b = testVault()
+    let folder = try temporaryFolder()
+    defer { for root in [a.root, b.root, folder] { try? FileManager.default.removeItem(at: root) } }
+    try nativeSnapshot(a, id: "first")
+    try nativeSnapshot(b, id: "second")
+    let source = RimeFolderSync(vault: a, directory: folder, cipher: nil, allowed: { true })
+    try await source.run { _ in }
+    let peer = RimeFolderSync(vault: b, directory: folder, cipher: nil, allowed: { true })
+    await #expect(throws: RimeFolderError.self) {
+        try await peer.run { _ in throw RimeFolderError.inputUnavailable }
+    }
+    let denied = b.root.appending(path: "revoked")
+    await #expect(throws: TransferError.access) {
+        try await peer.run { incoming in
+            try await RimeSyncRequest.run(vault: b, snapshots: incoming, allowed: {
+                !FileManager.default.fileExists(atPath: denied.path)
+            }) {
+                try? Data().write(to: denied)
+            }
+        }
+    }
+    let fm = FileManager.default
+    #expect(try fm.contentsOfDirectory(atPath: b.root.appending(path: "RimeUser/sync").path) == ["second"])
+    #expect(!fm.fileExists(atPath: b.root.appending(path: ".rime-request").path))
+    let personal = try fm.contentsOfDirectory(atPath: b.root.appending(path: "Personal").path)
+    #expect(!personal.contains { $0.hasPrefix(".rime-inbox-") })
+}
+
+@Test func rejectedRimeMergeRestoresPreviousSnapshot() throws {
+    let vault = testVault()
+    defer { try? FileManager.default.removeItem(at: vault.root) }
+    let name = "RimeUser/sync/import-" + String(repeating: "a", count: 64) + "/demo.userdb.txt"
+    let original = Data("prior".utf8)
+    try vault.locked { try vault.replace([name: original]) }
+    #expect(throws: RimeFolderError.self) {
+        try vault.locked {
+            try vault.replace([name: Data("new".utf8)]) { throw RimeFolderError.mergeFailed }
+        }
+    }
+    #expect(try Data(contentsOf: vault.root.appending(path: name)) == original)
 }
 
 @Test func rimeFolderRejectsLinkedPeersBeforeMerging() async throws {
@@ -129,7 +182,7 @@ private func nativeSnapshot(_ vault: DataVault, id: String) throws {
     try nativeSnapshot(vault, id: "local")
     try FileManager.default.createSymbolicLink(at: folder.appending(path: "other"), withDestinationURL: outside)
     let sync = RimeFolderSync(vault: vault, directory: folder, cipher: nil, allowed: { true })
-    await #expect(throws: TransferError.invalid) { try await sync.run { Issue.record("Unexpected sync") } }
+    await #expect(throws: TransferError.invalid) { try await sync.run { _ in Issue.record("Unexpected sync") } }
     #expect(try FileManager.default.contentsOfDirectory(atPath: outside.path).isEmpty)
 }
 

@@ -65,8 +65,10 @@ public struct PersonalRanking: Sendable {
     private func read() throws -> State { try vault.read(name, default: State()) }
 
     // The caller holds the same vault lock as the vocabulary checkpoint.
-    func syncModels(peer: Version?) throws -> (local: Version?, encoded: Data) {
-        var state = try read()
+    func syncModels(peer: Version?, cleared: Bool) throws -> (local: Version?, encoded: Data) {
+        // A remote clear invalidates both old weights and their training pairs.
+        // Never relabel either with the newly merged clearing stamp.
+        var state = cleared ? State() : try read()
         state.peerModel = peer
         let local = state.versions.last.flatMap { $0.isolated == true && $0.date != nil ? $0 : nil }
         try local?.validateForSync()
