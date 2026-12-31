@@ -125,3 +125,47 @@ func modelUsesNewlySignedWordsAcrossActiveSessions() async throws {
     #expect(warm.contains { $0.text == "USB3.0接口" && $0.isModelPath })
     await store.endSession(session)
 }
+
+@Test func gateOneRetainsNativeIdentityAndLongSentences() {
+    let native = (0..<16).map { Candidate(index: 5 + $0, text: "原生\($0)", comment: "注\($0)") }
+    let paths = ([native[14].text] + (0..<8).map { "词条\($0)" } + ["今晚一起去吃饭"])
+        .map { PinyinGraph.Match(text: $0, frequency: 500, cost: 0, abbreviated: false) }
+    let current = KeyboardModel.shortlist(native: native, paths: paths, repairs: [],
+                                           enhanced: true, lattice: true, reduced: false)
+    #expect(Array(current.prefix(6)) == Array(native.prefix(6)))
+    #expect(current[6] == native[14])
+    #expect(current.filter { $0.text == native[14].text }.count == 1)
+    #expect(current.prefix(16).contains { $0.text == "今晚一起去吃饭" })
+    let legacy = KeyboardModel.shortlist(native: native, paths: paths, repairs: [],
+                                          enhanced: false, lattice: true, reduced: false)
+    #expect(!legacy.prefix(16).contains { $0.text == native[14].text || $0.text == "今晚一起去吃饭" })
+}
+
+@Test func gateOneRescuesContextualSingleFromBelowEight() throws {
+    let words = ["王","汪","网","望","往","旺","忘","亡","枉"]
+    let text = words.enumerated().map { "\($1)\twang\t\(500-$0)\n" }.joined() + "你\tni\t1200\n"
+    var data = Data(repeating: 0, count: SearchWeights.bytes)
+    let start = (4096 + Int(Unicode.Scalar("枉").value % 4096)) * 64
+    withUnsafeBytes(of: Float(2).bitPattern.littleEndian) {
+        data.replaceSubrange(start..<(start + 4), with: $0)
+    }
+    let graph = try PinyinGraph(data: Data(text.utf8), weights: SearchWeights(data), preview: true)
+    #expect(try !graph.lookup("wn").contains { $0.text == "枉你" })
+    #expect(try graph.lookup("wn", query: [1] + Array(repeating: 0, count: 15)).first?.text == "枉你")
+    #expect(try !graph.lookup("wn").contains { $0.text == "枉你" })
+}
+
+@Test func gateOneT9CanAlignWordsAndCharactersButNotCompetingReadings() throws {
+    let adapter = SpellingAdapter(syllables: ["ni", "mi", "hao", "tian", "qi", "ma"])
+    let data = Data("你好\tni hao\t100\n米好\tmi hao\t100\n天\ttian\t100\n气\tqi\t100\n吗\tma\t100\n".utf8)
+    let weights = try SearchWeights(Data(repeating: 0, count: SearchWeights.bytes))
+    let graph = try PinyinGraph(data: data, weights: weights, preview: true)
+    let old = try PinyinGraph(data: data, weights: weights)
+    let native = [Candidate(index: 0, text: "你好天气吗")]
+    let keys = "6442684267462"
+    #expect(adapter.resolve(keys, schema: "t9", native: native, graph: graph) == "nihaotianqima")
+    #expect(adapter.resolve(keys, schema: "t9", native: native, graph: old) == nil)
+    let ambiguous = native + [Candidate(index: 1, text: "米好天气吗")]
+    #expect(adapter.resolve(keys, schema: "t9", native: ambiguous, graph: graph) == nil)
+    #expect(adapter.resolve(keys + "2", schema: "t9", native: native, graph: graph) == nil)
+}

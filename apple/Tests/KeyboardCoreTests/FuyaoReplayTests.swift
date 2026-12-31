@@ -110,7 +110,7 @@ extension EngineTests {
                 #expect(session.candidates.first == initial.first)
                 #expect(session.number(for: 0) == 1)
                 #expect(Set(initial.map(\.index)).isSubset(of: Set(session.candidates.map(\.index))))
-                let chosen = try #require(session.candidates.first { $0.text == target })
+                let chosen = try #require(session.candidates.first { $0.text == target }, "missing candidate for \(code)")
                 if chosen.isModelPath { #expect(session.number(for: chosen.index) == nil) }
                 session.select(chosen.index)
                 session.select(chosen.index)

@@ -13,12 +13,14 @@ struct SpellingAdapter {
         "uang": "l", "ue": "t", "ve": "t", "ui": "v", "un": "y", "uo": "o"
     ]
     private var numeric = [String: [String]]()
+    private var syllableKeys = [String: String]()
     private var flypy = [String: [String]]()
 
     init(syllables: [String]) {
         for sound in syllables where sound.wholeMatch(of: /[a-z]{1,6}/) != nil {
             let code = String(decoding: sound.utf8.map { Self.digits[Int($0) - 97] }, as: UTF8.self)
             numeric[code, default: []].append(sound)
+            syllableKeys[sound] = code
             let vowel = "aoe".contains(sound.first!)
             if vowel, sound.count <= 2 {
                 flypy[sound.count == 1 ? sound + sound : sound, default: []].append(sound)
@@ -53,7 +55,10 @@ struct SpellingAdapter {
                 let key = String(decoding: keys[(end - size)..<end], as: UTF8.self)
                 for sound in table[key] ?? [] {
                     for prefix in paths[end - size] where prefix.count < 32 {
-                        guard options.count < 512, !Task.isCancelled else { return nil }
+                        guard !Task.isCancelled else { return nil }
+                        if options.count == 512 {
+                            return numericInput && graph.enhanced ? alignDigits(keys, native: native, graph: graph) : nil
+                        }
                         options.append(prefix + [sound])
                     }
                 }
@@ -71,6 +76,53 @@ struct SpellingAdapter {
             let matches = possible.filter { graph.contains(word.text, syllables: $0) }
             if !matches.isEmpty { return matches.count == 1 ? matches[0].joined() : nil }
         }
-        return nil
+        guard numericInput && graph.enhanced else { return nil }
+        return alignDigits(keys, native: native, graph: graph)
+    }
+
+    /// Every character and every key must be consumed. A different reading of
+    /// the same prefix is ambiguous even if its segmentation later converges.
+    private func alignDigits(_ keys: [UInt8], native: [Candidate], graph: PinyinGraph) -> String? {
+        var resolved: String?
+        var remaining = 8192
+        for candidate in native.prefix(8) {
+            let chars = Array(candidate.text.unicodeScalars.prefix(33))
+            guard (1...32).contains(chars.count), chars.count <= keys.count,
+                  chars.allSatisfy({ (0x3400...0x9fff).contains($0.value) }) else { continue }
+            var states = Array(repeating: [Int: String](), count: chars.count + 1)
+            states[0][0] = ""
+            for start in chars.indices where !states[start].isEmpty {
+                guard !Task.isCancelled else { return nil }
+                for end in (start + 1)...min(chars.count, start + 6) {
+                    let word = String(String.UnicodeScalarView(chars[start..<end]))
+                    for (_, reading) in graph.readings(word) {
+                        let parts = reading.split(separator: " ")
+                        let codes = parts.compactMap { syllableKeys[String($0)] }
+                        guard codes.count == parts.count else { continue }
+                        let digits = codes.joined().utf8
+                        let code = parts.joined()
+                        for (offset, prefix) in states[start] {
+                            remaining -= 1
+                            guard remaining >= 0 else { return nil }
+                            let next = offset + digits.count
+                            let pending = chars.count - end
+                            guard (pending...6 * pending).contains(keys.count - next),
+                                  keys[offset...].starts(with: digits) else { continue }
+                            let full = start > 0 && prefix.isEmpty ? "" : prefix + code
+                            if let prior = states[end][next], prior != full {
+                                states[end][next] = ""
+                            } else {
+                                states[end][next] = full
+                            }
+                        }
+                    }
+                }
+            }
+            if let full = states[chars.count][keys.count] {
+                guard !full.isEmpty, resolved == nil || resolved == full else { return nil }
+                resolved = full
+            }
+        }
+        return resolved
     }
 }

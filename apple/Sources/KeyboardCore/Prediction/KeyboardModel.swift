@@ -148,7 +148,10 @@ final class KeyboardModel {
         case .v6, .v61:
             let data = try resource(PinyinGraph.file, limit: PinyinGraph.limit)
             let weights = runtime == .v61 ? try SearchWeights(resource(SearchWeights.file, limit: SearchWeights.bytes)) : nil
-            graph = try PinyinGraph(data: data, weights: weights, knowledge: weights == nil ? nil : knowledge)
+            let preview = runtime == .v61 && descriptor.architecture?.layers == 6 &&
+                descriptor.modelVersion == "7.0.0-preview.1"
+            graph = try PinyinGraph(data: data, weights: weights,
+                                    knowledge: weights == nil ? nil : knowledge, preview: preview)
         }
         codec = try HybridCodec(folder: folder)
         decoder = try Self.load("Decoder", from: folder, descriptor: descriptor)
@@ -418,6 +421,33 @@ final class KeyboardModel {
             (contextual || (candidate.text.count >= 4 && exact && boundary > 0))
     }
 
+    /// A path repeated late in the native menu should compete in its path slot,
+    /// but selecting it must still use the native index and comment.
+    static func shortlist(native: [Candidate], paths: [PinyinGraph.Match], repairs: [Candidate],
+                          enhanced: Bool, lattice: Bool, reduced: Bool) -> [Candidate] {
+        let nativeSlots = reduced ? 4 : 6
+        let pathSlots = reduced ? 3 : (lattice ? 7 : 6)
+        let existing = Dictionary(native.map { ($0.text, $0) }, uniquingKeysWith: { first, _ in first })
+        let reserved = Set(native.prefix(enhanced ? nativeSlots : native.count).map(\.text))
+        var generated = paths.enumerated().compactMap { index, match -> Candidate? in
+            guard !reserved.contains(match.text) else { return nil }
+            return existing[match.text] ?? Candidate(index: -1_000 - index, text: match.text)
+        }
+        reserveAbbreviation(in: &generated, paths: paths, slots: pathSlots)
+        var choices = Array(native.prefix(nativeSlots))
+        choices += generated.prefix(pathSlots)
+        choices += repairs
+        if enhanced && !reduced && repairs.count < 3 {
+            let long = Set(paths.filter { $0.grade == 0 && $0.text.utf16.count >= 6 }.map(\.text))
+            choices += generated.dropFirst(pathSlots).filter { long.contains($0.text) }.prefix(3 - repairs.count)
+        }
+        choices += native.dropFirst(nativeSlots)
+        choices += generated.dropFirst(pathSlots)
+        guard enhanced else { return choices }
+        var seen = Set<String>()
+        return choices.filter { seen.insert($0.text).inserted }
+    }
+
     func rank(context: String, code: String, words: [Candidate], fullPinyin: Bool, schema: String = "") throws -> [Candidate] {
         try Self.checkMemory()
         let native = words.filter { $0.index >= 0 }
@@ -430,21 +460,9 @@ final class KeyboardModel {
         let mixed = KnowledgeLexicon.mixed(spelling)
         if mixed && graph?.enhanced != true { return native }
         let paths = try generate(code: spelling, fullPinyin: fullPinyin || adapted != nil, context: context)
-        let existing = Set(native.map(\.text))
-        var generated = paths.enumerated().compactMap { index, match -> Candidate? in
-            guard !existing.contains(match.text) else { return nil }
-            return Candidate(index: -1_000 - index, text: match.text)
-        }
         let constrained = hasLattice && reduced
-        let nativeSlots = constrained ? 4 : 6
-        let pathSlots = constrained ? 3 : (hasLattice ? 7 : 6)
-        Self.reserveAbbreviation(in: &generated, paths: paths, slots: pathSlots)
-        let repairs = mixed ? [] : correct(words, paths: paths)
-        var choices = Array(native.prefix(nativeSlots))
-        choices += generated.prefix(pathSlots)
-        choices += repairs
-        choices += native.dropFirst(nativeSlots)
-        choices += generated.dropFirst(pathSlots)
+        let choices = Self.shortlist(native: native, paths: paths, repairs: mixed ? [] : correct(words, paths: paths),
+                                     enhanced: graph?.enhanced == true, lattice: hasLattice, reduced: constrained)
         var pool = [Candidate](), encoded = [[Int]]()
         for item in choices where pool.count < (constrained ? 8 : 16) {
             guard (1...32).contains(item.text.unicodeScalars.count) else { continue }
