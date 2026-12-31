@@ -63,16 +63,24 @@ struct CandidatePreview: View {
                            preedit: style.showCode ? code : "", page: page, last: page == 1, conversion: false,
                            darkOverride: dark)
             let examples = words.enumerated().map { index, text in
-                Candidate(index: index, text: text, comment: index == 0 ? keyboardString("候选注释一") : "")
+                let note = switch text {
+                case "的": "de"
+                case "得到": "dé dào"
+                case "我觉得": "wǒ jué de"
+                default: ""
+                }
+                return Candidate(index: index, text: text, comment: note)
             }
             let filter = expanded ? tab.filter : .all
             let groups = filter == .all ? [CandidateGroup(words: examples)]
                 : HanIndex.bundled?.filter(examples, mode: filter) ?? [CandidateGroup(words: examples)]
+            // Keyboard shortcuts belong to the source page, independently of grid width.
+            let numbered = expanded ? (tab == .components ? 0 : 6) : 9
             var first = true
             for group in groups {
                 if let heading = group.heading { view.addHeading(heading) }
                 for word in group.words {
-                    let number = word.index < (expanded ? Int(style[.columns]) : 9) ? word.index + 1 : nil
+                    let number = word.index < numbered ? word.index + 1 : nil
                     let button = view.addWord(word, number: number)
                     button.target = context.coordinator
                     button.action = #selector(Coordinator.select(_:))

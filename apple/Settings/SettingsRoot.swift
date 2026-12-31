@@ -104,8 +104,8 @@ private enum Category: String, Identifiable {
         }
     }
 
-    @MainActor var detail: some View {
-        page.navigationTitle(Text(label))
+    @MainActor func detail(language: InterfaceLanguage) -> some View {
+        page.navigationTitle(Text(verbatim: language.resolve(label)))
             .formStyle(.grouped)
     }
 }
@@ -131,7 +131,7 @@ struct SettingsRoot: View {
                 .navigationTitle(KeyboardProduct.name)
                 .navigationSplitViewColumnWidth(min: 205, ideal: 245, max: 340)
         } detail: {
-            NavigationStack { (selection ?? .guide).detail }
+            NavigationStack { (selection ?? .guide).detail(language: language) }
                 .id(selection)
         }
         .searchable(text: $query, placement: .sidebar, prompt: "搜索设置")

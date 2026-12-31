@@ -9,9 +9,11 @@ struct FuyaoKeyboardMacApp: App {
             SettingsRoot().frame(minWidth: 680, minHeight: 500)
         }
         .defaultSize(width: 900, height: 660)
+        .windowToolbarStyle(.unified)
         .commands { SidebarCommands() }
         Settings {
             SettingsRoot(preferencesWindow: true).frame(minWidth: 680, idealWidth: 800, minHeight: 480, idealHeight: 580)
         }
+        .windowToolbarStyle(.unified)
     }
 }
