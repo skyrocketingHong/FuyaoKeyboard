@@ -5,11 +5,9 @@
 package ing.fuyaoskyrocket.keyboard.input.status
 
 import android.view.View
-import androidx.core.view.updatePadding
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.Action
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.data.theme.keyboardBarColor
 import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
 import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
@@ -19,12 +17,11 @@ import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
-import splitties.views.backgroundColor
 import splitties.views.dsl.recyclerview.recyclerView
 import splitties.views.recyclerview.gridLayoutManager
 
 internal class StatusAreaWindow(private val launch: (ToolbarAction, View) -> Unit) :
-    InputWindow.ExtendedInputWindow<StatusAreaWindow>(scrollsUnderTitle = true, scrollsUnderDock = true), InputBroadcastReceiver {
+    InputWindow.ExtendedInputWindow<StatusAreaWindow>(scrollsUnderTitle = true), InputBroadcastReceiver {
     private val service by manager.inputMethodService()
     private val theme by manager.theme()
     private val commands by lazy { StatusActions(service) }
@@ -51,11 +48,8 @@ internal class StatusAreaWindow(private val launch: (ToolbarAction, View) -> Uni
             actions.map { StatusAreaEntry.fromAction(it) }).toTypedArray()
     }
 
-    override fun onDockInsetChanged(root: View, inset: Int) = root.updatePadding(bottom = inset)
-
     override fun onCreateView() = context.recyclerView {
         keyboardScrollEdge(titleInsetPx)
-        backgroundColor = theme.keyboardBarColor()
         layoutManager = gridLayoutManager(4)
         adapter = this@StatusAreaWindow.adapter
     }

@@ -48,7 +48,9 @@ internal class KeyboardBottomBackdrop(
         keyboard.getLocationInWindow(location)
         val left = location[0]
         val top = location[1]
-        if (keyboard.width <= 0 || keyboard.height <= 0 || top < 0) return@Runnable
+        // A tall landscape keyboard can start above the window. The decor clips its top,
+        // but the visible bottom still needs to reach the vendor buttons.
+        if (keyboard.width <= 0 || keyboard.height <= 0) return@Runnable
         val total = panelBackdropHeight(top, keyboard.height, requested, decor.height)
         height = (total - keyboard.height).coerceAtLeast(0)
         if (panel.parent !== decor) {

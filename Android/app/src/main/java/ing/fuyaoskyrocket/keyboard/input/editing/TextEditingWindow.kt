@@ -6,6 +6,7 @@ package ing.fuyaoskyrocket.keyboard.input.editing
 
 import android.view.KeyEvent
 import android.view.View
+import androidx.core.view.updatePadding
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
@@ -92,6 +93,8 @@ class TextEditingWindow : InputWindow.ExtendedInputWindow<TextEditingWindow>(),
             }
         }
     }
+
+    override fun onDockInsetChanged(root: View, inset: Int) = root.updatePadding(bottom = root.paddingTop + inset)
 
     override fun onCreateView(): View = ui.root
 

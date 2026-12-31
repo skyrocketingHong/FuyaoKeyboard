@@ -6,97 +6,23 @@
 package ing.fuyaoskyrocket.keyboard.input
 
 import android.graphics.Color
-import android.os.Build
 import android.view.Window
-import androidx.annotation.ColorInt
 import androidx.core.view.WindowCompat
-import ing.fuyaoskyrocket.keyboard.data.theme.keyboardPanelColor
+import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
-import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.data.theme.ThemePrefs.NavbarBackground
+import ing.fuyaoskyrocket.keyboard.data.theme.keyboardPanelColor
+import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.utils.DeviceUtil
 
-class NavigationBarManager {
-
-    private val navbarBackground by ThemeManager.prefs.navbarBackground
-
-    private var shouldUpdateNavbarForeground = false
-    private var shouldUpdateNavbarBackground = false
-
-    private fun Window.useSystemNavbarBackground(enabled: Boolean) {
-        // An IME uses a SoftInputWindow. Unlike an activity it can still fit its content
-        // above the navigation bar on devices targeting Android 15 and later.
-        WindowCompat.setDecorFitsSystemWindows(this, enabled)
-    }
-
-    private fun Window.setNavbarBackgroundColor(@ColorInt color: Int) {
-        /**
-         * Why on earth does it deprecated? It says
-         * https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-15.0.0_r3/core/java/android/view/Window.java#2720
-         * "If the app targets VANILLA_ICE_CREAM or above, the color will be transparent and cannot be changed"
-         * but it's only true on 35+. Older versions still need this.
-         */
-        @Suppress("DEPRECATION")
-        navigationBarColor = color
-    }
-
-    private fun Window.enforceNavbarContrast(enforced: Boolean) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            isNavigationBarContrastEnforced = enforced
-        }
-    }
-
-    private fun evaluateWithVirtualKeyboard(window: Window) {
-        when (navbarBackground) {
-            NavbarBackground.None -> {
-                shouldUpdateNavbarForeground = false
-                shouldUpdateNavbarBackground = false
-                window.useSystemNavbarBackground(true)
-                window.enforceNavbarContrast(true)
-            }
-            NavbarBackground.ColorOnly -> {
-                shouldUpdateNavbarForeground = true
-                shouldUpdateNavbarBackground = true
-                window.useSystemNavbarBackground(true)
-                window.enforceNavbarContrast(false)
-            }
-            NavbarBackground.Full -> {
-                shouldUpdateNavbarForeground = true
-                shouldUpdateNavbarBackground = false
-                window.useSystemNavbarBackground(false)
-                window.setNavbarBackgroundColor(Color.TRANSPARENT)
-                window.enforceNavbarContrast(false)
-                // it seems One UI 7.0 (Android 15) does not allow drawing behind navbar
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && DeviceUtil.isSamsungOneUI) {
-                    shouldUpdateNavbarBackground = true
-                }
-            }
-        }
-    }
-
-    fun evaluate(window: Window, isVirtualKeyboard: Boolean) {
-        if (isVirtualKeyboard) {
-            evaluateWithVirtualKeyboard(window)
-        } else {
-            // always color navbar to avoid CandidatesView being drawn behind it
-            shouldUpdateNavbarForeground = true
-            shouldUpdateNavbarBackground = true
-            window.useSystemNavbarBackground(true)
-            window.enforceNavbarContrast(false)
-        }
-        update(window)
-    }
-
-    private fun update(window: Window) {
-        val theme = ThemeManager.keyboardTheme
-        if (shouldUpdateNavbarForeground) {
-            WindowCompat.getInsetsController(window, window.decorView)
-                .isAppearanceLightNavigationBars = !theme.isDark
-        }
-        if (shouldUpdateNavbarBackground) {
-            window.setNavbarBackgroundColor(
-                theme.keyboardPanelColor(theme.hasKeyBorders)
-            )
-        }
-    }
+/** The IME window owns the backdrop. Skin opacity and the choice of dock controls never
+ * change how much of it the system lets through. Hardware candidates have no panel below. */
+internal fun Window.applyKeyboardBars(theme: Theme, virtual: Boolean) {
+    val panel = theme.keyboardPanelColor(theme.hasKeyBorders)
+    WindowCompat.setDecorFitsSystemWindows(this, !virtual)
+    WindowCompat.getInsetsController(this, decorView).isAppearanceLightNavigationBars = !theme.isDark
+    isNavigationBarContrastEnforced = false
+    // One UI can reserve an opaque navigation strip outside the drawable IME area.
+    @Suppress("DEPRECATION")
+    navigationBarColor = if (virtual && !DeviceUtil.isSamsungOneUI) Color.TRANSPARENT else panel
+    HyperOsImeBridge.updateBottomBarColor(panel, theme.keyTextColor, theme.isDark, transparent = virtual)
 }

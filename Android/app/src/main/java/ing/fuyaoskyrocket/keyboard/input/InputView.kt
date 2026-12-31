@@ -364,9 +364,10 @@ class InputView(
         )
         // MIUI may reserve a separate control row above the gesture inset. Only draw
         // where this IME window actually extends below our docked keyboard.
-        val vendorLimit = if (gap > windowInset && HyperOsImeBridge.hasVendorBottomArea) keyboardView.height else 0
-        bottomBackdrop.update(bottomBackdropHeight(windowInset, gap, vendorLimit))
-        placement?.update(gap, windowInset, size.bottomPaddingPx)
+        val navigation = maxOf(windowInset, dispatchedBottomBarInset)
+        val vendorLimit = if (gap > navigation && HyperOsImeBridge.hasVendorBottomArea) keyboardView.height else 0
+        bottomBackdrop.update(bottomBackdropHeight(navigation, gap, vendorLimit))
+        placement?.update(gap, navigation, size.bottomPaddingPx)
         // HyperOS can move the dock between the local spacer and its own controls after layout.
         windowManager.resize(size.heightPx, bottomPaddingSpace.layoutParams.height + remaining)
         if (remaining != bottomBarInset) {

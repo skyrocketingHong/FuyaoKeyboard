@@ -103,12 +103,7 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
     internal val bodyHeight get() = (view.height - barHeightPx - dockInsetPx).coerceAtLeast(0)
 
     // A reveal can resize while both windows are mounted. Keep each child's own insets.
-    private class PanelParams(val window: InputWindow) : FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT) {
-        fun inset(child: View, dock: Int) {
-            bottomMargin = if (window.scrollsUnderDock) 0 else dock
-            if (window.scrollsUnderDock) window.onDockInsetChanged(child, dock)
-        }
-    }
+    private class PanelParams(val window: InputWindow) : FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
 
     internal fun resize(body: Int, dock: Int) {
         val total = body + barHeightPx + dock
@@ -116,13 +111,13 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
         if (dockInsetPx == dock) return
         dockInsetPx = dock
         for (child in view.children) {
-            child.updateLayoutParams<PanelParams> { inset(child, dock) }
+            (child.layoutParams as PanelParams).window.onDockInsetChanged(child, dock)
         }
     }
 
     private fun panelParams(window: InputWindow, child: View) = PanelParams(window).apply {
         topMargin = barHeightPx - window.titleInsetPx
-        inset(child, dockInsetPx)
+        window.onDockInsetChanged(child, dockInsetPx)
     }
 
     private fun create(window: InputWindow): View {

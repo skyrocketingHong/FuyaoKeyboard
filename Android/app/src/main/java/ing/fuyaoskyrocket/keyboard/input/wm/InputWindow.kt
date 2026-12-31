@@ -5,6 +5,8 @@
 package ing.fuyaoskyrocket.keyboard.input.wm
 
 import android.view.View
+import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.updatePadding
 import ing.fuyaoskyrocket.keyboard.input.dependency.context
 import kotlin.reflect.KClass
 import org.mechdancer.dependency.Dependent
@@ -15,9 +17,13 @@ import org.mechdancer.dependency.manager.DependencyManager
 sealed class InputWindow : Dependent {
 
     internal open val scrollsUnderTitle: Boolean = false
-    internal open val scrollsUnderDock: Boolean = false
     internal var titleInsetPx = 0
-    internal open fun onDockInsetChanged(root: View, inset: Int) {}
+
+    /** All panels fill the same backdrop. Only content avoids the dock. Compose panels
+     * consume InputWindowManager.dockInsetPx inside their scrolling content. */
+    internal open fun onDockInsetChanged(root: View, inset: Int) {
+        if (root !is ComposeView && root.paddingBottom != inset) root.updatePadding(bottom = inset)
+    }
 
     protected val manager: DependencyManager = DependencyManager()
 
@@ -63,8 +69,7 @@ sealed class InputWindow : Dependent {
     }
 
     abstract class ExtendedInputWindow<T : ExtendedInputWindow<T>>(
-        override val scrollsUnderTitle: Boolean = false,
-        override val scrollsUnderDock: Boolean = false
+        override val scrollsUnderTitle: Boolean = false
     ) : IUniqueComponent<T>,
         InputWindow() {
 

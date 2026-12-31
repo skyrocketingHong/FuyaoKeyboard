@@ -77,9 +77,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceProvider
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.data.theme.hasKeyBorders
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.data.theme.keyboardPanelColor
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorRange
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorTracker
@@ -131,7 +129,6 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var bottomShortcuts: AutoCloseable? = null
     private var candidatesView: CandidatesView? = null
 
-    private val navbarMgr = NavigationBarManager()
     private val inputDeviceMgr = InputDeviceManager { isVirtualKeyboard ->
         postRimeJob {
             setCandidatePagingMode(if (isVirtualKeyboard) 0 else 1)
@@ -142,10 +139,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         } else {
             showStatusIcon(StatusIconMapping.fromEntry(rimeConnection.runImmediately { inputMethodEntryCached }))
         }
-        window.window?.let {
-            navbarMgr.evaluate(it, isVirtualKeyboard)
-        }
-        updateBottomBarColor(ThemeManager.keyboardTheme)
+        window.window?.applyKeyboardBars(ThemeManager.keyboardTheme, isVirtualKeyboard)
     }
 
     private var capabilityFlags = CapabilityFlags.DefaultFlags
@@ -379,8 +373,6 @@ open class KeyboardService : LifecycleInputMethodService() {
         setInputView(newInputView)
         inputDeviceMgr.setInputView(newInputView)
         inputView = newInputView
-        // re-tint in case the bottom bar is rebuilt along with the input view
-        updateBottomBarColor(theme)
         return newInputView
     }
 
@@ -400,20 +392,9 @@ open class KeyboardService : LifecycleInputMethodService() {
         val target = window.window ?: return
         refreshPending = false
         renderedFont = keyboardSystemFont(this, refresh = true)
-        navbarMgr.evaluate(target, inputDeviceMgr.isVirtualKeyboard)
         replaceInputView(theme)
         replaceCandidateView(theme)
-    }
-
-    private fun updateBottomBarColor(theme: Theme) {
-        // A visible MIUI bar can coexist with isImeSupport() == false. Only its background
-        // may be transparent. The switch and clipboard icons need explicit foreground colors.
-        HyperOsImeBridge.updateBottomBarColor(
-            backgroundColor = theme.keyboardPanelColor(theme.hasKeyBorders),
-            foregroundColor = theme.keyTextColor,
-            isDark = theme.isDark,
-            transparent = inputDeviceMgr.isVirtualKeyboard && ThemeManager.prefs.blurKeyboard.getValue(),
-        )
+        target.applyKeyboardBars(theme, inputDeviceMgr.isVirtualKeyboard)
     }
 
     private var refreshPending = false
@@ -1255,7 +1236,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         InputFeedbacks.syncSystemPrefs()
         HyperOsImeBridge.onKeyboardWindowShown()
         inputView?.requestApplyInsets()
-        updateBottomBarColor(ThemeManager.keyboardTheme)
+        window.window?.applyKeyboardBars(ThemeManager.keyboardTheme, inputDeviceMgr.isVirtualKeyboard)
     }
 
     override fun onCreateInputView(): View? {
@@ -1519,7 +1500,7 @@ open class KeyboardService : LifecycleInputMethodService() {
             // editorInfo and capFlags should be up-to-date
             inputView?.startInput(info, capabilityFlags, restarting)
             dictation?.editorReady()
-            updateBottomBarColor(ThemeManager.keyboardTheme)
+            window.window?.applyKeyboardBars(ThemeManager.keyboardTheme, inputDeviceMgr.isVirtualKeyboard)
         } else {
             if (currentInputConnection?.monitorCursorAnchor() != true) {
                 if (!decorLocationUpdated) {

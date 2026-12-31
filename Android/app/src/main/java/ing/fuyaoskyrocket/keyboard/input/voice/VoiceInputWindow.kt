@@ -117,7 +117,7 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
             addView(feedback, MATCH_PARENT, dp(voicePrefs.panelWave.height.getValue().coerceIn(24, 96)))
             addView(controls, MATCH_PARENT, dp(48))
             addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ ->
-                val available = (b - t - dp(48)).coerceAtLeast(0)
+                val available = (b - t - paddingBottom - titleInsetPx - dp(48)).coerceAtLeast(0)
                 val h = minOf(dp(voicePrefs.panelWave.height.getValue().coerceIn(24, 96)), available / 2)
                 if (feedback.layoutParams.height != h) feedback.layoutParams = feedback.layoutParams.apply { height = h }
             }

@@ -46,7 +46,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.pasteClipboardText
 /** Only the current panel owns the text and selection. Never save either to instance state. */
 internal class ClipboardPartsWindow(
     private val entry: ClipboardEntry, private val consumed: () -> Unit = {}
-) : InputWindow.ExtendedInputWindow<ClipboardPartsWindow>(scrollsUnderTitle = true, scrollsUnderDock = true) {
+) : InputWindow.ExtendedInputWindow<ClipboardPartsWindow>(scrollsUnderTitle = true) {
     private val theme by manager.theme()
     private val service by manager.inputMethodService()
     private val windows: InputWindowManager by manager.must()

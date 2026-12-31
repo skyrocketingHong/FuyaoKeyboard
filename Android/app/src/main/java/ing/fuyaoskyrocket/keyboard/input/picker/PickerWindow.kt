@@ -38,7 +38,7 @@ class PickerWindow(
     private val data: () -> List<Pair<PickerData.Category, Array<String>>>,
     private val popupPreview: Boolean = true,
     private val policy: PickerPolicy = DefaultPickerPolicy()
-) : InputWindow.ExtendedInputWindow<PickerWindow>(scrollsUnderDock = true), EssentialWindow, InputBroadcastReceiver {
+) : InputWindow.ExtendedInputWindow<PickerWindow>(), EssentialWindow, InputBroadcastReceiver {
     enum class Key(@StringRes val label: Int) : EssentialWindow.Key {
         Symbol(R.string.picker_symbols),
         Emoji(R.string.picker_emoji),

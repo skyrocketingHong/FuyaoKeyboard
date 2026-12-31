@@ -436,7 +436,7 @@ class KeyboardPreviewUi internal constructor(
         dock?.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = size.bottomPaddingPx }
         table?.let { panel ->
             panel.bindDock(dock?.panelSlot)
-            val localDock = dock?.let { it.rowHeight + size.bottomPaddingPx + clearance } ?: 0
+            val localDock = (dock?.rowHeight ?: 0) + size.bottomPaddingPx + clearance
             panel.previewInsets(integratedHeight + barHeight, localDock)
             panel.updateLayoutParams<ConstraintLayout.LayoutParams> {
                 height = integratedHeight + barHeight + size.heightPx + localDock

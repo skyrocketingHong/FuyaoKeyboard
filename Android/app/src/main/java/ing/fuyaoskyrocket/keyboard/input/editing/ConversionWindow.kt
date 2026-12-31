@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
@@ -155,7 +156,10 @@ internal class ConversionWindow private constructor(
         Column(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
             key(text, pad) { Results(text, pad) }
             val scroll = rememberScrollState()
-            Column(Modifier.weight(1f).keyboardScrollEdge(scroll).verticalScroll(scroll),
+            val dock = windows.dockInsetPx
+            Column(Modifier.weight(1f).keyboardScrollEdge(scroll, footerPx = dock)
+                .verticalScroll(scroll, overscrollEffect = null)
+                .padding(bottom = with(LocalDensity.current) { dock.toDp() }),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(Pad.entries) { page ->

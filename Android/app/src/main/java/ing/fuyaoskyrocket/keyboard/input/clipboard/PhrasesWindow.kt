@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
 
-internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>(scrollsUnderTitle = true, scrollsUnderDock = true) {
+internal class PhrasesWindow : InputWindow.ExtendedInputWindow<PhrasesWindow>(scrollsUnderTitle = true) {
     private val service by manager.inputMethodService()
     private val host by manager.inputView()
     private val windows: InputWindowManager by manager.must()

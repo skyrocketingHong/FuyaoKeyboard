@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
 
-class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrollsUnderTitle = true, scrollsUnderDock = true) {
+class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrollsUnderTitle = true) {
     private val service by manager.inputMethodService()
     private val host by manager.inputView()
     private val windows: InputWindowManager by manager.must()

@@ -200,8 +200,10 @@ private class KeyboardScrollEdge(
 
 // Keep FuyaoUI's overscroll and haptics once per viewport. The IME owns the shorter blur band.
 @Composable
-internal fun Modifier.keyboardScrollEdge(state: ScrollState, titlePx: Int = 0): Modifier =
-    keyboardEdges(titlePx, 0, { state.value.toFloat() }, { 0f })
+internal fun Modifier.keyboardScrollEdge(state: ScrollState, titlePx: Int = 0, footerPx: Int = 0): Modifier =
+    keyboardEdges(titlePx, footerPx, { state.value.toFloat() }, {
+        if (footerPx > 0) (state.maxValue - state.value).coerceAtLeast(0).toFloat() else 0f
+    })
         .FuyaoScrollEdge(0.dp, state, safe = false)
 
 @Composable
