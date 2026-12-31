@@ -46,6 +46,7 @@ struct SetupGuide: View {
             } footer: {
                 Text("备份可恢复所选的词库快照、学习记录、个人词库、常用语与剪贴板历史。输入方案和模型需另行安装。")
             }
+            #if os(iOS)
             Section {
                 NavigationLink {
                     ModelSettings().navigationTitle("文字预测").formStyle(.grouped)
@@ -53,6 +54,7 @@ struct SetupGuide: View {
                     Label("选择输入模式与导入自研模型", systemImage: "cpu")
                 }
             }
+            #endif
             Section("启用键盘") {
                 #if os(iOS)
                 Text("在系统设置中依次打开“通用”“键盘”“键盘”“添加新键盘”，选择“\(KeyboardProduct.name)”。输入时长按地球键切换。")

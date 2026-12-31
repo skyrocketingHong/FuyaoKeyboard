@@ -4,7 +4,7 @@ import SwiftUI
 
 struct SchemeDownloadButton: View {
     let edition: SchemeEdition
-    let input: InputConfiguration
+    let input: InputConfiguration?
     var modelOnly = false
     let confirm: (SchemeDownload) -> Void
     @State private var loading: Task<Void, Never>?
@@ -80,8 +80,9 @@ struct SchemeDownloadButton: View {
         loading = Task {
             defer { loading = nil }
             do {
-                let plan = try await SchemeStore.shared.previewDownload(edition: edition, input: input,
-                                                                        modelOnly: modelOnly)
+                let store = SchemeStore.shared
+                let plan = try await store.previewDownload(edition: edition, input: input ?? store.input,
+                                                           modelOnly: modelOnly)
                 try Task.checkCancellation()
                 preview = plan
             } catch SchemeError.missingKeyboardEdition {

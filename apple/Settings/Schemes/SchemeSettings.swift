@@ -12,7 +12,12 @@ struct SchemeSettings: View {
     private let store = SchemeStore.shared
     @AppStorage("schemaID", store: KeyboardStorage.defaults) private var selection = ""
     @State private var snapshot: SchemeSnapshot?
+    #if os(iOS)
     @State private var input = InputConfiguration()
+    #else
+    // Keep the active configuration even if another window changed it after this form opened.
+    private let input: InputConfiguration? = nil
+    #endif
     @State private var edition = SchemeEdition.keyboard
     @State private var order = [String]()
     @State private var languages = [String: String]()
@@ -38,7 +43,9 @@ struct SchemeSettings: View {
                         if let version = snapshot.version ?? snapshot.wanxiang?.packageVersion { Text(verbatim: version).monospacedDigit() }
                         else { Text("本地导入") }
                     }
+                    #if os(iOS)
                     if let grammar = snapshot.wanxiang { WanxiangDetails(status: grammar) }
+                    #endif
                 }
                 if operation != nil && !editing {
                     ProgressView("正在准备和部署方案")
@@ -49,6 +56,7 @@ struct SchemeSettings: View {
                         Text("完整版").tag(SchemeEdition.full)
                     }
                     .onChange(of: edition) { current = false; error = nil }
+                    #if os(iOS)
                     InputModeControls(input: $input)
                         .onChange(of: input) { current = false; error = nil }
                     if snapshot == nil && edition == .keyboard && input.usesWanxiang {
@@ -68,6 +76,7 @@ struct SchemeSettings: View {
                             }
                         }
                     }
+                    #endif
                     SchemeDownloadButton(edition: edition, input: input) { plan in
                         perform { current = try await !store.installDownload(plan) }
                     }
@@ -85,12 +94,14 @@ struct SchemeSettings: View {
                 Text("仅导入可信方案。只使用应用内置脚本，更新会保留个人词库和已编辑的配置。未安装方案时可直接输入英文。")
             }
 
+            #if os(iOS)
             Section {
                 NavigationLink {
                     ModelSettings().navigationTitle("文字预测").formStyle(.grouped)
                 } label: { Label("管理与导入自研模型", systemImage: "cpu") }
             }
             .disabled(operation != nil)
+            #endif
             if let snapshot {
                 Section("输入方案") {
                     Picker("默认方案", selection: $selection) {
@@ -228,7 +239,9 @@ struct SchemeSettings: View {
 
     private func refresh() {
         snapshot = store.active
+        #if os(iOS)
         input = snapshot?.input ?? .initial()
+        #endif
         edition = .preferred(for: snapshot)
         let ids = snapshot?.schemas.map(\.id) ?? []
         let saved = KeyboardStorage.defaults.stringArray(forKey: "schemaOrder") ?? []

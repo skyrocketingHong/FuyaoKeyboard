@@ -311,7 +311,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
                 input.setOption(key, enabled: !input.option(key))
             }
         }
-        let modes = submenu(keyboardString("文字预测"), in: menu)
+        let modes = submenu(keyboardString("输入模式"), in: menu)
         let store = SchemeStore.shared
         let snapshot = store.active
         let applied = snapshot?.input ?? .initial()

@@ -2,7 +2,12 @@ import KeyboardCore
 import SwiftUI
 
 private enum Category: String, Identifiable {
-    case guide, schemes, layout, model, learning, clips, backup, privacy, diagnostics
+    case guide, schemes, layout, model, clips, backup, privacy, diagnostics
+    #if os(macOS)
+    case typing
+    #else
+    case learning
+    #endif
 
     var id: Self { self }
 
@@ -10,14 +15,15 @@ private enum Category: String, Identifiable {
         switch self {
         case .guide: "开始使用"
         case .schemes: "输入方案"
-        case .layout:
-            #if os(iOS)
-            "布局与手势"
-            #else
-            "候选与快捷键"
-            #endif
+        #if os(macOS)
+        case .layout: "键盘外观"
+        case .typing: "输入与快捷键"
+        case .model: "输入模型"
+        #else
+        case .layout: "布局与手势"
         case .model: "文字预测"
         case .learning: "个人学习"
+        #endif
         case .clips: "剪贴板与常用语"
         case .backup: "备份与同步"
         case .privacy: "隐私"
@@ -29,9 +35,15 @@ private enum Category: String, Identifiable {
         switch self {
         case .guide: "keyboard"
         case .schemes: "character.bubble"
+        #if os(macOS)
+        case .layout: "paintpalette"
+        case .typing: "command"
+        case .model: "cpu"
+        #else
         case .layout: "hand.tap"
         case .model: "text.cursor"
         case .learning: "book"
+        #endif
         case .clips: "list.clipboard"
         case .backup: "arrow.triangle.2.circlepath"
         case .privacy: "hand.raised"
@@ -43,18 +55,24 @@ private enum Category: String, Identifiable {
         switch self {
         case .guide: ["界面语言", "language.zh-Hans", "language.en", "跟随系统", "启用键盘", "试输入", "系统听写"]
         case .schemes: ["输入语言", "默认方案", "编辑配置", "下载或更新 FuyaoRime", "导入本地 ZIP", "导入本地文件夹"]
-        case .layout:
-            #if os(iOS)
-            ["长按延迟", "按词滑动删除", "按键气泡", "符号与表情", "按键音", "触感反馈", "工具栏顺序", "划动符号", "导入补字字体", "分隔键盘"]
-            #else
-            ["候选窗口", "中英切换", "快捷面板", "按应用记住方案和中英状态"]
-            #endif
-        case .model: ["Apple Intelligence", "本地小模型", "传统输入", "智能输入", "混合增强", "全拼万象模型", "导入 Core ML 模型包…"]
-        case .learning: ["个人词库", "训练个人模型", "纠错记录", "清除学习数据"]
         case .clips: ["剪贴板历史", "常用语", "分词"]
         case .backup: ["从备份恢复", "多设备同步", "恢复口令", "导出数据", "HTTPS WebDAV", "共享目录"]
+        #if os(macOS)
+        case .layout: ["候选窗口", "候选预览", "archive.Themes", "archive.Font", "字体回退顺序", "纵向排列", "隐藏编码", "隐藏注释"]
+        case .typing: ["中英切换", "快捷面板", "按应用记住方案和中英状态", "智能转换候选", "转换工具"]
+        case .model: ["输入模式", "文字预测", "Apple Intelligence", "本地小模型", "传统输入", "智能输入",
+                      "混合增强", "全拼万象模型", "自研模型", "导入模型或动态词库…", "导入万象模型…",
+                      "Core ML", "最近实际模式", "个人学习", "个性化学习", "个人词库", "训练个人模型",
+                      "纠错记录", "清除学习数据", "空闲时自动训练", "测试本机预测速度"]
+        case .privacy: ["远程输入兼容", "停用键盘剪贴板"]
+        case .diagnostics: ["产品版本", "构建号", "开源许可"]
+        #else
+        case .layout: ["长按延迟", "按词滑动删除", "按键气泡", "符号与表情", "按键音", "触感反馈", "工具栏顺序", "划动符号", "导入补字字体", "分隔键盘"]
+        case .model: ["Apple Intelligence", "本地小模型", "传统输入", "智能输入", "混合增强", "全拼万象模型", "Core ML", "导入模型或动态词库…"]
+        case .learning: ["个人词库", "训练个人模型", "纠错记录", "清除学习数据"]
         case .privacy: ["远程输入兼容", "停用键盘剪贴板", "个性化学习"]
         case .diagnostics: ["产品版本", "构建号", "开源许可", "最近实际模式"]
+        #endif
         }
     }
 
@@ -71,14 +89,14 @@ private enum Category: String, Identifiable {
         switch self {
         case .guide: SetupGuide()
         case .schemes: SchemeSettings()
-        case .layout:
-            #if os(iOS)
-            MobileLayoutSettings()
-            #else
-            MacLayoutSettings()
-            #endif
         case .model: ModelSettings()
+        #if os(macOS)
+        case .layout: MacLayoutSettings()
+        case .typing: MacTypingSettings()
+        #else
+        case .layout: MobileLayoutSettings()
         case .learning: LearningSettings()
+        #endif
         case .clips: ClipboardSettings(root: KeyboardStorage.sharedRoot)
         case .backup: BackupSettings(root: KeyboardStorage.sharedRoot)
         case .privacy: PrivacySettings()
@@ -120,7 +138,11 @@ struct SettingsRoot: View {
         .environment(\.locale, locale)
         .modifier(PersonalTrainingLifecycle())
         #if os(macOS)
-        .onChange(of: requestedMode) { if !requestedMode.isEmpty { selection = .model } }
+        .onChange(of: requestedMode) {
+            guard !requestedMode.isEmpty else { return }
+            query = ""
+            selection = .model
+        }
         #endif
         .onAppear {
             #if os(iOS)
@@ -141,11 +163,30 @@ struct SettingsRoot: View {
     private var sidebar: some View {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let guide = Category.guide.matches(term, locale: locale)
+        #if os(macOS)
+        let input = [Category.schemes, .model].filter { $0.matches(term, locale: locale) }
+        let keyboard = [Category.layout, .typing, .clips].filter { $0.matches(term, locale: locale) }
+        let tools = [Category.backup, .privacy, .diagnostics].filter { $0.matches(term, locale: locale) }
+        let empty = !guide && input.isEmpty && keyboard.isEmpty && tools.isEmpty
+        #else
         let input = [Category.schemes, .layout, .model, .learning].filter { $0.matches(term, locale: locale) }
         let personal = [Category.clips, .backup, .privacy].filter { $0.matches(term, locale: locale) }
         let about = Category.diagnostics.matches(term, locale: locale)
+        let empty = !guide && input.isEmpty && personal.isEmpty && !about
+        #endif
         return List(selection: $selection) {
             if guide { Section { row(.guide) } }
+            #if os(macOS)
+            if !input.isEmpty {
+                Section("输入与模型") { ForEach(input) { row($0) } }
+            }
+            if !keyboard.isEmpty {
+                Section("键盘") { ForEach(keyboard) { row($0) } }
+            }
+            if !tools.isEmpty {
+                Section("数据与工具") { ForEach(tools) { row($0) } }
+            }
+            #else
             if !input.isEmpty {
                 Section("输入与学习") { ForEach(input) { row($0) } }
             }
@@ -153,9 +194,10 @@ struct SettingsRoot: View {
                 Section("数据与隐私") { ForEach(personal) { row($0) } }
             }
             if about { Section { row(.diagnostics) } }
+            #endif
         }
         .overlay {
-            if !guide && input.isEmpty && personal.isEmpty && !about { ContentUnavailableView.search(text: term) }
+            if empty { ContentUnavailableView.search(text: term) }
         }
     }
 
@@ -167,18 +209,62 @@ struct SettingsRoot: View {
     }
 }
 
+#if os(macOS)
+private struct MacTypingSettings: View {
+    @AppStorage("rememberPerApp", store: KeyboardStorage.defaults) private var remember = false
+    @AppStorage("disableSmartConversion", store: KeyboardStorage.defaults) private var noConversion = false
+    @AppStorage("languageKey", store: KeyboardStorage.defaults) private var language = "j"
+    @AppStorage("panelKey", store: KeyboardStorage.defaults) private var panel = "k"
+    @AppStorage("conversionKey", store: KeyboardStorage.defaults) private var conversion = "t"
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("按应用记住方案和中英状态", isOn: $remember)
+                Toggle("智能转换候选", isOn: Binding(get: { !noConversion }, set: { noConversion = !$0 }))
+            }
+            Section {
+                shortcut("中英切换", $language, except: [panel, conversion])
+                shortcut("快捷面板", $panel, except: [language, conversion])
+                shortcut("转换工具", $conversion, except: [language, panel])
+            } header: {
+                Text("快捷键")
+            } footer: {
+                Text("数字键按原页编号选词。按上下键选择候选，空格确认高亮项。左右键移动光标，Page Up 和 Page Down 翻页。")
+            }
+        }
+    }
+
+    private func shortcut(_ title: LocalizedStringKey, _ key: Binding<String>, except: [String]) -> some View {
+        Picker(title, selection: key) {
+            ForEach(Array("hjklmnbvt").map(String.init).filter { !except.contains($0) }, id: \.self) { letter in
+                Text(verbatim: "⌃⌥" + letter.uppercased()).tag(letter)
+            }
+        }
+    }
+}
+#endif
+
 private struct PrivacySettings: View {
     @AppStorage("remoteInput", store: KeyboardStorage.defaults) private var remote = false
     @AppStorage("disableClipboard", store: KeyboardStorage.defaults) private var clipsOff = false
+    #if os(iOS)
     @AppStorage("personalLearning", store: KeyboardStorage.defaults) private var learning = false
+    #endif
     var body: some View {
         Form {
             Section {
                 Toggle("远程输入兼容", isOn: $remote)
                 Toggle("停用键盘剪贴板", isOn: $clipsOff)
+                #if os(iOS)
                 Toggle("个性化学习", isOn: $learning)
+                #endif
             } footer: {
+                #if os(macOS)
+                Text("远程输入兼容模式不会读取宿主前文、学习或访问剪贴板。可在“输入模型”的“个人学习”中管理学习记录。")
+                #else
                 Text("远程输入兼容模式不会读取宿主前文、学习或访问剪贴板。关闭学习后保留原有记录，可在个人学习中清除。")
+                #endif
             }
             Section("数据使用") {
                 Text("文字预测只在本机运行。键盘不联网，方案更新和已启用的同步由管理应用执行。系统听写遵循系统隐私设置。")
@@ -199,7 +285,9 @@ private struct Diagnostics: View {
                 }
                 LabeledContent("系统", value: ProcessInfo.processInfo.operatingSystemVersionString)
                 LabeledContent("已部署方案") { Text(SchemeStore.shared.active?.schemas.count ?? 0, format: .number) }
+                #if os(iOS)
                 PredictionStatus()
+                #endif
             }
             Section("开源许可") {
                 LicenseLink("ZIPFoundation", file: "ZIPFoundation")

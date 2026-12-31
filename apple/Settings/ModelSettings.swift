@@ -1,9 +1,16 @@
+import CoreML
 import FoundationModels
 import KeyboardCore
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct ModelSettings: View {
+    private enum Operation {
+        case maintenance, deployment, importModel, importWanxiang
+
+        var deploysScheme: Bool { self == .deployment || self == .importWanxiang }
+    }
+
     @AppStorage("requestedInputMode", store: KeyboardStorage.defaults) private var requestedMode = ""
     @State private var input = InputConfiguration()
     @State private var applied = InputConfiguration()
@@ -15,10 +22,16 @@ struct ModelSettings: View {
     private let schemes = SchemeStore.shared
     @AppStorage("allowLocalFallback", store: KeyboardStorage.defaults) private var fallback = false
     @AppStorage("disableContinuation", store: KeyboardStorage.defaults) private var noContinuation = false
+    #if os(iOS)
     @AppStorage("disableSmartConversion", store: KeyboardStorage.defaults) private var noConversion = false
+    #else
+    @AppStorage("personalLearning", store: KeyboardStorage.defaults) private var learning = false
+    #endif
     @State private var installed = false
     @State private var previous = false
     @State private var choosing = false
+    @State private var wanxiangTarget: UUID?
+    @State private var importFailure: LocalizedStringKey?
     @State private var task: Task<Void, Never>?
     @State private var message: LocalizedStringKey?
     @State private var timing: (cold: Double, median: Double, p95: Double)?
@@ -30,7 +43,7 @@ struct ModelSettings: View {
                 InputModeControls(input: $input)
                 if input != applied || (snapshot != nil && snapshot?.input == nil) {
                     Button("应用输入模式", systemImage: "checkmark.circle") {
-                        run(deployment: true) { try await schemes.configure(input, for: snapshot?.id) }
+                        run(.deployment) { try await schemes.configure(input, for: snapshot?.id) }
                     }
                 }
                 LabeledContent("当前设置") { Text(applied.mode.title) }
@@ -42,7 +55,9 @@ struct ModelSettings: View {
                     }
                 }
                 if input.mode != .traditional { Toggle("关闭上屏联想", isOn: $noContinuation) }
+                #if os(iOS)
                 Toggle("智能转换候选", isOn: Binding(get: { !noConversion }, set: { noConversion = !$0 }))
+                #endif
                 PredictionStatus()
             } footer: {
                 Text("键盘先显示 Rime 候选。预测只调整候选或给出可点选的联想，模型不可用时保留原始结果。")
@@ -53,10 +68,19 @@ struct ModelSettings: View {
                     WanxiangDetails(status: grammar)
                     if !grammar.installed && input.usesWanxiang && grammar.packageVersion != nil {
                         SchemeDownloadButton(edition: .keyboard, input: input, modelOnly: true) { plan in
-                            run(deployment: true) { try await schemes.installDownload(plan) }
+                            run(.deployment) { try await schemes.installDownload(plan) }
                         }
+                        #if os(macOS)
+                        Button("导入万象模型…") {
+                            wanxiangTarget = snapshot.id
+                            choosing = true
+                        }
+                        Text("请选择与键盘专用版相同版本的万象模型 ZIP。导入后将应用所选输入模式。")
+                            .foregroundStyle(.secondary)
+                        #else
                         Text("缺少万象时仍可输入。也可在输入方案中导入同版万象模型 ZIP。")
                             .foregroundStyle(.secondary)
+                        #endif
                     }
                 }
                 .disabled(task != nil)
@@ -71,7 +95,7 @@ struct ModelSettings: View {
                     if let message { Text(message) }
                 }
             }
-            Section("自研模型") {
+            Section {
                 LabeledContent("模型状态") {
                     if installed { Label("已安装", systemImage: "checkmark.circle") }
                     else { Text("尚未安装") }
@@ -99,7 +123,10 @@ struct ModelSettings: View {
                     Text("尚未安装自研模型，当前使用 Rime 候选。").foregroundStyle(.secondary)
                 }
                 if task == nil {
-                    Button("导入模型或动态词库…") { choosing = true }
+                    Button("导入模型或动态词库…") {
+                        wanxiangTarget = nil
+                        choosing = true
+                    }
                     if previous {
                         Button("恢复上一版") { run { try await store.rollBack() } }
                     }
@@ -115,19 +142,48 @@ struct ModelSettings: View {
                     latency("中位耗时（P50）", timing.median)
                     latency("P95 耗时", timing.p95)
                 }
-                Text("导入 KeyboardCoreML.zip 或签名动态词库 ZIP。动态词库搭配格式 6 模型使用，可单独更新与回滚。测速只使用固定样本。")
-                    .foregroundStyle(.secondary)
+            } header: {
+                Text("自研模型")
+            } footer: {
+                Text("请选择 Apple 版 KeyboardCoreML.zip，支持 Core ML 格式 4 至 6。V7 预览版使用格式 6。")
+                Text("已签名的动态词库 ZIP 可单独导入和回滚，需搭配格式 6 的模型。测速只使用固定样本。")
             }
+            #if os(macOS)
+            Section("学习与隐私") {
+                NavigationLink {
+                    LearningSettings().navigationTitle("个人学习").formStyle(.grouped)
+                } label: {
+                    LabeledContent("个人学习") {
+                        if learning { Text("已启用") } else { Text("已关闭") }
+                    }
+                }
+                .disabled(task != nil)
+            }
+            #endif
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.zip]) { result in
-            run {
+            let target = wanxiangTarget
+            run(target == nil ? .importModel : .importWanxiang) {
                 let url = try result.get()
                 let granted = url.startAccessingSecurityScopedResource()
                 defer { if granted { url.stopAccessingSecurityScopedResource() } }
-                try await store.install(from: url)
+                if let target {
+                    try await schemes.configure(input, for: target, model: url)
+                } else {
+                    try await store.install(from: url)
+                }
             }
         }
-        .task { await refresh(); receiveMode() }
+        .alert("未能导入文件", isPresented: Binding(
+            get: { importFailure != nil },
+            set: { if !$0 { importFailure = nil } }
+        )) {} message: {
+            if let importFailure { Text(importFailure) }
+        }
+        .task {
+            await refresh(preserveDraft: input != applied)
+            receiveMode()
+        }
         .onChange(of: requestedMode) { receiveMode() }
     }
 
@@ -158,21 +214,60 @@ struct ModelSettings: View {
         previousKnowledge = await store.canRollBackKnowledge
     }
 
-    private func run(deployment: Bool = false, _ work: @escaping @MainActor () async throws -> Void) {
+    private func importMessage(_ error: any Error, wanxiang: Bool) -> LocalizedStringKey {
+        switch error {
+        case CocoaError.fileReadNoPermission, CocoaError.fileReadNoSuchFile:
+            return "无法读取 ZIP。请将文件存到本机后重新选择。"
+        case CocoaError.fileWriteNoPermission, SchemeError.storageUnavailable:
+            return "无法写入模型目录，请检查应用的安装和访问权限。"
+        case CocoaError.fileWriteOutOfSpace, SchemeError.insufficientSpace:
+            return "存储空间不足，请腾出空间后重试。"
+        case SchemeError.deploymentBusy:
+            return "另一个窗口正在部署方案，请稍后再试。"
+        case SchemeError.invalidEdit:
+            return "方案已更新。请重新打开输入模型页，选择匹配的万象模型。"
+        case SchemeError.invalidArchive, SchemeError.missingModel:
+            return "万象模型校验失败。请重新选择与键盘专用版相同版本的模型 ZIP。"
+        case ModelFailure.unsupported:
+            return "此模型的格式、语言或网络结构不受支持。请选择适用于简体中文的 Apple 版模型。"
+        case TransferError.tooLarge:
+            return "ZIP 过大或文件过多。请选择 Apple 版 KeyboardCoreML.zip 或已签名的动态词库 ZIP。"
+        case ModelFailure.invalidPackage, TransferError.invalid, is DecodingError:
+            return "文件内容、版本或校验信息不符。请检查 Apple 版模型包或签名词库是否完整，动态词库需使用更新的版本。"
+        case ModelFailure.lowMemory:
+            return "可用内存不足。请关闭其他应用后重试。"
+        case ModelFailure.invalidOutput:
+            return "模型试运行结果无效，原有模型已保留。"
+        default:
+            if (error as NSError).domain == MLModelErrorDomain {
+                return "Core ML 无法编译或运行模型。请检查模型包与当前系统是否兼容。"
+            }
+            return wanxiang ? "万象模型导入失败，原方案已保留。" : "模型或动态词库导入失败，原有文件已保留。"
+        }
+    }
+
+    private func run(_ operation: Operation = .maintenance, _ work: @escaping @MainActor () async throws -> Void) {
         guard task == nil else { return }
-        deploying = deployment
+        deploying = operation.deploysScheme
         message = nil
         timing = nil
         task = Task {
             do {
                 try await work()
                 message = "操作完成"
-            } catch is CancellationError { message = "已停止。" }
+            } catch is CancellationError, CocoaError.userCancelled, URLError.cancelled { message = "已停止。" }
             catch SchemeError.grammarConflict { message = "无法核验万象配置，请检查全拼补丁。原方案已保留。" }
             catch {
-                message = deployment ? "模式切换或万象下载失败，原方案已保留。" : "模型校验或推理失败，原有模型仍可使用。"
+                switch operation {
+                case .importModel, .importWanxiang:
+                    importFailure = importMessage(error, wanxiang: operation == .importWanxiang)
+                case .deployment:
+                    message = "模式切换或万象下载失败，原方案已保留。"
+                case .maintenance:
+                    message = "模型校验或推理失败，原有模型仍可使用。"
+                }
             }
-            await refresh(preserveDraft: !deployment)
+            await refresh(preserveDraft: !operation.deploysScheme)
             task = nil
         }
     }
