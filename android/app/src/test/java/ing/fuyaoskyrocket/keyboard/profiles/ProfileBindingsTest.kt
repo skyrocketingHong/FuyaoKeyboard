@@ -88,6 +88,20 @@ class ProfileBindingsTest {
         }
     }
 
+    @Test fun longPressFollowsToneSpellingAndNotTheLanguageLabel() {
+        val entry = InputMethodEntry("rime", "Pinyin", schemaId = "fuyao_rime", method = "rime",
+            language = "yue-Hant-HK", layout = "nine")
+        assertFalse(entry.acceptsToneDigit(3))
+        for (id in listOf("fuyao_jyutping", "jyut6ping3")) {
+            val cantonese = entry.copy(schemaId = id, language = "en-US")
+            assertTrue((1..6).all(cantonese::acceptsToneDigit))
+            assertFalse(cantonese.acceptsToneDigit(7))
+            assertFalse(cantonese.copy(uniqueName = "keyboard-us").acceptsToneDigit(2))
+        }
+        assertTrue(entry.copy(schemaId = "native:jyutping", method = "jyutping", language = "ja-JP")
+            .acceptsToneDigit(5))
+    }
+
     @Test fun decoderFollowsTheActualCodeAndPreservesLearningKeys() {
         val input = KeyboardProfile("work", "Work", layout = "nine")
         assertEquals("pinyin", input.method)

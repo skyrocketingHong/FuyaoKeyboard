@@ -68,6 +68,11 @@ internal val InputMethodEntry.acceptsDigitCode get() =
     schemaId == "native:pinyin" || schemaId == "native:t9" ||
         isDigitSchema(schemaId)
 
+/** Tone spelling belongs to the decoder, irrespective of the language used for labels. */
+internal fun InputMethodEntry.acceptsToneDigit(digit: Int): Boolean =
+    digit in 1..6 && !ascii &&
+        (method == "jyutping" || schemaId == "fuyao_jyutping" || schemaId == "jyut6ping3")
+
 @SuppressLint("ViewConstructor")
 internal class NineKeyKeyboard(
     context: Context, theme: Theme, private val service: KeyboardService? = null
@@ -89,9 +94,7 @@ internal class NineKeyKeyboard(
             key.contentDescription = "$digit ${face.displayText}"
             key.setOnLongClickListener {
                 // Jyutping uses the digits 1–6 for tones; a literal digit is never a T9 selection.
-                val current = entry
-                if (face.digit in 1..6 && (current?.method == "jyutping" ||
-                        current?.method == "rime" && current.language.startsWith("yue")))
+                if (entry?.acceptsToneDigit(face.digit) == true)
                     onAction(KeyAction.CharacterAction(digit))
                 else onAction(KeyAction.CommitAction(digit))
                 true
