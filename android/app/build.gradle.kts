@@ -36,7 +36,7 @@ android {
         @Suppress("UnstableApiUsage")
         externalNativeBuild {
             cmake {
-                targets("fuyao-rime", "fuyao-text", "fuyao-projection")
+                targets("fuyao-rime", "fuyao-conversion", "fuyao-text", "fuyao-projection")
                 arguments("-DFUYAO_QNN_HTP=${if (textHtp) "ON" else "OFF"}")
             }
         }
@@ -140,7 +140,7 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
                     "Could not read packaged APK metadata for $variantName"
                 }.elements
                 check(apks.isNotEmpty()) { "No packaged APKs for $variantName" }
-                val required = listOf("libc++_shared.so", "libfuyao-text.so", "libfuyao-projection.so",
+                val required = listOf("libfuyao-conversion.so", "libc++_shared.so", "libfuyao-text.so", "libfuyao-projection.so",
                     "libsherpa-onnx-jni.so", "libonnxruntime.so")
                 for (apk in apks) {
                     val file = File(apk.outputFile)

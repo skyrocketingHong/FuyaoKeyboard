@@ -281,32 +281,3 @@ Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_commitComposition(JNIEnv *, jcl
         return id && rimeApi()->commit_composition(id);
     });
 }
-
-// OpenCC is already linked into librime. Use only the C API and the immutable
-// application dictionaries, never a downloaded scheme's converter configuration.
-extern "C" {
-void *opencc_open(const char *);
-int opencc_close(void *);
-char *opencc_convert_utf8(void *, const char *, size_t);
-void opencc_convert_utf8_free(char *);
-}
-
-extern "C"
-JNIEXPORT jstring JNICALL
-Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_convertChinese(
-        JNIEnv *env, jclass, jstring directory, jstring text, jboolean traditional) {
-    return rimeGuard("convertChinese", static_cast<jstring>(nullptr), [&]() -> jstring {
-        const auto source = toStd(env, text);
-        if (source.empty() || source.size() > 576 || source.find('\0') != std::string::npos) return nullptr;
-        const auto config = toStd(env, directory) + (traditional ? "/s2t.json" : "/t2s.json");
-        auto converter = opencc_open(config.c_str());
-        if (!converter || converter == reinterpret_cast<void *>(-1)) return nullptr;
-        struct Close {
-            void *converter;
-            ~Close() { opencc_close(converter); }
-        } guard{converter};
-        std::unique_ptr<char, decltype(&opencc_convert_utf8_free)> result(
-            opencc_convert_utf8(converter, source.c_str(), source.size()), opencc_convert_utf8_free);
-        return result ? fromUtf8(env, result.get()) : nullptr;
-    });
-}

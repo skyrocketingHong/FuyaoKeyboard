@@ -140,7 +140,7 @@ def check_apk(apk, key, commit, builds):
         require({n.split("/")[1] for n in contents.namelist() if n.startswith("lib/") and n.endswith(".so")}
                 == abis, f"Unexpected ABI in {apk.name}")
         for arch in abis:
-            for lib in ("fuyao-rime", "fuyao-text", "fuyao-projection", "onnxruntime", "sherpa-onnx-jni", "c++_shared"):
+            for lib in ("fuyao-rime", "fuyao-conversion", "fuyao-text", "fuyao-projection", "onnxruntime", "sherpa-onnx-jni", "c++_shared"):
                 require(f"lib/{arch}/lib{lib}.so" in contents.namelist(), f"Missing {arch} {lib}")
         for line in (ROOT / "voice-native/qnn.sha256").read_text().splitlines():
             digest, source = line.split()

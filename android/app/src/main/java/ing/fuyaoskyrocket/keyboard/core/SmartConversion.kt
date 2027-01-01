@@ -13,9 +13,13 @@ import java.util.UUID
 @Keep
 object SmartConversion {
     private object Rules {
-        init { System.loadLibrary("fuyao-rime") }
+        init { System.loadLibrary("fuyao-conversion") }
+        @JvmStatic external fun convertChinese(directory: String, text: String, traditional: Boolean): String?
         @JvmStatic external fun convert(text: String, manual: Boolean, pinyin: Boolean): String?
     }
+
+    fun convertChinese(directory: String, text: String, traditional: Boolean): String? =
+        Rules.convertChinese(directory, text, traditional)
 
     fun results(text: String, manual: Boolean = false, pinyin: Boolean = false): List<String> {
         if (text.isEmpty() || text.length > 192 || text.any(Char::isISOControl)) return emptyList()

@@ -14,15 +14,22 @@ set_target_properties(librime PROPERTIES
         )
 
 set(CONVERSION_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../apple/Sources/CConversion")
+add_library(fuyao-conversion SHARED "${CONVERSION_DIR}/Conversion.c" conversion.cpp)
+target_include_directories(fuyao-conversion PRIVATE "${CONVERSION_DIR}/include")
+target_compile_features(fuyao-conversion PRIVATE cxx_std_17)
+target_link_options(fuyao-conversion PRIVATE "LINKER:--hash-style=gnu,--build-id=none,--exclude-libs,ALL")
+target_link_libraries(fuyao-conversion PRIVATE
+        "${PREBUILT_DIR}/lua/${ANDROID_ABI}/lib/liblua_static.a"
+        "${PREBUILT_DIR}/opencc/${ANDROID_ABI}/lib/libopencc.a"
+        "${PREBUILT_DIR}/marisa/${ANDROID_ABI}/lib/libmarisa.a"
+        log icu)
+
 add_library(fuyao-rime SHARED
-        "${CONVERSION_DIR}/Conversion.c"
-        rimejni/conversion.cpp
         stderrlog.cpp
         rimejni/rime_jni.cpp
         rimejni/rime_engine.cpp
         rimejni/rime_input.cpp
         )
-target_include_directories(fuyao-rime PRIVATE "${CONVERSION_DIR}/include")
 target_compile_features(fuyao-rime PRIVATE cxx_std_17)
 target_compile_definitions(fuyao-rime PRIVATE FUYAO_VERSION="${VERSION_NAME}")
 target_link_options(fuyao-rime PRIVATE "LINKER:--hash-style=gnu,--build-id=none,--exclude-libs,ALL")

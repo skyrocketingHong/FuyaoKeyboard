@@ -745,8 +745,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             input.codePoints().noneMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.HAN })
             return@onEngine emptyList()
         val data = DataManager.dataDir.resolve("usr/share/opencc").absolutePath
-        listOfNotNull(RimeNative.convertChinese(data, input, false),
-            RimeNative.convertChinese(data, input, true)).filter { it != input }.distinct()
+        listOfNotNull(SmartConversion.convertChinese(data, input, false),
+            SmartConversion.convertChinese(data, input, true)).filter { it != input }.distinct()
     }
 
     override suspend fun radicalCandidates(input: String) = onEngine {
