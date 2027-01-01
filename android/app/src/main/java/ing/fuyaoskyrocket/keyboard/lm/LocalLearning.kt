@@ -113,7 +113,7 @@ internal object LocalLearning {
     private val prefs get() = AppPrefs.getInstance().keyboard
     private val store by lazy { LearningStore() }
     private val legacy by lazy { LearningStore(legacy = true) }
-    private var decisions = Preferences()
+    @Volatile private var decisions = Preferences()
     private var receipts = ArrayDeque<Receipt>()
     private val terms = object : LinkedHashMap<String,String>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String,String>?) = size > 2048
@@ -164,7 +164,6 @@ internal object LocalLearning {
     private fun changed() { revision.value++ }
 
     fun prepare() {
-        HistoryImports.prepare()
         if (app.isDirectBootMode || !ModelPolicy.learning()) return
         app.coroutineScope.launch(writer) {
             runCatching { synchronized(this@LocalLearning) { if (ModelPolicy.learning()) load() } }
@@ -199,9 +198,18 @@ internal object LocalLearning {
         }
     }
 
-    private fun allowHistory(text: String): Boolean {
+    // A manual dictionary respects existing exclusions without loading learning events or training.
+    suspend fun prepareHistoryFilter() = withContext(writer) {
+        if (!loaded && File(app.noBackupFilesDir, "zh-Hans/personal-v1.db").exists()) {
+            val saved = store.preferences()
+            synchronized(this@LocalLearning) { if (!loaded) decisions = saved }
+        }
+    }
+
+    fun allowHistory(text: String): Boolean {
         val id = learningId(text)
-        return id !in decisions.removed && !decisions.blocks(id)
+        val policy = decisions
+        return !transferring && id !in policy.removed && !policy.blocks(id)
     }
 
     @Synchronized fun recall(schema: String, dictionary: String, raw: String, pinyin: String?): List<Recall> {
@@ -217,8 +225,7 @@ internal object LocalLearning {
         } else emptyList()
         val synced = if (dictionary.isNotBlank() && prefs.lmHistory.getValue())
             history.lookup(if (schema == "native:pinyin") "fuyao_rime" else dictionary, raw, ::allowHistory) else emptyList()
-        val imported = if (ready) HistoryImports.lookup(schema, raw, ::allowHistory) else emptyList()
-        return (personal + (imported + synced).map { Recall(it, false, 1) }).distinctBy { it.text }.take(16)
+        return (personal + synced.map { Recall(it, false, 1) }).distinctBy { it.text }.take(16)
     }
 
     @Synchronized fun continuations(context: String, dictionary: String): List<Recall> {
@@ -449,7 +456,6 @@ internal object LocalLearning {
             replace(Ledger(Preferences(cleared=next())), emptyMap())
             releaseHistory()
         }
-        HistoryImports.clear()
         if (prefs.lmHistory.getValue()) prefs.lmHistory.setValue(false)
     }
 

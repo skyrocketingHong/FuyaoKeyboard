@@ -6,17 +6,37 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /** An independently clearable vocabulary. No Rime ticks, editor context, raw codes or training events. */
-internal class ImportedHistory private constructor(private val rows: List<Row>) {
-    private class Row(val word: String, val count: Int, val full: String, val fly: String, val nine: String)
+internal class ImportedHistory private constructor(entries: List<Row>) {
+    class Row(val word: String, val count: Int, val full: String, val fly: String, val nine: String)
 
     data class Receipt(val added: Int, val updated: Int, val duplicates: Int, val skipped: Int, val total: Int)
+    // The candidate index is deliberately truncated. Browsing always uses the complete snapshot.
+    private val rows = entries.sortedWith(compareByDescending<Row> { it.count }.thenBy { it.word }.thenBy { it.full })
     val size get() = rows.size
+
+    suspend fun browse(query: String): List<Row> {
+        val text = query.trim()
+        if (text.isEmpty()) return rows
+        return withContext(Dispatchers.Default) {
+            val code = normalize(text)
+            val full = key("native:pinyin", code)
+            val fly = key("native:flypy", code)
+            val nine = key("native:t9", code)
+            rows.filterIndexed { index, row ->
+                if (index % 512 == 0) ensureActive()
+                text in row.word || row.full == full || row.fly == fly || row.nine == nine
+            }
+        }
+    }
 
     // Bound the number of results examined on the IME thread even for ambiguous T9 codes.
     private val candidates = HashMap<String, MutableList<String>>().apply {
-        for (row in rows.sortedWith(compareByDescending<Row> { it.count }.thenBy { it.word })) {
+        for (row in rows) {
             for (code in listOf(row.full, row.fly, row.nine)) {
                 if (code.isEmpty()) continue
                 val group = getOrPut(code) { ArrayList(1) }
@@ -26,8 +46,8 @@ internal class ImportedHistory private constructor(private val rows: List<Row>) 
     }
 
     fun lookup(schema: String, raw: String, allowed: (String) -> Boolean): List<String> {
-        if (raw.length !in 2..128) return emptyList()
-        val id = key(schema, raw.replace("'", "").lowercase())
+        if (size == 0 || raw.length !in 2..128) return emptyList()
+        val id = key(schema, normalize(raw))
         return candidates[id].orEmpty().asSequence().filter(allowed).take(8).toList()
     }
 
@@ -89,6 +109,8 @@ internal class ImportedHistory private constructor(private val rows: List<Row>) 
         val empty = ImportedHistory(emptyList())
         private val pinyinDictionaries = setOf("fuyao_rime", "fuyao_rime.custom", "rime_ice", "luna_pinyin", "wanxiang", "pinyin")
         private val separator = Regex("[ ']+")
+        private fun normalize(raw: String) =
+            raw.filterNot { it.isWhitespace() || it == '\'' || it == '’' }.lowercase().replace('ü', 'v')
         private fun key(schema: String, code: String) = learningId("$schema:$code")
         private fun safe(word: String) = word.length in 2..16 && word.all { it in '㐀'..'鿿' } && safeContent(word)
 

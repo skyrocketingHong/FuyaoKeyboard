@@ -130,7 +130,7 @@ internal fun LearningSettings(open: (SettingsRoute) -> Unit) {
         }))
         if (state.error) NoteText(stringResource(R.string.lm_personal_failed))
     }
-    RimeHistoryImport()
+    RimeHistoryImport { open(SettingsRoute.NativeDictionary(imported = true)) }
     SettingsGroup {
         val available = state.view != null && !busy
         for ((id, icon) in listOf(
@@ -344,7 +344,9 @@ internal fun KeyboardPage.PersonalDictionaryPage() {
                         Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = 8.dp),
                         label = stringResource(R.string.learn_search))
                 }
-                item { RimeHistoryImport() }
+                item {
+                    RimeHistoryImport { navigate(SettingsRoute.NativeDictionary(imported = true)) }
+                }
                 if (!learning) item { PageNote(stringResource(R.string.dictionary_learning_off)) }
                 if (state.error || failed) item {
                     SettingsGroup {

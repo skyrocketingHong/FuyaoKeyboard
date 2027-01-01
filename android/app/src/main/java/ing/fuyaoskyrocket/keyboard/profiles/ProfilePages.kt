@@ -19,7 +19,6 @@ import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.rime.ui.runSafely
 import ing.fuyaoskyrocket.keyboard.rime.update.WanxiangReceipt
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.WanxiangControls
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.RimeHistoryImport
 import kotlinx.coroutines.launch
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
@@ -100,10 +99,7 @@ internal fun KeyboardPage.ProfilePage() {
             }
             if (item.native) NativeDetails(item, ::change)
             else RimeDetails(item, ::change)
-            if (item.supportsMandarinModel) {
-                ProfileModel(item, ::change)
-                if (item.native) RimeHistoryImport()
-            }
+            if (item.supportsMandarinModel) ProfileModel(item, ::change)
             SettingsGroup {
                 SettingsActionRow {
                     FuyaoTonalButton(stringResource(R.string.profiles_rename),
@@ -143,6 +139,9 @@ private typealias Change = ((KeyboardProfile) -> KeyboardProfile) -> Unit
 private fun KeyboardPage.NativeDetails(item: KeyboardProfile, change: Change) {
     FuyaoSettingsGroup(stringResource(R.string.profile_input_settings)) {
         InfoRow(stringResource(R.string.profiles_method), stringResource(methodLabel(item.method)))
+        SettingsDestination(R.string.native_dictionary_title) {
+            navigate(SettingsRoute.NativeDictionary(method = item.method))
+        }
         ProfileBindings(item, change)
         if (item.isMandarin) {
             FuyaoChoicePreference(title = stringResource(R.string.profiles_output), selected = item.outputScript,

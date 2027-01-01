@@ -36,12 +36,9 @@ internal object NativeCandidates {
             LocalLearning.recall("native:$method", profile.learningDictionary, raw, raw.takeIf { pinyin })
                 .filter { mixed || it.text.all { c -> c in '㐀'..'鿿' } }
         } else emptyList()
-        val preferred = learned.filter { it.exact && it.established(System.currentTimeMillis()) }
         val mixedItems = if (mixed) mixedCandidates(raw, profile) else emptyList()
-        val primary = base.takeWhile { it.consumed == raw.length && !it.correction }.take(1)
-        val result = preferred.map { NativeWord(it.text, raw.length) } + primary + extra + original +
-            learned.map { NativeWord(it.text, raw.length) } + mixedItems + base
-        val words = prioritize(result.distinctBy { it.text to it.consumed }, profile.fuzzyPriority, raw.length)
+        val words = mergeMandarin(profile, raw, personal, HistoryImports.candidates,
+            base, learned, extra + original, mixedItems)
         if (evidence != null && words.count { it.correction } > 1) {
             val sorted = words.filter { it.correction }.sortedByDescending {
                 correctionEdit(raw, it)?.let(evidence::bonus) ?: 0.0
@@ -49,6 +46,23 @@ internal object NativeCandidates {
             return words.map { if (it.correction) sorted.next() else it }
         }
         return if (profile.traditionalOutput) traditional(words) else words
+    }
+
+    /** Exact imported hits are ordered by Rime frequency. They have no invented learning events. */
+    fun mergeMandarin(
+        profile: KeyboardProfile, raw: String, personal: Boolean, imported: ImportedHistory?,
+        base: List<NativeWord>, learned: List<Recall>, extra: List<NativeWord>, mixed: List<NativeWord>
+    ): List<NativeWord> {
+        val preferred = learned.filter { it.exact && it.established(System.currentTimeMillis()) }
+        val hits = if (personal && profile.isMandarin && profile.supportsMandarinModel && imported != null) {
+            imported.lookup("native:${profile.decoderMethod(raw)}", raw, LocalLearning::allowHistory)
+                .map { NativeWord(it, raw.length) }
+        } else emptyList()
+        // Retain the exact dictionary head and any explicit personal choice ahead of imported words.
+        val primary = base.take(1).filter { it.consumed == raw.length && !it.correction && (hits.isEmpty() || !it.fuzzy) }
+        val result = preferred.map { NativeWord(it.text, raw.length) } + primary + hits + extra +
+            learned.map { NativeWord(it.text, raw.length) } + mixed + base
+        return prioritize(result.distinctBy { it.text to it.consumed }, profile.fuzzyPriority, raw.length)
     }
 
     fun prioritize(words: List<NativeWord>, policy: String, length: Int): List<NativeWord> {

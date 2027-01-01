@@ -13,9 +13,11 @@ import ing.fuyaoskyrocket.keyboard.utils.queryFileName
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,46 +31,41 @@ internal object HistoryImports {
     private val file get() = File(app.noBackupFilesDir, "zh-Hans/$PURPOSE.bin")
     private val staging get() = File(app.cacheDir, "native-history-import")
     private val lock = Mutex()
-    @Volatile private var active: ImportedHistory? = null
-    val count = MutableStateFlow(0)
+    // Publish the rows and count together. Updating a frequency replaces the snapshot even at equal size.
+    class Snapshot(val history: ImportedHistory? = null, val failed: Boolean = false)
+    private val current = MutableStateFlow(Snapshot())
+    val snapshot = current.asStateFlow()
+    private val allowed get() = !app.isDirectBootMode && !ModelPolicy.restoring
 
-    private val allowed get() = !app.isDirectBootMode && !ModelPolicy.restoring && prefs.lmLearning.getValue()
-
-    fun lookup(schema: String, raw: String, accept: (String) -> Boolean): List<String> =
-        active?.lookup(schema, raw, accept).orEmpty()
+    val candidates: ImportedHistory?
+        get() = current.value.history?.takeIf { it.size > 0 && allowed && prefs.useImported.getValue() }
 
     fun prepare() {
-        if (!allowed) {
-            active = null
-            return
-        }
-        if (active != null) return
-        app.coroutineScope.launch(Dispatchers.IO) {
-            lock.withLock {
-                if (active == null && allowed) runCatching {
-                    // Remove any private staging files left by a killed import before restoring the index.
-                    staging.deleteRecursively()
-                    val data = load()
-                    if (allowed) {
-                        active = data
-                        count.value = data.size
-                    }
-                }.onFailure { count.value = -1 }
-            }
+        val state = current.value
+        if (state.history == null && !state.failed && allowed && prefs.useImported.getValue()) {
+            app.coroutineScope.launch { inspect() }
         }
     }
 
     suspend fun inspect() = withContext(Dispatchers.IO) {
         lock.withLock {
-            if (app.isDirectBootMode) return@withLock
-            if (Files.notExists(file.toPath(), NOFOLLOW_LINKS)) count.value = 0
-            else if (allowed) count.value = runCatching { load().size }.getOrDefault(-1)
-            else count.value = -1
+            if (!allowed || current.value.history != null) return@withLock
+            try {
+                // Remove any private staging files left by a killed import.
+                staging.deleteRecursively()
+                val data = load()
+                if (data.size > 0) LocalLearning.prepareHistoryFilter()
+                if (allowed) current.value = Snapshot(data)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                current.value = Snapshot(failed = true)
+            }
         }
     }
 
     private fun load(): ImportedHistory {
-        active?.let { return it }
+        current.value.history?.let { return it }
         val source = file
         if (Files.notExists(source.toPath(), NOFOLLOW_LINKS)) return ImportedHistory.empty
         require(Files.isRegularFile(source.toPath(), NOFOLLOW_LINKS) && source.length() in 32L..ImportedHistory.MAX_BYTES + 28L)
@@ -94,12 +91,10 @@ internal object HistoryImports {
 
     suspend fun clear() = withContext(Dispatchers.IO) {
         lock.withLock {
-            check(!app.isDirectBootMode)
+            check(allowed)
             check(staging.deleteRecursively())
             Files.deleteIfExists(file.toPath())
-            active = null
-            count.value = 0
-            ModelPolicy.invalidate()
+            current.value = Snapshot(ImportedHistory.empty)
         }
     }
 
@@ -117,11 +112,10 @@ internal object HistoryImports {
                     !it.name.startsWith('.') && it.name.endsWith(".userdb.txt")
                 }, ::checkAccess)
             } else readDocument(uri, existing, ::checkAccess)
+            if ((current.value.history?.size ?: 0) == 0) LocalLearning.prepareHistoryFilter()
             checkAccess()
             if (merged !== existing) save(merged, ::checkAccess)
-            count.value = merged.size
-            active = merged.takeIf { allowed }
-            ModelPolicy.invalidate()
+            if (merged !== current.value.history) current.value = Snapshot(merged)
             receipt
         }
     }

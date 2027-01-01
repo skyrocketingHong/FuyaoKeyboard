@@ -39,6 +39,8 @@ internal fun KeyboardPage.MainPage(shared: SettingsScope) {
         SettingsScreen {
             FuyaoSettingsGroup(stringResource(R.string.settings_input_models)) {
                 Destination(R.string.profiles_title, R.drawable.ic_ms_language, SettingsRoute.Profiles, profiles)
+                Destination(R.string.native_dictionary_title, R.drawable.ic_ms_format_list_bulleted,
+                    SettingsRoute.NativeDictionary(), stringResource(R.string.native_dictionary_summary))
                 Destination(R.string.lm_mode, R.drawable.ic_ms_auto_awesome, SettingsRoute.InputModel, modelSummary)
                 Destination(R.string.voice_input_title, R.drawable.ic_ms_mic, SettingsRoute.Voice,
                     stringResource(app.voice.insertModes[app.voice.insertModeIndex]))

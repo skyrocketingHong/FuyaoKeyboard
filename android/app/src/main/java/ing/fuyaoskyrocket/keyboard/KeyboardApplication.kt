@@ -51,6 +51,7 @@ class KeyboardApplication : Application() {
     @Keep private val modelListener = ManagedPreference.OnChangeListener<Any> { key, _ ->
         ModelPolicy.invalidate()
         with(AppPrefs.getInstance().keyboard) {
+            if (key == useImported.key) HistoryImports.prepare()
             if (key in setOf(inputModel.key, lmLearning.key, lmHistory.key)) refreshLearning()
             if (key in setOf(inputModel.key, lmLearning.key, lmTrain.key)) PersonalTraining.settingsChanged()
         }
@@ -188,7 +189,7 @@ class KeyboardApplication : Application() {
         Timber.setupForest(verbose.getValue())
         verbose.registerOnChangeListener(verboseListener)
         with(AppPrefs.getInstance().keyboard) {
-            listOf(inputModel, lmLearning, lmHistory, lmTrain, lmMemory, lmSpecial, lmSentenceLearning, lmAssociation, lmRecall, lmKeyLearning, lmContext, lmCursor, lmRight, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice, schemaProfiles, modelExclusions)
+            listOf(inputModel, useImported, lmLearning, lmHistory, lmTrain, lmMemory, lmSpecial, lmSentenceLearning, lmAssociation, lmRecall, lmKeyLearning, lmContext, lmCursor, lmRight, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice, schemaProfiles, modelExclusions)
                 .forEach { it.registerOnChangeListener(modelListener) }
         }
 

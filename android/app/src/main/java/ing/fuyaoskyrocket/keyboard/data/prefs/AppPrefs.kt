@@ -185,6 +185,8 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val lmSpecial = switch(R.string.learn_special, "lm_special", false)
         val lmSentenceLearning = switch(R.string.learn_sentence, "lm_sentence_learning", false)
         val lmAssociation = switch(R.string.learn_association, "lm_association", true)
+        val useImported = switch(R.string.native_dictionary_use, "native_history_candidates", true,
+            R.string.native_dictionary_use_hint)
         val lmRecall = switch(R.string.learn_recall, "lm_recall", true)
         val lmKeyLearning = switch(R.string.learn_keys, "lm_keys", false)
         val lmTrain = switch(R.string.lm_incremental, "lm_incremental", true)
@@ -524,6 +526,12 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
                 if (sharedPreferences.all[key] == "Enumerate") {
                     sharedPreferences.edit { putString(key, "ToggleActivate") }
                 }
+            }
+            // Preserve an explicit opt-out on upgrade. Future learning changes are independent.
+            if (!sharedPreferences.contains("native_history_candidates")) {
+                val enabled = sharedPreferences.getBoolean("lm_learning", true) &&
+                    sharedPreferences.getBoolean("lm_recall", true)
+                sharedPreferences.edit { putBoolean("native_history_candidates", enabled) }
             }
             instance = AppPrefs(sharedPreferences)
             sharedPreferences.registerOnSharedPreferenceChangeListener(getInstance().onSharedPreferenceChangeListener)

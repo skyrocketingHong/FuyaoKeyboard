@@ -137,8 +137,10 @@ internal class LearningStore(private val legacy: Boolean = false) {
         )
     }
 
+    fun preferences() = Json.decodeFromString<Preferences>(requireNotNull(get("prefs")))
+
     fun read(): Ledger {
-        val prefs = Json.decodeFromString<Preferences>(requireNotNull(get("prefs")))
+        val prefs = preferences()
         val receipts = db.rawQuery("SELECT payload FROM receipts ORDER BY seq, source", null).use { cursor ->
             buildList<Receipt> { while (cursor.moveToNext()) add(Json.decodeFromString(cursor.getString(0))) }
         }

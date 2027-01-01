@@ -7,6 +7,7 @@ import ing.fuyaoskyrocket.keyboard.rime.RimeConfigLeaf
 import ing.fuyaoskyrocket.keyboard.profiles.Profiles
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Tickets never become valid again, even after an immediate off/on toggle. */
 internal class ModelGate {
@@ -29,10 +30,13 @@ internal object ModelPolicy {
     fun ready(ticket: Long, editor: ModelEditor) {
         if (editor.valid && editor.bound && enabled(ticket)) active.value = true
     }
-    @Volatile var restoring = false
+    private val restoreState = MutableStateFlow(false)
+    val restoration = restoreState.asStateFlow()
+    var restoring: Boolean
+        get() = restoreState.value
         set(value) {
-            if (field == value) return
-            field = value
+            if (restoreState.value == value) return
+            restoreState.value = value
             invalidate()
         }
     fun enabled(ticket: Long = current) = ticket == current && Profiles.current()?.let {
