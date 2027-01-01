@@ -4,6 +4,7 @@ package ing.fuyaoskyrocket.keyboard.nativeime
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -81,6 +82,46 @@ class NativeDecoderTest {
         assertEquals("你好", keys("64'426").first().text)
         assertTrue(keys("9664486", setOf("z>zh")).any { it.text == "中国" && it.fuzzy && !it.correction })
         assertFalse(keys("9664486").any { it.text == "中国" && it.fuzzy })
+    }
+
+    @Test fun indexedBrowsingKeepsReadingsWeightsAndLanguageBoundaries() = runBlocking {
+        val store = store()
+        suspend fun rows(method: String, query: String = "") = checkNotNull(store.browse(method, query))
+        val all = rows("pinyin")
+        assertEquals(8, all.total)
+        assertEquals(8, all.size)
+        assertFalse(all.isEmpty())
+        assertThrows(IndexOutOfBoundsException::class.java) { all[all.size] }
+        val homographs = rows("pinyin", "行")
+        assertEquals(3, homographs.size)
+        assertEquals(8, homographs.total)
+        assertEquals("行", homographs[0].text)
+        assertEquals("银行", homographs[2].text)
+        assertEquals(setOf("yin hang", "hang", "xing"), (0 until homographs.size).map { homographs[it].reading }.toSet())
+        val expected = NativeLexiconEntry("你好", "ni hao", 9500)
+        assertEquals(expected, rows("pinyin", "Ni'Hao")[0])
+        assertEquals(expected, rows("pinyin", "ni hao")[0])
+        assertEquals(expected, rows("t9", "64426")[0])
+        assertEquals(expected, rows("flypy", "nihc")[0])
+        assertTrue(rows("pinyin", "日本").isEmpty())
+        for (term in listOf("nei5 hou2", "neihou", "好")) {
+            assertEquals(NativeLexiconEntry("你好", "nei5 hou2", 9500), rows("jyutping", term)[0])
+        }
+        for (term in listOf("にほん", "ニホン", "nihon", "日")) {
+            assertEquals(NativeLexiconEntry("日本", "にほん", 9500), rows("romaji", term)[0])
+        }
+        assertEquals(NativeLexiconEntry("hello", "hello", 9500), rows("english", "ELL")[0])
+        assertNull(store.browse("unknown", ""))
+    }
+
+    @Test fun missingAndReplacedDictionaryDoesNotInvalidateExistingRows() = runBlocking {
+        val store = DictionaryStore(temp.root)
+        assertNull(store.browse("pinyin", ""))
+        store.install(fixture().inputStream())
+        val rows = checkNotNull(store.browse("pinyin", "你好"))
+        store.install(fixture().inputStream())
+        assertEquals("你好", rows[0].text)
+        assertEquals(rows[0], store.browse("pinyin", "你好")?.get(0))
     }
 
     @Test fun readOnlyLookupUsesOriginalOffsetsAcrossMethods() {

@@ -2,6 +2,12 @@
 package ing.fuyaoskyrocket.keyboard.nativeime
 
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -21,7 +27,14 @@ internal object NativeLexicons {
 
     fun available(method: String) = !KeyboardApplication.getInstance().isDirectBootMode && store.available(method)
 
-    fun install(input: InputStream) = store.install(input)
+    private val changes = MutableStateFlow(0L)
+    val revision: StateFlow<Long> = changes.asStateFlow()
+
+    fun install(input: InputStream) = store.install(input).also { changes.update { it + 1 } }
+
+    suspend fun browse(method: String, query: String): NativeWordList? = withContext(Dispatchers.Default) {
+        if (KeyboardApplication.getInstance().isDirectBootMode) null else store.browse(method, query)
+    }
 
     fun decode(method: String, raw: String, fuzzy: Set<String>, abbreviate: Boolean, correct: Boolean, limit: Int) =
         store.current()?.decode(method, raw, fuzzy, abbreviate, correct, limit).orEmpty()
@@ -31,18 +44,29 @@ internal object NativeLexicons {
 internal class DictionaryStore(dir: File) {
     private val target = File(dir, "native-base.fydict")
     private val installLock = Any()
-    @Volatile private var decoder: NativeDecoder? = null
+    private class Installed(val dictionary: Dictionary) {
+        val decoder = NativeDecoder(dictionary)
+    }
+
+    @Volatile private var installed: Installed? = null
     @Volatile private var opened = false
 
-    fun current(): NativeDecoder? {
-        if (opened) return decoder
+    private fun snapshot(): Installed? {
+        if (opened) return installed
         synchronized(this) {
             if (!opened) {
-                if (target.isFile) decoder = runCatching { NativeDecoder(Dictionary.open(target)) }.getOrNull()
+                if (target.isFile) installed = runCatching { Installed(Dictionary.open(target)) }.getOrNull()
                 opened = true
             }
-            return decoder
+            return installed
         }
+    }
+
+    fun current(): NativeDecoder? = snapshot()?.decoder
+
+    suspend fun browse(method: String, query: String): NativeWordList? {
+        val root = METHODS[method] ?: return null
+        return snapshot()?.dictionary?.let { NativeWordList.scan(it, root, method, query) }
     }
 
     fun available(method: String) = method in METHODS && current() != null
@@ -62,11 +86,11 @@ internal class DictionaryStore(dir: File) {
                 }
                 stream.fd.sync()
             }
-            val next = NativeDecoder(Dictionary.open(staging, validate = true))
+            val next = Installed(Dictionary.open(staging, validate = true))
             synchronized(this) {
                 Files.move(staging.toPath(), target.toPath(),
                     StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-                decoder = next
+                installed = next
                 opened = true
             }
             METHODS.keys.toSet()
@@ -113,16 +137,65 @@ internal class Dictionary private constructor(
         return -1
     }
 
+    fun wordOffset(index: Int) = records + buffer.getInt(address(index) + 4)
+    fun wordCount(index: Int) = u16(address(index) + 10)
+    fun nextOffset(offset: Int) = offset + 3 + buffer.get(offset + 2).toInt()
+    fun weight(offset: Int) = u16(offset)
+    fun text(offset: Int): String {
+        val bytes = ByteArray(buffer.get(offset + 2).toInt())
+        buffer.duplicate().apply { position(offset + 3) }.get(bytes)
+        return bytes.decodeToString()
+    }
+
     fun words(index: Int, limit: Int, receive: (String, Int) -> Unit) {
-        val pos = address(index)
-        var offset = records + buffer.getInt(pos + 4)
-        repeat(minOf(limit, u16(pos + 10))) {
-            val score = u16(offset)
-            val bytes = ByteArray(buffer.get(offset + 2).toInt())
-            buffer.duplicate().apply { position(offset + 3) }.get(bytes)
-            receive(bytes.decodeToString(), score)
-            offset += 3 + bytes.size
+        var offset = wordOffset(index)
+        repeat(minOf(limit, wordCount(index))) {
+            receive(text(offset), weight(offset))
+            offset = nextOffset(offset)
         }
+    }
+
+    /** The browser can compare UTF-8 substrings without allocating or decoding nonmatching words. */
+    fun textMatch(offset: Int, needle: ByteArray): WordMatch {
+        val end = nextOffset(offset) - needle.size
+        for (start in offset + 3..end) {
+            var i = 0
+            while (i < needle.size) {
+                val byte = buffer.get(start + i)
+                val folded = if (byte.toInt() in 'A'.code..'Z'.code) (byte + 32).toByte() else byte
+                if (folded != needle[i]) break
+                i++
+            }
+            if (i == needle.size) return when {
+                start != offset + 3 -> WordMatch.Substring
+                start == end -> WordMatch.Exact
+                else -> WordMatch.Prefix
+            }
+        }
+        return WordMatch.None
+    }
+
+    // Both the first child and the first record are monotonic in breadth-first order.
+    // The last node starting at or before the offset owns it, even with empty siblings.
+    private inline fun owner(limit: Int, offset: Int, start: (Int) -> Int): Int {
+        var low = 0
+        var high = limit
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            if (start(mid) <= offset) low = mid + 1 else high = mid
+        }
+        return low - 1
+    }
+
+    fun reading(offset: Int, root: Int): String {
+        var node = owner(count, offset, ::wordOffset)
+        val parts = mutableListOf<String>()
+        while (node >= ROOTS) {
+            parts.add(units[label(node)])
+            node = owner(node, node) { buffer.getInt(address(it)) }
+        }
+        check(node == root)
+        return parts.asReversed().joinToString(if (root < 2) " " else "")
     }
 
     /** Validate the whole graph on import. All nodes and record bytes must be owned exactly once. */
