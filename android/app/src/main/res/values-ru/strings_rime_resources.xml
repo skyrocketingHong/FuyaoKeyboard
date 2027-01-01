@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="rime_resources_title">Ресурсы Rime</string>
+    <string name="rime_resources_hint">Отметьте нужные схемы и примените изменения. Если снять отметку, все профили ввода с этой схемой станут временно недоступны.</string>
+    <string name="rime_shared_patch_hint">Изменения действуют для всех профилей ввода с этой схемой Rime.</string>
+</resources>

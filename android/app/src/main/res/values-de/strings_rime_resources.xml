@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="rime_resources_title">Rime-Ressourcen</string>
+    <string name="rime_resources_hint">Wählen Sie die zu aktivierenden Schemata und übernehmen Sie die Änderungen. Wenn Sie ein Schema abwählen, sind alle zugehörigen Eingabeprofile vorübergehend nicht verfügbar.</string>
+    <string name="rime_shared_patch_hint">Die Änderungen gelten für alle Eingabeprofile, die dieses Rime-Schema verwenden.</string>
+</resources>

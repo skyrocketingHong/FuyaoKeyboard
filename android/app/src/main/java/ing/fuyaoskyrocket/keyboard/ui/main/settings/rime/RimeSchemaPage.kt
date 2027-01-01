@@ -11,8 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ing.fuyaoskyrocket.keyboard.rime.RimeSchemaState
-import ing.fuyaoskyrocket.keyboard.profiles.Profiles
-import ing.fuyaoskyrocket.keyboard.profiles.syncInstalledProfiles
 import ing.fuyaoskyrocket.keyboard.rime.ui.RimeSchemaScreen
 import ing.fuyaoskyrocket.keyboard.rime.ui.RimeSchemaViewModel
 import ing.fuyaoskyrocket.keyboard.rime.ui.RimeViewModel
@@ -32,18 +30,8 @@ internal fun KeyboardPage.RimeSchemaPage() {
         RimeSchemaScreen(
             schemaId = route.schemaId,
             schema = schema,
+            resources = schemas,
             config = config,
-            onSelect = {
-                if (!rimeViewModel.selectSchema(route.schemaId)) false
-                else {
-                    val ready = rimeViewModel.schemas.value as? RimeSchemaState.Ready
-                    if (ready != null) syncInstalledProfiles(ready)
-                    val id = "rime:${route.schemaId}"
-                    Profiles.update(id) { it.copy(enabled = true) } && Profiles.activate(id)
-                }
-            },
-            onOpenProfiles = { if (!popTo(SettingsRoute.Profiles)) navigate(SettingsRoute.Profiles) },
-            onSelected = { pop() },
             onEditConfig = { navigate(SettingsRoute.RimeFile(route.schemaId + ".custom.yaml")) }
         )
     }

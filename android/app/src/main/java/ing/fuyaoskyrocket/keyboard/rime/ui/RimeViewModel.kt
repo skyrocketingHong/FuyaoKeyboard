@@ -117,31 +117,12 @@ class RimeViewModel : ViewModel() {
         if (!_hasPendingChanges.value) repository.restoreSchemas()
     }
 
-    /**
-     * Makes [schemaId] the schema of new sessions.
-     * @return false when librime rejected the switch; throws when the engine cannot be reached
-     */
-    suspend fun selectSchema(schemaId: String): Boolean = repository.selectSchema(schemaId)
-
-    /** Adds a disabled schema at the end of the enabled ones, or removes an enabled one. */
+    /** Keep installed order when undoing an edit. Append only genuinely new selections. */
     fun setSchemaEnabled(schemaId: String, enabled: Boolean) {
         val pending = _pendingSchemas.value
-        updatePending(when {
-            !enabled -> pending - schemaId
-            schemaId in pending -> pending
-            else -> pending + schemaId
-        })
-    }
-
-    /** Moves an enabled schema one place up ([step] of -1) or down ([step] of 1). */
-    fun moveSchema(schemaId: String, step: Int) {
-        val pending = _pendingSchemas.value.toMutableList()
-        val index = pending.indexOf(schemaId)
-        val target = index + step
-        if (index < 0 || target !in pending.indices) return
-        pending.removeAt(index)
-        pending.add(target, schemaId)
-        updatePending(pending)
+        if (enabled == (schemaId in pending)) return
+        val selected = if (enabled) pending + schemaId else pending - schemaId
+        updatePending(storedSchemas.filter { it in selected } + selected.filterNot { it in storedSchemas })
     }
 
     /** Writes the pending list and reloads the engine. */

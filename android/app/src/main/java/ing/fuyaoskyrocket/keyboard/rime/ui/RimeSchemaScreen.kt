@@ -7,32 +7,22 @@ package ing.fuyaoskyrocket.keyboard.rime.ui
 
 import ing.fuyaoskyrocket.ui.component.*
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsActionRow
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigNode
 import ing.fuyaoskyrocket.keyboard.rime.RimeDeployState
@@ -40,6 +30,7 @@ import ing.fuyaoskyrocket.keyboard.rime.RimeEngineState
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.rime.RimeSchemaInfo
 import ing.fuyaoskyrocket.keyboard.rime.RimeSchemaLocation
+import ing.fuyaoskyrocket.keyboard.rime.RimeSchemaState
 import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoScreen
 import ing.fuyaoskyrocket.keyboard.ui.compose.InfoRow
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
@@ -98,64 +89,34 @@ class RimeSchemaViewModel(private val schemaId: String) : ViewModel() {
 fun RimeSchemaScreen(
     schemaId: String,
     schema: RimeSchemaInfo?,
+    resources: RimeSchemaState,
     config: RimeSchemaViewModel.ConfigState,
-    onSelect: suspend () -> Boolean,
-    onSelected: () -> Unit,
     onEditConfig: () -> Unit,
-    onOpenProfiles: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val snackbarHostState = rememberAppSnackbarHostState()
-    var selecting by rememberSaveable { mutableStateOf(false) }
     val query = rememberTextFieldState()
     val tree = rememberRimeConfigTree(
         (config as? RimeSchemaViewModel.ConfigState.Ready)?.tree, query.text.toString()
     )
 
     val list = rememberLazyListState()
-    FuyaoScreen(snackbarHostState = snackbarHostState, scrollState = list) { insets ->
+    FuyaoScreen(scrollState = list) { insets ->
         LazyColumn(state = list, modifier = Modifier.fillMaxSize().settingsScroll(), contentPadding = insets, overscrollEffect = null) {
             if (schema == null) {
-                item { NoteText(stringResource(R.string.rime_schema_not_found, schemaId)) }
-            } else {
                 item {
-                    SettingsGroup {
-                        SchemaMetadata(schema)
-                        FuyaoNavigationPreference(title = stringResource(R.string.profiles_title), onOpen = onOpenProfiles)
+                    when (resources) {
+                        RimeSchemaState.Loading -> ProgressRow(stringResource(R.string.rime_loading))
+                        is RimeSchemaState.Unavailable -> NoteText(resources.reason)
+                        is RimeSchemaState.Failed -> NoteText(resources.message)
+                        is RimeSchemaState.Ready -> NoteText(stringResource(R.string.rime_schema_not_found, schemaId))
                     }
                 }
-                item {
-                    SettingsActionRow {
-                        FuyaoTonalButton(stringResource(R.string.rime_edit_patch), onClick = onEditConfig,
-                            modifier = Modifier.weight(1f))
-                        FuyaoButton(
-                            stringResource(R.string.rime_switch_to),
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                selecting = true
-                                scope.launch {
-                                    val result = runSafely { onSelect() }
-                                    selecting = false
-                                    val error = result.exceptionOrNull()
-                                    when {
-                                        error != null -> snackbarHostState.showSnackbar(
-                                            context.getString(
-                                                R.string.rime_select_schema_failed, failureReason(error)
-                                            )
-                                        )
-
-                                        result.getOrDefault(false) -> onSelected()
-                                        // librime refused the switch
-                                        else -> snackbarHostState.showSnackbar(
-                                            context.getString(R.string.rime_select_schema_rejected)
-                                        )
-                                    }
-                                }
-                            },
-                            enabled = !selecting
-                        )
-                    }
+                return@LazyColumn
+            }
+            item {
+                SettingsGroup {
+                    SchemaMetadata(schema)
+                    SettingsDestination(R.string.rime_edit_patch, stringResource(R.string.rime_shared_patch_hint),
+                        onClick = onEditConfig)
                 }
             }
             item { SectionHeader(title = stringResource(R.string.rime_effective_config)) }

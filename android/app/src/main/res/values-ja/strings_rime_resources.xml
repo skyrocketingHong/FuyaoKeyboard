@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="rime_resources_title">Rime リソース管理</string>
+    <string name="rime_resources_hint">使用するスキーマを選択して変更を適用します。選択を解除すると、そのスキーマを使うすべての入力プロファイルが一時的に利用できなくなります。</string>
+    <string name="rime_shared_patch_hint">変更は、この Rime スキーマを使うすべての入力プロファイルに適用されます。</string>
+</resources>

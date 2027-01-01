@@ -9,8 +9,6 @@ import ing.fuyaoskyrocket.ui.app.NavigationTitleSource
 import ing.fuyaoskyrocket.ui.app.linkTitle
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
-import ing.fuyaoskyrocket.keyboard.ui.compose.ReorderRows
-import androidx.compose.foundation.ScrollState
 
 import android.content.ClipData
 import androidx.annotation.StringRes
@@ -56,8 +54,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.rime.RimeDeployState
 import ing.fuyaoskyrocket.keyboard.rime.RimeEngineState
-import ing.fuyaoskyrocket.keyboard.profiles.Profiles
-import ing.fuyaoskyrocket.keyboard.profiles.profileSnapshot
 import ing.fuyaoskyrocket.keyboard.rime.RimeSchemaInfo
 import ing.fuyaoskyrocket.keyboard.rime.RimeSchemaState
 import ing.fuyaoskyrocket.keyboard.rime.selectAllRemovable
@@ -157,13 +153,11 @@ fun RimeHomeScreen(
             }
             Schemas(
                 exits = exits,
-                scroll = scroll,
                 state = schemas,
                 pending = pendingSchemas,
                 hasPendingChanges = hasPendingChanges,
                 applyEnabled = !busy && !maintenance && deploy !is RimeDeployState.Running,
                 onToggle = viewModel::setSchemaEnabled,
-                onMove = viewModel::moveSchema,
                 onApply = viewModel::applySchemaSelection,
                 onDelete = viewModel::removeSchemas,
                 onRestore = viewModel::restoreSchemas,
@@ -265,17 +259,15 @@ private fun Actions(
     }
 }
 
-/** All available schemas: the enabled ones in their order, then the disabled ones. */
+/** Resource membership only. The input profile list owns keyboard order and activation. */
 @Composable
 private fun Schemas(
     exits: DeleteEffects,
-    scroll: ScrollState,
     state: RimeSchemaState,
     pending: List<String>,
     hasPendingChanges: Boolean,
     applyEnabled: Boolean,
     onToggle: (String, Boolean) -> Unit,
-    onMove: (String, Int) -> Unit,
     onApply: () -> Unit,
     onDelete: (Set<String>) -> Unit,
     onRestore: () -> Unit,
@@ -284,7 +276,6 @@ private fun Schemas(
     val schemas = stringResource(R.string.rime_schemas)
     val enabled = (state as? RimeSchemaState.Ready)?.available
         ?.filter { it.schemaId in pending }
-        ?.sortedBy { pending.indexOf(it.schemaId) }
         .orEmpty()
     var visible by rememberSaveable { mutableStateOf(false) }
     var usersExpanded by rememberSaveable { mutableStateOf(false) }
@@ -407,9 +398,7 @@ private fun Schemas(
     }
     when (state) {
         is RimeSchemaState.Ready -> {
-            profileSnapshot()
-            val activeId = Profiles.current()?.schemaId
-            NoteText(stringResource(R.string.profiles_rime_order))
+            NoteText(stringResource(R.string.rime_resources_hint))
             if (hasPendingChanges && enabled.isEmpty()) {
                 NoteText(stringResource(R.string.rime_keep_one_schema))
             }
@@ -417,14 +406,11 @@ private fun Schemas(
             fun Entry(schema: RimeSchemaInfo, active: Boolean) {
                 val id = schema.schemaId
                 val canDelete = editable && id in eligible && enabled.any { it.schemaId != id }
-                SchemaRow(exits, schema, active, activeId == id, applyEnabled, onToggle,
+                SchemaRow(exits, schema, active, applyEnabled, onToggle,
                     if (canDelete) { _ -> open(SchemaStep.Confirm, id) } else null, onOpen)
             }
             if (enabled.isNotEmpty()) SettingsGroup {
-                ReorderRows(enabled, scroll, applyEnabled, { it.name },
-                    { schema, step -> onMove(schema.schemaId, step) }) { schema ->
-                    Entry(schema, true)
-                }
+                enabled.forEach { Entry(it, true) }
             }
             val user = state.available.filterNot { it.schemaId in pending }
             if (user.isNotEmpty()) {
@@ -442,20 +428,19 @@ private fun Schemas(
     Spacer(modifier = Modifier.height(8.dp))
 }
 
-/** The drag handle belongs to the enabled list. The checkbox only changes membership. */
+/** The checkbox changes deployment membership. The name opens the shared configuration. */
 @Composable
 private fun SchemaRow(
     exits: DeleteEffects,
     schema: RimeSchemaInfo,
     active: Boolean,
-    current: Boolean,
     interactive: Boolean,
     onToggle: (String, Boolean) -> Unit,
     onDelete: ((String) -> Unit)?,
     onOpen: (String) -> Unit,
 ) {
     NavigationTitleSource({ onOpen(schema.schemaId) }) { open ->
-        Column(Modifier.deleteRow(exits, schema.schemaId).then(if (active) Modifier else Modifier.FuyaoSettingsSurface())) {
+        Column(Modifier.deleteRow(exits, schema.schemaId).FuyaoSettingsSurface()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -474,21 +459,11 @@ private fun SchemaRow(
                         .clickable(onClickLabel = stringResource(R.string.rime_show_schema), onClick = open)
                         .padding(vertical = 8.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        FuyaoText(
-                            text = schema.name,
-                            modifier = Modifier.weight(1f, fill = false).linkTitle(),
-                            style = AppUiTheme.textStyles.body
-                        )
-                        if (current) {
-                            FuyaoText(
-                                text = stringResource(R.string.rime_schema_current),
-                                modifier = Modifier.padding(start = 8.dp),
-                                style = AppUiTheme.textStyles.metadata,
-                                color = AppUiTheme.palette.accent
-                            )
-                        }
-                    }
+                    FuyaoText(
+                        text = schema.name,
+                        modifier = Modifier.linkTitle(),
+                        style = AppUiTheme.textStyles.body
+                    )
                     FuyaoText(
                         text = schema.schemaId,
                         style = AppUiTheme.textStyles.body,

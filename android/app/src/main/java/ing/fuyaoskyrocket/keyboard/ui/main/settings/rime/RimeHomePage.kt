@@ -13,12 +13,12 @@ import ing.fuyaoskyrocket.keyboard.rime.ui.RimeHomeScreen
 import ing.fuyaoskyrocket.keyboard.rime.ui.RimeViewModel
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 
-/** [SettingsRoute.Rime]: the Rime home screen. */
+/** [SettingsRoute.Rime]: installed Rime resources and maintenance. */
 @Composable
 internal fun KeyboardPage.RimeHomePage() {
     val viewModel = viewModel<RimeViewModel>(activity)
 
-    WithHeader(R.string.rime_title) {
+    WithHeader(R.string.rime_resources_title) {
         RimeHomeScreen(
             viewModel = viewModel,
             onOpenSchema = { navigate(SettingsRoute.RimeSchema(it)) },
