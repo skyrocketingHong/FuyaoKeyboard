@@ -3,6 +3,7 @@ package ing.fuyaoskyrocket.keyboard.input.bar.ui
 
 import android.content.Context
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.LinearLayout
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
@@ -35,7 +36,14 @@ internal class ToolbarRow(
     private val minimum: Int = AppPrefs.getInstance().keyboard.toolbarSlotWidth.getValue(),
     iconSize: Int = AppPrefs.getInstance().keyboard.toolbarIconSize.getValue()
 ) : LinearLayout(context) {
+    var drag: PanelDrag? = null
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        drag?.dispatch(event) { super.dispatchTouchEvent(it) } ?: super.dispatchTouchEvent(event)
+
     init {
+        isClickable = true
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         start.alignInToolbar(iconSize)
         buttons.alignIcons(iconSize)
         end.alignInToolbar(iconSize)

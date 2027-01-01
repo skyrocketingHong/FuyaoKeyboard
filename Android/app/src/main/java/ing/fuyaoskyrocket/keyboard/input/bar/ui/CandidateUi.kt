@@ -19,16 +19,16 @@ import kotlin.math.roundToInt
 import splitties.views.dsl.core.Ui
 
 class CandidateUi(
-    override val ctx: Context, theme: Theme, private val horizontalView: View,
+    override val ctx: Context, theme: Theme, private val horizontalView: View?,
     private val inset: Int = AppPrefs.getInstance().keyboard.candidateInset.getValue()
 ) : Ui {
     val expandButton = ToolButton(ctx, R.drawable.ic_ms_expand_more, theme).apply {
-        id = R.id.expand_candidate_btn
+        if (horizontalView != null) id = R.id.expand_candidate_btn
         visibility = View.INVISIBLE
     }
 
-    internal var drag: CandidateDrag? = null
-    private val content = FrameLayout(ctx).apply { addView(horizontalView) }
+    internal var drag: PanelDrag? = null
+    private val content = FrameLayout(ctx).apply { horizontalView?.let { addView(it) } }
 
     private var tabs: View? = null
 
@@ -37,11 +37,12 @@ class CandidateUi(
         content.addView(view, FrameLayout.LayoutParams(-1, -1).apply { setMargins(ctx.dp(4), ctx.dp(2), ctx.dp(6), ctx.dp(2)) })
     }
 
-    fun revealTabs(progress: Float) {
+    fun revealTabs(progress: Float): Float {
         val amount = (progress * 3).coerceIn(0f, 1f)
-        horizontalView.alpha = 1f - amount
-        horizontalView.visibility = if (amount == 1f) View.INVISIBLE else View.VISIBLE
-        tabs?.alpha = amount
+        horizontalView?.alpha = 1f - amount
+        horizontalView?.visibility = if (amount == 1f) View.INVISIBLE else View.VISIBLE
+        tabs?.alpha = if (horizontalView == null) 1f else amount
+        return amount
     }
 
     fun removeTabs() {

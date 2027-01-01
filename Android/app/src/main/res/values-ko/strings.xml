@@ -97,4 +97,5 @@
     <string name="app_icon_monet_summary">배경화면 색상에 맞춰 키캡과 보강판 색상을 자동 적용</string>
     <string name="app_icon_classic_label">클래식</string>
     <string name="app_icon_classic_summary">이전 앱 아이콘</string>
+    <string name="status_area">빠른 설정</string>
 </resources>

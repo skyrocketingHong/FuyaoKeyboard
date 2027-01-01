@@ -39,6 +39,12 @@ internal class CandidateGridSpans(private val columns: Int, private val measure:
 
     fun clear() = slots.clear()
 
+    fun lookup(manager: GridLayoutManager) = object : GridLayoutManager.SpanSizeLookup() {
+        override fun getSpanSize(position: Int) = slot(position, manager.width).span
+        override fun getSpanIndex(position: Int, spanCount: Int) = slot(position, manager.width).column
+        override fun getSpanGroupIndex(position: Int, spanCount: Int) = slot(position, manager.width).row
+    }
+
     fun slot(position: Int, available: Int): Slot {
         if (width != available) {
             width = available
@@ -128,11 +134,7 @@ internal class ExpandedCandidatesAdapter(
                 ceil(desired * columns / available.coerceAtLeast(1)).toInt()
             }
             spans = grid
-            spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-                override fun getSpanSize(position: Int) = grid.slot(position, width).span
-                override fun getSpanIndex(position: Int, spanCount: Int) = grid.slot(position, width).column
-                override fun getSpanGroupIndex(position: Int, spanCount: Int) = grid.slot(position, width).row
-            }
+            spanSizeLookup = grid.lookup(this)
         }
     }
 

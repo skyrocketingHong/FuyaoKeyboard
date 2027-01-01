@@ -33,6 +33,8 @@ object AppUtil {
         }
     }
 
+    fun launchMainToTyping(context: Context) = launchMainToDest(context, SettingsRoute.Typing)
+
     fun launchMainToVoice(context: Context) = launchMainToDest(context, SettingsRoute.Voice)
 
     fun launchPhrases(context: Context, add: Boolean = false, editKey: String? = null) =

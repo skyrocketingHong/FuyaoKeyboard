@@ -230,7 +230,7 @@
     <string name="browse_user_data_dir">Browse user data directory</string>
     <string name="haptic_on_repeat">Haptic feedback on key repeat</string>
     <string name="redo">Redo</string>
-    <string name="status_area">Status area</string>
+    <string name="status_area">Quick settings</string>
     <string name="expand_candidates_list">Expand candidates list</string>
     <string name="hide_candidates_list">Hide candidates list</string>
     <string name="hide_keyboard">Hide keyboard</string>

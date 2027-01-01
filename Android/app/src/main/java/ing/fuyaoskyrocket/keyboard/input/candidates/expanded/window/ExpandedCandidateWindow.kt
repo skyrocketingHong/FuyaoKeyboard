@@ -26,26 +26,20 @@ import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.*
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateComponent
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.nextCandidatePage
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
-import ing.fuyaoskyrocket.keyboard.input.dependency.inputView
 import ing.fuyaoskyrocket.keyboard.input.dependency.rimeConnection
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
-import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
-import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
 import kotlinx.coroutines.*
 import org.mechdancer.dependency.manager.must
 import splitties.dimensions.dp
 
 internal class ExpandedCandidateWindow :
-    InputWindow.SimpleInputWindow<ExpandedCandidateWindow>(), InputBroadcastReceiver {
-    override val scrollsUnderTitle = true
+    ExpandedGridWindow<ExpandedCandidateWindow>(), InputBroadcastReceiver {
     private val service by manager.inputMethodService()
     private val theme by manager.theme()
     private val rime by manager.rimeConnection()
-    private val input by manager.inputView()
     private val bar: KawaiiBarComponent by manager.must()
     private val horizontal: HorizontalCandidateComponent by manager.must()
-    private val windows: InputWindowManager by manager.must()
     private val prefs = AppPrefs.getInstance().keyboard
     private var mode = CandidateFilter.All
     private var prefix = ""
@@ -57,8 +51,9 @@ internal class ExpandedCandidateWindow :
     private var manual = false
     private var disposed = false
     private lateinit var adapter: ExpandedCandidatesAdapter
-    lateinit var candidateLayout: ExpandedCandidateLayout
-        private set
+    override val grid by lazy {
+        ExpandedCandidateLayout(context, theme, titleInsetPx, ::choose, ::stroke, ::erase, ::loadMore)
+    }
 
     companion object {
         private const val PAGE = 300
@@ -67,34 +62,20 @@ internal class ExpandedCandidateWindow :
         }
     }
 
-    private val resize = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncInsets() }
-
-    override fun onDockInsetChanged(root: View, inset: Int) = syncInsets()
-
-    private fun syncInsets() {
-        val extra = (input.candidateBackdrop.height - input.keyboardView.height).coerceAtLeast(0)
-        candidateLayout.setInsets(input.compositionInset, windows.dockInsetPx, extra)
-        candidateLayout.extensions.invalidate()
-    }
-
     override fun onCreateView(): View {
-        candidateLayout = ExpandedCandidateLayout(context, theme, titleInsetPx, ::choose, ::stroke, ::erase, ::loadMore)
-        candidateLayout.bindDock(input.panelDock)
-        input.candidateBackdrop.addView(candidateLayout.extensions)
-        input.candidateBackdrop.addOnLayoutChangeListener(resize)
-        input.keyboardView.addOnLayoutChangeListener(resize)
-        candidateLayout.addOnLayoutChangeListener(resize)
-        syncInsets()
-        candidateLayout.recyclerView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> schedulePrefetch() }
-        candidateLayout.recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+        grid.bindDock(input.panelDock)
+        super.onCreateView()
+        grid.recyclerView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> schedulePrefetch() }
+        grid.recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(view: RecyclerView, dx: Int, dy: Int) {
                 if (dy >= 0) schedulePrefetch()
             }
         })
-        return candidateLayout
+        prepareCandidates()
+        return grid
     }
 
-    fun prepareCandidates() {
+    private fun prepareCandidates() {
         service.freezeModelOrder()
         input.dismissCandidateActions()
         manual = false
@@ -113,7 +94,7 @@ internal class ExpandedCandidateWindow :
     }
 
     private fun configure() {
-        val list = candidateLayout.recyclerView
+        val list = grid.recyclerView
         val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val width = windows.view.width
         val flow = mode == CandidateFilter.All && prefs.expandedCandidateStyle.getValue() == ExpandedCandidateStyle.Flexbox
@@ -127,7 +108,7 @@ internal class ExpandedCandidateWindow :
         list.adapter = null
         list.layoutManager = adapter.manager(context)
         list.adapter = adapter
-        candidateLayout.updateFilter(mode, prefix)
+        grid.updateFilter(mode, prefix)
     }
 
     private fun choose(filter: CandidateFilter) {
@@ -139,7 +120,7 @@ internal class ExpandedCandidateWindow :
 
     private fun stroke(value: String) {
         prefix = if (value.isEmpty()) "" else (prefix + value).take(64)
-        candidateLayout.updateFilter(mode, prefix)
+        grid.updateFilter(mode, prefix)
         filter(reset = true)
     }
 
@@ -151,7 +132,7 @@ internal class ExpandedCandidateWindow :
             }
         } else {
             prefix = prefix.dropLast(1)
-            candidateLayout.updateFilter(mode, prefix)
+            grid.updateFilter(mode, prefix)
             filter(reset = true)
         }
     }
@@ -159,7 +140,7 @@ internal class ExpandedCandidateWindow :
     // Inspect after layout, outside RecyclerView's scroll callback. Only count
     // items intersecting the readable body, never the prelaid rows or flex gaps.
     private val prefetch = Runnable {
-        val list = candidateLayout.recyclerView
+        val list = grid.recyclerView
         if (disposed || failed || manual || next == null || load?.isActive == true || filtering?.isActive == true ||
             !list.isAttachedToWindow || list.hasPendingAdapterUpdates()) return@Runnable
         val layout = list.layoutManager ?: return@Runnable
@@ -179,7 +160,7 @@ internal class ExpandedCandidateWindow :
 
     private fun schedulePrefetch() {
         if (next == null || failed || manual || disposed) return
-        candidateLayout.recyclerView.run {
+        grid.recyclerView.run {
             removeCallbacks(prefetch)
             post(prefetch)
         }
@@ -190,7 +171,7 @@ internal class ExpandedCandidateWindow :
         if (disposed || load?.isActive == true) return
         failed = false
         manual = false
-        candidateLayout.status(words.isEmpty(), true, false)
+        grid.status(words.isEmpty(), true, false)
         load = service.lifecycleScope.launch {
             try {
                 val page = rime.runOnReady { getCandidates(offset, PAGE) }
@@ -203,7 +184,7 @@ internal class ExpandedCandidateWindow :
                 throw cancel
             } catch (_: Exception) {
                 failed = true
-                candidateLayout.status(adapter.itemCount == 0, false, false, failed = true)
+                grid.status(adapter.itemCount == 0, false, false, failed = true)
             }
         }
     }
@@ -216,7 +197,7 @@ internal class ExpandedCandidateWindow :
         if (reset) {
             manual = false
             adapter.submit(emptyList())
-            candidateLayout.recyclerView.scrollToPosition(0)
+            grid.recyclerView.scrollToPosition(0)
         }
         filtering = service.lifecycleScope.launch {
             val groups = withContext(Dispatchers.Default) {
@@ -225,10 +206,10 @@ internal class ExpandedCandidateWindow :
             }
             ensureActive()
             val oldCount = adapter.contentCount
-            adapter.submit(groups, candidateLayout.recyclerView)
+            adapter.submit(groups, grid.recyclerView)
             val empty = adapter.contentCount == 0
             manual = appended && adapter.contentCount <= oldCount && next != null
-            candidateLayout.status(empty, load?.isActive == true, next != null, failed, manual)
+            grid.status(empty, load?.isActive == true, next != null, failed, manual)
             schedulePrefetch()
         }
     }
@@ -265,12 +246,9 @@ internal class ExpandedCandidateWindow :
     override fun onDetached() {
         input.dismissCandidateActions()
         disposed = true
-        candidateLayout.bindDock(null)
-        candidateLayout.recyclerView.removeCallbacks(prefetch)
-        candidateLayout.removeOnLayoutChangeListener(resize)
-        input.keyboardView.removeOnLayoutChangeListener(resize)
-        input.candidateBackdrop.removeOnLayoutChangeListener(resize)
-        input.candidateBackdrop.removeView(candidateLayout.extensions)
+        grid.bindDock(null)
+        grid.recyclerView.removeCallbacks(prefetch)
+        super.onDetached()
         load?.cancel()
         filtering?.cancel()
         words = emptyList()

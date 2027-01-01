@@ -22,6 +22,7 @@ import ing.fuyaoskyrocket.keyboard.input.dependency.theme
 import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupActionListener
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupComponent
+import ing.fuyaoskyrocket.keyboard.input.status.StatusAreaWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.EssentialWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
@@ -181,7 +182,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         currentKeyboard?.let {
             it.keyActionListener = keyActionListener
             it.popupActionListener = popupActionListener
-            if (it !is TextKeyboard || !resumeAfterVoice) it.onAttach()
+            val resumeKeys = resumeAfterVoice || windowManager.currentWindow is StatusAreaWindow
+            if (it !is TextKeyboard || !resumeKeys) it.onAttach()
         }
         resumeAfterVoice = false
         notifyBarLayoutChanged()

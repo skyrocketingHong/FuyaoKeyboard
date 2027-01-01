@@ -143,4 +143,5 @@
     <string name="app_icon_monet_summary">Passt die Farben von Tastenkappe und Platte an dein Hintergrundbild an</string>
     <string name="app_icon_classic_label">Klassisch</string>
     <string name="app_icon_classic_summary">Vorheriges App-Symbol</string>
+    <string name="status_area">Schnelleinstellungen</string>
 </resources>

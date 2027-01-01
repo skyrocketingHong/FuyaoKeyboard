@@ -209,4 +209,5 @@
     <string name="app_icon_monet_summary">壁紙のカラーパレットに合わせてキーキャップの色を自動調整</string>
     <string name="app_icon_classic_label">クラシック</string>
     <string name="app_icon_classic_summary">以前のアプリアイコン</string>
+    <string name="status_area">クイック設定</string>
 </resources>

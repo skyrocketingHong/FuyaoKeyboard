@@ -14,7 +14,7 @@ import ing.fuyaoskyrocket.keyboard.input.editorinfo.EditorInfoWindow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateReveal
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.PanelReveal
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.ExpandedCandidateWindow
 
 import android.os.Build
@@ -30,6 +30,8 @@ import android.widget.ViewAnimator
 import android.widget.inline.InlineContentView
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.lifecycle.lifecycleScope
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.CapabilityFlag
@@ -52,6 +54,7 @@ import ing.fuyaoskyrocket.keyboard.input.bar.KawaiiBarStateMachine.TransitionEve
 import ing.fuyaoskyrocket.keyboard.input.bar.KawaiiBarStateMachine.TransitionEvent.WindowDetached
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateUi
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.IdleUi
+import ing.fuyaoskyrocket.keyboard.input.bar.ui.canPullSettings
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.TitleUi
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
@@ -297,7 +300,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             ToolbarAction.Edit -> windowManager.attachWindow(TextEditingWindow())
             ToolbarAction.Palette -> AppUtil.launchMainToThemeList(context)
             ToolbarAction.Settings -> AppUtil.launchMain(context)
-            ToolbarAction.Status -> windowManager.attachWindow(StatusAreaWindow(::performToolbarAction))
+            ToolbarAction.Status -> settingsReveal.open()
             ToolbarAction.Voice -> service.openVoiceInput()
             ToolbarAction.Phrases -> windowManager.attachWindow(PhrasesWindow())
             ToolbarAction.Rime -> AppUtil.launchMainToInputMethodList(context)
@@ -328,7 +331,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         IdleUi(context, theme, popup, commonKeyActionListener).apply {
             menuButton.setOnClickListener {
                 if (!buttonsUi.hasVisibleActions) {
-                    windowManager.attachWindow(StatusAreaWindow(::performToolbarAction))
+                    settingsReveal.open()
                     return@setOnClickListener
                 }
                 when (idleUi.currentState) {
@@ -351,9 +354,12 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 }
             }
             menuButton.setOnLongClickListener {
-                windowManager.attachWindow(StatusAreaWindow(::performToolbarAction))
+                settingsReveal.open()
                 true
             }
+            ViewCompat.replaceAccessibilityAction(menuButton,
+                AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                context.getString(R.string.status_area)) { button, _ -> button.performLongClick() }
             hideKeyboardButton.apply {
                 setOnClickListener(hideKeyboardCallback)
                 swipeEnabled = true
@@ -377,12 +383,48 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             expandButton.setOnLongClickListener { ConversionWindow.open(service, windowManager) }
         }
     }
-    private val reveal by lazy { CandidateReveal(windowManager, horizontalCandidate, candidateUi) }
+    private val reveal by lazy {
+        PanelReveal(windowManager, candidateUi) {
+            horizontalCandidate.view.stopScroll()
+            horizontalCandidate.refreshExpanded()
+            if (horizontalCandidate.adapter.itemCount == 0 || candidateUi.expandButton.visibility != View.VISIBLE) null
+            else ExpandedCandidateWindow()
+        }
+    }
 
-    internal fun releaseCandidates() {
+    private val settingsHeader by lazy {
+        CandidateUi(context, theme, null, prefs.keyboard.toolbarInset.getValue()).apply {
+            root.visibility = View.INVISIBLE
+            expandButton.visibility = View.VISIBLE
+            expandButton.contentDescription = context.getString(R.string.back_to_keyboard)
+        }
+    }
+
+    private val settingsReveal: PanelReveal by lazy {
+        PanelReveal(windowManager, settingsHeader, onHeaderFade = { amount ->
+            pages.alpha = 1f - amount
+            pages.importantForAccessibility = if (amount > 0f) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            settingsHeader.root.alpha = amount
+            settingsHeader.root.visibility = if (amount == 0f) View.INVISIBLE else View.VISIBLE
+        }) {
+            statusActions.dismiss()
+            StatusAreaWindow(::performToolbarAction, ::closeSettings)
+        }.apply { bind() }
+    }
+
+    internal fun closeSettings() = settingsReveal.close()
+
+    internal fun restoreSettings(scroll: android.os.Parcelable) {
+        settingsReveal.open(animate = false)
+        (windowManager.currentWindow as? StatusAreaWindow)?.restoreScroll(scroll)
+    }
+
+    internal fun releasePanels() {
         statusActions.dismiss()
         reveal.cancel()
-        if (reveal.expanded) windowManager.attachWindow(KeyboardWindow)
+        settingsReveal.cancel()
+        if (reveal.expanded || settingsReveal.expanded) windowManager.attachWindow(KeyboardWindow)
     }
 
     private val titleUi by lazy {
@@ -424,32 +466,44 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     internal var onBarChanged: (() -> Unit)? = null
-    internal val showingCandidates get() = view.displayedChild == KawaiiBarStateMachine.State.Candidate.ordinal
-    internal val idle get() = view.displayedChild == KawaiiBarStateMachine.State.Idle.ordinal
+    internal val showingCandidates get() = !settingsReveal.expanded && pages.displayedChild == KawaiiBarStateMachine.State.Candidate.ordinal
+    internal val idle get() = !settingsReveal.expanded && pages.displayedChild == KawaiiBarStateMachine.State.Idle.ordinal
 
     private fun switchUiByState(state: KawaiiBarStateMachine.State) {
         val index = state.ordinal
-        if (view.displayedChild == index) return
-        val new = view.getChildAt(index)
+        if (pages.displayedChild == index) return
+        if (!settingsReveal.expanded) settingsReveal.cancel()
+        val new = pages.getChildAt(index)
         if (new != titleUi.root) {
-            view.backgroundColor = theme.keyboardBarColor()
+            pages.backgroundColor = theme.keyboardBarColor()
             titleUi.setReturnButtonOnClickListener { }
             titleUi.setTitle("")
             titleUi.removeExtension()
         }
-        InputMotion.showBar(view.currentView, new, expanding = new === idleUi.root,
-            animate = KeyboardMotion.shouldAnimate() && view.isLaidOut)
-        view.displayedChild = index
+        InputMotion.showBar(pages.currentView, new, expanding = new === idleUi.root,
+            animate = KeyboardMotion.shouldAnimate() && pages.isLaidOut)
+        pages.displayedChild = index
         onBarChanged?.invoke()
     }
 
-    override val view by lazy {
+    private val pages by lazy {
         ViewAnimator(context).apply {
             backgroundColor = theme.keyboardBarColor()
             val barHeight = context.dp(heightDp - 2)
             add(idleUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))
             add(candidateUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))
             add(titleUi.root, lParams(matchParent, barHeight, Gravity.CENTER_VERTICAL))
+        }
+    }
+
+    override val view by lazy {
+        FrameLayout(context).apply {
+            addView(pages)
+            addView(settingsHeader.root, FrameLayout.LayoutParams(matchParent, context.dp(heightDp - 2), Gravity.CENTER_VERTICAL))
+            idleUi.idleBody.drag = settingsReveal.drag { downX ->
+                val hide = idleUi.hideKeyboardButton
+                idle && canPullSettings(idleUi.currentState, downX, hide.left, hide.right)
+            }
         }
     }
 
@@ -500,8 +554,9 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     override fun onWindowAttached(window: InputWindow) {
-        view.backgroundColor = if (window.scrollsUnderTitle) android.graphics.Color.TRANSPARENT
+        pages.backgroundColor = if (window.scrollsUnderTitle) android.graphics.Color.TRANSPARENT
             else theme.keyboardBarColor()
+        if (window is StatusAreaWindow) onBarChanged?.invoke()
         if (window is InputWindow.ExtendedInputWindow<*>) {
             titleUi.setTitle(window.title)
             window.onCreateBarExtension()?.let { titleUi.addExtension(it, window.showTitle) }
@@ -514,6 +569,11 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     override fun onWindowDetached(window: InputWindow) {
         if (window is ExpandedCandidateWindow) reveal.detached()
+        if (window is StatusAreaWindow) {
+            settingsReveal.detached()
+            statusActions.dismiss()
+            onBarChanged?.invoke()
+        }
         barStateMachine.push(WindowDetached)
     }
 

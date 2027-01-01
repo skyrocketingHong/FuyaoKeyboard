@@ -422,9 +422,10 @@ open class KeyboardService : LifecycleInputMethodService() {
     private val refreshVisibleViews = Runnable {
         if (!refreshPending || !isInputViewShown || inputView?.isAttachedToWindow != true) return@Runnable
         val keys = inputView?.mainKeyState()
+        val settingsScroll = inputView?.settingsScroll()
         replaceInputViews(ThemeManager.keyboardTheme)
         if (inputDeviceMgr.isVirtualKeyboard && currentInputStarted) {
-            currentInputEditorInfo?.let { inputView?.refreshKeys(it, capabilityFlags, keys) }
+            currentInputEditorInfo?.let { inputView?.refreshKeys(it, capabilityFlags, keys, settingsScroll) }
         }
     }
 
@@ -565,7 +566,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var voiceConnection: android.view.inputmethod.InputConnection? = null
     private var voiceEditor: Pair<String?, Int>? = null
 
-    private fun editorAllowsShortcut(): Boolean {
+    internal fun editorAllowsShortcut(): Boolean {
         val editor = currentInputEditorInfo ?: return false
         return currentInputStarted && currentInputConnection != null && isInputViewShown &&
             inputDeviceMgr.isVirtualKeyboard && inputView?.isShown == true &&
@@ -1343,7 +1344,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         return false
     }
 
-    private var pickerBack = false
+    private var panelBack = false
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         cancelSwipeDelete()
@@ -1356,8 +1357,8 @@ open class KeyboardService : LifecycleInputMethodService() {
         }
         if (keyCode == KeyEvent.KEYCODE_SPACE || keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) freezeModelOrder()
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.repeatCount == 0) pickerBack = inputView?.closePickerOverlay() == true
-            if (pickerBack) return true
+            if (event.repeatCount == 0) panelBack = inputView?.closeOverlay() == true
+            if (panelBack) return true
         }
         // request to show floating CandidatesView when pressing physical keyboard
         if (inputDeviceMgr.evaluateOnKeyDown(event, this)) {
@@ -1371,8 +1372,8 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_DEL && predictionBackspace.hardwareUp(event.downTime)) return true
-        if (keyCode == KeyEvent.KEYCODE_BACK && pickerBack) {
-            pickerBack = false
+        if (keyCode == KeyEvent.KEYCODE_BACK && panelBack) {
+            panelBack = false
             return true
         }
         return forwardKeyEvent(event) || super.onKeyUp(keyCode, event)

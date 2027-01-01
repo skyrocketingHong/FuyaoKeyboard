@@ -22,6 +22,7 @@ import android.widget.LinearLayout
 import ing.fuyaoskyrocket.keyboard.input.voice.KeyboardDictation
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
+import androidx.core.view.doOnLayout
 import androidx.core.view.updateLayoutParams
 import ing.fuyaoskyrocket.keyboard.core.CapabilityFlags
 import ing.fuyaoskyrocket.keyboard.core.RimeEvent
@@ -46,6 +47,7 @@ import ing.fuyaoskyrocket.keyboard.input.picker.emoticonPicker
 import ing.fuyaoskyrocket.keyboard.input.picker.symbolPicker
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupComponent
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditComponent
+import ing.fuyaoskyrocket.keyboard.input.status.StatusAreaWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
 import ing.fuyaoskyrocket.keyboard.input.voice.VoiceInputWindow
 import ing.fuyaoskyrocket.keyboard.utils.unset
@@ -83,7 +85,7 @@ class InputView(
     private var bottomBarInset = 0
     private val windowLocation = IntArray(2)
     private val bottomBackdrop: KeyboardBottomBackdrop
-    internal val candidateBackdrop get() = bottomBackdrop.panel
+    internal val panelBackdrop get() = bottomBackdrop.panel
     internal val panelDock get() = if (floating) null else dock?.panelSlot
     internal val navigationInset get() = navigationBarSpace.height
 
@@ -401,7 +403,7 @@ class InputView(
         if (isVisible) bottomBackdrop.show()
         if (!isVisible) {
             placement?.detach()
-            kawaiiBar.releaseCandidates()
+            kawaiiBar.releasePanels()
             closePickerOverlay()
             closeVoiceInput()
             popup.dismissAll()
@@ -416,12 +418,14 @@ class InputView(
 
     internal val emojiSearchInput get() = emojiPicker.searchInput
 
-    internal fun closePickerOverlay() = cardMenu.dismiss() || emojiPicker.closeOverlay() || symbolPicker.closeOverlay()
+    internal fun closeOverlay() = closePickerOverlay() || kawaiiBar.closeSettings()
+
+    private fun closePickerOverlay() = cardMenu.dismiss() || emojiPicker.closeOverlay() || symbolPicker.closeOverlay()
 
     internal fun returnToKeys() {
         closePickerOverlay()
         popup.dismissAll()
-        kawaiiBar.releaseCandidates()
+        kawaiiBar.releasePanels()
         if (!windowManager.isAttached(keyboardWindow)) windowManager.attachWindow(KeyboardWindow)
         keyboardWindow.useProfileLayout()
     }
@@ -447,9 +451,18 @@ class InputView(
 
     internal fun mainKeyState() = keyboardWindow.keyState()
 
-    internal fun refreshKeys(info: EditorInfo, flags: CapabilityFlags, saved: KeyboardWindow.KeyState?) {
+    internal fun settingsScroll() = (windowManager.currentWindow as? StatusAreaWindow)?.settingsScroll()
+
+    internal fun refreshKeys(
+        info: EditorInfo, flags: CapabilityFlags, saved: KeyboardWindow.KeyState?, settingsScroll: android.os.Parcelable?
+    ) {
         startInput(info, flags, restarting = true)
         if (saved != null) keyboardWindow.restoreKeys(saved)
+        if (settingsScroll != null) doOnLayout {
+            if (isShown && handleEvents && service.currentInputEditorInfo === info && windowManager.isAttached(keyboardWindow)) {
+                kawaiiBar.restoreSettings(settingsScroll)
+            }
+        }
     }
 
     /** Called when [InputView] is about to show or restart. Do not carry voice UI into another editor. */
@@ -516,7 +529,7 @@ class InputView(
     override fun onDetachedFromWindow() {
         placement?.detach()
         closePickerOverlay()
-        kawaiiBar.releaseCandidates()
+        kawaiiBar.releasePanels()
         closeVoiceInput()
         popup.dismissAll()
         panelMaterial?.hide()

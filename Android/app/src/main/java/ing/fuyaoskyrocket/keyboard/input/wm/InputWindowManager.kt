@@ -35,7 +35,8 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
 
     private val essentialWindows = mutableMapOf<EssentialWindow.Key, Pair<InputWindow, View?>>()
 
-    private var currentWindow: InputWindow? = null
+    internal var currentWindow: InputWindow? = null
+        private set
     private var currentView: View? = null
 
     /**
@@ -131,6 +132,7 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
     }
 
     private var cancelReveal: (() -> Unit)? = null
+    internal val revealing get() = cancelReveal != null
 
     /** Keep both live views until the drag settles. Only the committed window receives
      * onAttached and the window-change broadcast. The keyboard is always the lower layer. */
@@ -196,7 +198,11 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
 
             override fun dispatchTouchEvent(event: MotionEvent): Boolean {
                 // The underlap is visual only. Gestures already begun on the list may continue.
-                if (event.actionMasked == MotionEvent.ACTION_DOWN && event.y >= height - dockInsetPx) return false
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    if (event.y >= height - dockInsetPx) return false
+                    // A staged grid is visible before it owns any commands or key presses.
+                    if (revealing) return true
+                }
                 return super.dispatchTouchEvent(event)
             }
         }

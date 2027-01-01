@@ -28,6 +28,10 @@ import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
 import timber.log.Timber
 
+/** The hide button owns both its downward swipe and the password number-row gesture. */
+internal fun canPullSettings(state: IdleUi.State, downX: Float, hideLeft: Int, hideRight: Int) =
+    state == IdleUi.State.Toolbar && (downX < hideLeft || downX >= hideRight)
+
 class IdleUi(
     override val ctx: Context,
     private val theme: Theme,
@@ -71,7 +75,7 @@ class IdleUi(
         add(inlineSuggestionsBar.root, lParams(matchParent, matchParent))
     }
 
-    private val idleBody = ToolbarRow(ctx, menuButton, animator, hideKeyboardButton, buttonsUi)
+    internal val idleBody = ToolbarRow(ctx, menuButton, animator, hideKeyboardButton, buttonsUi)
 
     override val root = frameLayout {
         add(idleBody, lParams(matchParent, matchParent))

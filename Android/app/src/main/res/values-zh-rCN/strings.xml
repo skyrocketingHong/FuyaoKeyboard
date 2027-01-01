@@ -228,7 +228,7 @@
     <string name="browse_user_data_dir">浏览用户数据目录</string>
     <string name="haptic_on_repeat">重复按键时的振动反馈</string>
     <string name="redo">重做</string>
-    <string name="status_area">状态区域</string>
+    <string name="status_area">快捷设置</string>
     <string name="expand_candidates_list">展开候选词列表</string>
     <string name="hide_candidates_list">隐藏</string>
     <string name="hide_keyboard">隐藏键盘</string>

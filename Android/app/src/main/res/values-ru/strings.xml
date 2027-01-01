@@ -226,7 +226,7 @@
     <string name="browse_user_data_dir">Просмотр каталога пользовательских данных</string>
     <string name="haptic_on_repeat">Вибрация при повторном нажатии клавиши</string>
     <string name="redo">Повторить</string>
-    <string name="status_area">Область состояния</string>
+    <string name="status_area">Быстрые настройки</string>
     <string name="expand_candidates_list">Развернуть список кандидатов</string>
     <string name="hide_candidates_list">Скрыть список кандидатов</string>
     <string name="hide_keyboard">Скрыть клавиатуру</string>

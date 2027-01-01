@@ -6,7 +6,7 @@ import android.view.VelocityTracker
 import android.view.ViewConfiguration
 import kotlin.math.abs
 
-internal fun claimCandidateDrag(dx: Float, dy: Float, slop: Int, expanded: Boolean): Boolean =
+internal fun claimPanelDrag(dx: Float, dy: Float, slop: Int, expanded: Boolean): Boolean =
     (if (expanded) -dy else dy) > slop && abs(dy) > abs(dx) * 1.25f
 
 internal fun revealProgress(origin: Float, dy: Float, height: Int) =
@@ -20,11 +20,12 @@ internal fun finishExpanded(progress: Float, velocity: Float, fling: Int, wasOpe
 }
 
 /** Decide the axis once, before RecyclerView can suppress parent interception. */
-internal class CandidateDrag(
-    private val config: ViewConfiguration, private val reveal: CandidateReveal,
-    private val eligible: () -> Boolean
+internal class PanelDrag(
+    private val config: ViewConfiguration, private val reveal: PanelReveal,
+    private val eligible: (downX: Float) -> Boolean
 ) {
     private var tracker: VelocityTracker? = null
+    private var downX = 0f
     private var x = 0f
     private var y = 0f
     private var captured = false
@@ -34,11 +35,12 @@ internal class CandidateDrag(
         val action = event.actionMasked
         if (action == MotionEvent.ACTION_DOWN) {
             tracker?.recycle()
-            tracker = VelocityTracker.obtain()
+            downX = event.x
             x = event.rawX
             y = event.rawY
             captured = false
-            rejected = !eligible()
+            rejected = !eligible(downX)
+            tracker = if (rejected) null else VelocityTracker.obtain()
         }
         tracker?.addMovement(event)
         val dx = event.rawX - x
@@ -46,7 +48,7 @@ internal class CandidateDrag(
         if (!captured && !rejected && action == MotionEvent.ACTION_MOVE) {
             val slop = config.scaledTouchSlop
             val close = if (reveal.canReverse) dy < 0f else reveal.expanded
-            if (claimCandidateDrag(dx, dy, slop, close) && eligible() && reveal.begin()) {
+            if (claimPanelDrag(dx, dy, slop, close) && eligible(downX) && reveal.begin()) {
                 captured = true
                 val cancel = MotionEvent.obtain(event)
                 cancel.action = MotionEvent.ACTION_CANCEL

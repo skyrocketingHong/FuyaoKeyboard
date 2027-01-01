@@ -99,12 +99,22 @@ class CandidateControlsTest {
         assertEquals(listOf(44, 56, 90), HorizontalCandidateMode.entries.map { stripMinimum(360, 4, 44, 56, it) })
     }
 
+    @Test fun onlyTheToolbarCanPullSettingsAndBothHideButtonPositionsStayReserved() {
+        for (state in IdleUi.State.entries) for (hide in listOf(0, 316)) {
+            assertEquals(state == IdleUi.State.Toolbar, canPullSettings(state, 168f, hide, hide + 44))
+            assertFalse(canPullSettings(state, hide.toFloat(), hide, hide + 44))
+            assertFalse(canPullSettings(state, hide + 43.9f, hide, hide + 44))
+        }
+        assertTrue(canPullSettings(IdleUi.State.Toolbar, 44f, 0, 44))
+        assertTrue(canPullSettings(IdleUi.State.Toolbar, 315.9f, 316, 360))
+    }
+
     @Test fun claimOnlyVerticalMotionInTheRightDirection() {
-        assertFalse(claimCandidateDrag(2f, 8f, 8, false))
-        assertFalse(claimCandidateDrag(16f, 20f, 8, false))
-        assertTrue(claimCandidateDrag(16f, 21f, 8, false))
-        assertFalse(claimCandidateDrag(16f, 21f, 8, true))
-        assertTrue(claimCandidateDrag(1f, -10f, 8, true))
+        assertFalse(claimPanelDrag(2f, 8f, 8, false))
+        assertFalse(claimPanelDrag(16f, 20f, 8, false))
+        assertTrue(claimPanelDrag(16f, 21f, 8, false))
+        assertFalse(claimPanelDrag(16f, 21f, 8, true))
+        assertTrue(claimPanelDrag(1f, -10f, 8, true))
     }
 
     @Test fun dragResumesFromCurrentClipAndRespectsVelocity() {

@@ -178,7 +178,8 @@ open class MainActivity : AppCompatActivity() {
             Intent.ACTION_RUN -> {
                 val route = runCatching { intent.parcelable<SettingsRoute>(EXTRA_SETTINGS_ROUTE) }.getOrNull() ?: return
                 if (route !is SettingsRoute.Phrases &&
-                    route !in listOf(SettingsRoute.VirtualKeyboard, SettingsRoute.Rime, SettingsRoute.Voice, SettingsRoute.InputModel)) return
+                    route !in listOf(SettingsRoute.VirtualKeyboard, SettingsRoute.Typing, SettingsRoute.Rime,
+                        SettingsRoute.Voice, SettingsRoute.InputModel)) return
                 val current = navController.currentBackStackEntry
                 if (current != null && current.destination.hasRoute(route::class)) {
                     if (route !is SettingsRoute.Phrases) return

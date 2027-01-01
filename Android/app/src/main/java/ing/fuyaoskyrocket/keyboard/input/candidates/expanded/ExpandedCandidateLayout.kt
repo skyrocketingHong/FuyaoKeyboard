@@ -5,64 +5,33 @@
 package ing.fuyaoskyrocket.keyboard.input.candidates.expanded
 
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.drawable.ShapeDrawable
-import android.graphics.drawable.shapes.RectShape
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.core.view.isVisible
-import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
-import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
-import ing.fuyaoskyrocket.keyboard.input.rowScrollDistance
 import ing.fuyaoskyrocket.keyboard.input.PanelDockBinding
 import ing.fuyaoskyrocket.keyboard.input.PanelSegments
-import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateDrag
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
-import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.decoration.FlexboxHorizontalDecoration
 import ing.fuyaoskyrocket.keyboard.input.panelLabel
-import ing.fuyaoskyrocket.keyboard.utils.alpha
-import kotlin.math.roundToInt
 import splitties.dimensions.dp
 
 internal fun canDockStrokes(width: Int, height: Int, minimum: Int): Boolean =
     height >= minimum && width >= (STROKES.length + 2) * minimum
 
 internal class ExpandedCandidateLayout(
-    context: Context, theme: Theme, private var titleInsetPx: Int, choose: (CandidateFilter) -> Unit,
+    context: Context, theme: Theme, titleInsetPx: Int, choose: (CandidateFilter) -> Unit,
     stroke: (String) -> Unit, erase: () -> Unit, more: () -> Unit
-) : FrameLayout(context) {
-    val tabs = PanelSegments(context, theme, CandidateFilter.entries.map { context.getString(it.label) }) {
+) : ExpandedGrid(
+    context, theme, titleInsetPx,
+    PanelSegments(context, theme, CandidateFilter.entries.map { context.getString(it.label) }) {
         choose(CandidateFilter.entries[it])
-    }
-    val recyclerView: RecyclerView = object : RecyclerView(context) {
-        override fun canScrollVertically(direction: Int) = rowScrollDistance(direction < 0) > 0
-
-        override fun draw(canvas: Canvas) {
-            // RecyclerView draws item decorations outside dispatchDraw's padding clip.
-            if (!clipToPadding) return super.draw(canvas)
-            val saved = canvas.save()
-            canvas.clipRect(0, paddingTop, width, height - paddingBottom)
-            super.draw(canvas)
-            canvas.restoreToCount(saved)
-        }
-    }.apply {
-        keyboardScrollEdge(titleInsetPx, fitToRows = true)
-        itemAnimator = null
-        // The list extends beyond the touch surface. Stretching that oversized
-        // layer makes the visible rows jump when the scroll direction reverses.
-        overScrollMode = OVER_SCROLL_NEVER
-        addItemDecoration(FlexboxHorizontalDecoration(ShapeDrawable(RectShape()).apply {
-            intrinsicHeight = maxOf(1, dp(.5f).roundToInt())
-            paint.color = theme.dividerColor.alpha(.22f)
-        }))
-    }
+    }, 42
+) {
     private val empty = context.panelLabel(theme, "", 15f)
     private val next = context.panelLabel(theme, context.getString(R.string.filter_more)).apply {
         isVisible = false
@@ -132,8 +101,8 @@ internal class ExpandedCandidateLayout(
         updateStrokes()
     }
 
-    fun reveal(progress: Float) {
-        extensions.alpha = progress
+    override fun reveal(progress: Float) {
+        super.reveal(progress)
         updateStrokes()
     }
 
@@ -145,67 +114,20 @@ internal class ExpandedCandidateLayout(
 
     init {
         id = R.id.expanded_candidate_view
-        isClickable = true
-        addView(recyclerView)
         addView(empty, LayoutParams(LayoutParams.MATCH_PARENT, dp(32), Gravity.CENTER))
         addView(controls, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
     }
 
-    // The IME handles the preedit and vendor strip outside this view's touch bounds.
-    // Only the scrolling child extends into them. The preview owns the entire area.
-    private var above = 0
-    private var below = 0
-    private var dock = 0
+    private val adapter get() = recyclerView.adapter as? ExpandedCandidatesAdapter
+    override val firstItem get() = adapter?.firstWordPosition ?: 0
+    override val rowHeightDp get() = adapter?.rowHeightDp ?: super.rowHeightDp
+    override val footerHeight get() = (if (next.isVisible) next.layoutParams.height else 0) +
+        (if (!docked && strokeBar.isVisible) strokeBar.layoutParams.height else 0)
 
-    fun previewInsets(title: Int, localDock: Int) {
-        titleInsetPx = title
-        setInsets(0, localDock, 0)
-    }
-
-    fun setInsets(preedit: Int, localDock: Int, vendor: Int) {
-        if (above == preedit && dock == localDock && below == vendor) return
-        above = preedit
-        dock = localDock
-        below = vendor
-        requestLayout()
-    }
-
-    // Replay only the native filtered child into the same IME panel's uncovered
-    // strips. No editor capture, bitmap, second list or duplicate hit targets.
-    val extensions = object : View(context) {
-        override fun onDraw(canvas: Canvas) = drawExtensions(canvas, width)
-    }
-
-    private fun drawExtensions(canvas: Canvas, canvasWidth: Int) {
-        if (!canvas.isHardwareAccelerated || !isShown ||
-            (above == 0 && below == 0) || width == 0 || height == 0) return
-        val saved = canvas.save()
-        canvas.translate(((canvasWidth - width) / 2).toFloat(), above.toFloat())
-        canvas.clipRect(0, -above, width, height + below)
-        canvas.clipOutRect(0, 0, width, height)
-        drawChild(canvas, recyclerView, drawingTime)
-        canvas.restoreToCount(saved)
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val footer = (if (next.isVisible) next.layoutParams.height else 0) +
-            (if (!docked && strokeBar.isVisible) strokeBar.layoutParams.height else 0)
-        val adapter = recyclerView.adapter as? ExpandedCandidatesAdapter
-        // One more row on each side keeps the blur kernel supplied during a fling.
-        val extra = dp(adapter?.rowHeightDp ?: 42)
-        val start = above + extra
-        val end = below + extra
-        val top = start + titleInsetPx
-        val bottom = end + dock + footer
+    override fun onListInsets(top: Int, bottom: Int) {
         (controls.layoutParams as LayoutParams).bottomMargin = dock
-        (recyclerView.layoutParams as LayoutParams).apply {
-            topMargin = -start
-            bottomMargin = -end
-        }
-        recyclerView.setPadding(0, top, 0, bottom)
         adapter?.updateInsets(top, bottom)
-        empty.translationY = (titleInsetPx - footer - dock) / 2f
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        empty.translationY = (titleInsetPx - footerHeight - dock) / 2f
     }
 
     fun updateFilter(mode: CandidateFilter, prefix: String) {
@@ -244,25 +166,5 @@ internal class ExpandedCandidateLayout(
         checkContinuation = !loading && !failed && canLoad && !manual
         if (checkContinuation) recyclerView.post(showContinuation)
         next.setText(if (failed) R.string.rime_retry else R.string.filter_more)
-    }
-
-    val atTop get() = !recyclerView.canScrollVertically(-1)
-
-    var drag: CandidateDrag? = null
-    private var fromTop = false
-
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            // Reserve the first row for closing at the top. Other rows can always scroll.
-            val top = recyclerView.top + recyclerView.paddingTop
-            val bottom = recyclerView.bottom - recyclerView.paddingBottom
-            val first = (recyclerView.adapter as? ExpandedCandidatesAdapter)?.firstWordPosition ?: 0
-            val row = recyclerView.layoutManager?.findViewByPosition(first)
-            val firstBottom = row?.let { it.bottom + recyclerView.top } ?: top
-            fromTop = event.y >= top && event.y < bottom && atTop &&
-                (event.y <= firstBottom || !recyclerView.canScrollVertically(1))
-        }
-        return if (fromTop) drag?.dispatch(event) { super.dispatchTouchEvent(it) }
-            ?: super.dispatchTouchEvent(event) else super.dispatchTouchEvent(event)
     }
 }

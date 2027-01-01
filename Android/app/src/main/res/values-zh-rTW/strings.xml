@@ -226,7 +226,7 @@
     <string name="browse_user_data_dir">瀏覽用户資料目錄</string>
     <string name="haptic_on_repeat">重複按鍵時的觸覺回饋</string>
     <string name="redo">重做</string>
-    <string name="status_area">狀態區</string>
+    <string name="status_area">快速設定</string>
     <string name="expand_candidates_list">展開選字列表</string>
     <string name="hide_candidates_list">隱藏選字列表</string>
     <string name="hide_keyboard">隱藏鍵盤</string>
