@@ -51,7 +51,7 @@ Automatic suggestions require a complete Chinese candidate or a recognized full 
 
 **Classic**, **Gboard Pro**, and **Apple** share the same letter and number layouts, touch targets, and gestures—switching skins changes styling and motion only.
 
-- **Shared layout**: The letter keyboard has seven keys on the bottom row by default; hiding the language key gives that width to the spacebar. The emoji key icon scales with key labels.
+- The full-width letter keyboard has seven keys on the bottom row by default. Hiding the language key gives that width to the spacebar. The emoji key icon scales with key labels.
 - **Independent presets**: Each skin saves its own palette, blur, opacity, and top corner radius.
   - **Classic** uses the original Fcitx5 for Android key faces and rectangular popups.
   - **Gboard Pro** provides four looks: Material 3 Expressive, Liquid Glass, Glassmorphism, and Nothing.
@@ -69,18 +69,26 @@ Open **Keyboard appearance** to adjust layout and styling with a live preview:
 
 ### Pull down for quick settings
 
-When toolbar buttons are visible, swipe down from the middle of the toolbar or hold the menu button on the left. Quick settings use the same segmented header and grid as expanded candidates. Tap the up arrow, swipe up on the header or press Back to close. When the list is at the top, you can also swipe up from its first row. Horizontal swipes still scroll the toolbar, and the hide button on the right keeps its usual gestures.
+When toolbar buttons are visible, swipe down on the toolbar or hold the left menu button. Each icon has a caption. Horizontal swipes still scroll the toolbar and the hide key keeps its usual gestures. Tap the up arrow, swipe up on the segmented header or press Back to close.
 
-**Settings** lets you toggle the custom bottom bar, language key, candidate numbers, key previews, system font, spacebar cursor movement and swipe deletion by word. A check mark indicates an enabled option. **Data and tools** includes the clipboard, saved phrases, editing and conversions. **Rime** shows options for the active schema. Password and other restricted fields hide actions that access input content.
+Quick settings and **Keyboard appearance → Toolbar buttons** share the same catalog, icon choices and app language. You can open tools here even if they are not pinned. A check mark indicates an enabled switch.
+
+- **Settings** includes appearance, landscape layout, typing and gestures, input model and voice settings. Toggle the custom bottom bar, language key, candidate numbers, key previews, system font, spacebar cursor movement and swipe deletion by word.
+- **Data and tools** includes clipboard, saved phrases, editing, conversion, voice input, emoji and input method selection. Tap **Back to keyboard** to close the panel.
+- **Rime** includes schema selection, English input, reload, deployment, sync and options from your current schema. Schema options keep their original labels.
+
+Password and other restricted fields hide actions that access input content. The EditorInfo inspector appears only when enabled in developer settings.
 
 ### Landscape keyboard
 
-Select **Keyboard appearance → Layout → Landscape → Landscape keyboard**, or pull down the toolbar in landscape and tap **Landscape keyboard**. You can pin this control under **Keyboard appearance → Toolbar buttons**. The keyboard remembers the landscape choice and restores the original layout in portrait.
+Select **Keyboard appearance → Layout → Landscape → Landscape keyboard**, or open quick settings and tap **Landscape keyboard**. You can choose a layout in portrait and use it when you turn the device. Pin this control to the landscape toolbar under **Keyboard appearance → Toolbar buttons**.
 
 - **Full width** is the default.
-- **Floating keyboard** moves when you drag its bottom handle. Tap the handle to switch layouts. The keyboard remembers its relative position and stays clear of system bars and cutouts when the window shrinks. Adjust the floating width and landscape height under Layout. The handle remains available when the custom bottom bar is off.
-- **Split with an empty center** places letters and controls on either side. Each thumb has a spacebar with the same cursor swipe and configured hold action.
+- **Floating keyboard** has 123, Space and Return on the bottom letter row. Below it are Emoji, a three-dot handle and the microphone. Drag the handle to move the keyboard or tap it to switch layouts. The keyboard remembers its relative position. Adjust width and landscape height under Layout.
+- **Split with an empty center** places the keys on two separate panels. Each side has Shift, a number key and a spacebar. Tap the keyboard key at the lower right to hide the keyboard or hold it to switch layouts.
 - **Split with a number pad** puts 1 through 9 in three rows in the middle, with 0 below. On the numeric layout the digits stay in the middle, with operators and controls on the two sides.
+
+In floating and split layouts, hold the number key for symbols or hold Emoji to switch between Rime and English or use your configured language action. The spacebar keeps its cursor swipe and hold actions.
 
 ### System fonts and fallback font
 
@@ -210,7 +218,7 @@ Segmentation runs offline and inherits the previous number extraction setting. E
 
 Tap a clipboard or phrase card to paste its full text. Hold a card to open its menu beside it. For saved phrases, choose Copy, Edit, Share or Delete. Deleting a phrase requires confirmation in the menu. Tap outside the menu or press Back to close it.
 
-Tap the pin on a history card to pin or unpin it, or swipe to delete and use **Undo** to restore it. Clearing clipboard history leaves saved phrases intact.
+Tap the pin on a history card to pin or unpin it. Swipe to delete and tap **Undo** to restore the entry. Clipboard history, saved phrases and split text scroll behind the bottom bar. The last row clears the controls even when the undo prompt is visible. Clearing clipboard history leaves saved phrases intact.
 
 ### Offline symbol library
 
