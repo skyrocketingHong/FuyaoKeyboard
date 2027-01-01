@@ -45,6 +45,7 @@ class RimeConfigInstaller {
     internal class PreparedInstallation(
         val result: InstallResult,
         val grammarEnabled: Boolean?,
+        val addOn: Boolean,
         private val workspace: Path,
         val recordVersion: () -> Unit,
         private val restore: () -> Unit
@@ -97,6 +98,7 @@ class RimeConfigInstaller {
         modelZip: File? = null,
         useWanxiang: Boolean = true,
         modelChange: WanxiangReceipt? = null,
+        localImport: Boolean = false,
     ): PreparedInstallation {
         require((zip == null) == (modelChange != null))
         val root = rimeDir.canonicalFile.toPath()
@@ -114,6 +116,10 @@ class RimeConfigInstaller {
             val contents = if (zip != null) extractPackage(zip, staging) else {
                 Files.createDirectory(stagingDir)
                 ExtractedPackage(emptyList(), emptyList(), null)
+            }
+            val addition = if (localImport && zip != null) JyutpingPackage.stage(zip, contents, rimeDir, staging) else null
+            if (addition != null && (writeFuyaoMarker || modelZip != null)) {
+                throw InvalidPackageException("A Jyutping add-on cannot replace a release or install a model")
             }
             val keyboard = if (modelChange != null) modelChange.keyboard else KeyboardPackage.read(staging)
             if (keyboard != null && keyboard.version != target.toString()) {
@@ -135,7 +141,7 @@ class RimeConfigInstaller {
                     )
                 }
             }
-            var extracted = keyboard?.prepareModel(rimeDir, staging, modelZip, contents, useWanxiang) ?: contents
+            var extracted = addition ?: keyboard?.prepareModel(rimeDir, staging, modelZip, contents, useWanxiang) ?: contents
             // An unversioned local full ZIP still carries the same editable patch names.
             // Detect its layout independently of whether it can establish a release baseline.
             val fuyaoLayout = "fuyao_rime.schema.yaml" in contents.fileEntries &&
@@ -160,7 +166,8 @@ class RimeConfigInstaller {
             } else if (modelChange != null || keyboard?.modelOptional == true) {
                 throw InvalidPackageException("The FuyaoRime grammar setting is missing or customized")
             }
-            val merge = readme != null || modelChange != null
+            val keepBaseline = modelChange != null || addition != null
+            val merge = readme != null || keepBaseline
             val plan = Plan(
                 isDiff = merge,
                 replacedTopLevel = if (!merge) extracted.topLevelEntries - preserved else emptyList(),
@@ -177,12 +184,12 @@ class RimeConfigInstaller {
             val snapshot = Snapshot.take(root)
             snapshot.backupTo(root, backupDir, plan.affectedPaths(snapshot))
             writeJournal(workspace, root, snapshot, plan)
-            val result = InstallResult(target, plan.isDiff, extracted.fileEntries.size, plan.deletedPaths.size)
+            val result = InstallResult(target, plan.isDiff && addition == null, extracted.fileEntries.size, plan.deletedPaths.size)
             installation = PreparedInstallation(
-                result, useWanxiang.takeIf { changed }, workspace,
+                result, useWanxiang.takeIf { changed }, addition != null, workspace,
                 recordVersion = {
-                    if (modelChange != null) {
-                        // The model setting does not change the installed edition or update baseline.
+                    if (keepBaseline) {
+                        // Additions and grammar changes retain the installed edition and its update baseline.
                     } else if (writeFuyaoMarker && manifest != null) {
                         Files.write(root.resolve(KeyboardPackage.MANIFEST), manifest, StandardOpenOption.CREATE_NEW)
                     } else if (writeFuyaoMarker) {
@@ -197,7 +204,7 @@ class RimeConfigInstaller {
                 },
                 restore = { rollback(root, snapshot, backupDir, plan) }
             )
-            apply(root, stagingDir, plan, modelChange != null)
+            apply(root, stagingDir, plan, keepBaseline)
             touchDefaultCustom(root)
             Timber.i(
                 "Installed Rime config $target (${if (plan.isDiff) "diff" else "full"} package): " +
@@ -400,9 +407,9 @@ class RimeConfigInstaller {
         }
     }
 
-    private fun apply(root: Path, staging: Path, plan: Plan, modelOnly: Boolean) {
+    private fun apply(root: Path, staging: Path, plan: Plan, keepBaseline: Boolean) {
         // An interrupted update must not leave a version marker claiming its prior or intended version.
-        if (!modelOnly) deleteExisting(root, VERSION_MARKER_FILE)
+        if (!keepBaseline) deleteExisting(root, VERSION_MARKER_FILE)
         if (!plan.isDiff) {
             deleteExisting(root, KeyboardPackage.MANIFEST)
             deleteExisting(root, WanxiangReceipt.LOCAL)

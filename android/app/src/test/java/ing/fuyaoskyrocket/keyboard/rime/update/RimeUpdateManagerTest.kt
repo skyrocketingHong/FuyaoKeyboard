@@ -116,6 +116,69 @@ class RimeUpdateManagerTest {
     private fun await(job: Job) = runBlocking { withTimeout(60_000) { job.join() } }
 
     @Test
+    fun jyutpingRejectsRepackedOrIncompleteFilesBeforeWritingAnything() {
+        val name = "fuyao_jyutping.schema.yaml"
+        val dict = "fuyao_jyutping.dict.yaml"
+        marker.writeText(V1.toString())
+        rimeDir.write("default.custom.yaml", "user entries")
+        val before = treeOf(rimeDir)
+        val packages = listOf(
+            zipOfText(temp.newFile(), name to "unexpected", dict to "unexpected"),
+            zipOfText(temp.newFile(), name to "incomplete"),
+            zipOfText(temp.newFile(), name to "unexpected", dict to "unexpected", "default.yaml" to "replacement"),
+            zipOfText(temp.newFile("FuyaoJyutping-1.zip"), "default.yaml" to "replacement")
+        )
+        for (file in packages) {
+            await(manager.installLocal { LocalPackageSource(file) })
+            assertTrue(manager.state.value is UpdateState.Failed)
+            assertEquals(before, treeOf(rimeDir))
+            assertTrue(store.versions.isEmpty())
+        }
+        assertEquals(0, deploys)
+    }
+
+    /** Optional integration fixture from FuyaoRime. Never check a real dictionary into this app. */
+    @Test
+    fun jyutpingAddsOnlyItsPairAndRestoresTheBaseOnFailure() {
+        val path = System.getenv("FUYAO_JYUTPING_PACKAGE")
+        org.junit.Assume.assumeTrue(!path.isNullOrEmpty())
+        fun install() = await(manager.installLocal { LocalPackageSource(File(checkNotNull(path))) })
+        val schema = "fuyao_jyutping.schema.yaml"
+        val dict = "fuyao_jyutping.dict.yaml"
+        deployError = IOException("rejected")
+        install()
+        assertTrue(manager.state.value is UpdateState.Failed)
+        assertTrue(treeOf(rimeDir).isEmpty())
+        install()
+        assertTrue(manager.state.value is UpdateState.Success)
+        assertTrue(rimeDir.resolve("default.custom.yaml").readText().contains("schema: fuyao_jyutping"))
+        assertEquals(setOf(schema, dict, "default.custom.yaml"), treeOf(rimeDir).keys)
+        assertTrue(rimeDir.resolve(schema).delete())
+        assertTrue(rimeDir.resolve(dict).delete())
+        marker.writeText(V1.toString())
+        store.versions[FuyaoRimeReleaseSource.ID] = V1
+        rimeDir.write("default.custom.yaml", "patch:\n  schema_list: [{schema: fuyao_rime}]\n")
+        rimeDir.write("fuyao_rime.schema.yaml", "original")
+        rimeDir.write("fuyao_rime.userdb/CURRENT", "db")
+        rimeDir.write(KeyboardPackage.MANIFEST, "keyboard receipt")
+        rimeDir.write(WanxiangReceipt.LOCAL, "grammar receipt")
+        val before = treeOf(rimeDir)
+        deployError = IOException("rejected")
+        install()
+        assertTrue(manager.state.value is UpdateState.Failed)
+        assertEquals(before, treeOf(rimeDir))
+        install()
+        assertTrue(manager.state.value is UpdateState.Success)
+        assertEquals(before, treeOf(rimeDir) - setOf(schema, dict))
+        assertEquals(mapOf(FuyaoRimeReleaseSource.ID to V1), store.versions)
+        rimeDir.write(schema, "edited")
+        install()
+        assertTrue(manager.state.value is UpdateState.Failed)
+        assertEquals("edited", rimeDir.resolve(schema).readText())
+        assertEquals(before, treeOf(rimeDir) - setOf(schema, dict))
+    }
+
+    @Test
     fun firstInstallCanRetryAfterDeploymentRejectsThePackage() {
         val zip = zipOfText(File(temp.newFolder(), "first.zip"), "fuyao_rime.schema.yaml" to "schema")
         val source = FakeSource(zip, id = FuyaoRimeReleaseSource.ID)

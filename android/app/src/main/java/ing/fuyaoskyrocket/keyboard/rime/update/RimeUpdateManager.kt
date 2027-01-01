@@ -236,7 +236,7 @@ class RimeUpdateManager(
         sourceId: String, fetched: FetchedPackage, writeFuyaoMarker: Boolean, modelZip: File?, useWanxiang: Boolean
     ) = deploy(sourceId) {
         installer.prepare(fetched.file, rimeDir, File(workRoot, RIME_INSTALL_WORK_DIR), fetched.target,
-            writeFuyaoMarker, modelZip, useWanxiang)
+            writeFuyaoMarker, modelZip, useWanxiang, localImport = sourceId == LocalPackageSource.ID)
     }
 
     private suspend fun deploy(sourceId: String?, prepare: () -> RimeConfigInstaller.PreparedInstallation) =
@@ -261,7 +261,7 @@ class RimeUpdateManager(
                             }
                         }
                         installation.recordVersion()
-                        if (sourceId != null) {
+                        if (sourceId != null && !installation.addOn) {
                             versionChanged = true
                             localVersions.set(sourceId, installation.result.target)
                         }
