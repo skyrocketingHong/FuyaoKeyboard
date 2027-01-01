@@ -28,6 +28,14 @@ internal class KeyboardPage(
         }
     }
 
+    /** After adding or copying, Back should return to the ordered profile list. */
+    fun openCreatedProfile(id: String) {
+        if (controller.currentBackStackEntry !== entry) return
+        controller.navigate(SettingsRoute.Profile(id)) {
+            popUpTo(entry.destination.id) { inclusive = true }
+        }
+    }
+
     fun popTo(target: SettingsRoute): Boolean =
         controller.currentBackStackEntry === entry && controller.popBackStack(target, inclusive = false)
 

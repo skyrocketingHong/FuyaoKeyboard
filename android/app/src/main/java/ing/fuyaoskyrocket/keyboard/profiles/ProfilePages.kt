@@ -13,11 +13,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
-import ing.fuyaoskyrocket.keyboard.nativeime.NativeLexicons
-import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
+import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
+import ing.fuyaoskyrocket.keyboard.rime.ui.runSafely
+import ing.fuyaoskyrocket.keyboard.rime.update.WanxiangReceipt
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.WanxiangControls
+import kotlinx.coroutines.launch
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
@@ -32,80 +34,15 @@ internal fun profileSnapshot(): List<KeyboardProfile> {
 }
 
 @Composable
-private fun languageName(tag: String): String {
+internal fun languageName(tag: String): String {
     val locale = LocalContext.current.resources.configuration.locales[0]
     return if (tag == "und") stringResource(R.string.profiles_other)
     else Locale.forLanguageTag(tag).getDisplayName(locale)
 }
 
 @Composable
-private fun KeyboardProfile.engineLabel() =
+internal fun KeyboardProfile.engineLabel() =
     stringResource(if (native) R.string.profiles_native else R.string.rime_title)
-
-@Composable
-private fun KeyboardProfile.status(): String? = when {
-    !Profiles.available(this) -> stringResource(if (native) R.string.profiles_native_missing else R.string.profiles_rime_missing)
-    !enabled -> stringResource(R.string.disabled)
-    else -> null
-}
-
-@Composable
-internal fun KeyboardPage.ProfilesPage() {
-    val profiles = profileSnapshot()
-    val usable = profiles.filter { it.enabled && Profiles.available(it) }
-    val default = Profiles.default()
-    val active = Profiles.current()
-    val rememberApps = Profiles.rememberApps
-    val cycleEnglish = Profiles.cycleEnglish
-    val importer = viewModel<DictionaryImport>(activity)
-    val update by RimeUpdateService.manager.state.collectAsStateWithLifecycle()
-    WithHeader(R.string.profiles_title) {
-        val scroll = rememberScrollState()
-        SettingsScaffold(scrollState = scroll) { insets ->
-            FuyaoPage(state = scroll, padding = insets) {
-                if (profiles.isEmpty()) PageNote(stringResource(R.string.profiles_no_items))
-                else {
-                    SettingsGroup {
-                        if (default != null) FuyaoChoicePreference(
-                            title = stringResource(R.string.profiles_default), selected = default.id,
-                            options = usable.map { AppPreferenceOption(it.id, it.name, it.engineLabel()) },
-                            onSelected = { id, _ -> Profiles.setDefault(id) }
-                        )
-                        FuyaoSwitchPreference(stringResource(R.string.profiles_last_selection),
-                            checked = Profiles.rememberLast, onChange = { Profiles.rememberLast = it })
-                        FuyaoSwitchPreference(stringResource(R.string.profiles_cycle_english),
-                            checked = cycleEnglish,
-                            onChange = { Profiles.cycleEnglish = it },
-                            summary = stringResource(R.string.profiles_cycle_note))
-                        FuyaoSwitchPreference(stringResource(R.string.profiles_remember),
-                            checked = rememberApps,
-                            onChange = { Profiles.rememberApps = it },
-                            summary = stringResource(R.string.profiles_remember_note))
-                    }
-                    FuyaoSettingsGroup(stringResource(R.string.profiles_order)) {
-                        ReorderRows(profiles, scroll, true, { it.name }, { item, by -> Profiles.move(item.id, by) }) { item ->
-                            val status = listOfNotNull(item.status(),
-                                stringResource(R.string.profiles_default_note).takeIf { item.id == default?.id },
-                                stringResource(R.string.profiles_current).takeIf { item.id == active?.id })
-                            val summary = listOf(item.engineLabel(), languageName(item.language)).joinToString(" / ") +
-                                if (status.isEmpty()) "" else "\n" + status.joinToString(" / ")
-                            Box(Modifier.weight(1f)) {
-                                FuyaoNavigationPreference(title = item.name, summary = summary,
-                                    onOpen = { navigate(SettingsRoute.Profile(item.id)) })
-                            }
-                        }
-                    }
-                }
-                DictionaryImportGroup(importer, enabled = !update.isInProgress)
-                FuyaoSettingsGroup(stringResource(R.string.rime_title)) {
-                    SettingsDestination(R.string.rime_updates, enabled = !importer.busy) { navigate(SettingsRoute.RimeUpdate) }
-                    SettingsDestination(R.string.profiles_open_schema, enabled = !importer.busy) { navigate(SettingsRoute.Rime) }
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-        }
-    }
-}
 
 @Composable
 internal fun KeyboardPage.ProfilePage() {
@@ -122,21 +59,48 @@ internal fun KeyboardPage.ProfilePage() {
         if (!Profiles.update(id, edit)) context.toast(R.string.profiles_last)
     }
     val available = Profiles.available(item)
+    val scope = rememberCoroutineScope()
+    var switching by remember(id) { mutableStateOf(false) }
     val active = Profiles.current()?.id == id
     val default = Profiles.default()?.id == id
     WithHeader(item.name) {
         SettingsScreen {
             SettingsGroup {
                 InfoRow(stringResource(R.string.profiles_engine), item.engineLabel())
-                FuyaoSwitchPreference(stringResource(R.string.profiles_enabled), item.enabled,
-                    { on -> change { it.copy(enabled = on) } }, enabled = available || item.enabled)
-                if (!available) item.status()?.let { NoteText(it) }
+                val state = profileState(active, default)
+                if (state.isNotEmpty()) InfoRow(stringResource(R.string.profile_state), state)
+                if (!available) {
+                    NoteText(stringResource(if (item.native) R.string.profiles_native_missing else R.string.profiles_rime_missing))
+                    SettingsDestination(if (item.native) R.string.profiles_import else R.string.rime_resources_title) {
+                        navigate(if (item.native) SettingsRoute.AddProfile else SettingsRoute.Rime)
+                    }
+                } else {
+                    FuyaoSwitchPreference(stringResource(R.string.profiles_enabled), item.enabled,
+                        { on -> change { it.copy(enabled = on) } }, enabled = !switching)
+                }
                 if (available && item.enabled && (!active || !default)) SettingsActionRow {
                     if (!active) FuyaoTonalButton(
-                        stringResource(R.string.profiles_activation), { Profiles.activate(id) }, Modifier.weight(1f))
-                    if (!default) FuyaoTonalButton(
-                        stringResource(R.string.profiles_set_default), { Profiles.setDefault(id) }, Modifier.weight(1f))
+                        stringResource(R.string.profiles_activation), {
+                            if (!switching) {
+                                switching = true
+                                scope.launch {
+                                    try {
+                                        val switched = runSafely { RimeRepository.activateProfile(id) }.getOrDefault(false)
+                                        if (!switched) context.toast(R.string.profile_switch_failed)
+                                    } finally {
+                                        switching = false
+                                    }
+                                }
+                            }
+                        }, Modifier.weight(1f), enabled = !switching)
+                    if (!default) FuyaoTonalButton(stringResource(R.string.profiles_set_default),
+                        { Profiles.setDefault(id) }, Modifier.weight(1f), enabled = !switching)
                 }
+            }
+            if (item.native) NativeDetails(item, ::change)
+            else RimeDetails(item, ::change)
+            if (item.language == "zh-Hans") ProfileModel(item, ::change)
+            SettingsGroup {
                 SettingsActionRow {
                     FuyaoTonalButton(stringResource(R.string.profiles_rename),
                         { editName = R.string.profiles_rename }, Modifier.weight(1f))
@@ -144,9 +108,6 @@ internal fun KeyboardPage.ProfilePage() {
                         { editName = R.string.profiles_copy }, Modifier.weight(1f))
                 }
             }
-            if (item.native) NativeDetails(item, ::change)
-            else RimeDetails(item, ::change)
-            ProfileModel(item, ::change)
             if (item.isCopy) SettingsGroup {
                 SettingsAction(R.string.profiles_remove, destructive = true) { deleting = true }
             }
@@ -154,7 +115,7 @@ internal fun KeyboardPage.ProfilePage() {
     }
     if (editName != 0) {
         val copy = editName == R.string.profiles_copy
-        val field = rememberTextFieldState(if (copy) stringResource(R.string.profiles_copy_name, item.name) else item.name)
+        val field = rememberTextFieldState(if (copy) Profiles.suggestedName(stringResource(R.string.profiles_copy_name, item.name)) else item.name)
         val name = field.text.trim().toString()
         FuyaoDialog(show = true, onDismissRequest = { editName = 0 }, title = stringResource(editName)) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -163,7 +124,7 @@ internal fun KeyboardPage.ProfilePage() {
                 DialogButtons(stringResource(if (copy) R.string.profiles_copy else R.string.save),
                     name.length in 1..80 && name.none(Char::isISOControl), { editName = 0 }) {
                     editName = 0
-                    if (copy) Profiles.duplicate(id, name)?.let { navigate(SettingsRoute.Profile(it)) }
+                    if (copy) Profiles.duplicate(id, name)?.let(::openCreatedProfile)
                     else change { it.copy(name = name) }
                 }
             }
@@ -180,21 +141,8 @@ private typealias Change = ((KeyboardProfile) -> KeyboardProfile) -> Unit
 
 @Composable
 private fun KeyboardPage.NativeDetails(item: KeyboardProfile, change: Change) {
-    FuyaoSettingsGroup(stringResource(R.string.input_profiles)) {
-        val methods = nativeMethods.filter { NativeLexicons.available(it) || it == item.method }
-        val context = LocalContext.current
-        val nativeNames = methods.associateWith { context.getString(methodLabel(it)) }
-        FuyaoChoicePreference(title = stringResource(R.string.profiles_method), selected = item.method,
-            options = methods.map { AppPreferenceOption(it, stringResource(methodLabel(it))) },
-            onSelected = { method, _ ->
-                val language = nativeLanguage(method)
-                val contextName = nativeNames.getValue(method)
-                change {
-                    val initial = it.name == nativeNames[it.method]
-                    val output = if (language == "zh-Hans" && it.language == "zh-Hant") "zh-Hant" else language
-                    it.copy(method = method, language = output, name = if (initial) contextName else it.name)
-                }
-            })
+    FuyaoSettingsGroup(stringResource(R.string.profile_input_settings)) {
+        InfoRow(stringResource(R.string.profiles_method), stringResource(methodLabel(item.method)))
         if (nativeLanguage(item.method) == "zh-Hans") {
             FuyaoChoicePreference(title = stringResource(R.string.profiles_output), selected = item.language,
                 options = listOf("zh-Hans", "zh-Hant").map { AppPreferenceOption(it, languageName(it)) },
@@ -232,7 +180,7 @@ private fun KeyboardPage.NativeDetails(item: KeyboardProfile, change: Change) {
 
 @Composable
 private fun KeyboardPage.RimeDetails(item: KeyboardProfile, change: Change) {
-    FuyaoSettingsGroup(stringResource(R.string.input_profiles)) {
+    FuyaoSettingsGroup(stringResource(R.string.profile_input_settings)) {
         InfoRow(stringResource(R.string.rime_schema_id), item.schemaId, monospace = true, selectable = true)
         val tags = listOf("zh-Hans", "zh-Hant", "yue", "ja", "en", "und")
         FuyaoChoicePreference(title = stringResource(R.string.profiles_language), selected = item.language,
@@ -242,18 +190,21 @@ private fun KeyboardPage.RimeDetails(item: KeyboardProfile, change: Change) {
             options = listOf(AppPreferenceOption("rime", stringResource(R.string.profile_qwerty)),
                 AppPreferenceOption("t9", stringResource(R.string.profile_number))),
             onSelected = { method, _ -> change { it.copy(method = method) } })
-        SettingsDestination(R.string.profiles_open_schema) {
-            navigate(if (Profiles.available(item)) SettingsRoute.RimeSchema(item.schemaId) else SettingsRoute.Rime)
+        if (Profiles.available(item)) SettingsDestination(R.string.profiles_open_schema,
+            summary = stringResource(R.string.rime_shared_patch_hint)) {
+            navigate(SettingsRoute.RimeSchema(item.schemaId))
         }
+    }
+    if (item.schemaId == WanxiangReceipt.SCHEMA && Profiles.available(item)) {
+        val busy by RimeRepository.busy.collectAsStateWithLifecycle()
+        WanxiangControls(!busy)
     }
 }
 
 @Composable
 private fun ProfileModel(item: KeyboardProfile, change: Change) {
-    val supported = item.language == "zh-Hans"
     FuyaoSettingsGroup(stringResource(R.string.lm_mode)) {
         NoteText(stringResource(if (item.native) R.string.profiles_native_model else R.string.profiles_rime_model))
-        if (!supported) return@FuyaoSettingsGroup
         if (item.native) {
             FuyaoSwitchPreference(stringResource(R.string.profiles_model), item.model,
                 { on -> change { it.copy(model = on) } })

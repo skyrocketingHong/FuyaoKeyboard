@@ -20,8 +20,7 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
-import ing.fuyaoskyrocket.keyboard.profiles.Profiles
-import ing.fuyaoskyrocket.keyboard.profiles.profileSnapshot
+import ing.fuyaoskyrocket.keyboard.profiles.profileSummary
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 
@@ -35,15 +34,11 @@ internal fun KeyboardPage.MainPage(shared: SettingsScope) {
         rememberPreferenceRevision(app.keyboard)
         rememberPreferenceRevision(app.voice)
         rememberPreferenceRevision(app.clipboard)
-        profileSnapshot()
-        val current = Profiles.current()
+        val profiles = profileSummary()
         val modelSummary = stringResource(app.keyboard.lmDevice.getValue().stringRes)
         SettingsScreen {
             FuyaoSettingsGroup(stringResource(R.string.settings_input_models)) {
-                Destination(R.string.profiles_title, R.drawable.ic_ms_language, SettingsRoute.Profiles,
-                    current?.name ?: stringResource(R.string.profiles_no_items))
-                Destination(R.string.rime_title, R.drawable.ic_status_rime, SettingsRoute.Rime,
-                    stringResource(R.string.settings_rime_summary))
+                Destination(R.string.profiles_title, R.drawable.ic_ms_language, SettingsRoute.Profiles, profiles)
                 Destination(R.string.lm_mode, R.drawable.ic_ms_auto_awesome, SettingsRoute.InputModel, modelSummary)
                 Destination(R.string.voice_input_title, R.drawable.ic_ms_mic, SettingsRoute.Voice,
                     stringResource(app.voice.insertModes[app.voice.insertModeIndex]))

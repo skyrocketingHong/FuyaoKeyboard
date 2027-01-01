@@ -206,6 +206,10 @@ open class MainActivity : AppCompatActivity() {
                     }
                 }
                 returnToIndexIfSafe()
+                // A pinned Rime shortcut opens its resource tools within the profile hierarchy.
+                if (route == SettingsRoute.Rime && navController.currentDestination?.route == SettingsRoute.Index) {
+                    navController.navigate(SettingsRoute.Profiles)
+                }
                 navController.navigate(route)
             }
         }

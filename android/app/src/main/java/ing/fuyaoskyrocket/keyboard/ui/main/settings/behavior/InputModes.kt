@@ -63,7 +63,7 @@ internal fun WanxiangInfo(status: WanxiangStatus?) {
 }
 
 @Composable
-internal fun ProfileModelStatus(ready: Boolean) {
+internal fun ProfileModelStatus() {
     profileSnapshot()
     val profile = Profiles.current()
     val local by TextModels.status.collectAsStateWithLifecycle()
@@ -85,7 +85,6 @@ internal fun ProfileModelStatus(ready: Boolean) {
             InfoRow("FuyaoKeyboardLM", stringResource(localState))
         }
     }
-    if (profile?.native == false) WanxiangControls(ready)
 }
 
 @Composable

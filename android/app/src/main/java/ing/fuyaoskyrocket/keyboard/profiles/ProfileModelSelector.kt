@@ -42,13 +42,22 @@ internal fun InstalledModelsNote() {
 @Composable
 internal fun ProfileModelSelector(modelId: String, onSelected: (String) -> Unit) {
     val installed = installedModels() ?: return
-    val options = mutableListOf(AppPreferenceOption("", stringResource(R.string.lm_follow_default),
-        installed.firstOrNull()?.let { it.version.ifEmpty { it.id.take(12) } } ?: stringResource(R.string.lm_absent)))
-    for (choice in installed) {
-        val title = choice.version.ifEmpty { "FuyaoKeyboardLM" }
-        val label = if (choice.debug) stringResource(R.string.lm_debug_step, title, choice.step) else title
-        options += AppPreferenceOption(choice.id, label, choice.id.take(12))
+    if (installed.isEmpty() && modelId.isEmpty()) {
+        NoteText(stringResource(R.string.profile_import_model_hint))
+        return
     }
+    val models = installed.map { choice ->
+        val title = choice.version.ifEmpty { "FuyaoKeyboardLM" }
+        val label = when {
+            choice.preview -> stringResource(R.string.profile_preview_step, title, choice.step)
+            choice.debug -> stringResource(R.string.lm_debug_step, title, choice.step)
+            else -> title
+        }
+        AppPreferenceOption(choice.id, label, choice.id.take(12))
+    }
+    val options = mutableListOf(AppPreferenceOption("", stringResource(R.string.lm_follow_default),
+        models.firstOrNull()?.title ?: stringResource(R.string.lm_absent)))
+    options.addAll(models)
     if (options.none { it.value == modelId }) {
         options += AppPreferenceOption(modelId, stringResource(R.string.lm_pinned_missing), modelId.take(12))
         NoteText(stringResource(R.string.lm_pinned_missing_note))
