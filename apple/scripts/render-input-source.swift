@@ -1,30 +1,31 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Run with xcrun swift apple/scripts/render-input-source.swift after changing the glyph.
-import CoreGraphics
+import AppKit
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// TIS reads the input source independently of the application icon. Fit the
-// keycap, F legend and tactile bar to whole pixels even at menu-bar size.
+// Keep the input menu's wide keycap separate from the square application icon.
+// Cut the system-font legend out of the mask so macOS supplies both colors.
 let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     .appending(path: "macOS/InputMethod/InputSourceTemplate.tiff")
 let output = NSMutableData()
 let tiff = CGImageDestinationCreateWithData(output, UTType.tiff.identifier as CFString, 2, nil)!
+let keycap = CGRect(x: 0, y: 0, width: 22, height: 16)
+let font = NSFont.systemFont(ofSize: 12.5, weight: .bold) as CTFont
+var letter = UniChar(0x46) // F
+var glyph = CGGlyph()
+guard CTFontGetGlyphsForCharacters(font, &letter, &glyph, 1),
+      let legend = CTFontCreatePathForGlyph(font, glyph, nil) else { fatalError("Missing input source glyph.") }
+let ink = legend.boundingBoxOfPath
 for scale in [1, 2] {
-    let size = 16 * scale
-    let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+    let context = CGContext(data: nil, width: Int(keycap.width) * scale, height: Int(keycap.height) * scale,
+                            bitsPerComponent: 8, bytesPerRow: 0,
                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     context.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
-    context.addPath(CGPath(roundedRect: CGRect(x: 0, y: 0, width: 16, height: 16),
-                           cornerWidth: 4, cornerHeight: 4, transform: nil))
-    context.move(to: CGPoint(x: 4, y: 5))
-    for (x, y) in [(4, 14), (12, 14), (12, 12), (6, 12), (6, 10), (11, 10), (11, 8), (6, 8), (6, 5)] {
-        context.addLine(to: CGPoint(x: x, y: y))
-    }
-    context.closePath()
-    context.addPath(CGPath(roundedRect: CGRect(x: 5, y: 2, width: 6, height: 1.5),
-                           cornerWidth: 0.75, cornerHeight: 0.75, transform: nil))
+    context.addPath(CGPath(roundedRect: keycap, cornerWidth: 4.5, cornerHeight: 4.5, transform: nil))
+    context.translateBy(x: keycap.midX - ink.midX, y: keycap.midY - ink.midY)
+    context.addPath(legend)
     context.fillPath(using: .evenOdd)
     CGImageDestinationAddImage(tiff, context.makeImage()!, [
         kCGImagePropertyDPIWidth: 72 * scale, kCGImagePropertyDPIHeight: 72 * scale

@@ -186,7 +186,10 @@ final class SourceMonitor: NSObject, NSMenuDelegate {
                                   includeIcon: options.style != .compact)
         if let button = statusItem?.button {
             let image = info.icon?.copy() as? NSImage
-            image?.size = NSSize(width: 17, height: 17)
+            if let image, image.size.height > 0 {
+                let height: CGFloat = source.isFuyao && !english ? 16 : 17
+                image.size = NSSize(width: height * image.size.width / image.size.height, height: height)
+            }
             button.image = locked ? MenuSymbol.image("keyboard.lock.fill") : image
             button.title = options.style == .icon && image != nil && !locked ? "" : info.glyph
             button.imagePosition = button.title.isEmpty ? .imageOnly : .imageLeading
