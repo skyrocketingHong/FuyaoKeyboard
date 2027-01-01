@@ -29,40 +29,51 @@ When you first open **Fuyao Keyboard**, choose one way to set up input. You can 
 | Input | File or source | How to start |
 | --- | --- | --- |
 | Fuyao | A trusted `.fydict` file | Tap **Import offline dictionary**, select the file and wait for verification. No Rime configuration or prediction model is required. |
-| Rime | FuyaoRime or another trusted Rime ZIP or folder | Download the configuration or select **Import ZIP** or **Import folder**. Confirm and wait for deployment. |
+| Rime | FuyaoRime or another trusted Rime ZIP or folder | Tap **Download FuyaoRime**, **Import ZIP** or **Import folder**. Confirm and wait for deployment. |
 | Jyutping in Rime | The separate `FuyaoJyutping-1.zip` | Select this ZIP alone in the Rime importer. Fuyao Jyutping only needs the `.fydict` file. |
 | Restore during setup | Backup with working Rime schemas | Choose **Restore from a backup** and select the schemas. For a Fuyao-only setup, import the `.fydict` first and restore other data later in Settings. |
 
-Enable and select **Fuyao Keyboard** or **Fuyao Keyboard Beta** in Android settings. Setup skips installation if a working profile is available. A prediction model or dynamic dictionary alone does not provide a base profile.
+Enable and select **Fuyao Keyboard** or **Fuyao Keyboard Beta** in Android settings. Each app needs its own setup and dictionaries. Setup skips installation if a working profile is available. Prediction models and dynamic dictionaries are optional. Neither provides the base profile required for first use.
 
 ### Manage input profiles
 
-Open **Input profiles** on the settings home page. Choose a profile under **Keyboard order**, turn on **Include in keyboard switcher**, then tap **Use this profile** or **Set as default**. Drag profiles to reorder them. Keep at least one available profile enabled. Rime's own schema order controls deployment, independently of the keyboard switcher.
+Open **Input profiles** on the home screen. The **Enabled profiles** list shows only profiles whose resources are available. You can mix Fuyao and Rime profiles, including multiple profiles for the same language. Drag the handles to change the keyboard order. Disabled and unavailable profiles keep their positions. Tap a name to see its status, input settings and available model options.
 
-You can rename or duplicate a profile. For example, keep exact matching in one Mandarin Pinyin profile and try fuzzy matching with a test model in a copy. Copies share dictionaries and keep separate options. Deleting a copy retains the original, dictionary and learning data.
+| Task | Steps |
+| --- | --- |
+| Add or re-enable a profile | Open **Add input profile** and choose an entry under **Available native profiles** or **Available Rime profiles**. The app appends it to the list and opens its details. |
+| Restore missing resources | Under **Add input profile → Missing resources**, select the profile and follow the prompt to import the offline dictionary or redeploy the Rime schema. The profile retains its settings while resources are unavailable. |
+| Switch now | Tap **Use this profile** in the profile details. If switching fails, finish composing and wait for any deployment to complete before trying again. |
+| Set a default | Tap **Set as default** in the profile details or choose a default under **Switching preferences**. The current selection and the last-used record stay unchanged. |
+| Disable a profile | Turn off **Include in keyboard switcher**. This moves the entry to **Add input profile** and clears saved choices for it. Keep at least one working profile enabled. Disabling the default makes the first available profile the new default. |
 
-**Remember the last input profile** is on by default. With **Remember profile per app** enabled, an app’s saved choice takes priority. The default profile applies when no saved choice is available. Per-app memory requires personal learning. Private fields are excluded. Turning this option off clears saved app choices.
+Tap **Rename** to change a display name. Choose **Duplicate profile** and confirm the name to append an available copy to the list and open its details. Copies share the dictionary and keep separate model preferences. For example, duplicate Mandarin Pinyin to enable fuzzy matching in just one copy. Profiles using the same Rime schema can have different languages and keyboard layouts but share the YAML patch. Deleting a copy preserves the original, dictionary and learning data.
+
+Open **Input profiles → Switching preferences** to manage startup and cycling. A valid choice for the current app takes priority, followed by the last-used profile and then the default. If the default lacks resources, the keyboard temporarily uses the first available profile in the list.
+
+- **Remember the last input profile** is on by default. Turn it off to start with the default profile when no per-app choice applies.
+- **Remember profile per app** is off by default. First enable **Personalized ranking** under **Input model → Learning and privacy**. Private fields never save app choices. Turning off per-app memory clears these choices on this device.
+- **Include direct English in keyboard rotation** is on by default. Turn it off to skip direct English when cycling with the globe key. The Chinese/English key still works for temporary switches. The separate English profile keeps its place in the list.
 
 ### Fuyao offline dictionary
 
-Obtain a trusted `.fydict` file such as `FuyaoKeyboard-Base-1.fydict`. See `NATIVE.md` in [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) to build one. Compare the whole file's SHA-256 with the provider's published digest before import. Its internal checksum only detects damage. To update, select a file under **Input profiles → Fuyao → Import offline dictionary**. Keep a trusted earlier copy for recovery.
+Obtain a trusted `.fydict` file such as `FuyaoKeyboard-Base-1.fydict`. See `NATIVE.md` in [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) to build one. Compare the whole file's SHA-256 with the provider's published digest before import. Its internal checksum only detects damage. To update, select a file under **Input profiles → Add input profile → Import offline dictionary**. Keep a trusted earlier copy for recovery.
 
-The first import creates profiles for the available input methods and enables the first one in the switcher. Change **Input method** in a profile. Mandarin Pinyin, Flypy and T9 offer Simplified or Traditional output. Chinese and Japanese profiles have switches for their respective punctuation. Pinyin and Jyutping support **Allow abbreviations**. Enter Jyutping with or without tone numbers 1–6 using the number row or secondary keys. Japanese Romaji and English use local dictionaries. The English profile keeps the typed spelling and offers word completions. Direct English input remains available separately.
+The first import creates profiles for the available input methods and adds Mandarin Pinyin to the switcher by default. Choose other methods under **Add input profile**. Each profile shows its input method and keyboard layout. Mandarin Pinyin, Flypy and T9 offer Simplified or Traditional output. Chinese and Japanese profiles have switches for their respective punctuation. Pinyin and Jyutping support **Allow abbreviations**. Enter Jyutping with or without tone numbers 1–6 using the number row or secondary keys. Japanese Romaji and English use local dictionaries. The English profile keeps the typed spelling and offers word completions. Direct English input remains available separately.
 
 Under **Mandarin Pinyin → Fuzzy Pinyin**, set a direction for each initial or final. With `z → zh`, typing `zi` can also match `zhi`. Choose **Both ways** for the reverse match as well. **Matching priority** offers **Prefer exact matches**, **Smart ranking** and **Prefer fuzzy matches**. **Suggest spelling corrections** is separate. Tap a suggestion marked `↺` to accept it. Selecting a partial match leaves the remaining code editable until you confirm the whole composition.
 
 ### Install and update Rime
 
-First-time online installation of FuyaoRime and newly added FuyaoRime sources default to the **Full edition**. You can select the **Keyboard edition**. Existing sources keep their selection. Choose **Enable Wanxiang** as needed for the keyboard edition. For offline setup, select the keyboard ZIP and the matching Wanxiang model ZIP together. A verified matching cache also works. The full edition includes Wanxiang. It scores phrase combinations inside Rime. Changing this setting for a compatible configuration redeploys and verifies it. Third-party schemas retain their own grammar settings.
+To install another Rime schema, open **Input profiles → Add input profile → Download, import or update Rime schemas**. For existing setups, **Input profiles → Rime resources → Updates** opens the same page. Manage sources, check for updates, import ZIP files or folders, or add other GitHub release repositories with date-based tags.
 
-To add Jyutping to an existing installation, open **Rime → Updates → Import ZIP** and select only `FuyaoJyutping-1.zip` with its original name. Existing defaults, order, user dictionaries and update baseline are preserved. Enable **扶摇粤拼** in Rime, apply the change and include it in **Input profiles**. An empty installation selects Jyutping on first import. Try `nei5hou2` or `neihou` for 你好. Missing, extra or changed files and conflicts with locally modified files stop the import. Back up your customizations first.
+First-time online installation of FuyaoRime and newly added FuyaoRime sources default to the **Full edition**. You can select the **Keyboard edition**. Existing sources keep their selection. Switching editions downloads the complete configuration. Incremental packages require matching editions and base versions. Updates preserve the device identity (`installation.yaml`) and user dictionaries and roll back on failure. User configuration files live in `Android/data/<package>/files/data/rime`.
 
-Manage installed schemas and updates under **Rime → Updates**.
+Under **Input profiles → Rime resources**, check the required schemas and tap **Apply** to deploy them. Unchecking a schema temporarily disables every profile and copy that uses it. If you previously disabled a profile separately, re-enable it under **Add input profile** after deployment. The **Input profiles** list sets the keyboard order. To edit a shared patch, open the profile and select **Rime configuration → Edit custom configuration**.
 
-- **FuyaoRime updates**. Existing full installations retain their edition. Switching editions downloads the complete target configuration. Incremental packages require matching editions and base versions. The keyboard edition downloads a model only when Wanxiang is enabled and a matching model is missing. Turning Wanxiang off allows the cached file to be verified and reused later.
-- **Other sources**: You can add other date-tagged GitHub release repositories or import local ZIP archives and folders.
-- **Data safety**: Updates preserve your device identity (`installation.yaml`) and user dictionaries, and roll back automatically if anything fails. Removing a standalone schema also keeps your user dictionaries and patches.
-- **Storage path**: User Rime configuration files live in `Android/data/<package>/files/data/rime`.
+**Wanxiang** scores phrase combinations for FuyaoRime full Pinyin. You can enable it during installation. Afterwards, open the full Pinyin profile using `fuyao_rime` in **Input profiles** and toggle **Enable Wanxiang** when supported. Copies of the same Rime schema share this setting. The full edition includes Wanxiang. The keyboard edition needs a separate model only when Wanxiang is enabled and a matching cache is unavailable. Choose **Download and enable** or **Choose Wanxiang ZIP**. For offline installation, you can select a matching pair of keyboard and Wanxiang ZIPs together. The app redeploys and verifies the configuration after a change. Turning Wanxiang off allows the cache to be verified and reused later. Third-party schemas retain their own grammar settings.
+
+To add Jyutping to Rime, open **Input profiles → Rime resources → Updates**, tap **Import ZIP** and select only `FuyaoJyutping-1.zip` with its original name. Existing defaults, order, user dictionaries and update baseline are preserved. For an existing setup, check **扶摇粤拼** in **Rime resources** and tap **Apply**. An empty installation selects Jyutping on first import. Try `nei5hou2` or `neihou` for 你好. Missing, extra or changed files and conflicts with locally modified files stop the import. Back up your customizations first.
 
 ## Automatic conversions and manual tools
 
@@ -125,7 +136,7 @@ To use Android's system font on keys and candidates, open **Keyboard appearance 
 
 ### Custom bottom bar and app language
 
-- **Globe key** — Tap the globe on the custom bottom bar to cycle through available profiles in **Keyboard order**. Hold to open the list. Turn off **Include direct English in keyboard rotation** to skip it while keeping the Chinese/English key for temporary switching.
+- **Globe key** — Tap the globe on the custom bottom bar to cycle in the order shown under **Input profiles → Enabled profiles**. Hold to open the list. Choose whether to include direct English under **Input profiles → Switching preferences**.
 - **App language** — The interface follows Android's per-app language setting independently of your input profile.
 
 ## Gestures, clipboard, symbols, and emoji fonts
@@ -141,7 +152,7 @@ Open **Typing and gestures** to configure key behavior, shortcuts, and key feedb
 
 ### Input model
 
-Use **Input model** to manage files, hardware and learning permissions. Choose features under **Input profiles** for each profile. After an upgrade, check the options on existing Rime profiles and review Wanxiang. The current model supports Simplified Chinese (`zh-Hans`) only. Traditional output, Cantonese, Japanese and English use their own dictionaries and input rules. No corresponding Fuyao prediction models are provided for them yet.
+Use **Input model** on the home screen to manage model files, inference devices, dynamic dictionaries and learning permissions. To enable model features, open **Input profiles** and tap a profile. FuyaoKeyboardLM currently supports Simplified Chinese (`zh-Hans`) only. Traditional output, Cantonese, Japanese and English use their own dictionaries and input rules. Upgrades preserve compatible settings for existing Rime profiles. New Rime profiles keep their original candidates by default.
 
 | Profile | Reorder candidates | Predict after committing text |
 | --- | --- | --- |
@@ -154,8 +165,8 @@ Turn both **Reorder candidates** and **Predict after committing text** off to ke
 
 1. Get a FuyaoKeyboardLM package for Android (`keyboard.zip`). The CPU, GPU and NPU files (`model.cpu.onnx`, `model.gpu.fp16`, `model.npu.int8`) come from one checkpoint and share `vocabulary.json`. The manifest lists layouts and digests. Keep the ZIP intact. Legacy exports with `model.int8.onnx` or `model.onnx` still work.
 2. Under **Input model**, select **Import model or dictionary ZIP** or **Import export folder**, or enter a trusted direct HTTPS URL and the SHA-256 of the entire ZIP. Redirects are disabled. Each backbone file is limited to 128 MiB and the ZIP to 448 MiB. Use only trusted models.
-3. The app verifies the files, vocabulary and runtime and runs a smoke test before activation. In a profile, enable the desired model features and open **Prediction model**. Choose **Follow the default model** or pin an installed version. The default follows the current regular model and uses the current debug model only if no regular package exists. Multiple profiles can share the same weights.
-4. Regular and debug packages each retain the current and previous versions. Another import may displace the older version in that group. If a pinned version is missing, import it again or select another model. **Delete all installed prediction models** removes both groups and preserves Rime user dictionaries.
+3. The keyboard verifies the files, vocabulary and runtime and runs a smoke test. Check the import message for the version and whether the current profile uses it. To select a version manually, open **Input profiles**, tap a Simplified Chinese profile, enable ranking or post-commit prediction and choose **Prediction model**. Multiple profiles can share the same weights.
+4. **Follow the default model** uses the current regular model. Beta falls back to a debug model only when there is no regular model. You can also pin a version. If that version becomes unavailable, import it again or select another model. The regular and Beta-only debug groups each keep up to two versions. Later imports may replace older versions. **Delete all installed prediction models** removes both groups and preserves Rime user dictionaries.
 
 **V6.1 uses Format 6** and supports S (6 layers, about 29.11M parameters), M (12 layers, 45.63M) and L (16 layers, 60.18M). Each ZIP contains one size with CPU, GPU and NPU variants. Import another ZIP to switch sizes. Keep `paths.tsv` and `search.bin` in the package. The keyboard uses this pronunciation table and its learned weights to score paths during Pinyin segmentation.
 
@@ -163,13 +174,17 @@ Install a keyboard with Format 6 support before importing your first V6.1 model.
 
 The **Allow abbreviations** setting controls abbreviations for native Pinyin. With ranking and **Optimize long sentences** enabled, the model can also use context to search spelling paths. Try `jwyqcf` or `fyjp`. Results depend on the dictionary, spelling and context.
 
-#### Dynamic dictionaries and V7 debug packages
+#### Dynamic dictionaries and V7 previews
 
 **Import model or dictionary ZIP** accepts a signed dynamic dictionary (`knowledge.zip`, up to 5 MiB) even without a prediction model. The keyboard verifies the publisher, signature, index digest and increasing version. This dictionary stays separate from the base dictionary, models and Rime user dictionaries. Native Mandarin Pinyin and compatible Format 6 search can use it. After a second successful installation, choose **Restore previous dynamic dictionary** to roll back. Importing an older ZIP remains blocked after rollback.
 
 V7 previews still use Format 6 with at most 40,000 readings and 2 MiB in `paths.tsv`. The six-layer `7.0.0-preview.1` and compatible packages declaring `enhanced-v1` enable enhanced search directly. Other Format 6 models can enable it with a verified dynamic dictionary. Older keyboards may ignore new markers. Keep your regular ZIP for recovery.
 
-V7 packages marked `debugOnly` require a version of **Fuyao Keyboard Beta** that recognizes the marker. The preview number and training step are recorded separately. A debug package can contain saved weights that failed ranking or recall checks. A successful import confirms format compatibility and a smoke test. Candidate quality needs separate evaluation. Debug models are excluded from regular model backups.
+**Current Android Release and Beta builds both accept the V7-02 step 1000 preview** (`7.0.0-preview.2`). Select the original Android ZIP under **Input model → Import model or dictionary ZIP**. The profile’s **Prediction model** list shows the version and training step. This preview goes into the regular model group, so profiles following the default may start using it. When a stable version is available, the importer prefers it for rollback.
+
+This preview carries its original `debugOnly` marker. The keyboard checks Format 6, the `fuyao-v7-02` training job, version, step and SHA-256 of `manifest.json`, then verifies the payload files against the manifest. The manifest fingerprint is `4dee13107f12ae694f978e8c2ce2aed9c680178e73dcd40212f2e42518503710`. For direct downloads, use the provider’s separate SHA-256 of the entire ZIP. Leave the package and manifest intact.
+
+Other models marked `debugOnly` still require **Fuyao Keyboard Beta**. The app stores them separately and excludes them from regular model backups. Successful import means that the package passed format and file checks and a trial run. Try your usual typing patterns to evaluate candidate quality.
 
 Switching to another language or direct English stops Simplified Chinese model assistance. Choose the input language and keyboard layout on the Rime profile. The actual encoding and script must still be compatible. Previously verified legacy models without a language declaration are recognized by digest. Confirm the language of other legacy packages in **Input model**.
 
@@ -227,7 +242,7 @@ The keyboard keeps up to 30,000 recent learning events as digests. Older counts 
 
 #### Rime history and personal models
 
-To use Rime history in a native Mandarin Pinyin profile, manually sync user data in Rime first to create a local snapshot. Switch back to the native profile and turn on **Learn from this profile**. Under **Input model → Learning and privacy**, enable **Personalized ranking** and **Use Rime dictionary history**, then tap **Refresh history index**. Native Pinyin reads existing local snapshots only. It never triggers automatic Rime sync or treats historical entries as new training selections.
+To use Rime history in a native Mandarin Pinyin profile, open **Input profiles → Rime resources → Sync** to create a local snapshot. Switch back to the native profile and turn on **Learn from this profile**. Under **Input model → Learning and privacy**, enable **Personalized ranking** and **Use Rime dictionary history**, then tap **Refresh history index**. Native Pinyin reads existing local snapshots only. It never triggers automatic Rime sync or treats historical entries as new training selections.
 
 **Learning overview** separates retained commits, effective commits after withdrawals and lifetime local commits. On upgrade, the lifetime counter starts with available local records. Today, seven days and thirty days use local dates. Personal suggestion acceptance is measured over completed choices where the menu offered extra personal suggestions. Compound words and Send feedback do not count as additional selections. A dash indicates insufficient observations.
 
@@ -331,13 +346,13 @@ Open **Developer** under **Data and tools** in Settings. Logs appear first, foll
 
 Live and crash logs also have independent switches, enabled by default. The live viewer includes only recognized keyboard events from this process. Crash reports retain exception types and stack frames without exception messages. Copy or export the current view from its page. Confirm **Clear** to reset the live view or remove the saved crash report. Android system logs and exported files are preserved.
 
-After a Rime deployment, tap the trash icon in its result bar and confirm to clear the deployment log and close the bar. Clearing is disabled during deployment or maintenance. Enabled schemas and dictionaries are preserved.
+After deployment, open **Input profiles → Rime resources**, tap the trash icon in its result bar and confirm to clear the deployment log and close the bar. Clearing is disabled during deployment or maintenance. Enabled schemas and dictionaries are preserved.
 
 For remote desktop input, compatibility mode targets UU Remote (`com.netease.uuremote`) by default.
 
 ## Importing and exporting user data
 
-Open **Backup and restore** from the settings home screen. The **Export** and **Restore** tabs share one workflow. The export page groups 17 categories into six sections. **Phrase associations** and **Key calibration** are separate options left unchecked by default. Shortcuts in the input model, speech model, Rime and theme pages preselect related categories. Advanced settings opens the same page.
+Open **Backup and restore** from the settings home screen. The **Export** and **Restore** tabs share one workflow. The export page groups 17 categories into six sections. **Phrase associations** and **Key calibration** are separate options left unchecked by default. Shortcuts in the input model, speech model, Rime resources and theme pages preselect related categories. Advanced settings opens the same page.
 
 ### Export data
 
@@ -353,7 +368,7 @@ Choose **Single theme (.zip)** on the export page to export a custom or dynamic 
 ### Restore data
 
 1. On the target device, open **Restore** and choose a backup. First launch offers **Restore from a backup**. Standard, HyperOS and both Beta editions can exchange backups. Only restore trusted files because Rime schemas can include scripts.
-2. Enter the passphrase for an encrypted `.fkb`. After authentication, review the inventory. Only selected categories are extracted after confirmation. Only the restore path in first-time setup requires selecting usable Rime schemas. Import native base dictionaries and debug models separately on the target device. Legacy user data ZIPs retain their original categories and overwrite matching files.
+2. Enter the passphrase for an encrypted `.fkb`. After authentication, review the inventory. Only selected categories are extracted after confirmation. Only the restore path in first-time setup requires selecting usable Rime schemas. Restoring settings brings back profiles, order and per-profile preferences. Per-app choices stay on the original device. Import the native base dictionary and Beta-only debug models separately on the target device. Legacy user data ZIPs retain their original categories and overwrite matching files.
 3. User dictionaries, learning records, vocabulary and phrases merge. Rime redeploys schemas and retains the target device identity. Selected settings, clipboard history and other files replace local data. Allow commits and rollback to finish.
 4. Reopen the app to view the **Restore report**, including skipped items and any models needing attention. Enable and select the keyboard in Android when prompted.
 
