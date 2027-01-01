@@ -20,6 +20,9 @@ private struct CandidateStyleEditor: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    private var opaque: Bool { reduceTransparency || contrast == .increased }
     @SceneStorage("settings.candidateSection") private var savedTab = CandidateStyle.Group.layout
     @State private var searchTab: CandidateStyle.Group?
     private var tab: CandidateStyle.Group { searchTab ?? savedTab }
@@ -264,7 +267,16 @@ private struct CandidateStyleEditor: View {
             Picker("窗口外观", selection: $style.appearance) {
                 ForEach(CandidateStyle.Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
             }
-            Toggle("背景模糊", isOn: $style.blur)
+            Picker("背景材质", selection: $style.material) {
+                ForEach(CandidateStyle.Material.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .disabled(opaque)
+            Toggle("玻璃交互反馈", isOn: $style.glassInteraction)
+                .disabled(opaque || reduceMotion || !style.animations)
+            if opaque {
+                Label("系统已降低透明度或增强对比度，候选窗暂用不透明背景。", systemImage: "accessibility")
+                    .foregroundStyle(.secondary)
+            }
             Toggle("窗口阴影", isOn: $style.shadow)
             Toggle("切换动画", isOn: $style.animations)
             if reduceMotion && style.animations {
@@ -272,17 +284,27 @@ private struct CandidateStyleEditor: View {
                     .foregroundStyle(.secondary)
             }
         }
+        Section {
+            metricRow(.glassTint).disabled(opaque)
+        } footer: {
+            Text("在“配色”中设置浅色和深色的玻璃着色。强度为 0% 时使用 Liquid Glass 原色，模糊程度由系统决定。")
+        }
         Section { metrics(.effects) }
     }
 
     private func metrics(_ group: CandidateStyle.Group) -> some View {
-        ForEach(CandidateStyle.Metric.allCases.filter { $0.group == group }, id: \.self) { metric in
-            CandidateMetricRow(metric: metric, standard: style.standard(for: metric), value: Binding(
-                get: { style[metric] },
-                set: { style[metric] = $0 }
-            ))
-            .disabled(metric == .duration && (!style.animations || reduceMotion))
+        ForEach(CandidateStyle.Metric.allCases.filter {
+            $0.group == group && $0 != .glassTint
+        }, id: \.self) { metric in
+            metricRow(metric).disabled(metric == .duration && (!style.animations || reduceMotion))
         }
+    }
+
+    private func metricRow(_ metric: CandidateStyle.Metric) -> some View {
+        CandidateMetricRow(metric: metric, standard: style.standard(for: metric), value: Binding(
+            get: { style[metric] },
+            set: { style[metric] = $0 }
+        )).id(metric)
     }
 }
 

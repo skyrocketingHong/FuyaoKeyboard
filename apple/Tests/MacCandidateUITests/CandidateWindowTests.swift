@@ -66,7 +66,7 @@ import Testing
 }
 
 @MainActor @Test func mixedCandidatesKeepDisplayNumbersAndOriginalIDs() throws {
-    let view = CandidateView(preview: true)
+    let view = CandidateView()
     let words = zip([0, 1, -1000, -1001, -1002, 2, 3], ["是的", "似的", "式的", "市的", "时的", "使得", "砀"])
         .map { Candidate(index: $0, text: $1) }
     for mode in CandidateStyle.Mode.allCases {
@@ -97,7 +97,7 @@ import Testing
 }
 
 @MainActor @Test func tenthShortcutAndFilteredOrderTrackTheLatestRender() {
-    let view = CandidateView(preview: true)
+    let view = CandidateView()
     let words = (0..<12).map { Candidate(index: $0, text: String($0)) }
     for list in [words, Array(words.reversed()), Array(words.suffix(3))] {
         view.configure(style: CandidateStyle(), expanded: true, canExpand: true, tab: .frequency,
@@ -133,9 +133,7 @@ import Testing
         view.layoutSubtreeIfNeeded()
         return buttons
     }
-    let effect = try #require(view.subviews.compactMap { $0 as? NSVisualEffectView }.first)
-    #expect(effect.blendingMode == .behindWindow && effect.material == .menu && effect.state == .active)
-    #expect(style.blur && style[.opacity] <= 20)
+    #expect(style.material == .regular && style[.glassTint] == 0)
     let sample = display(words)
     #expect(view.contentSize == NSSize(width: 398, height: 29))
     #expect(abs(sample[0].frame.width - 68) <= 1)
@@ -152,7 +150,7 @@ import Testing
 }
 
 @MainActor @Test func longRowsWrapAtTheScreenEdgeAndKeepTheirWidthOnExpansion() {
-    let view = CandidateView(preview: true)
+    let view = CandidateView()
     let style = CandidateStyle()
     let long = String(repeating: "今天下午会下雨", count: 7)
     let labels = [long, "打算", "大事", "大师", "大赛", "大叔"]
@@ -220,7 +218,7 @@ import Testing
 }
 
 @MainActor @Test func suggestionsHugTheirTextAndLongCandidatesLeaveShortWordsIntact() {
-    let view = CandidateView(preview: true)
+    let view = CandidateView()
     var style = CandidateStyle()
     for mode in CandidateStyle.Mode.allCases {
         style.mode = mode
@@ -264,7 +262,7 @@ import Testing
 }
 
 @MainActor @Test func firstRowFollowsTheViewportThroughInterruptedExpansionAndCollapse() throws {
-    let view = CandidateView(preview: true)
+    let view = CandidateView()
     let words = ["多少啊", "打算", "大事", "大师", "大赛", "大叔", "大树", "打扫", "到达"]
     func display(expanded: Bool) -> [CandidateButton] {
         view.configure(style: CandidateStyle(), expanded: expanded, canExpand: true, tab: .frequency,
@@ -324,7 +322,7 @@ import Testing
 }
 
 @MainActor @Test func previewKeepsTheHighlightedCandidateWithoutReusingItsPosition() {
-    let view = CandidateView(preview: true)
+    let view = CandidateView()
     let words = [Candidate(index: 3, text: "今天"), Candidate(index: 1, text: "明天")]
     for reversed in [false, true] {
         var style = CandidateStyle()
@@ -341,7 +339,7 @@ import Testing
 }
 
 @MainActor @Test func expandedNavigationUsesVisibleTabsAndSkipsHeadingRows() throws {
-    let view = CandidateView(preview: true)
+    let view = CandidateView()
     var style = CandidateStyle()
     style[.columns] = 3
     var selected: CandidateTab?
@@ -376,7 +374,7 @@ import Testing
 }
 
 @MainActor @Test func systemFilterBarStaysPutAndReadingsKeepTheOriginalCandidate() throws {
-    let view = CandidateView(preview: true)
+    let view = CandidateView()
     var style = CandidateStyle()
     style[.columns] = 9
     let words = ["骉", "驫", "明"].enumerated().map { Candidate(index: -100 - $0.offset, text: $0.element) }
@@ -390,7 +388,7 @@ import Testing
         view.frame.size = view.fittedSize(maxWidth: 420, matching: 420)
         view.layoutSubtreeIfNeeded()
         #expect(view.frame.height == 183)
-        let bar = try #require(view.subviews.flatMap(\.subviews).compactMap { $0 as? CandidateFilterBar }.first)
+        let bar = view.footer
         #expect(bar.role == .valueSelection && bar.selectedSegment == index)
         if let initial { #expect(bar.frame == initial) } else { initial = bar.frame }
         if tab == .components {
@@ -416,7 +414,7 @@ import Testing
 }
 
 @MainActor @Test func filteredPagesKeepShortcutsAndCreateForgetMenusOnlyOnDemand() throws {
-    let view = CandidateView(preview: true)
+    let view = CandidateView()
     let words = (0..<512).map { Candidate(index: 900 - $0, text: String($0)) }
     let groups = [CandidateGroup(heading: "一", words: Array(words.prefix(18))),
                   CandidateGroup(heading: "水", words: Array(words.dropFirst(18)))]

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 import AppKit
 import KeyboardCore
-import KeyboardCore
 
 /// Stored in the channel's shared preferences. Only explicit size and color overrides
 /// are persisted, so new controls inherit the same defaults in both processes.
@@ -13,6 +12,17 @@ struct CandidateStyle: Codable, Equatable {
             switch self { case .compact: "紧凑横排"; case .paged: "分页横排"; case .vertical: "纵向排列" }
         }
     }
+    enum Material: String, CaseIterable {
+        case regular, clear
+
+        var title: LocalizedStringResource {
+            switch self {
+            case .regular: "标准玻璃"
+            case .clear: "清透玻璃"
+            }
+        }
+    }
+
     enum Appearance: String, Codable, CaseIterable {
         case system, light, dark
         var title: LocalizedStringResource {
@@ -45,7 +55,8 @@ struct CandidateStyle: Codable, Equatable {
             case .layout: ["排列方式", "显示编码", "显示注释", "显示候选编号", "展开时显示筛选栏", "尺寸与间距"]
             case .type: ["字体回退顺序", "系统字重", "字号与字重", "添加字体…", "archive.Font"]
             case .colors: ["浅色", "深色"] + Ink.allCases.map(\.title)
-            case .effects: ["窗口外观", "背景模糊", "窗口阴影", "切换动画", "减弱动态效果"]
+            case .effects: ["窗口外观", "背景材质", "Liquid Glass", "玻璃交互反馈", "窗口阴影", "切换动画", "减弱动态效果"]
+                + Material.allCases.map(\.title)
             }
             return [title] + labels + Metric.allCases.filter { $0.group == self }.map(\.title)
         }
@@ -65,7 +76,7 @@ struct CandidateStyle: Codable, Equatable {
     enum Metric: String, CaseIterable {
         case width, rows, columns, rowHeight, padding, gap, inset, numberGap, lineGap
         case wordSize, numberSize, noteSize, codeSize, controlSize
-        case corner, highlightCorner, border, separator, opacity, duration
+        case corner, highlightCorner, border, separator, glassTint, duration
 
         private var spec: (LocalizedStringResource, Group, CGFloat, ClosedRange<CGFloat>, CGFloat) {
             switch self {
@@ -85,9 +96,9 @@ struct CandidateStyle: Codable, Equatable {
             case .controlSize: ("翻页与筛选字号", .type, 15, 10...22, 0.5)
             case .corner: ("面板圆角", .effects, 15, 0...40, 0.5)
             case .highlightCorner: ("高亮圆角", .effects, 12, 0...32, 0.5)
-            case .border: ("边框宽度", .effects, 0.75, 0...4, 0.25)
+            case .border: ("边框宽度", .effects, 0, 0...4, 0.25)
             case .separator: ("分隔线宽度", .effects, 0.5, 0...3, 0.25)
-            case .opacity: ("背景不透明度", .effects, 72, 0...100, 1)
+            case .glassTint: ("玻璃着色强度", .effects, 0, 0...100, 1)
             case .duration: ("过渡时长", .effects, 200, 0...400, 10)
             }
         }
@@ -100,7 +111,7 @@ struct CandidateStyle: Codable, Equatable {
             switch self {
             case .columns, .rows: ""
             case .duration: "ms"
-            case .opacity: "%"
+            case .glassTint: "%"
             default: "pt"
             }
         }
@@ -114,7 +125,7 @@ struct CandidateStyle: Codable, Equatable {
         case border, separator, control, filter
         fileprivate var spec: (LocalizedStringResource, UInt32, UInt32) {
             switch self {
-            case .background: ("面板背景", 0xEEEEEEFF, 0x2D2D30FF)
+            case .background: ("玻璃着色", 0xEEEEEEFF, 0x2D2D30FF)
             case .text: ("候选文字", 0x252525FF, 0xF1F1F3FF)
             case .number: ("候选序号", 0x626266FF, 0xB8B8BDFF)
             case .comment: ("候选注释", 0x616166FF, 0xBBBBBEFF)
@@ -141,8 +152,21 @@ struct CandidateStyle: Codable, Equatable {
     var showNumbers = true
     var showFilters = true
     var shadow = true
-    var blur = true
     var animations = true
+    // Encode the v1 field for rollback. It no longer selects a rendering path.
+    private var blur: Bool? = true
+    private var materialName: String?
+    private var interactiveGlass: Bool?
+
+    var material: Material {
+        get { materialName.flatMap(Material.init(rawValue:)) ?? .regular }
+        set { materialName = newValue == .regular ? nil : newValue.rawValue }
+    }
+
+    var glassInteraction: Bool {
+        get { interactiveGlass ?? false }
+        set { interactiveGlass = newValue ? true : nil }
+    }
     private var sizes: [String: CGFloat] = [:]
     private var colors: [String: UInt32] = [:]
 
@@ -182,7 +206,6 @@ struct CandidateStyle: Codable, Equatable {
 
     // The paged row uses larger numbers and a roomier selection than the capsule.
     func standard(for metric: Metric) -> CGFloat {
-        if metric == .opacity, blur { return 18 }
         if mode == .compact {
             switch metric {
             case .width: return 398

@@ -37,14 +37,13 @@ final class CandidateView: NSView {
     private let header = NSStackView()
     private let scroll = NSScrollView()
     private let document = CandidateDocument()
-    private let blur = NSVisualEffectView()
-    private let tint = NSView()
+    private let glass = NSGlassEffectView()
+    private let content = NSView()
     private let disclosure = NSButton()
     private let divider = NSView()
-    private let footer = CandidateFilterBar()
+    let footer = CandidateFilterBar()
     private let footerLine = NSView()
     private var enteringGroup = false
-    private let pager = NSGlassEffectView()
     private let controls = NSStackView()
     private var headings = Set<Int>()
     private var style = CandidateStyle()
@@ -85,19 +84,20 @@ final class CandidateView: NSView {
     var more: (() -> Void)?
     var offset: NSPoint { scroll.contentView.bounds.origin }
 
-    init(preview: Bool = false) {
+    init() {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
-        // A nonactivating panel must sample the actual client window underneath it.
-        blur.material = .menu
-        blur.blendingMode = preview ? .withinWindow : .behindWindow
-        blur.state = .active
-        tint.wantsLayer = true
         divider.wantsLayer = true
         canvas.autoresizesSubviews = false
-        for view in [blur, tint, canvas] { addSubview(view) }
+        // The viewport stays the size of the panel while the canvas reveals
+        // a pre-laid-out grid. All foreground controls share the same glass.
+        content.autoresizesSubviews = false
+        content.wantsLayer = true
+        content.addSubview(canvas)
+        glass.contentView = content
+        addSubview(glass)
         for view in [header, scroll, footer, footerLine, divider, disclosure] { canvas.addSubview(view) }
         for stack in [header, controls] {
             stack.orientation = .horizontal
@@ -115,10 +115,6 @@ final class CandidateView: NSView {
             name: NSView.boundsDidChangeNotification, object: scroll.contentView)
         controls.spacing = 5
         controls.edgeInsets = NSEdgeInsets(top: 1, left: 6, bottom: 1, right: 6)
-        controls.autoresizingMask = [.width, .height]
-        pager.style = .regular
-        pager.cornerRadius = 13
-        pager.contentView = controls
         footer.target = self
         footer.action = #selector(filter(_:))
         footerLine.wantsLayer = true
@@ -147,16 +143,25 @@ final class CandidateView: NSView {
         applyDisplayOptions()
     }
 
+    func applyGlass(opaque: Bool, reduceMotion: Bool) {
+        glass.style = !opaque && style.material == .clear ? .clear : .regular
+        glass.effectIsInteractive = style.glassInteraction && style.animations && !reduceMotion && !opaque
+        let fill = style.color(.background, dark: dark)
+        let strength = fill.alphaComponent * style[.glassTint] / 100
+        glass.tintColor = !opaque && strength > 0 ? fill.withAlphaComponent(strength) : nil
+        // Use a system solid only for accessibility. Never paint over the
+        // normal glass material or reduce the opacity of candidate text.
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            content.layer?.backgroundColor = opaque ? NSColor.windowBackgroundColor.cgColor : nil
+        }
+    }
+
     private func applyDisplayOptions() {
         let settings = NSWorkspace.shared
         let contrast = settings.accessibilityDisplayShouldIncreaseContrast
         let opaque = settings.accessibilityDisplayShouldReduceTransparency || contrast
-        blur.isHidden = opaque || !style.blur
-        pager.effectIsInteractive = !settings.accessibilityDisplayShouldReduceMotion && !opaque
+        applyGlass(opaque: opaque, reduceMotion: settings.accessibilityDisplayShouldReduceMotion)
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            let fill = style.color(.background, dark: dark)
-            let alpha = opaque ? 1 : fill.alphaComponent * style[.opacity] / 100
-            tint.layer?.backgroundColor = fill.withAlphaComponent(alpha).cgColor
             layer?.borderColor = (contrast ? NSColor.labelColor : style.color(.border, dark: dark)).cgColor
             layer?.borderWidth = contrast ? max(1, style[.border]) : style[.border]
             let line = contrast ? NSColor.separatorColor : style.color(.separator, dark: dark)
@@ -226,6 +231,7 @@ final class CandidateView: NSView {
         case .light: NSAppearance(named: .aqua)
         case .dark: NSAppearance(named: .darkAqua)
         }
+        content.appearance = appearance
         if !preedit.isEmpty {
             let field = NSTextField(wrappingLabelWithString: preedit)
             field.lineBreakMode = .byCharWrapping
@@ -249,11 +255,10 @@ final class CandidateView: NSView {
             addControl("chevron.right", keyboardString("下一页"), 1, enabled: !last)
         }
         if !controls.arrangedSubviews.isEmpty {
-            pager.frame.size = controls.fittingSize
             let spacer = NSView()
             spacer.setContentHuggingPriority(.init(1), for: .horizontal)
             header.addArrangedSubview(spacer)
-            header.addArrangedSubview(pager)
+            header.addArrangedSubview(controls)
         }
         naturalHeaderWidth = header.arrangedSubviews.isEmpty ? 0 : ceil(header.fittingSize.width)
         if hasFooter { footer.update(tab: tab) }
@@ -444,9 +449,11 @@ final class CandidateView: NSView {
         let target = revealSize ?? bounds.size
         let w = target.width
         let h = target.height
-        layer?.cornerRadius = min(style[.corner], min(bounds.width, bounds.height) / 2)
-        blur.frame = bounds
-        tint.frame = bounds
+        let corner = min(style[.corner], min(bounds.width, bounds.height) / 2)
+        layer?.cornerRadius = corner
+        glass.frame = bounds
+        glass.cornerRadius = corner
+        content.frame = bounds
         canvas.frame = NSRect(x: 0, y: bounds.height - h, width: w, height: h)
         guard laidOutSize != target else { positionFirstRow(); return }
         laidOutSize = target

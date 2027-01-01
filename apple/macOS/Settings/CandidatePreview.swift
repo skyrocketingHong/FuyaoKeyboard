@@ -68,8 +68,8 @@ struct CandidatePreview: View {
         func makeCoordinator() -> Coordinator { Coordinator() }
 
         @MainActor final class Coordinator: NSObject {
-            let row = CandidateView(preview: true)
-            lazy var grid = CandidateView(preview: true)
+            let row = CandidateView()
+            lazy var grid = CandidateView()
             var rowContent: Content?
             var gridContent: Content?
             var selected: Candidate?

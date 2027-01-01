@@ -515,7 +515,6 @@
 "还原默认颜色" = "Restore Default Color";
 "%@的%@" = "%@ %@";
 "窗口外观" = "Window appearance";
-"背景模糊" = "Blur background";
 "窗口阴影" = "Window shadow";
 "切换动画" = "Animate transitions";
 "请输入范围内的数值（%@）。" = "Enter a value in the range %@.";
@@ -546,9 +545,7 @@
 "高亮圆角" = "Highlight radius";
 "边框宽度" = "Border width";
 "分隔线宽度" = "Separator width";
-"背景不透明度" = "Background opacity";
 "过渡时长" = "Transition duration";
-"面板背景" = "Background";
 "候选文字" = "Candidate text";
 "候选序号" = "Candidate numbers";
 "候选注释" = "Candidate comments";
@@ -701,3 +698,12 @@
 "读取并校验这个备份？" = "Read and verify this backup?";
 "两次输入的口令不一致。" = "The passphrases don’t match.";
 "也可从访达拖入 .fkb 或 .fuyaokeyboardbackup 文件。未加密且不含学习附件的词库备份可以留空口令。" = "You can also drop a .fkb or .fuyaokeyboardbackup file here from Finder. Leave the passphrase blank for unencrypted dictionary backups without learning data.";
+"标准玻璃" = "Regular Glass";
+"清透玻璃" = "Clear Glass";
+"Liquid Glass" = "Liquid Glass";
+"玻璃着色强度" = "Glass tint strength";
+"背景材质" = "Background material";
+"玻璃交互反馈" = "Interactive glass feedback";
+"系统已降低透明度或增强对比度，候选窗暂用不透明背景。" = "Reduce Transparency or Increase Contrast is on. The candidate window uses an opaque background.";
+"玻璃着色" = "Glass tint";
+"在“配色”中设置浅色和深色的玻璃着色。强度为 0% 时使用 Liquid Glass 原色，模糊程度由系统决定。" = "Choose light and dark glass tints under Colors. At 0%, Liquid Glass uses its system color. macOS controls the blur.";
