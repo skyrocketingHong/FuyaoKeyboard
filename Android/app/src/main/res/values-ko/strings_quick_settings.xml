@@ -1,0 +1,12 @@
+<resources>
+    <string name="quick_ascii">영어 전환</string>
+    <string name="quick_inspector">편집기 정보</string>
+    <string name="quick_input_method">입력 방법</string>
+    <string name="quick_sync">동기화</string>
+    <string name="quick_voice_settings">음성 설정</string>
+    <string name="quick_language_key">언어 전환 키</string>
+    <string name="quick_key_preview">키 미리보기</string>
+    <string name="quick_font">시스템 글꼴</string>
+    <string name="quick_cursor">커서 이동</string>
+    <string name="quick_word_delete">단어별 삭제</string>
+</resources>

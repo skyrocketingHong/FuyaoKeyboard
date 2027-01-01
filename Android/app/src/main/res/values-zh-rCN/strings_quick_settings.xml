@@ -1,0 +1,12 @@
+<resources>
+    <string name="quick_ascii">中英切换</string>
+    <string name="quick_inspector">编辑器信息</string>
+    <string name="quick_input_method">切换输入法</string>
+    <string name="quick_sync">同步用户资料</string>
+    <string name="quick_voice_settings">语音设置</string>
+    <string name="quick_language_key">中英键</string>
+    <string name="quick_key_preview">按键气泡</string>
+    <string name="quick_font">系统字体</string>
+    <string name="quick_cursor">空格移光标</string>
+    <string name="quick_word_delete">按词滑动删除</string>
+</resources>

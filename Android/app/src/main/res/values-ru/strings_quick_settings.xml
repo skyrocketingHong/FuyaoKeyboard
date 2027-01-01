@@ -1,0 +1,12 @@
+<resources>
+    <string name="quick_ascii">Rime / English</string>
+    <string name="quick_inspector">О редакторе</string>
+    <string name="quick_input_method">Метод ввода</string>
+    <string name="quick_sync">Синхронизация</string>
+    <string name="quick_voice_settings">Настройки голоса</string>
+    <string name="quick_language_key">Смена языка</string>
+    <string name="quick_key_preview">Просмотр клавиш</string>
+    <string name="quick_font">Системный шрифт</string>
+    <string name="quick_cursor">Сдвиг курсора</string>
+    <string name="quick_word_delete">Удалять слова</string>
+</resources>

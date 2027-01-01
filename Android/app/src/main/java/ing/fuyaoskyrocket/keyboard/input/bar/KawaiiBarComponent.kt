@@ -106,6 +106,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private val context by manager.context()
     private val theme by manager.theme()
     private val service by manager.inputMethodService()
+    private val labels by lazy { context.toolbarResources() }
     private val windowManager: InputWindowManager by manager.must()
     private val horizontalCandidate: HorizontalCandidateComponent by manager.must()
     private val commonKeyActionListener: CommonKeyActionListener by manager.must()
@@ -359,7 +360,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             }
             ViewCompat.replaceAccessibilityAction(menuButton,
                 AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
-                context.getString(R.string.status_area)) { button, _ -> button.performLongClick() }
+                labels.getString(R.string.status_area)) { button, _ -> button.performLongClick() }
             hideKeyboardButton.apply {
                 setOnClickListener(hideKeyboardCallback)
                 swipeEnabled = true
@@ -396,7 +397,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         CandidateUi(context, theme, null, prefs.keyboard.toolbarInset.getValue()).apply {
             root.visibility = View.INVISIBLE
             expandButton.visibility = View.VISIBLE
-            expandButton.contentDescription = context.getString(R.string.back_to_keyboard)
+            expandButton.contentDescription = labels.getString(R.string.back_to_keyboard)
         }
     }
 
@@ -452,11 +453,11 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     private fun setExpandButtonToAttach() {
-        candidateUi.expandButton.contentDescription = context.getString(R.string.expand_candidates_list)
+        candidateUi.expandButton.contentDescription = labels.getString(R.string.expand_candidates_list)
     }
 
     private fun setExpandButtonToDetach() {
-        candidateUi.expandButton.contentDescription = context.getString(R.string.hide_candidates_list)
+        candidateUi.expandButton.contentDescription = labels.getString(R.string.hide_candidates_list)
     }
 
     // should be used with setExpandButtonToAttach or setExpandButtonToDetach

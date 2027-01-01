@@ -19,6 +19,7 @@ import androidx.core.view.children
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
+import ing.fuyaoskyrocket.keyboard.input.bar.toolbarResources
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
@@ -55,17 +56,17 @@ class ButtonsBarUi(override val ctx: Context, theme: Theme) : Ui {
     private var switches = emptyMap<String, RimeMenuSwitch>()
 
     init {
+        val labels = ctx.toolbarResources()
         for (action in items) {
-            val icon = if (action in alternate) action.alternate else action.icon
-            val button = if (action.option != null && action !in alternate) {
+            val button = if (action.useSymbol(alternate)) {
                 ctx.panelLabel(theme, "", 16f).apply {
                     useLetterMetrics = true
                     setPadding(dp(3), 0, dp(3), 0)
                 }
-            } else ToolButton(ctx, icon, theme).apply {
+            } else ToolButton(ctx, action.iconFor(alternate), theme).apply {
                 if (action == ToolbarAction.Voice) useHeaderStyle(microphone = true)
             }
-            button.contentDescription = ctx.getString(action.label)
+            button.contentDescription = labels.getString(action.label)
             button.setOnClickListener { onAction?.invoke(action, it) }
             buttons.addView(button, LinearLayout.LayoutParams(ctx.dp(44), LinearLayout.LayoutParams.MATCH_PARENT))
         }
@@ -111,13 +112,21 @@ class ButtonsBarUi(override val ctx: Context, theme: Theme) : Ui {
     val visibleCount get() = buttons.children.count { it.visibility == View.VISIBLE }
     val hasVisibleActions get() = visibleCount > 0
 
-    internal fun setSlots(widths: IntArray, gutter: Int) {
+    internal fun setSlots(widths: IntArray, gutter: Int, gapAfter: Int = 0, gapPx: Int = 0) {
         buttons.setPadding(gutter, 0, gutter, 0)
+        val rtl = buttons.layoutDirection == View.LAYOUT_DIRECTION_RTL
         var index = 1
-        buttons.children.filter { it.visibility == View.VISIBLE }.forEach {
-            val width = widths[index++]
-            if (it.layoutParams.width != width) {
-                it.layoutParams.width = width
+        buttons.children.forEach {
+            val params = it.layoutParams as LinearLayout.LayoutParams
+            val visible = it.visibility == View.VISIBLE
+            val gap = if (visible && index == gapAfter) gapPx else 0
+            val left = if (rtl) gap else 0
+            val right = if (rtl) 0 else gap
+            val width = if (visible) widths[index++] else params.width
+            if (params.width != width || params.leftMargin != left || params.rightMargin != right) {
+                params.width = width
+                params.leftMargin = left
+                params.rightMargin = right
                 it.forceLayout()
                 buttons.forceLayout()
                 root.forceLayout()

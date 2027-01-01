@@ -15,6 +15,7 @@ import android.widget.ViewAnimator
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
+import ing.fuyaoskyrocket.keyboard.input.bar.toolbarResources
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.ButtonsBarUi
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.ClipboardSuggestionUi
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.idle.InlineSuggestionsUi
@@ -46,6 +47,7 @@ class IdleUi(
     var currentState = State.Empty
         private set
 
+    private val labels = ctx.toolbarResources()
     private var inPrivate = false
 
     val buttonsUi = ButtonsBarUi(ctx, theme)
@@ -56,7 +58,7 @@ class IdleUi(
 
     val hideKeyboardButton = ToolButton(
         ctx, R.drawable.ic_ms_keyboard_hide, theme
-    ).apply { contentDescription = ctx.getString(R.string.hide_keyboard) }
+    ).apply { contentDescription = labels.getString(R.string.hide_keyboard) }
 
     val emptyBar = Space(ctx)
 
@@ -100,10 +102,10 @@ class IdleUi(
 
     private fun updateMenuButtonContentDescription() {
         menuButton.contentDescription = when {
-            !buttonsUi.hasVisibleActions -> ctx.getString(R.string.status_area)
-            inPrivate -> ctx.getString(R.string.private_mode)
-            currentState == State.Toolbar -> ctx.getString(R.string.hide_toolbar)
-            else -> ctx.getString(R.string.expand_toolbar)
+            !buttonsUi.hasVisibleActions -> labels.getString(R.string.status_area)
+            inPrivate -> labels.getString(R.string.private_mode)
+            currentState == State.Toolbar -> labels.getString(R.string.hide_toolbar)
+            else -> labels.getString(R.string.expand_toolbar)
         }
     }
 

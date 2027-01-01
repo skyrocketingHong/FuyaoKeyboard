@@ -4,7 +4,6 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.status
 
-import android.content.res.Configuration
 import android.os.Parcelable
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -13,133 +12,137 @@ import android.window.OnBackInvokedDispatcher
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.Action
 import ing.fuyaoskyrocket.keyboard.core.CapabilityFlags
+import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.input.PanelSegments
 import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
+import ing.fuyaoskyrocket.keyboard.input.bar.toolbarResources
 import ing.fuyaoskyrocket.keyboard.input.broadcast.InputBroadcastReceiver
-import ing.fuyaoskyrocket.keyboard.input.candidates.candidateStyle
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.ExpandedGrid
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.ExpandedGridWindow
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
 import ing.fuyaoskyrocket.keyboard.input.dependency.rimeConnection
 import ing.fuyaoskyrocket.keyboard.input.dependency.theme
+import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
-import splitties.dimensions.dp
 
 internal class StatusAreaWindow(
-    private val launch: (ToolbarAction, View) -> Unit, close: () -> Boolean
+    private val launch: (ToolbarAction, View) -> Unit, private val close: () -> Boolean
 ) : ExpandedGridWindow<StatusAreaWindow>(), InputBroadcastReceiver {
-    private enum class Section(val label: Int) {
-        Settings(R.string.toolbar_settings), Tools(R.string.settings_tools), Rime(R.string.rime_title)
-    }
-
     private val service by manager.inputMethodService()
     private val theme by manager.theme()
     private val rime by manager.rimeConnection()
     private val commands by lazy { StatusActions(service) }
+    private val labels by lazy { context.toolbarResources() }
     private val prefs = AppPrefs.getInstance()
     private val layout = prefs.keyboard.landscapeLayout.getValue()
-    private val landscape get() = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    private val style = prefs.keyboard.candidateStyle().copy(indexSize = 0)
-    private val adapter by lazy {
-        StatusAreaAdapter(context, theme, style, style.columns(landscape, windows.view.width, context.dp(44)))
-    }
-    private var section = Section.Settings
-    private var actions = emptyArray<Action>()
+    private val adapter by lazy { StatusAreaAdapter(context, theme, windows.view.width) }
+    private var section = QuickSection.Settings
+    private var switches = emptyList<RimeMenuSwitch>()
     private var loadMenu: Job? = null
     private var dispatcher: OnBackInvokedDispatcher? = null
     private val back = OnBackInvokedCallback { close() }
 
     override val grid by lazy {
-        val tabs = PanelSegments(context, theme, Section.entries.map { context.getString(it.label) }) {
+        val tabs = PanelSegments(context, theme, QuickSection.entries.map { labels.getString(it.label) }) {
             commands.dismiss()
-            section = Section.entries[it]
+            loadMenu?.cancel()
+            section = QuickSection.entries[it]
             refresh(reset = true)
-            if (section == Section.Rime) refreshMenu()
+            if (section == QuickSection.Rime) refreshMenu()
         }
-        ExpandedGrid(context, theme, titleInsetPx, tabs, style.rowHeight).apply {
+        ExpandedGrid(context, theme, titleInsetPx, tabs, adapter.rowHeightDp).apply {
             recyclerView.layoutManager = adapter.manager
             recyclerView.adapter = adapter
+            recyclerView.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+                adapter.resize(right - left)
+            }
         }
     }
 
     // An appearance switch can rebuild the entire IME. Restore this list only for
     // the same layout; picking another keyboard should immediately show its keys.
-    fun settingsScroll(): Parcelable? = if (section == Section.Settings && layout == prefs.keyboard.landscapeLayout.getValue())
+    fun settingsScroll(): Parcelable? = if (section == QuickSection.Settings && layout == prefs.keyboard.landscapeLayout.getValue())
         adapter.manager.onSaveInstanceState() else null
 
     fun restoreScroll(state: Parcelable) = adapter.manager.onRestoreInstanceState(state)
 
     override fun onCreateView(): View {
         // Populate the first drag frame without starting input jobs before the user commits.
-        actions = rime.runImmediately { statusAreaActionsCached }
         refresh(reset = false)
         return super.onCreateView()
     }
 
     private fun refresh(reset: Boolean) {
         val allowed = service.editorAllowsShortcut()
+        val convert = allowed && service.canConvert()
+        val variants = prefs.keyboard.toolbarAlternateIcons.getValue()
+        val catalog = ToolbarAction.catalog(switches, prefs.internal.editorInfoInspector.getValue())
         adapter.entries = buildList {
-            fun action(title: Int, run: (View) -> Unit) {
-                add(StatusAreaEntry(context.getString(title)) { anchor ->
-                    if (windows.isAttached(this@StatusAreaWindow) && (!allowed || service.editorAllowsShortcut())) run(anchor)
+            fun mounted() = windows.isAttached(this@StatusAreaWindow) && !windows.revealing
+
+            for ((item, switch) in catalog) {
+                if (item.quickSection != section || !item.allowedInQuickSettings(allowed, convert)) continue
+                val title = when (item) {
+                    ToolbarAction.Status -> R.string.back_to_keyboard
+                    ToolbarAction.Ascii -> R.string.quick_ascii
+                    ToolbarAction.Inspector -> R.string.quick_inspector
+                    ToolbarAction.InputMethod -> R.string.quick_input_method
+                    ToolbarAction.Sync -> R.string.quick_sync
+                    else -> item.label
+                }
+                val label = switch?.label ?: labels.getString(title)
+                val description = when {
+                    switch != null -> switch.states.joinToString(" / ")
+                    item == ToolbarAction.Status -> label
+                    else -> labels.getString(item.label)
+                }
+                val checked = when {
+                    item == ToolbarAction.Ascii -> rime.runImmediately { inputMethodEntryCached.ascii }
+                    switch != null && switch.options.isEmpty() -> switch.index == 1
+                    else -> null
+                }
+                add(StatusAreaEntry(label, item.iconFor(variants), description,
+                    switch?.icon?.takeIf { item.useSymbol(variants) }, checked) { anchor ->
+                    if (!mounted() || !item.allowedInQuickSettings(service.editorAllowsShortcut(), service.canConvert())) {
+                        return@StatusAreaEntry
+                    }
+                    when {
+                        item == ToolbarAction.Status -> close()
+                        item == ToolbarAction.Schema || item.option != null -> commands.open(anchor, item)
+                        else -> launch(item, anchor)
+                    }
                 })
             }
-            fun shortcut(item: ToolbarAction) = action(item.label) { launch(item, it) }
-            fun toggle(title: Int, preference: ManagedPreference.PBool) {
-                add(StatusAreaEntry(context.getString(title), preference.getValue()) {
-                    if (windows.isAttached(this@StatusAreaWindow)) {
+
+            if (section != QuickSection.Settings) return@buildList
+            fun toggle(title: Int, icon: Int, preference: ManagedPreference.PBool, short: Int = title) {
+                add(StatusAreaEntry(labels.getString(short), icon, labels.getString(title), checked = preference.getValue()) {
+                    if (mounted()) {
                         preference.setValue(!preference.getValue())
                         refresh(reset = false)
                     }
                 })
             }
-            when (section) {
-                Section.Settings -> with(prefs.keyboard) {
-                    if (landscape) shortcut(ToolbarAction.Landscape)
-                    shortcut(ToolbarAction.Palette)
-                    action(R.string.typing_settings) { AppUtil.launchMainToTyping(context) }
-                    if (allowed) {
-                        shortcut(ToolbarAction.Model)
-                        action(R.string.voice_settings) { AppUtil.launchMainToVoice(context) }
-                    }
-                    shortcut(ToolbarAction.Settings)
-                    toggle(R.string.keyboard_dock, customDock)
-                    toggle(R.string.show_lang_switch_key, showLangSwitchKey)
-                    toggle(R.string.show_candidate_index, showCandidateIndex)
-                    toggle(R.string.popup_on_key_press, popupOnKeyPress)
-                    toggle(R.string.use_system_font, useSystemFont)
-                    toggle(R.string.space_swipe_move_cursor, spaceSwipeMoveCursor)
-                    toggle(R.string.swipe_delete_by_word, swipeDeleteByWord)
-                }
-                Section.Tools -> {
-                    if (allowed) {
-                        shortcut(ToolbarAction.Clipboard)
-                        shortcut(ToolbarAction.Phrases)
-                        shortcut(ToolbarAction.Edit)
-                        if (service.canConvert()) shortcut(ToolbarAction.Convert)
-                        if (prefs.internal.editorInfoInspector.getValue()) shortcut(ToolbarAction.Inspector)
-                    }
-                    shortcut(ToolbarAction.Emoji)
-                    shortcut(ToolbarAction.Symbols)
-                    shortcut(ToolbarAction.Emoticons)
-                    shortcut(ToolbarAction.InputMethod)
-                }
-                Section.Rime -> {
-                    shortcut(ToolbarAction.Rime)
-                    if (allowed) {
-                        shortcut(ToolbarAction.Reload)
-                        for (item in actions) {
-                            add(StatusAreaEntry(item.shortText, item.isChecked.takeIf { item.isCheckable }) {
-                                if (windows.isAttached(this@StatusAreaWindow) && service.editorAllowsShortcut()) commands.open(it, item)
-                            })
-                        }
-                    }
-                }
+            add(StatusAreaEntry(labels.getString(R.string.typing_settings), R.drawable.ic_ms_gesture) {
+                if (mounted()) AppUtil.launchMainToTyping(context)
+            })
+            if (allowed) add(StatusAreaEntry(labels.getString(R.string.quick_voice_settings), R.drawable.ic_ms_mic_gear,
+                labels.getString(R.string.voice_settings)) {
+                if (mounted() && service.editorAllowsShortcut()) AppUtil.launchMainToVoice(context)
+            })
+            with(prefs.keyboard) {
+                toggle(R.string.keyboard_dock, R.drawable.ic_ms_keyboard_hide, customDock)
+                toggle(R.string.show_lang_switch_key, R.drawable.ic_ms_translate, showLangSwitchKey, R.string.quick_language_key)
+                toggle(R.string.show_candidate_index, R.drawable.ic_ms_format_list_bulleted, showCandidateIndex, R.string.tab_candidate_index)
+                toggle(R.string.popup_on_key_press, R.drawable.ic_ms_chat_bubble, popupOnKeyPress, R.string.quick_key_preview)
+                toggle(R.string.use_system_font, R.drawable.ic_ms_text_fields, useSystemFont, R.string.quick_font)
+                toggle(R.string.space_swipe_move_cursor, R.drawable.ic_ms_space_bar, spaceSwipeMoveCursor, R.string.quick_cursor)
+                toggle(R.string.swipe_delete_by_word, R.drawable.ic_ms_backspace, swipeDeleteByWord, R.string.quick_word_delete)
             }
         }
         if (reset) adapter.manager.scrollToPositionWithOffset(0, 0)
@@ -148,26 +151,33 @@ internal class StatusAreaWindow(
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {
         commands.dismiss()
         loadMenu?.cancel()
-        actions = rime.runImmediately { statusAreaActionsCached }
+        switches = emptyList()
         refresh(reset = true)
-        if (section == Section.Rime) refreshMenu()
+        if (section == QuickSection.Rime) refreshMenu()
     }
 
-    override fun onStatusAreaUpdate(actions: Array<Action>) {
-        this.actions = actions
-        if (section == Section.Rime) {
-            commands.dismiss()
+    override fun onStatusAreaUpdate(actions: Array<Action>) = refreshMenu()
+
+    override fun onImeUpdate(ime: InputMethodEntry) {
+        switches = emptyList()
+        if (section == QuickSection.Rime) {
             refresh(reset = false)
+            refreshMenu()
         }
     }
 
+    /** Resolve the same options as Toolbar buttons. Menu IDs are obtained only at tap time. */
     private fun refreshMenu() {
-        if (!windows.isAttached(this) || !service.editorAllowsShortcut()) return
+        if (section != QuickSection.Rime || !windows.isAttached(this) || !service.editorAllowsShortcut()) return
+        commands.dismiss()
         loadMenu?.cancel()
         loadMenu = service.postRimeJob {
-            val data = statusArea()
+            val available = toolbarSwitches()
             withContext(Dispatchers.Main.immediate) {
-                if (windows.isAttached(this@StatusAreaWindow) && service.editorAllowsShortcut()) onStatusAreaUpdate(data)
+                if (!windows.isAttached(this@StatusAreaWindow) || section != QuickSection.Rime ||
+                    !service.editorAllowsShortcut()) return@withContext
+                switches = available
+                refresh(reset = false)
             }
         }
     }
@@ -175,6 +185,7 @@ internal class StatusAreaWindow(
     override fun onAttached() {
         dispatcher = grid.findOnBackInvokedDispatcher()
         dispatcher?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, back)
+        if (section == QuickSection.Rime) refreshMenu()
     }
 
     override fun onDetached() {

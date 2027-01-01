@@ -1,10 +1,23 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.bar
 
+import android.app.LocaleManager
+import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Resources
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
+import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
+
+/** A vendor IME window can carry the system locale even when Settings uses an app language.
+ * Override resource lookup only, keeping the original window context for popups and insets. */
+internal fun Context.toolbarResources(): Resources {
+    val requested = getSystemService(LocaleManager::class.java)?.applicationLocales ?: return resources
+    if (requested.isEmpty || resources.configuration.locales[0] == requested[0]) return resources
+    return createConfigurationContext(Configuration().apply { setLocales(requested) }).resources
+}
 
 /** Stable keys are shared by the ordered shortcuts and by the icon choices. */
 internal data class ToolbarAction(
@@ -14,6 +27,11 @@ internal data class ToolbarAction(
     @DrawableRes val alternate: Int,
     val option: String? = null
 ) {
+    @DrawableRes
+    fun iconFor(variants: List<ToolbarAction>) = if (this in variants) alternate else icon
+
+    fun useSymbol(variants: List<ToolbarAction>) = option != null && this !in variants
+
     companion object : ManagedPreference.StringLikeCodec<List<ToolbarAction>> {
         val Clipboard = ToolbarAction("clipboard", R.string.clipboard, R.drawable.ic_ms_assignment, R.drawable.ic_ms_content_paste)
         val Convert = ToolbarAction("convert", R.string.convert_title, R.drawable.ic_ms_functions, R.drawable.ic_ms_sync_alt)
@@ -43,6 +61,16 @@ internal data class ToolbarAction(
             "option:" + name.encodeToByteArray().toHexString(), R.string.rime_title, R.drawable.ic_ms_tune,
             R.drawable.ic_ms_tune, name
         )
+
+        /** Settings and the drawer list the whole catalog independently of the pinned order.
+         * The schema's ascii_mode is already represented by the built-in language toggle. */
+        fun catalog(switches: List<RimeMenuSwitch>, inspector: Boolean): Map<ToolbarAction, RimeMenuSwitch?> = buildMap {
+            for (item in ToolbarAction.entries) if (item != Inspector || inspector) put(item, null)
+            for (switch in switches) {
+                val item = option(switch.name)
+                if (item.option != null) put(item, switch)
+            }
+        }
 
         val defaults = listOf(Clipboard, Edit, Palette, Settings, Status, Voice)
         val iconSizeRange = 16..32

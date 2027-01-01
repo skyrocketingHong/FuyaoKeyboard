@@ -1,0 +1,12 @@
+<resources>
+    <string name="quick_ascii">Rime / English</string>
+    <string name="quick_inspector">Editor info</string>
+    <string name="quick_input_method">Input method</string>
+    <string name="quick_sync">Sync</string>
+    <string name="quick_voice_settings">Voice settings</string>
+    <string name="quick_language_key">Language key</string>
+    <string name="quick_key_preview">Key previews</string>
+    <string name="quick_font">System font</string>
+    <string name="quick_cursor">Cursor swipe</string>
+    <string name="quick_word_delete">Word deletion</string>
+</resources>

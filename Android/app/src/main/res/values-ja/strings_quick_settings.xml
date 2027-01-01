@@ -1,0 +1,12 @@
+<resources>
+    <string name="quick_ascii">英字切り替え</string>
+    <string name="quick_inspector">エディター情報</string>
+    <string name="quick_input_method">入力方法</string>
+    <string name="quick_sync">同期</string>
+    <string name="quick_voice_settings">音声設定</string>
+    <string name="quick_language_key">言語切替キー</string>
+    <string name="quick_key_preview">キープレビュー</string>
+    <string name="quick_font">システムフォント</string>
+    <string name="quick_cursor">カーソル移動</string>
+    <string name="quick_word_delete">単語ごとに削除</string>
+</resources>

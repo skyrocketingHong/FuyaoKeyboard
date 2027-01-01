@@ -76,10 +76,8 @@ internal fun ToolbarButtons(scroll: ScrollState, switches: List<RimeMenuSwitch>)
             }
         }
     }
-    val options = switches.associateBy { ToolbarAction.option(it.name) }
-    val available = (ToolbarAction.entries + options.keys).distinct().filterNot {
-        it in actions || (it == ToolbarAction.Inspector && !AppPrefs.getInstance().internal.editorInfoInspector.getValue())
-    }
+    val options = ToolbarAction.catalog(switches, AppPrefs.getInstance().internal.editorInfoInspector.getValue())
+    val available = options.keys.filterNot { it in actions }
     @Composable
     fun title(item: ToolbarAction): String = item.option?.let { name ->
         options[item]?.states?.joinToString(" / ") ?: name
@@ -132,8 +130,8 @@ private fun AppPrefs.Keyboard.ToolbarRow(
         }
         if (visible && !compact) choices()
         if (!visible) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-            if (symbol != null && item !in variants) FuyaoText(symbol)
-            else FuyaoIcon(ImageVector.vectorResource(if (item in variants) item.alternate else item.icon), null, Modifier.size(22.dp))
+            if (symbol != null && item.useSymbol(variants)) FuyaoText(symbol)
+            else FuyaoIcon(ImageVector.vectorResource(item.iconFor(variants)), null, Modifier.size(22.dp))
         }
     }
     if (visible && compact) Row(Modifier.fillMaxWidth()) {

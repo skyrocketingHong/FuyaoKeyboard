@@ -79,6 +79,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreferenceProvider
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
+import ing.fuyaoskyrocket.keyboard.input.bar.toolbarResources
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorRange
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorTracker
 import ing.fuyaoskyrocket.keyboard.input.keyboard.protectedEditor
@@ -393,6 +394,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         if (window.window == null) return
         refreshPending = false
         renderedFont = keyboardSystemFont(this, refresh = true)
+        renderedLocales = toolbarResources().configuration.locales
         replaceInputView(theme)
         replaceCandidateView(theme)
         updateKeyboardBars()
@@ -410,9 +412,11 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     private var refreshPending = false
     private var renderedFont: KeyboardSystemFont? = null
+    private var renderedLocales: android.os.LocaleList? = null
 
-    private fun refreshKeyboardFont() {
-        if (inputView != null && keyboardSystemFont(this, refresh = true) != renderedFont) {
+    private fun refreshKeyboardResources() {
+        if (inputView != null && (keyboardSystemFont(this, refresh = true) != renderedFont ||
+                toolbarResources().configuration.locales != renderedLocales)) {
             requestViewRefresh()
         }
     }
@@ -492,7 +496,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         prefs.candidates.registerOnChangeListener(recreateCandidatesViewListener)
         prefs.keyboard.automaticConversions.registerOnChangeListener(conversionListener)
         ThemeManager.addOnChangedListener(onThemeChangeListener)
-        lifecycleScope.launch { KeyboardFallback.face.collect { refreshKeyboardFont() } }
+        lifecycleScope.launch { KeyboardFallback.face.collect { refreshKeyboardResources() } }
         bottomShortcuts = HyperOsImeBridge.listenForShortcuts(this) { shortcut ->
             when (shortcut) {
                 HyperOsImeBridge.Shortcut.Voice -> openVoiceInput()
@@ -1237,12 +1241,12 @@ open class KeyboardService : LifecycleInputMethodService() {
             super.onConfigurationChanged(newConfig)
         }
         lastKnownConfig = Configuration(newConfig)
-        refreshKeyboardFont()
+        refreshKeyboardResources()
     }
 
     override fun onWindowShown() {
         super.onWindowShown()
-        refreshKeyboardFont()
+        refreshKeyboardResources()
         highlightColor =
             styledColorOrDefault(android.R.attr.colorAccent, DefaultHighlightColor).alpha(0.4f)
         InputFeedbacks.syncSystemPrefs()

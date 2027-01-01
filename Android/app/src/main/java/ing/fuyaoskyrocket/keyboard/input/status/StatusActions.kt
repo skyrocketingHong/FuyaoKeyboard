@@ -13,6 +13,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import ing.fuyaoskyrocket.keyboard.input.keyboard.LandscapeLayout
 import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
+import ing.fuyaoskyrocket.keyboard.input.bar.toolbarResources
 import ing.fuyaoskyrocket.keyboard.lm.InputMode
 import ing.fuyaoskyrocket.keyboard.lm.InputModel
 import ing.fuyaoskyrocket.keyboard.lm.ModeChange
@@ -37,9 +38,10 @@ internal class StatusActions(private val service: KeyboardService) {
         dismiss()
         val setting = AppPrefs.getInstance().keyboard.landscapeLayout
         val current = setting.getValue()
+        val labels = anchor.context.toolbarResources()
         popup = PopupMenu(anchor.context, anchor).apply {
             LandscapeLayout.entries.forEach { layout ->
-                menu.add(layout.stringRes).apply {
+                menu.add(labels.getString(layout.stringRes)).apply {
                     isCheckable = true
                     isChecked = layout == current
                     setOnMenuItemClickListener {
@@ -58,9 +60,10 @@ internal class StatusActions(private val service: KeyboardService) {
     fun inputModes(anchor: View) {
         dismiss()
         val active = InputMode.current()
+        val labels = anchor.context.toolbarResources()
         popup = PopupMenu(anchor.context, anchor).apply {
             InputModel.entries.forEach { mode ->
-                menu.add(mode.stringRes).apply {
+                menu.add(labels.getString(mode.stringRes)).apply {
                     isCheckable = true
                     isChecked = mode == active.model
                     setOnMenuItemClickListener {
@@ -69,7 +72,7 @@ internal class StatusActions(private val service: KeyboardService) {
                     }
                 }
             }
-            menu.add(R.string.lm_mode).setOnMenuItemClickListener {
+            menu.add(labels.getString(R.string.lm_mode)).setOnMenuItemClickListener {
                 AppUtil.launchMainToInputModel(service)
                 true
             }
@@ -127,11 +130,19 @@ internal class StatusActions(private val service: KeyboardService) {
             return
         }
         popup?.dismiss()
+        val labels = anchor.context.toolbarResources()
         popup = PopupMenu(anchor.context, anchor).apply {
             menu.setGroupDividerEnabled(true)
             var group = 0
             options.forEach { option ->
-                if (option.isSeparator) group++ else menu.add(group, option.id, 0, option.shortText).apply {
+                // Translate only commands supplied by the IME. Schema names and option states are user data.
+                val title = if (action.icon != "rime") option.shortText else when (option.name) {
+                    "ascii_mode" -> labels.getString(R.string.rime_ascii_mode)
+                    "rime-deploy" -> labels.getString(R.string.rime_deploy)
+                    "rime-sync" -> labels.getString(R.string.rime_sync)
+                    else -> option.shortText
+                }
+                if (option.isSeparator) group++ else menu.add(group, option.id, 0, title).apply {
                     isCheckable = option.isCheckable
                     isChecked = option.isChecked
                     setOnMenuItemClickListener { activate(option); true }
