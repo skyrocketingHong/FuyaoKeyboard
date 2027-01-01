@@ -1,9 +1,9 @@
 <resources>
     <string name="history_import_title">Importar selecciones de Rime</string>
-    <string name="history_import_note">Funciona con Pinyin, Flypy y T9 de Fuyao sin modelo. Activa la personalización, las sugerencias aprendidas y el aprendizaje de este perfil.</string>
+    <string name="history_import_note">Los términos importados se usan directamente en las sugerencias de mandarín con pinyin, Flypy y el teclado de 9 teclas. No se requiere modelo, aprendizaje personalizado ni sincronización automática. Puedes desactivar su uso en Diccionarios nativos y seguir consultándolos.</string>
     <string name="history_import_local">Importar copia de sincronización local</string>
     <string name="history_import_file">Elegir instantánea o copia de seguridad</string>
-    <string name="history_import_confirm">Se leen términos pinyin de una instantánea existente, un archivo .userdb.txt o una copia .fuyaokeyboardbackup sin cifrar. Se cifran en este dispositivo y se conserva la frecuencia mayor de cada duplicado. No se sincroniza ni se modifica Rime ni el diccionario personal.</string>
+    <string name="history_import_confirm">Se leen términos pinyin de una instantánea o una copia de Rime sin cifrar. Solo se guardan cifrados en este dispositivo los términos, las frecuencias y los resúmenes de los códigos. En caso de duplicados se conserva la frecuencia mayor. No se inicia ninguna sincronización ni se modifica Rime o el diccionario personal.</string>
     <string name="history_import_count">%1$d pares de palabra y lectura guardados</string>
     <string name="history_import_result">Nuevos %1$d, actualizados %2$d, duplicados %3$d, omitidos %4$d.</string>
     <string name="history_import_no_snapshot">No hay ninguna instantánea local de pinyin válida. Sincroniza Rime manualmente o elige un archivo.</string>

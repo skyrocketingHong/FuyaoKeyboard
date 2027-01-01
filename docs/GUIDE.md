@@ -79,6 +79,18 @@ The first import creates five native profiles and enables Mandarin Pinyin. Open 
 
 Under **Mandarin Pinyin → Fuzzy Pinyin**, set a direction for each initial or final. With `z → zh`, typing `zi` can also match `zhi`. Choose **Both ways** for the reverse match as well. **Matching priority** offers **Prefer exact matches**, **Smart ranking** and **Prefer fuzzy matches**. **Suggest spelling corrections** is separate. Tap a suggestion marked `↺` to accept it. Selecting a partial match leaves the remaining code editable until you confirm the whole composition.
 
+#### Browse native dictionaries by language
+
+Open **Native dictionaries** on the home screen, or open it from a native profile to start with that profile’s language. Choose Mandarin, Cantonese, Japanese or English under **Dictionary language**. Mandarin shares one base dictionary across Simplified and Traditional output. Use **Dictionary source** to select a list.
+
+| Source | What you can do |
+| --- | --- |
+| **Base dictionary** | Search terms or readings in all four languages. Each entry shows its reading and ranking weight. The weight is independent of your usage count. Import a `.fydict` file if the dictionary is missing. |
+| **Rime imports** | For Mandarin with Simplified Chinese output, browse word and reading pairs in descending order of Rime frequency. Search by Chinese characters or a complete code. Choose whether to include imported terms in suggestions. |
+| **Dynamic dictionary** | For Mandarin with Simplified Chinese output, search installed terms or readings. See [Dynamic dictionaries and V7 previews](#dynamic-dictionaries-and-v7-previews) for installation. |
+
+Dictionary entries are read-only. See [Import Rime selections](#import-rime-selections) to use terms from Rime. To manage terms learned on this device, open **Input model → Personal dictionary**.
+
 ### Install and update Rime
 
 To install another Rime schema, open **Input profiles → Add input profile → Download, import or update Rime schemas**. For existing setups, **Input profiles → Rime resources → Updates** opens the same page. Manage sources, check for updates, import ZIP files or folders, or add other GitHub release repositories with date-based tags.
@@ -258,11 +270,11 @@ The keyboard keeps up to 30,000 recent learning events as digests. Older counts 
 
 #### Import Rime selections
 
-Native Mandarin Pinyin, its 9-key layout and Flypy can suggest terms from past Rime selections without a prediction model. Eligible profiles on the device share imported records. An external snapshot works even if no Rime schemas are installed locally.
+Native Mandarin Pinyin, Flypy and the 9-key keypad can use imported terms and their frequencies directly in suggestions without a prediction model, personalized ranking or automatic sync. External snapshots work even if no Rime schemas are installed locally. **Records already imported on this device are available without reimporting them.**
 
-1. Under **Input model → Learning and privacy**, enable **Personalized ranking** and **Suggest learned phrases**. Open a native Mandarin profile using Simplified Chinese under **Input profiles** and turn on **Learn from this profile**.
-2. Find **Import Rime selections** in that profile’s details, on **Input model** or under **Input model → Personal dictionary**. Select a source and confirm.
-3. Check the counts of added, updated, duplicate and skipped records. To check candidates, type an imported phrase’s full code in a standard text field that permits personalization. Flypy requires a distinct, convertible syllable for each character.
+1. Open **Native dictionaries** on the home screen. Choose **Mandarin** under **Dictionary language** and **Rime imports** under **Dictionary source**. For existing records, **View imported terms** in **Input model → Personal dictionary** or in the **Import Rime selections** section takes you directly to this list.
+2. To add records, open **Manage imports**, choose a source from the table below and confirm. Check the counts of added, updated, duplicate and skipped records.
+3. Check that **Include imported terms in suggestions** is on. Enter a complete code in a regular text field to include matching terms in the candidate list. Turning this off leaves browsing and search available. Private fields exclude imported terms.
 
 | Source | Steps and requirements |
 | --- | --- |
@@ -271,7 +283,11 @@ Native Mandarin Pinyin, its 9-key layout and Flypy can suggest terms from past R
 
 Keep the original snapshot filenames and Rime metadata. Supported dictionary names are `fuyao_rime`, `fuyao_rime.custom`, `rime_ice`, `luna_pinyin`, `wanxiang` and `pinyin`. The importer accepts terms with 2–16 Chinese characters, valid Pinyin codes and positive counts. It skips invalid or sensitive entries. The device stores up to 100,000 word and reading pairs. Importing the same word and reading again keeps the higher count. Open encrypted `.fkb` files in **Backup and restore**.
 
-Terms, counts and code digests are encrypted on this device. Importing does not start a sync, write to Rime, replace personal terms or create training examples. Personal learning backups exclude these manually imported records. Choose **Clear imported records** and confirm to remove just these records. Original snapshots, personal terms and history index settings stay intact.
+**Find a term.** The list sorts records by Rime frequency, highest first. Each reading of a word has its own row. Search for any Chinese characters contained in the term, or enter a complete Pinyin, Flypy or 9-key code. For example, if the snapshot lists 你好 with the syllables `ni hao`, search for 好, `nihao`, `nihc` or `64426`. Flypy matching requires a separate, convertible syllable for each character.
+
+**Storage and deletion.** Only the terms, frequencies and code digests are stored, encrypted on this device. The keyboard matches a complete code against its digest. It cannot reconstruct the original Pinyin from the digest. Importing does not start a sync, write to Rime, replace personal terms or create training examples. Personal learning backups exclude manually imported records. If the device is locked or data is being restored, unlock it and wait for restoration to finish before browsing.
+
+Choose **Clear imported records** and confirm to remove only manually imported records. Original snapshots, personal terms and history index settings stay intact. **Clear learned preferences** handles learning data separately and preserves manual imports.
 
 #### Rime history and personal models
 
@@ -279,9 +295,9 @@ Terms, counts and code digests are encrypted on this device. Importing does not 
 
 **Learning overview** separates retained commits, effective commits after withdrawals and lifetime local commits. On upgrade, the lifetime counter starts with available local records. Today, seven days and thirty days use local dates. Personal suggestion acceptance is measured over completed choices where the menu offered extra personal suggestions. Compound words and Send feedback do not count as additional selections. A dash indicates insufficient observations.
 
-Open **Input model → Personal dictionary** to search and manage saved terms, even with personalized ranking off. A progress indicator appears while entries load. Separate messages indicate an empty dictionary and a search with no matches. Tap **Retry** if loading fails. Open a term to choose automatic ranking, pin, ignore or delete. Ignoring retains the entry and stops learning it. A deleted term can be learned again.
+Open **Input model → Personal dictionary** to search and manage terms learned on this device, even with personalized ranking off. Tap **View imported terms** to open the separate Rime imports list. A progress indicator appears while entries load. Separate messages indicate an empty dictionary and a search with no matches. Tap **Retry** if loading fails. Open a term to choose automatic ranking, pin, ignore or delete. Ignoring retains the entry and stops learning it. A deleted term can be learned again.
 
-Only model versions with verifiable training evidence are retained. Clearing associations removes context bonuses, mixed-language pairs and context features and resets personal models, while retaining independent terms and codes. Key calibration and personal models also have separate resets. **Clear learned preferences** clears local terms, learning events, manually imported Rime selections, personal models and key calibration. It disables history lookup and retains Rime user dictionaries.
+Only model versions with verifiable training evidence are retained. Clearing associations removes context bonuses, mixed-language pairs and context features and resets personal models, while retaining independent terms and codes. Key calibration and personal models also have separate resets. **Clear learned preferences** clears local terms, learning events, personal models and key calibration. It disables history lookup and preserves Rime user dictionaries and manually imported records.
 
 After 8 confirmed choices that differ from the first candidate, **Train automatically when idle** schedules a local fit. Each word can count up to 4 times toward that threshold. Both the training and validation windows need more than one selected word. At least 4 of the latest choices are held out to check ranking quality. Frequent repetitions have less influence, and a model that harms earlier or recent validation performance or demotes repeatedly accepted first choices is rejected. New samples can trigger another automatic run after 6 hours. You can still tap **Train personal model**. At 500 eligible choices, the keyboard also trains a small neural network and compares it with the existing ranker. Personal training adjusts local ranking preferences and leaves the base model weights unchanged. Selecting a prediction can use a digest of the last eight UTF-16 units committed in this session. Training makes no additional editor reads. First choices, words retained on Send and Rime history can affect preferences without creating fictitious alternative choices. Automatic training is scheduled when eligible. Startup and periodic checks cover deferred work. Unchanged samples skip automatic fitting. Android determines when the device is idle. Training pauses for typing, low battery, power saving, overheating or insufficient storage. Charging is optional.
 

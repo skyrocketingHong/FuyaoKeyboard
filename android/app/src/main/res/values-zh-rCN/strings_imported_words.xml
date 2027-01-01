@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="dictionary_source_imported">Rime 导入</string>
+    <string name="dictionary_import_manage">导入管理</string>
+    <string name="dictionary_import_browse">查看导入词条</string>
+    <string name="dictionary_import_search">搜索汉字或输入完整编码</string>
+    <string name="dictionary_import_frequency">Rime 词频 %1$d</string>
+    <string name="dictionary_import_empty">暂无导入词条</string>
+    <string name="dictionary_import_failed">无法读取导入词库，请重试。</string>
+    <string name="dictionary_import_locked">请解锁设备并等待数据恢复完成后再查看。</string>
+    <string name="dictionary_import_matches">找到 %1$d 条词音记录。</string>
+    <string name="native_dictionary_title">原生词库</string>
+    <string name="native_dictionary_summary">按语言浏览词条和管理导入记录</string>
+    <string name="native_dictionary_language">词库语言</string>
+    <string name="native_dictionary_source">词库来源</string>
+    <string name="native_dictionary_base">基础词库</string>
+    <string name="native_dictionary_dynamic">动态词库</string>
+    <string name="native_dictionary_base_search">搜索词条或读音</string>
+    <string name="native_dictionary_base_count">共 %1$d 条词音记录</string>
+    <string name="native_dictionary_no_base">尚未安装该语言的基础词库。</string>
+    <string name="native_dictionary_no_dynamic">尚未导入动态词库。</string>
+    <string name="native_dictionary_reading">%1$s / 词频 %2$d</string>
+    <string name="native_dictionary_weight">%1$s / 权重 %2$d</string>
+    <string name="native_dictionary_no_match">没有匹配的词条。</string>
+    <string name="native_dictionary_use">在候选中使用导入词</string>
+    <string name="native_dictionary_use_hint">使用本机导入的词条和词频，不写入学习记录。隐私输入框停用。</string>
+    <string name="native_dictionary_mandarin">普通话</string>
+    <string name="native_dictionary_cantonese">粤语</string>
+    <string name="native_dictionary_japanese">日语</string>
+    <string name="native_dictionary_english">英语</string>
+    <string name="native_dictionary_failure">无法读取词库，请重试。</string>
+</resources>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="dictionary_source_imported">Rime-Importe</string>
+    <string name="dictionary_import_manage">Importe verwalten</string>
+    <string name="dictionary_import_browse">Importierte Einträge anzeigen</string>
+    <string name="dictionary_import_search">Nach chinesischen Zeichen suchen oder vollständigen Code eingeben</string>
+    <string name="dictionary_import_frequency">Häufigkeit in Rime %1$d</string>
+    <string name="dictionary_import_empty">Noch keine importierten Einträge</string>
+    <string name="dictionary_import_failed">Das importierte Wörterbuch konnte nicht gelesen werden. Versuchen Sie es erneut.</string>
+    <string name="dictionary_import_locked">Entsperren Sie das Gerät und warten Sie, bis die Daten wiederhergestellt sind.</string>
+    <string name="dictionary_import_matches">Gefundene Wort-Lesart-Paare: %1$d</string>
+    <string name="native_dictionary_title">Native Wörterbücher</string>
+    <string name="native_dictionary_summary">Einträge nach Sprache durchsuchen und Importe verwalten</string>
+    <string name="native_dictionary_language">Wörterbuchsprache</string>
+    <string name="native_dictionary_source">Wörterbuchquelle</string>
+    <string name="native_dictionary_base">Grundwörterbuch</string>
+    <string name="native_dictionary_dynamic">Dynamisches Wörterbuch</string>
+    <string name="native_dictionary_base_search">Nach Einträgen oder Lesarten suchen</string>
+    <string name="native_dictionary_base_count">Wort-Lesart-Paare insgesamt: %1$d</string>
+    <string name="native_dictionary_no_base">Für diese Sprache ist kein Grundwörterbuch installiert.</string>
+    <string name="native_dictionary_no_dynamic">Es wurde noch kein dynamisches Wörterbuch importiert.</string>
+    <string name="native_dictionary_reading">%1$s / Häufigkeit %2$d</string>
+    <string name="native_dictionary_weight">%1$s / Gewichtung %2$d</string>
+    <string name="native_dictionary_no_match">Keine passenden Einträge.</string>
+    <string name="native_dictionary_use">Importierte Einträge als Vorschläge verwenden</string>
+    <string name="native_dictionary_use_hint">Verwendet lokal importierte Einträge und Häufigkeiten ohne neue Lerndaten zu speichern. In privaten Eingabefeldern deaktiviert.</string>
+    <string name="native_dictionary_mandarin">Mandarin</string>
+    <string name="native_dictionary_cantonese">Kantonesisch</string>
+    <string name="native_dictionary_japanese">Japanisch</string>
+    <string name="native_dictionary_english">Englisch</string>
+    <string name="native_dictionary_failure">Das Wörterbuch konnte nicht gelesen werden. Versuchen Sie es erneut.</string>
+</resources>

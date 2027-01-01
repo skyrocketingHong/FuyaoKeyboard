@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="dictionary_source_imported">Importados de Rime</string>
+    <string name="dictionary_import_manage">Gestionar importaciones</string>
+    <string name="dictionary_import_browse">Ver términos importados</string>
+    <string name="dictionary_import_search">Busca caracteres chinos o introduce un código completo</string>
+    <string name="dictionary_import_frequency">Frecuencia en Rime %1$d</string>
+    <string name="dictionary_import_empty">Aún no hay términos importados</string>
+    <string name="dictionary_import_failed">No se pudo leer el diccionario importado. Inténtalo de nuevo.</string>
+    <string name="dictionary_import_locked">Desbloquea el dispositivo y espera a que termine la restauración de datos para consultar los términos.</string>
+    <string name="dictionary_import_matches">Pares de palabra y lectura encontrados: %1$d</string>
+    <string name="native_dictionary_title">Diccionarios nativos</string>
+    <string name="native_dictionary_summary">Consultar términos por idioma y gestionar importaciones</string>
+    <string name="native_dictionary_language">Idioma del diccionario</string>
+    <string name="native_dictionary_source">Origen del diccionario</string>
+    <string name="native_dictionary_base">Diccionario base</string>
+    <string name="native_dictionary_dynamic">Diccionario dinámico</string>
+    <string name="native_dictionary_base_search">Buscar términos o pronunciaciones</string>
+    <string name="native_dictionary_base_count">Total de pares de palabra y lectura: %1$d</string>
+    <string name="native_dictionary_no_base">No se ha instalado el diccionario base de este idioma.</string>
+    <string name="native_dictionary_no_dynamic">Aún no se ha importado ningún diccionario dinámico.</string>
+    <string name="native_dictionary_reading">%1$s / Frecuencia %2$d</string>
+    <string name="native_dictionary_weight">%1$s / Peso %2$d</string>
+    <string name="native_dictionary_no_match">No se encontraron términos coincidentes.</string>
+    <string name="native_dictionary_use">Usar términos importados en las sugerencias</string>
+    <string name="native_dictionary_use_hint">Usa los términos y frecuencias importados en este dispositivo sin crear registros de aprendizaje. Se desactiva en campos privados.</string>
+    <string name="native_dictionary_mandarin">Mandarín</string>
+    <string name="native_dictionary_cantonese">Cantonés</string>
+    <string name="native_dictionary_japanese">Japonés</string>
+    <string name="native_dictionary_english">Inglés</string>
+    <string name="native_dictionary_failure">No se pudo leer el diccionario. Inténtalo de nuevo.</string>
+</resources>

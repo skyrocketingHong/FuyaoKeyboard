@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="dictionary_source_imported">Rime 匯入</string>
+    <string name="dictionary_import_manage">匯入管理</string>
+    <string name="dictionary_import_browse">查看匯入詞條</string>
+    <string name="dictionary_import_search">搜尋漢字或輸入完整編碼</string>
+    <string name="dictionary_import_frequency">Rime 詞頻 %1$d</string>
+    <string name="dictionary_import_empty">尚無匯入詞條</string>
+    <string name="dictionary_import_failed">無法讀取匯入的詞庫，請再試一次。</string>
+    <string name="dictionary_import_locked">請解鎖裝置，並等候資料還原完成後再查看。</string>
+    <string name="dictionary_import_matches">找到 %1$d 筆詞音紀錄。</string>
+    <string name="native_dictionary_title">原生詞庫</string>
+    <string name="native_dictionary_summary">依語言瀏覽詞條並管理匯入紀錄</string>
+    <string name="native_dictionary_language">詞庫語言</string>
+    <string name="native_dictionary_source">詞庫來源</string>
+    <string name="native_dictionary_base">基礎詞庫</string>
+    <string name="native_dictionary_dynamic">動態詞庫</string>
+    <string name="native_dictionary_base_search">搜尋詞條或讀音</string>
+    <string name="native_dictionary_base_count">共 %1$d 筆詞音紀錄</string>
+    <string name="native_dictionary_no_base">尚未安裝此語言的基礎詞庫。</string>
+    <string name="native_dictionary_no_dynamic">尚未匯入動態詞庫。</string>
+    <string name="native_dictionary_reading">%1$s / 詞頻 %2$d</string>
+    <string name="native_dictionary_weight">%1$s / 權重 %2$d</string>
+    <string name="native_dictionary_no_match">沒有符合的詞條。</string>
+    <string name="native_dictionary_use">在候選詞中使用匯入的詞條</string>
+    <string name="native_dictionary_use_hint">使用本機匯入的詞條及詞頻，不寫入學習紀錄。隱私輸入欄位會停用此功能。</string>
+    <string name="native_dictionary_mandarin">普通話</string>
+    <string name="native_dictionary_cantonese">粵語</string>
+    <string name="native_dictionary_japanese">日語</string>
+    <string name="native_dictionary_english">英語</string>
+    <string name="native_dictionary_failure">無法讀取詞庫，請再試一次。</string>
+</resources>

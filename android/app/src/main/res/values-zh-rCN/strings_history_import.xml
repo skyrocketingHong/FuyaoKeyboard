@@ -1,9 +1,9 @@
 <resources>
     <string name="history_import_title">导入 Rime 选词记录</string>
-    <string name="history_import_note">用于扶摇原生全拼、小鹤双拼和九键，无需模型。请开启个性化学习、个性化候选召回和该方案的选词学习。</string>
+    <string name="history_import_note">导入词条可直接用于原生普通话全拼、小鹤双拼和九宫格候选，无需启用模型、个性化学习或自动同步。在“原生词库”中关闭候选使用后，仍可查看词条。</string>
     <string name="history_import_local">导入本机同步快照</string>
     <string name="history_import_file">选择快照或备份文件</string>
-    <string name="history_import_confirm">读取已有快照、.userdb.txt 或未加密的 .fuyaokeyboardbackup 中的拼音词条。只在本机加密保存，重复词频取较高值。不会启动同步、写入 Rime 或覆盖个人词库。</string>
+    <string name="history_import_confirm">从快照或未加密的 Rime 备份读取拼音词条。仅在本机加密保存词条、词频和编码摘要，同词同音保留较高词频。不会启动同步、写入 Rime 或覆盖个人词库。</string>
     <string name="history_import_count">已保存 %1$d 条词音记录</string>
     <string name="history_import_result">新增 %1$d 条，更新 %2$d 条，重复 %3$d 条，跳过 %4$d 条。</string>
     <string name="history_import_no_snapshot">没有可导入的本机拼音快照。请先在 Rime 中手动同步，或选择文件。</string>
