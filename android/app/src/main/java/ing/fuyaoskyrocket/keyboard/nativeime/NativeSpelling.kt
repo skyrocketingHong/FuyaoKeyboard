@@ -5,10 +5,11 @@ import ing.fuyaoskyrocket.keyboard.lm.SpellingAdapter
 
 /** A spelling consumes raw keystrokes. Its label always refers to the canonical dictionary reading. */
 internal class NativeSpelling(dict: Dictionary, method: String, fuzzy: Set<String>) {
-    data class Match(val id: Int, val cost: Int, val short: Boolean = false)
+    data class Match(val id: Int, val cost: Int, val short: Boolean = false, val fuzzy: Boolean = false)
 
     private val spellings = HashMap<String, MutableList<Match>>()
     private val prefixes = HashMap<String, MutableList<Match>>()
+    private val omissions = HashMap<String, MutableList<Int>>()
 
     init {
         val root = METHODS.getValue(method)
@@ -27,8 +28,8 @@ internal class NativeSpelling(dict: Dictionary, method: String, fuzzy: Set<Strin
                 "jyutping" -> reading.dropLast(1)
                 else -> reading
             }
-            fun add(key: String, cost: Int = 0, abbreviated: Boolean = false) {
-                spellings.getOrPut(key) { mutableListOf() }.add(Match(id, cost, abbreviated))
+            fun add(key: String, cost: Int = 0, abbreviated: Boolean = false, alias: Boolean = false) {
+                spellings.getOrPut(key) { mutableListOf() }.add(Match(id, cost, abbreviated, alias))
             }
             add(code)
             if (method == "jyutping") {
@@ -36,7 +37,12 @@ internal class NativeSpelling(dict: Dictionary, method: String, fuzzy: Set<Strin
                 if (code.length > 1) add(code.take(1), 3700, true)
             }
             if (method == "pinyin") {
-                for (alias in aliases(code, fuzzy)) add(alias, 1800)
+                for (alias in aliases(code, fuzzy)) add(alias, 1800, alias = true)
+                // Store one missing key per canonical syllable, never per fuzzy or abbreviated alias.
+                if (code.length >= 3) for (i in code.indices) {
+                    val cut = code.removeRange(i, i + 1)
+                    omissions.getOrPut(cut) { mutableListOf() }.add(id)
+                }
                 if (code.length > 1) add(code.take(1), 3700, true)
                 if (code.length > 2 && code.take(2) in initials) add(code.take(2), 2700, true)
             }
@@ -51,6 +57,7 @@ internal class NativeSpelling(dict: Dictionary, method: String, fuzzy: Set<Strin
 
     fun lookup(key: String): List<Match> = spellings[key].orEmpty()
     fun incomplete(key: String): List<Match> = prefixes[key].orEmpty()
+    fun missingKey(key: String): List<Int> = omissions[key].orEmpty()
 
     private companion object {
         val initials = setOf("zh", "ch", "sh")

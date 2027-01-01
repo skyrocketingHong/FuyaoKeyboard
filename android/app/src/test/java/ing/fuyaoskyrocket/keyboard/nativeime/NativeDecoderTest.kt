@@ -104,10 +104,29 @@ class NativeDecoderTest {
         val decoder = store().current()!!
         fun words(raw: String, rule: String, correct: Boolean = false) =
             decoder.decode("pinyin", raw, setOf(rule), true, correct, 20)
-        assertTrue(words("zongguo", "z>zh").any { it.text == "中国" && !it.correction })
+        assertTrue(words("zongguo", "z>zh", true).any { it.text == "中国" && it.fuzzy && !it.correction })
+        assertTrue(words("zongguonihao", "z>zh", true).any { it.text == "中国你好" && it.fuzzy && !it.correction })
+        assertFalse(words("zhongguo", "z>zh", true).first().fuzzy)
         assertFalse(words("zongguo", "zh>z").any { it.text == "中国" })
         assertFalse(words("nihoa", "").any { it.correction })
         assertTrue(words("nihoa", "", true).any { it.correction && it.text == "你好" })
+    }
+
+    @Test fun missingAndExtraLettersNeedConfirmationAndBrokenSpellingKeepsTheTail() {
+        val decoder = store().current()!!
+        fun words(raw: String, correct: Boolean = true) =
+            decoder.decode("pinyin", raw, emptySet(), false, correct, 32)
+        for (raw in listOf("niihao", "nihaao", "niho", "niqhao")) {
+            assertTrue(raw, words(raw).any { it.text == "你好" && it.consumed == raw.length && it.correction && !it.fuzzy })
+            assertFalse(raw, words(raw, false).any { it.correction })
+        }
+        assertFalse(words("nihao").any { it.correction })
+        assertFalse(words("niha").any { it.correction && it.text == "你好" })
+        assertFalse(words("niihhoa").any { it.correction && it.text == "你好" })
+        assertFalse(words("ni'h'ao").any { it.text == "你好" })
+        val broken = words("nihaoshijieqqq").first()
+        assertEquals("你好世界", broken.text)
+        assertEquals(11, broken.consumed)
     }
 
     @Test fun malformedImportNeverReplacesTheLastGoodMapping() {

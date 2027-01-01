@@ -9,9 +9,9 @@ internal class NativeDecoder(private val dict: Dictionary) {
     private data class Profile(val method: String, val fuzzy: Set<String>)
     @Volatile private var cache: Pair<Profile, NativeSpelling>? = null
 
-    private data class Arc(val to: Int, val id: Int, val penalty: Int, val corrected: Boolean)
-    private data class Prefix(val node: Int, val reading: String, val penalty: Int, val corrected: Boolean)
-    private data class Result(val word: NativeWord, val score: Int)
+    private data class Arc(val to: Int, val id: Int, val penalty: Int, val corrected: Boolean, val fuzzy: Boolean = false)
+    private data class Prefix(val node: Int, val reading: String, val penalty: Int, val corrected: Boolean, val fuzzy: Boolean = false)
+    private data class Result(val word: NativeWord, val score: Int, val exact: Boolean = true)
 
     private fun spelling(method: String, fuzzy: Set<String>): NativeSpelling {
         val key = Profile(method, if (method == "pinyin") fuzzy.toSet() else emptySet())
@@ -30,9 +30,10 @@ internal class NativeDecoder(private val dict: Dictionary) {
         if (code.isEmpty() || code.first() == '\'') return emptyList()
         val spelling = spelling(method, fuzzy)
         val repair = method == "pinyin" && correct && code.length in 3..40 &&
-            code.any { it in "aeiouv" } && !canSpell(spelling, code)
+            code.all { it in 'a'..'z' || it == '\'' } && code.any { it in "aeiouv" }
+        val valid = !repair || canSpell(spelling, code)
         val edges = Array(code.length) { start ->
-            arcs(spelling, code, start, abbreviate, repair, kana != null)
+            arcs(spelling, code, start, abbreviate, repair, valid, kana != null)
         }
         val beams = Array(code.length + 1) { mutableListOf<Result>() }
         val prefixes = mutableListOf<Result>()
@@ -55,23 +56,27 @@ internal class NativeDecoder(private val dict: Dictionary) {
                     if (offset > 0 && consumed > 0) {
                         val width = if (start == 0) minOf(max, if (head.penalty == 0) 2048 else 32) else 4
                         dict.words(head.node, width) { text, score ->
+                            if (head.corrected && score < 4200) return@words
                             val cost = when {
                                 root == 0 && method == "pinyin" && head.reading == code -> 11900
                                 root == 0 && text.length == 1 -> 16000
                                 else -> 14500
                             }
-                            words += Result(NativeWord(text, consumed, head.corrected, head.reading), score - cost - head.penalty)
+                            words += Result(NativeWord(text, consumed, head.corrected, head.reading, head.fuzzy),
+                                score - cost - head.penalty, head.penalty == 0)
                         }
                     }
                     if (pos == code.length || dict.children(head.node).isEmpty() || budget <= 0) continue
                     for (arc in edges[pos]) {
                         if (--budget <= 0) break
-                        if (arc.corrected && head.corrected) continue
+                        // A repair must be the only non-exact edge in the complete input.
+                        if (arc.corrected && head.penalty != 0 || head.corrected && arc.penalty != 0) continue
                         val node = dict.child(head.node, arc.id)
                         if (node == -1) continue
                         val part = dict.units[arc.id]
                         val reading = if (root == 2 || head.reading.isEmpty()) head.reading + part else head.reading + " " + part
-                        active[arc.to - start] += Prefix(node, reading, head.penalty + arc.penalty, head.corrected || arc.corrected)
+                        active[arc.to - start] += Prefix(node, reading, head.penalty + arc.penalty,
+                            head.corrected || arc.corrected, head.fuzzy || arc.fuzzy)
                     }
                 }
                 if (words.isEmpty()) continue
@@ -83,12 +88,13 @@ internal class NativeDecoder(private val dict: Dictionary) {
                 // Keep several competing segmentations. Never drop the suffix on a partial selection.
                 for (part in words.take(6)) {
                     for (prev in paths) {
-                        if (prev.word.correction && part.word.correction) continue
+                        if (prev.word.correction && !part.exact || part.word.correction && !prev.exact) continue
                         val result = if (start == 0) part else {
                             val join = if (root == 2) "" else " "
                             Result(NativeWord(prev.word.text + part.word.text, consumed,
-                                prev.word.correction || part.word.correction, prev.word.reading + join + part.word.reading),
-                                prev.score + part.score)
+                                prev.word.correction || part.word.correction, prev.word.reading + join + part.word.reading,
+                                prev.word.fuzzy || part.word.fuzzy),
+                                prev.score + part.score, prev.exact && part.exact)
                         }
                         beams[pos].add(result)
                         if (start != 0 && consumed == raw.length) complete.add(result)
@@ -103,17 +109,28 @@ internal class NativeDecoder(private val dict: Dictionary) {
         }
         complete.sortByDescending { it.score }
         val ranked = complete.filterNot { it.word.correction }
-        ranked.take(2).forEach { add(it.word) }
+        val best = ranked.firstOrNull()
+        val repairHits = complete.asSequence().filter { it.word.correction }
+            .distinctBy { it.word.text }.take(2).toList()
+        val offer = repairHits.isNotEmpty() && (best == null ||
+            best.score < -11000 && repairHits.first().score > best.score + 900)
+        // If the final syllable is broken, retain the longest confirmed prefix, including
+        // phrases formed across dictionary entries. The editor continues with the exact suffix.
+        if (best == null || offer && !best.exact) {
+            for (pos in beams.lastIndex - 1 downTo 1) {
+                val segment = beams[pos].filter { it.exact }.maxByOrNull { it.score } ?: continue
+                add(segment.word)
+                break
+            }
+        }
+        if (result.isEmpty()) ranked.take(2).forEach { add(it.word) }
         if (kana != null) {
             add(NativeWord(kana.text, kana.offsets.last(), reading = kana.text))
             add(NativeWord(kana.katakana, kana.offsets.last(), reading = kana.text))
         }
         val segments = prefixes.sortedByDescending { it.score + it.word.consumed * 750 }
         if (result.isEmpty()) segments.firstOrNull()?.let { add(it.word) }
-        if (ranked.isEmpty() || (ranked.first().score < -11000 &&
-                (complete.firstOrNull { it.word.correction }?.score ?: Int.MIN_VALUE) > ranked.first().score)) {
-            complete.asSequence().filter { it.word.correction }.distinctBy { it.word.text }.take(2).forEach { add(it.word) }
-        }
+        if (offer) repairHits.forEach { add(it.word) }
         ranked.take(8).forEach { add(it.word) }
         segments.take(4).forEach { add(it.word) }
         ranked.forEach { add(it.word) }
@@ -121,7 +138,7 @@ internal class NativeDecoder(private val dict: Dictionary) {
         return result
     }
 
-    /** Complete spellings (including configured fuzzy readings) are never autocorrected. */
+    /** A valid spelling can only get a duplicate-key suggestion. Never expand fuzzy aliases twice. */
     private fun canSpell(index: NativeSpelling, code: String): Boolean {
         val reached = BooleanArray(code.length + 1)
         reached[0] = true
@@ -135,7 +152,8 @@ internal class NativeDecoder(private val dict: Dictionary) {
         return reached.last()
     }
 
-    private fun arcs(index: NativeSpelling, code: String, start: Int, abbreviate: Boolean, correct: Boolean, kana: Boolean): List<Arc> {
+    private fun arcs(index: NativeSpelling, code: String, start: Int, abbreviate: Boolean,
+                     correct: Boolean, valid: Boolean, kana: Boolean): List<Arc> {
         val list = mutableListOf<Arc>()
         for (end in start + 1..minOf(start + (if (kana) 1 else 8), code.length)) {
             if (code[end - 1] == '\'') break
@@ -143,17 +161,31 @@ internal class NativeDecoder(private val dict: Dictionary) {
             val to = if (code.getOrNull(end) == '\'') end + 1 else end
             for (match in index.lookup(key)) {
                 if (match.short && (!abbreviate || code.getOrNull(end) == '\'')) continue
-                list += Arc(to, match.id, match.cost, false)
+                list += Arc(to, match.id, match.cost, false, match.fuzzy)
             }
             if (end == code.length) {
                 for (match in index.incomplete(key)) list += Arc(end, match.id, match.cost, false)
             }
-            if (correct && key.length in 2..6) {
-                for (edited in edits(key)) {
-                    for (match in index.lookup(edited)) {
-                        if (match.cost == 0) list += Arc(to, match.id, 5500, true)
-                    }
+            if (!correct || key.length < 2) continue
+            fun accept(repaired: String, penalty: Int) {
+                for (match in index.lookup(repaired)) {
+                    if (match.cost == 0) list += Arc(to, match.id, penalty, true)
                 }
+            }
+            if (key.length >= 3) for (i in key.indices) {
+                val repeated = i > 0 && key[i] == key[i - 1]
+                if (repeated || !valid) accept(key.removeRange(i, i + 1), if (repeated) 3300 else 6300)
+            }
+            if (valid) continue
+            for (id in index.missingKey(key)) {
+                // A final incomplete syllable already has normal prefix candidates.
+                if (end < code.length || !dict.units[id].startsWith(key)) list += Arc(to, id, 5900, true)
+            }
+            for (i in key.indices) {
+                if (i > 0 && key[i - 1] != key[i]) {
+                    accept(key.replaceRange(i - 1, i + 1, "" + key[i] + key[i - 1]), 4100)
+                }
+                for (ch in nearby[key[i]].orEmpty()) accept(key.replaceRange(i, i + 1, ch.toString()), 5500)
             }
         }
         return list.sortedBy { it.penalty }.distinctBy { it.to to it.id }
@@ -189,12 +221,5 @@ internal class NativeDecoder(private val dict: Dictionary) {
         val nearby = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm").flatMap { row ->
             row.indices.map { i -> row[i] to listOfNotNull(row.getOrNull(i - 1), row.getOrNull(i + 1)) }
         }.toMap()
-
-        fun edits(code: String): List<String> = buildList {
-            for (i in code.indices) {
-                if (i > 0 && code[i - 1] != code[i]) add(code.replaceRange(i - 1, i + 1, "" + code[i] + code[i - 1]))
-                for (ch in nearby[code[i]].orEmpty()) add(code.replaceRange(i, i + 1, ch.toString()))
-            }
-        }
     }
 }
