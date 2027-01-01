@@ -57,4 +57,5 @@
     <string name="profiles_current">当前</string>
     <string name="profiles_model_failed">模型不可用，已保留当前方案的原始候选。</string>
     <string name="profiles_output">简繁输出</string>
+    <string name="profiles_rime_order">此处调整 Rime 部署顺序。键盘切换顺序请在“输入方案”中调整。</string>
 </resources>

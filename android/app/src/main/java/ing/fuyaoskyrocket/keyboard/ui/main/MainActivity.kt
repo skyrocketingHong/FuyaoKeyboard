@@ -39,6 +39,8 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.profiles.Profiles
+import ing.fuyaoskyrocket.keyboard.profiles.nativeMethods
+import ing.fuyaoskyrocket.keyboard.nativeime.NativeLexicons
 import ing.fuyaoskyrocket.keyboard.profiles.refreshInstalledProfiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -82,7 +84,15 @@ open class MainActivity : AppCompatActivity() {
         hasPendingIntent = savedInstanceState == null
         lifecycleScope.launch {
             val nativeReady = withContext(Dispatchers.IO) { Profiles.current()?.native == true }
-            val needsInstall = !nativeReady && !refreshInstalledProfiles() && Profiles.current() == null
+            val rimeReady = !nativeReady && refreshInstalledProfiles()
+            val needsInstall = !nativeReady && !rimeReady && withContext(Dispatchers.IO) {
+                // A dictionary is published atomically before its settings, and can outlive
+                // a restore of older settings. Recover it without asking for the file again.
+                if (Profiles.current() == null && nativeMethods.any(NativeLexicons::available)) {
+                    Profiles.installed(nativeMethods)
+                }
+                Profiles.current() == null
+            }
             findViewById<View>(R.id.schema_check).isVisible = false
             if (needsInstall) {
                 val install = findViewById<ComposeView>(R.id.schema_install)

@@ -57,4 +57,5 @@
     <string name="profiles_current">Current</string>
     <string name="profiles_model_failed">Model unavailable. Using the profile’s original candidates.</string>
     <string name="profiles_output">Output script</string>
+    <string name="profiles_rime_order">This list sets the Rime deployment order. To reorder the keyboard switcher, open Input profiles.</string>
 </resources>

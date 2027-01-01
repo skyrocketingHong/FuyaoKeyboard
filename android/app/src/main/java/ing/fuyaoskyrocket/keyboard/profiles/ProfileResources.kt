@@ -20,6 +20,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.nativeime.NativeLexicons
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.rime.RimeSchemaState
+import ing.fuyaoskyrocket.keyboard.rime.ui.runSafely
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
 import ing.fuyaoskyrocket.keyboard.ui.compose.ProgressRow
 import ing.fuyaoskyrocket.keyboard.utils.toast
@@ -36,10 +37,10 @@ internal suspend fun refreshInstalledProfiles(): Boolean {
         Profiles.sync(emptyList())
         return false
     }
-    if (!RimeRepository.hasUsableSchema()) return false
-    RimeRepository.refresh()
-    val ready = RimeRepository.schemas.value as? RimeSchemaState.Ready ?: return false
-    return syncInstalledProfiles(ready)
+    // hasUsableSchema also publishes the enabled schemas and previous selection on the input queue.
+    val usable = runSafely { RimeRepository.hasUsableSchema() }.getOrDefault(false)
+    if (!usable) Profiles.sync(emptyList())
+    return usable
 }
 
 internal suspend fun syncInstalledProfiles(ready: RimeSchemaState.Ready): Boolean = withContext(Dispatchers.IO) {
@@ -49,6 +50,7 @@ internal suspend fun syncInstalledProfiles(ready: RimeSchemaState.Ready): Boolea
         if (!RimeRepository.files.hasDeployedSchema(listOf(id))) return@mapNotNull null
         InputMethodEntry("rime", name, name, id)
     }
+    if (RimeRepository.schemas.value !== ready) return@withContext false
     Profiles.sync(entries, ready.current)
     entries.isNotEmpty()
 }

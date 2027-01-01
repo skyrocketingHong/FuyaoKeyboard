@@ -74,7 +74,7 @@ internal fun ProfileModelStatus(ready: Boolean) {
         if (profile != null) {
             InfoRow(stringResource(R.string.profiles_current), profile.name)
             val localState = when {
-                !profile.model -> R.string.disabled
+                !profile.model || profile.language != "zh-Hans" || !(profile.rank || profile.predict) -> R.string.disabled
                 local.failed -> R.string.profiles_model_failed
                 local.details == null -> R.string.lm_absent
                 !TextModels.matchesLanguage(local.details) -> R.string.lm_bind_hans

@@ -56,6 +56,8 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.rime.RimeDeployState
 import ing.fuyaoskyrocket.keyboard.rime.RimeEngineState
+import ing.fuyaoskyrocket.keyboard.profiles.Profiles
+import ing.fuyaoskyrocket.keyboard.profiles.profileSnapshot
 import ing.fuyaoskyrocket.keyboard.rime.RimeSchemaInfo
 import ing.fuyaoskyrocket.keyboard.rime.RimeSchemaState
 import ing.fuyaoskyrocket.keyboard.rime.selectAllRemovable
@@ -405,6 +407,9 @@ private fun Schemas(
     }
     when (state) {
         is RimeSchemaState.Ready -> {
+            profileSnapshot()
+            val activeId = Profiles.current()?.schemaId
+            NoteText(stringResource(R.string.profiles_rime_order))
             if (hasPendingChanges && enabled.isEmpty()) {
                 NoteText(stringResource(R.string.rime_keep_one_schema))
             }
@@ -412,7 +417,7 @@ private fun Schemas(
             fun Entry(schema: RimeSchemaInfo, active: Boolean) {
                 val id = schema.schemaId
                 val canDelete = editable && id in eligible && enabled.any { it.schemaId != id }
-                SchemaRow(exits, schema, active, state.current == id, applyEnabled, onToggle,
+                SchemaRow(exits, schema, active, activeId == id, applyEnabled, onToggle,
                     if (canDelete) { _ -> open(SchemaStep.Confirm, id) } else null, onOpen)
             }
             if (enabled.isNotEmpty()) SettingsGroup {

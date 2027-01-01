@@ -7,8 +7,10 @@ import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.input.keyboard.InputProfile
+import ing.fuyaoskyrocket.keyboard.lm.InputMode
 import ing.fuyaoskyrocket.keyboard.lm.LanguageBinding
 import ing.fuyaoskyrocket.keyboard.nativeime.NativeLexicons
+import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -99,6 +101,12 @@ internal object Profiles {
         json.decodeFromString<ProfileCatalog>(raw).also { data ->
             require(data.items.all { it.id.isNotBlank() && it.name.isNotBlank() })
             require(data.items.distinctBy { it.id }.size == data.items.size)
+        }.let { data ->
+            // Settings can be restored without the Rime package. Do not offer stale profiles
+            // before the engine has started, even if the restored default is a native profile.
+            data.copy(schemas = data.schemas.filterTo(mutableSetOf()) {
+                RimeRepository.files.hasDeployedSchema(listOf(it))
+            })
         }
     }.getOrDefault(ProfileCatalog())
 
@@ -176,8 +184,12 @@ internal object Profiles {
         return true
     }
 
-    @Synchronized fun remove(id: String) =
-        catalog.items.any { it.id == id && it.isCopy } && replace(id, null)
+    @Synchronized fun remove(id: String): Boolean {
+        if (catalog.items.none { it.id == id && it.isCopy } || !replace(id, null)) return false
+        val obsolete = local.all.filter { (key, value) -> key.startsWith("app:") && value == id }
+        if (obsolete.isNotEmpty()) local.edit { obsolete.keys.forEach { remove(it) } }
+        return true
+    }
 
     @Synchronized fun duplicate(id: String, name: String): String? {
         val index = catalog.items.indexOfFirst { it.id == id }
@@ -199,16 +211,18 @@ internal object Profiles {
             val id = entry.schemaId
             val name = entry.schemaName.ifBlank { id }
             val profile = InputProfile.resolve(id, name, saved)
-            val allow = oldModel && id !in excluded && LanguageBinding.eligible(id, name, saved)
+            val eligible = LanguageBinding.eligible(id, name, saved)
+            val language = if (profile == InputProfile.Other && eligible) "zh-Hans" else profile.tag
+            val allow = oldModel && id !in excluded && eligible
             KeyboardProfile(id = "rime:$id", name = name, schemaId = id,
                 method = if (profile == InputProfile.Numeric) "t9" else "rime",
-                language = profile.tag, model = allow, rank = allow, predict = allow && settings.lmNext.getValue(),
+                language = language, model = allow, rank = allow, predict = allow && settings.lmNext.getValue(),
                 conversions = false, abbreviate = false, correct = false)
         }
         val initial = initialSchema?.takeIf { it in ids }?.let { "rime:$it" }
         if (!catalog.migrated && inputs.isNotEmpty()) {
             // Preserve the effective deployed grammar, including the old Smart preset.
-            settings.traditionalWanxiang.setValue(ing.fuyaoskyrocket.keyboard.lm.InputMode.current().wanxiang)
+            settings.traditionalWanxiang.setValue(InputMode.current().wanxiang)
         }
         publish(catalog.copy(schemas = ids, migrated = true).merge(additions, initial))
     }

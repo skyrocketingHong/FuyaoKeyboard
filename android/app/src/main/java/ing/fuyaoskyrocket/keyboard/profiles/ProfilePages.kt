@@ -55,6 +55,7 @@ internal fun KeyboardPage.ProfilesPage() {
     val usable = profiles.filter { it.enabled && Profiles.available(it) }
     val default = Profiles.default()
     val active = Profiles.current()
+    val rememberApps = Profiles.rememberApps
     val importer = viewModel<DictionaryImport>(activity)
     val update by RimeUpdateService.manager.state.collectAsStateWithLifecycle()
     WithHeader(R.string.profiles_title) {
@@ -70,7 +71,7 @@ internal fun KeyboardPage.ProfilesPage() {
                             onSelected = { id, _ -> Profiles.setDefault(id) }
                         )
                         FuyaoSwitchPreference(stringResource(R.string.profiles_remember),
-                            checked = Profiles.rememberApps,
+                            checked = rememberApps,
                             onChange = { Profiles.rememberApps = it },
                             summary = stringResource(R.string.profiles_remember_note))
                     }
@@ -114,6 +115,8 @@ internal fun KeyboardPage.ProfilePage() {
         if (!Profiles.update(id, edit)) context.toast(R.string.profiles_last)
     }
     val available = Profiles.available(item)
+    val active = Profiles.current()?.id == id
+    val default = Profiles.default()?.id == id
     WithHeader(item.name) {
         SettingsScreen {
             SettingsGroup {
@@ -121,10 +124,10 @@ internal fun KeyboardPage.ProfilePage() {
                 FuyaoSwitchPreference(stringResource(R.string.profiles_enabled), item.enabled,
                     { on -> change { it.copy(enabled = on) } }, enabled = available || item.enabled)
                 if (!available) item.status()?.let { NoteText(it) }
-                if (available && item.enabled && (Profiles.current()?.id != id || Profiles.default()?.id != id)) SettingsActionRow {
-                    if (Profiles.current()?.id != id) FuyaoTonalButton(
+                if (available && item.enabled && (!active || !default)) SettingsActionRow {
+                    if (!active) FuyaoTonalButton(
                         stringResource(R.string.profiles_activation), { Profiles.activate(id) }, Modifier.weight(1f))
-                    if (Profiles.default()?.id != id) FuyaoTonalButton(
+                    if (!default) FuyaoTonalButton(
                         stringResource(R.string.profiles_set_default), { Profiles.setDefault(id) }, Modifier.weight(1f))
                 }
                 SettingsActionRow {
@@ -194,17 +197,20 @@ private fun KeyboardPage.NativeDetails(item: KeyboardProfile, change: Change) {
             stringResource(if (item.method == "t9") R.string.profile_number else R.string.profile_qwerty))
         if (item.method == "jyutping") NoteText(stringResource(R.string.profiles_tone))
     }
-    FuyaoSettingsGroup(stringResource(R.string.profiles_phonetic)) {
-        if (item.method == "pinyin") {
+    val abbreviations = item.method == "pinyin" || item.method == "jyutping"
+    if (abbreviations || item.language == "zh-Hans") FuyaoSettingsGroup(stringResource(R.string.profiles_phonetic)) {
+        if (abbreviations) {
             FuyaoSwitchPreference(stringResource(R.string.profiles_abbreviate), item.abbreviate,
                 { on -> change { it.copy(abbreviate = on) } })
+        }
+        if (item.method == "pinyin") {
             SettingsDestination(R.string.profiles_fuzzy, stringResource(R.string.profiles_fuzzy_count, item.fuzzy.size)) {
                 navigate(SettingsRoute.Fuzzy(item.id))
             }
             FuyaoSwitchPreference(stringResource(R.string.lm_correction), item.correct,
                 { on -> change { it.copy(correct = on) } })
         }
-        FuyaoSwitchPreference(stringResource(R.string.convert_automatic), item.conversions,
+        if (item.language == "zh-Hans") FuyaoSwitchPreference(stringResource(R.string.convert_automatic), item.conversions,
             { on -> change { it.copy(conversions = on) } })
     }
 }
@@ -232,20 +238,21 @@ private fun ProfileModel(item: KeyboardProfile, change: Change) {
     val supported = item.language == "zh-Hans"
     FuyaoSettingsGroup(stringResource(R.string.lm_mode)) {
         NoteText(stringResource(if (item.native) R.string.profiles_native_model else R.string.profiles_rime_model))
+        if (!supported) return@FuyaoSettingsGroup
         if (item.native) {
-            FuyaoSwitchPreference(stringResource(R.string.profiles_model), supported && item.model,
-                { on -> change { it.copy(model = on) } }, enabled = supported)
+            FuyaoSwitchPreference(stringResource(R.string.profiles_model), item.model,
+                { on -> change { it.copy(model = on) } })
         }
-        val effective = supported && (!item.native || item.model)
-        FuyaoSwitchPreference(stringResource(R.string.profiles_rank), supported && item.rank && item.model,
+        val effective = !item.native || item.model
+        FuyaoSwitchPreference(stringResource(R.string.profiles_rank), item.rank && item.model,
             { on -> change { it.ranking(on) } }, enabled = effective)
-        FuyaoSwitchPreference(stringResource(R.string.profiles_predict), supported && item.predict && item.model,
+        FuyaoSwitchPreference(stringResource(R.string.profiles_predict), item.predict && item.model,
             { on -> change { it.prediction(on) } }, enabled = effective)
-        if (item.model && supported) ProfileModelSelector(item.modelId) { key ->
+        if (item.model) ProfileModelSelector(item.modelId) { key ->
             change { it.copy(modelId = key) }
         }
-        if (item.native) FuyaoSwitchPreference(stringResource(R.string.profiles_learn), supported && item.learn,
-            { on -> change { it.copy(learn = on) } }, enabled = supported,
+        if (item.native) FuyaoSwitchPreference(stringResource(R.string.profiles_learn), item.learn,
+            { on -> change { it.copy(learn = on) } },
             summary = stringResource(R.string.profiles_learn_note))
     }
 }
