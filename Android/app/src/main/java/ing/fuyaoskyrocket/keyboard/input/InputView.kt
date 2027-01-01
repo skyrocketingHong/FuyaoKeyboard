@@ -50,7 +50,6 @@ import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditComponent
 import ing.fuyaoskyrocket.keyboard.input.status.StatusAreaWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
 import ing.fuyaoskyrocket.keyboard.input.voice.VoiceInputWindow
-import ing.fuyaoskyrocket.keyboard.utils.unset
 import org.mechdancer.dependency.DynamicScope
 import org.mechdancer.dependency.manager.wrapToUniqueComponent
 import splitties.dimensions.dp
@@ -83,6 +82,8 @@ class InputView(
     private val panelMaterial: HyperPanelMaterial?
     private var dispatchedBottomBarInset = 0
     private var bottomBarInset = 0
+    private var safeSideInset = 0
+    private var appliedSidePadding = -1
     private val windowLocation = IntArray(2)
     private val bottomBackdrop: KeyboardBottomBackdrop
     internal val panelBackdrop get() = bottomBackdrop.panel
@@ -257,9 +258,8 @@ class InputView(
             add(windowManager.view, lParams {
                 topToTop = topRow.id
                 bottomOfParent()
-                /**
-                 * set start and end constrain in [updateKeyboardSize]
-                 */
+                startToEndOf(leftPaddingSpace)
+                endToStartOf(rightPaddingSpace)
             })
             // Scrolling panels continue under the header. The header owns touches in its band.
             topRow.bringToFront()
@@ -268,7 +268,8 @@ class InputView(
             add(cardMenu, lParams {
                 topToTop = topRow.id
                 above(bottomPaddingSpace)
-                centerHorizontally()
+                startToEndOf(leftPaddingSpace)
+                endToStartOf(rightPaddingSpace)
             })
             add(bottomPaddingSpace, lParams {
                 startToEndOf(leftPaddingSpace)
@@ -318,32 +319,17 @@ class InputView(
             height = size.bottomPaddingPx + (dock?.takeIf { it.parent === bottomPaddingSpace }?.rowHeight ?: 0)
         }
         windowManager.resize(size.heightPx, bottomPaddingSpace.layoutParams.height + bottomBarInset)
-        val sidePadding = size.sidePaddingPx
-        if (sidePadding == 0) {
-            // hide side padding space views when unnecessary
-            leftPaddingSpace.visibility = GONE
-            rightPaddingSpace.visibility = GONE
-            windowManager.view.updateLayoutParams<LayoutParams> {
-                startToEnd = unset
-                endToStart = unset
-                startOfParent()
-                endOfParent()
-            }
-        } else {
-            leftPaddingSpace.visibility = VISIBLE
-            rightPaddingSpace.visibility = VISIBLE
-            leftPaddingSpace.updateLayoutParams {
-                width = sidePadding
-            }
-            rightPaddingSpace.updateLayoutParams {
-                width = sidePadding
-            }
-            windowManager.view.updateLayoutParams<LayoutParams> {
-                startToStart = unset
-                endToEnd = unset
-                startToEndOf(leftPaddingSpace)
-                endToStartOf(rightPaddingSpace)
-            }
+        updateSidePadding()
+    }
+
+    private fun updateSidePadding() {
+        // Only the keys and controls need safe edges. The background always spans the panel.
+        val sidePadding = maxOf(size.sidePaddingPx, safeSideInset)
+        if (sidePadding == appliedSidePadding) return
+        appliedSidePadding = sidePadding
+        for (space in listOf(leftPaddingSpace, rightPaddingSpace)) {
+            space.visibility = if (sidePadding > 0) VISIBLE else GONE
+            space.updateLayoutParams { width = sidePadding }
         }
         // Keep toolbar icons inside the continuous top corners at large radii.
         val barInset = maxOf(sidePadding, panelEffects.toolbarInsetPx)
@@ -354,18 +340,18 @@ class InputView(
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         dispatchedBottomBarInset = getNavBarBottomInset(insets)
-        updateBottomBarInset()
+        updatePanelInsets()
         return insets
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         if (preedit.style.integrated) bottomBackdrop.reveal(topRow.top, preedit.reveal)
-        updateBottomBarInset()
+        updatePanelInsets()
         HyperOsImeBridge.recordInputView(keyboardView.height, navigationBarSpace.height, bottomBackdrop.height)
     }
 
-    private fun updateBottomBarInset() {
+    private fun updatePanelInsets() {
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val windowInset = rootWindowInsets?.let(::getNavBarBottomInset) ?: dispatchedBottomBarInset
         val navigation = maxOf(windowInset, dispatchedBottomBarInset)
@@ -375,8 +361,10 @@ class InputView(
         }
         // Measure in the IME's own coordinates. Screen bounds can include areas the IME
         // cannot draw into (multi-window, vendor controls outside the window).
-        val gap = if (height > 0) {
+        val gap = if (height > 0 && width > 0) {
             getLocationInWindow(windowLocation)
+            safeSideInset = rootWindowInsets?.keyboardSideInset(windowLocation[0], rootView.width - windowLocation[0] - width) ?: 0
+            updateSidePadding()
             (rootView.height - windowLocation[1] - height).coerceAtLeast(0)
         } else 0
         val remaining = remainingBottomBarInset(

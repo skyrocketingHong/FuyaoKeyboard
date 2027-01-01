@@ -10,6 +10,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.defaultKeyboardHeightPercent
 import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardHeightPx
 import ing.fuyaoskyrocket.keyboard.input.panelBackdropHeight
 import ing.fuyaoskyrocket.keyboard.input.remainingBottomBarInset
+import ing.fuyaoskyrocket.keyboard.input.remainingSideInset
 import ing.fuyaoskyrocket.keyboard.input.toolbarCornerInset
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -88,6 +89,15 @@ class InputBottomInsetTest {
         assertEquals(0, toolbarCornerInset(0))
         assertEquals(0, toolbarCornerInset(8))
         assertEquals(26, toolbarCornerInset(96))
+    }
+
+    @Test
+    fun landscapeCutoutsAndSideButtonsLeaveTheNumberPadCentered() {
+        assertEquals(48, remainingSideInset(48, 24, 0, 0))
+        assertEquals(48, remainingSideInset(24, 48, 0, 0))
+        assertEquals(28, remainingSideInset(48, 24, 20, 0))
+        assertEquals(24, remainingSideInset(48, 24, 48, 0))
+        assertEquals(0, remainingSideInset(48, 24, 60, 24))
     }
 
     @Test

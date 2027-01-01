@@ -75,6 +75,7 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
 import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardSize
 import ing.fuyaoskyrocket.keyboard.input.keyboardPanelLayer
+import ing.fuyaoskyrocket.keyboard.input.keyboardSideInset
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditStyle
 import ing.fuyaoskyrocket.keyboard.input.preedit.SoftPreeditView
 import ing.fuyaoskyrocket.keyboard.input.preedit.preeditStyle
@@ -147,6 +148,7 @@ class KeyboardPreviewUi internal constructor(
     private var preedit: SoftPreeditView? = null
     private var panelSample: WallpaperBlur? = null
     private var lastBottomInset = 0
+    private var lastSideInset = 0
     private val landscape get() = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     private val bkg = view(::FrameLayout)
@@ -180,7 +182,7 @@ class KeyboardPreviewUi internal constructor(
             val panel = ExpandedCandidateLayout(ctx, theme, barHeight, {}, {}, {}, {})
             table = panel
             val flow = keyboardPrefs.expandedCandidateStyle.getValue() == ExpandedCandidateStyle.Flexbox
-            val size = ctx.keyboardSize(sizeDraft)
+            val size = previewSize()
             val width = previewWidth(size.floatingWidthPx) - 2 * size.sidePaddingPx
             val adapter = ExpandedCandidatesAdapter(theme, CandidateFilter.All, flow,
                 appearance.columns(landscape, width, ctx.dp(44)), {}, { _, _ -> }, appearance)
@@ -315,7 +317,8 @@ class KeyboardPreviewUi internal constructor(
         }
 
         override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-            if (rootWindowInsets?.bottomBarInset(landscape) != lastBottomInset) recalculateSize()
+            if (rootWindowInsets?.bottomBarInset(landscape) != lastBottomInset ||
+                rootWindowInsets?.keyboardSideInset() != lastSideInset) recalculateSize()
             return insets
         }
 
@@ -403,13 +406,18 @@ class KeyboardPreviewUi internal constructor(
         return wave
     }
 
+    private fun previewSize() = ctx.keyboardSize(sizeDraft).let { size ->
+        lastSideInset = root.rootWindowInsets?.keyboardSideInset() ?: 0
+        if (floating) size else size.copy(sidePaddingPx = maxOf(size.sidePaddingPx, lastSideInset))
+    }
+
     private fun previewWidth(floatingWidth: Int): Int {
         val screen = ctx.resources.displayMetrics.widthPixels
         return if (floatingWidth == 0) screen else minOf(floatingWidth, (screen - ctx.dp(16)).coerceAtLeast(1))
     }
 
     fun recalculateSize() {
-        val size = ctx.keyboardSize(sizeDraft)
+        val size = previewSize()
         val edge = maxOf(size.sidePaddingPx, effects.toolbarInsetPx)
         fakeKawaiiBar.setPadding(edge, 0, edge, 0)
         fakeKeyboardWindow.updateLayoutParams<ConstraintLayout.LayoutParams> {
@@ -440,7 +448,10 @@ class KeyboardPreviewUi internal constructor(
         fakeKawaiiBar.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = integratedHeight; height = barHeight }
         dock?.preview(sizeDraft)
         dock?.recording(bar == PreviewBar.LiveSpectrum || bar == PreviewBar.Spectrum)
-        dock?.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = size.bottomPaddingPx }
+        dock?.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            horizontalMargin = size.sidePaddingPx
+            topMargin = size.bottomPaddingPx
+        }
         table?.let { panel ->
             panel.bindDock(if (floating) null else dock?.panelSlot)
             val localDock = (dock?.rowHeight ?: 0) + size.bottomPaddingPx + clearance

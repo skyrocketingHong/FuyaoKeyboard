@@ -92,10 +92,13 @@ object HyperOsImeBridge {
 
     /** The system may draw the vendor row even when the support probe returns false. */
     val hasVendorBottomArea: Boolean
-        get() = isHyperOs || isMiuiBottomBarSupported
+        get() = isHyperOs || isMiuiBottomBarSupported || bottomManagerClass != null
 
-    fun onKeyboardWindowShown() {
+    fun onKeyboardWindowShown(root: View) {
         refreshBottomBarSupport()
+        // A dynamically loaded bottom module may have a different class loader.
+        // Its actual presence also covers ROMs that decline the support/property probes.
+        if (injectors.isNotEmpty() && bottomManagerClass == null) findBottomManager(root)
     }
 
     internal fun updateBottomBarColor(colors: BottomBarColorArgs, isDark: Boolean) {
@@ -200,12 +203,20 @@ object HyperOsImeBridge {
     }
 
     /** Not cached on failure: the system loads the class into this process once it accepts the IME. */
-    private fun loadBottomManagerClass(): Boolean {
+    private fun loadBottomManagerClass(loader: ClassLoader? = javaClass.classLoader): Boolean {
         val clazz = runCatching {
-            Class.forName(BOTTOM_MANAGER_CLASS, false, javaClass.classLoader)
+            Class.forName(BOTTOM_MANAGER_CLASS, false, loader)
         }.getOrNull() ?: return false
         bottomManagerClass = clazz
         return true
+    }
+
+    private fun findBottomManager(root: View): Class<*>? {
+        bottomManagerClass?.let { return it }
+        val loader = root.allViews.firstOrNull {
+            it.javaClass.name == "com.miui.inputmethod.InputMethodBottomView"
+        }?.javaClass?.classLoader ?: return null
+        return if (loadBottomManagerClass(loader)) bottomManagerClass else null
     }
 
     /** Only replace the two controls in our own injected IME window. The vendor
@@ -214,8 +225,15 @@ object HyperOsImeBridge {
         private val leftVisibility = left.visibility
         private val rightVisibility = right.visibility
 
+        fun owns(row: View, root: View) = host.isShown && host.rootView === root && row.parent === host &&
+            host.height > 0 && left.parent === host && right.parent === host
+
         fun mount(row: View, height: Int) {
-            host.addView(row, RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height))
+            if (row.parent !== host) {
+                host.addView(row, RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height))
+            } else if (row.layoutParams.height != height) {
+                row.layoutParams = row.layoutParams.apply { this.height = height }
+            }
             left.visibility = View.INVISIBLE
             right.visibility = View.INVISIBLE
         }
@@ -230,12 +248,8 @@ object HyperOsImeBridge {
     internal fun bottomSlots(input: View): BottomSlots? {
         if (!hasVendorBottomArea) return null
         val root = input.rootView
-        // A dynamically loaded bottom module may have a different class loader.
-        val loader = bottomManagerClass?.classLoader ?: root.allViews.firstOrNull {
-            it.javaClass.name == "com.miui.inputmethod.InputMethodBottomView"
-        }?.javaClass?.classLoader ?: return null
+        val owner = findBottomManager(root) ?: return null
         return runCatching {
-            val owner = Class.forName(BOTTOM_MANAGER_CLASS, false, loader)
             fun control(name: String) = owner.getDeclaredField(name).apply { isAccessible = true }.get(null) as View
             val left = control("sLeftLayout")
             val right = control("sRightLayout")

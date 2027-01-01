@@ -1246,7 +1246,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         highlightColor =
             styledColorOrDefault(android.R.attr.colorAccent, DefaultHighlightColor).alpha(0.4f)
         InputFeedbacks.syncSystemPrefs()
-        HyperOsImeBridge.onKeyboardWindowShown()
+        HyperOsImeBridge.onKeyboardWindowShown(decorView)
         inputView?.requestApplyInsets()
         updateKeyboardBars()
     }

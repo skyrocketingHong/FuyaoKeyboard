@@ -183,13 +183,13 @@ internal class DockPlacement(
     private val place = Runnable {
         scheduled = false
         if (!input.isShown || !input.isAttachedToWindow) return@Runnable
-        if (slots?.host?.let { !it.isShown || it.rootView !== input.rootView || row.parent !== it } == true) {
+        if (slots?.owns(row, input.rootView) == false) {
             slots?.restore(row)
             slots = null
         }
         val native = slots ?: HyperOsImeBridge.bottomSlots(input)
-        if (native != null && slots == null) {
-            (row.parent as? ViewGroup)?.removeView(row)
+        if (native != null) {
+            if (row.parent !== native.host) (row.parent as? ViewGroup)?.removeView(row)
             val clearHeight = (gap - nav).takeIf { it >= input.dp(36) } ?: native.host.height
             native.mount(row, minOf(row.rowHeight, native.host.height, clearHeight))
             slots = native

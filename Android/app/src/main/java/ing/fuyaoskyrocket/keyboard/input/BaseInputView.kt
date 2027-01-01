@@ -145,7 +145,17 @@ abstract class BaseInputView(
 internal fun WindowInsets.bottomBarInset(landscape: Boolean): Int {
     val bars = WindowInsets.Type.mandatorySystemGestures() or WindowInsets.Type.navigationBars()
     // The navigation bar and gesture handle can occupy the same pixels.
-    val visible = getInsets(bars or WindowInsets.Type.captionBar()).bottom
+    val visible = getInsets(bars or WindowInsets.Type.captionBar() or WindowInsets.Type.displayCutout()).bottom
     // HyperOS may report zero for a visible gesture handle in landscape.
     return if (landscape) maxOf(visible, getInsetsIgnoringVisibility(bars).bottom) else visible
+}
+
+/** Hands and the center pad stay symmetric when a cutout or side navigation bar changes sides. */
+internal fun remainingSideInset(left: Int, right: Int, reservedLeft: Int, reservedRight: Int): Int =
+    maxOf(0, left - reservedLeft.coerceAtLeast(0), right - reservedRight.coerceAtLeast(0))
+
+internal fun WindowInsets.keyboardSideInset(reservedLeft: Int = 0, reservedRight: Int = 0): Int {
+    val safe = getInsets(WindowInsets.Type.navigationBars() or WindowInsets.Type.displayCutout() or
+        WindowInsets.Type.mandatorySystemGestures())
+    return remainingSideInset(safe.left, safe.right, reservedLeft, reservedRight)
 }
