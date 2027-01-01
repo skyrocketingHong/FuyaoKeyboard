@@ -58,4 +58,13 @@
     <string name="profiles_model_failed">Model unavailable. Using the profile’s original candidates.</string>
     <string name="profiles_output">Output script</string>
     <string name="profiles_rime_order">This list sets the Rime deployment order. To reorder the keyboard switcher, open Input profiles.</string>
+    <string name="profiles_cycle_english">Include direct English in keyboard rotation</string>
+    <string name="profiles_cycle_note">The Chinese/English key still switches directly between languages.</string>
+    <string name="profiles_zh_punctuation">Use Chinese punctuation</string>
+    <string name="profiles_ja_punctuation">Use Japanese punctuation</string>
+    <string name="profiles_mixed">Mix Chinese and English</string>
+    <string name="profiles_fuzzy_priority">Matching priority</string>
+    <string name="profiles_priority_exact">Prefer exact matches</string>
+    <string name="profiles_priority_smart">Smart ranking</string>
+    <string name="profiles_priority_fuzzy">Prefer fuzzy matches</string>
 </resources>

@@ -43,4 +43,20 @@ class ProfileCatalogTest {
         assertFalse(predict.prediction(false).model)
         assertTrue(mandarin.copy(learn = true, model = false).ranking(false).learn)
     }
+
+    @Test fun oldProfilesKeepTypingDefaultsAndCopiesCanDiverge() {
+        val before = Json.decodeFromString<ProfileCatalog>(
+            """{"items":[{"id":"native:pinyin","name":"Pinyin"}],"defaultId":"native:pinyin"}"""
+        )
+        val original = before.items.single()
+        assertTrue(before.cycleEnglish && original.mixed && original.localizedPunctuation)
+        assertEquals("smart", original.fuzzyPriority)
+        val precise = original.copy(id = "copy:work", mixed = false, localizedPunctuation = false, fuzzyPriority = "exact")
+        val flexible = original.copy(id = "copy:chat", fuzzyPriority = "fuzzy")
+        val next = before.copy(cycleEnglish = false).merge(listOf(precise, flexible))
+        val restored = Json.decodeFromString<ProfileCatalog>(Json.encodeToString(next))
+        assertFalse(restored.cycleEnglish)
+        assertEquals(listOf(original, precise, flexible), restored.items)
+        assertEquals(original, restored.resolve(null) { true })
+    }
 }

@@ -58,4 +58,13 @@
     <string name="profiles_model_failed">模型不可用，已保留当前方案的原始候选。</string>
     <string name="profiles_output">简繁输出</string>
     <string name="profiles_rime_order">此处调整 Rime 部署顺序。键盘切换顺序请在“输入方案”中调整。</string>
+    <string name="profiles_cycle_english">英文直输参与轮换</string>
+    <string name="profiles_cycle_note">关闭后仍可用中英键临时切换。</string>
+    <string name="profiles_zh_punctuation">使用中文标点</string>
+    <string name="profiles_ja_punctuation">使用日文标点</string>
+    <string name="profiles_mixed">中英文混输</string>
+    <string name="profiles_fuzzy_priority">匹配优先级</string>
+    <string name="profiles_priority_exact">精确优先</string>
+    <string name="profiles_priority_smart">智能排序</string>
+    <string name="profiles_priority_fuzzy">模糊优先</string>
 </resources>

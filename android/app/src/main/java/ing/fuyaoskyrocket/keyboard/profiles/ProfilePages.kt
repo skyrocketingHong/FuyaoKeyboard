@@ -56,6 +56,7 @@ internal fun KeyboardPage.ProfilesPage() {
     val default = Profiles.default()
     val active = Profiles.current()
     val rememberApps = Profiles.rememberApps
+    val cycleEnglish = Profiles.cycleEnglish
     val importer = viewModel<DictionaryImport>(activity)
     val update by RimeUpdateService.manager.state.collectAsStateWithLifecycle()
     WithHeader(R.string.profiles_title) {
@@ -70,6 +71,10 @@ internal fun KeyboardPage.ProfilesPage() {
                             options = usable.map { AppPreferenceOption(it.id, it.name, it.engineLabel()) },
                             onSelected = { id, _ -> Profiles.setDefault(id) }
                         )
+                        FuyaoSwitchPreference(stringResource(R.string.profiles_cycle_english),
+                            checked = cycleEnglish,
+                            onChange = { Profiles.cycleEnglish = it },
+                            summary = stringResource(R.string.profiles_cycle_note))
                         FuyaoSwitchPreference(stringResource(R.string.profiles_remember),
                             checked = rememberApps,
                             onChange = { Profiles.rememberApps = it },
@@ -196,6 +201,12 @@ private fun KeyboardPage.NativeDetails(item: KeyboardProfile, change: Change) {
         InfoRow(stringResource(R.string.profiles_layout),
             stringResource(if (item.method == "t9") R.string.profile_number else R.string.profile_qwerty))
         if (item.method == "jyutping") NoteText(stringResource(R.string.profiles_tone))
+        if (item.method != "english") {
+            val punctuation = if (item.method == "romaji") R.string.profiles_ja_punctuation
+                else R.string.profiles_zh_punctuation
+            FuyaoSwitchPreference(stringResource(punctuation), item.localizedPunctuation,
+                { on -> change { it.copy(localizedPunctuation = on) } })
+        }
     }
     val abbreviations = item.method == "pinyin" || item.method == "jyutping"
     if (abbreviations || item.language == "zh-Hans") FuyaoSettingsGroup(stringResource(R.string.profiles_phonetic)) {
@@ -204,6 +215,8 @@ private fun KeyboardPage.NativeDetails(item: KeyboardProfile, change: Change) {
                 { on -> change { it.copy(abbreviate = on) } })
         }
         if (item.method == "pinyin") {
+            FuyaoSwitchPreference(stringResource(R.string.profiles_mixed), item.mixed,
+                { on -> change { it.copy(mixed = on) } })
             SettingsDestination(R.string.profiles_fuzzy, stringResource(R.string.profiles_fuzzy_count, item.fuzzy.size)) {
                 navigate(SettingsRoute.Fuzzy(item.id))
             }
@@ -263,8 +276,18 @@ internal fun KeyboardPage.FuzzyPage() {
     val item = profileSnapshot().firstOrNull { it.id == id }
     WithHeader(R.string.profiles_fuzzy) {
         SettingsScreen {
-            if (item == null) return@SettingsScreen
-            PageNote(stringResource(R.string.profiles_fuzzy_note))
+            if (item == null || !item.native || item.method != "pinyin") return@SettingsScreen
+            SettingsGroup {
+                FuyaoChoicePreference(title = stringResource(R.string.profiles_fuzzy_priority),
+                    selected = item.fuzzyPriority,
+                    options = listOf(
+                        AppPreferenceOption("exact", stringResource(R.string.profiles_priority_exact)),
+                        AppPreferenceOption("smart", stringResource(R.string.profiles_priority_smart)),
+                        AppPreferenceOption("fuzzy", stringResource(R.string.profiles_priority_fuzzy))
+                    ),
+                    onSelected = { priority, _ -> Profiles.update(id) { it.copy(fuzzyPriority = priority) } })
+                NoteText(stringResource(R.string.profiles_fuzzy_note))
+            }
             FuzzyGroup(R.string.profiles_fuzzy_initials, item, listOf("z" to "zh", "c" to "ch", "s" to "sh",
                 "n" to "l", "f" to "h", "r" to "l"))
             FuzzyGroup(R.string.profiles_fuzzy_finals, item, listOf("an" to "ang", "en" to "eng",

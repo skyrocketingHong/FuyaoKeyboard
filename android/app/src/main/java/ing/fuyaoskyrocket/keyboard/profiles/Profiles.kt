@@ -36,6 +36,9 @@ internal data class KeyboardProfile(
     val conversions: Boolean = true,
     val learn: Boolean = false,
     val modelId: String = "",
+    val mixed: Boolean = true,
+    val localizedPunctuation: Boolean = true,
+    val fuzzyPriority: String = "smart",
 ) {
     val native get() = schemaId.isEmpty()
     val isCopy get() = id.startsWith("copy:")
@@ -54,6 +57,7 @@ internal data class ProfileCatalog(
     val defaultId: String? = null,
     val schemas: Set<String> = emptySet(),
     val migrated: Boolean = false,
+    val cycleEnglish: Boolean = true,
 ) {
     fun available(profile: KeyboardProfile, installed: (String) -> Boolean) =
         if (profile.native) installed(profile.method) else profile.schemaId in schemas
@@ -131,6 +135,10 @@ internal object Profiles {
         editor = next
         if (rememberApps) select(next?.let { local.getString("app:$it", null) })
     }
+
+    var cycleEnglish: Boolean
+        @Synchronized get() = catalog.cycleEnglish
+        @Synchronized set(value) = publish(catalog.copy(cycleEnglish = value))
 
     var rememberApps: Boolean
         get() = local.getBoolean("remember", false)
