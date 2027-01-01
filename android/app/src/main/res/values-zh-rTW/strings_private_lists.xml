@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="dictionary_learning_off">個人化學習已關閉，仍可管理已儲存的詞條。</string>
+    <string name="backup_scan_failed">無法讀取備份項目。請重試，或切換至「還原資料」開啟現有備份。</string>
+</resources>

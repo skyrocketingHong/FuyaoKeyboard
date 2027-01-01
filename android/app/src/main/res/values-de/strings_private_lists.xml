@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="dictionary_learning_off">Persönliches Lernen ist deaktiviert. Gespeicherte Wörter lassen sich weiterhin verwalten.</string>
+    <string name="backup_scan_failed">Die Sicherungselemente konnten nicht gelesen werden. Versuchen Sie es erneut oder öffnen Sie unter „Wiederherstellen“ eine vorhandene Sicherung.</string>
+</resources>

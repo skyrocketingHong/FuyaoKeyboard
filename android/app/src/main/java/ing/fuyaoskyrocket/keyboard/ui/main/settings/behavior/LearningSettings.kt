@@ -24,7 +24,6 @@ import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageNote
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageProgress
-import ing.fuyaoskyrocket.keyboard.ui.compose.PrivateLazyPage
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.ui.AppUiTheme
@@ -38,6 +37,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -130,6 +130,7 @@ internal fun LearningSettings(open: (SettingsRoute) -> Unit) {
         }))
         if (state.error) NoteText(stringResource(R.string.lm_personal_failed))
     }
+    RimeHistoryImport()
     SettingsGroup {
         val available = state.view != null && !busy
         for ((id, icon) in listOf(
@@ -235,8 +236,14 @@ private class LearningState(private val scope: CoroutineScope) {
         private set
 
     suspend fun refresh() {
-        view = withContext(Dispatchers.IO) { runCatching { LocalLearning.view() }.getOrNull() }
-        error = view == null
+        error = false
+        try {
+            view = withContext(Dispatchers.IO) { LocalLearning.view() }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            error = true
+        }
     }
 
     fun perform(action: suspend () -> Unit) {
@@ -266,10 +273,36 @@ private fun rememberLearningState(): LearningState {
     return state
 }
 
+/** The storage cursor advances over every row, including rows hidden by the search filter.
+ * A full but nonmatching batch must not be mistaken for an empty dictionary. */
+internal suspend fun dictionaryPage(
+    after: String, query: String, read: (String) -> List<Triple<String, String, Long>>
+): Triple<List<Triple<String, String, Long>>, String, Boolean> {
+    val found = mutableListOf<Triple<String, String, Long>>()
+    val filter = query.trim()
+    var cursor = after
+    var more: Boolean
+    do {
+        currentCoroutineContext().ensureActive()
+        val rows = read(cursor)
+        if (rows.isEmpty()) return Triple(found, cursor, false)
+        val next = rows.last().first
+        check(next > cursor) { "Personal dictionary cursor did not advance" }
+        found += rows.filter { it.second.contains(filter, ignoreCase = true) }
+        cursor = next
+        more = rows.size == 64
+    } while (more && found.size < 48)
+    return Triple(found, cursor, more)
+}
+
 @Composable
 internal fun KeyboardPage.PersonalDictionaryPage() {
     WithHeader(R.string.lm_terms) {
         val state = rememberLearningState()
+        val prefs = AppPrefs.getInstance().keyboard
+        val settingsRevision = rememberPreferenceRevision(prefs)
+        val learning = remember(settingsRevision) { prefs.lmLearning.getValue() }
+        val scope = rememberCoroutineScope()
         val view = state.view
         var query by remember { mutableStateOf("") }
         val words = remember(view, query) { mutableStateListOf<Triple<String,String,Long>>() }
@@ -282,19 +315,8 @@ internal fun KeyboardPage.PersonalDictionaryPage() {
             if (query.isNotBlank() && after.isEmpty()) delay(160)
             try {
                 val start = after
-                val filter = query.trim()
                 val (results, cursor, again) = withContext(Dispatchers.IO) {
-                    val found = mutableListOf<Triple<String,String,Long>>()
-                    var cursor = start
-                    var again: Boolean
-                    do {
-                        ensureActive()
-                        val rows = LocalLearning.page(cursor)
-                        found += rows.filter { it.second.contains(filter,ignoreCase=true) }
-                        cursor = rows.lastOrNull()?.first ?: cursor
-                        again = rows.size == 64
-                    } while (again && found.size < 48)
-                    Triple(found,cursor,again)
+                    dictionaryPage(start, query, LocalLearning::page)
                 }
                 after = cursor
                 more = again
@@ -306,12 +328,15 @@ internal fun KeyboardPage.PersonalDictionaryPage() {
             }
         }
         val list = rememberLazyListState()
+        LaunchedEffect(query) {
+            if (query.isNotEmpty()) list.scrollToItem(0)
+        }
         var expanded by rememberSaveable { mutableStateOf<String?>(null) }
         val exits = rememberDeleteEffects(words.map { it.first })
         var deleting by rememberSaveable { mutableStateOf<String?>(null) }
         FuyaoBackHandler(expanded != null && deleting == null) { expanded = null }
         SettingsScaffold(scrollState = list, allowSampling = false) { padding ->
-            PrivateLazyPage(padding.calculateTopPadding(), list, padding, Modifier.deleteViewport(exits)) {
+            FuyaoLazyPage(Modifier.deleteViewport(exits), state = list, padding = padding, safe = false) {
                 item {
                     val spacing = AppUiTheme.spacing
                     val gutter = spacing.paneOuterInset.takeIf { it > 0.dp } ?: spacing.contentInset
@@ -319,12 +344,26 @@ internal fun KeyboardPage.PersonalDictionaryPage() {
                         Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = 8.dp),
                         label = stringResource(R.string.learn_search))
                 }
-                if (state.error || failed) item { PageNote(stringResource(R.string.lm_personal_failed)) }
-                if (view == null) {
-                    if (!state.error) item { PageProgress(stringResource(R.string.loading)) }
-                } else if (words.isEmpty() && !more) {
-                    item { PageNote(stringResource(R.string.lm_dictionary_empty)) }
-                } else {
+                item { RimeHistoryImport() }
+                if (!learning) item { PageNote(stringResource(R.string.dictionary_learning_off)) }
+                if (state.error || failed) item {
+                    SettingsGroup {
+                        NoteText(stringResource(R.string.lm_personal_failed))
+                        SettingsAction(R.string.rime_retry, !state.busy) {
+                            if (failed) {
+                                failed = false
+                                requested++
+                            }
+                            if (state.error) scope.launch { state.refresh() }
+                        }
+                    }
+                }
+                if (words.isEmpty() && !state.error && !failed) item {
+                    if (view == null || more) PageProgress(stringResource(R.string.loading))
+                    else PageNote(stringResource(if (query.isBlank()) R.string.lm_dictionary_empty
+                        else R.string.rime_config_no_match))
+                }
+                if (view != null) {
                     items(words, key = { it.first }) { (id, text, uses) ->
                         val choice = view.decisions[id]?.choice ?: Choice.Normal
                         val open = expanded == id
@@ -354,7 +393,7 @@ internal fun KeyboardPage.PersonalDictionaryPage() {
                     }
                 }
                 if (view != null && more && !failed && words.isNotEmpty()) item {
-                    LaunchedEffect(words.size) { requested++ }
+                    LaunchedEffect(view, query, words.size) { requested++ }
                     PageProgress(stringResource(R.string.loading))
                 }
             }

@@ -161,7 +161,7 @@ internal fun KeyboardPage.LearningTransferPage() {
         val title = stringResource(draft?.mode?.title ?: R.string.sync_page)
         CompositionLocalProvider(LocalPageHeader provides PageHeader(title, if (draft == null) parent.back else ::back)) {
             SettingsScaffold(scrollState = scroll, allowSampling = false) { insets ->
-                PrivatePage(insets.calculateTopPadding(), scroll, insets) {
+                FuyaoPage(state = scroll, padding = insets, safe = false) {
                     if (running) SettingsGroup {
                         ProgressRow(stringResource(R.string.sync_running))
                         SettingsAction(R.string.sync_stop) { LearningTransfers.stop() }

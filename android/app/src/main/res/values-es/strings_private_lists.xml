@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="dictionary_learning_off">El aprendizaje personalizado está desactivado. Puedes gestionar las palabras guardadas.</string>
+    <string name="backup_scan_failed">No se pudieron leer los elementos de la copia de seguridad. Vuelve a intentarlo o abre una copia en Restaurar.</string>
+</resources>

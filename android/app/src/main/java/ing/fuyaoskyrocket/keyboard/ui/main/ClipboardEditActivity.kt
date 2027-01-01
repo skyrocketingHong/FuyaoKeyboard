@@ -38,7 +38,6 @@ import androidx.lifecycle.lifecycleScope
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
-import ing.fuyaoskyrocket.keyboard.input.privatePageEdge
 import ing.fuyaoskyrocket.keyboard.ui.compose.ClipboardEditor
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.utils.clipboardManager
@@ -94,12 +93,12 @@ class ClipboardEditActivity : ComponentActivity() {
     @Composable
     private fun Editor(entry: ClipboardEntry) {
         val focus = remember { FocusRequester() }
-        // Keep the draft out of shared backdrop sampling and the title outside the local effect.
+        // Keep the draft out of backdrop sampling and clear of the measured title.
         FuyaoCard(Modifier.widthIn(max = 520.dp)) {
             FuyaoSheetViewport(stringResource(R.string.edit_clipboard), 20.dp) { padding ->
                 val scroll = rememberScrollState()
                 Column(
-                    Modifier.fillMaxWidth().privatePageEdge(padding.calculateTopPadding(), scroll)
+                    Modifier.fillMaxWidth().FuyaoScrollEdge(padding.calculateTopPadding(), scroll, safe = false)
                         .verticalScroll(scroll, overscrollEffect = null).padding(padding).padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {

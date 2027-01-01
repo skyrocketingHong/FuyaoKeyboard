@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="dictionary_learning_off">Персональное обучение отключено. Сохранёнными словами по-прежнему можно управлять.</string>
+    <string name="backup_scan_failed">Не удалось прочитать данные для резервного копирования. Повторите попытку или откройте готовую копию на вкладке восстановления.</string>
+</resources>

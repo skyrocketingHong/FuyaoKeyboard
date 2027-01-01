@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="dictionary_learning_off">個人向け学習はオフです。保存済みの単語は引き続き管理できます。</string>
+    <string name="backup_scan_failed">バックアップ項目を読み込めませんでした。再試行するか、「復元」で既存のバックアップを開いてください。</string>
+</resources>

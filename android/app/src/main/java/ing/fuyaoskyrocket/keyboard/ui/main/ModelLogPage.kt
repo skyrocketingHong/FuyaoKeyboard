@@ -79,7 +79,7 @@ internal fun KeyboardPage.ModelLogPage() {
         SettingsScaffold(scrollState = list, allowSampling = false, actions = {
             FuyaoToolbarAction(AppSymbol.Delete, stringResource(R.string.clear), { confirming = true }, enabled = entries.isNotEmpty())
         }) { padding ->
-            PrivateLazyPage(padding.calculateTopPadding(), list, padding) {
+            FuyaoLazyPage(state = list, padding = padding, safe = false) {
                 item {
                     FuyaoSettingsGroup("") {
                         val recordLabel = if (source == LogSource.Model) stringResource(R.string.lm_record)

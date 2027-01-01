@@ -31,7 +31,6 @@ import kotlinx.coroutines.CoroutineScope
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageNote
-import ing.fuyaoskyrocket.keyboard.ui.compose.PrivateLazyPage
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsTheme
 import ing.fuyaoskyrocket.keyboard.ui.compose.drawBehindSystemBars
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
@@ -238,7 +237,7 @@ private class LogSession(
             })
         }) { padding ->
             val list = rememberLazyListState()
-            PrivateLazyPage(padding.calculateTopPadding(), list, padding) {
+            FuyaoLazyPage(state = list, padding = padding, safe = false) {
                 item {
                     val prefs = AppPrefs.getInstance().internal
                     rememberPreferenceRevision(prefs)

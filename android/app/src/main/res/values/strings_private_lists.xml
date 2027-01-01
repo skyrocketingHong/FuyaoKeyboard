@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="dictionary_learning_off">Personal learning is off. You can still manage saved words.</string>
+    <string name="backup_scan_failed">Could not scan backup items. Try again or use Restore to open an existing backup.</string>
+</resources>

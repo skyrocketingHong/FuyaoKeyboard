@@ -3,9 +3,31 @@ package ing.fuyaoskyrocket.keyboard.data
 
 import ing.fuyaoskyrocket.keyboard.data.BackupPart.*
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class BackupCatalogTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    @Test fun missingRimeIsEmptyAndPreviewDoesNotCreateAnInstallation() {
+        val root = temp.root.resolve("rime")
+        assertEquals(PartEstimate(), dictionaryEstimate(root))
+        assertFalse(root.exists())
+        assertTrue(root.mkdirs())
+        root.resolve("unrelated.txt").writeText("other")
+        assertEquals(PartEstimate(), dictionaryEstimate(root))
+        val db = root.resolve("demo.userdb")
+        assertTrue(db.mkdir())
+        db.resolve("CURRENT").writeText("abc")
+        assertEquals(PartEstimate(1, 3), dictionaryEstimate(root))
+    }
+
+    @Test fun invalidRimeSourceIsNotSilentlyReportedAsEmpty() {
+        val root = temp.newFile("rime")
+        assertThrows(IllegalArgumentException::class.java) { dictionaryEstimate(root) }
+    }
+
     @Test fun groupsPartitionAllPartsAndToggleOnlyAvailableMembers() {
         val parts = BackupGroup.entries.flatMap { it.parts }
         assertEquals(BackupPart.entries.toSet(), parts.toSet())

@@ -53,7 +53,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,6 +101,8 @@ internal class UserDataViewModel : ViewModel() {
     }
     val state = MutableStateFlow<TransferState?>(null)
     val catalog = MutableStateFlow<BackupCatalog?>(null)
+    var scanFailed by mutableStateOf(false)
+        private set
     val selected = MutableStateFlow<Set<BackupPart>>(emptySet())
     private val manager = UserDataManager(::directory, ::report)
     val password = TextFieldState()
@@ -115,11 +116,19 @@ internal class UserDataViewModel : ViewModel() {
     fun refresh(preset: Set<BackupPart> = selected.value) {
         scan?.cancel()
         catalog.value = null
-        scan = viewModelScope.launch(Dispatchers.IO) {
-            val result = BackupSources().scan()
-            currentCoroutineContext().ensureActive()
-            selected.value = preset intersect result.available
-            catalog.value = result
+        scanFailed = false
+        scan = viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { BackupSources().scan() }
+                selected.value = preset intersect result.available
+                catalog.value = result
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Keep the original preset for a retry without enabling export.
+                selected.value = preset
+                scanFailed = true
+            }
         }
     }
 

@@ -5,8 +5,6 @@ import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberOverscrollEffect
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import ing.fuyaoskyrocket.ui.component.FuyaoPage
@@ -18,7 +16,6 @@ import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -39,7 +36,6 @@ import ing.fuyaoskyrocket.ui.AppControlFamily
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.LocalAppMotionEnabled
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import ing.fuyaoskyrocket.keyboard.input.privatePageEdge
 
 private data class Viewport(val state: ScrollableState, val top: Dp)
 private val LocalViewport = staticCompositionLocalOf<Viewport?> { null }
@@ -134,33 +130,11 @@ internal fun SettingsScreen(modifier: Modifier = Modifier, privateContent: Boole
     viewPort: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val scroll = rememberScrollState()
     SettingsScaffold(modifier, scrollState = scroll, allowSampling = !privateContent) { insets ->
-        val body: @Composable ColumnScope.() -> Unit = {
+        // Keep the viewport and content on the same FuyaoUI path. A private page never
+        // registers a glass source or passes its full text through a custom render effect.
+        FuyaoPage(modifier = viewPort, state = scroll, padding = insets, safe = !privateContent) {
             content()
             Spacer(Modifier.height(12.dp))
         }
-        // FuyaoPage clips everything above the bar, which would cut the private blur too.
-        if (privateContent) PrivatePage(insets.calculateTopPadding(), scroll, insets, viewPort, content = body)
-        else FuyaoPage(state = scroll, padding = insets, content = body)
     }
-}
-
-/** FuyaoPage for content that stays out of backdrop sampling. The body is blurred under
- * the title by its own layer instead of being clipped away with safe = false. */
-@Composable
-internal fun PrivatePage(
-    top: Dp, state: ScrollState, padding: PaddingValues, modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Column(modifier.fillMaxSize().privatePageEdge(top, state)
-        .verticalScroll(state, overscrollEffect = pageOverscroll()).padding(padding), content = content)
-}
-
-/** FuyaoLazyPage for content that stays out of backdrop sampling, as PrivatePage. */
-@Composable
-internal fun PrivateLazyPage(
-    top: Dp, state: LazyListState, padding: PaddingValues, modifier: Modifier = Modifier,
-    content: LazyListScope.() -> Unit
-) {
-    LazyColumn(modifier.fillMaxSize().privatePageEdge(top, state), state = state,
-        contentPadding = padding, overscrollEffect = pageOverscroll(), content = content)
 }

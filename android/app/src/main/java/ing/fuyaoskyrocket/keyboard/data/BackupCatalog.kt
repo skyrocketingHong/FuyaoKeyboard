@@ -14,6 +14,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 
 internal enum class BackupGroup(vararg members: BackupPart) {
     Appearance(Settings, Themes),
@@ -80,13 +82,7 @@ internal class BackupSources {
                     }
                     Clipboard -> info[part] = ClipboardManager.backupEstimate()
                     Phrases -> info[part] = SavedPhrases.backupEstimate()
-                    Dictionaries -> {
-                        val db = RimeRepository.rimeDir.listFiles() ?: error("Cannot list dictionaries")
-                        val dirs = db.filter { it.name.endsWith(".userdb") }
-                        info[part] = PartEstimate(dirs.size, dirs.sumOf { dir ->
-                            dir.listFiles().orEmpty().sumOf { it.length() }
-                        })
-                    }
+                    Dictionaries -> info[part] = dictionaryEstimate(RimeRepository.rimeDir)
                     else -> {
                         val files = PortableArchive {}
                         collect(part, files)
@@ -145,6 +141,19 @@ internal class BackupSources {
             Clipboard, Phrases, Dictionaries, Learning, PersonalModels, Vocabulary, Associations, KeyCalibration -> error("Needs a store snapshot")
         }
     }
+}
+
+/** A native-only installation has no Rime directory. Never create one just to count words. */
+internal fun dictionaryEstimate(root: File): PartEstimate {
+    if (Files.notExists(root.toPath(), NOFOLLOW_LINKS)) return PartEstimate()
+    require(Files.isDirectory(root.toPath(), NOFOLLOW_LINKS))
+    val databases = checkNotNull(root.listFiles()).filter { it.name.endsWith(".userdb") }
+    return PartEstimate(databases.size, databases.sumOf { directory ->
+        require(Files.isDirectory(directory.toPath(), NOFOLLOW_LINKS))
+        checkNotNull(directory.listFiles()).sumOf { file ->
+            if (Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) file.length() else 0L
+        }
+    })
 }
 
 internal fun schemaSource(path: String): Boolean {

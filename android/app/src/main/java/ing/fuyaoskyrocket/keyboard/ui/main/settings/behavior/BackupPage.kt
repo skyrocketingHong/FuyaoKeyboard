@@ -146,7 +146,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
             tabs = if (page == null) tabs else null) { insets ->
             if (page == null) {
                 FuyaoPager(pager, onSettled = {}) { tab ->
-                    PrivatePage(insets.calculateTopPadding(), if (tab == 0) scroll else restoreScroll, insets) {
+                    FuyaoPage(state = if (tab == 0) scroll else restoreScroll, padding = insets, safe = false) {
                         Spacer(Modifier.height(6.dp))
                         if (tab == 0) ExportSelection(model, catalog, selected, navigate)
                         else FuyaoSettingsGroup(stringResource(R.string.backup_restore)) {
@@ -157,7 +157,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
                     }
                 }
             } else key(page.javaClass) {
-                PrivatePage(insets.calculateTopPadding(), detailScroll, insets) {
+                FuyaoPage(state = detailScroll, padding = insets, safe = false) {
                     TransferDetails(page, model, navigate)
                     Spacer(Modifier.height(16.dp))
                 }
@@ -217,16 +217,21 @@ private fun ExportSelection(
     model: UserDataViewModel, catalog: BackupCatalog?, selected: Set<BackupPart>, navigate: (SettingsRoute) -> Unit
 ) {
     if (catalog == null) {
-        PageProgress(stringResource(R.string.transfer_scan))
-        return
-    }
-    val required = catalog.required(selected)
-    if (required > catalog.free) PageNote(stringResource(R.string.backup_space, sizeLabel(required), sizeLabel(catalog.free)))
-    if (catalog.available.isEmpty()) PageNote(stringResource(R.string.portable_empty))
-    Selection(catalog.available, selected, model::toggle, catalog)
-    SettingsGroup {
-        InfoRow(stringResource(R.string.backup_free), sizeLabel(catalog.free))
-        SettingsAction(R.string.rime_refresh) { model.refresh() }
+        if (model.scanFailed) {
+            SettingsGroup {
+                NoteText(stringResource(R.string.backup_scan_failed))
+                SettingsAction(R.string.rime_retry) { model.refresh() }
+            }
+        } else PageProgress(stringResource(R.string.transfer_scan))
+    } else {
+        val required = catalog.required(selected)
+        if (required > catalog.free) PageNote(stringResource(R.string.backup_space, sizeLabel(required), sizeLabel(catalog.free)))
+        if (catalog.available.isEmpty()) PageNote(stringResource(R.string.portable_empty))
+        Selection(catalog.available, selected, model::toggle, catalog)
+        SettingsGroup {
+            InfoRow(stringResource(R.string.backup_free), sizeLabel(catalog.free))
+            SettingsAction(R.string.rime_refresh) { model.refresh() }
+        }
     }
     SettingsGroup {
         SettingsAction(R.string.backup_theme_zip) { model.themes() }

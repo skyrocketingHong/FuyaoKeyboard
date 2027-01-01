@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.recyclerview.widget.RecyclerView
 import ing.fuyaoskyrocket.ui.LocalAppearance
@@ -220,27 +219,9 @@ internal fun Modifier.keyboardScrollEdge(state: LazyListState, titlePx: Int, foo
         }
     }).FuyaoScrollEdge(0.dp, state, safe = false)
 
-// Private pages retain FuyaoUI's viewport, clipping and feedback. Only filter
-// their own RenderNode, with no backdrop registration or recorded graphics layer.
-@Composable
-internal fun Modifier.privatePageEdge(height: Dp, distance: () -> Float): Modifier =
-    keyboardEdges(with(LocalDensity.current) { height.roundToPx() }, 0, distance, { 0f }, privatePage = true)
-
-// A zero height keeps FuyaoScrollEdge's scrollEndHaptic and Miuix rebound without
-// protectChrome, which would cut every blurred pixel above the title.
-@Composable
-internal fun Modifier.privatePageEdge(height: Dp, state: ScrollState): Modifier =
-    privatePageEdge(height) { state.value.toFloat() }.FuyaoScrollEdge(0.dp, state, safe = false)
-
-@Composable
-internal fun Modifier.privatePageEdge(height: Dp, state: LazyListState): Modifier =
-    privatePageEdge(height) {
-        if (state.firstVisibleItemIndex > 0) Float.MAX_VALUE else state.firstVisibleItemScrollOffset.toFloat()
-    }.FuyaoScrollEdge(0.dp, state, safe = false)
-
 @Composable
 private fun Modifier.keyboardEdges(
-    titlePx: Int, footerPx: Int, topDistance: () -> Float, bottomDistance: () -> Float, privatePage: Boolean = false
+    titlePx: Int, footerPx: Int, topDistance: () -> Float, bottomDistance: () -> Float
 ): Modifier {
     val appearance = LocalAppearance.current
     val enabled = appearance.style.effects && appearance.blur && LocalView.current.isHardwareAccelerated
@@ -248,13 +229,7 @@ private fun Modifier.keyboardEdges(
     if (!enabled || failed.value) return if (titlePx == 0 && footerPx == 0) this else drawWithContent {
         clipRect(top = titlePx.toFloat(), bottom = size.height - footerPx) { this@drawWithContent.drawContent() }
     }
-    // Center the private page's transition on the header edge. With effects off,
-    // clipping above still uses the full measured height of the title and tabs.
-    val bandDp = if (privatePage) 32f else 24f
-    val startPx = if (privatePage) (titlePx - with(LocalDensity.current) { 16.dp.roundToPx() }).coerceAtLeast(0) else titlePx
-    val filter = remember(privatePage) {
-        lazy(LazyThreadSafetyMode.NONE) { KeyboardEdgeFilter(fadeWithScroll = privatePage) }
-    }
+    val filter = remember { lazy(LazyThreadSafetyMode.NONE) { KeyboardEdgeFilter() } }
     val density = LocalDensity.current.density
     val radius = appearance.edgeRadius * density
     // Once the scroll passes the activation distance the effect stays unchanged.
@@ -266,8 +241,8 @@ private fun Modifier.keyboardEdges(
     }
     return graphicsLayer {
         renderEffect = if (size.isEmpty() || (top.value == 0f && bottom.value == 0f)) null else try {
-            filter.value.compose(size.width.toInt(), size.height.toInt(), startPx, footerPx,
-                density, radius, top.value, bottom.value, bandDp)
+            filter.value.compose(size.width.toInt(), size.height.toInt(), titlePx, footerPx,
+                density, radius, top.value, bottom.value, 24f)
         } catch (error: RuntimeException) {
             Timber.w(error, "Keyboard scroll blur unavailable")
             failed.value = true
@@ -374,7 +349,7 @@ private class KeyboardEdgeFilter(fadeWithScroll: Boolean = false, candidates: Bo
                              - smoothstep(0.0, 1.0, level - 1.0 - 3.0 * edge);
                 // Blend into the panel once behind fixed controls, keeping both controls sharp.
                 float inset = upper ? insets.x : insets.y;
-                // Candidate and private page opacity follow the blur from the first scrolled pixel.
+                // Candidate opacity follows the blur from the first scrolled pixel.
                 float fade = mix(ramp, edge, fadeWithScroll);
                 float opacity = inset > 0.0 ? mix(0.62, 1.0, fade) : 1.0;
                 if (candidates > 0.0) opacity = mix(0.34 * s, 1.0, edge);
