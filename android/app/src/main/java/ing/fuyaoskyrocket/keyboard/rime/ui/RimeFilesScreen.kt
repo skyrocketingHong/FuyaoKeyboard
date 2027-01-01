@@ -42,7 +42,7 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoScreen
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
 import ing.fuyaoskyrocket.keyboard.ui.compose.ProgressRow
 import ing.fuyaoskyrocket.keyboard.ui.compose.settingsScroll
-import ing.fuyaoskyrocket.keyboard.utils.formatDateTime
+import ing.fuyaoskyrocket.keyboard.utils.dateTimeText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -176,8 +176,9 @@ private fun FileRow(
     val info = entry.info
     val openable = info.isDirectory || entry.isText
     val context = LocalContext.current
-    val details = if (info.isDirectory) null else remember(info.size, info.lastModified) {
-        Formatter.formatShortFileSize(context, info.size) + "\n" + formatDateTime(info.lastModified)
+    val details = if (info.isDirectory) null else {
+        val time = dateTimeText(info.lastModified)
+        remember(context, info.size, time) { Formatter.formatShortFileSize(context, info.size) + "\n" + time }
     }
     NavigationTitleSource({
         if (info.isDirectory) onOpenDirectory(info.relativePath) else onOpenFile(info.relativePath)

@@ -28,7 +28,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
-import ing.fuyaoskyrocket.keyboard.utils.formatDateTime
+import ing.fuyaoskyrocket.keyboard.utils.dateTimeText
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.FuyaoTabs
@@ -267,7 +267,7 @@ private fun TransferDetails(page: TransferState, model: UserDataViewModel, navig
                 if (BackupPart.PersonalModels in result.attention) SettingsDestination(R.string.backup_retrain,
                     stringResource(R.string.portable_retrain)) { navigate(SettingsRoute.InputModel) }
             }
-            FuyaoSettingsGroup(formatDateTime(result.timestamp)) {
+            FuyaoSettingsGroup(dateTimeText(result.timestamp)) {
                 for (part in result.restored) InfoRow(stringResource(part.label), stringResource(R.string.backup_restored))
                 for (part in result.legacy) InfoRow(stringResource(part.label), stringResource(R.string.backup_restored))
                 for (part in result.skipped) InfoRow(stringResource(part.label), stringResource(R.string.backup_skipped))
@@ -310,7 +310,7 @@ private fun TransferDetails(page: TransferState, model: UserDataViewModel, navig
         }
         is TransferState.Inventory -> {
             SettingsGroup {
-                NoteText(formatDateTime(page.manifest.timestamp) + "  /  " + page.manifest.version)
+                NoteText(dateTimeText(page.manifest.timestamp) + "  /  " + page.manifest.version)
                 NoteText(stringResource(R.string.portable_restore))
                 if (page.needsSchemas) NoteText(stringResource(R.string.backup_requires_rime))
                 if (model.firstInstall) NoteText(stringResource(R.string.portable_require))
@@ -319,7 +319,7 @@ private fun TransferDetails(page: TransferState, model: UserDataViewModel, navig
                 manifest = page.manifest, blocked = page.blocked)
         }
         is TransferState.Review -> FuyaoSettingsGroup(stringResource(R.string.backup_legacy)) {
-            NoteText(stringResource(R.string.transfer_choose, formatDateTime(page.preview.metadata.exportTime)))
+            NoteText(stringResource(R.string.transfer_choose, dateTimeText(page.preview.metadata.exportTime)))
             if (model.firstInstall) NoteText(stringResource(R.string.backup_legacy_requires_rime))
             for ((part, size) in page.preview.sizes) {
                 val enabled = part in page.preview.available
@@ -328,7 +328,7 @@ private fun TransferDetails(page: TransferState, model: UserDataViewModel, navig
             }
         }
         is TransferState.Running -> TransferStatus(page.progress)
-        is TransferState.Imported -> PageNote(stringResource(R.string.user_data_imported, formatDateTime(page.timestamp)))
+        is TransferState.Imported -> PageNote(stringResource(R.string.user_data_imported, dateTimeText(page.timestamp)))
         is TransferState.Save -> {
             SettingsGroup {
                 NoteText(page.filename)

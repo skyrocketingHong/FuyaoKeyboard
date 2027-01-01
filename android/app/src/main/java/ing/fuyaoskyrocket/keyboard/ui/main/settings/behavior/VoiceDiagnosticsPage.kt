@@ -8,6 +8,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import ing.fuyaoskyrocket.keyboard.R
@@ -25,7 +26,8 @@ internal fun KeyboardPage.VoiceDiagnosticsPage() {
         tools.Page { info, free ->
             val context = LocalContext.current
             val state by VoiceRuntime.status.collectAsState()
-            val lines = remember(info, state) { context.diagnosticRows(info, state) }
+            val locale = LocalConfiguration.current.locales[0]
+            val lines = remember(info, state, locale) { context.diagnosticRows(info, state) }
             SectionHeader(stringResource(R.string.voice_run_tests))
             SettingsGroup {
                 if (!info.prepared) {
@@ -87,7 +89,7 @@ private fun History(records: List<Performance>) {
             key.third?.let { modes[it.ordinal] }).joinToString(" / ")
     }
     val samples = groups.values.elementAt(group).asReversed()
-    val rows = remember(samples, statistic) { context.metricRows(samples, statistic) }
+    val rows = remember(samples, statistic, LocalConfiguration.current.locales[0]) { context.metricRows(samples, statistic) }
     SettingsGroup {
         FuyaoChoicePreference(title = stringResource(R.string.voice_metric_group),
             items = names, selectedIndex = group, onSelectedIndexChange = { group = it })

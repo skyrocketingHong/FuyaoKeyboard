@@ -16,12 +16,11 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
 import ing.fuyaoskyrocket.keyboard.lm.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
+import ing.fuyaoskyrocket.keyboard.utils.dateTimeText
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
-import java.text.DateFormat
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Date
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +32,7 @@ private fun ratio(a: Int, b: Int) = if (b == 0) "—" else "%.1f%%".format(100.0
 
 @Composable
 private fun personalMetrics(model: PersonalModel) = listOf(
-    ValueItem(DateFormat.getDateTimeInstance().format(Date(model.version)), model.version.toString()),
+    ValueItem(dateTimeText(model.version), model.version.toString()),
     ValueItem(stringResource(R.string.lm_metrics), "${model.samples} / ${model.validation} / ${model.millis} ms"),
     ValueItem(stringResource(R.string.learn_compare),if (model.correctAfter == null) "—" else
         "${model.correctBefore ?: 0} / ${model.correctAfter}"),
@@ -75,7 +74,7 @@ internal fun TrainingSettings() {
             prefs.lmTrain::setValue, enabled = enabled)
         if (training.lastRun > 0L) {
             FuyaoPreference(stringResource(R.string.learn_last),
-                summary = DateFormat.getDateTimeInstance().format(Date(training.lastRun)))
+                summary = dateTimeText(training.lastRun))
             NoteText(stringResource(R.string.word_training_counts, training.nativeTerms, training.rimeTerms))
         }
         val running = training.running

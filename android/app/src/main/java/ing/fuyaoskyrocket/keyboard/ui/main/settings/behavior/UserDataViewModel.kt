@@ -385,7 +385,7 @@ internal class UserDataViewModel : ViewModel() {
                 app.toast(when {
                     !saved -> app.getString(R.string.backup_report_failed)
                     BackupPart.PersonalModels in report.attention -> app.getString(R.string.portable_retrain)
-                    else -> app.getString(R.string.user_data_imported, formatDateTime(timestamp))
+                    else -> app.getString(R.string.user_data_imported, formatDateTime(timestamp, app.resources.configuration.locales[0]))
                 })
                 delay(600L)
             } finally {

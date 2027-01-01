@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Debug
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.utils.formatDateTime
 import java.io.File
 import java.util.Locale
 
@@ -56,7 +57,7 @@ internal fun Context.diagnosticRows(info: Inventory, state: EngineState): List<P
             getString(if (info.validCache) R.string.voice_available else R.string.voice_absent))
     }
     if (state.loaded != 0L) add(getString(R.string.voice_last_load) to
-        java.text.DateFormat.getDateTimeInstance().format(java.util.Date(state.loaded)))
+        formatDateTime(state.loaded, resources.configuration.locales[0]))
     state.released?.let { add(getString(R.string.voice_last_release) to modes[3 + it.ordinal]) }
     add("IME PSS" to info.pss.mib())
     add("IME Java Heap" to info.java.mib())

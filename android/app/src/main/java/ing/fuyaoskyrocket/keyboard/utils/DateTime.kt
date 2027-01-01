@@ -5,13 +5,23 @@
 
 package ing.fuyaoskyrocket.keyboard.utils
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-fun formatDateTime(timeMillis: Long? = null): String {
-    return SimpleDateFormat.getDateTimeInstance().format(timeMillis?.let { Date(it) } ?: Date())
+/** Resolve the display locale at the UI boundary. Android's per-app language can differ from the process default. */
+internal fun formatDateTime(timeMillis: Long, locale: Locale): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM, locale).format(Date(timeMillis))
+
+@Composable
+internal fun dateTimeText(timeMillis: Long): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(timeMillis, locale, TimeZone.getDefault()) { formatDateTime(timeMillis, locale) }
 }
 
 private val ISO8601DateFormat by lazy {

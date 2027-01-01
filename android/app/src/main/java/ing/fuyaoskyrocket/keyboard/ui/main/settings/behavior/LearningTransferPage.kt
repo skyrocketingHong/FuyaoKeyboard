@@ -31,7 +31,7 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
 import ing.fuyaoskyrocket.keyboard.utils.appContext
-import ing.fuyaoskyrocket.keyboard.utils.formatDateTime
+import ing.fuyaoskyrocket.keyboard.utils.dateTimeText
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
@@ -216,7 +216,7 @@ private fun TransferSummary(mode: TransferMode, state: LearningTransferState, bu
                 InfoRow(stringResource(R.string.sync_backups), "${report.backups.size} / ${config.retention}")
             }
             if (report.lastSuccess > 0) {
-                InfoRow(stringResource(R.string.sync_saved), formatDateTime(report.lastSuccess))
+                InfoRow(stringResource(R.string.sync_saved), dateTimeText(report.lastSuccess))
                 if (!backup) InfoRow(stringResource(R.string.sync_recent),
                     stringResource(if (report.changed) R.string.sync_changed else R.string.sync_no_changes))
             }
