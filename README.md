@@ -13,7 +13,7 @@
 <h1 align="center">FuyaoKeyboard</h1>
 
 <p align="center">
-  Android keyboard with Fuyao and Rime input profiles, optional on-device prediction, customizable skins and offline dictation. iOS, iPadOS and macOS editions are in development.
+  Android keyboard with native and Rime input profiles, optional on-device prediction, customizable skins and offline dictation. iOS, iPadOS and macOS editions are in development.
 </p>
 
 <p align="center">
@@ -28,18 +28,18 @@
 > [!NOTE]
 > This project is built and maintained for personal use. The source code is open for reference and learning only; **external feature requests, adaptation requests, or custom requirements are not accepted**.
 
-FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the fcitx5-android frontend and offers two engines in one Android input method. Fuyao uses an independent offline dictionary. Rime uses the embedded `librime` 1.16.1. Both types of profiles can coexist and you can switch between them on the keyboard. Native **iOS, iPadOS and macOS** editions are in development.
+FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the fcitx5-android frontend and offers two engines in one Android input method. The native engine uses an independent offline dictionary. Rime uses the embedded `librime` 1.16.1. Both types of profiles can coexist and you can switch between them on the keyboard. Native **iOS, iPadOS and macOS** editions are in development.
 
 ## Features
 
 ### Android (current source)
 
-- **Fuyao and Rime profiles** — Import a `.fydict` file to type Mandarin Pinyin, Flypy, Cantonese Jyutping, Japanese Romaji or English without Rime or a prediction model. Pinyin supports abbreviations, directional fuzzy matching with selectable precedence, Chinese–English input and tap-to-accept corrections. Rime retains its own YAML, dictionaries, scripts and candidate rules. Fuyao Jyutping and the separate Rime add-on `FuyaoJyutping-1.zip` work independently.
-- **One profile list** — Under **Input profiles**, drag to reorder, tap for details or hold to disable or confirm deletion. Disabling preserves preferences. Deleting clears that profile’s settings. Both keep the dictionary and shared Rime files. Use **Add input profile** to re-enable a profile or add a deleted one afresh. Keep at least one working profile enabled.
-- **Language and layout** — Assign each native or Rime profile a BCP 47 language tag such as `zh-Hans-CN` and a QWERTY or 9-key layout. The keypad shows letter groups from `ABC` to `WXYZ`. Native Pinyin and Rime T9 take digit codes directly. For other alphabetic profiles, tap a group and choose a letter. Numeric fields and `123` keep the number pad. Preview all three layouts under **Keyboard appearance → Fonts and labels**.
+- **Native and Rime profiles** — Import a `.fydict` file to type Mandarin Pinyin, Flypy, Cantonese Jyutping, Japanese Romaji or English without Rime or a prediction model. Pinyin supports abbreviations, directional fuzzy matching with selectable precedence, Chinese–English input and tap-to-accept corrections. Rime retains its own YAML, dictionaries, scripts and candidate rules. Native Jyutping and the separate Rime add-on `FuyaoJyutping-1.zip` work independently.
+- **One profile list** — Under **Input profiles**, drag the handles to reorder profiles, tap for details or hold to disable or confirm deletion. Disabling preserves preferences. Deleting clears that profile’s settings. Both keep the dictionary and shared Rime files. Use **Add input profile** to re-enable a profile or add a deleted one afresh. Keep at least one working profile enabled.
+- **Language and layout** — Assign each native or Rime profile a BCP 47 language tag such as `zh-Hans-CN` and a QWERTY or 9-key layout. The language picker shows regional flags, and date formats follow the app language. The keypad shows letter groups from `ABC` to `WXYZ`. Native Pinyin and Rime T9 take digit codes directly. For other alphabetic profiles, tap a group and choose a letter. Numeric fields and `123` keep the number pad. Preview all three layouts under **Keyboard appearance → Fonts and labels**.
 - **Per-profile prediction** — FuyaoKeyboardLM currently supports Simplified Chinese only. Enable candidate ranking and post-commit prediction independently. Rime ranking only reorders existing candidates. Turn both options off to keep Rime output intact. Native Mandarin Pinyin can also expand spelling paths. Formats 4–6 support CPU, Vulkan and Qualcomm QNN HTP. Signed dynamic dictionaries can be installed independently. Personal learning is off by default.
-- **Native dictionaries** — Mandarin, Cantonese, Japanese and English each have a dictionary tab and a personal dictionary tab. Browse the base dictionary and manage supported dynamic dictionaries or [Rime imports](docs/GUIDE.md#import-rime-selections). Manage manual entries, generated phrases and previous selections together. Mandarin Pinyin, Flypy and the nine-key keypad share entries.
-- **Personal training** — Manual and idle runs read eligible native selections and available local Rime frequencies on demand. Either engine can be used alone. Training keeps Rime data separate from the native personal dictionary and excludes manually imported frequencies from the training examples.
+- **Dictionaries and history** — Open **Dictionaries** to manage the base dictionary and applicable dynamic dictionaries for Mandarin, Cantonese, Japanese and English. **History** shows usage counts for dictionary selections and other typed words. Manage manual entries and generated phrases there, or [import Mandarin selections from Rime](docs/GUIDE.md#import-rime-selections). Mandarin Pinyin, Flypy and the nine-key keypad share entries.
+- **Personal training** — Manual and idle runs read native history, local Rime frequencies and manual imports on demand. Each source works independently. Training takes the highest frequency for each word across sources and keeps the original records separate.
 - **Offline conversions** — Native Simplified Chinese profiles can suggest formats for numbers, currency, fractions, dates, lunar dates, units and calculations. The **Convert** tool handles selections, compositions, expressions and character component searches.
 - **In-app config updates, encrypted backup, and cross-device sync**: Update [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) directly from the app (including standalone keyboard editions and incremental diff packages), or import other date-tagged GitHub releases and local ZIPs/folders. Updates keep `installation.yaml` and user dictionaries and roll back on failure. Transfer settings, Rime snapshots, learning data, phrases, and clipboard history across editions via encrypted `.fkb` backups, schedule automatic backups, sync via shared folder or HTTPS WebDAV, or merge user dictionaries with desktop Rime using `.fuyaokeyboardbackup` archives.
 - **Classic, Gboard Pro, and Apple skins with unified backdrop**: All three skins share the same letter and number layouts, touch targets, and gestures while saving independent colors, blur, opacity, and corner radius. Classic keeps Fcitx5 key faces; Gboard Pro offers Material 3 Expressive, Liquid Glass, Glassmorphism, and Nothing styles; Apple brings an iOS-style layout and glass look. One continuous solid, image, or translucent backdrop (local blur, tinted gradient, and AGSL edge effect) extends seamlessly through the system and custom bottom bars across keys, candidates, quick settings, emoji, clipboard, and voice panels.
@@ -90,7 +90,7 @@ Pick **fuyaoLite** for most phones, including Xiaomi devices that already ship B
 ### First-time setup
 
 1. Open **Fuyao Keyboard**. Choose **Import offline dictionary** for a trusted `.fydict`, download FuyaoRime, import a Rime ZIP or folder, or restore a backup containing the native base dictionary or Rime schemas. The APK includes no base dictionary or prediction model. The first native dictionary import enables Mandarin Pinyin by default. Online FuyaoRime setup defaults to the Full edition and also offers the Keyboard edition.
-2. Enable and select the installed edition in Android settings. Open **Input profiles → Add input profile** to add a native or Rime profile. Choose its language and keyboard layout separately in the profile details. **Input profiles → Rime resources** provides configuration updates, deployment and sync. The FuyaoRime full Pinyin profile contains the Wanxiang switch.
+2. Enable and select the installed edition in Android settings. Open **Input profiles → Add input profile** to add a native or Rime profile. Choose its language and keyboard layout separately in the profile details. To update, deploy or sync schemas, open **Rime resources** on the main **Input profiles** page. The FuyaoRime full Pinyin profile contains the Wanxiang switch.
 3. Choose a default under **Input profiles → Switching preferences**. A saved app choice takes priority, followed by the last-used profile and then the default. Setting the default preserves your current selection. To switch immediately, tap **Use this profile** in the profile details. See [Manage input profiles](docs/GUIDE.md#manage-input-profiles).
 4. For optional prediction, import an Android model under **Input model** on the home screen and choose its features in a Simplified Chinese profile. Current Android Release and Beta builds both accept the **V7-02 step 1000 preview** (`7.0.0-preview.2`) with the verified manifest fingerprint. Other models marked `debugOnly` still require Beta. See [Input model](docs/GUIDE.md#input-model).
 
@@ -122,7 +122,7 @@ A fresh checkout builds the Lite edition with CPU voice support (`./gradlew :app
 ```text
 android/app/src/main/java/ing/fuyaoskyrocket/keyboard/
 ├── core/           Input queue, composition, candidate events and lifecycle management
-├── nativeime/      Fuyao offline dictionary, spelling and decoding
+├── nativeime/      Native offline dictionary, spelling and decoding
 ├── profiles/       Input profiles, keyboard switch order and profile settings
 ├── daemon/         Serialized Rime runtime daemon and connection dispatch
 ├── input/          IME service (KeyboardService), keyboard views, gestures, and remote input
