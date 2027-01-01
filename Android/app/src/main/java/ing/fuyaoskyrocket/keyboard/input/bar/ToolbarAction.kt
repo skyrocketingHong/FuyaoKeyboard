@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.bar
 
+import android.annotation.SuppressLint
 import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Configuration
@@ -13,6 +14,7 @@ import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
 
 /** A vendor IME window can carry the system locale even when Settings uses an app language.
  * Override resource lookup only, keeping the original window context for popups and insets. */
+@SuppressLint("AppBundleLocaleChanges") // Reads the existing app locale from a multilingual APK, never changes it.
 internal fun Context.toolbarResources(): Resources {
     val requested = getSystemService(LocaleManager::class.java)?.applicationLocales ?: return resources
     if (requested.isEmpty || resources.configuration.locales[0] == requested[0]) return resources

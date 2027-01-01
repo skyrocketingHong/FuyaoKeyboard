@@ -23,6 +23,12 @@ import ing.fuyaoskyrocket.keyboard.utils.alpha
 import kotlin.math.roundToInt
 import splitties.dimensions.dp
 
+/** Keep the full list scrollable if the first row fills most of a short viewport. */
+internal fun canCloseGridFromBody(y: Float, top: Int, bottom: Int, firstBottom: Int, scrollable: Boolean): Boolean {
+    if (y < top || y >= bottom) return false
+    return !scrollable || (firstBottom - top <= (bottom - top) / 2 && y < firstBottom)
+}
+
 /** Candidates and keyboard settings share one scrolling surface, header and drag boundary. */
 @SuppressLint("ViewConstructor") // Programmatic IME views require the active layout and theme.
 internal open class ExpandedGrid(
@@ -128,10 +134,7 @@ internal open class ExpandedGrid(
             val bottom = recyclerView.bottom - recyclerView.paddingBottom
             val row = recyclerView.layoutManager?.findViewByPosition(firstItem)
             val firstBottom = row?.let { it.bottom + recyclerView.top } ?: top
-            // Large icon rows must leave a scroll target even on a very short landscape deck.
-            val closeEnd = if (recyclerView.canScrollVertically(1)) minOf(firstBottom, top + (bottom - top) / 2)
-                else bottom
-            fromTop = event.y >= top && event.y < closeEnd && atTop
+            fromTop = atTop && canCloseGridFromBody(event.y, top, bottom, firstBottom, recyclerView.canScrollVertically(1))
         }
         return if (fromTop) drag?.dispatch(event) { super.dispatchTouchEvent(it) }
             ?: super.dispatchTouchEvent(event) else super.dispatchTouchEvent(event)

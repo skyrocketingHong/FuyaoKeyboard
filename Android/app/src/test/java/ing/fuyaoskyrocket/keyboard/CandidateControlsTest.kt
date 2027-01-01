@@ -4,6 +4,7 @@ package ing.fuyaoskyrocket.keyboard
 import ing.fuyaoskyrocket.keyboard.input.candidates.candidateWidth
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.CandidateGridSpans
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.canDockStrokes
+import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.canCloseGridFromBody
 import ing.fuyaoskyrocket.keyboard.input.rowEdgeBandPx
 import ing.fuyaoskyrocket.keyboard.input.candidates.expanded.window.shouldPrefetchCandidates
 
@@ -97,6 +98,14 @@ class CandidateControlsTest {
             assertEquals(44, stripMinimum(180, 9, 44, 56, style))
         }
         assertEquals(listOf(44, 56, 90), HorizontalCandidateMode.entries.map { stripMinimum(360, 4, 44, 56, it) })
+    }
+
+    @Test fun tallQuickSettingsRowsLeaveTheShortViewportScrollable() {
+        for (y in 40..119) assertFalse(canCloseGridFromBody(y.toFloat(), 40, 120, 125, scrollable = true))
+        assertTrue(canCloseGridFromBody(45f, 40, 220, 110, scrollable = true))
+        assertFalse(canCloseGridFromBody(115f, 40, 220, 110, scrollable = true))
+        assertTrue(canCloseGridFromBody(115f, 40, 120, 125, scrollable = false))
+        assertFalse(canCloseGridFromBody(120f, 40, 120, 125, scrollable = false))
     }
 
     @Test fun onlyTheToolbarCanPullSettingsAndBothHideButtonPositionsStayReserved() {
