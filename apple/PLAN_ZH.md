@@ -108,9 +108,9 @@ Apple 提供通用端侧生成模型，未公开 QuickType 的完整预测接口
 
 ## 6. 构建、签名与 CI
 
-现有 [Android 工作流](../.github/workflows/ci.yml) 独立运行。拟新增 `.github/workflows/apple.yml` 和 `.github/workflows/apple-release.yml`。优先使用 [xcode-27 ARM64 镜像](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)，按版本解析 `DEVELOPER_DIR`，检查 Xcode、SDK 和原生依赖摘要。禁止静默切换工具链。
+[Apple 构建](../.github/workflows/apple.yml)和[正式标签归档](../.github/workflows/apple-release.yml)独立于 [Android 工作流](../.github/workflows/ci.yml)。工具链、签名环境和核验记录见[自动构建](CI_ZH.md)。
 
-| 触发 | 拟执行操作 |
+| 触发 | 执行操作 |
 |---|---|
 | Apple、共享资源、版本源或工作流相关 PR | 无签名编译四个目标，运行 Swift、布局、Rime、协议及隐私测试，不读取签名密钥 |
 | `main`、`beta`、`beta/**` 相关推送及 `vY.M.P-beta…` 标签 | 可信构建签名 Beta，核验后留在 Actions Artifacts |

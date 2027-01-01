@@ -2,16 +2,24 @@ English | [简体中文](CI_ZH.md)
 
 # Apple build automation
 
-[Apple builds](../.github/workflows/apple.yml) checks the exact commit with Xcode 27.2 (27B52) on GitHub’s [xcode-27 ARM64 image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). It verifies the iPhoneOS, iPhoneSimulator and macOS 27.2 SDKs and [native dependency digests](Native/Dependencies.lock). A missing version fails the job.
+In GitHub Actions, run [Apple builds](../.github/workflows/apple.yml) with `all` and `verify` to check iPhone, iPad and Mac. Verification requires no signing credentials and consumes no distribution build number.
 
 | Event | Result |
 |---|---|
 | Pull request changing Apple, shared inputs, version sources or workflows | Synthetic tests and unsigned builds. No signing environment or counter token. |
 | Relevant push to main, beta or `beta/**`, or a matching vY.M.P-beta… tag | Checks followed by signed Beta archives in the protected apple-beta environment. |
 | [Formal vY.M.P tag](../.github/workflows/apple-release.yml) | No path filter. The tag must match Versions.kt and its commit must be reachable from main. Tests and signed archives use separate jobs. Signing uses apple-release. |
-| Manual | Select all, ios, macos or simulator. The default verify channel builds without signing. The simulator only supports verify. Beta and release require a matching branch or tag as above. |
+| Manual | Select `all`, `ios` (includes iPadOS), `macos` or `simulator`. The simulator only supports `verify`. Both `beta` and `release` require a matching branch or tag as above. |
 
-Repository permissions for the workflow token are read-only. Both signing jobs share the apple-signing queue. The signed job checks out a fresh copy, verifies dependencies, reserves one build number and imports the selected channel’s certificates into a temporary keychain. It removes the profiles and keychain on exit. The common [build script](scripts/build.sh) validates the output before packaging. Signed Mac builds provide a single PKG containing the settings app and input method. Actions retains the installer, ZIP archives, commit ID and SHA-256 checksums for 14 days. Unsigned checks inspect the payload without uploading it. The workflow does not install applications, publish a release, submit to Apple, notarize software or change the formal release baseline.
+Branch and tag deletions skip the build. The workflow token has read-only repository access.
+
+## Build checks and artifacts
+
+Each job checks out the exact commit on GitHub’s [xcode-27 ARM64 image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). It selects Xcode 27.2 (27B52) and checks the iPhoneOS, iPhoneSimulator and macOS 27.2 SDKs, Python 3.11 or later and [native dependency digests](Native/Dependencies.lock). The [environment check](scripts/ci-check.sh) trusts only the approved revision of `SFGiantBaker` on the disposable runner. When upgrading SF Giant, review the plug-in and binary dependencies before updating the [package lock](FuyaoKeyboard.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved) and the trusted fingerprint in the script.
+
+Once shared tests pass, separate steps invoke the [build script](scripts/build.sh) for devices, simulators and Mac. Mobile builds verify iPhone and iPad support in both the app and extension. Mac builds unpack the installer and verify the settings app and input method. If a platform fails, the remaining selected platforms still run and signing is skipped. Actions retains available Swift xUnit reports and JSONL verification records in `apple-checks-…` for 14 days. Unsigned apps and installers stay on the runner. Tests requiring external models, knowledge packages or full input schemes appear as skipped.
+
+Both channels share the `apple-signing` queue. The signing job checks out a fresh copy and checks the selected platforms’ signing configuration and native dependencies before reserving one number for the batch. It imports certificates into a temporary keychain and removes the profiles and keychain on exit. Actions retains the verified Xcode archive ZIPs, single Mac installer (PKG) for both apps, commit ID and SHA-256 checksums for 14 days. The workflow does not install apps, publish a release, submit to Apple, notarize software or change the formal release baseline.
 
 ## Protected configuration
 

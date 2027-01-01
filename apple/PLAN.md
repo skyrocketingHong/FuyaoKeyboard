@@ -108,9 +108,9 @@ Evaluate SenseVoice-Small, Core ML or existing ONNX models only if system Dictat
 
 ## 6. Build, signing and CI
 
-The existing [Android workflow](../.github/workflows/ci.yml) runs independently. Plan `.github/workflows/apple.yml` and `.github/workflows/apple-release.yml`. Prefer the [xcode-27 ARM64 image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md), resolve `DEVELOPER_DIR` by version and verify Xcode, SDKs and dependency digests. Fail explicitly on a toolchain mismatch.
+[Apple builds](../.github/workflows/apple.yml) and [release archives](../.github/workflows/apple-release.yml) run independently of the [Android workflow](../.github/workflows/ci.yml). See [Apple build automation](CI.md) for the toolchain, signing environments and verification reports.
 
-| Trigger | Proposed steps |
+| Trigger | Steps |
 |---|---|
 | PRs affecting Apple, shared assets, version sources or workflows | Compile all four targets without signing and run Swift, layout, Rime, protocol and privacy tests without access to signing keys |
 | Relevant pushes to `main`, `beta`, `beta/**` and `vY.M.P-beta…` tags | Sign trusted Beta builds, verify and store in Actions Artifacts |

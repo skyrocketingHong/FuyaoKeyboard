@@ -168,6 +168,8 @@ def verify(bundle, mode, phase, team):
     }
     for key, value in expected.items():
         require(info.get(key) == value, f"{target} {key}")
+    if not mac:
+        require(info.get("UIDeviceFamily") == [1, 2], f"{target} must support both iPhone and iPad")
     require("NSMicrophoneUsageDescription" not in info, "unexpected microphone permission")
     if extension:
         point = info["NSExtension"]
@@ -242,6 +244,7 @@ def verify(bundle, mode, phase, team):
     print(json.dumps({"target": target, "identifier": base + suffix, "version": info["CFBundleShortVersionString"],
                       "build": info["CFBundleVersion"], "train": info["FuyaoBuildTrain"], "platform": platform,
                       "architecture": "arm64", "signatureVerified": mode == "distribution",
+                      **({} if mac else {"deviceFamilies": info["UIDeviceFamily"]}),
                       **({"localAdHocVerified": True, "inputMethodCDHash": companion} if companion else {}),
                       "executableSHA256": sha256(executable), "manifestSHA256": directory_digest(bundle)}))
     return companion

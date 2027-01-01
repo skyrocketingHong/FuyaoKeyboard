@@ -2,16 +2,24 @@
 
 # Apple 自动构建
 
-[Apple 构建工作流](../.github/workflows/apple.yml)在 GitHub 的 [xcode-27 ARM64 镜像](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)上核对源码提交，使用 Xcode 27.2（27B52）。工作流校验 iPhoneOS、iPhoneSimulator 和 macOS 27.2 SDK 及[原生依赖摘要](Native/Dependencies.lock)。缺少指定版本时停止构建。
+在 GitHub Actions 中选择 [Apple builds](../.github/workflows/apple.yml)，以 `all` 和 `verify` 手动运行，即可验证 iPhone、iPad 和 Mac。验证无需签名材料，也不占用分发构建号。
 
 | 触发条件 | 处理方式 |
 |---|---|
 | PR 涉及 Apple、共享输入、版本源或工作流 | 运行合成测试并无签名编译，不读取签名环境和计数令牌。 |
 | main、beta 或 `beta/**` 分支有相关推送，或推送匹配的 vY.M.P-beta… 标签 | 检查通过后，使用受保护的 apple-beta 环境签名并归档 Beta。 |
 | [正式 vY.M.P 标签](../.github/workflows/apple-release.yml) | 不过滤路径。标签版本必须与 Versions.kt 一致，提交须已进入 main。测试和签名归档使用独立作业，签名在 apple-release 环境执行。 |
-| 手动运行 | 可选 all、ios、macos 或 simulator。默认 verify 只做无签名构建。模拟器仅支持 verify。选择 beta 或 release 时仍须满足上述分支或标签条件。 |
+| 手动运行 | 可选 `all`、`ios`（含 iPadOS）、`macos` 或 `simulator`。模拟器仅支持 `verify`。选择 `beta` 或 `release` 时仍须满足上述分支或标签条件。 |
 
-工作流自带令牌对仓库只有读取权限。两个渠道共用 apple-signing 队列。签名作业重新检出源码、校验依赖、为整批目标预约一个构建号，再将当前渠道的证书导入临时钥匙串。作业退出时删除描述文件和临时钥匙串。共用的[构建脚本](scripts/build.sh)先验证产物，再打包。Mac 签名构建单独提供一个包含设置应用和输入法的 PKG。Actions 保留该安装包、ZIP 归档、提交号和 SHA-256 校验文件 14 天。无签名检查只拆包验收，不上传安装包。工作流不安装应用、不创建发布、不提交 Apple 审核、不公证，也不更新正式发布基线。
+删除分支或标签时跳过构建。工作流自带令牌对仓库只有读取权限。
+
+## 构建与核验
+
+两个作业各自在 GitHub 的 [xcode-27 ARM64 镜像](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)上核对源码提交，选择 Xcode 27.2（27B52），检查 iPhoneOS、iPhoneSimulator 和 macOS 27.2 SDK、Python 3.11 或更高版本及[原生依赖摘要](Native/Dependencies.lock)。[环境检查脚本](scripts/ci-check.sh)只为临时运行器信任指定提交的 `SFGiantBaker`。升级 SF Giant 时，须复核插件和二进制依赖，再同步[依赖锁](FuyaoKeyboard.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved)和脚本中的信任指纹。
+
+共享测试通过后，[构建脚本](scripts/build.sh)分步骤检查设备版、模拟器版和 Mac 版。移动端同时核对主应用和键盘扩展对 iPhone、iPad 的支持。Mac 端拆包检查设置应用和输入法。某一步失败后，其余已选平台仍会继续检查，签名作业会跳过。Actions 在 `apple-checks-…` 中保留已有的 Swift xUnit 报告和 JSONL 核验记录 14 天，不上传无签名应用或安装包。需要外部模型、知识包或完整方案的可选测试在报告中标为跳过。
+
+两个渠道共用 `apple-signing` 队列。签名作业重新检出源码，先检查所选平台的签名配置和原生依赖，再为整批目标预约一个构建号。证书导入临时钥匙串，作业退出时清理描述文件和钥匙串。Actions 保留已验签的 Xcode 归档 ZIP、Mac 双应用安装包（PKG）、提交号和 SHA-256 校验文件 14 天。工作流不安装应用、不创建发布、不提交 Apple 审核、不公证，也不更新正式发布基线。
 
 ## 受保护环境
 

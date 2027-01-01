@@ -6,4 +6,5 @@ permissions:
   contents: read
 jobs:
   archive:
+    if: github.event.deleted != true
     uses: ./.github/workflows/apple.yml

@@ -15,7 +15,7 @@ bash apple/scripts/test.sh
 FUYAO_SIGN=0 bash apple/scripts/build.sh all
 ~~~
 
-FuyaoKeyboard and FuyaoKeyboardMac link [SF Giant](https://github.com/edwardsanchez/sf-giant) for their shared SwiftUI settings screens. Before the first command-line app build, open [FuyaoKeyboard.xcodeproj](FuyaoKeyboard.xcodeproj), build either app and review Xcode’s trust prompt for `SFGiantBaker`. Command-line builds stop at plug-in validation until you approve it. Keep `Settings/Assets.xcassets` in both apps so Xcode compiles the generated symbols.
+FuyaoKeyboard and FuyaoKeyboardMac link [SF Giant](https://github.com/edwardsanchez/sf-giant) for their shared SwiftUI settings screens. Before the first local command-line app build, open [FuyaoKeyboard.xcodeproj](FuyaoKeyboard.xcodeproj), build either app and review Xcode’s trust prompt for `SFGiantBaker`. [GitHub Actions](CI.md) preapproves the reviewed plug-in revision only on the disposable runner. Keep `Settings/Assets.xcassets` in both apps so Xcode compiles the generated symbols.
 
 The first build needs network access for pinned dependencies. Toolchain, checksum, test and bundle mismatches fail the scripts. Replace all with ios, simulator or macos for a single platform. Debug (Beta) is the default. Set FUYAO_BUILD_PHASE=release for Release checks. Both modes skip signing and distribution counter reservations and leave simulators and devices idle. Each successful bundle produces a JSON record with signatureVerified set to false under build/apple/unsigned/ at the repository root.
 
