@@ -89,7 +89,8 @@ fi
 pkgutil --expand-full "$work/Installer.pkg" "$work/expanded"
 cmp "$work/scripts/preinstall" "$work/expanded/Payload.pkg/Scripts/preinstall"
 payload="$work/expanded/Payload.pkg/Payload"
-diff -qr "$root" "$payload"
+# Compare framework links themselves instead of walking Versions/Current twice.
+diff -qr --no-dereference "$root" "$payload"
 "${verify[@]}" "$payload/$settings" "$payload/$ime" > "$work/installed.jsonl"
 cmp "$work/original.jsonl" "$work/installed.jsonl"
 # Test the actual installer script against an upgrade that already has the new
@@ -100,6 +101,6 @@ mkdir -p "$probe/Applications"
 ditto "$root/$settings" "$probe/$legacy_settings"
 /bin/sh "$work/expanded/Payload.pkg/Scripts/preinstall" "$work/Installer.pkg" / "$probe"
 [[ ! -e "$probe/$legacy_settings" && -d "$probe/$settings" ]] || exit 1
-diff -qr "$root/$settings" "$probe/$settings"
+diff -qr --no-dereference "$root/$settings" "$probe/$settings"
 ln "$work/Installer.pkg" "$3"
 shasum -a 256 "$3"
