@@ -5,9 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RuntimeShader
-import android.view.View
 import androidx.core.graphics.ColorUtils
-import ing.fuyaoskyrocket.keyboard.utils.continuousRadius
 import timber.log.Timber
 
 /**
@@ -17,10 +15,9 @@ import timber.log.Timber
  * tinted themes keep their hue instead of a fixed cool cyan.
  */
 internal class FrostedGlassOverlayView(
-    context: Context, private val corner: Float, strength: Float,
+    context: Context, corner: Float, strength: Float,
     dark: Boolean = true, panelTone: Int = Color.WHITE
-) : View(context) {
-    private val density = resources.displayMetrics.density
+) : PanelEdgeView(context, corner) {
     private val optics = runCatching {
         RuntimeShader(EDGE).apply {
             setFloatUniform("pixel", density)
@@ -32,17 +29,17 @@ internal class FrostedGlassOverlayView(
         }
     }.onFailure { Timber.w(it, "Glass edge unavailable") }.getOrNull()
     private val paint = Paint().apply { shader = optics }
-    private var extent = 0f
+    private var spanWidth = 0f
+    private var spanRadius = 0f
 
-    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
-        val radius = continuousRadius(width.toFloat(), height.toFloat(), corner)
-        extent = radius + 16f * density
-        optics?.setFloatUniform("span", width.toFloat(), radius)
-    }
-
-    override fun onDraw(canvas: Canvas) {
+    override fun drawEdge(canvas: Canvas, width: Float, height: Float, radius: Float) {
         if (optics != null && canvas.isHardwareAccelerated) {
-            canvas.drawRect(0f, 0f, width.toFloat(), extent, paint)
+            if (spanWidth != width || spanRadius != radius) {
+                optics.setFloatUniform("span", width, radius)
+                spanWidth = width
+                spanRadius = radius
+            }
+            canvas.drawRect(0f, 0f, width, minOf(height, radius + 16f * density), paint)
         }
     }
 

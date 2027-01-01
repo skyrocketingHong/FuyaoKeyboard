@@ -7,6 +7,7 @@ package ing.fuyaoskyrocket.keyboard.input
 
 import ing.fuyaoskyrocket.keyboard.data.theme.appleGlass
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -24,6 +25,8 @@ import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.allViews
+import androidx.core.view.ancestors
 import ing.fuyaoskyrocket.keyboard.data.theme.KeyboardSkin
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
@@ -151,9 +154,46 @@ internal fun Context.keyboardPanelLayer(
     }
 }
 
+/** Paint each upper edge in its own local coordinates. The dock needs no second rim. */
+internal abstract class PanelEdgeView(context: Context, private val corner: Float) : View(context) {
+    protected val density = resources.displayMetrics.density
+    private var regions = emptyList<PanelRegion>()
+    var split: SplitPanelShape? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            regions = panelRegions(width, height, density, corner, false, value)
+            invalidate()
+        }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // Settings may replace the sampled background after installing the clip.
+        split = ancestors.firstNotNullOfOrNull { (it as? View)?.outlineProvider as? PanelOutline }?.split
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        regions = panelRegions(w, h, density, corner, false, split)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        for (region in regions) {
+            if (!region.rim) continue
+            val saved = canvas.save()
+            canvas.translate(region.left.toFloat(), region.top.toFloat())
+            canvas.clipRect(0f, 0f, region.width, region.height)
+            drawEdge(canvas, region.width, region.height, region.radius)
+            canvas.restoreToCount(saved)
+        }
+    }
+
+    protected abstract fun drawEdge(canvas: Canvas, width: Float, height: Float, radius: Float)
+}
+
 /** Hairline along the top edge of a light opaque panel, on the same continuous corner the
  * panel is clipped with. The sides and the bottom meet the screen edge and stay bare. */
-private class TopEdgeOutlineView(context: Context, private val corner: Float) : View(context) {
+@SuppressLint("ViewConstructor") // Built only by keyboardPanelLayer with the active corner radius.
+private class TopEdgeOutlineView(context: Context, corner: Float) : PanelEdgeView(context, corner) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x14000000
         style = Paint.Style.STROKE
@@ -161,37 +201,41 @@ private class TopEdgeOutlineView(context: Context, private val corner: Float) : 
     }
     private val path = Path()
 
-    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+    override fun drawEdge(canvas: Canvas, width: Float, height: Float, radius: Float) {
         path.rewind()
-        path.addContinuousRoundRect(0f, 0f, width.toFloat(), height.toFloat(), corner, topOnly = true)
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        if (path.isEmpty) return
-        val saved = canvas.save()
-        canvas.clipRect(0f, 0f, width.toFloat(),
-            continuousRadius(width.toFloat(), height.toFloat(), corner) + paint.strokeWidth)
+        path.addContinuousRoundRect(0f, 0f, width, height, radius, topOnly = true)
+        canvas.clipRect(0f, 0f, width, radius + paint.strokeWidth)
         canvas.drawPath(path, paint)
-        canvas.restoreToCount(saved)
     }
 }
 
-internal fun View.clipKeyboardPanel(effects: PanelEffects) {
-    val radius = effects.cornerPx
-    clipToOutline = radius > 0f
-    outlineProvider = if (radius <= 0f) ViewOutlineProvider.BACKGROUND else object : ViewOutlineProvider() {
-        private val path = Path()
+private class PanelOutline(
+    private val effects: PanelEffects, val split: SplitPanelShape?
+) : ViewOutlineProvider() {
+    private val path = Path()
 
-        override fun getOutline(view: View, outline: Outline) {
-            val width = view.width.toFloat()
-            val height = view.height.toFloat()
-            path.reset()
+    override fun getOutline(view: View, outline: Outline) {
+        path.rewind()
+        val regions = panelRegions(view.width, view.height, view.resources.displayMetrics.density,
+            effects.cornerPx, effects.floating, split)
+        for (region in regions) {
+            val left = region.left.toFloat()
+            val top = region.top.toFloat()
+            val right = region.right.toFloat()
+            val bottom = region.bottom.toFloat()
             if (effects.transparent) {
-                path.addRoundRect(0f, 0f, width, height, glassPanelRadii(width, height, radius, effects.floating), Path.Direction.CW)
+                path.addRoundRect(left, top, right, bottom,
+                    glassPanelRadii(region.width, region.height, region.radius, region.allCorners), Path.Direction.CW)
             } else {
-                path.addContinuousRoundRect(0f, 0f, width, height, radius, topOnly = !effects.floating)
+                path.addContinuousRoundRect(left, top, right, bottom, region.radius, topOnly = !region.allCorners)
             }
-            outline.setPath(path)
         }
+        outline.setPath(path)
     }
+}
+
+internal fun View.clipKeyboardPanel(effects: PanelEffects, split: SplitPanelShape? = null) {
+    clipToOutline = split != null || effects.cornerPx > 0f
+    outlineProvider = if (clipToOutline) PanelOutline(effects, split) else ViewOutlineProvider.BACKGROUND
+    allViews.filterIsInstance<PanelEdgeView>().firstOrNull()?.split = split
 }

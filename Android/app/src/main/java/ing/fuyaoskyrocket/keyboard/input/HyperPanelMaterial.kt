@@ -30,6 +30,12 @@ internal class HyperPanelMaterial(
     private var originalWindowBackground: Drawable? = null
     private var originalWindowFormat = PixelFormat.UNKNOWN
     private var surface: HyperPanelSurface? = null
+    private var currentSplit: SplitPanelShape? = null
+
+    fun setSplitShape(split: SplitPanelShape?) {
+        currentSplit = split
+        surface?.setSplitShape(split)
+    }
 
     private val blurListener = Consumer<Boolean> { enabled ->
         if (windowManager == null || !host.isAttachedToWindow) return@Consumer
@@ -44,6 +50,7 @@ internal class HyperPanelMaterial(
                     host.context, effects.radiusPx, effects.cornerPx, allCorners = effects.floating,
                     onSubmitted = { record(true) }, onRejected = ::rejectSurface
                 )
+                layer.setSplitShape(currentSplit)
                 surface = layer
                 host.addView(layer, 0)
             }.onFailure {

@@ -14,12 +14,15 @@ import ing.fuyaoskyrocket.keyboard.input.keyboard.BaseKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyDef
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardRow
+import ing.fuyaoskyrocket.keyboard.input.keyboard.landscapeLayout
 import splitties.dimensions.dp
 import timber.log.Timber
 import kotlin.math.abs
 
 @SuppressLint("ViewConstructor")
-class NumberRow(ctx: Context, theme: Theme) : BaseKeyboard(ctx, theme, Layout.map(::KeyboardRow)) {
+class NumberRow(ctx: Context, theme: Theme) : BaseKeyboard(ctx, theme, Layout.map { digits ->
+    if (ctx.landscapeLayout().split) KeyboardRow(digits.take(5), right = digits.drop(5)) else KeyboardRow(digits)
+}) {
 
     private var gestureStartEvent: MotionEvent? = null
     private var collapseGestureTriggered: Boolean = false

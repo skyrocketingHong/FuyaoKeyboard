@@ -74,6 +74,10 @@ import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.applyStripWidth
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
 import ing.fuyaoskyrocket.keyboard.input.keyboard.TextKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardSize
+import ing.fuyaoskyrocket.keyboard.input.keyboard.LandscapeLayout
+import ing.fuyaoskyrocket.keyboard.input.keyboard.landscapeLayout
+import ing.fuyaoskyrocket.keyboard.input.keyboard.splitKeyboardBands
+import ing.fuyaoskyrocket.keyboard.input.SplitPanelShape
 import ing.fuyaoskyrocket.keyboard.input.keyboardPanelLayer
 import ing.fuyaoskyrocket.keyboard.input.keyboardSideInset
 import ing.fuyaoskyrocket.keyboard.input.preedit.PreeditStyle
@@ -162,6 +166,8 @@ class KeyboardPreviewUi internal constructor(
 
     private val candidatesVisible get() = bar == PreviewBar.Candidates || bar == PreviewBar.Expanded
     private var table: ExpandedCandidateLayout? = null
+    private var candidateHeader: CandidateUi? = null
+    private var splitShape: SplitPanelShape? = null
     private var dock: KeyboardDock? = null
     private val samples by lazy {
         listOf("后来居上", "后面", "厚", "后", "候", "侯", "后天", "后来", "厚度", "猴", "🐒", "喉",
@@ -177,6 +183,7 @@ class KeyboardPreviewUi internal constructor(
             styleStrip()
         }
         val header = CandidateUi(ctx, theme, strip, draft(keyboardPrefs.candidateInset))
+        candidateHeader = header
         header.expandButton.visibility = View.VISIBLE
         if (bar == PreviewBar.Expanded) {
             val panel = ExpandedCandidateLayout(ctx, theme, barHeight, {}, {}, {}, {})
@@ -220,12 +227,12 @@ class KeyboardPreviewUi internal constructor(
             fakeInputView.removeView(it)
         }
         table = null
+        candidateHeader = null
         val width = ctx.dp(44)
         val rowHeight = ctx.dp(draft(keyboardPrefs.barHeight).coerceIn(36, 64) - 2)
         fakeKawaiiBar.apply {
             removeAllViews()
             gravity = android.view.Gravity.CENTER_VERTICAL
-            backgroundColor = if (bar == PreviewBar.Expanded) android.graphics.Color.TRANSPARENT else theme.keyboardBarColor()
             dictationBar = null
             if (bar == PreviewBar.LiveSpectrum) {
                 val row = DictationBar(ctx, theme)
@@ -341,7 +348,7 @@ class KeyboardPreviewUi internal constructor(
         setTheme(theme)
     }
 
-    private fun measurePreedit(sidePadding: Int, style: PreeditStyle): Int {
+    private fun measurePreedit(sidePadding: Int, style: PreeditStyle, hand: Int): Int {
         val bubble = preedit ?: SoftPreeditView(ctx, previewTheme).also { preedit = it }
         bubble.style(style)
         bubble.ui.update(RimeEvent.InputPanelEvent.Data(preedit = FormattedText(
@@ -361,18 +368,19 @@ class KeyboardPreviewUi internal constructor(
             }) else root.addView(bubble, FrameLayout.LayoutParams(0, -2, Gravity.TOP or Gravity.START))
         }
         bubble.visibility = if (bar == PreviewBar.Spectrum || bar == PreviewBar.LiveSpectrum) View.INVISIBLE else View.VISIBLE
-        val edge = if (style.integrated) maxOf(sidePadding, effects.toolbarInsetPx) else sidePadding
+        val edge = if (style.integrated && hand == 0) maxOf(sidePadding, effects.toolbarInsetPx) else sidePadding
         val metrics = ctx.resources.displayMetrics
-        val margin = edge + style.sideMargin(intrinsicWidth - 2 * edge, metrics.density,
+        val available = if (hand > 0) hand else intrinsicWidth - 2 * edge
+        val inner = style.sideMargin(available, metrics.density,
             TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, style.fontSp.toFloat(), metrics))
         val top = ctx.dp(if (style.integrated) 8 else 4)
         bubble.measure(
-            MeasureSpec.makeMeasureSpec((intrinsicWidth - 2 * margin).coerceAtLeast(0), MeasureSpec.AT_MOST),
+            MeasureSpec.makeMeasureSpec((available - 2 * inner).coerceAtLeast(0), MeasureSpec.AT_MOST),
             MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         )
         bubble.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             width = bubble.measuredWidth
-            marginStart = margin
+            marginStart = edge + inner
             topMargin = top
         }
         return bubble.measuredHeight + top + if (style.integrated) 0 else ctx.dp(6)
@@ -418,8 +426,22 @@ class KeyboardPreviewUi internal constructor(
 
     fun recalculateSize() {
         val size = previewSize()
-        val edge = maxOf(size.sidePaddingPx, effects.toolbarInsetPx)
+        intrinsicWidth = previewWidth(size.floatingWidthPx)
+        val layout = ctx.landscapeLayout()
+        val split = layout.split && table == null && bar != PreviewBar.LiveSpectrum && bar != PreviewBar.Spectrum
+        val hand = if (split) splitKeyboardBands(
+            (intrinsicWidth - 2 * size.sidePaddingPx).coerceAtLeast(0), ctx.resources.displayMetrics.density,
+            layout == LandscapeLayout.SplitNumbers
+        ).hand else 0
+        val edge = if (split) size.sidePaddingPx else maxOf(size.sidePaddingPx, effects.toolbarInsetPx)
         fakeKawaiiBar.setPadding(edge, 0, edge, 0)
+        fakeKawaiiBar.backgroundColor = if (split || table != null) android.graphics.Color.TRANSPARENT else previewTheme.keyboardBarColor()
+        (fakeKawaiiBar.getChildAt(0) as? ToolbarRow)?.splitHand = hand
+        candidateHeader?.splitHand = hand
+        if (bar.showsPickerSamples) {
+            val gap = if (split) (intrinsicWidth - 2 * (edge + hand)).coerceAtLeast(0) else 0
+            fakeKawaiiBar.getChildAt(2)?.updateLayoutParams<LinearLayout.LayoutParams> { marginEnd = gap }
+        }
         fakeKeyboardWindow.updateLayoutParams<ConstraintLayout.LayoutParams> {
             height = size.heightPx
             horizontalMargin = size.sidePaddingPx
@@ -441,10 +463,13 @@ class KeyboardPreviewUi internal constructor(
         val inset = root.rootWindowInsets?.bottomBarInset(landscape) ?: 0
         lastBottomInset = inset
         val clearance = remainingBottomBarInset(inset, inset, 0, landscape, size.avoidBottomBar, size.bottomInsetOffsetPx)
-        intrinsicWidth = previewWidth(size.floatingWidthPx)
         val style = preeditDraft ?: keyboardPrefs.preeditStyle(previewTheme)
-        val bubbleHeight = measurePreedit(size.sidePaddingPx, style).takeUnless { bar == PreviewBar.LiveSpectrum } ?: 0
+        val bubbleHeight = measurePreedit(size.sidePaddingPx, style, hand).takeUnless { bar == PreviewBar.LiveSpectrum } ?: 0
         val integratedHeight = if (style.integrated) bubbleHeight else 0
+        val keysTop = integratedHeight + barHeight
+        splitShape = if (split) SplitPanelShape(size.sidePaddingPx, keysTop, keysTop + size.heightPx,
+            layout == LandscapeLayout.SplitNumbers) else null
+        fakeInputView.clipKeyboardPanel(effects, splitShape)
         fakeKawaiiBar.updateLayoutParams<ConstraintLayout.LayoutParams> { topMargin = integratedHeight; height = barHeight }
         dock?.preview(sizeDraft)
         dock?.recording(bar == PreviewBar.LiveSpectrum || bar == PreviewBar.Spectrum)
@@ -519,12 +544,12 @@ class KeyboardPreviewUi internal constructor(
 
     private fun replacePanel(background: Drawable?) {
         effects = ctx.panelEffects()
-        fakeInputView.clipKeyboardPanel(effects)
         bkg.removeAllViews()
         panelSample = previewBackground?.takeIf { effects.transparent }?.let { WallpaperBlur(it).apply {
             radius = effects.radiusPx
         } }
         bkg.addView(ctx.keyboardPanelLayer(previewTheme, background, effects, panelSample))
+        fakeInputView.clipKeyboardPanel(effects, splitShape)
     }
 
     fun setTheme(theme: Theme, background: Drawable? = null) {

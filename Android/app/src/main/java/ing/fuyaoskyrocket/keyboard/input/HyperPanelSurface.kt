@@ -28,6 +28,8 @@ internal class HyperPanelSurface(
     private val onSubmitted: () -> Unit = {},
     private val onRejected: () -> Unit,
 ) : SurfaceView(context), SurfaceHolder.Callback2 {
+    private var currentSplit: SplitPanelShape? = null
+
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         holder.setFormat(PixelFormat.TRANSLUCENT)
@@ -36,14 +38,26 @@ internal class HyperPanelSurface(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        updateRegions(w, h)
+    }
+
+    fun setSplitShape(split: SplitPanelShape?) {
+        if (currentSplit == split) return
+        currentSplit = split
+        updateRegions(width, height)
+    }
+
+    private fun updateRegions(w: Int, h: Int) {
         if (w <= 0 || h <= 0) return
         runCatching {
-            val region = RoundedRectBlurRegion(
-                RectF(0f, 0f, w.toFloat(), h.toFloat()),
-                glassPanelRadii(w.toFloat(), h.toFloat(), cornerPx, allCorners),
-                1f, radiusPx.toFloat()
-            )
-            setBlurRegions(listOf(region))
+            val parts = panelRegions(w, h, resources.displayMetrics.density, cornerPx, allCorners, currentSplit)
+            setBlurRegions(parts.map { part ->
+                RoundedRectBlurRegion(
+                    RectF(part.left.toFloat(), part.top.toFloat(), part.right.toFloat(), part.bottom.toFloat()),
+                    glassPanelRadii(part.width, part.height, part.radius, part.allCorners),
+                    1f, radiusPx.toFloat()
+                )
+            })
         }.onSuccess { onSubmitted() }.onFailure(::reject)
     }
 

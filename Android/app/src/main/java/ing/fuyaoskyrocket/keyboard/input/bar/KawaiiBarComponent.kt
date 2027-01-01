@@ -467,6 +467,17 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     internal var onBarChanged: (() -> Unit)? = null
+
+    internal fun setSplitHand(hand: Int) {
+        idleUi.idleBody.splitHand = hand
+        candidateUi.splitHand = hand
+        updateBarBackground()
+    }
+
+    private fun updateBarBackground() {
+        pages.backgroundColor = if (idleUi.idleBody.splitHand > 0 || windowManager.currentWindow?.scrollsUnderTitle == true)
+            android.graphics.Color.TRANSPARENT else theme.keyboardBarColor()
+    }
     internal val showingCandidates get() = !settingsReveal.expanded && pages.displayedChild == KawaiiBarStateMachine.State.Candidate.ordinal
     internal val idle get() = !settingsReveal.expanded && pages.displayedChild == KawaiiBarStateMachine.State.Idle.ordinal
 
@@ -476,7 +487,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         if (!settingsReveal.expanded) settingsReveal.cancel()
         val new = pages.getChildAt(index)
         if (new != titleUi.root) {
-            pages.backgroundColor = theme.keyboardBarColor()
+            updateBarBackground()
             titleUi.setReturnButtonOnClickListener { }
             titleUi.setTitle("")
             titleUi.removeExtension()
@@ -555,8 +566,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     override fun onWindowAttached(window: InputWindow) {
-        pages.backgroundColor = if (window.scrollsUnderTitle) android.graphics.Color.TRANSPARENT
-            else theme.keyboardBarColor()
+        updateBarBackground()
         if (window is StatusAreaWindow) onBarChanged?.invoke()
         if (window is InputWindow.ExtendedInputWindow<*>) {
             titleUi.setTitle(window.title)

@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -21,6 +22,8 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
 import ing.fuyaoskyrocket.keyboard.input.keyboard.LandscapeLayout
+import ing.fuyaoskyrocket.keyboard.input.keyboard.LangSwitchBehavior
+import ing.fuyaoskyrocket.keyboard.input.bar.toolbarResources
 import ing.fuyaoskyrocket.keyboard.input.keyboard.landscapeLayout
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
@@ -30,14 +33,16 @@ import splitties.dimensions.dp
 internal class KeyboardDock(context: Context, private val theme: Theme, private val service: KeyboardService? = null) : FrameLayout(context) {
     private val prefs = AppPrefs.getInstance().keyboard
     private val floating = context.landscapeLayout() == LandscapeLayout.Floating
-    private val controls = prefs.customDock.getValue()
+    private val labels = context.toolbarResources()
+    private val emojiHold = if (prefs.showLangSwitchKey.getValue()) prefs.langSwitchKeyBehavior.getValue()
+        else LangSwitchBehavior.ToggleActivate
     private val heightPref = prefs.dockHeight.let {
         if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) it.second else it.first
     }
-    var rowHeight = dp(if (controls) heightPref.getValue().coerceIn(44, 80) else 44)
+    var rowHeight = dp(heightPref.getValue().coerceIn(44, 80))
         private set
     private var side = dp(prefs.dockSide.getValue().coerceIn(0, 72))
-    private val buttonWidth = if (controls) dp(56) else 0
+    private val buttonWidth = dp(56)
     // The dock already applies the user's side padding. Reserve just the two
     // fixed hit targets, including when the vendor reparents this whole row.
     val panelSlot = FrameLayout(context).also { slot ->
@@ -48,20 +53,35 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
     }
 
     val handle = if (floating) FrameLayout(context).apply {
-        contentDescription = context.getString(R.string.floating_handle)
+        contentDescription = labels.getString(R.string.floating_handle)
         isFocusable = true
-        addView(View(context).apply {
+        val ink = this@KeyboardDock.theme.keyTextColor
+        val grip = LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             background = GradientDrawable().apply {
-                cornerRadius = dp(3f)
-                setColor(this@KeyboardDock.theme.keyTextColor.alpha(.58f))
+                cornerRadius = dp(13f)
+                setColor(ink.alpha(.10f))
             }
-        }, LayoutParams(dp(52), dp(5), Gravity.CENTER))
+            repeat(3) {
+                addView(View(context).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(ink.alpha(.48f))
+                    }
+                }, LinearLayout.LayoutParams(dp(7), dp(7)).apply {
+                    leftMargin = dp(3)
+                    rightMargin = dp(3)
+                })
+            }
+        }
+        addView(grip, LayoutParams(dp(52), dp(26), Gravity.CENTER))
         panelSlot.addView(this)
     } else null
 
     private fun button(icon: Int, label: Int, gravity: Int, action: () -> Unit) =
         ToolButton(context, icon, theme).apply {
-            contentDescription = context.getString(label)
+            contentDescription = labels.getString(label)
             resizeIcon(prefs.dockIconSize.getValue().coerceIn(16, 32))
             if (service != null) setOnClickListener {
                 if (!isEnabled) return@setOnClickListener
@@ -69,26 +89,29 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
                 if (!dispatchingTouchClick && !hasTouch) InputFeedbacks.hapticFeedback(this)
                 action()
             }
-            if (controls) this@KeyboardDock.addView(this, LayoutParams(buttonWidth, LayoutParams.MATCH_PARENT,
+            this@KeyboardDock.addView(this, LayoutParams(buttonWidth, LayoutParams.MATCH_PARENT,
                 gravity or Gravity.CENTER_VERTICAL))
         }
 
-    private val languages = button(R.drawable.ic_ms_language, R.string.dock_cycle, Gravity.LEFT) {
-        service?.openLanguagePicker(cycle = true)
+    private val leading = button(
+        if (floating) R.drawable.ic_ms_emoji_emotions else R.drawable.ic_ms_language,
+        if (floating) R.string.picker_emoji else R.string.dock_cycle, Gravity.START
+    ) {
+        if (floating) service?.floatingEmoji() else service?.openLanguagePicker(cycle = true)
     }.apply {
         if (service != null) {
             setOnLongClickListener {
                 if (!isEnabled) return@setOnLongClickListener false
                 if (!hasTouch) InputFeedbacks.hapticFeedback(this, KeyFeedbackEvent.Hold)
-                service.openLanguagePicker(this)
+                if (floating) service.floatingEmoji(emojiHold) else service.openLanguagePicker(this)
                 true
             }
             androidx.core.view.ViewCompat.replaceAccessibilityAction(this,
                 androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
-                context.getString(R.string.dock_list)) { _, _ -> performLongClick() }
+                labels.getString(if (floating) emojiHold.stringRes else R.string.dock_list)) { _, _ -> performLongClick() }
         }
     }
-    private val voice = button(R.drawable.ic_ms_mic, R.string.voice_input_title, Gravity.RIGHT) {
+    private val voice = button(R.drawable.ic_ms_mic, R.string.voice_input_title, Gravity.END) {
         service?.toggleDockVoice()
     }
     private val disc = ImageView(context).apply {
@@ -103,17 +126,17 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
 
     fun recording(active: Boolean) {
         disc.visibility = if (active) VISIBLE else GONE
-        voice.contentDescription = context.getString(if (active) R.string.voice_stop else R.string.voice_input_title)
+        voice.contentDescription = labels.getString(if (active) R.string.voice_stop else R.string.voice_input_title)
         voice.tintIcon(if (active) keyboardForeground(theme.keyTextColor, theme.backgroundColor or Color.BLACK)
             else theme.keyTextColor)
     }
 
     fun preview(draft: KeyboardSizeDraft?) {
         fun read(field: ManagedPreference.PInt) = draft?.takeIf { it.field === field }?.value ?: field.getValue()
-        rowHeight = dp(if (controls) read(heightPref).coerceIn(44, 80) else 44)
+        rowHeight = dp(read(heightPref).coerceIn(44, 80))
         side = dp(read(prefs.dockSide).coerceIn(0, 72))
         val size = read(prefs.dockIconSize)
-        languages.resizeIcon(size)
+        leading.resizeIcon(size)
         voice.resizeIcon(size)
         updateLayoutParams { height = rowHeight }
     }
@@ -126,7 +149,7 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
     }
 
     fun setRestricted(restricted: Boolean) {
-        for (button in listOf(languages, voice)) {
+        for (button in listOf(leading, voice)) {
             button.isEnabled = !restricted
             button.alpha = if (restricted) .38f else 1f
         }

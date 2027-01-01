@@ -30,6 +30,10 @@ sealed class KeyAction {
     data object Enter : KeyAction()
     data object SecondCandidate : KeyAction()
 
+    data object VoiceInput : KeyAction()
+    data object HideKeyboard : KeyAction()
+    class ShowLayouts(val view: android.view.View) : KeyAction()
+
     data object ToggleAscii : KeyAction()
     data object LangSwitchAction : KeyAction()
 

@@ -80,6 +80,7 @@ import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.input.bar.toolbarResources
+import ing.fuyaoskyrocket.keyboard.input.keyboard.LangSwitchBehavior
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorRange
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorTracker
 import ing.fuyaoskyrocket.keyboard.input.keyboard.protectedEditor
@@ -580,6 +581,11 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private var dictation: KeyboardDictation? = null
+
+    internal fun floatingEmoji(hold: LangSwitchBehavior? = null) {
+        if (!keyboardShortcutAllowed()) return
+        inputView?.takeIf { it.floating }?.floatingEmoji(hold)
+    }
 
     internal fun toggleDockVoice() {
         if (inputView?.stopPanelRecording() != true) openVoiceInput()
@@ -1297,7 +1303,8 @@ open class KeyboardService : LifecycleInputMethodService() {
                 visibleTopInsets = contentTopInsets
                 val bubble = input?.preeditTouchBounds()
                 touchableRegion.setEmpty()
-                if (!floating && bubble == null) {
+                val regions = input?.splitRegions.orEmpty()
+                if (!floating && bubble == null && regions.isEmpty()) {
                     touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
                 } else {
                     touchableInsets = Insets.TOUCHABLE_INSETS_REGION
@@ -1305,6 +1312,18 @@ open class KeyboardService : LifecycleInputMethodService() {
                         // Leave the editor usable around the panel, including below it.
                         val x = inputViewLocation[0]
                         touchableRegion.set(x, top, x + panel.width, inputViewLocation[1] + panel.height)
+                    } else if (regions.isNotEmpty() && panel != null) {
+                        // The empty space between the two hands remains part of the host app.
+                        val x = inputViewLocation[0]
+                        val y = inputViewLocation[1]
+                        for (region in regions) {
+                            touchableRegion.op(x + region.left, maxOf(top, y + region.top),
+                                x + region.right, y + region.bottom, android.graphics.Region.Op.UNION)
+                        }
+                        if (y + panel.height < decorView.height) {
+                            touchableRegion.op(0, y + panel.height, decorView.width, decorView.height,
+                                android.graphics.Region.Op.UNION)
+                        }
                     } else {
                         touchableRegion.set(0, top, decorView.width, decorView.height)
                     }

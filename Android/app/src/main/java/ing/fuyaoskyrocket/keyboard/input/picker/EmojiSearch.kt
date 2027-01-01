@@ -158,6 +158,7 @@ internal class EmojiSearch(
         val entry = checkNotNull(input).entry
         val current = if (name == NumberKeyboard.Name) NumberKeyboard(context, theme) else TextKeyboard(context, theme)
         keyboard = current
+        current.findViewById<android.view.View>(R.id.button_voice)?.isEnabled = false
         current.popupActionListener = popup
         current.keyActionListener = KeyActionListener { action, _ ->
             if (active && current === keyboard) handle(action)
@@ -179,6 +180,7 @@ internal class EmojiSearch(
                 else -> RimeKeys.unicode(action.sym).takeIf { it > 0 }?.let { append(Character.toString(it)) }
             }
             KeyAction.Enter -> confirm()
+            KeyAction.HideKeyboard -> cancel()
             KeyAction.ToggleAscii, KeyAction.LangSwitchAction -> input?.toggle()
             is KeyAction.LayoutSwitchAction -> if (action.act == PickerWindow.Key.Symbol.name)
                 switch(PickerWindow.Key.Symbol) else showKeyboard(action.act)

@@ -28,6 +28,12 @@ class CandidateUi(
     }
 
     internal var drag: PanelDrag? = null
+    internal var splitHand = 0
+        set(value) {
+            if (field == value) return
+            field = value
+            root.requestLayout()
+        }
     private val content = FrameLayout(ctx).apply { horizontalView?.let { addView(it) } }
 
     private var tabs: View? = null
@@ -53,8 +59,18 @@ class CandidateUi(
 
     override val root: LinearLayout = object : LinearLayout(ctx) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val side = barSideInset(MeasureSpec.getSize(widthMeasureSpec), dp(inset.coerceIn(0, 72)), dp(104))
-            setPadding(side, 0, side, 0)
+            val width = MeasureSpec.getSize(widthMeasureSpec)
+            val hand = splitHand.coerceIn(0, width / 2)
+            val side = barSideInset(if (hand == 0) width else hand, dp(inset.coerceIn(0, 72)), dp(104))
+            // Keep the strip in the leading hand and the expand button at the inner edge of the other.
+            val gap = if (hand == 0) 0 else width - 2 * hand
+            val trailing = if (hand == 0) side else (hand - dp(44) - getChildAt(1).layoutParams.width).coerceAtLeast(0)
+            setPaddingRelative(side, 0, trailing, 0)
+            val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+            (content.layoutParams as LayoutParams).apply {
+                leftMargin = if (rtl) gap else 0
+                rightMargin = gap - leftMargin
+            }
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
 

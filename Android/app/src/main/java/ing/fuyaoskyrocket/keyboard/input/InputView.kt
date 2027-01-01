@@ -40,6 +40,13 @@ import ing.fuyaoskyrocket.keyboard.input.broadcast.ReturnKeyDrawableComponent
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateComponent
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
+import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyActionListener
+import ing.fuyaoskyrocket.keyboard.input.keyboard.LangSwitchBehavior
+import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
+import ing.fuyaoskyrocket.keyboard.input.keyboard.LandscapeLayout
+import ing.fuyaoskyrocket.keyboard.input.keyboard.landscapeLayout
+import ing.fuyaoskyrocket.keyboard.input.keyboard.splitKeyboardBands
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSize
 import ing.fuyaoskyrocket.keyboard.input.keyboard.keyboardSize
 import ing.fuyaoskyrocket.keyboard.input.picker.emojiPicker
@@ -77,7 +84,13 @@ class InputView(
     theme: Theme
 ) : BaseInputView(service, rimeConnection, theme) {
 
+    private val keyboardLayout = context.landscapeLayout()
     private val panelEffects = context.panelEffects()
+    private var splitShape: SplitPanelShape? = null
+    private var splitWidth = 0
+    private var splitHeight = 0
+    internal var splitRegions: List<PanelRegion> = emptyList()
+        private set
     internal val floating get() = panelEffects.floating
     private val panelMaterial: HyperPanelMaterial?
     private var dispatchedBottomBarInset = 0
@@ -174,7 +187,7 @@ class InputView(
     private var dictation: KeyboardDictation? = null
 
     internal fun showDictation(next: KeyboardDictation?) {
-        dock?.recording(next != null && !next.hold)
+        showPanelRecording(next != null && !next.hold)
         dictation?.let { topRow.removeView(it.bar) }
         dictation = next
         next?.let { topRow.addView(it.bar, LinearLayout.LayoutParams(0, matchParent, 1f)) }
@@ -217,10 +230,8 @@ class InputView(
         bottomBackdrop = KeyboardBottomBackdrop(this, panel)
         if (preedit.style.integrated) {
             panel.clipKeyboardPanel(panelEffects)
-            preedit.onReveal = { bottomBackdrop.reveal(topRow.top, it) }
-            panel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                bottomBackdrop.reveal(topRow.top, preedit.reveal)
-            }
+            preedit.onReveal = ::revealPanel
+            panel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> revealPanel(preedit.reveal) }
         }
         panelMaterial = if (panelEffects.transparent || preedit.style.localBlurDp > 0) {
             HyperPanelMaterial(panel, panelEffects, preedit::enableBlur)
@@ -332,11 +343,42 @@ class InputView(
             space.visibility = if (sidePadding > 0) VISIBLE else GONE
             space.updateLayoutParams { width = sidePadding }
         }
+        updateHeaderInsets()
+    }
+
+    private fun updateHeaderInsets() {
         // Keep toolbar icons inside the continuous top corners at large radii.
-        val barInset = maxOf(sidePadding, panelEffects.toolbarInsetPx)
-        val preeditInset = if (preedit.style.integrated) barInset else sidePadding
-        preedit.view.setPadding(preeditInset, 0, preeditInset, 0)
+        val split = splitShape
+        val side = appliedSidePadding
+        val barInset = if (split == null) maxOf(side, panelEffects.toolbarInsetPx) else side
+        val preeditInset = if (preedit.style.integrated) barInset else side
+        val hand = if (split == null) 0 else splitKeyboardBands(
+            (keyboardView.width - 2 * side).coerceAtLeast(0), resources.displayMetrics.density, split.numbers
+        ).hand
+        val end = if (hand > 0) keyboardView.width - side - hand else preeditInset
+        preedit.view.setPaddingRelative(preeditInset, 0, end, 0)
         topRow.setPadding(barInset, 0, barInset, 0)
+        if (keyboardLayout.split) kawaiiBar.setSplitHand(hand)
+    }
+
+    /** Only key rows are split. Lists, pickers, dictation and staged reveals need the full viewport. */
+    private fun syncSplitPanel() {
+        if (!keyboardLayout.split) return
+        val split = if (windowManager.isAttached(keyboardWindow) && !windowManager.revealing && dictation == null) {
+            SplitPanelShape(appliedSidePadding, topRow.bottom, topRow.bottom + windowManager.bodyHeight,
+                keyboardLayout == LandscapeLayout.SplitNumbers)
+        } else null
+        if (splitShape == split && splitWidth == keyboardView.width && splitHeight == keyboardView.height) return
+        splitWidth = keyboardView.width
+        splitHeight = keyboardView.height
+        splitShape = split
+        keyboardView.clipKeyboardPanel(panelEffects, split)
+        panelBackdrop.clipKeyboardPanel(panelEffects, split)
+        panelMaterial?.setSplitShape(split)
+        splitRegions = if (split == null) emptyList() else panelRegions(
+            splitWidth, splitHeight, resources.displayMetrics.density, panelEffects.cornerPx, false, split
+        )
+        updateHeaderInsets()
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
@@ -345,10 +387,18 @@ class InputView(
         return insets
     }
 
+    private fun revealPanel(progress: Float) {
+        // The number pad and shared dock have fixed lower edges. Move only the preedit text
+        // on split keyboards and keep the projected list flush with the physical keyboard.
+        bottomBackdrop.reveal(topRow.top, if (splitShape == null) progress else 1f)
+        windowManager.dockExtension.translationY = -panelBackdrop.translationY
+    }
+
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
-        if (preedit.style.integrated) bottomBackdrop.reveal(topRow.top, preedit.reveal)
         updatePanelInsets()
+        syncSplitPanel()
+        if (preedit.style.integrated) revealPanel(preedit.reveal)
         HyperOsImeBridge.recordInputView(keyboardView.height, navigationBarSpace.height, bottomBackdrop.height)
     }
 
@@ -408,6 +458,20 @@ class InputView(
 
     internal val emojiSearchInput get() = emojiPicker.searchInput
 
+    internal fun floatingEmoji(hold: LangSwitchBehavior?) {
+        if (hold != null) emojiSearchInput?.let { it.toggle(); return }
+        if (hold == null && windowManager.isAttached(emojiPicker)) {
+            returnToKeys()
+            return
+        }
+        val action = when (hold) {
+            null -> KeyAction.PickerSwitchAction(PickerWindow.Key.Emoji)
+            LangSwitchBehavior.ToggleActivate -> KeyAction.ToggleAscii
+            LangSwitchBehavior.NextInputMethodApp -> KeyAction.LangSwitchAction
+        }
+        commonKeyActionListener.listener.onKeyAction(action, KeyActionListener.Source.Keyboard)
+    }
+
     internal fun closeOverlay() = closePickerOverlay() || kawaiiBar.closeSettings()
 
     private fun closePickerOverlay() = cardMenu.dismiss() || emojiPicker.closeOverlay() || symbolPicker.closeOverlay()
@@ -434,6 +498,7 @@ class InputView(
 
     internal fun showPanelRecording(listening: Boolean) {
         dock?.recording(listening)
+        keyboardWindow.recording(listening)
     }
 
     internal fun stopPanelRecording() =
@@ -458,8 +523,10 @@ class InputView(
     /** Called when [InputView] is about to show or restart. Do not carry voice UI into another editor. */
     fun startInput(info: EditorInfo, capFlags: CapabilityFlags, restarting: Boolean = false) {
         closePickerOverlay()
-        dock?.setRestricted(protectedEditor(info.inputType, info.imeOptions) ||
-            capFlags.has(CapabilityFlag.Password) || capFlags.has(CapabilityFlag.Sensitive))
+        val restricted = protectedEditor(info.inputType, info.imeOptions) ||
+            capFlags.has(CapabilityFlag.Password) || capFlags.has(CapabilityFlag.Sensitive)
+        dock?.setRestricted(restricted)
+        keyboardWindow.setRestricted(restricted)
         broadcaster.onStartInput(info, capFlags)
         returnKeyDrawable.updateDrawableOnEditorInfo(info)
         if (focusChangeResetKeyboard || !restarting || windowManager.isAttached(voiceWindow)) {

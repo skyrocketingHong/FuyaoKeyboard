@@ -95,7 +95,7 @@ class AlphabetDigitKey(
     )
 }
 
-class CapsKey : KeyDef(
+class CapsKey(percentWidth: Float = 0.15f) : KeyDef(
     Appearance.Image(
         src = R.drawable.ic_ms_shift,
         viewId = R.id.button_caps,
@@ -106,14 +106,15 @@ class CapsKey : KeyDef(
         Behavior.LongPress(KeyAction.CapsAction(true)),
         Behavior.DoubleTap(KeyAction.CapsAction(true))
     ),
-    percentWidth = 0.15f
+    percentWidth = percentWidth
 )
 
 class LayoutSwitchKey(
     displayText: String,
     val to: String = "",
     percentWidth: Float = 0.15f,
-    variant: Variant = Variant.Alternative
+    variant: Variant = Variant.Alternative,
+    val holdForSymbols: Boolean = false
 ) : KeyDef(
     Appearance.Text(
         displayText,
@@ -121,9 +122,10 @@ class LayoutSwitchKey(
         textStyle = Typeface.BOLD,
         variant = variant
     ),
-    setOf(
-        Behavior.Press(KeyAction.LayoutSwitchAction(to))
-    ),
+    buildSet {
+        add(Behavior.Press(KeyAction.LayoutSwitchAction(to)))
+        if (holdForSymbols) add(Behavior.LongPress(KeyAction.PickerSwitchAction(PickerWindow.Key.Symbol)))
+    },
     percentWidth = percentWidth
 )
 
@@ -143,12 +145,23 @@ class BackspaceKey(
     percentWidth = percentWidth
 )
 
-class EmojiKey : KeyDef(
+class EmojiKey(val hold: LangSwitchBehavior = LangSwitchBehavior.ToggleActivate) : KeyDef(
     Appearance.Image(R.drawable.ic_ms_emoji_emotions, viewId = R.id.button_emoji),
     setOf(
         Behavior.Press(KeyAction.PickerSwitchAction(PickerWindow.Key.Emoji)),
-        Behavior.LongPress(KeyAction.ToggleAscii)
+        Behavior.LongPress(if (hold == LangSwitchBehavior.ToggleActivate) KeyAction.ToggleAscii else KeyAction.LangSwitchAction)
     )
+)
+
+internal class VoiceKey : KeyDef(
+    Appearance.Image(R.drawable.ic_ms_mic, viewId = R.id.button_voice),
+    setOf(Behavior.Press(KeyAction.VoiceInput))
+)
+
+internal class HideKeyboardKey : KeyDef(
+    Appearance.Image(R.drawable.ic_ms_keyboard_hide, variant = Variant.Alternative),
+    setOf(Behavior.Press(KeyAction.HideKeyboard)),
+    percentWidth = .15f
 )
 
 class LanguageKey(label: String? = "字") : KeyDef(

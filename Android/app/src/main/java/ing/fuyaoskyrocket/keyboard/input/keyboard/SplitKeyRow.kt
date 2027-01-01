@@ -11,12 +11,26 @@ internal data class KeySpan(val start: Int, val end: Int) {
     val width get() = end - start
 }
 
+internal data class SplitBands(val hand: Int, val center: Int)
+
+/** The keys, backdrop and toolbar must all use the width inside the safe side insets.
+ * On narrow screens share the available space in six, three and six columns. */
+internal fun splitKeyboardBands(width: Int, density: Float, numbers: Boolean): SplitBands {
+    val gutter = minOf(width / 48, (12 * density).roundToInt())
+    val preferred = (width * .26f).roundToInt().coerceIn((264 * density).roundToInt(), (300 * density).roundToInt())
+    val limit = if (numbers) (width - 2 * gutter) * 2 / 5 else (width * .44f).roundToInt()
+    val hand = minOf(preferred, limit)
+    val center = if (numbers) minOf(hand / 2, width - 2 * (hand + gutter)) else 0
+    return SplitBands(hand, center)
+}
+
 /** Use physical sides even in RTL. Limit thumb reach on tablets, and keep the pad centered.
  * A gap has neither a View nor a hit target. Cumulative rounding keeps adjacent slots flush. */
-internal fun KeyboardRow.splitSpans(width: Int, density: Float): List<KeySpan> = buildList {
-    val hand = minOf((width * if (center.isEmpty()) .38f else .36f).roundToInt(), (300 * density).roundToInt())
-    val gutter = minOf(width / 48, (12 * density).roundToInt())
-    val pad = minOf((width - 2 * (hand + gutter)).coerceAtLeast(0), (180 * density).roundToInt())
+internal fun KeyboardRow.splitSpans(
+    width: Int, density: Float, numbers: Boolean = center.isNotEmpty()
+): List<KeySpan> = buildList {
+    val (hand, pad) = splitKeyboardBands(width, density, numbers)
+    val indent = (hand * leading).roundToInt()
 
     fun group(keys: List<KeyDef>, start: Int, size: Int) {
         if (keys.isEmpty()) return
@@ -31,15 +45,16 @@ internal fun KeyboardRow.splitSpans(width: Int, density: Float): List<KeySpan> =
         }
     }
 
-    group(left, 0, hand)
+    group(left, indent, hand - indent - (hand * leftTrailing).roundToInt())
     group(center, (width - pad) / 2, pad)
-    group(right, width - hand, hand)
+    group(right, width - hand + indent, hand - indent)
 }
 
 @SuppressLint("ViewConstructor") // Programmatic IME views require the active layout and theme.
 internal class SplitKeyRow(
     context: Context, private val row: KeyboardRow, create: (KeyDef) -> KeyView
 ) : ViewGroup(context) {
+    private val numbers = context.landscapeLayout() == LandscapeLayout.SplitNumbers
     private var lastWidth = -1
     private var spans = emptyList<KeySpan>()
 
@@ -53,7 +68,7 @@ internal class SplitKeyRow(
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val height = MeasureSpec.getSize(heightMeasureSpec)
         if (lastWidth != width) {
-            spans = row.splitSpans(width, resources.displayMetrics.density)
+            spans = row.splitSpans(width, resources.displayMetrics.density, numbers)
             lastWidth = width
         }
         val rowHeight = MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY)
