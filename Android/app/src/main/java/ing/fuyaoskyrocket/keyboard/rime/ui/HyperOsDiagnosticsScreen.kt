@@ -23,7 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
 import ing.fuyaoskyrocket.keyboard.R
@@ -64,6 +66,7 @@ private fun materialLevelLabel(level: MaterialLevel): Int = when (level) {
 @Composable
 fun HyperOsDiagnosticsScreen() {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = rememberAppSnackbarHostState()
     var refresh by remember { mutableIntStateOf(0) }
@@ -71,18 +74,18 @@ fun HyperOsDiagnosticsScreen() {
 
     // reading the system takes reflection, so it runs away from the main thread; a refresh
     // keeps the previous result on screen until the new one has been read
-    LaunchedEffect(refresh) {
+    LaunchedEffect(refresh, LocalConfiguration.current) {
         state = withContext(Dispatchers.Default) {
             try {
                 val applied = HyperOsImeBridge.lastAppliedMaterial
                 val items = HyperOsImeBridge.diagnostics(context).map {
-                    context.getString(it.labelRes) to it.value
+                    resources.getString(it.labelRes) to it.value
                 }
                 val reason = applied?.fallbackReason?.let {
-                    listOf(context.getString(R.string.hyperos_diag_material_reason) to context.getString(it))
+                    listOf(resources.getString(R.string.hyperos_diag_material_reason) to resources.getString(it))
                 }.orEmpty()
                 DiagnosticsState.Ready(
-                    appliedLabel = context.getString(
+                    appliedLabel = resources.getString(
                         applied?.let { materialLevelLabel(it.level) } ?: R.string.hyperos_diag_material_unused
                     ),
                     items = reason + items,
@@ -98,12 +101,12 @@ fun HyperOsDiagnosticsScreen() {
 
     fun copyAll(ready: DiagnosticsState.Ready) {
         val lines = listOf(
-            context.getString(R.string.hyperos_diag_material_applied) + ": " + ready.appliedLabel
+            resources.getString(R.string.hyperos_diag_material_applied) + ": " + ready.appliedLabel
         ) + ready.items.map { (label, value) -> "$label: $value" }
         context.clipboardManager.setPrimaryClip(
-            ClipData.newPlainText(context.getString(R.string.rime_copy_all), lines.joinToString("\n"))
+            ClipData.newPlainText(resources.getString(R.string.rime_copy_all), lines.joinToString("\n"))
         )
-        scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.rime_copied)) }
+        scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.rime_copied)) }
     }
 
     val ready = state as? DiagnosticsState.Ready
@@ -125,7 +128,7 @@ fun HyperOsDiagnosticsScreen() {
                             summary = stringResource(R.string.hyperos_diag_material_applied))
                     }
                     val systemLabels = setOf(R.string.hyperos_diag_hyperos_version, R.string.hyperos_diag_android_version,
-                        R.string.hyperos_diag_package_name).map { context.getString(it) }
+                        R.string.hyperos_diag_package_name).map { resources.getString(it) }
                     val groups = current.items.partition { it.first in systemLabels }
                     listOf(R.string.diagnostics_system to groups.first, R.string.diagnostics_panel to groups.second)
                         .forEach { (title, items) ->

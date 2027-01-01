@@ -268,4 +268,10 @@
     <string name="app_icon_monet_summary">Автоматически подбирает цвета клавиши и пластины под обои</string>
     <string name="app_icon_classic_label">Классический</string>
     <string name="app_icon_classic_summary">Предыдущий значок приложения</string>
+    <string name="rime_title">Rime</string>
+    <string name="rime_schema">Схема Rime</string>
+    <string name="rime_deploy">Повторно развернуть</string>
+    <string name="rime_sync">Синхронизировать данные пользователя</string>
+    <string name="rime_ascii_mode">Прямой ввод на английском</string>
+    <string name="rime_toggle_ascii">Переключить Rime и английский ввод</string>
 </resources>

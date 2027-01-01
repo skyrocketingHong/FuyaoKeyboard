@@ -166,7 +166,7 @@
     <string name="show_voice_input_button">音声入力ボタンを表示する</string>
     <string name="rime_daemon">Fcitxデーモン</string>
     <string name="restarting_rime">Fcitxを再起動中</string>
-    <string name="removed_n_items">%1$s 個のアイテムを削除しました</string>
+    <string name="removed_n_items">%1$d 個のアイテムを削除しました</string>
     <string name="whether_reset_switch_preference">この設定をデフォルトの設定にリセットしますか？</string>
     <string name="enabled">有効</string>
     <string name="following_system_settings">システム設定に従う</string>
@@ -210,4 +210,19 @@
     <string name="app_icon_classic_label">クラシック</string>
     <string name="app_icon_classic_summary">以前のアプリアイコン</string>
     <string name="status_area">クイック設定</string>
+    <string name="space_swipe_move_cursor">スペースキーをスワイプしてカーソルを移動</string>
+    <string name="candidates_window">候補ウィンドウ</string>
+    <string name="expand_candidates_list">候補一覧を開く</string>
+    <string name="hide_candidates_list">候補一覧を閉じる</string>
+    <string name="hide_keyboard">キーボードを閉じる</string>
+    <string name="private_mode">プライベートモード（タップでツールバーの表示を切り替え）</string>
+    <string name="hide_toolbar">ツールバーを隠す</string>
+    <string name="expand_toolbar">ツールバーを表示</string>
+    <string name="emoji_and_symbols">絵文字と記号</string>
+    <string name="rime_title">Rime</string>
+    <string name="rime_schema">Rime スキーマ</string>
+    <string name="rime_deploy">再デプロイ</string>
+    <string name="rime_sync">ユーザーデータを同期</string>
+    <string name="rime_ascii_mode">英字直接入力</string>
+    <string name="rime_toggle_ascii">Rime と英字直接入力を切り替え</string>
 </resources>

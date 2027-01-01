@@ -144,4 +144,22 @@
     <string name="app_icon_classic_label">Klassisch</string>
     <string name="app_icon_classic_summary">Vorheriges App-Symbol</string>
     <string name="status_area">Schnelleinstellungen</string>
+    <string name="keyboard_bottom_padding">Abstand unter der Tastatur</string>
+    <string name="keyboard_side_padding">Seitlicher Tastaturabstand</string>
+    <string name="editor_info_inspector">EditorInfo anzeigen</string>
+    <string name="space_swipe_move_cursor">Cursor mit der Leertaste verschieben</string>
+    <string name="candidates_window">Vorschlagsfenster</string>
+    <string name="expand_candidates_list">Vorschläge einblenden</string>
+    <string name="hide_candidates_list">Vorschläge ausblenden</string>
+    <string name="hide_keyboard">Tastatur ausblenden</string>
+    <string name="private_mode">Privatmodus (zum Umschalten der Symbolleiste tippen)</string>
+    <string name="hide_toolbar">Symbolleiste ausblenden</string>
+    <string name="expand_toolbar">Symbolleiste einblenden</string>
+    <string name="emoji_and_symbols">Emojis und Symbole</string>
+    <string name="rime_title">Rime</string>
+    <string name="rime_schema">Rime-Schema</string>
+    <string name="rime_deploy">Neu bereitstellen</string>
+    <string name="rime_sync">Benutzerdaten synchronisieren</string>
+    <string name="rime_ascii_mode">Englische Direkteingabe</string>
+    <string name="rime_toggle_ascii">Zwischen Rime und Englisch wechseln</string>
 </resources>

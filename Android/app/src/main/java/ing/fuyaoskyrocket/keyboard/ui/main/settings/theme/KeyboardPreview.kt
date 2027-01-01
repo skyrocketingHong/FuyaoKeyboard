@@ -54,7 +54,7 @@ internal fun KeyboardPreview(
     val candidates = rememberPreferenceRevision(AppPrefs.getInstance().candidates)
     val emojiFace = if (bar.showsPickerSamples) {
         LaunchedEffect(Unit) { EmojiLibrary.load() }
-        val face by EmojiLibrary.faceChanges.collectAsStateWithLifecycle(EmojiLibrary.state.value.typeface)
+        val face by EmojiLibrary.faceChanges.collectAsStateWithLifecycle(initialValue = null)
         face
     } else null
     val fallback by KeyboardFallback.face.collectAsStateWithLifecycle()

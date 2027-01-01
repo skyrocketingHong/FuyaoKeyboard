@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.candidates.expanded
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.drawable.ShapeDrawable
@@ -23,6 +24,7 @@ import kotlin.math.roundToInt
 import splitties.dimensions.dp
 
 /** Candidates and keyboard settings share one scrolling surface, header and drag boundary. */
+@SuppressLint("ViewConstructor") // Programmatic IME views require the active layout and theme.
 internal open class ExpandedGrid(
     context: Context, theme: Theme, protected var titleInsetPx: Int, val tabs: PanelSegments,
     private val rowHeight: Int

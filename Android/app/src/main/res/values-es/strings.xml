@@ -116,4 +116,25 @@
     <string name="app_icon_classic_label">Clásico</string>
     <string name="app_icon_classic_summary">Icono anterior de la aplicación</string>
     <string name="status_area">Ajustes rápidos</string>
+    <string name="text_editing">Edición de texto</string>
+    <string name="choose_input_method">Elegir método de entrada</string>
+    <string name="keyboard_bottom_padding">Margen inferior del teclado</string>
+    <string name="keyboard_side_padding">Márgenes laterales del teclado</string>
+    <string name="editor_info_inspector">Inspector de EditorInfo</string>
+    <string name="show_lang_switch_key">Mostrar tecla de idioma</string>
+    <string name="space_swipe_move_cursor">Deslizar sobre la barra espaciadora para mover el cursor</string>
+    <string name="candidates_window">Ventana de candidatos</string>
+    <string name="expand_candidates_list">Ampliar la lista de candidatos</string>
+    <string name="hide_candidates_list">Contraer la lista de candidatos</string>
+    <string name="hide_keyboard">Ocultar teclado</string>
+    <string name="private_mode">Modo privado (toca para mostrar u ocultar la barra de herramientas)</string>
+    <string name="hide_toolbar">Ocultar barra de herramientas</string>
+    <string name="expand_toolbar">Mostrar barra de herramientas</string>
+    <string name="emoji_and_symbols">Emojis y símbolos</string>
+    <string name="rime_title">Rime</string>
+    <string name="rime_schema">Esquema de Rime</string>
+    <string name="rime_deploy">Volver a implementar</string>
+    <string name="rime_sync">Sincronizar datos de usuario</string>
+    <string name="rime_ascii_mode">Escritura directa en inglés</string>
+    <string name="rime_toggle_ascii">Alternar entre Rime e inglés</string>
 </resources>

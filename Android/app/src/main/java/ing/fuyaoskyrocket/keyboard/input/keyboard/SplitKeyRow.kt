@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.keyboard
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
@@ -35,6 +36,7 @@ internal fun KeyboardRow.splitSpans(width: Int, density: Float): List<KeySpan> =
     group(right, width - hand, hand)
 }
 
+@SuppressLint("ViewConstructor") // Programmatic IME views require the active layout and theme.
 internal class SplitKeyRow(
     context: Context, private val row: KeyboardRow, create: (KeyDef) -> KeyView
 ) : ViewGroup(context) {
