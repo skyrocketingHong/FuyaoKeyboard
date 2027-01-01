@@ -12,7 +12,7 @@
     <string name="lm_clear">学習データを消去</string>
     <string name="lm_note">直前の最大64文字を使用します。綴りの修正は識別できたフルピンインのみで、他の方式の入力コードは変更しません。</string>
     <string name="lm_folder">モデルフォルダを読み込む</string>
-    <string name="lm_zip">ZIP を読み込む</string>
+    <string name="lm_zip">モデルまたは動的辞書の ZIP を読み込む</string>
     <string name="lm_network">ZIP をダウンロードして検証</string>
     <string name="lm_rollback">前のモデルに戻す</string>
     <string name="lm_delete">インストール済みの予測モデルをすべて削除</string>

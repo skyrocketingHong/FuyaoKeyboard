@@ -12,7 +12,7 @@
     <string name="lm_clear">Очистить данные обучения</string>
     <string name="lm_note">Используется до 64 предыдущих знаков. Исправления доступны только для распознанного полного пиньиня. Коды других схем сохраняются.</string>
     <string name="lm_folder">Импортировать папку модели</string>
-    <string name="lm_zip">Импортировать ZIP</string>
+    <string name="lm_zip">Импорт ZIP с моделью или словарём</string>
     <string name="lm_network">Скачать и проверить ZIP</string>
     <string name="lm_rollback">Вернуть предыдущую модель</string>
     <string name="lm_delete">Удалить все установленные модели подсказок</string>

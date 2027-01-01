@@ -12,7 +12,7 @@
     <string name="lm_clear">清除学习数据</string>
     <string name="lm_note">最多读取光标前 64 个字符。仅对已识别的全拼编码提供拼写纠错，其他方案保留原编码。</string>
     <string name="lm_folder">导入模型文件夹</string>
-    <string name="lm_zip">导入 ZIP</string>
+    <string name="lm_zip">导入模型或动态词库 ZIP</string>
     <string name="lm_network">下载并校验 ZIP</string>
     <string name="lm_rollback">恢复上一版模型</string>
     <string name="lm_delete">删除所有已安装的预测模型</string>

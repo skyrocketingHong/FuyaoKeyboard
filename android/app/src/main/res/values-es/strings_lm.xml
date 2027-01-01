@@ -12,7 +12,7 @@
     <string name="lm_clear">Borrar lo aprendido</string>
     <string name="lm_note">Usa hasta 64 caracteres previos. Solo corrige pinyin completo reconocido y conserva los códigos de los demás esquemas.</string>
     <string name="lm_folder">Importar carpeta del modelo</string>
-    <string name="lm_zip">Importar ZIP</string>
+    <string name="lm_zip">Importar ZIP de modelo o diccionario</string>
     <string name="lm_network">Descargar y verificar ZIP</string>
     <string name="lm_rollback">Restaurar modelo anterior</string>
     <string name="lm_delete">Eliminar todos los modelos de predicción instalados</string>

@@ -12,7 +12,7 @@
     <string name="lm_clear">학습 데이터 삭제</string>
     <string name="lm_note">앞의 최대 64자를 사용합니다. 전체 병음으로 확인된 경우에만 철자를 교정하며 다른 방식의 입력 코드는 그대로 유지합니다.</string>
     <string name="lm_folder">모델 폴더 가져오기</string>
-    <string name="lm_zip">ZIP 가져오기</string>
+    <string name="lm_zip">모델 또는 동적 사전 ZIP 가져오기</string>
     <string name="lm_network">ZIP 다운로드 및 검증</string>
     <string name="lm_rollback">이전 모델 복원</string>
     <string name="lm_delete">설치된 예측 모델 모두 삭제</string>

@@ -91,6 +91,7 @@ internal class InputModelTools : ViewModel() {
         if (!free) return
         message = R.string.lm_busy
         viewModelScope.launch {
+            val priorKnowledge = TextModels.knowledgeStatus.value
             message = try {
                 action()
                 if (report) R.string.lm_done else 0
@@ -100,7 +101,8 @@ internal class InputModelTools : ViewModel() {
                 if (report) R.string.lm_error else R.string.lm_test_failed
             }
             val status = TextModels.status.value
-            if (tune && message in listOf(0, R.string.lm_done) && status.fastest == null &&
+            if (tune && priorKnowledge === TextModels.knowledgeStatus.value &&
+                message in listOf(0, R.string.lm_done) && status.fastest == null &&
                 AppPrefs.getInstance().keyboard.lmDevice.getValue() == ModelDevice.Auto) {
                 status.details?.takeIf { it.int8 }?.let(::test)
             }
@@ -117,6 +119,7 @@ internal fun KeyboardPage.InputModelPage() {
         val revision = rememberPreferenceRevision(prefs)
         val preferred = remember(revision) { prefs.lmDevice.getValue() }
         val status by TextModels.status.collectAsState()
+        val knowledge by TextModels.knowledgeStatus.collectAsState()
         val lastAccess by lastModelAccess.collectAsState()
         var confirm by rememberSaveable { mutableIntStateOf(0) }
         var network by rememberSaveable { mutableStateOf(false) }
@@ -155,9 +158,9 @@ internal fun KeyboardPage.InputModelPage() {
                         tools.run { TextModels.rollbackTerms() }
                     }
                 }
-                if (info?.knowledgeVersion != null) {
-                    NoteText(stringResource(R.string.lm_knowledge_version, info.knowledgeVersion))
-                    if (info.priorKnowledge) ModelAction(R.string.lm_knowledge_restore, R.drawable.ic_ms_undo, tools.free) {
+                knowledge?.let { snapshot ->
+                    NoteText(stringResource(R.string.lm_knowledge_version, snapshot.lexicon.version))
+                    if (snapshot.rollback) ModelAction(R.string.lm_knowledge_restore, R.drawable.ic_ms_undo, tools.free) {
                         tools.run { TextModels.rollbackKnowledge() }
                     }
                 }

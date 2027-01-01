@@ -12,7 +12,7 @@
     <string name="lm_clear">Lerndaten löschen</string>
     <string name="lm_note">Bis zu 64 vorherige Zeichen verwenden. Nur erkanntes Voll-Pinyin korrigieren. Andere Eingabecodes bleiben unverändert.</string>
     <string name="lm_folder">Modellordner importieren</string>
-    <string name="lm_zip">ZIP importieren</string>
+    <string name="lm_zip">Modell oder Wörterbuch als ZIP importieren</string>
     <string name="lm_network">ZIP laden und prüfen</string>
     <string name="lm_rollback">Vorheriges Modell wiederherstellen</string>
     <string name="lm_delete">Alle installierten Vorhersagemodelle löschen</string>

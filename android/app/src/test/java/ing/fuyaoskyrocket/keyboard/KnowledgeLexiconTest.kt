@@ -88,11 +88,20 @@ class KnowledgeLexiconTest {
         }
         val first = zip(1)
         assertThrows(IllegalArgumentException::class.java) { runBlocking { KnowledgeStore(temp.newFolder()).install(first) } }
-        runBlocking { store.install(first); store.install(zip(2)) }
+        runBlocking {
+            val firstSnapshot = store.install(first)
+            assertFalse(firstSnapshot.rollback)
+            val second = store.install(zip(2))
+            assertTrue(second.rollback)
+            assertEquals(2, second.lexicon.version)
+            assertEquals(1, firstSnapshot.lexicon.version)
+        }
         assertThrows(IllegalArgumentException::class.java) { runBlocking { store.install(zip(3, true)) } }
         runBlocking {
             assertEquals(2,store.load()?.lexicon?.version)
-            store.rollback()
+            val restored = store.rollback()
+            assertEquals(1, restored.lexicon.version)
+            assertTrue(restored.rollback)
             val current = checkNotNull(store.load())
             assertEquals(1,current.lexicon.version)
             assertEquals("USB3.0接口",graph(current.lexicon).search("USB3.0jiekou").first().text)

@@ -12,7 +12,7 @@
     <string name="lm_clear">清除學習資料</string>
     <string name="lm_note">最多讀取游標前 64 個字元。僅為已識別的全拼編碼提供拼寫修正，其他方案保留原編碼。</string>
     <string name="lm_folder">匯入模型資料夾</string>
-    <string name="lm_zip">匯入 ZIP</string>
+    <string name="lm_zip">匯入模型或動態詞庫 ZIP</string>
     <string name="lm_network">下載並驗證 ZIP</string>
     <string name="lm_rollback">還原上一版模型</string>
     <string name="lm_delete">刪除所有已安裝的預測模型</string>

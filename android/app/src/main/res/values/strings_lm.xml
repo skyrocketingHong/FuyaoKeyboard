@@ -12,7 +12,7 @@
     <string name="lm_clear">Clear learned preferences</string>
     <string name="lm_note">Use up to 64 preceding characters. Spelling corrections require recognized full Pinyin. Other schemas keep their own codes.</string>
     <string name="lm_folder">Import export folder</string>
-    <string name="lm_zip">Import ZIP</string>
+    <string name="lm_zip">Import model or dictionary ZIP</string>
     <string name="lm_network">Download a verified ZIP</string>
     <string name="lm_rollback">Restore previous model</string>
     <string name="lm_delete">Delete all installed prediction models</string>

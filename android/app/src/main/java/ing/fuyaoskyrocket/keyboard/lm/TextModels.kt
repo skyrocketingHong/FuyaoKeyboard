@@ -25,6 +25,7 @@ import ing.fuyaoskyrocket.keyboard.rime.update.writeDirectoryPackage
 import ing.fuyaoskyrocket.keyboard.utils.appContext
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -96,16 +97,31 @@ internal object TextModels {
     val inventoryRevision = MutableStateFlow(0L)
     private val knowledge get() = KnowledgeStore(File(appContext.noBackupFilesDir, "keyboard-knowledge"))
 
-    private suspend fun readLocal(dir: File): ModelPackage {
-        val supplemental = try {
-            knowledge.load()
-        } catch (error: Exception) {
-            currentCoroutineContext().ensureActive()
-            // A corrupted optional index cannot disable a valid base model.
-            null
-        }
-        return ModelPackage.read(dir, supplemental, allowDebug = BuildConfig.DEBUG && dir.parentFile == debugRoot)
+    private val knowledgeSnapshot = MutableStateFlow<KnowledgeStore.Snapshot?>(null)
+    val knowledgeStatus = knowledgeSnapshot.asStateFlow()
+    private var knowledgeLoaded = false
+
+    /** Only verified immutable mappings cross the lock. A native lookup never waits for inference. */
+    suspend fun loadKnowledge(): KnowledgeLexicon? = withContext(Dispatchers.IO) {
+        lock.withLock { readKnowledge()?.lexicon }
     }
+
+    private suspend fun readKnowledge(): KnowledgeStore.Snapshot? {
+        if (!knowledgeLoaded) {
+            knowledgeSnapshot.value = try {
+                knowledge.load()
+            } catch (error: Exception) {
+                currentCoroutineContext().ensureActive()
+                // A corrupted optional index cannot disable a valid base dictionary or model.
+                null
+            }
+            knowledgeLoaded = true
+        }
+        return knowledgeSnapshot.value
+    }
+
+    private suspend fun readLocal(dir: File) = ModelPackage.read(dir, readKnowledge(),
+        allowDebug = BuildConfig.DEBUG && dir.parentFile == debugRoot)
 
     private var binding: Binding<ITextModel>? = null
     private var projectionBinding: Binding<IProjectionDevice>? = null
@@ -321,6 +337,7 @@ internal object TextModels {
 
     suspend fun inspect(onlyIfChanged: Boolean = false) = withContext(Dispatchers.IO) {
         lock.withLock {
+            readKnowledge()
             if (onlyIfChanged && inspectedSelection == selection) return@withLock
             try {
                 sweep(root)
@@ -549,18 +566,23 @@ internal object TextModels {
         }
     }
 
-    private suspend fun updateKnowledge(dirs: List<File>, archive: File?) {
-        val dir = dirs.first()
-        require(ModelPackage.read(dir).details.packageFormat == 6)
-        if (archive == null) knowledge.rollback() else knowledge.install(archive)
+    private suspend fun updateKnowledge(archive: File?) {
+        val next = if (archive == null) knowledge.rollback() else knowledge.install(archive)
         close()
+        knowledgeLoaded = true
+        knowledgeSnapshot.value = next
         revision++
         ModelPolicy.invalidate()
-        status.value = ModelStatus(readLocal(dir).details, dirs.size > 1)
+        val prior = status.value
+        val details = prior.details
+        if (details?.packageFormat == 6) {
+            status.value = prior.copy(details = details.copy(knowledgeVersion = next.lexicon.version,
+                priorKnowledge = next.rollback), execution = null)
+        }
     }
 
     suspend fun rollbackKnowledge() = withContext(Dispatchers.IO) {
-        lock.withLock { updateKnowledge(installed(), null) }
+        lock.withLock { updateKnowledge(null) }
     }
 
     private suspend fun updateTerms(dirs: List<File>, archive: File?) {
@@ -629,14 +651,13 @@ internal object TextModels {
             try {
                 source(zip)
                 lock.withLock {
-                    val old = installed()
                     java.util.zip.ZipFile(zip).use { archive ->
                         if (archive.getEntry("lexicon.bin") != null) {
-                            updateKnowledge(old, zip)
+                            updateKnowledge(zip)
                             return@withLock
                         }
                         if (archive.getEntry("overlay.json") != null) {
-                            updateTerms(old, zip)
+                            updateTerms(installed(), zip)
                             return@withLock
                         }
                     }

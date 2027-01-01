@@ -78,12 +78,13 @@ internal class KnowledgeStore(private val folder: File, private val trusted: Str
         }
     }
 
-    suspend fun install(archive: File) {
+    suspend fun install(archive: File): Snapshot {
         require(archive.length() in 1..(5L shl 20))
         folder.mkdirs()
         val old = receipt()
         val dir = Files.createTempDirectory(folder.toPath(), "knowledge-").toFile()
         var published = false
+        val lexicon: KnowledgeLexicon
         try {
             ZipFile(archive).use { zip ->
                 require(zip.size() == limits.size && zip.entries().asSequence().map { it.name }.toSet() == limits.keys)
@@ -93,7 +94,7 @@ internal class KnowledgeStore(private val folder: File, private val trusted: Str
                     zip.getInputStream(e).use { it.copyBounded(dir.resolve(part), limit) }
                 }
             }
-            val lexicon = verify(dir.name)
+            lexicon = verify(dir.name)
             require(lexicon.version > (old?.highest ?: 0))
             publish(Receipt(dir.name, old?.active, lexicon.version, lexicon.version))
             published = true
@@ -102,14 +103,16 @@ internal class KnowledgeStore(private val folder: File, private val trusted: Str
         }
         folder.listFiles()?.filter { it.name.matches(name) && it.name != dir.name && it.name != old?.active &&
             Files.isDirectory(it.toPath(), LinkOption.NOFOLLOW_LINKS) }?.forEach { it.deleteRecursively() }
+        return Snapshot(lexicon, old != null)
     }
 
-    suspend fun rollback() {
+    suspend fun rollback(): Snapshot {
         val old = checkNotNull(receipt())
         val target = checkNotNull(old.previous)
-        val version = verify(target).version
-        require(version <= old.highest)
-        publish(Receipt(target, old.active, version, old.highest))
+        val lexicon = verify(target)
+        require(lexicon.version <= old.highest)
+        publish(Receipt(target, old.active, lexicon.version, old.highest))
+        return Snapshot(lexicon, true)
     }
 
     companion object {
