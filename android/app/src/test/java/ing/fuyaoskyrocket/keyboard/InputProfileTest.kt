@@ -50,15 +50,16 @@ class InputProfileTest {
         assertNull(locked.forProfile(letters))
     }
 
-    @Test fun languageAndLayoutFollowTheEnabledSchema() {
+    @Test fun legacyInputsSupplyMigrationHintsOnly() {
         fun lookup(id: String) = InputProfile.resolve(id, "", emptyMap())
         assertEquals(InputProfile.Simplified, lookup("rime_ice"))
         assertEquals(InputProfile.Simplified, lookup("fuyao_rime"))
         assertEquals(InputProfile.Japanese, lookup("japanese_romaji"))
         assertEquals(InputProfile.Cantonese, lookup("jyut6ping3"))
-        assertEquals(TextKeyboard.Name, lookup("jyut6ping3").keyboard)
-        assertEquals(TextKeyboard.Name, lookup("japanese").keyboard)
-        assertEquals(NumberKeyboard.Name, lookup("t9").keyboard)
+        assertEquals(InputProfile.Numeric, lookup("t9"))
+        val french = InputMethodEntry("rime", "My French", language = "fr-CA", layout = "nine")
+        assertEquals("FR", french.languageMark())
+        assertEquals("FR", french.copy(layout = "qwerty").languageMark())
         assertEquals(InputProfile.Other, lookup("custom"))
     }
 

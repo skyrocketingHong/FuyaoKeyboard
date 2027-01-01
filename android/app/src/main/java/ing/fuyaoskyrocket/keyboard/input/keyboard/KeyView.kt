@@ -96,7 +96,7 @@ class TextKeyView internal constructor(
     internal fun showSpaceLabel(ime: InputMethodEntry) {
         mainText.text = when {
             ime.ascii -> "En"
-            face.skin == KeyboardSkin.Apple -> ime.profile().mark
+            face.skin == KeyboardSkin.Apple -> ime.languageMark()
             ime.schemaName.isBlank() -> ime.displayName
             face.skin == KeyboardSkin.Classic -> "${ime.displayName} (${ime.schemaName})"
             else -> ime.schemaName

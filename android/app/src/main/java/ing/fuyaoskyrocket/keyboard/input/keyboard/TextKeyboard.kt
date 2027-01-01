@@ -12,6 +12,8 @@ import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.core.KeyState
 import ing.fuyaoskyrocket.keyboard.core.KeyStates
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.profiles.isDigitSchema
+import ing.fuyaoskyrocket.keyboard.lm.SpellingAdapter
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.popup.PopupAction
 
@@ -35,6 +37,8 @@ class TextKeyboard(
     private val lang: KeyView? by lazy { findViewById(R.id.button_lang) }
     val space: TextKeyView by lazy { findViewById(R.id.button_space) }
     val `return`: ImageKeyView by lazy { findViewById(R.id.button_return) }
+
+    private var digitSchema = false
 
     private val keepLettersUppercase by AppPrefs.getInstance().keyboard.keepLettersUppercase
 
@@ -85,6 +89,11 @@ class TextKeyboard(
             is KeyAction.CapsAction -> switchCapsState(action.lock)
             else -> {}
         }
+        // A 26-key view over a digit-coded Rime schema still sends the schema's input alphabet.
+        val letter = (transformed as? KeyAction.CharacterAction)?.act?.singleOrNull()
+        if (digitSchema && letter != null && letter in 'a'..'z') {
+            transformed = KeyAction.CharacterAction(SpellingAdapter.digits(letter.toString()))
+        }
         super.onAction(transformed, source)
     }
 
@@ -103,12 +112,12 @@ class TextKeyboard(
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
         super.onInputMethodUpdate(ime)
+        digitSchema = !ime.ascii && isDigitSchema(ime.schemaId)
         textKeys.forEach { if (it.def.viewId == R.id.button_space) it.showSpaceLabel(ime) }
         (lang as? TextKeyView)?.mainText?.text = when {
             ime.ascii -> "En"
-            ime.profile() == InputProfile.Japanese -> "あ"
-            ime.profile() == InputProfile.Cantonese -> "粵"
-            else -> "字"
+            ime.profile() == InputProfile.Simplified -> "字"
+            else -> ime.languageMark()
         }
         if (capsState != CapsState.None) {
             switchCapsState()

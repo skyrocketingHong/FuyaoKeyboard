@@ -1,34 +1,21 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.keyboard
 
-import android.content.Context
-import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import java.util.Locale
 import kotlinx.serialization.json.Json
 
-/** Layout describes the physical keys only. Transliteration is owned by the installed schema. */
-internal enum class InputProfile(
-    val tag: String, val mark: String, val keyboard: String = TextKeyboard.Name,
-    val method: Int? = null
-) {
+/** Language-specific legends and punctuation. Numeric is a legacy migration hint only. */
+internal enum class InputProfile(val tag: String, val mark: String) {
     Simplified("zh-Hans", "拼"),
     Traditional("zh-Hant", "繁"),
-    Cantonese("yue", "粵", method = R.string.profile_jyutping),
-    Japanese("ja", "あ", method = R.string.profile_romaji),
+    Cantonese("yue", "粵"),
+    Japanese("ja", "あ"),
     English("en", "En"),
-    Numeric("zh-Hans", "九", NumberKeyboard.Name),
+    Numeric("zh-Hans", "九"),
     Other("und", "Rime");
-
-    fun language(context: Context): String = if (this == Other) context.getString(R.string.rime_title)
-        else Locale.forLanguageTag(tag).getDisplayName(context.resources.configuration.locales[0])
-
-    fun layoutLabel(context: Context): String = listOfNotNull(
-        method?.let(context::getString),
-        context.getString(if (keyboard == NumberKeyboard.Name) R.string.profile_number else R.string.profile_qwerty)
-    ).joinToString("  ")
 
     companion object : ManagedPreference.StringLikeCodec<Map<String, String>> {
         override fun encode(x: Map<String, String>) = Json.encodeToString(x)
@@ -67,6 +54,13 @@ internal fun InputMethodEntry.profile(): InputProfile {
         "en" -> InputProfile.English
         else -> InputProfile.Other
     }
+}
+
+internal fun InputMethodEntry.languageMark(): String {
+    val known = profile()
+    if (known != InputProfile.Other) return known.mark
+    return Locale.forLanguageTag(language).language.takeIf { it.isNotEmpty() }?.uppercase(Locale.ROOT)
+        ?: displayName
 }
 
 internal fun layoutForInput(ime: InputMethodEntry, numericEditor: Boolean) = when {

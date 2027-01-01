@@ -14,9 +14,13 @@ import ing.fuyaoskyrocket.keyboard.input.dialog.KeyboardMenuItem
 import ing.fuyaoskyrocket.keyboard.input.dialog.showKeyboardMenu
 import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
 import ing.fuyaoskyrocket.keyboard.profiles.isDigitSchema
+import ing.fuyaoskyrocket.keyboard.lm.SpellingAdapter
 
 /** Key groups are primary legends, independent of the skin's optional swipe hints. */
-internal val phoneLetters = listOf("", "", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ")
+internal val phoneLetters = List(10) { digit ->
+    ('a'..'z').filter { SpellingAdapter.digits(it.toString()) == digit.toString() }
+        .joinToString("").uppercase()
+}
 
 internal class NineKeyFace(val digit: Int) : KeyDef.Appearance.Text(
     if (digit == 1) "’" else phoneLetters[digit], 18f, explicitBaseSize = true
@@ -120,7 +124,7 @@ internal class NineKeyKeyboard(
         keys.forEach { key ->
             when (key.def.viewId) {
                 R.id.button_space -> key.showSpaceLabel(ime)
-                R.id.button_lang -> key.mainText.text = ime.profile().mark
+                R.id.button_lang -> key.mainText.text = ime.languageMark()
             }
         }
     }
