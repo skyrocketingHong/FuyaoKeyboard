@@ -36,8 +36,13 @@ internal class NativeSpelling(dict: Dictionary, method: String, fuzzy: Set<Strin
                 add(reading)
                 if (code.length > 1) add(code.take(1), 3700, true)
             }
+            if (method == "pinyin" || method == "t9") {
+                for (alias in aliases(reading, fuzzy)) {
+                    val alternate = if (method == "t9") SpellingAdapter.digits(alias) else alias
+                    if (alternate != code) add(alternate, 1800, alias = true)
+                }
+            }
             if (method == "pinyin") {
-                for (alias in aliases(code, fuzzy)) add(alias, 1800, alias = true)
                 // Store one missing key per canonical syllable, never per fuzzy or abbreviated alias.
                 if (code.length >= 3) for (i in code.indices) {
                     val cut = code.removeRange(i, i + 1)

@@ -14,7 +14,7 @@ internal class NativeDecoder(private val dict: Dictionary) {
     private data class Result(val word: NativeWord, val score: Int, val exact: Boolean = true)
 
     private fun spelling(method: String, fuzzy: Set<String>): NativeSpelling {
-        val key = Profile(method, if (method == "pinyin") fuzzy.toSet() else emptySet())
+        val key = Profile(method, if (method == "pinyin" || method == "t9") fuzzy.toSet() else emptySet())
         cache?.let { if (key == it.first) return it.second }
         return NativeSpelling(dict, method, key.fuzzy).also { cache = key to it }
     }

@@ -110,7 +110,8 @@ internal fun KeyboardPage.KeyboardSettingsPage() {
         val waveFields = if (tab == KeyboardTab.LiveSpectrum) voicePrefs.inlineWave else voicePrefs.panelWave
         val style = remember(waveRevision, waveDraft, waveFields) { waveFields.waveStyle(waveDraft) }
         var expandedPreview by rememberSaveable { mutableStateOf(false) }
-        var numeric by rememberSaveable { mutableStateOf(false) }
+        val keyboards = listOf(PreviewBar.Letters, PreviewBar.NineKey, PreviewBar.Numbers)
+        var keyboard by rememberSaveable { mutableStateOf(0) }
         val switches by produceState(emptyList<RimeMenuSwitch>(), tab == KeyboardTab.Buttons) {
             if (tab == KeyboardTab.Buttons || app.keyboard.toolbarActions.getValue().any { it.option != null }) {
                 try {
@@ -123,7 +124,7 @@ internal fun KeyboardPage.KeyboardSettingsPage() {
             }
         }
         val previewBar = when (tab) {
-            KeyboardTab.Keys, KeyboardTab.Picker -> if (numeric) PreviewBar.Numbers else PreviewBar.Letters
+            KeyboardTab.Keys, KeyboardTab.Picker -> keyboards[keyboard]
             KeyboardTab.Spectrum -> PreviewBar.Spectrum
             KeyboardTab.LiveSpectrum -> PreviewBar.LiveSpectrum
             KeyboardTab.Toolbar, KeyboardTab.Buttons -> PreviewBar.Toolbar
@@ -165,9 +166,10 @@ internal fun KeyboardPage.KeyboardSettingsPage() {
                                         KeyboardTab.Keycaps -> KeycapOptions()
                                         KeyboardTab.Keys -> with(app.keyboard) {
                                             FuyaoTabs(
-                                                titles = listOf(stringResource(R.string.preview_letters), stringResource(R.string.preview_numbers)),
-                                                selected = if (numeric) 1 else 0,
-                                                onSelect = { numeric = it == 1 },
+                                                titles = listOf(stringResource(R.string.profile_qwerty), stringResource(R.string.binding_nine),
+                                                    stringResource(R.string.preview_numbers)),
+                                                selected = keyboard,
+                                                onSelect = { keyboard = it },
                                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
                                             )
                                             Group(null, useSystemFont, keyLabelPercent, keyHintPercent, preview = preview)

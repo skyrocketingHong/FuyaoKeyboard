@@ -29,6 +29,7 @@ import ing.fuyaoskyrocket.keyboard.input.picker.pickerBaseSize
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.CandidateUi
 
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolbarRow
+import ing.fuyaoskyrocket.keyboard.input.keyboard.NineKeyKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.NumberKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.BaseKeyboard
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyView
@@ -102,9 +103,9 @@ import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.view
 
 internal enum class PreviewBar {
-    Default, Letters, Numbers, Toolbar, Candidates, Expanded, Spectrum, LiveSpectrum;
+    Default, Letters, NineKey, Numbers, Toolbar, Candidates, Expanded, Spectrum, LiveSpectrum;
 
-    val showsPickerSamples get() = this == Letters || this == Numbers
+    val showsPickerSamples get() = this == Letters || this == NineKey || this == Numbers
 }
 
 /** Draw the same part of the local wallpaper under both regions, including preview scaling. */
@@ -515,7 +516,8 @@ class KeyboardPreviewUi internal constructor(
 
     internal fun updateLayout(nextBar: PreviewBar) {
         bar = nextBar
-        if ((fakeKeyboardWindow is NumberKeyboard) != (bar == PreviewBar.Numbers)) {
+        if ((fakeKeyboardWindow is NumberKeyboard) != (bar == PreviewBar.Numbers) ||
+            (fakeKeyboardWindow is NineKeyKeyboard) != (bar == PreviewBar.NineKey)) {
             setTheme(previewTheme)
             return
         }
@@ -565,9 +567,17 @@ class KeyboardPreviewUi internal constructor(
             fakeInputView.removeView(fakeKeyboardWindow)
         }
         showBar(theme)
-        fakeKeyboardWindow = (if (bar == PreviewBar.Numbers) NumberKeyboard(ctx, theme) else TextKeyboard(ctx, theme)).also {
+        fakeKeyboardWindow = when (bar) {
+            PreviewBar.NineKey -> NineKeyKeyboard(ctx, theme)
+            PreviewBar.Numbers -> NumberKeyboard(ctx, theme)
+            else -> TextKeyboard(ctx, theme)
+        }.also {
             it.onAttach()
-            it.onInputMethodUpdate(ing.fuyaoskyrocket.keyboard.core.InputMethodEntry("rime", "Rime", schemaId = "rime_ice"))
+            it.onInputMethodUpdate(if (bar == PreviewBar.NineKey) {
+                ing.fuyaoskyrocket.keyboard.core.InputMethodEntry("rime", ctx.getString(R.string.profiles_native),
+                    ctx.getString(R.string.profiles_pinyin), "native:pinyin", language = "zh-Hans-CN",
+                    method = "pinyin", layout = "nine")
+            } else ing.fuyaoskyrocket.keyboard.core.InputMethodEntry("rime", "Rime", schemaId = "rime_ice"))
         }
         fakeInputView.apply {
             add(fakeKeyboardWindow, lParams(matchConstraints, 0) {

@@ -58,8 +58,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private val keyboards: HashMap<String, BaseKeyboard> by lazy {
         hashMapOf(
             TextKeyboard.Name to TextKeyboard(context, theme),
-            NumberKeyboard.Name to NumberKeyboard(context, theme),
-            NineKeyKeyboard.Name to NineKeyKeyboard(context, theme, service)
+            NumberKeyboard.Name to NumberKeyboard(context, theme)
         )
     }
     private var currentKeyboardName = ""
@@ -71,7 +70,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         if (it is KeyAction.LayoutSwitchAction) {
             switchLayout(if (it.act == TextKeyboard.Name && currentKeyboardName == NumberKeyboard.Name &&
                 profileLayout == NineKeyKeyboard.Name) profileLayout else it.act)
-        } else if (currentKeyboardName == NumberKeyboard.Name && !numericEditor &&
+        } else if (currentKeyboardName == NumberKeyboard.Name && profileLayout == NineKeyKeyboard.Name &&
             it is KeyAction.SymAction && it.sym.sym in 0xffb0..0xffb9) {
             commonKeyActionListener.listener.onKeyAction(
                 KeyAction.CommitAction((it.sym.sym - 0xffb0).toString()), source)
@@ -101,6 +100,9 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     private fun attachLayout(target: String) {
+        if (target == NineKeyKeyboard.Name) {
+            keyboards.getOrPut(target) { NineKeyKeyboard(context, theme, service) }
+        }
         currentKeyboardName = target
         currentKeyboard?.let {
             it.keyActionListener = keyActionListener
@@ -115,7 +117,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     fun switchLayout(to: String) {
         val target = to.ifEmpty { lastSymbolType }
         ContextCompat.getMainExecutor(service).execute {
-            if (keyboards.containsKey(target)) {
+            if (target == NineKeyKeyboard.Name || keyboards.containsKey(target)) {
                 if (target == NumberKeyboard.Name) lastSymbolType = target
                 activateKeyboard(target)
             } else {
@@ -156,22 +158,26 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             else -> false
         }
         val ime = rimeConnection.runImmediately { inputMethodEntryCached }
+        profileId = ime.profileId
         profileLayout = layoutForInput(ime, numericEditor)
         activateKeyboard(profileLayout)
     }
 
     internal fun useProfileLayout() {
         val ime = rimeConnection.runImmediately { inputMethodEntryCached }
+        profileId = ime.profileId
         profileLayout = layoutForInput(ime, numericEditor)
         activateKeyboard(profileLayout)
     }
 
     private var numericEditor = false
     private var profileLayout = TextKeyboard.Name
+    private var profileId = ""
 
     override fun onImeUpdate(ime: InputMethodEntry) {
         val next = layoutForInput(ime, numericEditor)
-        if (next != profileLayout) {
+        if (next != profileLayout || profileId != ime.profileId) {
+            profileId = ime.profileId
             profileLayout = next
             activateKeyboard(next)
         }

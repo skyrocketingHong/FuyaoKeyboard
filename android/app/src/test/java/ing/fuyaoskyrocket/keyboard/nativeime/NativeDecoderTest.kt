@@ -74,6 +74,15 @@ class NativeDecoderTest {
         assertFalse(it.available("unknown"))
     }
 
+    @Test fun nineKeyLayoutKeepsToneFreePinyinBoundariesAndFuzzyPreferences() {
+        val decoder = store().current()!!
+        fun keys(raw: String, fuzzy: Set<String> = emptySet()) =
+            decoder.decode("t9", raw, fuzzy, true, false, 48)
+        assertEquals("你好", keys("64'426").first().text)
+        assertTrue(keys("9664486", setOf("z>zh")).any { it.text == "中国" && it.fuzzy && !it.correction })
+        assertFalse(keys("9664486").any { it.text == "中国" && it.fuzzy })
+    }
+
     @Test fun readOnlyLookupUsesOriginalOffsetsAcrossMethods() {
         val decoder = store().current()!!
         fun words(raw: String, method: String = "pinyin", abbreviate: Boolean = true) =

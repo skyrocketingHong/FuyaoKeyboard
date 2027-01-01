@@ -74,6 +74,20 @@ class ProfileBindingsTest {
         assertTrue(ime.copy(schemaId = "t9").acceptsDigitCode)
     }
 
+    @Test fun keypadHonorsLanguageKeyPreferenceWithAndWithoutSplitHands() {
+        for (layout in LandscapeLayout.entries) {
+            val hidden = nineKeyRows(layout, false).last()
+            val shown = nineKeyRows(layout, true).last()
+            assertTrue((hidden.left + hidden.right).none { it is LanguageKey })
+            assertEquals(1, (shown.left + shown.right).count { it is LanguageKey })
+            for (row in listOf(hidden, shown)) {
+                val keys = row.left + row.right
+                assertEquals(1f, keys.sumOf { it.percentWidth.toDouble() }.toFloat(), .0001f)
+                assertEquals(1, keys.count { it is SpaceKey })
+            }
+        }
+    }
+
     @Test fun decoderFollowsTheActualCodeAndPreservesLearningKeys() {
         val input = KeyboardProfile("work", "Work", layout = "nine")
         assertEquals("pinyin", input.method)

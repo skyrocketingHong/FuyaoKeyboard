@@ -84,7 +84,7 @@ internal class NativeComposition {
         const val PAGE = 9
 
         fun accepts(method: String, c: Char, composing: Boolean) = when (method) {
-            "t9" -> c in '2'..'9'
+            "t9" -> c in '2'..'9' || composing && c == '\''
             "jyutping" -> c in 'a'..'z' || composing && (c in '1'..'6' || c == '\'')
             "romaji" -> c in 'a'..'z' || composing && c in "'-"
             "english" -> c in 'a'..'z' || c in 'A'..'Z' || composing && c == '\''

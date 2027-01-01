@@ -7,6 +7,7 @@ import android.widget.PopupWindow
 import androidx.core.view.allViews
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
 import ing.fuyaoskyrocket.keyboard.input.dialog.KeyboardMenuItem
@@ -31,7 +32,9 @@ private fun phoneKey(digit: Int) = KeyDef(
 )
 
 /** Keep the three letter columns together, including when the two hands are separated. */
-internal fun nineKeyRows(layout: LandscapeLayout): List<KeyboardRow> {
+internal fun nineKeyRows(
+    layout: LandscapeLayout, showLanguage: Boolean = true, behavior: LangSwitchBehavior = LangSwitchBehavior.ToggleActivate
+): List<KeyboardRow> {
     val auxiliary = KeyDef.Appearance.Variant.Alternative
     val left = listOf(
         LayoutSwitchKey("123", NumberKeyboard.Name, .155f),
@@ -48,9 +51,13 @@ internal fun nineKeyRows(layout: LandscapeLayout): List<KeyboardRow> {
         if (layout.split) KeyboardRow(letters, right = listOf(left[row], right[row]))
         else KeyboardRow(listOf(left[row]) + letters + right[row])
     }
-    val bottom = listOf(EmojiKey(), LanguageKey(), SpaceKey(.5f), SymbolKey("0", .15f),
-        LayoutSwitchKey("ABC", TextKeyboard.Name, .15f))
-    return rows + if (layout.split) KeyboardRow(bottom.take(2), right = bottom.drop(2)) else KeyboardRow(bottom)
+    val leading = buildList {
+        add(EmojiKey())
+        if (showLanguage) add(LanguageKey(if (behavior == LangSwitchBehavior.ToggleActivate) "字" else null))
+        add(SymbolKey("0", .15f))
+    }
+    val trailing = listOf(SpaceKey(if (showLanguage) .5f else .6f), LayoutSwitchKey("ABC", TextKeyboard.Name, .15f))
+    return rows + if (layout.split) KeyboardRow(leading, right = trailing) else KeyboardRow(leading + trailing)
 }
 
 internal val InputMethodEntry.acceptsDigitCode get() =
@@ -59,8 +66,10 @@ internal val InputMethodEntry.acceptsDigitCode get() =
 
 @SuppressLint("ViewConstructor")
 internal class NineKeyKeyboard(
-    context: Context, theme: Theme, private val service: KeyboardService
-) : BaseKeyboard(context, theme, nineKeyRows(context.landscapeLayout()), mainKeyboard = true) {
+    context: Context, theme: Theme, private val service: KeyboardService? = null
+) : BaseKeyboard(context, theme, with(AppPrefs.getInstance().keyboard) {
+    nineKeyRows(context.landscapeLayout(), showLangSwitchKey.getValue(), langSwitchKeyBehavior.getValue())
+}, mainKeyboard = true) {
     companion object {
         const val Name = "NineKey"
     }
@@ -77,7 +86,8 @@ internal class NineKeyKeyboard(
             key.setOnLongClickListener {
                 // Jyutping uses the digits 1–6 for tones; a literal digit is never a T9 selection.
                 val current = entry
-                if (current?.method == "jyutping" || current?.language?.startsWith("yue") == true)
+                if (face.digit in 1..6 && (current?.method == "jyutping" ||
+                        current?.method == "rime" && current.language.startsWith("yue")))
                     onAction(KeyAction.CharacterAction(digit))
                 else onAction(KeyAction.CommitAction(digit))
                 true
@@ -85,6 +95,7 @@ internal class NineKeyKeyboard(
             if (face.digit == 1) return@forEach
             key.setOnClickListener {
                 val active = entry ?: return@setOnClickListener
+                if (service == null) return@setOnClickListener
                 if (active.acceptsDigitCode) {
                     onAction(KeyAction.CharacterAction(digit))
                 } else {
