@@ -9,7 +9,7 @@
     <string name="profile_remember_last_hint">Если для приложения не задан профиль, при запуске используется последний. При отключении используется профиль по умолчанию.</string>
     <string name="profile_add_failed">Не удалось добавить профиль. Проверьте словарь или схему Rime.</string>
     <string name="profile_switch_failed">Не удалось переключиться. Завершите ввод и дождитесь окончания развёртывания.</string>
-    <string name="profiles_add_native">Доступные профили Fuyao</string>
+    <string name="profiles_add_native">Доступные встроенные профили</string>
     <string name="profiles_add_rime">Доступные профили Rime</string>
     <string name="profiles_missing">Отсутствующие ресурсы</string>
     <string name="profiles_install_rime">Скачать, импортировать или обновить схемы Rime</string>

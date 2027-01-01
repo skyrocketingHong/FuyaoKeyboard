@@ -3,7 +3,7 @@
     <string name="profiles_default">Default profile</string>
     <string name="profiles_set_default">Set as default</string>
     <string name="profiles_default_note">Default</string>
-    <string name="profiles_native">Fuyao</string>
+    <string name="profiles_native">Native</string>
     <string name="profiles_pinyin">Mandarin Pinyin</string>
     <string name="profiles_flypy">Mandarin Flypy</string>
     <string name="profiles_t9">Mandarin T9</string>
@@ -11,7 +11,7 @@
     <string name="profiles_romaji">Japanese Romaji</string>
     <string name="profiles_english">English</string>
     <string name="profiles_import">Import offline dictionary</string>
-    <string name="profiles_import_note">Select a .fydict file to use Fuyao without installing Rime or a model.</string>
+    <string name="profiles_import_note">Select a .fydict file to use the native engine without Rime or a prediction model.</string>
     <string name="profiles_importing">Checking and installing dictionary…</string>
     <string name="profiles_failed">Could not install the dictionary. Check the file format and free space.</string>
     <string name="profiles_imported">Dictionary installed</string>
@@ -41,12 +41,12 @@
     <string name="profiles_fuzzy_finals">Finals</string>
     <string name="profiles_forward">%1$s → %2$s</string>
     <string name="profiles_both">Both ways</string>
-    <string name="profiles_model">Use FuyaoKeyboardLM</string>
+    <string name="profiles_model">Use local model</string>
     <string name="profiles_rank">Reorder candidates</string>
     <string name="profiles_native_model">The current model supports Simplified Chinese only. The dictionary works offline without it.</string>
     <string name="profiles_rime_model">Only Simplified Chinese is supported. Ranking uses existing Rime candidates. Predictions appear after committing text. Both switches off keeps Rime output unchanged.</string>
     <string name="profiles_learn">Learn from this profile</string>
-    <string name="profiles_learn_note">Enable personalized learning in Native dictionaries under Learning and privacy.</string>
+    <string name="profiles_learn_note">Enable personalized learning in Dictionaries under Learning and privacy.</string>
     <string name="profiles_model_note">Choose ranking and prediction separately for each input profile.</string>
     <string name="profiles_predict">Predict after committing text</string>
     <string name="profiles_engine">Engine</string>

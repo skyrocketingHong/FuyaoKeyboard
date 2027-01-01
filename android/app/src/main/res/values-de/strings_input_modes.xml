@@ -14,11 +14,11 @@
     <string name="wanxiang_enable">Wanxiang aktivieren</string>
     <string name="wanxiang_disable">Wanxiang deaktivieren</string>
     <string name="wanxiang_model">Wanxiang-Sprachmodell</string>
-    <string name="wanxiang_optional">Nur bei Bedarf für Fuyao-Vollpinyin herunterladen.</string>
+    <string name="wanxiang_optional">Nur bei Bedarf für das Rime-Vollpinyin herunterladen.</string>
     <string name="wanxiang_bundled">Das Vollpaket enthält Wanxiang immer. Dieser Schalter steuert nur die Aktivierung.</string>
     <string name="wanxiang_import_note">Ohne Wanxiang genügt das Tastatur-ZIP. Für Wanxiang auch das passende Modell-ZIP auswählen oder die geprüfte Kopie verwenden.</string>
     <string name="wanxiang_unmanaged">Vom aktuellen Schema verwaltet</string>
-    <string name="wanxiang_inactive">Nur für Fuyao-Vollpinyin aktiv</string>
+    <string name="wanxiang_inactive">Nur für das Rime-Vollpinyin aktiv</string>
     <string name="wanxiang_required">Die passende Wanxiang-ZIP-Datei für dieses Schema auswählen oder herunterladen.</string>
     <string name="wanxiang_download">Herunterladen und aktivieren</string>
     <string name="wanxiang_zip">Wanxiang-ZIP auswählen</string>

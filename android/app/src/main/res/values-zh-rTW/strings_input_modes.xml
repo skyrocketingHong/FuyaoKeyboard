@@ -14,11 +14,11 @@
     <string name="wanxiang_enable">啟用萬象</string>
     <string name="wanxiang_disable">停用萬象</string>
     <string name="wanxiang_model">萬象語言模型</string>
-    <string name="wanxiang_optional">只在缺少相符模型時下載，適用於扶搖全拼。</string>
+    <string name="wanxiang_optional">只在缺少相符模型時下載，適用於 Rime 全拼方案。</string>
     <string name="wanxiang_bundled">完整版一律包含萬象，此開關僅控制是否啟用。</string>
     <string name="wanxiang_import_note">停用萬象即可單獨匯入鍵盤專用套件。啟用時請同時選取相符的萬象模型 ZIP，已有相符快取可重用。</string>
     <string name="wanxiang_unmanaged">由目前方案管理</string>
-    <string name="wanxiang_inactive">僅在扶搖全拼下生效</string>
+    <string name="wanxiang_inactive">僅在 Rime 全拼方案下生效</string>
     <string name="wanxiang_required">請選取與目前方案相符的萬象模型 ZIP，或下載對應版本。</string>
     <string name="wanxiang_download">下載並啟用</string>
     <string name="wanxiang_zip">選擇萬象模型 ZIP</string>

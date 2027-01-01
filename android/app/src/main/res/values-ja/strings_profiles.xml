@@ -3,7 +3,7 @@
     <string name="profiles_default">既定のプロファイル</string>
     <string name="profiles_set_default">既定に設定</string>
     <string name="profiles_default_note">既定</string>
-    <string name="profiles_native">Fuyao 標準</string>
+    <string name="profiles_native">ネイティブ</string>
     <string name="profiles_pinyin">標準中国語の全拼</string>
     <string name="profiles_flypy">標準中国語の小鶴双拼</string>
     <string name="profiles_t9">標準中国語の9キー入力</string>
@@ -11,7 +11,7 @@
     <string name="profiles_romaji">日本語ローマ字入力</string>
     <string name="profiles_english">英語</string>
     <string name="profiles_import">オフライン辞書を読み込む</string>
-    <string name="profiles_import_note">.fydict ファイルを選択すると、Rime やモデルをインストールせずに Fuyao で入力できます。</string>
+    <string name="profiles_import_note">.fydict ファイルを選択すると、Rime やモデルをインストールせずにネイティブ入力を使えます。</string>
     <string name="profiles_importing">辞書を検証してインストールしています…</string>
     <string name="profiles_failed">辞書をインストールできませんでした。ファイル形式と空き容量を確認してください。</string>
     <string name="profiles_imported">辞書をインストールしました</string>
@@ -41,7 +41,7 @@
     <string name="profiles_fuzzy_finals">韻母</string>
     <string name="profiles_forward">%1$s → %2$s</string>
     <string name="profiles_both">双方向</string>
-    <string name="profiles_model">FuyaoKeyboardLM を使用</string>
+    <string name="profiles_model">ローカルモデルを使う</string>
     <string name="profiles_rank">候補を並べ替える</string>
     <string name="profiles_native_model">現在のモデルは簡体字中国語のみ対応しています。モデルなしでもオフライン辞書を使用できます。</string>
     <string name="profiles_rime_model">モデルは簡体字中国語のみ対応しています。並べ替えは Rime の既存候補のみが対象です。予測は確定後に表示されます。両方をオフにすると Rime 本来の結果を使います。</string>

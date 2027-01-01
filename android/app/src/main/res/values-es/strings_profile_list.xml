@@ -9,7 +9,7 @@
     <string name="profile_remember_last_hint">Si no hay una selección para la aplicación, se inicia con el último perfil. Desactiva esta opción para usar el predeterminado.</string>
     <string name="profile_add_failed">No se pudo añadir el perfil. Comprueba el diccionario o el esquema de Rime.</string>
     <string name="profile_switch_failed">No se pudo cambiar de perfil. Confirma el texto y espera a que termine la implementación.</string>
-    <string name="profiles_add_native">Perfiles de Fuyao disponibles</string>
+    <string name="profiles_add_native">Perfiles nativos disponibles</string>
     <string name="profiles_add_rime">Perfiles de Rime disponibles</string>
     <string name="profiles_missing">Recursos no disponibles</string>
     <string name="profiles_install_rime">Descargar, importar o actualizar esquemas de Rime</string>

@@ -3,7 +3,7 @@
     <string name="profiles_default">Perfil predeterminado</string>
     <string name="profiles_set_default">Usar como predeterminado</string>
     <string name="profiles_default_note">Predeterminado</string>
-    <string name="profiles_native">Fuyao</string>
+    <string name="profiles_native">Nativo</string>
     <string name="profiles_pinyin">Mandarín (pinyin)</string>
     <string name="profiles_flypy">Mandarín (Flypy)</string>
     <string name="profiles_t9">Mandarín (T9)</string>
@@ -11,7 +11,7 @@
     <string name="profiles_romaji">Japonés (rōmaji)</string>
     <string name="profiles_english">Inglés</string>
     <string name="profiles_import">Importar diccionario sin conexión</string>
-    <string name="profiles_import_note">Elige un archivo .fydict para escribir con Fuyao sin instalar Rime ni un modelo.</string>
+    <string name="profiles_import_note">El motor nativo solo necesita un archivo .fydict. Rime y el modelo de predicción son opcionales.</string>
     <string name="profiles_importing">Verificando e instalando el diccionario…</string>
     <string name="profiles_failed">No se pudo instalar el diccionario. Comprueba el formato del archivo y el espacio disponible.</string>
     <string name="profiles_imported">Diccionario instalado</string>
@@ -41,12 +41,12 @@
     <string name="profiles_fuzzy_finals">Finales</string>
     <string name="profiles_forward">%1$s → %2$s</string>
     <string name="profiles_both">Ambos sentidos</string>
-    <string name="profiles_model">Usar FuyaoKeyboardLM</string>
+    <string name="profiles_model">Usar el modelo local</string>
     <string name="profiles_rank">Reordenar candidatos</string>
     <string name="profiles_native_model">El modelo solo admite chino simplificado. El diccionario funciona sin conexión incluso sin modelo.</string>
     <string name="profiles_rime_model">Solo para chino simplificado. Se reordenan los candidatos existentes de Rime y se muestran predicciones al confirmar el texto. Desactiva ambas opciones para conservar los resultados originales.</string>
     <string name="profiles_learn">Aprender de este perfil</string>
-    <string name="profiles_learn_note">Activa el aprendizaje personalizado en Diccionarios nativos, en Aprendizaje y privacidad.</string>
+    <string name="profiles_learn_note">Activa el aprendizaje personalizado en Diccionarios, en Aprendizaje y privacidad.</string>
     <string name="profiles_model_note">Configura por separado la ordenación y las predicciones en cada perfil.</string>
     <string name="profiles_predict">Predecir tras confirmar el texto</string>
     <string name="profiles_engine">Motor de entrada</string>

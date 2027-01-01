@@ -18,6 +18,7 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.*
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
+import ing.fuyaoskyrocket.keyboard.profiles.nativeLanguage
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 
@@ -79,10 +80,14 @@ internal val BackupPart.restoreAction get() = when (this) {
 }
 
 @Composable
-internal fun PartRow(label: Int, description: String, checked: Boolean, enabled: Boolean, toggle: () -> Unit) {
+internal fun PartRow(label: Int, description: String?, checked: Boolean, enabled: Boolean,
+                     language: String? = null, toggle: () -> Unit) {
     FuyaoPreference(
         title = stringResource(label),
         summary = description,
+        leading = if (language == null) null else ({
+            FuyaoLocaleBadge(nativeLanguage(language), preferRegion = true, showRegionFlags = true)
+        }),
         titleColor = if (enabled) Color.Unspecified else AppUiTheme.palette.muted,
         modifier = Modifier.toggleable(checked, enabled, Role.Checkbox) { toggle() }.heightIn(min = 48.dp),
         trailing = {
@@ -132,7 +137,7 @@ internal fun Selection(
                         stringResource(R.string.portable_npu_missing)
                     else -> stringResource(R.string.portable_missing)
                 }
-                PartRow(part.label, note, part in selected, part in available) { toggle(setOf(part)) }
+                PartRow(part.label, note, part in selected, part in available, BackupPart.languages[part]) { toggle(setOf(part)) }
             }
         }
     }

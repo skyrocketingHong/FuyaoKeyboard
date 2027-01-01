@@ -38,7 +38,8 @@ internal fun InputView.languagePicker(
                 }?.takeUnless { it == title },
                 labels.getString(if (entry.layout == "nine") R.string.binding_nine else R.string.profile_qwerty)
             ).joinToString(" / ")
-            add(KeyboardMenuItem(title, selected, detail) { choose(entry) })
+            val tag = if (entry.ascii) "en-US" else entry.language.takeIf { it.isNotBlank() }
+            add(KeyboardMenuItem(title, selected, detail, languageTag = tag) { choose(entry) })
         }
     }
     return service.showKeyboardMenu(anchor ?: keyboardView, items,

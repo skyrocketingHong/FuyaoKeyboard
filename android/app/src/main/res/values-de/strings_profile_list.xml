@@ -9,7 +9,7 @@
     <string name="profile_remember_last_hint">Ohne App-Auswahl wird das letzte Profil verwendet. Bei deaktivierter Option gilt das Standardprofil.</string>
     <string name="profile_add_failed">Profil konnte nicht hinzugefügt werden. Prüfen Sie das Wörterbuch oder Rime-Schema.</string>
     <string name="profile_switch_failed">Wechsel fehlgeschlagen. Schließen Sie die Eingabe ab und warten Sie, bis die Bereitstellung abgeschlossen ist.</string>
-    <string name="profiles_add_native">Verfügbare Fuyao-Profile</string>
+    <string name="profiles_add_native">Verfügbare native Profile</string>
     <string name="profiles_add_rime">Verfügbare Rime-Profile</string>
     <string name="profiles_missing">Fehlende Ressourcen</string>
     <string name="profiles_install_rime">Rime-Schemata herunterladen, importieren oder aktualisieren</string>

@@ -3,7 +3,7 @@
     <string name="profiles_default">Профиль по умолчанию</string>
     <string name="profiles_set_default">Сделать основным</string>
     <string name="profiles_default_note">По умолчанию</string>
-    <string name="profiles_native">Fuyao</string>
+    <string name="profiles_native">Встроенный</string>
     <string name="profiles_pinyin">Путунхуа (пиньинь)</string>
     <string name="profiles_flypy">Путунхуа (Flypy)</string>
     <string name="profiles_t9">Путунхуа (T9)</string>
@@ -11,7 +11,7 @@
     <string name="profiles_romaji">Японский (ромадзи)</string>
     <string name="profiles_english">Английский</string>
     <string name="profiles_import">Импортировать локальный словарь</string>
-    <string name="profiles_import_note">Выберите файл .fydict, чтобы использовать Fuyao без установки Rime или модели.</string>
+    <string name="profiles_import_note">Для встроенного движка достаточно файла .fydict. Rime и модель прогнозирования не требуются.</string>
     <string name="profiles_importing">Проверка и установка словаря…</string>
     <string name="profiles_failed">Не удалось установить словарь. Проверьте формат файла и свободное место.</string>
     <string name="profiles_imported">Словарь установлен</string>
@@ -41,12 +41,12 @@
     <string name="profiles_fuzzy_finals">Финали</string>
     <string name="profiles_forward">%1$s → %2$s</string>
     <string name="profiles_both">В обе стороны</string>
-    <string name="profiles_model">Использовать FuyaoKeyboardLM</string>
+    <string name="profiles_model">Использовать локальную модель</string>
     <string name="profiles_rank">Менять порядок кандидатов</string>
     <string name="profiles_native_model">Модель поддерживает только упрощённый китайский. Локальный словарь работает и без модели.</string>
     <string name="profiles_rime_model">Только для упрощённого китайского. Меняется порядок исходных кандидатов Rime. Подсказки появляются после ввода текста. Отключите обе функции, чтобы сохранить исходные результаты Rime.</string>
     <string name="profiles_learn">Учиться на выборе слов в этом профиле</string>
-    <string name="profiles_learn_note">Включите персональное обучение в разделе обучения и конфиденциальности встроенных словарей.</string>
+    <string name="profiles_learn_note">Включите персональное обучение в настройках конфиденциальности раздела «Словари».</string>
     <string name="profiles_model_note">Порядок кандидатов и подсказки настраиваются отдельно для каждого профиля.</string>
     <string name="profiles_predict">Подсказки после ввода</string>
     <string name="profiles_engine">Движок ввода</string>

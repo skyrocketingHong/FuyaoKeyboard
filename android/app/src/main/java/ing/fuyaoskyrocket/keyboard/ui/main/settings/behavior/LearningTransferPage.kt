@@ -321,12 +321,12 @@ private fun TransferForm(draft: TransferDraft) {
     FuyaoSettingsGroup(stringResource(R.string.lm_terms)) {
         NoteText(stringResource(R.string.sync_scope))
         for (part in BackupPart.languages.keys) key(part) {
-            FuyaoSwitchPreference(stringResource(part.label), part in config.parts, { include ->
+            PartRow(part.label, null, part in config.parts, enabled, BackupPart.languages.getValue(part)) {
                 val latest = draft.config
-                val parts = if (include) latest.parts + part else latest.parts - part
+                val parts = if (part in latest.parts) latest.parts - part else latest.parts + part
                 draft.config = latest.copy(parts = if (!backup && BackupPart.PersonalMandarin !in parts)
                     parts - BackupPart.PersonalModels else parts)
-            }, enabled = enabled)
+            }
         }
     }
     SettingsGroup {

@@ -3,7 +3,7 @@
     <string name="profiles_default">기본 프로필</string>
     <string name="profiles_set_default">기본값으로 설정</string>
     <string name="profiles_default_note">기본</string>
-    <string name="profiles_native">Fuyao 기본 엔진</string>
+    <string name="profiles_native">기본</string>
     <string name="profiles_pinyin">표준 중국어 전체 병음</string>
     <string name="profiles_flypy">표준 중국어 샤오허 쌍병</string>
     <string name="profiles_t9">표준 중국어 9키</string>
@@ -11,7 +11,7 @@
     <string name="profiles_romaji">일본어 로마자 입력</string>
     <string name="profiles_english">영어</string>
     <string name="profiles_import">오프라인 사전 가져오기</string>
-    <string name="profiles_import_note">.fydict 파일을 선택하면 Rime이나 모델을 설치하지 않고 Fuyao로 입력할 수 있습니다.</string>
+    <string name="profiles_import_note">.fydict 파일을 선택하면 Rime이나 예측 모델 없이 기본 입력 엔진을 사용할 수 있습니다.</string>
     <string name="profiles_importing">사전 확인 및 설치 중…</string>
     <string name="profiles_failed">사전을 설치할 수 없습니다. 파일 형식과 여유 공간을 확인하세요.</string>
     <string name="profiles_imported">사전 설치 완료</string>
@@ -41,7 +41,7 @@
     <string name="profiles_fuzzy_finals">운모</string>
     <string name="profiles_forward">%1$s → %2$s</string>
     <string name="profiles_both">양방향</string>
-    <string name="profiles_model">FuyaoKeyboardLM 사용</string>
+    <string name="profiles_model">로컬 모델 사용</string>
     <string name="profiles_rank">후보 순서 조정</string>
     <string name="profiles_native_model">현재 모델은 중국어 간체만 지원합니다. 모델이 없어도 오프라인 사전을 사용할 수 있습니다.</string>
     <string name="profiles_rime_model">현재 모델은 중국어 간체만 지원합니다. 기존 Rime 후보의 순서만 바꾸고 입력을 확정한 후 예측을 표시합니다. 둘 다 끄면 Rime의 원래 결과가 유지됩니다.</string>

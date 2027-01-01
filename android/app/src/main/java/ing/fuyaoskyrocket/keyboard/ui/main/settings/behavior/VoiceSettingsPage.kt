@@ -4,7 +4,9 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import ing.fuyaoskyrocket.ui.component.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
 import ing.fuyaoskyrocket.keyboard.input.voice.*
@@ -45,9 +47,13 @@ internal fun KeyboardPage.VoiceSettingsPage() {
                 FuyaoSettingsGroup(stringResource(R.string.voice_dictation)) {
                     FuyaoChoicePreference(
                         title = stringResource(R.string.voice_language),
-                        items = Language.entries.map { stringResource(it.stringRes) },
-                        selectedIndex = language.getValue().ordinal,
-                        onSelectedIndexChange = { language.setValue(Language.entries[it]) }
+                        options = Language.entries.map { AppPreferenceOption(it, stringResource(it.stringRes)) },
+                        selected = language.getValue(),
+                        optionLeading = {
+                            if (it == Language.Auto) FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_language), null)
+                            else FuyaoLocaleBadge(it.code, preferRegion = true, showRegionFlags = true)
+                        },
+                        onSelected = { next, _ -> language.setValue(next) }
                     )
                     FuyaoChoicePreference(
                         title = stringResource(R.string.voice_insert_mode),

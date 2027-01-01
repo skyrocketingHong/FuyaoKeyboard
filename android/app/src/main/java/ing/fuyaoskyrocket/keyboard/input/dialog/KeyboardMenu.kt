@@ -34,13 +34,14 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.FuyaoKeyboardTheme
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.FuyaoChoiceRow
 import ing.fuyaoskyrocket.ui.component.FuyaoDivider
+import ing.fuyaoskyrocket.ui.component.FuyaoLocaleBadge
 import ing.fuyaoskyrocket.ui.component.FuyaoPreference
 import ing.fuyaoskyrocket.ui.component.FuyaoText
 import splitties.dimensions.dp
 
 internal class KeyboardMenuItem(
     val title: String, val checked: Boolean? = null, val detail: String? = null,
-    val divider: Boolean = false, val select: () -> Unit
+    val divider: Boolean = false, val languageTag: String? = null, val select: () -> Unit
 )
 
 /** Keep the popup attached to the IME token, including when the vendor reparents a dock button. */
@@ -138,8 +139,11 @@ private fun MenuItems(
                 if (option.checked == null) {
                     FuyaoPreference(option.title, summary = option.detail, onClick = { choose(option) })
                 } else {
+                    val tag = option.languageTag
                     FuyaoChoiceRow(option.title, option.detail, option.checked, onSelect = { choose(option) },
-                        titleMaxLines = Int.MAX_VALUE)
+                        leading = if (tag == null) null else ({
+                            FuyaoLocaleBadge(tag, preferRegion = true, showRegionFlags = true)
+                        }), titleMaxLines = Int.MAX_VALUE)
                 }
             }
         }

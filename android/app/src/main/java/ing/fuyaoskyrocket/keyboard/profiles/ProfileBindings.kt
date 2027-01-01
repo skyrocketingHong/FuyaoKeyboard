@@ -36,7 +36,10 @@ internal fun ProfileBindings(item: KeyboardProfile, change: ((KeyboardProfile) -
         AppPreferenceOption(it, languageName(it), it)
     } + AppPreferenceOption("", stringResource(R.string.binding_custom_tag))
     FuyaoChoicePreference(title = stringResource(R.string.profiles_language), selected = item.language,
-        options = options, onSelected = { tag, _ ->
+        options = options, optionLeading = { tag ->
+            if (tag.isNotEmpty()) FuyaoLocaleBadge(tag, preferRegion = true, showRegionFlags = true)
+            else AppSymbolIcon(AppSymbol.Add, null)
+        }, onSelected = { tag, _ ->
             if (tag.isEmpty()) editing = true else change { it.copy(language = tag) }
         })
     FuyaoChoicePreference(title = stringResource(R.string.profiles_layout), selected = item.layout,

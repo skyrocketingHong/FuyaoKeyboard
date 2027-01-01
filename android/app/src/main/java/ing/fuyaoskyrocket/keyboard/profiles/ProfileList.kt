@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -28,7 +29,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.nativeime.NativeLexicons
 import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageNote
-import ing.fuyaoskyrocket.keyboard.ui.compose.ReorderRows
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
@@ -79,7 +79,7 @@ private fun DeleteProfileDialog(
 @Composable
 private fun ProfileRow(
     item: KeyboardProfile, summary: String, ready: Boolean, exits: DeleteEffects,
-    onOpen: () -> Unit, onDelete: () -> Unit
+    canMoveUp: Boolean, canMoveDown: Boolean, onOpen: () -> Unit, onDelete: () -> Unit
 ) {
     val context = LocalContext.current
     var menu by remember(item.id, ready) { mutableStateOf(false) }
@@ -94,23 +94,35 @@ private fun ProfileRow(
         onDelete()
     }
     NavigationTitleSource(onOpen) { open ->
-        Box(Modifier.fillMaxWidth().deleteRow(exits, item.id)) {
-            FuyaoPreference(item.name, summary = summary,
-                modifier = Modifier.fillMaxWidth().combinedClickable(
-                    role = Role.Button, onClick = open,
-                    onLongClickLabel = stringResource(R.string.profile_actions),
-                    onLongClick = { if (ready) menu = true else context.toast(R.string.profile_add_busy) }
-                ).semantics {
-                    if (ready) customActions = listOf(
-                        CustomAccessibilityAction(disable) { disableProfile(); true },
-                        CustomAccessibilityAction(delete) { confirm(); true }
-                    )
-                }, trailing = { FuyaoRowAffordance(true) })
-            FuyaoDropdownMenu(menu, { menu = false }, listOf(
-                AppDropdownItem(disable, onClick = ::disableProfile),
-                AppDropdownItem(delete, onClick = ::confirm)
-            ))
-        }
+        FuyaoReorderRow(
+            title = item.name,
+            summary = summary,
+            handle = stringResource(R.string.sort_handle, item.name),
+            up = stringResource(R.string.rime_move_up, item.name),
+            down = stringResource(R.string.rime_move_down, item.name),
+            canMoveUp = ready && canMoveUp,
+            canMoveDown = ready && canMoveDown,
+            modifier = Modifier.fillMaxWidth().deleteRow(exits, item.id).combinedClickable(
+                role = Role.Button, onClick = open,
+                onLongClickLabel = stringResource(R.string.profile_actions),
+                onLongClick = { if (ready) menu = true else context.toast(R.string.profile_add_busy) }
+            ).semantics {
+                if (ready) customActions = listOf(
+                    CustomAccessibilityAction(disable) { disableProfile(); true },
+                    CustomAccessibilityAction(delete) { confirm(); true }
+                )
+            },
+            leadingHandle = { FuyaoIcon(ImageVector.vectorResource(R.drawable.ic_ms_drag_indicator), null) },
+            trailing = {
+                Box {
+                    FuyaoRowAffordance(true)
+                    FuyaoDropdownMenu(menu, { menu = false }, listOf(
+                        AppDropdownItem(disable, onClick = ::disableProfile),
+                        AppDropdownItem(delete, onClick = ::confirm)
+                    ))
+                }
+            }
+        ) { delta -> Profiles.move(item.id, delta) }
     }
 }
 
@@ -129,36 +141,39 @@ internal fun KeyboardPage.ProfilesPage() {
     WithHeader(R.string.profiles_title) {
         val scroll = rememberScrollState()
         SettingsScaffold(scrollState = scroll) { insets ->
-            FuyaoPage(modifier = Modifier.deleteViewport(exits), state = scroll, padding = insets) {
-                if (visible.isEmpty()) PageNote(stringResource(R.string.profiles_no_items))
-                else FuyaoSettingsGroup(stringResource(R.string.profiles_order)) {
-                    ReorderRows(visible, scroll, ready && visible.size > 1, { it.name },
-                        { item, by -> Profiles.move(item.id, by) }) { item ->
-                        val state = profileState(current == item.id, default == item.id)
-                        val summary = listOf(item.bindingSummary(), state).filter(String::isNotEmpty).joinToString("\n")
-                        Box(Modifier.weight(1f)) {
-                            ProfileRow(item, summary, ready, exits,
-                                onOpen = { navigate(SettingsRoute.Profile(item.id)) },
-                                onDelete = { deleting = item.id })
+            FuyaoReorderGroup(scroll, insets) { viewport ->
+                FuyaoPage(modifier = viewport.deleteViewport(exits), state = scroll, padding = insets) {
+                    if (visible.isEmpty()) PageNote(stringResource(R.string.profiles_no_items))
+                    else FuyaoSettingsGroup(stringResource(R.string.profiles_order)) {
+                        visible.forEachIndexed { index, item ->
+                            key(item.id) {
+                                val state = profileState(current == item.id, default == item.id)
+                                val summary = listOf(item.bindingSummary(), state)
+                                    .filter(String::isNotEmpty).joinToString("\n")
+                                ProfileRow(item, summary, ready, exits,
+                                    canMoveUp = index > 0, canMoveDown = index < visible.lastIndex,
+                                    onOpen = { navigate(SettingsRoute.Profile(item.id)) },
+                                    onDelete = { deleting = item.id })
+                            }
                         }
                     }
+                    SettingsGroup {
+                        FuyaoNavigationPreference(title = stringResource(R.string.profiles_add),
+                            summary = if (visible.size < all.size) stringResource(R.string.profiles_add_saved)
+                                else stringResource(R.string.profiles_add_sources),
+                            materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_add),
+                            onOpen = { navigate(SettingsRoute.AddProfile) })
+                        FuyaoNavigationPreference(title = stringResource(R.string.profiles_switching),
+                            summary = stringResource(R.string.profiles_switching_summary),
+                            materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_tune),
+                            onOpen = { navigate(SettingsRoute.Switching) })
+                        FuyaoNavigationPreference(title = stringResource(R.string.rime_resources_title),
+                            summary = stringResource(R.string.profiles_rime_resources_note),
+                            materialIcon = ImageVector.vectorResource(R.drawable.ic_status_rime),
+                            onOpen = { navigate(SettingsRoute.Rime) })
+                    }
+                    Spacer(Modifier.height(12.dp))
                 }
-                SettingsGroup {
-                    FuyaoNavigationPreference(title = stringResource(R.string.profiles_add),
-                        summary = if (visible.size < all.size) stringResource(R.string.profiles_add_saved)
-                            else stringResource(R.string.profiles_add_sources),
-                        materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_add),
-                        onOpen = { navigate(SettingsRoute.AddProfile) })
-                    FuyaoNavigationPreference(title = stringResource(R.string.profiles_switching),
-                        summary = stringResource(R.string.profiles_switching_summary),
-                        materialIcon = ImageVector.vectorResource(R.drawable.ic_ms_tune),
-                        onOpen = { navigate(SettingsRoute.Switching) })
-                    FuyaoNavigationPreference(title = stringResource(R.string.rime_resources_title),
-                        summary = stringResource(R.string.profiles_rime_resources_note),
-                        materialIcon = ImageVector.vectorResource(R.drawable.ic_status_rime),
-                        onOpen = { navigate(SettingsRoute.Rime) })
-                }
-                Spacer(Modifier.height(12.dp))
             }
         }
     }
@@ -249,10 +264,6 @@ internal fun KeyboardPage.AddProfilePage() {
             FuyaoSettingsGroup(stringResource(R.string.rime_title)) {
                 SettingsDestination(R.string.profiles_install_rime, enabled = !importer.busy) {
                     navigate(SettingsRoute.RimeUpdate)
-                }
-                SettingsDestination(R.string.rime_resources_title,
-                    stringResource(R.string.profiles_rime_resources_note), enabled = !importer.busy) {
-                    navigate(SettingsRoute.Rime)
                 }
             }
         }

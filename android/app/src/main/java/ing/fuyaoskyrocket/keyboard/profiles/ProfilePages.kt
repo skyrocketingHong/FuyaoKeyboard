@@ -71,8 +71,8 @@ internal fun KeyboardPage.ProfilePage() {
                 if (state.isNotEmpty()) InfoRow(stringResource(R.string.profile_state), state)
                 if (!available) {
                     NoteText(stringResource(if (item.native) R.string.profiles_native_missing else R.string.profiles_rime_missing))
-                    SettingsDestination(if (item.native) R.string.profiles_import else R.string.rime_resources_title) {
-                        navigate(if (item.native) SettingsRoute.AddProfile else SettingsRoute.Rime)
+                    if (item.native) SettingsDestination(R.string.profiles_import) {
+                        navigate(SettingsRoute.AddProfile)
                     }
                 } else {
                     FuyaoSwitchPreference(stringResource(R.string.profiles_enabled), item.enabled,
@@ -186,7 +186,6 @@ private fun KeyboardPage.NativeDetails(item: KeyboardProfile, change: Change) {
 private fun KeyboardPage.RimeDetails(item: KeyboardProfile, change: Change) {
     FuyaoSettingsGroup(stringResource(R.string.profile_input_settings)) {
         InfoRow(stringResource(R.string.rime_schema_id), item.schemaId, monospace = true, selectable = true)
-        SettingsDestination(R.string.rime_resources_title) { navigate(SettingsRoute.Rime) }
         ProfileBindings(item, change)
         if (Profiles.available(item)) SettingsDestination(R.string.profiles_open_schema,
             summary = stringResource(R.string.rime_shared_patch_hint)) {

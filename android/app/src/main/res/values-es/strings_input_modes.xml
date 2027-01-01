@@ -14,11 +14,11 @@
     <string name="wanxiang_enable">Activar Wanxiang</string>
     <string name="wanxiang_disable">Desactivar Wanxiang</string>
     <string name="wanxiang_model">Modelo Wanxiang</string>
-    <string name="wanxiang_optional">Descarga el modelo solo si falta. Compatible con pinyin completo de Fuyao.</string>
+    <string name="wanxiang_optional">Descargar solo si falta. Disponible para pinyin completo de Rime.</string>
     <string name="wanxiang_bundled">El paquete completo siempre incluye Wanxiang. Este ajuste solo controla la activación.</string>
     <string name="wanxiang_import_note">Desactiva Wanxiang para importar solo el ZIP de teclado. Si lo activas, añade el ZIP del modelo correspondiente o usa una copia verificada.</string>
     <string name="wanxiang_unmanaged">Gestionado por el esquema actual</string>
-    <string name="wanxiang_inactive">Activo solo en pinyin completo de Fuyao</string>
+    <string name="wanxiang_inactive">Solo para pinyin completo de Rime</string>
     <string name="wanxiang_required">Selecciona o descarga el ZIP de Wanxiang compatible con este esquema.</string>
     <string name="wanxiang_download">Descargar y activar</string>
     <string name="wanxiang_zip">Elegir ZIP de Wanxiang</string>

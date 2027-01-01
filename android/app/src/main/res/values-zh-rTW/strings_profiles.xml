@@ -3,7 +3,7 @@
     <string name="profiles_default">預設方案</string>
     <string name="profiles_set_default">設為預設方案</string>
     <string name="profiles_default_note">預設</string>
-    <string name="profiles_native">扶搖原生</string>
+    <string name="profiles_native">原生</string>
     <string name="profiles_pinyin">普通話全拼</string>
     <string name="profiles_flypy">普通話小鶴雙拼</string>
     <string name="profiles_t9">普通話九鍵</string>
@@ -11,7 +11,7 @@
     <string name="profiles_romaji">日語羅馬字</string>
     <string name="profiles_english">英語</string>
     <string name="profiles_import">匯入原生詞庫</string>
-    <string name="profiles_import_note">選擇 .fydict 檔案即可使用扶搖原生輸入，無須安裝 Rime 或模型。</string>
+    <string name="profiles_import_note">選擇 .fydict 檔案即可使用原生輸入，無須安裝 Rime 或模型。</string>
     <string name="profiles_importing">正在驗證並安裝詞庫…</string>
     <string name="profiles_failed">詞庫安裝失敗，請檢查檔案格式和可用空間。</string>
     <string name="profiles_imported">詞庫已安裝</string>
@@ -41,12 +41,12 @@
     <string name="profiles_fuzzy_finals">韻母</string>
     <string name="profiles_forward">%1$s → %2$s</string>
     <string name="profiles_both">雙向</string>
-    <string name="profiles_model">使用扶搖小模型</string>
+    <string name="profiles_model">使用本機模型</string>
     <string name="profiles_rank">候選詞重新排序</string>
     <string name="profiles_native_model">目前的模型僅支援簡體中文。未安裝模型時仍可使用基礎詞庫。</string>
     <string name="profiles_rime_model">目前模型僅支援簡體中文。重新排序只調整 Rime 候選詞的順序，聯想會在輸入文字後顯示。關閉兩者即可保留 Rime 的原始結果。</string>
     <string name="profiles_learn">學習此方案的選詞</string>
-    <string name="profiles_learn_note">需在「原生詞庫」的「學習與隱私」中開啟個人化學習。</string>
+    <string name="profiles_learn_note">請在「詞庫」的「學習與隱私」中開啟個人化學習。</string>
     <string name="profiles_model_note">每個輸入方案可分別設定候選詞排序和輸入後聯想。</string>
     <string name="profiles_predict">輸入後聯想</string>
     <string name="profiles_engine">輸入引擎</string>

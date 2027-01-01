@@ -7,6 +7,7 @@ package ing.fuyaoskyrocket.keyboard.ui.main
 import ing.fuyaoskyrocket.ui.app.SettingsScope
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import ing.fuyaoskyrocket.ui.app.SettingsItem
+import ing.fuyaoskyrocket.ui.component.FuyaoAppLanguagePreference
 import ing.fuyaoskyrocket.ui.component.FuyaoNavigationPreference
 import ing.fuyaoskyrocket.ui.component.FuyaoSettingsGroup
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,7 +55,7 @@ internal fun KeyboardPage.MainPage(shared: SettingsScope) {
                         R.string.settings_clip_history else R.string.phrases))
             }
             FuyaoSettingsGroup(stringResource(R.string.settings_group_app)) {
-                shared.Item(SettingsItem.Language)
+                FuyaoAppLanguagePreference(showRegionFlags = true)
                 shared.Item(SettingsItem.Appearance)
                 shared.Item(SettingsItem.Style)
                 shared.Item(SettingsItem.Color)

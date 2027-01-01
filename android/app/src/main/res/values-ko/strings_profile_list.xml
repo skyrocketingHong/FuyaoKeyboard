@@ -9,7 +9,7 @@
     <string name="profile_remember_last_hint">앱별 설정이 없으면 마지막 프로필로 시작합니다. 끄면 기본 프로필로 시작합니다.</string>
     <string name="profile_add_failed">추가할 수 없습니다. 사전 또는 Rime 스키마를 확인하세요.</string>
     <string name="profile_switch_failed">전환할 수 없습니다. 입력을 확정하고 배포가 끝난 후 다시 시도하세요.</string>
-    <string name="profiles_add_native">추가 가능한 Fuyao 프로필</string>
+    <string name="profiles_add_native">추가 가능한 기본 프로필</string>
     <string name="profiles_add_rime">추가 가능한 Rime 프로필</string>
     <string name="profiles_missing">누락된 리소스</string>
     <string name="profiles_install_rime">Rime 스키마 다운로드, 가져오기 또는 업데이트</string>

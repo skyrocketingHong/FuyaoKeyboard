@@ -14,11 +14,11 @@
     <string name="wanxiang_enable">Включить Wanxiang</string>
     <string name="wanxiang_disable">Отключить Wanxiang</string>
     <string name="wanxiang_model">Языковая модель Wanxiang</string>
-    <string name="wanxiang_optional">Загружается только при необходимости. Поддерживается полный пиньинь Fuyao.</string>
+    <string name="wanxiang_optional">Загружается при необходимости для полного пиньиня Rime.</string>
     <string name="wanxiang_bundled">Полная версия всегда содержит Wanxiang. Переключатель управляет только активацией.</string>
     <string name="wanxiang_import_note">Отключите Wanxiang, чтобы загрузить только ZIP клавиатуры. Для включения добавьте ZIP подходящей модели или используйте проверенный кеш.</string>
     <string name="wanxiang_unmanaged">Управляется текущей схемой</string>
-    <string name="wanxiang_inactive">Только для полного пиньиня Fuyao</string>
+    <string name="wanxiang_inactive">Только для полного пиньиня Rime</string>
     <string name="wanxiang_required">Выберите или скачайте ZIP-архив Wanxiang для этой схемы.</string>
     <string name="wanxiang_download">Скачать и включить</string>
     <string name="wanxiang_zip">Выбрать ZIP Wanxiang</string>

@@ -9,7 +9,7 @@
     <string name="profile_remember_last_hint">アプリごとの設定がなければ、前回のプロファイルで開始します。オフにすると既定のプロファイルで開始します。</string>
     <string name="profile_add_failed">追加できませんでした。辞書または Rime スキーマを確認してください。</string>
     <string name="profile_switch_failed">切り替えられませんでした。入力を確定し、配備の完了を待ってから再試行してください。</string>
-    <string name="profiles_add_native">追加できる Fuyao プロファイル</string>
+    <string name="profiles_add_native">追加できるネイティブプロファイル</string>
     <string name="profiles_add_rime">追加できる Rime プロファイル</string>
     <string name="profiles_missing">不足しているリソース</string>
     <string name="profiles_install_rime">Rime スキーマをダウンロード、読み込み、更新</string>
