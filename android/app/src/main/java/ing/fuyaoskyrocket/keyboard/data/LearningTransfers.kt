@@ -13,6 +13,7 @@ import android.net.Uri
 import android.util.AtomicFile
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.lm.HistoryImports
 import ing.fuyaoskyrocket.keyboard.lm.ModelPolicy
 import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
 import javax.net.ssl.HttpsURLConnection
@@ -211,6 +212,7 @@ internal object LearningTransfers {
                                             else url.openConnection() as HttpsURLConnection
                                         }
                                     val native = !deferNative && config.languages.isNotEmpty()
+                                    if (native && BackupPart.PersonalMandarin in config.parts) HistoryImports.migrate()
                                     val origin = if (native) LocalLearning.eventSource() else config.source
                                     LearningExchange(work, config, settings.report, dav, origin, deferNative) {
                                         (!native || ModelPolicy.training(ticket)) && !PersonalTraining.typing

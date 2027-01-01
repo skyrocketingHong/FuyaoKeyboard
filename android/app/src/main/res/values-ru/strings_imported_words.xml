@@ -1,18 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
 <resources>
-    <string name="dictionary_source_imported">Импорт из Rime</string>
-    <string name="dictionary_import_manage">Управление импортом</string>
-    <string name="dictionary_import_search">Поиск по иероглифам или полному коду</string>
-    <string name="dictionary_import_frequency">Частота в Rime %1$d</string>
-    <string name="dictionary_import_empty">Импортированных слов пока нет</string>
-    <string name="dictionary_import_failed">Не удалось прочитать импортированный словарь. Повторите попытку.</string>
     <string name="dictionary_import_locked">Разблокируйте устройство и дождитесь завершения восстановления данных.</string>
     <string name="dictionary_import_matches">Найдено пар слов и чтений: %1$d</string>
     <string name="native_dictionary_title">Словари</string>
     <string name="native_dictionary_summary">Словари и история ввода по языкам</string>
     <string name="native_dictionary_language">Язык словаря</string>
-    <string name="native_dictionary_source">Источник словаря</string>
     <string name="native_dictionary_base">Базовый словарь</string>
     <string name="native_dictionary_dynamic">Динамический словарь</string>
     <string name="native_dictionary_base_search">Поиск по слову или чтению</string>
@@ -22,8 +15,6 @@
     <string name="native_dictionary_reading">%1$s / Частота %2$d</string>
     <string name="native_dictionary_weight">%1$s / Вес %2$d</string>
     <string name="native_dictionary_no_match">Подходящих слов нет.</string>
-    <string name="native_dictionary_use">Использовать в подсказках</string>
-    <string name="native_dictionary_use_hint">Показывать слова в подсказках для пиньиня, Flypy и 9 клавиш, кроме конфиденциальных полей. На обучение модели это не влияет.</string>
     <string name="native_dictionary_mandarin">Путунхуа</string>
     <string name="native_dictionary_cantonese">Кантонский</string>
     <string name="native_dictionary_japanese">Японский</string>

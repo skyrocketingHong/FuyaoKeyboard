@@ -5,7 +5,8 @@
     <string name="portable_empty">Keine Daten für die Auswahl vorhanden.</string>
     <string name="portable_retrain">Daten wiederhergestellt. Nicht passende persönliche Modelle müssen neu trainiert werden.</string>
     <string name="portable_choose">Zu sichernde Daten auswählen.</string>
-    <string name="portable_restore">Nur vertrauenswürdige Sicherungen verwenden. Persönliche Einträge, importierte Wörter, Rime-Benutzerwörterbücher und Phrasen werden zusammengeführt. Andere ausgewählte Daten werden ersetzt. Die App nach dem Beenden erneut öffnen.</string>
+    <string name="portable_restore">Nur vertrauenswürdige Sicherungen verwenden. Wortverlauf, Rime-Benutzerwörterbücher und Phrasen werden zusammengeführt. Andere ausgewählte Daten werden ersetzt. Die App nach dem Beenden erneut öffnen.</string>
+    <string name="backup_legacy_imports">Frühere Rime-Importe (mit Mandarin zusammenführen)</string>
     <string name="portable_missing">Keine Daten</string>
     <string name="portable_skip">Nicht ausgewählt</string>
     <string name="portable_builtin">In der App enthalten. Lokal kompilieren.</string>

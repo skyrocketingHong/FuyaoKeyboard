@@ -1,19 +1,20 @@
 <resources>
+    <string name="dictionary_my_terms">Mis palabras</string>
     <string name="history_import_title">Importar de Rime</string>
-    <string name="history_import_note">Importa selecciones de pinyin mandarín. Con el aprendizaje personalizado activado, el entrenamiento usa solo la frecuencia más alta de cada palabra entre todas las fuentes.</string>
-    <string name="history_import_local">Importar copia de sincronización local</string>
-    <string name="history_import_file">Elegir instantánea o copia de seguridad</string>
-    <string name="history_import_confirm">Se conserva la frecuencia mayor para cada palabra con la misma lectura. Las distintas lecturas se guardan por separado. Las palabras, frecuencias y huellas de códigos se cifran en este dispositivo. Rime y los recuentos locales no cambian.</string>
-    <string name="history_import_result">Nuevos %1$d, actualizados %2$d, duplicados %3$d, omitidos %4$d.</string>
-    <string name="history_import_no_snapshot">No se puede leer la instantánea local de pinyin. Sincroniza los datos de usuario en Rime o elige un archivo.</string>
-    <string name="history_import_failed">No se pudo importar. Comprueba la instantánea de pinyin o la copia de Rime sin cifrar, los permisos y el espacio disponible.</string>
-    <string name="history_import_clear">Borrar registros importados</string>
-    <string name="history_import_clear_note">Solo se borrarán las copias importadas. Se conservarán el historial local, los diccionarios de usuario de Rime y las instantáneas originales.</string>
-    <string name="history_import_cleared">Registros importados borrados</string>
-    <string name="history_import_clear_failed">No se pudieron borrar los registros importados</string>
-    <string name="history_import_progress">Procesando registros importados…</string>
-    <string name="history_import_unchanged">Sin cambios. Duplicados %1$d, omitidos %2$d.</string>
-    <string name="word_in_dictionary">Del diccionario</string>
-    <string name="word_outside_dictionary">Fuera del diccionario</string>
-    <string name="history_import_files">Elige un archivo .userdb.txt o una copia de Rime sin cifrar (.fuyaokeyboardbackup o .zip).</string>
+    <string name="history_import_note">Añade las selecciones locales de mandarín de Rime. Para cada palabra se conservan la frecuencia más alta y todas las lecturas.</string>
+    <string name="history_import_file">Importar archivo de Rime</string>
+    <string name="history_import_result">Nuevas %1$d, actualizadas %2$d, duplicadas %3$d y omitidas %4$d.</string>
+    <string name="history_import_total">Ahora hay %1$d palabras de mandarín en Mis palabras.</string>
+    <string name="history_import_failed">No se pudo importar. Comprueba el origen, los permisos del archivo y el espacio disponible.</string>
+    <string name="history_import_no_snapshot">No se pudo importar el historial local de pinyin de Rime. Vuelve a intentarlo en reposo o elige Importar archivo de Rime en el menú.</string>
+    <string name="history_import_unchanged">Sin cambios. Duplicadas %1$d y omitidas %2$d.</string>
+    <string name="history_import_preparing">Preparando la importación…</string>
+    <string name="history_import_reading">Leyendo y verificando registros…</string>
+    <string name="history_import_merging">Combinando palabras…</string>
+    <string name="history_import_committing">Guardando el diccionario…</string>
+    <string name="history_import_read">Registros válidos leídos %1$d</string>
+    <string name="history_import_amount">%1$d de %2$d palabras</string>
+    <string name="history_import_cancelled">Importación cancelada.</string>
+    <string name="history_import_migration">Combinar importaciones anteriores de Rime</string>
+    <string name="history_import_migration_error">No se pudieron combinar las importaciones anteriores de Rime. Se conserva el archivo original.</string>
 </resources>

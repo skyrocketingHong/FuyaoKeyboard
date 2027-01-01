@@ -13,6 +13,7 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import ing.fuyaoskyrocket.keyboard.lm.HistoryImports
 import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
 import ing.fuyaoskyrocket.keyboard.lm.readPacket
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
@@ -71,6 +72,7 @@ object RimeBackups {
                 readPacket(it,protection,BackupProtection.LEARNING)
             }
             if (protection.learning) require(personal != null)
+            if (personal != null) HistoryImports.migrate()
             val merge: ((String) -> Unit)? = personal?.let { data ->
                 { id -> LocalLearning.merge(data, id) }
             }

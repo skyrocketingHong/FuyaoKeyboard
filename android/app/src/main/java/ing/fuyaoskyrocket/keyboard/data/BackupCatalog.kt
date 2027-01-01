@@ -6,8 +6,8 @@ import ing.fuyaoskyrocket.keyboard.data.BackupPart.*
 import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
 import ing.fuyaoskyrocket.keyboard.data.clipboard.SavedPhrases
 import ing.fuyaoskyrocket.keyboard.input.voice.*
-import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
 import ing.fuyaoskyrocket.keyboard.lm.HistoryImports
+import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
 import ing.fuyaoskyrocket.keyboard.lm.KnowledgeStore
 import ing.fuyaoskyrocket.keyboard.lm.KeyLearning
 import ing.fuyaoskyrocket.keyboard.lm.TextModels
@@ -22,8 +22,8 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
 internal enum class BackupGroup(vararg members: BackupPart) {
     Appearance(Settings, Themes),
     Rime(Schemas, Dictionaries, Removed),
-    Native(NativeBase, Dynamic, Imported),
-    Personal(PersonalMandarin, PersonalCantonese, PersonalJapanese, PersonalEnglish, Learning, Vocabulary, Associations),
+    Native(NativeBase, Dynamic),
+    Personal(PersonalMandarin, PersonalCantonese, PersonalJapanese, PersonalEnglish, Learning, Vocabulary, Associations, Imported),
     Input(TextModel, PersonalModels, KeyCalibration),
     Voice(Speech, Npu),
     History(Clipboard, Phrases),
@@ -40,7 +40,7 @@ internal data class PartEstimate(
 )
 
 internal data class BackupCatalog(val rows: Map<BackupPart, PartEstimate>, val free: Long) {
-    val available = (rows - BackupPart.legacy).filterValues { it.status == Availability.Ready }.keys
+    val available = (rows - BackupPart.restoreOnly).filterValues { it.status == Availability.Ready }.keys
     fun bytes(selected: Set<BackupPart>) = selected.sumOf { rows[it]?.bytes ?: 0L }
     // Allow for mutable snapshots plus the archive and its encrypted copy.
     fun required(selected: Set<BackupPart>) = bytes(selected) * 2 +
@@ -52,7 +52,7 @@ internal fun <T> Set<T>.toggleGroup(parts: Set<T>): Set<T> =
 
 internal class BackupSourceError(val part: BackupPart, cause: Exception) : java.io.IOException(cause)
 
-/** The preview reads only file metadata and store statistics. Live export rechecks the same sources. */
+/** Complete any legacy migration before previewing word counts. Live export rechecks the sources. */
 internal class BackupSources {
     private val app = KeyboardApplication.getInstance()
     val privateDir = app.noBackupFilesDir
@@ -75,9 +75,20 @@ internal class BackupSources {
             if (part in info) continue
             try {
                 when (part) {
-                    in BackupPart.legacy -> continue
-                    in BackupPart.personal -> info.putAll(LocalLearning.backupEstimates().filterKeys { it in BackupPart.personal })
-                    Imported -> info[part] = PartEstimate(bytes = HistoryImports.archiveSize())
+                    in BackupPart.restoreOnly -> continue
+                    in BackupPart.personal -> {
+                        val migrated = try {
+                            HistoryImports.migrate()
+                            true
+                        } catch (cancel: CancellationException) {
+                            throw cancel
+                        } catch (_: Exception) {
+                            false
+                        }
+                        info.putAll(LocalLearning.backupEstimates().filterKeys { it in BackupPart.personal })
+                        // A broken legacy attachment must not prevent other languages from being backed up.
+                        if (!migrated) info[PersonalMandarin] = PartEstimate(status = Availability.Invalid)
+                    }
                     KeyCalibration -> {
                         val bytes = KeyLearning.calibrationFile().length()
                         info[part] = if (bytes > 0) PartEstimate(1, bytes) else PartEstimate()

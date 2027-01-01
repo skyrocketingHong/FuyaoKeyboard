@@ -50,15 +50,14 @@ internal data class FrequencyWeights(
         }
 
         fun native(
-            rows: List<Receipt>, usage: Map<String, Int>, blocked: Set<String>, previous: FrequencyWeights? = null,
-            imported: ImportedHistory = ImportedHistory.empty
+            rows: List<Receipt>, usage: Map<String, Int>, blocked: Set<String>, previous: FrequencyWeights? = null
         ): FrequencyWeights {
             val counts = effectiveReceipts(rows).asSequence()
                 .filter { it.language in wordLanguages && it.position > 0 && it.word !in blocked }
                 .distinctBy { it.key }.groupingBy { it.word }.eachCount().toMutableMap()
-            // Persisted counts already include the recent window. Never add it again.
+            // The writable dictionary already merges imported counts and local use. The
+            // recent window can overlap those observations and must never be added twice.
             for ((id, n) in usage) if (n > 0 && id !in blocked) counts[id] = maxOf(counts[id] ?: 0, n)
-            imported.contributeTo(counts,blocked)
             return fit(counts, previous)
         }
 

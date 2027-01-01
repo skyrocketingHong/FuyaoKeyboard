@@ -62,6 +62,26 @@ class FrequencyModelTest {
         } finally { dir.deleteRecursively() }
     }
 
+    @Test fun importedWordsInTheDictionaryRemainOneObservationWhenRimeIsReadAgain() {
+        val directory = Files.createTempDirectory("dictionary-first").toFile()
+        try {
+            val file = snapshot(directory, "fuyao_rime",
+                "xun jian\t巡检\tc=7\nxun jian\t巡检\tc=5\n")
+            val rows = listOf(choice(1),choice(2),choice(1))
+            val native = FrequencyWeights.native(rows, mapOf(id to 9), emptySet())
+            val rime = FrequencyWeights.rime(listOf(file, file))
+            val fitted = FrequencyModel(1L, native, rime)
+            assertEquals(ln1p(9.0), fitted.weight("native:zh-Hans", "巡检"), 0.0)
+            assertEquals(ln1p(7.0), fitted.weight("fuyao_rime", "巡检"), 0.0)
+            assertEquals(0.0, fitted.weight("native:jyutping", "巡检"), 0.0)
+            assertSame(native, FrequencyWeights.native(rows,mapOf(id to 9),emptySet(),native))
+            assertSame(rime, FrequencyWeights.rime(listOf(file),rime))
+            val sameCount = FrequencyWeights.native(rows,mapOf(id to 7),emptySet())
+            assertEquals(ln1p(7.0), fitted.copy(native = sameCount).weight("native:zh-Hans","巡检"),0.0)
+            assertTrue(personalPairs(rows).isEmpty())
+        } finally { directory.deleteRecursively() }
+    }
+
     @Test fun rejectIncompleteHistoryAndKeepUnknownDictionariesScoped() {
         val dir = Files.createTempDirectory("dictionary-scope").toFile()
         try {

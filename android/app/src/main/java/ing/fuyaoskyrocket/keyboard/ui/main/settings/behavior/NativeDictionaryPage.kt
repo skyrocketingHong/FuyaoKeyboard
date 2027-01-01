@@ -3,6 +3,8 @@ package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
 import androidx.compose.foundation.layout.*
 import android.view.inputmethod.EditorInfo
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -23,6 +25,7 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.profiles.nativeLanguage
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
 import ing.fuyaoskyrocket.keyboard.lm.Choice
+import ing.fuyaoskyrocket.keyboard.lm.HistoryImports
 import ing.fuyaoskyrocket.keyboard.lm.PersonalWords
 import ing.fuyaoskyrocket.keyboard.lm.ModelPolicy
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
@@ -81,6 +84,13 @@ private fun KeyboardPage.NativeDictionaryContent() {
     var learning by rememberSaveable { mutableStateOf(false) }
     val pager = rememberPagerState { 2 }
     val personal = pager.currentPage == 1
+    val selectTab = rememberTabSelection(pager)
+    val migrationFailed by HistoryImports.migrationFailed.collectAsStateWithLifecycle()
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !tools.busy) {
+            tools.importer.start(uri, tools.query(DictionaryLanguage.Mandarin, "personal"))
+        }
+    }
     val selected = tools.selected
     val pending by PersonalWords.pendingEdit.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
     val adding by PersonalWords.pendingNew.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
@@ -117,6 +127,20 @@ private fun KeyboardPage.NativeDictionaryContent() {
         SettingsScaffold(scrollState = viewport, allowSampling = false, actions = {
             var menu by remember { mutableStateOf(false) }
             if (personal && selected == null) {
+                Box {
+                    var sorting by remember { mutableStateOf(false) }
+                    FuyaoToolbarAction(AppSymbol.Sort, stringResource(R.string.word_order),
+                        { sorting = true }, enabled = !tools.busy)
+                    FuyaoDropdownMenu(sorting, { sorting = false }, WordOrder.entries.map { option ->
+                        AppDropdownItem(stringResource(option.label), selected = option == personalQuery.order) {
+                            sorting = false
+                            if (personalQuery.order != option) {
+                                personalQuery.order = option
+                                personalScroll.requestScrollToItem(0)
+                            }
+                        }
+                    })
+                }
                 FuyaoToolbarAction(AppSymbol.Add, stringResource(R.string.add), {
                     tools.error = 0
                     tools.draft = WordDraft(language, null)
@@ -133,6 +157,11 @@ private fun KeyboardPage.NativeDictionaryContent() {
                         menu = false
                         tools.selected = emptySet()
                     } else null,
+                    if (personal && language == DictionaryLanguage.Mandarin && !migrationFailed)
+                        AppDropdownItem(stringResource(R.string.history_import_file)) {
+                            menu = false
+                            runCatching { filePicker.launch(arrayOf("*/*")) }.onFailure { tools.importer.pickerFailed() }
+                        } else null,
                     AppDropdownItem(stringResource(R.string.lm_privacy)) { menu = false; learning = true },
                     AppDropdownItem(stringResource(R.string.portable_title)) {
                         menu = false
@@ -150,23 +179,25 @@ private fun KeyboardPage.NativeDictionaryContent() {
             }
         }, tabs = {
             FuyaoTabs(listOf(stringResource(R.string.word_library), stringResource(R.string.lm_terms)),
-                pager.currentPage, rememberTabSelection(pager),
+                pager.currentPage, selectTab,
                 Modifier.pageDrag(viewport).padding(horizontal = AppUiTheme.spacing.paneOuterInset))
         }) { padding ->
             FuyaoPager(pager, onSettled = { if (it == 0) tools.selected = null }) { tab ->
                 if (tab == 0) {
-                    DictionaryCatalog(language, catalogScroll, padding, picker) { resource ->
+                    DictionaryCatalog(language, catalogScroll, padding, picker, tools, migrationFailed,
+                        showWords = { selectTab(1) }
+                    ) { resource ->
                         val method = args.method.takeIf { DictionaryLanguage.forMethod(it) == language } ?: language.method
                         navigate(SettingsRoute.DictionaryResource(method, resource.id))
                     }
                 } else {
                     PersonalWordList(language, tools, personalQuery, personalScroll, padding, picker,
-                        pending?.takeIf { personal && adding == null && tools.draft == null && it.first == language.method }) {
-                        navigate(SettingsRoute.RimeHistory)
-                    }
+                        pending?.takeIf { personal && adding == null && tools.draft == null && it.first == language.method },
+                        migrationFailed)
                 }
             }
         }
+        ImportProgressDialog(tools.importer)
         if (learning) LearningSheet(language, tools) { learning = false }
         tools.draft?.let { WordEditor(tools, it) }
         if (!learning && tools.draft == null && tools.error != 0) {

@@ -1,18 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
 <resources>
-    <string name="dictionary_source_imported">Importados de Rime</string>
-    <string name="dictionary_import_manage">Gestionar importaciones</string>
-    <string name="dictionary_import_search">Busca caracteres chinos o introduce un código completo</string>
-    <string name="dictionary_import_frequency">Frecuencia en Rime %1$d</string>
-    <string name="dictionary_import_empty">Aún no hay términos importados</string>
-    <string name="dictionary_import_failed">No se pudo leer el diccionario importado. Inténtalo de nuevo.</string>
     <string name="dictionary_import_locked">Desbloquea el dispositivo y espera a que termine la restauración de datos para consultar los términos.</string>
     <string name="dictionary_import_matches">Pares de palabra y lectura encontrados: %1$d</string>
     <string name="native_dictionary_title">Diccionarios</string>
     <string name="native_dictionary_summary">Diccionarios e historial por idioma</string>
     <string name="native_dictionary_language">Idioma del diccionario</string>
-    <string name="native_dictionary_source">Origen del diccionario</string>
     <string name="native_dictionary_base">Diccionario base</string>
     <string name="native_dictionary_dynamic">Diccionario dinámico</string>
     <string name="native_dictionary_base_search">Buscar términos o pronunciaciones</string>
@@ -22,8 +15,6 @@
     <string name="native_dictionary_reading">%1$s / Frecuencia %2$d</string>
     <string name="native_dictionary_weight">%1$s / Peso %2$d</string>
     <string name="native_dictionary_no_match">No se encontraron términos coincidentes.</string>
-    <string name="native_dictionary_use">Usar en sugerencias</string>
-    <string name="native_dictionary_use_hint">Muestra las palabras importadas en pinyin, Flypy y el teclado de 9 teclas, excepto en campos privados. No afecta al entrenamiento del modelo.</string>
     <string name="native_dictionary_mandarin">Mandarín</string>
     <string name="native_dictionary_cantonese">Cantonés</string>
     <string name="native_dictionary_japanese">Japonés</string>

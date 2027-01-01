@@ -65,11 +65,17 @@ class TrainingHistoryTest {
         assertTrue(failure.exceptionOrNull() is IllegalStateException)
     }
 
-    @Test fun importsInvalidateTheCombinedNativeWeightsIndependentlyOfRime() {
-        val captured = ObservedHistory(native = 5L, rime = 6L, imported = 7L)
-        assertTrue(captured.sameNative(captured.copy(rime = 9L)))
-        assertFalse(captured.sameNative(captured.copy(imported = 8L)))
-        assertFalse(captured.sameNative(captured.copy(native = 8L)))
-        assertNotEquals(captured, captured.copy(imported = 8L))
+    @Test fun onlyFailedSourcesNeedToBeReadAgain() {
+        val capture = ObservedHistory(native = 5L, rime = 6L)
+        assertEquals(capture, capture.completed(nativeReady = true, rimeReady = true))
+        val retryNative = capture.completed(nativeReady = false, rimeReady = true)
+        assertNotEquals(capture.native, retryNative.native)
+        assertEquals(capture.rime, retryNative.rime)
+        val retryRime = capture.completed(nativeReady = true, rimeReady = false)
+        assertEquals(capture.native, retryRime.native)
+        assertNotEquals(capture.rime, retryRime.rime)
+        val merged = capture.copy(native = 7L)
+        assertNotEquals(capture,merged)
+        assertEquals(capture.rime,merged.rime)
     }
 }

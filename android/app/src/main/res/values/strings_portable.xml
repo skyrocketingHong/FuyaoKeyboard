@@ -5,7 +5,8 @@
     <string name="portable_empty">No data is available for the selected items.</string>
     <string name="portable_retrain">Data restored. Retrain personal models that did not match the merged records.</string>
     <string name="portable_choose">Choose what to back up.</string>
-    <string name="portable_restore">Only restore trusted backups. Personal entries, imported words, Rime user dictionaries and saved phrases are merged. Other selected data is replaced. Reopen the app after it closes.</string>
+    <string name="portable_restore">Restore trusted backups only. Word history, Rime user dictionaries and saved phrases are merged. Other selected data is replaced. Reopen the app after it closes.</string>
+    <string name="backup_legacy_imports">Legacy Rime imports (merge into Mandarin)</string>
     <string name="portable_missing">No data</string>
     <string name="portable_skip">Not selected</string>
     <string name="portable_builtin">Bundled with the app. Compile locally.</string>

@@ -1,18 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
 <resources>
-    <string name="dictionary_source_imported">Rime imports</string>
-    <string name="dictionary_import_manage">Manage imports</string>
-    <string name="dictionary_import_search">Search Chinese characters or enter a full code</string>
-    <string name="dictionary_import_frequency">Rime frequency %1$d</string>
-    <string name="dictionary_import_empty">No imported terms yet</string>
-    <string name="dictionary_import_failed">Could not read the imported dictionary. Try again.</string>
     <string name="dictionary_import_locked">Unlock your device and wait for data restoration to finish before viewing terms.</string>
     <string name="dictionary_import_matches">Word and reading pairs found: %1$d</string>
     <string name="native_dictionary_title">Dictionaries</string>
     <string name="native_dictionary_summary">Dictionaries and usage history by language</string>
     <string name="native_dictionary_language">Dictionary language</string>
-    <string name="native_dictionary_source">Dictionary source</string>
     <string name="native_dictionary_base">Base dictionary</string>
     <string name="native_dictionary_dynamic">Dynamic dictionary</string>
     <string name="native_dictionary_base_search">Search terms or readings</string>
@@ -22,8 +15,6 @@
     <string name="native_dictionary_reading">%1$s / Frequency %2$d</string>
     <string name="native_dictionary_weight">%1$s / Weight %2$d</string>
     <string name="native_dictionary_no_match">No matching terms.</string>
-    <string name="native_dictionary_use">Use in suggestions</string>
-    <string name="native_dictionary_use_hint">Show imported terms in Pinyin, Flypy and 9-key suggestions outside private fields. This switch does not affect model training.</string>
     <string name="native_dictionary_mandarin">Mandarin</string>
     <string name="native_dictionary_cantonese">Cantonese</string>
     <string name="native_dictionary_japanese">Japanese</string>

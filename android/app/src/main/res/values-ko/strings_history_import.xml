@@ -1,19 +1,20 @@
 <resources>
+    <string name="dictionary_my_terms">내 단어</string>
     <string name="history_import_title">Rime에서 가져오기</string>
-    <string name="history_import_note">표준 중국어 병음 선택 기록을 가져옵니다. 개인 맞춤 학습을 켜면 출처별 사용 빈도를 더하지 않고 단어마다 가장 높은 값만 학습에 사용합니다.</string>
-    <string name="history_import_local">기기 동기화 스냅샷 가져오기</string>
-    <string name="history_import_file">스냅샷 또는 백업 선택</string>
-    <string name="history_import_confirm">단어와 발음이 같으면 높은 빈도만 유지하고 다른 발음은 따로 보관합니다. 단어, 빈도, 입력 코드 해시는 기기에서 암호화하여 저장합니다. Rime 및 이 기기의 입력 횟수는 바뀌지 않습니다.</string>
-    <string name="history_import_result">추가 %1$d개, 업데이트 %2$d개, 중복 %3$d개, 건너뜀 %4$d개</string>
-    <string name="history_import_no_snapshot">기기에서 병음 스냅샷을 읽을 수 없습니다. Rime에서 사용자 데이터를 동기화하거나 파일을 선택하세요.</string>
-    <string name="history_import_failed">가져오지 못했습니다. 병음 스냅샷 또는 암호화되지 않은 Rime 백업, 권한 및 여유 공간을 확인하세요.</string>
-    <string name="history_import_clear">가져온 기록 지우기</string>
-    <string name="history_import_clear_note">가져온 사본만 삭제합니다. 기기 입력 기록, Rime 사용자 사전과 원본 스냅샷은 유지됩니다.</string>
-    <string name="history_import_cleared">가져온 기록을 지웠습니다</string>
-    <string name="history_import_clear_failed">가져온 기록을 지울 수 없습니다</string>
-    <string name="history_import_progress">가져온 기록 처리 중…</string>
+    <string name="history_import_note">이 기기의 Rime 중국어 선택 기록을 사전에 합칩니다. 같은 단어는 더 높은 빈도와 모든 발음을 유지합니다.</string>
+    <string name="history_import_file">Rime 파일 가져오기</string>
+    <string name="history_import_result">추가 %1$d개, 업데이트 %2$d개, 중복 %3$d개, 건너뜀 %4$d개.</string>
+    <string name="history_import_total">내 중국어 단어 총 %1$d개.</string>
+    <string name="history_import_failed">가져오지 못했습니다. 원본, 파일 권한과 여유 공간을 확인하세요.</string>
+    <string name="history_import_no_snapshot">이 기기의 Rime 병음 기록을 가져오지 못했습니다. 입력을 마친 후 다시 시도하거나 메뉴에서 Rime 파일을 가져오세요.</string>
     <string name="history_import_unchanged">변경 사항이 없습니다. 중복 %1$d개, 건너뜀 %2$d개.</string>
-    <string name="word_in_dictionary">사전에서 선택</string>
-    <string name="word_outside_dictionary">사전에 없는 단어</string>
-    <string name="history_import_files">.userdb.txt 파일 또는 암호화되지 않은 Rime 백업(.fuyaokeyboardbackup 또는 .zip)을 선택하세요.</string>
+    <string name="history_import_preparing">가져오기 준비 중…</string>
+    <string name="history_import_reading">기록을 읽고 확인하는 중…</string>
+    <string name="history_import_merging">단어를 합치는 중…</string>
+    <string name="history_import_committing">사전을 저장하는 중…</string>
+    <string name="history_import_read">유효한 기록 %1$d개 읽음</string>
+    <string name="history_import_amount">%2$d개 중 %1$d개</string>
+    <string name="history_import_cancelled">가져오기를 취소했습니다.</string>
+    <string name="history_import_migration">기존 Rime 기록 합치기</string>
+    <string name="history_import_migration_error">기존에 가져온 Rime 기록을 합치지 못했습니다. 원본 파일은 보존됩니다.</string>
 </resources>

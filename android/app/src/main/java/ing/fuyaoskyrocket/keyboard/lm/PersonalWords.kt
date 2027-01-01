@@ -53,6 +53,9 @@ internal fun queryAliases(method: String, raw: String): Set<String> {
     val code = raw.spelling().replace(" ", "")
     return buildSet {
         add(alias(method, if (method == "english" || method == "romaji") code else code.joinSounds()))
+        // Legacy imports retain only digests of the original full, Flypy and T9 codes.
+        if (method == "pinyin" || method == "flypy" || method == "t9")
+            add(learningId("native:$method:" + code.joinSounds()))
         if (method == "romaji") {
             val kana = Kana.convert(code)
             if (kana.offsets.last() == code.length) add(alias(method, kana.text))
@@ -65,13 +68,27 @@ internal fun queryAliases(method: String, raw: String): Set<String> {
 internal data class WordDetail(
     val language: String, val readings: List<String>, val manual: Boolean, val derived: Boolean,
     val added: Long, val stamp: Stamp, val fixedCodes: Set<String> = emptySet(),
-    val inDictionary: Boolean? = null
+    val inDictionary: Boolean? = null,
+    // A cumulative frequency has no event timestamps and is never added to actual selections.
+    val frequency: Int = 0,
+    val editedReadings: Boolean = false
 ) {
     fun validate() {
         stamp.validate()
+        require(!editedReadings || manual)
+        require(frequency >= 0 && (frequency == 0 || language == "pinyin"))
         require(fixedCodes.size <= 256 && fixedCodes.all(digest::matches))
         require(language in wordLanguages && !(manual && derived) && added in 0..System.currentTimeMillis() + 86400000L)
         require(readings.size <= 16 && readings.distinct() == readings && readings.all { validReading(language, it) })
+    }
+
+    /** Keep opaque aliases when adding another reading. Replacing readings is an explicit edit. */
+    fun withReadings(values: List<String>, replace: Boolean, keys: Set<String>, revision: Stamp): WordDetail {
+        val replaceKeys = replace && readings != values && readings.isNotEmpty()
+        val sounds = if (replace) values else (readings + values).distinct()
+        val keep = if (replaceKeys) emptySet() else fixedCodes + keys
+        return copy(manual = true,derived = false,readings = sounds,fixedCodes = keep,
+            editedReadings = true,stamp = revision).also { it.validate() }
     }
 
     /** Refresh the source on a real choice. Neither auto generation nor manual edits fake a selection. */
@@ -137,7 +154,12 @@ internal class PersonalWordQuery(query: String) {
         if (codes.isNotEmpty()) {
             val lookup = keys.getOrPut(language) {
                 val methods = if (language == "pinyin") listOf("pinyin","flypy","t9") else listOf(language)
-                methods.mapTo(mutableSetOf()) { actualId("native:$it",wordDictionary(language),raw) }
+                buildSet {
+                    for (method in methods) {
+                        add(actualId("native:$method",wordDictionary(language),raw))
+                        addAll(queryAliases(method,raw))
+                    }
+                }
             }
             if (lookup.any { it in codes }) return true
         }
@@ -180,6 +202,7 @@ internal enum class WordClear { Usage, Automatic, All }
 internal object PersonalWords {
     val pendingNew = MutableStateFlow<Pair<String,String>?>(null)
     val pendingEdit = MutableStateFlow<Pair<String,String>?>(null)
+    suspend fun count(language: String) = LocalLearning.count(language)
     suspend fun list(language: String) = LocalLearning.words(language)
     suspend fun save(language: String, text: String, readings: List<String>, previous: String? = null) {
         val word = text.trim()

@@ -1,19 +1,20 @@
 <resources>
+    <string name="dictionary_my_terms">自分の単語</string>
     <string name="history_import_title">Rime から読み込む</string>
-    <string name="history_import_note">標準中国語のピンイン選択履歴を読み込みます。個人学習をオンにすると、同じ語句の使用頻度は合計せず、各データ元の最大値を学習に使います。</string>
-    <string name="history_import_local">端末の同期スナップショットを読み込む</string>
-    <string name="history_import_file">スナップショットまたはバックアップを選択</string>
-    <string name="history_import_confirm">同じ語句と読みには高い方の頻度を使い、異なる読みは別々に残します。語句、頻度、入力コードのハッシュは端末で暗号化して保存します。Rime と端末上の入力回数は変更しません。</string>
+    <string name="history_import_note">この端末の Rime の普通話の選択履歴を辞書に統合します。同じ単語は高い方の頻度とすべての読みを残します。</string>
+    <string name="history_import_file">Rime ファイルを読み込む</string>
     <string name="history_import_result">追加 %1$d 件、更新 %2$d 件、重複 %3$d 件、スキップ %4$d 件。</string>
-    <string name="history_import_no_snapshot">端末のピンインのスナップショットを読み取れません。Rime でユーザーデータを同期するか、ファイルを選択してください。</string>
-    <string name="history_import_failed">読み込めません。拼音スナップショットまたは暗号化されていない Rime バックアップ、権限、空き容量を確認してください。</string>
-    <string name="history_import_clear">読み込んだ履歴を消去</string>
-    <string name="history_import_clear_note">読み込んだコピーだけを削除します。端末の入力履歴、Rime のユーザー辞書、元のスナップショットは残ります。</string>
-    <string name="history_import_cleared">読み込んだ履歴を消去しました</string>
-    <string name="history_import_clear_failed">履歴を消去できませんでした</string>
-    <string name="history_import_progress">読み込み履歴を処理中…</string>
+    <string name="history_import_total">普通話の登録語数は合計 %1$d 件です。</string>
+    <string name="history_import_failed">読み込めません。読み込み元、ファイルへのアクセス権と空き容量を確認してください。</string>
+    <string name="history_import_no_snapshot">この端末の Rime の拼音履歴を読み込めませんでした。入力を終了して再試行するか、メニューからファイルを選択してください。</string>
     <string name="history_import_unchanged">変更はありません。重複 %1$d 件、スキップ %2$d 件。</string>
-    <string name="word_in_dictionary">辞書から選択</string>
-    <string name="word_outside_dictionary">辞書にない語句</string>
-    <string name="history_import_files">.userdb.txt ファイルまたは暗号化されていない Rime のバックアップ（.fuyaokeyboardbackup、.zip）を選択してください。</string>
+    <string name="history_import_preparing">読み込みを準備中…</string>
+    <string name="history_import_reading">記録を読み込んで確認中…</string>
+    <string name="history_import_merging">単語を統合中…</string>
+    <string name="history_import_committing">辞書を保存中…</string>
+    <string name="history_import_read">有効な記録を %1$d 件読み込みました</string>
+    <string name="history_import_amount">%2$d 語中 %1$d 語</string>
+    <string name="history_import_cancelled">読み込みをキャンセルしました。</string>
+    <string name="history_import_migration">以前の Rime の記録を統合</string>
+    <string name="history_import_migration_error">以前に読み込んだ Rime の記録を統合できませんでした。元のファイルは保持されています。</string>
 </resources>

@@ -5,7 +5,8 @@
     <string name="portable_empty">選択した項目にデータがありません。</string>
     <string name="portable_retrain">データを復元しました。互換性のない個人モデルは再学習してください。</string>
     <string name="portable_choose">バックアップする項目を選択します。</string>
-    <string name="portable_restore">信頼できるバックアップのみ復元してください。個人辞書、インポートした単語、Rime ユーザー辞書、定型文は統合されます。他の選択データは置き換えられます。アプリの終了後に開き直してください。</string>
+    <string name="portable_restore">信頼できるバックアップのみ復元してください。単語の履歴、Rime ユーザー辞書、定型文は統合されます。他の選択データは置き換えられます。アプリの終了後に開き直してください。</string>
+    <string name="backup_legacy_imports">旧版の Rime 取り込み履歴（普通話の辞書に統合）</string>
     <string name="portable_missing">データなし</string>
     <string name="portable_skip">未選択</string>
     <string name="portable_builtin">アプリに同梱。端末でコンパイルします。</string>

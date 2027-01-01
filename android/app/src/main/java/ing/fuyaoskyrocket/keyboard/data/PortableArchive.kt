@@ -24,13 +24,15 @@ internal enum class BackupPart {
     fun directory(root: File) = root.resolve(name)
 
     companion object {
-        // Learning/Vocabulary/Associations are still readable in old archives and saved schedules.
+        // Old learning packets remain readable. Imported is a separately sealed v1 binary,
+        // not a PersonalBackup. Existing archives may include it alongside PersonalMandarin.
         val legacy = setOf(Learning, Vocabulary, Associations)
+        val restoreOnly = legacy + Imported
         val languages = mapOf(PersonalMandarin to "pinyin", PersonalCantonese to "jyutping",
             PersonalJapanese to "romaji", PersonalEnglish to "english")
         val personal = languages.keys + PersonalModels
-        val resources = setOf(NativeBase, Dynamic, Imported)
-        val defaults = entries.toSet() - legacy - KeyCalibration - Dynamic - Imported
+        val resources = setOf(NativeBase, Dynamic)
+        val defaults = entries.toSet() - restoreOnly - KeyCalibration - Dynamic
         val rime = setOf(Schemas, Dictionaries, Removed)
     }
 }
@@ -206,6 +208,10 @@ internal class PortableArchive(private val report: (TransferProgress) -> Unit) {
             require(index.size in 1..65536)
             val files = entries.filterNot { it == index }
             val groups = files.groupBy { checkPath(it.name); BackupPart.valueOf(it.name.substringBefore('/')) }
+            groups[BackupPart.Imported]?.let { legacy ->
+                val only = legacy.single()
+                require(only.name == "Imported/data" && only.size in 1..BackupProtection.MAX_ATTACHMENT.toLong())
+            }
             ZipFile(zipFile).use { zip ->
                 val bytes = ByteArrayOutputStream()
                 zip.copyEntry(index, bytes)

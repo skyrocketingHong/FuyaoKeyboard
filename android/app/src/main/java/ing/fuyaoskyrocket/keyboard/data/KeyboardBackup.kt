@@ -87,6 +87,7 @@ internal class KeyboardBackup(
     /** Pin the same files used for the archive before testing for an unchanged scheduled run. */
     suspend fun exportSnapshot(destination: File, selected: Set<BackupPart>, idleOnly: Boolean,
                                includeHistory: Boolean, unchanged: (suspend (String) -> Boolean)?): BackupManifest? = with(source) {
+        require(selected.none { it in BackupPart.restoreOnly })
         val snapshot = work.resolve("snapshot")
         suspend fun collect(part: BackupPart, action: suspend () -> Unit) {
             report(TransferProgress(TransferProgress.Stage.Scan, category = part))
@@ -97,6 +98,8 @@ internal class KeyboardBackup(
                 throw BackupSourceError(part, failure)
             }
         }
+
+        if (PersonalMandarin in selected) collect(PersonalMandarin) { HistoryImports.migrate() }
 
         suspend fun snapshotRime(sync: File?) {
             for (part in selected intersect BackupPart.rime) collect(part) {
@@ -111,12 +114,10 @@ internal class KeyboardBackup(
         }
         if (Dictionaries in selected) RimeRepository.portableSnapshot(idleOnly, ::snapshotRime)
         else if (selected.any { it in BackupPart.rime }) RimeRepository.configurationSnapshot { snapshotRime(null) }
-        require(selected.none { it in BackupPart.legacy })
         val personal = selected intersect BackupPart.personal
         for (part in selected - BackupPart.rime - personal) collect(part) {
             when (part) {
                 KeyCalibration -> KeyLearning.snapshot()?.let { protect(part, it) }
-                Imported -> HistoryImports.export()?.let { protect(part, it) }
                 Clipboard, Phrases -> PrivateRows { name, bytes -> protect(part, bytes, name) }.use { output ->
                     if (part == Clipboard) ClipboardManager.backupRows { output.append(Json.encodeToString(it)) }
                     else SavedPhrases.snapshot().forEach { output.append(Json.encodeToString(it)) }
@@ -189,9 +190,7 @@ internal class KeyboardBackup(
     suspend fun restore(selected: Set<BackupPart>): Boolean {
         ModelPolicy.restoring = true
         try {
-            val complete = restoreLocked(selected)
-            if (Imported in selected) HistoryImports.restored()
-            return complete
+            return restoreLocked(selected)
         } finally {
             try {
                 if (KeyCalibration in selected) KeyLearning.reloaded()
@@ -225,11 +224,9 @@ internal class KeyboardBackup(
                 KnowledgeStore(staged).checkArchive(KnowledgeStore(knowledge))
                 tx.put(knowledge, staged)
             }
-            if (Imported in selected) {
-                val staged = work.resolve("native-imports.bin")
-                val target = readPrivate(Imported) { HistoryImports.stageRestore(it, staged) }
-                tx.put(target, staged)
-            }
+            // Validate the entire legacy attachment before changing any files or native records.
+            // Its frequencies join the same database commit as the selected language packets.
+            val imported = if (Imported in selected) readPrivate(Imported) { ImportedHistory.decode(it) } else null
             val personal = (selected intersect (BackupPart.personal + BackupPart.legacy)).associateWith { part ->
                 readPacket(part.directory(work).resolve("data"), protection, part.name).also { checkPersonalPart(part, it) }
             }
@@ -317,8 +314,9 @@ internal class KeyboardBackup(
                     RimeDaemon.deployRestoredData(snapshots)
                     if (snapshots.isEmpty()) HistoryRefresh.invalidateSnapshot()
                 }
-                if (personal.isNotEmpty()) complete = LocalLearning.restoreParts(
-                    words ?: personal[Learning], words ?: personal[Vocabulary], personal[PersonalModels], id, personal[Associations])
+                if (personal.isNotEmpty() || imported != null) complete = LocalLearning.restoreParts(
+                    words ?: personal[Learning], words ?: personal[Vocabulary], personal[PersonalModels], id,
+                    personal[Associations], imported = imported)
             }
             if (Clipboard in selected) ClipboardManager.replaceHistory(::publish) else publish()
         }

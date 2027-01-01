@@ -51,7 +51,6 @@ class KeyboardApplication : Application() {
     @Keep private val modelListener = ManagedPreference.OnChangeListener<Any> { key, _ ->
         ModelPolicy.invalidate()
         with(AppPrefs.getInstance().keyboard) {
-            if (key == useImported.key) HistoryImports.prepare()
             if (key in setOf(inputModel.key, lmLearning.key)) LocalLearning.prepare()
             if (key in setOf(inputModel.key, lmLearning.key, lmTrain.key)) {
                 ModelPolicy.trainingChanged()
@@ -184,7 +183,7 @@ class KeyboardApplication : Application() {
         Timber.setupForest(verbose.getValue())
         verbose.registerOnChangeListener(verboseListener)
         with(AppPrefs.getInstance().keyboard) {
-            listOf(inputModel, useImported, lmLearning, lmAutoWords, lmTrain, lmMemory, lmSpecial, lmSentenceLearning, lmAssociation, lmRecall, lmKeyLearning, lmContext, lmCursor, lmRight, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice, schemaProfiles, modelExclusions)
+            listOf(inputModel, lmLearning, lmAutoWords, lmTrain, lmMemory, lmSpecial, lmSentenceLearning, lmAssociation, lmRecall, lmKeyLearning, lmContext, lmCursor, lmRight, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice, schemaProfiles, modelExclusions)
                 .forEach { it.registerOnChangeListener(modelListener) }
         }
 
@@ -204,6 +203,10 @@ class KeyboardApplication : Application() {
             KeyboardFallback.load(this@KeyboardApplication)
             LocalLearning.prepare()
             PersonalTraining.settingsChanged(startup = true)
+            // Awaiting callers share the same idempotent upgrade, including the first training job.
+            runCatching { HistoryImports.migrate() }.onFailure {
+                ModelLog.add(ModelEvent.Learning, code = "VOCABULARY_MIGRATION_FAILED")
+            }
         }
         registerReceiver(shutdownReceiver, IntentFilter(Intent.ACTION_SHUTDOWN))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !isDirectBootMode) {

@@ -17,17 +17,19 @@ import ing.fuyaoskyrocket.keyboard.utils.appContext
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 
+internal enum class TrainingStage { Dictionary, WaitingForRime, Rime }
+
 internal data class PersonalRun(val running: Boolean = false, val progress: Int = 0,
     val result: PersonalModel? = null, val message: String = "", val nativeTerms: Int = 0,
-    val rimeTerms: Int = 0, val lastRun: Long = 0L, val waitingForRime: Boolean = false,
-    val importUnavailable: Boolean = false)
+    val rimeTerms: Int = 0, val lastRun: Long = 0L, val stage: TrainingStage = TrainingStage.Dictionary)
 
 private fun FrequencyModel.report(message: String = "", result: PersonalModel? = null) =
     PersonalRun(progress = 100, result = result, message = message, nativeTerms = native.terms,
         rimeTerms = rime.terms, lastRun = updated)
 
-internal data class ObservedHistory(val native: Long, val rime: Long, val imported: Long) {
-    fun sameNative(other: ObservedHistory) = native == other.native && imported == other.imported
+internal data class ObservedHistory(val native: Long, val rime: Long) {
+    fun completed(nativeReady: Boolean, rimeReady: Boolean) =
+        ObservedHistory(if (nativeReady) native else -1, if (rimeReady) rime else -1)
 }
 
 internal object PersonalTraining {
@@ -102,6 +104,13 @@ internal object PersonalTraining {
         state.value = PersonalRun()
     }
 
+    /** A training task may itself be waiting for this one-time migration. Never cancel it. */
+    @Synchronized fun vocabularyMigrated() {
+        observed = null
+        val kept = FrequencyModelStore.invalidate(native = true, removed = null)
+        if (!state.value.running) state.value = kept?.report() ?: PersonalRun()
+    }
+
     fun nativeChanged(removed: Set<String>? = null) = invalidate(native = true, removed)
     fun rimeChanged() = invalidate(native = false)
 
@@ -118,15 +127,15 @@ internal object PersonalTraining {
         val background = defer != null
         if (task?.isCompleted == false || !ModelPolicy.training() || background && !automatic) return null
         val ticket = ModelPolicy.trainingTicket
-        val prior = state.value.copy(running = false, message = "", waitingForRime = false, importUnavailable = false)
+        val prior = state.value.copy(running = false, message = "", stage = TrainingStage.Dictionary)
         state.value = prior.copy(running = true, progress = 0)
         val job = KeyboardApplication.getInstance().coroutineScope.launch(Dispatchers.Default, start=CoroutineStart.LAZY) {
             val power = appContext.getSystemService(PowerManager::class.java)
             val battery = appContext.getSystemService(BatteryManager::class.java)
-            val started = System.nanoTime()
+            var started = 0L
             fun checkResources() {
                 ensureActive()
-                if (System.nanoTime() - started > 120_000_000_000L ||
+                if ((started != 0L && System.nanoTime() - started > 120_000_000_000L) ||
                     !ModelPolicy.training(ticket) || typing || power == null || power.isPowerSaveMode ||
                     power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE ||
                     battery == null || background && !automatic ||
@@ -136,8 +145,21 @@ internal object PersonalTraining {
             }
             try {
                 checkResources()
+                // Wait for the database owner before taking any revisions or model snapshots.
+                // A large one-time import has its own lifecycle and does not consume the fit budget.
+                try {
+                    HistoryImports.migrate()
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    ModelLog.add(ModelEvent.Training, code = "MIGRATION_FAILED")
+                    state.value = prior.copy(message = "MIGRATION_FAILED")
+                    return@launch
+                }
+                started = System.nanoTime()
+                checkResources()
                 val previous = withContext(Dispatchers.IO) { FrequencyModelStore.load() }
-                val source = ObservedHistory(LocalLearning.revision.value, HistoryRefresh.revision, HistoryImports.revision)
+                val source = ObservedHistory(LocalLearning.revision.value, HistoryRefresh.revision)
                 val revision = source.native
                 var rimeRevision = source.rime
                 val seen = observed
@@ -146,92 +168,104 @@ internal object PersonalTraining {
                     return@launch
                 }
 
-                // Only authoritative data is read. Training and validation share the same immutable snapshot.
-                val cachedNative = previous?.native?.takeIf { seen != null && source.sameNative(seen) }
-                val snapshot = withContext(Dispatchers.IO) { LocalLearning.view(training = cachedNative == null) }
-                checkResources()
+                // Fit only real selections from the native ledger. A Rime-only change must not
+                // trigger a second dictionary scan, create rival candidates or replay old inputs.
+                val base = TextModels.status.value.details
+                fun checkNative() {
+                    checkResources()
+                    if (revision != LocalLearning.revision.value || base != TextModels.status.value.details)
+                        throw CancellationException()
+                }
+                var nativeReady = true
+                val snapshot = if (seen?.native == revision) null else try {
+                    withContext(Dispatchers.IO) { LocalLearning.view(training = true) }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    nativeReady = false
+                    ModelLog.add(ModelEvent.Training, code = "NATIVE_UNAVAILABLE")
+                    null
+                }
+                checkNative()
                 if (defer != null) {
-                    val wait = trainingDelay(maxOf(snapshot.lastRun, previous?.updated ?: 0L), System.currentTimeMillis())
+                    val wait = trainingDelay(maxOf(snapshot?.lastRun ?: 0L, previous?.updated ?: 0L), System.currentTimeMillis())
                     if (wait > 0L) {
                         state.value = prior
                         defer(wait)
                         return@launch
                     }
                 }
-                val blocked = snapshot.decisions.filterValues {
-                    it.choice == Choice.Ignore || it.choice == Choice.Delete
-                }.keys
-                var importFailed = false
-                val native = cachedNative ?: run {
-                    val imported = try {
-                        HistoryImports.trainingHistory()
-                    } catch (cancel: CancellationException) {
-                        throw cancel
-                    } catch (_: Exception) {
-                        importFailed = true
-                        ModelLog.add(ModelEvent.Training, code = "IMPORT_UNAVAILABLE")
-                        ImportedHistory.empty
+                val native = when {
+                    snapshot != null -> {
+                        val blocked = snapshot.decisions.filterValues {
+                            it.choice == Choice.Ignore || it.choice == Choice.Delete
+                        }.keys
+                        FrequencyWeights.native(snapshot.receipts, snapshot.frequencies, blocked, previous?.native)
                     }
-                    checkResources()
-                    FrequencyWeights.native(snapshot.receipts, snapshot.frequencies, blocked, previous?.native,
-                        imported = imported)
+                    nativeReady && previous != null -> previous.native
+                    else -> FrequencyWeights()
                 }
-                // Native exclusions are enforced on native lookup, never applied to a Rime dictionary.
-                var unavailable = false
-                val canCompare = snapshot.hasCoverage && !snapshot.unchanged
-                val rime = if (previous != null && seen?.rime == rimeRevision) previous.rime else try {
+                val candidate = if (snapshot != null && snapshot.hasCoverage && !snapshot.unchanged) {
+                    fitPersonal(snapshot.receipts, snapshot.versions.firstOrNull()) {
+                        checkNative()
+                        state.value = prior.copy(running = true, progress = it)
+                    }?.copy(baseHash = base?.sha256.orEmpty(), vocabularyHash = base?.vocabularyHash.orEmpty())
+                } else null
+                checkNative()
+
+                // Rime supplies only aggregate observations, after native training. Reuse its
+                // source-local prior across native edits, including imports into the dictionary.
+                var rimeReady = true
+                val rime = if (seen?.rime == rimeRevision) previous?.rime ?: FrequencyWeights() else try {
+                    state.value = state.value.copy(stage = TrainingStage.Rime)
                     awaitTrainingSlot(manual = !background, onWait = {
-                        checkResources()
-                        state.value = prior.copy(running = true, progress = 0, waitingForRime = true)
+                        checkNative()
+                        state.value = state.value.copy(stage = TrainingStage.WaitingForRime)
                     }) {
-                        checkResources()
+                        checkNative()
                         RimeRepository.withTrainingHistory { files, captured ->
-                            checkResources()
-                            if (state.value.waitingForRime) state.value = prior.copy(running = true, progress = 0)
+                            checkNative()
+                            state.value = state.value.copy(stage = TrainingStage.Rime)
                             rimeRevision = captured
-                            FrequencyWeights.rime(files, previous?.rime, ::checkResources)
+                            FrequencyWeights.rime(files, previous?.rime, ::checkNative)
                         }
                     }
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (error: Exception) {
-                    if (error is RimeInputBusyException && (background || native.terms == 0 && !canCompare)) throw error
-                    // No live editor is interrupted. Unavailable sources are retried at the next run.
-                    unavailable = true
+                    if (error is RimeInputBusyException && (background || native.terms == 0 && candidate == null)) throw error
+                    rimeReady = false
                     ModelLog.add(ModelEvent.Training, code = "RIME_UNAVAILABLE")
                     FrequencyWeights()
                 }
-                fun seenAt(revision: Long) = ObservedHistory(revision, if (unavailable) -1 else rimeRevision,
-                    if (importFailed) -1 else source.imported)
-                val base = TextModels.status.value.details
+                fun seenAt(nativeRevision: Long) = ObservedHistory(nativeRevision, rimeRevision)
+                    .completed(nativeReady, rimeReady)
                 fun checkCurrent() {
-                    checkResources()
-                    if (revision != LocalLearning.revision.value || !unavailable && rimeRevision != HistoryRefresh.revision ||
-                        source.imported != HistoryImports.revision || base != TextModels.status.value.details)
-                        throw CancellationException()
+                    checkNative()
+                    if (rimeReady && rimeRevision != HistoryRefresh.revision) throw CancellationException()
                 }
                 checkCurrent()
                 val frequenciesChanged = previous == null || previous.native != native || previous.rime != rime
-                if (native.terms == 0 && rime.terms == 0 && !canCompare) {
+                if (native.terms == 0 && rime.terms == 0 && candidate == null) {
+                    if (!nativeReady) {
+                        state.value = prior.copy(message = "FAILED")
+                        return@launch
+                    }
                     FrequencyModelStore.clear()
                     observed = seenAt(revision)
-                    state.value = PersonalRun(message = if (unavailable) "RIME_UNAVAILABLE" else "INSUFFICIENT",
-                        importUnavailable = importFailed)
+                    state.value = PersonalRun(message = if (rimeReady) "INSUFFICIENT" else "RIME_UNAVAILABLE")
                     return@launch
                 }
-                if (!frequenciesChanged && !canCompare) {
+                fun message(result: String) = when {
+                    !nativeReady -> "RIME_ONLY"
+                    !rimeReady -> "NATIVE_ONLY"
+                    else -> result
+                }
+                if (!frequenciesChanged && candidate == null) {
                     observed = seenAt(revision)
-                    state.value = requireNotNull(previous).report(if (unavailable) "NATIVE_ONLY" else "UNCHANGED")
-                        .copy(importUnavailable = importFailed)
+                    state.value = requireNotNull(previous).report(message("UNCHANGED"))
                     return@launch
                 }
-
-                // Rime frequencies have no rival or chronology. Never invent pairs to reach MIN_PAIRS.
-                val candidate = if (!canCompare) null else fitPersonal(snapshot.receipts, snapshot.versions.firstOrNull()) {
-                    checkCurrent()
-                    state.value = prior.copy(running = true, progress = it)
-                }?.copy(baseHash = base?.sha256.orEmpty(), vocabularyHash = base?.vocabularyHash.orEmpty())
-                checkCurrent()
                 val learned = FrequencyModel(System.currentTimeMillis(), native, rime)
                 withContext(Dispatchers.IO) { FrequencyModelStore.save(learned, ::checkCurrent) }
                 checkCurrent()
@@ -242,7 +276,8 @@ internal object PersonalTraining {
                         "ACTIVE"
                     }
                     else -> {
-                        val rollback = preferPrevious(snapshot.receipts, snapshot.versions)
+                        val evidence = checkNotNull(snapshot)
+                        val rollback = preferPrevious(evidence.receipts, evidence.versions)
                         checkCurrent()
                         LocalLearning.finishTraining(revision, ticket, rollback, candidate.evidenceHash)
                         if (rollback) "ROLLED_BACK" else "RETAINED"
@@ -251,8 +286,7 @@ internal object PersonalTraining {
                 checkResources()
                 observed = seenAt(LocalLearning.revision.value)
                 ModelLog.add(ModelEvent.Training, code = result, nanos = System.nanoTime() - started)
-                state.value = learned.report(if (unavailable) "NATIVE_ONLY" else result, candidate)
-                    .copy(importUnavailable = importFailed)
+                state.value = learned.report(message(result), candidate)
             } catch (e: CancellationException) {
                 if (state.value.running) state.value = prior.copy(message = "STOPPED")
                 throw e

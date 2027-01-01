@@ -1,19 +1,20 @@
 <resources>
+    <string name="dictionary_my_terms">Мои слова</string>
     <string name="history_import_title">Импорт из Rime</string>
-    <string name="history_import_note">Импорт истории выбора слов на пиньине. Если персонализация включена, при обучении учитывается только наибольшая частота каждого слова среди всех источников.</string>
-    <string name="history_import_local">Импорт локального снимка</string>
-    <string name="history_import_file">Выбрать снимок или резервную копию</string>
-    <string name="history_import_confirm">Для одного слова и чтения сохраняется большая частота. Разные чтения хранятся отдельно. Слова, частоты и хеши кодов хранятся на устройстве в зашифрованном виде. Данные Rime и местные счётчики ввода не меняются.</string>
+    <string name="history_import_note">Добавьте историю выбора слов на путунхуа из Rime на этом устройстве. Для повторов сохраняются наибольшая частота и все варианты чтения.</string>
+    <string name="history_import_file">Импорт файла Rime</string>
     <string name="history_import_result">Добавлено %1$d, обновлено %2$d, повторов %3$d, пропущено %4$d.</string>
-    <string name="history_import_no_snapshot">Не удалось прочитать локальный снимок пиньиня. Синхронизируйте данные пользователя в Rime или выберите файл.</string>
-    <string name="history_import_failed">Ошибка импорта. Проверьте снимок пиньиня или незашифрованную копию Rime, права доступа и свободное место.</string>
-    <string name="history_import_clear">Удалить импортированные записи</string>
-    <string name="history_import_clear_note">Удалятся только импортированные копии. История ввода на устройстве, словари пользователя Rime и исходные снимки сохранятся.</string>
-    <string name="history_import_cleared">Импортированные записи удалены</string>
-    <string name="history_import_clear_failed">Не удалось удалить импортированные записи</string>
-    <string name="history_import_progress">Обработка импортированных записей…</string>
+    <string name="history_import_total">В разделе «Мои слова» на путунхуа теперь %1$d слов.</string>
+    <string name="history_import_failed">Ошибка импорта. Проверьте источник, доступ к файлу и свободное место.</string>
+    <string name="history_import_no_snapshot">Не удалось импортировать записи пиньинь из Rime на этом устройстве. Повторите попытку после завершения ввода или выберите в меню импорт файла Rime.</string>
     <string name="history_import_unchanged">Нет изменений. Повторов %1$d, пропущено %2$d.</string>
-    <string name="word_in_dictionary">Выбрано из словаря</string>
-    <string name="word_outside_dictionary">Слова вне словаря</string>
-    <string name="history_import_files">Выберите файл .userdb.txt или незашифрованную резервную копию Rime (.fuyaokeyboardbackup или .zip).</string>
+    <string name="history_import_preparing">Подготовка к импорту…</string>
+    <string name="history_import_reading">Чтение и проверка записей…</string>
+    <string name="history_import_merging">Объединение слов…</string>
+    <string name="history_import_committing">Сохранение словаря…</string>
+    <string name="history_import_read">Прочитано допустимых записей %1$d</string>
+    <string name="history_import_amount">%1$d из %2$d слов</string>
+    <string name="history_import_cancelled">Импорт отменён.</string>
+    <string name="history_import_migration">Перенос прежних записей Rime</string>
+    <string name="history_import_migration_error">Не удалось перенести прежние записи Rime. Исходный файл сохранён.</string>
 </resources>

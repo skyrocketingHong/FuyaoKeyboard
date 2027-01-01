@@ -36,7 +36,6 @@ import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.InputModelPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.LearningTransferPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.NativeDictionaryPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.DictionaryResourcePage
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.RimeHistoryPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.FeedbackSettingsPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.KeyboardSettingsPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.VoiceSettingsPage
@@ -91,9 +90,6 @@ sealed class SettingsRoute : Parcelable {
 
     @Serializable
     data class DictionaryResource(val method: String, val id: String) : SettingsRoute()
-
-    @Serializable
-    data object RimeHistory : SettingsRoute()
 
     @Serializable
     data object Voice : SettingsRoute()
@@ -189,7 +185,6 @@ internal fun NavGraphBuilder.keyboardPages(
     detail(SettingsRoute.InputModel::class) { InputModelPage() }
     detail(SettingsRoute.NativeDictionary::class) { NativeDictionaryPage() }
     detail(SettingsRoute.DictionaryResource::class) { DictionaryResourcePage() }
-    detail(SettingsRoute.RimeHistory::class) { RimeHistoryPage() }
     detail(SettingsRoute.Voice::class) { VoiceSettingsPage() }
     detail(SettingsRoute.VoiceModels::class) { VoiceModelsPage() }
     detail(SettingsRoute.VoiceDiagnostics::class) { VoiceDiagnosticsPage() }

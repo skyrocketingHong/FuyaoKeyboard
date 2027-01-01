@@ -460,14 +460,6 @@ object RimeRepository {
         refreshLocked(api)
     }
 
-    /** Only read the last completed export for this device. Never load librime or sync here. */
-    internal suspend fun <T> withLocalHistory(read: (File) -> T): T = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            check(!HistoryRefresh.snapshotStale)
-            read(historyDirectory(rimeDir))
-        }
-    }
-
     /** Effective config of `configId` (patches from `<configId>.custom.yaml` included). */
     suspend fun readConfigTree(configId: String): RimeConfigNode.Object? = guarded {
         val api = connection

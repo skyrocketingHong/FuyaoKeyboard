@@ -67,7 +67,7 @@ internal fun List<WordUse>.withoutGenerated(rows: List<Receipt>): List<WordUse> 
     }
 }
 
-internal class WordIndex(private val db: SQLiteDatabase) {
+internal class WordIndex(private val db: SQLiteDatabase, private val openWord: (String,ByteArray) -> String) {
     fun create() {
         db.execSQL("""CREATE TABLE IF NOT EXISTS word_use (
             word TEXT NOT NULL, code TEXT NOT NULL, origin TEXT NOT NULL, seq INTEGER NOT NULL,
@@ -135,7 +135,7 @@ internal class WordIndex(private val db: SQLiteDatabase) {
 
     fun aliases(keys: Set<String>, language: String, cache: MutableMap<String,String>): List<Recall> {
         if (keys.isEmpty()) return emptyList()
-        val sql = """SELECT t.id, t.cipher, coalesce(sum(u.uses),0), coalesce(max(u.touched),0), p.word, d.manual
+        val sql = """SELECT t.id, t.cipher, max(d.frequency,coalesce(sum(u.uses),0)), coalesce(max(u.touched),0), p.word, d.manual
             FROM (SELECT DISTINCT word FROM word_alias WHERE code IN (${keys.joinToString(",") { "?" }})) a
             JOIN terms t ON t.id=a.word JOIN word_detail d ON d.word=a.word
             LEFT JOIN word_use u ON u.word=a.word AND u.code='' LEFT JOIN pins p ON p.word=t.id
@@ -144,7 +144,7 @@ internal class WordIndex(private val db: SQLiteDatabase) {
         return db.rawQuery(sql, keys.toTypedArray() + language).use { c -> buildList {
             while (c.moveToNext()) {
                 val id = c.getString(0)
-                val text = cache.getOrPut(id) { TermCipher.open(id,c.getBlob(1)) }
+                val text = cache.getOrPut(id) { openWord(id,c.getBlob(1)) }
                 add(Recall(text,true,c.getLong(2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),c.getLong(3),
                     pinned = !c.isNull(4), manual = c.getInt(5) != 0))
             }
@@ -163,7 +163,7 @@ internal class WordIndex(private val db: SQLiteDatabase) {
         return db.rawQuery(sql, keys.toTypedArray() + language).use { c -> buildList {
             while (c.moveToNext()) {
                 val id = c.getString(0)
-                val text = cache.getOrPut(id) { TermCipher.open(id,c.getBlob(2)) }
+                val text = cache.getOrPut(id) { openWord(id,c.getBlob(2)) }
                 add(Recall(text, true,c.getLong(1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),c.getLong(3),pinned = !c.isNull(4)))
             }
         } }

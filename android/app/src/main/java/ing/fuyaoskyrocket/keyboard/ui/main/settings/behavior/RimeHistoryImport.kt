@@ -2,35 +2,32 @@
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.lifecycle.ViewModel
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.compose.viewModel
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.data.prefs.*
-import ing.fuyaoskyrocket.keyboard.lm.HistoryImports
-import ing.fuyaoskyrocket.keyboard.lm.ImportedHistory
-import ing.fuyaoskyrocket.keyboard.lm.ModelPolicy
-import ing.fuyaoskyrocket.keyboard.ui.compose.*
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
+import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
+import ing.fuyaoskyrocket.keyboard.lm.*
+import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
+import ing.fuyaoskyrocket.keyboard.ui.compose.TransferProgressBar
 import ing.fuyaoskyrocket.ui.component.*
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
 
-internal class HistoryImportTools : ViewModel() {
-    val query = WordQuery()
+/** Held by the dictionary entry's ViewModel. A configuration change never starts another import. */
+internal class RimeImportState(private val scope: CoroutineScope) {
+    private var job: Job? = null
+    val progress = MutableStateFlow<ImportProgress?>(null)
     var busy by mutableStateOf(false)
         private set
     var receipt by mutableStateOf<ImportedHistory.Receipt?>(null)
@@ -38,145 +35,109 @@ internal class HistoryImportTools : ViewModel() {
     var message by mutableIntStateOf(0)
         private set
 
-    fun pickerFailed() {
+    fun resetResult() {
         receipt = null
+        message = 0
+    }
+
+    fun pickerFailed() {
+        resetResult()
         message = R.string.rime_backup_picker_failed
     }
 
-    fun perform(source: Uri? = null, clear: Boolean = false) {
-        if (busy || ModelPolicy.restoring || KeyboardApplication.getInstance().isDirectBootMode) return
+    fun start(uri: Uri?, query: WordQuery) {
+        if (busy || ModelPolicy.restoring || KeyboardApplication.getInstance().isDirectBootMode ||
+            HistoryImports.migration.value != null || HistoryImports.migrationFailed.value) return
+        resetResult()
         busy = true
-        message = 0
-        receipt = null
-        viewModelScope.launch {
+        progress.value = ImportProgress(ImportStage.Preparing)
+        job = scope.launch {
             try {
-                if (clear) {
-                    HistoryImports.clear()
-                    message = R.string.history_import_cleared
-                } else receipt = HistoryImports.importFrom(source)
+                receipt = HistoryImports.importFrom(uri) { step ->
+                    // Cancellation and the transition into the non-cancellable commit must be ordered.
+                    synchronized(this@RimeImportState) {
+                        ensureActive()
+                        progress.value = step
+                    }
+                }
                 query.text = ""
+                query.order = WordOrder.Count
+                query.index = 0
+                query.offset = 0
+                query.showMerged = true
             } catch (cancel: CancellationException) {
+                message = R.string.history_import_cancelled
                 throw cancel
             } catch (_: Exception) {
-                message = when {
-                    clear -> R.string.history_import_clear_failed
-                    source == null -> R.string.history_import_no_snapshot
-                    else -> R.string.history_import_failed
-                }
+                message = if (uri == null && progress.value?.stage == ImportStage.Preparing)
+                    R.string.history_import_no_snapshot else R.string.history_import_failed
             } finally {
+                progress.value = null
                 busy = false
             }
         }
     }
-}
 
-@Composable
-internal fun KeyboardPage.RimeHistoryPage() {
-    val tools = viewModel<HistoryImportTools>(entry)
-    val restoring by ModelPolicy.restoration.collectAsStateWithLifecycle()
-    WithHeader(R.string.history_import_title) {
-        if (restoring || KeyboardApplication.getInstance().isDirectBootMode) {
-            LaunchedEffect(Unit) { tools.query.text = "" }
-            SettingsScreen(privateContent = true) { PageNote(stringResource(R.string.dictionary_import_locked)) }
-        } else DictionaryInput { ImportedSelections(tools) }
+    @Synchronized fun cancel() {
+        if (progress.value?.canCancel == true) job?.cancel()
     }
 }
 
-@Composable
-private fun ImportedSelections(tools: HistoryImportTools) {
-    val snapshot by HistoryImports.snapshot.collectAsStateWithLifecycle()
-    val list = rememberLazyListState()
-    var retry by remember { mutableIntStateOf(0) }
-    LaunchedEffect(retry) { HistoryImports.inspect() }
-    val data = snapshot.history
-    val count = data?.size ?: 0
-    val text = tools.query.text
-    FuyaoBackHandler(text.isNotEmpty()) { tools.query.text = "" }
-    var results by remember(data, text) { mutableStateOf<List<ImportedHistory.Row>?>(null) }
-    LaunchedEffect(data, text) {
-        if (data == null || data.size == 0) return@LaunchedEffect
-        if (text.isNotBlank()) delay(160)
-        results = data.browse(text)
-    }
+internal val ImportProgress.canCancel get() = stage != ImportStage.Committing
 
-    var confirm by rememberSaveable { mutableIntStateOf(0) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) tools.perform(uri)
+internal val ImportProgress.fraction: Float?
+    get() = if (total > 0) done.coerceIn(0,total).toFloat() / total else null
+
+@Composable
+internal fun ImportResult(state: RimeImportState) {
+    val summary = when {
+        state.message != 0 -> stringResource(state.message)
+        state.receipt != null -> with(checkNotNull(state.receipt)) {
+            val changes = if (added == 0 && updated == 0) {
+                stringResource(R.string.history_import_unchanged, duplicates, skipped)
+            } else stringResource(R.string.history_import_result, added, updated, duplicates, skipped)
+            changes + "\n" + stringResource(R.string.history_import_total, total)
+        }
+        else -> return
     }
-    val prefs = AppPrefs.getInstance().keyboard
-    rememberPreferenceRevision(prefs)
-    SettingsScaffold(scrollState = list, allowSampling = false) { padding ->
-        FuyaoLazyPage(state = list, padding = padding, safe = false) {
-            item {
-                SettingsGroup {
-                    NoteText(stringResource(R.string.history_import_note))
-                    val ready = data != null && !tools.busy
-                    SettingsAction(R.string.history_import_local, ready) { confirm = R.string.history_import_local }
-                    SettingsAction(R.string.history_import_file, ready) { confirm = R.string.history_import_file }
-                    val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    if (tools.busy) ProgressRow(stringResource(R.string.history_import_progress), live)
-                    else if (tools.message != 0) NoteText(stringResource(tools.message), live)
-                    else tools.receipt?.takeIf { it.total == count }?.let {
-                        val report = if (it.added == 0 && it.updated == 0) {
-                            stringResource(R.string.history_import_unchanged, it.duplicates, it.skipped)
-                        } else stringResource(R.string.history_import_result, it.added, it.updated, it.duplicates, it.skipped)
-                        NoteText(report, live)
-                    }
-                }
-            }
-            if (count > 0 || snapshot.failed) item {
-                SettingsGroup {
-                    if (count > 0) FuyaoSwitchPreference(stringResource(R.string.native_dictionary_use),
-                        prefs.useImported.getValue(), prefs.useImported::setValue,
-                        summary = stringResource(R.string.native_dictionary_use_hint), enabled = !tools.busy)
-                    SettingsAction(R.string.history_import_clear, !tools.busy, destructive = true) {
-                        confirm = R.string.history_import_clear
-                    }
-                }
-            }
-            when {
-                snapshot.failed -> item {
-                    SettingsGroup {
-                        NoteText(stringResource(R.string.dictionary_import_failed))
-                        SettingsAction(R.string.rime_retry, !tools.busy) { retry++ }
-                    }
-                }
-                data == null -> item { PageProgress(stringResource(R.string.loading)) }
-                count == 0 -> item { PageNote(stringResource(R.string.dictionary_import_empty)) }
-                else -> {
-                    item { WordSearch(tools.query, R.string.dictionary_import_search) }
-                    val words = results
-                    when {
-                        words == null -> item { PageProgress(stringResource(R.string.loading)) }
-                        words.isEmpty() -> item { PageNote(stringResource(R.string.native_dictionary_no_match)) }
-                        else -> {
-                            item { PageNote(stringResource(R.string.dictionary_import_matches, words.size)) }
-                            items(words.size) { index ->
-                                val row = words[index]
-                                SettingsGroup {
-                                    FuyaoPreference(row.word, summary = stringResource(R.string.dictionary_import_frequency, row.count))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+    NoteText(summary, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+@Composable
+internal fun MigrationRetry(tools: DictionaryTools) {
+    SettingsGroup {
+        NoteText(stringResource(R.string.history_import_migration_error))
+        SettingsAction(R.string.rime_retry, !tools.busy) {
+            tools.perform { HistoryImports.migrate() }
         }
     }
-    if (confirm != 0) {
-        val clear = confirm == R.string.history_import_clear
-        val file = confirm == R.string.history_import_file
-        val prompt = when {
-            clear -> stringResource(R.string.history_import_clear_note)
-            file -> stringResource(R.string.history_import_files) + "\n\n" + stringResource(R.string.history_import_confirm)
-            else -> stringResource(R.string.history_import_confirm)
+}
+
+@Composable
+internal fun ImportProgressDialog(state: RimeImportState) {
+    val manual by state.progress.collectAsStateWithLifecycle()
+    val migration by HistoryImports.migration.collectAsStateWithLifecycle()
+    val current = migration ?: manual ?: return
+    val title = if (migration != null) R.string.history_import_migration else R.string.history_import_title
+    FuyaoDialog(show = true, onDismissRequest = {}, title = stringResource(title)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val stage = when (current.stage) {
+                ImportStage.Preparing -> R.string.history_import_preparing
+                ImportStage.Reading -> R.string.history_import_reading
+                ImportStage.Merging -> R.string.history_import_merging
+                ImportStage.Committing -> R.string.history_import_committing
+            }
+            FuyaoText(stringResource(stage), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            TransferProgressBar(current.fraction)
+            if (current.total > 0) {
+                FuyaoText(stringResource(R.string.history_import_amount, current.done, current.total))
+            } else if (current.done > 0) {
+                FuyaoText(stringResource(R.string.history_import_read, current.done))
+            }
+            if (migration == null && manual != null && current.canCancel) {
+                FuyaoTextButton(stringResource(android.R.string.cancel), state::cancel, Modifier.fillMaxWidth())
+            }
         }
-        FuyaoConfirmDialog(true, stringResource(confirm), prompt,
-            stringResource(if (clear) R.string.delete else android.R.string.ok), stringResource(android.R.string.cancel), {
-                confirm = 0
-                if (clear) tools.perform(clear = true)
-                else if (file) runCatching { picker.launch(arrayOf("*/*")) }.onFailure { tools.pickerFailed() }
-                else tools.perform()
-            }, { confirm = 0 })
     }
 }

@@ -16,19 +16,41 @@ private fun Ledger.rankingHistory() = Ledger(preferences.select(setOf("pinyin"))
 internal fun PersonalBackup.upgradeUses(rows: List<Receipt> = ledger.receipts): PersonalBackup =
     if (format == 2) copy(format = 3, language = null, uses = uses.withoutGenerated(rows)) else this
 
+/** Only an older archive can carry a separate import category. Merge it before the single
+ * database commit so a failed restore never leaves a partially migrated vocabulary. */
+internal fun PersonalBackup.absorb(
+    batch: ImportedHistory, stamp: Stamp, now: Long, origin: Preferences = Preferences()
+): PersonalBackup {
+    val words = terms.toMutableMap()
+    val metadata = details.toMutableMap()
+    val revision = maxOf(stamp.number, details.values.maxOfOrNull { it.stamp.number } ?: 0,
+        ledger.receipts.maxOfOrNull { it.key.number } ?: 0) + 1
+    val codes by lazy {
+        uses.filter { it.code.isNotEmpty() && it.count > 0 }.groupBy({ it.word },{ it.code })
+    }
+    batch.apply(ledger.preferences,stamp.copy(number = revision),now,enabled = true,
+        previous = metadata::get, exists = words::containsKey, put = { entry,detail ->
+            words[entry.id] = entry.word
+            metadata[entry.id] = detail
+        }, count = { words.size }, progress = {}, existingCodes = { codes[it].orEmpty().toSet() }, origin = origin)
+    return copy(format = 3, language = null, terms = words, details = metadata)
+}
+
 /** Preserve independent automatic readings. An explicit edit replaces the entire set. */
 private fun WordDetail.mergeReadings(other: WordDetail): WordDetail {
     if (this == other) return this
     require(language == other.language)
-    if (manual != other.manual) return if (manual) this else other
+    val floor = maxOf(frequency, other.frequency)
+    if (manual != other.manual) return (if (manual) this else other).copy(frequency = floor)
     val latest = if (stamp > other.stamp) this else other
-    if (manual) {
-        require(stamp != other.stamp)
-        return latest
+    if (manual && (latest.editedReadings || frequency == 0 || other.frequency == 0)) {
+        require(stamp != other.stamp || copy(frequency = other.frequency) == other)
+        return latest.copy(frequency = floor)
     }
     // Replaying the winning revision after a merge may contribute only a subset of the readings.
     if (stamp == other.stamp) require(derived == other.derived)
     return latest.copy(
+        frequency = floor,
         added = if (added == 0L || other.added == 0L) maxOf(added, other.added) else minOf(added, other.added),
         readings = (readings + other.readings).distinct().sorted(),
         fixedCodes = (fixedCodes + other.fixedCodes).toSortedSet()

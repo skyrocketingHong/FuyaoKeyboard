@@ -60,6 +60,30 @@ class SyncJournalTest {
         assertEquals(setOf("pinyin"), both.forSync(setOf("pinyin"), false).ledger.receipts.map { it.language }.toSet())
     }
 
+    @Test fun importedWordKeepsItsAliasesAndFrequencyAcrossSyncAndCannotBypassADelete() {
+        val detail = WordDetail("pinyin", emptyList(), true, false, 1L, Stamp(1,phone),
+            fixedCodes = setOf(code), frequency = 42)
+        val source = PersonalBackup(3,Ledger(),mapOf(word to "圆满成功"),emptyList(),details=mapOf(word to detail))
+        val snapshot = source.forSync(setOf("pinyin"), false)
+        assertEquals(source, snapshot)
+        checkPersonalPart(BackupPart.PersonalMandarin,snapshot)
+        assertEquals(source, PersonalBackup.decode(snapshot.encode()))
+        assertEquals(source, combineSources(snapshot,snapshot))
+        val english = source.forSync(setOf("english"),false)
+        assertTrue(english.details.isEmpty())
+        assertTrue(english.terms.isEmpty())
+        assertTrue(snapshot.withoutSources(setOf(phone)).details.isEmpty())
+        assertTrue(snapshot.withoutSources(setOf(phone)).terms.isEmpty())
+        val delete = Preferences().change(word,Choice.Delete,Stamp(2,tablet))
+        val purge = PersonalBackup(3,Ledger(delete),emptyMap(),emptyList())
+        assertEquals(purge,combineSources(snapshot,purge))
+        assertEquals(purge,combineSources(purge,snapshot))
+        val reset = Preferences().resetLanguages(setOf("pinyin"),Stamp(3,tablet))
+        val empty = PersonalBackup(3,Ledger(reset),emptyMap(),emptyList())
+        assertEquals(empty,combineSources(snapshot,empty))
+        assertEquals(empty,combineSources(empty,snapshot))
+    }
+
     @Test fun appendOnlyUsesExactPrefixAndCompactsAtLimit() {
         val old = packet(2)
         val fresh = packet(4)

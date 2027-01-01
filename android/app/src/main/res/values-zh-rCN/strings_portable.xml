@@ -5,7 +5,8 @@
     <string name="portable_empty">所选项目暂无可备份数据。</string>
     <string name="portable_retrain">数据已恢复。部分个人模型与当前记录不匹配，需重新训练。</string>
     <string name="portable_choose">勾选要备份的数据。</string>
-    <string name="portable_restore">请仅恢复可信备份。用词记录、导入词、Rime 用户词库和常用语会合并，其他选中数据将替换本机数据。应用退出后请重新打开。</string>
+    <string name="portable_restore">请仅恢复可信备份。用词记录、Rime 用户词库和常用语会合并，其他选中数据将替换本机数据。应用退出后请重新打开。</string>
+    <string name="backup_legacy_imports">旧版 Rime 导入记录（合并到普通话词库）</string>
     <string name="portable_missing">暂无数据</string>
     <string name="portable_skip">未选择</string>
     <string name="portable_builtin">随应用提供，在本机编译</string>

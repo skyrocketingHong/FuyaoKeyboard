@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard.lm
 
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDoneException
 import ing.fuyaoskyrocket.keyboard.data.BackupPart
 import ing.fuyaoskyrocket.keyboard.data.PartEstimate
 import ing.fuyaoskyrocket.keyboard.data.Availability
@@ -60,7 +61,11 @@ internal class LearningStore(private val legacy: Boolean = false) {
     // ledger lacks a trustworthy language, so it is kept out of the live vocabulary.
     private val directory = if (legacy) appContext.noBackupFilesDir else File(appContext.noBackupFilesDir, "zh-Hans").also { check(it.isDirectory || it.mkdirs()) }
     private val db = SQLiteDatabase.openOrCreateDatabase(File(directory, "personal-v1.db"), null)
-    val index = WordIndex(db)
+    private val cipher: VocabularyCipher?
+    val index = WordIndex(db,::openWord)
+
+    private fun openWord(id: String, bytes: ByteArray) = cipher?.open(id,bytes) ?: TermCipher.open(id,bytes)
+    private fun sealWord(id: String, text: String) = cipher?.seal(id,text) ?: TermCipher.seal(id,text)
     private val old = AtomicFile(File(directory, "lm-counts"))
 
     private inline fun transaction(body: () -> Unit) {
@@ -88,6 +93,9 @@ internal class LearningStore(private val legacy: Boolean = false) {
             db.version = 1
         }
         check(get("source") != null && get("prefs") != null)
+        cipher = if (legacy) null else VocabularyCipher.load(get(VocabularyCipher.KEY)) {
+            put(VocabularyCipher.KEY,it)
+        }
         // Existing terms, selection receipts and word IDs remain in place.
         if (!legacy) db.execSQL("CREATE TABLE IF NOT EXISTS adapters (id INTEGER PRIMARY KEY, cipher BLOB NOT NULL)")
         if (!legacy) db.execSQL("CREATE TABLE IF NOT EXISTS model_evidence (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
@@ -100,6 +108,12 @@ internal class LearningStore(private val legacy: Boolean = false) {
         if (!legacy) transaction {
             db.execSQL("""CREATE TABLE IF NOT EXISTS word_detail(
                 word TEXT PRIMARY KEY, language TEXT NOT NULL, manual INTEGER NOT NULL, payload BLOB NOT NULL)""")
+            val hasFrequency = db.rawQuery("PRAGMA table_info(word_detail)",null).use { c ->
+                var found = false
+                while (c.moveToNext()) if (c.getString(1) == "frequency") found = true
+                found
+            }
+            if (!hasFrequency) db.execSQL("ALTER TABLE word_detail ADD COLUMN frequency INTEGER NOT NULL DEFAULT 0")
             db.execSQL("CREATE TABLE IF NOT EXISTS word_alias(code TEXT, word TEXT, PRIMARY KEY(code,word))")
             db.execSQL("CREATE INDEX IF NOT EXISTS alias_owner ON word_alias(word)")
         }
@@ -126,8 +140,10 @@ internal class LearningStore(private val legacy: Boolean = false) {
         old.delete()
     }
 
-    private fun get(id: String) = db.rawQuery("SELECT value FROM meta WHERE id=?", arrayOf(id)).use {
-        if (it.moveToFirst()) it.getString(0) else null
+    // The deletion barriers of a large vocabulary can exceed CursorWindow's per-row limit.
+    private fun get(id: String) = db.compileStatement("SELECT value FROM meta WHERE id=?").use {
+        it.bindString(1,id)
+        try { it.simpleQueryForString() } catch (_: SQLiteDoneException) { null }
     }
 
     private fun put(id: String, value: String) =
@@ -194,13 +210,20 @@ internal class LearningStore(private val legacy: Boolean = false) {
 
     fun termCount() = android.database.DatabaseUtils.longForQuery(db,"SELECT COUNT(*) FROM terms",null).toInt()
 
+    fun termCount(language: String): Int {
+        require(language in wordLanguages)
+        return android.database.DatabaseUtils.longForQuery(db,
+            "SELECT count(*) FROM terms LEFT JOIN word_detail ON word=id WHERE coalesce(language,'pinyin')=?",
+            arrayOf(language)).toInt()
+    }
+
     fun activeTerms(rows: Collection<Receipt>): MutableMap<String,String> {
         val words = mutableMapOf<String,String>()
         val ids = rows.asSequence().filter { it.memory != null }.map { it.word }.distinct().toList()
         for (batch in ids.chunked(400)) {
             val filter = batch.joinToString(",") { "?" }
             db.rawQuery("SELECT id,cipher FROM terms WHERE id IN ($filter)",batch.toTypedArray()).use { c ->
-                while (c.moveToNext()) words[c.getString(0)] = TermCipher.open(c.getString(0),c.getBlob(1))
+                while (c.moveToNext()) words[c.getString(0)] = openWord(c.getString(0),c.getBlob(1))
             }
         }
         return words
@@ -210,7 +233,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
         buildMap {
             while (cursor.moveToNext()) {
                 val id = cursor.getString(0)
-                put(id, TermCipher.open(id, cursor.getBlob(1)))
+                put(id, openWord(id,cursor.getBlob(1)))
             }
         }
     }
@@ -219,24 +242,25 @@ internal class LearningStore(private val legacy: Boolean = false) {
         arrayOf<Any>(r.key.number,r.key.source,Json.encodeToString(r)))
 
     fun detail(id: String): WordDetail? = db.rawQuery(
-        "SELECT payload FROM word_detail WHERE word=?", arrayOf(id)).use { c ->
-        if (c.moveToFirst()) readDetail(id, c.getBlob(0)) else null
+        "SELECT payload,frequency FROM word_detail WHERE word=?", arrayOf(id)).use { c ->
+        if (c.moveToFirst()) readDetail(id,c.getBlob(0),c.getInt(1)) else null
     }
 
-    private fun readDetail(id: String, bytes: ByteArray) =
-        Json.decodeFromString<WordDetail>(TermCipher.open("reading:$id", bytes))
+    private fun readDetail(id: String, bytes: ByteArray, frequency: Int) =
+        Json.decodeFromString<WordDetail>(openWord("reading:$id",bytes)).copy(frequency = frequency)
 
-    fun details(): Map<String,WordDetail> = db.rawQuery("SELECT word,payload FROM word_detail", null).use { c ->
+    fun details(): Map<String,WordDetail> = db.rawQuery("SELECT word,payload,frequency FROM word_detail", null).use { c ->
         buildMap {
-            while (c.moveToNext()) put(c.getString(0),readDetail(c.getString(0),c.getBlob(1)))
+            while (c.moveToNext()) put(c.getString(0),readDetail(c.getString(0),c.getBlob(1),c.getInt(2)))
         }
     }
 
     private fun saveDetail(id: String, text: String, meta: WordDetail) {
         meta.validate()
-        val sealed = TermCipher.seal("reading:$id", Json.encodeToString(meta))
-        db.execSQL("INSERT OR REPLACE INTO word_detail VALUES (?,?,?,?)",
-            arrayOf<Any>(id,meta.language,if (meta.manual) 1 else 0,sealed))
+        // Like word_use.uses, the cumulative floor is queryable without opening private words.
+        val sealed = sealWord("reading:$id",Json.encodeToString(meta.copy(frequency = 0)))
+        db.execSQL("INSERT OR REPLACE INTO word_detail(word,language,manual,payload,frequency) VALUES (?,?,?,?,?)",
+            arrayOf<Any>(id,meta.language,if (meta.manual) 1 else 0,sealed,meta.frequency))
         db.execSQL("DELETE FROM word_alias WHERE word=?", arrayOf(id))
         for (alias in meta.aliases(text)) db.execSQL("INSERT INTO word_alias VALUES (?,?)", arrayOf(alias,id))
     }
@@ -254,14 +278,16 @@ internal class LearningStore(private val legacy: Boolean = false) {
 
     fun contains(id: String) = db.rawQuery("SELECT 1 FROM terms WHERE id=?", arrayOf(id)).use { it.moveToFirst() }
 
-    fun frequencies() = db.rawQuery("""SELECT word,sum(uses) FROM word_use
-        WHERE code='' AND uses>0 GROUP BY word""", null).use { c ->
+    fun frequencies() = db.rawQuery("""SELECT word,max(total) FROM (
+        SELECT word,sum(uses) AS total FROM word_use WHERE code='' AND uses>0 GROUP BY word
+        UNION ALL SELECT word,frequency FROM word_detail WHERE frequency>0
+    ) GROUP BY word""", null).use { c ->
         buildMap { while (c.moveToNext()) put(c.getString(0), c.getLong(1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }
     }
 
     /** Clear operations need only identities, so never decrypt a whole vocabulary to select it. */
     fun wordScopes(languages: Set<String>): Map<String,Pair<String,Boolean>> =
-        db.rawQuery("""SELECT id,coalesce(language,'pinyin'),coalesce(manual,0)
+        db.rawQuery("""SELECT id,coalesce(language,'pinyin'),coalesce(manual,0) OR coalesce(frequency,0)>0
             FROM terms LEFT JOIN word_detail ON word=id""", null).use { c ->
             buildMap {
                 while (c.moveToNext()) {
@@ -273,7 +299,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
 
     fun personalWords(language: String, prefs: Preferences, checkActive: () -> Unit): List<PersonalWord> {
         require(language in wordLanguages)
-        val sql = """SELECT t.id, t.cipher, d.payload, a.time, u.code, u.uses, u.touched
+        val sql = """SELECT t.id, t.cipher, d.payload, a.time, u.code, u.uses, u.touched, d.frequency
             FROM terms t LEFT JOIN word_detail d ON t.id=d.word LEFT JOIN added a ON t.id=a.id
             LEFT JOIN word_use u ON t.id=u.word WHERE coalesce(d.language, 'pinyin')=? ORDER BY t.id"""
         return db.rawQuery(sql, arrayOf(language)).use { c ->
@@ -282,9 +308,9 @@ internal class LearningStore(private val legacy: Boolean = false) {
                 while (more) {
                     if (size % 32 == 0) checkActive()
                     val id = c.getString(0)
-                    val word = TermCipher.open(id,c.getBlob(1))
+                    val word = openWord(id,c.getBlob(1))
                     val meta = if (c.isNull(2)) WordDetail(language,emptyList(),false,false,c.getLong(3),Stamp())
-                        else readDetail(id, c.getBlob(2))
+                        else readDetail(id,c.getBlob(2),c.getInt(7))
                     val codes = mutableSetOf<String>()
                     var count = 0L
                     var time = 0L
@@ -298,7 +324,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
                         }
                         more = c.moveToNext()
                     } while (more && c.getString(0) == id)
-                    add(PersonalWord(id,word,meta,count,time,prefs.decisions[id]?.choice ?: Choice.Normal,codes))
+                    add(PersonalWord(id,word,meta,maxOf(count,meta.frequency.toLong()),time,prefs.decisions[id]?.choice ?: Choice.Normal,codes))
                 }
             }
         }
@@ -307,8 +333,33 @@ internal class LearningStore(private val legacy: Boolean = false) {
     private fun term(id: String, text: String, meta: WordDetail? = null) {
         require(if (meta == null) dictionaryTerm(text) && learningId(text) == id
             else wordAllowed(meta.language,text) && wordId(meta.language,text) == id)
-        db.execSQL("INSERT OR REPLACE INTO terms VALUES (?,?)", arrayOf(id, TermCipher.seal(id, text)))
+        db.execSQL("INSERT OR REPLACE INTO terms VALUES (?,?)", arrayOf(id, sealWord(id,text)))
         if (meta != null) saveDetail(id,text,meta)
+    }
+
+    fun importCommitted(marker: String) = get("mergedVocabulary") == marker
+
+    /** One transaction publishes spelling aliases, terms, counters and the optional migration receipt. */
+    fun importWords(
+        batch: ImportedHistory, marker: String?, enabled: Boolean, prefs: Preferences,
+        progress: (ImportProgress) -> Unit
+    ): ImportedHistory.Receipt {
+        val stamp = Stamp(clock + 1,source)
+        val before = termCount("pinyin")
+        lateinit var result: ImportedHistory.Receipt
+        transaction {
+            result = batch.apply(prefs,stamp,System.currentTimeMillis(),enabled,::detail,::contains,
+                put = { entry,meta ->
+                    term(entry.id,entry.word,meta)
+                    db.execSQL("INSERT OR IGNORE INTO added VALUES (?,?)",arrayOf<Any>(entry.id,meta.added))
+                }, count = { termCount("pinyin") }, progress = progress, existingCodes = index::codes)
+            check(result.total == before + result.added)
+            progress(ImportProgress(ImportStage.Committing,batch.entries.size,batch.entries.size))
+            if (result.added + result.updated > 0) put("clock",stamp.number.toString())
+            if (marker != null) put("mergedVocabulary",marker)
+        }
+        if (result.added + result.updated > 0) clock = stamp.number
+        return result
     }
 
     fun append(r: Receipt, text: String?, evicted: Receipt?, prefs: Preferences?, original: Receipt?,
@@ -407,6 +458,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
             for ((id,d) in data.preferences.decisions) if (d.choice == Choice.Pin && d.stamp.number == next)
                 preserveCodes(id,d.stamp)
             for (id in deleted + reset) index.forget(id)
+            for (id in reset - deleted) db.execSQL("UPDATE word_detail SET frequency=0 WHERE word=?",arrayOf(id))
             for (id in deleted) {
                 db.execSQL("DELETE FROM added WHERE id=?", arrayOf(id))
                 db.execSQL("DELETE FROM terms WHERE id=?", arrayOf(id))

@@ -1,19 +1,20 @@
 <resources>
+    <string name="dictionary_my_terms">My words</string>
     <string name="history_import_title">Import from Rime</string>
-    <string name="history_import_note">Import Mandarin Pinyin selections. When personalized learning is on, training uses the highest frequency for each word across sources. Counts are never added together.</string>
-    <string name="history_import_local">Import local sync snapshot</string>
-    <string name="history_import_file">Choose snapshot or backup</string>
-    <string name="history_import_confirm">For the same word and reading, keep the higher frequency. Keep different readings separately. Terms, frequencies and code digests are encrypted on this device. Importing leaves Rime and local typing counts unchanged.</string>
+    <string name="history_import_note">Merge Mandarin selections from Rime on this device. Duplicate words keep the higher frequency and all readings.</string>
+    <string name="history_import_file">Import Rime file</string>
     <string name="history_import_result">Added %1$d, updated %2$d, duplicates %3$d, skipped %4$d.</string>
-    <string name="history_import_no_snapshot">Cannot read the local Pinyin snapshot. Sync user data in Rime or choose a snapshot file.</string>
-    <string name="history_import_failed">Import failed. Check the Pinyin snapshot or unencrypted Rime backup, file access and available space.</string>
-    <string name="history_import_clear">Clear imported records</string>
-    <string name="history_import_clear_note">Only the imported copies will be deleted. Local typing history, Rime user dictionaries and original snapshots will remain.</string>
-    <string name="history_import_cleared">Imported records cleared</string>
-    <string name="history_import_clear_failed">Could not clear imported records</string>
-    <string name="history_import_progress">Processing imported records…</string>
+    <string name="history_import_total">My words in Mandarin now total %1$d.</string>
+    <string name="history_import_failed">Import failed. Check the source, file permissions and free space.</string>
+    <string name="history_import_no_snapshot">Could not import local Rime Pinyin records. Retry when idle or choose Import Rime file from the menu.</string>
     <string name="history_import_unchanged">No changes. Duplicates %1$d, skipped %2$d.</string>
-    <string name="word_in_dictionary">Dictionary selections</string>
-    <string name="word_outside_dictionary">Other typed words</string>
-    <string name="history_import_files">Choose a .userdb.txt file or an unencrypted Rime backup (.fuyaokeyboardbackup or .zip).</string>
+    <string name="history_import_preparing">Preparing import…</string>
+    <string name="history_import_reading">Reading and checking records…</string>
+    <string name="history_import_merging">Merging words…</string>
+    <string name="history_import_committing">Saving dictionary…</string>
+    <string name="history_import_read">Valid records read %1$d</string>
+    <string name="history_import_amount">%1$d of %2$d words</string>
+    <string name="history_import_cancelled">Import cancelled.</string>
+    <string name="history_import_migration">Merge previous Rime imports</string>
+    <string name="history_import_migration_error">Previous Rime imports could not be merged. The original file is intact.</string>
 </resources>

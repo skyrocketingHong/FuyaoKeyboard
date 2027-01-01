@@ -106,6 +106,8 @@ internal fun PersonalBackup.withoutSources(blocked: Set<String>): PersonalBackup
     val words = rows.mapTo(hashSetOf()) { it.word }
     words.addAll(decisions.filterValues { it.choice == Choice.Pin }.keys)
     val allowed = details.filterValues { it.stamp.source !in blocked }
+    if (rows.size == ledger.receipts.size && prefs.legacy.isEmpty() && decisions.size == prefs.decisions.size &&
+        allowed.size == details.size && uses.none { it.latest.source in blocked }) return this
     words.addAll(allowed.keys)
     words.removeAll(details.keys - allowed.keys)
     val scoped = prefs.copy(decisions = decisions, legacy = emptyMap(),

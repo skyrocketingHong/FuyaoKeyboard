@@ -216,7 +216,8 @@ internal class LearningExchange(
         if (files.isEmpty()) merge?.invoke(UUID.randomUUID().toString())
         checkActive()
         val head = if (languages.isNotEmpty()) {
-            val data = snapshot().forSync(languages, models)
+            // Excluding a device must also stop forwarding data previously merged from it.
+            val data = snapshot().forSync(languages, models).withoutSources(blocked)
             val fingerprint = data.fingerprint()
             val ids = if (intact?.content == fingerprint) intact.files else {
                 val delta = data.appendSince(intact)

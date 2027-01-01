@@ -25,7 +25,7 @@ import ing.fuyaoskyrocket.ui.component.*
 internal val BackupPart.label get() = when (this) {
     BackupPart.NativeBase -> R.string.backup_native_base
     BackupPart.Dynamic -> R.string.native_dictionary_dynamic
-    BackupPart.Imported -> R.string.dictionary_source_imported
+    BackupPart.Imported -> R.string.backup_legacy_imports
     BackupPart.PersonalMandarin -> R.string.native_dictionary_mandarin
     BackupPart.PersonalCantonese -> R.string.native_dictionary_cantonese
     BackupPart.PersonalJapanese -> R.string.native_dictionary_japanese
@@ -113,7 +113,7 @@ internal fun Selection(
         trailing = { select(available) }
     )
     for (group in BackupGroup.entries) {
-        val rows = group.parts.filter { if (manifest == null) it !in BackupPart.legacy else it in manifest.selected }
+        val rows = group.parts.filter { if (manifest == null) it !in BackupPart.restoreOnly else it in manifest.selected }
         if (rows.isEmpty()) continue
         val possible = group.parts intersect available
         val count = possible.count { it in selected }

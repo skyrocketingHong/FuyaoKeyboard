@@ -80,8 +80,12 @@ internal fun TrainingSettings() {
         val running = training.running
         if (running) {
             FuyaoLinearProgress(Modifier.fillMaxWidth())
-            NoteText(if (training.waitingForRime) stringResource(R.string.word_training_waiting)
-                else "${training.progress}%")
+            NoteText(when (training.stage) {
+                TrainingStage.Dictionary -> stringResource(R.string.word_training_from_dictionary) +
+                    if (training.progress in 1..99) " ${training.progress}%" else ""
+                TrainingStage.WaitingForRime -> stringResource(R.string.word_training_waiting)
+                TrainingStage.Rime -> stringResource(R.string.word_training_from_rime)
+            })
         }
         SettingsAction(
             if (running) R.string.lm_stop_test else R.string.lm_train,
@@ -94,6 +98,8 @@ internal fun TrainingSettings() {
             "UNCHANGED" -> R.string.sync_no_changes
             "BUSY" -> R.string.word_training_busy
             "NATIVE_ONLY" -> R.string.word_training_native
+            "RIME_ONLY" -> R.string.word_training_rime
+            "MIGRATION_FAILED" -> R.string.word_training_migration_failed
             "RIME_UNAVAILABLE" -> R.string.word_training_unavailable
             "FREQUENCY" -> R.string.word_training_frequency
             "ROLLED_BACK" -> R.string.lm_auto_rollback
@@ -102,7 +108,6 @@ internal fun TrainingSettings() {
             "STOPPED" -> R.string.lm_personal_stopped
             else -> R.string.lm_personal_failed
         }))
-        if (!running && training.importUnavailable) NoteText(stringResource(R.string.word_training_import_error))
         if (state.error) NoteText(stringResource(R.string.lm_personal_failed))
     }
     SettingsGroup {

@@ -45,6 +45,18 @@ class BackupCatalogTest {
         assertTrue(catalog.required(all) > catalog.bytes(all))
     }
 
+    @Test fun newExportsUseOnlyTheNativeLanguagePacketForImportedWords() {
+        val catalog = BackupCatalog(mapOf(Imported to PartEstimate(1, 30), PersonalMandarin to PartEstimate(2, 100)), 4096)
+        assertEquals(setOf(PersonalMandarin), catalog.available)
+        assertTrue(PersonalMandarin in BackupPart.defaults)
+        assertFalse(Imported in BackupPart.defaults)
+        assertFalse(Imported in BackupPart.resources)
+        assertTrue(Imported in BackupPart.restoreOnly)
+        assertTrue(Imported in BackupGroup.Personal.parts)
+        assertFalse(Imported in BackupPart.personal)
+        assertFalse(Imported in BackupPart.legacy)
+    }
+
     @Test fun privateArraysKeepSmallPayloadsReadableAndSplitLargeOnesBetweenRecords() {
         val parts = mutableListOf<String>()
         PrivateRows { name, bytes ->

@@ -40,6 +40,7 @@ import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.toggleGroup
 import ing.fuyaoskyrocket.keyboard.input.voice.digest
+import ing.fuyaoskyrocket.keyboard.lm.HistoryImports
 import ing.fuyaoskyrocket.keyboard.lm.HistoryRefresh
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.rime.backup.BackupPasswordException
@@ -360,6 +361,16 @@ internal class UserDataViewModel : ViewModel() {
                     state.value = TransferState.Report(RestoreReport.portable(inventory.manifest, compatible, blocked,
                         complete = true, prepareSpeech = false))
                     return
+                }
+                // Migrate any existing local imports before taking the engine and database locks.
+                if (compatible.any { it == BackupPart.PersonalMandarin || it in BackupPart.restoreOnly }) {
+                    try {
+                        HistoryImports.migrate()
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (failure: Exception) {
+                        throw BackupSourceError(BackupPart.PersonalMandarin, failure)
+                    }
                 }
                 beginCommit()
                 RimeRepository.importUserData {

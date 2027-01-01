@@ -1,19 +1,20 @@
 <resources>
+    <string name="dictionary_my_terms">我的词条</string>
     <string name="history_import_title">从 Rime 导入</string>
-    <string name="history_import_note">导入普通话拼音选词记录。开启个性化学习后，训练时同一词在不同来源中取最高词频，不累加。</string>
-    <string name="history_import_local">导入本机同步快照</string>
-    <string name="history_import_file">选择快照或备份文件</string>
-    <string name="history_import_confirm">同词同音只保留较高词频，不同读音分别保留。词条、词频和编码摘要在本机加密保存。导入不会修改 Rime 或增加本机输入次数。</string>
+    <string name="history_import_note">将本机 Rime 普通话选词记录合并到词库。同词保留较高词频和所有读音。</string>
+    <string name="history_import_file">从 Rime 文件导入</string>
     <string name="history_import_result">新增 %1$d 条，更新 %2$d 条，重复 %3$d 条，跳过 %4$d 条。</string>
-    <string name="history_import_no_snapshot">无法读取本机拼音快照。请先在 Rime 中同步用户资料，或选择快照文件。</string>
-    <string name="history_import_failed">导入失败。请使用完整的拼音快照或未加密的 Rime 词库备份，检查文件权限与存储空间。</string>
-    <string name="history_import_clear">清除导入记录</string>
-    <string name="history_import_clear_note">只删除手动导入的副本。本机输入记录、Rime 用户词库和原始快照都会保留。</string>
-    <string name="history_import_cleared">已清除导入记录</string>
-    <string name="history_import_clear_failed">未能清除导入记录</string>
-    <string name="history_import_progress">正在处理导入记录…</string>
+    <string name="history_import_total">普通话「我的词条」现有 %1$d 个词。</string>
+    <string name="history_import_failed">导入失败，请检查来源、文件权限和剩余空间。</string>
+    <string name="history_import_no_snapshot">未能导入本机 Rime 拼音记录。请在空闲时重试，或在右上角菜单选择「从 Rime 文件导入」。</string>
     <string name="history_import_unchanged">没有变化。重复 %1$d 条，跳过 %2$d 条。</string>
-    <string name="word_in_dictionary">库内选词</string>
-    <string name="word_outside_dictionary">库外用词</string>
-    <string name="history_import_files">请选择 .userdb.txt 快照或未加密的 Rime 备份（.fuyaokeyboardbackup 或 .zip）。</string>
+    <string name="history_import_preparing">正在准备导入…</string>
+    <string name="history_import_reading">正在读取并校验记录…</string>
+    <string name="history_import_merging">正在合并词条…</string>
+    <string name="history_import_committing">正在保存词库…</string>
+    <string name="history_import_read">已读取 %1$d 条有效记录</string>
+    <string name="history_import_amount">%1$d / %2$d 个词</string>
+    <string name="history_import_cancelled">已取消导入。</string>
+    <string name="history_import_migration">合并以前导入的 Rime 记录</string>
+    <string name="history_import_migration_error">以前导入的 Rime 记录未能合并，原文件已保留。</string>
 </resources>

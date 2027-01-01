@@ -154,7 +154,6 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             if (next.native) {
                 activeSchemaCached = next.entry()
                 dictionaryId = next.learningDictionary
-                if (next.supportsMandarinModel) HistoryImports.prepare()
                 LocalLearning.prepare()
                 activeSpelling = FuzzyPinyin.fromDirections(next.fuzzy)
                 if (next.method == "pinyin" && next.supportsMandarinModel) lifecycle.lifecycleScope.launch { TextModels.loadKnowledge() }
@@ -670,10 +669,9 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             }
             lifecycle.lifecycleScope.launch {
                 // Recompute an open native composition after a cold load, replacement or clear.
-                combine(HistoryImports.snapshot, TextModels.knowledgeStatus, NativeLexicons.revision,
-                    ModelPolicy.restoration) { _, _, _, _ -> Unit }.collect {
+                combine(TextModels.knowledgeStatus, NativeLexicons.revision,
+                    ModelPolicy.restoration) { _, _, _ -> Unit }.collect {
                     onEngine {
-                        if (native && profile?.supportsMandarinModel == true) HistoryImports.prepare()
                         if (native && !composition.empty) refreshNative()
                     }
                 }

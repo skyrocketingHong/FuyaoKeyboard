@@ -63,6 +63,33 @@ class LearningExchangeTest {
         }
     }
 
+    @Test fun importedFrequencyTravelsAsOneMandarinRecordAndBlockedDevicesAreNotRelayed() = runBlocking {
+        val phone = Peer("phone", "圆满成功")
+        val tablet = Peer("tablet", "工作完成")
+        val imported = WordDetail("pinyin", listOf("yuan man cheng gong"), true, false, 1L,
+            Stamp(1,phone.id), frequency = 41)
+        phone.data = PersonalBackup(3,Ledger(),phone.data.terms,emptyList(),details = mapOf(phone.word to imported))
+        phone.sync()
+        assertTrue(server.values.none { it.decodeToString().contains("圆满成功") })
+        tablet.sync()
+        assertEquals(imported, tablet.data.details[phone.word])
+        assertEquals(1,tablet.data.ledger.receipts.size)
+        assertTrue(tablet.data.uses.isEmpty())
+        val original = tablet.report.receipts.getValue(tablet.id)
+        tablet.sync()
+        assertFalse(tablet.report.changed)
+        tablet.sync(tablet.config.copy(blocked = setOf(phone.id)))
+        assertNotEquals(original, tablet.report.receipts.getValue(tablet.id))
+        // Exclusion concerns transmission only. The local entry is unchanged.
+        assertEquals(imported, tablet.data.details[phone.word])
+        assertFalse(phone.id in tablet.report.receipts)
+        val observer = Peer("third", "关注细节")
+        observer.sync(observer.config.copy(blocked = setOf(phone.id)))
+        assertFalse(phone.word in observer.data.terms)
+        assertFalse(phone.word in observer.data.details)
+        assertTrue(tablet.word in observer.data.terms)
+    }
+
     @Test fun expandingScopeRevisitsUnchangedPeersWithoutReplayingRimeOrRevivingDeletes() = runBlocking {
         val a = Peer("phone", "圆满成功")
         val b = Peer("tablet", "工作完成")

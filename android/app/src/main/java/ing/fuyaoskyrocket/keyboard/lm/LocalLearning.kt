@@ -131,7 +131,8 @@ internal object LocalLearning {
     private var memory = PhraseMemory(decisions)
     @Volatile private var loaded = false
     @Volatile private var transferring = false
-    val ready get() = loaded && !transferring
+    @Volatile private var importing = false
+    val ready get() = loaded && !transferring && !importing
     private val comparisons = hashSetOf<Stamp>()
     private var latestSelection: Triple<String, Stamp, Int>? = null
     val revision = MutableStateFlow(0L)
@@ -191,18 +192,44 @@ internal object LocalLearning {
         }
     }
 
-    // A manual dictionary respects existing exclusions without loading learning events or training.
-    suspend fun prepareHistoryFilter() = withContext(writer) {
-        if (!loaded && File(app.noBackupFilesDir, "zh-Hans/personal-v1.db").exists()) {
-            val saved = store.preferences()
-            synchronized(this@LocalLearning) { if (!loaded) decisions = saved }
+    suspend fun importCommitted(marker: String) = withContext(writer) { store.importCommitted(marker) }
+
+    /** The same writer orders imports, selections and edits. Never hold the ranking monitor
+     * across a bulk transaction: while it runs the IME can still decode the base dictionary. */
+    suspend fun importWords(batch: ImportedHistory, marker: String?, enabled: Boolean,
+                            progress: (ImportProgress) -> Unit) = withContext(writer) {
+        val policy = synchronized(this@LocalLearning) {
+            check(!ModelPolicy.restoring && !app.isDirectBootMode)
+            load()
+            importing = true
+            decisions
+        }
+        try {
+            val result = store.importWords(batch,marker,enabled,policy) { step ->
+                ensureActive()
+                check(!ModelPolicy.restoring)
+                progress(step)
+            }
+            if (result.added + result.updated > 0 || marker != null) {
+                val explicit = store.manualIds()
+                synchronized(this@LocalLearning) {
+                    manual.clear()
+                    manual.addAll(explicit)
+                    changed()
+                }
+                if (marker == null) PersonalTraining.nativeChanged() else PersonalTraining.vocabularyMigrated()
+                PersonalTraining.schedule()
+            }
+            result
+        } finally {
+            importing = false
+            vocabularyRevision.value++
         }
     }
 
-    fun allowHistory(text: String): Boolean {
-        val id = learningId(text)
-        val policy = decisions
-        return !transferring && !policy.blocks(id)
+    suspend fun count(language: String) = withContext(Dispatchers.IO) {
+        check(!app.isDirectBootMode && !ModelPolicy.restoring)
+        store.termCount(language)
     }
 
     fun pinned(word: String) = ready && decisions.decisions[learningId(word)]?.choice == Choice.Pin
@@ -438,10 +465,10 @@ internal object LocalLearning {
         if (previous != null) require(store.contains(previous) && (store.detail(previous)?.language ?: "pinyin") == language)
         val old = store.detail(id)
         if (mode != Choice.Ignore && previous != id && language != "english") require(readings.isNotEmpty())
-        val preserved = if (previous == id) readings else (old?.readings.orEmpty() + readings).distinct()
-        val codes = if (preserved.isEmpty() && previous == id) old?.fixedCodes.orEmpty() + store.index.codes(id) else emptySet()
-        val detail = WordDetail(language,preserved,manual = mode != Choice.Ignore || old?.manual == true,
-            derived = false, added = old?.added ?: System.currentTimeMillis(), stamp = stamp, fixedCodes = codes, inDictionary = old?.inDictionary)
+        val base = old ?: WordDetail(language,emptyList(),false,false,System.currentTimeMillis(),stamp)
+        val keys = if (base.manual) emptySet() else store.index.codes(id)
+        val detail = if (mode == Choice.Ignore) base.copy(readings = readings,frequency = 0,stamp = stamp)
+            else base.withReadings(readings,previous == id,keys,stamp)
         detail.validate()
         val rename = setOfNotNull(previous?.takeIf { it != id })
         var updated = if (rename.isEmpty()) decisions else decisions.change(previous!!,Choice.Delete,stamp,language)
@@ -491,8 +518,9 @@ internal object LocalLearning {
             val stamp = next()
             val keep = selected.keys - deleted
             val updated = decisions.resetLanguages(languages,stamp)
-            val rules = keep.associateWith { Decision(stamp, decisions.decisions[it]?.choice ?: Choice.Normal) }
-            val scope = decisions.languages.filterKeys { it in keep }
+            val rules = decisions.decisions.filter { (id, rule) -> id in keep && rule.choice != Choice.Normal }
+                .mapValues { (_,rule) -> Decision(stamp,rule.choice) }
+            val scope = decisions.languages.filterKeys { it in rules }
             val rows = receipts.filterNot { it.language in languages }
             applyEdit(Ledger(updated.copy(decisions = updated.decisions + rules,
                 languages = updated.languages + scope),rows),deleted,
@@ -657,13 +685,15 @@ internal object LocalLearning {
 
     @Synchronized fun restoreParts(
         learning: PersonalBackup?, dictionary: PersonalBackup?, models: PersonalBackup?, transaction: String,
-        associations: PersonalBackup? = null
+        associations: PersonalBackup? = null, imported: ImportedHistory? = null
     ): Boolean {
         val local = snapshot()
         val linked = if (associations == null) local else local.combine(associations, associations, null)
         val words = dictionary?.let { it.upgradeUses(learning?.ledger?.receipts ?: it.ledger.receipts) }
-        val restored = linked.combine(learning, words, models)
-        if (learning != null || dictionary != null || associations != null) {
+        val combined = linked.combine(learning, words, models)
+        val origin = (dictionary ?: learning ?: associations)?.ledger?.preferences ?: Preferences()
+        val restored = if (imported == null) combined else combined.absorb(imported,next(),System.currentTimeMillis(),origin)
+        if (learning != null || dictionary != null || associations != null || imported != null) {
             PersonalTraining.nativeChanged(local.invalidatedWords(restored.ledger, restored.terms.keys, restored.uses))
         } else PersonalTraining.stop()
         val evidence = when {

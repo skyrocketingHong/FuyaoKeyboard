@@ -13,7 +13,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
+import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
 import ing.fuyaoskyrocket.keyboard.lm.ModelPolicy
+import ing.fuyaoskyrocket.keyboard.lm.PersonalWords
 import ing.fuyaoskyrocket.keyboard.lm.TextModels
 import ing.fuyaoskyrocket.keyboard.nativeime.NativeLexicons
 import ing.fuyaoskyrocket.keyboard.nativeime.Dictionary
@@ -45,12 +47,33 @@ internal enum class DictionaryResource(
 @Composable
 internal fun DictionaryCatalog(
     language: DictionaryLanguage, list: LazyListState, padding: PaddingValues,
-    languagePicker: @Composable () -> Unit, open: (DictionaryResource) -> Unit
+    languagePicker: @Composable () -> Unit, tools: DictionaryTools, migrationFailed: Boolean,
+    showWords: () -> Unit, open: (DictionaryResource) -> Unit
 ) {
+    val revision by LocalLearning.revision.collectAsStateWithLifecycle()
+    var count by remember(language) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(language, revision) {
+        count = try {
+            PersonalWords.count(language.method)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            -1
+        }
+    }
     FuyaoLazyPage(state = list, padding = padding, safe = false) {
         item { languagePicker() }
+        if (migrationFailed && language == DictionaryLanguage.Mandarin) item { MigrationRetry(tools) }
         item {
             SettingsGroup {
+                val amount = count
+                FuyaoPreference(stringResource(R.string.dictionary_my_terms),
+                    summary = when (amount) {
+                        null -> stringResource(R.string.loading)
+                        -1 -> stringResource(R.string.native_dictionary_failure)
+                        else -> stringResource(R.string.lm_term_count, amount)
+                    },
+                    onClick = showWords)
                 for (resource in DictionaryResource.forLanguage(language)) key(resource.id) {
                     SettingsDestination(resource.title, resourceSummary(resource, language.method)) { open(resource) }
                 }

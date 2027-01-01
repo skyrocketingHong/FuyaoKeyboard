@@ -1,19 +1,20 @@
 <resources>
+    <string name="dictionary_my_terms">Meine Wörter</string>
     <string name="history_import_title">Aus Rime importieren</string>
-    <string name="history_import_note">Importiere die Pinyin-Auswahl für Mandarin. Bei aktiviertem personalisiertem Lernen verwendet das Training pro Wort nur die höchste Häufigkeit aller Quellen.</string>
-    <string name="history_import_local">Lokalen Abgleichstand importieren</string>
-    <string name="history_import_file">Stand oder Sicherung auswählen</string>
-    <string name="history_import_confirm">Bei gleichem Wort und gleicher Lesart bleibt der höhere Wert erhalten. Andere Lesarten bleiben getrennt. Wörter, Häufigkeiten und Code-Hashwerte werden lokal verschlüsselt. Rime und lokale Eingabezähler bleiben unverändert.</string>
+    <string name="history_import_note">Lokale Pinyin-Einträge aus Rime übernehmen. Bei gleichen Wörtern bleiben die höhere Häufigkeit und alle Lesungen erhalten.</string>
+    <string name="history_import_file">Rime-Datei importieren</string>
     <string name="history_import_result">Neu %1$d, aktualisiert %2$d, doppelt %3$d, übersprungen %4$d.</string>
-    <string name="history_import_no_snapshot">Der lokale Pinyin-Stand ist nicht lesbar. Synchronisiere die Benutzerdaten in Rime oder wähle eine Datei.</string>
-    <string name="history_import_failed">Import fehlgeschlagen. Prüfe den Pinyin-Stand oder die unverschlüsselte Rime-Sicherung, die Berechtigungen und den freien Speicherplatz.</string>
-    <string name="history_import_clear">Importierte Einträge löschen</string>
-    <string name="history_import_clear_note">Nur die importierten Kopien werden gelöscht. Der lokale Eingabeverlauf, die Rime-Benutzerwörterbücher und die Originaldateien bleiben erhalten.</string>
-    <string name="history_import_cleared">Importierte Einträge gelöscht</string>
-    <string name="history_import_clear_failed">Importierte Einträge konnten nicht gelöscht werden</string>
-    <string name="history_import_progress">Importierte Einträge werden verarbeitet…</string>
+    <string name="history_import_total">Meine Wörter auf Mandarin insgesamt %1$d.</string>
+    <string name="history_import_failed">Import fehlgeschlagen. Prüfe Quelle, Dateizugriff und freien Speicherplatz.</string>
+    <string name="history_import_no_snapshot">Lokale Pinyin-Daten aus Rime konnten nicht importiert werden. Versuche es im Leerlauf erneut oder wähle im Menü „Rime-Datei importieren“.</string>
     <string name="history_import_unchanged">Keine Änderungen. Doppelt %1$d, übersprungen %2$d.</string>
-    <string name="word_in_dictionary">Aus dem Wörterbuch</string>
-    <string name="word_outside_dictionary">Außerhalb des Wörterbuchs</string>
-    <string name="history_import_files">Wähle eine .userdb.txt-Datei oder eine unverschlüsselte Rime-Sicherung (.fuyaokeyboardbackup oder .zip).</string>
+    <string name="history_import_preparing">Import wird vorbereitet…</string>
+    <string name="history_import_reading">Einträge werden gelesen und geprüft…</string>
+    <string name="history_import_merging">Wörter werden zusammengeführt…</string>
+    <string name="history_import_committing">Wörterbuch wird gespeichert…</string>
+    <string name="history_import_read">Gelesene gültige Einträge %1$d</string>
+    <string name="history_import_amount">%1$d von %2$d Wörtern</string>
+    <string name="history_import_cancelled">Import abgebrochen.</string>
+    <string name="history_import_migration">Frühere Rime-Importe übernehmen</string>
+    <string name="history_import_migration_error">Frühere Rime-Importe konnten nicht zusammengeführt werden. Die ursprüngliche Datei ist erhalten.</string>
 </resources>

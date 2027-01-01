@@ -29,48 +29,25 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.*
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 import java.text.DateFormat
-import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Date
 import kotlinx.coroutines.*
 
-internal enum class WordFilter(val label: Int) {
-    All(R.string.filter_all), Dictionary(R.string.word_in_dictionary), Unlisted(R.string.word_outside_dictionary),
-    Manual(R.string.word_manual), Learned(R.string.word_learned),
-    Pinned(R.string.lm_pin), Ignored(R.string.lm_ignore)
-}
-
 internal enum class WordOrder(val label: Int) {
-    Recent(R.string.word_recent), Count(R.string.word_count), Added(R.string.word_added),
-    Text(R.string.word_text), Reading(R.string.word_reading)
+    Count(R.string.word_count), Recent(R.string.word_recent)
 }
 
-/** Sort once per snapshot and ordering, then filter the same ordering as the user types. */
+/** Sort once per snapshot and ordering, then search in that order without copying the unfiltered list. */
 internal class OrderedWords(entries: List<PersonalWord>, order: WordOrder) {
     private val rows = entries.sortedWith(when (order) {
-        WordOrder.Recent -> compareByDescending<PersonalWord> { it.lastUsed }
-        WordOrder.Count -> compareByDescending<PersonalWord> { it.count }
-        WordOrder.Added -> compareByDescending<PersonalWord> { it.added }
-        WordOrder.Text -> compareBy<PersonalWord> { it.text }
-        WordOrder.Reading -> compareBy<PersonalWord> { it.readings.firstOrNull() ?: it.text }
+        WordOrder.Recent -> compareByDescending<PersonalWord> { it.lastUsed }.thenByDescending { it.count }
+        WordOrder.Count -> compareByDescending<PersonalWord> { it.count }.thenByDescending { it.lastUsed }
     }.thenBy { it.text })
 
-    fun matchingWords(
-        query: String, filter: WordFilter, since: Long = 0L, checkActive: () -> Unit = {}
-    ): List<PersonalWord> {
-        val search = query.trim().takeIf { it.isNotEmpty() }?.let(::PersonalWordQuery)
-        if (search == null && filter == WordFilter.All && since == 0L) return rows
+    fun matchingWords(query: String, checkActive: () -> Unit = {}): List<PersonalWord> {
+        val search = query.trim().takeIf { it.isNotEmpty() }?.let(::PersonalWordQuery) ?: return rows
         return rows.filterIndexed { index, word ->
             if (index % 128 == 0) checkActive()
-            word.lastUsed >= since && when (filter) {
-                WordFilter.All -> true
-                WordFilter.Dictionary -> word.inDictionary == true
-                WordFilter.Unlisted -> word.inDictionary == false
-                WordFilter.Manual -> word.manual
-                WordFilter.Learned -> !word.manual
-                WordFilter.Pinned -> word.choice == Choice.Pin
-                WordFilter.Ignored -> word.choice == Choice.Ignore
-            } && (search == null || word.matches(search))
+            word.matches(search)
         }
     }
 }
@@ -80,9 +57,8 @@ internal fun readingList(text: String) = text.split(',', '，', '\n').map { it.t
 
 internal class WordQuery {
     var text by mutableStateOf("")
-    var filter by mutableStateOf(WordFilter.All)
-    var order by mutableStateOf(WordOrder.Recent)
-    var period by mutableIntStateOf(0)
+    var order by mutableStateOf(WordOrder.Count)
+    var showMerged by mutableStateOf(false)
     var index = 0
     var offset = 0
 }
@@ -95,7 +71,7 @@ internal class WordDraft(val language: DictionaryLanguage, val original: Persona
     val changed get() = word != initial || reading != sounds
 }
 
-/** Per navigation entry. Private text, filters and drafts never enter saved state or route arguments. */
+/** Per navigation entry. Search text and drafts never enter saved state or route arguments. */
 internal class DictionaryTools : ViewModel() {
     private val queries = mutableMapOf<Pair<DictionaryLanguage, String>, WordQuery>()
     fun query(language: DictionaryLanguage, source: String) = queries.getOrPut(language to source) { WordQuery() }
@@ -103,11 +79,13 @@ internal class DictionaryTools : ViewModel() {
     var selected by mutableStateOf<Set<String>?>(null)
     var deleting by mutableStateOf<Set<String>?>(null)
     var error by mutableIntStateOf(0)
-    var busy by mutableStateOf(false)
-        private set
+    val importer = RimeImportState(viewModelScope)
+    private var editing by mutableStateOf(false)
+    val busy get() = editing || importer.busy
 
     fun forgetPrivateState() {
         queries.clear()
+        importer.resetResult()
         selected = null
         deleting = null
         draft = null
@@ -116,7 +94,8 @@ internal class DictionaryTools : ViewModel() {
 
     fun perform(action: suspend () -> Unit) {
         if (busy || ModelPolicy.restoring) return
-        busy = true
+        editing = true
+        importer.resetResult()
         error = 0
         viewModelScope.launch {
             try {
@@ -132,7 +111,7 @@ internal class DictionaryTools : ViewModel() {
                     else -> R.string.lm_personal_failed
                 }
             } finally {
-                busy = false
+                editing = false
             }
         }
     }
@@ -216,20 +195,6 @@ internal fun LearningSheet(language: DictionaryLanguage, tools: DictionaryTools,
 }
 
 @Composable
-private fun WordFilters(query: WordQuery) {
-    SettingsGroup {
-        FuyaoChoicePreference(stringResource(R.string.word_filter), WordFilter.entries.map { stringResource(it.label) },
-            query.filter.ordinal, { query.filter = WordFilter.entries[it] })
-        FuyaoChoicePreference(stringResource(R.string.word_order), WordOrder.entries.map { stringResource(it.label) },
-            query.order.ordinal, { query.order = WordOrder.entries[it] })
-        FuyaoChoicePreference(stringResource(R.string.word_period),
-            listOf(stringResource(R.string.filter_all), stringResource(R.string.word_today),
-                stringResource(R.string.word_days, 7), stringResource(R.string.word_days, 30)),
-            query.period, { query.period = it })
-    }
-}
-
-@Composable
 private fun PersonalRow(
     word: PersonalWord, language: DictionaryLanguage, tools: DictionaryTools, exits: DeleteEffects,
     date: DateFormat, open: Boolean, expand: () -> Unit
@@ -238,17 +203,6 @@ private fun PersonalRow(
     val checked = selected?.contains(word.id) == true
     val summary = listOfNotNull(
         word.readings.joinToString(", ").ifBlank { null },
-        when (word.inDictionary) {
-            true -> stringResource(R.string.word_in_dictionary)
-            false -> stringResource(R.string.word_outside_dictionary)
-            null -> null
-        },
-        when {
-            word.manual -> stringResource(R.string.word_manual)
-            word.derived -> stringResource(R.string.word_create)
-            word.inDictionary == null -> stringResource(R.string.word_learned)
-            else -> null
-        },
         stringResource(R.string.word_times, word.count),
         word.lastUsed.takeIf { it > 0L }?.let { date.format(Date(it)) },
         when (word.choice) {
@@ -288,13 +242,22 @@ private fun PersonalRow(
 internal fun PersonalWordList(
     language: DictionaryLanguage, tools: DictionaryTools, query: WordQuery, list: LazyListState,
     padding: PaddingValues, languagePicker: @Composable () -> Unit, pending: Pair<String, String>?,
-    onImportHistory: () -> Unit
+    migrationFailed: Boolean
 ) {
     val version by LocalLearning.revision.collectAsStateWithLifecycle()
     var retry by remember { mutableIntStateOf(0) }
     var source by remember(language) { mutableStateOf<List<PersonalWord>?>(null) }
     var failed by remember(language, retry) { mutableStateOf(false) }
+    var ordered by remember(language) { mutableStateOf<OrderedWords?>(null) }
+    var found by remember(language) { mutableStateOf<List<PersonalWord>?>(null, referentialEqualityPolicy()) }
     LaunchedEffect(language, version, retry) {
+        // Do not show the old row count next to a new import receipt while loading a large merge.
+        if (language == DictionaryLanguage.Mandarin &&
+            (tools.importer.busy || tools.importer.receipt != null || HistoryImports.migration.value != null)) {
+            source = null
+            ordered = null
+            found = null
+        }
         try {
             source = PersonalWords.list(language.method)
             failed = false
@@ -305,26 +268,25 @@ internal fun PersonalWordList(
             source = null
         }
     }
-    var ordered by remember(language) { mutableStateOf<OrderedWords?>(null) }
-    var found by remember(language) { mutableStateOf<List<PersonalWord>?>(null, referentialEqualityPolicy()) }
     val text = query.text
-    val filter = query.filter
     val order = query.order
-    val period = query.period
     LaunchedEffect(source, order) {
         ordered = source?.let { withContext(Dispatchers.Default) { OrderedWords(it, order) } }
     }
-    LaunchedEffect(ordered, text, filter, period) {
+    LaunchedEffect(ordered, text) {
         val words = ordered
         if (words == null) {
             found = null
             return@LaunchedEffect
         }
         if (text.isNotBlank()) delay(160)
-        val days = listOf(0L, 1L, 7L, 30L)[period]
-        val since = if (days == 0L) 0L else LocalDate.now().minusDays(days - 1)
-            .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        found = withContext(Dispatchers.Default) { words.matchingWords(text, filter, since) { ensureActive() } }
+        found = withContext(Dispatchers.Default) { words.matchingWords(text) { ensureActive() } }
+    }
+    LaunchedEffect(query, query.showMerged) {
+        if (query.showMerged) {
+            list.requestScrollToItem(0)
+            query.showMerged = false
+        }
     }
     LaunchedEffect(pending, source) {
         val request = pending ?: return@LaunchedEffect
@@ -347,7 +309,7 @@ internal fun PersonalWordList(
     val exits = rememberDeleteEffects(keys)
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val date = remember(locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale) }
-    var expanded by remember(language, text, filter, order, period, tools.selected != null) { mutableStateOf<String?>(null) }
+    var expanded by remember(language, text, order, tools.selected != null) { mutableStateOf<String?>(null) }
     FuyaoBackHandler(expanded != null) { expanded = null }
     val prefs = AppPrefs.getInstance().keyboard
     rememberPreferenceRevision(prefs)
@@ -355,9 +317,16 @@ internal fun PersonalWordList(
         item { languagePicker() }
         if (tools.selected == null) {
             if (language == DictionaryLanguage.Mandarin) item {
-                SettingsGroup { SettingsAction(R.string.history_import_title, !tools.busy, onClick = onImportHistory) }
+                if (migrationFailed) MigrationRetry(tools)
+                else SettingsGroup {
+                    NoteText(stringResource(R.string.history_import_note))
+                    SettingsAction(R.string.history_import_title, !tools.busy) {
+                        expanded = null
+                        tools.importer.start(null, query)
+                    }
+                    ImportResult(tools.importer)
+                }
             }
-            item { WordFilters(query) }
             item { WordSearch(query, R.string.word_search) }
         } else if (results.isNotEmpty()) item {
             val selected = tools.selected.orEmpty()

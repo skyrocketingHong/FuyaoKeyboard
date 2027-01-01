@@ -22,63 +22,55 @@ class PersonalDictionaryTest {
         val target = word("你好", "ni hao", manual = true)
         val records = OrderedWords(List(150) { word("词$it") } + target, WordOrder.Recent)
         for (query in listOf(" 好 ", "ni hao", "nihao", "nihc", "64426")) {
-            assertEquals(listOf(target), records.matchingWords(query, WordFilter.All))
+            assertEquals(listOf(target), records.matchingWords(query))
         }
-        assertTrue(records.matchingWords("不存在", WordFilter.All).isEmpty())
+        assertTrue(records.matchingWords("不存在").isEmpty())
     }
 
-    @Test fun filtersBySourceAndStateWithoutDuplicatingPinnedWords() {
-        val manual = word("添加", manual = true, choice = Choice.Pin)
-        val learned = word("学习", count = 2, recent = 11)
-        val ignored = word("忽略", choice = Choice.Ignore)
-        val records = OrderedWords(listOf(manual, learned, ignored), WordOrder.Recent)
-        fun filter(filter: WordFilter, since: Long = 0L) =
-            records.matchingWords("", filter, since).toSet()
-        assertEquals(setOf(manual), filter(WordFilter.Manual))
-        assertEquals(setOf(learned, ignored), filter(WordFilter.Learned))
-        assertEquals(setOf(manual), filter(WordFilter.Pinned))
-        assertEquals(setOf(ignored), filter(WordFilter.Ignored))
-        assertEquals(setOf(learned), filter(WordFilter.All, 11L))
-        assertTrue(filter(WordFilter.All, 12L).isEmpty())
+    @Test fun historyShowsAllSourcesAndPinsTogetherInAStableOrder() {
+        val selected = word("你好","ni hao",count = 3,recent = 15,inDictionary = true)
+        val composed = word("你好世界","ni hao shi jie",count = 6,recent = 11,inDictionary = false)
+        val migrated = word("世界","shi jie",count = 9)
+        val manual = word("添加",manual = true,choice = Choice.Pin)
+        val ignored = word("隐藏",choice = Choice.Ignore)
+        val rows = listOf(selected,composed,migrated,manual,ignored)
+        val words = OrderedWords(rows,WordOrder.Count)
+        assertEquals(listOf(migrated,composed,selected,manual,ignored), words.matchingWords(""))
+        assertEquals(listOf(composed,selected), words.matchingWords("nihao"))
+        assertEquals(rows.toSet(), OrderedWords(rows,WordOrder.Recent).matchingWords("").toSet())
     }
 
-    @Test fun dictionaryFiltersUseConfirmedOriginsAndKeepLegacyRecordsUnclassified() {
-        val selected = word("你好", "ni hao", count = 3, recent = 15, inDictionary = true)
-        val composed = word("你好世界", "ni hao shi jie", count = 6, recent = 11, inDictionary = false)
-        val old = word("世界", "shi jie", count = 9, recent = 10)
-        val unused = word("手动", manual = true)
-        val records = OrderedWords(listOf(selected,composed,old,unused), WordOrder.Count)
-        assertEquals(listOf(old,composed,selected,unused), records.matchingWords("", WordFilter.All))
-        assertEquals(listOf(selected), records.matchingWords("你好", WordFilter.Dictionary))
-        assertEquals(listOf(composed), records.matchingWords("nihao", WordFilter.Unlisted))
-        assertTrue(records.matchingWords("", WordFilter.Unlisted, 12L).isEmpty())
+    @Test fun progressReportsOnlyMeasuredTotalsAndCommitCannotBeCancelled() {
+        assertNull(ImportProgress(ImportStage.Preparing).fraction)
+        assertNull(ImportProgress(ImportStage.Reading, 20).fraction)
+        assertEquals(.25f,ImportProgress(ImportStage.Merging, 25,100).fraction)
+        assertEquals(1f,ImportProgress(ImportStage.Merging, 101,100).fraction)
+        assertTrue(ImportProgress(ImportStage.Merging, 64,100).canCancel)
+        assertFalse(ImportProgress(ImportStage.Committing).canCancel)
     }
 
     @Test fun largeListsReuseTheirOrderAndObsoleteSearchesCanStopEarly() {
         val template = word("用词", "yong ci")
-        val words = OrderedWords(List(20_000) { template }, WordOrder.Added)
-        val all = words.matchingWords("", WordFilter.All)
-        assertSame(all, words.matchingWords(" ", WordFilter.All))
+        val words = OrderedWords(List(20_000) { template }, WordOrder.Count)
+        val all = words.matchingWords("")
+        assertSame(all, words.matchingWords(" "))
         var checks = 0
         assertThrows(kotlinx.coroutines.CancellationException::class.java) {
-            words.matchingWords("unmatched", WordFilter.All) {
+            words.matchingWords("unmatched") {
                 if (++checks == 2) throw kotlinx.coroutines.CancellationException()
             }
         }
         assertEquals(2, checks)
-        assertEquals(all, words.matchingWords("yongci", WordFilter.Learned))
+        assertEquals(all, words.matchingWords("yongci"))
     }
 
     @Test fun orderingUsesTheSelectedMetric() {
         val first = word("乙", "yi", added = 10, recent = 50, count = 2)
         val second = word("丙", "bing", added = 20, recent = 40, count = 4)
         val records = listOf(first, second)
-        fun sorted(order: WordOrder) = OrderedWords(records, order).matchingWords("", WordFilter.All)
+        fun sorted(order: WordOrder) = OrderedWords(records, order).matchingWords("")
         assertEquals(first, sorted(WordOrder.Recent).first())
         assertEquals(second, sorted(WordOrder.Count).first())
-        assertEquals(second, sorted(WordOrder.Added).first())
-        assertEquals(second, sorted(WordOrder.Reading).first())
-        assertEquals(second, sorted(WordOrder.Text).first())
     }
 
     @Test fun searchesAndDraftsCannotTeachTheWordBeingEdited() {

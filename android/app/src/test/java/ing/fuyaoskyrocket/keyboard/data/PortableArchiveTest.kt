@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.data
 
+import ing.fuyaoskyrocket.keyboard.lm.ImportedHistory
+import ing.fuyaoskyrocket.keyboard.lm.Ledger
+import ing.fuyaoskyrocket.keyboard.lm.PersonalBackup
+import ing.fuyaoskyrocket.keyboard.lm.learningId
+import ing.fuyaoskyrocket.keyboard.lm.protectTo
+import ing.fuyaoskyrocket.keyboard.lm.readPacket
 import ing.fuyaoskyrocket.keyboard.rime.backup.BackupProtection
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -53,6 +61,52 @@ class PortableArchiveTest {
             assertFalse(inventory.hasSchema())
             assertTrue(inventory.hasInputSource(parts))
             assertFalse(inventory.hasInputSource(parts - BackupPart.NativeBase))
+        }
+    }
+
+    @Test fun legacyImportsCanBeSelectedAlongsideTheMandarinPacket() {
+        val legacy = BackupPart.Imported
+        val mandarin = BackupPart.PersonalMandarin
+        val text = "测试"
+        val id = learningId(text)
+        val words = PersonalBackup(3,Ledger(),mapOf(id to text),emptyList())
+        val bytes = ByteArrayOutputStream().apply {
+            DataOutputStream(this).use { output ->
+                output.writeInt(1)
+                output.writeUTF(text)
+                output.writeInt(12)
+                output.writeUTF(learningId("native:pinyin:ceshi"))
+                output.writeUTF("")
+                output.writeUTF(learningId("native:t9:23744"))
+            }
+        }.toByteArray()
+        BackupProtection(false, false, true, "test passphrase".toCharArray()).use { key ->
+            val payload = temp.newFile()
+            payload.outputStream().use { key.encrypt(bytes.inputStream(),bytes.size,it,legacy.name) }
+            val archive = PortableArchive {}
+            val file = temp.newFile()
+            val parts = setOf(legacy,mandarin)
+            val packet = temp.newFile()
+            words.protectTo(packet,key,mandarin.name)
+            archive.add(legacy,payload,"data")
+            archive.add(mandarin,packet,"data")
+            archive.write(file,archive.manifest(parts,"27.3",false),key)
+            val work = temp.newFolder()
+            val inventory = archive.inspect(file,work,key)
+            inventory.extract(parts) {}
+            val restored = readPacket(mandarin.directory(work).resolve("data"),key,mandarin.name)
+            checkPersonalPart(mandarin,restored)
+            assertEquals(words,restored)
+            val plain = ByteArrayOutputStream()
+            key.decrypt(legacy.directory(work).resolve("data"),plain,legacy.name,BackupProtection.MAX_LEARNING)
+            val entry = ImportedHistory.decode(plain.toByteArray()).entries.single()
+            assertEquals(id, entry.id)
+            assertEquals(12, entry.frequency)
+            assertTrue(entry.readings.isEmpty())
+            val corrupt = PortableArchive {}
+            corrupt.add(legacy,payload,"other")
+            corrupt.write(file,corrupt.manifest(setOf(legacy),"27.3",false),key)
+            assertThrows(IllegalArgumentException::class.java) { corrupt.inspect(file,temp.newFolder(),key) }
         }
     }
 
