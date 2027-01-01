@@ -62,6 +62,44 @@ class KnowledgeLexiconTest {
         assertEquals(words[0], first(1,pinned = true))
     }
 
+    @Test fun browseMatchesTextAndSpellingWithTheSameDynamicWeightsAsSearch() = runBlocking {
+        val rows = listOf(
+            Triple("接口", "jie kou", 1200),
+            Triple("你好", "ni hao", 1000),
+            Triple("你们", "ni men", 1100),
+            Triple("USB3.0接口", "u s b 3 . 0 jie kou", 900)
+        )
+        val data = ByteBuffer.allocate(1024).order(ByteOrder.LITTLE_ENDIAN)
+        data.put("FYKNOW02".encodeToByteArray()).putInt(1).putInt(rows.size)
+        data.position(16 + (rows.size + 1) * 4)
+        val today = (System.currentTimeMillis() / 86_400_000L).toInt()
+        rows.forEachIndexed { i, (word, reading, base) ->
+            val utf8 = word.encodeToByteArray()
+            val code = reading.encodeToByteArray()
+            data.putInt(16 + i * 4, data.position())
+            data.putShort(utf8.size.toShort()).putShort(code.size.toShort()).putInt(base)
+            data.put(if (word == "你好") 2.toByte() else 1.toByte()).put(1)
+            data.putShort(1000).putInt(1).putInt(today + 1).putInt(1).put(utf8).put(code)
+        }
+        data.putInt(16 + rows.size * 4, data.position())
+        val lexicon = KnowledgeLexicon.open(temp.newFile().apply { writeBytes(data.array().copyOf(data.position())) })
+        val exact = lexicon.exact("USB3.0jiekou")
+        val all = lexicon.browse("  ")
+        assertEquals(listOf("你好", "接口", "你们", "USB3.0接口"), all.map { it.text })
+        assertEquals(1250, all.first().weight)
+        val weights = mutableMapOf<String, Int>()
+        lexicon.visit { _, weight, at -> weights[lexicon.word(at)] = weight }
+        assertEquals(weights, all.associate { it.text to it.weight })
+        assertEquals("ni hao", lexicon.browse("NI'hao").single().reading)
+        assertEquals(listOf("你好", "你们"), lexicon.browse("你").map { it.text })
+        assertEquals(lexicon.browse("接口"), lexicon.browse(" jie KOU "))
+        assertEquals("USB3.0接口", lexicon.browse("usb3.0jie").single().text)
+        assertTrue(lexicon.browse("missing").isEmpty())
+        assertTrue(lexicon.browse("'").isEmpty())
+        assertEquals(listOf("USB3.0接口"), exact)
+        assertEquals(exact, lexicon.exact("USB3.0jiekou"))
+    }
+
     @Test fun signedUpdatesRejectTamperingAndRollbackDoesNotLowerHighWaterMark() {
         val key = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
         val store = KnowledgeStore(temp.newFolder(), key.public.encoded.sha256())

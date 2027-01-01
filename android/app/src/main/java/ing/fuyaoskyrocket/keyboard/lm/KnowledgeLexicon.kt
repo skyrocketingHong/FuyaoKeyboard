@@ -8,6 +8,9 @@ import java.nio.channels.FileChannel
 import java.nio.file.LinkOption
 import java.nio.file.StandardOpenOption
 import kotlin.math.pow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /** A validated, read-only FYKNOW02 map. Trie leaves retain offsets, not a second copy of every string. */
 internal class KnowledgeLexicon private constructor(private val data: ByteBuffer) {
@@ -75,16 +78,43 @@ internal class KnowledgeLexicon private constructor(private val data: ByteBuffer
         return words.sortedByDescending { it.second }.map { it.first }.distinct().take(8)
     }
 
+    private fun weight(at: Int, today: Long): Int {
+        val base = data.getInt(at + 4)
+        val age = (today - data.getInt(at + 16)).coerceAtLeast(0L)
+        val boost = if (u8(at + 8) == 2)
+            (base * 0.25 * u16(at + 10) / 1000.0 * 0.5.pow(age / 14.0)).toInt() else 0
+        return (base + boost).coerceAtMost(1_000_000)
+    }
+
     fun visit(add: (List<String>, Int, Int) -> Unit) {
         val today = System.currentTimeMillis() / 86_400_000L
         for (i in 0 until count) {
             val at = offset(i)
-            val base = data.getInt(at + 4)
-            val age = (today - data.getInt(at + 16)).coerceAtLeast(0L)
-            val boost = if (u8(at + 8) == 2)
-                (base * 0.25 * u16(at + 10) / 1000.0 * 0.5.pow(age / 14.0)).toInt() else 0
-            add(reading(at).split(' '), (base + boost).coerceAtMost(1_000_000), at)
+            add(reading(at).split(' '), weight(at, today), at)
         }
+    }
+
+    data class Entry(val text: String, val reading: String, val weight: Int)
+
+    /** Scan this immutable snapshot off the IME thread. No browsing state is retained by the map. */
+    suspend fun browse(query: String): List<Entry> = withContext(Dispatchers.Default) {
+        val text = query.trim()
+        val code = text.filterNot { it.isWhitespace() || it == '\'' || it == '’' }.lowercase()
+        val today = System.currentTimeMillis() / 86_400_000L
+        val result = ArrayList<Entry>()
+        for (i in 0 until count) {
+            if (i % 64 == 0) ensureActive()
+            val at = offset(i)
+            val word = word(at)
+            val reading = reading(at)
+            if (text.isEmpty() || word.contains(text, ignoreCase = true) ||
+                code.isNotEmpty() && reading.replace(" ", "").contains(code)) {
+                result.add(Entry(word, reading, weight(at, today)))
+            }
+        }
+        ensureActive()
+        result.sortWith(compareByDescending<Entry> { it.weight }.thenBy { it.text }.thenBy { it.reading })
+        result
     }
 
     companion object {
