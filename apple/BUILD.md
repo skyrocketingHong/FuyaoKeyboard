@@ -53,7 +53,7 @@ V6.1 uses Format 6, runtime fuyao-gqa-v2 and ranker v61 with an additional latti
 
 The six-layer V7 preview `7.0.0-preview.1` uses Format 6. Some earlier Mac builds support only Format 4. If you use one of those builds, update both the settings app and input method with a Format 6 installer for your channel, even if the product version matches.
 
-On Mac, open Input and Models › Input Model. On iPhone and iPad, open Text Prediction. Under Local Model, choose Import Model or Dynamic Dictionary… and select the Apple package `KeyboardCoreML.zip`. The Android `keyboard.zip` and Wanxiang archives are incompatible with this importer. Verify that the model shows `F6` and version `7.0.0-preview.1`.
+On Mac, open Input and Models › Input Model and choose Import… under Local Model. On iPhone and iPad, open Text Prediction and choose Import Model or Dynamic Dictionary… to select the Apple package `KeyboardCoreML.zip`. The Android `keyboard.zip` and Wanxiang archives are incompatible with this importer. Verify that the model shows `F6` and version `7.0.0-preview.1`.
 
 This keyboard enables enhanced search after validating the model. A separate dynamic dictionary is optional. Search reserves slots for whole abbreviations. If the T9 reading remains unknown, it checks words and individual characters in the first eight native candidates. Conflicting readings leave the original code intact. This preview is for local trials pending full input evaluation.
 
@@ -91,6 +91,14 @@ The Mac input method merges snapshots when idle. If prompted, switch to Fuyao Ke
 
 Dictionary-only sync needs no passphrase. To include personal learning and the ranking model, enter the same 12–256 character passphrase on each Mac. The device folder also holds encrypted learning data in `keyboard-learning-v1.bin` and the validated personal ranker in `keyboard-ranking-v1.bin`. A received ranker is a fallback when no local model exists. Local training takes precedence. Other Rime clients can continue using the dictionary snapshots.
 
+### Settings and files on Mac
+
+Press ⌘F to search settings and Return to open a matching page. In Input Schemes, reorder schemes or change each scheme’s input language. Expand Edit Configuration, choose a YAML file and press ⌘S to save and deploy. When choosing another input mode, compare it with the current mode before clicking Apply Input Mode or pressing ⌘Return.
+
+Drag a folder, scheme ZIP or a matching pair of scheme and Wanxiang ZIPs from Finder to Input Schemes. In Input Model, drop the Wanxiang file in the Wanxiang section or drop a local model or dynamic lexicon in Local Model. For backups, switch to Restore Data in Backup and Sync before dropping a file. Confirm the import to start verification. Restoring also requires selecting items and confirming the changes. If the sync credentials are unavailable, grant access or retry. The app keeps the stored plan intact.
+
+In Clipboard and Phrases, filter entries, hold ⌘ to select multiple items, use the context menu or press Delete to request removal. Double-click an ordinary entry to edit it. Press ⌘N in Phrases to add a phrase. Sensitive entries are excluded from search and cannot be edited or saved as phrases. Use Manage Words… in Personal Learning to find and forget learned words.
+
 ### Input Switching and Indicators on Mac
 
 Switch to Fuyao once to start the input method process. Rules keep working when the settings window closes. Open Keyboard › Input Switching and Indicators, choose Add App, select a running app or an application bundle and pick an enabled source. Initially there are no rules and other apps keep the current source. If you also use [Input Source Pro](https://github.com/runjuu/InputSourcePro), configure each app in only one utility.
@@ -101,7 +109,7 @@ Switch to Fuyao once to start the input method process. Rules keep working when 
 | On Activation | Select the specified source | Keep the temporary choice until the next activation |
 | Remember Last | Use the specified source the first time, then restore the last choice | Remember the choice for this app until the input method exits |
 
-Use the input menu to lock the current source for the app. Unlocking restores the previous rule. Pause automatic switching or remove individual rules in settings. Automatic switching pauses during macOS secure input. These rules select macOS input sources. Fuyao’s internal Rime schema and language preferences remain under Typing and Shortcuts.
+Use the input menu to lock the current source for the app. Unlocking restores the previous rule. In settings, expand an app to change its behavior or source, or remove its rule. You can also pause automatic switching. Automatic switching pauses during macOS secure input. These rules select macOS input sources. Fuyao’s internal Rime schema and language preferences remain under Typing and Shortcuts.
 
 Enable the indicator to display a keycap, icon, or icon and name when switching input sources or toggling Fuyao’s English mode. Preview it near the caret, by the pointer, or at the top or bottom of the display. Choose a duration or keep it visible. The caret comes from the active Fuyao input client and falls back to the pointer. Focus and Caps Lock updates rely on events delivered to Fuyao. Reduce Motion disables fades. Enable the menu bar item separately.
 
