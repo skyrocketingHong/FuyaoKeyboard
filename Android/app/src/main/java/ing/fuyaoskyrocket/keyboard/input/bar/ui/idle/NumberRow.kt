@@ -21,7 +21,7 @@ import kotlin.math.abs
 
 @SuppressLint("ViewConstructor")
 class NumberRow(ctx: Context, theme: Theme) : BaseKeyboard(ctx, theme, Layout.map { digits ->
-    if (ctx.landscapeLayout().split) KeyboardRow(digits.take(5), right = digits.drop(5)) else KeyboardRow(digits)
+    if (ctx.landscapeLayout().separatePanels) KeyboardRow(digits.take(5), right = digits.drop(5)) else KeyboardRow(digits)
 }) {
 
     private var gestureStartEvent: MotionEvent? = null

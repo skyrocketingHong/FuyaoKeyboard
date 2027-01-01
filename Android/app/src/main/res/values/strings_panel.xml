@@ -33,6 +33,7 @@
     <string name="floating_down">Move keyboard down</string>
     <string name="landscape_split">Split with an empty center</string>
     <string name="landscape_split_numbers">Split with a number pad</string>
+    <string name="landscape_split_joined">Split with a continuous background</string>
     <string name="bottom_inset_offset">Bottom inset adjustment</string>
     <string name="clipboard_segmentation">Split clipboard text into links, words and numbers</string>
     <string name="clipboard_split">Split text</string>

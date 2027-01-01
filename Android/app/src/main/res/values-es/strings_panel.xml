@@ -36,6 +36,7 @@
     <string name="floating_down">Bajar el teclado</string>
     <string name="landscape_split">Dividido con el centro vacío</string>
     <string name="landscape_split_numbers">Dividido con teclado numérico</string>
+    <string name="landscape_split_joined">Dividido con fondo continuo</string>
     <string name="bottom_inset_offset">Ajuste del espacio inferior</string>
     <string name="clipboard_segmentation">Separar enlaces, palabras y números del portapapeles</string>
     <string name="clipboard_split">Dividir texto</string>

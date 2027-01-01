@@ -14,8 +14,7 @@ import kotlin.math.roundToInt
 
 internal data class KeyRowGeometry(
     val skin: KeyboardSkin, val top: Int = 0, val bottom: Int = 0, val groupInset: Int = 0,
-    val proStyle: GboardProStyle? = null, val appearance: KeyAppearance? = null,
-    val layout: LandscapeLayout = LandscapeLayout.Full
+    val proStyle: GboardProStyle? = null, val appearance: KeyAppearance? = null
 )
 
 /** Large Classic spacing must leave room for the key even on a short or very narrow row. */
@@ -54,16 +53,15 @@ internal class KeyboardFaces(context: Context, theme: Theme, private val main: B
     private val skin = if (main) theme.keyboardSkin else KeyboardSkin.Material
     private val pro = theme.proStyle.takeIf { main }
     private val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    private val layout = if (main) context.landscapeLayout() else LandscapeLayout.Full
     private val density = context.resources.displayMetrics.density
     private val appearance = if (main) ThemeManager.prefs.keys(skin).snapshot(landscape) else null
 
-    fun row(index: Int, count: Int, startsWithShift: Boolean): KeyRowGeometry {
-        if (pro != null && pro != GboardProStyle.Expressive)
-            return KeyRowGeometry(skin, proStyle = pro, appearance = appearance, layout = layout)
-        // The floating Apple deck uses the phone's taller gaps in the same touch rows.
-        val compact = skin == KeyboardSkin.Apple && layout == LandscapeLayout.Floating
+    // Only floating letter caps use phone spacing. Keep keypad and function keys unchanged.
+    val compactLetters = skin == KeyboardSkin.Apple && context.landscapeLayout() == LandscapeLayout.Floating
+
+    fun row(index: Int, count: Int, startsWithShift: Boolean, compact: Boolean = false): KeyRowGeometry {
+        if (pro != null && pro != GboardProStyle.Expressive) return KeyRowGeometry(skin, proStyle = pro, appearance = appearance)
         return keyRowGeometry(skin, index, count, landscape && !compact, density, startsWithShift, main, appearance?.vertical ?: 1f)
-            .copy(proStyle = pro, appearance = appearance, layout = layout)
+            .copy(proStyle = pro, appearance = appearance)
     }
 }

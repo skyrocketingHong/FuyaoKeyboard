@@ -40,10 +40,6 @@ import ing.fuyaoskyrocket.keyboard.input.broadcast.ReturnKeyDrawableComponent
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateComponent
 import ing.fuyaoskyrocket.keyboard.input.keyboard.CommonKeyActionListener
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardWindow
-import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction
-import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyActionListener
-import ing.fuyaoskyrocket.keyboard.input.keyboard.LangSwitchBehavior
-import ing.fuyaoskyrocket.keyboard.input.picker.PickerWindow
 import ing.fuyaoskyrocket.keyboard.input.keyboard.LandscapeLayout
 import ing.fuyaoskyrocket.keyboard.input.keyboard.landscapeLayout
 import ing.fuyaoskyrocket.keyboard.input.keyboard.splitKeyboardBands
@@ -358,12 +354,12 @@ class InputView(
         val end = if (hand > 0) keyboardView.width - side - hand else preeditInset
         preedit.view.setPaddingRelative(preeditInset, 0, end, 0)
         topRow.setPadding(barInset, 0, barInset, 0)
-        if (keyboardLayout.split) kawaiiBar.setSplitHand(hand)
+        if (keyboardLayout.separatePanels) kawaiiBar.setSplitHand(hand)
     }
 
     /** Only key rows are split. Lists, pickers, dictation and staged reveals need the full viewport. */
     private fun syncSplitPanel() {
-        if (!keyboardLayout.split) return
+        if (!keyboardLayout.separatePanels) return
         val split = if (windowManager.isAttached(keyboardWindow) && !windowManager.revealing && dictation == null) {
             SplitPanelShape(appliedSidePadding, topRow.bottom, topRow.bottom + windowManager.bodyHeight,
                 keyboardLayout == LandscapeLayout.SplitNumbers)
@@ -458,20 +454,6 @@ class InputView(
 
     internal val emojiSearchInput get() = emojiPicker.searchInput
 
-    internal fun floatingEmoji(hold: LangSwitchBehavior?) {
-        if (hold != null) emojiSearchInput?.let { it.toggle(); return }
-        if (hold == null && windowManager.isAttached(emojiPicker)) {
-            returnToKeys()
-            return
-        }
-        val action = when (hold) {
-            null -> KeyAction.PickerSwitchAction(PickerWindow.Key.Emoji)
-            LangSwitchBehavior.ToggleActivate -> KeyAction.ToggleAscii
-            LangSwitchBehavior.NextInputMethodApp -> KeyAction.LangSwitchAction
-        }
-        commonKeyActionListener.listener.onKeyAction(action, KeyActionListener.Source.Keyboard)
-    }
-
     internal fun closeOverlay() = closePickerOverlay() || kawaiiBar.closeSettings()
 
     private fun closePickerOverlay() = cardMenu.dismiss() || emojiPicker.closeOverlay() || symbolPicker.closeOverlay()
@@ -498,7 +480,6 @@ class InputView(
 
     internal fun showPanelRecording(listening: Boolean) {
         dock?.recording(listening)
-        keyboardWindow.recording(listening)
     }
 
     internal fun stopPanelRecording() =
@@ -526,7 +507,6 @@ class InputView(
         val restricted = protectedEditor(info.inputType, info.imeOptions) ||
             capFlags.has(CapabilityFlag.Password) || capFlags.has(CapabilityFlag.Sensitive)
         dock?.setRestricted(restricted)
-        keyboardWindow.setRestricted(restricted)
         broadcaster.onStartInput(info, capFlags)
         returnKeyDrawable.updateDrawableOnEditorInfo(info)
         if (focusChangeResetKeyboard || !restarting || windowManager.isAttached(voiceWindow)) {

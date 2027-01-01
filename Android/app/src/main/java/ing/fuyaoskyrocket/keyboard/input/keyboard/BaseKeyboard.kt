@@ -77,7 +77,6 @@ abstract class BaseKeyboard internal constructor(
     // a rather large threshold effectively disables swipe of the direction
     private val disabledSwipeThreshold = dp(800f)
 
-    private val assignedKeyIds = mutableSetOf<Int>()
     private val keyRows: List<ViewGroup>
     private val swipeUpdates = mutableListOf<() -> Unit>()
     private var profile = InputProfile.Simplified
@@ -88,12 +87,16 @@ abstract class BaseKeyboard internal constructor(
         val faces = KeyboardFaces(context, theme, mainKeyboard)
         keyRows = keyLayout.mapIndexed { rowIndex, layout ->
             val row = layout.left
-            val geometry = faces.row(rowIndex, keyLayout.size, layout.right.isEmpty() && row.firstOrNull() is CapsKey)
+            val startsWithShift = layout.right.isEmpty() && row.firstOrNull() is CapsKey
+            val geometry = faces.row(rowIndex, keyLayout.size, startsWithShift)
+            val letters = if (faces.compactLetters && row.any { it is AlphabetKey })
+                faces.row(rowIndex, keyLayout.size, startsWithShift, compact = true) else geometry
+            fun create(key: KeyDef) = createKeyView(key, if (key is AlphabetKey) letters else geometry)
             if (layout.right.isNotEmpty()) {
-                return@mapIndexed SplitKeyRow(context, layout) { createKeyView(it, geometry) }
+                return@mapIndexed SplitKeyRow(context, layout, ::create)
             }
             val slots = touchSlots(row, expandKeypressArea)
-            val keyViews = row.map { createKeyView(it, geometry) }
+            val keyViews = row.map(::create)
             // The phone Pinyin layout uses equal-width letters and centers the nine-key row.
             constraintLayout Row@{
                 isMotionEventSplittingEnabled = true
@@ -140,30 +143,17 @@ abstract class BaseKeyboard internal constructor(
             is KeyDef.Appearance.Image -> ImageKeyView(context, theme, def.appearance, row)
         }.apply {
             // Long presses and concurrent key previews are keyed by view ID, including in split rows.
-            if (id == View.NO_ID || !assignedKeyIds.add(id)) id = View.generateViewId()
-            fun labelHold(label: Int) {
+            if (id == View.NO_ID || def is SpaceKey && spaceKeys.isNotEmpty()) id = View.generateViewId()
+            if (def is EmojiKey) {
+                contentDescription = context.getString(R.string.picker_emoji)
                 ViewCompat.replaceAccessibilityAction(
                     this,
                     AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
-                    context.getString(label)
+                    context.getString(R.string.rime_toggle_ascii)
                 ) { view, _ -> view.performLongClick() }
             }
-            when (def) {
-                is EmojiKey -> {
-                    contentDescription = context.getString(R.string.picker_emoji)
-                    labelHold(def.hold.stringRes)
-                }
-                is LanguageKey -> contentDescription = context.getString(prefs.keyboard.langSwitchKeyBehavior.getValue().stringRes)
-                is LayoutSwitchKey -> if (def.holdForSymbols) labelHold(R.string.picker_symbols)
-                is VoiceKey -> contentDescription = context.getString(R.string.voice_input_title)
-                is HideKeyboardKey -> {
-                    contentDescription = context.getString(R.string.hide_keyboard)
-                    labelHold(R.string.landscape_layout)
-                    setOnLongClickListener { anchor ->
-                        onAction(KeyAction.ShowLayouts(anchor))
-                        true
-                    }
-                }
+            if (def is LanguageKey) {
+                contentDescription = context.getString(prefs.keyboard.langSwitchKeyBehavior.getValue().stringRes)
             }
             soundEffect = when (def) {
                 is SpaceKey -> InputFeedbacks.SoundEffect.SpaceBar

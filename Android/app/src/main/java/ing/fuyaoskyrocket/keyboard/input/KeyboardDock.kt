@@ -22,7 +22,6 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyboardSizeDraft
 import ing.fuyaoskyrocket.keyboard.input.keyboard.LandscapeLayout
-import ing.fuyaoskyrocket.keyboard.input.keyboard.LangSwitchBehavior
 import ing.fuyaoskyrocket.keyboard.input.bar.toolbarResources
 import ing.fuyaoskyrocket.keyboard.input.keyboard.landscapeLayout
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
@@ -34,15 +33,14 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
     private val prefs = AppPrefs.getInstance().keyboard
     private val floating = context.landscapeLayout() == LandscapeLayout.Floating
     private val labels = context.toolbarResources()
-    private val emojiHold = if (prefs.showLangSwitchKey.getValue()) prefs.langSwitchKeyBehavior.getValue()
-        else LangSwitchBehavior.ToggleActivate
+    private val controls = prefs.customDock.getValue()
     private val heightPref = prefs.dockHeight.let {
         if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) it.second else it.first
     }
-    var rowHeight = dp(heightPref.getValue().coerceIn(44, 80))
+    var rowHeight = dp(if (controls) heightPref.getValue().coerceIn(44, 80) else 44)
         private set
     private var side = dp(prefs.dockSide.getValue().coerceIn(0, 72))
-    private val buttonWidth = dp(56)
+    private val buttonWidth = if (controls) dp(56) else 0
     // The dock already applies the user's side padding. Reserve just the two
     // fixed hit targets, including when the vendor reparents this whole row.
     val panelSlot = FrameLayout(context).also { slot ->
@@ -89,29 +87,26 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
                 if (!dispatchingTouchClick && !hasTouch) InputFeedbacks.hapticFeedback(this)
                 action()
             }
-            this@KeyboardDock.addView(this, LayoutParams(buttonWidth, LayoutParams.MATCH_PARENT,
+            if (controls) this@KeyboardDock.addView(this, LayoutParams(buttonWidth, LayoutParams.MATCH_PARENT,
                 gravity or Gravity.CENTER_VERTICAL))
         }
 
-    private val leading = button(
-        if (floating) R.drawable.ic_ms_emoji_emotions else R.drawable.ic_ms_language,
-        if (floating) R.string.picker_emoji else R.string.dock_cycle, Gravity.START
-    ) {
-        if (floating) service?.floatingEmoji() else service?.openLanguagePicker(cycle = true)
+    private val leading = button(R.drawable.ic_ms_language, R.string.dock_cycle, Gravity.LEFT) {
+        service?.openLanguagePicker(cycle = true)
     }.apply {
         if (service != null) {
             setOnLongClickListener {
                 if (!isEnabled) return@setOnLongClickListener false
                 if (!hasTouch) InputFeedbacks.hapticFeedback(this, KeyFeedbackEvent.Hold)
-                if (floating) service.floatingEmoji(emojiHold) else service.openLanguagePicker(this)
+                service.openLanguagePicker(this)
                 true
             }
             androidx.core.view.ViewCompat.replaceAccessibilityAction(this,
                 androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
-                labels.getString(if (floating) emojiHold.stringRes else R.string.dock_list)) { _, _ -> performLongClick() }
+                labels.getString(R.string.dock_list)) { _, _ -> performLongClick() }
         }
     }
-    private val voice = button(R.drawable.ic_ms_mic, R.string.voice_input_title, Gravity.END) {
+    private val voice = button(R.drawable.ic_ms_mic, R.string.voice_input_title, Gravity.RIGHT) {
         service?.toggleDockVoice()
     }
     private val disc = ImageView(context).apply {
@@ -133,7 +128,7 @@ internal class KeyboardDock(context: Context, private val theme: Theme, private 
 
     fun preview(draft: KeyboardSizeDraft?) {
         fun read(field: ManagedPreference.PInt) = draft?.takeIf { it.field === field }?.value ?: field.getValue()
-        rowHeight = dp(read(heightPref).coerceIn(44, 80))
+        rowHeight = dp(if (controls) read(heightPref).coerceIn(44, 80) else 44)
         side = dp(read(prefs.dockSide).coerceIn(0, 72))
         val size = read(prefs.dockIconSize)
         leading.resizeIcon(size)

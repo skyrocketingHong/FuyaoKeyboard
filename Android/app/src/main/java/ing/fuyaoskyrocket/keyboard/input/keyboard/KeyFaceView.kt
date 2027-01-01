@@ -69,8 +69,6 @@ internal class KeyFaceView(
 
     private val gridCell = def is KeyDef.Appearance.Text && def.displayText.isEmpty()
     internal val skin = row.skin
-    internal val layoutMode = row.layout
-    private val compactSpace = layoutMode != LandscapeLayout.Full && def.viewId == R.id.button_space
     private val classicSkin = skin == KeyboardSkin.Classic
     private var hintScale = AppPrefs.getInstance().keyboard.hintScale
     private val material = skin == KeyboardSkin.Material
@@ -94,10 +92,7 @@ internal class KeyFaceView(
     val groupInset = if (def.viewId == R.id.button_caps || def.viewId == R.id.button_backspace)
         row.groupInset else 0
     private val glass = ThemeManager.prefs.blurKeyboard.getValue()
-    private val neutralAppleCap = theme.appleGlass && layoutMode != LandscapeLayout.Full &&
-        (def as? KeyDef.Appearance.Image)?.src != R.drawable.ic_ms_keyboard_hide
     private val role = when {
-        neutralAppleCap -> GlassRole.Letter
         def.variant == Variant.Accent -> GlassRole.Action
         def.viewId == R.id.button_space || def is KeyDef.Appearance.AltText -> GlassRole.Letter
         def is KeyDef.Appearance.Text && def.variant == Variant.Normal &&
@@ -119,7 +114,6 @@ internal class KeyFaceView(
         proStyle != null && proStyle != GboardProStyle.Expressive -> theme.keyTextColor
         proStyle != null && role == GlassRole.Action -> theme.accentKeyTextColor
         proStyle != null -> if (def.variant == Variant.Alternative) theme.altKeyTextColor else theme.keyTextColor
-        neutralAppleCap -> theme.keyTextColor
         appleGlass && role == GlassRole.Action -> Color.WHITE
         glass && !gridCell && !paletteCap && role != GlassRole.Action ->
             if (theme.isDark) Color.WHITE else 0xff101216.toInt()
@@ -237,7 +231,6 @@ internal class KeyFaceView(
 
     private fun applyModernFace() {
         val color = when {
-            neutralAppleCap && (bordered || def.variant == Variant.Accent) -> theme.keyBackgroundColor
             def.viewId == R.id.button_space -> theme.spaceBarColor
             def.variant == Variant.Accent -> theme.accentKeyBackgroundColor
             pill -> theme.altKeyBackgroundColor
@@ -518,7 +511,6 @@ internal class KeyFaceView(
         scaleMode = AutoScaleTextView.Mode.Proportional
         useLetterMetrics = def is KeyDef.Appearance.AltText && def.displayText.singleOrNull()?.isLetter() == true
         val size = when {
-            compactSpace -> 16f
             def.explicitBaseSize || skin == KeyboardSkin.Classic || def.displayText.isEmpty() -> def.textSize
             def.viewId == R.id.button_space -> if (landscape) 10f else 12f
             def.textSize <= 16f -> functionLabelSize
@@ -538,7 +530,7 @@ internal class KeyFaceView(
                 tuning?.functionWeight ?: skin.design.functionWeight
             else tuning?.normalWeight ?: skin.design.letterWeight
         )
-        if (skin == KeyboardSkin.Apple && !compactSpace && def.viewId == R.id.button_space) {
+        if (skin == KeyboardSkin.Apple && def.viewId == R.id.button_space) {
             gravity = Gravity.END or Gravity.BOTTOM
             setTextColor(faceInk.alpha(.74f))
         } else setTextColor(faceInk)
@@ -554,7 +546,7 @@ internal class KeyFaceView(
     private fun setLabelPadding(mainText: AutoScaleTextView) {
         val x = if (def.viewId == R.id.button_space) hMargin + dp(5) else hMargin + dp(1)
         val y = if (def.margin) vMargin + dp(1) else 0
-        mainText.setPadding(x, y, x, if (skin == KeyboardSkin.Apple && !compactSpace && def.viewId == R.id.button_space) dp(4) else y)
+        mainText.setPadding(x, y, x, if (skin == KeyboardSkin.Apple && def.viewId == R.id.button_space) dp(4) else y)
     }
 
     private fun createIcon(def: KeyDef.Appearance.Image) = imageView {

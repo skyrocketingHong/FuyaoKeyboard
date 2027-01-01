@@ -5,6 +5,5 @@
     <item name="button_lang" type="id"/>
     <item name="button_space" type="id"/>
     <item name="button_emoji" type="id"/>
-    <item name="button_voice" type="id"/>
     <item name="button_return" type="id"/>
 </resources>

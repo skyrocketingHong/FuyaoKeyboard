@@ -30,9 +30,13 @@ internal fun KeyboardRow.splitSpans(
     width: Int, density: Float, numbers: Boolean = center.isNotEmpty()
 ): List<KeySpan> = buildList {
     val (hand, pad) = splitKeyboardBands(width, density, numbers)
-    val indent = (hand * leading).roundToInt()
+    // Keep the six-column thumb reach on every letter row. Function keys retain
+    // their normal proportions, so the shorter right rows leave room towards the gap.
+    val indent = (hand * (letterInset ?: 0f) / 6).roundToInt()
+    fun handWidth(keys: List<KeyDef>) = if (letterInset == null) hand.toDouble()
+        else hand * keys.sumOf { it.percentWidth.toDouble() } / .6
 
-    fun group(keys: List<KeyDef>, start: Int, size: Int) {
+    fun group(keys: List<KeyDef>, start: Int, size: Double) {
         if (keys.isEmpty()) return
         val weight = keys.sumOf { it.percentWidth.toDouble() }
         var consumed = 0.0
@@ -45,9 +49,10 @@ internal fun KeyboardRow.splitSpans(
         }
     }
 
-    group(left, indent, hand - indent - (hand * leftTrailing).roundToInt())
-    group(center, (width - pad) / 2, pad)
-    group(right, width - hand + indent, hand - indent)
+    val rightWidth = handWidth(right)
+    group(left, indent, handWidth(left))
+    group(center, (width - pad) / 2, pad.toDouble())
+    group(right, width - indent - rightWidth.roundToInt(), rightWidth)
 }
 
 @SuppressLint("ViewConstructor") // Programmatic IME views require the active layout and theme.

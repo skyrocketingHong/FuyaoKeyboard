@@ -428,7 +428,7 @@ class KeyboardPreviewUi internal constructor(
         val size = previewSize()
         intrinsicWidth = previewWidth(size.floatingWidthPx)
         val layout = ctx.landscapeLayout()
-        val split = layout.split && table == null && bar != PreviewBar.LiveSpectrum && bar != PreviewBar.Spectrum
+        val split = layout.separatePanels && table == null && bar != PreviewBar.LiveSpectrum && bar != PreviewBar.Spectrum
         val hand = if (split) splitKeyboardBands(
             (intrinsicWidth - 2 * size.sidePaddingPx).coerceAtLeast(0), ctx.resources.displayMetrics.density,
             layout == LandscapeLayout.SplitNumbers

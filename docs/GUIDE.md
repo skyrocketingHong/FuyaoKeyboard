@@ -84,11 +84,12 @@ Password and other restricted fields hide actions that access input content. The
 Select **Keyboard appearance → Layout → Landscape → Landscape keyboard**, or open quick settings and tap **Landscape keyboard**. You can choose a layout in portrait and use it when you turn the device. Pin this control to the landscape toolbar under **Keyboard appearance → Toolbar buttons**.
 
 - **Full width** is the default.
-- **Floating keyboard** has 123, Space and Return on the bottom letter row. Below it are Emoji, a three-dot handle and the microphone. Drag the handle to move the keyboard or tap it to switch layouts. The keyboard remembers its relative position. Adjust width and landscape height under Layout.
-- **Split with an empty center** places the keys on two separate panels. Each side has Shift, a number key and a spacebar. Tap the keyboard key at the lower right to hide the keyboard or hold it to switch layouts.
+- **Floating keyboard** keeps the full-width key arrangement. Drag the three-dot handle below the keys to move the keyboard or tap it to switch layouts. The keyboard remembers its relative position. Adjust width and landscape height under Layout.
+- **Split with an empty center** places the keys on two separate panels with a gap between them.
 - **Split with a number pad** puts 1 through 9 in three rows in the middle, with 0 below. On the numeric layout the digits stay in the middle, with operators and controls on the two sides.
+- **Split with a continuous background** keeps the keys in two groups. The background, toolbar and candidate strip span the entire keyboard. The blank center has no keys and taps there stay within the keyboard.
 
-In floating and split layouts, hold the number key for symbols or hold Emoji to switch between Rime and English or use your configured language action. The spacebar keeps its cursor swipe and hold actions.
+Floating and split layouts keep the usual controls and gestures. Shift and Backspace sit at opposite ends of the third row. The bottom row has numbers, symbols, emoji, a comma, Space, the language switch and Return. Both spacebars in split layouts support swiping to move the cursor and pressing and holding. Hide the language switch to widen the spacebar.
 
 ### System fonts and fallback font
 

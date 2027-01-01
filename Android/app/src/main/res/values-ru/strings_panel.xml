@@ -36,6 +36,7 @@
     <string name="floating_down">Сдвинуть клавиатуру вниз</string>
     <string name="landscape_split">Раздельная с пустым центром</string>
     <string name="landscape_split_numbers">Раздельная с цифровым блоком</string>
+    <string name="landscape_split_joined">Раздельная со сплошным фоном</string>
     <string name="bottom_inset_offset">Поправка к нижнему отступу</string>
     <string name="clipboard_segmentation">Разделять текст буфера обмена на ссылки, слова и числа</string>
     <string name="clipboard_split">Разделить текст</string>

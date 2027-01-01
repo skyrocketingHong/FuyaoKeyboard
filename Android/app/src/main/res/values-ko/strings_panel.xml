@@ -36,6 +36,7 @@
     <string name="floating_down">키보드를 아래로 이동</string>
     <string name="landscape_split">분할형(가운데 비움)</string>
     <string name="landscape_split_numbers">분할형(가운데 숫자 키패드)</string>
+    <string name="landscape_split_joined">분할형(배경 연결)</string>
     <string name="bottom_inset_offset">하단 여백 미세 조정</string>
     <string name="clipboard_segmentation">클립보드 텍스트를 링크, 단어, 숫자로 분리</string>
     <string name="clipboard_split">텍스트 분리</string>

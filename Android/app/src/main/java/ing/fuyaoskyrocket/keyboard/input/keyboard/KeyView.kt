@@ -94,12 +94,6 @@ class TextKeyView internal constructor(
     val mainText = face.requireLabel()
 
     internal fun showSpaceLabel(ime: InputMethodEntry) {
-        if (face.layoutMode != LandscapeLayout.Full) {
-            val space = context.getString(R.string.picker_space)
-            contentDescription = space
-            mainText.text = if (face.layoutMode.split || ime.ascii) "" else space
-            return
-        }
         mainText.text = when {
             ime.ascii -> "En"
             face.skin == KeyboardSkin.Apple -> ime.profile().mark

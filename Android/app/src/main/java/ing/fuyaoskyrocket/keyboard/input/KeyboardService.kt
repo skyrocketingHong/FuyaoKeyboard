@@ -80,7 +80,6 @@ import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
 import ing.fuyaoskyrocket.keyboard.input.bar.toolbarResources
-import ing.fuyaoskyrocket.keyboard.input.keyboard.LangSwitchBehavior
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorRange
 import ing.fuyaoskyrocket.keyboard.input.cursor.CursorTracker
 import ing.fuyaoskyrocket.keyboard.input.keyboard.protectedEditor
@@ -581,11 +580,6 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private var dictation: KeyboardDictation? = null
-
-    internal fun floatingEmoji(hold: LangSwitchBehavior? = null) {
-        if (!keyboardShortcutAllowed()) return
-        inputView?.takeIf { it.floating }?.floatingEmoji(hold)
-    }
 
     internal fun toggleDockVoice() {
         if (inputView?.stopPanelRecording() != true) openVoiceInput()

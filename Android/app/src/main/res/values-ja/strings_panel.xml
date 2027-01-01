@@ -36,6 +36,7 @@
     <string name="floating_down">キーボードを下に移動</string>
     <string name="landscape_split">左右分割（中央は空白）</string>
     <string name="landscape_split_numbers">左右分割（中央にテンキー）</string>
+    <string name="landscape_split_joined">左右分割（背景は一体）</string>
     <string name="bottom_inset_offset">下部の余白を微調整</string>
     <string name="clipboard_segmentation">クリップボードのテキストをリンク、単語、数字に分割</string>
     <string name="clipboard_split">テキスト分割</string>

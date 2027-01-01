@@ -31,8 +31,9 @@
     <string name="floating_right">键盘右移</string>
     <string name="floating_up">键盘上移</string>
     <string name="floating_down">键盘下移</string>
-    <string name="landscape_split">分裂键盘（中间留空）</string>
-    <string name="landscape_split_numbers">分裂键盘（数字九宫格）</string>
+    <string name="landscape_split">分离键盘（中间留空）</string>
+    <string name="landscape_split_numbers">分离键盘（数字九宫格）</string>
+    <string name="landscape_split_joined">分离键盘（背景相连）</string>
     <string name="bottom_inset_offset">避让高度微调</string>
     <string name="clipboard_segmentation">剪贴板智能分词</string>
     <string name="clipboard_split">分词</string>

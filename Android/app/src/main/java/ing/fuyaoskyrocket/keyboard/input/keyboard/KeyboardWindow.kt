@@ -67,12 +67,10 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private val currentKeyboard: BaseKeyboard? get() = keyboards[currentKeyboardName]
 
     private val keyActionListener = KeyActionListener { it, source ->
-        when (it) {
-            is KeyAction.LayoutSwitchAction -> switchLayout(it.act)
-            KeyAction.HideKeyboard -> service.requestHideSelf(0)
-            KeyAction.VoiceInput -> service.toggleDockVoice()
-            is KeyAction.ShowLayouts -> bar.showLandscapeLayouts(it.view)
-            else -> commonKeyActionListener.listener.onKeyAction(it, source)
+        if (it is KeyAction.LayoutSwitchAction) {
+            switchLayout(it.act)
+        } else {
+            commonKeyActionListener.listener.onKeyAction(it, source)
         }
     }
 
@@ -144,19 +142,6 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         val saved = state.forProfile(profileLayout) ?: return
         activateKeyboard(saved.layout)
         (currentKeyboard as? TextKeyboard)?.restoreCaps(saved.caps)
-    }
-
-    private val voiceKey by lazy { keyboards[TextKeyboard.Name]?.findViewById<ImageKeyView>(R.id.button_voice) }
-
-    internal fun setRestricted(restricted: Boolean) {
-        voiceKey?.isEnabled = !restricted
-    }
-
-    internal fun recording(active: Boolean) {
-        voiceKey?.apply {
-            setIcon(if (active) R.drawable.ic_ms_stop_circle_filled else R.drawable.ic_ms_mic)
-            contentDescription = context.getString(if (active) R.string.voice_stop else R.string.voice_input_title)
-        }
     }
 
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {

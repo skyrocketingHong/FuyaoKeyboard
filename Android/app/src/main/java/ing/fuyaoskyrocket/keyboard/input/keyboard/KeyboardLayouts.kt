@@ -16,9 +16,12 @@ internal enum class LandscapeLayout(override val stringRes: Int) : ManagedPrefer
     Full(R.string.landscape_full),
     Floating(R.string.landscape_floating),
     Split(R.string.landscape_split),
-    SplitNumbers(R.string.landscape_split_numbers);
+    SplitNumbers(R.string.landscape_split_numbers),
+    SplitJoined(R.string.landscape_split_joined);
 
-    val split get() = this == Split || this == SplitNumbers
+    // Joined hands use the same key geometry, but one continuous surface and a full-width header.
+    val separatePanels get() = this == Split || this == SplitNumbers
+    val split get() = separatePanels || this == SplitJoined
 }
 
 internal fun Context.landscapeLayout(): LandscapeLayout =
@@ -31,9 +34,8 @@ internal class KeyboardRow(
     val left: List<KeyDef>,
     val center: List<KeyDef> = emptyList(),
     val right: List<KeyDef> = emptyList(),
-    // Fractions of one hand. The shorter left rows stop before the center of the screen.
-    val leading: Float = 0f,
-    val leftTrailing: Float = 0f
+    // Measured in key widths from each outside edge. Other rows fill each hand.
+    val letterInset: Float? = null
 )
 
 /** The keyboard owns the keys, their actions and their touch widths. Renderers only
@@ -90,38 +92,19 @@ internal object KeyboardLayouts {
     }
 
     fun letterRows(behavior: LangSwitchBehavior, showLanguage: Boolean, layout: LandscapeLayout): List<KeyboardRow> {
-        if (layout == LandscapeLayout.Full) return letters(behavior, showLanguage).map(::KeyboardRow)
-        if (layout == LandscapeLayout.Floating) {
-            val bottom = listOf(
-                LayoutSwitchKey("123", NumberKeyboard.Name, .25f, holdForSymbols = true),
-                SpaceKey(.5f), ReturnKey(.25f)
-            )
-            return alphabet.map(::KeyboardRow) + KeyboardRow(bottom)
-        }
-
+        val rows = letters(behavior, showLanguage)
+        if (!layout.split) return rows.map(::KeyboardRow)
         // Split T/Y, G/H and V/B. Each thumb gets a space bar with the same gestures.
-        // Both halves use six equal columns; the home row starts half a column in.
-        val (top, home, lower) = alphabet
-        val column = 1f / 6
-        val hold = if (showLanguage) behavior else LangSwitchBehavior.ToggleActivate
-        return listOf(
-            KeyboardRow(top.take(5), centerDigits(0, layout), top.drop(5) + BackspaceKey(.1f),
-                leftTrailing = column),
-            KeyboardRow(home.take(5), centerDigits(1, layout), home.drop(5) + ReturnKey(),
-                leading = column / 2, leftTrailing = column / 2),
-            KeyboardRow(
-                listOf(CapsKey(.1f)) + lower.subList(1, 5), centerDigits(2, layout),
-                lower.subList(5, lower.lastIndex) + listOf(SymbolKey(","), SymbolKey("."), CapsKey(.1f)),
-                leftTrailing = column
-            ),
-            KeyboardRow(
-                listOf(LayoutSwitchKey(".?123", NumberKeyboard.Name, .1f, holdForSymbols = true),
-                    EmojiKey(hold), VoiceKey(), SpaceKey(.3f)),
-                centerDigits(3, layout),
-                listOf(SpaceKey(.3f), LayoutSwitchKey(".?123", NumberKeyboard.Name, .15f, holdForSymbols = true),
-                    HideKeyboardKey())
+        return rows.mapIndexed { index, row ->
+            val center = centerDigits(index, layout)
+            if (index < 3) KeyboardRow(
+                row.take(5), center, row.drop(5), letterInset = if (index == 1) .5f else 0f
             )
-        )
+            else KeyboardRow(
+                row.take(3) + SpaceKey(.2f), center,
+                listOf(row[3], SpaceKey(if (showLanguage) .15f else .25f)) + row.drop(5)
+            )
+        }
     }
 
     fun numbers(landscape: Boolean) = if (landscape) landscapeDigits else digits

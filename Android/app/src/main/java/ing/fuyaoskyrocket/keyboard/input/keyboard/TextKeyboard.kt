@@ -30,10 +30,7 @@ class TextKeyboard(
 
     }
 
-    private val shiftKeys by lazy {
-        allViews.filterIsInstance<ImageKeyView>().filter { it.def.viewId == R.id.button_caps }.toList()
-    }
-    val caps: ImageKeyView get() = shiftKeys.first()
+    val caps: ImageKeyView by lazy { findViewById(R.id.button_caps) }
     val backspace: ImageKeyView by lazy { findViewById(R.id.button_backspace) }
     private val lang: KeyView? by lazy { findViewById(R.id.button_lang) }
     val space: TextKeyView by lazy { findViewById(R.id.button_space) }
@@ -164,15 +161,12 @@ class TextKeyboard(
     }
 
     private fun updateCapsButtonIcon() {
-        val icon = when (capsState) {
+        caps.isActivated = capsState != CapsState.None
+        caps.setIcon(when (capsState) {
             CapsState.None -> R.drawable.ic_ms_shift
             CapsState.Once -> R.drawable.ic_ms_shift_filled
             CapsState.Lock -> R.drawable.ic_ms_shift_lock_filled
-        }
-        shiftKeys.forEach {
-            it.isActivated = capsState != CapsState.None
-            it.setIcon(icon)
-        }
+        })
     }
 
     private fun updateAlphabetKeys() {
