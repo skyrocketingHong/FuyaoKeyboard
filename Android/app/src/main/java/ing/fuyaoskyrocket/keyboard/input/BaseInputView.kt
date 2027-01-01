@@ -6,16 +6,10 @@
 package ing.fuyaoskyrocket.keyboard.input
 
 import android.content.res.Configuration
-import android.text.style.LocaleSpan
-import android.text.style.TypefaceSpan
 import android.view.View
 import android.view.WindowInsets
-import android.widget.PopupMenu
+import android.widget.PopupWindow
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.core.text.bold
-import androidx.core.text.buildSpannedString
-import androidx.core.text.color
-import androidx.core.text.inSpans
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -26,8 +20,8 @@ import ing.fuyaoskyrocket.keyboard.data.InputFeedbacks
 import ing.fuyaoskyrocket.keyboard.data.KeyFeedbackEvent
 import ing.fuyaoskyrocket.keyboard.data.theme.Theme
 import ing.fuyaoskyrocket.keyboard.hyperos.HyperOsImeBridge
-import ing.fuyaoskyrocket.keyboard.utils.item
-import ing.fuyaoskyrocket.keyboard.utils.styledColorOrDefault
+import ing.fuyaoskyrocket.keyboard.input.dialog.KeyboardMenuItem
+import ing.fuyaoskyrocket.keyboard.input.dialog.showKeyboardMenu
 import splitties.views.dsl.core.withTheme
 
 abstract class BaseInputView(
@@ -67,6 +61,7 @@ abstract class BaseInputView(
                     setupRimeEventHandler()
                 }
             } else {
+                dismissCandidateActions()
                 predictionId = null
                 eventHandlerJob?.cancel()
                 eventHandlerJob = null
@@ -81,7 +76,7 @@ abstract class BaseInputView(
         candidateActionMenu = null
     }
 
-    private var candidateActionMenu: PopupMenu? = null
+    private var candidateActionMenu: PopupWindow? = null
 
     val themedContext = context.withTheme(R.style.Theme_InputViewTheme)
 
@@ -91,31 +86,13 @@ abstract class BaseInputView(
             val actions = rimeConnection.runOnReady { getCandidateActions(idx) }
             if (!view.isAttachedToWindow || actions.isEmpty()) return@launch
             InputFeedbacks.hapticFeedback(view, KeyFeedbackEvent.Hold)
-            candidateActionMenu = PopupMenu(themedContext, view).apply {
-                menu.add(buildSpannedString {
-                    color(context.styledColorOrDefault(
-                        android.R.attr.colorAccent, theme.genericActiveForegroundColor
-                    )) {
-                        val system = keyboardSystemFont(context)
-                        if (system != null) {
-                            val font = system[KeyboardWeight.Title]
-                            inSpans(LocaleSpan(system.locales), TypefaceSpan(font)) { append(text) }
-                        } else {
-                            bold { append(text) }
-                        }
-                    }
-                }).apply {
-                    isEnabled = false
+            val items = actions.map { action ->
+                KeyboardMenuItem(action.text) {
+                    service.postRimeJob { triggerCandidateAction(idx, action.id, text) }
                 }
-                actions.forEach { action ->
-                    menu.item(action.text) {
-                        service.postRimeJob { triggerCandidateAction(idx, action.id, text) }
-                    }
-                }
-                setOnDismissListener {
-                    candidateActionMenu = null
-                }
-                show()
+            }
+            candidateActionMenu = service.showKeyboardMenu(view, items, title = text) {
+                if (candidateActionMenu === it) candidateActionMenu = null
             }
         }
     }
@@ -135,7 +112,6 @@ abstract class BaseInputView(
     }
 
     override fun onDetachedFromWindow() {
-        dismissCandidateActions()
         handleEvents = false
         super.onDetachedFromWindow()
     }

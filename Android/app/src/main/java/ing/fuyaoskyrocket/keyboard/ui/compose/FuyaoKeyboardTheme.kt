@@ -15,6 +15,10 @@ import ing.fuyaoskyrocket.keyboard.ui.main.keyboardAbout
 import ing.fuyaoskyrocket.keyboard.ui.main.keyboardAppIcons
 import ing.fuyaoskyrocket.keyboard.utils.userManager
 import ing.fuyaoskyrocket.ui.FuyaoStyle
+import ing.fuyaoskyrocket.keyboard.input.bar.toolbarResources
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -22,7 +26,11 @@ import androidx.compose.ui.platform.LocalContext
 /** The IME uses the same FuyaoUI controls without an Activity or a glass sampling layer. */
 @Composable
 internal fun FuyaoKeyboardTheme(content: @Composable () -> Unit) {
-    FuyaoAppearanceHost(settingsStore(), settingsCatalog, settingsDefaults) { _, _ -> content() }
+    val context = LocalContext.current
+    val labels = remember(context, LocalConfiguration.current) { context.toolbarResources() }
+    CompositionLocalProvider(LocalResources provides labels) {
+        FuyaoAppearanceHost(settingsStore(), settingsCatalog, settingsDefaults) { _, _ -> content() }
+    }
 }
 
 internal val settingsCatalog = ThemeCatalog(default = FuyaoStyle.MIUIX)

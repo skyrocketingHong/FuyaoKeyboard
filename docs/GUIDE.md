@@ -53,9 +53,10 @@ Automatic suggestions require a complete Chinese candidate or a recognized full 
 
 - The full-width letter keyboard has seven keys on the bottom row by default. Hiding the language key gives that width to the spacebar. The emoji key icon scales with key labels.
 - **Independent presets**: Each skin saves its own palette, blur, opacity, and top corner radius.
-  - **Classic** uses the original Fcitx5 for Android key faces and rectangular popups.
+  - **Classic** uses the original Fcitx5 for Android key faces and rectangular key previews.
   - **Gboard Pro** provides four looks: Material 3 Expressive, Liquid Glass, Glassmorphism, and Nothing.
   - **Apple** provides an iOS-style layout and glass appearance.
+- **Menus and confirmation dialogs** follow the design style and light or dark appearance selected in the app. This applies to long presses on keys, candidates, clipboard entries and saved phrases, as well as menus opened from the toolbar and bottom bar. Tap previews still use the keyboard skin.
 - **Bottom bar background** extends to the drawable bottom edge of the input method window in full-width and split layouts. The keys, candidates, quick settings, emoji, clipboard and voice panels share the same solid, image or translucent background. Translucent backgrounds combine local blur, a tinted gradient and an AGSL edge effect. Automatic bottom bar clearance only moves the content.
 
 ### Keyboard appearance and live preview

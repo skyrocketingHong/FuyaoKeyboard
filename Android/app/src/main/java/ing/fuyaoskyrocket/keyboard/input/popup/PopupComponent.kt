@@ -19,11 +19,9 @@ import org.mechdancer.dependency.Dependent
 import org.mechdancer.dependency.UniqueComponent
 import org.mechdancer.dependency.manager.ManagedHandler
 import org.mechdancer.dependency.manager.managedHandler
-import splitties.dimensions.dp
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.frameLayout
 import splitties.views.dsl.core.lParams
-import splitties.views.dsl.core.wrapContent
 
 class PopupComponent :
     UniqueComponent<PopupComponent>(), Dependent, ManagedHandler by managedHandler() {
@@ -75,35 +73,13 @@ class PopupComponent :
     }
 
     private fun showKeyboard(viewId: Int, keyboard: KeyDef.Popup.Keyboard, bounds: Rect) {
-        var keys: Array<String>
-        var labels: Array<String>
-        when (keyboard) {
-            is KeyDef.Popup.Keyboard.Preset -> {
-                val preset = PopupPreset[keyboard.label] ?: return
-                keys = preset
-                labels = keys
-            }
-            is KeyDef.Popup.Keyboard.Explicit -> {
-                keys = keyboard.items
-                labels = keyboard.items
-            }
+        val keys = when (keyboard) {
+            is KeyDef.Popup.Keyboard.Preset -> PopupPreset[keyboard.label] ?: return
+            is KeyDef.Popup.Keyboard.Explicit -> keyboard.items
         }
         if (keys.isEmpty() || rootBounds.isEmpty) return
         showingEntryUi[viewId]?.let { dismissPopupEntry(viewId, it) }
-        val keyHeight = context.dp(52)
-        val keyboardUi = PopupKeyboardUi(
-            context,
-            theme,
-            rootBounds,
-            bounds,
-            { dismissPopup(viewId) },
-            context.dp(12f),
-            minOf(context.dp(55), rootBounds.width().coerceAtLeast(1)),
-            keyHeight,
-            bounds.height() + keyHeight + context.dp(4),
-            keys,
-            labels
-        )
+        val keyboardUi = PopupKeyboardUi(context, rootBounds, bounds, { dismissPopup(viewId) }, keys)
         showPopupContainer(viewId, keyboardUi)
     }
 
@@ -112,27 +88,21 @@ class PopupComponent :
             dismissPopupEntry(viewId, it)
         }
         if (menu.items.isEmpty() || rootBounds.isEmpty) return
-        val menuUi = PopupMenuUi(
-            context,
-            theme,
-            rootBounds,
-            bounds,
-            { dismissPopup(viewId) },
-            menu.items,
-        )
+        val menuUi = PopupMenuUi(context, rootBounds, bounds, { dismissPopup(viewId) }, menu.items)
         showPopupContainer(viewId, menuUi)
     }
 
     private fun showPopupContainer(viewId: Int, ui: PopupContainerUi) {
         dismissPopupContainer(viewId)
         root.apply {
-            add(ui.root, lParams(wrapContent, wrapContent) {
+            add(ui.root, lParams(ui.width, ui.height) {
                 leftMargin = ui.triggerBounds.left + ui.offsetX - rootBounds.left
                 topMargin = ui.triggerBounds.top + ui.offsetY - rootBounds.top
             })
         }
         showingContainerUi[viewId] = ui
-        if (KeyboardMotion.shouldAnimate()) ui.root.doOnLayout { panel ->
+        if (!KeyboardMotion.animatePopup(context)) return
+        ui.root.doOnLayout { panel ->
             panel.pivotX = ui.triggerBounds.exactCenterX() - ui.triggerBounds.left - ui.offsetX
             panel.pivotY = panel.height.toFloat()
             InputMotion.showOptions(panel)

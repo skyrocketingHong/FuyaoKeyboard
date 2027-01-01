@@ -8,6 +8,7 @@ package ing.fuyaoskyrocket.keyboard.input
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 
+import ing.fuyaoskyrocket.keyboard.input.dialog.InputMethodPickerDialog
 import ing.fuyaoskyrocket.keyboard.input.dialog.languagePicker
 import ing.fuyaoskyrocket.keyboard.input.dialog.nextKeyboard
 import ing.fuyaoskyrocket.keyboard.core.LiteralDelivery
@@ -131,6 +132,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var candidatesView: CandidatesView? = null
 
     private val inputDeviceMgr = InputDeviceManager { isVirtualKeyboard ->
+        closeEditorMenus()
         postRimeJob {
             setCandidatePagingMode(if (isVirtualKeyboard) 0 else 1)
         }
@@ -390,7 +392,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private fun replaceInputViews(theme: Theme) {
-        closeLanguagePicker()
+        closeEditorMenus()
         if (window.window == null) return
         refreshPending = false
         renderedFont = keyboardSystemFont(this, refresh = true)
@@ -557,7 +559,9 @@ open class KeyboardService : LifecycleInputMethodService() {
                 nextKeyboard(entries, current)?.let { select(it) }
             } else withContext(Dispatchers.Main.immediate) {
                 if (!valid() || anchor?.isShown == false) return@withContext
-                languageMenu = host.languagePicker(entries, current, anchor) { selected ->
+                languageMenu = host.languagePicker(entries, current, anchor, onDismiss = {
+                    if (languageMenu === it) languageMenu = null
+                }) { selected ->
                     if (valid()) postRimeJob { select(selected) }
                 }
             }
@@ -672,7 +676,7 @@ open class KeyboardService : LifecycleInputMethodService() {
 
     override fun onWindowHidden() {
         decorView.cancelPendingInputEvents()
-        closeLanguagePicker()
+        closeEditorMenus()
         closeVoice()
         super.onWindowHidden()
     }
@@ -1473,7 +1477,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         cancelSwipeDelete()
         swipeDelete = null
         inputView?.findViewById<CustomGestureView>(R.id.button_backspace)?.cancelGestures()
-        closeLanguagePicker()
+        closeEditorMenus()
         if (!keepLiveDictation(attribute, restarting)) closeVoice()
         // update selection as soon as possible
         // sometimes when restarting input, onUpdateSelection happens before onStartInput, and
@@ -1863,7 +1867,7 @@ open class KeyboardService : LifecycleInputMethodService() {
             focusOutIn()
         }
         hideStatusIcon()
-        showingDialog?.dismiss()
+        closeEditorMenus()
     }
 
     override fun onFinishInput() {
@@ -1902,7 +1906,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         modelEditor?.invalidate()
         releaseModel()
         VoiceRuntime.release(Release.Destroy)
-        closeLanguagePicker()
+        closeEditorMenus()
         bottomShortcuts?.close()
         bottomShortcuts = null
         refreshPending = false
@@ -1920,6 +1924,30 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     private var showingDialog: Dialog? = null
+    private var pickerRequest: Job? = null
+
+    private fun closeEditorMenus() {
+        closeLanguagePicker()
+        pickerRequest?.cancel()
+        pickerRequest = null
+        showingDialog?.dismiss()
+        inputView?.dismissCandidateActions()
+        candidatesView?.dismissCandidateActions()
+    }
+
+    internal fun showKeyboardPicker() {
+        val host = inputView ?: return
+        val editor = currentInputEditorInfo ?: return
+        pickerRequest?.cancel()
+        pickerRequest = lifecycleScope.launch {
+            val dialog = rimeConnection.runOnReady {
+                InputMethodPickerDialog.build(this, this@KeyboardService, host.themedContext)
+            }
+            if (inputView === host && currentInputEditorInfo === editor && isInputViewShown && host.isShown) {
+                showDialog(dialog)
+            }
+        }
+    }
 
     fun showDialog(dialog: Dialog) {
         val imeToken = decorView.windowToken ?: return

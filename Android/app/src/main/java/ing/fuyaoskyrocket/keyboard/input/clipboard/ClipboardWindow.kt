@@ -33,6 +33,7 @@ import ing.fuyaoskyrocket.keyboard.data.clipboard.SavedPhrases
 import ing.fuyaoskyrocket.keyboard.data.clipboard.db.ClipboardEntry
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
+import ing.fuyaoskyrocket.keyboard.input.bar.toolbarResources
 import ing.fuyaoskyrocket.keyboard.input.bar.ui.ToolButton
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputView
@@ -43,6 +44,7 @@ import ing.fuyaoskyrocket.keyboard.input.wm.InputWindow
 import ing.fuyaoskyrocket.keyboard.input.wm.InputWindowManager
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import ing.fuyaoskyrocket.keyboard.utils.toast
+import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -59,7 +61,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
     private var dialog: Dialog? = null
     private var pending by mutableStateOf(emptyList<Int>())
     private var attached = false
-    override val title get() = context.getString(R.string.clipboard)
+    override val title get() = context.toolbarResources().getString(R.string.clipboard)
 
     private var deletion: DeleteEffects? = null
     private val deleteAll by lazy {
@@ -199,7 +201,7 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
     private fun promptDeleteAll(skipPinned: Boolean) {
         val summary = if (skipPinned) R.string.delete_all_except_pinned else R.string.delete_all_pinned_items
         showClipboardDialog { close ->
-            FuyaoText(stringResource(summary))
+            FuyaoText(stringResource(summary), color = AppUiTheme.palette.surfaceContent)
             DeleteActions(R.string.delete_all, close) {
                 close()
                 service.lifecycleScope.launch { offerUndo(ClipboardManager.deleteAll(skipPinned)) }

@@ -124,6 +124,7 @@ class CandidatesView(
                 updateUi()
             }
             is RimeEvent.PagedCandidateEvent -> {
+                dismissCandidateActions()
                 predictionId = it.predictionId
                 paged = it.data
                 updateUi()
@@ -259,6 +260,7 @@ class CandidatesView(
 
     override fun setVisibility(visibility: Int) {
         if (visibility != VISIBLE) {
+            dismissCandidateActions()
             touchEventReceiverWindow.dismiss()
         }
         super.setVisibility(visibility)

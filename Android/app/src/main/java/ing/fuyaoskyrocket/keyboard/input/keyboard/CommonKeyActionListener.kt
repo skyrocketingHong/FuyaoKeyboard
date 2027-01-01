@@ -7,18 +7,12 @@ package ing.fuyaoskyrocket.keyboard.input.keyboard
 
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
 import ing.fuyaoskyrocket.keyboard.core.KeyStates
 import ing.fuyaoskyrocket.keyboard.core.KeySymMapping
-import ing.fuyaoskyrocket.keyboard.daemon.launchOnReady
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.input.broadcast.PreeditEmptyStateComponent
 import ing.fuyaoskyrocket.keyboard.input.candidates.horizontal.HorizontalCandidateComponent
-import ing.fuyaoskyrocket.keyboard.input.dependency.context
-import ing.fuyaoskyrocket.keyboard.input.dependency.rimeConnection
 import ing.fuyaoskyrocket.keyboard.input.dependency.inputMethodService
-import ing.fuyaoskyrocket.keyboard.input.dialog.InputMethodPickerDialog
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.CommitAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.CharacterAction
 import ing.fuyaoskyrocket.keyboard.input.keyboard.KeyAction.LangSwitchAction
@@ -38,8 +32,6 @@ import org.mechdancer.dependency.manager.must
 class CommonKeyActionListener :
     UniqueComponent<CommonKeyActionListener>(), Dependent, ManagedHandler by managedHandler() {
 
-    private val context by manager.context()
-    private val rimeConnection by manager.rimeConnection()
     private val service by manager.inputMethodService()
     private val preeditState: PreeditEmptyStateComponent by manager.must()
     private val horizontalCandidate: HorizontalCandidateComponent by manager.must()
@@ -50,15 +42,6 @@ class CommonKeyActionListener :
     private val kbdPrefs = AppPrefs.getInstance().keyboard
 
     private val spaceKeyLongPressBehavior by kbdPrefs.spaceKeyLongPressBehavior
-
-    // there should be a new Rime API for this
-    private fun showInputMethodPicker() {
-        rimeConnection.launchOnReady {
-            service.lifecycleScope.launch {
-                service.showDialog(InputMethodPickerDialog.build(it, service, context))
-            }
-        }
-    }
 
     val listener by lazy {
         KeyActionListener { action, source ->
@@ -88,7 +71,7 @@ class CommonKeyActionListener :
                 KeyAction.Tab -> service.postRimeJob { sendEditorKey(KeyEvent.KEYCODE_TAB) }
                 KeyAction.ToggleAscii -> service.postRimeJob { toggleIme() }
                 LangSwitchAction -> service.switchToNextIME()
-                is ShowInputMethodPickerAction -> showInputMethodPicker()
+                is ShowInputMethodPickerAction -> service.showKeyboardPicker()
                 is KeyAction.SwipeDelete -> service.beginSwipeDelete(
                     action, !preeditState.isEmpty || horizontalCandidate.adapter.itemCount > 0
                 )
@@ -108,7 +91,7 @@ class CommonKeyActionListener :
                         SpaceLongPressBehavior.ToggleActivate -> service.postRimeJob {
                             toggleIme()
                         }
-                        SpaceLongPressBehavior.ShowPicker -> showInputMethodPicker()
+                        SpaceLongPressBehavior.ShowPicker -> service.showKeyboardPicker()
                         SpaceLongPressBehavior.Dictate -> service.startSpaceHold()
                     }
                 }

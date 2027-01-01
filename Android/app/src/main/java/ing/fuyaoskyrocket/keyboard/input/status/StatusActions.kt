@@ -5,12 +5,14 @@
 package ing.fuyaoskyrocket.keyboard.input.status
 
 import android.view.View
-import android.widget.PopupMenu
+import android.widget.PopupWindow
 import androidx.lifecycle.lifecycleScope
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.Action
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.input.KeyboardService
+import ing.fuyaoskyrocket.keyboard.input.dialog.KeyboardMenuItem
+import ing.fuyaoskyrocket.keyboard.input.dialog.showKeyboardMenu
 import ing.fuyaoskyrocket.keyboard.input.keyboard.LandscapeLayout
 import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
 import ing.fuyaoskyrocket.keyboard.input.bar.toolbarResources
@@ -31,29 +33,22 @@ import kotlinx.coroutines.withContext
 
 /** Menu IDs belong to one Rime snapshot. Resolve a pinned name again on each click. */
 internal class StatusActions(private val service: KeyboardService) {
-    private var popup: PopupMenu? = null
+    private var popup: PopupWindow? = null
     private var lookup: Job? = null
+
+    private fun show(anchor: View, items: List<KeyboardMenuItem>) {
+        popup?.dismiss()
+        popup = service.showKeyboardMenu(anchor, items) { if (popup === it) popup = null }
+    }
 
     fun landscapeLayouts(anchor: View) {
         dismiss()
         val setting = AppPrefs.getInstance().keyboard.landscapeLayout
         val current = setting.getValue()
         val labels = anchor.context.toolbarResources()
-        popup = PopupMenu(anchor.context, anchor).apply {
-            LandscapeLayout.entries.forEach { layout ->
-                menu.add(labels.getString(layout.stringRes)).apply {
-                    isCheckable = true
-                    isChecked = layout == current
-                    setOnMenuItemClickListener {
-                        if (anchor.isShown && anchor.isAttachedToWindow) setting.setValue(layout)
-                        true
-                    }
-                }
-            }
-            menu.setGroupCheckable(0, true, true)
-            setOnDismissListener { if (popup === it) popup = null }
-            show()
-        }
+        show(anchor, LandscapeLayout.entries.map { layout ->
+            KeyboardMenuItem(labels.getString(layout.stringRes), layout == current) { setting.setValue(layout) }
+        })
     }
 
     /** No network I/O or file pickers from the IME. The settings page confirms missing data. */
@@ -61,24 +56,16 @@ internal class StatusActions(private val service: KeyboardService) {
         dismiss()
         val active = InputMode.current()
         val labels = anchor.context.toolbarResources()
-        popup = PopupMenu(anchor.context, anchor).apply {
-            InputModel.entries.forEach { mode ->
-                menu.add(labels.getString(mode.stringRes)).apply {
-                    isCheckable = true
-                    isChecked = mode == active.model
-                    setOnMenuItemClickListener {
-                        changeMode(active.copy(model = mode))
-                        true
-                    }
-                }
+        show(anchor, buildList {
+            for (mode in InputModel.entries) {
+                add(KeyboardMenuItem(labels.getString(mode.stringRes), mode == active.model) {
+                    changeMode(active.copy(model = mode))
+                })
             }
-            menu.add(labels.getString(R.string.lm_mode)).setOnMenuItemClickListener {
+            add(KeyboardMenuItem(labels.getString(R.string.lm_mode), divider = true) {
                 AppUtil.launchMainToInputModel(service)
-                true
-            }
-            setOnDismissListener { if (popup === it) popup = null }
-            show()
-        }
+            })
+        })
     }
 
     private fun changeMode(requested: InputMode) {
@@ -129,12 +116,14 @@ internal class StatusActions(private val service: KeyboardService) {
             activate(action)
             return
         }
-        popup?.dismiss()
         val labels = anchor.context.toolbarResources()
-        popup = PopupMenu(anchor.context, anchor).apply {
-            menu.setGroupDividerEnabled(true)
-            var group = 0
-            options.forEach { option ->
+        show(anchor, buildList {
+            var divider = false
+            for (option in options) {
+                if (option.isSeparator) {
+                    divider = isNotEmpty()
+                    continue
+                }
                 // Translate only commands supplied by the IME. Schema names and option states are user data.
                 val title = if (action.icon != "rime") option.shortText else when (option.name) {
                     "ascii_mode" -> labels.getString(R.string.rime_ascii_mode)
@@ -142,15 +131,11 @@ internal class StatusActions(private val service: KeyboardService) {
                     "rime-sync" -> labels.getString(R.string.rime_sync)
                     else -> option.shortText
                 }
-                if (option.isSeparator) group++ else menu.add(group, option.id, 0, title).apply {
-                    isCheckable = option.isCheckable
-                    isChecked = option.isChecked
-                    setOnMenuItemClickListener { activate(option); true }
-                }
+                val checked = if (option.isCheckable) option.isChecked else null
+                add(KeyboardMenuItem(title, checked, divider = divider) { activate(option) })
+                divider = false
             }
-            setOnDismissListener { if (popup === it) popup = null }
-            show()
-        }
+        })
     }
 
     private fun activate(action: Action) {

@@ -1,44 +1,40 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.clipboard
 
-import ing.fuyaoskyrocket.ui.motion.InputMotion
-import ing.fuyaoskyrocket.ui.motion.InputMenuContent
 import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.widget.FrameLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
-import androidx.core.view.doOnPreDraw
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import androidx.core.view.doOnPreDraw
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
+import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.input.KeyboardMotion
-import ing.fuyaoskyrocket.keyboard.ui.compose.appearanceStore
-import ing.fuyaoskyrocket.keyboard.ui.compose.keyboardAppearance
+import ing.fuyaoskyrocket.keyboard.input.dialog.KeyboardPopupSurface
+import ing.fuyaoskyrocket.keyboard.input.keyboardScrollEdge
+import ing.fuyaoskyrocket.ui.AppSpacing
 import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
+import ing.fuyaoskyrocket.ui.motion.InputMenuContent
+import ing.fuyaoskyrocket.ui.motion.InputMotion
 
 internal fun Context.sharePanelText(text: String) {
     val target = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
@@ -76,7 +72,7 @@ internal class TextCardMenu(context: Context, private val header: Int) : FrameLa
         anchor = target
         target.addOnAttachStateChangeListener(this)
         target.addOnLayoutChangeListener(moved)
-        motion = KeyboardMotion.shouldAnimate() && keyboardAppearance(context.appearanceStore()).motion
+        motion = KeyboardMotion.animatePopup(context)
         pivotX = rect.center.x.toFloat()
         pivotY = rect.center.y.toFloat()
         InputMotion.prepareMenu(this, motion)
@@ -106,7 +102,7 @@ internal class TextCardMenu(context: Context, private val header: Int) : FrameLa
         anchor = null
         dispatcher?.unregisterOnBackInvokedCallback(back)
         dispatcher = null
-        if (!immediate && motion && isShown && KeyboardMotion.shouldAnimate()) {
+        if (!immediate && motion && isShown && KeyboardMotion.animatePopup(context)) {
             InputMotion.hideMenu(this, ::clearMenu)
         } else clearMenu()
         return target != null
@@ -153,15 +149,18 @@ private fun AnchoredActions(
 ) {
     var confirming by remember { mutableStateOf(false) }
     Layout(modifier = Modifier.fillMaxSize(), content = {
-        val shape = RoundedCornerShape(18.dp)
-        FuyaoSurface(Modifier.shadow(8.dp, shape), shape = shape) {
+        KeyboardPopupSurface(dialog = confirming) {
             InputMenuContent(confirming, motion) { deleting ->
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxWidth().keyboardScrollEdge(scroll)
-                    .verticalScroll(scroll, overscrollEffect = null).padding(6.dp)) {
+                    .verticalScroll(scroll, overscrollEffect = null)) {
                     if (deleting) {
-                        FuyaoText(stringResource(R.string.phrase_delete), Modifier.padding(10.dp))
-                        DeleteActions(R.string.delete, dismiss) { select(R.string.delete) }
+                        Column(Modifier.padding(AppUiTheme.metrics.dialogListPreferredItemPaddingHorizontal),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+                            FuyaoText(stringResource(R.string.phrase_delete), Modifier.semantics { heading() },
+                                style = AppUiTheme.textStyles.itemTitle, color = AppUiTheme.palette.surfaceContent)
+                            DeleteActions(R.string.delete, dismiss) { select(R.string.delete) }
+                        }
                     } else {
                         MenuActions(actions) { action ->
                             if (!confirming) {
@@ -188,36 +187,15 @@ private fun AnchoredActions(
 
 @Composable
 private fun MenuActions(actions: List<Int>, select: (Int) -> Unit) {
-    val style = AppUiTheme.textStyles.label
-    val measurer = rememberTextMeasurer()
-    val labels = actions.map { stringResource(it) }
-    val widths = with(LocalDensity.current) {
-        labels.map { measurer.measure(it, style, softWrap = false).size.width.toDp() + 8.dp }
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        Column {
-            var first = 0
-            while (first < actions.size) {
-                val pair = first + 1 < actions.size && maxOf(widths[first], widths[first + 1]) <= this@BoxWithConstraints.maxWidth / 2
-                val row = first until (first + if (pair) 2 else 1)
-                first = row.last + 1
-                Row(Modifier.fillMaxWidth()) {
-                    for (index in row) {
-                        val action = actions[index]
-                        val ink = if (action == R.string.delete) AppUiTheme.errorText else AppUiTheme.palette.foreground
-                        Column(Modifier.weight(1f).heightIn(min = 52.dp)
-                            .clickable(role = Role.Button) { select(action) }
-                            .padding(horizontal = 3.dp, vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-                            FuyaoIcon(ImageVector.vectorResource(actionIcon(action)), null, Modifier.size(20.dp), ink)
-                            FuyaoText(labels[index], style = style, color = ink, textAlign = TextAlign.Center,
-                                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
+    actions.forEach { action ->
+        val ink = if (action == R.string.delete) AppUiTheme.errorText else Color.Unspecified
+        FuyaoPreference(
+            title = stringResource(action), titleColor = ink, onClick = { select(action) },
+            leading = {
+                FuyaoIcon(ImageVector.vectorResource(actionIcon(action)), null,
+                    Modifier.size(AppUiTheme.icons.actionSize), tint = ink)
             }
-        }
+        )
     }
 }
 
@@ -228,28 +206,17 @@ internal fun DeleteActions(label: Int, dismiss: () -> Unit, accept: () -> Unit) 
     val style = AppUiTheme.textStyles.itemTitle
     val measurer = rememberTextMeasurer()
     val required = listOf(cancel, delete).maxOf { measurer.measure(it, style, softWrap = false).size.width }
-    @Composable
-    fun action(text: String, destructive: Boolean, modifier: Modifier, onClick: () -> Unit) {
-        val palette = AppUiTheme.palette
-        AppPanel(modifier, cornerRadius = 14.dp, color = if (destructive) palette.error else Color.Transparent) {
-            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-                FuyaoText(text, style = style, color = if (destructive) palette.onError else palette.foreground,
-                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-    val minRow = with(LocalDensity.current) { (required.toDp() + 16.dp) * 2 + 6.dp }
+    // DialogButtons places a 20 dp gap between equal-width buttons. The anchored
+    // menu can be narrower than a dialog, especially with larger type.
+    val inset = AppUiTheme.metrics.dialogListPreferredItemPaddingHorizontal
+    val minRow = with(LocalDensity.current) { (required.toDp() + inset * 2) * 2 + 20.dp }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (minRow <= maxWidth) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                action(cancel, false, Modifier.weight(1f), dismiss)
-                action(delete, true, Modifier.weight(1f), accept)
-            }
+            DialogButtons(delete, enabled = true, dismiss = dismiss, destructive = true, cancel = cancel, accept = accept)
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                action(cancel, false, Modifier.fillMaxWidth(), dismiss)
-                action(delete, true, Modifier.fillMaxWidth(), accept)
+            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                FuyaoTextButton(cancel, dismiss, Modifier.fillMaxWidth())
+                FuyaoOutlinedButton(delete, accept, Modifier.fillMaxWidth())
             }
         }
     }

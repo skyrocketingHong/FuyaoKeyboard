@@ -12,13 +12,15 @@ import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.ManagedPreference
 import ing.fuyaoskyrocket.keyboard.rime.RimeMenuSwitch
 
+internal fun Context.toolbarResources(): Resources = toolbarContext().resources
+
 /** A vendor IME window can carry the system locale even when Settings uses an app language.
  * Override resource lookup only, keeping the original window context for popups and insets. */
 @SuppressLint("AppBundleLocaleChanges") // Reads the existing app locale from a multilingual APK, never changes it.
-internal fun Context.toolbarResources(): Resources {
-    val requested = getSystemService(LocaleManager::class.java)?.applicationLocales ?: return resources
-    if (requested.isEmpty || resources.configuration.locales[0] == requested[0]) return resources
-    return createConfigurationContext(Configuration().apply { setLocales(requested) }).resources
+internal fun Context.toolbarContext(): Context {
+    val requested = getSystemService(LocaleManager::class.java)?.applicationLocales ?: return this
+    if (requested.isEmpty || resources.configuration.locales[0] == requested[0]) return this
+    return createConfigurationContext(Configuration().apply { setLocales(requested) })
 }
 
 /** Stable keys are shared by the ordered shortcuts and by the icon choices. */
