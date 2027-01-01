@@ -151,6 +151,7 @@ final class CandidateView: NSView {
         glass.tintColor = !opaque && strength > 0 ? fill.withAlphaComponent(strength) : nil
         // Use a system solid only for accessibility. Never paint over the
         // normal glass material or reduce the opacity of candidate text.
+        content.appearance = opaque ? effectiveAppearance : appearance
         effectiveAppearance.performAsCurrentDrawingAppearance {
             content.layer?.backgroundColor = opaque ? NSColor.windowBackgroundColor.cgColor : nil
         }
@@ -231,7 +232,6 @@ final class CandidateView: NSView {
         case .light: NSAppearance(named: .aqua)
         case .dark: NSAppearance(named: .darkAqua)
         }
-        content.appearance = appearance
         if !preedit.isEmpty {
             let field = NSTextField(wrappingLabelWithString: preedit)
             field.lineBreakMode = .byCharWrapping

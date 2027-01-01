@@ -12,6 +12,19 @@ struct CandidateStyle: Codable, Equatable {
             switch self { case .compact: "紧凑横排"; case .paged: "分页横排"; case .vertical: "纵向排列" }
         }
     }
+    enum Window: String, CaseIterable {
+        case fuyao, systemRow, systemColumn, systemGrid
+
+        var title: LocalizedStringResource {
+            switch self {
+            case .fuyao: "扶摇 · Liquid Glass"
+            case .systemRow: "系统单行"
+            case .systemColumn: "系统单列"
+            case .systemGrid: "系统网格"
+            }
+        }
+    }
+
     enum Material: String, CaseIterable {
         case regular, clear
 
@@ -52,7 +65,8 @@ struct CandidateStyle: Codable, Equatable {
 
         private var terms: [LocalizedStringResource] {
             let labels: [LocalizedStringResource] = switch self {
-            case .layout: ["排列方式", "显示编码", "显示注释", "显示候选编号", "展开时显示筛选栏", "尺寸与间距"]
+            case .layout: ["排列方式", "显示编码", "显示注释", "显示候选编号", "展开时显示筛选栏", "尺寸与间距",
+                           "候选窗类型", "系统候选窗", "IMKCandidates"] + Window.allCases.dropFirst().map(\.title)
             case .type: ["字体回退顺序", "系统字重", "字号与字重", "添加字体…", "archive.Font"]
             case .colors: ["浅色", "深色"] + Ink.allCases.map(\.title)
             case .effects: ["窗口外观", "背景材质", "Liquid Glass", "玻璃交互反馈", "窗口阴影", "切换动画", "减弱动态效果"]
@@ -64,13 +78,19 @@ struct CandidateStyle: Codable, Equatable {
         static func matching(_ query: String, locale: Locale) -> Self? {
             let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !term.isEmpty else { return nil }
-            return allCases.first { group in
-                group.terms.contains { resource in
+            // Prefer the actual color for "Glass tint", but open Effects for
+            // broader material searches such as "Glass".
+            var partial: Self?
+            for group in [Self.layout, .type, .effects, .colors] {
+                for resource in group.terms {
                     var name = resource
                     name.locale = locale
-                    return String(localized: name).localizedStandardContains(term)
+                    let title = String(localized: name)
+                    if title.localizedCaseInsensitiveCompare(term) == .orderedSame { return group }
+                    if partial == nil, title.localizedStandardContains(term) { partial = group }
                 }
             }
+            return partial
         }
     }
     enum Metric: String, CaseIterable {
@@ -155,8 +175,14 @@ struct CandidateStyle: Codable, Equatable {
     var animations = true
     // Encode the v1 field for rollback. It no longer selects a rendering path.
     private var blur: Bool? = true
+    private var windowName: String?
     private var materialName: String?
     private var interactiveGlass: Bool?
+
+    var window: Window {
+        get { windowName.flatMap(Window.init(rawValue:)) ?? .fuyao }
+        set { windowName = newValue == .fuyao ? nil : newValue.rawValue }
+    }
 
     var material: Material {
         get { materialName.flatMap(Material.init(rawValue:)) ?? .regular }
@@ -186,6 +212,14 @@ struct CandidateStyle: Codable, Equatable {
     }
 
     var encoded: Data { (try? JSONEncoder().encode(self)) ?? Data() }
+
+    var isDefault: Bool {
+        // Retain rollback data without making the Reset button appear active.
+        var defaults = Self()
+        defaults.blur = blur
+        defaults.sizes["opacity"] = sizes["opacity"]
+        return self == defaults
+    }
 
     static let disclosureWidth: CGFloat = 28
     var minimumCellWidth: CGFloat {

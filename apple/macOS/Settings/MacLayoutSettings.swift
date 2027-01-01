@@ -30,6 +30,7 @@ private struct CandidateStyleEditor: View {
     @State private var previewAppearance: CandidateStyle.Appearance?
     @State private var expanded = false
     @State private var confirmingReset = false
+    @State private var sampleText = ""
 
     private var dark: Bool? {
         switch previewAppearance {
@@ -41,6 +42,53 @@ private struct CandidateStyleEditor: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("候选窗类型")
+                Spacer()
+                Picker("候选窗类型", selection: $style.window) {
+                    ForEach(CandidateStyle.Window.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                resetAll
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            Divider()
+            if style.window == .fuyao { customEditor }
+            else { systemEditor }
+        }
+        .onChange(of: style.window) {
+            if style.window == .fuyao { sampleText = "" }
+            expanded = false
+        }
+    }
+
+    private var systemEditor: some View {
+        Form {
+            Section {
+                metricRow(.wordSize)
+            } header: {
+                Text("系统候选窗")
+            } footer: {
+                Text("macOS 负责排列和定位。候选字号与扶摇共用，切回扶摇后可继续调整玻璃、配色和布局。")
+            }
+            Section {
+                TextField("切换到扶摇输入法，在这里试输入", text: $sampleText, axis: .vertical)
+                    .lineLimit(2...6)
+                    .privacySensitive()
+                Button("清空试输入") { sampleText = "" }.disabled(sampleText.isEmpty)
+            } header: {
+                Text("试输入")
+            } footer: {
+                Text("九键、筛选候选、转换工具和上屏联想仍使用扶摇候选窗。")
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var customEditor: some View {
         GeometryReader { geometry in
             let margin: CGFloat = geometry.size.width < 370 ? 10 : 20
             let available = CGSize(width: max(0, geometry.size.width - margin * 2), height: geometry.size.height * 0.4)
@@ -49,12 +97,9 @@ private struct CandidateStyleEditor: View {
                     previewControls
                     CandidatePreview(example: example, style: style, dark: dark, expanded: $expanded, available: available)
                         .frame(maxWidth: .infinity, alignment: .top)
-                    HStack(spacing: 12) {
-                        ViewThatFits(in: .horizontal) {
-                            sectionPicker.pickerStyle(.segmented).fixedSize()
-                            sectionPicker.pickerStyle(.menu)
-                        }
-                        resetAll
+                    ViewThatFits(in: .horizontal) {
+                        sectionPicker.pickerStyle(.segmented).fixedSize()
+                        sectionPicker.pickerStyle(.menu)
                     }
                 }
                 .padding(.horizontal, margin)
@@ -174,7 +219,7 @@ private struct CandidateStyleEditor: View {
         Button("还原全部外观设置", systemImage: "arrow.counterclockwise") { confirmingReset = true }
             .labelStyle(.iconOnly)
             .help("还原全部外观设置")
-            .disabled(style == CandidateStyle())
+            .disabled(style.isDefault)
             .confirmationDialog("还原全部外观设置？", isPresented: $confirmingReset, titleVisibility: .visible) {
                 Button("还原默认设置", role: .destructive) {
                     style = CandidateStyle()
@@ -184,7 +229,7 @@ private struct CandidateStyleEditor: View {
                 }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("将还原候选窗口的布局、字体回退顺序、配色和效果。")
+                Text("将切回扶摇候选窗，并还原布局、字体回退顺序、配色和效果。")
             }
     }
 
@@ -215,7 +260,16 @@ private struct CandidateStyleEditor: View {
         }
     }
 
-    private var colors: some View {
+    @ViewBuilder private var colors: some View {
+        Section {
+            metricRow(.glassTint).disabled(opaque)
+        } footer: {
+            if opaque {
+                Text("系统已降低透明度或增强对比度，候选窗暂用不透明背景。")
+            } else if style[.glassTint] == 0 {
+                Text("调高玻璃着色强度后，所选颜色才会生效。")
+            }
+        }
         Section {
             ForEach(CandidateStyle.Ink.allCases, id: \.self) { ink in
                 HStack {
@@ -224,6 +278,7 @@ private struct CandidateStyleEditor: View {
                     swatch(ink, dark: false)
                     swatch(ink, dark: true)
                 }
+                .disabled(ink == .background && opaque)
             }
         } header: {
             HStack {

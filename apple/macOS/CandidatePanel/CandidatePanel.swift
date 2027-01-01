@@ -100,9 +100,10 @@ final class CandidatePanel: NSPanel {
         updateClock()
     }
 
-    func show(_ input: InputSession, at rect: NSRect, screen: NSScreen, filter: CandidateFilter) {
+    func show(_ input: InputSession, at rect: NSRect, screen: NSScreen, filter: CandidateFilter,
+              style: CandidateStyle) {
         let code = input.conversionText ?? input.rawInput
-        let changed = session !== input || code != lastCode || input.page != lastPage || input.conversionText != nil
+        let changed = style != self.style || session !== input || code != lastCode || input.page != lastPage || input.conversionText != nil
         if !changed, let transition, transition.kind != .resize, currentFilter == filter,
            savedRect == rect, screenBounds == screen.visibleFrame {
             needsRefresh = true
@@ -122,6 +123,7 @@ final class CandidatePanel: NSPanel {
         savedRect = rect
         screenBounds = screen.visibleFrame
         currentFilter = filter
+        self.style = style
         lastPage = input.page
         lastCode = code
         session = input
@@ -272,7 +274,6 @@ final class CandidatePanel: NSPanel {
         let revision = presentation
         let previous = browsing ? selection : nil
         let offset = candidates.offset
-        style = CandidateStyle.load(KeyboardStorage.defaults.data(forKey: CandidateStyle.key) ?? Data())
         if hasShadow != style.shadow { hasShadow = style.shadow }
         let draft = input.conversionText
         let preedit = draft.map { $0.isEmpty ? keyboardString("输入文字、数字或算式") : $0 }

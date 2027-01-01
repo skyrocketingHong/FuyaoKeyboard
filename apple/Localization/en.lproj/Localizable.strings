@@ -502,7 +502,7 @@
 "预览布局" = "Preview Layout";
 "展开" = "Expanded";
 "还原默认设置" = "Restore Defaults";
-"将还原候选窗口的布局、字体回退顺序、配色和效果。" = "This restores the default candidate layout, font fallback order, colors, and effects.";
+"将切回扶摇候选窗，并还原布局、字体回退顺序、配色和效果。" = "This switches to the Fuyao window and restores the default layout, font order, colors and effects.";
 "排列方式" = "Arrangement";
 "显示编码" = "Show spelling";
 "显示注释" = "Show comments";
@@ -707,3 +707,17 @@
 "系统已降低透明度或增强对比度，候选窗暂用不透明背景。" = "Reduce Transparency or Increase Contrast is on. The candidate window uses an opaque background.";
 "玻璃着色" = "Glass tint";
 "在“配色”中设置浅色和深色的玻璃着色。强度为 0% 时使用 Liquid Glass 原色，模糊程度由系统决定。" = "Choose light and dark glass tints under Colors. At 0%, Liquid Glass uses its system color. macOS controls the blur.";
+"扶摇 · Liquid Glass" = "Fuyao · Liquid Glass";
+"系统单行" = "System Row";
+"系统单列" = "System Column";
+"系统网格" = "System Grid";
+"候选窗类型" = "Candidate window";
+"系统候选窗" = "System Candidate Window";
+"IMKCandidates" = "IMKCandidates";
+"macOS 负责排列和定位。候选字号与扶摇共用，切回扶摇后可继续调整玻璃、配色和布局。" = "macOS handles layout and placement. Both windows share the candidate font size. Choose Fuyao to adjust glass, colors and layout.";
+"切换到扶摇输入法，在这里试输入" = "Switch to Fuyao Keyboard and type here";
+"九键、筛选候选、转换工具和上屏联想仍使用扶摇候选窗。" = "T9, filtered candidates, conversion tools and post-commit suggestions still use the Fuyao window.";
+"调高玻璃着色强度后，所选颜色才会生效。" = "Increase the glass tint strength to see the selected colors.";
+"在系统候选窗中移动" = "Move in the system candidate window";
+"确认选词" = "Confirm selection";
+"扶摇候选窗展开后" = "Expanded Fuyao Window";

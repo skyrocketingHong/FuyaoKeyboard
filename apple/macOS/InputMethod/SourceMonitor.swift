@@ -159,8 +159,9 @@ final class SourceMonitor: NSObject, NSMenuDelegate {
         if options.position == .caret, MacInputSource.current?.isFuyao == true { indicator.hide() }
     }
 
-    func moved(_ controller: InputController, to rect: NSRect) {
-        guard client === controller, options.position == .caret, indicator.isShowing else { return }
+    func moved(_ controller: InputController, to rect: NSRect? = nil) {
+        guard client === controller, options.position == .caret, indicator.isShowing,
+              let rect = rect ?? controller.sourceCaret else { return }
         indicator.reposition(at: rect)
     }
 

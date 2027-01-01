@@ -20,6 +20,30 @@ import Testing
     }
 }
 
+@Test func retiredBackgroundControlsAloneDoNotEnableReset() throws {
+    var json = try #require(JSONSerialization.jsonObject(with: CandidateStyle().encoded) as? [String: Any])
+    json["blur"] = false
+    json["sizes"] = ["opacity": 95]
+    var style = CandidateStyle.load(try JSONSerialization.data(withJSONObject: json))
+    #expect(style.isDefault)
+    style.window = .systemGrid
+    #expect(!style.isDefault)
+    style.window = .fuyao
+    #expect(style.isDefault)
+    style[.glassTint] = 25
+    #expect(!style.isDefault)
+}
+
+@Test func candidateSearchDistinguishesGlassStrengthFromTheColorPicker() {
+    let locale = Locale(identifier: "zh-Hans")
+    #expect(CandidateStyle.Group.matching("玻璃", locale: locale) == .effects)
+    #expect(CandidateStyle.Group.matching("玻璃着色", locale: locale) == .colors)
+    #expect(CandidateStyle.Group.matching("玻璃着色强度", locale: locale) == .effects)
+    #expect(CandidateStyle.Group.matching("Liquid Glass", locale: locale) == .effects)
+    #expect(CandidateStyle.Group.matching("系统网格", locale: locale) == .layout)
+    #expect(CandidateStyle.Group.matching("IMKCandidates", locale: locale) == .layout)
+}
+
 @MainActor @Test func wholeCandidateSurfaceUsesOneNativeGlassAndRetainsItsContent() throws {
     let view = CandidateView()
     let glass = try #require(view.subviews.first as? NSGlassEffectView)
@@ -60,6 +84,7 @@ import Testing
         #expect(!glass.effectIsInteractive)
         view.applyGlass(opaque: true, reduceMotion: false)
         #expect(glass.tintColor == nil && content.layer?.backgroundColor?.alpha == 1)
+        #expect(content.appearance == view.effectiveAppearance)
         #expect(!glass.effectIsInteractive)
     }
 }

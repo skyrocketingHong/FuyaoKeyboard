@@ -267,6 +267,7 @@ struct SettingsRoot: View {
 
 #if os(macOS)
 private struct MacTypingSettings: View {
+    @AppStorage(CandidateStyle.key, store: KeyboardStorage.defaults) private var styleData = Data()
     @AppStorage("rememberPerApp", store: KeyboardStorage.defaults) private var remember = false
     @AppStorage("disableSmartConversion", store: KeyboardStorage.defaults) private var noConversion = false
     @AppStorage("languageKey", store: KeyboardStorage.defaults) private var language = "j"
@@ -292,11 +293,16 @@ private struct MacTypingSettings: View {
             }
             Section {
                 keyGuide("按序号选词", "1–9, 0")
-                keyGuide("选择上一个或下一个词", "↑ / ↓")
-                keyGuide("移动组字光标", "← / →")
+                if CandidateStyle.load(styleData).window == .fuyao {
+                    keyGuide("选择上一个或下一个词", "↑ / ↓")
+                    keyGuide("移动组字光标", "← / →")
+                    keyGuide("展开候选", "⌥↓")
+                    keyGuide("收起候选", "⌥↑ / Esc")
+                } else {
+                    keyGuide("在系统候选窗中移动", "← ↑ ↓ →")
+                    keyGuide("确认选词", "↩")
+                }
                 keyGuide("翻页", "Page Up / Page Down")
-                keyGuide("展开候选", "⌥↓")
-                keyGuide("收起候选", "⌥↑ / Esc")
             } header: {
                 Text("选词")
             } footer: {
@@ -308,7 +314,7 @@ private struct MacTypingSettings: View {
                 keyGuide("上一行", "− / [")
                 keyGuide("下一行", "= / ]")
             } header: {
-                Text("展开后浏览")
+                Text("扶摇候选窗展开后")
             } footer: {
                 Text("显示筛选栏时可用 Tab 切换筛选方式。T9 保留原方案的换行按键。")
             }

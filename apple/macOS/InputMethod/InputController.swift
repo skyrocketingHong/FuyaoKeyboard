@@ -11,9 +11,16 @@ final class InputController: IMKInputController, @unchecked Sendable {
         let modifierFlags: NSEvent.ModifierFlags
         let characters: String?
         let charactersIgnoringModifiers: String?
+
+        var digit: Int? {
+            guard let characters, characters.utf8.count == 1 else { return nil }
+            return Int(characters)
+        }
     }
     @MainActor private var input: InputSession?
     @MainActor private var panel: CandidatePanel?
+    @MainActor private var candidateStyle = CandidateStyle()
+    @MainActor private var systemWindowFailed = false
     @MainActor private var reposition: Task<Void, Never>?
     @MainActor private var lastAnchor: NSRect?
     @MainActor private var marked = ""
@@ -47,19 +54,27 @@ final class InputController: IMKInputController, @unchecked Sendable {
     }
 
     override func deactivateServer(_ sender: Any!) {
-        MainActor.assumeIsolated {
-            reposition?.cancel()
-            lastAnchor = nil
-            shiftTap = ShiftKeyTap()
-            SourceMonitor.shared.blur(self)
-            quickMenu?.dismiss()
-            menuItems.removeAll()
-            input?.reset()
-            input = nil
-            panel?.hide(immediately: true)
-            panel = nil
-        }
+        MainActor.assumeIsolated { endSession() }
         super.deactivateServer(sender)
+    }
+
+    override func inputControllerWillClose() {
+        MainActor.assumeIsolated { endSession() }
+        super.inputControllerWillClose()
+    }
+
+    @MainActor private func endSession() {
+        reposition?.cancel()
+        lastAnchor = nil
+        shiftTap = ShiftKeyTap()
+        SourceMonitor.shared.blur(self)
+        quickMenu?.dismiss()
+        menuItems.removeAll()
+        if let input { SystemCandidatePanel.shared.hide(for: input) }
+        input?.reset()
+        input = nil
+        panel?.hide(immediately: true)
+        panel = nil
     }
 
     override func recognizedEvents(_ sender: Any!) -> Int {
@@ -91,11 +106,29 @@ final class InputController: IMKInputController, @unchecked Sendable {
         return MainActor.assumeIsolated { handleKey(key) }
     }
 
+    override func candidateSelectionChanged(_ candidateString: NSAttributedString!) {
+        receiveCandidate(candidateString, confirmed: false)
+    }
+
+    override func candidateSelected(_ candidateString: NSAttributedString!) {
+        receiveCandidate(candidateString, confirmed: true)
+    }
+
+    private func receiveCandidate(_ value: NSAttributedString?, confirmed: Bool) {
+        let choice = SystemCandidateList.Choice(value)
+        MainActor.assumeIsolated {
+            guard let input else { return }
+            SystemCandidatePanel.shared.receive(choice, for: input, confirmed: confirmed) {
+                useFuyaoForCurrentComposition()
+            }
+        }
+    }
+
     override func commitComposition(_ sender: Any!) {
         MainActor.assumeIsolated {
             guard let input, input.conversionText == nil else { return }
             guard !input.preedit.isEmpty else { input.dismissSuggestions(); return }
-            let selected = panel?.selection
+            let selected = SystemCandidatePanel.shared.selection(for: input) ?? panel?.selection
             let word = selected?.isConversion == false ? selected : input.candidates.first { !$0.isConversion }
             if let word { input.select(word.index, explicit: false) }
             else { input.insert(input.rawInput) }
@@ -104,9 +137,11 @@ final class InputController: IMKInputController, @unchecked Sendable {
 
     @MainActor private func begin() {
         shiftTap = ShiftKeyTap()
+        systemWindowFailed = false
         guard let client = client() else { return }
         reposition?.cancel()
         lastAnchor = nil
+        if let input { SystemCandidatePanel.shared.hide(for: input) }
         let session = InputSession(fullAccess: true, clientID: client.bundleIdentifier())
         input = session
         session.onChange = { [weak self] in self?.render() }
@@ -205,6 +240,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             123: 0xff51, 124: 0xff53, 125: 0xff54, 126: 0xff52, 116: 0xff55, 121: 0xff56,
             115: 0xff50, 119: 0xff57
         ]
+        if flags.isEmpty, let handled = handleSystemKey(event, input: input) { return handled }
         // Keep compact composition, T9 and scheme shortcuts on their existing paths.
         if let panel, panel.acceptsInput, panel.expanded, !input.showingSuggestions {
             if event.keyCode == 48, panel.cycleFilter(backward: flags.contains(.shift)) { return true }
@@ -219,7 +255,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
         if flags.isEmpty, !input.showingSuggestions, let panel, panel.acceptsInput {
             // Resolve the number against the exact displayed order, including ranked
             // paths and conversions. The underlying Rime IDs remain absolute.
-            if let chars = event.characters, chars.utf8.count == 1, let digit = Int(chars), input.schemaID != "t9" {
+            if let digit = event.digit, input.schemaID != "t9" {
                 if let word = panel.shortcut(digit) {
                     if input.containsCandidate(word) { input.select(word.index) }
                     return true
@@ -245,6 +281,9 @@ final class InputController: IMKInputController, @unchecked Sendable {
             default: break
             }
         }
+        // A missing anchor or unmatched number during fallback must never
+        // select a different word from the engine's original page.
+        if systemWindowFailed, flags.isEmpty, event.digit != nil, input.schemaID != "t9" { return true }
         if let key = special[event.keyCode] {
             guard !input.preedit.isEmpty || !input.candidates.isEmpty else {
                 input.dismissSuggestions()
@@ -257,12 +296,51 @@ final class InputController: IMKInputController, @unchecked Sendable {
         return input.key(Int32(value), modifiers: flags.contains(.shift) ? 1 : 0)
     }
 
+    // Returning false offers the key to IMK. Nil continues through the
+    // ordinary composition and Fuyao panel shortcuts.
+    @MainActor private func handleSystemKey(_ event: KeyEvent, input: InputSession) -> Bool? {
+        let system = SystemCandidatePanel.shared
+        guard system.isCurrent(for: input) else { return nil }
+        guard system.isVisible else {
+            useFuyaoForCurrentComposition()
+            return nil
+        }
+        if SystemCandidatePanel.selectionKeys.contains(Int(event.keyCode)) { return false }
+        let word: Candidate?
+        switch event.keyCode {
+        case 123...126, 36, 76: return false
+        case 49: word = system.selection(for: input)
+        default:
+            guard let digit = event.digit else { return nil }
+            if candidateStyle.window == .systemGrid {
+                // IMK grid lines are rows. Resolve keypad digits in Fuyao's
+                // numbered list, never against the unranked Rime array.
+                useFuyaoForCurrentComposition()
+                return nil
+            }
+            word = system.shortcut(digit, for: input)
+        }
+        guard let word, input.containsCandidate(word) else {
+            useFuyaoForCurrentComposition()
+            return true
+        }
+        system.hide(for: input)
+        input.select(word.index, explicit: event.keyCode != 49 || word != input.candidates.first)
+        return true
+    }
+
     @MainActor private func anchor() -> NSRect? {
         CandidateLayout.anchor(client: client(), marked: marked, caret: markedCaret, previous: lastAnchor)
     }
 
+    @MainActor private func useFuyaoForCurrentComposition() {
+        systemWindowFailed = true
+        render()
+    }
+
     @MainActor private func render() {
         guard let input, let client = client() else { return }
+        if input.preedit.isEmpty { systemWindowFailed = false }
         let moved = input.preedit != marked || input.markedSelection.location != markedCaret
         if moved {
             // Capture the insertion point before the client replaces the selection.
@@ -275,9 +353,37 @@ final class InputController: IMKInputController, @unchecked Sendable {
         guard !input.candidates.isEmpty || input.conversionText != nil else {
             reposition?.cancel()
             if marked.isEmpty { lastAnchor = nil }
+            SystemCandidatePanel.shared.hide(for: input)
             panel?.hide()
             return
         }
+        candidateStyle = CandidateStyle.load(KeyboardStorage.defaults.data(forKey: CandidateStyle.key) ?? Data())
+        let system = SystemCandidatePanel.shared
+        // Native selection keys must not consume T9 digits, conversion text
+        // or the space-only post-commit suggestion. Custom filters need the grid.
+        if !systemWindowFailed, let type = candidateStyle.window.panelType, filter == .all, input.conversionText == nil,
+           !input.showingSuggestions, !input.preedit.isEmpty, input.schemaID != "t9", let server = server() {
+            reposition?.cancel()
+            panel?.hide(immediately: true)
+            panel = nil
+            if system.show(input, server: server, type: type, size: candidateStyle[.wordSize]) {
+                // IMK positions its own window. Never reuse a stale line after wrapping
+                // or switching back to a Fuyao filter.
+                lastAnchor = nil
+                if moved { SourceMonitor.shared.moved(self) }
+                if !system.isVisible {
+                    reposition = Task { @MainActor [weak self, weak input] in
+                        do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
+                        guard !Task.isCancelled, let self, let input, self.input === input,
+                              system.isCurrent(for: input), !system.isVisible else { return }
+                        self.useFuyaoForCurrentComposition()
+                    }
+                }
+                return
+            }
+            systemWindowFailed = true
+        }
+        system.hide(for: input)
         // Reuse the last valid line for both keystrokes and ranking updates.
         // Only the settled layout may move an existing panel to a different line.
         if let rect = lastAnchor ?? anchor() { present(input, at: rect) }
@@ -317,7 +423,8 @@ final class InputController: IMKInputController, @unchecked Sendable {
             }
             panel = window
         }
-        panel?.show(input, at: rect, screen: screen, filter: input.conversionText == nil ? filter : .all)
+        panel?.show(input, at: rect, screen: screen, filter: input.conversionText == nil ? filter : .all,
+                    style: candidateStyle)
     }
 
     @MainActor private func item(_ menu: NSMenu, _ title: String, checked: Bool = false,
@@ -477,7 +584,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             item(filters, keyboardString(kind.title), checked: selected == kind, symbol: MenuSymbol.filter(kind)) { [weak self] in
                 guard let self else { return }
                 if let panel { panel.selectFilter(kind) }
-                else { filter = kind }
+                else { filter = kind; render() }
             }
         }
         if input.canConvert {
