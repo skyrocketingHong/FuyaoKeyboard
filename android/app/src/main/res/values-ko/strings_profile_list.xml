@@ -1,0 +1,21 @@
+<resources>
+    <string name="profiles_add">입력 프로필 추가</string>
+    <string name="profiles_add_sources">사전 가져오기 또는 Rime 스키마 설치</string>
+    <string name="profiles_add_saved">언어 추가 또는 저장된 프로필 다시 활성화</string>
+    <string name="profiles_summary">%1$s(%2$s), %3$d개 활성화됨</string>
+    <string name="profiles_switching">전환 설정</string>
+    <string name="profiles_switching_summary">기본 프로필, 앱별 선택 및 영어 직접 입력</string>
+    <string name="profiles_rime_resources_note">스키마 및 설정 파일 관리, 배포, 사전 동기화</string>
+    <string name="profile_remember_last_hint">앱별 설정이 없으면 마지막 프로필로 시작합니다. 끄면 기본 프로필로 시작합니다.</string>
+    <string name="profile_add_failed">추가할 수 없습니다. 사전 또는 Rime 스키마를 확인하세요.</string>
+    <string name="profile_switch_failed">전환할 수 없습니다. 입력을 확정하고 배포가 끝난 후 다시 시도하세요.</string>
+    <string name="profiles_add_native">추가 가능한 Fuyao 프로필</string>
+    <string name="profiles_add_rime">추가 가능한 Rime 프로필</string>
+    <string name="profiles_missing">누락된 리소스</string>
+    <string name="profiles_install_rime">Rime 스키마 다운로드, 가져오기 또는 업데이트</string>
+    <string name="profile_state">프로필 상태</string>
+    <string name="profile_input_settings">입력 설정</string>
+    <string name="profile_preview_step">%1$s(미리 보기, %2$d단계)</string>
+    <string name="profile_import_model_hint">홈 화면의 입력 모델에서 예측 모델을 가져올 수 있습니다. 모델 없이도 입력할 수 있습니다.</string>
+    <string name="profile_add_busy">가져오기 또는 업데이트가 끝난 후 다시 시도하세요.</string>
+</resources>

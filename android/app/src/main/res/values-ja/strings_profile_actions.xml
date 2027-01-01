@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="profile_actions">入力プロファイルの操作</string>
+    <string name="profile_disable_action">プロファイルを無効にする</string>
+    <string name="profile_delete_action">プロファイルを削除</string>
+    <string name="profile_delete_title">「%1$s」を削除しますか？</string>
+    <string name="profile_delete_note">このプロファイルの設定を削除します。辞書、共有の Rime ファイル、学習データ、ほかのプロファイルは残ります。設定を残すには、プロファイルを無効にしてください。</string>
+</resources>

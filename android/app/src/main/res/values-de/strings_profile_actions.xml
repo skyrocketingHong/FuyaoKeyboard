@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="profile_actions">Profilaktionen</string>
+    <string name="profile_disable_action">Profil deaktivieren</string>
+    <string name="profile_delete_action">Profil löschen</string>
+    <string name="profile_delete_title">„%1$s“ löschen?</string>
+    <string name="profile_delete_note">Die Einstellungen dieses Profils werden gelöscht. Wörterbücher, gemeinsam genutzte Rime-Dateien, Lerndaten und andere Profile bleiben erhalten. Deaktivieren Sie das Profil, um die Einstellungen zu behalten.</string>
+</resources>

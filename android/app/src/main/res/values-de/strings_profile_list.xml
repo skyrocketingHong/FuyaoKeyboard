@@ -1,0 +1,21 @@
+<resources>
+    <string name="profiles_add">Eingabeprofil hinzufügen</string>
+    <string name="profiles_add_sources">Wörterbuch importieren oder Rime-Schemata installieren</string>
+    <string name="profiles_add_saved">Sprache hinzufügen oder gespeichertes Profil wieder aktivieren</string>
+    <string name="profiles_summary">%1$s (%2$s) / %3$d aktiviert</string>
+    <string name="profiles_switching">Einstellungen zum Wechseln</string>
+    <string name="profiles_switching_summary">Standardprofil, Auswahl pro App und direkte englische Eingabe</string>
+    <string name="profiles_rime_resources_note">Schemata, Konfigurationsdateien, Bereitstellung und Synchronisierung</string>
+    <string name="profile_remember_last_hint">Ohne App-Auswahl wird das letzte Profil verwendet. Bei deaktivierter Option gilt das Standardprofil.</string>
+    <string name="profile_add_failed">Profil konnte nicht hinzugefügt werden. Prüfen Sie das Wörterbuch oder Rime-Schema.</string>
+    <string name="profile_switch_failed">Wechsel fehlgeschlagen. Schließen Sie die Eingabe ab und warten Sie, bis die Bereitstellung abgeschlossen ist.</string>
+    <string name="profiles_add_native">Verfügbare Fuyao-Profile</string>
+    <string name="profiles_add_rime">Verfügbare Rime-Profile</string>
+    <string name="profiles_missing">Fehlende Ressourcen</string>
+    <string name="profiles_install_rime">Rime-Schemata herunterladen, importieren oder aktualisieren</string>
+    <string name="profile_state">Status</string>
+    <string name="profile_input_settings">Eingabeeinstellungen</string>
+    <string name="profile_preview_step">%1$s (Vorschau, Schritt %2$d)</string>
+    <string name="profile_import_model_hint">Vorhersagemodelle können Sie auf der Startseite unter „Eingabemodell“ importieren. Die Eingabe funktioniert auch ohne Modell.</string>
+    <string name="profile_add_busy">Warten Sie, bis der Import oder die Aktualisierung abgeschlossen ist.</string>
+</resources>

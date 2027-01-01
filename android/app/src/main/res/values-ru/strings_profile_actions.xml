@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="profile_actions">Действия с профилем</string>
+    <string name="profile_disable_action">Отключить профиль</string>
+    <string name="profile_delete_action">Удалить профиль</string>
+    <string name="profile_delete_title">Удалить «%1$s»?</string>
+    <string name="profile_delete_note">Настройки этого профиля будут удалены. Словари, общие файлы Rime, данные обучения и другие профили сохранятся. Чтобы сохранить настройки, отключите профиль.</string>
+</resources>

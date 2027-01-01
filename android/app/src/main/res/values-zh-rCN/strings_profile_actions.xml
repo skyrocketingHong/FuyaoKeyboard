@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="profile_actions">方案操作</string>
+    <string name="profile_disable_action">禁用方案</string>
+    <string name="profile_delete_action">删除方案</string>
+    <string name="profile_delete_title">删除“%1$s”？</string>
+    <string name="profile_delete_note">删除后将清除本方案的设置，保留词库、共享的 Rime 文件、学习数据和其他方案。如需保留设置，可选择禁用方案。</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="profile_actions">Profile actions</string>
+    <string name="profile_disable_action">Disable profile</string>
+    <string name="profile_delete_action">Delete profile</string>
+    <string name="profile_delete_title">Delete “%1$s”?</string>
+    <string name="profile_delete_note">This deletes the settings for this profile. Dictionaries, shared Rime files, learning data and other profiles stay on this device. To keep the settings for later, disable the profile.</string>
+</resources>

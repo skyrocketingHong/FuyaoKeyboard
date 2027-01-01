@@ -17,5 +17,5 @@
     <string name="profile_input_settings">输入设置</string>
     <string name="profile_preview_step">%1$s（体验版，第 %2$d 步）</string>
     <string name="profile_import_model_hint">可在首页的“输入模型”中导入预测模型。未安装模型时仍可正常输入。</string>
-    <string name="profile_add_busy">请等待导入或更新完成后再添加方案。</string>
+    <string name="profile_add_busy">请等待导入或更新完成后再试。</string>
 </resources>

@@ -1,0 +1,21 @@
+<resources>
+    <string name="profiles_add">Добавить профиль ввода</string>
+    <string name="profiles_add_sources">Импорт словаря или установка схем Rime</string>
+    <string name="profiles_add_saved">Добавление языка или восстановление сохранённого профиля</string>
+    <string name="profiles_summary">%1$s (%2$s) / Включено: %3$d</string>
+    <string name="profiles_switching">Настройки переключения</string>
+    <string name="profiles_switching_summary">Профиль по умолчанию, выбор для приложений и прямой ввод на английском</string>
+    <string name="profiles_rime_resources_note">Схемы, файлы настроек, развёртывание и синхронизация</string>
+    <string name="profile_remember_last_hint">Если для приложения не задан профиль, при запуске используется последний. При отключении используется профиль по умолчанию.</string>
+    <string name="profile_add_failed">Не удалось добавить профиль. Проверьте словарь или схему Rime.</string>
+    <string name="profile_switch_failed">Не удалось переключиться. Завершите ввод и дождитесь окончания развёртывания.</string>
+    <string name="profiles_add_native">Доступные профили Fuyao</string>
+    <string name="profiles_add_rime">Доступные профили Rime</string>
+    <string name="profiles_missing">Отсутствующие ресурсы</string>
+    <string name="profiles_install_rime">Скачать, импортировать или обновить схемы Rime</string>
+    <string name="profile_state">Состояние</string>
+    <string name="profile_input_settings">Настройки ввода</string>
+    <string name="profile_preview_step">%1$s (предварительная версия, шаг %2$d)</string>
+    <string name="profile_import_model_hint">На главном экране в разделе «Модель ввода» можно импортировать модель подсказок. Ввод работает и без модели.</string>
+    <string name="profile_add_busy">Дождитесь завершения импорта или обновления и повторите попытку.</string>
+</resources>

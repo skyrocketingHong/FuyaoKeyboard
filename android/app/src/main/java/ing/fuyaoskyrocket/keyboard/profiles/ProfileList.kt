@@ -1,15 +1,24 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.profiles
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -25,6 +34,7 @@ import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScreen
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.keyboard.utils.toast
+import ing.fuyaoskyrocket.ui.app.NavigationTitleSource
 import ing.fuyaoskyrocket.ui.component.*
 
 @Composable
@@ -41,19 +51,67 @@ internal fun profileSummary(): String {
     return stringResource(R.string.profiles_summary, current.name, current.engineLabel(), Profiles.enabled().size)
 }
 
+/** Both the list and the detail page use the same confirmation and last-profile check. */
 @Composable
-private fun KeyboardProfile.description(): String {
-    val label = when {
-        native -> methodLabel(method)
-        schemaId == "fuyao_rime" -> R.string.profiles_pinyin
-        schemaId == "fuyao_jyutping" -> R.string.profiles_jyutping
-        schemaId == "double_pinyin_flypy" -> R.string.profiles_flypy
-        schemaId == "t9" -> R.string.profiles_t9
-        method == "t9" -> R.string.profile_number
-        else -> R.string.profile_qwerty
+internal fun DeleteProfileDialog(item: KeyboardProfile?, onDismiss: () -> Unit, onDeleted: () -> Unit) {
+    DeleteProfileDialog(item, null, onDismiss, onDeleted)
+}
+
+@Composable
+private fun DeleteProfileDialog(
+    item: KeyboardProfile?, exits: DeleteEffects?, onDismiss: () -> Unit, onDeleted: () -> Unit
+) {
+    if (item == null) return
+    val context = LocalContext.current
+    FuyaoConfirmDialog(true, stringResource(R.string.profile_delete_title, item.name),
+        stringResource(R.string.profile_delete_note), stringResource(R.string.delete),
+        stringResource(android.R.string.cancel), {
+            onDismiss()
+            exits?.capture(item.id)
+            if (Profiles.remove(item.id)) onDeleted()
+            else {
+                exits?.cancel(item.id)
+                context.toast(R.string.profiles_last)
+            }
+        }, onDismiss)
+}
+
+@Composable
+private fun ProfileRow(
+    item: KeyboardProfile, summary: String, ready: Boolean, exits: DeleteEffects,
+    onOpen: () -> Unit, onDelete: () -> Unit
+) {
+    val context = LocalContext.current
+    var menu by remember(item.id, ready) { mutableStateOf(false) }
+    val disable = stringResource(R.string.profile_disable_action)
+    val delete = stringResource(R.string.profile_delete_action)
+    fun disableProfile() {
+        menu = false
+        if (!Profiles.update(item.id) { it.copy(enabled = false) }) context.toast(R.string.profiles_last)
     }
-    val details = listOf(stringResource(label), languageName(language)).filterNot { it == name }
-    return (listOf(engineLabel()) + details).distinct().joinToString(" / ")
+    fun confirm() {
+        menu = false
+        onDelete()
+    }
+    NavigationTitleSource(onOpen) { open ->
+        Box(Modifier.fillMaxWidth().deleteRow(exits, item.id)) {
+            FuyaoPreference(item.name, summary = summary,
+                modifier = Modifier.fillMaxWidth().combinedClickable(
+                    role = Role.Button, onClick = open,
+                    onLongClickLabel = stringResource(R.string.profile_actions),
+                    onLongClick = { if (ready) menu = true else context.toast(R.string.profile_add_busy) }
+                ).semantics {
+                    if (ready) customActions = listOf(
+                        CustomAccessibilityAction(disable) { disableProfile(); true },
+                        CustomAccessibilityAction(delete) { confirm(); true }
+                    )
+                }, trailing = { FuyaoRowAffordance(true) })
+            FuyaoDropdownMenu(menu, { menu = false }, listOf(
+                AppDropdownItem(disable, onClick = ::disableProfile),
+                AppDropdownItem(delete, onClick = ::confirm)
+            ))
+        }
+    }
 }
 
 /** This is the same ordered set the keyboard cycles through, independent of deployment order. */
@@ -66,19 +124,22 @@ internal fun KeyboardPage.ProfilesPage() {
     val importer = viewModel<DictionaryImport>(activity)
     val update by RimeUpdateService.manager.state.collectAsStateWithLifecycle()
     val ready = !update.isInProgress && !importer.busy
+    val exits = rememberDeleteEffects(visible.map { it.id })
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     WithHeader(R.string.profiles_title) {
         val scroll = rememberScrollState()
         SettingsScaffold(scrollState = scroll) { insets ->
-            FuyaoPage(state = scroll, padding = insets) {
+            FuyaoPage(modifier = Modifier.deleteViewport(exits), state = scroll, padding = insets) {
                 if (visible.isEmpty()) PageNote(stringResource(R.string.profiles_no_items))
                 else FuyaoSettingsGroup(stringResource(R.string.profiles_order)) {
                     ReorderRows(visible, scroll, ready && visible.size > 1, { it.name },
                         { item, by -> Profiles.move(item.id, by) }) { item ->
                         val state = profileState(current == item.id, default == item.id)
-                        val summary = listOf(item.description(), state).filter(String::isNotEmpty).joinToString("\n")
+                        val summary = listOf(item.bindingSummary(), state).filter(String::isNotEmpty).joinToString("\n")
                         Box(Modifier.weight(1f)) {
-                            FuyaoNavigationPreference(title = item.name, summary = summary,
-                                onOpen = { navigate(SettingsRoute.Profile(item.id)) })
+                            ProfileRow(item, summary, ready, exits,
+                                onOpen = { navigate(SettingsRoute.Profile(item.id)) },
+                                onDelete = { deleting = item.id })
                         }
                     }
                 }
@@ -101,6 +162,7 @@ internal fun KeyboardPage.ProfilesPage() {
             }
         }
     }
+    DeleteProfileDialog(visible.firstOrNull { it.id == deleting }, exits, { deleting = null }) {}
 }
 
 @Composable
@@ -116,7 +178,7 @@ internal fun KeyboardPage.SwitchingPage() {
             SettingsGroup {
                 if (default != null) FuyaoChoicePreference(
                     title = stringResource(R.string.profiles_default), selected = default.id,
-                    options = enabled.map { AppPreferenceOption(it.id, it.name, it.description()) },
+                    options = enabled.map { AppPreferenceOption(it.id, it.name, it.bindingSummary()) },
                     onSelected = { id, _ -> Profiles.setDefault(id) }
                 )
                 FuyaoSwitchPreference(stringResource(R.string.profiles_last_selection),
@@ -142,8 +204,9 @@ internal fun KeyboardPage.AddProfilePage() {
     val available = all.filter { Profiles.available(it) }
     val inactive = available.filterNot { it.enabled }
     val missing = all.filterNot { Profiles.available(it) }
+    val removed = Profiles.removedRime()
     val methods = nativeMethods.filter { method ->
-        NativeLexicons.available(method) && available.none { it.native && it.method == method && !it.isCopy }
+        NativeLexicons.available(method) && available.none { it.id == "native:$method" && it.method == method }
     }
     val idle = !importer.busy && !update.isInProgress
     fun add(item: KeyboardProfile) {
@@ -160,16 +223,22 @@ internal fun KeyboardPage.AddProfilePage() {
             if (native.isNotEmpty() || methods.isNotEmpty()) {
                 FuyaoSettingsGroup(stringResource(R.string.profiles_add_native)) {
                     for (item in native) FuyaoNavigationPreference(title = item.name,
-                        summary = item.description(), onOpen = { add(item) })
+                        summary = item.bindingSummary(), onOpen = { add(item) })
                     for (method in methods) SettingsDestination(methodLabel(method), enabled = idle) {
                         Profiles.addNative(method)?.let(::openCreatedProfile) ?: context.toast(R.string.profile_add_failed)
                     }
                 }
             }
             val rime = inactive.filterNot { it.native }
-            if (rime.isNotEmpty()) FuyaoSettingsGroup(stringResource(R.string.profiles_add_rime)) {
+            if (rime.isNotEmpty() || removed.isNotEmpty()) FuyaoSettingsGroup(stringResource(R.string.profiles_add_rime)) {
                 for (item in rime) FuyaoNavigationPreference(title = item.name,
-                    summary = item.description(), onOpen = { add(item) })
+                    summary = item.bindingSummary(), onOpen = { add(item) })
+                for (item in removed) FuyaoNavigationPreference(title = item.name,
+                    summary = item.bindingSummary(), onOpen = {
+                        if (!idle) context.toast(R.string.profile_add_busy)
+                        else Profiles.addRime(item.schemaId)?.let(::openCreatedProfile)
+                            ?: context.toast(R.string.profile_add_failed)
+                    })
             }
             if (missing.isNotEmpty()) FuyaoSettingsGroup(stringResource(R.string.profiles_missing)) {
                 for (item in missing) FuyaoNavigationPreference(title = item.name,

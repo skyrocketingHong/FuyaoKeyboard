@@ -1,0 +1,21 @@
+<resources>
+    <string name="profiles_add">入力プロファイルを追加</string>
+    <string name="profiles_add_sources">辞書を読み込むか、Rime スキーマをインストール</string>
+    <string name="profiles_add_saved">言語を追加するか、保存済みのプロファイルを再度有効にする</string>
+    <string name="profiles_summary">%1$s（%2$s）、有効なプロファイル %3$d 件</string>
+    <string name="profiles_switching">切り替え設定</string>
+    <string name="profiles_switching_summary">既定のプロファイル、アプリごとの選択、英語の直接入力</string>
+    <string name="profiles_rime_resources_note">スキーマと設定ファイルの管理、配備、辞書の同期</string>
+    <string name="profile_remember_last_hint">アプリごとの設定がなければ、前回のプロファイルで開始します。オフにすると既定のプロファイルで開始します。</string>
+    <string name="profile_add_failed">追加できませんでした。辞書または Rime スキーマを確認してください。</string>
+    <string name="profile_switch_failed">切り替えられませんでした。入力を確定し、配備の完了を待ってから再試行してください。</string>
+    <string name="profiles_add_native">追加できる Fuyao プロファイル</string>
+    <string name="profiles_add_rime">追加できる Rime プロファイル</string>
+    <string name="profiles_missing">不足しているリソース</string>
+    <string name="profiles_install_rime">Rime スキーマをダウンロード、読み込み、更新</string>
+    <string name="profile_state">状態</string>
+    <string name="profile_input_settings">入力設定</string>
+    <string name="profile_preview_step">%1$s（プレビュー、ステップ %2$d）</string>
+    <string name="profile_import_model_hint">ホームの「入力モデル」で予測モデルを読み込めます。モデルなしでも入力できます。</string>
+    <string name="profile_add_busy">読み込みまたは更新の完了後に再試行してください。</string>
+</resources>

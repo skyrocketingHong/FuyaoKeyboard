@@ -1,0 +1,21 @@
+<resources>
+    <string name="profiles_add">新增輸入方案</string>
+    <string name="profiles_add_sources">匯入原生詞庫或安裝 Rime 方案</string>
+    <string name="profiles_add_saved">新增語言或重新啟用已儲存的方案</string>
+    <string name="profiles_summary">%1$s（%2$s），已啟用 %3$d 項</string>
+    <string name="profiles_switching">切換設定</string>
+    <string name="profiles_switching_summary">預設方案、依 App 記憶與英文直輸</string>
+    <string name="profiles_rime_resources_note">管理方案和設定檔、部署與同步詞庫</string>
+    <string name="profile_remember_last_hint">未設定 App 專屬方案時，優先使用上次的方案。關閉後啟動時使用預設方案。</string>
+    <string name="profile_add_failed">無法新增，請檢查詞庫或 Rime 方案是否可用。</string>
+    <string name="profile_switch_failed">無法切換。請先完成目前的輸入，待部署結束後再試。</string>
+    <string name="profiles_add_native">可新增的原生方案</string>
+    <string name="profiles_add_rime">可新增的 Rime 方案</string>
+    <string name="profiles_missing">需要還原資源</string>
+    <string name="profiles_install_rime">下載、匯入或更新 Rime 方案</string>
+    <string name="profile_state">方案狀態</string>
+    <string name="profile_input_settings">輸入設定</string>
+    <string name="profile_preview_step">%1$s（體驗版，第 %2$d 步）</string>
+    <string name="profile_import_model_hint">可在首頁的「輸入模型」中匯入預測模型。未安裝模型仍可正常輸入。</string>
+    <string name="profile_add_busy">請等待匯入或更新完成後再試。</string>
+</resources>

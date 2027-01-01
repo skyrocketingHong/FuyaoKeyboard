@@ -18,7 +18,7 @@
     <string name="profiles_order">Enabled profiles</string>
     <string name="profiles_native_missing">Dictionary missing</string>
     <string name="profiles_rime_missing">Enable and deploy this schema in Rime to use it.</string>
-    <string name="profiles_no_items">Import a dictionary or install Rime schemas to start typing.</string>
+    <string name="profiles_no_items">Add an input profile or import a dictionary.</string>
     <string name="profiles_enabled">Include in keyboard switcher</string>
     <string name="profiles_last">Keep at least one available profile enabled.</string>
     <string name="profiles_remember">Remember profile per app</string>
@@ -27,8 +27,6 @@
     <string name="profiles_copy">Duplicate profile</string>
     <string name="profiles_copy_name">%1$s (copy)</string>
     <string name="profiles_name">Profile name</string>
-    <string name="profiles_remove">Delete copy</string>
-    <string name="profiles_remove_note">The original profile, dictionary and learning data will stay on this device.</string>
     <string name="profiles_language">Input language</string>
     <string name="profiles_other">Other</string>
     <string name="profiles_layout">Keyboard layout</string>

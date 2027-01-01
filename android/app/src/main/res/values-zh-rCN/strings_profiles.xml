@@ -18,7 +18,7 @@
     <string name="profiles_order">已启用的方案</string>
     <string name="profiles_native_missing">缺少原生词库</string>
     <string name="profiles_rime_missing">请先在 Rime 中启用并部署此方案。</string>
-    <string name="profiles_no_items">请先导入原生词库或安装 Rime 方案。</string>
+    <string name="profiles_no_items">请添加输入方案或导入词库。</string>
     <string name="profiles_enabled">加入键盘切换列表</string>
     <string name="profiles_last">请至少保留一个可用方案。</string>
     <string name="profiles_remember">按应用记住输入方案</string>
@@ -27,8 +27,6 @@
     <string name="profiles_copy">复制方案</string>
     <string name="profiles_copy_name">%1$s（副本）</string>
     <string name="profiles_name">方案名称</string>
-    <string name="profiles_remove">删除副本</string>
-    <string name="profiles_remove_note">保留原方案、词库和学习数据。</string>
     <string name="profiles_language">输入语言</string>
     <string name="profiles_other">其他</string>
     <string name="profiles_layout">键盘布局</string>

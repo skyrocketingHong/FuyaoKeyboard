@@ -123,7 +123,7 @@ class ProfileCatalogTest {
         assertEquals(old.id, result.defaultId)
         assertTrue(created.isCopy && created.enabled && created.native)
         assertEquals("pinyin", created.method)
-        assertEquals("zh-Hans", created.language)
+        assertEquals("zh-Hans-CN", created.language)
         assertEquals("Mandarin 2", created.name)
         val next = result.appendCopy(mandarin, mandarin.name) { true }
         assertEquals("Mandarin 3", next.items.last().name)
@@ -135,7 +135,7 @@ class ProfileCatalogTest {
         val base = list.copy(items = list.items.dropLast(1) + source)
         val copy = base.appendCopy(source, "Work 2") { true }.items.last()
         assertTrue(copy.enabled)
-        assertEquals(source.copy(id = copy.id, name = "Work 2", enabled = true), copy)
+        assertEquals(source.copy(id = copy.id, name = "Work 2", enabled = true, namedByUser = true), copy)
         val missing = base.copy(schemas = emptySet())
         assertFalse(missing.appendCopy(source, "Work 2") { true }.items.last().enabled)
         assertEquals(mandarin.id, base.merge(emptyList(), source.id).defaultId)
@@ -155,10 +155,133 @@ class ProfileCatalogTest {
         val invalid = mandarin.copy(id = "")
         val legacy = list.copy(items = list.items + invalid + duplicate.copy(name = "Duplicate key"))
         val restored = legacy.restored { false }
-        assertEquals(list.items, restored.items)
+        assertEquals(list.items.map { it.normalized() }, restored.items)
         assertEquals(duplicate.id, restored.defaultId)
         assertEquals(mandarin, restored.resolve(null) { true })
         val ready = restored.copy(schemas = setOf("pinyin")).merge(listOf(rime))
         assertEquals(duplicate, ready.resolve(null) { true })
+    }
+
+    @Test fun deletingTemplatesSurvivesResourceRefreshReinstallAndRestart() {
+        val both = requireNotNull(list.replace(mandarin.id, null) { true })
+        val removed = requireNotNull(both.replace(rime.id, null) { true })
+        assertEquals(setOf(mandarin.id, rime.id), removed.removedTemplates)
+        assertEquals(listOf(cantonese, duplicate), removed.items)
+        assertEquals(list.schemas, removed.schemas)
+        val persisted = Json.decodeFromString<ProfileCatalog>(Json.encodeToString(removed))
+        val missing = persisted.restored { false }
+        assertTrue(missing.schemas.isEmpty())
+        val reinstalled = missing.copy(schemas = list.schemas).merge(
+            listOf(mandarin.copy(name = "New label"), rime.copy(name = "Another label")), rime.id)
+        assertEquals(removed.removedTemplates, reinstalled.removedTemplates)
+        assertEquals(listOf(cantonese.id, duplicate.id), reinstalled.items.map { it.id })
+        assertEquals(duplicate.id, reinstalled.defaultId)
+        assertEquals(duplicate.modelId, reinstalled.resolve(null) { true }?.modelId)
+    }
+
+    @Test fun reAddingUsesFreshSettingsAndRequiresInstalledResources() {
+        val old = mandarin.copy(name = "Private", learn = true, modelId = "f".repeat(64))
+        val catalog = ProfileCatalog().merge(listOf(old, cantonese))
+        val removed = requireNotNull(catalog.replace(old.id, null) { true })
+        val clean = mandarin.copy(fuzzy = emptySet(), enabled = false)
+        assertNull(removed.addTemplate(clean) { false })
+        val readded = requireNotNull(removed.addTemplate(clean) { true })
+        assertEquals(clean.copy(enabled = true), readded.items.last())
+        assertTrue(readded.removedTemplates.isEmpty())
+        assertNull(readded.addTemplate(clean) { true })
+        assertEquals(cantonese.id, readded.defaultId)
+        assertNull(readded.addTemplate(rime) { true })
+        val deployed = readded.copy(schemas = setOf(rime.schemaId))
+        // The native profile already uses the same title. Keep both IDs and disambiguate the new row.
+        assertEquals(rime.copy(name = "Mandarin 2"), deployed.addTemplate(rime) { true }?.items?.last())
+    }
+
+    @Test fun disablingPreservesPreferencesWhileDeletingACopyNeedsNoSuppression() {
+        val disabled = requireNotNull(list.replace(mandarin.id, mandarin.copy(enabled = false)) { true })
+        val imported = disabled.merge(listOf(mandarin.copy(fuzzy = emptySet())))
+        assertTrue(imported.removedTemplates.isEmpty())
+        assertEquals(mandarin.copy(enabled = false), imported.items.first())
+        val reenabled = requireNotNull(imported.replace(mandarin.id, mandarin) { true })
+        assertEquals(mandarin, reenabled.enabled { true }.last())
+        val deleted = requireNotNull(reenabled.replace(duplicate.id, null) { true })
+        assertTrue(deleted.removedTemplates.isEmpty())
+        assertTrue(deleted.items.contains(rime))
+        assertNull(deleted.savedSelection(duplicate.id))
+        assertNull(deleted.replace(duplicate.id, null) { true })
+    }
+
+    @Test fun neitherRemovingNorDisablingTheOnlyWorkingProfileIsAllowed() {
+        val only = ProfileCatalog().merge(listOf(mandarin, rime, cantonese.copy(enabled = false)))
+        assertNull(only.replace(mandarin.id, null) { true })
+        assertNull(only.replace(mandarin.id, mandarin.copy(enabled = false)) { true })
+        assertTrue(only.removedTemplates.isEmpty())
+        assertEquals(mandarin, only.resolve(null) { true })
+    }
+
+    @Test fun oldT9LayoutMigratesExceptForTheUneditedDisabledTemplate() {
+        val old = KeyboardProfile("native:t9", "Mandarin T9", method = "t9",
+            language = "zh-Hans", enabled = false, model = true)
+        fun restore(item: KeyboardProfile): KeyboardProfile? =
+            ProfileCatalog(items = listOf(item)).restored { true }.items.singleOrNull()
+        assertNull(restore(old))
+        assertNull(restore(old.copy(name = "普通话九键")))
+        for (item in listOf(old.copy(enabled = true), old.copy(id = "copy:custom"),
+            old.copy(name = "Work"), old.copy(learn = true), old.copy(model = false))) {
+            val restored = requireNotNull(restore(item))
+            assertEquals(item.id, restored.id)
+            assertEquals("pinyin", restored.method)
+            assertEquals("nine", restored.layout)
+            assertEquals("zh-Hans-CN", restored.language)
+            assertEquals(item.enabled, restored.enabled)
+            assertEquals(item.model, restored.model)
+            assertEquals(item.learn, restored.learn)
+        }
+    }
+
+    @Test fun generatedNamesFollowLanguageButCustomNamesAndCopiesStayFixedAcrossRestarts() {
+        val before = Json.decodeFromString<ProfileCatalog>("""{"items":[
+            {"id":"native:pinyin","name":"普通话全拼"},
+            {"id":"native:english","method":"english","name":"English","language":"en"},
+            {"id":"native:romaji","method":"romaji","name":"My Japanese","language":"ja"},
+            {"id":"copy:one","name":"Mandarin Pinyin"},
+            {"id":"rime:custom","schemaId":"custom","name":"普通话全拼","method":"rime"}
+        ]}""").restored { true }
+        val localized = before.localized { "de-$it" }
+        assertEquals(listOf("de-pinyin", "de-english", "My Japanese", "Mandarin Pinyin", "普通话全拼"),
+            localized.items.map { it.name })
+        val copied = localized.appendCopy(localized.items.first(), "English") { true }
+        val restored = Json.decodeFromString<ProfileCatalog>(Json.encodeToString(copied)).restored { true }
+        val next = restored.localized { "ja-$it" }
+        assertEquals(copied.items.map { it.id }, next.items.map { it.id })
+        assertEquals(listOf("ja-pinyin", "ja-english", "My Japanese", "Mandarin Pinyin", "普通话全拼", "English"),
+            next.items.map { it.name })
+        val userNamed = before.items.first().copy(name = "Mandarin Pinyin", namedByUser = true)
+        val saved = requireNotNull(before.replace(userNamed.id, userNamed) { true })
+        val again = Json.decodeFromString<ProfileCatalog>(Json.encodeToString(saved)).localized { "zh-$it" }
+        assertEquals(userNamed.name, again.items.first().name)
+    }
+
+    @Test fun legacyJsonWithoutLayoutKeepsAnEnabledT9ProfileAndRimeKeypadSeparate() {
+        val restored = Json.decodeFromString<ProfileCatalog>("""{"items":[
+            {"id":"native:t9","name":"Mandarin T9","method":"t9","model":true},
+            {"id":"rime:t9","name":"Rime","method":"t9","schemaId":"t9"}
+        ]}""").restored { true }
+        assertEquals(listOf("pinyin", "rime"), restored.items.map { it.method })
+        assertTrue(restored.items.all { it.layout == "nine" })
+        assertEquals(listOf("native:t9", "rime:t9"), restored.items.map { it.id })
+    }
+
+    @Test fun changingLanguagesReservesNamesOfCopiesUserLabelsAndRimeSchemas() {
+        val generated = KeyboardProfile("native:pinyin", "普通话全拼")
+        val userLabel = cantonese.copy(name = "Mandarin Pinyin", namedByUser = true)
+        val copy = generated.copy(id = "copy:x", name = "Mandarin Pinyin 2", namedByUser = true)
+        val schema = rime.copy(name = "Mandarin Pinyin 3")
+        val original = ProfileCatalog(items = listOf(generated, userLabel, copy, schema))
+        val changed = original.localized { "Mandarin Pinyin" }
+        assertEquals("Mandarin Pinyin 4", changed.items.first().name)
+        assertEquals(original.items.drop(1), changed.items.drop(1))
+        val persisted = Json.decodeFromString<ProfileCatalog>(Json.encodeToString(changed))
+        assertEquals(changed, persisted.localized { "Mandarin Pinyin" })
+        assertEquals(original, persisted.localized { "普通话全拼" })
     }
 }

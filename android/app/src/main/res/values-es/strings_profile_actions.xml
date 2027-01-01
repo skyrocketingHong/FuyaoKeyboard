@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="profile_actions">Acciones del perfil</string>
+    <string name="profile_disable_action">Desactivar perfil</string>
+    <string name="profile_delete_action">Eliminar perfil</string>
+    <string name="profile_delete_title">¿Eliminar «%1$s»?</string>
+    <string name="profile_delete_note">Se eliminarán los ajustes de este perfil. Los diccionarios, los archivos compartidos de Rime, los datos de aprendizaje y los demás perfiles se conservarán. Para conservar los ajustes, desactiva el perfil.</string>
+</resources>

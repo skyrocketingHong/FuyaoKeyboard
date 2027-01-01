@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="profile_actions">方案操作</string>
+    <string name="profile_disable_action">停用方案</string>
+    <string name="profile_delete_action">刪除方案</string>
+    <string name="profile_delete_title">刪除「%1$s」？</string>
+    <string name="profile_delete_note">刪除後將清除本方案的設定，保留詞庫、共用的 Rime 檔案、學習資料和其他方案。如要保留設定，請選擇停用方案。</string>
+</resources>

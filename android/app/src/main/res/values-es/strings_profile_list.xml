@@ -1,0 +1,21 @@
+<resources>
+    <string name="profiles_add">Añadir perfil de entrada</string>
+    <string name="profiles_add_sources">Importar un diccionario o instalar esquemas de Rime</string>
+    <string name="profiles_add_saved">Añadir un idioma o volver a activar un perfil guardado</string>
+    <string name="profiles_summary">%1$s (%2$s) / %3$d activos</string>
+    <string name="profiles_switching">Preferencias de cambio</string>
+    <string name="profiles_switching_summary">Perfil predeterminado, selección por aplicación e inglés directo</string>
+    <string name="profiles_rime_resources_note">Esquemas, archivos de configuración, implementación y sincronización</string>
+    <string name="profile_remember_last_hint">Si no hay una selección para la aplicación, se inicia con el último perfil. Desactiva esta opción para usar el predeterminado.</string>
+    <string name="profile_add_failed">No se pudo añadir el perfil. Comprueba el diccionario o el esquema de Rime.</string>
+    <string name="profile_switch_failed">No se pudo cambiar de perfil. Confirma el texto y espera a que termine la implementación.</string>
+    <string name="profiles_add_native">Perfiles de Fuyao disponibles</string>
+    <string name="profiles_add_rime">Perfiles de Rime disponibles</string>
+    <string name="profiles_missing">Recursos no disponibles</string>
+    <string name="profiles_install_rime">Descargar, importar o actualizar esquemas de Rime</string>
+    <string name="profile_state">Estado</string>
+    <string name="profile_input_settings">Ajustes de entrada</string>
+    <string name="profile_preview_step">%1$s (versión preliminar, paso %2$d)</string>
+    <string name="profile_import_model_hint">Importa un modelo de predicción en Modelo de entrada en la pantalla de inicio. Puedes escribir sin un modelo.</string>
+    <string name="profile_add_busy">Espera a que finalice la importación o actualización e inténtalo de nuevo.</string>
+</resources>
