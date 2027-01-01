@@ -19,7 +19,7 @@ internal data class NativeWord(
 internal object NativeLexicons {
     private val store by lazy { DictionaryStore(KeyboardApplication.getInstance().noBackupFilesDir) }
 
-    fun available(method: String) = store.available(method)
+    fun available(method: String) = !KeyboardApplication.getInstance().isDirectBootMode && store.available(method)
 
     fun install(input: InputStream) = store.install(input)
 

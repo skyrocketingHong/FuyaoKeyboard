@@ -67,4 +67,5 @@
     <string name="profiles_priority_exact">精确优先</string>
     <string name="profiles_priority_smart">智能排序</string>
     <string name="profiles_priority_fuzzy">模糊优先</string>
+    <string name="profiles_last_selection">记住上次使用的方案</string>
 </resources>

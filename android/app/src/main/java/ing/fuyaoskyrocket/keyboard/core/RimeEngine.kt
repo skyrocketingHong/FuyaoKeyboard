@@ -120,7 +120,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             updateEntry(if (ascii || bypass) english else next.entry())
             if (!bypass) refreshNative()
         } else {
-            restoreMode = remember || different
+            restoreMode = remember
             if (canInput()) {
                 restoreAsciiMode()
                 refresh()
@@ -139,7 +139,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private suspend fun refreshNative(redecode: Boolean = true) {
         val active = profile?.takeIf { it.native } ?: return
         invalidateOrder()
-        val owner = editor?.takeIf { it.valid && !bypass && !ascii }
+        val owner = editor?.takeIf { it.valid && !bypass && !ascii && active == Profiles.current() }
         changeBinding(schema.takeIf { owner != null && (localRequested || ModelPolicy.learning()) })
         if (composition.empty || ascii || bypass) {
             clearPanel()
@@ -309,7 +309,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private var displayedHead = emptyArray<CandidateWord>()
     private var modelTicket = ModelPolicy.current
     private var modelRevision = TextModels.revision
-    private val localRequested get() = ModelPolicy.enabled(modelTicket)
+    private val localRequested get() = profile == Profiles.current() && ModelPolicy.enabled(modelTicket)
     private var binding: String? = null
     private fun changeBinding(next: String?) {
         if (binding == next) return
@@ -347,6 +347,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     }
 
     private var support: SchemaSupport? = null
+    private var customSelection = false
     private var spellingRules = FuzzyPinyin.None
     private var activeSpelling = FuzzyPinyin.None
     private var keyEvidence: KeyEvidence? = null
@@ -355,7 +356,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private var compositionCode = ""
 
     private fun feedback(index: Int): LearnFeedback? {
-        if (binding == null || !ModelPolicy.learning(modelTicket) || editor?.valid != true || editor?.personalized != true || index < 0) return null
+        if (profile != Profiles.current() || binding == null || !ModelPolicy.learning(modelTicket) || editor?.valid != true || editor?.personalized != true || index < 0) return null
         val offered = order?.items?.take(4)?.firstOrNull { it.correction }
         val chosen = order?.items?.getOrNull(index)
         return LearnFeedback(schema, dictionaryId, compositionCode, index + 1,
@@ -376,6 +377,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         return SchemaSupport.detect(id, leaves).also {
             if (schema == id) {
                 support = it
+                customSelection = leaves.orEmpty().any { leaf ->
+                    leaf.path.trimStart('/').startsWith("key_binder/") && leaf.path.endsWith("/accept") &&
+                        (leaf.value == " " || leaf.value.equals("space", ignoreCase = true))
+                }
                 spellingRules = FuzzyPinyin.from(leaves.orEmpty())
                 fun setting(key: String) = leaves?.firstOrNull {
                     leaf -> leaf.path.trimStart('/') == "translator/$key"
@@ -700,7 +705,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                 }
             } else if (!bypass && !workspaceBusy && !native && canInput()) {
                 if (restoreMode && canInput()) restoreAsciiMode()
-                val visible = order?.takeIf { localRequested }
+                val visible = order?.takeIf { localRequested && profile == Profiles.current() }
                 val plain = !up && RimeKeys.modifiers(states, false) == 0
                 val confirmFirst = plain && sym.sym == ' '.code && localComposition
                 if (plain && states.virtual && visible != null && visible.items.firstOrNull()?.engineIndex != 0 && !paged) {
@@ -819,7 +824,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         val raw = RimeNative.rawInput()?.takeIf { it.length in 2..128 } ?: return
         lastFrame = frame
         compositionCode = raw
-        val active = profile?.takeIf { it.rank && !it.native } ?: return
+        val active = profile?.takeIf { it.rank && !it.native && !customSelection } ?: return
         val dictionary = dictionaryId
         requestOrder(owner, frame) { preserve ->
             rankProfile(active, owner, raw, frame.candidates, frame.wholeCandidate, dictionary, preserve)
@@ -870,6 +875,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         changeBinding(null)
         activeSchemaCached = null
         support = null
+        customSelection = false
         spellingRules = FuzzyPinyin.None
         activeSpelling = FuzzyPinyin.None
         dictionaryId = ""
@@ -918,7 +924,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (index < 0 || bypass || workspaceBusy || (!native && !canInput()) || !hasCandidates) return false
         if (expected != null && displayed(index) != expected) return false
         if (native && order?.predictions != true) {
-            if (profile != Profiles.current() || editor?.valid == false) return false
+            if (editor?.valid == false) return false
             return chooseNative(index, expected == null)
         }
         val shown = order

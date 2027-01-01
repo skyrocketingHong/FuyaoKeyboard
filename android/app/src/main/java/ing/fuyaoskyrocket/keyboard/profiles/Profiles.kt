@@ -58,6 +58,7 @@ internal data class ProfileCatalog(
     val schemas: Set<String> = emptySet(),
     val migrated: Boolean = false,
     val cycleEnglish: Boolean = true,
+    val rememberLast: Boolean = true,
 ) {
     fun available(profile: KeyboardProfile, installed: (String) -> Boolean) =
         if (profile.native) installed(profile.method) else profile.schemaId in schemas
@@ -97,8 +98,10 @@ internal object Profiles {
     private val changes = MutableStateFlow(0L)
     val revision: StateFlow<Long> = changes.asStateFlow()
     private var catalog = read()
-    private var active: String? = null
+    private var active: String? = lastSelection()
     private var editor: String? = null
+
+    private fun lastSelection() = if (catalog.rememberLast) prefs.getString("last_keyboard_profile", null) else null
 
     private fun read(): ProfileCatalog = runCatching {
         val raw = prefs.getString(KEY, null) ?: return ProfileCatalog()
@@ -133,8 +136,15 @@ internal object Profiles {
         val next = packageName?.takeIf { it.isNotBlank() && rememberApps && settings.lmLearning.getValue() }
         if (next == editor) return
         editor = next
-        if (rememberApps) select(next?.let { local.getString("app:$it", null) })
+        if (rememberApps) select(next?.let { local.getString("app:$it", null) } ?: lastSelection())
     }
+
+    var rememberLast: Boolean
+        @Synchronized get() = catalog.rememberLast
+        @Synchronized set(value) {
+            prefs.edit { putString("last_keyboard_profile", if (value) current()?.id else null) }
+            publish(catalog.copy(rememberLast = value))
+        }
 
     var cycleEnglish: Boolean
         @Synchronized get() = catalog.cycleEnglish
@@ -160,6 +170,7 @@ internal object Profiles {
         if (rememberApps && settings.lmLearning.getValue()) {
             editor?.let { local.edit { putString("app:$it", id) } }
         }
+        if (catalog.rememberLast) prefs.edit { putString("last_keyboard_profile", id) }
         select(id)
         return true
     }
@@ -168,6 +179,7 @@ internal object Profiles {
         if (catalog.resolve(id, NativeLexicons::available)?.id != id) return
         val changed = active != id
         active = id
+        if (catalog.rememberLast) prefs.edit { putString("last_keyboard_profile", id) }
         publish(catalog.copy(defaultId = id), force = changed)
     }
 
@@ -187,6 +199,7 @@ internal object Profiles {
             if (replacement == null && current() != null) return false
             if (result.defaultId == id) result = result.copy(defaultId = replacement?.id)
             if (active == id) active = null
+            if (lastSelection() == id) prefs.edit { remove("last_keyboard_profile") }
         }
         publish(result)
         return true

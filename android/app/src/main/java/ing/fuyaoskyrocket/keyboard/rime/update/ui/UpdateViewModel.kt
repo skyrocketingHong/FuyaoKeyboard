@@ -67,7 +67,7 @@ class UpdateViewModel : ViewModel() {
     val newSourceName = MutableStateFlow("")
     val newSourceRepository = MutableStateFlow("")
     val newSourceAssetPattern = MutableStateFlow("")
-    val newKeyboardEdition = MutableStateFlow(true)
+    val newKeyboardEdition = MutableStateFlow(false)
     private val _sourceErrors = MutableStateFlow(SourceErrors())
     val sourceErrors: StateFlow<SourceErrors> = _sourceErrors.asStateFlow()
 
@@ -130,7 +130,7 @@ class UpdateViewModel : ViewModel() {
         newSourceName.value = ""
         newSourceRepository.value = ""
         newSourceAssetPattern.value = ""
-        newKeyboardEdition.value = true
+        newKeyboardEdition.value = false
         _sourceErrors.value = SourceErrors()
         addingSource.value = true
     }

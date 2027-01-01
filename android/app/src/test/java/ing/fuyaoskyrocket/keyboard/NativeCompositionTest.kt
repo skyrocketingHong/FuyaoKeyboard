@@ -3,6 +3,7 @@ package ing.fuyaoskyrocket.keyboard
 
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
 import ing.fuyaoskyrocket.keyboard.core.NativeComposition
+import ing.fuyaoskyrocket.keyboard.core.NativeCandidates
 import ing.fuyaoskyrocket.keyboard.lm.LocalOrder
 import ing.fuyaoskyrocket.keyboard.lm.LocalWord
 import ing.fuyaoskyrocket.keyboard.lm.preservesMenu
@@ -42,6 +43,18 @@ class NativeCompositionTest {
         assertTrue(NativeComposition.accepts("jyutping", '6', true))
         assertTrue(NativeComposition.accepts("t9", '6', false))
         assertFalse(NativeComposition.accepts("pinyin", '6', true))
+    }
+
+    @Test fun fuzzyPolicyCannotPromoteCorrectionsOrPrefixes() {
+        val alias = NativeWord("世纪", 4, fuzzy = true)
+        val exact = NativeWord("四季", 4)
+        val prefix = NativeWord("是", 2, fuzzy = true)
+        val other = NativeWord("修正", 4, correction = true)
+        val words = listOf(exact, prefix, other, alias)
+        assertEquals(alias, NativeCandidates.prioritize(words, "fuzzy", 4).first())
+        assertEquals(exact, NativeCandidates.prioritize(words.reversed(), "exact", 4).first())
+        assertEquals(words, NativeCandidates.prioritize(words, "smart", 4))
+        assertNull(NativeCandidates.correctionEdit("siji", alias))
     }
 
     @Test fun rimeCanOnlyPermuteOriginalIdsAndText() {

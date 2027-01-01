@@ -71,6 +71,8 @@ internal fun KeyboardPage.ProfilesPage() {
                             options = usable.map { AppPreferenceOption(it.id, it.name, it.engineLabel()) },
                             onSelected = { id, _ -> Profiles.setDefault(id) }
                         )
+                        FuyaoSwitchPreference(stringResource(R.string.profiles_last_selection),
+                            checked = Profiles.rememberLast, onChange = { Profiles.rememberLast = it })
                         FuyaoSwitchPreference(stringResource(R.string.profiles_cycle_english),
                             checked = cycleEnglish,
                             onChange = { Profiles.cycleEnglish = it },

@@ -48,6 +48,7 @@ internal suspend fun rankProfile(
                 (profile.mixed || it.text.all { c -> c in '㐀'..'鿿' })
         }
         val paths = (found.map { it.text } + if (expand) codec?.extra?.get(raw).orEmpty().keys else emptySet())
+            .filter { it !in partial && (profile.mixed || it.all { c -> c in '㐀'..'鿿' }) }
             .distinct().take(32)
         val complete = found.filterNot { it.short }.mapTo(mutableSetOf()) { it.text }
         val short = found.filter { it.short }.associate { it.text to it.frequency } - complete

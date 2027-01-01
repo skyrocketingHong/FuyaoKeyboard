@@ -67,4 +67,5 @@
     <string name="profiles_priority_exact">Prefer exact matches</string>
     <string name="profiles_priority_smart">Smart ranking</string>
     <string name="profiles_priority_fuzzy">Prefer fuzzy matches</string>
+    <string name="profiles_last_selection">Remember the last input profile</string>
 </resources>
