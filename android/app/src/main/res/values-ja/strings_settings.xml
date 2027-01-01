@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_profiles_summary">標準入力と Rime のプロファイル</string>
+    <string name="settings_group_keyboard">キーボード</string>
+    <string name="settings_group_app">アプリ</string>
+    <string name="settings_app_language">アプリの言語</string>
+    <string name="settings_app_language_unavailable">Android のアプリ言語設定を開けません。</string>
+    <string name="settings_data_and_advanced">データと詳細設定</string>
+    <string name="settings_engine_tools">入力エンジンの管理</string>
+    <string name="keyboard_about_description">標準入力と Rime に対応し、配列のカスタマイズやオフライン音声入力ができる多言語キーボード。</string>
+    <string name="about_offline_voice">認識モデルをダウンロードすると、オフラインで音声入力できます。</string>
+    <string name="about_input_languages">アプリの言語は設定画面だけに適用されます。入力言語は入力プロファイルで管理します。</string>
+    <string name="logs_clear_title">%1$sを消去しますか？</string>
+    <string name="logs_clear_live">この画面の記録を消去し、新しいログを表示します。システムログと書き出したファイルは残ります。</string>
+    <string name="logs_clear_crash">キーボードに保存したクラッシュ記録を削除します。書き出したファイルは残ります。</string>
+    <string name="logs_cleared">ログを消去しました</string>
+    <string name="logs_clear_failed">ログを消去できませんでした</string>
+    <string name="logs_read_failed">ログを読み込めませんでした</string>
+    <string name="logs_empty">ログはまだありません</string>
+    <string name="settings_input_models">入力とモデル</string>
+    <string name="settings_tools">データとツール</string>
+    <string name="settings_logs">ログ</string>
+    <string name="settings_diagnostics">デバイス診断</string>
+    <string name="settings_debug">デバッグツール</string>
+    <string name="settings_cleanup">データの消去</string>
+    <string name="settings_clip_history">履歴と定型文</string>
+    <string name="settings_clip_privacy">履歴とプライバシー</string>
+    <string name="settings_clip_paste">候補と貼り付け</string>
+    <string name="settings_input_compat">入力の互換性</string>
+    <string name="settings_display">レイアウトとアニメーション</string>
+    <string name="settings_local_data">端末内のデータとバックアップ</string>
+    <string name="settings_emoji_display">絵文字の表示</string>
+    <string name="settings_last_voice_device">前回の認識デバイス</string>
+    <string name="rime_clear_log">配備ログを消去</string>
+    <string name="rime_log_confirm">今回のログを消去し、結果バーを閉じますか？スキーマと辞書は保持されます。</string>
+</resources>

@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as stage:
     folder.mkdir(parents=True)
     path = Path(__file__).with_name("reserve-build-number.py").resolve()
     script = shutil.copy(path, folder)
-    (root / "Android").symlink_to(path.parents[2] / "Android")
+    (root / "android").symlink_to(path.parents[2] / "android")
     def issue(*args):
         return subprocess.check_output([sys.executable, script, *args])
     expected = issue()

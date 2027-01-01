@@ -1,0 +1,25 @@
+<resources>
+    <string name="input_setup">Install input schemes</string>
+    <string name="input_mode_choice">Input mode</string>
+    <string name="input_traditional">Traditional input</string>
+    <string name="input_traditional_hint">Use Rime without FuyaoKeyboardLM. Wanxiang is optional.</string>
+    <string name="input_smart">Smart input</string>
+    <string name="input_smart_hint">Use FuyaoKeyboardLM without Wanxiang.</string>
+    <string name="input_hybrid">Hybrid enhancement</string>
+    <string name="input_hybrid_hint">Use Wanxiang with FuyaoKeyboardLM. Missing models fall back to available candidates.</string>
+    <string name="input_waiting">Waiting for a compatible input field</string>
+    <string name="input_download_fuyao">Download FuyaoRime</string>
+    <string name="input_size_unknown">Size unavailable</string>
+    <string name="input_delta">Incremental ZIP</string>
+    <string name="wanxiang_enable">Enable Wanxiang</string>
+    <string name="wanxiang_disable">Disable Wanxiang</string>
+    <string name="wanxiang_model">Wanxiang</string>
+    <string name="wanxiang_optional">Download the matching model only if needed. Rime full Pinyin uses it.</string>
+    <string name="wanxiang_bundled">The full package always includes Wanxiang. This changes activation only.</string>
+    <string name="wanxiang_import_note">Turn off Wanxiang to import the keyboard ZIP alone. To enable it, include its matching model ZIP or reuse a verified copy.</string>
+    <string name="wanxiang_unmanaged">Managed by the installed scheme</string>
+    <string name="wanxiang_inactive">Enabled for Fuyao full Pinyin only</string>
+    <string name="wanxiang_required">Choose the matching Wanxiang ZIP or download it for this schema.</string>
+    <string name="wanxiang_download">Download and enable</string>
+    <string name="wanxiang_zip">Choose Wanxiang ZIP</string>
+</resources>

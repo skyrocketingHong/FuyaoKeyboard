@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_profiles_summary">原生与 Rime 方案</string>
+    <string name="settings_group_keyboard">键盘</string>
+    <string name="settings_group_app">应用</string>
+    <string name="settings_app_language">界面语言</string>
+    <string name="settings_app_language_unavailable">系统未提供应用语言设置。</string>
+    <string name="settings_data_and_advanced">数据与高级设置</string>
+    <string name="settings_engine_tools">引擎维护</string>
+    <string name="keyboard_about_description">支持原生和 Rime 输入、自定义键盘布局及离线听写。</string>
+    <string name="about_offline_voice">下载识别模型后即可离线听写。</string>
+    <string name="about_input_languages">界面语言只影响设置页。请在“输入方案”中管理输入语言。</string>
+    <string name="logs_clear_title">清空%1$s？</string>
+    <string name="logs_clear_live">清空本页已有记录，继续显示新日志。系统日志和已导出的文件会保留。</string>
+    <string name="logs_clear_crash">删除键盘保存的崩溃记录。已导出的文件会保留。</string>
+    <string name="logs_cleared">日志已清空</string>
+    <string name="logs_clear_failed">无法清空日志</string>
+    <string name="logs_read_failed">无法读取日志</string>
+    <string name="logs_empty">暂无日志</string>
+    <string name="settings_input_models">输入与模型</string>
+    <string name="settings_tools">数据与工具</string>
+    <string name="settings_logs">日志</string>
+    <string name="settings_diagnostics">设备诊断</string>
+    <string name="settings_debug">调试工具</string>
+    <string name="settings_cleanup">数据清理</string>
+    <string name="settings_clip_history">历史记录与常用语</string>
+    <string name="settings_clip_privacy">历史记录与隐私</string>
+    <string name="settings_clip_paste">提示与粘贴</string>
+    <string name="settings_input_compat">输入兼容性</string>
+    <string name="settings_display">布局与动效</string>
+    <string name="settings_local_data">本机数据与备份</string>
+    <string name="settings_emoji_display">表情显示</string>
+    <string name="settings_last_voice_device">上次识别使用的设备</string>
+    <string name="rime_clear_log">清空部署日志</string>
+    <string name="rime_log_confirm">清空本次部署日志并关闭结果栏？方案和词库会保留。</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="lm_import_beta_required">이 디버그 패키지는 Fuyao Keyboard Beta 전용입니다. 일반 미리보기 패키지를 가져오거나 Beta에서 이 파일을 여세요. 기존 모델은 그대로 유지됩니다.</string>
+    <string name="lm_import_incompatible">모델 형식 또는 런타임이 호환되지 않습니다. 호환되는 Android 모델 ZIP을 선택하세요.</string>
+    <string name="lm_import_damaged">파일이 불완전하거나 검증에 실패했습니다. 다시 다운로드하고 SHA-256을 확인하세요.</string>
+    <string name="lm_import_access">파일을 읽거나 저장할 수 없습니다. 액세스 권한, 저장 공간 및 다운로드 출처를 확인하세요.</string>
+    <string name="lm_import_trial">모델 시험 실행에 실패했습니다. 기존 모델은 그대로 유지됩니다. CPU로 전환한 후 다시 가져오세요.</string>
+    <string name="lm_import_dictionary">사전을 업데이트할 수 없습니다. 서명, 버전 및 어휘 호환성을 확인하세요.</string>
+    <string name="lm_imported">%1$s 가져오기 완료</string>
+    <string name="lm_imported_debug">%1$s 모델을 별도로 저장했습니다. 일반 모델은 그대로 유지됩니다.</string>
+    <string name="lm_import_selected">가져올 때 현재 프로필에서 이 버전이 선택되었습니다.</string>
+    <string name="lm_import_select">이 버전을 사용하려면 중국어 간체 입력 프로필에서 후보 정렬 또는 예측을 켠 다음 예측 모델에서 이 버전을 선택하세요.</string>
+    <string name="lm_imported_preview">미리보기 버전 %1$s을(를) 가져왔습니다. 사용 전에 후보 품질을 확인하세요.</string>
+</resources>

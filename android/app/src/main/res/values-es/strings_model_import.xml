@@ -1,0 +1,13 @@
+<resources>
+    <string name="lm_import_beta_required">Este paquete de depuración requiere Fuyao Keyboard Beta. Importa una versión preliminar normal o abre este archivo en Beta. El modelo actual no ha cambiado.</string>
+    <string name="lm_import_incompatible">Formato o entorno de ejecución incompatible. Elige un ZIP de modelo compatible con Android.</string>
+    <string name="lm_import_damaged">El archivo está incompleto o no superó la verificación. Descárgalo de nuevo y comprueba el SHA-256.</string>
+    <string name="lm_import_access">No se pudo leer o guardar el archivo. Comprueba los permisos, el espacio libre y el origen de la descarga.</string>
+    <string name="lm_import_trial">La prueba del modelo falló. Se conserva el modelo actual. Selecciona la CPU y vuelve a importar.</string>
+    <string name="lm_import_dictionary">No se pudo actualizar el diccionario. Comprueba la firma, la versión y el vocabulario.</string>
+    <string name="lm_imported">Se importó %1$s.</string>
+    <string name="lm_imported_debug">Se guardó %1$s por separado. Los modelos normales no han cambiado.</string>
+    <string name="lm_import_selected">El perfil actual seleccionó esta versión durante la importación.</string>
+    <string name="lm_import_select">Para usar esta versión, abre un perfil de chino simplificado, activa la ordenación o la predicción y elige esta versión como modelo de predicción.</string>
+    <string name="lm_imported_preview">Se importó la vista previa %1$s. Comprueba las sugerencias antes de usarla a diario.</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="rime_resources_title">Rime 資源管理</string>
+    <string name="rime_resources_hint">勾選方案後套用變更。取消勾選後，使用該方案的輸入設定及其副本將暫時無法使用。</string>
+    <string name="rime_shared_patch_hint">所有使用此 Rime 方案的輸入設定及其副本共用這份修補檔。</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="lm_import_beta_required">This debug package requires Fuyao Keyboard Beta. Import a regular preview here or open this file in Beta. Your current model is unchanged.</string>
+    <string name="lm_import_incompatible">Unsupported package format or runtime. Choose a compatible Android model ZIP.</string>
+    <string name="lm_import_damaged">The archive is incomplete or failed verification. Download it again and check its SHA-256.</string>
+    <string name="lm_import_access">Could not read or save the file. Check access, storage space and the download source.</string>
+    <string name="lm_import_trial">The model failed its trial run. Your current model is unchanged. Try the CPU and import again.</string>
+    <string name="lm_import_dictionary">Could not update the dictionary. Check the signature, version and compatible vocabulary.</string>
+    <string name="lm_imported">Imported %1$s.</string>
+    <string name="lm_imported_debug">Saved %1$s separately. Regular models are unchanged.</string>
+    <string name="lm_import_selected">The current profile selected this version at import.</string>
+    <string name="lm_import_select">To use this version, open a Simplified Chinese input profile, enable ranking or prediction and choose it under Prediction model.</string>
+    <string name="lm_imported_preview">Imported %1$s as a preview. Check its suggestions before relying on it.</string>
+</resources>

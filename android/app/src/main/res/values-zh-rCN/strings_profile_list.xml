@@ -1,0 +1,21 @@
+<resources>
+    <string name="profiles_add">添加输入方案</string>
+    <string name="profiles_add_sources">导入原生词库或安装 Rime 方案</string>
+    <string name="profiles_add_saved">添加语言或重新启用已保存的方案</string>
+    <string name="profiles_summary">%1$s（%2$s），已启用 %3$d 项</string>
+    <string name="profiles_switching">切换设置</string>
+    <string name="profiles_switching_summary">默认方案、按应用记忆和英文直输</string>
+    <string name="profiles_rime_resources_note">管理方案和配置文件，部署或同步词库</string>
+    <string name="profile_remember_last_hint">没有应用专属设置时，优先使用上次的方案。关闭后启动时使用默认方案。</string>
+    <string name="profile_add_failed">未能添加，请检查词库或 Rime 方案是否可用。</string>
+    <string name="profile_switch_failed">未能切换。请先完成当前输入，等待方案部署结束后重试。</string>
+    <string name="profiles_add_native">可添加的原生方案</string>
+    <string name="profiles_add_rime">可添加的 Rime 方案</string>
+    <string name="profiles_missing">需要恢复资源</string>
+    <string name="profiles_install_rime">下载、导入或更新 Rime 方案</string>
+    <string name="profile_state">方案状态</string>
+    <string name="profile_input_settings">输入设置</string>
+    <string name="profile_preview_step">%1$s（体验版，第 %2$d 步）</string>
+    <string name="profile_import_model_hint">可在首页的“输入模型”中导入预测模型。未安装模型时仍可正常输入。</string>
+    <string name="profile_add_busy">请等待导入或更新完成后再添加方案。</string>
+</resources>

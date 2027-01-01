@@ -88,7 +88,7 @@ private func catalog() throws -> KeyboardCatalog {
     }
     let emoji = table.emoji.flatMap(\.items)
     #expect(emoji.count == 1923)
-    let raw = root.appending(path: "Android/app/src/main/res/raw")
+    let raw = root.appending(path: "android/app/src/main/res/raw")
     let keywords = try EmojiKeywords(aliases: String(contentsOf: raw.appending(path: "emoji_keywords.tsv"), encoding: .utf8),
                                      locales: String(contentsOf: raw.appending(path: "emoji_locales.tsv"), encoding: .utf8),
                                      language: "ja")
@@ -123,7 +123,7 @@ private func catalog() throws -> KeyboardCatalog {
 }
 
 @Test func groupedCandidatesPreserveAbsoluteIndices() throws {
-    let data = try Data(contentsOf: root.appending(path: "Android/app/src/main/res/raw/cjk_meta.bin"))
+    let data = try Data(contentsOf: root.appending(path: "android/app/src/main/res/raw/cjk_meta.bin"))
     #expect(HanIndex(data.dropLast()) == nil)
     let han = try #require(HanIndex(data))
     let words = ["后面", "侯", "候", "厚", "吼", "喉", "后", "🐒", "𠀀", "A", "侯", "123 #*", "1️⃣", "👨‍👩‍👧"]

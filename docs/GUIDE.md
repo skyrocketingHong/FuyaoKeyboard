@@ -6,7 +6,7 @@
 
 [Back to README](../README.md) | [Build & Release Guide](BUILD.md) | [Changelog](../CHANGELOG.md)
 
-This guide covers installing and upgrading APKs, setting up Rime schemas, customizing skins and fonts, using gestures and offline dictation, tuning haptics, and syncing user dictionaries with desktop Rime.
+This guide covers the current Android source, including Fuyao and Rime profiles, optional prediction, on-device learning, appearance and sync. Older APKs may have different controls.
 
 ## Choosing an APK and upgrading
 
@@ -24,22 +24,60 @@ FuyaoKeyboard requires Android 17 (API 37) or later and supports `arm64-v8a`, `a
 
 ## First-time setup and Rime config updates
 
-The APK ships without input schemas or dictionaries so you can manage them independently.
+When you first open **Fuyao Keyboard**, choose one way to set up input. You can add profiles from either engine later. Both use one Android input method. The APK includes neither the base dictionary nor a prediction model.
 
-1. Open **Fuyao Keyboard** and choose **Download FuyaoRime**, **Import ZIP**, **Import folder**, or **Restore from a backup** containing input schemas. For online setup, review the source, package edition and input mode.
-2. Setup defaults to the keyboard edition with Hybrid enhancement. For a standalone keyboard ZIP, choose Smart input or disable Wanxiang in Traditional input. For offline Wanxiang support, select the keyboard ZIP and matching Wanxiang model ZIP together. A verified cached model can be reused. The full edition includes Wanxiang. Use the separate FuyaoKeyboardLM section to import a prediction model. Confirm and wait for verification and deployment.
-3. Follow the prompts to enable and select **Fuyao Keyboard** in Android's input method settings. If working schemas already exist on the device, setup skips the download.
+| Input | File or source | How to start |
+| --- | --- | --- |
+| Fuyao | A trusted `.fydict` file | Tap **Import offline dictionary**, select the file and wait for verification. No Rime configuration or prediction model is required. |
+| Rime | FuyaoRime or another trusted Rime ZIP or folder | Tap **Download FuyaoRime**, **Import ZIP** or **Import folder**. Confirm and wait for deployment. |
+| Jyutping in Rime | The separate `FuyaoJyutping-1.zip` | Select this ZIP alone in the Rime importer. Fuyao Jyutping only needs the `.fydict` file. |
+| Restore during setup | Backup with working Rime schemas | Choose **Restore from a backup** and select the schemas. For a Fuyao-only setup, import the `.fydict` first and restore other data later in Settings. |
 
-Manage installed schemas and updates under **Rime → Updates**.
+Enable and select **Fuyao Keyboard** or **Fuyao Keyboard Beta** in Android settings. Each app needs its own setup and dictionaries. Setup skips installation if a working profile is available. Prediction models and dynamic dictionaries are optional. Neither provides the base profile required for first use.
 
-- **FuyaoRime updates**. Existing full installations retain their edition. Switching editions downloads the complete target configuration. Incremental packages require matching editions and base versions. The keyboard edition downloads a model only when Wanxiang is enabled and a matching model is missing. Turning Wanxiang off allows the cached file to be verified and reused later.
-- **Other sources**: You can add other date-tagged GitHub release repositories or import local ZIP archives and folders.
-- **Data safety**: Updates preserve your device identity (`installation.yaml`) and user dictionaries, and roll back automatically if anything fails. Removing a standalone schema also keeps your user dictionaries and patches.
-- **Storage path**: User Rime configuration files live in `Android/data/<package>/files/data/rime`.
+### Manage input profiles
+
+Open **Input profiles** on the home screen. The **Enabled profiles** list shows only profiles whose resources are available. You can mix Fuyao and Rime profiles, including multiple profiles for the same language. Drag the handles to change the keyboard order. Disabled and unavailable profiles keep their positions. Tap a name to see its status, input settings and available model options.
+
+| Task | Steps |
+| --- | --- |
+| Add or re-enable a profile | Open **Add input profile** and choose an entry under **Available native profiles** or **Available Rime profiles**. The app appends it to the list and opens its details. |
+| Restore missing resources | Under **Add input profile → Missing resources**, select the profile and follow the prompt to import the offline dictionary or redeploy the Rime schema. The profile retains its settings while resources are unavailable. |
+| Switch now | Tap **Use this profile** in the profile details. If switching fails, finish composing and wait for any deployment to complete before trying again. |
+| Set a default | Tap **Set as default** in the profile details or choose a default under **Switching preferences**. The current selection and the last-used record stay unchanged. |
+| Disable a profile | Turn off **Include in keyboard switcher**. This moves the entry to **Add input profile** and clears saved choices for it. Keep at least one working profile enabled. Disabling the default makes the first available profile the new default. |
+
+Tap **Rename** to change a display name. Choose **Duplicate profile** and confirm the name to append an available copy to the list and open its details. Copies share the dictionary and keep separate model preferences. For example, duplicate Mandarin Pinyin to enable fuzzy matching in just one copy. Profiles using the same Rime schema can have different languages and keyboard layouts but share the YAML patch. Deleting a copy preserves the original, dictionary and learning data.
+
+Open **Input profiles → Switching preferences** to manage startup and cycling. A valid choice for the current app takes priority, followed by the last-used profile and then the default. If the default lacks resources, the keyboard temporarily uses the first available profile in the list.
+
+- **Remember the last input profile** is on by default. Turn it off to start with the default profile when no per-app choice applies.
+- **Remember profile per app** is off by default. First enable **Personalized ranking** under **Input model → Learning and privacy**. Private fields never save app choices. Turning off per-app memory clears these choices on this device.
+- **Include direct English in keyboard rotation** is on by default. Turn it off to skip direct English when cycling with the globe key. The Chinese/English key still works for temporary switches. The separate English profile keeps its place in the list.
+
+### Fuyao offline dictionary
+
+Obtain a trusted `.fydict` file such as `FuyaoKeyboard-Base-1.fydict`. See `NATIVE.md` in [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) to build one. Compare the whole file's SHA-256 with the provider's published digest before import. Its internal checksum only detects damage. To update, select a file under **Input profiles → Add input profile → Import offline dictionary**. Keep a trusted earlier copy for recovery.
+
+The first import creates profiles for the available input methods and adds Mandarin Pinyin to the switcher by default. Choose other methods under **Add input profile**. Each profile shows its input method and keyboard layout. Mandarin Pinyin, Flypy and T9 offer Simplified or Traditional output. Chinese and Japanese profiles have switches for their respective punctuation. Pinyin and Jyutping support **Allow abbreviations**. Enter Jyutping with or without tone numbers 1–6 using the number row or secondary keys. Japanese Romaji and English use local dictionaries. The English profile keeps the typed spelling and offers word completions. Direct English input remains available separately.
+
+Under **Mandarin Pinyin → Fuzzy Pinyin**, set a direction for each initial or final. With `z → zh`, typing `zi` can also match `zhi`. Choose **Both ways** for the reverse match as well. **Matching priority** offers **Prefer exact matches**, **Smart ranking** and **Prefer fuzzy matches**. **Suggest spelling corrections** is separate. Tap a suggestion marked `↺` to accept it. Selecting a partial match leaves the remaining code editable until you confirm the whole composition.
+
+### Install and update Rime
+
+To install another Rime schema, open **Input profiles → Add input profile → Download, import or update Rime schemas**. For existing setups, **Input profiles → Rime resources → Updates** opens the same page. Manage sources, check for updates, import ZIP files or folders, or add other GitHub release repositories with date-based tags.
+
+First-time online installation of FuyaoRime and newly added FuyaoRime sources default to the **Full edition**. You can select the **Keyboard edition**. Existing sources keep their selection. Switching editions downloads the complete configuration. Incremental packages require matching editions and base versions. Updates preserve the device identity (`installation.yaml`) and user dictionaries and roll back on failure. User configuration files live in `Android/data/<package>/files/data/rime`.
+
+Under **Input profiles → Rime resources**, check the required schemas and tap **Apply** to deploy them. Unchecking a schema temporarily disables every profile and copy that uses it. If you previously disabled a profile separately, re-enable it under **Add input profile** after deployment. The **Input profiles** list sets the keyboard order. To edit a shared patch, open the profile and select **Rime configuration → Edit custom configuration**.
+
+**Wanxiang** scores phrase combinations for FuyaoRime full Pinyin. You can enable it during installation. Afterwards, open the full Pinyin profile using `fuyao_rime` in **Input profiles** and toggle **Enable Wanxiang** when supported. Copies of the same Rime schema share this setting. The full edition includes Wanxiang. The keyboard edition needs a separate model only when Wanxiang is enabled and a matching cache is unavailable. Choose **Download and enable** or **Choose Wanxiang ZIP**. For offline installation, you can select a matching pair of keyboard and Wanxiang ZIPs together. The app redeploys and verifies the configuration after a change. Turning Wanxiang off allows the cache to be verified and reused later. Third-party schemas retain their own grammar settings.
+
+To add Jyutping to Rime, open **Input profiles → Rime resources → Updates**, tap **Import ZIP** and select only `FuyaoJyutping-1.zip` with its original name. Existing defaults, order, user dictionaries and update baseline are preserved. For an existing setup, check **扶摇粤拼** in **Rime resources** and tap **Apply**. An empty installation selects Jyutping on first import. Try `nei5hou2` or `neihou` for 你好. Missing, extra or changed files and conflicts with locally modified files stop the import. Back up your customizations first.
 
 ## Automatic conversions and manual tools
 
-Turn off **Automatic conversions** in the candidate settings under **Input and gestures**. By default the first choice stays in place. The keyboard suggests formats for amounts, fractions, dates, the lunar calendar, units, symbols and arithmetic. Type 一点五倍速 to choose `1.5倍速` or 两百块 to choose `200块钱`, `贰佰元整` or `¥200.00`. Money is never rounded to the nearest cent. Conversions also work in traditional mode with learning off.
+Open a Simplified Chinese Fuyao profile in **Input profiles** to enable **Automatic conversions**. The keyboard preserves the first choice and can suggest numbers, currency, fractions, dates, lunar dates, units, symbols and calculations. Type 一点五倍速 to choose `1.5倍速` or 两百块 to choose `200块钱`, `贰佰元整` or `¥200.00`. Amounts are never automatically rounded to cents. These suggestions work without prediction or personal learning. Rime schemas supply their own automatic candidates.
 
 Open **Convert** from the toolbar menu or add it to the toolbar. During composition, hold the expand arrow to convert the complete first choice. Select text to switch Chinese scripts, case, character width or Unicode notation. With no selection, enter a number, unit, expression or component spelling in the panel. Tap a result to insert it, or go back to cancel. Component lookup requires an installed radical dictionary.
 
@@ -76,7 +114,7 @@ Quick settings and **Keyboard appearance → Toolbar buttons** share the same ca
 
 - **Settings** includes appearance, landscape layout, typing and gestures, input model and voice settings. Toggle the custom bottom bar, language key, candidate numbers, key previews, system font, spacebar cursor movement and swipe deletion by word.
 - **Data and tools** includes clipboard, saved phrases, editing, conversion, voice input, emoji and input method selection. Tap **Back to keyboard** to close the panel.
-- **Rime** includes schema selection, English input, reload, deployment, sync and options from your current schema. Schema options keep their original labels.
+- **Rime** actions cover configuration, reload, deployment, sync and options from the current Rime schema. Schema options retain their original labels.
 
 Password and other restricted fields hide actions that access input content. The EditorInfo inspector appears only when enabled in developer settings.
 
@@ -98,8 +136,8 @@ To use Android's system font on keys and candidates, open **Keyboard appearance 
 
 ### Custom bottom bar and app language
 
-- **Globe key**: On the custom bottom bar, tap the globe key to cycle through enabled Rime schemas and direct English input. Hold it to choose a keyboard from the list.
-- **Independent app language**: Settings and UI language follow Android's per-app language setting independently of your active Rime input schema.
+- **Globe key** — Tap the globe on the custom bottom bar to cycle in the order shown under **Input profiles → Enabled profiles**. Hold to open the list. Choose whether to include direct English under **Input profiles → Switching preferences**.
+- **App language** — The interface follows Android's per-app language setting independently of your input profile.
 
 ## Gestures, clipboard, symbols, and emoji fonts
 
@@ -114,63 +152,69 @@ Open **Typing and gestures** to configure key behavior, shortcuts, and key feedb
 
 ### Input model
 
-Choose an input mode in **Input and models → Input model**. New installations use Hybrid enhancement. On upgrade, Local model maps to Hybrid enhancement and Traditional model maps to Traditional input.
+Use **Input model** on the home screen to manage model files, inference devices, dynamic dictionaries and learning permissions. To enable model features, open **Input profiles** and tap a profile. FuyaoKeyboardLM currently supports Simplified Chinese (`zh-Hans`) only. Traditional output, Cantonese, Japanese and English use their own dictionaries and input rules. Upgrades preserve compatible settings for existing Rime profiles. New Rime profiles keep their original candidates by default.
 
-| Input mode | Wanxiang grammar | FuyaoKeyboardLM |
+| Profile | Reorder candidates | Predict after committing text |
 | --- | --- | --- |
-| Traditional input | Optional | Off |
-| Smart input | Off | On |
-| Hybrid enhancement | On | On |
+| Fuyao Simplified Chinese | Turn on **Use FuyaoKeyboardLM**, then enable ranking. Mandarin Pinyin can also add spelling paths. | Independently enable suggestions for the next word, phrase or punctuation. |
+| Compatible Simplified Chinese Rime schema | Reorders only existing Rime candidates, preserving annotations, segments and original selection indexes. | Independently enable suggestions after a commit. |
 
-Wanxiang scores phrase combinations in Fuyao full Pinyin. Changing the switch redeploys the configuration and checks the compiled result. The keyboard edition can download a matching Wanxiang ZIP or import one you select. Third-party schemas keep their own grammar settings. The full edition always includes the file even when Wanxiang is off.
+Turn both **Reorder candidates** and **Predict after committing text** off to keep Rime output unchanged. Rime spelling rules, scripts, dictionaries and Wanxiang settings still apply. If a model is missing, times out, fails verification or is unsupported, the keyboard keeps the active engine's base candidates.
 
-FuyaoKeyboardLM supports ranking, long sentences, spelling corrections, next-word prediction and phrase completion. If the model is missing or unavailable, the keyboard keeps the available Rime candidates. The input model page reports the actual state of both components. Shuangpin, T9, Wubi and Cangjie retain their native codes. Offline conversions work in all three modes.
+#### Import and select a model
 
 1. Get a FuyaoKeyboardLM package for Android (`keyboard.zip`). The CPU, GPU and NPU files (`model.cpu.onnx`, `model.gpu.fp16`, `model.npu.int8`) come from one checkpoint and share `vocabulary.json`. The manifest lists layouts and digests. Keep the ZIP intact. Legacy exports with `model.int8.onnx` or `model.onnx` still work.
-2. Import the ZIP or folder, or enter a trusted direct HTTPS URL and the SHA-256 of the entire ZIP. Redirects are disabled. Each backbone file is limited to 128 MiB and the ZIP to 448 MiB. Use only trusted models.
-3. The app checks files, vocabulary and layout, then runs a smoke test before activation. Select **Smart input** or **Hybrid enhancement** to use it. One previous package is kept for rollback. Restoring or removing models preserves Rime dictionaries.
-
-**Inference device** defaults to automatic selection. Importing an INT8 bundle or choosing automatic mode starts a benchmark if no matching result exists. The app minimizes the sum of median prediction and reranking times and breaks ties by the sum of P95 values. Setup time is separate. Only successful backends qualify. If testing stops or the model, system or app build changes, the app uses CPU until matching results exist. Run the hardware test to refresh the choice. Explicit manual selections are preserved.
+2. Under **Input model**, select **Import model or dictionary ZIP** or **Import export folder**, or enter a trusted direct HTTPS URL and the SHA-256 of the entire ZIP. Redirects are disabled. Each backbone file is limited to 128 MiB and the ZIP to 448 MiB. Use only trusted models.
+3. The keyboard verifies the files, vocabulary and runtime and runs a smoke test. Check the import message for the version and whether the current profile uses it. To select a version manually, open **Input profiles**, tap a Simplified Chinese profile, enable ranking or post-commit prediction and choose **Prediction model**. Multiple profiles can share the same weights.
+4. **Follow the default model** uses the current regular model. Beta falls back to a debug model only when there is no regular model. You can also pin a version. If that version becomes unavailable, import it again or select another model. The regular and Beta-only debug groups each keep up to two versions. Later imports may replace older versions. **Delete all installed prediction models** removes both groups and preserves Rime user dictionaries.
 
 **V6.1 uses Format 6** and supports S (6 layers, about 29.11M parameters), M (12 layers, 45.63M) and L (16 layers, 60.18M). Each ZIP contains one size with CPU, GPU and NPU variants. Import another ZIP to switch sizes. Keep `paths.tsv` and `search.bin` in the package. The keyboard uses this pronunciation table and its learned weights to score paths during Pinyin segmentation.
 
 Install a keyboard with Format 6 support before importing your first V6.1 model. You can then update compatible models independently or import V6.0 (Format 5) and V5.2 (Format 4). The importer checks the runtime, architecture, capabilities and file digests and runs the selected backend’s graphs. It shows the model version and format on success and keeps the last working package if validation fails. Apple clients import `KeyboardCoreML.zip` under **Text prediction**.
 
-Choose Smart input or Hybrid enhancement, enable long sentences and use Fuyao full Pinyin. Enter consecutive initials such as `jwyqcf` for 今晚一起吃饭 or 今晚一起出发, `fyjp` for 扶摇键盘, or `xa` for 西安. Results depend on the installed lexicon, spelling and context. Digraph initials and mixed spellings are supported. Abbreviations, typo corrections and offline conversions remain separate. Corrections require an explicit choice.
+The **Allow abbreviations** setting controls abbreviations for native Pinyin. With ranking and **Optimize long sentences** enabled, the model can also use context to search spelling paths. Try `jwyqcf` or `fyjp`. Results depend on the dictionary, spelling and context.
 
-With a Format 6 model, **Import ZIP** also accepts a signed dynamic dictionary (`knowledge.zip`, up to 5 MiB). The app verifies its publisher, signature, index digest and increasing version before switching. The mapped dictionary stays separate from the model and Rime user data. After a second successful update, **Restore previous dynamic dictionary** switches to the prior revision. Importing an older ZIP remains blocked after rollback.
+#### Dynamic dictionaries and V7 previews
 
-The six-layer `7.0.0-preview.1` package is an experimental Format 6 model. It uses the existing limit of 40,000 readings and 2 MiB for `paths.tsv`. Keep your stable ZIP for rollback. This keyboard enables enhanced search for that preview or for a Format 6 model with a verified dynamic dictionary. Older clients can import the preview if they support Format 6, but may use their previous search policy.
+**Import model or dictionary ZIP** accepts a signed dynamic dictionary (`knowledge.zip`, up to 5 MiB) even without a prediction model. The keyboard verifies the publisher, signature, index digest and increasing version. This dictionary stays separate from the base dictionary, models and Rime user dictionaries. Native Mandarin Pinyin and compatible Format 6 search can use it. After a second successful installation, choose **Restore previous dynamic dictionary** to roll back. Importing an older ZIP remains blocked after rollback.
 
-With enhanced search, a directly aligned abbreviation can become the first choice when supported by context and a sufficient model margin. For example, `wdn` can offer 我等你 or 我带你. Incomplete finals, a missing final syllable, corrections and mixed literal suggestions require a tap. Inputs such as `USB3.0jiekou` can match USB3.0接口 if the active schema delivers the complete code. Existing numeric selection shortcuts and nine-key semantics still apply. If a nine-key phrase has no whole-word match, the keyboard checks up to eight native candidates against character and word readings. It only uses this fallback if the full digit sequence has one consistent reading.
+V7 previews still use Format 6 with at most 40,000 readings and 2 MiB in `paths.tsv`. The six-layer `7.0.0-preview.1` and compatible packages declaring `enhanced-v1` enable enhanced search directly. Other Format 6 models can enable it with a verified dynamic dictionary. Older keyboards may ignore new markers. Keep your regular ZIP for recovery.
 
-Formats 4 through 6 support Simplified Chinese (`zh-Hans`). You can disable the Simplified Chinese model on a Rime schema’s detail page. Switching to Traditional Chinese, direct English or another language stops enhancement and clears session memory. Unknown schemas default to native input. An explicit language choice still requires compatible encoding and script settings. Flypy and nine-key layouts use spelling enhancement only when a Pinyin path can be resolved. Other eligible Simplified Chinese schemas keep their native codes. Previously verified legacy packages are recognized by digest. Confirm the language on the input model page for other legacy packages.
+**Current Android Release and Beta builds both accept the V7-02 step 1000 preview** (`7.0.0-preview.2`). Select the original Android ZIP under **Input model → Import model or dictionary ZIP**. The profile’s **Prediction model** list shows the version and training step. This preview goes into the regular model group, so profiles following the default may start using it. When a stable version is available, the importer prefers it for rollback.
+
+This preview carries its original `debugOnly` marker. The keyboard checks Format 6, the `fuyao-v7-02` training job, version, step and SHA-256 of `manifest.json`, then verifies the payload files against the manifest. The manifest fingerprint is `4dee13107f12ae694f978e8c2ce2aed9c680178e73dcd40212f2e42518503710`. For direct downloads, use the provider’s separate SHA-256 of the entire ZIP. Leave the package and manifest intact.
+
+Other models marked `debugOnly` still require **Fuyao Keyboard Beta**. The app stores them separately and excludes them from regular model backups. Successful import means that the package passed format and file checks and a trial run. Try your usual typing patterns to evaluate candidate quality.
+
+Switching to another language or direct English stops Simplified Chinese model assistance. Choose the input language and keyboard layout on the Rime profile. The actual encoding and script must still be compatible. Previously verified legacy models without a language declaration are recognized by digest. Confirm the language of other legacy packages in **Input model**.
+
+#### Inference and suggestions
 
 Format 4 can show text alongside a leading punctuation suggestion when continuation tokens carry most of the probability. A strong stop or end-of-sequence prediction keeps the punctuation suggestion on its own, except for a confirmed personal completion. Tap a suggestion to insert it.
 
-The model uses mixed tokens, Pinyin alignment and future-token proposals. CPU uses INT8 weights with floating point computation, Vulkan uses FP16 weights, and Qualcomm HTP uses INT8 weights with 16-bit activations. The isolated worker handles ranking and draft graphs. Only import trusted base packages. Import ZIP also accepts a newer dictionary signed by the installed model publisher. You can restore the previous dictionary. Updates preserve user dictionaries and model token IDs. Simplified Chinese learning uses separate storage. Older records and restored backups without language metadata remain in the previous store for rollback.
+The model uses mixed tokens, Pinyin alignment and future-token proposals. CPU uses INT8 weights with floating point computation, Vulkan uses FP16 weights, and Qualcomm HTP uses INT8 weights with 16-bit activations. The isolated worker handles ranking and draft graphs. Only import trusted base packages. The same importer also accepts term updates signed by the installed model publisher and bound to its vocabulary. You can restore the previous dictionary. Updates preserve user dictionaries and model token IDs. Simplified Chinese learning uses separate storage. Older records and restored backups without language metadata remain in the previous store for rollback.
 
 Format 3 adds a `joint.onnx` file of up to 8 MiB to the three-model package. It runs on the CPU in the isolated process to rank full Pinyin candidates and score multiple phrase continuations. Device benchmarks measure the backbone only. Corrections still require a tap. Keep a Format 1 or 2 package for rollback to an older keyboard.
 
+**Inference device** defaults to automatic selection. Importing an INT8 bundle or choosing automatic mode starts a benchmark if no matching result exists. The app minimizes the sum of median prediction and reranking times and breaks ties by the sum of P95 values. Setup time is separate. Only successful backends qualify. If testing stops or the model, system or app build changes, the app uses CPU until matching results exist. Run the hardware test to refresh the choice. Explicit manual selections are preserved.
+
 The three-model layout uses per-token dynamic INT8 with ONNX Runtime on CPU, FP16 weights with Vulkan on GPU, and calibrated INT8 fully connected layers with Qualcomm QNN HTP on NPU. Attention and normalization use floating point. The isolated process performs token lookup and scoring. HTP compiles graphs for 1, 4, 16 and 32 tokens on the phone and splits longer sequences. Compiled graphs are saved only after reopening and verification. Prefer NPU falls back to GPU and then CPU. Legacy INT8 packages retain the projection and NNAPI paths. FP32 uses CPU.
 
-V6.1 supports a 256-token context. Candidate reranking uses up to 63 tokens before the cursor. Pinyin lattice search normally scores up to 16 candidates jointly. Battery saver or moderate thermal pressure reduces this to 8. Severe thermal pressure leaves the Rime candidates in place.
+V6.1 supports a 256-token context. Candidate reranking uses up to 63 tokens before the cursor. Pinyin lattice search normally scores up to 16 candidates jointly. Battery saver or moderate thermal pressure reduces this to 8. Severe thermal pressure keeps the active profile's base candidates.
 
 The keyboard keeps Pinyin and KV caches in memory only for the current editor session. When the preceding character and search budget stay the same, spelling search can reuse unchanged prefixes. Up to 8 candidates in one batch share prefix computation. The next batch can reuse only the matching KV prefix of the previous batch’s first path, up to the first position that needs a new score.
 
-Tap the installed model to see its layer count, hidden width, vocabulary size, context limit and full weight digest. Tap refresh beside **Last verified device** to retest it. The hardware name appears only after the model runs and passes numerical checks. NPU (QNN HTP) confirms successful execution by HTP. Failed attempts show the backend and error code. NNAPI reports the driver name and the underlying chip depends on the vendor. Runtime accelerator errors fall back to CPU. The traditional model remains available if all backends fail. This setting is independent of speech recognition.
+Tap the installed model to see its layer count, hidden width, vocabulary size, context limit and full weight digest. Tap refresh beside **Last verified device** to retest it. The hardware name appears only after the model runs and passes numerical checks. NPU (QNN HTP) confirms successful execution by HTP. Failed attempts show the backend and error code. NNAPI reports the driver name and the underlying chip depends on the vendor. Runtime accelerator errors fall back to CPU. Base candidates remain available if all backends fail. This setting is independent of speech recognition.
 
 Under **Hardware timings**, start a test to compare CPU, GPU and NPU using the same installed package. Setup includes opening and verifying the selected backend. The app alternates next-token prediction and scoring four candidates with synthetic inputs of up to 16 tokens. Each workload runs three warm-ups and 20 timed calls. Prediction and reranking have separate charts. The solid bar shows the median and the lighter segment extends to the 95th percentile (P95). Within a chart, shorter bars indicate lower latency. Measurements include service calls and output reduction. They exclude editor access, dictionary lookup and screen updates. If the requested device fails, its row shows the reason. The test never changes your device preference. Stopping waits for the current native call to return.
 
-Rime candidates appear first. Ranking runs asynchronously. Sentence search uses `cn_dicts/8105.dict.yaml` and `cn_dicts/base.dict.yaml` in the schema directory. Rime candidates can still be ranked if the source tables are absent. The ↺ symbol marks optional corrections. Full Pinyin checks nearby keys on the same and adjacent rows, including diagonals. A single wrong key can be corrected inside a longer input if the dictionary covers the entire result. Select the correction explicitly to commit it. After a selection, up to 16 Chinese suggestions appear. At a predicted sentence boundary, tap the suggested Chinese punctuation mark to insert it. Phrase completion uses the local dictionary to check common words and drops unreliable continuations. Typing Pinyin dismisses them. Base input remains available for unsupported schemas, missing models, errors and timeouts.
+The active engine's candidates appear first. Reranking runs asynchronously. Changing the profile or editor invalidates pending results. Native Mandarin Pinyin corrections require a tap. The keyboard never replaces the typed spelling automatically. After a commit, the keyboard can offer Chinese words, phrases and punctuation, with fewer suggestions when confidence is low. Continue typing to dismiss them.
 
 When a next word, phrase completion or predicted punctuation mark is visible, Backspace dismisses the suggestions and leaves the text and cursor intact. Holding the key does the same. Release and press again to delete, or hold again to keep deleting without reopening suggestions. Backspace still edits active Pinyin, stroke filters and selected text first.
 
-With sentence optimization enabled, type full Pinyin and an English word together. For example, `zhexieapp` can offer “这些app” and `zhexieapphenhao` can offer “这些app很好”. Complete Pinyin takes priority. Mixed phrases use the schema’s English dictionaries and a short list of common abbreviations. Chinese suggestions can follow a mixed phrase ending in an English word.
+Use **Mix Chinese and English** in the Mandarin Pinyin profile to type a word or model number before or after Pinyin, for example `zhexieapp`. Suggestions depend on the spelling and dictionary. Rime follows its own rules for mixed input.
 
-With personalization, phrase memory, continuations, next-word prediction and phrase completion enabled, committing “这些app” can make `app` appear after “这些”. The last two Chinese characters must match. The keyboard checks the English dictionary and common abbreviations first. With technical terms and personal recall enabled, it can also offer one recent personal English word after at least two confirmations of the same pairing.
-
-Enable **Rank by context** and **Predict the next word** to use **Suggest when opening or moving the cursor**. When the cursor settles in an ordinary field, the keyboard can suggest words without waiting for a keystroke. **Use text after the cursor** compares how well the following text fits each insertion and leaving the text unchanged. Tap a suggestion to insert it. A selection, an active composition or low confidence may suppress suggestions.
+In a native Simplified Chinese profile, enable **Rank by context** and **Predict after committing text** to use **Suggest when opening or moving the cursor**. When the cursor settles in an ordinary field, the keyboard can suggest words without waiting for a keystroke. **Use text after the cursor** compares how well the following text fits each insertion and leaving the text unchanged. Tap a suggestion to insert it. A selection, an active composition or low confidence may suppress suggestions.
 
 The keyboard requests up to 128 UTF-16 units before the cursor and 64 after it. Apps can limit or refuse access. Existing text is only used for prediction. If the suffix is unavailable, the keyboard can use the prefix. If the prefix is unavailable, it can still use the latest confirmed commit. Search, filter, remote and app-completed fields and fields with suggestions disabled do not provide context to the model. Email, URL and unidentified non-remote editors do not use personal preferences. Password, detected verification, no-learning and direct-input fields remain protected.
 
@@ -178,11 +222,11 @@ To investigate missing predictions, open the keyboard in the affected field and 
 
 #### Personal phrases, continuations and typing patterns
 
-Choose **Smart input** or **Hybrid enhancement** under **Input model**, then enable **Personalized ranking** under **Learning and privacy**. Personalization is off by default. When enabled, the first three options below default to on. Automatic training during idle time defaults to on once you allow learning. If you previously turned it off, it stays off. Typing patterns and Rime dictionary history still require separate opt-in.
+Turn on **Personalized ranking** under **Input model → Learning and privacy**, then enable **Learn from this profile** on a Simplified Chinese Fuyao profile. Learning and model assistance have separate permissions. You can use the dictionary and enabled local learning without a prediction model. Personalization is off by default. Typing patterns and Rime history require separate opt-in. Rime profiles retain Rime's own user dictionary behavior.
 
 - **Remember personal phrases** encrypts short terms that you select and successfully commit in ordinary fields. The dictionary has no fixed entry count. Storage and device resources still matter. Verified schema and spelling keys can outlive recent events. Older words without reliable codes may need another selection before code lookup works.
 - **Learn phrase continuations** requires phrase memory. Selecting “这次的测试圆满成功” in one go can teach a continuation if the keyboard recognizes the word boundary. Selecting “这次的测试” followed by “圆满成功” can also establish the association. Matching uses up to 32 consecutive Chinese characters committed in the session. Shorter or weaker matches require repeated observations.
-- **Suggest learned phrases** lets learned terms enter the candidate list. The keyboard matches codes for the current schema and can also match full Pinyin or initials when the reading is known. With **Predict the next word** and **Complete short phrases** enabled, committing “这次的测试” again may suggest “圆满成功”. The model scores suggestions, and their position depends on context and previous choices. Personal and history matches share up to 16 slots. Up to eight extra spellings can enter scoring. A matching personal term with at least four confirmations and a use in the past 90 days can compete for first place. Model confidence, native candidates and fuzzy spelling protections still apply.
+- **Suggest learned phrases** finds learned terms by the active profile's code. Reliable readings can also match full or abbreviated Pinyin. With **Predict after committing text** and **Complete short phrases** enabled, learned continuations can appear in suggestions. Their position depends on context, dictionaries and the available model.
 - **Learn typing patterns** uses confirmed corrections or backspace replacements on the full Pinyin touch keyboard. After successful commits, the keyboard aggregates errors separately by orientation and touch area settings. Repeated patterns can affect correction order. Key actions stay the same, and corrections marked ↺ still require a tap. The keyboard does not save tap sequences or raw coordinates.
 
 Two more options are off by default.
@@ -192,13 +236,13 @@ Two more options are off by default.
 
 When an app offers the standard keyboard Send action, a successfully dispatched request adds a small preference for verified selections still present. This does not count them again or establish message delivery. App-owned send buttons, a cleared field and a hidden keyboard do not signal Send. Ordinary learning continues without a Send action. Verified selections can form phrases after a pause or at a sentence boundary.
 
-Native Rime candidates take priority. The keyboard recognizes a subset of initial and final substitutions in the current schema’s `speller/algebra` rules (`fuzz` and `derive`). It respects the direction of the rules and the schema’s recognized fuzzy spelling switch. This protects valid variants such as `z` and `zh`, or `in` and `ing`. Rime handles other custom rules. Switching schemas or redeploying reloads the configuration.
+Fuzzy matching and accidental key corrections have separate settings. Native Mandarin Pinyin follows each direction selected in the profile. Rime uses the schema's own `speller/algebra`, switches and scripts.
 
 The keyboard keeps up to 30,000 recent learning events as digests. Older counts retain no original text or reconstructed dates. Restricted fields such as search, filter and remote input contribute hashed counts only. They cannot add recoverable phrases or calibrate keys. Passwords, verification codes, URLs, email addresses, fields that disallow learning and direct boot block learning. Personal terms and key calibration are encrypted locally. Selected learning data leaves the app only through an export or a transfer you configure. Device sync excludes key calibration.
 
 #### Rime history and personal models
 
-Enable **Use Rime dictionary history** to rank candidates, find terms by code and complete phrases from the current dictionary’s local snapshot. Android schedules a local sync and index refresh every six hours, subject to charging, device idle time and sufficient storage. Actual timing varies. After a manual Rime sync, tap **Refresh history index** to reread the local snapshot. This operation sends no data to other devices.
+To use Rime history in a native Mandarin Pinyin profile, open **Input profiles → Rime resources → Sync** to create a local snapshot. Switch back to the native profile and turn on **Learn from this profile**. Under **Input model → Learning and privacy**, enable **Personalized ranking** and **Use Rime dictionary history**, then tap **Refresh history index**. Native Pinyin reads existing local snapshots only. It never triggers automatic Rime sync or treats historical entries as new training selections.
 
 **Learning overview** separates retained commits, effective commits after withdrawals and lifetime local commits. On upgrade, the lifetime counter starts with available local records. Today, seven days and thirty days use local dates. Personal suggestion acceptance is measured over completed choices where the menu offered extra personal suggestions. Compound words and Send feedback do not count as additional selections. A dash indicates insufficient observations.
 
@@ -206,7 +250,7 @@ In **Personal dictionary**, search for a term and tap it to choose automatic ran
 
 After 8 confirmed choices that differ from the first candidate, **Train automatically when idle** schedules a local fit. Each word can count up to 4 times toward that threshold. Both the training and validation windows need more than one selected word. At least 4 of the latest choices are held out to check ranking quality. Frequent repetitions have less influence, and a model that harms earlier or recent validation performance or demotes repeatedly accepted first choices is rejected. New samples can trigger another automatic run after 6 hours. You can still tap **Train personal model**. At 500 eligible choices, the keyboard also trains a small neural network and compares it with the existing ranker. Personal training adjusts local ranking preferences and leaves the base model weights unchanged. Selecting a prediction can use a digest of the last eight UTF-16 units committed in this session. Training makes no additional editor reads. First choices, words retained on Send and Rime history can affect preferences without creating fictitious alternative choices. Automatic training is scheduled when eligible. Startup and periodic checks cover deferred work. Unchanged samples skip automatic fitting. Android determines when the device is idle. Training pauses for typing, low battery, power saving, overheating or insufficient storage. Charging is optional.
 
-Training holds out the newest fifth of the choices. An update must reduce ranking loss without reducing the number of correctly ordered pairs. Automatic fits are spaced at least 24 hours apart. Each fit has a two-minute budget and stops during typing or thermal pressure. **Personal model versions** retains up to five versions. Check validation results, the feature version and available base model and vocabulary digests. Tap **Use this version** to switch while keeping the other versions. If a fit fails to improve and the previous version wins on both of the latest two batches of 50 new choices, the keyboard restores it automatically. Neural weights are encrypted locally. Transfer them with an encrypted backup or retrain from merged observations.
+Training holds out the newest fifth of the choices, with a minimum of four. An update must reduce ranking loss without reducing the number of correctly ordered pairs. Each fit has a two-minute budget and stops during typing or thermal pressure. **Personal model versions** retains up to five versions. Check validation results, the feature version and available base model and vocabulary digests. Tap **Use this version** to switch while keeping the other versions. If a fit fails to improve and the previous version wins on both of the latest two batches of 50 new choices, the keyboard restores it automatically. Neural weights are encrypted locally. Transfer them with an encrypted backup or retrain from merged observations.
 
 ### Clipboard suggestions
 
@@ -302,13 +346,13 @@ Open **Developer** under **Data and tools** in Settings. Logs appear first, foll
 
 Live and crash logs also have independent switches, enabled by default. The live viewer includes only recognized keyboard events from this process. Crash reports retain exception types and stack frames without exception messages. Copy or export the current view from its page. Confirm **Clear** to reset the live view or remove the saved crash report. Android system logs and exported files are preserved.
 
-After a Rime deployment, tap the trash icon in its result bar and confirm to clear the deployment log and close the bar. Clearing is disabled during deployment or maintenance. Enabled schemas and dictionaries are preserved.
+After deployment, open **Input profiles → Rime resources**, tap the trash icon in its result bar and confirm to clear the deployment log and close the bar. Clearing is disabled during deployment or maintenance. Enabled schemas and dictionaries are preserved.
 
 For remote desktop input, compatibility mode targets UU Remote (`com.netease.uuremote`) by default.
 
 ## Importing and exporting user data
 
-Open **Backup and restore** from the settings home screen. The **Export** and **Restore** tabs share one workflow. The export page groups 17 categories into six sections. **Phrase associations** and **Key calibration** are separate options left unchecked by default. Shortcuts in the input model, speech model, Rime and theme pages preselect related categories. Advanced settings opens the same page.
+Open **Backup and restore** from the settings home screen. The **Export** and **Restore** tabs share one workflow. The export page groups 17 categories into six sections. **Phrase associations** and **Key calibration** are separate options left unchecked by default. Shortcuts in the input model, speech model, Rime resources and theme pages preselect related categories. Advanced settings opens the same page.
 
 ### Export data
 
@@ -324,7 +368,7 @@ Choose **Single theme (.zip)** on the export page to export a custom or dynamic 
 ### Restore data
 
 1. On the target device, open **Restore** and choose a backup. First launch offers **Restore from a backup**. Standard, HyperOS and both Beta editions can exchange backups. Only restore trusted files because Rime schemas can include scripts.
-2. Enter the passphrase for an encrypted `.fkb`. After authentication, review the inventory. Only selected categories are extracted after confirmation. First launch requires usable Rime schemas. Legacy user data ZIPs retain their original categories and overwrite matching files.
+2. Enter the passphrase for an encrypted `.fkb`. After authentication, review the inventory. Only selected categories are extracted after confirmation. Only the restore path in first-time setup requires selecting usable Rime schemas. Restoring settings brings back profiles, order and per-profile preferences. Per-app choices stay on the original device. Import the native base dictionary and Beta-only debug models separately on the target device. Legacy user data ZIPs retain their original categories and overwrite matching files.
 3. User dictionaries, learning records, vocabulary and phrases merge. Rime redeploys schemas and retains the target device identity. Selected settings, clipboard history and other files replace local data. Allow commits and rollback to finish.
 4. Reopen the app to view the **Restore report**, including skipped items and any models needing attention. Enable and select the keyboard in Android when prompted.
 

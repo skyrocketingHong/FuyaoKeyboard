@@ -1,0 +1,25 @@
+<resources>
+    <string name="input_setup">入力スキーマをインストール</string>
+    <string name="input_mode_choice">入力モード</string>
+    <string name="input_traditional">標準入力</string>
+    <string name="input_traditional_hint">FuyaoKeyboardLM を使わずに Rime を使用します。万象は任意です。</string>
+    <string name="input_smart">スマート入力</string>
+    <string name="input_smart_hint">万象を無効にし、FuyaoKeyboardLM で並べ替えと予測を行います。</string>
+    <string name="input_hybrid">ハイブリッド強化</string>
+    <string name="input_hybrid_hint">万象と FuyaoKeyboardLM を併用します。モデルがない場合も利用可能な候補を表示します。</string>
+    <string name="input_waiting">対応する入力欄を待機中</string>
+    <string name="input_download_fuyao">FuyaoRime をダウンロード</string>
+    <string name="input_size_unknown">サイズ不明</string>
+    <string name="input_delta">差分 ZIP</string>
+    <string name="wanxiang_enable">万象を有効にする</string>
+    <string name="wanxiang_disable">万象を無効にする</string>
+    <string name="wanxiang_model">万象言語モデル</string>
+    <string name="wanxiang_optional">対応するモデルがない場合のみダウンロードします。Fuyao 全拼用です。</string>
+    <string name="wanxiang_bundled">完全版には万象が含まれます。このスイッチは有効化のみを制御します。</string>
+    <string name="wanxiang_import_note">万象を無効にするとキーボード専用 ZIP だけで使えます。有効にするには対応するモデル ZIP も選ぶか、検証済みキャッシュを使います。</string>
+    <string name="wanxiang_unmanaged">現在のスキーマで管理</string>
+    <string name="wanxiang_inactive">Fuyao 全拼でのみ有効</string>
+    <string name="wanxiang_required">この入力スキームに対応する万象モデルの ZIP を選択するか、ダウンロードしてください。</string>
+    <string name="wanxiang_download">ダウンロードして有効化</string>
+    <string name="wanxiang_zip">万象 ZIP を選択</string>
+</resources>

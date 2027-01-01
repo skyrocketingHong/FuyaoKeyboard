@@ -1,0 +1,13 @@
+<resources>
+    <string name="lm_import_beta_required">Для этого отладочного пакета нужна Fuyao Keyboard Beta. Импортируйте обычную предварительную версию или откройте файл в Beta. Текущая модель сохранена.</string>
+    <string name="lm_import_incompatible">Формат или среда выполнения не поддерживается. Выберите совместимый ZIP с моделью для Android.</string>
+    <string name="lm_import_damaged">Файл неполный или не прошёл проверку. Загрузите его заново и сверьте SHA-256.</string>
+    <string name="lm_import_access">Не удалось прочитать или сохранить файл. Проверьте права доступа, свободное место и источник загрузки.</string>
+    <string name="lm_import_trial">Пробный запуск не удался. Текущая модель сохранена. Выберите CPU и повторите импорт.</string>
+    <string name="lm_import_dictionary">Не удалось обновить словарь. Проверьте подпись, версию и совместимость словаря.</string>
+    <string name="lm_imported">Импортировано %1$s.</string>
+    <string name="lm_imported_debug">%1$s сохранена отдельно. Обычные модели не изменились.</string>
+    <string name="lm_import_selected">При импорте эта версия была выбрана для текущего профиля.</string>
+    <string name="lm_import_select">Откройте профиль упрощённого китайского, включите сортировку или подсказки и выберите эту версию в разделе модели подсказок.</string>
+    <string name="lm_imported_preview">Импортирована предварительная версия %1$s. Проверьте качество подсказок.</string>
+</resources>

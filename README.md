@@ -13,7 +13,7 @@
 <h1 align="center">FuyaoKeyboard</h1>
 
 <p align="center">
-  A personal Rime keyboard for Android (with iOS, iPadOS, and macOS in development), featuring an embedded engine, local prediction models, customizable skins, and offline dictation.
+  Android keyboard with Fuyao and Rime input profiles, optional on-device prediction, customizable skins and offline dictation. iOS, iPadOS and macOS editions are in development.
 </p>
 
 <p align="center">
@@ -28,22 +28,23 @@
 > [!NOTE]
 > This project is built and maintained for personal use. The source code is open for reference and learning only; **external feature requests, adaptation requests, or custom requirements are not accepted**.
 
-FuyaoKeyboard is a personal Rime keyboard currently available for Android 17 and later, with native **iOS, iPadOS, and macOS** editions actively in development. On Android, it builds on the frontend from fcitx5-android and embeds prebuilt `librime` 1.16.1 directly into the app so no separate Rime plugin APK is needed. Everyday typing, Rime schema management, in-app config updates, local language models and personalized learning, encrypted backups and sync, customizable skins, and offline voice dictation all live in one app.
+FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the fcitx5-android frontend and offers two engines in one Android input method. Fuyao uses an independent offline dictionary. Rime uses the embedded `librime` 1.16.1. Both types of profiles can coexist and you can switch between them on the keyboard. Native **iOS, iPadOS and macOS** editions are in development.
 
 ## Features
 
-### Android (Available)
+### Android (current source)
 
-- **Built-in Rime engine and schema management**: Chinese input schemas and direct English input share one local Rime session. Enable, reorder, switch, or batch-manage schemas, edit YAML config files, and inspect deployment logs in the app. The APK ships without schemas or dictionaries, and removing a standalone schema keeps your user dictionaries and custom patches.
-- **Three input modes, local prediction models, and personalized learning**: Choose between **Traditional input** (optional Wanxiang grammar), **Smart input** (local FuyaoKeyboardLM), and **Hybrid enhancement** (default, combining Wanxiang with FuyaoKeyboardLM). Supports Format 4–6 models (including V6.1 S/M/L and V7 preview) across CPU (ONNX Runtime INT8), GPU (Vulkan FP16), and Qualcomm QNN HTP (NPU) with automatic hardware benchmarking. Features Pinyin lattice search, consecutive initials (`jwyqcf`, `fyjp`, `wdn`), mixed Chinese–English input (`zhexieapp`, `USB3.0jiekou`), typo suggestions (`↺`), context-aware ranking using text before and after the cursor, next-word / phrase / punctuation predictions, and publisher-signed dynamic dictionaries (`knowledge.zip`). Optional on-device personalized learning (off by default) adds encrypted personal phrase memory, contextual continuations, typing pattern calibration, Rime dictionary history lookup, and guarded automatic idle training with version rollback.
-- **Offline conversions and manual tools**: Type `一点五倍速` to offer `1.5倍速` or `两百块` to offer `200块钱`, `贰佰元整`, and `¥200.00`, along with fractions, dates, lunar dates, units, and arithmetic. The **Convert** tool works on selected text, active compositions, or manual expressions and component lookups across all input modes.
+- **Fuyao and Rime profiles** — Import a `.fydict` file to type Mandarin Pinyin, Flypy, T9, Cantonese Jyutping, Japanese Romaji or English without Rime configuration or a prediction model. Mandarin profiles offer Simplified or Traditional output. Pinyin supports abbreviations, directional fuzzy matching with selectable precedence, Chinese–English input and tap-to-accept corrections. Rime retains its YAML, dictionaries, scripts and candidate rules. Fuyao Jyutping and the separate Rime add-on `FuyaoJyutping-1.zip` work independently.
+- **One profile list** — Open **Input profiles** on the home screen. The **Enabled profiles** list shows only profiles with available resources. Drag to change the keyboard order and tap a name for details. Adding, re-enabling or duplicating a profile appends it to the list and opens its details. Each profile has its own model settings. Native copies can use different spelling rules. Profiles using the same Rime schema share its dictionary and YAML patch.
+- **Per-profile prediction** — FuyaoKeyboardLM currently supports Simplified Chinese only. Enable candidate ranking and post-commit prediction independently. Rime ranking only reorders existing candidates. Turn both options off to keep Rime output intact. Native Mandarin Pinyin can also expand spelling paths. Formats 4–6 support CPU, Vulkan and Qualcomm QNN HTP. Signed dynamic dictionaries can be installed independently. Personal learning is off by default.
+- **Offline conversions** — Native Simplified Chinese profiles can suggest formats for numbers, currency, fractions, dates, lunar dates, units and calculations. The **Convert** tool handles selections, compositions, expressions and character component searches.
 - **In-app config updates, encrypted backup, and cross-device sync**: Update [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) directly from the app (including standalone keyboard editions and incremental diff packages), or import other date-tagged GitHub releases and local ZIPs/folders. Updates keep `installation.yaml` and user dictionaries and roll back on failure. Transfer settings, Rime snapshots, learning data, phrases, and clipboard history across editions via encrypted `.fkb` backups, schedule automatic backups, sync via shared folder or HTTPS WebDAV, or merge user dictionaries with desktop Rime using `.fuyaokeyboardbackup` archives.
 - **Classic, Gboard Pro, and Apple skins with unified backdrop**: All three skins share the same letter and number layouts, touch targets, and gestures while saving independent colors, blur, opacity, and corner radius. Classic keeps Fcitx5 key faces; Gboard Pro offers Material 3 Expressive, Liquid Glass, Glassmorphism, and Nothing styles; Apple brings an iOS-style layout and glass look. One continuous solid, image, or translucent backdrop (local blur, tinted gradient, and AGSL edge effect) extends seamlessly through the system and custom bottom bars across keys, candidates, quick settings, emoji, clipboard, and voice panels.
 - **Landscape layouts and pull-down quick settings** let you switch between a full-width keyboard, a floating keyboard with a three-dot handle and a split keyboard with an empty center, a number pad or a continuous background. Swipe down on the toolbar for an icon grid of tools, switches and active Rime schema options. Quick settings share the toolbar button catalog, icon choices and app language.
 - **System fonts, 38-category symbols, and online emoji fonts**: Supports Android system fonts with an optional local TTF/OTF/TTC fallback font used only for missing glyphs. Tap `#+=` for a borderless 38-category offline symbol library (covering punctuation, math, phonetics, CJK radicals, and full Japanese kana), with missing glyphs shown by Unicode code point. Download monochrome Noto Emoji, Google Noto 3D Emoji, or Apple Color Emoji and update the Unicode emoji list in-app. Pickers and Split text reuse the center of the custom bottom bar when space permits.
 - **Everyday gestures, reversible swipe deletion, and smart clipboard**: Secondary labels, long-press symbols, and the landscape number row draw from FuyaoKey v2, paired with swipe-up shortcuts, swipe-down copy/paste on selected text, spacebar cursor movement, and a custom bottom-bar globe key. Slide inward from Backspace along a ruler to select text by word or character before releasing to delete, or slide back to shrink/cancel; tapping Backspace when predictions are visible dismisses suggestions first without deleting text. Paste full clipboard entries or use **Split text** to multi-select links, email addresses, numbers, and Chinese words offline (skipping sensitive entries).
 - **Offline voice dictation**: Runs SenseVoice-Small INT8 on Qualcomm QNN HTP (NPU) or ONNX Runtime CPU to recognize Mandarin, Cantonese, English, Japanese, and Korean on-device. Hold Space to speak, review speech in a confirmation panel, or turn on live dictation to keep typing and picking candidates while talking, paired with an [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/b86fbe352684f90484d842d272a73d78c0f9739c/README.md) live spectrum. Audio and transcripts stay on your device; password and private fields are excluded.
-- **Key feedback, HyperOS support, and remote input**: Automatically selects HyperOS keyboard presets or Android system haptics (with optional RichTap profiles and per-event strength where supported), adapts to the HyperOS bottom bar and blur backdrop, follows Android's per-app language independently of your active Rime schema, and defaults remote desktop compatibility to UU Remote.
+- **Key feedback, HyperOS support, and remote input**: Automatically selects HyperOS keyboard presets or Android system haptics (with optional RichTap profiles and per-event strength where supported), adapts to the HyperOS bottom bar and blur backdrop, follows Android's per-app language independently of your active input profile, and defaults remote desktop compatibility to UU Remote.
 
 ### iOS, iPadOS, and macOS (In Development)
 
@@ -85,9 +86,10 @@ Pick **fuyaoLite** for most phones, including Xiaomi devices that already ship B
 
 ### First-time setup
 
-1. Open **Fuyao Keyboard** and choose **Download FuyaoRime**, **Import ZIP**, **Import folder**, or **Restore from a backup**.
-2. New installations default to the keyboard edition with Hybrid enhancement. To download just the schemas and dictionaries, use Smart input or turn off Wanxiang in Traditional input. Import FuyaoKeyboardLM separately as described in the [user guide](docs/GUIDE.md#input-model).
-3. Follow the prompts to enable and select **Fuyao Keyboard** in Android's input method settings.
+1. Open **Fuyao Keyboard**. Choose **Import offline dictionary** for a trusted `.fydict`, download FuyaoRime, import a Rime ZIP or folder, or restore a backup containing Rime schemas. The APK includes no base dictionary or prediction model. The first native dictionary import enables Mandarin Pinyin by default. Online FuyaoRime setup defaults to the Full edition and also offers the Keyboard edition.
+2. Enable and select the installed edition in Android settings. Open **Input profiles → Add input profile** to add languages, input methods or profiles from the other engine. **Input profiles → Rime resources** provides configuration updates, deployment and sync. The FuyaoRime full Pinyin profile contains the Wanxiang switch.
+3. Choose a default under **Input profiles → Switching preferences**. A saved app choice takes priority, followed by the last-used profile and then the default. Setting the default preserves your current selection. To switch immediately, tap **Use this profile** in the profile details. See [Manage input profiles](docs/GUIDE.md#manage-input-profiles).
+4. For optional prediction, import an Android model under **Input model** on the home screen and choose its features in a Simplified Chinese profile. Current Android Release and Beta builds both accept the **V7-02 step 1000 preview** (`7.0.0-preview.2`) with the verified manifest fingerprint. Other models marked `debugOnly` still require Beta. See [Input model](docs/GUIDE.md#input-model).
 
 User Rime configuration files live in `Android/data/<package>/files/data/rime`.
 
@@ -97,11 +99,11 @@ Choose the signed Release APK for your ABI or the `universal` APK for all four A
 
 Place FuyaoUI 27.2.1 next to this checkout and use the commit pinned by `ref` in the FuyaoUI checkout step of the [Android workflow](.github/workflows/ci.yml). Publish local Maven artifacts before the first build and after library changes. Skip the publishing step if the artifacts already exist. To use a custom location, pass `-PfuyaoRepository=<repository URI>` to the app build.
 
-Start at the repository root and run subsequent app builds inside `Android/`.
+Start at the repository root and run subsequent app builds inside `android/`.
 
 ```sh
 (cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
-cd Android
+cd android
 ./gradlew :app:assembleFuyaoLiteDebug :app:assembleFuyaoLiteRelease
 ```
 
@@ -110,13 +112,15 @@ A fresh checkout builds the Lite edition with CPU voice support (`./gradlew :app
 ## Architecture and Project Structure
 
 - **Android app and UI**: Kotlin 2.4 on Android 17 (API 37). Settings and setup use Jetpack Compose and [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06). Classic, Gboard Pro, and Apple renderers live in separate Android library modules that share the toolbar, candidate strip, and panels. Translucent keyboards combine regional blur, a tinted gradient, and an original AGSL edge effect.
-- **Android input and voice engines**: `libfuyao-rime.so` (C++17 and JNI) statically links prebuilt [librime](https://github.com/rime/librime) 1.16.1 with Lua, OpenCC, LevelDB, marisa, yaml-cpp, and glog, with key events, candidates, deployment, and sync serialized in Kotlin. Offline speech and local prediction models run on demand in an isolated non-exported `:inference` worker process.
+- **Android input and speech engines** — Kotlin routes input to the native decoder or [librime](https://github.com/rime/librime) by profile. `libfuyao-rime.so` connects Rime, Lua and related dependencies through JNI. `libfuyao-conversion.so` provides independent offline conversions and OpenCC. Speech, text inference and hardware projection run on demand in the non-exported `:inference`, `:text_inference` and `:text_projection` processes, respectively.
 - **Apple apps and shared core (In Development)**: Swift 6 targeting iOS, iPadOS, and macOS 27+. `apple/Sources/` provides the shared `KeyboardCore` and `RimeKit` modules backed by `librime` 1.18 XCFrameworks, consumed by the iOS/iPadOS app + UIKit keyboard extension and the macOS SwiftUI settings app + InputMethodKit input method.
 - **System integration**: HyperOS bottom-bar coloring, native keyboard haptics, and RichTap use reflection when supported and fall back to public Android APIs.
 
 ```text
-Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/
-├── core/           Rime engine API, event models, and lifecycle management
+android/app/src/main/java/ing/fuyaoskyrocket/keyboard/
+├── core/           Input queue, composition, candidate events and lifecycle management
+├── nativeime/      Fuyao offline dictionary, spelling and decoding
+├── profiles/       Input profiles, keyboard switch order and profile settings
 ├── daemon/         Serialized Rime runtime daemon and connection dispatch
 ├── input/          IME service (KeyboardService), keyboard views, gestures, and remote input
 ├── lm/             Local prediction models (FuyaoKeyboardLM), ranking, and personalized learning
@@ -124,17 +128,17 @@ Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/
 ├── data/           Themes, clipboard, emoji lists, haptics, and preference storage
 ├── hyperos/        HyperOS bottom bar, native haptics, and RichTap
 └── ui/             Compose + Miuix settings screens, live preview, and setup flow
-Android/app/src/main/cpp/
+android/app/src/main/cpp/
 ├── rimejni/        librime JNI bridge and native logging
 ├── prebuilt/       Prebuilt librime and third-party static libraries
 └── rime/           Shared defaults and Prelude punctuation, symbols, and key bindings
-Android/skins/              Shared geometry plus separate Classic, Gboard Pro, and Apple renderers
-Android/voice-native/       sherpa-onnx JNI source, reproducible build script, and QAIRT staging
-Android/app/src/voice/      Offline diagnostic clip and voice license notices
-Android/store/              Android store icon
-Android/build-logic/        Gradle convention plugins and version definitions
-Android/codegen/            KSP code generation for key mappings
-Android/tools/              Release helper, emoji locale builder, and Gboard Pro table extractor
+android/skins/              Shared geometry plus separate Classic, Gboard Pro, and Apple renderers
+android/voice-native/       sherpa-onnx JNI source, reproducible build script, and QAIRT staging
+android/app/src/voice/      Offline diagnostic clip and voice license notices
+android/store/              Android store icon
+android/build-logic/        Gradle convention plugins and version definitions
+android/codegen/            KSP code generation for key mappings
+android/tools/              Release helper, emoji locale builder, and Gboard Pro table extractor
 apple/                      iOS, iPadOS, and macOS projects, shared Swift core, and native scripts (In Development)
 shared/                     Cross-platform keyboard catalogs, conversion rules, and shared test fixtures
 docs/                       User guide, build guide, icons, and preview image
@@ -144,7 +148,7 @@ docs/                       User guide, build guide, icons, and preview image
 ## Related Documentation
 
 - [Apple builds and acceptance](apple/BUILD.md) — Build and configure the iPhone and iPad keyboard extension and Mac input method. See the [platform plan](apple/PLAN.md).
-- [User Guide](docs/GUIDE.md) — APK selection and upgrades, Rime config updates, skins and fonts, gestures, symbols and online emoji fonts, offline dictation, haptics and HyperOS diagnostics, and desktop dictionary sync.
+- [User Guide](docs/GUIDE.md) — APK selection and upgrades, input profiles, offline dictionaries, Rime updates, model imports, skins and fonts, gestures, symbols and online emoji fonts, offline dictation, haptics and HyperOS diagnostics, and desktop dictionary sync.
 - [Build & Release Guide](docs/BUILD.md) — Build variants, signing setup, Qualcomm QNN NPU staging, JNI rebuilds, tests, and tag-based release publishing.
 - [Changelog](CHANGELOG.md) — Version history and net changes.
 
@@ -155,14 +159,14 @@ docs/                       User guide, build guide, icons, and preview image
 - [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime): Online configuration update source and FuyaoKey v2 layout reference.
 - [Miuix](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06): Settings components and glass app bars.
 - [Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji): Optional monochrome emoji font.
-- [Gboard Pro (`3e352b84`)](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1) by Arafath Rahman ([GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)): Color, keycap, and toolbar motion parameters extracted into a Kotlin data table via [Android/tools/extract-gboard-pro.py](Android/tools/extract-gboard-pro.py). FuyaoKeyboard draws the skin locally without installing or patching Gboard.
-- Chinese noun index derived from [jieba 0.42.1](https://github.com/fxsjy/jieba/tree/v0.42.1) ([MIT](Android/app/src/main/res/raw/clipboard_nouns_license.txt)) for offline clipboard segmentation.
+- [Gboard Pro (`3e352b84`)](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1) by Arafath Rahman ([GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)): Color, keycap, and toolbar motion parameters extracted into a Kotlin data table via [android/tools/extract-gboard-pro.py](android/tools/extract-gboard-pro.py). FuyaoKeyboard draws the skin locally without installing or patching Gboard.
+- Chinese noun index derived from [jieba 0.42.1](https://github.com/fxsjy/jieba/tree/v0.42.1) ([MIT](android/app/src/main/res/raw/clipboard_nouns_license.txt)) for offline clipboard segmentation.
 - [Material Symbols Rounded](https://github.com/google/material-design-icons) by Google LLC ([Apache 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE)), converted to Android vectors for keyboard and app controls.
 - Gboard 18.8.3 (keycap and palette references) and [GKME RichTap notes](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md) (optional HyperOS haptics documentation).
 - Voice and archive components: [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) (Apache-2.0), [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3) (Apache-2.0), [ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), [SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) (FunASR Model License 1.1), optional Qualcomm QAIRT (AI Stack License), and [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/b86fbe352684f90484d842d272a73d78c0f9739c/LICENSE) (MIT, porting [apple-like-waves](https://github.com/kmgcc/apple-like-waves)).
 - Apple platform components and references: [Input Source Pro](https://github.com/runjuu/InputSourcePro/tree/9f83badd50526eb3ad43d6a6c52bb270def7bffc) (macOS per-app switching and indicator interaction reference), [SF Giant](https://github.com/edwardsanchez/sf-giant) (SwiftUI settings symbols), and [ZIPFoundation](apple/Notices/ZIPFoundation.txt) (MIT).
 
-See [bundled voice notices](Android/app/src/voice/assets/voice/licenses/) for speech dependency and recording attribution, and **About → Projects and resources** in the app for additional third-party licenses.
+See [bundled voice notices](android/app/src/voice/assets/voice/licenses/) for speech dependency and recording attribution, and **About → Projects and resources** in the app for additional third-party licenses.
 
 ## License
 

@@ -13,7 +13,7 @@
 <h1 align="center">FuyaoKeyboard</h1>
 
 <p align="center">
-  个人使用的跨平台 Rime 输入法，现已支持 Android（iOS、iPadOS 与 macOS 开发中），内置引擎、本地预测模型、多套皮肤与离线语音听写。
+  Android 版支持扶摇原生输入和 Rime 方案，可选本地预测模型、键盘皮肤与离线语音听写。iOS、iPadOS 与 macOS 版开发中。
 </p>
 
 <p align="center">
@@ -28,15 +28,16 @@
 > [!NOTE]
 > 本项目为个人自用而开发，代码开源仅供学习与参考，**不接受任何外部功能需求、适配请求或定制诉求**。
 
-FuyaoKeyboard 是一款个人使用的 Rime 输入法，目前面向 Android 17 及以上设备提供正式版，同时正在积极开发原生的 **iOS、iPadOS 与 macOS** 版本。Android 版沿用 fcitx5-android 的前端，将预编译的 `librime` 1.16.1 直接编译进应用，无需单独安装 Rime 插件包；日常打字、Rime 方案管理、应用内配置更新、本地预测模型与个性化学习、加密备份与同步、键盘换肤及离线语音听写均整合在同一应用中。
+FuyaoKeyboard 是个人使用的跨平台输入法，支持 Android 17 及以上设备。Android 版沿用 fcitx5-android 前端，在同一个系统输入法内提供两种输入引擎。扶摇原生使用独立离线词库，Rime 使用应用内置的 `librime` 1.16.1。两类方案可以同时安装，在键盘上直接切换。**iOS、iPadOS 与 macOS** 版本仍在开发中。
 
 ## 主要特性
 
-### Android 版（已发布）
+### Android 版（当前源码）
 
-- **内置 Rime 引擎与方案管理**：中文输入方案和英文直输共用同一个本地 Rime 会话。应用内可直接启用、排序、切换或批量管理方案，编辑 YAML 配置文件并查看部署日志。APK 不预装输入方案和词典，删除独立方案时会保留个人词库和补丁。
-- **三种输入模式、本地预测模型与个性化学习**：提供 **传统输入**（可单独开关万象组句）、**智能输入**（本地 FuyaoKeyboardLM）和 **混合增强**（默认，结合万象与自研模型）。支持 Format 4 至 6 模型（含 V6.1 S/M/L 与 V7 预览版），覆盖 CPU（ONNX Runtime INT8）、GPU（Vulkan FP16）与高通 QNN HTP（NPU）后端并自动测速选型；支持拼音词图搜索、连续首字母简拼（如 `jwyqcf`、`fyjp`、`wdn`）、中英混输（如 `zhexieapp`、`USB3.0jiekou`）、邻键纠错（`↺`）、结合光标前后文排序、下一词 / 短句 / 句末标点联想，以及发布者签名的动态词库（`knowledge.zip`）。可选的本机个性化学习（默认关闭）支持加密个人短语记忆、上下文关联学习、按键习惯校准、Rime 历史词库索引，以及带验证保护和版本回滚的空闲自动训练。
-- **离线自动转换与手动工具**：输入“一点五倍速”可选 `1.5倍速`，输入“两百块”可选 `200块钱`、`贰佰元整` 或 `¥200.00`，并支持分数、日期、农历、单位与算式。工具栏的 **转换** 面板适用于选中文字、当前组字及手动算式或拆字查询，三种输入模式下均可使用。
+- **扶摇原生和 Rime 方案**　手动导入 `.fydict` 后可用普通话全拼、小鹤双拼、九键、粤拼、日语罗马音和英语，无需 Rime 配置或预测模型。普通话方案可切换简繁输出。全拼支持简拼、模糊音方向与优先级、中英文混输和点选纠错。Rime 方案继续使用自己的 YAML、词典、脚本和候选规则。原生粤拼与独立的 Rime 粤拼包 `FuyaoJyutping-1.zip` 可分别使用。
+- **统一管理输入方案**　从首页打开 **输入方案**，在 **已启用的方案** 列表中拖动调整切换顺序，点名称打开详情。列表只显示资源可用的方案。添加、重新启用或复制方案后，新项排在列表末尾并打开详情。各方案可单独设置模型。原生方案的副本可独立设置拼写，同一 Rime 方案的副本共用词库和 YAML 补丁。
+- **按方案使用本地模型**　FuyaoKeyboardLM 当前仅支持简体中文，可分别开启候选重排和上屏后联想。Rime 重排只调整已有候选顺序，关闭两项即可保留方案原始结果。原生全拼还可使用词图扩展。支持 Format 4 至 6、CPU、Vulkan 和高通 QNN HTP。签名动态词库可独立安装，个性化学习默认关闭。
+- **离线转换**　原生简体中文方案可按需推荐数字、金额、分数、日期、农历、单位和算式等写法。工具栏的 **转换** 面板支持选中文字、组字、手动算式和拆字查询。
 - **应用内更新配置、加密备份与跨设备同步**：内置更新器可直接安装和更新 [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)（支持键盘专用版与匹配的增量包），也兼容其他带日期标签的 GitHub Release 源及本地 ZIP/文件夹导入；更新保留 `installation.yaml` 与个人词库，失败时自动回滚。支持通过加密 `.fkb` 归档在标准版、HyperOS 版、Beta 版与 Apple 端之间迁移数据，支持定期备份、共享目录与 HTTPS WebDAV 同步，也可通过 `.fuyaokeyboardbackup` 与桌面端 Rime 双向合并词库。
 - **经典、Gboard Pro 与 Apple 三套皮肤及统一底栏背景**：三套皮肤共用相同的字母和数字键位、触控区和手势，各自独立保存配色、模糊、透明度和圆角。经典沿用 Fcitx5 键面，Gboard Pro 提供 Material 3 Expressive、液态玻璃、磨砂玻璃和 Nothing 黑红四种外观，Apple 提供 iOS 风格键面与玻璃质感。同一层纯色、图片或透明背景（局部模糊、雾面渐变与 AGSL 边缘光效）可延伸至系统与自绘底栏，覆盖按键、候选、快捷设置、表情、剪贴板与语音面板。
 - **横屏键盘布局与下拉快捷设置**　横屏可用全宽键盘、带三点拉手的悬浮键盘或左右分开的双手键盘。分离键盘可选中间留空、数字九宫格或背景相连。下拉工具栏可打开快捷设置，按图标选择操作、调整常用开关或切换 Rime 方案选项。面板与工具栏按钮设置共用功能列表、图标和应用语言。
@@ -85,9 +86,10 @@ FuyaoKeyboard 是一款个人使用的 Rime 输入法，目前面向 Android 17 
 
 ### 首次使用
 
-1. 打开 **Fuyao Keyboard**，选择“下载 FuyaoRime”、导入 ZIP、导入文件夹或从备份恢复。
-2. 新安装默认使用键盘专用版和混合增强。若只想下载方案和词库，选择智能输入，或选择传统输入并关闭万象。自研模型 FuyaoKeyboardLM 可独立导入，详见[使用指南](docs/GUIDE_ZH.md#输入模型)。
-3. 按引导在系统输入法设置中启用并切换到 **Fuyao Keyboard**。
+1. 打开 **Fuyao Keyboard**，选择 **导入原生词库** 并选取可信的 `.fydict`，或下载 FuyaoRime、导入 Rime ZIP 或文件夹、从含 Rime 方案的备份恢复。APK 不预装基础词库和预测模型。首次导入原生词库默认启用普通话全拼。首次在线安装 FuyaoRime 默认选择完整版，可改选键盘专用版。
+2. 按引导在系统输入法设置中启用并选择对应版本。进入 **输入方案 → 添加输入方案**，选用其他语言或码制，也可添加另一种引擎的方案。**输入方案 → Rime 资源管理** 提供配置更新、部署和同步。万象开关在 FuyaoRime 全拼方案详情中。
+3. 在 **输入方案 → 切换设置** 选择默认方案。按应用记住的方案优先，其次是上次使用的方案，再次是默认方案。设置默认值会保留当前选择。要立即切换，在方案详情点 **切换到此方案**。详见[管理输入方案](docs/GUIDE_ZH.md#管理输入方案)。
+4. 需要预测时，在首页 **输入模型** 中导入 Android 模型包，再到简体中文方案中选择模型和功能。当前 Android Release 与 Beta 都可直接导入清单指纹匹配的 **V7-02 第 1000 步体验包**（`7.0.0-preview.2`）。其他带 `debugOnly` 标记的模型仍限 Beta。详见[模型导入与选择](docs/GUIDE_ZH.md#输入模型)。
 
 本机 Rime 用户配置存放在 `Android/data/<包名>/files/data/rime`。
 
@@ -97,11 +99,11 @@ FuyaoKeyboard 是一款个人使用的 Rime 输入法，目前面向 Android 17 
 
 将 FuyaoUI 27.2.1 与本仓库放在同一父目录，按 [Android 工作流](.github/workflows/ci.yml) 中检出 FuyaoUI 步骤的 `ref` 切换到对应提交。首次构建或修改公共库后，先生成本地 Maven 制品。已有制品时可跳过发布步骤，自定义仓库位置可用 `-PfuyaoRepository=<仓库 URI>` 指定。
 
-从仓库根目录开始，后续应用构建在 `Android/` 中执行。
+从仓库根目录开始，后续应用构建在 `android/` 中执行。
 
 ```sh
 (cd ../FuyaoUI && ./gradlew :core:publishReleasePublicationToStagingRepository :ui:publishReleasePublicationToStagingRepository :liquidglass:publishReleasePublicationToStagingRepository :alwave:publishReleasePublicationToStagingRepository)
-cd Android
+cd android
 ./gradlew :app:assembleFuyaoLiteDebug :app:assembleFuyaoLiteRelease
 ```
 
@@ -110,13 +112,15 @@ cd Android
 ## 架构与项目结构
 
 - **Android 应用与界面**：使用 Kotlin 2.4，面向 Android 17（API 37）。设置与引导页面基于 Jetpack Compose 和 [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06)。经典、Gboard Pro 和 Apple 三套皮肤拆分为独立 Android 库模块，共用工具栏、候选条和各面板。透明键盘在同一背景层叠加局部模糊、雾面渐变和原创 AGSL 边缘光效。
-- **Android 输入与语音引擎**：单原生库 `libfuyao-rime.so`（C++17 + JNI）静态链接预编译的 [librime](https://github.com/rime/librime) 1.16.1 及 Lua、OpenCC、LevelDB、marisa、yaml-cpp、glog，按键、候选、部署和同步操作在 Kotlin 层串行调度。离线语音识别与本地预测模型在独立的非导出 `:inference` 进程按需运行。
+- **Android 输入与语音引擎**　Kotlin 按输入方案调度原生解码器或 [librime](https://github.com/rime/librime)。`libfuyao-rime.so` 通过 JNI 接入 Rime 和 Lua 等依赖，`libfuyao-conversion.so` 独立提供离线转换和 OpenCC。语音识别、文本推理和硬件投影分别由非导出的 `:inference`、`:text_inference` 和 `:text_projection` 进程按需处理。
 - **Apple 应用与共享核心（开发中）**：基于 Swift 6 面向 iOS、iPadOS 与 macOS 27+。`apple/Sources/` 提供封装 `librime` 1.18 XCFramework 的共享 `KeyboardCore` 与 `RimeKit` 模块，供 iOS/iPadOS 主应用与 UIKit 键盘扩展，以及 macOS SwiftUI 设置应用与 InputMethodKit 输入法共用。
 - **厂商适配**：HyperOS 底栏配色、系统键盘触感和 RichTap 按需通过反射调用，不支持时自动回退到 Android 公开接口。
 
 ```text
-Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/
-├── core/           Rime 引擎抽象、事件模型与生命周期管理
+android/app/src/main/java/ing/fuyaoskyrocket/keyboard/
+├── core/           输入队列、组字、候选事件与生命周期管理
+├── nativeime/      扶摇原生词库、音节匹配与解码
+├── profiles/       输入方案、键盘切换顺序与方案设置
 ├── daemon/         串行化的 Rime 运行时守护与连接调度
 ├── input/          输入法服务（KeyboardService）、键盘视图、手势与远程输入适配
 ├── lm/             本地预测模型（FuyaoKeyboardLM）、候选排序与个性化学习
@@ -124,17 +128,17 @@ Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/
 ├── data/           主题配色、剪贴板、表情清单、振动反馈与偏好存储
 ├── hyperos/        HyperOS 底栏、系统触感与 RichTap 适配
 └── ui/             Compose 与 Miuix 设置页面、实时预览及引导流程
-Android/app/src/main/cpp/
+android/app/src/main/cpp/
 ├── rimejni/        librime JNI 桥接与原生日志接入
 ├── prebuilt/       预编译 librime 及第三方静态库
 └── rime/           Rime 通用配置与 Prelude 标点、符号和按键规则
-Android/skins/              共用几何与经典、Gboard Pro、Apple 三个独立渲染模块
-Android/voice-native/       sherpa-onnx JNI 源码、构建脚本与 QAIRT 打包工具
-Android/app/src/voice/      离线诊断片段与语音许可声明
-Android/store/              Android 商店图标
-Android/build-logic/        Gradle 约定插件与版本管理
-Android/codegen/            KSP 键码映射代码生成
-Android/tools/              发布脚本、表情词表生成与 Gboard Pro 参数提取工具
+android/skins/              共用几何与经典、Gboard Pro、Apple 三个独立渲染模块
+android/voice-native/       sherpa-onnx JNI 源码、构建脚本与 QAIRT 打包工具
+android/app/src/voice/      离线诊断片段与语音许可声明
+android/store/              Android 商店图标
+android/build-logic/        Gradle 约定插件与版本管理
+android/codegen/            KSP 键码映射代码生成
+android/tools/              发布脚本、表情词表生成与 Gboard Pro 参数提取工具
 apple/                      iOS、iPadOS 与 macOS 工程、Swift 共享核心及原生构建脚本（开发中）
 shared/                     跨端键盘符号目录、离线转换规则与共用测试夹具
 docs/                       使用指南、构建指南、图标与预览图
@@ -144,7 +148,7 @@ docs/                       使用指南、构建指南、图标与预览图
 ## 相关文档
 
 - [Apple 版构建与验收](apple/BUILD_ZH.md) — iPhone、iPad 键盘扩展和 Mac 输入法的构建、配置与[平台方案](apple/PLAN_ZH.md)。
-- [使用指南](docs/GUIDE_ZH.md)：选包与升级、Rime 配置更新、皮肤与字体、手势、符号与在线表情字体、离线语音听写、按键反馈与 HyperOS 诊断、跨设备词库合并。
+- [使用指南](docs/GUIDE_ZH.md)：选包与升级、输入方案管理、原生词库、Rime 配置更新、模型导入、皮肤与字体、手势、符号与在线表情字体、离线语音听写、按键反馈与 HyperOS 诊断、跨设备词库合并。
 - [构建与发布指南](docs/BUILD_ZH.md)：构建变体说明、签名配置、高通 NPU 组件打包、JNI 复现编译、单测与标签发布流程。
 - [更新日志](CHANGELOG_ZH.md)：版本更新记录。
 
@@ -155,14 +159,14 @@ docs/                       使用指南、构建指南、图标与预览图
 - [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)：在线配置更新源与 FuyaoKey v2 布局参考。
 - [Miuix](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06)：设置页组件与玻璃顶栏。
 - [Noto Emoji](https://github.com/google/fonts/tree/main/ofl/notoemoji)：可选单色表情字体。
-- Arafath Rahman 的 [Gboard Pro（`3e352b84`）](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1)（[GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)）：配色、键帽和工具栏动效参数来源，通过 [Android/tools/extract-gboard-pro.py](Android/tools/extract-gboard-pro.py) 提取为 Kotlin 参数表。应用自行绘制皮肤，无需安装或修改 Gboard。
-- [结巴分词 0.42.1](https://github.com/fxsjy/jieba/tree/v0.42.1) 的中文名词索引（[MIT](Android/app/src/main/res/raw/clipboard_nouns_license.txt)），用于剪贴板离线分词。
+- Arafath Rahman 的 [Gboard Pro（`3e352b84`）](https://github.com/smartworldarafath/Gboard_Pro/tree/3e352b84eda5d5f50a05cea1da43af9150837db1)（[GPL-3.0](https://github.com/smartworldarafath/Gboard_Pro/blob/3e352b84eda5d5f50a05cea1da43af9150837db1/LICENSE)）：配色、键帽和工具栏动效参数来源，通过 [android/tools/extract-gboard-pro.py](android/tools/extract-gboard-pro.py) 提取为 Kotlin 参数表。应用自行绘制皮肤，无需安装或修改 Gboard。
+- [结巴分词 0.42.1](https://github.com/fxsjy/jieba/tree/v0.42.1) 的中文名词索引（[MIT](android/app/src/main/res/raw/clipboard_nouns_license.txt)），用于剪贴板离线分词。
 - Google LLC 的 [Material Symbols Rounded](https://github.com/google/material-design-icons)（[Apache 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE)），转换为 Android 矢量资源，用于键盘和应用功能图标。
 - Gboard 18.8.3（键帽和配色参考）与 [GKME RichTap 文档](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md)（可选 HyperOS 振动接口参考）。
 - 语音与归档组件：[Apache Commons Compress](https://commons.apache.org/proper/commons-compress/)（Apache-2.0）、[sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3)（Apache-2.0）、[ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) 与 [Silero VAD](https://github.com/snakers4/silero-vad)（MIT）、[SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall)（FunASR 模型开源协议 1.1）、可选高通 QAIRT（AI Stack License），以及按 MIT 许可移植自 [apple-like-waves](https://github.com/kmgcc/apple-like-waves) 的 [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/b86fbe352684f90484d842d272a73d78c0f9739c/LICENSE)。
 - Apple 平台组件与参考：[Input Source Pro](https://github.com/runjuu/InputSourcePro/tree/9f83badd50526eb3ad43d6a6c52bb270def7bffc)（macOS 按应用切换输入法与提示交互参考）、[SF Giant](https://github.com/edwardsanchez/sf-giant)（SwiftUI 设置图标）与 [ZIPFoundation](apple/Notices/ZIPFoundation.txt)（MIT）。
 
-语音组件与内置诊断录音的归属见[随包许可声明](Android/app/src/voice/assets/voice/licenses/)，更多第三方组件许可可在应用内 **关于 → 项目与资源** 查看。
+语音组件与内置诊断录音的归属见[随包许可声明](android/app/src/voice/assets/voice/licenses/)，更多第三方组件许可可在应用内 **关于 → 项目与资源** 查看。
 
 ## 许可证
 

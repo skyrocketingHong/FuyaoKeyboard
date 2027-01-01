@@ -10,7 +10,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 HERE = Path(__file__).resolve().parent
-MAIN = HERE.parent / "Android/app/src/main"
+MAIN = HERE.parent / "android/app/src/main"
 INPUT = MAIN / "java/ing/fuyaoskyrocket/keyboard/input"
 STRING = r'"(?:\\.|[^"\\])*"'
 TOKEN = rf"(?:{STRING}|MiddleDot)"

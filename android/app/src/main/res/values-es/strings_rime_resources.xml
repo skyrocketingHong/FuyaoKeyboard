@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="rime_resources_title">Recursos de Rime</string>
+    <string name="rime_resources_hint">Selecciona los esquemas que quieras activar y aplica los cambios. Si desmarcas un esquema, los perfiles de entrada que lo usan dejarán de estar disponibles temporalmente.</string>
+    <string name="rime_shared_patch_hint">Los cambios afectan a todos los perfiles de entrada que usan este esquema de Rime.</string>
+</resources>

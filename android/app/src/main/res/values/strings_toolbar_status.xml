@@ -1,0 +1,4 @@
+<resources>
+    <string name="rime_operation_failed">Rime operation failed</string>
+    <string name="finish_profile_composition">Finish composing before switching profiles.</string>
+</resources>

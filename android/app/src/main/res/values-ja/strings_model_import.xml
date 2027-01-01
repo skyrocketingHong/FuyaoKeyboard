@@ -1,0 +1,13 @@
+<resources>
+    <string name="lm_import_beta_required">このデバッグ版は Fuyao Keyboard Beta 専用です。通常のプレビュー版を読み込むか、Beta でこのファイルを開いてください。現在のモデルに変更はありません。</string>
+    <string name="lm_import_incompatible">モデルの形式または実行環境に互換性がありません。対応する Android 用のモデル ZIP を選択してください。</string>
+    <string name="lm_import_damaged">ファイルが不完全か、検証に失敗しました。もう一度ダウンロードして SHA-256 を確認してください。</string>
+    <string name="lm_import_access">ファイルを読み込めないか、保存できません。権限、空き容量、ダウンロード元を確認してください。</string>
+    <string name="lm_import_trial">モデルのテストに失敗しました。現在のモデルに変更はありません。CPU に切り替えて再度読み込んでください。</string>
+    <string name="lm_import_dictionary">辞書を更新できません。署名、バージョン、語彙の互換性を確認してください。</string>
+    <string name="lm_imported">%1$s を読み込みました。</string>
+    <string name="lm_imported_debug">%1$s を別に保存しました。通常のモデルに変更はありません。</string>
+    <string name="lm_import_selected">読み込み時の入力プロファイルでこのバージョンが選択されました。</string>
+    <string name="lm_import_select">使うには、簡体字中国語の入力プロファイルで候補の並べ替えまたは予測を有効にし、予測モデルからこのバージョンを選んでください。</string>
+    <string name="lm_imported_preview">プレビュー版 %1$s を読み込みました。候補の品質を確認してからお使いください。</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="rime_resources_title">Rime resources</string>
+    <string name="rime_resources_hint">Apply your selection to deploy the checked schemas. Clearing a schema temporarily disables every input profile that uses it.</string>
+    <string name="rime_shared_patch_hint">Changes apply to every input profile that uses this Rime schema.</string>
+</resources>

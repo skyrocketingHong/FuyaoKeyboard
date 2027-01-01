@@ -1,0 +1,13 @@
+<resources>
+    <string name="lm_import_beta_required">此调试包仅限 Fuyao Keyboard Beta。请在正式版导入常规体验包，或用 Beta 打开此文件。原模型未更改。</string>
+    <string name="lm_import_incompatible">模型格式或运行时不兼容。请选择适用于当前 Android 版键盘的模型 ZIP。</string>
+    <string name="lm_import_damaged">文件不完整或校验失败。请重新下载并核对 SHA-256。</string>
+    <string name="lm_import_access">无法读取或保存文件。请检查访问权限、剩余空间和下载来源。</string>
+    <string name="lm_import_trial">模型试运行失败，原模型未更改。可切换到 CPU 后重新导入。</string>
+    <string name="lm_import_dictionary">词库更新失败，请检查签名、版本及词表是否匹配。</string>
+    <string name="lm_imported">已导入 %1$s。</string>
+    <string name="lm_imported_debug">已单独保存 %1$s，未覆盖常规模型。</string>
+    <string name="lm_import_selected">导入时，当前方案已选用此版本。</string>
+    <string name="lm_import_select">如需使用，请打开简体中文输入方案，启用候选重排或上屏后联想，再在“预测模型”中选择此版本。</string>
+    <string name="lm_imported_preview">已导入体验版 %1$s。建议先试用并核对候选效果。</string>
+</resources>
