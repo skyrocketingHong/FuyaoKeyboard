@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.lm
 
+import ing.fuyaoskyrocket.keyboard.data.BackupTransfer
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.profiles.Profiles
@@ -217,7 +218,7 @@ internal object LocalLearning {
                     manual.addAll(explicit)
                     changed()
                 }
-                if (marker == null) PersonalTraining.nativeChanged() else PersonalTraining.vocabularyMigrated()
+                if (marker == null) PersonalTraining.nativeChanged(emptySet()) else PersonalTraining.vocabularyMigrated()
                 PersonalTraining.schedule()
             }
             result
@@ -613,12 +614,37 @@ internal object LocalLearning {
         changed()
     }
 
-    @Synchronized fun selectVersion(version: Long) {
-        load()
-        PersonalTraining.stop()
-        store.select(version)
-        versions = store.versions()
-        changed()
+    /** Opening version management does not read user terms or training examples. */
+    @Synchronized fun modelVersions(): List<PersonalModel> {
+        check(!ModelPolicy.restoring && !app.isDirectBootMode)
+        return if (loaded) versions else store.versions()
+    }
+
+    fun selectVersion(version: Long, expected: Long) = editVersion(version, expected, delete = false)
+    fun deleteVersion(version: Long, expected: Long) = editVersion(version, expected, delete = true)
+
+    @Synchronized private fun editVersion(version: Long, expected: Long, delete: Boolean) {
+        check(BackupTransfer.gate.tryLock())
+        try {
+            check(revision.value == expected && !ModelPolicy.restoring && !app.isDirectBootMode)
+            val saved = modelVersions()
+            val kept = editedVersions(saved, version, delete)
+            PersonalTraining.editVersions {
+                if (delete) store.deleteVersion(version) else store.select(version)
+                if (loaded) versions = kept
+                changed()
+                if (!delete) vocabularyRevision.value++
+            }
+        } finally { BackupTransfer.gate.unlock() }
+    }
+
+    @Synchronized fun editFrequencyVersion(version: Long, expected: Long, delete: Boolean) {
+        check(BackupTransfer.gate.tryLock())
+        try {
+            check(!app.isDirectBootMode && !ModelPolicy.restoring && !importing)
+            PersonalTraining.editFrequencyVersion(version,expected,delete)
+            if (!delete) vocabularyRevision.value++
+        } finally { BackupTransfer.gate.unlock() }
     }
 
     @Synchronized fun resetModels() {

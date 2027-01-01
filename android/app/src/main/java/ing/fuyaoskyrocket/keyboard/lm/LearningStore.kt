@@ -18,6 +18,16 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.serialization.json.Json
 
+/** The active version leads the list, followed by the remaining versions in recency order. */
+internal fun editedVersions(saved: List<PersonalModel>, version: Long, delete: Boolean): List<PersonalModel> {
+    require(saved.firstOrNull()?.version != version)
+    val target = saved.single { it.version == version }
+    val retained = saved.filterNot { it.version == version }
+    if (delete) return retained
+    require(target.passed)
+    return listOf(target) + retained.sortedByDescending { it.version }
+}
+
 /** Only explicit short dictionary terms are recoverable. Never persist editor text or raw input codes. */
 private val technical = Regex("(?:[A-Z]{1,5}v?[0-9]{1,3}[A-Z]?|Android[0-9]{1,2})[㐀-鿿]{0,8}")
 private val sensitive = Regex("(?i)otp|pin|pass(?:word|code)?|token|secret|auth|key|验证码|口令|密码|动态码|账号|密钥|https?://|www[.]|[a-z][.][a-z]{2,}")
@@ -548,8 +558,15 @@ internal class LearningStore(private val legacy: Boolean = false) {
         pruneAdapters()
     }
     fun select(version: Long) = transaction {
-        require(versions().any { it.version == version })
+        require(versions().any { it.version == version && it.passed })
         put("activeVersion", version.toString())
+    }
+
+    fun deleteVersion(version: Long) = transaction {
+        // Read the active pointer inside the same transaction as the deletion.
+        check(get("activeVersion") != version.toString())
+        check(db.delete("versions", "id=?", arrayOf(version.toString())) == 1)
+        pruneAdapters()
     }
 
     fun resetModels() = transaction {

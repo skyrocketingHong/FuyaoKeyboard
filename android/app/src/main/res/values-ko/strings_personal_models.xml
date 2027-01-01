@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="personal_model_active">사용 중</string>
+    <string name="personal_model_saved">저장됨</string>
+    <string name="personal_activate">활성화</string>
+    <string name="personal_delete_note">이 버전을 삭제할까요? 사용 중인 버전과 사전, 학습 기록은 유지됩니다.</string>
+    <string name="personal_no_versions">저장된 개인 모델이 없습니다.</string>
+    <string name="personal_frequency_model">단어 사용 빈도</string>
+    <string name="personal_model_training">학습 중입니다. 완료 후 버전을 관리할 수 있습니다.</string>
+    <string name="personal_version_failed">버전을 변경할 수 없습니다. 목록을 확인하고 다시 시도하세요.</string>
+    <string name="personal_ranking_model">후보 정렬</string>
+</resources>

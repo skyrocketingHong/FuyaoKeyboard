@@ -6,6 +6,8 @@ import ing.fuyaoskyrocket.keyboard.utils.appContext
 import java.io.File
 import java.security.MessageDigest
 import kotlin.math.ln1p
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -92,8 +94,10 @@ internal data class FrequencyModel(val updated: Long, val native: FrequencyWeigh
         if (dictionary.isEmpty()) return 0.0
         val key = frequencyKey(dictionary, text)
         val rimeWeight = rime.weights[key] ?: 0.0
-        // Do not transfer a native dictionary to Rime, whose menu and learning are engine-owned.
-        return if (dictionary.startsWith("native:")) maxOf(native.weights[key] ?: 0.0, rimeWeight) else rimeWeight
+        // Keep the Rime prior independent. On native input apply a shared word exactly once:
+        // log(1+n) is monotonic, so taking the larger weight also selects the higher frequency.
+        if (!dictionary.startsWith("native:")) return rimeWeight
+        return maxOf(native.weights[key] ?: 0.0, rimeWeight)
     }
 
     fun validate() {
@@ -106,59 +110,150 @@ internal data class FrequencyModel(val updated: Long, val native: FrequencyWeigh
     }
 }
 
-/** A device-local derived model, rebuilt from authoritative data after a restore. */
+/** The first entry is active. Activation never changes a fit timestamp or the eviction order. */
+internal class FrequencyVersions private constructor(val records: List<FrequencyModel>) {
+    val current get() = records.firstOrNull()
+    val latest get() = records.maxByOrNull { it.updated }
+
+    fun trained(next: FrequencyModel): FrequencyVersions {
+        next.validate()
+        require(next.native.terms > 0 || next.rime.terms > 0)
+        val last = latest
+        if (last != null && next.native == last.native && next.rime == last.rime) return this
+        val version = if (last != null && next.updated <= last.updated)
+            next.copy(updated = Math.addExact(last.updated, 1L)) else next
+        return FrequencyVersions(listOf(version) + records.sortedByDescending { it.updated }.take(LIMIT - 1))
+    }
+
+    fun edit(version: Long, delete: Boolean): FrequencyVersions {
+        require(current?.updated != version)
+        val target = records.single { it.updated == version }
+        val kept = records.filterNot { it.updated == version }
+        return FrequencyVersions(if (delete) kept else listOf(target) + kept.sortedByDescending { it.updated })
+    }
+
+    /** A removal can affect an inactive version even if it has already fallen out of the
+     * active shortlist. Never keep an unsafe rollback target or fabricate a historical fit. */
+    fun invalidate(native: Boolean, removed: Set<String>?): FrequencyVersions {
+        val active = current ?: return this
+        fun affected(model: FrequencyModel): Boolean = when {
+            !native -> model.rime.terms > 0
+            removed == null -> model.native.terms > 0
+            else -> model.native.weights.keys.any { it in removed }
+        }
+        val updated = when {
+            !affected(active) -> active
+            native -> active.copy(native = active.native.without(removed))
+            else -> active.copy(rime = FrequencyWeights())
+        }
+        if (updated.native.terms == 0 && updated.rime.terms == 0) return empty
+        val safe = records.drop(1).filterNot(::affected)
+        if (updated === active && safe.size == records.size - 1) return this
+        return FrequencyVersions(listOf(updated) + safe)
+    }
+
+    fun encode() = Json.encodeToString(records).encodeToByteArray()
+
+    companion object {
+        const val LIMIT = 5
+        val empty = FrequencyVersions(emptyList())
+
+        /** v1 stored one JSON object under the same authenticated key. The first edit upgrades it. */
+        fun decode(bytes: ByteArray): FrequencyVersions {
+            val text = bytes.decodeToString(throwOnInvalidSequence = true)
+            val entries = when (text.firstOrNull { !it.isWhitespace() }) {
+                '[' -> Json.decodeFromString<List<FrequencyModel>>(text)
+                '{' -> listOf(Json.decodeFromString<FrequencyModel>(text))
+                else -> error("Invalid frequency model")
+            }
+            require(entries.size in 1..LIMIT && entries.distinctBy { it.updated }.size == entries.size)
+            for (model in entries) {
+                model.validate()
+                require(model.native.terms > 0 || model.rime.terms > 0)
+            }
+            return FrequencyVersions(entries)
+        }
+    }
+}
+
+/** Keep all encrypted, device-local fits and the selection in one atomic replacement. */
 internal object FrequencyModelStore {
     private const val PURPOSE = "personal-frequency-v1"
+    private const val MAX_BYTES = FrequencyVersions.LIMIT * (4L shl 20)
     private val file get() = AtomicFile(File(appContext.noBackupFilesDir, "$PURPOSE.bin"))
-    @Volatile private var model: FrequencyModel? = null
-    @Volatile private var loaded = false
-    val current get() = model
+    private val changes = MutableStateFlow(0L)
+    val revision = changes.asStateFlow()
+    @Volatile private var history: FrequencyVersions? = null
+    val current get() = history?.current
 
-    @Synchronized fun load(): FrequencyModel? {
-        if (loaded) return model
-        model = runCatching {
-            val source = file
-            if (!source.baseFile.exists()) return@runCatching null
-            require(source.baseFile.length() in 29L..(4L shl 20))
-            val bytes = TermCipher.openBytes(PURPOSE, source.readFully())
-            try {
-                Json.decodeFromString<FrequencyModel>(bytes.decodeToString()).also { it.validate() }
-            } finally { bytes.fill(0) }
-        }.getOrNull()
-        loaded = true
-        return model
+    @Synchronized private fun read(): FrequencyVersions {
+        history?.let { return it }
+        val saved = try {
+            val sealed = file.openRead().use { input ->
+                require(input.channel.size() in 29L..MAX_BYTES)
+                input.readBytes()
+            }
+            val bytes = TermCipher.openBytes(PURPOSE, sealed)
+            try { FrequencyVersions.decode(bytes) } finally { bytes.fill(0) }
+        } catch (_: java.io.FileNotFoundException) {
+            FrequencyVersions.empty
+        } catch (_: Exception) {
+            ModelLog.add(ModelEvent.Training, code = "CACHE_READ_FAILED")
+            FrequencyVersions.empty
+        }
+        history = saved
+        return saved
+    }
+
+    fun load() = read().current
+    fun versions() = read().records.toList()
+
+    private fun publish(next: FrequencyVersions) {
+        history = next
+        changes.value++
     }
 
     @Synchronized fun clear() {
-        model = null
-        loaded = true
+        publish(FrequencyVersions.empty)
         runCatching { file.delete() }.onFailure { ModelLog.add(ModelEvent.Training, code = "CACHE_CLEAR_FAILED") }
     }
 
-    /** A correction removes only the affected source. Never abort an authoritative database edit
-     * when a derived model cannot be retained. */
+    /** An unavailable derived cache must not roll back an authoritative dictionary edit. */
     @Synchronized fun invalidate(native: Boolean, removed: Set<String>?): FrequencyModel? {
-        val active = load() ?: return null
-        val retained = if (native) active.copy(native = active.native.without(removed)) else active.copy(rime = FrequencyWeights())
-        if (retained.native.terms == 0 && retained.rime.terms == 0) {
+        val prior = read()
+        val retained = prior.invalidate(native, removed)
+        if (retained.current == null) {
             clear()
             return null
         }
-        if (retained != active) {
+        if (retained !== prior) {
             try {
-                save(retained) {}
+                write(retained) {}
             } catch (_: Exception) {
                 clear()
                 return null
             }
         }
-        return retained
+        return retained.current
+    }
+
+    @Synchronized fun editVersion(version: Long, delete: Boolean): FrequencyModel {
+        val next = read().edit(version, delete)
+        write(next) {}
+        return checkNotNull(next.current)
     }
 
     @Synchronized fun save(next: FrequencyModel, checkActive: () -> Unit) {
-        next.validate()
-        val bytes = Json.encodeToString(next).encodeToByteArray()
+        checkActive()
+        val prior = read()
+        val trained = prior.trained(next)
+        if (trained !== prior) write(trained,checkActive)
+    }
+
+    private fun write(next: FrequencyVersions, checkActive: () -> Unit) {
+        val bytes = next.encode()
         val sealed = try { TermCipher.sealBytes(PURPOSE, bytes) } finally { bytes.fill(0) }
+        require(sealed.size.toLong() in 29L..MAX_BYTES)
         checkActive()
         val destination = file
         val stream = destination.startWrite()
@@ -166,10 +261,10 @@ internal object FrequencyModelStore {
             stream.write(sealed)
             checkActive()
             destination.finishWrite(stream)
-            model = next
         } catch (failure: Throwable) {
             destination.failWrite(stream)
             throw failure
         }
+        publish(next)
     }
 }

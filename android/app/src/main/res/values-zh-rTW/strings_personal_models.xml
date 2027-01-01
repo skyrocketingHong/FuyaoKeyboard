@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="personal_model_active">目前使用</string>
+    <string name="personal_model_saved">已儲存</string>
+    <string name="personal_activate">啟用</string>
+    <string name="personal_delete_note">刪除此版本？目前使用的版本、詞庫和學習記錄都會保留。</string>
+    <string name="personal_no_versions">尚無已儲存的個人模型。</string>
+    <string name="personal_frequency_model">詞頻偏好</string>
+    <string name="personal_model_training">訓練中，完成後可啟用或刪除舊版本。</string>
+    <string name="personal_version_failed">操作未完成，請核對版本列表後重試。</string>
+    <string name="personal_ranking_model">候選排序</string>
+</resources>

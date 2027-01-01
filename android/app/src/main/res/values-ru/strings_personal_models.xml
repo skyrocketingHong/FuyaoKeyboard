@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="personal_model_active">Активна</string>
+    <string name="personal_model_saved">Сохранена</string>
+    <string name="personal_activate">Активировать</string>
+    <string name="personal_delete_note">Удалить эту версию? Активная версия, словарь и история обучения сохранятся.</string>
+    <string name="personal_no_versions">Пока нет сохранённых персональных моделей.</string>
+    <string name="personal_frequency_model">Предпочтения по частоте слов</string>
+    <string name="personal_model_training">Идёт обучение. Управление версиями станет доступно после его завершения.</string>
+    <string name="personal_version_failed">Не удалось изменить версию. Проверьте список и повторите попытку.</string>
+    <string name="personal_ranking_model">Ранжирование кандидатов</string>
+</resources>

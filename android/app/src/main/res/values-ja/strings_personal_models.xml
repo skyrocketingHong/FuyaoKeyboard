@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="personal_model_active">使用中</string>
+    <string name="personal_model_saved">保存済み</string>
+    <string name="personal_activate">有効にする</string>
+    <string name="personal_delete_note">このバージョンを削除しますか？使用中のバージョン、辞書、学習履歴は保持されます。</string>
+    <string name="personal_no_versions">保存済みの個人モデルはありません。</string>
+    <string name="personal_frequency_model">単語の使用頻度</string>
+    <string name="personal_model_training">学習中です。完了後にバージョンを管理できます。</string>
+    <string name="personal_version_failed">バージョンを変更できませんでした。一覧を確認して再試行してください。</string>
+    <string name="personal_ranking_model">候補の並べ替え</string>
+</resources>

@@ -72,13 +72,16 @@ internal object PersonalTraining {
         }.onFailure { ModelLog.add(ModelEvent.Training,code="QUEUE_FAILED") }
     }
 
+    // The latest fit determines the evidence and scheduling, even when an older version is active.
+    private fun latestFrequency() = FrequencyModelStore.versions().maxByOrNull { it.updated }
+
     fun settingsChanged(startup: Boolean = false) {
         stop()
         val service = scheduler ?: return
         if (ModelPolicy.training()) {
             KeyboardApplication.getInstance().coroutineScope.launch(Dispatchers.IO) {
-                val saved = FrequencyModelStore.load() ?: return@launch
-                if (ModelPolicy.training() && saved === FrequencyModelStore.current) {
+                val saved = latestFrequency() ?: return@launch
+                if (ModelPolicy.training() && saved === latestFrequency()) {
                     state.compareAndSet(PersonalRun(), saved.report())
                 }
             }
@@ -107,8 +110,9 @@ internal object PersonalTraining {
     /** A training task may itself be waiting for this one-time migration. Never cancel it. */
     @Synchronized fun vocabularyMigrated() {
         observed = null
-        val kept = FrequencyModelStore.invalidate(native = true, removed = null)
-        if (!state.value.running) state.value = kept?.report() ?: PersonalRun()
+        // Migration moves the same observations. Recheck the combined digest without
+        // discarding a user's previously selected fit or replaying the old import.
+        if (!state.value.running) state.value = latestFrequency()?.report() ?: PersonalRun()
     }
 
     fun nativeChanged(removed: Set<String>? = null) = invalidate(native = true, removed)
@@ -117,8 +121,23 @@ internal object PersonalTraining {
     @Synchronized private fun invalidate(native: Boolean, removed: Set<String>? = null) {
         stop()
         observed = if (native) observed?.copy(native = -1) else observed?.copy(rime = -1)
-        val kept = FrequencyModelStore.invalidate(native, removed)
-        state.value = kept?.report() ?: PersonalRun()
+        FrequencyModelStore.invalidate(native, removed)
+        state.value = latestFrequency()?.report() ?: PersonalRun()
+    }
+
+    /** Keep a manual model edit and the start of a training task mutually exclusive. */
+    @Synchronized fun editVersions(action: () -> Unit) {
+        check(task?.isCompleted != false && !state.value.running && !ModelPolicy.restoring)
+        action()
+        // Saved models come from the committed database. Only an unsuccessful fit is transient.
+        if (state.value.result?.passed == true) state.value = state.value.copy(result = null, message = "")
+    }
+
+    fun editFrequencyVersion(version: Long, expected: Long, delete: Boolean) = editVersions {
+        check(FrequencyModelStore.revision.value == expected)
+        FrequencyModelStore.editVersion(version,delete)
+        observed = null
+        state.value = checkNotNull(latestFrequency()).report()
     }
 
     @Synchronized fun stop() { task?.cancel() }
@@ -158,7 +177,7 @@ internal object PersonalTraining {
                 }
                 started = System.nanoTime()
                 checkResources()
-                val previous = withContext(Dispatchers.IO) { FrequencyModelStore.load() }
+                val previous = withContext(Dispatchers.IO) { latestFrequency() }
                 val source = ObservedHistory(LocalLearning.revision.value, HistoryRefresh.revision)
                 val revision = source.native
                 var rimeRevision = source.rime
@@ -247,13 +266,15 @@ internal object PersonalTraining {
                 checkCurrent()
                 val frequenciesChanged = previous == null || previous.native != native || previous.rime != rime
                 if (native.terms == 0 && rime.terms == 0 && candidate == null) {
-                    if (!nativeReady) {
-                        state.value = prior.copy(message = "FAILED")
+                    if (!nativeReady || !rimeReady) {
+                        // An inaccessible source is not an empty dictionary. Keep its saved fits
+                        // and their selection, and retry the unavailable source on the next run.
+                        state.value = prior.copy(message = if (nativeReady) "RIME_UNAVAILABLE" else "FAILED")
                         return@launch
                     }
                     FrequencyModelStore.clear()
                     observed = seenAt(revision)
-                    state.value = PersonalRun(message = if (rimeReady) "INSUFFICIENT" else "RIME_UNAVAILABLE")
+                    state.value = PersonalRun(message = "INSUFFICIENT")
                     return@launch
                 }
                 fun message(result: String) = when {
@@ -266,8 +287,13 @@ internal object PersonalTraining {
                     state.value = requireNotNull(previous).report(message("UNCHANGED"))
                     return@launch
                 }
-                val learned = FrequencyModel(System.currentTimeMillis(), native, rime)
-                withContext(Dispatchers.IO) { FrequencyModelStore.save(learned, ::checkCurrent) }
+                val learned = if (frequenciesChanged && (native.terms != 0 || rime.terms != 0)) {
+                    val timestamp = maxOf(System.currentTimeMillis(),(previous?.updated ?: 0L) + 1)
+                    withContext(Dispatchers.IO) {
+                        FrequencyModelStore.save(FrequencyModel(timestamp,native,rime),::checkCurrent)
+                        checkNotNull(latestFrequency())
+                    }
+                } else previous
                 checkCurrent()
                 val result = when {
                     candidate == null -> "FREQUENCY"
@@ -286,7 +312,8 @@ internal object PersonalTraining {
                 checkResources()
                 observed = seenAt(LocalLearning.revision.value)
                 ModelLog.add(ModelEvent.Training, code = result, nanos = System.nanoTime() - started)
-                state.value = learned.report(message(result), candidate)
+                state.value = learned?.report(message(result),candidate)
+                    ?: PersonalRun(message = message(result), result = candidate)
             } catch (e: CancellationException) {
                 if (state.value.running) state.value = prior.copy(message = "STOPPED")
                 throw e

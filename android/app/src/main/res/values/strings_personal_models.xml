@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="personal_model_active">Active</string>
+    <string name="personal_model_saved">Saved</string>
+    <string name="personal_activate">Activate</string>
+    <string name="personal_delete_note">Delete this version? The active version, dictionary and training records will be kept.</string>
+    <string name="personal_no_versions">No saved personal models yet.</string>
+    <string name="personal_frequency_model">Word frequency preferences</string>
+    <string name="personal_model_training">Training in progress. Versions can be changed after training finishes.</string>
+    <string name="personal_version_failed">The version could not be changed. Check the list and try again.</string>
+    <string name="personal_ranking_model">Candidate ranking</string>
+</resources>

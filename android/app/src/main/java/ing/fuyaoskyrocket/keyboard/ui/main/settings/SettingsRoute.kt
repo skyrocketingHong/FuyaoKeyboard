@@ -33,6 +33,7 @@ import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.AdvancedSettingsPag
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.ClipboardSettingsPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.TypingSettingsPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.InputModelPage
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.PersonalModelsPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.LearningTransferPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.NativeDictionaryPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.DictionaryResourcePage
@@ -84,6 +85,9 @@ sealed class SettingsRoute : Parcelable {
 
     @Serializable
     data object InputModel : SettingsRoute()
+
+    @Serializable
+    data object PersonalModels : SettingsRoute()
 
     @Serializable
     data class NativeDictionary(val method: String = "pinyin") : SettingsRoute()
@@ -183,6 +187,7 @@ internal fun NavGraphBuilder.keyboardPages(
     detail(SettingsRoute.Profile::class) { ProfilePage() }
     detail(SettingsRoute.Fuzzy::class) { FuzzyPage() }
     detail(SettingsRoute.InputModel::class) { InputModelPage() }
+    detail(SettingsRoute.PersonalModels::class) { PersonalModelsPage() }
     detail(SettingsRoute.NativeDictionary::class) { NativeDictionaryPage() }
     detail(SettingsRoute.DictionaryResource::class) { DictionaryResourcePage() }
     detail(SettingsRoute.Voice::class) { VoiceSettingsPage() }
