@@ -17,4 +17,5 @@
     <string name="profile_input_settings">Input settings</string>
     <string name="profile_preview_step">%1$s (preview, step %2$d)</string>
     <string name="profile_import_model_hint">Import a prediction model from Input model on the home screen. You can type without a model.</string>
+    <string name="profile_add_busy">Finish the current import or update before adding a profile.</string>
 </resources>

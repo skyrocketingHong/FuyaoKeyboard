@@ -19,7 +19,7 @@
     <string name="wanxiang_import_note">Отключите Wanxiang, чтобы загрузить только ZIP клавиатуры. Для включения добавьте ZIP подходящей модели или используйте проверенный кеш.</string>
     <string name="wanxiang_unmanaged">Управляется текущей схемой</string>
     <string name="wanxiang_inactive">Только для полного пиньиня Fuyao</string>
-    <string name="wanxiang_required">Установите подходящую модель Wanxiang в настройках моделей ввода.</string>
+    <string name="wanxiang_required">Выберите или скачайте ZIP-архив Wanxiang для этой схемы.</string>
     <string name="wanxiang_download">Скачать и включить</string>
     <string name="wanxiang_zip">Выбрать ZIP Wanxiang</string>
 </resources>

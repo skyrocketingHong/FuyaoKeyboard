@@ -19,7 +19,7 @@
     <string name="wanxiang_import_note">Ohne Wanxiang genügt das Tastatur-ZIP. Für Wanxiang auch das passende Modell-ZIP auswählen oder die geprüfte Kopie verwenden.</string>
     <string name="wanxiang_unmanaged">Vom aktuellen Schema verwaltet</string>
     <string name="wanxiang_inactive">Nur für Fuyao-Vollpinyin aktiv</string>
-    <string name="wanxiang_required">Das passende Wanxiang-Modell unter Eingabemodelle installieren.</string>
+    <string name="wanxiang_required">Die passende Wanxiang-ZIP-Datei für dieses Schema auswählen oder herunterladen.</string>
     <string name="wanxiang_download">Herunterladen und aktivieren</string>
     <string name="wanxiang_zip">Wanxiang-ZIP auswählen</string>
 </resources>

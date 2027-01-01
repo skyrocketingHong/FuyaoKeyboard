@@ -19,7 +19,7 @@
     <string name="wanxiang_import_note">停用萬象即可單獨匯入鍵盤專用套件。啟用時請同時選取相符的萬象模型 ZIP，已有相符快取可重用。</string>
     <string name="wanxiang_unmanaged">由目前方案管理</string>
     <string name="wanxiang_inactive">僅在扶搖全拼下生效</string>
-    <string name="wanxiang_required">需要相符的萬象模型，請在輸入模型頁安裝。</string>
+    <string name="wanxiang_required">請選取與目前方案相符的萬象模型 ZIP，或下載對應版本。</string>
     <string name="wanxiang_download">下載並啟用</string>
     <string name="wanxiang_zip">選擇萬象模型 ZIP</string>
 </resources>

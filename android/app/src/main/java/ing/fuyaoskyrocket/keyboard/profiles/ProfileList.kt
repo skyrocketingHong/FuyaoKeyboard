@@ -43,9 +43,17 @@ internal fun profileSummary(): String {
 
 @Composable
 private fun KeyboardProfile.description(): String {
-    val methodName = if (native) stringResource(methodLabel(method)) else schemaId
-    return listOf(engineLabel(), methodName, languageName(language))
-        .filter { it.isNotBlank() && it != name }.distinct().joinToString(" / ")
+    val label = when {
+        native -> methodLabel(method)
+        schemaId == "fuyao_rime" -> R.string.profiles_pinyin
+        schemaId == "fuyao_jyutping" -> R.string.profiles_jyutping
+        schemaId == "double_pinyin_flypy" -> R.string.profiles_flypy
+        schemaId == "t9" -> R.string.profiles_t9
+        method == "t9" -> R.string.profile_number
+        else -> R.string.profile_qwerty
+    }
+    val details = listOf(stringResource(label), languageName(language)).filterNot { it == name }
+    return (listOf(engineLabel()) + details).distinct().joinToString(" / ")
 }
 
 /** This is the same ordered set the keyboard cycles through, independent of deployment order. */
@@ -139,7 +147,10 @@ internal fun KeyboardPage.AddProfilePage() {
     }
     val idle = !importer.busy && !update.isInProgress
     fun add(item: KeyboardProfile) {
-        if (!idle) return
+        if (!idle) {
+            context.toast(R.string.profile_add_busy)
+            return
+        }
         if (Profiles.update(item.id) { it.copy(enabled = true) }) openCreatedProfile(item.id)
         else context.toast(R.string.profile_add_failed)
     }
@@ -163,7 +174,7 @@ internal fun KeyboardPage.AddProfilePage() {
             if (missing.isNotEmpty()) FuyaoSettingsGroup(stringResource(R.string.profiles_missing)) {
                 for (item in missing) FuyaoNavigationPreference(title = item.name,
                     summary = stringResource(if (item.native) R.string.profiles_native_missing else R.string.profiles_rime_missing),
-                    onOpen = { navigate(SettingsRoute.Profile(item.id)) })
+                    onOpen = { openCreatedProfile(item.id) })
             }
             DictionaryImportGroup(importer, enabled = !update.isInProgress)
             FuyaoSettingsGroup(stringResource(R.string.rime_title)) {

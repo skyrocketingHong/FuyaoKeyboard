@@ -19,7 +19,7 @@
     <string name="wanxiang_import_note">万象を無効にするとキーボード専用 ZIP だけで使えます。有効にするには対応するモデル ZIP も選ぶか、検証済みキャッシュを使います。</string>
     <string name="wanxiang_unmanaged">現在のスキーマで管理</string>
     <string name="wanxiang_inactive">Fuyao 全拼でのみ有効</string>
-    <string name="wanxiang_required">対応する万象が必要です。入力モデルからインストールしてください。</string>
+    <string name="wanxiang_required">この入力スキームに対応する万象モデルの ZIP を選択するか、ダウンロードしてください。</string>
     <string name="wanxiang_download">ダウンロードして有効化</string>
     <string name="wanxiang_zip">万象 ZIP を選択</string>
 </resources>

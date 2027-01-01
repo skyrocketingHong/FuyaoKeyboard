@@ -15,7 +15,7 @@
     <string name="profiles_importing">正在校验并安装词库…</string>
     <string name="profiles_failed">词库安装失败，请检查文件格式和剩余空间。</string>
     <string name="profiles_imported">词库已安装</string>
-    <string name="profiles_order">键盘切换顺序</string>
+    <string name="profiles_order">已启用的方案</string>
     <string name="profiles_native_missing">缺少原生词库</string>
     <string name="profiles_rime_missing">请先在 Rime 中启用并部署此方案。</string>
     <string name="profiles_no_items">请先导入原生词库或安装 Rime 方案。</string>

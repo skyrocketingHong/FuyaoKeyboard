@@ -19,7 +19,7 @@
     <string name="wanxiang_import_note">Turn off Wanxiang to import the keyboard ZIP alone. To enable it, include its matching model ZIP or reuse a verified copy.</string>
     <string name="wanxiang_unmanaged">Managed by the installed scheme</string>
     <string name="wanxiang_inactive">Enabled for Fuyao full Pinyin only</string>
-    <string name="wanxiang_required">A matching Wanxiang model is required. Install it in Input models.</string>
+    <string name="wanxiang_required">Choose the matching Wanxiang ZIP or download it for this schema.</string>
     <string name="wanxiang_download">Download and enable</string>
     <string name="wanxiang_zip">Choose Wanxiang ZIP</string>
 </resources>

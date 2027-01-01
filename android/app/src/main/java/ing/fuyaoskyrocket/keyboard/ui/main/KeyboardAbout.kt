@@ -41,7 +41,7 @@ internal fun keyboardAbout(): About {
         version = BuildConfig.MARKETING_VERSION,
         projectUrl = "https://github.com/skyrocketingHong/FuyaoKeyboard",
         features = listOf(
-            AppRow.Info("rime", stringResource(R.string.rime_title), stringResource(R.string.settings_rime_summary)),
+            AppRow.Info("profiles", stringResource(R.string.profiles_title), stringResource(R.string.settings_profiles_summary)),
             AppRow.Info("voice", stringResource(R.string.voice_input_title), stringResource(R.string.about_offline_voice)),
         ),
         usage = listOf(AppRow.Info("languages", stringResource(R.string.settings_app_language),

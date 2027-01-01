@@ -15,7 +15,7 @@
     <string name="profiles_importing">Checking and installing dictionary…</string>
     <string name="profiles_failed">Could not install the dictionary. Check the file format and free space.</string>
     <string name="profiles_imported">Dictionary installed</string>
-    <string name="profiles_order">Keyboard order</string>
+    <string name="profiles_order">Enabled profiles</string>
     <string name="profiles_native_missing">Dictionary missing</string>
     <string name="profiles_rime_missing">Enable and deploy this schema in Rime to use it.</string>
     <string name="profiles_no_items">Import a dictionary or install Rime schemas to start typing.</string>

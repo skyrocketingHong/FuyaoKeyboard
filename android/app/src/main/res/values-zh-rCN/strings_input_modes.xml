@@ -19,7 +19,7 @@
     <string name="wanxiang_import_note">关闭万象即可单独导入键盘专用包。启用时请同时选择匹配的万象模型 ZIP，已有匹配缓存可复用。</string>
     <string name="wanxiang_unmanaged">由当前方案管理</string>
     <string name="wanxiang_inactive">仅在扶摇全拼下生效</string>
-    <string name="wanxiang_required">需要匹配的万象模型，请在输入模型页安装。</string>
+    <string name="wanxiang_required">请选择与当前方案匹配的万象模型 ZIP，或下载对应版本。</string>
     <string name="wanxiang_download">下载并启用</string>
     <string name="wanxiang_zip">选择万象模型 ZIP</string>
 </resources>
