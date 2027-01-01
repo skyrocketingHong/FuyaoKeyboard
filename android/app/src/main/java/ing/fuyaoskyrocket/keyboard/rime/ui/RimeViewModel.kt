@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.profiles.syncInstalledProfiles
 import ing.fuyaoskyrocket.keyboard.rime.RimeDeployState
 import ing.fuyaoskyrocket.keyboard.rime.RimeEngineState
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
@@ -93,7 +94,10 @@ class RimeViewModel : ViewModel() {
         loadEngine()
         viewModelScope.launch {
             repository.schemas.collect { state ->
-                if (state is RimeSchemaState.Ready) onSchemasReady(state)
+                if (state is RimeSchemaState.Ready) {
+                    onSchemasReady(state)
+                    syncInstalledProfiles(state)
+                }
             }
         }
     }

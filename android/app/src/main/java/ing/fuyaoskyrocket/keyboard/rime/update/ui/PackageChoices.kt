@@ -10,38 +10,30 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
-import ing.fuyaoskyrocket.keyboard.lm.InputMode
-import ing.fuyaoskyrocket.keyboard.lm.InputModel
 import ing.fuyaoskyrocket.keyboard.rime.update.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.InfoRow
 import ing.fuyaoskyrocket.keyboard.ui.compose.NoteText
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.InputModeChoice
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import ing.fuyaoskyrocket.ui.component.*
 import kotlinx.coroutines.*
 
 @Composable
-internal fun rememberDraftMode(): MutableState<InputMode> {
-    rememberPreferenceRevision(AppPrefs.getInstance().keyboard)
-    val saved = InputMode.current()
-    return rememberSaveable(saved, stateSaver = listSaver(
-        save = { listOf(it.model.name, it.traditionalWanxiang) },
-        restore = { InputMode(InputModel.valueOf(it[0] as String), it[1] as Boolean) }
-    )) { mutableStateOf(saved) }
+internal fun rememberDraftWanxiang(): MutableState<Boolean> {
+    val prefs = AppPrefs.getInstance().keyboard
+    rememberPreferenceRevision(prefs)
+    val saved = prefs.traditionalWanxiang.getValue()
+    return rememberSaveable(saved) { mutableStateOf(saved) }
 }
 
 @Composable
-internal fun InstallChoices(mode: InputMode, keyboard: Boolean?, enabled: Boolean, edit: (InputMode) -> Unit) {
-    InputModeChoice(mode, enabled, edit)
-    FuyaoSwitchPreference(stringResource(R.string.wanxiang_enable), mode.wanxiang,
-        { edit(mode.withWanxiang(it)) }, enabled = enabled,
+internal fun InstallChoices(wanxiang: Boolean, keyboard: Boolean?, enabled: Boolean, edit: (Boolean) -> Unit) {
+    FuyaoSwitchPreference(stringResource(R.string.wanxiang_enable), wanxiang, edit, enabled = enabled,
         summary = stringResource(when (keyboard) {
             true -> R.string.wanxiang_optional
             false -> R.string.wanxiang_bundled
@@ -58,7 +50,7 @@ internal fun LocalPackageImport(viewModel: UpdateViewModel, enabled: Boolean) {
     var first by rememberSaveable { mutableStateOf<Uri?>(null) }
     var second by rememberSaveable { mutableStateOf<Uri?>(null) }
     var folder by rememberSaveable { mutableStateOf(false) }
-    var mode by rememberDraftMode()
+    var wanxiang by rememberDraftWanxiang()
     fun dismiss() {
         first = null
         second = null
@@ -69,7 +61,7 @@ internal fun LocalPackageImport(viewModel: UpdateViewModel, enabled: Boolean) {
             folder = false
             first = picked.first()
             second = picked.getOrNull(1)
-            if (second != null) mode = mode.withWanxiang(true)
+            if (second != null) wanxiang = true
         }
     }
     val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -82,7 +74,7 @@ internal fun LocalPackageImport(viewModel: UpdateViewModel, enabled: Boolean) {
     val model = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             second = uri
-            mode = mode.withWanxiang(true)
+            wanxiang = true
         }
     }
     fun pick(action: () -> Unit) {
@@ -112,12 +104,12 @@ internal fun LocalPackageImport(viewModel: UpdateViewModel, enabled: Boolean) {
                 }
                 if (second == null) SettingsAction(R.string.wanxiang_zip, enabled) { pick { model.launch(zipTypes) } }
             }
-            InstallChoices(mode, null, enabled) { mode = it }
+            InstallChoices(wanxiang, null, enabled) { wanxiang = it }
             NoteText(stringResource(R.string.rime_replace_warning))
             DialogButtons(action, enabled, ::dismiss, destructive = true) {
                 first?.let {
-                    if (folder) viewModel.importDirectory(it, mode)
-                    else viewModel.importZip(it, second, mode)
+                    if (folder) viewModel.importDirectory(it, wanxiang)
+                    else viewModel.importZip(it, second, wanxiang)
                 }
                 dismiss()
             }

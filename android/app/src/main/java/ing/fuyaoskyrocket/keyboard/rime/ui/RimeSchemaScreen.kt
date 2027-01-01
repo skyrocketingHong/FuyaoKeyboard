@@ -6,9 +6,6 @@
 package ing.fuyaoskyrocket.keyboard.rime.ui
 
 import ing.fuyaoskyrocket.ui.component.*
-import ing.fuyaoskyrocket.keyboard.input.keyboard.InputProfile
-import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
-import ing.fuyaoskyrocket.keyboard.data.prefs.rememberPreferenceRevision
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
@@ -105,6 +102,7 @@ fun RimeSchemaScreen(
     onSelect: suspend () -> Boolean,
     onSelected: () -> Unit,
     onEditConfig: () -> Unit,
+    onOpenProfiles: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -121,7 +119,12 @@ fun RimeSchemaScreen(
             if (schema == null) {
                 item { NoteText(stringResource(R.string.rime_schema_not_found, schemaId)) }
             } else {
-                item { SettingsGroup { SchemaMetadata(schema) } }
+                item {
+                    SettingsGroup {
+                        SchemaMetadata(schema)
+                        FuyaoNavigationPreference(title = stringResource(R.string.profiles_title), onOpen = onOpenProfiles)
+                    }
+                }
                 item {
                     SettingsActionRow {
                         FuyaoTonalButton(stringResource(R.string.rime_edit_patch), onClick = onEditConfig,
@@ -196,40 +199,6 @@ private fun SchemaMetadata(schema: RimeSchemaInfo) {
         else R.string.rime_user_directory
     )
     InfoRow(label = stringResource(R.string.rime_schema_name), value = schema.name.ifBlank { notSet })
-    val keyboard = AppPrefs.getInstance().keyboard
-    rememberPreferenceRevision(keyboard)
-    val profiles = keyboard.schemaProfiles
-    val saved = profiles.getValue()[schema.schemaId]
-    val automatic = InputProfile.resolve(schema.schemaId, schema.name, emptyMap())
-    val context = LocalContext.current
-    FuyaoChoicePreference(
-        title = stringResource(R.string.input_profiles),
-        selected = InputProfile.entries.firstOrNull { it.name == saved }?.name.orEmpty(),
-        options = listOf(
-            AppPreferenceOption(
-                value = "",
-                title = stringResource(R.string.profile_automatic),
-                summary = "${automatic.language(context)}  ${automatic.layoutLabel(context)}"
-            )
-        ) + InputProfile.entries.map { profile ->
-            AppPreferenceOption(profile.name, profile.language(context), profile.layoutLabel(context))
-        },
-        onSelected = { choice, _ ->
-            val values = profiles.getValue().toMutableMap()
-            if (choice.isEmpty()) values.remove(schema.schemaId)
-            else values[schema.schemaId] = choice
-            profiles.setValue(values)
-        }
-    )
-    val supported = ing.fuyaoskyrocket.keyboard.lm.LanguageBinding.eligible(
-        schema.schemaId, schema.name, profiles.getValue())
-    val excluded = keyboard.modelExclusions
-    FuyaoSwitchPreference(stringResource(R.string.lm_bind_hans),
-        supported && schema.schemaId !in excluded.getValue(), { enabled ->
-            val values = excluded.getValue().toMutableMap()
-            if (enabled) values.remove(schema.schemaId) else values[schema.schemaId] = "off"
-            excluded.setValue(values)
-        }, enabled = supported)
     InfoRow(
         label = stringResource(R.string.rime_schema_id),
         value = schema.schemaId,

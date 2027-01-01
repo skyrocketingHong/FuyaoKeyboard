@@ -304,7 +304,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             ToolbarAction.Status -> settingsReveal.open()
             ToolbarAction.Voice -> service.openVoiceInput()
             ToolbarAction.Phrases -> windowManager.attachWindow(PhrasesWindow())
-            ToolbarAction.Rime -> AppUtil.launchMainToInputMethodList(context)
+            ToolbarAction.Rime -> AppUtil.launchMainToRime(context)
             ToolbarAction.Model -> statusActions.inputModes(anchor)
             ToolbarAction.Landscape -> showLandscapeLayouts(anchor)
             ToolbarAction.Ascii -> service.postRimeJob { toggleIme() }

@@ -20,7 +20,7 @@ internal fun KeyboardPage.TypingSettingsPage() {
                 spaceSwipeMoveCursor, cursorThreshold, swipeDeleteByWord,
                 spaceKeyLongPressBehavior, longPressDelay)
             Group(R.string.tab_toolbar, expandToolbarByDefault, toolbarNumRowOnPassword)
-            Group(R.string.tab_candidates, inlineSuggestions, automaticConversions)
+            Group(R.string.tab_candidates, inlineSuggestions)
         }
         app.candidates.PreferenceGroup(null, app.candidates.mode)
     }

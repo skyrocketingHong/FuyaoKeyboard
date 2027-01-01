@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.profiles.InstalledModelsNote
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
 import ing.fuyaoskyrocket.keyboard.lm.*
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
@@ -114,7 +115,6 @@ internal fun KeyboardPage.InputModelPage() {
     WithHeader(R.string.lm_mode) {
         val prefs = AppPrefs.getInstance().keyboard
         val revision = rememberPreferenceRevision(prefs)
-        val active = remember(revision) { prefs.inputModel.getValue() }
         val preferred = remember(revision) { prefs.lmDevice.getValue() }
         val status by TextModels.status.collectAsState()
         val lastAccess by lastModelAccess.collectAsState()
@@ -129,13 +129,14 @@ internal fun KeyboardPage.InputModelPage() {
         }
         val info = status.details
         SettingsScreen {
-            InputModes(InputMode.current(), tools.free)
+            ProfileModelStatus(tools.free)
             SectionHeader(stringResource(R.string.lm_files)) {
                 if (info != null || status.failed) DeleteButton(R.string.lm_delete, tools.free) {
                     confirm = R.string.lm_delete
                 }
             }
             SettingsGroup {
+                InstalledModelsNote()
                 if (info != null) {
                     FuyaoPreference(
                         title = info.displayName,
@@ -168,7 +169,7 @@ internal fun KeyboardPage.InputModelPage() {
                         prefs.modelExclusions.setValue(values)
                     })
                 }
-                if (status.failed) NoteText(stringResource(R.string.lm_failed))
+                if (status.failed) NoteText(stringResource(R.string.profiles_model_failed))
                 if (status.previous) ModelAction(R.string.lm_rollback, R.drawable.ic_ms_history, tools.free) {
                     tools.run(tune = true) { TextModels.rollback() }
                 }
@@ -188,11 +189,11 @@ internal fun KeyboardPage.InputModelPage() {
             DeviceSettings(status, tools, preferred)
             if (info != null) HardwareTest(info, tools, status.fastest)
             with(prefs) {
-                Group(R.string.lm_suggestions, lmContext, lmCursor, lmRight, lmSentences, lmCorrection, lmNext, lmPhrases)
+                Group(R.string.lm_suggestions, lmContext, lmCursor, lmRight, lmSentences, lmPhrases)
                 SectionHeader(stringResource(R.string.lm_privacy)) {
                     DeleteButton(R.string.lm_clear, tools.free) { confirm = R.string.lm_clear }
                 }
-                LearningSettings(active.local) { navigate(it) }
+                LearningSettings { navigate(it) }
             }
             SettingsGroup {
                 SettingsDestination(R.string.export_user_data, enabled = tools.free) {

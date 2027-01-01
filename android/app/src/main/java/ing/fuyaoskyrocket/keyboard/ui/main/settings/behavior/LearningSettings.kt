@@ -59,14 +59,14 @@ private fun personalMetrics(model: PersonalModel) = listOf(
 )
 
 @Composable
-internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
+internal fun LearningSettings(open: (SettingsRoute) -> Unit) {
     val prefs = AppPrefs.getInstance().keyboard
     val training by PersonalTraining.state.collectAsState()
     val prefRevision = rememberPreferenceRevision(prefs)
     val learning = remember(prefRevision) { prefs.lmLearning.getValue() }
     val useHistory = remember(prefRevision) { prefs.lmHistory.getValue() }
     val auto = remember(prefRevision) { prefs.lmTrain.getValue() }
-    val enabled = local && learning
+    val enabled = learning
     var panel by rememberSaveable { mutableIntStateOf(0) }
     val state = rememberLearningState()
     val busy = state.busy
@@ -90,7 +90,7 @@ internal fun LearningSettings(local: Boolean, open: (SettingsRoute) -> Unit) {
         }, { confirm = 0; restore = 0 })
     SettingsGroup {
         FuyaoSwitchPreference(stringResource(R.string.lm_learning),learning,prefs.lmLearning::setValue,
-            summary=stringResource(R.string.lm_learning_note),enabled=local)
+            summary=stringResource(R.string.lm_learning_note))
         for ((title, pref) in listOf(R.string.learn_memory to prefs.lmMemory,
             R.string.learn_association to prefs.lmAssociation, R.string.learn_recall to prefs.lmRecall,
             R.string.learn_keys to prefs.lmKeyLearning)) {

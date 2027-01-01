@@ -14,6 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import ing.fuyaoskyrocket.keyboard.profiles.FuzzyPage
+import ing.fuyaoskyrocket.keyboard.profiles.ProfilePage
+import ing.fuyaoskyrocket.keyboard.profiles.ProfilesPage
 import ing.fuyaoskyrocket.keyboard.ui.main.MainActivity
 import ing.fuyaoskyrocket.ui.app.SettingsPages
 import ing.fuyaoskyrocket.ui.app.fuyaoPage
@@ -60,6 +63,15 @@ sealed class SettingsRoute : Parcelable {
 
     @Serializable
     data object Typing : SettingsRoute()
+
+    @Serializable
+    data object Profiles : SettingsRoute()
+
+    @Serializable
+    data class Profile(val id: String) : SettingsRoute()
+
+    @Serializable
+    data class Fuzzy(val id: String) : SettingsRoute()
 
     @Serializable
     data object InputModel : SettingsRoute()
@@ -153,6 +165,9 @@ internal fun NavGraphBuilder.keyboardPages(
     detail(SettingsRoute.VirtualKeyboard::class) { KeyboardSettingsPage() }
     detail(SettingsRoute.Feedback::class) { FeedbackSettingsPage() }
     detail(SettingsRoute.Typing::class) { TypingSettingsPage() }
+    detail(SettingsRoute.Profiles::class) { ProfilesPage() }
+    detail(SettingsRoute.Profile::class) { ProfilePage() }
+    detail(SettingsRoute.Fuzzy::class) { FuzzyPage() }
     detail(SettingsRoute.InputModel::class) { InputModelPage() }
     detail(SettingsRoute.PersonalDictionary::class) { PersonalDictionaryPage() }
     detail(SettingsRoute.Voice::class) { VoiceSettingsPage() }

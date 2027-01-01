@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ing.fuyaoskyrocket.keyboard.R
-import ing.fuyaoskyrocket.keyboard.lm.InputMode
+import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.rime.update.ReleaseSourceConfig
 import ing.fuyaoskyrocket.keyboard.rime.update.RimeReleaseVersion
 import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
@@ -99,24 +99,24 @@ class UpdateViewModel : ViewModel() {
         start(R.string.rime_check_failed) { service.manager.check(source) }
     }
 
-    internal fun install(mode: InputMode, reinstall: Boolean) {
+    internal fun install(wanxiang: Boolean, reinstall: Boolean) {
         val source = selectedSource() ?: return
         start(R.string.rime_update_failed) {
             val fuyao = source is ing.fuyaoskyrocket.keyboard.rime.update.FuyaoRimeReleaseSource
-            service.manager.update(source, forceFull = reinstall, useWanxiang = mode.wanxiang) {
-                if (fuyao) mode.publish()
+            service.manager.update(source, forceFull = reinstall, useWanxiang = wanxiang) {
+                if (fuyao) AppPrefs.getInstance().keyboard.traditionalWanxiang.setValue(wanxiang)
             }
         }
     }
 
     fun cancel() = service.manager.cancel()
 
-    internal fun importZip(uri: Uri, model: Uri?, mode: InputMode) = startImport {
-        service.importZip(uri, mode.wanxiang, model, mode::publish)
+    internal fun importZip(uri: Uri, model: Uri?, wanxiang: Boolean) = startImport {
+        service.importZip(uri, wanxiang, model) { AppPrefs.getInstance().keyboard.traditionalWanxiang.setValue(wanxiang) }
     }
 
-    internal fun importDirectory(uri: Uri, mode: InputMode) = startImport {
-        service.importDirectory(uri, mode.wanxiang, mode::publish)
+    internal fun importDirectory(uri: Uri, wanxiang: Boolean) = startImport {
+        service.importDirectory(uri, wanxiang) { AppPrefs.getInstance().keyboard.traditionalWanxiang.setValue(wanxiang) }
     }
 
     private inline fun startImport(job: () -> Job) {
@@ -148,14 +148,14 @@ class UpdateViewModel : ViewModel() {
 
     fun validateSource() = enteredSource() != null
 
-    internal fun installFirstPackage(mode: InputMode) {
+    internal fun installFirstPackage(wanxiang: Boolean) {
         if (state.value.isInProgress) return
         val config = enteredSource() ?: return
         val existing = _sources.value.find { it.repository.equals(config.repository, ignoreCase = true) }
         val source = existing?.copy(assetPattern = config.assetPattern, keyboardEdition = config.keyboardEdition) ?: config
         saveSources(_sources.value.filterNot { it == existing } + source)
         selectSource(source.id)
-        install(mode, reinstall = true)
+        install(wanxiang, reinstall = true)
     }
 
     private fun enteredSource(): ReleaseSourceConfig? {

@@ -46,6 +46,9 @@ object AppUtil {
     fun launchMainToInputModel(context: Context) = launchMainToDest(context, SettingsRoute.InputModel)
 
     fun launchMainToInputMethodList(context: Context) =
+        launchMainToDest(context, SettingsRoute.Profiles)
+
+    fun launchMainToRime(context: Context) =
         launchMainToDest(context, SettingsRoute.Rime)
 
     fun launchMainToThemeList(context: Context) =

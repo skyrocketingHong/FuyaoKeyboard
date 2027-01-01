@@ -42,6 +42,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.profiles.DictionaryImport
+import ing.fuyaoskyrocket.keyboard.profiles.DictionaryImportGroup
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsActionRow
@@ -66,7 +68,7 @@ import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.wanxiangState
  */
 @Composable
 fun UpdateScreen(viewModel: UpdateViewModel) {
-    var mode by rememberDraftMode()
+    var useWanxiang by rememberDraftWanxiang()
     val wanxiang = wanxiangState()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val sources by viewModel.sources.collectAsStateWithLifecycle()
@@ -225,12 +227,12 @@ fun UpdateScreen(viewModel: UpdateViewModel) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             if (selected?.isFuyao == true && replacing != null && !proxyInvalid) {
                 DownloadSizes(selected.keyboardEdition, proxyPrefix, installed.takeUnless { upToDate })
-                InstallChoices(mode, selected.keyboardEdition, canInstall) { mode = it }
+                InstallChoices(useWanxiang, selected.keyboardEdition, canInstall) { useWanxiang = it }
             }
             NoteText(stringResource(R.string.rime_replace_warning))
             DialogButtons(action, canInstall, { replacing = null }, destructive = true) {
                 replacing = null
-                viewModel.install(mode, reinstall = upToDate)
+                viewModel.install(useWanxiang, reinstall = upToDate)
             }
         }
     }
@@ -420,10 +422,11 @@ fun FirstInstallScreen(viewModel: UpdateViewModel, restore: @Composable (Boolean
     val keyboardEdition by viewModel.newKeyboardEdition.collectAsStateWithLifecycle()
     val proxy by viewModel.proxyPrefix.collectAsStateWithLifecycle()
     val invalidProxy = proxy.isNotBlank() && !isValidProxyPrefix(proxy.trim())
+    val dictionary = androidx.lifecycle.viewmodel.compose.viewModel<DictionaryImport>()
     val action = stringResource(R.string.rime_download_install)
     val fuyao = ReleaseSourceConfig.repositoryOf(repository) == ReleaseSourceConfig.FUYAO_REPOSITORY
     var online by rememberSaveable { mutableStateOf(false) }
-    var mode by rememberDraftMode()
+    var useWanxiang by rememberDraftWanxiang()
     var confirm by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = online && !confirm && !state.isInProgress) { online = false }
 
@@ -431,9 +434,10 @@ fun FirstInstallScreen(viewModel: UpdateViewModel, restore: @Composable (Boolean
     FuyaoScreen(scrollState = scroll) { insets ->
         Column(Modifier.fillMaxSize().settingsScroll()
             .verticalScroll(scroll, overscrollEffect = null).padding(insets)) {
-            val free = !state.isInProgress
+            val free = !state.isInProgress && !dictionary.busy
             if (!online) {
-                SettingsGroup {
+                DictionaryImportGroup(dictionary, enabled = !state.isInProgress)
+                FuyaoSettingsGroup(stringResource(R.string.rime_title)) {
                     SettingsAction(R.string.input_download_fuyao, free) {
                         if (repository.isBlank()) viewModel.newSourceRepository.value = "fuyaorime"
                         online = true
@@ -452,7 +456,7 @@ fun FirstInstallScreen(viewModel: UpdateViewModel, restore: @Composable (Boolean
                     if (invalidProxy) FuyaoText(stringResource(R.string.rime_proxy_prefix_invalid),
                         color = AppUiTheme.errorText)
                 }
-                if (fuyao) InstallChoices(mode, keyboardEdition, free) { mode = it }
+                if (fuyao) InstallChoices(useWanxiang, keyboardEdition, free) { useWanxiang = it }
                 SettingsActionRow {
                     FuyaoTonalButton(stringResource(android.R.string.cancel), onClick = { online = false },
                         modifier = Modifier.weight(1f))
@@ -478,7 +482,7 @@ fun FirstInstallScreen(viewModel: UpdateViewModel, restore: @Composable (Boolean
             NoteText(stringResource(R.string.rime_replace_warning))
             DialogButtons(action, !state.isInProgress && !invalidProxy, { confirm = false }) {
                 confirm = false
-                if (viewModel.validateSource()) viewModel.installFirstPackage(mode)
+                if (viewModel.validateSource()) viewModel.installFirstPackage(useWanxiang)
             }
         }
     }

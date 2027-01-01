@@ -38,7 +38,11 @@ import ing.fuyaoskyrocket.keyboard.BuildConfig
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
-import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
+import ing.fuyaoskyrocket.keyboard.profiles.Profiles
+import ing.fuyaoskyrocket.keyboard.profiles.refreshInstalledProfiles
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.combine
 import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
 import ing.fuyaoskyrocket.keyboard.rime.update.UpdateState
 import ing.fuyaoskyrocket.keyboard.rime.update.ui.FirstInstallScreen
@@ -77,7 +81,8 @@ open class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         hasPendingIntent = savedInstanceState == null
         lifecycleScope.launch {
-            val needsInstall = !RimeRepository.hasUsableSchema()
+            val nativeReady = withContext(Dispatchers.IO) { Profiles.current()?.native == true }
+            val needsInstall = !nativeReady && !refreshInstalledProfiles() && Profiles.current() == null
             findViewById<View>(R.id.schema_check).isVisible = false
             if (needsInstall) {
                 val install = findViewById<ComposeView>(R.id.schema_install)
@@ -94,7 +99,9 @@ open class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
-                RimeUpdateService.manager.state.first { it is UpdateState.Success && RimeRepository.hasUsableSchema() }
+                combine(Profiles.revision, RimeUpdateService.manager.state) { _, update -> update }.first { update ->
+                    Profiles.current()?.native == true || (update is UpdateState.Success && refreshInstalledProfiles())
+                }
                 install.isVisible = false
                 install.disposeComposition()
             }
@@ -155,7 +162,7 @@ open class MainActivity : AppCompatActivity() {
 
     private fun returnToIndexIfSafe() {
         // A shortcut may already cover an editor. Keep the whole stack, including other drafts above it.
-        if (hasEntry<SettingsRoute.RimeFile>() || hasEntry<SettingsRoute.Phrases>() ||
+        if (hasEntry<SettingsRoute.Profile>() || hasEntry<SettingsRoute.RimeFile>() || hasEntry<SettingsRoute.Phrases>() ||
             hasEntry<SettingsRoute.Backup>() || hasEntry<SettingsRoute.LearningTransfer>() || hasGlassEditor()) return
         navController.popBackStack(SettingsRoute.Index, false)
     }
@@ -172,13 +179,13 @@ open class MainActivity : AppCompatActivity() {
             }
             InputMethodInfo.ACTION_IME_LANGUAGE_SETTINGS -> {
                 if (navController.currentDestination?.route == SettingsRoute.Index) {
-                    navController.navigate(SettingsRoute.Rime)
+                    navController.navigate(SettingsRoute.Profiles)
                 }
             }
             Intent.ACTION_RUN -> {
                 val route = runCatching { intent.parcelable<SettingsRoute>(EXTRA_SETTINGS_ROUTE) }.getOrNull() ?: return
                 if (route !is SettingsRoute.Phrases &&
-                    route !in listOf(SettingsRoute.VirtualKeyboard, SettingsRoute.Typing, SettingsRoute.Rime,
+                    route !in listOf(SettingsRoute.VirtualKeyboard, SettingsRoute.Typing, SettingsRoute.Rime, SettingsRoute.Profiles,
                         SettingsRoute.Voice, SettingsRoute.InputModel)) return
                 val current = navController.currentBackStackEntry
                 if (current != null && current.destination.hasRoute(route::class)) {

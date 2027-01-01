@@ -15,6 +15,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.*
+import ing.fuyaoskyrocket.keyboard.profiles.Profiles
+import ing.fuyaoskyrocket.keyboard.profiles.profileSnapshot
 import ing.fuyaoskyrocket.keyboard.lm.*
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.rime.update.*
@@ -61,103 +63,83 @@ internal fun WanxiangInfo(status: WanxiangStatus?) {
 }
 
 @Composable
-internal fun InputModeChoice(mode: InputMode, enabled: Boolean, change: (InputMode) -> Unit) {
-    FuyaoChoicePreference(
-        title = stringResource(R.string.input_mode_choice),
-        items = InputModel.entries.map { stringResource(it.stringRes) },
-        selectedIndex = mode.model.ordinal,
-        enabled = enabled,
-        onSelectedIndexChange = { change(mode.copy(model = InputModel.entries[it])) }
-    )
-    NoteText(stringResource(mode.model.description))
-}
-
-@Composable
-internal fun InputModes(active: InputMode, ready: Boolean) {
-    val status = wanxiangState()
-    val update by RimeUpdateService.manager.state.collectAsStateWithLifecycle()
-    val free = ready && status != null
+internal fun ProfileModelStatus(ready: Boolean) {
+    profileSnapshot()
+    val profile = Profiles.current()
     val local by TextModels.status.collectAsStateWithLifecycle()
     val running by ModelPolicy.active.collectAsStateWithLifecycle()
     val access by lastModelAccess.collectAsStateWithLifecycle()
-    var pending by rememberSaveable { mutableStateOf<InputModel?>(null) }
-    var selecting by rememberSaveable { mutableStateOf<InputModel?>(null) }
+    SettingsGroup {
+        NoteText(stringResource(R.string.profiles_model_note))
+        if (profile != null) {
+            InfoRow(stringResource(R.string.profiles_current), profile.name)
+            val localState = when {
+                !profile.model -> R.string.disabled
+                local.failed -> R.string.profiles_model_failed
+                local.details == null -> R.string.lm_absent
+                !TextModels.matchesLanguage(local.details) -> R.string.lm_bind_hans
+                running -> R.string.enabled
+                access == ModelAccess.Blocked -> R.string.lm_private_field
+                else -> R.string.input_waiting
+            }
+            InfoRow("FuyaoKeyboardLM", stringResource(localState))
+        }
+    }
+    if (profile?.native == false) WanxiangControls(ready)
+}
+
+@Composable
+internal fun WanxiangControls(ready: Boolean) {
+    val status = wanxiangState()
+    val update by RimeUpdateService.manager.state.collectAsStateWithLifecycle()
+    val free = ready && status?.canToggle == true
+    var pending by rememberSaveable { mutableStateOf(false) }
     var changing by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     var chosenZip by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
-    val archive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        chosenZip = uri
-        if (uri == null) selecting = null
+    val archive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { chosenZip = it }
+    fun change(enabled: Boolean, zip: android.net.Uri? = null) {
+        if (!free || update.isInProgress) return
+        changing = true
+        RimeUpdateService.setWanxiang(enabled, zip) {
+            AppPrefs.getInstance().keyboard.traditionalWanxiang.setValue(enabled)
+        }
     }
     LaunchedEffect(chosenZip, free) {
         val uri = chosenZip ?: return@LaunchedEffect
-        val model = selecting ?: return@LaunchedEffect
-        if (!free || status == null) return@LaunchedEffect
+        if (!ready || status == null) return@LaunchedEffect
         chosenZip = null
-        selecting = null
-        if (status.canDownload && status.canToggle) {
-            changing = true
-            active.copy(model = model).withWanxiang(true).applyMode(status, uri)
-        } else context.toast(R.string.rime_operation_failed)
+        if (status.canDownload && free) change(true, uri)
+        else context.toast(R.string.rime_operation_failed)
     }
-    fun choose(next: InputMode) {
-        if (status == null || !free) return
-        if (next.changeNeeded(status) == ModeChange.ModelRequired) {
-            pending = next.model
-        } else {
-            changing = next.changeNeeded(status) == ModeChange.Redeploy
-            next.applyMode(status)
+    if (status?.canToggle == true || changing) SettingsGroup {
+        if (status?.canToggle == true) {
+            FuyaoSwitchPreference(stringResource(R.string.wanxiang_enable), status.enabled,
+                { if (it && !status.installed) pending = true else change(it) }, enabled = free)
+            WanxiangInfo(status)
         }
-    }
-    SettingsGroup {
-        InputModeChoice(active, free) { next ->
-            if (status != null) choose(next.forInstalled(status))
-        }
-        if (active.model == InputModel.Traditional && status?.canToggle == true) {
-            FuyaoSwitchPreference(stringResource(R.string.wanxiang_enable), active.wanxiang,
-                { choose(active.withWanxiang(it)) }, enabled = free)
-        }
-        WanxiangInfo(status)
-        if (status != null && active.changeNeeded(status) != ModeChange.Preference) {
-            SettingsAction(if (active.wanxiang) R.string.wanxiang_enable else R.string.wanxiang_disable, free) {
-                choose(active)
-            }
-        }
-        val localState = when {
-            !active.model.local -> R.string.disabled
-            local.failed -> R.string.lm_failed
-            local.details == null -> R.string.lm_absent
-            !TextModels.matchesLanguage(local.details) -> R.string.lm_bind_hans
-            running -> R.string.enabled
-            access == ModelAccess.Blocked -> R.string.lm_private_field
-            else -> R.string.input_waiting
-        }
-        InfoRow("FuyaoKeyboardLM", stringResource(localState))
         if (changing && (update.isInProgress || update is UpdateState.Failed)) {
             UpdateProgress(update, R.string.rime_update_failed)
             if (update.canCancel) SettingsAction(R.string.rime_cancel) { RimeUpdateService.manager.cancel() }
         }
     }
-    FuyaoDialog(show = pending != null, title = stringResource(R.string.wanxiang_model),
-        onDismissRequest = { pending = null }) {
+    FuyaoDialog(show = pending, title = stringResource(R.string.wanxiang_model),
+        onDismissRequest = { pending = false }) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             NoteText(stringResource(R.string.wanxiang_required))
             WanxiangInfo(status)
             if (status?.canDownload == true) {
                 SettingsAction(R.string.wanxiang_download, free) {
-                    val selected = pending ?: return@SettingsAction
-                    pending = null
-                    changing = true
-                    active.copy(model = selected).withWanxiang(true).applyMode(status)
+                    pending = false
+                    change(true)
                 }
                 SettingsAction(R.string.wanxiang_zip, free) {
-                    selecting = pending
-                    pending = null
+                    pending = false
                     runCatching { archive.launch(arrayOf("application/zip", "application/octet-stream")) }
                         .onFailure { context.toast(R.string.rime_backup_picker_failed) }
                 }
             } else NoteText(stringResource(R.string.rime_reinstall_full_package))
-            SettingsAction(android.R.string.cancel) { pending = null }
+            SettingsAction(android.R.string.cancel) { pending = false }
         }
     }
 }
