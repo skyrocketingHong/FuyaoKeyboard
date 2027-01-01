@@ -14,6 +14,7 @@ import ing.fuyaoskyrocket.keyboard.profiles.Profiles
 import android.content.Context
 import ing.fuyaoskyrocket.keyboard.lm.*
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
@@ -42,6 +43,10 @@ import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
 import timber.log.Timber
 import java.io.File
 import java.util.concurrent.Executors
+
+/** Accept a switch only from the requested idle session, with no stale or implicit output. */
+internal fun RimeFrame?.confirmsActivation(id: String): Boolean =
+    this != null && schemaId == id && id.isNotBlank() && !ascii && commit.isEmpty() && preedit.isEmpty()
 
 /** One serial input queue. Native compositions never call the schema interpreter. */
 class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
@@ -90,43 +95,79 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
     }
 
-    /** Validate the destination before retiring the active composition or publishing a new ID. */
+    /** A rejected target cannot alter the profile, the per-app preference or an in-flight composition. */
     private suspend fun activateProfile(next: KeyboardProfile, remember: Boolean): Boolean {
-        if (workspaceBusy || !next.enabled || !Profiles.available(next)) return false
+        if (workspaceBusy || !next.enabled || !Profiles.available(next) || remember && bypass) return false
+        if (!composition.empty || inputPanelCached.preedit.isNotEmpty()) return false
+        if (canInput() && !RimeNative.rawInput().isNullOrEmpty()) return false
         val different = next.id != profile?.id
-        if (different && inputPanelCached.preedit.isNotEmpty()) return false
-        if (!next.native) {
-            if (!initialize() || RimeNative.isMaintenanceMode()) return false
-            if (next.schemaId != schema || different) {
-                if (installedInputs().none { it.schemaId == next.schemaId } ||
-                    !RimeNative.switchSchema(next.schemaId)) return false
-            }
-            RimeNative.setClient(clientName)
-        }
-        if (remember && !Profiles.activate(next.id)) return false
-        profile = next
-        if (different || remember) ascii = false
-        clearMenu()
-        clearPanel()
-        ModelPolicy.invalidate()
-        modelTicket = ModelPolicy.current
+        var receipt: RimeFrame? = null
         if (next.native) {
             if (next.language == "zh-Hant") DataManager.sync()
-            activeSchemaCached = next.entry()
-            dictionaryId = "native:${next.language}"
-            LocalLearning.prepare()
-            activeSpelling = FuzzyPinyin.fromDirections(next.fuzzy)
-            if (next.method == "pinyin") lifecycle.lifecycleScope.launch { TextModels.loadKnowledge() }
-            updateEntry(if (ascii || bypass) english else next.entry())
-            if (!bypass) refreshNative()
+            if (remember && !rememberProfile(next)) return false
         } else {
-            restoreMode = remember
-            if (canInput()) {
-                restoreAsciiMode()
-                refresh()
+            if (!initialize() || RimeNative.isMaintenanceMode()) return false
+            if (installedInputs().none { it.schemaId == next.schemaId }) return false
+            val switch = next.schemaId != schema
+            val previous = if (!native && schema.isNotBlank()) schema else RimeNative.getPreviousSchema()
+            val wasAscii = RimeNative.getOption("ascii_mode")
+            if (switch && !RimeNative.switchSchema(next.schemaId)) return false
+            RimeNative.setClient(clientName)
+            if (remember) {
+                var accepted = false
+                try {
+                    RimeNative.setOption("ascii_mode", false)
+                    // snapshot() consumes commits. Render this same frame after verification.
+                    receipt = RimeNative.snapshot(paged)
+                    accepted = receipt.confirmsActivation(next.schemaId) && rememberProfile(next)
+                    if (!accepted) return false
+                } finally {
+                    if (!accepted) restoreSession(previous, wasAscii, switch)
+                }
+            }
+        }
+
+        // The native engine has accepted the selection. Finish publishing it even if the
+        // initiating settings page closes while a slow UI collector suspends an event.
+        withContext(NonCancellable) {
+            profile = next
+            if (different || remember) ascii = false
+            clearMenu()
+            clearPanel()
+            ModelPolicy.invalidate()
+            modelTicket = ModelPolicy.current
+            if (next.native) {
+                activeSchemaCached = next.entry()
+                dictionaryId = "native:${next.language}"
+                LocalLearning.prepare()
+                activeSpelling = FuzzyPinyin.fromDirections(next.fuzzy)
+                if (next.method == "pinyin") lifecycle.lifecycleScope.launch { TextModels.loadKnowledge() }
+                updateEntry(if (ascii || bypass) english else next.entry())
+                if (!bypass) refreshNative()
+            } else {
+                restoreMode = false
+                if (receipt != null) refresh(frame = receipt)
+                else if (canInput()) refresh()
             }
         }
         return true
+    }
+
+    /** Reject stale copies after concurrent configuration edits, including another copy of the same schema. */
+    private fun rememberProfile(next: KeyboardProfile) = synchronized(Profiles) {
+        next in Profiles.enabled() && Profiles.activate(next.id)
+    }
+
+    private fun restoreSession(previous: String?, wasAscii: Boolean, switched: Boolean) {
+        val restored = !switched || !previous.isNullOrBlank() && RimeNative.switchSchema(previous)
+        if (restored) {
+            RimeNative.setOption("ascii_mode", wasAscii)
+            if (RimeNative.getOption("ascii_mode") == wasAscii) return
+        }
+        // Do not deliver keys to a rejected schema. The next synchronization reopens the old profile.
+        RimeNative.stop()
+        openedRime = false
+        if (!native) clearMenu()
     }
 
     private suspend fun syncProfile() {
@@ -1046,6 +1087,9 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (!focus) {
             swallowed.clear()
             clearComposition()
+            // Direct-input flags belong to the departed editor. A settings activation can
+            // arrive before the next onStartInput supplies fresh capability flags.
+            bypass = false
             return@onEngine
         }
         syncProfile()

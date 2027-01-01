@@ -168,30 +168,10 @@ object RimeRepository {
         }
     }
 
-    /** Switches the schema for new sessions (persisted in user.yaml), then performs a light reload. */
-    suspend fun selectSchema(schemaId: String): Boolean = guarded {
-        val api = connection
-        if (!ensureEngineLoaded(api)) {
-            false
-        } else {
-            awaitIdleBeforeChange(api)
-            val available = api.runOnReady { rimeGetAvailableSchemas() }
-            if (available.none { it.schemaId == schemaId }) {
-                return@guarded false
-            }
-            val enabled = api.runOnReady { rimeGetSelectedSchemas() }
-            if (schemaId !in enabled) {
-                if (!api.runOnReady { rimeSetSelectedSchemas(enabled + schemaId) }) {
-                    return@guarded false
-                }
-                requireSuccessfulDeployment(runTrackedDeploy(full = false))
-            }
-            val selected = api.runOnReady { rimeSelectSchema(schemaId) }
-            if (selected) {
-                requireSuccessfulDeployment(runTrackedDeploy(full = false))
-            }
-            selected
-        }
+    /** The settings screen and the keyboard switcher use the same serialized, verified selection. */
+    suspend fun activateProfile(id: String): Boolean {
+        if (id.isBlank() || busy.value) return false
+        return guarded { connection.runOnReady { selectInputSchema(id) } }
     }
 
     private val schemaArchive by lazy {
