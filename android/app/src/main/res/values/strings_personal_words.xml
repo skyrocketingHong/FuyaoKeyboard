@@ -46,4 +46,5 @@
     <string name="word_clear_links">Remove learned associations and reset the personal ranking model? Individual terms will remain.</string>
     <string name="word_training_native">Native history processed. Rime history is temporarily unavailable.</string>
     <string name="word_training_unavailable">No native history. Rime history is temporarily unavailable.</string>
+    <string name="word_dictionary_format">Dictionary format (all languages)</string>
 </resources>

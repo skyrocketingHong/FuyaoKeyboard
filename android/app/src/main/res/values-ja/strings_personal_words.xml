@@ -46,4 +46,5 @@
     <string name="word_clear_links">学習した関連付けを消去し個人の候補順位モデルをリセットしますか？個々の単語は残ります。</string>
     <string name="word_training_native">ネイティブ辞書の履歴を処理しました。現在 Rime の履歴を読み込めません。</string>
     <string name="word_training_unavailable">ネイティブ辞書に履歴がありません。現在 Rime の履歴を読み込めません。</string>
+    <string name="word_dictionary_format">辞書形式（全言語共通）</string>
 </resources>

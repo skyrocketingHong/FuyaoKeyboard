@@ -46,4 +46,5 @@
     <string name="word_clear_links">학습한 연관 정보를 지우고 개인 순위 모델을 초기화할까요? 개별 단어는 유지됩니다.</string>
     <string name="word_training_native">기본 사전 기록을 처리했습니다. 현재 Rime 기록을 읽을 수 없습니다.</string>
     <string name="word_training_unavailable">기본 사전 기록이 없습니다. 현재 Rime 기록을 읽을 수 없습니다.</string>
+    <string name="word_dictionary_format">사전 형식(모든 언어)</string>
 </resources>

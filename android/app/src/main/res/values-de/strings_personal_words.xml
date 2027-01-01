@@ -46,4 +46,5 @@
     <string name="word_clear_links">Gelernte Zusammenhänge löschen und das persönliche Rangmodell zurücksetzen? Einzelne Wörter bleiben erhalten.</string>
     <string name="word_training_native">Nativer Verlauf verarbeitet. Rime ist vorübergehend nicht verfügbar.</string>
     <string name="word_training_unavailable">Kein nativer Verlauf. Rime ist vorübergehend nicht verfügbar.</string>
+    <string name="word_dictionary_format">Wörterbuchformat (alle Sprachen)</string>
 </resources>

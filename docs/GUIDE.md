@@ -83,7 +83,7 @@ Under **Mandarin Pinyin → Fuzzy Pinyin**, set a direction for each initial or 
 
 Open **Native dictionaries** on the home screen, or open it from a native profile to start with that profile’s language. Choose Mandarin, Cantonese, Japanese or English under **Dictionary language**. Mandarin Pinyin, Flypy and the 9-key keypad share a dictionary across Simplified and Traditional output. Profile copies, layouts and interface languages do not create new dictionaries. Direct English is separate from the English profile.
 
-On the **Dictionaries** tab, choose a **Dictionary source**. Expand **Manage imports** to update the selected resource. One `.fydict` file covers all four languages. Updating it affects all native profiles.
+On the **Dictionaries** tab, choose a **Dictionary source**. Expand **Manage imports** to update the selected resource. One `.fydict` file covers all four languages. Updating it affects all native profiles. To identify the installed base dictionary, expand **Manage imports** and compare the file format and full SHA-256 digest with the publisher’s information.
 
 | Source | What you can do |
 | --- | --- |

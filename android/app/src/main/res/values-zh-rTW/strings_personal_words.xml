@@ -46,4 +46,5 @@
     <string name="word_clear_links">清除已學習的搭配並重設個人排序模型？獨立詞條會保留。</string>
     <string name="word_training_native">已處理原生用詞記錄，暫時無法讀取 Rime 詞庫。</string>
     <string name="word_training_unavailable">目前沒有原生用詞記錄，暫時無法讀取 Rime 詞庫。</string>
+    <string name="word_dictionary_format">詞庫格式（全部語言）</string>
 </resources>

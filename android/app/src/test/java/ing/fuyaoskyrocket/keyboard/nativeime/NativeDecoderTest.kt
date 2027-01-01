@@ -117,7 +117,10 @@ class NativeDecoderTest {
     @Test fun missingAndReplacedDictionaryDoesNotInvalidateExistingRows() = runBlocking {
         val store = DictionaryStore(temp.root)
         assertNull(store.browse("pinyin", ""))
-        store.install(fixture().inputStream())
+        assertNull(store.checksum())
+        val file = fixture()
+        store.install(file.inputStream())
+        assertEquals(MessageDigest.getInstance("SHA-256").digest(file).toHexString(),store.checksum())
         val rows = checkNotNull(store.browse("pinyin", "你好"))
         store.install(fixture().inputStream())
         assertEquals("你好", rows[0].text)

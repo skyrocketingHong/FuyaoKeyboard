@@ -29,6 +29,7 @@ import ing.fuyaoskyrocket.keyboard.lm.ImportedHistory
 import ing.fuyaoskyrocket.keyboard.lm.ModelPolicy
 import ing.fuyaoskyrocket.keyboard.lm.TextModels
 import ing.fuyaoskyrocket.keyboard.nativeime.NativeLexicons
+import ing.fuyaoskyrocket.keyboard.nativeime.Dictionary
 import ing.fuyaoskyrocket.keyboard.profiles.DictionaryImport
 import ing.fuyaoskyrocket.keyboard.profiles.DictionaryImportGroup
 import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
@@ -321,6 +322,16 @@ private fun ResourceWords(
             when (source) {
                 Source.Base -> {
                     val update by RimeUpdateService.manager.state.collectAsStateWithLifecycle()
+                    val checksum by produceState<String?>(null,baseRevision) {
+                        value = null
+                        value = NativeLexicons.baseChecksum()
+                    }
+                    checksum?.let {
+                        SettingsGroup {
+                            InfoRow(stringResource(R.string.word_dictionary_format), Dictionary.FORMAT, monospace = true)
+                            InfoRow("SHA-256", it, monospace = true, selectable = true)
+                        }
+                    }
                     DictionaryImportGroup(viewModel<DictionaryImport>(), enabled = !update.isInProgress)
                 }
                 Source.Imported -> RimeHistoryImport()

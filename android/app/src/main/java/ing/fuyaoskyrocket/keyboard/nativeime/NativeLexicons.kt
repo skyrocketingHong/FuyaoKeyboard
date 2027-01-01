@@ -31,6 +31,10 @@ internal object NativeLexicons {
     private val changes = MutableStateFlow(0L)
     val revision: StateFlow<Long> = changes.asStateFlow()
 
+    suspend fun baseChecksum() = withContext(Dispatchers.IO) {
+        if (KeyboardApplication.getInstance().isDirectBootMode) null else store.checksum()
+    }
+
     fun install(input: InputStream): Set<String> {
         check(BackupTransfer.gate.tryLock())
         return try {
@@ -71,6 +75,7 @@ internal class DictionaryStore(dir: File) {
     }
 
     fun current(): NativeDecoder? = snapshot()?.decoder
+    fun checksum() = snapshot()?.dictionary?.fileChecksum
 
     suspend fun browse(method: String, query: String): NativeWordList? {
         val root = METHODS[method] ?: return null
@@ -121,6 +126,13 @@ internal class Dictionary private constructor(
     private val nodes: Int,
     private val count: Int
 ) {
+    // Hash the complete installed file, including the trailing internal checksum.
+    val fileChecksum by lazy {
+        val hash = MessageDigest.getInstance("SHA-256")
+        hash.update(buffer.duplicate().apply { rewind() })
+        hash.digest().toHexString()
+    }
+
     private val records = nodes + STRIDE * count
     private fun u16(at: Int) = buffer.getShort(at).toInt() and 65535
     private fun address(index: Int) = nodes + STRIDE * index
@@ -264,13 +276,15 @@ internal class Dictionary private constructor(
     }
 
     companion object {
+        const val FORMAT = "FYDICT01"
+
         fun open(file: File, validate: Boolean = false): Dictionary = file.inputStream().use { input ->
             val length = input.channel.size()
             require(length in 64L..MAX_BYTES.toLong())
             val data = input.channel.map(FileChannel.MapMode.READ_ONLY, 0L, length).order(ByteOrder.LITTLE_ENDIAN)
             val magic = ByteArray(8)
             data.get(magic)
-            require(magic.decodeToString() == "FYDICT01")
+            require(magic.decodeToString() == FORMAT)
             val n = data.int
             val nodes = data.int
             val words = data.int

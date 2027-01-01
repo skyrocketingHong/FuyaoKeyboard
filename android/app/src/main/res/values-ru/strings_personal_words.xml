@@ -46,4 +46,5 @@
     <string name="word_clear_links">Очистить выученные связи и сбросить личную модель ранжирования? Отдельные слова сохранятся.</string>
     <string name="word_training_native">Обработана история встроенного словаря. История Rime временно недоступна.</string>
     <string name="word_training_unavailable">Нет истории встроенного словаря. История Rime временно недоступна.</string>
+    <string name="word_dictionary_format">Формат словаря (все языки)</string>
 </resources>

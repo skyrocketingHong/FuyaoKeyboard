@@ -46,4 +46,5 @@
     <string name="word_clear_links">¿Borrar las asociaciones y restablecer el modelo de orden personal? Se conservarán las palabras.</string>
     <string name="word_training_native">Se procesó el historial nativo. El de Rime no está disponible por ahora.</string>
     <string name="word_training_unavailable">No hay historial nativo. El de Rime no está disponible por ahora.</string>
+    <string name="word_dictionary_format">Formato del diccionario (todos los idiomas)</string>
 </resources>
