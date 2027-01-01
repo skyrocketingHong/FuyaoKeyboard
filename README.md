@@ -13,28 +13,50 @@
 <h1 align="center">FuyaoKeyboard</h1>
 
 <p align="center">
-  A personal Android Rime keyboard built on fcitx5-android, with an embedded engine, three skins, and offline dictation.
+  A personal Rime keyboard for Android (with iOS, iPadOS, and macOS in development), featuring an embedded engine, local prediction models, customizable skins, and offline dictation.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-17%2B-3DDC84?logo=android&amp;logoColor=white" alt="Android 17+">
-  <img src="https://img.shields.io/badge/Engine-librime%201.16.1-4F6B00" alt="librime 1.16.1">
+  <img src="https://img.shields.io/badge/iOS%20%2F%20iPadOS-27%2B%20(In%20Dev)-555555?logo=apple&amp;logoColor=white" alt="iOS / iPadOS 27+ (In Development)">
+  <img src="https://img.shields.io/badge/macOS-27%2B%20(In%20Dev)-555555?logo=apple&amp;logoColor=white" alt="macOS 27+ (In Development)">
+  <img src="https://img.shields.io/badge/Engine-librime%201.16.1%20%2F%201.18-4F6B00" alt="librime 1.16.1 / 1.18">
   <img src="https://img.shields.io/badge/version-27.3.4-blue" alt="Version 27.3.4">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-LGPL--2.1--or--later-blue" alt="LGPL-2.1-or-later license"></a>
 </p>
 
-FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the Android frontend from fcitx5-android and compiles prebuilt `librime` 1.16.1 directly into the app, so you do not need a separate Rime plugin APK. Everyday typing, Rime schema management, in-app config updates, cross-device dictionary sync, customizable keyboard skins, and offline voice dictation all live in one app.
+> [!NOTE]
+> This project is built and maintained for personal use. The source code is open for reference and learning only; **external feature requests, adaptation requests, or custom requirements are not accepted**.
+
+FuyaoKeyboard is a personal Rime keyboard currently available for Android 17 and later, with native **iOS, iPadOS, and macOS** editions actively in development. On Android, it builds on the frontend from fcitx5-android and embeds prebuilt `librime` 1.16.1 directly into the app so no separate Rime plugin APK is needed. Everyday typing, Rime schema management, in-app config updates, local language models and personalized learning, encrypted backups and sync, customizable skins, and offline voice dictation all live in one app.
 
 ## Features
 
+### Android (Available)
+
 - **Built-in Rime engine and schema management**: Chinese input schemas and direct English input share one local Rime session. Enable, reorder, switch, or batch-manage schemas, edit YAML config files, and inspect deployment logs in the app. The APK ships without schemas or dictionaries, and removing a standalone schema keeps your user dictionaries and custom patches.
-- **Offline conversions**. Type 一点五倍速 to offer `1.5倍速` or 两百块 to offer `200块钱`, `贰佰元整`, and `¥200.00`. The keyboard recognizes complete Chinese candidates across schemas. The **Convert** tool also works on selected text.
-- **In-app config updates and dictionary sync**: Update [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) directly from the app (preferring incremental diff packages when available), or pull from other date-tagged GitHub releases and local ZIPs/folders. Updates keep your device ID (`installation.yaml`) and user dictionaries, and roll back on failure. You can also merge user dictionaries both ways with desktop Rime using `.fuyaokeyboardbackup` archives.
-- **Classic, Gboard Pro, and Apple skins**: All three skins share the same letter and number layouts, touch targets, and gestures, while saving their own colors, blur, opacity, and corner radius. Classic keeps Fcitx5 key faces; Gboard Pro offers Material 3 Expressive, Liquid Glass, Glassmorphism, and Nothing styles; Apple brings an iOS-style layout and glass look. Toolbar, candidate bar, preedit box, and portrait/landscape dimensions can all be adjusted with a live preview.
-- **System fonts, 38-category symbols, and online emoji fonts**: Supports Android system fonts with an optional local TTF/OTF/TTC fallback font used only for missing glyphs. Tap `#+=` for a borderless 38-category offline symbol library (covering punctuation, math, phonetics, CJK radicals, and full Japanese kana), with missing glyphs shown by Unicode code point. Download monochrome Noto Emoji, Google Noto 3D Emoji, or Apple Color Emoji and update the Unicode emoji list in-app.
-- **Everyday gestures and smart clipboard suggestions**: Secondary labels, long-press symbols, and the landscape number row draw from FuyaoKey v2, paired with swipe-up shortcuts, swipe-down copy/paste on selected text, spacebar cursor movement, and a custom bottom-bar globe key (tap to cycle schemas/English, hold to pick from a list). Paste the full clipboard text or use **Split text** to select links, email addresses, numbers and words in source order. Segmentation runs on the device and skips entries marked sensitive.
+- **Three input modes, local prediction models, and personalized learning**: Choose between **Traditional input** (optional Wanxiang grammar), **Smart input** (local FuyaoKeyboardLM), and **Hybrid enhancement** (default, combining Wanxiang with FuyaoKeyboardLM). Supports Format 4–6 models (including V6.1 S/M/L and V7 preview) across CPU (ONNX Runtime INT8), GPU (Vulkan FP16), and Qualcomm QNN HTP (NPU) with automatic hardware benchmarking. Features Pinyin lattice search, consecutive initials (`jwyqcf`, `fyjp`, `wdn`), mixed Chinese–English input (`zhexieapp`, `USB3.0jiekou`), typo suggestions (`↺`), context-aware ranking using text before and after the cursor, next-word / phrase / punctuation predictions, and publisher-signed dynamic dictionaries (`knowledge.zip`). Optional on-device personalized learning (off by default) adds encrypted personal phrase memory, contextual continuations, typing pattern calibration, Rime dictionary history lookup, and guarded automatic idle training with version rollback.
+- **Offline conversions and manual tools**: Type `一点五倍速` to offer `1.5倍速` or `两百块` to offer `200块钱`, `贰佰元整`, and `¥200.00`, along with fractions, dates, lunar dates, units, and arithmetic. The **Convert** tool works on selected text, active compositions, or manual expressions and component lookups across all input modes.
+- **In-app config updates, encrypted backup, and cross-device sync**: Update [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) directly from the app (including standalone keyboard editions and incremental diff packages), or import other date-tagged GitHub releases and local ZIPs/folders. Updates keep `installation.yaml` and user dictionaries and roll back on failure. Transfer settings, Rime snapshots, learning data, phrases, and clipboard history across editions via encrypted `.fkb` backups, schedule automatic backups, sync via shared folder or HTTPS WebDAV, or merge user dictionaries with desktop Rime using `.fuyaokeyboardbackup` archives.
+- **Classic, Gboard Pro, and Apple skins with unified backdrop**: All three skins share the same letter and number layouts, touch targets, and gestures while saving independent colors, blur, opacity, and corner radius. Classic keeps Fcitx5 key faces; Gboard Pro offers Material 3 Expressive, Liquid Glass, Glassmorphism, and Nothing styles; Apple brings an iOS-style layout and glass look. One continuous solid, image, or translucent backdrop (local blur, tinted gradient, and AGSL edge effect) extends seamlessly through the system and custom bottom bars across keys, candidates, quick settings, emoji, clipboard, and voice panels.
+- **Landscape layouts and pull-down quick settings**: Switch landscape layouts between **Full width**, **Floating keyboard** (with bounded dragging, saved relative position, cutout/system-bar clearance, and HyperOS bar handoff), **Split with an empty center**, and **Split with a center number pad**. Pull down from the toolbar (or hold the left menu button) to open **Quick settings** (common toggles, Data & tools, and Rime schema options) in the same grid style as expanded candidates.
+- **System fonts, 38-category symbols, and online emoji fonts**: Supports Android system fonts with an optional local TTF/OTF/TTC fallback font used only for missing glyphs. Tap `#+=` for a borderless 38-category offline symbol library (covering punctuation, math, phonetics, CJK radicals, and full Japanese kana), with missing glyphs shown by Unicode code point. Download monochrome Noto Emoji, Google Noto 3D Emoji, or Apple Color Emoji and update the Unicode emoji list in-app. Pickers and Split text reuse the center of the custom bottom bar when space permits.
+- **Everyday gestures, reversible swipe deletion, and smart clipboard**: Secondary labels, long-press symbols, and the landscape number row draw from FuyaoKey v2, paired with swipe-up shortcuts, swipe-down copy/paste on selected text, spacebar cursor movement, and a custom bottom-bar globe key. Slide inward from Backspace along a ruler to select text by word or character before releasing to delete, or slide back to shrink/cancel; tapping Backspace when predictions are visible dismisses suggestions first without deleting text. Paste full clipboard entries or use **Split text** to multi-select links, email addresses, numbers, and Chinese words offline (skipping sensitive entries).
 - **Offline voice dictation**: Runs SenseVoice-Small INT8 on Qualcomm QNN HTP (NPU) or ONNX Runtime CPU to recognize Mandarin, Cantonese, English, Japanese, and Korean on-device. Hold Space to speak, review speech in a confirmation panel, or turn on live dictation to keep typing and picking candidates while talking, paired with an [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/b86fbe352684f90484d842d272a73d78c0f9739c/README.md) live spectrum. Audio and transcripts stay on your device; password and private fields are excluded.
 - **Key feedback, HyperOS support, and remote input**: Automatically selects HyperOS keyboard presets or Android system haptics (with optional RichTap profiles and per-event strength where supported), adapts to the HyperOS bottom bar and blur backdrop, follows Android's per-app language independently of your active Rime schema, and defaults remote desktop compatibility to UU Remote.
+
+### iOS, iPadOS, and macOS (In Development)
+
+Native Apple platform editions targeting **iOS 27+**, **iPadOS 27+**, and **macOS 27+** (Apple silicon / arm64, Swift 6) are under active development and have not yet been formally released.
+
+- **Shared Swift core**: Embeds `librime` 1.18 via `RimeKit` and `KeyboardCore`, sharing keyboard catalogs, offline conversion rules, and prediction/ranking logic with Android. Supports Traditional / Smart / Hybrid input modes, Core ML `FuyaoKeyboardLM` (Formats 4–6, including V6.1 and V7 preview), optional Apple Intelligence (Foundation Models), signed dynamic dictionaries, encrypted `.fkb` backup/restore, folder and WebDAV sync, and on-device personal learning. Uses system Dictation by default.
+- **iPhone and iPad (`FuyaoKeyboard` + `FuyaoKeyboardExtension`)**: Follows the native iOS 27 / iPadOS 27 keyboard aesthetic across iPhone portrait/landscape and iPad full-size, split, and system floating layouts, bringing FuyaoKey v2 symbols and gestures, reversible backspace swipe previews, 38-category symbols and emoji search, clipboard/phrases, and SwiftUI settings.
+- **Mac (`FuyaoKeyboardMac` + `FuyaoInputMethod`)**: Native InputMethodKit input method and SwiftUI Settings app with:
+  - **Customizable candidate panel**: Compact horizontal, paged horizontal, and vertical layouts with animated grid expansion, Pinyin/radical/stroke/emoji/component filters, keyboard navigation, independent light/dark palettes, ordered installed-font fallback, and a live preview shared with the input method.
+  - **Typing and per-app switching**: Standalone Shift tap to toggle Chinese and direct English input, per-app input source switching and locking with animated status indicators (inspired by Input Source Pro), searchable settings (`⌘F`), drag-and-drop imports, searchable personal dictionary, and native clipboard/phrases management.
+  - **Native Rime folder sync**: Share a Rime sync folder with Squirrel or other desktop Rime clients by device name (`installation_id`), with optional passphrase-encrypted personal learning and ranking model sync.
+
+See the [Apple Platform Plan](apple/PLAN.md) and [Apple Builds & Acceptance Guide](apple/BUILD.md) for current architecture, local unsigned build steps, and acceptance status.
 
 ## Preview
 
@@ -44,8 +66,9 @@ FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the 
 
 ## Requirements
 
-- **Device**: Android 17 (API 37) or later.
-- **Building from source**: Android SDK platforms 37.0 and 37.2, Build Tools 37.0.0, NDK `28.2.13676358`, and CMake `3.31.6`. The repository includes the Gradle 9.9.3 wrapper and prebuilt native static libraries, so no Git submodules are required.
+- **Android device**: Android 17 (API 37) or later.
+- **Building Android from source**: Android SDK platforms 37.0 and 37.2, Build Tools 37.0.0, NDK `28.2.13676358`, and CMake `3.31.6`. The repository includes the Gradle 9.9.3 wrapper and prebuilt native static libraries, so no Git submodules are required.
+- **Apple platforms (In Development)**: iOS 27+, iPadOS 27+, and macOS 27+ on Apple silicon / arm64; building from source requires Xcode 27.2, Swift 6.4, the 27.2 SDKs, and Python 3.11+ (see [Apple Builds & Acceptance](apple/BUILD.md)).
 
 ## Quick Start
 
@@ -86,8 +109,9 @@ A fresh checkout builds the Lite edition with CPU voice support (`./gradlew :app
 
 ## Architecture and Project Structure
 
-- **App and UI**: Kotlin 2.4 on Android 17 (API 37). Settings and setup use Jetpack Compose and [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06). Classic, Gboard Pro, and Apple renderers live in separate Android library modules that share the toolbar, candidate strip, and panels. Translucent keyboards combine regional blur, a tinted gradient, and an original AGSL edge effect.
-- **Input and voice engines**: `libfuyao-rime.so` (C++17 and JNI) statically links prebuilt [librime](https://github.com/rime/librime) 1.16.1 with Lua, OpenCC, LevelDB, marisa, yaml-cpp, and glog, with key events, candidates, deployment, and sync serialized in Kotlin. Offline speech runs on demand in an isolated non-exported `:inference` worker process.
+- **Android app and UI**: Kotlin 2.4 on Android 17 (API 37). Settings and setup use Jetpack Compose and [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06). Classic, Gboard Pro, and Apple renderers live in separate Android library modules that share the toolbar, candidate strip, and panels. Translucent keyboards combine regional blur, a tinted gradient, and an original AGSL edge effect.
+- **Android input and voice engines**: `libfuyao-rime.so` (C++17 and JNI) statically links prebuilt [librime](https://github.com/rime/librime) 1.16.1 with Lua, OpenCC, LevelDB, marisa, yaml-cpp, and glog, with key events, candidates, deployment, and sync serialized in Kotlin. Offline speech and local prediction models run on demand in an isolated non-exported `:inference` worker process.
+- **Apple apps and shared core (In Development)**: Swift 6 targeting iOS, iPadOS, and macOS 27+. `apple/Sources/` provides the shared `KeyboardCore` and `RimeKit` modules backed by `librime` 1.18 XCFrameworks, consumed by the iOS/iPadOS app + UIKit keyboard extension and the macOS SwiftUI settings app + InputMethodKit input method.
 - **System integration**: HyperOS bottom-bar coloring, native keyboard haptics, and RichTap use reflection when supported and fall back to public Android APIs.
 
 ```text
@@ -95,6 +119,7 @@ Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/
 ├── core/           Rime engine API, event models, and lifecycle management
 ├── daemon/         Serialized Rime runtime daemon and connection dispatch
 ├── input/          IME service (KeyboardService), keyboard views, gestures, and remote input
+├── lm/             Local prediction models (FuyaoKeyboardLM), ranking, and personalized learning
 ├── rime/           Rime JNI wrapper, schema management, online updater, and dictionary backup
 ├── data/           Themes, clipboard, emoji lists, haptics, and preference storage
 ├── hyperos/        HyperOS bottom bar, native haptics, and RichTap
@@ -110,6 +135,8 @@ Android/store/              Android store icon
 Android/build-logic/        Gradle convention plugins and version definitions
 Android/codegen/            KSP code generation for key mappings
 Android/tools/              Release helper, emoji locale builder, and Gboard Pro table extractor
+apple/                      iOS, iPadOS, and macOS projects, shared Swift core, and native scripts (In Development)
+shared/                     Cross-platform keyboard catalogs, conversion rules, and shared test fixtures
 docs/                       User guide, build guide, icons, and preview image
 ../FuyaoUI/                 Settings, navigation and the Kotlin ALWave spectrum
 ```
@@ -133,6 +160,7 @@ docs/                       User guide, build guide, icons, and preview image
 - [Material Symbols Rounded](https://github.com/google/material-design-icons) by Google LLC ([Apache 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE)), converted to Android vectors for keyboard and app controls.
 - Gboard 18.8.3 (keycap and palette references) and [GKME RichTap notes](https://github.com/RobertPiers/gkme-controller-mouse/blob/main/docs/richtap-hd-vibration.md) (optional HyperOS haptics documentation).
 - Voice and archive components: [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) (Apache-2.0), [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3) (Apache-2.0), [ONNX Runtime 1.28.2](https://github.com/microsoft/onnxruntime/tree/v1.28.2) and [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), [SenseVoice-Small](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) (FunASR Model License 1.1), optional Qualcomm QAIRT (AI Stack License), and [AppleLikeWavesKotlin](https://github.com/skyrocketingHong/AppleLikeWavesKotlin/blob/b86fbe352684f90484d842d272a73d78c0f9739c/LICENSE) (MIT, porting [apple-like-waves](https://github.com/kmgcc/apple-like-waves)).
+- Apple platform components and references: [Input Source Pro](https://github.com/runjuu/InputSourcePro/tree/9f83badd50526eb3ad43d6a6c52bb270def7bffc) (macOS per-app switching and indicator interaction reference), [SF Giant](https://github.com/edwardsanchez/sf-giant) (SwiftUI settings symbols), and [ZIPFoundation](apple/Notices/ZIPFoundation.txt) (MIT).
 
 See [bundled voice notices](Android/app/src/voice/assets/voice/licenses/) for speech dependency and recording attribution, and **About → Projects and resources** in the app for additional third-party licenses.
 
