@@ -56,7 +56,7 @@ Automatic suggestions require a complete Chinese candidate or a recognized full 
   - **Classic** uses the original Fcitx5 for Android key faces and rectangular popups.
   - **Gboard Pro** provides four looks: Material 3 Expressive, Liquid Glass, Glassmorphism, and Nothing.
   - **Apple** provides an iOS-style layout and glass appearance.
-- **Translucent backdrop**: On translucent themes, a single backdrop combines regional blur, a tinted gradient, and an original AGSL edge effect, extending under the HyperOS bottom controls only where the IME window can draw.
+- **Bottom bar background** extends to the drawable bottom edge of the input method window in full-width and split layouts. The keys, candidates, quick settings, emoji, clipboard and voice panels share the same solid, image or translucent background. Translucent backgrounds combine local blur, a tinted gradient and an AGSL edge effect. Automatic bottom bar clearance only moves the content.
 
 ### Keyboard appearance and live preview
 
@@ -66,6 +66,21 @@ Open **Keyboard appearance** to adjust layout and styling with a live preview:
 - Candidate bar and preedit box side margins can be adjusted independently.
 - Keyboard height and bottom spacing are configured separately for portrait and landscape.
 - Text padding and font size changes appear immediately in the live preview.
+
+### Pull down for quick settings
+
+When toolbar buttons are visible, swipe down from the middle of the toolbar or hold the menu button on the left. Quick settings use the same segmented header and grid as expanded candidates. Tap the up arrow, swipe up on the header or press Back to close. When the list is at the top, you can also swipe up from its first row. Horizontal swipes still scroll the toolbar, and the hide button on the right keeps its usual gestures.
+
+**Settings** lets you toggle the custom bottom bar, language key, candidate numbers, key previews, system font, spacebar cursor movement and swipe deletion by word. A check mark indicates an enabled option. **Data and tools** includes the clipboard, saved phrases, editing and conversions. **Rime** shows options for the active schema. Password and other restricted fields hide actions that access input content.
+
+### Landscape keyboard
+
+Select **Keyboard appearance → Layout → Landscape → Landscape keyboard**, or pull down the toolbar in landscape and tap **Landscape keyboard**. You can pin this control under **Keyboard appearance → Toolbar buttons**. The keyboard remembers the landscape choice and restores the original layout in portrait.
+
+- **Full width** is the default.
+- **Floating keyboard** moves when you drag its bottom handle. Tap the handle to switch layouts. The keyboard remembers its relative position and stays clear of system bars and cutouts when the window shrinks. Adjust the floating width and landscape height under Layout. The handle remains available when the custom bottom bar is off.
+- **Split with an empty center** places letters and controls on either side. Each thumb has a spacebar with the same cursor swipe and configured hold action.
+- **Split with a number pad** puts 1 through 9 in three rows in the middle, with 0 below. On the numeric layout the digits stay in the middle, with operators and controls on the two sides.
 
 ### System fonts and fallback font
 
