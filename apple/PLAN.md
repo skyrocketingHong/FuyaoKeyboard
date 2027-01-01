@@ -24,7 +24,7 @@ Start with Xcode 27.2, Swift 6, iOS/iPadOS 27.0 and macOS 27.0. Prioritize arm64
 
 Use Swift for the application and UI. Import librime's `rime_get_api` through a C module and retain the upstream C++ engine, OpenCC, Lua, LevelDB and any other required components. Introduce minimal Objective-C or Objective-C++ adapters only where Swift interoperability falls short. Verify extension-safe APIs and native plugin registration. Retain upstream licenses.
 
-The Android project lives in `Android/`. Derive cross-platform fixtures from `input/keyboard/`, `input/picker/`, `lm/` and `data/` under `Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/`. Capture existing test expectations first. Move common symbol mappings, indexes, protocols and synthetic fixtures into `shared/` incrementally. Both platforms should read or generate tables from one source. Replace existing tables only after Android regression checks pass. Keep skins, JNI, Compose, FuyaoUI, QNN and vendor APIs on Android.
+The Android project lives in `android/`. Derive cross-platform fixtures from `input/keyboard/`, `input/picker/`, `lm/` and `data/` under `android/app/src/main/java/ing/fuyaoskyrocket/keyboard/`. Capture existing test expectations first. Move common symbol mappings, indexes, protocols and synthetic fixtures into `shared/` incrementally. Both platforms should read or generate tables from one source. Replace existing tables only after Android regression checks pass. Keep skins, JNI, Compose, FuyaoUI, QNN and vendor APIs on Android.
 
 ## 2. Input flow
 
@@ -117,7 +117,7 @@ Evaluate SenseVoice-Small, Core ML or existing ONNX models only if system Dictat
 | Stable `vY.M.P` tags | Bypass path filters. Check version and commit, run the full suite, archive and verify signatures. Authorize uploads, publication and notarization separately |
 | Manual | Choose platform and channel. Default to build and verification only |
 
-Read the product version from `Android/build-logic/convention/src/main/kotlin/Versions.kt` and check `Android/build-baseline.properties`. Persist a separate Apple counter. Reserve once per batch and stamp `CFBundleShortVersionString`, numeric `CFBundleVersion` and display number `FuyaoBuildTrain` before signing. Keep the containing app and extension consistent. Advance release baselines only after a verified release.
+Read the product version from `android/build-logic/convention/src/main/kotlin/Versions.kt` and check `android/build-baseline.properties`. Persist a separate Apple counter. Reserve once per batch and stamp `CFBundleShortVersionString`, numeric `CFBundleVersion` and display number `FuyaoBuildTrain` before signing. Keep the containing app and extension consistent. Advance release baselines only after a verified release.
 
 The proposed mobile identifier is `ing.fuyaoskyrocket.keyboard` with `.extension` appended for the extension. Append `.mac` and `.mac.inputmethod.Fuyao` for the Mac manager and input method. Append `.beta` to the Beta app identifier and use that prefix for its extension. Isolate App Groups, Keychain and signing configurations. Use protected environments and temporary keychains. Check architectures, nested signatures, entitlements, channels, versions and SHA-256, then clear credentials.
 

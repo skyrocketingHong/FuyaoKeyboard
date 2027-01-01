@@ -150,7 +150,7 @@ iPhone 和 iPad 在“布局与手势”中切换跟随系统、浅色和深色�
 
 ## 签名与分发
 
-产品版本和发布基线分别来自 [Versions.kt](../Android/build-logic/convention/src/main/kotlin/Versions.kt) 与 [build-baseline.properties](../Android/build-baseline.properties)。Apple 的本地持久计数位于 apple/.build-counter，不能用清理构建目录的方式重置。签名构建通过 [reserve-build-number.py](scripts/reserve-build-number.py) 统一预留一次，再由 Xcode 在签名前写入四个目标。同一批次的数字构建号与展示号一致。正式发布后按核验过的发布回执更新基线。
+产品版本和发布基线分别来自 [Versions.kt](../android/build-logic/convention/src/main/kotlin/Versions.kt) 与 [build-baseline.properties](../android/build-baseline.properties)。Apple 的本地持久计数位于 apple/.build-counter，不能用清理构建目录的方式重置。签名构建通过 [reserve-build-number.py](scripts/reserve-build-number.py) 统一预留一次，再由 Xcode 在签名前写入四个目标。同一批次的数字构建号与展示号一致。正式发布后按核验过的发布回执更新基线。
 
 显式设置 FUYAO_SIGN=1 后，构建脚本才会签名归档。需要 DEVELOPMENT_TEAM，移动端需要 FUYAO_IOS_IDENTITY、IOS_PROFILE、EXTENSION_PROFILE，Mac 需要 FUYAO_MAC_IDENTITY、FUYAO_INSTALLER_IDENTITY、MAC_PROFILE、IME_PROFILE。使用已配置的签名身份和匹配的描述文件。归档、符号和核验记录位于 build/apple/ 下对应的渠道、平台和编号目录。检查记录中的提交、签名、架构、版本、应用组及 SHA-256。签名后不修改包内文件。
 

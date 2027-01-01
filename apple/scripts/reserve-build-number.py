@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 APPLE = Path(__file__).resolve().parent.parent
-ANDROID = APPLE.parent / "Android"
+ANDROID = APPLE.parent / "android"
 VERSION = ANDROID / "build-logic/convention/src/main/kotlin/Versions.kt"
 COUNTER = APPLE / ".build-counter"
 SEMVER = r"(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}"

@@ -24,7 +24,7 @@
 
 业务代码和界面优先用 Swift。通过 C 模块直接调用 librime 的 `rime_get_api`，保留上游 C++ 引擎及方案必需的 OpenCC、Lua、LevelDB 等组件。只有 Swift 互操作无法覆盖的接口才增加最小的 Objective-C 或 Objective-C++ 桥接。校验扩展安全 API 和原生插件注册，保留上游许可。
 
-Android 工程位于 `Android/`。从 `Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/` 下的 `input/keyboard/`、`input/picker/`、`lm/` 和 `data/` 提取跨端行为样本，先固定现有测试结果，再将共用的符号映射、索引、协议与合成样本逐项移至 `shared/`。同一数据只维护一份源，Android 与 Apple 分别生成或读取，Android 回归通过后再替换旧表。Android 的皮肤、JNI、Compose、FuyaoUI、QNN 和厂商接口留在原平台。
+Android 工程位于 `android/`。从 `android/app/src/main/java/ing/fuyaoskyrocket/keyboard/` 下的 `input/keyboard/`、`input/picker/`、`lm/` 和 `data/` 提取跨端行为样本，先固定现有测试结果，再将共用的符号映射、索引、协议与合成样本逐项移至 `shared/`。同一数据只维护一份源，Android 与 Apple 分别生成或读取，Android 回归通过后再替换旧表。Android 的皮肤、JNI、Compose、FuyaoUI、QNN 和厂商接口留在原平台。
 
 ## 2. 一次输入如何完成
 
@@ -117,7 +117,7 @@ Apple 提供通用端侧生成模型，未公开 QuickType 的完整预测接口
 | 正式 `vY.M.P` 标签 | 忽略路径过滤，校验版本、提交和完整测试，归档并验签。上传、发布与公证分别授权 |
 | 手动 | 选择平台和渠道，默认仅构建验证，不自动发布 |
 
-产品版本读取 `Android/build-logic/convention/src/main/kotlin/Versions.kt`，核对 `Android/build-baseline.properties`。Apple 独立持久计数，同批仅预约一次，签名前写入 `CFBundleShortVersionString`、数字 `CFBundleVersion` 和展示号 `FuyaoBuildTrain`。主应用与扩展一致。正式基线只依据发布回执推进。
+产品版本读取 `android/build-logic/convention/src/main/kotlin/Versions.kt`，核对 `android/build-baseline.properties`。Apple 独立持久计数，同批仅预约一次，签名前写入 `CFBundleShortVersionString`、数字 `CFBundleVersion` 和展示号 `FuyaoBuildTrain`。主应用与扩展一致。正式基线只依据发布回执推进。
 
 建议移动端主标识为 `ing.fuyaoskyrocket.keyboard`，扩展追加 `.extension`。Mac 管理应用和输入法分别追加 `.mac` 与 `.mac.inputmethod.Fuyao`。Beta 主标识追加 `.beta`，其扩展使用对应主标识前缀。隔离 App Group、Keychain 和签名配置。用受保护环境与临时钥匙串，核验架构、嵌套签名、授权、渠道、版本和 SHA-256，清理凭据。
 

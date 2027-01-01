@@ -29,7 +29,7 @@ fi
 python3 ../shared/generate-keyboard-catalog.py --check
 args=(--phase "$FUYAO_BUILD_PHASE")
 if [[ $sign == 1 ]]; then
-    if [[ -n $(git status --porcelain -- . ../shared ../Android/app/src/main/res/raw ../Android/build-logic/convention/src/main/kotlin/Versions.kt ../Android/build-baseline.properties) ]]; then
+    if [[ -n $(git status --porcelain -- . ../shared ../android/app/src/main/res/raw ../android/build-logic/convention/src/main/kotlin/Versions.kt ../android/build-baseline.properties) ]]; then
         echo "Commit the Apple build inputs before recording their signed source revision." >&2
         exit 1
     fi

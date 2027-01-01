@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 100
     env:
       MODE: ${{ github.event_name == 'push' && github.ref_type == 'tag' && !contains(github.ref_name, '-') && 'both' || inputs.mode || 'beta' }}
-      APP: project/Android
+      APP: project/android
     steps:
       - name: Check out the application
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -134,4 +134,4 @@ jobs:
           DEBUG_CERT_SHA256: ${{ vars.DEBUG_CERT_SHA256 }}
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;37.0.0'
-          python3 Android/tools/release.py publish --signed-packages packages
+          python3 android/tools/release.py publish --signed-packages packages

@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
     scripts = root / "apple/scripts"
     scripts.mkdir(parents=True)
-    (root / "Android").symlink_to(source.parents[1] / "Android")
+    (root / "android").symlink_to(source.parents[1] / "android")
     for name in ("ci-counter.sh", "reserve-build-number.py"):
         shutil.copy(source / name, scripts)
     variable = root / "variable"

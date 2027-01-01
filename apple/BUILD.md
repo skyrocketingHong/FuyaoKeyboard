@@ -150,7 +150,7 @@ The mobile local model runs on the CPU. Ranking and continuation networks load o
 
 ## Signing and distribution
 
-The marketing version and release baseline come from [Versions.kt](../Android/build-logic/convention/src/main/kotlin/Versions.kt) and [build-baseline.properties](../Android/build-baseline.properties). Preserve apple/.build-counter across clean builds. Signed builds use [reserve-build-number.py](scripts/reserve-build-number.py) once per batch. Xcode writes the same numeric and display build numbers to all targets before signing. Advance the baseline only after checking a release receipt.
+The marketing version and release baseline come from [Versions.kt](../android/build-logic/convention/src/main/kotlin/Versions.kt) and [build-baseline.properties](../android/build-baseline.properties). Preserve apple/.build-counter across clean builds. Signed builds use [reserve-build-number.py](scripts/reserve-build-number.py) once per batch. Xcode writes the same numeric and display build numbers to all targets before signing. Advance the baseline only after checking a release receipt.
 
 Explicitly set FUYAO_SIGN=1 to produce signed archives. Supply DEVELOPMENT_TEAM and configured identities and provisioning profiles. iOS requires FUYAO_IOS_IDENTITY, IOS_PROFILE and EXTENSION_PROFILE. Mac requires FUYAO_MAC_IDENTITY, FUYAO_INSTALLER_IDENTITY, MAC_PROFILE and IME_PROFILE. Archives, symbols and verification records are grouped by channel, platform and build number under build/apple/. Check the commit, signatures, architecture, versions, groups and SHA-256 records. Leave signed bundles untouched.
 

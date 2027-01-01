@@ -5,13 +5,13 @@ on:
       - 'apple/**'
       - 'shared/**'
       - '.github/workflows/apple*.yml'
-      - 'Android/build-baseline.properties'
-      - 'Android/build-logic/convention/src/main/kotlin/Versions.kt'
-      - 'Android/app/src/main/res/raw/**'
-      - 'Android/app/src/main/res/values*/strings_picker*.xml'
-      - 'Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/input/keyboard/**'
-      - 'Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/input/picker/**'
-      - 'Android/app/src/main/java/ing/fuyaoskyrocket/keyboard/input/popup/PopupPreset.kt'
+      - 'android/build-baseline.properties'
+      - 'android/build-logic/convention/src/main/kotlin/Versions.kt'
+      - 'android/app/src/main/res/raw/**'
+      - 'android/app/src/main/res/values*/strings_picker*.xml'
+      - 'android/app/src/main/java/ing/fuyaoskyrocket/keyboard/input/keyboard/**'
+      - 'android/app/src/main/java/ing/fuyaoskyrocket/keyboard/input/picker/**'
+      - 'android/app/src/main/java/ing/fuyaoskyrocket/keyboard/input/popup/PopupPreset.kt'
   push:
     branches: [main, beta, 'beta/**']
     tags: ['v[0-9]+.[0-9]+.[0-9]+-beta*']

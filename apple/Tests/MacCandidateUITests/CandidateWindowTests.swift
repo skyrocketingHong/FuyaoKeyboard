@@ -402,7 +402,7 @@ import Testing
 
 @Test func macRadicalIndexOrdersGroupsWithoutReorderingTheirWords() throws {
     let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { value, _ in value.deletingLastPathComponent() }
-    let data = try Data(contentsOf: root.appending(path: "Android/app/src/main/res/raw/cjk_meta.bin"))
+    let data = try Data(contentsOf: root.appending(path: "android/app/src/main/res/raw/cjk_meta.bin"))
     let index = try #require(HanIndex(data))
     let words = ["河", "何", "候", "一", "三", "海", "水", "𠀀"].enumerated()
         .map { Candidate(index: $0.offset, text: $0.element) }

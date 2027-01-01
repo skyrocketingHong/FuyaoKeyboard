@@ -20,11 +20,11 @@
 		C0E698D4CB57BEBD8D696C77 = { isa = PBXFileSystemSynchronizedRootGroup; path = "macOS/CandidatePanel"; sourceTree = "<group>"; };
 		E9370C531337ECFAEF0B1521 = { isa = PBXFileSystemSynchronizedRootGroup; path = "macOS/InputMethod"; sourceTree = "<group>"; };
 		921D651782DA6EEA52AC5E4E = { isa = PBXFileSystemSynchronizedRootGroup; path = "macOS/Settings"; sourceTree = "<group>"; };
-		152D84BBA195E054C3CDEAC4 = { isa = PBXFileReference; lastKnownFileType = file; path = "../Android/app/src/main/res/raw/cjk_meta.bin"; sourceTree = "<group>"; };
-		714983ABB5D0936B9E05FCDD = { isa = PBXFileReference; lastKnownFileType = file; path = "../Android/app/src/main/res/raw/cjk_notices.txt"; sourceTree = "<group>"; };
-		A882AFF4962F03EB389AAB45 = { isa = PBXFileReference; lastKnownFileType = file; path = "../Android/app/src/main/res/raw/emoji_keywords.tsv"; sourceTree = "<group>"; };
-		5EB340430FFB0850656B9C98 = { isa = PBXFileReference; lastKnownFileType = file; path = "../Android/app/src/main/res/raw/emoji_locales.tsv"; sourceTree = "<group>"; };
-		488EB75798D0508D5EA1141A = { isa = PBXFileReference; lastKnownFileType = file; path = "../Android/app/src/main/res/raw/emoji_licenses.txt"; sourceTree = "<group>"; };
+		152D84BBA195E054C3CDEAC4 = { isa = PBXFileReference; lastKnownFileType = file; path = "../android/app/src/main/res/raw/cjk_meta.bin"; sourceTree = "<group>"; };
+		714983ABB5D0936B9E05FCDD = { isa = PBXFileReference; lastKnownFileType = file; path = "../android/app/src/main/res/raw/cjk_notices.txt"; sourceTree = "<group>"; };
+		A882AFF4962F03EB389AAB45 = { isa = PBXFileReference; lastKnownFileType = file; path = "../android/app/src/main/res/raw/emoji_keywords.tsv"; sourceTree = "<group>"; };
+		5EB340430FFB0850656B9C98 = { isa = PBXFileReference; lastKnownFileType = file; path = "../android/app/src/main/res/raw/emoji_locales.tsv"; sourceTree = "<group>"; };
+		488EB75798D0508D5EA1141A = { isa = PBXFileReference; lastKnownFileType = file; path = "../android/app/src/main/res/raw/emoji_licenses.txt"; sourceTree = "<group>"; };
 		2C8418038645962672FF5382 = { isa = PBXFileReference; lastKnownFileType = "text.json"; path = "../shared/KeyboardCatalog.json"; sourceTree = "<group>"; };
 		7AD3EE42E46CF6B7473F2F6E = { isa = PBXFileReference; lastKnownFileType = text; path = "Notices/ZIPFoundation.txt"; sourceTree = "<group>"; };
 		5125EB623B0CBE798809C250 = { isa = PBXFileReference; lastKnownFileType = "folder.iconcomposer.icon"; path = "AppIcon.icon"; sourceTree = "<group>"; };
