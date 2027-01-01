@@ -9,7 +9,10 @@ data class InputMethodEntry(
     val uniqueName: String,
     val displayName: String,
     val schemaName: String = "",
-    val schemaId: String = ""
+    val schemaId: String = "",
+    val profileId: String = "",
+    val language: String = "",
+    val method: String = ""
 ) {
     val ascii: Boolean get() = uniqueName == "keyboard-us"
 }

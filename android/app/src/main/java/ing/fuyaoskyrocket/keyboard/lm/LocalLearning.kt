@@ -266,7 +266,7 @@ internal object LocalLearning {
                 if (word.any(Char::isDigit) && !prefs.lmSpecial.getValue()) return@launch
                 val choiceAllowed = feedback != null && feedback.position > 0 && prefs.lmMemory.getValue()
                 // Do not hold the score cache lock while reading packaged lexical tables.
-                val dictionary = if (choiceAllowed && isPhrase(word))
+                val dictionary = if (choiceAllowed && isPhrase(word) && feedback?.schema?.startsWith("native:") != true)
                     runCatching { LocalCandidates.dictionary() }.getOrNull() else null
                 synchronized(this@LocalLearning) {
                     if (!ModelPolicy.learning(ticket)) return@launch
@@ -336,7 +336,8 @@ internal object LocalLearning {
         app.coroutineScope.launch(writer) {
             runCatching {
                 if (!ModelPolicy.learning(ticket) || !ModelPolicy.sentences) return@launch
-                val dictionary = runCatching { LocalCandidates.dictionary() }.getOrNull()
+                val dictionary = if (spans.first().feedback.schema.startsWith("native:")) null
+                    else runCatching { LocalCandidates.dictionary() }.getOrNull()
                 synchronized(this@LocalLearning) {
                     if (!ModelPolicy.learning(ticket) || !ModelPolicy.sentences) return@launch
                     val owners = spans.map { it.feedback.committed ?: return@launch }

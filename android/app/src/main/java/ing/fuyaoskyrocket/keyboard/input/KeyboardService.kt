@@ -220,7 +220,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         val owner = modelEditor ?: return
         if (access != ModelAccess.Context || !currentInputStarted || editorBusy() ||
             !prefs.keyboard.lmCursor.getValue() || !prefs.keyboard.lmContext.getValue() ||
-            !prefs.keyboard.lmNext.getValue() || !ModelPolicy.enabled()) return
+            ing.fuyaoskyrocket.keyboard.profiles.Profiles.current()?.predict != true || !ModelPolicy.enabled()) return
         val taps = owner.touches.get()
         cursorJob = lifecycleScope.launch {
             delay(85)
@@ -302,7 +302,11 @@ open class KeyboardService : LifecycleInputMethodService() {
             }
         }
         modelEditor = next
-        postRimeJob { setModelEditor(next) }
+        val remembered = info?.packageName?.takeIf { access == ModelAccess.Context && next != null }
+        postRimeJob {
+            ing.fuyaoskyrocket.keyboard.profiles.Profiles.forEditor(remembered)
+            setModelEditor(next)
+        }
     }
 
     private fun releaseModel() {
@@ -545,7 +549,7 @@ open class KeyboardService : LifecycleInputMethodService() {
             val success = if (entry.ascii) {
                 activateIme(entry.uniqueName)
                 currentIme().ascii
-            } else selectInputSchema(entry.schemaId)
+            } else selectInputSchema(entry.profileId.ifEmpty { entry.schemaId })
             withContext(Dispatchers.Main.immediate) {
                 if (valid()) {
                     if (success) host.returnToKeys() else toast(R.string.rime_operation_failed)

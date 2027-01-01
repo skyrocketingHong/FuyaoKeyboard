@@ -16,13 +16,8 @@ import ing.fuyaoskyrocket.keyboard.input.dialog.showKeyboardMenu
 import ing.fuyaoskyrocket.keyboard.input.keyboard.LandscapeLayout
 import ing.fuyaoskyrocket.keyboard.input.bar.ToolbarAction
 import ing.fuyaoskyrocket.keyboard.input.bar.toolbarResources
-import ing.fuyaoskyrocket.keyboard.lm.InputMode
-import ing.fuyaoskyrocket.keyboard.lm.InputModel
-import ing.fuyaoskyrocket.keyboard.lm.ModeChange
-import ing.fuyaoskyrocket.keyboard.lm.applyMode
-import ing.fuyaoskyrocket.keyboard.lm.changeNeeded
+import ing.fuyaoskyrocket.keyboard.profiles.Profiles
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
-import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import ing.fuyaoskyrocket.keyboard.utils.toast
 import kotlinx.coroutines.CancellationException
@@ -51,53 +46,26 @@ internal class StatusActions(private val service: KeyboardService) {
         })
     }
 
-    /** No network I/O or file pickers from the IME. The settings page confirms missing data. */
     fun inputModes(anchor: View) {
         dismiss()
-        val active = InputMode.current()
         val labels = anchor.context.toolbarResources()
+        val profile = Profiles.current()
         show(anchor, buildList {
-            for (mode in InputModel.entries) {
-                add(KeyboardMenuItem(labels.getString(mode.stringRes), mode == active.model) {
-                    changeMode(active.copy(model = mode))
+            if (profile?.language == "zh-Hans") {
+                add(KeyboardMenuItem(labels.getString(R.string.lm_local), profile.model) {
+                    Profiles.update(profile.id) { it.copy(model = !it.model,
+                        rank = it.rank || !it.predict) }
                 })
             }
-            add(KeyboardMenuItem(labels.getString(R.string.lm_mode), divider = true) {
+            add(KeyboardMenuItem(labels.getString(R.string.lm_mode), divider = isNotEmpty()) {
                 AppUtil.launchMainToInputModel(service)
             })
         })
     }
 
-    private fun changeMode(requested: InputMode) {
-        lookup = service.lifecycleScope.launch {
-            try {
-                val updates = RimeUpdateService.manager.state
-                val before = updates.value
-                if (before.isInProgress || RimeRepository.busy.value) return@launch service.toast(R.string.lm_busy)
-                val state = RimeUpdateService.wanxiangStatus()
-                if (before !== updates.value || RimeRepository.busy.value) return@launch service.toast(R.string.lm_busy)
-                val next = requested.forInstalled(state)
-                if (next.changeNeeded(state) == ModeChange.ModelRequired) {
-                    service.toast(R.string.wanxiang_required)
-                    AppUtil.launchMainToInputModel(service)
-                    return@launch
-                }
-                val job = next.applyMode(state) { service.toast(next.model.stringRes) }
-                if (job != null) {
-                    job.join()
-                    if (updates.value is ing.fuyaoskyrocket.keyboard.rime.update.UpdateState.Failed)
-                        service.toast(R.string.rime_operation_failed)
-                }
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
-                service.toast(R.string.rime_operation_failed)
-            }
-        }
-    }
-
     fun open(anchor: View, shortcut: ToolbarAction) {
         dismiss()
+        if (shortcut == ToolbarAction.Schema) return service.openLanguagePicker(anchor)
         lookup = service.postRimeJob {
             val action = statusArea().firstOrNull {
                 if (shortcut == ToolbarAction.Schema) it.name == "schema" && it.icon == "rime"

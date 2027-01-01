@@ -3,6 +3,7 @@ package ing.fuyaoskyrocket.keyboard.lm
 
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigLeaf
+import ing.fuyaoskyrocket.keyboard.profiles.Profiles
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -33,8 +34,13 @@ internal object ModelPolicy {
             field = value
             invalidate()
         }
-    fun enabled(ticket: Long = current) = gate.accepts(ticket, prefs.inputModel.getValue())
-    fun learning(ticket: Long = current) = !restoring && enabled(ticket) && prefs.lmLearning.getValue()
+    fun enabled(ticket: Long = current) = ticket == current && Profiles.current()?.let {
+        it.model && it.language == "zh-Hans" && (it.rank || it.predict)
+    } == true
+
+    // Permission to learn is separate from permission to load a neural model.
+    fun learning(ticket: Long = current) = !restoring && ticket == current && prefs.lmLearning.getValue() &&
+        Profiles.current()?.let { it.native && it.learn && it.language == "zh-Hans" } == true
     val associations get() = prefs.lmMemory.getValue() && prefs.lmAssociation.getValue()
     val sentences get() = associations && prefs.lmSentenceLearning.getValue()
     fun keyLearning(ticket: Long = current) = learning(ticket) && prefs.lmKeyLearning.getValue()

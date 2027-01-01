@@ -28,7 +28,7 @@ Java_ing_fuyaoskyrocket_keyboard_core_SmartConversion_00024Rules_convertChinese(
         JNIEnv *env, jclass, jstring directory, jstring text, jboolean traditional) {
     return rimeGuard("convertChinese", static_cast<jstring>(nullptr), [&]() -> jstring {
         const auto source = toStd(env, text);
-        if (source.empty() || source.size() > 576 || source.find('\0') != std::string::npos) return nullptr;
+        if (source.empty() || source.size() > 65536 || source.find('\0') != std::string::npos) return nullptr;
         const auto config = toStd(env, directory) + (traditional ? "/s2t.json" : "/t2s.json");
         auto converter = opencc_open(config.c_str());
         if (!converter || converter == reinterpret_cast<void *>(-1)) return nullptr;

@@ -3,6 +3,7 @@ package ing.fuyaoskyrocket.keyboard.lm
 
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.profiles.Profiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -78,7 +79,7 @@ internal object KeyboardModel {
     }
 
     suspend fun predict(editor: ModelEditor, text: String?, dictionaryId: String, preserve: (LocalOrder?) -> Unit): LocalOrder? {
-        if (!editor.bound || !prefs.lmNext.getValue()) return null
+        if (!editor.bound || Profiles.current()?.predict != true) return null
         val contextual = prefs.lmContext.getValue()
         val right = contextual && prefs.lmRight.getValue()
         val cursor = when {
@@ -93,7 +94,7 @@ internal object KeyboardModel {
         return TextModels.use(editor) { model ->
             if (!editor.valid) return@use null
             val phrases = prefs.lmPhrases.getValue()
-            val lexicon = if (phrases) LocalCandidates.dictionary() else null
+            val lexicon = if (phrases && Profiles.current()?.native == false) LocalCandidates.dictionary() else null
             val predicted = model.predictions(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
             val learning = editor.personalized && ModelPolicy.learning() && LocalLearning.ready
             val ending = if (learning && ModelPolicy.associations)

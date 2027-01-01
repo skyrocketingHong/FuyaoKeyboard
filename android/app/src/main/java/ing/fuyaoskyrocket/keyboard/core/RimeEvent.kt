@@ -59,7 +59,7 @@ sealed class RimeEvent<T>(open val data: T) {
                 !conversion && it.valid && it.bound && bindingTicket == ModelPolicy.current
             }
             internal val learningTicket get() = bindingTicket.takeIf {
-                boundEditor != null && TextModels.matchesLanguage()
+                boundEditor != null && (feedback?.schema?.startsWith("native:") == true || TextModels.matchesLanguage())
             }
 
             override fun toString() = "CommitString(length=${text.length})"

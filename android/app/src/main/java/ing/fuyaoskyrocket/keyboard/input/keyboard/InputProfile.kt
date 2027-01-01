@@ -54,8 +54,13 @@ internal enum class InputProfile(
     }
 }
 
-internal fun InputMethodEntry.profile() = if (ascii) InputProfile.English else
-    InputProfile.resolve(schemaId, schemaName, AppPrefs.getInstance().keyboard.schemaProfiles.getValue())
+internal fun InputMethodEntry.profile() = when {
+    ascii -> InputProfile.English
+    method == "t9" -> InputProfile.Numeric
+    language.isNotEmpty() -> InputProfile.entries.firstOrNull { it.tag == language }
+        ?: if (language.startsWith("yue")) InputProfile.Cantonese else InputProfile.Other
+    else -> InputProfile.resolve(schemaId, schemaName, AppPrefs.getInstance().keyboard.schemaProfiles.getValue())
+}
 
 internal fun layoutForInput(ime: InputMethodEntry, numericEditor: Boolean) =
     if (numericEditor) NumberKeyboard.Name else ime.profile().keyboard

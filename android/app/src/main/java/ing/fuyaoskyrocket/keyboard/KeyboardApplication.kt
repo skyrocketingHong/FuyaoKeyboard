@@ -67,7 +67,7 @@ class KeyboardApplication : Application() {
     private fun refreshLearning() {
         if (!isDirectBootMode) HistoryRefresh.settingsChanged()
         LocalLearning.prepare()
-        if (isDirectBootMode || !ModelPolicy.learning() || !AppPrefs.getInstance().keyboard.lmHistory.getValue()) {
+        if (isDirectBootMode || !HistoryRefresh.enabled) {
             LocalLearning.releaseHistory()
             return
         }

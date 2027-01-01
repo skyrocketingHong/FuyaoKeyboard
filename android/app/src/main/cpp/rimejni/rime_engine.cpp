@@ -129,7 +129,6 @@ RimeSessionId session() {
     active = engine->create_session();
     if (active) {
         engine->set_property(active, "client_app", client.c_str());
-        engine->set_option(active, "fuyao_host_conversion", true);
     }
     return active;
 }

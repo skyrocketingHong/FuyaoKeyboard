@@ -268,7 +268,6 @@ Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_switchSchema(JNIEnv *env, jclas
     return rimeGuard("switchSchema", false, [&] {
         auto id = fuyao::session();
         if (!id || !rimeApi()->select_schema(id, toStd(env, schema).c_str())) return false;
-        rimeApi()->set_option(id, "fuyao_host_conversion", true);
         return true;
     });
 }

@@ -12,7 +12,8 @@ import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import splitties.dimensions.dp
 
 private fun InputMethodEntry.matches(current: InputMethodEntry) =
-    if (ascii) current.ascii else !current.ascii && schemaId == current.schemaId
+    if (ascii) current.ascii else !current.ascii &&
+        (if (profileId.isEmpty()) schemaId == current.schemaId else profileId == current.profileId)
 
 internal fun nextKeyboard(entries: List<InputMethodEntry>, current: InputMethodEntry): InputMethodEntry? {
     if (entries.isEmpty()) return null
@@ -30,7 +31,10 @@ internal fun InputView.languagePicker(
             val selected = entry.matches(current)
             val title = if (entry.ascii) labels.getString(R.string.rime_ascii_mode)
                 else entry.schemaName.ifBlank { entry.schemaId }
-            val detail = if (selected) entry.profile().language(labels).takeUnless { it == title } else null
+            val detail = if (entry.ascii) null else listOfNotNull(
+                labels.getString(if (entry.schemaId.startsWith("native:")) R.string.profiles_native else R.string.rime_title),
+                entry.profile().language(labels).takeUnless { it == title }
+            ).joinToString(" / ")
             add(KeyboardMenuItem(title, selected, detail) { choose(entry) })
         }
     }
