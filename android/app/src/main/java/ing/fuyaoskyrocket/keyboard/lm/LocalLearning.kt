@@ -164,6 +164,7 @@ internal object LocalLearning {
     private fun changed() { revision.value++ }
 
     fun prepare() {
+        HistoryImports.prepare()
         if (app.isDirectBootMode || !ModelPolicy.learning()) return
         app.coroutineScope.launch(writer) {
             runCatching { synchronized(this@LocalLearning) { if (ModelPolicy.learning()) load() } }
@@ -216,7 +217,8 @@ internal object LocalLearning {
         } else emptyList()
         val synced = if (dictionary.isNotBlank() && prefs.lmHistory.getValue())
             history.lookup(if (schema == "native:pinyin") "fuyao_rime" else dictionary, raw, ::allowHistory) else emptyList()
-        return (personal + synced.map { Recall(it, false, 1) }).distinctBy { it.text }.take(16)
+        val imported = if (ready) HistoryImports.lookup(schema, raw, ::allowHistory) else emptyList()
+        return (personal + (imported + synced).map { Recall(it, false, 1) }).distinctBy { it.text }.take(16)
     }
 
     @Synchronized fun continuations(context: String, dictionary: String): List<Recall> {
@@ -447,6 +449,7 @@ internal object LocalLearning {
             replace(Ledger(Preferences(cleared=next())), emptyMap())
             releaseHistory()
         }
+        HistoryImports.clear()
         if (prefs.lmHistory.getValue()) prefs.lmHistory.setValue(false)
     }
 

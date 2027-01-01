@@ -1,0 +1,15 @@
+<resources>
+    <string name="history_import_title">Importar selecciones de Rime</string>
+    <string name="history_import_note">Funciona con Pinyin, Flypy y T9 de Fuyao sin modelo. Activa la personalización, las sugerencias aprendidas y el aprendizaje de este perfil.</string>
+    <string name="history_import_local">Importar copia de sincronización local</string>
+    <string name="history_import_file">Elegir instantánea o copia de seguridad</string>
+    <string name="history_import_confirm">Se leen términos pinyin de una instantánea existente, un archivo .userdb.txt o una copia .fuyaokeyboardbackup sin cifrar. Se cifran en este dispositivo y se conserva la frecuencia mayor de cada duplicado. No se sincroniza ni se modifica Rime ni el diccionario personal.</string>
+    <string name="history_import_count">%1$d pares de palabra y lectura guardados</string>
+    <string name="history_import_result">Nuevos %1$d, actualizados %2$d, duplicados %3$d, omitidos %4$d.</string>
+    <string name="history_import_no_snapshot">No hay ninguna instantánea local de pinyin válida. Sincroniza Rime manualmente o elige un archivo.</string>
+    <string name="history_import_failed">No se pudo importar. Comprueba la instantánea de pinyin o la copia de Rime sin cifrar, los permisos y el espacio disponible.</string>
+    <string name="history_import_clear">Borrar registros importados</string>
+    <string name="history_import_clear_note">Solo se borran los registros importados manualmente. Se conservan el diccionario personal, los originales y los ajustes del índice.</string>
+    <string name="history_import_cleared">Registros importados borrados</string>
+    <string name="history_import_clear_failed">No se pudieron borrar los registros importados</string>
+</resources>

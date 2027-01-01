@@ -1,0 +1,15 @@
+<resources>
+    <string name="history_import_title">Rime-Wortauswahl importieren</string>
+    <string name="history_import_note">Funktioniert mit Fuyao-Pinyin, Flypy und T9 ohne Modell. Aktiviere personalisiertes Lernen, gelernte Vorschläge und das Lernen für dieses Profil.</string>
+    <string name="history_import_local">Lokalen Abgleichstand importieren</string>
+    <string name="history_import_file">Stand oder Sicherung auswählen</string>
+    <string name="history_import_confirm">Pinyin-Einträge aus einem vorhandenen Stand, einer .userdb.txt-Datei oder einer unverschlüsselten .fuyaokeyboardbackup-Datei werden lokal verschlüsselt gespeichert. Bei Duplikaten zählt der höhere Wert. Kein Abgleich und keine Änderung an Rime oder am persönlichen Wörterbuch.</string>
+    <string name="history_import_count">%1$d Wort-Lesart-Paare gespeichert</string>
+    <string name="history_import_result">Neu %1$d, aktualisiert %2$d, doppelt %3$d, übersprungen %4$d.</string>
+    <string name="history_import_no_snapshot">Kein lokaler Pinyin-Stand verfügbar. Synchronisiere Rime manuell oder wähle eine Datei.</string>
+    <string name="history_import_failed">Import fehlgeschlagen. Prüfe den Pinyin-Stand oder die unverschlüsselte Rime-Sicherung, die Berechtigungen und den freien Speicherplatz.</string>
+    <string name="history_import_clear">Importierte Einträge löschen</string>
+    <string name="history_import_clear_note">Nur manuell importierte Einträge werden gelöscht. Dein Wörterbuch, die ursprünglichen Dateien und die Indexeinstellungen bleiben erhalten.</string>
+    <string name="history_import_cleared">Importierte Einträge gelöscht</string>
+    <string name="history_import_clear_failed">Importierte Einträge konnten nicht gelöscht werden</string>
+</resources>

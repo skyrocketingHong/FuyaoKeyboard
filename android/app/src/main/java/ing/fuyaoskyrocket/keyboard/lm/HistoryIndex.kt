@@ -63,6 +63,21 @@ internal class HistoryIndex private constructor(private val dictionaries: Map<St
         private fun normalize(code: String) = code.filterNot { it.isWhitespace() || it == '\'' }
         private val frequency = Regex("""(?:^|\s)c=(-?\d+)(?:\s|$)""")
 
+        /** Call after validating the Rime snapshot header and size. Count unusable data rows only. */
+        internal fun visit(file: File, onRow: (String, String, Int) -> Unit): Int {
+            var skipped = 0
+            file.useLines { lines ->
+                for (line in lines) {
+                    if (line.startsWith('#') || line.startsWith("\uFEFF#") || line.isBlank()) continue
+                    val fields = if (line.length in 5..1024) line.split('\t', limit = 3) else emptyList()
+                    val count = fields.getOrNull(2)?.let { frequency.find(it)?.groupValues?.get(1)?.toIntOrNull() }
+                    if (count == null || count <= 0 || fields[0].isBlank() || fields[1].isBlank()) skipped++
+                    else onRow(fields[0], fields[1], count)
+                }
+            }
+            return skipped
+        }
+
         fun read(snapshots: List<File>): HistoryIndex {
             val dictionaries = mutableMapOf<String, Dictionary>()
             var words = 0
@@ -70,36 +85,28 @@ internal class HistoryIndex private constructor(private val dictionaries: Map<St
             for (file in snapshots.sortedBy { it.name }) {
                 val id = RimeSyncArchive.validateLocalSnapshot(file)
                 val db = dictionaries.getOrPut(id) { Dictionary() }
-                file.useLines { lines ->
-                    for (line in lines) {
-                        if (line.startsWith('#') || line.length !in 5..1024) continue
-                        val fields = line.split('\t', limit = 3)
-                        if (fields.size != 3 || fields[1].isBlank()) continue
-                        val code = normalize(fields[0])
-                        if (code.isEmpty()) continue
-                        val count = frequency.find(fields[2])?.groupValues?.get(1)?.toIntOrNull() ?: continue
-                        if (count <= 0) continue
-                        val word = fields[1]
-                        val key = learningId(word)
-                        val codeId = learningId(code)
-                        val encoded = key + codeId
-                        val existing = db.codes[encoded]
-                        if (existing == null && readings >= 200_000) continue
-                        val previous = db.counts[key]
-                        if (previous == null && words >= 100_000) continue
-                        if (previous == null) words++
-                        val maximum = maxOf(previous ?: 0, count)
-                        db.counts[key] = maximum
-                        val recall = word.length in 2..16 && word.all { it in '㐀'..'鿿' }
-                        if (recall && word.length >= 4) db.phrases[word] = maximum
-                        if (existing != null) {
-                            existing.count = maxOf(existing.count, count)
-                        } else {
-                            readings++
-                            val reading = Reading(if (recall) word else null, count)
-                            db.codes[encoded] = reading
-                            if (recall) db.candidates.getOrPut(codeId) { mutableListOf() }.add(reading)
-                        }
+                visit(file) { spelling, word, count ->
+                    val code = normalize(spelling)
+                    if (code.isEmpty()) return@visit
+                    val key = learningId(word)
+                    val codeId = learningId(code)
+                    val encoded = key + codeId
+                    val existing = db.codes[encoded]
+                    if (existing == null && readings >= 200_000) return@visit
+                    val previous = db.counts[key]
+                    if (previous == null && words >= 100_000) return@visit
+                    if (previous == null) words++
+                    val maximum = maxOf(previous ?: 0, count)
+                    db.counts[key] = maximum
+                    val recall = word.length in 2..16 && word.all { it in '㐀'..'鿿' }
+                    if (recall && word.length >= 4) db.phrases[word] = maximum
+                    if (existing != null) {
+                        existing.count = maxOf(existing.count, count)
+                    } else {
+                        readings++
+                        val reading = Reading(if (recall) word else null, count)
+                        db.codes[encoded] = reading
+                        if (recall) db.candidates.getOrPut(codeId) { mutableListOf() }.add(reading)
                     }
                 }
             }

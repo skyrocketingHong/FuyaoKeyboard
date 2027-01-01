@@ -1,0 +1,15 @@
+<resources>
+    <string name="history_import_title">Import Rime selections</string>
+    <string name="history_import_note">Works with Fuyao Pinyin, Flypy and T9 without a model. Enable personalized ranking, learned phrase suggestions and learning for this profile.</string>
+    <string name="history_import_local">Import local sync snapshot</string>
+    <string name="history_import_file">Choose snapshot or backup</string>
+    <string name="history_import_confirm">Read Pinyin terms from an existing snapshot, .userdb.txt or unencrypted .fuyaokeyboardbackup. Save encrypted data on this device and keep the higher count for duplicates. No sync, writes to Rime or changes to personal terms.</string>
+    <string name="history_import_count">%1$d word and reading pairs saved</string>
+    <string name="history_import_result">Added %1$d, updated %2$d, duplicates %3$d, skipped %4$d.</string>
+    <string name="history_import_no_snapshot">No usable local Pinyin snapshot. Sync manually in Rime or choose a file.</string>
+    <string name="history_import_failed">Import failed. Check the Pinyin snapshot or unencrypted Rime backup, file access and available space.</string>
+    <string name="history_import_clear">Clear imported records</string>
+    <string name="history_import_clear_note">Only manually imported records will be cleared. Personal terms, original snapshots and history index settings will remain.</string>
+    <string name="history_import_cleared">Imported records cleared</string>
+    <string name="history_import_clear_failed">Could not clear imported records</string>
+</resources>

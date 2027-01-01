@@ -427,15 +427,18 @@ object RimeRepository {
         Unit
     }
 
-    // Re-indexing a completed export is read-only. Do not acquire the workspace or reset the IME.
-    suspend fun refreshLearningHistory() = guarded {
-        withContext(Dispatchers.IO) {
-            if (HistoryRefresh.snapshotStale || !ing.fuyaoskyrocket.keyboard.lm.ModelPolicy.learning() ||
-                !ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs.getInstance().keyboard.lmHistory.getValue()) return@withContext
-            if (!ensureEngineLoaded(connection)) throw IOException(engineFailure())
-            awaitIdleBeforeChange(connection)
-            LocalLearning.updateHistory(syncDirectory(connection))
+    /** Only read the last completed export for this device. Never load librime or sync here. */
+    internal suspend fun <T> withLocalHistory(read: (File) -> T): T = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            check(!HistoryRefresh.snapshotStale)
+            read(historyDirectory(rimeDir))
         }
+    }
+
+    suspend fun refreshLearningHistory() {
+        if (!ing.fuyaoskyrocket.keyboard.lm.ModelPolicy.learning() ||
+            !ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs.getInstance().keyboard.lmHistory.getValue()) return
+        withLocalHistory { LocalLearning.updateHistory(it) }
     }
 
     /** Effective config of `configId` (patches from `<configId>.custom.yaml` included). */
