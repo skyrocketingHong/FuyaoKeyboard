@@ -199,11 +199,15 @@ def verify(bundle, mode, phase, team):
         require(modes["tsVisibleInputModeOrderedArrayKey"] == [mode_id] and
                 hans["TISInputSourceID"] == mode_id and hans["TISIntendedLanguage"] == "zh-Hans" and
                 hans["tsInputModeIsVisibleKey"] is True and hans["tsInputModeDefaultStateKey"] is True and
+                hans.get("TISIconIsTemplate") is True and
                 hans["tsInputModeMenuIconFileKey"] == template and hans["tsInputModePaletteIconFileKey"] == template,
                 "visible Chinese input mode")
         for language in ("en", "zh-Hans"):
             path = directory / "Resources" / (language + ".lproj") / "InfoPlist.strings"
             labels = json.loads(run("plutil", "-convert", "json", "-o", "-", path))
+            # The system menu reads this table directly, without falling back to Info.plist.
+            require(all(labels.get(key) == name for key in ("CFBundleName", "CFBundleDisplayName", source_id)),
+                    f"{language} localized input menu name")
             require(labels[mode_id].startswith(name + " "), "localized input mode name")
     elif mac:
         require(info["FuyaoInputSourceID"] == source_id and info["FuyaoInputMethodID"] == source_id + ".Fuyao" and
