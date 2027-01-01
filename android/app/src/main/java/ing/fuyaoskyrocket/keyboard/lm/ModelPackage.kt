@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard.lm
 
 import ing.fuyaoskyrocket.keyboard.input.voice.digest
+import ing.fuyaoskyrocket.keyboard.BuildConfig
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.DataInputStream
@@ -22,6 +23,8 @@ import java.util.zip.ZipFile
     val format: Int = 1, val buckets: List<Int> = emptyList(),
     val language: String = "", val parameters: Int = 0, val model_id: String = "", val input_adapters: List<String> = emptyList(),
     val modelVersion: String = "", val runtime: String = "", val ranker: String = "",
+    val searchPolicy: String = "", val debugOnly: Boolean = false,
+    val sourceJob: String = "", val sourceStep: Int = 0,
     val capabilities: List<String> = emptyList(), val maxCandidates: Int = 0
 )
 
@@ -35,7 +38,12 @@ internal fun supportsModelVersion(value: String): Boolean {
 }
 
 /** The version identifies weights. Only the runtime, tensor ABI and capabilities select execution. */
-private fun Manifest.checkRuntime() {
+private fun Manifest.checkRuntime(allowDebug: Boolean) {
+    if (debugOnly) {
+        require(allowDebug && format == 6 && sourceStep > 0 && sourceJob.isNotBlank())
+        require(modelVersion.substringBefore('+').contains('-'))
+    }
+    if (searchPolicy.isNotEmpty()) require(format == 6 && searchPolicy == "enhanced-v1")
     require(format in 1..6)
     if (format >= 5) {
         require(maxCandidates == JointInput.COUNT)
@@ -86,7 +94,7 @@ internal fun InputStream.copyBounded(file: File, limit: Int) {
 }
 
 /** Only fixed filenames are materialized. Exports can be at the root or inside one directory. */
-internal fun extractModel(zip: File, stage: File) = ZipFile(zip).use { archive ->
+internal fun extractModel(zip: File, stage: File, allowDebug: Boolean = BuildConfig.DEBUG) = ZipFile(zip).use { archive ->
     require(zip.length() in 1L..MODEL_ZIP_LIMIT.toLong() && archive.size() in 3..64)
     val entries = archive.entries().asSequence().toList()
     val manifest = entries.single { it.name.substringAfterLast('/') == "manifest.json" }
@@ -101,7 +109,7 @@ internal fun extractModel(zip: File, stage: File) = ZipFile(zip).use { archive -
     extract("manifest.json", 65536)
     extract("vocabulary.json", MIB)
     val manifestData = json.decodeFromString<Manifest>(stage.resolve("manifest.json").readText())
-    manifestData.checkRuntime()
+    manifestData.checkRuntime(allowDebug)
     when (manifestData.format) {
         1 -> extract(names.first { name -> entries.any { it.name == base + name } }, 128 * MIB)
         2, 3, 4, 5, 6 -> {
@@ -149,10 +157,11 @@ internal class ModelPackage(val file: File, val details: ModelDetails, val token
         if (details.specialized && device != ModelDevice.Cpu) file.resolveSibling(variants.getValue(device)) else null
 
     companion object {
-        suspend fun read(dir: File, knowledge: KnowledgeStore.Snapshot? = null): ModelPackage {
+        suspend fun read(dir: File, knowledge: KnowledgeStore.Snapshot? = null,
+                         allowDebug: Boolean = BuildConfig.DEBUG): ModelPackage {
             val manifest = json.decodeFromString<Manifest>(dir.resolve("manifest.json").readText())
             val arch = manifest.architecture
-            manifest.checkRuntime()
+            manifest.checkRuntime(allowDebug)
             require(manifest.opset == 18)
             val tokens = json.decodeFromString<List<String>>(dir.resolve("vocabulary.json").readText())
             require(tokens.size == manifest.active_vocab && tokens.size in 5..minOf(16384, arch.vocab_size))
@@ -195,7 +204,7 @@ internal class ModelPackage(val file: File, val details: ModelDetails, val token
                     json.decodeFromString(dir.resolve("syllables.json").readText()), graph?.let {
                         // The preview exercises the new search policy with a standard-size, validated graph.
                         val preview = manifest.format == 6 && arch.layers == 6 && manifest.modelVersion == "7.0.0-preview.1"
-                        PinyinPaths.read(it, search, dynamic?.lexicon, enhancedSearch = preview || dynamic != null)
+                        PinyinPaths.read(it, search, dynamic?.lexicon, enhancedSearch = manifest.searchPolicy == "enhanced-v1" || preview || dynamic != null)
                     }) else null
                 val updates = if (unified) TermUpdates(dir, manifest.files.getValue("vocabulary.json").sha256) else null
                 if (updates != null) codec?.extra = updates.current.entries

@@ -251,8 +251,8 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
         table.close()
         return@runBlocking
     }
-    extractModel(file, dir)
-    val pack = ModelPackage.read(dir)
+    extractModel(file, dir, allowDebug = true)
+    val pack = ModelPackage.read(dir, allowDebug = true)
     if (mode == "features") {
         // Use the shipped dictionary and pool filters. The answer is read only after packing.
         val dict = PinyinLexicon.load(File(root))
