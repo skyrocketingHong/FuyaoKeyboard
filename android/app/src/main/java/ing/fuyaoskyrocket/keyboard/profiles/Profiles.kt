@@ -63,31 +63,92 @@ internal data class ProfileCatalog(
     fun available(profile: KeyboardProfile, installed: (String) -> Boolean) =
         if (profile.native) installed(profile.method) else profile.schemaId in schemas
 
-    fun resolve(id: String?, installed: (String) -> Boolean): KeyboardProfile? {
-        fun get(key: String?) = items.firstOrNull { it.id == key && it.enabled && available(it, installed) }
-        return get(id) ?: get(defaultId) ?: items.firstOrNull { it.enabled && available(it, installed) }
-    }
+    fun enabled(installed: (String) -> Boolean) = items.filter { it.enabled && available(it, installed) }
+
+    private fun find(id: String?, installed: (String) -> Boolean) =
+        if (id == null) null else items.firstOrNull { it.id == id && it.enabled && available(it, installed) }
+
+    fun resolve(id: String?, installed: (String) -> Boolean): KeyboardProfile? =
+        find(id, installed) ?: find(defaultId, installed) ?: items.firstOrNull { it.enabled && available(it, installed) }
+
+    fun savedSelection(id: String?) =
+        id?.takeIf { key -> rememberLast && items.any { it.id == key && it.enabled } }
+
+    fun remembered(appId: String?, lastId: String?, installed: (String) -> Boolean): KeyboardProfile? =
+        find(appId, installed) ?: resolve(lastId.takeIf { rememberLast }, installed)
+
+    fun withDefault(id: String, installed: (String) -> Boolean): ProfileCatalog =
+        if (id == defaultId || find(id, installed) == null) this else copy(defaultId = id)
 
     /** Never erase a customization when a package is temporarily missing or a schema is disabled. */
     fun merge(additions: List<KeyboardProfile>, initialId: String? = null): ProfileCatalog {
         val seen = items.mapTo(mutableSetOf()) { it.id }
         val combined = items + additions.filter { seen.add(it.id) }
-        return copy(items = combined, defaultId = defaultId ?: initialId?.takeIf { it in seen }
+        fun valid(id: String?) = id?.takeIf { key -> combined.any { it.id == key && it.enabled } }
+        return copy(items = combined, defaultId = valid(defaultId) ?: valid(initialId)
             ?: combined.firstOrNull { it.enabled }?.id)
     }
 
-    fun move(id: String, by: Int): ProfileCatalog {
+    /** A settings-only restore may omit the corresponding dictionaries. Keep customizations
+     * and the preferred ID, but never trust the saved availability of a Rime schema. */
+    fun restored(deployed: (String) -> Boolean): ProfileCatalog {
+        val valid = items.filter { it.id.isNotBlank() && it.name.isNotBlank() }.distinctBy { it.id }
+        return copy(items = valid, schemas = schemas.filterTo(mutableSetOf(), deployed)).merge(emptyList())
+    }
+
+    /** Drag offsets refer to visible rows only. Missing and disabled items keep their exact slots. */
+    fun move(id: String, by: Int, installed: (String) -> Boolean = { true }): ProfileCatalog {
+        val visible = enabled(installed).toMutableList()
+        val from = visible.indexOfFirst { it.id == id }
+        if (from < 0 || by == 0 || from + by !in visible.indices) return this
+        visible.add(from + by, visible.removeAt(from))
+        val ids = visible.mapTo(hashSetOf()) { it.id }
+        val ordered = visible.iterator()
+        return copy(items = items.map { if (it.id in ids) ordered.next() else it })
+    }
+
+    /** Disabling the last usable profile is rejected. Rejoining always appends to the switcher. */
+    fun replace(id: String, next: KeyboardProfile?, installed: (String) -> Boolean): ProfileCatalog? {
         val index = items.indexOfFirst { it.id == id }
-        if (index < 0 || index + by !in items.indices) return this
-        val next = items.toMutableList()
-        next.add(index + by, next.removeAt(index))
-        return copy(items = next)
+        if (index < 0) return null
+        val old = items[index]
+        if (next != null) {
+            require(next.id == id && next.schemaId == old.schemaId && next.name.isNotBlank())
+            if (!old.enabled && next.enabled && !available(next, installed)) return null
+        }
+        val updated = items.toMutableList()
+        when {
+            next == null -> updated.removeAt(index)
+            !old.enabled && next.enabled -> { updated.removeAt(index); updated.add(next) }
+            else -> updated[index] = next
+        }
+        val result = copy(items = updated)
+        val fallback = result.resolve(null, installed)
+        if (fallback == null && resolve(null, installed) != null) return null
+        if (updated.any { it.id == defaultId && it.enabled }) return result
+        return result.copy(defaultId = fallback?.id ?: updated.firstOrNull { it.enabled }?.id)
+    }
+
+    fun suggestedName(name: String): String {
+        val used = items.mapTo(hashSetOf()) { it.name }
+        val base = name.trim()
+        var candidate = base
+        var number = 2
+        while (candidate in used) candidate = "$base ${number++}"
+        return candidate
+    }
+
+    fun appendCopy(source: KeyboardProfile, name: String, installed: (String) -> Boolean): ProfileCatalog {
+        val copy = source.copy(id = "copy:${UUID.randomUUID()}", name = suggestedName(name),
+            enabled = available(source, installed))
+        return merge(listOf(copy))
     }
 }
 
 /** Settings and the IME share this instance. Keep the hot path free of JSON parsing and disk writes. */
 internal object Profiles {
     private const val KEY = "keyboard_profiles_v1"
+    private const val LAST = "last_keyboard_profile"
     private val settings get() = AppPrefs.getInstance().keyboard
     private val prefs get() = settings.inputModel.sharedPreferences
     private val local by lazy {
@@ -101,32 +162,29 @@ internal object Profiles {
     private var active: String? = lastSelection()
     private var editor: String? = null
 
-    private fun lastSelection() = if (catalog.rememberLast) prefs.getString("last_keyboard_profile", null) else null
+    private fun lastSelection() = catalog.savedSelection(runCatching { prefs.getString(LAST, null) }.getOrNull())
 
     private fun read(): ProfileCatalog = runCatching {
         val raw = prefs.getString(KEY, null) ?: return ProfileCatalog()
-        json.decodeFromString<ProfileCatalog>(raw).also { data ->
-            require(data.items.all { it.id.isNotBlank() && it.name.isNotBlank() })
-            require(data.items.distinctBy { it.id }.size == data.items.size)
-        }.let { data ->
-            // Settings can be restored without the Rime package. Do not offer stale profiles
-            // before the engine has started, even if the restored default is a native profile.
-            data.copy(schemas = data.schemas.filterTo(mutableSetOf()) {
-                RimeRepository.files.hasDeployedSchema(listOf(it))
-            })
+        json.decodeFromString<ProfileCatalog>(raw).restored { id ->
+            RimeRepository.files.hasDeployedSchema(listOf(id))
         }
     }.getOrDefault(ProfileCatalog())
 
-    private fun publish(next: ProfileCatalog, force: Boolean = false) {
+    private fun publish(next: ProfileCatalog, force: Boolean = false, last: String? = lastSelection()) {
+        val saved = next.savedSelection(last)
         if (next != catalog) {
-            prefs.edit { putString(KEY, json.encodeToString(next)) }
+            prefs.edit {
+                putString(KEY, json.encodeToString(next))
+                putString(LAST, saved)
+            }
             catalog = next
         } else if (!force) return
         changes.value++
     }
 
     @Synchronized fun all() = catalog.items
-    @Synchronized fun enabled() = catalog.items.filter { it.enabled && available(it) }
+    @Synchronized fun enabled() = catalog.enabled(NativeLexicons::available)
     @Synchronized fun available(profile: KeyboardProfile) = catalog.available(profile, NativeLexicons::available)
     @Synchronized fun current() = catalog.resolve(active, NativeLexicons::available)
     @Synchronized fun default() = catalog.resolve(null, NativeLexicons::available)
@@ -136,14 +194,16 @@ internal object Profiles {
         val next = packageName?.takeIf { it.isNotBlank() && rememberApps && settings.lmLearning.getValue() }
         if (next == editor) return
         editor = next
-        if (rememberApps) select(next?.let { local.getString("app:$it", null) } ?: lastSelection())
+        if (rememberApps) {
+            val appId = next?.let { local.getString("app:$it", null) }
+            select(catalog.remembered(appId, lastSelection(), NativeLexicons::available)?.id)
+        }
     }
 
     var rememberLast: Boolean
         @Synchronized get() = catalog.rememberLast
         @Synchronized set(value) {
-            prefs.edit { putString("last_keyboard_profile", if (value) current()?.id else null) }
-            publish(catalog.copy(rememberLast = value))
+            if (catalog.rememberLast != value) publish(catalog.copy(rememberLast = value), last = current()?.id)
         }
 
     var cycleEnglish: Boolean
@@ -170,54 +230,62 @@ internal object Profiles {
         if (rememberApps && settings.lmLearning.getValue()) {
             editor?.let { local.edit { putString("app:$it", id) } }
         }
-        if (catalog.rememberLast) prefs.edit { putString("last_keyboard_profile", id) }
+        if (catalog.rememberLast) prefs.edit { putString(LAST, id) }
         select(id)
         return true
     }
 
     @Synchronized fun setDefault(id: String) {
-        if (catalog.resolve(id, NativeLexicons::available)?.id != id) return
-        val changed = active != id
-        active = id
-        if (catalog.rememberLast) prefs.edit { putString("last_keyboard_profile", id) }
-        publish(catalog.copy(defaultId = id), force = changed)
+        val next = catalog.withDefault(id, NativeLexicons::available)
+        if (next == catalog) return
+        // Changing the fallback is not an intentional keyboard switch. Pin the
+        // old effective choice for this session if it only came from the default.
+        active = current()?.id
+        publish(next)
     }
 
-    @Synchronized fun move(id: String, by: Int) = publish(catalog.move(id, by))
+    @Synchronized fun move(id: String, by: Int) = publish(catalog.move(id, by, NativeLexicons::available))
 
     @Synchronized fun update(id: String, edit: (KeyboardProfile) -> KeyboardProfile): Boolean {
         val item = catalog.items.firstOrNull { it.id == id } ?: return false
-        val changed = edit(item)
-        require(changed.id == id && changed.schemaId == item.schemaId && changed.name.isNotBlank())
-        return replace(id, changed)
+        return replace(id, edit(item))
     }
 
     private fun replace(id: String, next: KeyboardProfile?): Boolean {
-        var result = catalog.copy(items = catalog.items.mapNotNull { if (it.id == id) next else it })
-        if (next?.enabled != true || !available(next)) {
-            val replacement = result.resolve(null, NativeLexicons::available)
-            if (replacement == null && current() != null) return false
-            if (result.defaultId == id) result = result.copy(defaultId = replacement?.id)
+        val result = catalog.replace(id, next, NativeLexicons::available) ?: return false
+        if (next == null || catalog.items.first { it.id == id }.enabled != next.enabled) {
+            // A disabled item from an older build may still have local app entries.
+            // Never revive them on re-enable. A temporarily absent dictionary keeps them.
             if (active == id) active = null
-            if (lastSelection() == id) prefs.edit { remove("last_keyboard_profile") }
+            val obsolete = local.all.filter { (key, value) -> key.startsWith("app:") && value == id }
+            if (obsolete.isNotEmpty()) local.edit { obsolete.keys.forEach { remove(it) } }
         }
         publish(result)
         return true
     }
 
-    @Synchronized fun remove(id: String): Boolean {
-        if (catalog.items.none { it.id == id && it.isCopy } || !replace(id, null)) return false
-        val obsolete = local.all.filter { (key, value) -> key.startsWith("app:") && value == id }
-        if (obsolete.isNotEmpty()) local.edit { obsolete.keys.forEach { remove(it) } }
-        return true
-    }
+    @Synchronized fun remove(id: String) =
+        catalog.items.any { it.id == id && it.isCopy } && replace(id, null)
+
+    @Synchronized fun suggestedName(name: String): String = catalog.suggestedName(name)
 
     @Synchronized fun duplicate(id: String, name: String): String? {
-        val index = catalog.items.indexOfFirst { it.id == id }
-        if (index < 0 || name.isBlank()) return null
-        val copy = catalog.items[index].copy(id = "copy:${UUID.randomUUID()}", name = name)
-        publish(catalog.copy(items = catalog.items.toMutableList().apply { add(index + 1, copy) }))
-        return copy.id
+        val source = catalog.items.firstOrNull { it.id == id } ?: return null
+        if (name.isBlank()) return null
+        return appendCopy(source, name)
+    }
+
+    /** Some older templates changed method without changing ID. Always key a new setup independently. */
+    @Synchronized fun addNative(method: String): String? {
+        if (method !in nativeMethods || !NativeLexicons.available(method)) return null
+        val template = nativeTemplate(method)
+        return appendCopy(template, template.name)
+    }
+
+    private fun appendCopy(source: KeyboardProfile, name: String): String {
+        val next = catalog.appendCopy(source, name, NativeLexicons::available)
+        publish(next)
+        return next.items.last().id
     }
 
     @Synchronized fun sync(schemas: List<InputMethodEntry>, initialSchema: String? = null) {
@@ -248,13 +316,16 @@ internal object Profiles {
         publish(catalog.copy(schemas = ids, migrated = true).merge(additions, initial))
     }
 
+    private fun nativeTemplate(method: String): KeyboardProfile {
+        val language = nativeLanguage(method)
+        return KeyboardProfile("native:$method", KeyboardApplication.getInstance().getString(methodLabel(method)),
+            method = method, language = language, model = language == "zh-Hans", correct = settings.lmCorrection.getValue(),
+            predict = settings.lmNext.getValue(), conversions = settings.automaticConversions.getValue())
+    }
+
     @Synchronized fun installed(methods: Set<String>) {
-        val context = KeyboardApplication.getInstance()
         val additions = nativeMethods.filter { it in methods && NativeLexicons.available(it) }.mapIndexed { i, method ->
-            KeyboardProfile("native:$method", context.getString(methodLabel(method)), method = method,
-                language = nativeLanguage(method), enabled = i == 0, model = nativeLanguage(method) == "zh-Hans",
-                correct = settings.lmCorrection.getValue(), predict = settings.lmNext.getValue(),
-                conversions = settings.automaticConversions.getValue())
+            nativeTemplate(method).copy(enabled = i == 0)
         }
         var result = catalog.copy(migrated = true).merge(additions)
         if (result.resolve(null, NativeLexicons::available) == null && additions.isNotEmpty()) {
