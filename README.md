@@ -13,7 +13,7 @@
 <h1 align="center">FuyaoKeyboard</h1>
 
 <p align="center">
-  A personal Rime keyboard for Android (with iOS, iPadOS, and macOS in development), featuring an embedded engine, local prediction models, customizable skins, and offline dictation.
+  Android keyboard with Fuyao and Rime input profiles, optional on-device prediction, customizable skins and offline dictation. iOS, iPadOS and macOS editions are in development.
 </p>
 
 <p align="center">
@@ -28,15 +28,16 @@
 > [!NOTE]
 > This project is built and maintained for personal use. The source code is open for reference and learning only; **external feature requests, adaptation requests, or custom requirements are not accepted**.
 
-FuyaoKeyboard is a personal Rime keyboard currently available for Android 17 and later, with native **iOS, iPadOS, and macOS** editions actively in development. On Android, it builds on the frontend from fcitx5-android and embeds prebuilt `librime` 1.16.1 directly into the app so no separate Rime plugin APK is needed. Everyday typing, Rime schema management, in-app config updates, local language models and personalized learning, encrypted backups and sync, customizable skins, and offline voice dictation all live in one app.
+FuyaoKeyboard is a personal keyboard for Android 17 and later. It builds on the fcitx5-android frontend and offers two engines in one Android input method. Fuyao uses an independent offline dictionary. Rime uses the embedded `librime` 1.16.1. Both types of profiles can coexist and you can switch between them on the keyboard. Native **iOS, iPadOS and macOS** editions are in development.
 
 ## Features
 
-### Android (Available)
+### Android (current source)
 
-- **Built-in Rime engine and schema management**: Chinese input schemas and direct English input share one local Rime session. Enable, reorder, switch, or batch-manage schemas, edit YAML config files, and inspect deployment logs in the app. The APK ships without schemas or dictionaries, and removing a standalone schema keeps your user dictionaries and custom patches.
-- **Three input modes, local prediction models, and personalized learning**: Choose between **Traditional input** (optional Wanxiang grammar), **Smart input** (local FuyaoKeyboardLM), and **Hybrid enhancement** (default, combining Wanxiang with FuyaoKeyboardLM). Supports Format 4–6 models (including V6.1 S/M/L and V7 preview) across CPU (ONNX Runtime INT8), GPU (Vulkan FP16), and Qualcomm QNN HTP (NPU) with automatic hardware benchmarking. Features Pinyin lattice search, consecutive initials (`jwyqcf`, `fyjp`, `wdn`), mixed Chinese–English input (`zhexieapp`, `USB3.0jiekou`), typo suggestions (`↺`), context-aware ranking using text before and after the cursor, next-word / phrase / punctuation predictions, and publisher-signed dynamic dictionaries (`knowledge.zip`). Optional on-device personalized learning (off by default) adds encrypted personal phrase memory, contextual continuations, typing pattern calibration, Rime dictionary history lookup, and guarded automatic idle training with version rollback.
-- **Offline conversions and manual tools**: Type `一点五倍速` to offer `1.5倍速` or `两百块` to offer `200块钱`, `贰佰元整`, and `¥200.00`, along with fractions, dates, lunar dates, units, and arithmetic. The **Convert** tool works on selected text, active compositions, or manual expressions and component lookups across all input modes.
+- **Fuyao and Rime profiles** — Import a `.fydict` file to type Mandarin Pinyin, Flypy, T9, Cantonese Jyutping, Japanese Romaji or English without Rime configuration or a prediction model. Mandarin profiles offer Simplified or Traditional output. Pinyin supports abbreviations, directional fuzzy matching with selectable precedence, Chinese–English input and tap-to-accept corrections. Rime retains its YAML, dictionaries, scripts and candidate rules. Fuyao Jyutping and the separate Rime add-on `FuyaoJyutping-1.zip` work independently.
+- **One profile list** — Enable, reorder, rename or duplicate profiles and set a default. Copies can use the same dictionary with different spelling and model settings. By default the keyboard remembers the last profile. A saved choice for a specific app takes priority.
+- **Per-profile prediction** — FuyaoKeyboardLM currently supports Simplified Chinese only. Enable candidate ranking and post-commit prediction independently. Rime ranking only reorders existing candidates. Turn both options off to keep Rime output intact. Native Mandarin Pinyin can also expand spelling paths. Formats 4–6 support CPU, Vulkan and Qualcomm QNN HTP. V7 packages marked `debugOnly` are stored separately and intended only for current Beta builds. Signed dynamic dictionaries can be installed independently. Personal learning is off by default.
+- **Offline conversions** — Native Simplified Chinese profiles can suggest formats for numbers, currency, fractions, dates, lunar dates, units and calculations. The **Convert** tool handles selections, compositions, expressions and character component searches.
 - **In-app config updates, encrypted backup, and cross-device sync**: Update [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) directly from the app (including standalone keyboard editions and incremental diff packages), or import other date-tagged GitHub releases and local ZIPs/folders. Updates keep `installation.yaml` and user dictionaries and roll back on failure. Transfer settings, Rime snapshots, learning data, phrases, and clipboard history across editions via encrypted `.fkb` backups, schedule automatic backups, sync via shared folder or HTTPS WebDAV, or merge user dictionaries with desktop Rime using `.fuyaokeyboardbackup` archives.
 - **Classic, Gboard Pro, and Apple skins with unified backdrop**: All three skins share the same letter and number layouts, touch targets, and gestures while saving independent colors, blur, opacity, and corner radius. Classic keeps Fcitx5 key faces; Gboard Pro offers Material 3 Expressive, Liquid Glass, Glassmorphism, and Nothing styles; Apple brings an iOS-style layout and glass look. One continuous solid, image, or translucent backdrop (local blur, tinted gradient, and AGSL edge effect) extends seamlessly through the system and custom bottom bars across keys, candidates, quick settings, emoji, clipboard, and voice panels.
 - **Landscape layouts and pull-down quick settings** let you switch between a full-width keyboard, a floating keyboard with a three-dot handle and a split keyboard with an empty center, a number pad or a continuous background. Swipe down on the toolbar for an icon grid of tools, switches and active Rime schema options. Quick settings share the toolbar button catalog, icon choices and app language.
@@ -85,9 +86,9 @@ Pick **fuyaoLite** for most phones, including Xiaomi devices that already ship B
 
 ### First-time setup
 
-1. Open **Fuyao Keyboard** and choose **Download FuyaoRime**, **Import ZIP**, **Import folder**, or **Restore from a backup**.
-2. New installations default to the keyboard edition with Hybrid enhancement. To download just the schemas and dictionaries, use Smart input or turn off Wanxiang in Traditional input. Import FuyaoKeyboardLM separately as described in the [user guide](docs/GUIDE.md#input-model).
-3. Follow the prompts to enable and select **Fuyao Keyboard** in Android's input method settings.
+1. Open **Fuyao Keyboard**. Choose **Import offline dictionary** for a trusted `.fydict` file, or download FuyaoRime, import a Rime ZIP or folder, or restore a backup containing Rime schemas. The APK includes no base dictionary. Initial online installs of FuyaoRime and newly added FuyaoRime sources default to the Full edition. You can choose the Keyboard edition instead. Existing sources keep their selection.
+2. Enable and select **Fuyao Keyboard** in Android's input method settings. Open **Input profiles**, include the profiles you want in the keyboard switcher and set a default. You can add profiles from the other engine later.
+3. For optional prediction, import the Android package under **Input model**, then select the model and features in each profile. See the [user guide](docs/GUIDE.md#input-model).
 
 User Rime configuration files live in `Android/data/<package>/files/data/rime`.
 
@@ -110,13 +111,15 @@ A fresh checkout builds the Lite edition with CPU voice support (`./gradlew :app
 ## Architecture and Project Structure
 
 - **Android app and UI**: Kotlin 2.4 on Android 17 (API 37). Settings and setup use Jetpack Compose and [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06). Classic, Gboard Pro, and Apple renderers live in separate Android library modules that share the toolbar, candidate strip, and panels. Translucent keyboards combine regional blur, a tinted gradient, and an original AGSL edge effect.
-- **Android input and voice engines**: `libfuyao-rime.so` (C++17 and JNI) statically links prebuilt [librime](https://github.com/rime/librime) 1.16.1 with Lua, OpenCC, LevelDB, marisa, yaml-cpp, and glog, with key events, candidates, deployment, and sync serialized in Kotlin. Offline speech and local prediction models run on demand in an isolated non-exported `:inference` worker process.
+- **Android input and speech engines** — Kotlin routes input to the native decoder or [librime](https://github.com/rime/librime) by profile. `libfuyao-rime.so` connects Rime, Lua and related dependencies through JNI. `libfuyao-conversion.so` provides independent offline conversions and OpenCC. Speech, text inference and hardware projection run on demand in the non-exported `:inference`, `:text_inference` and `:text_projection` processes, respectively.
 - **Apple apps and shared core (In Development)**: Swift 6 targeting iOS, iPadOS, and macOS 27+. `apple/Sources/` provides the shared `KeyboardCore` and `RimeKit` modules backed by `librime` 1.18 XCFrameworks, consumed by the iOS/iPadOS app + UIKit keyboard extension and the macOS SwiftUI settings app + InputMethodKit input method.
 - **System integration**: HyperOS bottom-bar coloring, native keyboard haptics, and RichTap use reflection when supported and fall back to public Android APIs.
 
 ```text
 android/app/src/main/java/ing/fuyaoskyrocket/keyboard/
-├── core/           Rime engine API, event models, and lifecycle management
+├── core/           Input queue, composition, candidate events and lifecycle management
+├── nativeime/      Fuyao offline dictionary, spelling and decoding
+├── profiles/       Input profiles, keyboard switch order and profile settings
 ├── daemon/         Serialized Rime runtime daemon and connection dispatch
 ├── input/          IME service (KeyboardService), keyboard views, gestures, and remote input
 ├── lm/             Local prediction models (FuyaoKeyboardLM), ranking, and personalized learning

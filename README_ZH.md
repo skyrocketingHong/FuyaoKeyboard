@@ -13,7 +13,7 @@
 <h1 align="center">FuyaoKeyboard</h1>
 
 <p align="center">
-  个人使用的跨平台 Rime 输入法，现已支持 Android（iOS、iPadOS 与 macOS 开发中），内置引擎、本地预测模型、多套皮肤与离线语音听写。
+  Android 版支持扶摇原生输入和 Rime 方案，可选本地预测模型、键盘皮肤与离线语音听写。iOS、iPadOS 与 macOS 版开发中。
 </p>
 
 <p align="center">
@@ -28,15 +28,16 @@
 > [!NOTE]
 > 本项目为个人自用而开发，代码开源仅供学习与参考，**不接受任何外部功能需求、适配请求或定制诉求**。
 
-FuyaoKeyboard 是一款个人使用的 Rime 输入法，目前面向 Android 17 及以上设备提供正式版，同时正在积极开发原生的 **iOS、iPadOS 与 macOS** 版本。Android 版沿用 fcitx5-android 的前端，将预编译的 `librime` 1.16.1 直接编译进应用，无需单独安装 Rime 插件包；日常打字、Rime 方案管理、应用内配置更新、本地预测模型与个性化学习、加密备份与同步、键盘换肤及离线语音听写均整合在同一应用中。
+FuyaoKeyboard 是个人使用的跨平台输入法，支持 Android 17 及以上设备。Android 版沿用 fcitx5-android 前端，在同一个系统输入法内提供两种输入引擎。扶摇原生使用独立离线词库，Rime 使用应用内置的 `librime` 1.16.1。两类方案可以同时安装，在键盘上直接切换。**iOS、iPadOS 与 macOS** 版本仍在开发中。
 
 ## 主要特性
 
-### Android 版（已发布）
+### Android 版（当前源码）
 
-- **内置 Rime 引擎与方案管理**：中文输入方案和英文直输共用同一个本地 Rime 会话。应用内可直接启用、排序、切换或批量管理方案，编辑 YAML 配置文件并查看部署日志。APK 不预装输入方案和词典，删除独立方案时会保留个人词库和补丁。
-- **三种输入模式、本地预测模型与个性化学习**：提供 **传统输入**（可单独开关万象组句）、**智能输入**（本地 FuyaoKeyboardLM）和 **混合增强**（默认，结合万象与自研模型）。支持 Format 4 至 6 模型（含 V6.1 S/M/L 与 V7 预览版），覆盖 CPU（ONNX Runtime INT8）、GPU（Vulkan FP16）与高通 QNN HTP（NPU）后端并自动测速选型；支持拼音词图搜索、连续首字母简拼（如 `jwyqcf`、`fyjp`、`wdn`）、中英混输（如 `zhexieapp`、`USB3.0jiekou`）、邻键纠错（`↺`）、结合光标前后文排序、下一词 / 短句 / 句末标点联想，以及发布者签名的动态词库（`knowledge.zip`）。可选的本机个性化学习（默认关闭）支持加密个人短语记忆、上下文关联学习、按键习惯校准、Rime 历史词库索引，以及带验证保护和版本回滚的空闲自动训练。
-- **离线自动转换与手动工具**：输入“一点五倍速”可选 `1.5倍速`，输入“两百块”可选 `200块钱`、`贰佰元整` 或 `¥200.00`，并支持分数、日期、农历、单位与算式。工具栏的 **转换** 面板适用于选中文字、当前组字及手动算式或拆字查询，三种输入模式下均可使用。
+- **扶摇原生和 Rime 方案**　手动导入 `.fydict` 后可用普通话全拼、小鹤双拼、九键、粤拼、日语罗马音和英语，无需 Rime 配置或预测模型。普通话方案可切换简繁输出。全拼支持简拼、模糊音方向与优先级、中英文混输和点选纠错。Rime 方案继续使用自己的 YAML、词典、脚本和候选规则。原生粤拼与独立的 Rime 粤拼包 `FuyaoJyutping-1.zip` 可分别使用。
+- **统一管理输入方案**　在同一列表中启用、排序、重命名、复制和设置默认方案。复制方案可以为同一词库保留不同的拼写和模型设置。默认记住上次使用的方案，按应用保存的选择优先。
+- **按方案使用本地模型**　当前 FuyaoKeyboardLM 仅支持简体中文。候选重排和上屏后联想可分别开关。Rime 重排只调整已有候选顺序，关闭两项即可保留原始结果。原生全拼还可使用词图扩展。支持 Format 4 至 6、CPU、Vulkan 和高通 QNN HTP。带 `debugOnly` 标记的 V7 调试包仅供新版 Beta 试用，独立保存。签名动态词库可独立安装，个人学习默认关闭。
+- **离线转换**　原生简体中文方案可按需推荐数字、金额、分数、日期、农历、单位和算式等写法。工具栏的 **转换** 面板支持选中文字、组字、手动算式和拆字查询。
 - **应用内更新配置、加密备份与跨设备同步**：内置更新器可直接安装和更新 [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime)（支持键盘专用版与匹配的增量包），也兼容其他带日期标签的 GitHub Release 源及本地 ZIP/文件夹导入；更新保留 `installation.yaml` 与个人词库，失败时自动回滚。支持通过加密 `.fkb` 归档在标准版、HyperOS 版、Beta 版与 Apple 端之间迁移数据，支持定期备份、共享目录与 HTTPS WebDAV 同步，也可通过 `.fuyaokeyboardbackup` 与桌面端 Rime 双向合并词库。
 - **经典、Gboard Pro 与 Apple 三套皮肤及统一底栏背景**：三套皮肤共用相同的字母和数字键位、触控区和手势，各自独立保存配色、模糊、透明度和圆角。经典沿用 Fcitx5 键面，Gboard Pro 提供 Material 3 Expressive、液态玻璃、磨砂玻璃和 Nothing 黑红四种外观，Apple 提供 iOS 风格键面与玻璃质感。同一层纯色、图片或透明背景（局部模糊、雾面渐变与 AGSL 边缘光效）可延伸至系统与自绘底栏，覆盖按键、候选、快捷设置、表情、剪贴板与语音面板。
 - **横屏键盘布局与下拉快捷设置**　横屏可用全宽键盘、带三点拉手的悬浮键盘或左右分开的双手键盘。分离键盘可选中间留空、数字九宫格或背景相连。下拉工具栏可打开快捷设置，按图标选择操作、调整常用开关或切换 Rime 方案选项。面板与工具栏按钮设置共用功能列表、图标和应用语言。
@@ -85,9 +86,9 @@ FuyaoKeyboard 是一款个人使用的 Rime 输入法，目前面向 Android 17 
 
 ### 首次使用
 
-1. 打开 **Fuyao Keyboard**，选择“下载 FuyaoRime”、导入 ZIP、导入文件夹或从备份恢复。
-2. 新安装默认使用键盘专用版和混合增强。若只想下载方案和词库，选择智能输入，或选择传统输入并关闭万象。自研模型 FuyaoKeyboardLM 可独立导入，详见[使用指南](docs/GUIDE_ZH.md#输入模型)。
-3. 按引导在系统输入法设置中启用并切换到 **Fuyao Keyboard**。
+1. 打开 **Fuyao Keyboard**，选择 **导入原生词库** 并选取可信的 `.fydict`，或下载 FuyaoRime、导入 Rime ZIP / 文件夹、从含 Rime 方案的备份恢复。APK 不预装基础词库。首次在线安装 FuyaoRime 或新增其下载来源时默认选择完整版，也可改选键盘专用版。已有来源保留原选择。
+2. 按引导在系统输入法设置中启用并切换到 **Fuyao Keyboard**。打开 **输入方案**，把要用的方案加入键盘切换列表，选好默认方案。可继续添加另一种引擎的方案。
+3. 需要预测时，在 **输入模型** 中导入 Android 模型包，再到具体方案选择模型和功能。详见[输入方案与模型指南](docs/GUIDE_ZH.md#输入模型)。
 
 本机 Rime 用户配置存放在 `Android/data/<包名>/files/data/rime`。
 
@@ -110,13 +111,15 @@ cd android
 ## 架构与项目结构
 
 - **Android 应用与界面**：使用 Kotlin 2.4，面向 Android 17（API 37）。设置与引导页面基于 Jetpack Compose 和 [Miuix 0.9.5-rc06](https://github.com/compose-miuix-ui/miuix/tree/v0.9.5-rc06)。经典、Gboard Pro 和 Apple 三套皮肤拆分为独立 Android 库模块，共用工具栏、候选条和各面板。透明键盘在同一背景层叠加局部模糊、雾面渐变和原创 AGSL 边缘光效。
-- **Android 输入与语音引擎**：单原生库 `libfuyao-rime.so`（C++17 + JNI）静态链接预编译的 [librime](https://github.com/rime/librime) 1.16.1 及 Lua、OpenCC、LevelDB、marisa、yaml-cpp、glog，按键、候选、部署和同步操作在 Kotlin 层串行调度。离线语音识别与本地预测模型在独立的非导出 `:inference` 进程按需运行。
+- **Android 输入与语音引擎**　Kotlin 按输入方案调度原生解码器或 [librime](https://github.com/rime/librime)。`libfuyao-rime.so` 通过 JNI 接入 Rime 和 Lua 等依赖，`libfuyao-conversion.so` 独立提供离线转换和 OpenCC。语音识别、文本推理和硬件投影分别由非导出的 `:inference`、`:text_inference` 和 `:text_projection` 进程按需处理。
 - **Apple 应用与共享核心（开发中）**：基于 Swift 6 面向 iOS、iPadOS 与 macOS 27+。`apple/Sources/` 提供封装 `librime` 1.18 XCFramework 的共享 `KeyboardCore` 与 `RimeKit` 模块，供 iOS/iPadOS 主应用与 UIKit 键盘扩展，以及 macOS SwiftUI 设置应用与 InputMethodKit 输入法共用。
 - **厂商适配**：HyperOS 底栏配色、系统键盘触感和 RichTap 按需通过反射调用，不支持时自动回退到 Android 公开接口。
 
 ```text
 android/app/src/main/java/ing/fuyaoskyrocket/keyboard/
-├── core/           Rime 引擎抽象、事件模型与生命周期管理
+├── core/           输入队列、组字、候选事件与生命周期管理
+├── nativeime/      扶摇原生词库、音节匹配与解码
+├── profiles/       输入方案、键盘切换顺序与方案设置
 ├── daemon/         串行化的 Rime 运行时守护与连接调度
 ├── input/          输入法服务（KeyboardService）、键盘视图、手势与远程输入适配
 ├── lm/             本地预测模型（FuyaoKeyboardLM）、候选排序与个性化学习
