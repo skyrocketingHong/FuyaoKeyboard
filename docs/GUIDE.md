@@ -45,9 +45,12 @@ Open **Input profiles** on the home screen. The **Enabled profiles** list shows 
 | Restore missing resources | Under **Add input profile → Missing resources**, select the profile and follow the prompt to import the offline dictionary or redeploy the Rime schema. The profile retains its settings while resources are unavailable. |
 | Switch now | Tap **Use this profile** in the profile details. If switching fails, finish composing and wait for any deployment to complete before trying again. |
 | Set a default | Tap **Set as default** in the profile details or choose a default under **Switching preferences**. The current selection and the last-used record stay unchanged. |
-| Disable a profile | Turn off **Include in keyboard switcher**. This moves the entry to **Add input profile** and clears saved choices for it. Keep at least one working profile enabled. Disabling the default makes the first available profile the new default. |
+| Disable and keep settings | Hold a profile and tap **Disable profile**, or turn off **Include in keyboard switcher** in its details. Choose it under **Add input profile** to restore it with its settings. |
+| Delete a profile and its settings | Hold the profile or open its details, choose **Delete profile** and confirm. You can delete an original or a copy. Dictionaries, learning data, shared Rime files and other profiles stay intact. |
 
-Tap **Rename** to change a display name. Choose **Duplicate profile** and confirm the name to append an available copy to the list and open its details. Copies share the dictionary and keep separate model preferences. For example, duplicate Mandarin Pinyin to enable fuzzy matching in just one copy. Profiles using the same Rime schema can have different languages and keyboard layouts but share the YAML patch. Deleting a copy preserves the original, dictionary and learning data.
+At least one working profile must remain enabled. Disabling or deleting a profile clears saved choices for it. If it was the default, the first available profile becomes the new default. Restarting, syncing or reimporting a dictionary will not restore a deleted profile. To start fresh, open **Add input profile** and choose a native input method or a Rime schema with available resources. To recreate a copy, duplicate an existing profile.
+
+Tap **Rename** to change a display name. On a working profile, choose **Duplicate profile** and confirm the name to append a copy and open its details. Profiles can share a dictionary and keep separate language, layout and model preferences. Copies of a Rime profile also share the schema’s YAML patch. Default native names follow the app language. Custom names and copy names stay unchanged.
 
 Open **Input profiles → Switching preferences** to manage startup and cycling. A valid choice for the current app takes priority, followed by the last-used profile and then the default. If the default lacks resources, the keyboard temporarily uses the first available profile in the list.
 
@@ -55,11 +58,24 @@ Open **Input profiles → Switching preferences** to manage startup and cycling.
 - **Remember profile per app** is off by default. First enable **Personalized ranking** under **Input model → Learning and privacy**. Private fields never save app choices. Turning off per-app memory clears these choices on this device.
 - **Include direct English in keyboard rotation** is on by default. Turn it off to skip direct English when cycling with the globe key. The Chinese/English key still works for temporary switches. The separate English profile keeps its place in the list.
 
+### Input language and keyboard layout
+
+Open any Fuyao or Rime profile in **Input profiles**. Under **Input settings**, choose **Input language** and **Keyboard layout** independently. For example, duplicate Mandarin Pinyin, keep **QWERTY** on the original and choose **9-key keypad** on the copy. Both can use Simplified Chinese. Switching profiles restores the corresponding layout.
+
+The language picker shows localized names and BCP 47 tags such as `zh-Hans-CN`, `zh-Hant-TW`, `yue-Hant-HK` and `ja-JP`. For another language, select **Custom language tag** and review the recognized language before saving. The keyboard normalizes `zhcnhans` to `zh-Hans-CN`. Changing the language keeps the input method, dictionary and app language intact. For native Mandarin, set **Output script** to **Follow the language** or choose Simplified or Traditional Chinese explicitly. Rime schemas control their own character conversion.
+
+Keys 2–9 show `ABC`, `DEF`, `GHI`, `JKL`, `MNO`, `PQRS`, `TUV` and `WXYZ` in order. These are the primary labels and stay visible when secondary labels are hidden.
+
+- **Native Mandarin Pinyin** — Tap one group per letter. The T9 decoder uses the dictionary to resolve ambiguous spellings. For `nihao`, tap `MNO → GHI → GHI → ABC → MNO` (code `64426`), then choose a candidate. T9 is a layout for Mandarin Pinyin. Upgrades preserve enabled or customized legacy T9 profiles as Pinyin with the 9-key layout.
+- **Numeric Rime schemas** — T9 schemas receive digit codes directly and generate their own candidates.
+- **Other alphabetic profiles** — Tap a group, then choose a letter from the menu. Hold a group key to enter its digit. Jyutping can use digits 1–6 for tones during composition.
+- **Number entry** — Tapping `123` or entering a numeric field opens the standard number pad. The center pad on a split landscape keyboard also keeps its numeric behavior.
+
 ### Fuyao offline dictionary
 
 Obtain a trusted `.fydict` file such as `FuyaoKeyboard-Base-1.fydict`. See `NATIVE.md` in [FuyaoRime](https://github.com/skyrocketingHong/FuyaoRime) to build one. Compare the whole file's SHA-256 with the provider's published digest before import. Its internal checksum only detects damage. To update, select a file under **Input profiles → Add input profile → Import offline dictionary**. Keep a trusted earlier copy for recovery.
 
-The first import creates profiles for the available input methods and adds Mandarin Pinyin to the switcher by default. Choose other methods under **Add input profile**. Each profile shows its input method and keyboard layout. Mandarin Pinyin, Flypy and T9 offer Simplified or Traditional output. Chinese and Japanese profiles have switches for their respective punctuation. Pinyin and Jyutping support **Allow abbreviations**. Enter Jyutping with or without tone numbers 1–6 using the number row or secondary keys. Japanese Romaji and English use local dictionaries. The English profile keeps the typed spelling and offers word completions. Direct English input remains available separately.
+The first import creates five native profiles and enables Mandarin Pinyin. Open **Add input profile** for Mandarin Flypy, Cantonese Jyutping, Japanese Romaji and English. Pinyin and Jyutping support **Allow abbreviations**. Jyutping accepts input with or without tones, which you can enter from the number row or secondary keys. Chinese and Japanese profiles have switches for their respective punctuation. The English profile keeps the original spelling and offers word completions. Direct English remains available separately.
 
 Under **Mandarin Pinyin → Fuzzy Pinyin**, set a direction for each initial or final. With `z → zh`, typing `zi` can also match `zhi`. Choose **Both ways** for the reverse match as well. **Matching priority** offers **Prefer exact matches**, **Smart ranking** and **Prefer fuzzy matches**. **Suggest spelling corrections** is separate. Tap a suggestion marked `↺` to accept it. Selecting a partial match leaves the remaining code editable until you confirm the whole composition.
 
@@ -89,7 +105,7 @@ Automatic suggestions require a complete Chinese candidate or a recognized full 
 
 **Classic**, **Gboard Pro**, and **Apple** share the same letter and number layouts, touch targets, and gestures—switching skins changes styling and motion only.
 
-- The full-width letter keyboard has seven keys on the bottom row by default. Hiding the language key gives that width to the spacebar. The emoji key icon scales with key labels.
+- The full-width QWERTY layout has seven keys on the bottom row by default. Hiding the language key gives that width to the spacebar. The emoji key icon scales with key labels.
 - **Independent presets**: Each skin saves its own palette, blur, opacity, and top corner radius.
   - **Classic** uses the original Fcitx5 for Android key faces and rectangular key previews.
   - **Gboard Pro** provides four looks: Material 3 Expressive, Liquid Glass, Glassmorphism, and Nothing.
@@ -99,7 +115,7 @@ Automatic suggestions require a complete Chinese candidate or a recognized full 
 
 ### Keyboard appearance and live preview
 
-Open **Keyboard appearance** to adjust layout and styling with a live preview:
+Under **Keyboard appearance → Fonts and labels**, choose **QWERTY**, **9-key keypad** or **Numbers** to preview letter groups, labels and text sizes. The preview preserves your typing layout. To change the keyboard you type on, open a profile under **Input profiles** and adjust **Keyboard layout**.
 
 - Toolbar sizing is separate from toolbar button selection and ordering.
 - Candidate bar and preedit box side margins can be adjusted independently.
@@ -152,7 +168,7 @@ Open **Typing and gestures** to configure key behavior, shortcuts, and key feedb
 
 ### Input model
 
-Use **Input model** on the home screen to manage model files, inference devices, dynamic dictionaries and learning permissions. To enable model features, open **Input profiles** and tap a profile. FuyaoKeyboardLM currently supports Simplified Chinese (`zh-Hans`) only. Traditional output, Cantonese, Japanese and English use their own dictionaries and input rules. Upgrades preserve compatible settings for existing Rime profiles. New Rime profiles keep their original candidates by default.
+Use **Input model** on the home screen to manage model files, inference devices, dynamic dictionaries and learning permissions. To enable model features, open **Input profiles** and tap a profile. FuyaoKeyboardLM currently supports native Mandarin and compatible Rime profiles using Simplified Chinese, such as `zh-Hans-CN`. Traditional output, Cantonese, Japanese and English use their own dictionaries and input rules. Upgrades preserve compatible settings for existing Rime profiles. New Rime profiles keep their original candidates by default.
 
 | Profile | Reorder candidates | Predict after committing text |
 | --- | --- | --- |
@@ -186,7 +202,7 @@ This preview carries its original `debugOnly` marker. The keyboard checks Format
 
 Other models marked `debugOnly` still require **Fuyao Keyboard Beta**. The app stores them separately and excludes them from regular model backups. Successful import means that the package passed format and file checks and a trial run. Try your usual typing patterns to evaluate candidate quality.
 
-Switching to another language or direct English stops Simplified Chinese model assistance. Choose the input language and keyboard layout on the Rime profile. The actual encoding and script must still be compatible. Previously verified legacy models without a language declaration are recognized by digest. Confirm the language of other legacy packages in **Input model**.
+Switching to Traditional Chinese output, another language or direct English stops Simplified Chinese model assistance. Changing the language tag alone cannot make an incompatible encoding or script work with the model. Previously verified legacy models without a language declaration are recognized by digest. Confirm the language of other legacy packages in **Input model**.
 
 #### Inference and suggestions
 
@@ -240,13 +256,32 @@ Fuzzy matching and accidental key corrections have separate settings. Native Man
 
 The keyboard keeps up to 30,000 recent learning events as digests. Older counts retain no original text or reconstructed dates. Restricted fields such as search, filter and remote input contribute hashed counts only. They cannot add recoverable phrases or calibrate keys. Passwords, verification codes, URLs, email addresses, fields that disallow learning and direct boot block learning. Personal terms and key calibration are encrypted locally. Selected learning data leaves the app only through an export or a transfer you configure. Device sync excludes key calibration.
 
+#### Import Rime selections
+
+Native Mandarin Pinyin, its 9-key layout and Flypy can suggest terms from past Rime selections without a prediction model. Eligible profiles on the device share imported records. An external snapshot works even if no Rime schemas are installed locally.
+
+1. Under **Input model → Learning and privacy**, enable **Personalized ranking** and **Suggest learned phrases**. Open a native Mandarin profile using Simplified Chinese under **Input profiles** and turn on **Learn from this profile**.
+2. Find **Import Rime selections** in that profile’s details, on **Input model** or under **Input model → Personal dictionary**. Select a source and confirm.
+3. Check the counts of added, updated, duplicate and skipped records. To check candidates, type an imported phrase’s full code in a standard text field that permits personalization. Flypy requires a distinct, convertible syllable for each character.
+
+| Source | Steps and requirements |
+| --- | --- |
+| **Import local sync snapshot** | Read existing Rime Pinyin snapshots on this device. If none are available, first open **Input profiles → Rime resources → Sync** to create one. |
+| **Choose snapshot or backup** | Select one `*.userdb.txt`, a `.fuyaokeyboardbackup` without whole-archive encryption, or a `.zip` with the same structure. Place snapshots in device folders, for example `MyPhone/fuyao_rime.userdb.txt`. Each snapshot is limited to 32 MiB. Archives can contain up to 4,096 entries. The compressed archive and its expanded contents are each limited to 256 MiB. |
+
+Keep the original snapshot filenames and Rime metadata. Supported dictionary names are `fuyao_rime`, `fuyao_rime.custom`, `rime_ice`, `luna_pinyin`, `wanxiang` and `pinyin`. The importer accepts terms with 2–16 Chinese characters, valid Pinyin codes and positive counts. It skips invalid or sensitive entries. The device stores up to 100,000 word and reading pairs. Importing the same word and reading again keeps the higher count. Open encrypted `.fkb` files in **Backup and restore**.
+
+Terms, counts and code digests are encrypted on this device. Importing does not start a sync, write to Rime, replace personal terms or create training examples. Personal learning backups exclude these manually imported records. Choose **Clear imported records** and confirm to remove just these records. Original snapshots, personal terms and history index settings stay intact.
+
 #### Rime history and personal models
 
-To use Rime history in a native Mandarin Pinyin profile, open **Input profiles → Rime resources → Sync** to create a local snapshot. Switch back to the native profile and turn on **Learn from this profile**. Under **Input model → Learning and privacy**, enable **Personalized ranking** and **Use Rime dictionary history**, then tap **Refresh history index**. Native Pinyin reads existing local snapshots only. It never triggers automatic Rime sync or treats historical entries as new training selections.
+**Use Rime dictionary history** controls the local snapshot index independently of manual imports. You can leave this switch off when using only manually imported records. To use the snapshot index with native Pinyin, first sync Rime manually. Switch back to a native Pinyin profile with learning enabled. Under **Input model → Learning and privacy**, turn on **Use Rime dictionary history** and tap **Refresh history index** to read the snapshot again.
 
 **Learning overview** separates retained commits, effective commits after withdrawals and lifetime local commits. On upgrade, the lifetime counter starts with available local records. Today, seven days and thirty days use local dates. Personal suggestion acceptance is measured over completed choices where the menu offered extra personal suggestions. Compound words and Send feedback do not count as additional selections. A dash indicates insufficient observations.
 
-In **Personal dictionary**, search for a term and tap it to choose automatic ranking, pin, ignore or delete. Ignoring retains the entry and stops learning it. A deleted term can be learned again. Only model versions with verifiable training evidence are retained. Clearing associations removes context bonuses, mixed-language pairs and context features and resets personal models, while retaining independent terms and codes. Key calibration and personal models also have separate resets. **Clear learned preferences** clears local terms, events, personal models and key calibration, disables history lookup and retains Rime user dictionaries.
+Open **Input model → Personal dictionary** to search and manage saved terms, even with personalized ranking off. A progress indicator appears while entries load. Separate messages indicate an empty dictionary and a search with no matches. Tap **Retry** if loading fails. Open a term to choose automatic ranking, pin, ignore or delete. Ignoring retains the entry and stops learning it. A deleted term can be learned again.
+
+Only model versions with verifiable training evidence are retained. Clearing associations removes context bonuses, mixed-language pairs and context features and resets personal models, while retaining independent terms and codes. Key calibration and personal models also have separate resets. **Clear learned preferences** clears local terms, learning events, manually imported Rime selections, personal models and key calibration. It disables history lookup and retains Rime user dictionaries.
 
 After 8 confirmed choices that differ from the first candidate, **Train automatically when idle** schedules a local fit. Each word can count up to 4 times toward that threshold. Both the training and validation windows need more than one selected word. At least 4 of the latest choices are held out to check ranking quality. Frequent repetitions have less influence, and a model that harms earlier or recent validation performance or demotes repeatedly accepted first choices is rejected. New samples can trigger another automatic run after 6 hours. You can still tap **Train personal model**. At 500 eligible choices, the keyboard also trains a small neural network and compares it with the existing ranker. Personal training adjusts local ranking preferences and leaves the base model weights unchanged. Selecting a prediction can use a digest of the last eight UTF-16 units committed in this session. Training makes no additional editor reads. First choices, words retained on Send and Rime history can affect preferences without creating fictitious alternative choices. Automatic training is scheduled when eligible. Startup and periodic checks cover deferred work. Unchanged samples skip automatic fitting. Android determines when the device is idle. Training pauses for typing, low battery, power saving, overheating or insufficient storage. Charging is optional.
 
@@ -353,6 +388,8 @@ For remote desktop input, compatibility mode targets UU Remote (`com.netease.uur
 ## Importing and exporting user data
 
 Open **Backup and restore** from the settings home screen. The **Export** and **Restore** tabs share one workflow. The export page groups 17 categories into six sections. **Phrase associations** and **Key calibration** are separate options left unchecked by default. Shortcuts in the input model, speech model, Rime resources and theme pages preselect related categories. Advanced settings opens the same page.
+
+The export page shows progress while scanning and a message if no items are available. If the scan fails, tap **Retry** or switch directly to **Restore** to open an existing backup.
 
 ### Export data
 
