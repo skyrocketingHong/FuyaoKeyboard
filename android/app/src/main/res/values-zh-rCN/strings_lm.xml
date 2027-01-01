@@ -15,9 +15,9 @@
     <string name="lm_zip">导入 ZIP</string>
     <string name="lm_network">下载并校验 ZIP</string>
     <string name="lm_rollback">恢复上一版模型</string>
-    <string name="lm_delete">删除当前和备用模型</string>
+    <string name="lm_delete">删除所有已安装的预测模型</string>
     <string name="lm_absent">尚未导入模型</string>
-    <string name="lm_failed">模型不可用，正在使用传统模型。</string>
+    <string name="lm_failed">模型不可用，仍可使用基础候选。</string>
     <string name="lm_error">操作失败，请核对导出文件和 SHA-256。</string>
     <string name="lm_busy">正在处理…</string>
     <string name="lm_done">操作完成</string>
@@ -121,4 +121,10 @@
     <string name="lm_knowledge_version">动态词库版本 %1$d</string>
     <string name="lm_knowledge_restore">恢复上一版动态词库</string>
     <string name="lm_terms_restore">恢复上一版词库</string>
+    <string name="lm_follow_default">跟随默认模型</string>
+    <string name="lm_profile_model">预测模型</string>
+    <string name="lm_pinned_missing">所选模型不可用</string>
+    <string name="lm_pinned_missing_note">请重新导入该版本或选择其他模型。基础候选仍可使用。</string>
+    <string name="lm_debug_installed">已安装 %1$d 个调试模型，可在输入方案中选择。调试模型独立保存，不占用常规模型的回退位置，也不参与备份。</string>
+    <string name="lm_debug_step">%1$s（调试，第 %2$d 步）</string>
 </resources>

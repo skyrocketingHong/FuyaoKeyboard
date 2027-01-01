@@ -15,9 +15,9 @@
     <string name="lm_zip">ZIP importieren</string>
     <string name="lm_network">ZIP laden und prüfen</string>
     <string name="lm_rollback">Vorheriges Modell wiederherstellen</string>
-    <string name="lm_delete">Beide Modellversionen löschen</string>
+    <string name="lm_delete">Alle installierten Vorhersagemodelle löschen</string>
     <string name="lm_absent">Kein Modell installiert</string>
-    <string name="lm_failed">Modell nicht verfügbar. Klassisches Modell aktiv.</string>
+    <string name="lm_failed">Modell nicht verfügbar. Die Standardvorschläge bleiben verfügbar.</string>
     <string name="lm_error">Fehler. Exportdateien und SHA-256 prüfen.</string>
     <string name="lm_busy">Verarbeitung…</string>
     <string name="lm_done">Abgeschlossen</string>
@@ -121,4 +121,10 @@
     <string name="lm_knowledge_version">Dynamisches Wörterbuch, Version %1$d</string>
     <string name="lm_knowledge_restore">Vorheriges dynamisches Wörterbuch wiederherstellen</string>
     <string name="lm_terms_restore">Vorheriges Wörterbuch wiederherstellen</string>
+    <string name="lm_follow_default">Standardmodell verwenden</string>
+    <string name="lm_profile_model">Vorhersagemodell</string>
+    <string name="lm_pinned_missing">Modell nicht verfügbar</string>
+    <string name="lm_pinned_missing_note">Importiere diese Version erneut oder wähle ein anderes Modell. Die Standardvorschläge bleiben verfügbar.</string>
+    <string name="lm_debug_installed">Installierte Debugmodelle: %1$d. Wähle sie im Eingabeprofil aus. Sie werden getrennt gespeichert und nicht gesichert.</string>
+    <string name="lm_debug_step">%1$s (Debug, Schritt %2$d)</string>
 </resources>

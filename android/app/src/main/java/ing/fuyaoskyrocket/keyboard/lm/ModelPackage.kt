@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard.lm
 
 import ing.fuyaoskyrocket.keyboard.input.voice.digest
+import ing.fuyaoskyrocket.keyboard.input.voice.sha256
 import ing.fuyaoskyrocket.keyboard.BuildConfig
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -10,6 +11,8 @@ import java.io.File
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.util.zip.ZipFile
 
 @Serializable private data class Weight(val bytes: Long, val sha256: String)
@@ -157,6 +160,17 @@ internal class ModelPackage(val file: File, val details: ModelDetails, val token
         if (details.specialized && device != ModelDevice.Cpu) file.resolveSibling(variants.getValue(device)) else null
 
     companion object {
+        /** For the picker only. Every selected package still passes read() and an inference smoke test. */
+        fun describe(dir: File, allowDebug: Boolean = BuildConfig.DEBUG): ModelChoice {
+            val file = dir.resolve("manifest.json")
+            require(!Files.isSymbolicLink(dir.toPath()) && Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS))
+            require(file.length() in 1..65536)
+            val bytes = file.readBytes()
+            val manifest = json.decodeFromString<Manifest>(bytes.decodeToString())
+            manifest.checkRuntime(allowDebug)
+            return ModelChoice(bytes.sha256(), manifest.modelVersion, manifest.debugOnly, manifest.sourceStep)
+        }
+
         suspend fun read(dir: File, knowledge: KnowledgeStore.Snapshot? = null,
                          allowDebug: Boolean = BuildConfig.DEBUG): ModelPackage {
             val manifest = json.decodeFromString<Manifest>(dir.resolve("manifest.json").readText())

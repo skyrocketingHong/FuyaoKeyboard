@@ -15,9 +15,9 @@
     <string name="lm_zip">Импортировать ZIP</string>
     <string name="lm_network">Скачать и проверить ZIP</string>
     <string name="lm_rollback">Вернуть предыдущую модель</string>
-    <string name="lm_delete">Удалить обе версии модели</string>
+    <string name="lm_delete">Удалить все установленные модели подсказок</string>
     <string name="lm_absent">Модель не установлена</string>
-    <string name="lm_failed">Модель недоступна. Включена традиционная модель.</string>
+    <string name="lm_failed">Модель недоступна. Базовые подсказки сохранены.</string>
     <string name="lm_error">Ошибка. Проверьте файлы и SHA-256.</string>
     <string name="lm_busy">Обработка…</string>
     <string name="lm_done">Готово</string>
@@ -121,4 +121,10 @@
     <string name="lm_knowledge_version">Версия динамического словаря %1$d</string>
     <string name="lm_knowledge_restore">Восстановить предыдущий динамический словарь</string>
     <string name="lm_terms_restore">Вернуть предыдущий словарь</string>
+    <string name="lm_follow_default">Использовать модель по умолчанию</string>
+    <string name="lm_profile_model">Модель подсказок</string>
+    <string name="lm_pinned_missing">Выбранная модель недоступна</string>
+    <string name="lm_pinned_missing_note">Импортируйте эту версию заново или выберите другую модель. Базовые подсказки доступны.</string>
+    <string name="lm_debug_installed">Установлено отладочных моделей: %1$d. Выберите модель в профиле ввода. Эти модели хранятся отдельно и не входят в резервные копии.</string>
+    <string name="lm_debug_step">%1$s (отладка, шаг %2$d)</string>
 </resources>

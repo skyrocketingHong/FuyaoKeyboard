@@ -15,9 +15,9 @@
     <string name="lm_zip">Import ZIP</string>
     <string name="lm_network">Download a verified ZIP</string>
     <string name="lm_rollback">Restore previous model</string>
-    <string name="lm_delete">Delete both model versions</string>
+    <string name="lm_delete">Delete all installed prediction models</string>
     <string name="lm_absent">No model installed</string>
-    <string name="lm_failed">Model unavailable. Using the traditional model.</string>
+    <string name="lm_failed">Model unavailable. Base candidates remain available.</string>
     <string name="lm_error">Operation failed. Check the export files and SHA-256.</string>
     <string name="lm_busy">Processing…</string>
     <string name="lm_done">Completed</string>
@@ -121,4 +121,10 @@
     <string name="lm_knowledge_version">Dynamic dictionary version %1$d</string>
     <string name="lm_knowledge_restore">Restore previous dynamic dictionary</string>
     <string name="lm_terms_restore">Restore previous terms</string>
+    <string name="lm_follow_default">Follow the default model</string>
+    <string name="lm_profile_model">Prediction model</string>
+    <string name="lm_pinned_missing">Selected model unavailable</string>
+    <string name="lm_pinned_missing_note">Import this version again or choose another model. Base candidates remain available.</string>
+    <string name="lm_debug_installed">%1$d debug models installed. Assign them in an input profile. They stay separate from regular models and backups.</string>
+    <string name="lm_debug_step">%1$s (debug step %2$d)</string>
 </resources>

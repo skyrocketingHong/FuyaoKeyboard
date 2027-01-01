@@ -20,6 +20,7 @@ import ing.fuyaoskyrocket.keyboard.input.voice.digest
 import ing.fuyaoskyrocket.keyboard.input.voice.QAIRT
 import ing.fuyaoskyrocket.keyboard.input.voice.publish
 import ing.fuyaoskyrocket.keyboard.input.voice.sha256
+import ing.fuyaoskyrocket.keyboard.profiles.Profiles
 import ing.fuyaoskyrocket.keyboard.rime.update.writeDirectoryPackage
 import ing.fuyaoskyrocket.keyboard.utils.appContext
 import kotlinx.coroutines.*
@@ -87,7 +88,12 @@ internal val modelChecksum = Regex("[0-9A-Fa-f]{64}")
 internal object TextModels {
     private val lock = Mutex()
     private val root get() = File(appContext.noBackupFilesDir, "keyboard-lm")
-    private val pointer get() = root.resolve("active")
+    // Debug archives stay out of stable backups, restore transactions and rollback slots.
+    private val debugRoot get() = File(appContext.noBackupFilesDir, "keyboard-lm-debug")
+    private val selection get() = Profiles.current()?.modelId.orEmpty()
+    private var loadedSelection: String? = null
+    private var inspectedSelection: String? = null
+    val inventoryRevision = MutableStateFlow(0L)
     private val knowledge get() = KnowledgeStore(File(appContext.noBackupFilesDir, "keyboard-knowledge"))
 
     private suspend fun readLocal(dir: File): ModelPackage {
@@ -98,7 +104,7 @@ internal object TextModels {
             // A corrupted optional index cannot disable a valid base model.
             null
         }
-        return ModelPackage.read(dir, supplemental)
+        return ModelPackage.read(dir, supplemental, allowDebug = BuildConfig.DEBUG && dir.parentFile == debugRoot)
     }
 
     private var binding: Binding<ITextModel>? = null
@@ -137,7 +143,7 @@ internal object TextModels {
                 require(dir.resolve("manifest.json").length() in 1..65536)
                 require(dir.resolve("vocabulary.json").length() in 1..1048576)
                 require(dir.resolve("overlay").length() <= 256)
-                open(ModelPackage.read(dir), preferred = ModelDevice.Cpu)
+                open(ModelPackage.read(dir, allowDebug = false), preferred = ModelDevice.Cpu)
                 close()
             }
         } finally {
@@ -145,10 +151,17 @@ internal object TextModels {
         }
     }
 
-    private fun installed() = modelFiles(root)
+    private fun slots() = ModelSlots(modelFiles(root), if (BuildConfig.DEBUG) modelFiles(debugRoot) else emptyList()) { dir ->
+        runCatching { ModelPackage.describe(dir, allowDebug = BuildConfig.DEBUG && dir.parentFile == debugRoot) }.getOrNull()
+    }
 
-    private fun sweep(keep: List<File>) {
-        root.listFiles()?.filter { it.name.startsWith("model-") && it !in keep }?.forEach { it.deleteRecursively() }
+    private fun installed(id: String = selection) = slots().selected(id)
+
+    suspend fun choices() = withContext(Dispatchers.IO) { lock.withLock { slots().choices } }
+
+    private fun sweep(directory: File) {
+        val keep = modelFiles(directory)
+        directory.listFiles()?.filter { it.name.startsWith("model-") && it !in keep }?.forEach { it.deleteRecursively() }
     }
 
     private suspend fun connectModel(): ITextModel {
@@ -168,6 +181,7 @@ internal object TextModels {
     private fun close() {
         ModelPolicy.active.value = false
         loaded = null
+        loadedSelection = null
         runCatching { remoteModel?.close() }
         runCatching { remoteDevice?.close() }
         remoteModel = null
@@ -182,6 +196,7 @@ internal object TextModels {
 
     suspend fun forget(scope: Long) = withContext(Dispatchers.IO) {
         lock.withLock {
+            if (loaded != null && loadedSelection != selection) close()
             loaded?.model?.codec?.paths?.forget(scope)
             if (status.value.details?.specialized == true) {
                 runCatching { remoteModel?.forget(scope) }.onFailure { close() }
@@ -304,23 +319,36 @@ internal object TextModels {
         throw InferenceFailure(errors.last().code, errors)
     }
 
-    suspend fun inspect() = withContext(Dispatchers.IO) {
+    suspend fun inspect(onlyIfChanged: Boolean = false) = withContext(Dispatchers.IO) {
         lock.withLock {
-            val dirs = installed()
-            sweep(dirs)
-            if (dirs.isEmpty()) status.value = ModelStatus()
-            else status.value = try {
-                val pack = readLocal(dirs.first())
-                val details = pack.details
-                val previous = status.value.takeIf { it.details == details }
-                ModelStatus(details, dirs.size > 1, previous?.failed == true,
-                    previous?.execution?.takeIf { it.preferred == preference.getValue() }, previous?.failures.orEmpty(),
-                    pack.profile?.order?.firstOrNull())
-            } catch (e: Exception) {
+            if (onlyIfChanged && inspectedSelection == selection) return@withLock
+            try {
+                sweep(root)
+                if (BuildConfig.DEBUG) sweep(debugRoot)
+                inspectSelected()
+            } catch (error: Exception) {
                 currentCoroutineContext().ensureActive()
-                ModelStatus(previous = dirs.size > 1, failed = true)
+                status.value = ModelStatus(failed = true)
             }
         }
+    }
+
+    private suspend fun inspectSelected() {
+        val id = selection
+        val dirs = installed(id)
+        if (loaded != null && loadedSelection != id) close()
+        status.value = if (dirs.isEmpty()) ModelStatus(failed = id.isNotEmpty()) else try {
+            val pack = readLocal(dirs.first())
+            val details = pack.details
+            val previous = status.value.takeIf { it.details == details }
+            ModelStatus(details, dirs.size > 1, previous?.failed == true,
+                previous?.execution?.takeIf { it.preferred == preference.getValue() }, previous?.failures.orEmpty(),
+                pack.profile?.order?.firstOrNull())
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            ModelStatus(previous = dirs.size > 1, failed = true)
+        }
+        inspectedSelection = id
     }
 
     // Finish a cold open once even if the initiating keystroke has already been superseded.
@@ -391,8 +419,15 @@ internal object TextModels {
         (info.declaredHans || AppPrefs.getInstance().keyboard.modelExclusions.getValue()["legacy:" + info.sha256] == "zh-Hans")
 
     private suspend fun loadCurrent(retry: List<Attempt> = emptyList(), typingTicket: Long? = null): Loaded? {
-        val dirs = installed()
-        val pack = readLocal(dirs.firstOrNull() ?: return null)
+        val id = selection
+        if (loaded != null && loadedSelection != id) close()
+        val dirs = installed(id)
+        if (dirs.isEmpty()) {
+            close()
+            status.value = ModelStatus(failed = id.isNotEmpty())
+            return null
+        }
+        val pack = readLocal(dirs.first())
         if (typingTicket != null && !matchesLanguage(pack.details)) {
             status.value = ModelStatus(pack.details, dirs.size > 1)
             return null
@@ -403,6 +438,12 @@ internal object TextModels {
             status.value = ModelStatus(pack.details, dirs.size > 1, failed = true, failures = failure.attempts)
             throw failure
         }
+        if (id != selection || typingTicket != null && !ModelPolicy.enabled(typingTicket)) {
+            close()
+            return null
+        }
+        loadedSelection = id
+        inspectedSelection = id
         status.value = ModelStatus(pack.details, dirs.size > 1, execution = active.execution,
             fastest = pack.profile?.order?.firstOrNull())
         return active
@@ -416,10 +457,10 @@ internal object TextModels {
             status.value = status.value.copy(execution = null, failures = emptyList())
             ModelLog.add(ModelEvent.Verify, model = status.value.details, code = device.name.uppercase())
             try {
-                if (loadCurrent() == null) status.value = ModelStatus()
+                loadCurrent()
                 // Reuse a verified accelerator for the next keystroke. The IME releases
                 // the session on memory pressure and shutdown.
-                if (!AppPrefs.getInstance().keyboard.inputModel.getValue().local) close()
+                if (!ModelPolicy.enabled()) close()
             } catch (error: Exception) {
                 close()
                 currentCoroutineContext().ensureActive()
@@ -434,8 +475,10 @@ internal object TextModels {
         if (measuring || !ModelPolicy.enabled(ticket)) return@withContext null
         lock.withLock {
             try {
-                if (!ModelPolicy.enabled(ticket)) return@withLock null
-                val power = if (status.value.details?.packageFormat == 6)
+                val requested = selection
+                fun current() = editor?.valid != false && ModelPolicy.enabled(ticket) && requested == selection
+                if (!current()) return@withLock null
+                val power = if (loadedSelection != requested || status.value.details?.packageFormat == 6)
                     appContext.getSystemService(PowerManager::class.java) else null
                 val thermal = power?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE
                 if (thermal >= PowerManager.THERMAL_STATUS_SEVERE) {
@@ -443,10 +486,12 @@ internal object TextModels {
                     return@withLock null
                 }
                 val constrained = thermal >= PowerManager.THERMAL_STATUS_MODERATE || power?.isPowerSaveMode == true
-                val ready = loaded?.takeIf { it.execution.preferred == preference.getValue() && matchesLanguage() }
+                val ready = loaded?.takeIf {
+                    loadedSelection == requested && it.execution.preferred == preference.getValue() && matchesLanguage()
+                }
                     ?: withContext(NonCancellable) { loadCurrent(typingTicket = ticket) } ?: return@withLock null
                 currentCoroutineContext().ensureActive()
-                if (editor?.valid == false || !ModelPolicy.enabled(ticket)) return@withLock null
+                if (!current()) return@withLock null
                 inferenceScope = editor?.cacheId ?: 0L
                 ready.model.codec?.paths?.bind(inferenceScope, constrained)
                 val start = System.nanoTime()
@@ -461,15 +506,15 @@ internal object TextModels {
                     close()
                     inferenceScope = 0L
                     currentCoroutineContext().ensureActive()
-                    if (!ModelPolicy.enabled(ticket)) return@withLock null
+                    if (!current()) return@withLock null
                     val cpu = withContext(NonCancellable) { loadCurrent(ready.execution.errors + attempt, ticket) }
                         ?: return@withLock null
                     currentCoroutineContext().ensureActive()
-                    if (editor?.valid == false || !ModelPolicy.enabled(ticket)) return@withLock null
+                    if (!current()) return@withLock null
                     inferenceScope = editor?.cacheId ?: 0L
                     cpu.model.codec?.paths?.bind(inferenceScope, constrained)
                     block(cpu.model)
-                }
+                }.takeIf { current() }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 close()
@@ -486,10 +531,19 @@ internal object TextModels {
         try {
             val test = open(pack)
             currentCoroutineContext().ensureActive()
-            root.resolve("next").apply { writeText(dirs.joinToString("\n") { it.name }) }.publish(pointer)
+            val directory = checkNotNull(dirs.first().parentFile)
+            require(dirs.all { it.parentFile == directory })
+            directory.resolve("next").apply { writeText(dirs.joinToString("\n") { it.name }) }.publish(directory.resolve("active"))
             revision++
-            status.value = ModelStatus(pack.details, dirs.size > 1, execution = test.execution,
-                fastest = pack.profile?.order?.firstOrNull())
+            inventoryRevision.value++
+            ModelPolicy.invalidate()
+            val id = selection
+            val current = installed(id)
+            if (current.firstOrNull() == dirs.first()) {
+                inspectedSelection = id
+                status.value = ModelStatus(pack.details, current.size > 1, execution = test.execution,
+                    fastest = pack.profile?.order?.firstOrNull())
+            } else inspectSelected()
         } finally {
             close()
         }
@@ -530,10 +584,17 @@ internal object TextModels {
     suspend fun remove() = withContext(Dispatchers.IO) {
         lock.withLock {
             close()
-            Files.deleteIfExists(pointer.toPath())
+            ModelPolicy.invalidate()
             revision++
-            status.value = ModelStatus()
-            check(root.deleteRecursively())
+            try {
+                for (directory in listOf(root, debugRoot)) {
+                    Files.deleteIfExists(directory.resolve("active").toPath())
+                    check(directory.deleteRecursively())
+                }
+                status.value = ModelStatus()
+            } finally {
+                inventoryRevision.value++
+            }
         }
     }
 
@@ -582,9 +643,17 @@ internal object TextModels {
                     val stage = Files.createTempDirectory(root.toPath(), "model-").toFile()
                     try {
                         extractModel(zip, stage)
-                        activate(listOf(stage) + old.take(1))
+                        val choice = ModelPackage.describe(stage)
+                        val dir = if (choice.debug) {
+                            debugRoot.mkdirs()
+                            val target = debugRoot.resolve(stage.name)
+                            Files.move(stage.toPath(), target.toPath())
+                            target
+                        } else stage
+                        activate(slots().installing(dir, choice))
                     } finally {
-                        sweep(installed())
+                        sweep(root)
+                        if (BuildConfig.DEBUG) sweep(debugRoot)
                     }
                 }
             } finally {

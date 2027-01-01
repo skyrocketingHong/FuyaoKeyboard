@@ -15,9 +15,9 @@
     <string name="lm_zip">ZIP 가져오기</string>
     <string name="lm_network">ZIP 다운로드 및 검증</string>
     <string name="lm_rollback">이전 모델 복원</string>
-    <string name="lm_delete">현재 및 이전 모델 삭제</string>
+    <string name="lm_delete">설치된 예측 모델 모두 삭제</string>
     <string name="lm_absent">설치된 모델 없음</string>
-    <string name="lm_failed">모델을 사용할 수 없어 기본 모델을 사용합니다.</string>
+    <string name="lm_failed">모델을 사용할 수 없습니다. 기본 후보는 계속 표시됩니다.</string>
     <string name="lm_error">실패했습니다. 파일 및 SHA-256을 확인하세요.</string>
     <string name="lm_busy">처리 중…</string>
     <string name="lm_done">완료</string>
@@ -121,4 +121,10 @@
     <string name="lm_knowledge_version">동적 사전 버전 %1$d</string>
     <string name="lm_knowledge_restore">이전 동적 사전 복원</string>
     <string name="lm_terms_restore">이전 사전 복원</string>
+    <string name="lm_follow_default">기본 모델 사용</string>
+    <string name="lm_profile_model">예측 모델</string>
+    <string name="lm_pinned_missing">선택한 모델을 사용할 수 없음</string>
+    <string name="lm_pinned_missing_note">이 버전을 다시 가져오거나 다른 모델을 선택하세요. 기본 후보는 계속 표시됩니다.</string>
+    <string name="lm_debug_installed">디버그 모델 %1$d개가 설치되었습니다. 입력 프로필에서 선택할 수 있습니다. 일반 모델과 별도로 저장되며 백업되지 않습니다.</string>
+    <string name="lm_debug_step">%1$s(디버그, %2$d단계)</string>
 </resources>

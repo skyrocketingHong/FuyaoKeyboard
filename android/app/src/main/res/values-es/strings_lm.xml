@@ -15,9 +15,9 @@
     <string name="lm_zip">Importar ZIP</string>
     <string name="lm_network">Descargar y verificar ZIP</string>
     <string name="lm_rollback">Restaurar modelo anterior</string>
-    <string name="lm_delete">Eliminar ambas versiones</string>
+    <string name="lm_delete">Eliminar todos los modelos de predicción instalados</string>
     <string name="lm_absent">Sin modelo instalado</string>
-    <string name="lm_failed">Modelo no disponible. Se usa el tradicional.</string>
+    <string name="lm_failed">Modelo no disponible. Se mantienen las sugerencias básicas.</string>
     <string name="lm_error">Error. Comprueba los archivos y SHA-256.</string>
     <string name="lm_busy">Procesando…</string>
     <string name="lm_done">Completado</string>
@@ -121,4 +121,10 @@
     <string name="lm_knowledge_version">Diccionario dinámico, versión %1$d</string>
     <string name="lm_knowledge_restore">Restaurar el diccionario dinámico anterior</string>
     <string name="lm_terms_restore">Restaurar el diccionario anterior</string>
+    <string name="lm_follow_default">Usar el modelo predeterminado</string>
+    <string name="lm_profile_model">Modelo de predicción</string>
+    <string name="lm_pinned_missing">Modelo no disponible</string>
+    <string name="lm_pinned_missing_note">Vuelve a importar esta versión o elige otro modelo. Se mantienen las sugerencias básicas.</string>
+    <string name="lm_debug_installed">Modelos de depuración instalados: %1$d. Elígelos en un perfil de entrada. Se guardan por separado y se excluyen de las copias de seguridad.</string>
+    <string name="lm_debug_step">%1$s (depuración, paso %2$d)</string>
 </resources>

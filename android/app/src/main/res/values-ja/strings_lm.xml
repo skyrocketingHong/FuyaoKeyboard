@@ -15,9 +15,9 @@
     <string name="lm_zip">ZIP を読み込む</string>
     <string name="lm_network">ZIP をダウンロードして検証</string>
     <string name="lm_rollback">前のモデルに戻す</string>
-    <string name="lm_delete">現在と以前のモデルを削除</string>
+    <string name="lm_delete">インストール済みの予測モデルをすべて削除</string>
     <string name="lm_absent">モデル未導入</string>
-    <string name="lm_failed">利用できないため従来モデルを使用中です。</string>
+    <string name="lm_failed">モデルは利用できません。基本候補は引き続き利用できます。</string>
     <string name="lm_error">失敗しました。ファイルと SHA-256 を確認してください。</string>
     <string name="lm_busy">処理中…</string>
     <string name="lm_done">完了</string>
@@ -121,4 +121,10 @@
     <string name="lm_knowledge_version">動的辞書バージョン %1$d</string>
     <string name="lm_knowledge_restore">以前の動的辞書に戻す</string>
     <string name="lm_terms_restore">以前の辞書を復元</string>
+    <string name="lm_follow_default">既定のモデルを使用</string>
+    <string name="lm_profile_model">予測モデル</string>
+    <string name="lm_pinned_missing">選択したモデルは利用できません</string>
+    <string name="lm_pinned_missing_note">このバージョンを再度読み込むか、別のモデルを選択してください。基本候補は利用できます。</string>
+    <string name="lm_debug_installed">デバッグモデルは %1$d 件です。入力プロファイルで選択できます。通常モデルとは別に保存され、バックアップには含まれません。</string>
+    <string name="lm_debug_step">%1$s（デバッグ、ステップ %2$d）</string>
 </resources>
