@@ -91,7 +91,7 @@ open class MainActivity : AppCompatActivity() {
                 if (Profiles.current() == null && nativeMethods.any(NativeLexicons::available)) {
                     Profiles.installed(nativeMethods)
                 }
-                Profiles.current() == null
+                !Profiles.hasResources()
             }
             findViewById<View>(R.id.schema_check).isVisible = false
             if (needsInstall) {
@@ -110,7 +110,7 @@ open class MainActivity : AppCompatActivity() {
                     }
                 }
                 combine(Profiles.revision, RimeUpdateService.manager.state) { _, update -> update }.first { update ->
-                    Profiles.current()?.native == true || (update is UpdateState.Success && refreshInstalledProfiles())
+                    Profiles.hasResources() || (update is UpdateState.Success && refreshInstalledProfiles())
                 }
                 install.isVisible = false
                 install.disposeComposition()

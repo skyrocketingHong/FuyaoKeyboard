@@ -60,6 +60,7 @@ internal class EmojiSearchInput(
 
 /** No EditText or InputConnection. The host remains the IME target while filtering. */
 internal class EmojiSearch(
+    private val service: ing.fuyaoskyrocket.keyboard.input.KeyboardService,
     private val context: Context, private val theme: Theme, private val layout: PickerLayout,
     private val cells: PickerCells, private val rime: RimeConnection, private val popup: PopupActionListener,
     private val switch: (PickerWindow.Key) -> Unit, private val commit: (String) -> Unit
@@ -156,7 +157,11 @@ internal class EmojiSearch(
         keyboard?.onDetach()
         keys.removeAllViews()
         val entry = checkNotNull(input).entry
-        val current = if (name == NumberKeyboard.Name) NumberKeyboard(context, theme) else TextKeyboard(context, theme)
+        val current = when (name) {
+            NumberKeyboard.Name -> NumberKeyboard(context, theme)
+            NineKeyKeyboard.Name -> NineKeyKeyboard(context, theme, service)
+            else -> TextKeyboard(context, theme)
+        }
         keyboard = current
         current.popupActionListener = popup
         current.keyActionListener = KeyActionListener { action, _ ->
@@ -264,7 +269,8 @@ internal class EmojiSearch(
         empty.isVisible = false
         job = layout.findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
             val language = when (val profile = entry.profile()) {
-                InputProfile.Other -> emojiLocale(context.resources.configuration.locales[0])
+                InputProfile.Other -> emojiLocale(entry.language.takeUnless { it.isBlank() || it == "und" }
+                    ?.let(java.util.Locale::forLanguageTag) ?: context.resources.configuration.locales[0])
                 else -> profile.tag
             }
             val terms = if (text.isNotBlank() && !entry.ascii && entry.schemaId.isNotBlank()) {

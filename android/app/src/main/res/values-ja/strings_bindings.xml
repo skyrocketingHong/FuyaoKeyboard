@@ -1,0 +1,9 @@
+<resources>
+    <string name="binding_nine">9 キー</string>
+    <string name="binding_custom_tag">言語タグを指定</string>
+    <string name="binding_tag">BCP 47 言語タグ</string>
+    <string name="binding_tag_example">zh-Hans-CN や yue-Hant-HK などの有効なタグを入力してください。</string>
+    <string name="binding_script_auto">設定した言語に合わせる</string>
+    <string name="binding_digit_hint">文字グループをタップして入力します。長押しで数字を入力できます。</string>
+    <string name="binding_letters_hint">グループをタップして文字を選びます。長押しで数字や声調を入力できます。</string>
+</resources>

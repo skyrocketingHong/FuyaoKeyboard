@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.lm
 
+import ing.fuyaoskyrocket.keyboard.profiles.decoderMethod
 import ing.fuyaoskyrocket.keyboard.core.CandidateWord
 import ing.fuyaoskyrocket.keyboard.core.isLuaConversion
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
@@ -39,7 +40,7 @@ internal suspend fun rankProfile(
         active()
         val native = base.map { it.text }
         val codec = model.codec
-        val expand = profile.native && profile.method == "pinyin" && whole && raw.length in 2..128 &&
+        val expand = profile.native && profile.decoderMethod(raw) == "pinyin" && whole && raw.length in 2..128 &&
             (raw.all { it in 'a'..'z' } || profile.mixed && codec?.paths?.enhanced == true && KnowledgeLexicon.mixed(raw))
         val graph = codec?.paths?.takeIf { expand && prefs.lmSentences.getValue() }
         val partial = base.filter { it.comment.isNotEmpty() }.mapTo(hashSetOf()) { it.text }

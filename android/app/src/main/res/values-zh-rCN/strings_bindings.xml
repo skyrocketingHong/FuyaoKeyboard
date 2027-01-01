@@ -1,0 +1,9 @@
+<resources>
+    <string name="binding_nine">九宫格</string>
+    <string name="binding_custom_tag">自定义语言标签</string>
+    <string name="binding_tag">BCP 47 语言标签</string>
+    <string name="binding_tag_example">请输入有效标签，例如 zh-Hans-CN 或 yue-Hant-HK。</string>
+    <string name="binding_script_auto">跟随绑定语言</string>
+    <string name="binding_digit_hint">点按字母组输入编码，长按输入数字。</string>
+    <string name="binding_letters_hint">点按字母组后选择字母，长按可输入数字或声调。</string>
+</resources>

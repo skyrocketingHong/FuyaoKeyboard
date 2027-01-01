@@ -227,6 +227,7 @@ class KeyboardApplication : Application() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (isWorkerProcess()) return
+        if (!isDirectBootMode) ing.fuyaoskyrocket.keyboard.profiles.Profiles.refreshNames(this)
         ThemeManager.onSystemPlatteChange(newConfig)
     }
 

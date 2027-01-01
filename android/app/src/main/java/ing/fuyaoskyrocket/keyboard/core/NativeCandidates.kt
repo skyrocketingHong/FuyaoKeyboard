@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.core
 
+import ing.fuyaoskyrocket.keyboard.profiles.decoderMethod
+import ing.fuyaoskyrocket.keyboard.profiles.isMandarin
+import ing.fuyaoskyrocket.keyboard.profiles.learningDictionary
+import ing.fuyaoskyrocket.keyboard.profiles.supportsMandarinModel
+import ing.fuyaoskyrocket.keyboard.profiles.traditionalOutput
 import ing.fuyaoskyrocket.keyboard.core.data.DataManager
 import ing.fuyaoskyrocket.keyboard.lm.*
 import ing.fuyaoskyrocket.keyboard.nativeime.NativeLexicons
@@ -12,22 +17,23 @@ internal object NativeCandidates {
     fun lookup(
         profile: KeyboardProfile, raw: String, personal: Boolean, evidence: KeyEvidence?
     ): List<NativeWord> {
-        val base = NativeLexicons.decode(profile.method, raw, profile.fuzzy,
+        val method = profile.decoderMethod(raw)
+        val base = NativeLexicons.decode(method, raw, profile.fuzzy,
             profile.abbreviate, profile.correct, 256)
         if (profile.method == "english") return listOf(NativeWord(raw, raw.length)) + base
-        if (profile.method !in setOf("pinyin", "flypy", "t9")) return base
-        val pinyin = profile.method == "pinyin"
+        if (!profile.isMandarin) return base
+        val pinyin = method == "pinyin"
         val mixed = pinyin && profile.mixed
         val original = if (mixed && raw.any { it.isUpperCase() || it.isDigit() }) {
             listOf(NativeWord(raw, raw.length))
         } else emptyList()
-        val extra = if (pinyin && (mixed || raw.all { it in 'a'..'z' })) {
+        val extra = if (pinyin && profile.supportsMandarinModel && (mixed || raw.all { it in 'a'..'z' })) {
             TextModels.knowledgeStatus.value?.lexicon?.exact(raw).orEmpty()
                 .filter { mixed || it.all { ch -> ch in '㐀'..'鿿' } }
                 .map { NativeWord(it, raw.length) }
         } else emptyList()
         val learned = if (personal && ModelPolicy.learning()) {
-            LocalLearning.recall("native:${profile.method}", "native:${profile.language}", raw, raw.takeIf { pinyin })
+            LocalLearning.recall("native:$method", profile.learningDictionary, raw, raw.takeIf { pinyin })
                 .filter { mixed || it.text.all { c -> c in '㐀'..'鿿' } }
         } else emptyList()
         val preferred = learned.filter { it.exact && it.established(System.currentTimeMillis()) }
@@ -42,7 +48,7 @@ internal object NativeCandidates {
             }.iterator()
             return words.map { if (it.correction) sorted.next() else it }
         }
-        return if (profile.language == "zh-Hant") traditional(words) else words
+        return if (profile.traditionalOutput) traditional(words) else words
     }
 
     fun prioritize(words: List<NativeWord>, policy: String, length: Int): List<NativeWord> {

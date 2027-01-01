@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.input.dialog
 
+import java.util.Locale
 import android.view.View
 import android.widget.PopupWindow
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.core.InputMethodEntry
 import ing.fuyaoskyrocket.keyboard.input.InputView
 import ing.fuyaoskyrocket.keyboard.input.bar.toolbarContext
-import ing.fuyaoskyrocket.keyboard.input.keyboard.profile
 import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import splitties.dimensions.dp
 
@@ -33,7 +33,10 @@ internal fun InputView.languagePicker(
                 else entry.schemaName.ifBlank { entry.schemaId }
             val detail = if (entry.ascii) null else listOfNotNull(
                 labels.getString(if (entry.schemaId.startsWith("native:")) R.string.profiles_native else R.string.rime_title),
-                entry.profile().language(labels).takeUnless { it == title }
+                entry.language.takeIf { it.isNotBlank() && it != "und" }?.let {
+                    Locale.forLanguageTag(it).getDisplayName(labels.resources.configuration.locales[0])
+                }?.takeUnless { it == title },
+                labels.getString(if (entry.layout == "nine") R.string.binding_nine else R.string.profile_qwerty)
             ).joinToString(" / ")
             add(KeyboardMenuItem(title, selected, detail) { choose(entry) })
         }

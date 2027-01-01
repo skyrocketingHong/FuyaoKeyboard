@@ -1,0 +1,9 @@
+<resources>
+    <string name="binding_nine">9 клавиш</string>
+    <string name="binding_custom_tag">Свой языковой тег</string>
+    <string name="binding_tag">Языковой тег BCP 47</string>
+    <string name="binding_tag_example">Введите допустимый тег, например zh-Hans-CN или yue-Hant-HK.</string>
+    <string name="binding_script_auto">По выбранному языку</string>
+    <string name="binding_digit_hint">Нажимайте группы букв для ввода кода. Удерживайте клавишу для ввода цифры.</string>
+    <string name="binding_letters_hint">Нажмите группу и выберите букву. Удерживайте клавишу для ввода цифры или тона.</string>
+</resources>

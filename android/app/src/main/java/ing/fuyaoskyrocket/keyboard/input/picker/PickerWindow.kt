@@ -98,7 +98,7 @@ class PickerWindow(
         }
         if (key == Key.Emoji) {
             EmojiLibrary.load()
-            search = EmojiSearch(context, theme, layout, cells(), rime, popup.listener, ::switchMode) { commit(policy.transform(it)) }
+            search = EmojiSearch(service, context, theme, layout, cells(), rime, popup.listener, ::switchMode) { commit(policy.transform(it)) }
         }
         bar = search?.bar ?: layout.header(PanelSegments(
             context, theme, modes.map { context.getString(it.label) }, modes.indexOf(key)

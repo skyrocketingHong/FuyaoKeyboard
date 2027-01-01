@@ -58,7 +58,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private val keyboards: HashMap<String, BaseKeyboard> by lazy {
         hashMapOf(
             TextKeyboard.Name to TextKeyboard(context, theme),
-            NumberKeyboard.Name to NumberKeyboard(context, theme)
+            NumberKeyboard.Name to NumberKeyboard(context, theme),
+            NineKeyKeyboard.Name to NineKeyKeyboard(context, theme, service)
         )
     }
     private var currentKeyboardName = ""
@@ -68,7 +69,12 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
 
     private val keyActionListener = KeyActionListener { it, source ->
         if (it is KeyAction.LayoutSwitchAction) {
-            switchLayout(it.act)
+            switchLayout(if (it.act == TextKeyboard.Name && currentKeyboardName == NumberKeyboard.Name &&
+                profileLayout == NineKeyKeyboard.Name) profileLayout else it.act)
+        } else if (currentKeyboardName == NumberKeyboard.Name && !numericEditor &&
+            it is KeyAction.SymAction && it.sym.sym in 0xffb0..0xffb9) {
+            commonKeyActionListener.listener.onKeyAction(
+                KeyAction.CommitAction((it.sym.sym - 0xffb0).toString()), source)
         } else {
             commonKeyActionListener.listener.onKeyAction(it, source)
         }
@@ -110,7 +116,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         val target = to.ifEmpty { lastSymbolType }
         ContextCompat.getMainExecutor(service).execute {
             if (keyboards.containsKey(target)) {
-                if (target != TextKeyboard.Name) lastSymbolType = target
+                if (target == NumberKeyboard.Name) lastSymbolType = target
                 activateKeyboard(target)
             } else {
                 lastSymbolType = PickerWindow.Key.Symbol.name
@@ -184,6 +190,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
             it.popupActionListener = popupActionListener
             val resumeKeys = resumeAfterVoice || windowManager.currentWindow is StatusAreaWindow
             if (it !is TextKeyboard || !resumeKeys) it.onAttach()
+            if (it is NineKeyKeyboard) it.onInputMethodUpdate(rimeConnection.runImmediately { inputMethodEntryCached })
         }
         resumeAfterVoice = false
         notifyBarLayoutChanged()

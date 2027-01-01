@@ -1,0 +1,9 @@
+<resources>
+    <string name="binding_nine">9 teclas</string>
+    <string name="binding_custom_tag">Etiqueta personalizada</string>
+    <string name="binding_tag">Etiqueta de idioma BCP 47</string>
+    <string name="binding_tag_example">Introduce una etiqueta válida, como zh-Hans-CN o yue-Hant-HK.</string>
+    <string name="binding_script_auto">Según el idioma asignado</string>
+    <string name="binding_digit_hint">Toca los grupos de letras para introducir el código. Mantén pulsado para escribir un número.</string>
+    <string name="binding_letters_hint">Toca un grupo y elige una letra. Mantén pulsado para introducir un número o tono.</string>
+</resources>

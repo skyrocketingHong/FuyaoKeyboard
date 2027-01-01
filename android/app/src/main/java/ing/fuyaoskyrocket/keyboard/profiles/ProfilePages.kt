@@ -19,6 +19,7 @@ import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.rime.ui.runSafely
 import ing.fuyaoskyrocket.keyboard.rime.update.WanxiangReceipt
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.WanxiangControls
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.RimeHistoryImport
 import kotlinx.coroutines.launch
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
@@ -35,7 +36,7 @@ internal fun profileSnapshot(): List<KeyboardProfile> {
 
 @Composable
 internal fun languageName(tag: String): String {
-    val locale = LocalContext.current.resources.configuration.locales[0]
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     return if (tag == "und") stringResource(R.string.profiles_other)
     else Locale.forLanguageTag(tag).getDisplayName(locale)
 }
@@ -99,7 +100,10 @@ internal fun KeyboardPage.ProfilePage() {
             }
             if (item.native) NativeDetails(item, ::change)
             else RimeDetails(item, ::change)
-            if (item.language == "zh-Hans") ProfileModel(item, ::change)
+            if (item.supportsMandarinModel) {
+                ProfileModel(item, ::change)
+                if (item.native) RimeHistoryImport()
+            }
             SettingsGroup {
                 SettingsActionRow {
                     FuyaoTonalButton(stringResource(R.string.profiles_rename),
@@ -108,8 +112,8 @@ internal fun KeyboardPage.ProfilePage() {
                         { editName = R.string.profiles_copy }, Modifier.weight(1f))
                 }
             }
-            if (item.isCopy) SettingsGroup {
-                SettingsAction(R.string.profiles_remove, destructive = true) { deleting = true }
+            SettingsGroup {
+                SettingsAction(R.string.profile_delete_action, enabled = !switching, destructive = true) { deleting = true }
             }
         }
     }
@@ -125,16 +129,12 @@ internal fun KeyboardPage.ProfilePage() {
                     name.length in 1..80 && name.none(Char::isISOControl), { editName = 0 }) {
                     editName = 0
                     if (copy) Profiles.duplicate(id, name)?.let(::openCreatedProfile)
-                    else change { it.copy(name = name) }
+                    else change { it.copy(name = name, namedByUser = true) }
                 }
             }
         }
     }
-    FuyaoConfirmDialog(deleting, stringResource(R.string.profiles_remove), stringResource(R.string.profiles_remove_note),
-        stringResource(R.string.delete), stringResource(android.R.string.cancel), {
-            deleting = false
-            if (Profiles.remove(id)) pop() else context.toast(R.string.profiles_last)
-        }, { deleting = false })
+    DeleteProfileDialog(item.takeIf { deleting }, { deleting = false }, { pop() })
 }
 
 private typealias Change = ((KeyboardProfile) -> KeyboardProfile) -> Unit
@@ -143,13 +143,15 @@ private typealias Change = ((KeyboardProfile) -> KeyboardProfile) -> Unit
 private fun KeyboardPage.NativeDetails(item: KeyboardProfile, change: Change) {
     FuyaoSettingsGroup(stringResource(R.string.profile_input_settings)) {
         InfoRow(stringResource(R.string.profiles_method), stringResource(methodLabel(item.method)))
-        if (nativeLanguage(item.method) == "zh-Hans") {
-            FuyaoChoicePreference(title = stringResource(R.string.profiles_output), selected = item.language,
-                options = listOf("zh-Hans", "zh-Hant").map { AppPreferenceOption(it, languageName(it)) },
-                onSelected = { language, _ -> change { it.copy(language = language) } })
-        } else InfoRow(stringResource(R.string.profiles_language), languageName(item.language))
-        InfoRow(stringResource(R.string.profiles_layout),
-            stringResource(if (item.method == "t9") R.string.profile_number else R.string.profile_qwerty))
+        ProfileBindings(item, change)
+        if (item.isMandarin) {
+            FuyaoChoicePreference(title = stringResource(R.string.profiles_output), selected = item.outputScript,
+                options = listOf(
+                    AppPreferenceOption("auto", stringResource(R.string.binding_script_auto)),
+                    AppPreferenceOption("Hans", languageName("zh-Hans")),
+                    AppPreferenceOption("Hant", languageName("zh-Hant"))
+                ), onSelected = { script, _ -> change { it.copy(outputScript = script) } })
+        }
         if (item.method == "jyutping") NoteText(stringResource(R.string.profiles_tone))
         if (item.method != "english") {
             val punctuation = if (item.method == "romaji") R.string.profiles_ja_punctuation
@@ -159,7 +161,7 @@ private fun KeyboardPage.NativeDetails(item: KeyboardProfile, change: Change) {
         }
     }
     val abbreviations = item.method == "pinyin" || item.method == "jyutping"
-    if (abbreviations || item.language == "zh-Hans") FuyaoSettingsGroup(stringResource(R.string.profiles_phonetic)) {
+    if (abbreviations || item.supportsMandarinModel) FuyaoSettingsGroup(stringResource(R.string.profiles_phonetic)) {
         if (abbreviations) {
             FuyaoSwitchPreference(stringResource(R.string.profiles_abbreviate), item.abbreviate,
                 { on -> change { it.copy(abbreviate = on) } })
@@ -173,7 +175,7 @@ private fun KeyboardPage.NativeDetails(item: KeyboardProfile, change: Change) {
             FuyaoSwitchPreference(stringResource(R.string.lm_correction), item.correct,
                 { on -> change { it.copy(correct = on) } })
         }
-        if (item.language == "zh-Hans") FuyaoSwitchPreference(stringResource(R.string.convert_automatic), item.conversions,
+        if (item.supportsMandarinModel) FuyaoSwitchPreference(stringResource(R.string.convert_automatic), item.conversions,
             { on -> change { it.copy(conversions = on) } })
     }
 }
@@ -182,14 +184,7 @@ private fun KeyboardPage.NativeDetails(item: KeyboardProfile, change: Change) {
 private fun KeyboardPage.RimeDetails(item: KeyboardProfile, change: Change) {
     FuyaoSettingsGroup(stringResource(R.string.profile_input_settings)) {
         InfoRow(stringResource(R.string.rime_schema_id), item.schemaId, monospace = true, selectable = true)
-        val tags = listOf("zh-Hans", "zh-Hant", "yue", "ja", "en", "und")
-        FuyaoChoicePreference(title = stringResource(R.string.profiles_language), selected = item.language,
-            options = tags.map { AppPreferenceOption(it, languageName(it)) },
-            onSelected = { tag, _ -> change { it.copy(language = tag, model = it.model && tag == "zh-Hans") } })
-        FuyaoChoicePreference(title = stringResource(R.string.profiles_layout), selected = item.method,
-            options = listOf(AppPreferenceOption("rime", stringResource(R.string.profile_qwerty)),
-                AppPreferenceOption("t9", stringResource(R.string.profile_number))),
-            onSelected = { method, _ -> change { it.copy(method = method) } })
+        ProfileBindings(item, change)
         if (Profiles.available(item)) SettingsDestination(R.string.profiles_open_schema,
             summary = stringResource(R.string.rime_shared_patch_hint)) {
             navigate(SettingsRoute.RimeSchema(item.schemaId))

@@ -1,0 +1,9 @@
+<resources>
+    <string name="binding_nine">九宮格</string>
+    <string name="binding_custom_tag">自訂語言標籤</string>
+    <string name="binding_tag">BCP 47 語言標籤</string>
+    <string name="binding_tag_example">請輸入有效標籤，例如 zh-Hans-CN 或 yue-Hant-HK。</string>
+    <string name="binding_script_auto">跟隨綁定語言</string>
+    <string name="binding_digit_hint">點按字母組輸入編碼，長按輸入數字。</string>
+    <string name="binding_letters_hint">點按字母組後選擇字母，長按可輸入數字或聲調。</string>
+</resources>

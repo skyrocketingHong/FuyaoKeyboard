@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
+import ing.fuyaoskyrocket.keyboard.profiles.supportsMandarinModel
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -74,7 +75,7 @@ internal fun ProfileModelStatus() {
         if (profile != null) {
             InfoRow(stringResource(R.string.profiles_current), profile.name)
             val localState = when {
-                !profile.model || profile.language != "zh-Hans" || !(profile.rank || profile.predict) -> R.string.disabled
+                !profile.model || !profile.supportsMandarinModel || !(profile.rank || profile.predict) -> R.string.disabled
                 local.failed -> R.string.profiles_model_failed
                 local.details == null -> R.string.lm_absent
                 !TextModels.matchesLanguage(local.details) -> R.string.lm_bind_hans

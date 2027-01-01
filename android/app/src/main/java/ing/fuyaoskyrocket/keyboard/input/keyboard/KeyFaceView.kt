@@ -346,6 +346,10 @@ internal class KeyFaceView(
                 bottomMargin = topMargin
             }
         }
+        if (def is NineKeyFace) {
+            upperHint = addHint(def.digit.toString(), true, hintColor())
+            return
+        }
         if (swipe == null && def !is KeyDef.Appearance.AltText) return
         val position = ThemeManager.prefs.punctuationPosition.getValue()
         if (position == PunctuationPosition.None) return

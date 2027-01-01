@@ -12,7 +12,8 @@ data class InputMethodEntry(
     val schemaId: String = "",
     val profileId: String = "",
     val language: String = "",
-    val method: String = ""
+    val method: String = "",
+    val layout: String = if (method == "t9") "nine" else "qwerty"
 ) {
     val ascii: Boolean get() = uniqueName == "keyboard-us"
 }

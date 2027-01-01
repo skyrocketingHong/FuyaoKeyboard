@@ -1,0 +1,9 @@
+<resources>
+    <string name="binding_nine">9-key keypad</string>
+    <string name="binding_custom_tag">Custom language tag</string>
+    <string name="binding_tag">BCP 47 language tag</string>
+    <string name="binding_tag_example">Enter a tag such as zh-Hans-CN or yue-Hant-HK.</string>
+    <string name="binding_script_auto">Follow the language</string>
+    <string name="binding_digit_hint">Tap the letter groups to enter a code. Hold a key to type its number.</string>
+    <string name="binding_letters_hint">Tap a letter group and choose a letter. Hold a key for its number or tone.</string>
+</resources>

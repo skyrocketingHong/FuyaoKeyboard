@@ -5,6 +5,10 @@
  */
 package ing.fuyaoskyrocket.keyboard.core
 
+import ing.fuyaoskyrocket.keyboard.profiles.decoderMethod
+import ing.fuyaoskyrocket.keyboard.profiles.learningDictionary
+import ing.fuyaoskyrocket.keyboard.profiles.supportsMandarinModel
+import ing.fuyaoskyrocket.keyboard.profiles.traditionalOutput
 import ing.fuyaoskyrocket.keyboard.rime.schemaSwitches
 import ing.fuyaoskyrocket.keyboard.nativeime.NativeLexicons
 import ing.fuyaoskyrocket.keyboard.nativeime.NativeWord
@@ -86,7 +90,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
 
     private fun KeyboardProfile.entry() = InputMethodEntry(
         "rime", if (native) context.getString(R.string.profiles_native) else "Rime", name,
-        if (native) "native:$method" else schemaId, id, language, method
+        if (native) "native:$method" else schemaId, id, language, method, layout
     )
 
     private fun syncSchemas() {
@@ -103,7 +107,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         val different = next.id != profile?.id
         var receipt: RimeFrame? = null
         if (next.native) {
-            if (next.language == "zh-Hant") DataManager.sync()
+            if (next.traditionalOutput) DataManager.sync()
             if (remember && !rememberProfile(next)) return false
         } else {
             if (!initialize() || RimeNative.isMaintenanceMode()) return false
@@ -138,10 +142,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             modelTicket = ModelPolicy.current
             if (next.native) {
                 activeSchemaCached = next.entry()
-                dictionaryId = "native:${next.language}"
+                dictionaryId = next.learningDictionary
                 LocalLearning.prepare()
                 activeSpelling = FuzzyPinyin.fromDirections(next.fuzzy)
-                if (next.method == "pinyin") lifecycle.lifecycleScope.launch { TextModels.loadKnowledge() }
+                if (next.method == "pinyin" && next.supportsMandarinModel) lifecycle.lifecycleScope.launch { TextModels.loadKnowledge() }
                 updateEntry(if (ascii || bypass) english else next.entry())
                 if (!bypass) refreshNative()
             } else {
@@ -187,8 +191,9 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             return
         }
         val raw = composition.raw
+        val decoder = active.decoderMethod(raw)
         if (redecode) {
-            if (active.method == "pinyin" && composition.whole && owner?.keyTrace?.hasTaps() == true) {
+            if (decoder == "pinyin" && composition.whole && owner?.keyTrace?.hasTaps() == true) {
                 keyEvidence = owner.keyTrace.evidence(raw, activeSpelling, KeyLearning.current(modelTicket))
             }
             composition.replace(NativeCandidates.lookup(active, raw, composition.whole && owner?.canRecall == true, keyEvidence))
@@ -211,8 +216,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         lastFrame = frame
         localComposition = owner?.bound == true
         updatePanel(FormattedText(arrayOf(text), intArrayOf(0), cursor))
-        conversions = if (!paged && active.conversions && owner != null && active.language == "zh-Hans")
-            frame.conversionResults(true, { raw }, { active.method == "pinyin" }) { value, phonetic ->
+        conversions = if (!paged && active.conversions && owner != null && active.supportsMandarinModel)
+            frame.conversionResults(true, { raw }, { decoder == "pinyin" }, decoder == "t9") { value, phonetic ->
                 SmartConversion.results(value, pinyin = phonetic)
             } else emptyList()
         order = frame.withConversions(null, conversions)
@@ -279,10 +284,11 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
         val unicode = RimeKeys.unicode(sym)
         val letter = unicode.takeIf { it in 1..127 }?.toChar()
-        val mixed = active.method == "pinyin" && active.mixed && letter != null &&
+        val decoder = active.decoderMethod(composition.raw.ifEmpty { letter?.toString().orEmpty() })
+        val mixed = decoder == "pinyin" && active.mixed && letter != null &&
             (letter in 'A'..'Z' || !paged && letter.isDigit() && composition.raw.any(Char::isLetter) ||
                 letter in ".+#-_" && composition.raw.any { it.isDigit() || it.isUpperCase() })
-        if (letter != null && (mixed || NativeComposition.accepts(active.method, letter, !composition.empty))) {
+        if (letter != null && (mixed || NativeComposition.accepts(decoder, letter, !composition.empty))) {
             if (!composition.insert(letter)) return true
         } else if (sym.sym == KeySymMapping.KeySym_BackSpace) {
             if (!composition.backspace()) return false
@@ -374,7 +380,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private fun route(frame: RimeFrame): String? {
         if (!localRequested || editor?.valid != true || frame.ascii || bypass || !canInput()) return null
         val id = frame.schemaId
-        if (profile?.language != "zh-Hans" || profile?.schemaId != id ||
+        if (profile?.supportsMandarinModel != true || profile?.schemaId != id ||
             !LanguageBinding.eligible(id, frame.schemaName, mapOf(id to "Simplified")) ||
             supportFor(id) == SchemaSupport.Native || RimeNative.getOption("traditionalization")) return null
         val switches = runCatching { schemaSwitches(id, false) }.getOrNull() ?: return null
@@ -400,7 +406,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (profile != Profiles.current() || binding == null || !ModelPolicy.learning(modelTicket) || editor?.valid != true || editor?.personalized != true || index < 0) return null
         val offered = order?.items?.take(4)?.firstOrNull { it.correction }
         val chosen = order?.items?.getOrNull(index)
-        return LearnFeedback(schema, dictionaryId, compositionCode, index + 1,
+        val codeSchema = profile?.takeIf { it.native }?.let { "native:${it.decoderMethod(compositionCode)}" } ?: schema
+        return LearnFeedback(codeSchema, dictionaryId, compositionCode, index + 1,
             displayedHead.firstOrNull()?.text.orEmpty(), chosen?.pattern,
             offered != null, offered?.pattern, prediction = order?.predictions == true).also {
             it.personalOffered = order?.items?.any { item -> item.personal } == true
@@ -1004,7 +1011,9 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
 
     override suspend fun searchWords(input: String, schemaId: String) = onEngine {
         if (schemaId.startsWith("native:") && !bypass && input.length in 1..48) {
-            return@onEngine NativeLexicons.decode(schemaId.removePrefix("native:"), input, emptySet(),
+            val method = if (schemaId == "native:pinyin" && input.all { it in '2'..'9' }) "t9"
+                else schemaId.removePrefix("native:")
+            return@onEngine NativeLexicons.decode(method, input, emptySet(),
                 abbreviate = true, correct = false, limit = 8).map { it.text }
         }
         if (!canInput() || schemaId.isBlank() || input.isBlank() || input.length > 48) return@onEngine emptyList()

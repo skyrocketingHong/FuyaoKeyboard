@@ -54,13 +54,24 @@ internal enum class InputProfile(
     }
 }
 
-internal fun InputMethodEntry.profile() = when {
-    ascii -> InputProfile.English
-    method == "t9" -> InputProfile.Numeric
-    language.isNotEmpty() -> InputProfile.entries.firstOrNull { it.tag == language }
-        ?: if (language.startsWith("yue")) InputProfile.Cantonese else InputProfile.Other
-    else -> InputProfile.resolve(schemaId, schemaName, AppPrefs.getInstance().keyboard.schemaProfiles.getValue())
+internal fun InputMethodEntry.profile(): InputProfile {
+    if (ascii) return InputProfile.English
+    if (language.isEmpty()) return InputProfile.resolve(
+        schemaId, schemaName, AppPrefs.getInstance().keyboard.schemaProfiles.getValue())
+    val locale = Locale.forLanguageTag(language)
+    return when (locale.language) {
+        "zh" -> if (locale.script == "Hant" || locale.script.isEmpty() && locale.country in setOf("HK", "MO", "TW"))
+            InputProfile.Traditional else InputProfile.Simplified
+        "yue" -> InputProfile.Cantonese
+        "ja" -> InputProfile.Japanese
+        "en" -> InputProfile.English
+        else -> InputProfile.Other
+    }
 }
 
-internal fun layoutForInput(ime: InputMethodEntry, numericEditor: Boolean) =
-    if (numericEditor) NumberKeyboard.Name else ime.profile().keyboard
+internal fun layoutForInput(ime: InputMethodEntry, numericEditor: Boolean) = when {
+    numericEditor -> NumberKeyboard.Name
+    ime.ascii -> TextKeyboard.Name
+    ime.layout == "nine" -> NineKeyKeyboard.Name
+    else -> TextKeyboard.Name
+}

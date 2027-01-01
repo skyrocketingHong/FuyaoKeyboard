@@ -19,6 +19,7 @@ internal fun RimeFrame.conversionSource(): String? =
 /** Prefer an exact Chinese phrase. Raw spellings have meaning only in verified input modes. */
 internal inline fun RimeFrame.conversionResults(
     enabled: Boolean, raw: () -> String?, fullPinyin: () -> Boolean,
+    nineKey: Boolean = schemaId == "t9",
     convert: (String, Boolean) -> List<String>
 ): List<String> {
     val source = conversionSource() ?: return emptyList()
@@ -26,11 +27,11 @@ internal inline fun RimeFrame.conversionResults(
     if (!enabled || candidates.any { it.isLuaConversion }) return emptyList()
     val direct = convert(source, false)
     if (direct.isNotEmpty()) return direct
-    if (schemaId != "t9" && (preedit.length !in 5..128 ||
+    if (!nineKey && (preedit.length !in 5..128 ||
             !preedit.all { it in 'a'..'z' || it == ' ' || it == '\'' } || !fullPinyin())) return emptyList()
     val code = raw()?.takeIf { it.length in 5..96 } ?: return emptyList()
-    if (schemaId == "t9" && code.any { it !in '2'..'9' }) return emptyList()
-    if (schemaId != "t9" && code.any { it !in 'a'..'z' && it != '\'' }) return emptyList()
+    if (nineKey && code.any { it !in '2'..'9' }) return emptyList()
+    if (!nineKey && code.any { it !in 'a'..'z' && it != '\'' }) return emptyList()
     return convert(code, true)
 }
 

@@ -1,0 +1,9 @@
+<resources>
+    <string name="binding_nine">9 Tasten</string>
+    <string name="binding_custom_tag">Eigenes Sprach-Tag</string>
+    <string name="binding_tag">BCP-47-Sprach-Tag</string>
+    <string name="binding_tag_example">Ein gültiges Tag wie zh-Hans-CN oder yue-Hant-HK eingeben.</string>
+    <string name="binding_script_auto">Wie die ausgewählte Sprache</string>
+    <string name="binding_digit_hint">Buchstabengruppen zum Eingeben des Codes antippen. Gedrückt halten für eine Ziffer.</string>
+    <string name="binding_letters_hint">Eine Gruppe antippen und einen Buchstaben wählen. Gedrückt halten für Ziffer oder Ton.</string>
+</resources>

@@ -4,6 +4,7 @@
  */
 package ing.fuyaoskyrocket.keyboard.input.status
 
+import ing.fuyaoskyrocket.keyboard.profiles.supportsMandarinModel
 import android.view.View
 import android.widget.PopupWindow
 import androidx.lifecycle.lifecycleScope
@@ -51,14 +52,14 @@ internal class StatusActions(private val service: KeyboardService) {
         val labels = anchor.context.toolbarResources()
         val profile = Profiles.current()
         show(anchor, buildList {
-            if (profile?.language == "zh-Hans" && !profile.native) {
+            if (profile?.supportsMandarinModel == true && !profile.native) {
                 add(KeyboardMenuItem(labels.getString(R.string.profiles_rank), profile.model && profile.rank) {
                     Profiles.update(profile.id) { it.ranking(!it.model || !it.rank) }
                 })
                 add(KeyboardMenuItem(labels.getString(R.string.profiles_predict), profile.model && profile.predict) {
                     Profiles.update(profile.id) { it.prediction(!it.model || !it.predict) }
                 })
-            } else if (profile?.language == "zh-Hans") {
+            } else if (profile?.supportsMandarinModel == true) {
                 add(KeyboardMenuItem(labels.getString(R.string.lm_local), profile.model) {
                     Profiles.update(profile.id) { it.copy(model = !it.model,
                         rank = it.rank || !it.predict) }
