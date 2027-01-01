@@ -14,6 +14,12 @@ data class RimeSchemaInfo(
     val description: String,
     val location: RimeSchemaLocation
 ) {
+    /** Existing FuyaoRime releases inherited the upstream credit. Do not rewrite local YAML
+     * or a custom author's value. New packages declare the distribution author directly. */
+    internal val displayAuthor: String get() =
+        if (schemaId == "fuyao_rime" && name.trim() == "Fuyao Rime" && author.trim() == "Dvel")
+            "扶摇skyrocketing" else author
+
     companion object {
         /**
          * Builds an info from a native row

@@ -171,7 +171,7 @@ private fun SchemaMetadata(schema: RimeSchemaInfo) {
     )
     InfoRow(
         label = stringResource(R.string.rime_schema_author),
-        value = schema.author.ifBlank { notSet }
+        value = schema.displayAuthor.ifBlank { notSet }
     )
     InfoRow(label = stringResource(R.string.rime_schema_location), value = location)
     InfoRow(

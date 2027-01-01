@@ -147,6 +147,17 @@ class RimeConfigTreeTest {
     }
 
     @Test
+    fun recognizeOnlyTheOriginalFuyaoFullPinyinCredit() {
+        val old = RimeSchemaInfo("fuyao_rime", "Fuyao Rime", "2026-03-08", "Dvel", "Fuyao Rime\n", RimeSchemaLocation.USER)
+        assertEquals("扶摇skyrocketing", old.displayAuthor)
+        assertEquals("Dvel", old.author)
+        assertEquals("Dvel", old.copy(schemaId = "rime_ice").displayAuthor)
+        assertEquals("Dvel", old.copy(name = "Other").displayAuthor)
+        assertEquals("Local", old.copy(author = "Local").displayAuthor)
+        assertEquals("扶摇skyrocketing", old.copy(author = "扶摇skyrocketing").displayAuthor)
+    }
+
+    @Test
     fun schemaInfoIsBuiltFromARow() {
         assertEquals(
             RimeSchemaInfo("my", "Mine", "1.0", "", "desc", RimeSchemaLocation.USER),
