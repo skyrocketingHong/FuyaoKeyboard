@@ -4,7 +4,9 @@ package ing.fuyaoskyrocket.keyboard.lm
 import java.io.File
 
 /** A profile pins immutable content, never a mutable slot or a user-supplied path. */
-internal data class ModelChoice(val id: String, val version: String, val debug: Boolean, val step: Int)
+internal data class ModelChoice(
+    val id: String, val version: String, val debug: Boolean, val step: Int, val preview: Boolean = false
+)
 
 /** Keep the pre-existing two-slot pointer format independently in each directory. */
 internal class ModelSlots(
@@ -22,7 +24,9 @@ internal class ModelSlots(
 
     fun installing(directory: File, choice: ModelChoice): List<File> {
         val lane = if (choice.debug) debug else regular
-        val previous = lane.firstOrNull { describe(it)?.let { old -> old.id != choice.id } == true }
-        return listOfNotNull(directory, previous)
+        val older = lane.mapNotNull { dir -> describe(dir)?.takeIf { it.id != choice.id }?.let { dir to it } }
+        // When swapping previews, keep a known stable package in the rollback slot.
+        val stable = if (choice.preview) older.firstOrNull { '-' !in it.second.version.substringBefore('+') } else null
+        return listOfNotNull(directory, (stable ?: older.firstOrNull())?.first)
     }
 }

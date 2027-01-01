@@ -20,9 +20,9 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
 import ing.fuyaoskyrocket.keyboard.lm.TextModels
 import ing.fuyaoskyrocket.keyboard.ui.compose.InfoRow
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageNote
-import ing.fuyaoskyrocket.keyboard.ui.compose.PageProgress
 import ing.fuyaoskyrocket.keyboard.ui.compose.SectionHeader
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.InputModelTools
+import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.ModelImportFeedback
 import ing.fuyaoskyrocket.keyboard.utils.toast
 
 /** The prediction model has its own verifier and rollback slot, independent of the Rime ZIP. */
@@ -32,7 +32,7 @@ internal fun LocalModelImport(enabled: Boolean) {
     val tools = viewModel<InputModelTools>()
     val status by TextModels.status.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && enabled) tools.run { TextModels.importFrom(uri, tree = false) }
+        if (uri != null && enabled) tools.install(tune = false) { TextModels.importFrom(uri, tree = false) }
     }
     SectionHeader(stringResource(R.string.lm_setup_optional))
     SettingsGroup {
@@ -45,11 +45,8 @@ internal fun LocalModelImport(enabled: Boolean) {
                 .onFailure { context.toast(R.string.rime_backup_picker_failed) }
         }
     }
-    val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-    if (tools.message != 0) {
-        if (tools.free) PageNote(stringResource(tools.message), live)
-        else PageProgress(stringResource(tools.message), live)
-    } else if (status.failed) {
-        PageNote(stringResource(R.string.lm_failed), live)
+    ModelImportFeedback(tools)
+    if (tools.message == 0 && tools.imported == null && status.failed) {
+        PageNote(stringResource(R.string.lm_failed), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }

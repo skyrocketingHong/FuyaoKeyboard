@@ -8,12 +8,16 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.DataInputStream
 import java.io.File
+import java.io.IOException
+import java.io.EOFException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.util.zip.ZipFile
+import java.util.zip.ZipException
+import kotlinx.coroutines.CancellationException
 
 @Serializable private data class Weight(val bytes: Long, val sha256: String)
 @Serializable private data class Architecture(
@@ -40,40 +44,83 @@ internal fun supportsModelVersion(value: String): Boolean {
     return match.groupValues[4].split('.').none { it.length > 1 && it.startsWith('0') && it.all(Char::isDigit) }
 }
 
+internal enum class ImportProblem { BetaRequired, Incompatible, Damaged, Access, Trial, Dictionary }
+
+internal class ModelImportFailure(val problem: ImportProblem, cause: Throwable? = null) :
+    IllegalArgumentException(problem.name, cause)
+
+/** Never include a URI, archive member name or raw exception in the UI. */
+internal inline fun <T> importStep(problem: ImportProblem, action: () -> T): T = try {
+    action()
+} catch (error: Exception) {
+    if (error is CancellationException || error is ModelImportFailure) throw error
+    val reason = when {
+        problem == ImportProblem.Trial -> problem
+        error is ZipException || error is EOFException -> ImportProblem.Damaged
+        error is IOException || error is SecurityException -> ImportProblem.Access
+        else -> problem
+    }
+    throw ModelImportFailure(reason, error)
+}
+
+private fun compatible(condition: Boolean) {
+    if (!condition) throw ModelImportFailure(ImportProblem.Incompatible)
+}
+
 /** The version identifies weights. Only the runtime, tensor ABI and capabilities select execution. */
 private fun Manifest.checkRuntime(allowDebug: Boolean) {
     if (debugOnly) {
-        require(allowDebug && format == 6 && sourceStep > 0 && sourceJob.isNotBlank())
-        require(modelVersion.substringBefore('+').contains('-'))
+        if (!allowDebug) throw ModelImportFailure(ImportProblem.BetaRequired)
+        compatible(format == 6 && sourceStep > 0 && sourceJob.isNotBlank())
+        compatible(modelVersion.substringBefore('+').contains('-'))
     }
-    if (searchPolicy.isNotEmpty()) require(format == 6 && searchPolicy == "enhanced-v1")
-    require(format in 1..6)
+    if (searchPolicy.isNotEmpty()) compatible(format == 6 && searchPolicy == "enhanced-v1")
+    compatible(format in 1..6)
     if (format >= 5) {
-        require(maxCandidates == JointInput.COUNT)
+        compatible(maxCandidates == JointInput.COUNT)
         val expected = if (format == 6) {
-            require(runtime == "fuyao-gqa-v2" && ranker == "v61")
+            compatible(runtime == "fuyao-gqa-v2" && ranker == "v61")
             val profile = when (architecture.layers) {
                 6 -> 1408 to 29_109_232
                 12 -> 1344 to 45_630_448
                 16 -> 1472 to 60_183_536
-                else -> throw IllegalArgumentException("Unsupported GQA depth")
+                else -> throw ModelImportFailure(ImportProblem.Incompatible)
             }
-            require(architecture == Architecture(16384, 256, architecture.layers, 512, 8, profile.first, 4))
-            require(parameters == profile.second)
+            compatible(architecture == Architecture(16384, 256, architecture.layers, 512, 8, profile.first, 4))
+            compatible(parameters == profile.second)
             supported + "lattice"
         } else {
-            require(runtime == "fuyao-gqa-v1" && ranker == "v6")
+            compatible(runtime == "fuyao-gqa-v1" && ranker == "v6")
             supported
         }
-        require(capabilities.size == expected.size && capabilities.toSet() == expected)
-        require(supportsModelVersion(modelVersion) && parameters > 0)
+        compatible(capabilities.size == expected.size && capabilities.toSet() == expected)
+        compatible(supportsModelVersion(modelVersion) && parameters > 0)
     } else {
-        require(runtime.isEmpty() && ranker.isEmpty() && capabilities.isEmpty() && maxCandidates == 0)
-        if (format == 4) require(parameters == 28088768)
+        compatible(runtime.isEmpty() && ranker.isEmpty() && capabilities.isEmpty() && maxCandidates == 0)
+        if (format == 4) compatible(parameters == 28088768)
     }
 }
 
 private val json = Json { ignoreUnknownKeys = true }
+// One reviewed preview was originally exported with debugOnly. Pin its exact manifest,
+// which contains the digest and size of every payload. Recheck those payloads in read().
+private const val V7_PREVIEW_2 = "7.0.0-preview.2"
+private const val V7_MANIFEST = "4dee13107f12ae694f978e8c2ce2aed9c680178e73dcd40212f2e42518503710"
+
+private fun checkedManifest(dir: File, allowDebug: Boolean): Pair<Manifest, ModelChoice> {
+    val file = dir.resolve("manifest.json")
+    require(!Files.isSymbolicLink(dir.toPath()) && Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS))
+    require(file.length() in 1..65536)
+    val bytes = file.readBytes()
+    val id = bytes.sha256()
+    val manifest = json.decodeFromString<Manifest>(bytes.decodeToString(throwOnInvalidSequence = true))
+    val preview = manifest.debugOnly && manifest.format == 6 && manifest.modelVersion == V7_PREVIEW_2 &&
+        manifest.sourceJob == "fuyao-v7-02" && manifest.sourceStep == 1000 && id == V7_MANIFEST
+    if (manifest.modelVersion == V7_PREVIEW_2 && !manifest.debugOnly) throw ModelImportFailure(ImportProblem.Damaged)
+    manifest.checkRuntime(allowDebug || preview)
+    return manifest to ModelChoice(id, manifest.modelVersion, manifest.debugOnly && !preview, manifest.sourceStep, preview)
+}
+
 private val names = listOf("model.int8.onnx", "model.onnx")
 private val variants = mapOf(ModelDevice.Cpu to "model.cpu.onnx", ModelDevice.Gpu to "model.gpu.fp16",
     ModelDevice.Npu to "model.npu.int8")
@@ -100,7 +147,8 @@ internal fun InputStream.copyBounded(file: File, limit: Int) {
 internal fun extractModel(zip: File, stage: File, allowDebug: Boolean = BuildConfig.DEBUG) = ZipFile(zip).use { archive ->
     require(zip.length() in 1L..MODEL_ZIP_LIMIT.toLong() && archive.size() in 3..64)
     val entries = archive.entries().asSequence().toList()
-    val manifest = entries.single { it.name.substringAfterLast('/') == "manifest.json" }
+    val manifest = entries.singleOrNull { it.name.substringAfterLast('/') == "manifest.json" }
+        ?: throw ModelImportFailure(ImportProblem.Incompatible)
     val base = manifest.name.removeSuffix("manifest.json")
     val folder = base.removeSuffix("/")
     require(base.isEmpty() || (folder.isNotEmpty() && !folder.startsWith('.') && '/' !in folder && '\\' !in folder))
@@ -110,9 +158,11 @@ internal fun extractModel(zip: File, stage: File, allowDebug: Boolean = BuildCon
         archive.getInputStream(entry).use { it.copyBounded(stage.resolve(name), limit) }
     }
     extract("manifest.json", 65536)
+    if (entries.any { it.name.startsWith(base + "Decoder.mlpackage/") }) {
+        throw ModelImportFailure(ImportProblem.Incompatible)
+    }
+    val manifestData = checkedManifest(stage, allowDebug).first
     extract("vocabulary.json", MIB)
-    val manifestData = json.decodeFromString<Manifest>(stage.resolve("manifest.json").readText())
-    manifestData.checkRuntime(allowDebug)
     when (manifestData.format) {
         1 -> extract(names.first { name -> entries.any { it.name == base + name } }, 128 * MIB)
         2, 3, 4, 5, 6 -> {
@@ -161,39 +211,31 @@ internal class ModelPackage(val file: File, val details: ModelDetails, val token
 
     companion object {
         /** For the picker only. Every selected package still passes read() and an inference smoke test. */
-        fun describe(dir: File, allowDebug: Boolean = BuildConfig.DEBUG): ModelChoice {
-            val file = dir.resolve("manifest.json")
-            require(!Files.isSymbolicLink(dir.toPath()) && Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS))
-            require(file.length() in 1..65536)
-            val bytes = file.readBytes()
-            val manifest = json.decodeFromString<Manifest>(bytes.decodeToString())
-            manifest.checkRuntime(allowDebug)
-            return ModelChoice(bytes.sha256(), manifest.modelVersion, manifest.debugOnly, manifest.sourceStep)
-        }
+        fun describe(dir: File, allowDebug: Boolean = BuildConfig.DEBUG): ModelChoice =
+            checkedManifest(dir, allowDebug).second
 
         suspend fun read(dir: File, knowledge: KnowledgeStore.Snapshot? = null,
                          allowDebug: Boolean = BuildConfig.DEBUG): ModelPackage {
-            val manifest = json.decodeFromString<Manifest>(dir.resolve("manifest.json").readText())
+            val (manifest, choice) = checkedManifest(dir, allowDebug)
             val arch = manifest.architecture
-            manifest.checkRuntime(allowDebug)
-            require(manifest.opset == 18)
+            compatible(manifest.opset == 18)
             val tokens = json.decodeFromString<List<String>>(dir.resolve("vocabulary.json").readText())
             require(tokens.size == manifest.active_vocab && tokens.size in 5..minOf(16384, arch.vocab_size))
             val unified = manifest.format >= 4
             val dynamic = knowledge?.takeIf { manifest.format == 6 }
             val graph = if (manifest.format >= 5) dir.resolve(PinyinPaths.FILE) else null
             val search = if (manifest.format == 6) dir.resolve(PinyinPaths.SEARCH) else null
-            require(arch.context_length in 2..(if (unified) 256 else 128) && arch.layers > 0 && arch.width > 0)
+            compatible(arch.context_length in 2..(if (unified) 256 else 128) && arch.layers > 0 && arch.width > 0)
             if (manifest.format >= 2) {
-                require(manifest.input == "input_ids: int64[t]" &&
+                compatible(manifest.input == "input_ids: int64[t]" &&
                     manifest.output == "logits: float32[selected,active_vocab]" &&
                     manifest.buckets == listOf(1,4,16,32))
                 if (unified) {
-                    require(manifest.language == "zh-Hans" && manifest.model_id == "FuyaoKeyboardLM")
-                    require(manifest.input_adapters.toSet() == setOf("pinyin","flypy","t9","text_only"))
+                    compatible(manifest.language == "zh-Hans" && manifest.model_id == "FuyaoKeyboardLM")
+                    compatible(manifest.input_adapters.toSet() == setOf("pinyin","flypy","t9","text_only"))
                     require(tokens.size == 16384)
-                    if (manifest.format < 6) require(arch == Architecture(16384,256,6,512,8,1408,4))
-                } else require(arch.layers in listOf(4,6,8,10) && arch.layers == arch.heads &&
+                    if (manifest.format < 6) compatible(arch == Architecture(16384,256,6,512,8,1408,4))
+                } else compatible(arch.layers in listOf(4,6,8,10) && arch.layers == arch.heads &&
                     arch.width == arch.layers * 64 && arch.ffn_width == arch.width * 4 &&
                     arch.context_length == 128 && tokens.size == 8192 && arch.vocab_size == 8192)
                 val joint = if (manifest.format >= 3) dir.resolve(JOINT) else null
@@ -225,12 +267,12 @@ internal class ModelPackage(val file: File, val details: ModelDetails, val token
                 val details = ModelDetails(arch.layers, arch.width, arch.context_length, tokens.size, true,
                     devices.values.sumOf { it.bytes } + (joint?.length() ?: 0L) + (manifest.files["future.onnx"]?.bytes ?: 0L) +
                         (graph?.length() ?: 0) + (search?.length() ?: 0),
-                    dir.resolve("manifest.json").digest(), devices, updates?.current?.version ?: 0, updates?.previous == true,
+                    choice.id, devices, updates?.current?.version ?: 0, updates?.previous == true,
                     manifest.files.getValue("vocabulary.json").sha256, manifest.format, manifest.modelVersion,
                     dynamic?.lexicon?.version, dynamic?.rollback == true)
                 return ModelPackage(dir.resolve(variants.getValue(ModelDevice.Cpu)), details, tokens, joint, codec, updates)
             }
-            require(manifest.input == "input_ids: int64[batch,length]" &&
+            compatible(manifest.input == "input_ids: int64[batch,length]" &&
                 manifest.output == "logits: float32[batch,length,active_vocab]")
             val file = names.map(dir::resolve).single { it.isFile }
             val expected = manifest.files.getValue(file.name)

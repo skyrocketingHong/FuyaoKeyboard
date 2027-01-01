@@ -46,4 +46,23 @@ class ModelSlotsTest {
         val duplicates = ModelSlots(listOf(active, active), emptyList(), choices::get)
         assertEquals(listOf(choices.getValue(active)), duplicates.choices)
     }
+
+    @Test fun reviewedPreviewPinsByDigestAcrossLegacyBetaAndReleaseSlots() {
+        val pre1 = choices.getValue(active).copy(version = "7.0.0-preview.1")
+        val pre2 = choices.getValue(debug).copy(version = "7.0.0-preview.2", debug = false, step = 1000, preview = true)
+        val old = choices + mapOf(active to pre1, debug to pre2)
+        val beta = ModelSlots(listOf(active, previous), listOf(debug), old::get)
+        assertEquals(listOf(debug), beta.selected(pre2.id))
+        val incoming = File("regular/model-6")
+        val next = beta.installing(incoming, pre2)
+        assertEquals(listOf(incoming, previous), next)
+        val updated = old + (incoming to pre2)
+        for (debugSlots in listOf(emptyList(), listOf(debug))) {
+            val installed = ModelSlots(next, debugSlots, updated::get)
+            assertEquals(next, installed.selected(""))
+            assertEquals(listOf(incoming), installed.selected(pre2.id))
+            assertEquals(1, installed.choices.count { it.id == pre2.id })
+            assertEquals(listOf(previous), installed.selected(choices.getValue(previous).id))
+        }
+    }
 }

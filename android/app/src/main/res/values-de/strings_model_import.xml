@@ -1,0 +1,13 @@
+<resources>
+    <string name="lm_import_beta_required">Dieses Debugpaket erfordert Fuyao Keyboard Beta. Importiere eine reguläre Vorschau oder öffne diese Datei in Beta. Das aktuelle Modell bleibt unverändert.</string>
+    <string name="lm_import_incompatible">Das Format oder die Laufzeit wird nicht unterstützt. Wähle ein kompatibles Android-Modell als ZIP.</string>
+    <string name="lm_import_damaged">Datei unvollständig oder Prüfung fehlgeschlagen. Lade die Datei erneut herunter und prüfe SHA-256.</string>
+    <string name="lm_import_access">Die Datei konnte nicht gelesen oder gespeichert werden. Prüfe Zugriff, Speicherplatz und Quelle.</string>
+    <string name="lm_import_trial">Modelltest fehlgeschlagen. Das aktuelle Modell bleibt unverändert. Wechsle zur CPU und importiere erneut.</string>
+    <string name="lm_import_dictionary">Wörterbuch konnte nicht aktualisiert werden. Prüfe Signatur, Version und Wortschatz.</string>
+    <string name="lm_imported">%1$s importiert.</string>
+    <string name="lm_imported_debug">%1$s separat gespeichert. Reguläre Modelle bleiben unverändert.</string>
+    <string name="lm_import_selected">Beim Import wurde diese Version für das aktuelle Profil ausgewählt.</string>
+    <string name="lm_import_select">Öffne ein Eingabeprofil für vereinfachtes Chinesisch, aktiviere Sortierung oder Vorhersage und wähle diese Version als Vorhersagemodell.</string>
+    <string name="lm_imported_preview">%1$s als Vorschau importiert. Prüfe die Vorschläge vor der täglichen Nutzung.</string>
+</resources>

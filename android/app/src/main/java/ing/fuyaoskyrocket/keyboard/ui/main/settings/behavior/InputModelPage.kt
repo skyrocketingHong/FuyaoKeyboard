@@ -50,6 +50,8 @@ import kotlinx.coroutines.launch
 internal class InputModelTools : ViewModel() {
     var message by mutableIntStateOf(0)
         private set
+    var imported by mutableStateOf<ModelImportReceipt?>(null)
+        private set
     val results = MutableStateFlow<Benchmark?>(null)
     var testNotice by mutableIntStateOf(0)
         private set
@@ -87,26 +89,63 @@ internal class InputModelTools : ViewModel() {
         }
     }
 
+    fun install(tune: Boolean = true, action: suspend () -> ModelImportReceipt?) {
+        run(tune = tune) { imported = action() }
+    }
+
     fun run(report: Boolean = true, tune: Boolean = false, action: suspend () -> Unit) {
         if (!free) return
+        imported = null
         message = R.string.lm_busy
         viewModelScope.launch {
             val priorKnowledge = TextModels.knowledgeStatus.value
             message = try {
                 action()
-                if (report) R.string.lm_done else 0
+                if (report && imported == null) R.string.lm_done else 0
             } catch (cancel: CancellationException) {
+                message = 0
                 throw cancel
+            } catch (error: ModelImportFailure) {
+                when (error.problem) {
+                    ImportProblem.BetaRequired -> R.string.lm_import_beta_required
+                    ImportProblem.Incompatible -> R.string.lm_import_incompatible
+                    ImportProblem.Damaged -> R.string.lm_import_damaged
+                    ImportProblem.Access -> R.string.lm_import_access
+                    ImportProblem.Trial -> R.string.lm_import_trial
+                    ImportProblem.Dictionary -> R.string.lm_import_dictionary
+                }
             } catch (_: Exception) {
                 if (report) R.string.lm_error else R.string.lm_test_failed
             }
             val status = TextModels.status.value
-            if (tune && priorKnowledge === TextModels.knowledgeStatus.value &&
+            if (tune && imported?.selected != false && priorKnowledge === TextModels.knowledgeStatus.value &&
                 message in listOf(0, R.string.lm_done) && status.fastest == null &&
                 AppPrefs.getInstance().keyboard.lmDevice.getValue() == ModelDevice.Auto) {
                 status.details?.takeIf { it.int8 }?.let(::test)
             }
         }
+    }
+}
+
+/** Keep the import receipt visible while an automatic hardware benchmark runs. */
+@Composable
+internal fun ModelImportFeedback(tools: InputModelTools) {
+    val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    val receipt = tools.imported
+    if (receipt != null) {
+        val choice = receipt.choice
+        val version = choice.version.ifEmpty { choice.id.take(12) }
+        val label = if (choice.debug) stringResource(R.string.lm_debug_step, version, choice.step) else version
+        val success = stringResource(when {
+            choice.preview -> R.string.lm_imported_preview
+            choice.debug -> R.string.lm_imported_debug
+            else -> R.string.lm_imported
+        }, label)
+        val usage = stringResource(if (receipt.enabled) R.string.lm_import_selected else R.string.lm_import_select)
+        PageNote("$success\n$usage", live)
+    } else if (tools.message != 0) {
+        if (tools.free) PageNote(stringResource(tools.message), live)
+        else PageProgress(stringResource(tools.message), live)
     }
 }
 
@@ -125,14 +164,14 @@ internal fun KeyboardPage.InputModelPage() {
         var network by rememberSaveable { mutableStateOf(false) }
         var details by rememberSaveable { mutableStateOf(false) }
         val directory = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-            if (uri != null) tools.run(tune = true) { TextModels.importFrom(uri, true) }
+            if (uri != null) tools.install { TextModels.importFrom(uri, true) }
         }
         val archive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) tools.run(tune = true) { TextModels.importFrom(uri, false) }
+            if (uri != null) tools.install { TextModels.importFrom(uri, false) }
         }
         val info = status.details
         SettingsScreen {
-            ProfileModelStatus(tools.free)
+            ProfileModelStatus()
             SectionHeader(stringResource(R.string.lm_files)) {
                 if (info != null || status.failed) DeleteButton(R.string.lm_delete, tools.free) {
                     confirm = R.string.lm_delete
@@ -183,10 +222,9 @@ internal fun KeyboardPage.InputModelPage() {
             FuyaoButton(stringResource(R.string.lm_zip),
                 { archive.launch(arrayOf("application/zip", "application/octet-stream")) },
                 Modifier.fillMaxWidth().padding(horizontal = inset).padding(bottom = 8.dp), enabled = tools.free)
-            if (tools.message != 0) {
-                val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                if (!tools.free) PageProgress(stringResource(tools.message), live)
-                else PageNote(stringResource(tools.message), live)
+            ModelImportFeedback(tools)
+            if (tools.imported?.enabled == false) SettingsGroup {
+                SettingsDestination(R.string.profiles_title, enabled = tools.free) { navigate(SettingsRoute.Profiles) }
             }
 
             DeviceSettings(status, tools, preferred)
@@ -219,7 +257,7 @@ internal fun KeyboardPage.InputModelPage() {
         if (details && info != null) ModelDetailsSheet(info) { details = false }
         DownloadModelDialog(network, { network = false }) { url, hash ->
             network = false
-            tools.run(tune = true) { TextModels.download(url, hash) }
+            tools.install { TextModels.download(url, hash) }
         }
         if (confirm != 0) FuyaoConfirmDialog(true, stringResource(confirm), stringResource(R.string.lm_confirm),
             stringResource(R.string.delete), stringResource(android.R.string.cancel), {

@@ -70,6 +70,8 @@ internal data class ModelStatus(
     val failures: List<Attempt> = emptyList(), val fastest: DeviceTiming? = null
 )
 
+internal data class ModelImportReceipt(val choice: ModelChoice, val selected: Boolean, val enabled: Boolean)
+
 private data class Loaded(
     val model: CharacterModel, val execution: Execution,
     val infer: (LongArray, Int, IntArray) -> FloatArray
@@ -543,10 +545,10 @@ internal object TextModels {
         }
     }
 
-    private suspend fun activate(dirs: List<File>) {
+    private suspend fun activate(dirs: List<File>): Boolean {
         val pack = readLocal(dirs.first())
         try {
-            val test = open(pack)
+            val test = importStep(ImportProblem.Trial) { open(pack) }
             currentCoroutineContext().ensureActive()
             val directory = checkNotNull(dirs.first().parentFile)
             require(dirs.all { it.parentFile == directory })
@@ -556,11 +558,13 @@ internal object TextModels {
             ModelPolicy.invalidate()
             val id = selection
             val current = installed(id)
-            if (current.firstOrNull() == dirs.first()) {
+            val selected = current.firstOrNull() == dirs.first()
+            if (selected) {
                 inspectedSelection = id
                 status.value = ModelStatus(pack.details, current.size > 1, execution = test.execution,
                     fastest = pack.profile?.order?.firstOrNull())
             } else inspectSelected()
+            return selected
         } finally {
             close()
         }
@@ -637,49 +641,70 @@ internal object TextModels {
             connection.instanceFollowRedirects = false
             check(connection.responseCode == 200)
             connection.inputStream.use { it.copyBounded(zip, MODEL_ZIP_LIMIT) }
-            require(hash.equals(zip.digest(), ignoreCase = true))
+            if (!hash.equals(zip.digest(), ignoreCase = true)) throw ModelImportFailure(ImportProblem.Damaged)
         } finally {
             connection.disconnect()
         }
     }
 
     private val installing = Mutex()
-    private suspend fun install(source: suspend (File) -> Unit) = withContext(Dispatchers.IO) {
+    private suspend fun install(source: suspend (File) -> Unit): ModelImportReceipt? = withContext(Dispatchers.IO) {
         installing.withLock {
-            root.mkdirs()
-            val zip = File.createTempFile("lm-", ".zip", appContext.cacheDir)
+            val zip = importStep(ImportProblem.Access) { File.createTempFile("lm-", ".zip", appContext.cacheDir) }
             try {
-                source(zip)
+                importStep(ImportProblem.Access) { source(zip) }
                 lock.withLock {
-                    java.util.zip.ZipFile(zip).use { archive ->
-                        if (archive.getEntry("lexicon.bin") != null) {
-                            updateKnowledge(zip)
-                            return@withLock
-                        }
-                        if (archive.getEntry("overlay.json") != null) {
-                            updateTerms(installed(), zip)
-                            return@withLock
-                        }
-                    }
-                    val stage = Files.createTempDirectory(root.toPath(), "model-").toFile()
-                    try {
-                        extractModel(zip, stage)
-                        val choice = ModelPackage.describe(stage)
-                        val dir = if (choice.debug) {
-                            debugRoot.mkdirs()
-                            val target = debugRoot.resolve(stage.name)
-                            Files.move(stage.toPath(), target.toPath())
-                            target
-                        } else stage
-                        activate(slots().installing(dir, choice))
-                    } finally {
-                        sweep(root)
-                        if (BuildConfig.DEBUG) sweep(debugRoot)
-                    }
+                    importStep(ImportProblem.Damaged) { installArchive(zip) }
                 }
             } finally {
                 zip.delete()
             }
+        }
+    }
+
+    // Existing Beta users can keep reading the old slot. Retire a duplicate only
+    // after an explicit reimport has verified and atomically selected the new copy.
+    private fun retireLegacyDuplicate(id: String) {
+        val legacy = modelFiles(debugRoot)
+        val keep = legacy.filterNot { runCatching { ModelPackage.describe(it).id }.getOrNull() == id }
+        if (keep.size == legacy.size) return
+        val pointer = debugRoot.resolve("active")
+        try {
+            if (keep.isEmpty()) Files.deleteIfExists(pointer.toPath())
+            else debugRoot.resolve("next").apply { writeText(keep.joinToString("\n") { it.name }) }.publish(pointer)
+        } catch (_: java.io.IOException) {
+            // The new pointer is committed. Leave both copies readable if cleanup fails.
+        }
+    }
+
+    private suspend fun installArchive(zip: File): ModelImportReceipt? {
+        java.util.zip.ZipFile(zip).use { archive ->
+            if (archive.getEntry("lexicon.bin") != null) {
+                importStep(ImportProblem.Dictionary) { updateKnowledge(zip) }
+                return null
+            }
+            if (archive.getEntry("overlay.json") != null) {
+                importStep(ImportProblem.Dictionary) { updateTerms(installed(), zip) }
+                return null
+            }
+        }
+        root.mkdirs()
+        val stage = Files.createTempDirectory(root.toPath(), "model-").toFile()
+        try {
+            extractModel(zip, stage)
+            val choice = ModelPackage.describe(stage)
+            val dir = if (choice.debug) {
+                debugRoot.mkdirs()
+                val target = debugRoot.resolve(stage.name)
+                Files.move(stage.toPath(), target.toPath())
+                target
+            } else stage
+            val selected = activate(slots().installing(dir, choice))
+            if (choice.preview && BuildConfig.DEBUG) retireLegacyDuplicate(choice.id)
+            return ModelImportReceipt(choice, selected, selected && ModelPolicy.enabled() && matchesLanguage())
+        } finally {
+            sweep(root)
+            if (BuildConfig.DEBUG) sweep(debugRoot)
         }
     }
 }

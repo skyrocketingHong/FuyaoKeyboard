@@ -1,0 +1,13 @@
+<resources>
+    <string name="lm_import_beta_required">此偵錯包僅限 Fuyao Keyboard Beta。請在正式版匯入一般預覽包，或用 Beta 開啟此檔案。原模型未變更。</string>
+    <string name="lm_import_incompatible">模型格式或執行環境不相容。請選擇適用於目前 Android 版鍵盤的模型 ZIP。</string>
+    <string name="lm_import_damaged">檔案不完整或驗證失敗。請重新下載並核對 SHA-256。</string>
+    <string name="lm_import_access">無法讀取或儲存檔案。請檢查存取權限、剩餘空間與下載來源。</string>
+    <string name="lm_import_trial">模型試執行失敗，原模型未變更。可切換至 CPU 後重新匯入。</string>
+    <string name="lm_import_dictionary">詞庫更新失敗，請檢查簽章、版本與詞表是否相符。</string>
+    <string name="lm_imported">已匯入 %1$s。</string>
+    <string name="lm_imported_debug">已獨立儲存 %1$s，未覆蓋一般模型。</string>
+    <string name="lm_import_selected">匯入時，目前方案已選用此版本。</string>
+    <string name="lm_import_select">如需使用，請開啟簡體中文輸入方案，啟用候選字排序或輸入後聯想，再於「預測模型」中選擇此版本。</string>
+    <string name="lm_imported_preview">已匯入體驗版 %1$s。建議先試用並檢查候選效果。</string>
+</resources>
