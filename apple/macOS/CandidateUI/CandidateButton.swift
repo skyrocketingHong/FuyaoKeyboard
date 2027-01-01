@@ -99,6 +99,19 @@ final class CandidateButton: NSButton {
         max(metrics.height, wordBounds(for: width).height) + 2
     }
 
+    // AppKit asks for this on a secondary click. Do not construct hundreds
+    // of menus on the input event thread just to display a filtered page.
+    var forgetAction: Selector?
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let target, let forgetAction, !word.isConversion else { return nil }
+        let menu = NSMenu()
+        let forget = menu.addItem(withTitle: keyboardString("忘记此词"), action: forgetAction, keyEquivalent: "")
+        forget.target = target
+        forget.representedObject = word
+        return menu
+    }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         for area in trackingAreas where area.owner === self { removeTrackingArea(area) }

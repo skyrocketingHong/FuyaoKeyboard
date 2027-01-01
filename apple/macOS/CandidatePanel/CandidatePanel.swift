@@ -281,24 +281,16 @@ final class CandidatePanel: NSPanel {
         let tab = gridTab ?? CandidateTab.allCases.first { $0.filter == filter }
         candidates.configure(style: style, expanded: expanded, canExpand: draft == nil && !input.showingSuggestions, tab: tab,
                              preedit: preedit, page: input.page, last: input.isLastPage, conversion: draft != nil)
-        buttons.removeAll(keepingCapacity: true)
+        let batch = max(64, Int(style[.rows] * style[.columns]) * 2)
         let words: [Candidate]
         if input.showingSuggestions {
             words = Array(input.candidates.prefix(1))
         } else if components {
             words = input.componentCandidates()
         } else if expanded {
-            let batch = max(64, Int(style[.rows] * style[.columns]) * 2)
             // Rare filters need a wider search than a single viewport.
-            if limit == 0 { limit = filter == .all ? batch : 512 }
-            words = input.expandedCandidates(limit: limit)
-            if words.count == limit && limit < 512 {
-                candidates.more = { [weak self] in
-                    guard let self, self.presentation == revision else { return }
-                    limit = min(512, limit + batch)
-                    displayPage(preservingOffset: true)
-                }
-            }
+            if limit == 0 { limit = batch }
+            words = input.expandedCandidates(limit: filter == .all ? limit : 512)
         } else if draft == nil && style.mode == .compact && filter == .all && input.candidates.count < Int(style[.columns]) {
             words = input.expandedCandidates(limit: Int(style[.columns]))
         } else {
@@ -306,22 +298,20 @@ final class CandidatePanel: NSPanel {
         }
         let groups = filter.groups(words)
         let numbered = draft == nil && !input.showingSuggestions && input.schemaID != "t9"
-        for group in groups {
-            if let heading = group.heading { candidates.addHeading(heading) }
-            for word in group.words {
-                let button = candidates.addWord(word, numbered: numbered)
-                button.target = self
-                button.action = #selector(confirmCandidate)
-                if input.canForget && !input.showingSuggestions && !word.isConversion && button.menu == nil {
-                    let menu = NSMenu()
-                    let forget = menu.addItem(withTitle: keyboardString("忘记此词"),
-                                              action: #selector(removeWord), keyEquivalent: "")
-                    forget.target = self
-                    forget.representedObject = word
-                    button.menu = menu
-                } else if !input.canForget || input.showingSuggestions { button.menu = nil }
-                buttons.append(button)
+        let paged = expanded && !components
+        buttons = candidates.addGroups(groups, numbered: numbered, limit: paged ? limit : .max)
+        if paged, limit < 512, filter == .all ? words.count == limit : groups.reduce(0, { $0 + $1.words.count }) > limit {
+            candidates.more = { [weak self] in
+                guard let self, self.presentation == revision else { return }
+                limit = min(512, limit + batch)
+                displayPage(preservingOffset: true)
             }
+        }
+        let canForget = !input.showingSuggestions && input.canForget
+        for button in buttons {
+            button.target = self
+            button.action = #selector(confirmCandidate)
+            button.forgetAction = canForget && !button.word.isConversion ? #selector(removeWord) : nil
         }
         if buttons.isEmpty, input.conversionText != nil {
             candidates.add(NSTextField(labelWithString: keyboardString("暂无转换结果")))

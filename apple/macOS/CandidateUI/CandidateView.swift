@@ -330,6 +330,20 @@ final class CandidateView: NSView {
         add(label, heading: true)
     }
 
+    /// Limit rendered controls after filtering. Scanning a wider candidate set
+    /// must not drop rare matches or reorder the visible prefix on a later page.
+    func addGroups(_ groups: [CandidateGroup], numbered: Bool, limit: Int = .max) -> [CandidateButton] {
+        var buttons = [CandidateButton]()
+        for group in groups where !group.words.isEmpty {
+            guard buttons.count < limit else { break }
+            if let heading = group.heading { addHeading(heading) }
+            for word in group.words.prefix(limit - buttons.count) {
+                buttons.append(addWord(word, numbered: numbered))
+            }
+        }
+        return buttons
+    }
+
     func addWord(_ word: Candidate, numbered: Bool = true) -> CandidateButton {
         // Shortcuts follow the rendered list, not the engine's pre-ranking IDs.
         let position = pending.count - headings.count

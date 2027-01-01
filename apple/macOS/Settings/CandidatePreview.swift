@@ -187,15 +187,10 @@ struct CandidatePreview: View {
             let filter = expanded ? tab.filter : .all
             let groups = filter.groups(examples)
             // Let the shared panel label keys in display order, including filtered groups.
-            for group in groups {
-                if let heading = group.heading { view.addHeading(heading) }
-                for word in group.words {
-                    let button = view.addWord(word, numbered: !suggestion)
-                    if !suggestion {
-                        button.target = target
-                        button.action = #selector(Sample.Coordinator.select(_:))
-                    }
-                }
+            let buttons = view.addGroups(groups, numbered: !suggestion)
+            for button in buttons where !suggestion {
+                button.target = target
+                button.action = #selector(Sample.Coordinator.select(_:))
             }
             view.finishUpdates()
             view.highlight(target.selected)

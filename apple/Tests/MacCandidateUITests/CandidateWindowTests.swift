@@ -414,3 +414,30 @@ import Testing
     #expect(groups.first { $0.heading == "氵" }?.words.map(\.index) == [0, 5])
     #expect(groups.first { $0.heading == "亻" }?.words.map(\.index) == [1, 2])
 }
+
+@MainActor @Test func filteredPagesKeepShortcutsAndCreateForgetMenusOnlyOnDemand() throws {
+    let view = CandidateView(preview: true)
+    let words = (0..<512).map { Candidate(index: 900 - $0, text: String($0)) }
+    let groups = [CandidateGroup(heading: "一", words: Array(words.prefix(18))),
+                  CandidateGroup(heading: "水", words: Array(words.dropFirst(18)))]
+    var first: CandidateButton?
+    let click = try #require(NSEvent.mouseEvent(with: .rightMouseDown, location: .zero, modifierFlags: [],
+        timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    for limit in [18, 64, 128, 512] {
+        view.configure(style: CandidateStyle(), expanded: true, canExpand: true, tab: .radical,
+                       preedit: "", page: 0, last: false, conversion: false)
+        let buttons = view.addGroups(groups, numbered: true, limit: limit)
+        view.finishUpdates()
+        #expect(buttons.map(\.word) == Array(words.prefix(limit)))
+        #expect(view.shortcut(0) == words[9])
+        if let first { #expect(first === buttons[0]) } else { first = buttons[0] }
+        let last = try #require(buttons.last)
+        last.target = view
+        #expect(last.menu(for: click) == nil)
+        last.forgetAction = #selector(NSResponder.cancelOperation(_:))
+        #expect(last.menu == nil)
+        let menu = try #require(last.menu(for: click))
+        #expect(menu.items.first?.representedObject as? Candidate == words[limit - 1])
+        #expect(last.menu == nil)
+    }
+}
