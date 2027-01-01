@@ -27,7 +27,8 @@ private fun prefixKeys(text: String): List<String> {
     val parent: Stamp? = null,
     val cuts: List<Int> = emptyList(),
     val actual: String = "",
-    val spellings: Map<Int, List<String>> = emptyMap()
+    val spellings: Map<Int, List<String>> = emptyMap(),
+    val aliases: Set<String> = emptySet()
 ) {
     fun validate(key: Stamp) {
         epoch?.validate()
@@ -40,6 +41,7 @@ private fun prefixKeys(text: String): List<String> {
         require(prefixes.size <= scales.size && prefixes.distinct().size == prefixes.size && prefixes.all(digest::matches))
         require(cuts.size <= 29 && cuts.all { it in 2..30 } && cuts == cuts.distinct().sorted())
         require(actual.isEmpty() || digest.matches(actual))
+        require(aliases.size <= 4 && aliases.all(digest::matches))
         require(spellings.size <= 3 && spellings.all { (cut, hashes) ->
             (cut == 0 || cut in cuts) && hashes.size in 1..2 && hashes.all(digest::matches)
         })

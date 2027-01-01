@@ -64,15 +64,17 @@ internal fun queryAliases(method: String, raw: String): Set<String> {
 @Serializable
 internal data class WordDetail(
     val language: String, val readings: List<String>, val manual: Boolean, val derived: Boolean,
-    val added: Long, val stamp: Stamp
+    val added: Long, val stamp: Stamp, val fixedCodes: Set<String> = emptySet()
 ) {
     fun validate() {
         stamp.validate()
+        require(fixedCodes.size <= 256 && fixedCodes.all(digest::matches))
         require(language in wordLanguages && !(manual && derived) && added in 0..System.currentTimeMillis() + 86400000L)
         require(readings.size <= 16 && readings.distinct() == readings && readings.all { validReading(language, it) })
     }
 
     fun aliases(text: String): Set<String> = buildSet {
+        addAll(fixedCodes)
         val codes = if (language == "english") readings + text.spelling() else readings
         for (reading in codes) {
             val full = reading.joinSounds()
@@ -99,10 +101,14 @@ internal data class WordDetail(
         }
     }
 
+    override fun toString() = "WordDetail(language=$language, manual=$manual, derived=$derived)"
+
     companion object {
-        fun learned(row: Receipt, reading: String?): WordDetail {
-            val value = reading?.spelling()?.takeIf { validReading(row.language, it) }
-            return WordDetail(row.language, listOfNotNull(value), false, row.derived, row.time, row.key)
+        fun learned(row: Receipt) = learned(row.language,null,row.derived,row.time,row.key)
+
+        fun learned(language: String, reading: String?, generated: Boolean, time: Long, key: Stamp): WordDetail {
+            val value = reading?.spelling()?.takeIf { validReading(language,it) }
+            return WordDetail(language, listOfNotNull(value), false, generated, time, key)
         }
     }
 }
@@ -153,7 +159,7 @@ internal class PersonalWord(
     val derived get() = detail.derived
     val added get() = detail.added
     fun matches(query: String) = matches(PersonalWordQuery(query))
-    fun matches(query: PersonalWordQuery) = query.matches(detail.language,codes,readings,text)
+    fun matches(query: PersonalWordQuery) = query.matches(detail.language,if (manual) detail.fixedCodes else codes + detail.fixedCodes,readings,text)
 }
 
 internal enum class WordClear { Usage, Automatic, All }

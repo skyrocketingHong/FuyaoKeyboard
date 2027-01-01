@@ -27,6 +27,17 @@ class NativeCompositionTest {
         assertFalse(session.backspace())
     }
 
+    @Test fun segmentedChoicesKeepOnlyConfirmedDictionaryReadings() {
+        val session = NativeComposition()
+        "nihao".forEach { session.insert(it) }
+        assertNull(session.choose(NativeWord("你", 2, reading="ni")))
+        assertFalse(session.whole)
+        val last = NativeWord("好",3,reading="hao")
+        assertEquals("你好",session.choose(last))
+        assertEquals("ni hao",session.reading(last))
+        assertNull(session.reading(last.copy(reading="")))
+    }
+
     @Test fun editingAndPageChangesInvalidateStaleResults() {
         val session = NativeComposition()
         "niho".forEach { session.insert(it) }

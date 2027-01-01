@@ -91,7 +91,8 @@ internal class LearningStore(private val legacy: Boolean = false) {
         // Existing terms, selection receipts and word IDs remain in place.
         if (!legacy) db.execSQL("CREATE TABLE IF NOT EXISTS adapters (id INTEGER PRIMARY KEY, cipher BLOB NOT NULL)")
         if (!legacy) db.execSQL("CREATE TABLE IF NOT EXISTS model_evidence (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
-        if (!legacy && get("wordIndex") == null) transaction {
+        val indexed = get("wordIndex") != null
+        if (!legacy && !indexed) transaction {
             index.create()
             index.restore(read(),emptyList())
             put("wordIndex","1")
@@ -109,13 +110,17 @@ internal class LearningStore(private val legacy: Boolean = false) {
         }
         if (!legacy && get("scopedWords") == null) transaction {
             // Old receipts carry no plaintext readings. Only migrate a source flag with evidence.
-            val auto = read().receipts.filter { it.derived }.associateBy { it.word }
-            for ((id,row) in auto) if (contains(id) && detail(id) == null) {
+            val ledger = read()
+            val generated = ledger.receipts.filter { it.derived }
+            for ((id,row) in generated.associateBy { it.word }) if (contains(id) && detail(id) == null) {
                 val added = db.rawQuery("SELECT time FROM added WHERE id=?",arrayOf(id)).use {
                     if (it.moveToFirst()) it.getLong(0) else 0L
                 }
-                saveDetail(id, "", WordDetail.learned(row,null).copy(added = added))
+                saveDetail(id, "", WordDetail.learned(row).copy(added = added))
             }
+            if (indexed) for (r in generated) db.execSQL("""UPDATE word_use SET uses=max(0,uses-1)
+                WHERE word=? AND code='' AND origin=? AND seq>=?""",arrayOf<Any>(r.word,r.key.source,r.key.number))
+            for ((id,d) in ledger.preferences.decisions) if (d.choice == Choice.Pin) preserveCodes(id,d.stamp)
             put("scopedWords","1")
         }
         old.delete()
@@ -236,6 +241,17 @@ internal class LearningStore(private val legacy: Boolean = false) {
         for (alias in meta.aliases(text)) db.execSQL("INSERT INTO word_alias VALUES (?,?)", arrayOf(alias,id))
     }
 
+    fun manualIds() = db.rawQuery("SELECT word FROM word_detail WHERE manual=1", null).use { c ->
+        buildSet { while (c.moveToNext()) add(c.getString(0)) }
+    }
+
+    private fun preserveCodes(id: String, stamp: Stamp) {
+        val info = detail(id) ?: WordDetail("pinyin",emptyList(),false,false,0L,stamp)
+        if (info.readings.isNotEmpty() || info.fixedCodes.isNotEmpty() || info.language == "english") return
+        val fixed = index.codes(id)
+        if (fixed.isNotEmpty()) saveDetail(id,"",info.copy(fixedCodes = fixed,stamp = stamp))
+    }
+
     fun contains(id: String) = db.rawQuery("SELECT 1 FROM terms WHERE id=?", arrayOf(id)).use { it.moveToFirst() }
 
     fun frequencies() = db.rawQuery("""SELECT word,sum(uses) FROM word_use
@@ -255,7 +271,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
             }
         }
 
-    fun personalWords(language: String, prefs: Preferences): List<PersonalWord> {
+    fun personalWords(language: String, prefs: Preferences, checkActive: () -> Unit): List<PersonalWord> {
         require(language in wordLanguages)
         val sql = """SELECT t.id, t.cipher, d.payload, a.time, u.code, u.uses, u.touched
             FROM terms t LEFT JOIN word_detail d ON t.id=d.word LEFT JOIN added a ON t.id=a.id
@@ -264,6 +280,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
             buildList {
                 var more = c.moveToFirst()
                 while (more) {
+                    if (size % 32 == 0) checkActive()
                     val id = c.getString(0)
                     val word = TermCipher.open(id,c.getBlob(1))
                     val meta = if (c.isNull(2)) WordDetail(language,emptyList(),false,false,c.getLong(3),Stamp())
@@ -294,7 +311,8 @@ internal class LearningStore(private val legacy: Boolean = false) {
         if (meta != null) saveDetail(id,text,meta)
     }
 
-    fun append(r: Receipt, text: String?, evicted: Receipt?, prefs: Preferences?, original: Receipt?, reading: String? = null) {
+    fun append(r: Receipt, text: String?, evicted: Receipt?, prefs: Preferences?, original: Receipt?,
+               detail: WordDetail?, previousUse: Long) {
         transaction {
             add(r)
             if (!r.undo && !r.derived && r.retained == null) put("lifetime",(lifetime+1).toString())
@@ -302,14 +320,14 @@ internal class LearningStore(private val legacy: Boolean = false) {
                 db.execSQL("INSERT OR IGNORE INTO added SELECT ?,? WHERE NOT EXISTS(SELECT 1 FROM terms WHERE id=?)",
                     arrayOf<Any>(r.word,r.time,r.word))
                 val previous = detail(r.word)
-                val incoming = WordDetail.learned(r, reading)
+                val incoming = detail ?: WordDetail.learned(r)
                 if (previous == null) term(r.word,text,incoming)
                 else if (!previous.manual && incoming.readings.isNotEmpty() && !previous.readings.containsAll(incoming.readings) &&
                         previous.readings.size < 16) {
                     saveDetail(r.word,text,previous.copy(readings = previous.readings + incoming.readings, stamp = r.key))
                 }
             }
-            index.update(r, original)
+            index.update(r, original,previousUse)
             if (evicted != null) db.execSQL("DELETE FROM receipts WHERE seq=? AND source=?",
                 arrayOf<Any>(evicted.key.number,evicted.key.source))
             if (prefs != null) put("prefs", Json.encodeToString(prefs))
@@ -353,11 +371,12 @@ internal class LearningStore(private val legacy: Boolean = false) {
             data.receipts.forEach(::add)
             val generated = if (legacy) emptyMap() else data.receipts.filter { it.derived }.associateBy { it.word }
             words.forEach { (key, value) ->
-                val detail = details[key] ?: generated[key]?.let { WordDetail.learned(it,null).copy(added = 0L) }
+                val detail = details[key] ?: generated[key]?.let { WordDetail.learned(it).copy(added = 0L) }
                 term(key,value,detail)
             }
             if (!legacy) {
                 index.restore(data, uses)
+                for ((id,d) in prefs.decisions) if (d.choice == Choice.Pin) preserveCodes(id,d.stamp)
                 if (wordLanguages.all { oldClear.reset(it) != prefs.reset(it) }) {
                     put("lifetime","0")
                     db.execSQL("DELETE FROM added")
@@ -385,6 +404,8 @@ internal class LearningStore(private val legacy: Boolean = false) {
                 if (fresh != null) add(fresh)
             }
             if (wordLanguages.all { data.preferences.reset(it).number == next }) put("lifetime","0")
+            for ((id,d) in data.preferences.decisions) if (d.choice == Choice.Pin && d.stamp.number == next)
+                preserveCodes(id,d.stamp)
             for (id in deleted + reset) index.forget(id)
             for (id in deleted) {
                 db.execSQL("DELETE FROM added WHERE id=?", arrayOf(id))

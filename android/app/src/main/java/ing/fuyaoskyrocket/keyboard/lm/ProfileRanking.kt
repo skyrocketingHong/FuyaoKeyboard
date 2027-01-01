@@ -67,9 +67,10 @@ internal suspend fun rankProfile(
             if (input.words.isEmpty()) null else JointDecision(input, model.runJoint(input, active), scores)
         } else null
         val learning = profile.native && editor.personalized && ModelPolicy.learning() && LocalLearning.ready
+        val pinned = profile.native && editor.canRecall && LocalLearning.pinned(base.first().text)
         fun ranked(extra: Map<String, Double>): LocalOrder? {
             val result = rankCandidates(base, context, scores, counts, paths, emptyList(),
-                canPromote = whole && !KnowledgeLexicon.mixed(raw), decision = decision,
+                canPromote = whole && !pinned && !KnowledgeLexicon.mixed(raw), decision = decision,
                 complete = complete, abbreviated = short, grades = grades, enhanced = pool.enhanced) {
                 val bonus = when {
                     learning -> editor.recentBonus(it) + LocalLearning.bonus(context, it, dictionary, raw)

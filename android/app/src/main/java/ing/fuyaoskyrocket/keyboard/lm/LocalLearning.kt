@@ -9,6 +9,7 @@ import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 internal fun learningId(text: String) =
@@ -46,6 +47,7 @@ data class LearnFeedback(
     val prediction: Boolean = false, var priorKey: String = ""
 ) {
     internal var reading: String? = null
+    internal var assembled = false
     internal var personalOffered = false
     internal var personalPicked = false
     internal var committed: Stamp? = null
@@ -104,7 +106,7 @@ internal class CommitLearning(private val record: (String, String, LearnFeedback
 
 internal data class LearningView(
     val receipts: List<Receipt>, val termCount: Int, val decisions: Map<String, Decision>,
-    val versions: List<PersonalModel>, val history: Int, val bytes: Long,
+    val versions: List<PersonalModel>, val bytes: Long,
     val lastRun: Long, val pairs: Int, val hasCoverage: Boolean, val unchanged: Boolean, val lifetime: Long, val added: Int, val links: Int,
     val frequencies: Map<String,Int> = emptyMap()
 )
@@ -121,6 +123,8 @@ internal object LocalLearning {
     private val terms = object : LinkedHashMap<String,String>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String,String>?) = size > 2048
     }
+    private val manual = hashSetOf<String>()
+    private var previousUse = 0L
     private var versions = emptyList<PersonalModel>()
     private var scores = PersonalScores(decisions)
     private var memory = PhraseMemory(decisions)
@@ -146,6 +150,7 @@ internal object LocalLearning {
         receipts = ArrayDeque(data.receipts)
         terms.putAll(store.activeTerms(data.receipts.takeLast(2048)))
         versions = store.versions()
+        manual.addAll(store.manualIds())
         rebuild()
         loaded = true
         vocabularyRevision.value++
@@ -176,8 +181,6 @@ internal object LocalLearning {
         }
     }
 
-    @Synchronized fun memorySize() = memory.associations
-
     suspend fun clearAssociations() = withContext(writer) {
         synchronized(this@LocalLearning) {
             load()
@@ -201,6 +204,8 @@ internal object LocalLearning {
         return !transferring && !policy.blocks(id)
     }
 
+    fun pinned(word: String) = ready && decisions.decisions[learningId(word)]?.choice == Choice.Pin
+
     fun frequency(language: String, word: String): Double {
         if (!ready || decisions.blocks(wordId(language,word))) return 0.0
         return PersonalTraining.weight(wordDictionary(language),word)
@@ -212,15 +217,17 @@ internal object LocalLearning {
         val language = wordLanguage(method)
         if (dictionary != wordDictionary(language)) return emptyList()
         val automatic = ModelPolicy.learning() && prefs.lmRecall.getValue() && prefs.lmMemory.getValue()
-        val explicit = store.index.aliases(queryAliases(method,raw), !automatic, terms)
+        val keys = buildSet {
+            addAll(queryAliases(method,raw))
+            add(actualId(schema, dictionary, raw))
+            if (raw != raw.lowercase()) add(actualId(schema, dictionary, raw.lowercase()))
+            if (!pinyin.isNullOrEmpty()) add(spellingId(pinyin))
+        }
+        val explicit = store.index.aliases(keys, language, terms)
         val learned = if (automatic) {
-            val keys = buildList {
-                add(actualId(schema, dictionary, raw))
-                if (raw != raw.lowercase()) add(actualId(schema, dictionary, raw.lowercase()))
-                if (!pinyin.isNullOrEmpty()) add(spellingId(pinyin))
-            }
-            val direct = store.index.lookup(keys,terms)
-            if (language == "pinyin") direct + memory.lookup(schema,dictionary,raw,pinyin) else direct
+            val direct = store.index.lookup(keys.toList(),language,terms)
+            if (language == "pinyin") direct + memory.lookup(schema,dictionary,raw,pinyin)
+                .filterNot { learningId(it.text) in manual } else direct
         } else emptyList()
         return (explicit + learned).asSequence().filter {
             !decisions.blocks(wordId(language,it.text)) && (it.manual || prefs.lmSpecial.getValue() || !technicalTerm(it.text))
@@ -295,17 +302,22 @@ internal object LocalLearning {
                         PhraseEvidence.learn(word, context, feedback, dictionary,
                             decisions.associationEpoch.takeIf { association }, parent)
                     } else null
-                    val r = Receipt(next(), System.currentTimeMillis(), id,
+                    val stamp = next()
+                    val now = System.currentTimeMillis()
+                    val detail = if (recoverable) WordDetail.learned(language,feedback.reading,
+                        feedback.assembled && prefs.lmAutoWords.getValue(),now,stamp) else null
+                    val aliases = detail?.aliases(word).orEmpty()
+                    val r = Receipt(stamp, now, id,
                         context.takeIf { association && it.isNotEmpty() }?.takeLast(2)?.let(::learningId).orEmpty(),
                         first.takeIf { it != word && acceptableCommit(it,feedback?.technical == true) }?.let { wordId(language,it) }.orEmpty(),
                         feedback?.position ?: 0, feedback?.offeredCorrection == true, feedback?.correction != null,
                         (feedback?.correction ?: feedback?.offeredPattern)?.let(::learningId).orEmpty(),
                         if (association) mixedLearningKey(context, word).orEmpty() else "",
                         feedback?.let { if (it.prediction) it.priorKey.takeIf { association } else codeId(it.dictionary, it.code) }.orEmpty(),
-                        scores.count(id) > 0, language = language, memory = evidence, prediction = feedback?.prediction == true,
+                        scores.count(id) > 0, language = language, memory = evidence?.copy(aliases = aliases), prediction = feedback?.prediction == true,
                         personalOffered = feedback?.personalOffered == true, personalPicked = feedback?.personalPicked == true)
                     if (!ModelPolicy.learning(ticket)) return@launch
-                    append(r, text, if (choice == Choice.Delete) decisions.change(id,Choice.Normal,r.key,language) else null, feedback?.reading)
+                    append(r, text, if (choice == Choice.Delete) decisions.change(id,Choice.Normal,r.key,language) else null, detail)
                     feedback?.committed = r.key
                     latestSelection = feedback?.let { Triple(it.eventId, r.key, word.length) }
                     ModelLog.add(ModelEvent.Learning, code="RECORDED")
@@ -314,9 +326,10 @@ internal object LocalLearning {
         }
     }
 
-    private fun append(r: Receipt, text: String?, prefs: Preferences?, reading: String? = null) {
+    private fun append(r: Receipt, text: String?, prefs: Preferences?, detail: WordDetail? = null) {
         val evict = receipts.firstOrNull()?.takeIf { receipts.size >= Ledger.LIMIT }
-        store.append(r, text, evict, prefs, receipts.lastOrNull()?.takeIf { it.key == r.undoOf }, reading)
+        if (!r.undo && r.memory != null && !r.derived) previousUse = store.index.lastUse(r.word,r.key.source)
+        store.append(r, text, evict, prefs, receipts.lastOrNull()?.takeIf { it.key == r.undoOf }, detail, previousUse)
         if (evict != null) receipts.removeFirst()
         if (text != null) terms[r.word] = text
         receipts.addLast(r)
@@ -401,13 +414,13 @@ internal object LocalLearning {
         }
     }
 
-    suspend fun words(language: String) = withContext(writer) {
+    suspend fun words(language: String) = withContext(Dispatchers.IO) {
         val prefs = synchronized(this@LocalLearning) {
             check(!ModelPolicy.restoring && !app.isDirectBootMode)
             load()
             decisions
         }
-        store.personalWords(language,prefs)
+        store.personalWords(language,prefs) { ensureActive() }
     }
 
     suspend fun candidateChoice(language: String, word: String): Choice? = editWords {
@@ -425,8 +438,9 @@ internal object LocalLearning {
         val old = store.detail(id)
         if (mode != Choice.Ignore && previous != id && language != "english") require(readings.isNotEmpty())
         val preserved = if (previous == id) readings else (old?.readings.orEmpty() + readings).distinct()
+        val codes = if (preserved.isEmpty() && previous == id) old?.fixedCodes.orEmpty() + store.index.codes(id) else emptySet()
         val detail = WordDetail(language,preserved,manual = mode != Choice.Ignore || old?.manual == true,
-            derived = false, added = old?.added ?: System.currentTimeMillis(), stamp = stamp)
+            derived = false, added = old?.added ?: System.currentTimeMillis(), stamp = stamp, fixedCodes = codes)
         detail.validate()
         val rename = setOfNotNull(previous?.takeIf { it != id })
         var updated = if (rename.isEmpty()) decisions else decisions.change(previous!!,Choice.Delete,stamp,language)
@@ -505,8 +519,12 @@ internal object LocalLearning {
         if (cleared.isNotEmpty()) receipts.filter { it.language in cleared }.mapTo(removed) { it.word }
         val removeHistory = removed.isNotEmpty() || cleared.isNotEmpty()
         store.edit(data, receipts.toList(), deleted, keep, changes, reset)
+        manual.removeAll(deleted)
         for (id in deleted) terms.remove(id)
-        for ((id, change) in changes) terms[id] = change.first
+        for ((id, change) in changes) {
+            terms[id] = change.first
+            if (change.second.manual) manual.add(id)
+        }
         decisions = data.preferences
         receipts = ArrayDeque(data.receipts)
         versions = keep
@@ -528,6 +546,8 @@ internal object LocalLearning {
         vocabularyRevision.value++
         decisions = data.preferences
         terms.clear()
+        manual.clear()
+        manual.addAll(store.manualIds())
         terms.putAll(store.activeTerms(data.receipts.takeLast(2048)))
         receipts = ArrayDeque(data.receipts)
         versions = restored
@@ -539,7 +559,7 @@ internal object LocalLearning {
         val (snapshot, evidence) = synchronized(this) {
             load()
             LearningView(receipts.toList(), store.termCount(), decisions.decisions,
-                versions, 0, File(app.noBackupFilesDir,"zh-Hans/personal-v1.db").length(),
+                versions, File(app.noBackupFilesDir,"zh-Hans/personal-v1.db").length(),
                 store.lastTraining, comparisons.size, hasCoverage = false, unchanged = false,
                 store.lifetime, store.newTerms(), memory.associations,
                 if (training) store.frequencies() else emptyMap()) to store.lastEvidence
@@ -626,12 +646,12 @@ internal object LocalLearning {
     // A standalone model can be exported again without turning validation examples into user history.
     @Synchronized fun modelEvidence(data: PersonalBackup): PersonalBackup {
         val standard = data.modelSnapshot()
-        if (standard.compatibleVersions(standard.ledger).size == standard.versions.size) return standard
+        val verified = standard.compatibleVersions(standard.ledger).size
+        if (verified == standard.versions.size) return standard
         val saved = store.evidence()
         if (saved.isEmpty()) return standard
-        val prior = standard.copy(ledger = Ledger(data.ledger.preferences, saved))
-        return if (prior.compatibleVersions(prior.ledger).size > standard.compatibleVersions(standard.ledger).size)
-            prior else standard
+        val prior = standard.copy(ledger = standard.ledger.copy(receipts = saved)).modelSnapshot()
+        return if (prior.compatibleVersions(prior.ledger).size > verified) prior else standard
     }
 
     @Synchronized fun restoreParts(
@@ -640,19 +660,21 @@ internal object LocalLearning {
     ): Boolean {
         val local = snapshot()
         val linked = if (associations == null) local else local.combine(associations, associations, null)
-        val restored = linked.combine(learning, dictionary, models)
-        if (learning != null || dictionary != null || associations != null) PersonalTraining.nativeChanged()
-        else PersonalTraining.stop()
+        val words = dictionary?.let { it.upgradeUses(learning?.ledger?.receipts ?: it.ledger.receipts) }
+        val restored = linked.combine(learning, words, models)
+        if (learning != null || dictionary != null || associations != null) {
+            PersonalTraining.nativeChanged(local.invalidatedWords(restored.ledger, restored.terms.keys, restored.uses))
+        } else PersonalTraining.stop()
         val evidence = when {
             restored.versions.isEmpty() -> emptyList()
-            models != null && restored.ledger.receipts.isEmpty() && restored.versions.any { candidate ->
-                models.versions.any { it.version == candidate.version }
-            } -> models.ledger.receipts
+            models != null && restored.ledger.receipts.none { it.language == "pinyin" } &&
+                restored.versions.all { candidate -> models.versions.any { it === candidate } } ->
+                models.modelSnapshot().ledger.receipts
             restored.versions == local.versions -> store.evidence()
             else -> emptyList()
         }
         replace(restored.ledger, restored.terms, transaction, restored.versions, evidence, restored.uses, restored.details)
-        return models == null || restored.versions.map { it.version } == models.versions.map { it.version }
+        return models == null || restored.versions == models.versions
     }
 
     @Synchronized fun merge(data: PersonalBackup, transactionId: String) {
@@ -671,7 +693,7 @@ internal object LocalLearning {
         val existing = snapshot()
         val words = data.mergedTerms(local, existing.terms, merged, existing.details)
         val details = existing.mergeDetails(data,merged.preferences,words.keys)
-        val uses = existing.mergeUses(data, merged.preferences, words.keys)
+        val uses = existing.mergeUses(data.upgradeUses(), merged.preferences, words.keys, merged.receipts)
         if (merged == local && words == existing.terms && uses == existing.uses && details == existing.details && versions.isNotEmpty()) {
             store.acknowledge(transactionId)
             return
@@ -679,7 +701,7 @@ internal object LocalLearning {
         val restored = existing.retainedVersions(merged).ifEmpty { data.compatibleVersions(merged) }
         if (merged == local && words == existing.terms && uses == existing.uses && details == existing.details && restored.isEmpty()) store.acknowledge(transactionId)
         else {
-            PersonalTraining.nativeChanged()
+            PersonalTraining.nativeChanged(existing.invalidatedWords(merged, words.keys, uses))
             val evidence = if (restored.isNotEmpty() && restored == versions) store.evidence() else emptyList()
             replace(merged, words, transactionId, restored, evidence, uses, details)
             if (comparisons.size >= MIN_PAIRS) PersonalTraining.schedule(trainingDelay(store.lastTraining,System.currentTimeMillis()))

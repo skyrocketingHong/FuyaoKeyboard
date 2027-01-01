@@ -7,6 +7,47 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln1p
 
+/** Pairwise model evidence is scoped to native Mandarin, including its deletion barriers. */
+private fun Ledger.rankingHistory() = Ledger(preferences.select(setOf("pinyin")),
+    receipts.filter { it.language == "pinyin" })
+
+/** Run only after authenticating the original packet. A v2 dictionary may have its rows
+ * in a separate learning part. The v3 marker prevents a second correction during sync. */
+internal fun PersonalBackup.upgradeUses(rows: List<Receipt> = ledger.receipts): PersonalBackup =
+    if (format == 2) copy(format = 3, language = null, uses = uses.withoutGenerated(rows)) else this
+
+/** Preserve independent automatic readings. An explicit edit replaces the entire set. */
+private fun WordDetail.mergeReadings(other: WordDetail): WordDetail {
+    if (this == other) return this
+    require(language == other.language)
+    if (manual != other.manual) return if (manual) this else other
+    val latest = if (stamp > other.stamp) this else other
+    if (manual) {
+        require(stamp != other.stamp)
+        return latest
+    }
+    // Replaying the winning revision after a merge may contribute only a subset of the readings.
+    if (stamp == other.stamp) require(derived == other.derived)
+    return latest.copy(
+        added = if (added == 0L || other.added == 0L) maxOf(added, other.added) else minOf(added, other.added),
+        readings = (readings + other.readings).distinct().sorted(),
+        fixedCodes = (fixedCodes + other.fixedCodes).toSortedSet()
+    ).also { it.validate() }
+}
+
+/** Withdraw only superseded frequency evidence. Loading one language cannot clear another's model. */
+internal fun PersonalBackup.invalidatedWords(next: Ledger, words: Set<String>, counters: List<WordUse>): Set<String>? {
+    if (wordLanguages.all { ledger.preferences.reset(it) != next.preferences.reset(it) }) return null
+    val removed = terms.keys.minus(words).toMutableSet()
+    val remaining = next.receipts.mapTo(hashSetOf()) { it.key }
+    for (row in ledger.receipts) if (row.key !in remaining) removed.add(row.word)
+    val retainedUndos = ledger.receipts.filter { it.undo }.mapTo(hashSetOf()) { it.key }
+    for (row in next.receipts) if (row.undo && row.key !in retainedUndos) removed.add(row.word)
+    val counts = counters.asSequence().filter { it.code.isEmpty() }.associate { it.identity to it.count }
+    for (use in uses) if (use.code.isEmpty() && (counts[use.identity] ?: 0L) < use.count) removed.add(use.word)
+    return removed
+}
+
 @Serializable internal data class PersonalBackup(
     val format: Int,
     val ledger: Ledger,
@@ -35,10 +76,7 @@ import kotlin.math.ln1p
             for ((id, value) in packet.details) {
                 if (id !in ids || origin.reset(value.language) != prefs.reset(value.language) ||
                     origin.removed[id] != prefs.removed[id]) continue
-                val old = result[id]
-                if (old == null || (value.manual != old.manual && value.manual) ||
-                    (value.manual == old.manual && value.stamp > old.stamp)) result[id] = value
-                else if (old.stamp == value.stamp) require(old == value)
+                result[id] = result[id]?.mergeReadings(value) ?: value
             }
         }
         return result.toSortedMap()
@@ -92,8 +130,24 @@ import kotlin.math.ln1p
             }
             data.ledger.preferences.validate()
             require(data.ledger.receipts.size <= Ledger.LIMIT)
-            data.ledger.receipts.forEach(Receipt::validate)
-            require(data.ledger.receipts.distinctBy { it.key }.size == data.ledger.receipts.size)
+            val events = data.ledger.receipts.associateBy { it.key }
+            require(events.size == data.ledger.receipts.size)
+            val prefs = data.ledger.preferences
+            // Split backups and the rolling receipt window can omit an owner. Every available
+            // reference must still agree with its language and, for reversals, the exact word.
+            fun checkScope(id: String, language: String) {
+                if (id in data.terms) require((data.details[id]?.language ?: "pinyin") == language)
+                if (id in prefs.decisions || id in prefs.removed) require(prefs.language(id) == language)
+            }
+            for (row in data.ledger.receipts) {
+                row.validate()
+                checkScope(row.word, row.language)
+                if (row.rival.isNotEmpty()) checkScope(row.rival, row.language)
+                (row.undoOf ?: row.retained)?.let(events::get)?.let {
+                    require(it.language == row.language && it.word == row.word)
+                }
+                row.memory?.parent?.let(events::get)?.let { require(it.language == row.language) }
+            }
             require(data.versions.distinctBy { it.version }.size == data.versions.size)
             require(data.activeVersion == null || data.versions.any { it.version == data.activeVersion })
             require(data.networks.keys == data.versions.filter { it.format == 2 }.map { it.version }.toSet())
@@ -124,8 +178,10 @@ import kotlin.math.ln1p
     /** A remote model may only be restored against its original examples. Mixed
      * sources or incompatible formats require a local fit. Never combine weights. */
     fun compatibleVersions(merged: Ledger): List<PersonalModel> {
-        if (merged != ledger || versions.isEmpty()) return emptyList()
-        val pairs = personalPairs(merged.receipts)
+        if (versions.isEmpty()) return emptyList()
+        val history = ledger.rankingHistory()
+        if (merged !== ledger && merged.rankingHistory() != history) return emptyList()
+        val pairs = personalPairs(history.receipts)
         return versions.filter { model ->
             if (model.features !in 1..2 || listOf(model.baseHash, model.vocabularyHash, model.evidenceHash)
                     .any { it.isNotEmpty() && !it.matches(Regex("[0-9a-f]{64}")) }) return@filter false
@@ -160,15 +216,31 @@ import kotlin.math.ln1p
 internal fun PersonalBackup.retainedVersions(merged: Ledger): List<PersonalModel> {
     if (versions.isEmpty() || merged.preferences.cleared != ledger.preferences.cleared ||
         merged.preferences.associationEpoch != ledger.preferences.associationEpoch) return emptyList()
-    if (merged.receipts == ledger.receipts && merged.preferences.removed == ledger.preferences.removed) return versions
-    val pairs = personalPairs(merged.receipts)
+    val before = ledger.rankingHistory()
+    val after = merged.rankingHistory()
+    if (after.receipts == before.receipts && after.preferences.removed == before.preferences.removed) return versions
+    val pairs = personalPairs(after.receipts)
     return versions.filter { it.hasEvidence(pairs) }
 }
 
 // Model-only exports include digests of the original ranking examples for validation.
 // Importing a model does not append those examples to the target's learning history.
-internal fun PersonalBackup.modelSnapshot(): PersonalBackup =
-    copy(terms = emptyMap(), details = emptyMap(), uses = emptyList(), ledger = ledger.copy(receipts = personalPairs(ledger.receipts).sortedBy { it.key }))
+internal fun PersonalBackup.modelSnapshot(): PersonalBackup {
+    val history = ledger.rankingHistory()
+    return copy(terms = emptyMap(), details = emptyMap(), uses = emptyList(),
+        ledger = history.copy(receipts = personalPairs(history.receipts).sortedBy { it.key }))
+}
+
+private fun PersonalBackup.restoreVersions(target: Ledger): List<PersonalModel> {
+    val local = target.rankingHistory()
+    val original = ledger.rankingHistory()
+    val prefs = local.preferences
+    if (original.preferences.cleared != prefs.cleared ||
+        original.preferences.associationEpoch != prefs.associationEpoch ||
+        prefs.removed.any { (key, stamp) -> original.preferences.removed[key] != stamp } ||
+        local.receipts.isNotEmpty() && personalPairs(local.receipts) != personalPairs(original.receipts)) return emptyList()
+    return compatibleVersions(ledger)
+}
 
 internal fun PersonalBackup.combine(
     learning: PersonalBackup?, dictionary: PersonalBackup?, models: PersonalBackup?
@@ -177,15 +249,9 @@ internal fun PersonalBackup.combine(
     if (dictionary != null) merged = merged.merge(dictionary.ledger)
     val prefs = merged.preferences
     val words = (dictionary ?: this).mergedTerms(ledger, terms, merged, details)
-    val candidates = if (models != null && models.ledger.preferences.cleared == prefs.cleared &&
-        models.ledger.preferences.associationEpoch == prefs.associationEpoch &&
-        prefs.removed.all { (key, stamp) -> models.ledger.preferences.removed[key] == stamp } &&
-        (merged.receipts.isEmpty() || personalPairs(merged.receipts) == personalPairs(models.ledger.receipts))) {
-        models.compatibleVersions(models.ledger)
-    } else emptyList()
-    val accepted = candidates.ifEmpty { retainedVersions(merged) }
+    val accepted = models?.restoreVersions(merged).orEmpty().ifEmpty { retainedVersions(merged) }
     val modern = format == 3 || dictionary?.format == 3 || learning?.format == 3
     return PersonalBackup(if (modern) 3 else 2, merged, words, accepted, if (modern) null else "zh-Hans",
         activeVersion = accepted.firstOrNull()?.version, details = mergeDetails(dictionary ?: this, prefs, words.keys),
-        uses = mergeUses(dictionary ?: this, prefs, words.keys))
+        uses = mergeUses(dictionary ?: this, prefs, words.keys, merged.receipts))
 }

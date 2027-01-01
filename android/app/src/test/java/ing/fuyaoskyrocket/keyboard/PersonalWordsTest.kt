@@ -112,4 +112,27 @@ class PersonalWordsTest {
         assertFalse("测试" in now.selectLanguages(setOf("jyutping")).terms.values)
         assertEquals(now,now.combine(old,old,null))
     }
+
+    @Test fun manualReadingReplacesOldCodesButPinnedLegacyTermsKeepTheirOnlyKey() {
+        val code = actualId("native:pinyin","native:zh-Hans","yinhang")
+        val old = WordDetail("pinyin", emptyList(),false,false,0,stamp(1),setOf(code))
+        assertEquals(setOf(code),old.aliases("银行"))
+        assertTrue(PersonalWord(learningId("银行"),"银行",old,0,0,Choice.Pin,emptySet()).matches("yinhang"))
+        val edited = detail("pinyin","yin xing")
+        val row = PersonalWord(learningId("银行"),"银行",edited,3,123,Choice.Pin,setOf(code))
+        assertTrue(row.matches("yinxing"))
+        assertFalse(row.matches("yinhang"))
+    }
+
+    @Test fun automaticReadingsAreAttachedToTheOriginalSelectionAndCanBeUndone() {
+        val text = "你好"
+        val detail = WordDetail.learned("pinyin","ni hao",true,120,stamp(1))
+        val keys = detail.aliases(text)
+        val row = Receipt(stamp(1),120,learningId(text),position=1,memory=PhraseEvidence(aliases=keys))
+        row.validate()
+        assertTrue(row.indexKeys().containsAll(keys))
+        val undo = row.copy(key=stamp(2),undo=true,undoOf=row.key,memory=null)
+        assertTrue(effectiveReceipts(listOf(row, undo)).isEmpty())
+        assertTrue(FrequencyWeights.native(listOf(row,undo),emptyMap(),emptySet()).weights.isEmpty())
+    }
 }

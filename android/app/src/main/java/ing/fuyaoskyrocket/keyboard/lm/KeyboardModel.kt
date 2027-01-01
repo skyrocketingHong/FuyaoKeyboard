@@ -98,9 +98,8 @@ internal object KeyboardModel {
             val lexicon = if (phrases && rime) LocalCandidates.dictionary() else null
             val predicted = model.predictions(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
             val learning = editor.personalized && ModelPolicy.learning() && LocalLearning.ready
-            val ending = if (learning && ModelPolicy.associations)
-                lexicon?.let { it.englishCompletion(LocalLearning.endings(context))
-                    ?: if (editor.canRecall) LocalLearning.english(context) else null } else null
+            val ending = if (phrases && learning && editor.canRecall && ModelPolicy.associations)
+                LocalLearning.english(context) else null
             val recall = if (phrases && learning && editor.canRecall)
                 LocalLearning.continuations(context, dictionaryId) else emptyList()
             val scores = if (recall.isEmpty()) emptyMap() else

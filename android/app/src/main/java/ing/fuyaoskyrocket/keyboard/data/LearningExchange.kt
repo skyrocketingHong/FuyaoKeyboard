@@ -146,7 +146,7 @@ internal class LearningExchange(
         }
         val result = checkNotNull(data)
         require(result.ledger.receipts.size == head.count && result.fingerprint() == head.content)
-        return result.forSync(languages, models)
+        return result.upgradeUses().forSync(languages, models)
     }
 
     suspend fun sync(

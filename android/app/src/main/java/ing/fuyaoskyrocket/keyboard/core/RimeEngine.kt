@@ -263,6 +263,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                 }
             }
             receipt?.reading = composition.reading(item)
+            receipt?.assembled = composition.prefix.isNotEmpty()
             commit(chosen, selected = true, owner = editor, receipt = receipt, conversion = converted)
             composition.clear()
             clearPanel()
@@ -414,7 +415,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         val chosen = order?.items?.getOrNull(index)
         val codeSchema = profile?.takeIf { it.native }?.let { "native:${it.decoderMethod(compositionCode)}" } ?: schema
         return LearnFeedback(codeSchema, dictionaryId, compositionCode, index + 1,
-            displayedHead.firstOrNull()?.text.orEmpty(), chosen?.pattern,
+            displayedHead.firstOrNull()?.takeIf {
+                index > 0 && !isConversion(0) && (!native || order?.predictions == true ||
+                    composition.whole && it.comment.isEmpty())
+            }?.text.orEmpty(), chosen?.pattern,
             offered != null, offered?.pattern, prediction = order?.predictions == true).also {
             it.personalOffered = order?.items?.any { item -> item.personal } == true
             it.personalPicked = chosen?.personal == true
@@ -1275,7 +1279,11 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             if (expected != null && word != expected) return@onEngine
             val index = if (order == null) idx else order?.engineIndex(idx) ?: return@onEngine
             RimeNative.deleteCandidate(index, paged)
-            HistoryRefresh.invalidateSnapshot()
+            try {
+                HistoryRefresh.invalidateSnapshot()
+            } catch (_: java.io.IOException) {
+                ModelLog.add(ModelEvent.Learning, code = "HISTORY_MARK_FAILED")
+            }
             invalidateOrder()
             refresh()
         }
