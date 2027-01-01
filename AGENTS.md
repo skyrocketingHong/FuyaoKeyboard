@@ -27,7 +27,7 @@ Android 工程按下列主题先读[专项约定](agent-guides/topics.md)相关�
 ## 项目档案
 
 - 从 Git 根目录的 `android/` 执行 Gradle、原生构建和打包工具。其 `settings.gradle.kts` 声明 `FuyaoKeyboard`，包含 `app`、`codegen`、`skins` 下的 Android 库和组合构建 `build-logic`。界面及频谱通过 [FuyaoUI 本地 Maven 制品](docs/BUILD_ZH.md)接入。
-- 定位：自用安卓输入法，只保留 Rime 一个输入引擎，基于 fcitx5-android 派生，支持方案管理与配置更新，按键样式和透明背景独立设置。
+- 定位：基于 fcitx5-android 派生。输入方案按稳定 ID 混排原生和 Rime 引擎。新输入能力放在原生引擎，基础解码不依赖 Rime 或模型。Rime 默认使用方案原序，仅按方案授权重排原候选与上屏后预测。
 - 本地构建命名：项目名 `FuyaoKeyboard`，应用名 `Fuyao Keyboard`，默认包名 `ing.fuyaoskyrocket.keyboard`，代码命名空间为 `ing.fuyaoskyrocket.keyboard`。Android 使用包名和服务类名保存输入法选择，保留原服务类作为兼容入口，逻辑放在 `input/KeyboardService.kt`。
 - 上游：`https://github.com/fcitx5-android/fcitx5-android`，基线提交 `0f4ef1d5`。
 - 最低系统和目标系统为 Android 17（API 37）。Miuix 0.9.5-rc06 要求编译平台 37.2。
@@ -36,7 +36,7 @@ Android 工程按下列主题先读[专项约定](agent-guides/topics.md)相关�
 
 - 保留上游来源、许可证和版权声明。上游原始历史在本地归档，主分支保留 FuyaoKeyboard 项目开发记录。
 - 应用图标由各变体的 `app_icon` 和 `app_icon_round` 别名指向主资源集的 `ic_launcher` 和 `ic_launcher_round`，输入法子类型直接引用 `ic_launcher`。更换图标时同步核对日夜底色、单色层、双语 README 引用的 `docs/icon_*_512.png` 和商店图 `android/store/play_store_512.png`。
-- 界面语言使用 Android 的应用语言设置。输入语言列表取已启用的 Rime 方案和英文直输，按方案 ID 关联输入语言与键位，优先使用方案详情的手动选择。不同方案不新增 Android 输入法服务。字母副键、上下划、长按符号及横屏数字布局参考 FuyaoRime 的 FuyaoKey v2。
+- 界面语言使用 Android 的应用语言设置。输入语言列表取已启用且资源可用的输入方案和英文直输。按 profileId 保存语言、键位与模型，保留 Rime schemaId 供引擎选择。不同方案不新增 Android 输入法服务。字母副键、上下划、长按符号及横屏数字布局参考 FuyaoRime 的 FuyaoKey v2。
 - 新增、修改或审查 Android 页面、滚动容器、导航栏、固定工具栏或输入框时，主动调用 `edge-to-edge` 技能。检查窗口延伸、完整滚动视口、系统栏与输入法（IME）避让及内容裁切。安全区留白优先放在 `verticalScroll` 内侧或列表的 `contentPadding` 中，避免缩小视口。公共布局问题优先在公共组件中修复。
 - 设置与公共子页共用 `FuyaoNavHost` 和 `SettingsPages`。用 `fuyaoPage` 注册类型化路由，按当前条目读取参数和持有标题。
 - 剪贴板敏感条目按偏好遮罩，始终跳过离线分词。原文和所选片段均经输入队列提交，清除提示不修改系统剪贴板与历史记录。置顶沿用剪贴板数据库，常用语单独存放在私有免备份目录，禁止将敏感条目保存为常用语。菜单颜色兼容主题颜色状态列表。
