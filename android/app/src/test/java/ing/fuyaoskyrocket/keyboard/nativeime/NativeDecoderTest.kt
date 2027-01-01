@@ -91,6 +91,8 @@ class NativeDecoderTest {
         assertEquals("你好", words("64426", "t9").first().text)
         assertEquals("你好", words("nei5hou2", "jyutping").first().text)
         assertEquals("你好", words("neihou", "jyutping").first().text)
+        assertEquals("你好", words("nh", "jyutping").first().text)
+        assertFalse(words("nh", "jyutping", abbreviate = false).any { it.text == "你好" })
         assertEquals("日本", words("nihon", "romaji").first().text)
         assertTrue(words("gakkou", "romaji").any { it.text == "がっこう" })
         assertTrue(words("kyo", "romaji").any { it.text == "キョ" && it.consumed == 3 })

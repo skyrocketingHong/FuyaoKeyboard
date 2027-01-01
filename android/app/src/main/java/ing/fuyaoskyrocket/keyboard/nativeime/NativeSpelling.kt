@@ -31,7 +31,10 @@ internal class NativeSpelling(dict: Dictionary, method: String, fuzzy: Set<Strin
                 spellings.getOrPut(key) { mutableListOf() }.add(Match(id, cost, abbreviated))
             }
             add(code)
-            if (method == "jyutping") add(reading)
+            if (method == "jyutping") {
+                add(reading)
+                if (code.length > 1) add(code.take(1), 3700, true)
+            }
             if (method == "pinyin") {
                 for (alias in aliases(code, fuzzy)) add(alias, 1800)
                 if (code.length > 1) add(code.take(1), 3700, true)
