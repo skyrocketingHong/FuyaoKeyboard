@@ -83,7 +83,7 @@ Under **Mandarin Pinyin → Fuzzy Pinyin**, set a direction for each initial or 
 
 Open **Dictionaries** from the home screen. Under **Dictionary language**, choose Mandarin, Cantonese, Japanese or English. Opening this page from a native profile selects its dictionary language. Mandarin Pinyin, Flypy and the 9-key keypad share entries across Simplified and Traditional output. Profile copies, layouts and interface languages do not create new dictionaries. Direct English remains separate from the English profile.
 
-The **Dictionaries** tab lists one dictionary per row with its installation status. Tap a row to search entries, import a dictionary or update it. The base dictionary details include the file format and the SHA-256 digest of the entire file. A single `.fydict` covers all four languages. Updating it affects all native profiles.
+On the **Dictionaries** tab, **My words** shows the number of entries in the writable dictionary for the current language. Tap this row to open **History**. The remaining rows list the available base and dynamic dictionaries. Tap a row to browse, search, import or update it. The base dictionary details include the file format and full SHA-256 digest. A single `.fydict` covers all four languages. Updating it affects all native profiles.
 
 | Dictionary | What you can do |
 | --- | --- |
@@ -94,14 +94,14 @@ Entries in the base and dynamic dictionaries are read-only. In **History**, mana
 
 #### Manage history
 
-**History** lists manual additions, automatically created phrases and previously used words for the selected language. Filter by **Dictionary selections** or **Other typed words** to see usage counts and last use dates. Older entries with an unknown source remain in the full list. Search by term, reading or complete code. Filter by source, status or time and sort by last use, usage count, date added, term or reading. You can still manage existing records when learning is off.
+**History** shows manual entries, generated phrases, dictionary selections, other typed words and Rime imports together. Each word has one row per language. Search by text, reading or complete code. The default sort is **Frequency**, highest first. Tap the sort button at the top right to choose **Most recent**. Dates come from actual usage. Importing a frequency does not add a date. You can still manage these words when learning is off.
 
 1. Choose a dictionary language and tap the plus button. Enter Pinyin for Mandarin, Jyutping with optional tones 1–6 for Cantonese, or kana or romaji for Japanese. English uses the term’s spelling by default. Separate syllables with spaces and readings with commas. For example, enter 你好 and `ni hao` to support Pinyin, 9-key and Flypy lookup.
 2. Tap **Save**. Adding an existing term in the same language merges readings and retains the usage count. Manual additions do not increase that count and work without a prediction model or automatic learning. Search and edit fields ask the keyboard to disable personalized learning.
 3. Tap a term to edit, pin, ignore or delete it. Choose **Automatic** to unpin or resume learning. Ignoring keeps the entry but clears its learned effect. Deleted terms can be learned again. A base dictionary may still suggest the same word. For bulk actions, choose **Select** in **Dictionary actions**, select entries, then open the menu again.
 4. In a regular text field, hold a native candidate to see available actions including add, edit, pin, ignore and delete. Supply a reading when prompted. Holding a Rime candidate continues to use Rime’s own forget action.
 
-Open **Dictionary actions → Learning and privacy**. Clearing usage history keeps manual and pinned terms with their counts reset. Removing learned terms retains both those terms and their counts. Before clearing history, check whether you have selected the current language or all languages. Rime user dictionaries and manual Rime imports are managed separately.
+Open **Dictionary actions → Learning and privacy**. Clearing usage history keeps manual, imported and pinned terms with their frequencies reset. Removing learned terms keeps those terms and their frequencies. Clearing all history deletes every term and learning record in the selected languages, including imported entries. Confirm whether you selected one language or all languages. The original Rime dictionaries remain intact.
 
 ### Install and update Rime
 
@@ -282,30 +282,25 @@ The keyboard keeps up to 30,000 recent learning events as digests. Older counts 
 
 #### Import Rime selections
 
-Native Mandarin Pinyin, Flypy and the 9-key keypad can use imported terms and their frequencies directly in suggestions without a prediction model, personalized ranking or automatic sync. External snapshots work even if no Rime schemas are installed locally. **Records already imported on this device are available without reimporting them.**
+Open **Dictionaries → History** from the home screen and choose **Mandarin**. Native Pinyin, Flypy and the nine-key keypad can suggest imported words for complete codes without a prediction model or personalized learning. These entries are excluded from private fields.
 
-1. Open **Dictionaries** from the home screen, select **History**, choose **Mandarin** and tap **Import from Rime**.
-2. Choose a source below, review the prompt and confirm. Each word and reading pair keeps its highest frequency. Different readings stay separate. Review added, updated, duplicate and skipped counts. A duplicate-only import reports no changes.
-3. Enable **Use in suggestions** to see imported words when you type a complete code in a regular field. Private fields exclude them. Turning this switch off leaves browsing and search available. **Personalized ranking** controls whether training uses the records.
+1. **Import from this device.** Tap **Import from Rime**. The keyboard reads local Rime Pinyin snapshots on demand. No manual sync is required. To use an external file instead, open **Dictionary actions** at the top right and tap **Import Rime file**. You can import a file without installing Rime schemas locally.
+2. **Track progress.** The reader shows the number of valid records checked. The progress bar then shows merged words against the total. You can cancel during preparation, reading or merging. Wait for the final save to complete.
+3. **Check the result.** Review the added, updated, duplicate and skipped counts and the new Mandarin **My words** total. The search resets and words are sorted by frequency, highest first. Matching words keep all readings and the higher frequency. Only new words increase the count. A duplicate-only import reports no changes. Base and dynamic dictionary counts stay unchanged.
 
-| Source | Steps and requirements |
-| --- | --- |
-| **Import local sync snapshot** | Read existing Rime Pinyin snapshots on this device. If none are available, first open **Input profiles → Rime resources → Sync** to create one. |
-| **Choose snapshot or backup** | Select one `*.userdb.txt`, a `.fuyaokeyboardbackup` without whole-archive encryption, or a `.zip` with the same structure. Place snapshots in device folders, for example `MyPhone/fuyao_rime.userdb.txt`. Each snapshot is limited to 32 MiB. Archives can contain up to 4,096 entries. The compressed archive and its expanded contents are each limited to 256 MiB. |
+Choose a single `*.userdb.txt`, a `.fuyaokeyboardbackup` without whole-archive encryption or a `.zip` with the same structure. Snapshots belong in device folders such as `MyPhone/fuyao_rime.userdb.txt`. Each snapshot is limited to 32 MiB. Archives can contain up to 4,096 entries. The compressed archive and its expanded contents are each limited to 256 MiB. Open encrypted `.fkb` files in **Backup and restore**.
 
-Keep the original snapshot filenames and Rime metadata. Supported dictionary names are `fuyao_rime`, `fuyao_rime.custom`, `rime_ice`, `luna_pinyin`, `wanxiang` and `pinyin`. The importer accepts terms with 2–16 Chinese characters, valid Pinyin codes and positive counts. It skips invalid or sensitive entries. The device stores up to 100,000 word and reading pairs. Importing the same word and reading again keeps the higher count. Open encrypted `.fkb` files in **Backup and restore**.
+Keep the original filenames and Rime metadata. Supported dictionary names are `fuyao_rime`, `fuyao_rime.custom`, `rime_ice`, `luna_pinyin`, `wanxiang` and `pinyin`. Each import accepts up to 100,000 distinct word and reading pairs. Terms must contain 2–16 Chinese characters, valid Pinyin codes and positive counts. The importer skips invalid, sensitive, ignored and deleted entries. Importing leaves the Rime user dictionary and local typing counts unchanged.
 
-**Find a term.** The list sorts records by Rime frequency, highest first. Each reading of a word has its own row. Search for any Chinese characters contained in the term, or enter a complete Pinyin, Flypy or 9-key code. For example, if the snapshot lists 你好 with the syllables `ni hao`, search for 好, `nihao`, `nihc` or `64426`. Flypy matching requires a separate, convertible syllable for each character.
+**Find a term.** If the snapshot lists 你好 with the reading `ni hao`, search for 好, `nihao`, `nihc` or `64426`. Flypy matching requires a separate, convertible syllable for each character.
 
-**Storage and deletion.** Terms, frequencies and code digests are encrypted on this device. A complete code can be matched against a digest, but the original Pinyin cannot be reconstructed from the digest. Importing leaves Rime and local typing counts unchanged and does not start synchronization. You can select manual imports separately for backup. If the device is locked or a restore is in progress, unlock it and wait for restoration to finish before browsing.
-
-Choose **Clear imported records** and confirm to remove only the imported copies. Original snapshots, Rime user dictionaries and native history stay intact. Future changes in Rime do not automatically update those copies.
+**Upgrade older records.** When the keyboard starts on an unlocked device after an upgrade, it merges earlier separate imports into the Mandarin dictionary. It removes the old import file only after confirming the save. If this fails, the original file remains available. Open the Mandarin dictionary and tap **Retry**. Older entries that only have code digests can still match their text or supported complete codes. The original spelling cannot be reconstructed from a digest. Edit, ignore or delete individual entries in **History**.
 
 #### Train a personal model from history
 
-In **Input model → Personalized training**, tap **Train personal model** or enable **Train automatically when idle**. Both require **Personalized ranking**. Training reads native history, available local Rime snapshots and manual imports on demand. Either engine can be used alone. You can keep your current profile and skip reimporting existing records. The model page shows the last training time and eligible entry counts.
+In **Input model → Personalized training**, tap **Train personal model** or enable **Train automatically when idle**. Both require **Personalized ranking**. Training starts with the native dictionary, including merged imports, then reads the local Rime user dictionaries when available. Either source can be used alone. You can keep the current profile without manually syncing or reimporting. The model page shows eligible word counts by source. These counts may overlap.
 
-If Rime is briefly busy, manual training waits and resumes automatically when it becomes available. If Rime remains unavailable, the status reports whether other sources were processed. Training and validation share one snapshot and skip unchanged data. For each word, training uses the highest frequency across sources without adding counts together. Cumulative Rime frequencies never create individual selections or correction examples. The model retains fitted parameters and validation evidence.
+If Rime is briefly busy, manual training waits and resumes automatically when available. If it remains unavailable, the status indicates whether the native dictionary was processed. Training and validation share one snapshot and skip unchanged data. Each word in the same language uses the highest frequency across sources. Cumulative Rime frequencies never create individual selections or correction examples. The model retains fitted parameters and validation evidence.
 
 In **Dictionaries → Dictionary actions → Learning and privacy**, **Learning overview** separates retained commits, effective commits after withdrawals and lifetime local commits. On upgrade, the lifetime counter starts with available local records. Today, seven days and thirty days use local dates. Personal suggestion acceptance is measured over completed choices where the menu offered extra personal suggestions. Compound words and Send feedback do not count as additional selections. A dash indicates insufficient observations.
 
@@ -313,7 +308,13 @@ In **Learning and privacy**, clearing associations removes context bonuses, mixe
 
 Frequency learning works without alternative choices. The personal ranking model additionally requires at least 8 confirmed choices that differ from the first candidate. Each word can count up to 4 times toward that threshold. Both the training and validation windows need more than one selected word. At least 4 of the latest choices are held out to check ranking quality. Frequent repetitions have less influence, and a model that harms earlier or recent validation performance or demotes repeatedly accepted first choices is rejected. New samples can trigger another automatic run after 6 hours. You can still tap **Train personal model**. At 500 eligible choices, the keyboard also trains a small neural network and compares it with the existing ranker. Personal training adjusts local ranking preferences and leaves the base model weights unchanged. Selecting a prediction can use a digest of the last eight UTF-16 units committed in this session. Training makes no additional editor reads. First choices, words retained on Send and Rime history can affect preferences without creating fictitious alternative choices. Automatic training is scheduled when eligible. Startup and periodic checks cover deferred work. Unchanged samples skip automatic fitting. Android determines when the device is idle. Training pauses for typing, low battery, power saving, overheating or insufficient storage. Charging is optional.
 
-Training holds out the newest fifth of the choices, with a minimum of four. An update must reduce ranking loss without reducing the number of correctly ordered pairs. Each fit has a two-minute budget and stops during typing or thermal pressure. **Personal model versions** retains up to five versions. Check validation results, the feature version and available base model and vocabulary digests. Tap **Use this version** to switch while keeping the other versions. If a fit fails to improve and the previous version wins on both of the latest two batches of 50 new choices, the keyboard restores it automatically. Neural weights are encrypted locally. Transfer them with an encrypted backup or retrain from merged observations.
+Training holds out the newest fifth of the choices, with a minimum of four. An update must reduce ranking loss without reducing the number of correctly ordered pairs. Each fit has a two-minute budget and stops during typing or thermal pressure.
+
+Open **Input model → Personal model versions**. Each row shows a saved result, its type, training time and status. Word frequency preferences and candidate ranking keep up to five versions each, with independent activation. Frequency versions are available even without ranking examples. Older installations retained only the most recent frequency fit. The new history starts with that fit. Training on unchanged data produces no duplicate version.
+
+Expand a row to see source counts or ranking validation results, feature versions and model digests. Choose **Activate** or **Delete** and confirm. Deleting a version keeps the dictionary and usage history. To delete the active version, activate another version of the same type first. Versions cannot be changed during training or restore. Results that failed validation are read-only.
+
+If a fit fails to improve and the previous version wins on both of the latest two batches of 50 new choices, the keyboard restores it automatically. Neural weights are encrypted locally. Transfer them with an encrypted backup or retrain from merged observations.
 
 ### Clipboard suggestions
 
@@ -415,7 +416,7 @@ For remote desktop input, compatibility mode targets UU Remote (`com.netease.uur
 
 ## Importing and exporting user data
 
-Open **Backup and restore** from the settings home screen. **Export** offers 21 categories in eight groups. The native base dictionary is selected by default when available. Select dynamic dictionaries, manually imported Rime terms and key calibration separately. Opening this page from **Dictionaries**, **Input model**, voice models, Rime resources or themes preselects the relevant categories. Use **Restore** to choose what to recover.
+Open **Backup and restore** from the settings home screen. **Export** offers 20 categories in eight groups. The native base dictionary is selected by default when available. Select dynamic dictionaries and key calibration separately. Opening this page from **Dictionaries**, **Input model**, voice models, Rime resources or themes preselects the relevant categories. Use **Restore** to choose what to recover.
 
 The export page shows progress while scanning and a message if no items are available. If the scan fails, tap **Retry** or switch directly to **Restore** to open an existing backup.
 
@@ -426,7 +427,7 @@ The export page shows progress while scanning and a message if no items are avai
 3. Choose **Export user data**. If Rime user dictionaries are selected, Rime syncs and takes a local snapshot before compression and encryption. Check the inventory, then choose **Save**. Canceling the system picker returns to the prepared file. Pending actions expire after 15 minutes. Discarding the file, timing out or ending the app process requires a new export.
 4. The app reads the saved file back and compares SHA-256 digests. Retry verification or choose a different location if necessary. Wait for **Saved and verified** before sharing or moving the file. Use a readable and writable provider. Allow space for snapshots, compression, decryption, selected files and rollback. The inner archive uses single-volume ZIP32.
 
-Choose Mandarin, Cantonese, Japanese or English under **History**. Each language includes terms, readings, usage, associations, pins, ignored items and deletion markers. The base dictionary includes the entire multilingual `.fydict`. A dynamic dictionary backup includes the available rollback version. Restore verifies signatures and versions. Manually imported Rime terms are a separate option. Merging duplicate terms with the same reading keeps the higher frequency.
+Choose Mandarin, Cantonese, Japanese or English under **History**. Each language includes terms, readings, usage, associations, pins, ignored items and deletion markers. Mandarin history includes merged Rime entries. You can still restore a separate Rime import category from older backups. It merges into the Mandarin dictionary. The base dictionary includes the entire multilingual `.fydict`. A dynamic dictionary backup includes the available rollback version. Restore verifies signatures and versions.
 
 When exporting personal models, choose whether to include previous versions. Frequency preferences are rebuilt locally. Key calibration requires the original installation. Leave it unchecked when switching devices, channels or reinstalling.
 
