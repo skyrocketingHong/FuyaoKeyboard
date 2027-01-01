@@ -64,13 +64,23 @@ internal fun queryAliases(method: String, raw: String): Set<String> {
 @Serializable
 internal data class WordDetail(
     val language: String, val readings: List<String>, val manual: Boolean, val derived: Boolean,
-    val added: Long, val stamp: Stamp, val fixedCodes: Set<String> = emptySet()
+    val added: Long, val stamp: Stamp, val fixedCodes: Set<String> = emptySet(),
+    val inDictionary: Boolean? = null
 ) {
     fun validate() {
         stamp.validate()
         require(fixedCodes.size <= 256 && fixedCodes.all(digest::matches))
         require(language in wordLanguages && !(manual && derived) && added in 0..System.currentTimeMillis() + 86400000L)
         require(readings.size <= 16 && readings.distinct() == readings && readings.all { validReading(language, it) })
+    }
+
+    /** Refresh the source on a real choice. Neither auto generation nor manual edits fake a selection. */
+    fun usedAs(incoming: WordDetail): WordDetail {
+        require(language == incoming.language)
+        val source = incoming.inDictionary ?: inDictionary
+        val sounds = if (manual || readings.size >= 16) readings else (readings + incoming.readings).distinct()
+        if (source == inDictionary && sounds == readings) return this
+        return copy(readings = sounds, inDictionary = source, stamp = incoming.stamp)
     }
 
     fun aliases(text: String): Set<String> = buildSet {
@@ -106,9 +116,10 @@ internal data class WordDetail(
     companion object {
         fun learned(row: Receipt) = learned(row.language,null,row.derived,row.time,row.key)
 
-        fun learned(language: String, reading: String?, generated: Boolean, time: Long, key: Stamp): WordDetail {
+        fun learned(language: String, reading: String?, generated: Boolean, time: Long, key: Stamp,
+                    inDictionary: Boolean? = null): WordDetail {
             val value = reading?.spelling()?.takeIf { validReading(language,it) }
-            return WordDetail(language, listOfNotNull(value), false, generated, time, key)
+            return WordDetail(language, listOfNotNull(value), false, generated, time, key, inDictionary = inDictionary)
         }
     }
 }
@@ -156,6 +167,7 @@ internal class PersonalWord(
 ) {
     val readings get() = detail.readings
     val manual get() = detail.manual
+    val inDictionary get() = detail.inDictionary.takeIf { count > 0 }
     val derived get() = detail.derived
     val added get() = detail.added
     fun matches(query: String) = matches(PersonalWordQuery(query))

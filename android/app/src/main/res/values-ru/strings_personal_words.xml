@@ -31,14 +31,14 @@
     <string name="word_import_dynamic">Импорт подписанного динамического словаря (ZIP)</string>
     <string name="word_training">Персональное обучение</string>
     <string name="word_training_sources">Обучение использует доступную на устройстве историю встроенных словарей и Rime. Импорт не требуется.</string>
-    <string name="word_training_counts">Подходящих записей во встроенном словаре %1$d, в Rime %2$d</string>
+    <string name="word_training_counts">История с импортом %1$d / Rime %2$d</string>
     <string name="word_training_empty">Нет подходящих данных для обучения.</string>
     <string name="word_training_busy">Идёт ввод или обслуживание словаря. Повторите позже.</string>
     <string name="word_training_frequency">Частотные предпочтения обновлены.</string>
     <string name="word_reset_usage">Очистить историю использования</string>
     <string name="word_reset_auto">Удалить изученные слова</string>
-    <string name="word_clear">Очистить личный словарь</string>
-    <string name="word_clear_all">Очистить все личные словари</string>
+    <string name="word_clear">Очистить историю</string>
+    <string name="word_clear_all">Очистить историю всех языков</string>
     <string name="word_all_languages">все языки</string>
     <string name="word_reset_usage_hint">Очистить историю (%1$s)? Останутся только добавленные вручную и закреплённые слова с нулевым счётчиком.</string>
     <string name="word_reset_auto_hint">Удалить изученные слова (%1$s)? Добавленные вручную и закреплённые слова сохранятся вместе со статистикой.</string>
@@ -47,4 +47,6 @@
     <string name="word_training_native">Обработана история встроенного словаря. История Rime временно недоступна.</string>
     <string name="word_training_unavailable">Нет истории встроенного словаря. История Rime временно недоступна.</string>
     <string name="word_dictionary_format">Формат словаря (все языки)</string>
+    <string name="word_training_waiting">Ожидание завершения операции Rime…</string>
+    <string name="word_training_import_error">Импортированные записи не удалось прочитать. В этот раз они пропущены.</string>
 </resources>

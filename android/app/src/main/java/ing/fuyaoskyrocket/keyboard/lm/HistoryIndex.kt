@@ -77,8 +77,10 @@ internal class HistoryIndex private constructor(private val dictionaries: Map<St
             file.useLines { lines -> lines.count { !entry(it, onRow) } }
 
         /** Process each record once. Pending counts are discarded if any metadata check fails. */
-        internal fun visitValidated(file: File, onRow: (String, String, Int) -> Unit) {
-            RimeSyncArchive.validateLocalSnapshot(file) { entry(it, onRow) }
+        internal fun visitValidated(file: File, onRow: (String, String, Int) -> Unit): Int {
+            var rejected = 0
+            RimeSyncArchive.validateLocalSnapshot(file) { if (!entry(it, onRow)) rejected++ }
+            return rejected
         }
 
         fun read(snapshots: List<File>): HistoryIndex {

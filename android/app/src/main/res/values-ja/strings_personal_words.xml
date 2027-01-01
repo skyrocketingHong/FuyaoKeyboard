@@ -31,14 +31,14 @@
     <string name="word_import_dynamic">署名済み動的辞書 ZIP を読み込む</string>
     <string name="word_training">個人向け学習</string>
     <string name="word_training_sources">この端末のネイティブ辞書と Rime の利用履歴を学習時に読み取ります。手動での読み込みは不要です。</string>
-    <string name="word_training_counts">有効な単語　ネイティブ %1$d 件、Rime %2$d 件</string>
+    <string name="word_training_counts">インポートを含む端末の履歴 %1$d 件、Rime %2$d 件</string>
     <string name="word_training_empty">学習に使える履歴がありません。</string>
     <string name="word_training_busy">入力中または辞書のメンテナンス中です。後でもう一度お試しください。</string>
     <string name="word_training_frequency">単語の使用頻度を反映しました。</string>
     <string name="word_reset_usage">使用履歴を消去</string>
     <string name="word_reset_auto">自動学習した単語を削除</string>
-    <string name="word_clear">個人辞書を消去</string>
-    <string name="word_clear_all">すべての言語の個人辞書を消去</string>
+    <string name="word_clear">履歴を消去</string>
+    <string name="word_clear_all">すべての言語の履歴を消去</string>
     <string name="word_all_languages">すべての言語</string>
     <string name="word_reset_usage_hint">%1$sの使用履歴を消去しますか？手動登録と固定した単語だけを残し、回数をリセットします。</string>
     <string name="word_reset_auto_hint">%1$sで自動学習した単語を消去しますか？手動登録と固定した単語は回数も含めて残ります。</string>
@@ -47,4 +47,6 @@
     <string name="word_training_native">ネイティブ辞書の履歴を処理しました。現在 Rime の履歴を読み込めません。</string>
     <string name="word_training_unavailable">ネイティブ辞書に履歴がありません。現在 Rime の履歴を読み込めません。</string>
     <string name="word_dictionary_format">辞書形式（全言語共通）</string>
+    <string name="word_training_waiting">Rime の処理が終わるまで待機中…</string>
+    <string name="word_training_import_error">読み込んだ履歴を取得できないため、今回はスキップしました。</string>
 </resources>

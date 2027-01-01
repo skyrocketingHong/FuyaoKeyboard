@@ -189,7 +189,9 @@ internal class KeyboardBackup(
     suspend fun restore(selected: Set<BackupPart>): Boolean {
         ModelPolicy.restoring = true
         try {
-            return restoreLocked(selected)
+            val complete = restoreLocked(selected)
+            if (Imported in selected) HistoryImports.restored()
+            return complete
         } finally {
             try {
                 if (KeyCalibration in selected) KeyLearning.reloaded()

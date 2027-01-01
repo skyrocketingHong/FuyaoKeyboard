@@ -28,8 +28,11 @@ class ImportedHistoryTest {
             "ce shi \t测试\tc=8 d=1\nce shi \t侧室\tc=6\nce shi\t册式\tc=-1\nmi ma\t密码\tc=9\nbad\n")
         val two = snapshot(temp.newFolder(), "fuyao_rime", "ce'shi\t侧室\tc=10\nce shi\t测试\tc=2\n")
         val (initial, receipt) = ImportedHistory.empty.merge(listOf(one, two))
-        assertEquals(ImportedHistory.Receipt(2, 1, 1, 3, 2), receipt)
+        assertEquals(ImportedHistory.Receipt(2, 0, 2, 3, 2), receipt)
+        val (reverse, result) = ImportedHistory.empty.merge(listOf(two,one))
+        assertEquals(receipt,result)
         val encoded = initial.encode()
+        assertArrayEquals(encoded,reverse.encode())
         assertFalse(encoded.decodeToString().contains("ceshi"))
         val restored = ImportedHistory.decode(encoded)
         val (same, again) = restored.merge(listOf(one, two))
@@ -43,6 +46,19 @@ class ImportedHistoryTest {
         assertTrue(restored.lookup("native:pinyin", "ce") { true }.isEmpty())
         assertTrue(restored.lookup("native:pinyin", "mima") { true }.isEmpty())
         assertThrows(Exception::class.java) { ImportedHistory.decode(encoded.copyOf(encoded.size - 1)) }
+    }
+
+    @Test fun migratedFrequenciesAreUsefulAloneAndNeverStackWithLocalOrLiveHistory() {
+        val file = snapshot(temp.newFolder(), "fuyao_rime", "chong qing\t重庆\tc=12\nzhong qing\t重庆\tc=4\n")
+        val history = ImportedHistory.empty.merge(listOf(file)).first
+        val live = FrequencyWeights.rime(listOf(file))
+        val id = learningId("重庆")
+        fun fit(count: Int, blocked: Set<String> = emptySet()) =
+            FrequencyWeights.native(emptyList(),mapOf(id to count),blocked,imported = history)
+        assertEquals(live,fit(0))
+        assertEquals(live,fit(10))
+        assertEquals(0,fit(0,setOf(id)).terms)
+        assertEquals(kotlin.math.ln1p(17.0),FrequencyModel(1,fit(17),live).weight("native:zh-Hans","重庆"),0.0)
     }
 
     @Test fun onlySelectedLocalSnapshotIsReadAndBackupSkipsUnrelatedTables() {

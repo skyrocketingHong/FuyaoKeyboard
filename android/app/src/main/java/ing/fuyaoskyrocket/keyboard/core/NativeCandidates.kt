@@ -35,7 +35,7 @@ internal object NativeCandidates {
                 val weights = head.associateWith { LocalLearning.frequency(method,it.text) }
                 head.sortedByDescending { weights.getValue(it) } + matches.drop(head.size)
             } else matches
-            return (original + preferred.items() + ordered).distinctBy { it.text to it.consumed }
+            return distinctCandidates(original + preferred.items() + ordered)
         }
         val mixed = pinyin && profile.mixed
         val original = if (mixed && raw.any { it.isUpperCase() || it.isDigit() }) {
@@ -44,7 +44,7 @@ internal object NativeCandidates {
         val extra = if (pinyin && profile.supportsMandarinModel && (mixed || raw.all { it in 'a'..'z' })) {
             TextModels.knowledgeStatus.value?.lexicon?.exact(raw).orEmpty()
                 .filter { mixed || it.all { ch -> ch in '㐀'..'鿿' } }
-                .map { NativeWord(it, raw.length) }
+                .map { NativeWord(it, raw.length, inDictionary = true) }
         } else emptyList()
         val learned = personalHits.filter { it.manual || mixed || it.text.all { c -> c in '㐀'..'鿿' } }
         val mixedItems = if (mixed) mixedCandidates(raw, profile) else emptyList()
@@ -73,9 +73,22 @@ internal object NativeCandidates {
         val primary = base.take(1).filter { it.consumed == raw.length && !it.correction && (hits.isEmpty() || !it.fuzzy) }
         val result = preferred.map { NativeWord(it.text, raw.length) } + primary + hits + extra +
             learned.map { NativeWord(it.text, raw.length) } + mixed + base
-        val prioritized = prioritize(result.distinctBy { it.text to it.consumed }, profile.fuzzyPriority, raw.length)
+        val prioritized = prioritize(distinctCandidates(result), profile.fuzzyPriority, raw.length)
         val pins = preferred.filter { it.pinned }.mapTo(hashSetOf()) { it.text }
         return if (pins.isEmpty()) prioritized else prioritized.sortedByDescending { it.consumed == raw.length && it.text in pins }
+    }
+
+    /** Keep the preferred ordering while retaining dictionary provenance for repeated selections. */
+    internal fun distinctCandidates(words: List<NativeWord>): List<NativeWord> {
+        val result = linkedMapOf<Pair<String,Int>,NativeWord>()
+        for (word in words) {
+            val key = word.text to word.consumed
+            val first = result[key]
+            if (first == null) result[key] = word
+            else if (word.inDictionary && !first.inDictionary) result[key] = first.copy(
+                inDictionary = true, reading = first.reading.ifEmpty { word.reading })
+        }
+        return result.values.toList()
     }
 
     fun prioritize(words: List<NativeWord>, policy: String, length: Int): List<NativeWord> {

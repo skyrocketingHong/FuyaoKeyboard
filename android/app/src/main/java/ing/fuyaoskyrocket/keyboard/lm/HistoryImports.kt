@@ -35,6 +35,26 @@ internal object HistoryImports {
     class Snapshot(val history: ImportedHistory? = null, val failed: Boolean = false)
     private val current = MutableStateFlow(Snapshot())
     val snapshot = current.asStateFlow()
+    @Volatile var revision = 0L
+        private set
+
+    private fun publishChange(data: ImportedHistory?) {
+        current.value = Snapshot(data)
+        revision++
+        PersonalTraining.nativeChanged()
+        PersonalTraining.schedule()
+    }
+
+    suspend fun restored() = lock.withLock { publishChange(null) }
+
+    suspend fun trainingHistory(): ImportedHistory = withContext(Dispatchers.IO) {
+        lock.withLock {
+            check(allowed && ModelPolicy.training())
+            val history = load()
+            if (history !== current.value.history) current.value = Snapshot(history)
+            history
+        }
+    }
     private val allowed get() = !app.isDirectBootMode && !ModelPolicy.restoring
 
     val candidates: ImportedHistory?
@@ -117,7 +137,7 @@ internal object HistoryImports {
             check(allowed)
             check(staging.deleteRecursively())
             Files.deleteIfExists(file.toPath())
-            current.value = Snapshot(ImportedHistory.empty)
+            publishChange(ImportedHistory.empty)
         }
     }
 
@@ -135,8 +155,10 @@ internal object HistoryImports {
             } else readDocument(uri, existing, ::checkAccess)
             if ((current.value.history?.size ?: 0) == 0) LocalLearning.prepareHistoryFilter()
             checkAccess()
-            if (merged !== existing) save(merged, ::checkAccess)
-            if (merged !== current.value.history) current.value = Snapshot(merged)
+            if (merged !== existing) {
+                save(merged, ::checkAccess)
+                publishChange(merged)
+            } else if (merged !== current.value.history) current.value = Snapshot(merged)
             receipt
         }
     }

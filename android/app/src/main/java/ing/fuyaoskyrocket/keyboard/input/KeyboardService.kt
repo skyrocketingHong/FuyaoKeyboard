@@ -152,6 +152,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     private var access = ModelAccess.Blocked
     private val learning = CommitLearning { prior, word, feedback -> LocalLearning.record(prior, word, feedback.takeIf { access == ModelAccess.Context }) }
 
+    private val trainingInputOwner = Any()
     private var learningTicket = ModelPolicy.current
 
     private val trail = EditTrail()
@@ -1519,8 +1520,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
-        PersonalTraining.typing = true
-        PersonalTraining.stop()
+        PersonalTraining.beginInput(trainingInputOwner)
         if (!keepLiveDictation(info, restarting)) closeVoice()
         // Keep the stricter flags if the browser changed EditorInfo between callbacks.
         val stricter = modelAccess(info, remoteInput) < access
@@ -1854,7 +1854,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
-        PersonalTraining.typing = false
+        PersonalTraining.finishInput(trainingInputOwner)
         bindModelEditor(null)
         decorView.cancelPendingInputEvents()
         closeVoice()
@@ -1874,6 +1874,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
+        PersonalTraining.finishInput(trainingInputOwner)
         access = ModelAccess.Blocked
         bindModelEditor(null)
         decorView.cancelPendingInputEvents()
@@ -1887,6 +1888,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onUnbindInput() {
+        PersonalTraining.finishInput(trainingInputOwner)
         access = ModelAccess.Blocked
         bindModelEditor(null)
         decorView.cancelPendingInputEvents()
@@ -1903,6 +1905,7 @@ open class KeyboardService : LifecycleInputMethodService() {
     }
 
     override fun onDestroy() {
+        PersonalTraining.finishInput(trainingInputOwner)
         swipeEditor = null
         decorView.cancelPendingInputEvents()
         closeVoice()

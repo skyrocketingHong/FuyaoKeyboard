@@ -20,7 +20,9 @@ import java.security.MessageDigest
 
 internal data class NativeWord(
     val text: String, val consumed: Int, val correction: Boolean = false, val reading: String = "",
-    val fuzzy: Boolean = false
+    val fuzzy: Boolean = false,
+    // A whole entry from an installed dictionary, as opposed to a synthesized path or a literal.
+    val inDictionary: Boolean = false
 )
 
 internal object NativeLexicons {

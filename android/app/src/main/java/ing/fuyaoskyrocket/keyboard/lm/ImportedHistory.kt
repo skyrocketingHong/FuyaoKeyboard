@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-/** An independently clearable vocabulary. No Rime ticks, editor context, raw codes or training events. */
+/** A user-selected snapshot of cumulative frequencies. No ticks, editor text or fabricated events. */
 internal class ImportedHistory private constructor(entries: List<Row>) {
     class Row(val word: String, val count: Int, val full: String, val fly: String, val nine: String)
 
@@ -54,38 +54,42 @@ internal class ImportedHistory private constructor(entries: List<Row>) {
     fun merge(snapshots: List<File>, checkActive: () -> Unit = {}): Pair<ImportedHistory, Receipt> {
         require(snapshots.size in 1..4096 && snapshots.sumOf { it.length() } <= 256L shl 20)
         val merged = rows.associateByTo(HashMap()) { it.word to it.full }
-        var added = 0
-        var updated = 0
-        var duplicates = 0
+        val changed = hashSetOf<Pair<String,String>>()
         var skipped = 0
+        var accepted = 0
         for (file in snapshots) {
             checkActive()
-            val name = RimeSyncArchive.validateLocalSnapshot(file)
-            if (name !in pinyinDictionaries) continue
-            val rejected = HistoryIndex.visit(file) { spelling, word, count ->
+            val supported = file.name.removeSuffix(".userdb.txt") in pinyinDictionaries
+            val rejected = HistoryIndex.visitValidated(file) { spelling, word, count ->
                 checkActive()
-                val row = parse(spelling, word, count)
+                val row = if (supported) parse(spelling, word, count) else null
                 if (row == null) {
                     skipped++
-                    return@visit
+                    return@visitValidated
                 }
-                val id = row.word to row.full
-                val previous = merged[id]
-                if (previous == null) {
-                    require(merged.size < MAX_ROWS)
-                    merged[id] = row
-                    added++
-                } else if (row.count > previous.count || previous.fly.isEmpty() && row.fly.isNotEmpty()) {
-                    merged[id] = Row(word, maxOf(row.count, previous.count), row.full,
-                        previous.fly.ifEmpty { row.fly }, row.nine)
-                    updated++
-                } else duplicates++
+                accepted++
+                val id = word to row.full
+                val old = merged[id]
+                val best = old?.combine(row) ?: row
+                if (best !== old) {
+                    require(old != null || merged.size < MAX_ROWS)
+                    merged[id] = best
+                    changed.add(id)
+                }
             }
             skipped += rejected
         }
-        require(added + updated + duplicates > 0)
-        val next = if (added + updated == 0) this else ImportedHistory(merged.values.toList())
-        return next to Receipt(added, updated, duplicates, skipped, next.size)
+        require(accepted > 0)
+        // A word/reading pair is added or updated once, independent of file order.
+        val added = merged.size - size
+        val next = if (changed.isEmpty()) this else ImportedHistory(merged.values.toList())
+        return next to Receipt(added, changed.size - added, accepted - changed.size, skipped, next.size)
+    }
+
+    private fun Row.combine(other: Row): Row {
+        require(nine == other.nine && (fly.isEmpty() || other.fly.isEmpty() || fly == other.fly))
+        if (count >= other.count && (fly.isNotEmpty() || other.fly.isEmpty())) return this
+        return Row(word,maxOf(count,other.count),full,fly.ifEmpty { other.fly },nine)
     }
 
     /** A portable copy has the same spelling digests as a local import. Frequencies are absolute. */
@@ -93,14 +97,18 @@ internal class ImportedHistory private constructor(entries: List<Row>) {
         val entries = rows.associateByTo(HashMap()) { it.word to it.full }
         for (row in other.rows) {
             val id = row.word to row.full
-            val old = entries[id]
-            entries[id] = if (old == null) row else {
-                require(old.nine == row.nine && (old.fly.isEmpty() || row.fly.isEmpty() || old.fly == row.fly))
-                Row(row.word, maxOf(row.count, old.count), row.full, old.fly.ifEmpty { row.fly }, row.nine)
-            }
+            entries[id] = entries[id]?.combine(row) ?: row
             require(entries.size <= MAX_ROWS)
         }
         return ImportedHistory(entries.values.toList())
+    }
+
+    /** A snapshot can overlap live Rime, other devices and the native usage counters. */
+    fun contributeTo(counts: MutableMap<String,Int>, blocked: Set<String>) {
+        for (row in rows) {
+            val id = learningId(row.word)
+            if (id !in blocked) counts[id] = maxOf(counts[id] ?: 0,row.count)
+        }
     }
 
     fun encode(): ByteArray {

@@ -32,6 +32,21 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 
+/** Busy is raised before opening a history file. A manual request can wait for a short startup
+ * or session reservation. Scheduled jobs already have their own deferral mechanism. */
+internal suspend fun <T> awaitTrainingSlot(manual: Boolean, onWait: () -> Unit, read: suspend () -> T): T {
+    var waits = 0
+    while (true) {
+        try {
+            return read()
+        } catch (busy: RimeInputBusyException) {
+            if (!manual || waits >= 20) throw busy
+            if (waits++ == 0) onWait()
+            delay(250L)
+        }
+    }
+}
+
 sealed interface RimeEngineState {
     data object Unloaded : RimeEngineState
     data object Loading : RimeEngineState
@@ -287,13 +302,13 @@ object RimeRepository {
 
     /** Called under the repository mutex. Background maintenance must never clear a live composition. */
     private suspend fun <T> useWorkspace(
-        installing: Boolean = false, idleOnly: Boolean = false, action: suspend () -> T
+        installing: Boolean = false, idleOnly: Boolean = false, training: Boolean = false, action: suspend () -> T
     ): T {
         if (idleOnly && PersonalTraining.typing) throw RimeInputBusyException()
         val api = connection
         if (installing) api.runOnReady { rimePrepareWorkspace() }
         else if (!ensureEngineLoaded(api)) throw IOException(engineFailure())
-        if (idleOnly) return api.runOnReady { rimeWithIdleSession(action) }
+        if (idleOnly) return api.runOnReady { rimeWithIdleSession(training, action) }
         return try {
             api.runOnReady { rimeSetWorkspaceBusy(true) }
             awaitIdleBeforeChange(api)
@@ -340,8 +355,8 @@ object RimeRepository {
 
     /** Only the local databases are exported. sync_user_data would also merge other devices. */
     internal suspend fun <T> withTrainingHistory(read: (List<File>, Long) -> T): T = withContext(Dispatchers.IO) {
-        if (mutex.isLocked || PersonalTraining.typing) throw RimeInputBusyException()
-        guarded {
+        if (PersonalTraining.typing) throw RimeInputBusyException()
+        guarded(tryOnly = true) {
             fun databases() = checkNotNull(rimeDir.listFiles()).filter { it.name.endsWith(".userdb") }
                 .map {
                     require(Files.isDirectory(it.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS))
@@ -351,7 +366,7 @@ object RimeRepository {
                 .map { it.name.removeSuffix(".schema.yaml") }
             if (!files.hasDeployedSchema(installed) || databases().isEmpty())
                 return@guarded read(emptyList(), HistoryRefresh.revision)
-            val (snapshots, revision) = useWorkspace(idleOnly = true) {
+            val (snapshots, revision) = useWorkspace(idleOnly = true, training = true) {
                 val directory = syncDirectory(connection)
                 val names = databases()
                 val snapshots = names.map { directory.resolve("$it.userdb.txt") }
@@ -660,19 +675,21 @@ object RimeRepository {
     }
 
     /** Serializes operations and tracks [busy]; a failure is logged and rethrown. */
-    private suspend fun <T> guarded(block: suspend () -> T): T {
-        mutex.withLock {
+    private suspend fun <T> guarded(tryOnly: Boolean = false, block: suspend () -> T): T {
+        if (tryOnly) {
+            if (!mutex.tryLock()) throw RimeInputBusyException()
+        } else mutex.lock()
+        try {
             _busy.value = true
-            try {
-                return block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (e !is RimeInputBusyException) Timber.e(e, "Rime repository operation failed")
-                throw e
-            } finally {
-                _busy.value = false
-            }
+            return block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e !is RimeInputBusyException) Timber.e(e, "Rime repository operation failed")
+            throw e
+        } finally {
+            _busy.value = false
+            mutex.unlock()
         }
     }
 

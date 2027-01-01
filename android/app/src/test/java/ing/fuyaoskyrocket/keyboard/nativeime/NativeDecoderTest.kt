@@ -132,6 +132,13 @@ class NativeDecoderTest {
         fun words(raw: String, method: String = "pinyin", abbreviate: Boolean = true) =
             decoder.decode(method, raw, emptySet(), abbreviate, false, 48)
         assertEquals("你好世界", words("nihaoshijie").first().text)
+        assertFalse(words("nihaoshijie").first().inDictionary)
+        val entry = words("nihao").first { it.text == "你好" }
+        assertTrue(entry.inDictionary)
+        val repeated = ing.fuyaoskyrocket.keyboard.core.NativeCandidates.distinctCandidates(
+            listOf(NativeWord("你好", 5), entry)).single()
+        assertTrue(repeated.inDictionary)
+        assertEquals("ni hao", repeated.reading)
         assertTrue(words("ni'haoshijie").any { it.text == "你好" && it.consumed == 6 })
         assertTrue(words("n").any { it.text == "你" && it.consumed == 1 })
         assertTrue(words("nh").any { it.text == "你好" })

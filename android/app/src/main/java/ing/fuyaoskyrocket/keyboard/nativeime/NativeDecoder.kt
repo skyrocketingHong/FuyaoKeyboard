@@ -62,7 +62,7 @@ internal class NativeDecoder(private val dict: Dictionary) {
                                 root == 0 && text.length == 1 -> 16000
                                 else -> 14500
                             }
-                            words += Result(NativeWord(text, consumed, head.corrected, head.reading, head.fuzzy),
+                            words += Result(NativeWord(text, consumed, head.corrected, head.reading, head.fuzzy, inDictionary = true),
                                 score - cost - head.penalty, head.penalty == 0)
                         }
                     }
@@ -210,7 +210,7 @@ internal class NativeDecoder(private val dict: Dictionary) {
                     raw.first().isUpperCase() -> text.replaceFirstChar { it.uppercaseChar() }
                     else -> text
                 }
-                result += NativeWord(word, raw.length, reading = text)
+                result += NativeWord(word, raw.length, reading = text, inDictionary = true)
             }
             for (child in dict.children(current)) pending.add(child)
         }

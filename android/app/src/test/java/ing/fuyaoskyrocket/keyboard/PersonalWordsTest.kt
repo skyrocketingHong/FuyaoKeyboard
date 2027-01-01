@@ -12,6 +12,18 @@ class PersonalWordsTest {
     private fun detail(language: String, vararg sounds: String) =
         WordDetail(language,sounds.toList(),true,false,12,stamp(1)).apply { validate() }
 
+    @Test fun realSelectionsClassifyLegacyWordsWithoutOverwritingManualReadings() {
+        val legacy = detail("pinyin","yin hang")
+        assertNull(legacy.inDictionary)
+        val selected = WordDetail.learned("pinyin","yin xing",false,10,stamp(2), true)
+        val updated = legacy.usedAs(selected)
+        assertEquals(true,updated.inDictionary)
+        assertEquals(legacy.readings,updated.readings)
+        assertSame(updated,updated.usedAs(selected))
+        assertEquals(false,updated.usedAs(selected.copy(inDictionary=false)).inDictionary)
+        assertNull(PersonalWord("id","银行",updated,0,0,Choice.Normal,emptySet()).inDictionary)
+    }
+
     @Test fun dictionaryIdentityDoesNotFollowLocaleOrKeyboard() {
         val pinyin = KeyboardProfile("a","A")
         assertEquals(pinyin.learningDictionary, pinyin.copy(method="flypy",language="ja-JP").learningDictionary)

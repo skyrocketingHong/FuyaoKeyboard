@@ -141,7 +141,7 @@ interface RimeApi {
 
     suspend fun rimeDeploymentOutcome(): Int
 
-    suspend fun <T> rimeWithIdleSession(action: suspend () -> T): T
+    suspend fun <T> rimeWithIdleSession(training: Boolean = false, action: suspend () -> T): T
 
     suspend fun rimeSetWorkspaceBusy(busy: Boolean)
 

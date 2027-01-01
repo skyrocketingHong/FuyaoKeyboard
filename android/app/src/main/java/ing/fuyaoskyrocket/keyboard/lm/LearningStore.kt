@@ -322,9 +322,9 @@ internal class LearningStore(private val legacy: Boolean = false) {
                 val previous = detail(r.word)
                 val incoming = detail ?: WordDetail.learned(r)
                 if (previous == null) term(r.word,text,incoming)
-                else if (!previous.manual && incoming.readings.isNotEmpty() && !previous.readings.containsAll(incoming.readings) &&
-                        previous.readings.size < 16) {
-                    saveDetail(r.word,text,previous.copy(readings = previous.readings + incoming.readings, stamp = r.key))
+                else {
+                    val next = previous.usedAs(incoming)
+                    if (next !== previous) saveDetail(r.word,text,next)
                 }
             }
             index.update(r, original,previousUse)

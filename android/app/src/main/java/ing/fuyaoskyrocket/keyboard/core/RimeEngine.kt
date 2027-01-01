@@ -52,6 +52,13 @@ import timber.log.Timber
 import java.io.File
 import java.util.concurrent.Executors
 
+/** Android may bind a TYPE_NULL editor for our settings window without ever showing the IME.
+ * Only a training snapshot may use that otherwise idle session. Other apps and writes stay strict. */
+internal fun canReserveIdleSession(
+    training: Boolean, sameApp: Boolean, validEditor: Boolean,
+    typing: Boolean, composing: Boolean, busy: Boolean
+) = !busy && !typing && !composing && (!validEditor || training && sameApp)
+
 /** Accept a switch only from the requested idle session, with no stale or implicit output. */
 internal fun RimeFrame?.confirmsActivation(id: String): Boolean =
     this != null && schemaId == id && id.isNotBlank() && !ascii && commit.isEmpty() && preedit.isEmpty()
@@ -264,6 +271,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             }
             receipt?.reading = composition.reading(item)
             receipt?.assembled = composition.prefix.isNotEmpty()
+            receipt?.inDictionary = composition.prefix.isEmpty() && item.inDictionary
             commit(chosen, selected = true, owner = editor, receipt = receipt, conversion = converted)
             composition.clear()
             clearPanel()
@@ -277,9 +285,16 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                 it.consumed == composition.raw.length && !it.correction
             } == true && chooseNative(0, true)) return
         val text = composition.preedit
+        // Enter can confirm a literal word in the English profile. Do not store unfinished
+        // phonetic codes, a programmatic commit or a temporary direct-English keystroke.
+        val receipt = if (literal && target == null && profile?.method == "english" && composition.whole) {
+            feedback(0)?.also { event ->
+                event.inDictionary = composition.words.any { it.inDictionary && it.text == text }
+            }
+        } else null
         composition.clear()
         clearPanel()
-        commit(text, target = target, owner = editor)
+        commit(text, target = target, owner = editor, receipt = receipt)
     }
 
     private suspend fun nativeKey(sym: KeySym, states: KeyStates): Boolean {
@@ -1392,10 +1407,12 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     override suspend fun rimeDeploymentOutcome(): Int =
         onEngine { RimeNative.getDeploymentOutcome() }
 
-    override suspend fun <T> rimeWithIdleSession(action: suspend () -> T): T = withContext(dispatcher) {
+    override suspend fun <T> rimeWithIdleSession(training: Boolean, action: suspend () -> T): T = withContext(dispatcher) {
         sessionLock.whenIdle({
-            !workspaceBusy && !PersonalTraining.typing && editor?.valid != true &&
-                !hasCandidates && inputPanelCached.preedit.isEmpty() && !RimeNative.isMaintenanceMode()
+            canReserveIdleSession(training, sameApp = clientUid == context.applicationInfo.uid,
+                validEditor = editor?.valid == true, typing = PersonalTraining.typing,
+                composing = hasCandidates || !composition.empty || inputPanelCached.preedit.isNotEmpty(),
+                busy = workspaceBusy || ModelPolicy.restoring || RimeNative.isMaintenanceMode())
         }, action)
     }
 

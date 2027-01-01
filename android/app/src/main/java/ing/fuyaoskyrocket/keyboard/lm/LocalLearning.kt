@@ -48,6 +48,7 @@ data class LearnFeedback(
 ) {
     internal var reading: String? = null
     internal var assembled = false
+    internal var inDictionary: Boolean? = null
     internal var personalOffered = false
     internal var personalPicked = false
     internal var committed: Stamp? = null
@@ -292,7 +293,7 @@ internal object LocalLearning {
                     if (choice == Choice.Ignore) return@launch
                     val first = feedback?.first.orEmpty()
                     val recoverable = choiceAllowed && (word.length <= 16 || ModelPolicy.sentences) && wordAllowed(language,word)
-                    val text = word.takeIf { recoverable && (id !in terms || feedback.reading != null) }
+                    val text = word.takeIf { recoverable }
                     val association = language == "pinyin" && ModelPolicy.associations
                     val evidence = if (recoverable) {
                         val parent = receipts.lastOrNull()?.takeIf {
@@ -305,7 +306,7 @@ internal object LocalLearning {
                     val stamp = next()
                     val now = System.currentTimeMillis()
                     val detail = if (recoverable) WordDetail.learned(language,feedback.reading,
-                        feedback.assembled && prefs.lmAutoWords.getValue(),now,stamp) else null
+                        feedback.assembled && prefs.lmAutoWords.getValue(),now,stamp, feedback.inDictionary) else null
                     val aliases = detail?.aliases(word).orEmpty()
                     val r = Receipt(stamp, now, id,
                         context.takeIf { association && it.isNotEmpty() }?.takeLast(2)?.let(::learningId).orEmpty(),
@@ -440,7 +441,7 @@ internal object LocalLearning {
         val preserved = if (previous == id) readings else (old?.readings.orEmpty() + readings).distinct()
         val codes = if (preserved.isEmpty() && previous == id) old?.fixedCodes.orEmpty() + store.index.codes(id) else emptySet()
         val detail = WordDetail(language,preserved,manual = mode != Choice.Ignore || old?.manual == true,
-            derived = false, added = old?.added ?: System.currentTimeMillis(), stamp = stamp, fixedCodes = codes)
+            derived = false, added = old?.added ?: System.currentTimeMillis(), stamp = stamp, fixedCodes = codes, inDictionary = old?.inDictionary)
         detail.validate()
         val rename = setOfNotNull(previous?.takeIf { it != id })
         var updated = if (rename.isEmpty()) decisions else decisions.change(previous!!,Choice.Delete,stamp,language)

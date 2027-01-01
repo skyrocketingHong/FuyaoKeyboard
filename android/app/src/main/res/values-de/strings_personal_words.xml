@@ -31,14 +31,14 @@
     <string name="word_import_dynamic">Signiertes dynamisches Wörterbuch (ZIP) importieren</string>
     <string name="word_training">Persönliches Training</string>
     <string name="word_training_sources">Das Training liest den verfügbaren lokalen Verlauf aus nativen Wörterbüchern und Rime. Kein manueller Import nötig.</string>
-    <string name="word_training_counts">Gültige Einträge – nativ %1$d, Rime %2$d</string>
+    <string name="word_training_counts">Lokaler Verlauf mit Importen %1$d / Rime %2$d</string>
     <string name="word_training_empty">Noch kein geeigneter Verlauf für das Training.</string>
     <string name="word_training_busy">Eingabe oder Wartung läuft. Später erneut versuchen.</string>
     <string name="word_training_frequency">Worthäufigkeiten aktualisiert.</string>
     <string name="word_reset_usage">Nutzungsverlauf löschen</string>
     <string name="word_reset_auto">Gelernte Wörter entfernen</string>
-    <string name="word_clear">Persönliches Wörterbuch leeren</string>
-    <string name="word_clear_all">Alle persönlichen Wörterbücher leeren</string>
+    <string name="word_clear">Verlauf löschen</string>
+    <string name="word_clear_all">Verlauf aller Sprachen löschen</string>
     <string name="word_all_languages">alle Sprachen</string>
     <string name="word_reset_usage_hint">Verlauf löschen (%1$s)? Nur manuelle und angeheftete Einträge bleiben, ihre Zähler werden zurückgesetzt.</string>
     <string name="word_reset_auto_hint">Gelernte Einträge entfernen (%1$s)? Manuelle und angeheftete Einträge samt Zählern bleiben erhalten.</string>
@@ -47,4 +47,6 @@
     <string name="word_training_native">Nativer Verlauf verarbeitet. Rime ist vorübergehend nicht verfügbar.</string>
     <string name="word_training_unavailable">Kein nativer Verlauf. Rime ist vorübergehend nicht verfügbar.</string>
     <string name="word_dictionary_format">Wörterbuchformat (alle Sprachen)</string>
+    <string name="word_training_waiting">Warten auf Rime…</string>
+    <string name="word_training_import_error">Importierte Einträge konnten nicht gelesen werden und wurden diesmal übersprungen.</string>
 </resources>

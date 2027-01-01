@@ -31,14 +31,14 @@
     <string name="word_import_dynamic">Import signed dictionary ZIP</string>
     <string name="word_training">Personalized training</string>
     <string name="word_training_sources">Training reads available native and Rime history on this device. No manual import is needed.</string>
-    <string name="word_training_counts">Native terms %1$d / Rime terms %2$d</string>
+    <string name="word_training_counts">Local history (including imports) %1$d / Rime %2$d</string>
     <string name="word_training_empty">No eligible history for training yet.</string>
     <string name="word_training_busy">Input or maintenance in progress. Try again when idle.</string>
     <string name="word_training_frequency">Updated word frequency preferences.</string>
     <string name="word_reset_usage">Clear usage history</string>
     <string name="word_reset_auto">Remove learned terms</string>
-    <string name="word_clear">Clear personal dictionary</string>
-    <string name="word_clear_all">Clear all personal dictionaries</string>
+    <string name="word_clear">Clear history</string>
+    <string name="word_clear_all">Clear history for all languages</string>
     <string name="word_all_languages">all languages</string>
     <string name="word_reset_usage_hint">Clear usage history for %1$s? Only manual and pinned entries will remain, with their counts reset.</string>
     <string name="word_reset_auto_hint">Remove learned terms for %1$s? Keep manual and pinned entries with their counts.</string>
@@ -47,4 +47,6 @@
     <string name="word_training_native">Native history processed. Rime history is temporarily unavailable.</string>
     <string name="word_training_unavailable">No native history. Rime history is temporarily unavailable.</string>
     <string name="word_dictionary_format">Dictionary format (all languages)</string>
+    <string name="word_training_waiting">Waiting for Rime to finish…</string>
+    <string name="word_training_import_error">Imported records could not be read and were skipped for this run.</string>
 </resources>

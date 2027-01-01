@@ -31,14 +31,14 @@
     <string name="word_import_dynamic">Importar diccionario dinámico firmado (ZIP)</string>
     <string name="word_training">Entrenamiento personalizado</string>
     <string name="word_training_sources">El entrenamiento usa el historial local disponible de los diccionarios nativos y de Rime sin importación manual.</string>
-    <string name="word_training_counts">Entradas válidas nativas %1$d / Rime %2$d</string>
+    <string name="word_training_counts">Historial local con importaciones %1$d / Rime %2$d</string>
     <string name="word_training_empty">Aún no hay historial válido para el entrenamiento.</string>
     <string name="word_training_busy">Entrada o mantenimiento en curso. Inténtalo más tarde.</string>
     <string name="word_training_frequency">Frecuencias de uso actualizadas.</string>
     <string name="word_reset_usage">Borrar historial de uso</string>
     <string name="word_reset_auto">Eliminar palabras aprendidas</string>
-    <string name="word_clear">Vaciar diccionario personal</string>
-    <string name="word_clear_all">Vaciar todos los diccionarios personales</string>
+    <string name="word_clear">Borrar historial</string>
+    <string name="word_clear_all">Borrar el historial de todos los idiomas</string>
     <string name="word_all_languages">todos los idiomas</string>
     <string name="word_reset_usage_hint">¿Borrar el historial de %1$s? Solo quedarán las entradas manuales y fijadas con los contadores a cero.</string>
     <string name="word_reset_auto_hint">¿Eliminar las palabras aprendidas de %1$s? Se conservarán las manuales y fijadas con sus contadores.</string>
@@ -47,4 +47,6 @@
     <string name="word_training_native">Se procesó el historial nativo. El de Rime no está disponible por ahora.</string>
     <string name="word_training_unavailable">No hay historial nativo. El de Rime no está disponible por ahora.</string>
     <string name="word_dictionary_format">Formato del diccionario (todos los idiomas)</string>
+    <string name="word_training_waiting">Esperando a que termine Rime…</string>
+    <string name="word_training_import_error">No se pudieron leer los registros importados. Se han omitido esta vez.</string>
 </resources>
