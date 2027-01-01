@@ -134,7 +134,8 @@ internal class PickerLayout(
             }
         }
     }
-    private val content = LinearLayout(context).apply { orientation = VERTICAL }
+    private val content = FrameLayout(context)
+    private val gridContent = LinearLayout(context).apply { orientation = VERTICAL }
     private var grid: PickerGrid? = null
     private var categories = emptyList<PickerData.Category>()
     private var recentEmptyTab = false
@@ -156,6 +157,8 @@ internal class PickerLayout(
     }
     private val controls = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
+        isClickable = true
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         addView(letters, returnWidth, -1)
         numbers?.let { addView(it, dp(44), -1) }
         addView(tabs.root, LayoutParams(0, -1, 1f))
@@ -196,7 +199,7 @@ internal class PickerLayout(
             }
         }
         (controls.parent as android.view.ViewGroup).removeView(controls)
-        parent.addView(controls, -1, if (slot == null) dp(44) else -1)
+        parent.addView(controls, FrameLayout.LayoutParams(-1, if (slot == null) dp(44) else -1, Gravity.BOTTOM))
         setDockInset(bottomInset)
     }
 
@@ -204,9 +207,19 @@ internal class PickerLayout(
         bottomInset = inset
         // Horizontal grids must keep every row tappable. Only the vertical
         // directory can scroll behind the active dock, with its last row clear.
-        val extend = docked && tabs.overview?.isVisible == true
-        updatePadding(bottom = if (extend) 0 else inset)
-        tabs.overview?.updatePadding(bottom = if (extend) inset else 0)
+        val directory = tabs.overview?.isVisible == true
+        val localControls = if (docked) 0 else dp(44)
+        updatePadding(bottom = if (directory) 0 else inset)
+        gridContent.updatePadding(bottom = localControls)
+        tabs.overview?.updatePadding(bottom = inset + localControls)
+        if (!docked) {
+            val params = controls.layoutParams as FrameLayout.LayoutParams
+            val margin = if (directory) inset else 0
+            if (params.bottomMargin != margin) {
+                params.bottomMargin = margin
+                controls.layoutParams = params
+            }
+        }
     }
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
@@ -237,10 +250,11 @@ internal class PickerLayout(
     init {
         orientation = VERTICAL
         addView(content, LayoutParams(-1, -1))
-        content.addView(gridArea, LayoutParams(-1, 0, 1f))
-        tabs.overview?.let { content.addView(it, LayoutParams(-1, 0, 1f)) }
-        content.addView(progress, LayoutParams(-1, dp(3)).apply { setMargins(dp(8), 0, dp(8), dp(2)) })
-        content.addView(controls, -1, dp(44))
+        gridContent.addView(gridArea, LayoutParams(-1, 0, 1f))
+        gridContent.addView(progress, LayoutParams(-1, dp(3)).apply { setMargins(dp(8), 0, dp(8), dp(2)) })
+        content.addView(gridContent)
+        tabs.overview?.let { content.addView(it) }
+        content.addView(controls, FrameLayout.LayoutParams(-1, dp(44), Gravity.BOTTOM))
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = sync()
             override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {

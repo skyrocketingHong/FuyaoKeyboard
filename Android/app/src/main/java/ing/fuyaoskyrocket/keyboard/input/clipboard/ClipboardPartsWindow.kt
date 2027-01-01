@@ -88,7 +88,11 @@ internal class ClipboardPartsWindow(
         }
         val ready = parts
         if (ready == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val density = LocalDensity.current
+            Box(Modifier.fillMaxSize().padding(
+                top = with(density) { titleInsetPx.toDp() },
+                bottom = with(density) { windows.dockInsetPx.toDp() }
+            ), contentAlignment = Alignment.Center) {
                 FuyaoText(stringResource(R.string.loading), color = Color(theme.keyTextColor))
             }
         } else {

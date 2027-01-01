@@ -23,8 +23,7 @@ internal abstract class ExpandedGridWindow<T : ExpandedGridWindow<T>> : InputWin
     override fun onDockInsetChanged(root: View, inset: Int) = syncInsets()
 
     private fun syncInsets() {
-        val extra = (input.panelBackdrop.height - input.keyboardView.height).coerceAtLeast(0)
-        grid.setInsets(input.compositionInset, windows.dockInsetPx, extra)
+        grid.setInsets(input.compositionInset, windows.dockInsetPx)
         grid.extensions.invalidate()
     }
 

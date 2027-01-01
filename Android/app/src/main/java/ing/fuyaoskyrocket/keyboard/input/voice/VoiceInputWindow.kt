@@ -32,6 +32,7 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
     private val bar: KawaiiBarComponent by manager.must()
     private lateinit var transcript: TextView
     private lateinit var scroll: ScrollView
+    private var dockInset = 0
     private lateinit var wave: CapsuleSpectrumView
     private lateinit var mic: ToolButton
     private lateinit var accept: TextView
@@ -110,18 +111,35 @@ internal class VoiceInputWindow : InputWindow.ExtendedInputWindow<VoiceInputWind
             addView(wave, MATCH_PARENT, MATCH_PARENT)
             addView(spinner, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
         }
-        return LinearLayout(context).apply {
+        val waveHeight = context.dp(voicePrefs.panelWave.height.getValue().coerceIn(24, 96))
+        val footer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, dp(12), 0)
-            addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            addView(feedback, MATCH_PARENT, dp(voicePrefs.panelWave.height.getValue().coerceIn(24, 96)))
+            isClickable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            addView(feedback, MATCH_PARENT, waveHeight)
             addView(controls, MATCH_PARENT, dp(48))
-            addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ ->
-                val available = (b - t - paddingBottom - titleInsetPx - dp(48)).coerceAtLeast(0)
-                val h = minOf(dp(voicePrefs.panelWave.height.getValue().coerceIn(24, 96)), available / 2)
-                if (feedback.layoutParams.height != h) feedback.layoutParams = feedback.layoutParams.apply { height = h }
+        }
+        return object : FrameLayout(context) {
+            init {
+                setPadding(dp(12), 0, dp(12), 0)
+                addView(scroll, MATCH_PARENT, MATCH_PARENT)
+                addView(footer, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
+            }
+
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val available = (MeasureSpec.getSize(heightMeasureSpec) - dockInset - titleInsetPx - dp(48)).coerceAtLeast(0)
+                val wavePx = minOf(waveHeight, available / 2)
+                feedback.layoutParams.height = wavePx
+                (footer.layoutParams as LayoutParams).bottomMargin = dockInset
+                scroll.setPadding(0, titleInsetPx, 0, dockInset + dp(48) + wavePx)
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             }
         }
+    }
+
+    override fun onDockInsetChanged(root: View, inset: Int) {
+        dockInset = inset
+        root.requestLayout()
     }
 
     override fun onCreateBarExtension() = ToolButton(context, R.drawable.ic_ms_mic_gear, theme).apply {

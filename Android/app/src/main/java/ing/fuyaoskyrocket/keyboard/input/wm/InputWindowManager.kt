@@ -5,6 +5,8 @@
 package ing.fuyaoskyrocket.keyboard.input.wm
 
 import ing.fuyaoskyrocket.ui.motion.InputMotion
+import android.graphics.Canvas
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -25,6 +27,14 @@ import org.mechdancer.dependency.manager.must
 import org.mechdancer.dependency.minusAssign
 import org.mechdancer.dependency.plusAssign
 import timber.log.Timber
+
+/** The window only reserves the local strip. The panel reaches behind the vendor strip
+ * as well, so scrolling content and its safe padding grow by exactly the same amount. */
+internal data class PanelBottom(val local: Int = 0, val outside: Int = 0) {
+    val contentInset get() = local + outside
+    val bottomMargin get() = -outside
+    fun touchEnd(height: Int) = (height - local).coerceAtLeast(0)
+}
 
 class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<InputWindowManager, FrameLayout>(),
     InputBroadcastReceiver {
@@ -99,25 +109,34 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
         attach(window, create(window), animate = true)
     }
 
+    private var bottom = PanelBottom()
     internal var dockInsetPx by mutableIntStateOf(0)
         private set
-    internal val bodyHeight get() = (view.height - barHeightPx - dockInsetPx).coerceAtLeast(0)
+    internal val bodyHeight get() = bottom.touchEnd(view.height - barHeightPx)
 
     // A reveal can resize while both windows are mounted. Keep each child's own insets.
     private class PanelParams(val window: InputWindow) : FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
 
-    internal fun resize(body: Int, dock: Int) {
+    internal fun resize(body: Int, dock: Int, outside: Int = bottom.outside) {
         val total = body + barHeightPx + dock
         if (view.layoutParams.height != total) view.updateLayoutParams { height = total }
-        if (dockInsetPx == dock) return
-        dockInsetPx = dock
+        if (bottom.local == dock && bottom.outside == outside) return
+        bottom = PanelBottom(dock, outside)
+        dockInsetPx = bottom.contentInset
         for (child in view.children) {
-            (child.layoutParams as PanelParams).window.onDockInsetChanged(child, dock)
+            val params = child.layoutParams as PanelParams
+            if (params.bottomMargin != bottom.bottomMargin) {
+                params.bottomMargin = bottom.bottomMargin
+                child.layoutParams = params
+            }
+            params.window.onDockInsetChanged(child, dockInsetPx)
         }
+        if (dockExtension.layoutParams.height != outside) dockExtension.updateLayoutParams { height = outside }
     }
 
     private fun panelParams(window: InputWindow, child: View) = PanelParams(window).apply {
         topMargin = barHeightPx - window.titleInsetPx
+        bottomMargin = this@InputWindowManager.bottom.bottomMargin
         window.onDockInsetChanged(child, dockInsetPx)
     }
 
@@ -184,6 +203,7 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
         // add the new window to layout
         if (newView.parent == null) view.addView(newView, panelParams(window, newView))
         currentView = newView
+        dockExtension.invalidate()
         Timber.d("Attach ${window.javaClass.simpleName}")
         // notify the window it was attached
         window.onAttached()
@@ -192,21 +212,55 @@ class InputWindowManager(internal val barHeightPx: Int) : UniqueViewComponent<In
         broadcaster.onWindowAttached(window)
     }
 
-    override val view: FrameLayout by lazy {
-        object : FrameLayout(context) {
-            init { id = R.id.input_window }
+    // The IME clips this host at the vendor row. Reuse the active child's hardware
+    // display list in the uncovered strip of the same backdrop. Never capture the
+    // editor or attach another interactive copy of a clipboard or candidate list.
+    internal val dockExtension: View by lazy {
+        object : View(context) {
+            init {
+                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM)
+            }
 
-            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-                // The underlap is visual only. Gestures already begun on the list may continue.
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                    if (event.y >= height - dockInsetPx) return false
-                    // A staged grid is visible before it owns any commands or key presses.
-                    if (revealing) return true
-                }
-                return super.dispatchTouchEvent(event)
+            override fun onDraw(canvas: Canvas) {
+                val child = currentView ?: return
+                if (!canvas.isHardwareAccelerated || !host.isShown || child.parent !== host ||
+                    parent?.parent === host.parent ||
+                    child.bottom <= host.height || height == 0 || this@InputWindowManager.bottom.outside == 0) return
+                val save = canvas.save()
+                canvas.clipRect(0, 0, width, height)
+                canvas.translate(host.left.toFloat(), -host.height.toFloat())
+                host.drawExtension(canvas, child)
+                canvas.restoreToCount(save)
             }
         }
     }
+
+    private inner class PanelHost : FrameLayout(this@InputWindowManager.context) {
+        init { id = R.id.input_window }
+
+        fun drawExtension(canvas: Canvas, child: View) {
+            drawChild(canvas, child, drawingTime)
+        }
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            super.onLayout(changed, l, t, r, b)
+            if (this@InputWindowManager.bottom.outside > 0) dockExtension.invalidate()
+        }
+
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            // The underlap is visual only. Gestures already begun on the list may continue.
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                if (event.y >= this@InputWindowManager.bottom.touchEnd(height)) return false
+                // A staged grid is visible before it owns any commands or key presses.
+                if (revealing) return true
+            }
+            return super.dispatchTouchEvent(event)
+        }
+    }
+
+    private val host by lazy { PanelHost() }
+    override val view: FrameLayout get() = host
 
     override fun onScopeSetupFinished(scope: DynamicScope) {
         this.scope = scope

@@ -66,39 +66,36 @@ internal open class ExpandedGrid(
         extensions.alpha = progress
     }
 
-    // The IME handles the preedit and vendor strip outside this view's touch bounds.
-    // Only the scrolling child extends into them. The preview owns the entire area.
+    // The host supplies the full bottom viewport. Only the integrated preedit
+    // still needs a separate upper strip. The preview owns the entire area.
     private var above = 0
-    private var below = 0
     protected var dock = 0
         private set
 
     fun previewInsets(title: Int, localDock: Int) {
         titleInsetPx = title
-        setInsets(0, localDock, 0)
+        setInsets(0, localDock)
     }
 
-    fun setInsets(preedit: Int, localDock: Int, vendor: Int) {
-        if (above == preedit && dock == localDock && below == vendor) return
+    fun setInsets(preedit: Int, localDock: Int) {
+        if (above == preedit && dock == localDock) return
         above = preedit
         dock = localDock
-        below = vendor
         requestLayout()
     }
 
-    // Replay only the native filtered child into the same IME panel's uncovered
-    // strips. No editor capture, bitmap, second list or duplicate hit targets.
+    // Replay the filtered child under the preedit. No editor capture, bitmap,
+    // second list or duplicate hit targets.
     val extensions = object : View(context) {
         override fun onDraw(canvas: Canvas) = drawExtensions(canvas, width)
     }
 
     private fun drawExtensions(canvas: Canvas, canvasWidth: Int) {
         if (!canvas.isHardwareAccelerated || !isShown ||
-            (above == 0 && below == 0) || width == 0 || height == 0) return
+            above == 0 || width == 0 || height == 0) return
         val saved = canvas.save()
         canvas.translate(((canvasWidth - width) / 2).toFloat(), above.toFloat())
-        canvas.clipRect(0, -above, width, height + below)
-        canvas.clipOutRect(0, 0, width, height)
+        canvas.clipRect(0, -above, width, 0)
         drawChild(canvas, recyclerView, drawingTime)
         canvas.restoreToCount(saved)
     }
@@ -107,7 +104,7 @@ internal open class ExpandedGrid(
         // One more row on each side keeps the blur kernel supplied during a fling.
         val extra = dp(rowHeightDp)
         val start = above + extra
-        val end = below + extra
+        val end = extra
         val top = start + titleInsetPx
         val bottom = end + dock + footerHeight
         (recyclerView.layoutParams as LayoutParams).apply {
@@ -131,8 +128,10 @@ internal open class ExpandedGrid(
             val bottom = recyclerView.bottom - recyclerView.paddingBottom
             val row = recyclerView.layoutManager?.findViewByPosition(firstItem)
             val firstBottom = row?.let { it.bottom + recyclerView.top } ?: top
-            fromTop = event.y >= top && event.y < bottom && atTop &&
-                (event.y <= firstBottom || !recyclerView.canScrollVertically(1))
+            // Large icon rows must leave a scroll target even on a very short landscape deck.
+            val closeEnd = if (recyclerView.canScrollVertically(1)) minOf(firstBottom, top + (bottom - top) / 2)
+                else bottom
+            fromTop = event.y >= top && event.y < closeEnd && atTop
         }
         return if (fromTop) drag?.dispatch(event) { super.dispatchTouchEvent(it) }
             ?: super.dispatchTouchEvent(event) else super.dispatchTouchEvent(event)

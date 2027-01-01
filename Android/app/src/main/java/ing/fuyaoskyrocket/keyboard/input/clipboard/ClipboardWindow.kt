@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -112,16 +114,23 @@ class ClipboardWindow : InputWindow.ExtendedInputWindow<ClipboardWindow>(scrolls
         SideEffect { deleteAll.visibility = if (message == null) View.VISIBLE else View.INVISIBLE }
         val dock = windows.dockInsetPx
         val showUndo = pending.isNotEmpty()
-        val reserved = if (showUndo) dock else 0
-        Column(Modifier.fillMaxSize().padding(bottom = with(LocalDensity.current) { reserved.toDp() })) {
-            Box(Modifier.weight(1f).deleteViewport(exits)) {
+        var undoHeight by remember { mutableIntStateOf(0) }
+        val footer = dock + if (showUndo) undoHeight else 0
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.matchParentSize().deleteViewport(exits)) {
                 key(adapter) {
-                    TextPanelBody(adapter, theme, message, R.drawable.ic_ms_assignment, titleInsetPx, dock - reserved, exits,
+                    TextPanelBody(adapter, theme, message, R.drawable.ic_ms_assignment, titleInsetPx, footer, exits,
                         onGrid = { allowSwipe(it, adapter) }, action = if (listening) null else R.string.clipboard_enable
                     ) { prefs.clipboardListening.setValue(true) }
                 }
             }
-            if (showUndo) UndoBar()
+            if (showUndo) Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .padding(bottom = with(LocalDensity.current) { dock.toDp() })
+                    .onSizeChanged { undoHeight = it.height }
+                    // The card floats over the list. Swipes in its margins must not delete another entry.
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+            ) { UndoBar() }
         }
     }
 

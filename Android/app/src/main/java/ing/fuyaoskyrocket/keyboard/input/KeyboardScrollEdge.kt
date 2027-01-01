@@ -110,11 +110,10 @@ private class KeyboardScrollEdge(
     // Read after layout: a jump, a new adapter or a switch to horizontal mode may emit no dy.
     private fun topDistance(): Float {
         if (fitToRows && view is RecyclerView) return view.rowScrollDistance(true).toFloat()
-        if (!view.canScrollVertically(-1)) return 0f
         return when (view) {
             is RecyclerView -> {
                 val layout = view.layoutManager ?: return 0f
-                if (!layout.canScrollVertically()) return 0f
+                if (!layout.canScrollVertically() || layout.childCount == 0) return 0f
                 val first = layout.findViewByPosition(0) ?: return Float.MAX_VALUE
                 (view.paddingTop - layout.getDecoratedTop(first)).toFloat()
             }
@@ -126,12 +125,12 @@ private class KeyboardScrollEdge(
 
     private fun bottomDistance(): Float {
         if (fitToRows && view is RecyclerView) return view.rowScrollDistance(false).toFloat()
-        if (!view.canScrollVertically(1)) return 0f
+        // Scrollbar estimates can omit padded rows. Use the actual visible child bounds.
         val end = view.height - view.paddingBottom
         val last = when (view) {
             is RecyclerView -> {
                 val layout = view.layoutManager ?: return 0f
-                if (!layout.canScrollVertically()) return 0f
+                if (!layout.canScrollVertically() || layout.childCount == 0) return 0f
                 if (layout.findViewByPosition(layout.itemCount - 1) == null) return Float.MAX_VALUE
                 // The last adapter position need not be the tallest column of a staggered grid.
                 var bottom = end
@@ -355,7 +354,7 @@ private class KeyboardEdgeFilter(fadeWithScroll: Boolean = false, candidates: Bo
                 // PLUS adds all four passes. Only the sharp pass may contribute outside the blur.
                 // clipToPadding is shared by the two ends. Never reveal sharp text at
                 // the inactive end or while the first few pixels pass under controls.
-                if (candidates > 0.0 && distancePx <= 0.0) {
+                if (distancePx <= 0.0 && (candidates > 0.0 || (!upper && insets.y > 0.0))) {
                     float cover = 0.34 * s * (1.0 - 0.5 * smoothstep(0.0, band, -distancePx));
                     return level == 1.0 ? child.eval(p) * half(cover) : half4(0.0);
                 }

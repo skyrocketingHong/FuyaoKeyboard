@@ -12,6 +12,7 @@ import ing.fuyaoskyrocket.keyboard.input.panelBackdropHeight
 import ing.fuyaoskyrocket.keyboard.input.remainingBottomBarInset
 import ing.fuyaoskyrocket.keyboard.input.remainingSideInset
 import ing.fuyaoskyrocket.keyboard.input.toolbarCornerInset
+import ing.fuyaoskyrocket.keyboard.input.wm.PanelBottom
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -73,6 +74,24 @@ class InputBottomInsetTest {
         assertEquals(0, remainingBottomBarInset(60, 60, 180))
         assertEquals(0, bottomBackdropHeight(60, 720, vendorLimit = 700))
         assertEquals(0, bottomBackdropHeight(60, 180))
+    }
+
+    @Test
+    fun changingFromLocalDockToVendorDockPreservesTheLastTouchableRow() {
+        val body = 540
+        val title = 96
+        val undo = 128
+        for (local in listOf(0, 36, 150)) for (vendor in listOf(0, 20, 144)) {
+            val bounds = PanelBottom(local, vendor)
+            val host = title + body + local
+            val viewport = host - bounds.bottomMargin
+            assertEquals(host + vendor, viewport)
+            assertEquals(title + body, bounds.touchEnd(host))
+            assertEquals(bounds.touchEnd(host), viewport - bounds.contentInset)
+            assertEquals(title + body - undo, viewport - (bounds.contentInset + undo))
+            assertEquals(body, viewport - title - bounds.contentInset)
+        }
+        assertEquals(0, PanelBottom(60, 120).touchEnd(50))
     }
 
     @Test
