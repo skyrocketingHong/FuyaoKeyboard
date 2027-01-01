@@ -35,7 +35,8 @@ import java.util.Date
 import kotlinx.coroutines.*
 
 internal enum class WordFilter(val label: Int) {
-    All(R.string.filter_all), Manual(R.string.word_manual), Learned(R.string.word_learned),
+    All(R.string.filter_all), Dictionary(R.string.word_in_dictionary), Unlisted(R.string.word_outside_dictionary),
+    Manual(R.string.word_manual), Learned(R.string.word_learned),
     Pinned(R.string.lm_pin), Ignored(R.string.lm_ignore)
 }
 
@@ -63,6 +64,8 @@ internal class OrderedWords(entries: List<PersonalWord>, order: WordOrder) {
             if (index % 128 == 0) checkActive()
             word.lastUsed >= since && when (filter) {
                 WordFilter.All -> true
+                WordFilter.Dictionary -> word.inDictionary == true
+                WordFilter.Unlisted -> word.inDictionary == false
                 WordFilter.Manual -> word.manual
                 WordFilter.Learned -> !word.manual
                 WordFilter.Pinned -> word.choice == Choice.Pin
@@ -235,11 +238,17 @@ private fun PersonalRow(
     val checked = selected?.contains(word.id) == true
     val summary = listOfNotNull(
         word.readings.joinToString(", ").ifBlank { null },
-        stringResource(when {
-            word.manual -> R.string.word_manual
-            word.derived -> R.string.word_create
-            else -> R.string.word_learned
-        }),
+        when (word.inDictionary) {
+            true -> stringResource(R.string.word_in_dictionary)
+            false -> stringResource(R.string.word_outside_dictionary)
+            null -> null
+        },
+        when {
+            word.manual -> stringResource(R.string.word_manual)
+            word.derived -> stringResource(R.string.word_create)
+            word.inDictionary == null -> stringResource(R.string.word_learned)
+            else -> null
+        },
         stringResource(R.string.word_times, word.count),
         word.lastUsed.takeIf { it > 0L }?.let { date.format(Date(it)) },
         when (word.choice) {
@@ -278,7 +287,8 @@ private fun PersonalRow(
 @Composable
 internal fun PersonalWordList(
     language: DictionaryLanguage, tools: DictionaryTools, query: WordQuery, list: LazyListState,
-    padding: PaddingValues, languagePicker: @Composable () -> Unit, pending: Pair<String, String>?
+    padding: PaddingValues, languagePicker: @Composable () -> Unit, pending: Pair<String, String>?,
+    onImportHistory: () -> Unit
 ) {
     val version by LocalLearning.revision.collectAsStateWithLifecycle()
     var retry by remember { mutableIntStateOf(0) }
@@ -344,6 +354,9 @@ internal fun PersonalWordList(
     FuyaoLazyPage(Modifier.deleteViewport(exits), state = list, padding = padding, safe = false) {
         item { languagePicker() }
         if (tools.selected == null) {
+            if (language == DictionaryLanguage.Mandarin) item {
+                SettingsGroup { SettingsAction(R.string.history_import_title, !tools.busy, onClick = onImportHistory) }
+            }
             item { WordFilters(query) }
             item { WordSearch(query, R.string.word_search) }
         } else if (results.isNotEmpty()) item {

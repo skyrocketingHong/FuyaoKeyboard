@@ -9,8 +9,8 @@
     <string name="dictionary_import_failed">読み込んだ辞書を開けませんでした。もう一度お試しください。</string>
     <string name="dictionary_import_locked">端末のロックを解除し、データの復元が完了してからご確認ください。</string>
     <string name="dictionary_import_matches">語句と読みの組み合わせが %1$d 件見つかりました。</string>
-    <string name="native_dictionary_title">Fuyao の辞書</string>
-    <string name="native_dictionary_summary">言語別に辞書と個人の単語を管理</string>
+    <string name="native_dictionary_title">辞書</string>
+    <string name="native_dictionary_summary">言語別の辞書と入力履歴</string>
     <string name="native_dictionary_language">辞書の言語</string>
     <string name="native_dictionary_source">辞書のソース</string>
     <string name="native_dictionary_base">基本辞書</string>
@@ -22,8 +22,8 @@
     <string name="native_dictionary_reading">%1$s / 使用頻度 %2$d</string>
     <string name="native_dictionary_weight">%1$s / 重み %2$d</string>
     <string name="native_dictionary_no_match">一致する語句はありません。</string>
-    <string name="native_dictionary_use">読み込んだ語句を候補に表示</string>
-    <string name="native_dictionary_use_hint">端末に読み込んだ語句と使用頻度を利用し、学習履歴には記録しません。プライベートな入力欄では無効です。</string>
+    <string name="native_dictionary_use">候補に表示</string>
+    <string name="native_dictionary_use_hint">全拼、小鶴双拼、9 キーの候補に表示します。プライベートな入力欄では無効です。この設定はモデルの学習に影響しません。</string>
     <string name="native_dictionary_mandarin">標準中国語</string>
     <string name="native_dictionary_cantonese">広東語</string>
     <string name="native_dictionary_japanese">日本語</string>

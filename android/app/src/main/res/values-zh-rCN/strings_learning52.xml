@@ -45,7 +45,7 @@
     <string name="sync_pending">等待设备空闲</string>
     <string name="sync_running">正在传输加密数据</string>
     <string name="sync_failed">传输未完成，请检查目录、网络、口令和可用空间。保留已写入的数据。</string>
-    <string name="sync_blocked">请收起键盘，待设备空闲后重试。同步个人词库需开启个性化学习。</string>
+    <string name="sync_blocked">请收起键盘，待设备空闲后重试。同步用词记录需开启个性化学习。</string>
     <string name="sync_saved">最近一次成功传输</string>
     <string name="sync_wait_wifi">等待 Wi-Fi</string>
     <string name="sync_invalid">请核对目录、凭据和两次输入的恢复口令。</string>

@@ -45,7 +45,7 @@
     <string name="sync_pending">等待裝置閒置</string>
     <string name="sync_running">正在傳輸加密資料</string>
     <string name="sync_failed">傳輸未完成，請檢查資料夾、網路、密碼及可用空間。已寫入的資料會保留。</string>
-    <string name="sync_blocked">請收起鍵盤，待裝置閒置後重試。同步個人詞庫需開啟個人化學習。</string>
+    <string name="sync_blocked">請收起鍵盤，待裝置閒置後重試。同步用詞記錄需開啟個人化學習。</string>
     <string name="sync_saved">上次成功傳輸</string>
     <string name="sync_wait_wifi">等待 Wi-Fi</string>
     <string name="sync_invalid">請檢查資料夾、登入資訊及兩次輸入的還原密碼。</string>

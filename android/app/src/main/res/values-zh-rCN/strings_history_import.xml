@@ -1,14 +1,19 @@
 <resources>
-    <string name="history_import_title">导入 Rime 选词记录</string>
-    <string name="history_import_note">导入词条可直接用于原生普通话全拼、小鹤双拼和九宫格候选，无需启用模型、个性化学习或自动同步。在“原生词库”中关闭候选使用后，仍可查看词条。</string>
+    <string name="history_import_title">从 Rime 导入</string>
+    <string name="history_import_note">导入普通话拼音选词记录。开启个性化学习后，训练时同一词在不同来源中取最高词频，不累加。</string>
     <string name="history_import_local">导入本机同步快照</string>
     <string name="history_import_file">选择快照或备份文件</string>
-    <string name="history_import_confirm">从快照或未加密的 Rime 备份读取拼音词条。仅在本机加密保存词条、词频和编码摘要，同词同音保留较高词频。不会启动同步、写入 Rime 或覆盖个人词库。</string>
+    <string name="history_import_confirm">同词同音只保留较高词频，不同读音分别保留。词条、词频和编码摘要在本机加密保存。导入不会修改 Rime 或增加本机输入次数。</string>
     <string name="history_import_result">新增 %1$d 条，更新 %2$d 条，重复 %3$d 条，跳过 %4$d 条。</string>
-    <string name="history_import_no_snapshot">没有可导入的本机拼音快照。请先在 Rime 中手动同步，或选择文件。</string>
+    <string name="history_import_no_snapshot">无法读取本机拼音快照。请先在 Rime 中同步用户资料，或选择快照文件。</string>
     <string name="history_import_failed">导入失败。请使用完整的拼音快照或未加密的 Rime 词库备份，检查文件权限与存储空间。</string>
     <string name="history_import_clear">清除导入记录</string>
-    <string name="history_import_clear_note">只清除手动导入的记录，保留个人词条和原始快照。</string>
+    <string name="history_import_clear_note">只删除手动导入的副本。本机输入记录、Rime 用户词库和原始快照都会保留。</string>
     <string name="history_import_cleared">已清除导入记录</string>
     <string name="history_import_clear_failed">未能清除导入记录</string>
+    <string name="history_import_progress">正在处理导入记录…</string>
+    <string name="history_import_unchanged">没有变化。重复 %1$d 条，跳过 %2$d 条。</string>
+    <string name="word_in_dictionary">库内选词</string>
+    <string name="word_outside_dictionary">库外用词</string>
+    <string name="history_import_files">请选择 .userdb.txt 快照或未加密的 Rime 备份（.fuyaokeyboardbackup 或 .zip）。</string>
 </resources>

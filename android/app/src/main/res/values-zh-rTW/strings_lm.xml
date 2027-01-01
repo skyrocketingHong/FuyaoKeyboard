@@ -96,7 +96,7 @@
     <string name="lm_position">平均選詞位置</string>
     <string name="lm_corrections">糾錯接受率</string>
     <string name="lm_undo">選詞後退格</string>
-    <string name="lm_terms">個人詞庫</string>
+    <string name="lm_terms">歷史記錄</string>
     <string name="lm_pin">固定</string>
     <string name="lm_ignore">忽略</string>
     <string name="lm_versions">個人模型版本</string>
@@ -109,7 +109,7 @@
     <string name="lm_personal_stopped">訓練已停止，可重新開始</string>
     <string name="lm_personal_failed">個人學習操作失敗</string>
     <string name="lm_term_count">共 %1$d 個詞條</string>
-    <string name="lm_dictionary_empty">個人詞庫尚無詞條。</string>
+    <string name="lm_dictionary_empty">尚無用詞記錄。</string>
     <string name="lm_bind_hans">簡體中文模型</string>
     <string name="lm_terms_version">簡體中文詞庫版本 %1$d，可透過「匯入 ZIP」更新已簽署的詞庫</string>
     <string name="lm_knowledge_version">動態詞庫版本 %1$d</string>

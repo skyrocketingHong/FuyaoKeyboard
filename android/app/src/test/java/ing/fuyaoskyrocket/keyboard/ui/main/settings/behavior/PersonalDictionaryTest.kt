@@ -11,9 +11,11 @@ import org.junit.Test
 class PersonalDictionaryTest {
     private fun word(
         text: String, reading: String = "", choice: Choice = Choice.Normal,
-        manual: Boolean = false, count: Long = 0, recent: Long = 0, added: Long = 0
+        manual: Boolean = false, count: Long = 0, recent: Long = 0, added: Long = 0,
+        inDictionary: Boolean? = null
     ) = PersonalWord(learningId(text), text,
-        WordDetail("pinyin", listOf(reading).filter(String::isNotBlank), manual, false, added, Stamp()),
+        WordDetail("pinyin", listOf(reading).filter(String::isNotBlank), manual, false, added, Stamp(),
+            inDictionary = inDictionary),
         count, recent, choice, emptySet())
 
     @Test fun searchFindsAllReadingsAndMatchesBeyondTheFirstScreen() {
@@ -38,6 +40,18 @@ class PersonalDictionaryTest {
         assertEquals(setOf(ignored), filter(WordFilter.Ignored))
         assertEquals(setOf(learned), filter(WordFilter.All, 11L))
         assertTrue(filter(WordFilter.All, 12L).isEmpty())
+    }
+
+    @Test fun dictionaryFiltersUseConfirmedOriginsAndKeepLegacyRecordsUnclassified() {
+        val selected = word("你好", "ni hao", count = 3, recent = 15, inDictionary = true)
+        val composed = word("你好世界", "ni hao shi jie", count = 6, recent = 11, inDictionary = false)
+        val old = word("世界", "shi jie", count = 9, recent = 10)
+        val unused = word("手动", manual = true)
+        val records = OrderedWords(listOf(selected,composed,old,unused), WordOrder.Count)
+        assertEquals(listOf(old,composed,selected,unused), records.matchingWords("", WordFilter.All))
+        assertEquals(listOf(selected), records.matchingWords("你好", WordFilter.Dictionary))
+        assertEquals(listOf(composed), records.matchingWords("nihao", WordFilter.Unlisted))
+        assertTrue(records.matchingWords("", WordFilter.Unlisted, 12L).isEmpty())
     }
 
     @Test fun largeListsReuseTheirOrderAndObsoleteSearchesCanStopEarly() {

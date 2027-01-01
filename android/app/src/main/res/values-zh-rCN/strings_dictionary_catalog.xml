@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="dictionary_base_installed">已安装，全部语言共用（%1$s）</string>
+    <string name="dictionary_base_import">未安装，可导入全语言 .fydict 文件</string>
+    <string name="dictionary_dynamic_installed">已安装版本 %1$d</string>
+    <string name="dictionary_dynamic_import">未安装，可导入或下载签名 ZIP</string>
+</resources>

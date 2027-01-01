@@ -1,14 +1,19 @@
 <resources>
-    <string name="history_import_title">Импорт выбора слов из Rime</string>
-    <string name="history_import_note">Импортированные слова сразу доступны в подсказках для пиньиня, Flypy и клавиатуры с 9 клавишами. Модель, персонализация и автосинхронизация не требуются. Если отключить подсказки в разделе «Словари Fuyao», слова по-прежнему можно просматривать.</string>
+    <string name="history_import_title">Импорт из Rime</string>
+    <string name="history_import_note">Импорт истории выбора слов на пиньине. Если персонализация включена, при обучении учитывается только наибольшая частота каждого слова среди всех источников.</string>
     <string name="history_import_local">Импорт локального снимка</string>
     <string name="history_import_file">Выбрать снимок или резервную копию</string>
-    <string name="history_import_confirm">Из снимка или незашифрованной копии Rime читаются слова с пиньинем. На устройстве в зашифрованном виде сохраняются только слова, частоты и хеши кодов. Для повторов выбирается большая частота. Синхронизация не запускается, Rime и личный словарь не меняются.</string>
+    <string name="history_import_confirm">Для одного слова и чтения сохраняется большая частота. Разные чтения хранятся отдельно. Слова, частоты и хеши кодов хранятся на устройстве в зашифрованном виде. Данные Rime и местные счётчики ввода не меняются.</string>
     <string name="history_import_result">Добавлено %1$d, обновлено %2$d, повторов %3$d, пропущено %4$d.</string>
-    <string name="history_import_no_snapshot">Подходящий снимок пиньиня не найден. Выполните синхронизацию в Rime вручную или выберите файл.</string>
+    <string name="history_import_no_snapshot">Не удалось прочитать локальный снимок пиньиня. Синхронизируйте данные пользователя в Rime или выберите файл.</string>
     <string name="history_import_failed">Ошибка импорта. Проверьте снимок пиньиня или незашифрованную копию Rime, права доступа и свободное место.</string>
     <string name="history_import_clear">Удалить импортированные записи</string>
-    <string name="history_import_clear_note">Удалятся только записи, импортированные вручную. Личные слова и исходные снимки сохранятся.</string>
+    <string name="history_import_clear_note">Удалятся только импортированные копии. История ввода на устройстве, словари пользователя Rime и исходные снимки сохранятся.</string>
     <string name="history_import_cleared">Импортированные записи удалены</string>
     <string name="history_import_clear_failed">Не удалось удалить импортированные записи</string>
+    <string name="history_import_progress">Обработка импортированных записей…</string>
+    <string name="history_import_unchanged">Нет изменений. Повторов %1$d, пропущено %2$d.</string>
+    <string name="word_in_dictionary">Выбрано из словаря</string>
+    <string name="word_outside_dictionary">Слова вне словаря</string>
+    <string name="history_import_files">Выберите файл .userdb.txt или незашифрованную резервную копию Rime (.fuyaokeyboardbackup или .zip).</string>
 </resources>

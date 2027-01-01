@@ -5,7 +5,7 @@
     <string name="portable_empty">所選項目暫無可備份資料。</string>
     <string name="portable_retrain">資料已還原。部分個人模型與現有紀錄不符，需重新訓練。</string>
     <string name="portable_choose">勾選要備份的資料。</string>
-    <string name="portable_restore">請僅還原可信備份。個人詞庫、匯入詞、Rime 使用者詞庫和常用語會合併，其他選取的資料將取代本機資料。應用程式結束後請重新開啟。</string>
+    <string name="portable_restore">請僅還原可信備份。用詞記錄、匯入詞、Rime 使用者詞庫和常用語會合併，其他選取的資料將取代本機資料。應用程式結束後請重新開啟。</string>
     <string name="portable_missing">暫無資料</string>
     <string name="portable_skip">未選取</string>
     <string name="portable_builtin">隨應用程式提供，在本機編譯</string>

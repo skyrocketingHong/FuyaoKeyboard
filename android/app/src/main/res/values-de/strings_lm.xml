@@ -96,7 +96,7 @@
     <string name="lm_position">Mittlere Auswahlposition</string>
     <string name="lm_corrections">Angenommene Korrekturen</string>
     <string name="lm_undo">Löschen nach Auswahl</string>
-    <string name="lm_terms">Persönliches Wörterbuch</string>
+    <string name="lm_terms">Verlauf</string>
     <string name="lm_pin">Anheften</string>
     <string name="lm_ignore">Ignorieren</string>
     <string name="lm_versions">Persönliche Modellversionen</string>
@@ -109,7 +109,7 @@
     <string name="lm_personal_stopped">Training gestoppt. Neustart möglich.</string>
     <string name="lm_personal_failed">Lernvorgang fehlgeschlagen</string>
     <string name="lm_term_count">Einträge: %1$d</string>
-    <string name="lm_dictionary_empty">Das persönliche Wörterbuch ist noch leer.</string>
+    <string name="lm_dictionary_empty">Noch keine Wörter erfasst.</string>
     <string name="lm_bind_hans">Modell für vereinfachtes Chinesisch</string>
     <string name="lm_terms_version">Wörterbuchversion %1$d. Signierte ZIP-Datei zum Aktualisieren importieren.</string>
     <string name="lm_knowledge_version">Dynamisches Wörterbuch, Version %1$d</string>

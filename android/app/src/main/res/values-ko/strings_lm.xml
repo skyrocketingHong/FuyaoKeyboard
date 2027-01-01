@@ -96,7 +96,7 @@
     <string name="lm_position">평균 선택 순위</string>
     <string name="lm_corrections">교정 수락률</string>
     <string name="lm_undo">선택 후 삭제</string>
-    <string name="lm_terms">개인 사전</string>
+    <string name="lm_terms">기록</string>
     <string name="lm_pin">고정</string>
     <string name="lm_ignore">무시</string>
     <string name="lm_versions">개인 모델 버전</string>
@@ -109,7 +109,7 @@
     <string name="lm_personal_stopped">학습 중지됨. 다시 시작할 수 있습니다</string>
     <string name="lm_personal_failed">학습 작업 실패</string>
     <string name="lm_term_count">단어 %1$d개</string>
-    <string name="lm_dictionary_empty">개인 사전이 비어 있습니다.</string>
+    <string name="lm_dictionary_empty">기록된 단어가 없습니다.</string>
     <string name="lm_bind_hans">중국어 간체 모델</string>
     <string name="lm_terms_version">사전 버전 %1$d. 서명된 ZIP을 가져와 업데이트하세요.</string>
     <string name="lm_knowledge_version">동적 사전 버전 %1$d</string>

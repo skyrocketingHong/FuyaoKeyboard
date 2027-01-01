@@ -1,14 +1,19 @@
 <resources>
-    <string name="history_import_title">Rime 단어 선택 기록 가져오기</string>
-    <string name="history_import_note">가져온 단어를 표준 중국어 전체 병음, 샤오허 쌍병, 9키 입력의 후보로 바로 사용합니다. 모델, 개인 맞춤 학습 또는 자동 동기화가 필요하지 않습니다. Fuyao 사전에서 후보 표시를 꺼도 단어를 볼 수 있습니다.</string>
+    <string name="history_import_title">Rime에서 가져오기</string>
+    <string name="history_import_note">표준 중국어 병음 선택 기록을 가져옵니다. 개인 맞춤 학습을 켜면 출처별 사용 빈도를 더하지 않고 단어마다 가장 높은 값만 학습에 사용합니다.</string>
     <string name="history_import_local">기기 동기화 스냅샷 가져오기</string>
     <string name="history_import_file">스냅샷 또는 백업 선택</string>
-    <string name="history_import_confirm">스냅샷 또는 암호화되지 않은 Rime 백업에서 병음 단어를 읽습니다. 단어, 사용 빈도, 입력 코드 해시만 이 기기에 암호화하여 저장합니다. 중복 항목은 더 높은 빈도를 유지합니다. 동기화를 시작하거나 Rime 및 개인 사전을 변경하지 않습니다.</string>
+    <string name="history_import_confirm">단어와 발음이 같으면 높은 빈도만 유지하고 다른 발음은 따로 보관합니다. 단어, 빈도, 입력 코드 해시는 기기에서 암호화하여 저장합니다. Rime 및 이 기기의 입력 횟수는 바뀌지 않습니다.</string>
     <string name="history_import_result">추가 %1$d개, 업데이트 %2$d개, 중복 %3$d개, 건너뜀 %4$d개</string>
-    <string name="history_import_no_snapshot">기기에 사용할 수 있는 병음 스냅샷이 없습니다. Rime에서 수동으로 동기화하거나 파일을 선택하세요.</string>
+    <string name="history_import_no_snapshot">기기에서 병음 스냅샷을 읽을 수 없습니다. Rime에서 사용자 데이터를 동기화하거나 파일을 선택하세요.</string>
     <string name="history_import_failed">가져오지 못했습니다. 병음 스냅샷 또는 암호화되지 않은 Rime 백업, 권한 및 여유 공간을 확인하세요.</string>
     <string name="history_import_clear">가져온 기록 지우기</string>
-    <string name="history_import_clear_note">직접 가져온 기록만 지웁니다. 개인 단어와 원본 스냅샷은 유지됩니다.</string>
+    <string name="history_import_clear_note">가져온 사본만 삭제합니다. 기기 입력 기록, Rime 사용자 사전과 원본 스냅샷은 유지됩니다.</string>
     <string name="history_import_cleared">가져온 기록을 지웠습니다</string>
     <string name="history_import_clear_failed">가져온 기록을 지울 수 없습니다</string>
+    <string name="history_import_progress">가져온 기록 처리 중…</string>
+    <string name="history_import_unchanged">변경 사항이 없습니다. 중복 %1$d개, 건너뜀 %2$d개.</string>
+    <string name="word_in_dictionary">사전에서 선택</string>
+    <string name="word_outside_dictionary">사전에 없는 단어</string>
+    <string name="history_import_files">.userdb.txt 파일 또는 암호화되지 않은 Rime 백업(.fuyaokeyboardbackup 또는 .zip)을 선택하세요.</string>
 </resources>

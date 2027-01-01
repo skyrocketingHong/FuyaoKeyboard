@@ -96,7 +96,7 @@
     <string name="lm_position">Средняя позиция выбора</string>
     <string name="lm_corrections">Принятые исправления</string>
     <string name="lm_undo">Удаления после выбора</string>
-    <string name="lm_terms">Личный словарь</string>
+    <string name="lm_terms">История</string>
     <string name="lm_pin">Закрепить</string>
     <string name="lm_ignore">Игнорировать</string>
     <string name="lm_versions">Версии личной модели</string>
@@ -109,7 +109,7 @@
     <string name="lm_personal_stopped">Обучение остановлено. Можно начать снова.</string>
     <string name="lm_personal_failed">Ошибка обучения</string>
     <string name="lm_term_count">Записей: %1$d</string>
-    <string name="lm_dictionary_empty">Личный словарь пока пуст.</string>
+    <string name="lm_dictionary_empty">История слов пока пуста.</string>
     <string name="lm_bind_hans">Модель упрощённого китайского</string>
     <string name="lm_terms_version">Словарь версии %1$d. Для обновления импортируйте подписанный ZIP.</string>
     <string name="lm_knowledge_version">Версия динамического словаря %1$d</string>

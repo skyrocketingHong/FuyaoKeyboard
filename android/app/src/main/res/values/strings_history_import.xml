@@ -1,14 +1,19 @@
 <resources>
-    <string name="history_import_title">Import Rime selections</string>
-    <string name="history_import_note">Imported terms appear directly in native Mandarin Pinyin, Flypy and 9-key suggestions. No model, personalized ranking or automatic sync is required. You can turn off suggestions in Native dictionaries and still browse the terms.</string>
+    <string name="history_import_title">Import from Rime</string>
+    <string name="history_import_note">Import Mandarin Pinyin selections. When personalized learning is on, training uses the highest frequency for each word across sources. Counts are never added together.</string>
     <string name="history_import_local">Import local sync snapshot</string>
     <string name="history_import_file">Choose snapshot or backup</string>
-    <string name="history_import_confirm">Read Pinyin entries from a snapshot or an unencrypted Rime backup. Only terms, frequencies and code digests are saved, encrypted on this device. For duplicates, the higher frequency is kept. This does not start a sync or change Rime or your personal dictionary.</string>
+    <string name="history_import_confirm">For the same word and reading, keep the higher frequency. Keep different readings separately. Terms, frequencies and code digests are encrypted on this device. Importing leaves Rime and local typing counts unchanged.</string>
     <string name="history_import_result">Added %1$d, updated %2$d, duplicates %3$d, skipped %4$d.</string>
-    <string name="history_import_no_snapshot">No usable local Pinyin snapshot. Sync manually in Rime or choose a file.</string>
+    <string name="history_import_no_snapshot">Cannot read the local Pinyin snapshot. Sync user data in Rime or choose a snapshot file.</string>
     <string name="history_import_failed">Import failed. Check the Pinyin snapshot or unencrypted Rime backup, file access and available space.</string>
     <string name="history_import_clear">Clear imported records</string>
-    <string name="history_import_clear_note">Remove only the imported entries. Personal terms and original snapshots will remain.</string>
+    <string name="history_import_clear_note">Only the imported copies will be deleted. Local typing history, Rime user dictionaries and original snapshots will remain.</string>
     <string name="history_import_cleared">Imported records cleared</string>
     <string name="history_import_clear_failed">Could not clear imported records</string>
+    <string name="history_import_progress">Processing imported records…</string>
+    <string name="history_import_unchanged">No changes. Duplicates %1$d, skipped %2$d.</string>
+    <string name="word_in_dictionary">Dictionary selections</string>
+    <string name="word_outside_dictionary">Other typed words</string>
+    <string name="history_import_files">Choose a .userdb.txt file or an unencrypted Rime backup (.fuyaokeyboardbackup or .zip).</string>
 </resources>

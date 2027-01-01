@@ -96,7 +96,7 @@
     <string name="lm_position">Posición media elegida</string>
     <string name="lm_corrections">Correcciones aceptadas</string>
     <string name="lm_undo">Borrados tras elegir</string>
-    <string name="lm_terms">Diccionario personal</string>
+    <string name="lm_terms">Historial</string>
     <string name="lm_pin">Fijar</string>
     <string name="lm_ignore">Ignorar</string>
     <string name="lm_versions">Versiones del modelo personal</string>
@@ -109,7 +109,7 @@
     <string name="lm_personal_stopped">Entrenamiento detenido. Puedes reiniciarlo.</string>
     <string name="lm_personal_failed">Error de aprendizaje</string>
     <string name="lm_term_count">Términos: %1$d</string>
-    <string name="lm_dictionary_empty">El diccionario personal está vacío.</string>
+    <string name="lm_dictionary_empty">Aún no hay palabras registradas.</string>
     <string name="lm_bind_hans">Modelo de chino simplificado</string>
     <string name="lm_terms_version">Diccionario %1$d. Importa el ZIP firmado para actualizarlo.</string>
     <string name="lm_knowledge_version">Diccionario dinámico, versión %1$d</string>

@@ -3,7 +3,7 @@
     <string name="rime_dictionary_files">Rime 詞庫與使用者資料</string>
     <string name="rime_custom_phrases">自訂短語</string>
     <string name="rime_config_transfer">備份與還原 Rime 設定</string>
-    <string name="sync_rime_only">已同步 Rime。個人化學習已關閉，個人詞庫同步已暫停。</string>
+    <string name="sync_rime_only">已同步 Rime。個人化學習已關閉，用詞記錄同步已暫停。</string>
     <string name="backup_native_base">基礎詞庫（所有語言）</string>
     <string name="backup_requires_rime">合併 Rime 使用者詞庫前，請同時選擇 Rime 方案或先在本機安裝方案。</string>
     <string name="backup_legacy_requires_rime">舊版備份首次還原須包含 Rime 方案。</string>

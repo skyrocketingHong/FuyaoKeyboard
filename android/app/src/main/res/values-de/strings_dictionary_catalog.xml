@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="dictionary_base_installed">Für alle Sprachen installiert (%1$s)</string>
+    <string name="dictionary_base_import">Nicht installiert. Eine .fydict-Datei für alle Sprachen importieren.</string>
+    <string name="dictionary_dynamic_installed">Installierte Version %1$d</string>
+    <string name="dictionary_dynamic_import">Nicht installiert. Eine signierte ZIP-Datei importieren oder herunterladen.</string>
+</resources>

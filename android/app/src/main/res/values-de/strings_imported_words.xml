@@ -9,8 +9,8 @@
     <string name="dictionary_import_failed">Das importierte Wörterbuch konnte nicht gelesen werden. Versuchen Sie es erneut.</string>
     <string name="dictionary_import_locked">Entsperren Sie das Gerät und warten Sie, bis die Daten wiederhergestellt sind.</string>
     <string name="dictionary_import_matches">Gefundene Wort-Lesart-Paare: %1$d</string>
-    <string name="native_dictionary_title">Native Wörterbücher</string>
-    <string name="native_dictionary_summary">Wörterbücher und persönliche Einträge nach Sprache verwalten</string>
+    <string name="native_dictionary_title">Wörterbücher</string>
+    <string name="native_dictionary_summary">Wörterbücher und Verlauf nach Sprache</string>
     <string name="native_dictionary_language">Wörterbuchsprache</string>
     <string name="native_dictionary_source">Wörterbuchquelle</string>
     <string name="native_dictionary_base">Grundwörterbuch</string>
@@ -22,8 +22,8 @@
     <string name="native_dictionary_reading">%1$s / Häufigkeit %2$d</string>
     <string name="native_dictionary_weight">%1$s / Gewichtung %2$d</string>
     <string name="native_dictionary_no_match">Keine passenden Einträge.</string>
-    <string name="native_dictionary_use">Importierte Einträge als Vorschläge verwenden</string>
-    <string name="native_dictionary_use_hint">Verwendet lokal importierte Einträge und Häufigkeiten ohne neue Lerndaten zu speichern. In privaten Eingabefeldern deaktiviert.</string>
+    <string name="native_dictionary_use">Für Vorschläge verwenden</string>
+    <string name="native_dictionary_use_hint">Importierte Wörter in Pinyin, Flypy und auf der 9-Tasten-Tastatur anzeigen, außer in privaten Feldern. Diese Einstellung beeinflusst das Modelltraining nicht.</string>
     <string name="native_dictionary_mandarin">Mandarin</string>
     <string name="native_dictionary_cantonese">Kantonesisch</string>
     <string name="native_dictionary_japanese">Japanisch</string>

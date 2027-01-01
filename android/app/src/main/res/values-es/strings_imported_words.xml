@@ -9,8 +9,8 @@
     <string name="dictionary_import_failed">No se pudo leer el diccionario importado. Inténtalo de nuevo.</string>
     <string name="dictionary_import_locked">Desbloquea el dispositivo y espera a que termine la restauración de datos para consultar los términos.</string>
     <string name="dictionary_import_matches">Pares de palabra y lectura encontrados: %1$d</string>
-    <string name="native_dictionary_title">Diccionarios nativos</string>
-    <string name="native_dictionary_summary">Gestionar diccionarios y palabras personales por idioma</string>
+    <string name="native_dictionary_title">Diccionarios</string>
+    <string name="native_dictionary_summary">Diccionarios e historial por idioma</string>
     <string name="native_dictionary_language">Idioma del diccionario</string>
     <string name="native_dictionary_source">Origen del diccionario</string>
     <string name="native_dictionary_base">Diccionario base</string>
@@ -22,8 +22,8 @@
     <string name="native_dictionary_reading">%1$s / Frecuencia %2$d</string>
     <string name="native_dictionary_weight">%1$s / Peso %2$d</string>
     <string name="native_dictionary_no_match">No se encontraron términos coincidentes.</string>
-    <string name="native_dictionary_use">Usar términos importados en las sugerencias</string>
-    <string name="native_dictionary_use_hint">Usa los términos y frecuencias importados en este dispositivo sin crear registros de aprendizaje. Se desactiva en campos privados.</string>
+    <string name="native_dictionary_use">Usar en sugerencias</string>
+    <string name="native_dictionary_use_hint">Muestra las palabras importadas en pinyin, Flypy y el teclado de 9 teclas, excepto en campos privados. No afecta al entrenamiento del modelo.</string>
     <string name="native_dictionary_mandarin">Mandarín</string>
     <string name="native_dictionary_cantonese">Cantonés</string>
     <string name="native_dictionary_japanese">Japonés</string>

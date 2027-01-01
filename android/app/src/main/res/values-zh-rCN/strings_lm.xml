@@ -96,7 +96,7 @@
     <string name="lm_position">平均选词位置</string>
     <string name="lm_corrections">纠错接受率</string>
     <string name="lm_undo">选词后退格</string>
-    <string name="lm_terms">个人词库</string>
+    <string name="lm_terms">历史记录</string>
     <string name="lm_pin">固定</string>
     <string name="lm_ignore">忽略</string>
     <string name="lm_versions">个人模型版本</string>
@@ -109,7 +109,7 @@
     <string name="lm_personal_stopped">训练已停止，可重新开始</string>
     <string name="lm_personal_failed">个人学习操作失败</string>
     <string name="lm_term_count">共 %1$d 个词条</string>
-    <string name="lm_dictionary_empty">个人词库暂无词条。</string>
+    <string name="lm_dictionary_empty">暂无用词记录。</string>
     <string name="lm_bind_hans">简体中文模型</string>
     <string name="lm_terms_version">简体中文词库版本 %1$d，可通过“导入 ZIP”更新签名词库</string>
     <string name="lm_knowledge_version">动态词库版本 %1$d</string>

@@ -1,14 +1,19 @@
 <resources>
-    <string name="history_import_title">Rime-Wortauswahl importieren</string>
-    <string name="history_import_note">Importierte Einträge liefern direkt Vorschläge für Mandarin mit Pinyin, Flypy oder 9 Tasten. Modell, persönliche Vorschläge und automatische Synchronisierung sind nicht erforderlich. Auch nach dem Abschalten dieser Funktion unter „Native Wörterbücher“ bleiben die Einträge einsehbar.</string>
+    <string name="history_import_title">Aus Rime importieren</string>
+    <string name="history_import_note">Importiere die Pinyin-Auswahl für Mandarin. Bei aktiviertem personalisiertem Lernen verwendet das Training pro Wort nur die höchste Häufigkeit aller Quellen.</string>
     <string name="history_import_local">Lokalen Abgleichstand importieren</string>
     <string name="history_import_file">Stand oder Sicherung auswählen</string>
-    <string name="history_import_confirm">Pinyin-Einträge werden aus einem Schnappschuss oder einer unverschlüsselten Rime-Sicherung gelesen. Nur Einträge, Häufigkeiten und Hashwerte der Codes werden auf diesem Gerät verschlüsselt gespeichert. Bei Duplikaten gilt der höhere Wert. Es wird keine Synchronisierung gestartet. Rime und das persönliche Wörterbuch bleiben unverändert.</string>
+    <string name="history_import_confirm">Bei gleichem Wort und gleicher Lesart bleibt der höhere Wert erhalten. Andere Lesarten bleiben getrennt. Wörter, Häufigkeiten und Code-Hashwerte werden lokal verschlüsselt. Rime und lokale Eingabezähler bleiben unverändert.</string>
     <string name="history_import_result">Neu %1$d, aktualisiert %2$d, doppelt %3$d, übersprungen %4$d.</string>
-    <string name="history_import_no_snapshot">Kein lokaler Pinyin-Stand verfügbar. Synchronisiere Rime manuell oder wähle eine Datei.</string>
+    <string name="history_import_no_snapshot">Der lokale Pinyin-Stand ist nicht lesbar. Synchronisiere die Benutzerdaten in Rime oder wähle eine Datei.</string>
     <string name="history_import_failed">Import fehlgeschlagen. Prüfe den Pinyin-Stand oder die unverschlüsselte Rime-Sicherung, die Berechtigungen und den freien Speicherplatz.</string>
     <string name="history_import_clear">Importierte Einträge löschen</string>
-    <string name="history_import_clear_note">Nur importierte Einträge löschen. Persönliche Wörter und ursprüngliche Sicherungen bleiben erhalten.</string>
+    <string name="history_import_clear_note">Nur die importierten Kopien werden gelöscht. Der lokale Eingabeverlauf, die Rime-Benutzerwörterbücher und die Originaldateien bleiben erhalten.</string>
     <string name="history_import_cleared">Importierte Einträge gelöscht</string>
     <string name="history_import_clear_failed">Importierte Einträge konnten nicht gelöscht werden</string>
+    <string name="history_import_progress">Importierte Einträge werden verarbeitet…</string>
+    <string name="history_import_unchanged">Keine Änderungen. Doppelt %1$d, übersprungen %2$d.</string>
+    <string name="word_in_dictionary">Aus dem Wörterbuch</string>
+    <string name="word_outside_dictionary">Außerhalb des Wörterbuchs</string>
+    <string name="history_import_files">Wähle eine .userdb.txt-Datei oder eine unverschlüsselte Rime-Sicherung (.fuyaokeyboardbackup oder .zip).</string>
 </resources>

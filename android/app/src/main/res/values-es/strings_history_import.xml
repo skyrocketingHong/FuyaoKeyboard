@@ -1,14 +1,19 @@
 <resources>
-    <string name="history_import_title">Importar selecciones de Rime</string>
-    <string name="history_import_note">Los términos importados se usan directamente en las sugerencias de mandarín con pinyin, Flypy y el teclado de 9 teclas. No se requiere modelo, aprendizaje personalizado ni sincronización automática. Puedes desactivar su uso en Diccionarios nativos y seguir consultándolos.</string>
+    <string name="history_import_title">Importar de Rime</string>
+    <string name="history_import_note">Importa selecciones de pinyin mandarín. Con el aprendizaje personalizado activado, el entrenamiento usa solo la frecuencia más alta de cada palabra entre todas las fuentes.</string>
     <string name="history_import_local">Importar copia de sincronización local</string>
     <string name="history_import_file">Elegir instantánea o copia de seguridad</string>
-    <string name="history_import_confirm">Se leen términos pinyin de una instantánea o una copia de Rime sin cifrar. Solo se guardan cifrados en este dispositivo los términos, las frecuencias y los resúmenes de los códigos. En caso de duplicados se conserva la frecuencia mayor. No se inicia ninguna sincronización ni se modifica Rime o el diccionario personal.</string>
+    <string name="history_import_confirm">Se conserva la frecuencia mayor para cada palabra con la misma lectura. Las distintas lecturas se guardan por separado. Las palabras, frecuencias y huellas de códigos se cifran en este dispositivo. Rime y los recuentos locales no cambian.</string>
     <string name="history_import_result">Nuevos %1$d, actualizados %2$d, duplicados %3$d, omitidos %4$d.</string>
-    <string name="history_import_no_snapshot">No hay ninguna instantánea local de pinyin válida. Sincroniza Rime manualmente o elige un archivo.</string>
+    <string name="history_import_no_snapshot">No se puede leer la instantánea local de pinyin. Sincroniza los datos de usuario en Rime o elige un archivo.</string>
     <string name="history_import_failed">No se pudo importar. Comprueba la instantánea de pinyin o la copia de Rime sin cifrar, los permisos y el espacio disponible.</string>
     <string name="history_import_clear">Borrar registros importados</string>
-    <string name="history_import_clear_note">Solo se borrarán los registros importados. Se conservarán las palabras personales y las copias originales.</string>
+    <string name="history_import_clear_note">Solo se borrarán las copias importadas. Se conservarán el historial local, los diccionarios de usuario de Rime y las instantáneas originales.</string>
     <string name="history_import_cleared">Registros importados borrados</string>
     <string name="history_import_clear_failed">No se pudieron borrar los registros importados</string>
+    <string name="history_import_progress">Procesando registros importados…</string>
+    <string name="history_import_unchanged">Sin cambios. Duplicados %1$d, omitidos %2$d.</string>
+    <string name="word_in_dictionary">Del diccionario</string>
+    <string name="word_outside_dictionary">Fuera del diccionario</string>
+    <string name="history_import_files">Elige un archivo .userdb.txt o una copia de Rime sin cifrar (.fuyaokeyboardbackup o .zip).</string>
 </resources>
