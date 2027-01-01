@@ -81,13 +81,13 @@ internal class SpellingAdapter(private val syllables: Set<String>, private val e
 
     companion object {
         fun supported(id: String) = id=="double_pinyin_flypy" || id=="t9"
-        private fun digits(s: String) = s.map { "22233344455566677778889999"[it-'a'] }.joinToString("")
+        internal fun digits(s: String) = s.map { "22233344455566677778889999"[it-'a'] }.joinToString("")
         private val finals = mapOf("ai" to 'd',"an" to 'j',"ang" to 'h',"ao" to 'c',"ei" to 'w',
             "en" to 'f',"eng" to 'g',"ong" to 's',"ou" to 'z',"ia" to 'x',"ian" to 'm',
             "iang" to 'l',"iao" to 'n',"ie" to 'p',"in" to 'b',"ing" to 'k',"iong" to 's',
             "iu" to 'q',"ua" to 'x',"uai" to 'k',"uan" to 'r',"uang" to 'l',"ue" to 't',
             "ve" to 't',"ui" to 'v',"un" to 'y',"uo" to 'o')
-        private fun flyKey(s: String): String? {
+        internal fun flyKey(s: String): String? {
             if (s.first() in "aoe" && s.length<=2) return if (s.length==1) s+s else s
             val initial = when (s.take(2)) { "zh" -> 'v'; "ch" -> 'i'; "sh" -> 'u'; else -> s.first() }
             val tail = when { s.first() in "aoe" -> s; s.take(2) in listOf("zh","ch","sh") -> s.drop(2); else -> s.drop(1) }
