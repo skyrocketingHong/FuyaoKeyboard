@@ -138,7 +138,7 @@ object RimeRepository {
     /** Prefer the live session after a keyboard language switch. Never infer a schema while deploying. */
     internal fun activeSchemaId(): String? {
         if (busy.value || maintenance.value) return null
-        return connection.runImmediately { activeSchemaCached?.schemaId?.takeIf { it.isNotBlank() } }
+        return connection.runImmediately { activeSchemaCached?.schemaId?.takeIf { it.isNotBlank() && !it.startsWith("native:") } }
             ?: (schemas.value as? RimeSchemaState.Ready)?.current
     }
 
@@ -450,7 +450,8 @@ object RimeRepository {
     // Re-indexing a completed export is read-only. Do not acquire the workspace or reset the IME.
     suspend fun refreshLearningHistory() = guarded {
         withContext(Dispatchers.IO) {
-            if (!HistoryRefresh.enabled || HistoryRefresh.snapshotStale) return@withContext
+            if (HistoryRefresh.snapshotStale || !ing.fuyaoskyrocket.keyboard.lm.ModelPolicy.learning() ||
+                !ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs.getInstance().keyboard.lmHistory.getValue()) return@withContext
             if (!ensureEngineLoaded(connection)) throw IOException(engineFailure())
             awaitIdleBeforeChange(connection)
             LocalLearning.updateHistory(syncDirectory(connection))

@@ -21,7 +21,8 @@ import kotlinx.coroutines.launch
 internal object HistoryRefresh {
     private const val JOB = 478133
     val enabled get() = !KeyboardApplication.getInstance().isDirectBootMode &&
-        ing.fuyaoskyrocket.keyboard.profiles.Profiles.current()?.native != true && ModelPolicy.learning() && AppPrefs.getInstance().keyboard.lmHistory.getValue()
+        ing.fuyaoskyrocket.keyboard.profiles.Profiles.current()?.native == false &&
+        AppPrefs.getInstance().keyboard.run { lmLearning.getValue() && lmHistory.getValue() }
 
     fun settingsChanged() {
         val scheduler = appContext.getSystemService(JobScheduler::class.java) ?: return

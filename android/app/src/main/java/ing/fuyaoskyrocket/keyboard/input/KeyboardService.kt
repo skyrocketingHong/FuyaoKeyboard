@@ -61,6 +61,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.launch
 import ing.fuyaoskyrocket.keyboard.R
+import ing.fuyaoskyrocket.keyboard.profiles.Profiles
 import ing.fuyaoskyrocket.keyboard.core.CapabilityFlag
 import ing.fuyaoskyrocket.keyboard.core.CapabilityFlags
 import ing.fuyaoskyrocket.keyboard.core.RimeApi
@@ -220,7 +221,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         val owner = modelEditor ?: return
         if (access != ModelAccess.Context || !currentInputStarted || editorBusy() ||
             !prefs.keyboard.lmCursor.getValue() || !prefs.keyboard.lmContext.getValue() ||
-            ing.fuyaoskyrocket.keyboard.profiles.Profiles.current()?.predict != true || !ModelPolicy.enabled()) return
+            Profiles.current()?.predict != true || !ModelPolicy.enabled()) return
         val taps = owner.touches.get()
         cursorJob = lifecycleScope.launch {
             delay(85)
@@ -304,7 +305,7 @@ open class KeyboardService : LifecycleInputMethodService() {
         modelEditor = next
         val remembered = info?.packageName?.takeIf { access == ModelAccess.Context && next != null }
         postRimeJob {
-            ing.fuyaoskyrocket.keyboard.profiles.Profiles.forEditor(remembered)
+            Profiles.forEditor(remembered)
             setModelEditor(next)
         }
     }
@@ -446,11 +447,6 @@ open class KeyboardService : LifecycleInputMethodService() {
         if (isInputViewShown && decorView.isAttachedToWindow) decorView.post(refreshVisibleViews)
     }
 
-    @Keep
-    private val conversionListener = ManagedPreference.OnChangeListener<Boolean> { _, _ ->
-        postRimeJob { refreshConversions() }
-    }
-
     private val recreateInputViewListener = ManagedPreference.OnChangeListener<Any> { _, _ ->
         requestViewRefresh()
     }
@@ -500,7 +496,6 @@ open class KeyboardService : LifecycleInputMethodService() {
             it.registerOnChangeListener(recreateInputViewListener)
         }
         prefs.candidates.registerOnChangeListener(recreateCandidatesViewListener)
-        prefs.keyboard.automaticConversions.registerOnChangeListener(conversionListener)
         ThemeManager.addOnChangedListener(onThemeChangeListener)
         lifecycleScope.launch { KeyboardFallback.face.collect { refreshKeyboardResources() } }
         bottomShortcuts = HyperOsImeBridge.listenForShortcuts(this) { shortcut ->
@@ -546,6 +541,10 @@ open class KeyboardService : LifecycleInputMethodService() {
                 return
             }
             if (!withContext(Dispatchers.Main.immediate) { valid() }) return
+            if (inputPanelCached.preedit.isNotEmpty()) {
+                withContext(Dispatchers.Main.immediate) { if (valid()) toast(R.string.finish_profile_composition) }
+                return
+            }
             val success = if (entry.ascii) {
                 activateIme(entry.uniqueName)
                 currentIme().ascii
@@ -557,7 +556,7 @@ open class KeyboardService : LifecycleInputMethodService() {
             }
         }
         val request = postRimeJob {
-            val entries = inputSchemas() + enabledIme().filter { it.ascii }
+            val entries = inputSchemas() + if (!cycle || Profiles.cycleEnglish) enabledIme().filter { it.ascii } else emptyList()
             val current = if (search == null) currentIme() else withContext(Dispatchers.Main.immediate) { search.entry }
             if (cycle) {
                 nextKeyboard(entries, current)?.let { select(it) }
@@ -1919,7 +1918,6 @@ open class KeyboardService : LifecycleInputMethodService() {
             it.unregisterOnChangeListener(recreateInputViewListener)
         }
         prefs.candidates.unregisterOnChangeListener(recreateCandidatesViewListener)
-        prefs.keyboard.automaticConversions.unregisterOnChangeListener(conversionListener)
         ThemeManager.removeOnChangedListener(onThemeChangeListener)
         super.onDestroy()
         InputFeedbacks.releaseHaptics()

@@ -115,6 +115,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             activeSchemaCached = next.entry()
             dictionaryId = "native:${next.language}"
             LocalLearning.prepare()
+            activeSpelling = FuzzyPinyin.fromDirections(next.fuzzy)
+            if (next.method == "pinyin") lifecycle.lifecycleScope.launch { TextModels.loadKnowledge() }
             updateEntry(if (ascii || bypass) english else next.entry())
             if (!bypass) refreshNative()
         } else {
@@ -145,16 +147,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
         val raw = composition.raw
         if (redecode) {
-            val results = NativeLexicons.decode(active.method, raw, active.fuzzy,
-                active.abbreviate, active.correct, 256).let {
-                if (active.method == "english") listOf(NativeWord(raw, raw.length)) + it else it
+            if (active.method == "pinyin" && composition.whole && owner?.keyTrace?.hasTaps() == true) {
+                keyEvidence = owner.keyTrace.evidence(raw, activeSpelling, KeyLearning.current(modelTicket))
             }
-            val personal = if (composition.whole && owner?.canRecall == true && ModelPolicy.learning())
-                LocalLearning.recall(schema, dictionaryId, raw, raw.takeIf { active.method == "pinyin" })
-                    .map { NativeWord(it.text, raw.length) } else emptyList()
-            val words = if (personal.isEmpty()) results else
-                results.take(1) + personal + results.drop(1)
-            composition.replace(if (active.language == "zh-Hant") traditional(words) else words)
+            composition.replace(NativeCandidates.lookup(active, raw, composition.whole && owner?.canRecall == true, keyEvidence))
         }
         compositionCode = composition.code
         val start = if (paged) composition.page * NativeComposition.PAGE else 0
@@ -182,6 +178,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         hasCandidates = base.isNotEmpty()
         publish(order?.words ?: base, frame, if (hasCandidates) 0 else -1)
         if (paged || !whole || !localRequested || owner?.bound != true || !active.rank || raw.length < 2) return
+        // An explicit preference wins even when the model strongly prefers another reading.
+        if (active.fuzzyPriority != "smart" && window.any { it.fuzzy }) return
         val head = base.take(16).toTypedArray()
         val dictionary = dictionaryId
         requestOrder(owner, frame) { preserve ->
@@ -189,24 +187,15 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
     }
 
-    private fun traditional(words: List<NativeWord>): List<NativeWord> {
-        if (words.isEmpty()) return words
-        val data = DataManager.dataDir.resolve("usr/share/opencc").absolutePath
-        val joined = words.joinToString("\n") { it.text }
-        val converted = SmartConversion.convertChinese(data, joined, true)?.split('\n') ?: return words
-        if (converted.size != words.size) return words
-        return words.mapIndexed { i, word -> word.copy(text = converted[i]) }
-    }
-
     private suspend fun chooseNative(index: Int, implicit: Boolean): Boolean {
         if (!hasCandidates || index < 0) return false
         val shown = order?.items?.getOrNull(index)
-        if (implicit && shown != null && !order!!.canConfirmImplicitly(index)) return false
+        if (implicit && order?.canConfirmImplicitly(index) == false) return false
         val original = order?.engineIndex(index) ?: index
         val auxiliary = shown != null && shown.engineIndex == null
         val item = if (auxiliary) {
             if (!composition.whole) return false
-            NativeWord(shown!!.word.text, composition.raw.length, shown.correction)
+            NativeWord(shown.word.text, composition.raw.length, shown.correction)
         } else composition.words.getOrNull(original + if (paged) composition.page * NativeComposition.PAGE else 0)
             ?: return false
         if (implicit && item.correction) return false
@@ -215,7 +204,13 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (chosen == null) {
             refreshNative()
         } else {
-            val receipt = if (converted || item.correction) null else feedback(index)
+            val receipt = if (converted) null else feedback(index)?.let { event ->
+                if (!item.correction) event else {
+                    val edit = NativeCandidates.correctionEdit(composition.raw, item)
+                    event.copy(correction = edit?.pattern ?: "spelling", offeredCorrection = true)
+                        .also { it.keyUpdate = edit?.let { hit -> keyEvidence?.update(hit) } }
+                }
+            }
             commit(chosen, selected = true, owner = editor, receipt = receipt, conversion = converted)
             composition.clear()
             clearPanel()
@@ -243,7 +238,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
         val unicode = RimeKeys.unicode(sym)
         val letter = unicode.takeIf { it in 1..127 }?.toChar()
-        if (letter != null && NativeComposition.accepts(active.method, letter, !composition.empty)) {
+        val mixed = active.method == "pinyin" && active.mixed && letter != null &&
+            (letter in 'A'..'Z' || !paged && letter.isDigit() && composition.raw.any(Char::isLetter) ||
+                letter in ".+#-_" && composition.raw.any { it.isDigit() || it.isUpperCase() })
+        if (letter != null && (mixed || NativeComposition.accepts(active.method, letter, !composition.empty))) {
             if (!composition.insert(letter)) return true
         } else if (sym.sym == KeySymMapping.KeySym_BackSpace) {
             if (!composition.backspace()) return false
@@ -280,7 +278,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     }
 
     private suspend fun nativePunctuation(active: KeyboardProfile, key: Char?): Boolean {
-        if (active.method == "english" || key == null) return false
+        if (!active.localizedPunctuation || active.method == "english" || key == null) return false
         val symbol = when (key) {
             ',' -> if (active.method == "romaji") "、" else "，"
             '.' -> "。"
@@ -403,6 +401,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         localComposition = false
         // Replay the captured menu only. Asking Rime for a new snapshot would consume a pending commit.
         lastFrame = frame
+        if (native && !composition.empty) {
+            refreshNative()
+            return
+        }
         if (previous != null) {
             conversions = saved
             order = frame?.withConversions(null, saved)
@@ -824,10 +826,6 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         }
     }
 
-    override suspend fun refreshConversions() = onEngine {
-        if (native && !composition.empty) refreshNative()
-    }
-
     private suspend fun publish(words: Array<CandidateWord>, frame: RimeFrame?, highlighted: Int) {
         displayedHead = words
         val predictionId = generation.takeIf { order?.predictions == true && words.isNotEmpty() }
@@ -919,7 +917,10 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private suspend fun selectCandidate(index: Int, currentPage: Boolean, expected: String? = null): Boolean {
         if (index < 0 || bypass || workspaceBusy || (!native && !canInput()) || !hasCandidates) return false
         if (expected != null && displayed(index) != expected) return false
-        if (native && order?.predictions != true) return chooseNative(index, expected == null)
+        if (native && order?.predictions != true) {
+            if (profile != Profiles.current() || editor?.valid == false) return false
+            return chooseNative(index, expected == null)
+        }
         val shown = order
         if (shown != null && (editor?.valid != true || shown.usesModel && (binding != schema || !localRequested))) return false
         if (shown != null && expected == null && !shown.canConfirmImplicitly(index)) return false
@@ -927,7 +928,6 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (actual == null) {
             val item = shown?.items?.getOrNull(index) ?: return false
             val owner = editor ?: return false
-            if (item.conversion && !AppPrefs.getInstance().keyboard.automaticConversions.getValue()) return false
             val receipt = if (item.conversion) null else feedback(index)
             clearComposition()
             commit(item.word.text, selected = true, owner = owner, receipt = receipt, conversion = item.conversion)

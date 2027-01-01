@@ -67,13 +67,8 @@ class KeyboardApplication : Application() {
     private fun refreshLearning() {
         if (!isDirectBootMode) HistoryRefresh.settingsChanged()
         LocalLearning.prepare()
-        if (isDirectBootMode || !HistoryRefresh.enabled) {
+        if (isDirectBootMode || !ModelPolicy.learning() || !AppPrefs.getInstance().keyboard.lmHistory.getValue()) {
             LocalLearning.releaseHistory()
-            return
-        }
-        coroutineScope.launch(Dispatchers.IO) {
-            runCatching { ing.fuyaoskyrocket.keyboard.rime.RimeRepository.refreshLearningHistory() }
-                .onFailure { LocalLearning.releaseHistory() }
         }
     }
 

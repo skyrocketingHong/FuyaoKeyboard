@@ -81,6 +81,17 @@ internal class FuzzyPinyin private constructor(private val rules: List<Rule>) {
         val None = FuzzyPinyin(emptyList())
         private val switchNames = setOf("fuzzy", "fuzzy_pinyin", "fuzzy_syllable", "fuzzy_syllables", "mohu")
 
+        fun fromDirections(directions: Set<String>): FuzzyPinyin {
+            val rules = directions.mapNotNull { direction ->
+                val typed = direction.substringBefore('>')
+                val canonical = direction.substringAfter('>')
+                if (!literal(typed) || !literal(canonical) || typed == canonical) return@mapNotNull null
+                val initial = canonical.first() !in "aeiou"
+                Rule(canonical, typed, initial, 'h'.takeIf { initial && typed == canonical + "h" })
+            }
+            return if (rules.isEmpty()) None else FuzzyPinyin(rules)
+        }
+
         fun from(leaves: List<RimeConfigLeaf>): FuzzyPinyin {
             val rules = leaves.asSequence().filter { it.path.trimStart('/').startsWith("speller/algebra/") }
                 .flatMap { parse(it.value) }.distinct().take(256).toList()

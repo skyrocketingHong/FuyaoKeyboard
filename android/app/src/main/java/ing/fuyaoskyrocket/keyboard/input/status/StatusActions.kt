@@ -51,7 +51,14 @@ internal class StatusActions(private val service: KeyboardService) {
         val labels = anchor.context.toolbarResources()
         val profile = Profiles.current()
         show(anchor, buildList {
-            if (profile?.language == "zh-Hans") {
+            if (profile?.language == "zh-Hans" && !profile.native) {
+                add(KeyboardMenuItem(labels.getString(R.string.profiles_rank), profile.model && profile.rank) {
+                    Profiles.update(profile.id) { it.ranking(!it.model || !it.rank) }
+                })
+                add(KeyboardMenuItem(labels.getString(R.string.profiles_predict), profile.model && profile.predict) {
+                    Profiles.update(profile.id) { it.prediction(!it.model || !it.predict) }
+                })
+            } else if (profile?.language == "zh-Hans") {
                 add(KeyboardMenuItem(labels.getString(R.string.lm_local), profile.model) {
                     Profiles.update(profile.id) { it.copy(model = !it.model,
                         rank = it.rank || !it.predict) }
@@ -68,8 +75,7 @@ internal class StatusActions(private val service: KeyboardService) {
         if (shortcut == ToolbarAction.Schema) return service.openLanguagePicker(anchor)
         lookup = service.postRimeJob {
             val action = statusArea().firstOrNull {
-                if (shortcut == ToolbarAction.Schema) it.name == "schema" && it.icon == "rime"
-                else it.name == shortcut.option && it.icon != "rime"
+                it.name == shortcut.option && it.icon != "rime"
             }
             withContext(Dispatchers.Main.immediate) {
                 if (!anchor.isShown || !anchor.isAttachedToWindow) return@withContext

@@ -56,6 +56,25 @@ internal class KnowledgeLexicon private constructor(private val data: ByteBuffer
     private fun reading(at: Int) = string(at + RECORD + u16(at), u16(at + 2))
     fun word(at: Int) = string(at + RECORD, u16(at))
 
+    /** Entries are validated in spelling order. Do not allocate a second copy of the dictionary. */
+    fun exact(raw: String): List<String> {
+        val key = raw.lowercase()
+        if (key.length !in 2..128 || !key.all(::literal)) return emptyList()
+        fun code(i: Int) = reading(offset(i)).replace(" ", "")
+        var left = 0
+        var right = count
+        while (left < right) {
+            val mid = (left + right) ushr 1
+            if (code(mid) < key) left = mid + 1 else right = mid
+        }
+        val words = mutableListOf<Pair<String, Int>>()
+        while (left < count && words.size < 64 && code(left) == key) {
+            val at = offset(left++)
+            words += word(at) to data.getInt(at + 4)
+        }
+        return words.sortedByDescending { it.second }.map { it.first }.distinct().take(8)
+    }
+
     fun visit(add: (List<String>, Int, Int) -> Unit) {
         val today = System.currentTimeMillis() / 86_400_000L
         for (i in 0 until count) {

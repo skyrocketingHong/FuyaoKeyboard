@@ -215,7 +215,7 @@ internal object LocalLearning {
                 .filter { prefs.lmSpecial.getValue() || !technicalTerm(it.text) }
         } else emptyList()
         val synced = if (dictionary.isNotBlank() && prefs.lmHistory.getValue())
-            history.lookup(dictionary, raw, ::allowHistory) else emptyList()
+            history.lookup(if (schema == "native:pinyin") "fuyao_rime" else dictionary, raw, ::allowHistory) else emptyList()
         return (personal + synced.map { Recall(it, false, 1) }).distinctBy { it.text }.take(16)
     }
 
@@ -266,7 +266,7 @@ internal object LocalLearning {
                 if (word.any(Char::isDigit) && !prefs.lmSpecial.getValue()) return@launch
                 val choiceAllowed = feedback != null && feedback.position > 0 && prefs.lmMemory.getValue()
                 // Do not hold the score cache lock while reading packaged lexical tables.
-                val dictionary = if (choiceAllowed && isPhrase(word) && feedback?.schema?.startsWith("native:") != true)
+                val dictionary = if (choiceAllowed && isPhrase(word) && !feedback.schema.startsWith("native:"))
                     runCatching { LocalCandidates.dictionary() }.getOrNull() else null
                 synchronized(this@LocalLearning) {
                     if (!ModelPolicy.learning(ticket)) return@launch

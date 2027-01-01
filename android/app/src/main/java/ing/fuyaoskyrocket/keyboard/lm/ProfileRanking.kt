@@ -40,11 +40,12 @@ internal suspend fun rankProfile(
         val native = base.map { it.text }
         val codec = model.codec
         val expand = profile.native && profile.method == "pinyin" && whole && raw.length in 2..128 &&
-            (raw.all { it in 'a'..'z' } || codec?.paths?.enhanced == true && KnowledgeLexicon.mixed(raw))
+            (raw.all { it in 'a'..'z' } || profile.mixed && codec?.paths?.enhanced == true && KnowledgeLexicon.mixed(raw))
         val graph = codec?.paths?.takeIf { expand && prefs.lmSentences.getValue() }
         val partial = base.filter { it.comment.isNotEmpty() }.mapTo(hashSetOf()) { it.text }
         val found = graph?.search(raw, context, checkActive = active).orEmpty().filter {
-            it.text !in partial && (!it.short || profile.abbreviate)
+            it.text !in partial && (!it.short || profile.abbreviate) &&
+                (profile.mixed || it.text.all { c -> c in '㐀'..'鿿' })
         }
         val paths = (found.map { it.text } + if (expand) codec?.extra?.get(raw).orEmpty().keys else emptySet())
             .distinct().take(32)

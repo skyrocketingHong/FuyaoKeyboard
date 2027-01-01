@@ -59,7 +59,6 @@ interface RimeApi {
     suspend fun reset()
     suspend fun moveCursor(position: Int)
     suspend fun searchWords(input: String, schemaId: String): List<String>
-    suspend fun refreshConversions()
     suspend fun conversionInput(): ConversionInput?
     suspend fun consumeConversion(input: ConversionInput): Boolean
     suspend fun chineseVariants(input: String): List<String>
