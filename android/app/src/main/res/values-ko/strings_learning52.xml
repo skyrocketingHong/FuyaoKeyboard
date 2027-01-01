@@ -4,7 +4,7 @@
     <string name="learn_association">문맥에 맞는 다음 문구 학습</string>
     <string name="learn_recall">학습한 문구를 후보로 표시</string>
     <string name="learn_keys">키 입력 습관 학습</string>
-    <string name="learn_keys_note">확정된 수정 내용을 바탕으로 교정 후보를 개선합니다. 터치 통계는 이 기기에만 보관하며 Rime의 유사 병음 후보를 우선합니다.</string>
+    <string name="learn_keys_note">맞춤 학습을 켜면 확인된 수정 내역을 반영합니다. 터치 통계는 이 기기에만 저장됩니다.</string>
     <string name="learn_calibration">키 보정(현재 설치된 앱에서만 사용)</string>
     <string name="learn_calibration_note">키 보정 데이터는 이 기기에 현재 설치된 앱에서만 복원할 수 있습니다. 앱을 삭제하면 기기 키가 사라집니다.</string>
     <string name="learn_links">문맥별 문구 연결</string>
@@ -17,9 +17,8 @@
     <string name="learn_vocab_hash">어휘 목록 해시</string>
     <string name="learn_switch_note">저장된 다른 버전을 유지하고 현재 개인 모델을 전환할까요?</string>
     <string name="learn_switch_version">이 버전 사용</string>
-    <string name="learn_search">개인 사전 검색</string>
     <string name="sync_page">자동 백업 및 기기 간 동기화</string>
-    <string name="sync_overview">폴더 또는 WebDAV에서 암호화된 개인 학습 데이터 관리</string>
+    <string name="sync_overview">공유 폴더 또는 WebDAV를 통해 암호화된 사전 동기화</string>
     <string name="sync_backup">학습 데이터 정기 백업</string>
     <string name="sync_enable">기기 간 동기화 사용</string>
     <string name="sync_location">전용 폴더 선택</string>
@@ -31,7 +30,7 @@
     <string name="sync_password">복원 암호(12~256자)</string>
     <string name="sync_confirm">복원 암호 다시 입력</string>
     <string name="sync_hint">모든 기기에서 같은 전용 폴더와 복원 암호를 사용하세요. 인증 정보는 이 기기에 안전하게 저장됩니다. 복원 암호는 별도로 보관하세요.</string>
-    <string name="sync_scope">학습 기록, 문맥별 문구 연결, 개인 사전이 포함됩니다. 터치 보정 데이터는 이 기기에만 보관됩니다.</string>
+    <string name="sync_scope">언어별로 단어, 사용 기록, 문맥 연결 및 환경설정을 선택합니다. Rime은 따로 동기화할 수 있습니다.</string>
     <string name="sync_wifi">Wi-Fi에서만 사용</string>
     <string name="sync_device">기기 이름</string>
     <string name="sync_rime">Rime 사용자 사전 포함</string>
@@ -46,7 +45,7 @@
     <string name="sync_pending">기기가 유휴 상태가 되기를 기다리는 중</string>
     <string name="sync_running">암호화된 데이터 전송 중</string>
     <string name="sync_failed">전송을 완료하지 못했습니다. 폴더, 네트워크 연결, 암호, 여유 공간을 확인하세요. 기존 데이터는 유지됩니다.</string>
-    <string name="sync_blocked">개인 맞춤 학습을 켜고 키보드를 닫은 후 기기가 유휴 상태일 때 다시 시도하세요.</string>
+    <string name="sync_blocked">키보드를 닫고 기기가 유휴 상태일 때 다시 시도하세요. 개인 사전 동기화에는 개인화 학습이 필요합니다.</string>
     <string name="sync_saved">마지막 전송 성공</string>
     <string name="sync_wait_wifi">Wi-Fi 연결 대기 중</string>
     <string name="sync_invalid">폴더와 인증 정보를 확인하고 두 번 입력한 복원 암호가 일치하는지 확인하세요.</string>
@@ -78,11 +77,8 @@
     <string name="learn_special_note">ROS2 같은 짧은 영숫자 모델명도 포함합니다.</string>
     <string name="learn_sentence">연속 선택으로 구문 학습</string>
     <string name="learn_sentence_note">확정한 단어를 조합하고 키보드 전송 시 남은 단어에 가중치를 부여합니다.</string>
-    <string name="learn_wait">유휴 상태와 충분한 배터리 및 저장 공간 대기 중</string>
-    <string name="learn_fresh">새로 변경한 후보 없음</string>
     <string name="learn_pairs">유효한 후보 변경</string>
     <string name="learn_last">마지막 학습</string>
-    <string name="learn_next">다음 자동 학습 가능 시각</string>
     <string name="learn_compare">올바른 순위 학습 전 / 후</string>
     <string name="learn_counts">보관 / 유효 / 기기 누계</string>
     <string name="learn_positive">첫 후보 / 전송 시 유지</string>

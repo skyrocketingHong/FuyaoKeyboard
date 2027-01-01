@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_dictionary_files">Словари и данные пользователя Rime</string>
+    <string name="rime_custom_phrases">Свои фразы</string>
+    <string name="rime_config_transfer">Резервное копирование и восстановление настроек Rime</string>
+    <string name="sync_rime_only">Синхронизация Rime завершена. Синхронизация личного словаря приостановлена, пока обучение отключено.</string>
+    <string name="backup_native_base">Базовый словарь (все языки)</string>
+    <string name="backup_requires_rime">Для объединения словарей Rime выберите схемы Rime или сначала установите их.</string>
+    <string name="backup_legacy_requires_rime">Для первой настройки нужны схемы Rime.</string>
+</resources>

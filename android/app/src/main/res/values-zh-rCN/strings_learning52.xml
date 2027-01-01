@@ -4,7 +4,7 @@
     <string name="learn_association">上下文关联学习</string>
     <string name="learn_recall">个性化候选召回</string>
     <string name="learn_keys">按键习惯学习</string>
-    <string name="learn_keys_note">根据已确认的改选改善纠错，触点统计仅保留在本机。优先保留 Rime 模糊拼音结果。</string>
+    <string name="learn_keys_note">开启个性化学习后，根据已确认的改选改善纠错，触点统计仅保留在本机。</string>
     <string name="learn_calibration">按键校准（限本机当前安装）</string>
     <string name="learn_calibration_note">按键校准仅限本机当前安装恢复，卸载后设备密钥失效。</string>
     <string name="learn_links">上下文关联</string>
@@ -17,9 +17,8 @@
     <string name="learn_vocab_hash">词表摘要</string>
     <string name="learn_switch_note">切换当前个人模型并保留其他已存版本？</string>
     <string name="learn_switch_version">使用此版本</string>
-    <string name="learn_search">搜索个人词条</string>
     <string name="sync_page">自动备份与多设备同步</string>
-    <string name="sync_overview">通过目录或 WebDAV 管理加密的个人学习数据</string>
+    <string name="sync_overview">通过共享目录或 WebDAV 同步加密词库</string>
     <string name="sync_backup">定期备份学习数据</string>
     <string name="sync_enable">启用多设备同步</string>
     <string name="sync_location">选择专用目录</string>
@@ -31,7 +30,7 @@
     <string name="sync_password">恢复口令（12 至 256 个字符）</string>
     <string name="sync_confirm">再次输入恢复口令</string>
     <string name="sync_hint">各设备需使用相同的专用目录和恢复口令。凭据仅在本机受保护地保存，请另存恢复口令。</string>
-    <string name="sync_scope">包含学习记录、上下文关联和个人词库。触点校准保留在本机。</string>
+    <string name="sync_scope">按语言选择词条、使用记录、上下文关联和偏好。可单独同步 Rime 用户词库。</string>
     <string name="sync_wifi">仅使用 Wi-Fi</string>
     <string name="sync_device">设备名称</string>
     <string name="sync_rime">包含 Rime 用户词库</string>
@@ -46,7 +45,7 @@
     <string name="sync_pending">等待设备空闲</string>
     <string name="sync_running">正在传输加密数据</string>
     <string name="sync_failed">传输未完成，请检查目录、网络、口令和可用空间。保留已写入的数据。</string>
-    <string name="sync_blocked">请开启个性化学习，收起键盘，在设备空闲时重试。</string>
+    <string name="sync_blocked">请收起键盘，待设备空闲后重试。同步个人词库需开启个性化学习。</string>
     <string name="sync_saved">最近一次成功传输</string>
     <string name="sync_wait_wifi">等待 Wi-Fi</string>
     <string name="sync_invalid">请核对目录、凭据和两次输入的恢复口令。</string>
@@ -78,11 +77,8 @@
     <string name="learn_special_note">允许记住 ROS2 等含字母和数字的短型号。</string>
     <string name="learn_sentence">连续选词与整句学习</string>
     <string name="learn_sentence_note">将连续确认的词组合为短语。点键盘发送键时，适当提高保留词语的权重。</string>
-    <string name="learn_wait">等待设备空闲、电量和存储空间充足</string>
-    <string name="learn_fresh">暂无新的有效改选</string>
     <string name="learn_pairs">有效改选样本</string>
     <string name="learn_last">上次训练</string>
-    <string name="learn_next">最早自动训练时间</string>
     <string name="learn_compare">验证集正确排序次数（训练前 / 训练后）</string>
     <string name="learn_counts">保留上屏 / 有效上屏 / 本机累计</string>
     <string name="learn_positive">接受首选 / 发送时保留</string>

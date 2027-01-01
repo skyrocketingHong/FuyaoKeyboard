@@ -63,19 +63,22 @@ internal class HistoryIndex private constructor(private val dictionaries: Map<St
         private fun normalize(code: String) = code.filterNot { it.isWhitespace() || it == '\'' }
         private val frequency = Regex("""(?:^|\s)c=(-?\d+)(?:\s|$)""")
 
+        private fun entry(line: String, onRow: (String, String, Int) -> Unit): Boolean {
+            if (line.startsWith('#') || line.startsWith("\uFEFF#") || line.isBlank()) return true
+            val fields = if (line.length in 5..1024) line.split('\t', limit = 3) else emptyList()
+            val count = fields.getOrNull(2)?.let { frequency.find(it)?.groupValues?.get(1)?.toIntOrNull() }
+            if (count == null || count <= 0 || fields[0].isBlank() || fields[1].isBlank()) return false
+            onRow(fields[0], fields[1], count)
+            return true
+        }
+
         /** Call after validating the Rime snapshot header and size. Count unusable data rows only. */
-        internal fun visit(file: File, onRow: (String, String, Int) -> Unit): Int {
-            var skipped = 0
-            file.useLines { lines ->
-                for (line in lines) {
-                    if (line.startsWith('#') || line.startsWith("\uFEFF#") || line.isBlank()) continue
-                    val fields = if (line.length in 5..1024) line.split('\t', limit = 3) else emptyList()
-                    val count = fields.getOrNull(2)?.let { frequency.find(it)?.groupValues?.get(1)?.toIntOrNull() }
-                    if (count == null || count <= 0 || fields[0].isBlank() || fields[1].isBlank()) skipped++
-                    else onRow(fields[0], fields[1], count)
-                }
-            }
-            return skipped
+        internal fun visit(file: File, onRow: (String, String, Int) -> Unit): Int =
+            file.useLines { lines -> lines.count { !entry(it, onRow) } }
+
+        /** Process each record once. Pending counts are discarded if any metadata check fails. */
+        internal fun visitValidated(file: File, onRow: (String, String, Int) -> Unit) {
+            RimeSyncArchive.validateLocalSnapshot(file) { entry(it, onRow) }
         }
 
         fun read(snapshots: List<File>): HistoryIndex {

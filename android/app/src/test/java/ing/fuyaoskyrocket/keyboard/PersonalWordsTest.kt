@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+package ing.fuyaoskyrocket.keyboard.lm
+
+import ing.fuyaoskyrocket.keyboard.profiles.KeyboardProfile
+import ing.fuyaoskyrocket.keyboard.profiles.learningDictionary
+import org.junit.Assert.*
+import org.junit.Test
+
+class PersonalWordsTest {
+    private val device = newSource()
+    private fun stamp(n: Long) = Stamp(n,device)
+    private fun detail(language: String, vararg sounds: String) =
+        WordDetail(language,sounds.toList(),true,false,12,stamp(1)).apply { validate() }
+
+    @Test fun dictionaryIdentityDoesNotFollowLocaleOrKeyboard() {
+        val pinyin = KeyboardProfile("a","A")
+        assertEquals(pinyin.learningDictionary, pinyin.copy(method="flypy",language="ja-JP").learningDictionary)
+        assertEquals(pinyin.learningDictionary, pinyin.copy(outputScript="Hant",layout="nine").learningDictionary)
+        assertNotEquals(pinyin.learningDictionary, pinyin.copy(method="jyutping").learningDictionary)
+        assertEquals(learningId("你好"),wordId("pinyin","你好"))
+        assertNotEquals(wordId("pinyin","你好"),wordId("jyutping","你好"))
+    }
+
+    @Test fun oneManualTermCanMatchDifferentEncodingsWithoutTrainingEvents() {
+        val word = "你好"
+        val value = detail("pinyin","ni hao")
+        val keys = value.aliases(word)
+        for ((method,code) in mapOf("pinyin" to "ni'hao","flypy" to "nihc","t9" to "64426"))
+            assertTrue(keys.intersect(queryAliases(method,code)).isNotEmpty())
+        assertTrue(keys.intersect(queryAliases("jyutping","nihao")).isEmpty())
+        assertTrue(detail("pinyin","nihao").aliases(word).intersect(queryAliases("flypy","nihc")).isEmpty())
+        val row = PersonalWord(learningId(word),word,value,0,0,Choice.Normal,emptySet())
+        assertTrue(row.matches("64426"))
+        assertEquals(0L,row.count)
+        assertFalse(row.matches("nei5hou2"))
+    }
+
+    @Test fun languageSpecificReadingsAndPrivateInput() {
+        val yue = detail("jyutping","nei5 hou2").aliases("你好")
+        for (q in listOf("nei5hou2","neihou")) assertTrue(yue.intersect(queryAliases("jyutping",q)).isNotEmpty())
+        assertTrue(yue.intersect(queryAliases("jyutping","nei1hou2")).isEmpty())
+        assertTrue(detail("romaji","ニホン").aliases("日本").intersect(queryAliases("romaji","nihon")).isNotEmpty())
+        assertTrue(detail("english").aliases("Robot").intersect(queryAliases("english","robot")).isNotEmpty())
+        assertTrue(wordAllowed("romaji","ありがとう"))
+        assertFalse(wordAllowed("english","hello@example.org"))
+        assertFalse(wordAllowed("pinyin","验证码"))
+        assertFalse(wordAllowed("english","1234"))
+        assertTrue(runCatching { detail("jyutping","nei9") }.isFailure)
+    }
+
+    private fun packet(): PersonalBackup {
+        val terms = mutableMapOf<String,String>()
+        val info = mutableMapOf<String,WordDetail>()
+        val rows = mutableListOf<Receipt>()
+        val uses = mutableListOf<WordUse>()
+        var prefs = Preferences()
+        for ((index,lang) in wordLanguages.withIndex()) {
+            val word = if (lang == "english") "Hello" else "你好"
+            val id = wordId(lang,word)
+            val rev = stamp(index+1L)
+            terms[id] = word
+            info[id] = detail(lang)
+            rows += Receipt(rev,123,id,language=lang)
+            uses += WordUse(id,"",rev,1,123)
+            prefs = prefs.change(id,Choice.Pin,rev,lang)
+        }
+        return PersonalBackup(3,Ledger(prefs,rows),terms,emptyList(),uses=uses,details=info)
+    }
+
+    @Test fun languageBackupRestoresOnceAndKeepsOtherIdenticalSpellings() {
+        val packet = packet()
+        val whole = PersonalBackup.decode(packet.encode())
+        assertEquals(packet,whole)
+        val subsets = wordLanguages.map { lang ->
+            whole.selectLanguages(setOf(lang)).also { part ->
+                assertEquals(lang,part.details.values.single().language)
+                assertEquals(lang,part.ledger.receipts.single().language)
+                assertEquals(part.terms.keys,part.ledger.preferences.decisions.keys)
+                assertEquals(part.terms.keys.single(),part.uses.single().word)
+            }
+        }
+        val merged = subsets.reduce { a,b -> a.combine(b,b,null) }
+        assertEquals(whole.terms,merged.terms)
+        assertEquals(whole.details,merged.details)
+        assertEquals(whole.uses.toSet(),merged.uses.toSet())
+        assertEquals(merged,merged.combine(whole,whole,null))
+        assertTrue(whole.modelSnapshot().details.isEmpty())
+        val bad = whole.copy(details=whole.details.filterValues { it.language != "jyutping" })
+        assertTrue(runCatching { PersonalBackup.validate(bad) }.isFailure)
+    }
+
+    @Test fun staleBackupsCannotUndoScopedDeletionOrAffectOtherLanguages() {
+        val old = packet()
+        for (lang in wordLanguages) {
+            val reset = old.ledger.preferences.resetLanguages(setOf(lang),stamp(9)).select(setOf(lang))
+            val purge = PersonalBackup(3,Ledger(reset),emptyMap(),emptyList())
+            val fresh = old.combine(purge,purge,null)
+            assertEquals(old.selectLanguages(wordLanguages-lang).terms, fresh.terms)
+            assertEquals(fresh, fresh.combine(old,old,null))
+            assertEquals(fresh, old.combine(fresh,fresh,null))
+            assertEquals(3, fresh.ledger.receipts.size)
+            assertEquals(3, fresh.uses.size)
+            assertEquals(3, fresh.details.size)
+        }
+    }
+
+    @Test fun v2ReceiptsKeepTheirOriginalIdsAndAreNotCopiedToOtherLanguages() {
+        val old = PersonalBackup(2,Ledger(),mapOf(learningId("测试") to "测试"),emptyList(),"zh-Hans")
+        val data = PersonalBackup.decode(old.encode())
+        val now = packet().combine(data,data,null)
+        assertEquals("测试", now.selectLanguages(setOf("pinyin")).terms[learningId("测试")])
+        assertFalse("测试" in now.selectLanguages(setOf("jyutping")).terms.values)
+        assertEquals(now,now.combine(old,old,null))
+    }
+}

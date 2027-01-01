@@ -3,7 +3,6 @@
 <resources>
     <string name="dictionary_source_imported">Rime 导入</string>
     <string name="dictionary_import_manage">导入管理</string>
-    <string name="dictionary_import_browse">查看导入词条</string>
     <string name="dictionary_import_search">搜索汉字或输入完整编码</string>
     <string name="dictionary_import_frequency">Rime 词频 %1$d</string>
     <string name="dictionary_import_empty">暂无导入词条</string>
@@ -11,7 +10,7 @@
     <string name="dictionary_import_locked">请解锁设备并等待数据恢复完成后再查看。</string>
     <string name="dictionary_import_matches">找到 %1$d 条词音记录。</string>
     <string name="native_dictionary_title">原生词库</string>
-    <string name="native_dictionary_summary">按语言浏览词条和管理导入记录</string>
+    <string name="native_dictionary_summary">按语言管理词库和个人词条</string>
     <string name="native_dictionary_language">词库语言</string>
     <string name="native_dictionary_source">词库来源</string>
     <string name="native_dictionary_base">基础词库</string>

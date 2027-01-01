@@ -8,11 +8,10 @@
     <string name="lm_next">Nächstes Wort vorschlagen</string>
     <string name="lm_phrases">Kurze Sätze ergänzen</string>
     <string name="lm_learning">Persönliche Vorschläge</string>
-    <string name="lm_learning_note">Nur bestätigte Eingaben in zulässigen Feldern lernen. Suche und Fernzugriff nur als Hashwerte. Kurze Wörter werden lokal verschlüsselt.</string>
-    <string name="lm_clear">Lerndaten löschen</string>
+    <string name="lm_learning_note">Nur bestätigte Eingaben in zulässigen Feldern werden gelernt. Suche und Ferneingaben liefern nur gehashte Zähler. Das Training nutzt auch den lokalen Rime-Verlauf.</string>
     <string name="lm_note">Bis zu 64 vorherige Zeichen verwenden. Nur erkanntes Voll-Pinyin korrigieren. Andere Eingabecodes bleiben unverändert.</string>
     <string name="lm_folder">Modellordner importieren</string>
-    <string name="lm_zip">Modell oder Wörterbuch als ZIP importieren</string>
+    <string name="lm_zip">Modell-ZIP importieren</string>
     <string name="lm_network">ZIP laden und prüfen</string>
     <string name="lm_rollback">Vorheriges Modell wiederherstellen</string>
     <string name="lm_delete">Alle installierten Vorhersagemodelle löschen</string>
@@ -89,7 +88,6 @@
     <string name="lm_cache_saved">HTP-Cache gespeichert und geprüft.</string>
     <string name="lm_cache_skipped">HTP läuft ohne gespeicherten Cache.</string>
     <string name="lm_unmeasured">Bis zum Hardwaretest wird die CPU verwendet. Danach erfolgt die Auswahl automatisch.</string>
-    <string name="lm_history">Rime-Wörterbuchverlauf verwenden</string>
     <string name="lm_incremental">Im Leerlauf automatisch trainieren</string>
     <string name="lm_overview">Lernübersicht</string>
     <string name="lm_days">Heute / 7 Tage / 30 Tage</string>
@@ -98,7 +96,6 @@
     <string name="lm_position">Mittlere Auswahlposition</string>
     <string name="lm_corrections">Angenommene Korrekturen</string>
     <string name="lm_undo">Löschen nach Auswahl</string>
-    <string name="lm_records">Lernverlauf</string>
     <string name="lm_terms">Persönliches Wörterbuch</string>
     <string name="lm_pin">Anheften</string>
     <string name="lm_ignore">Ignorieren</string>
@@ -107,14 +104,11 @@
     <string name="lm_loss">Validierungsverlust (vorher / nachher)</string>
     <string name="lm_personal_rollback">Vorheriges persönliches Modell wiederherstellen</string>
     <string name="lm_train">Persönliches Modell trainieren</string>
-    <string name="lm_insufficient">Mindestens 8 gültige Auswahlen verschiedener Alternativen, höchstens 4 pro Wort.</string>
     <string name="lm_auto_rollback">Vorheriges persönliches Modell automatisch wiederhergestellt</string>
     <string name="lm_retained">Keine Verbesserung. Modell beibehalten.</string>
     <string name="lm_personal_stopped">Training gestoppt. Neustart möglich.</string>
-    <string name="lm_refresh">Index aktualisieren</string>
     <string name="lm_personal_failed">Lernvorgang fehlgeschlagen</string>
     <string name="lm_term_count">Einträge: %1$d</string>
-    <string name="lm_term_score">Lernwert: %1$d</string>
     <string name="lm_dictionary_empty">Das persönliche Wörterbuch ist noch leer.</string>
     <string name="lm_bind_hans">Modell für vereinfachtes Chinesisch</string>
     <string name="lm_terms_version">Wörterbuchversion %1$d. Signierte ZIP-Datei zum Aktualisieren importieren.</string>

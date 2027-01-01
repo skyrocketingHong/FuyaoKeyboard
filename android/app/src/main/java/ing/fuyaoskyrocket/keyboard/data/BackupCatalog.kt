@@ -7,6 +7,8 @@ import ing.fuyaoskyrocket.keyboard.data.clipboard.ClipboardManager
 import ing.fuyaoskyrocket.keyboard.data.clipboard.SavedPhrases
 import ing.fuyaoskyrocket.keyboard.input.voice.*
 import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
+import ing.fuyaoskyrocket.keyboard.lm.HistoryImports
+import ing.fuyaoskyrocket.keyboard.lm.KnowledgeStore
 import ing.fuyaoskyrocket.keyboard.lm.KeyLearning
 import ing.fuyaoskyrocket.keyboard.lm.TextModels
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
@@ -20,7 +22,9 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
 internal enum class BackupGroup(vararg members: BackupPart) {
     Appearance(Settings, Themes),
     Rime(Schemas, Dictionaries, Removed),
-    Input(TextModel, Learning, PersonalModels, Vocabulary, Associations, KeyCalibration),
+    Native(NativeBase, Dynamic, Imported),
+    Personal(PersonalMandarin, PersonalCantonese, PersonalJapanese, PersonalEnglish, Learning, Vocabulary, Associations),
+    Input(TextModel, PersonalModels, KeyCalibration),
     Voice(Speech, Npu),
     History(Clipboard, Phrases),
     Fonts(Font, Emoji);
@@ -36,7 +40,7 @@ internal data class PartEstimate(
 )
 
 internal data class BackupCatalog(val rows: Map<BackupPart, PartEstimate>, val free: Long) {
-    val available = rows.filterValues { it.status == Availability.Ready }.keys
+    val available = (rows - BackupPart.legacy).filterValues { it.status == Availability.Ready }.keys
     fun bytes(selected: Set<BackupPart>) = selected.sumOf { rows[it]?.bytes ?: 0L }
     // Allow for mutable snapshots plus the archive and its encrypted copy.
     fun required(selected: Set<BackupPart>) = bytes(selected) * 2 +
@@ -54,6 +58,8 @@ internal class BackupSources {
     val privateDir = app.noBackupFilesDir
     val themes get() = checkNotNull(app.getExternalFilesDir(null)).resolve("theme")
     val removed = privateDir.resolve("rime-schemas/removed")
+    val base = privateDir.resolve("native-base.fydict")
+    val knowledge = privateDir.resolve("keyboard-knowledge")
     val models = privateDir.resolve("keyboard-lm")
     val prefs = app.dataDir.resolve("shared_prefs")
     val speech get() = VoiceRuntime.files
@@ -69,13 +75,9 @@ internal class BackupSources {
             if (part in info) continue
             try {
                 when (part) {
-                    Learning, Vocabulary, PersonalModels -> info.putAll(LocalLearning.backupEstimates())
-                    Associations -> {
-                        val counts = LocalLearning.backupEstimates()
-                        val bytes = counts.getValue(Learning).bytes + counts.getValue(Vocabulary).bytes
-                        val n = LocalLearning.memorySize()
-                        info[part] = if (n == 0) PartEstimate() else PartEstimate(n, bytes)
-                    }
+                    in BackupPart.legacy -> continue
+                    in BackupPart.personal -> info.putAll(LocalLearning.backupEstimates().filterKeys { it in BackupPart.personal })
+                    Imported -> info[part] = PartEstimate(bytes = HistoryImports.archiveSize())
                     KeyCalibration -> {
                         val bytes = KeyLearning.calibrationFile().length()
                         info[part] = if (bytes > 0) PartEstimate(1, bytes) else PartEstimate()
@@ -96,7 +98,8 @@ internal class BackupSources {
                 }
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure
-                info[part] = PartEstimate(status = Availability.Invalid)
+                val invalid = if (part in BackupPart.personal) BackupPart.personal else setOf(part)
+                for (failed in invalid) info[failed] = PartEstimate(status = Availability.Invalid)
             }
         }
         return BackupCatalog(info, app.cacheDir.usableSpace)
@@ -111,6 +114,10 @@ internal class BackupSources {
             Themes -> files.tree(part, themes)
             Schemas -> files.tree(part, RimeRepository.rimeDir, ::schemaSource)
             Removed -> files.tree(part, removed)
+            NativeBase -> if (Files.exists(base.toPath(), NOFOLLOW_LINKS)) files.add(part, base)
+            Dynamic -> for (file in KnowledgeStore(knowledge).files()) {
+                files.add(part, file, file.relativeTo(knowledge).invariantSeparatorsPath)
+            }
             TextModel -> {
                 val dirs = TextModels.modelFiles(models)
                 if (dirs.isNotEmpty()) files.add(part, models.resolve("active"))
@@ -138,7 +145,7 @@ internal class BackupSources {
             Emoji -> files.tree(part, privateDir.resolve("emoji-resources")) {
                 "download" !in it.split('/') && !it.endsWith(".tmp")
             }
-            Clipboard, Phrases, Dictionaries, Learning, PersonalModels, Vocabulary, Associations, KeyCalibration -> error("Needs a store snapshot")
+            else -> error("Needs a store snapshot")
         }
     }
 }
@@ -157,9 +164,8 @@ internal fun dictionaryEstimate(root: File): PartEstimate {
 }
 
 internal fun schemaSource(path: String): Boolean {
-    val first = path.substringBefore('/')
-    return first !in setOf("installation.yaml", "build", "sync", "userdb") && !first.endsWith(".userdb") &&
-        !first.endsWith(".userdb.txt")
+    if (path.substringBefore('/') in setOf("installation.yaml", "build", "sync", "userdb")) return false
+    return path.split('/').none { it.endsWith(".userdb") || it.endsWith(".userdb.txt") }
 }
 
 internal fun modelAsset(name: String) = name in setOf("manifest.json", "vocabulary.json", "model.onnx",

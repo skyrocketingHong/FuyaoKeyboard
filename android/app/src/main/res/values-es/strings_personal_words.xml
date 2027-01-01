@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="word_library">Diccionarios</string>
+    <string name="word_actions">Acciones del diccionario</string>
+    <string name="word_selected">%1$d seleccionados</string>
+    <string name="word_search">Buscar palabras, lecturas o códigos</string>
+    <string name="word_text">Palabra o frase</string>
+    <string name="word_reading">Lectura</string>
+    <string name="word_mandarin">Pinyin</string>
+    <string name="word_cantonese">Jyutping (tonos 1–6)</string>
+    <string name="word_japanese">Kana o rōmaji</string>
+    <string name="word_english">Ortografía</string>
+    <string name="word_reading_hint">Separa sílabas con espacios y lecturas con comas.</string>
+    <string name="word_discard">¿Descartar los cambios sin guardar?</string>
+    <string name="word_invalid">Revisa la palabra y las lecturas del idioma elegido. No se pueden guardar datos confidenciales.</string>
+    <string name="word_history">Recordar las palabras usadas</string>
+    <string name="word_create">Creación automática</string>
+    <string name="word_manual">Añadido a mano</string>
+    <string name="word_learned">Aprendido</string>
+    <string name="word_filter">Origen o estado</string>
+    <string name="word_order">Ordenar por</string>
+    <string name="word_period">Último uso</string>
+    <string name="word_today">Hoy</string>
+    <string name="word_days">Últimos %1$d días</string>
+    <string name="word_recent">Más recientes</string>
+    <string name="word_count">Frecuencia</string>
+    <string name="word_added">Fecha de adición</string>
+    <string name="word_times">Usos %1$d</string>
+    <string name="word_delete">¿Eliminar las entradas seleccionadas (%1$d), su historial y el aprendizaje asociado?</string>
+    <string name="word_import_dynamic">Importar diccionario dinámico firmado (ZIP)</string>
+    <string name="word_training">Entrenamiento personalizado</string>
+    <string name="word_training_sources">El entrenamiento usa el historial local disponible de los diccionarios nativos y de Rime sin importación manual.</string>
+    <string name="word_training_counts">Entradas válidas nativas %1$d / Rime %2$d</string>
+    <string name="word_training_empty">Aún no hay historial válido para el entrenamiento.</string>
+    <string name="word_training_busy">Entrada o mantenimiento en curso. Inténtalo más tarde.</string>
+    <string name="word_training_frequency">Frecuencias de uso actualizadas.</string>
+    <string name="word_reset_usage">Borrar historial de uso</string>
+    <string name="word_reset_auto">Eliminar palabras aprendidas</string>
+    <string name="word_clear">Vaciar diccionario personal</string>
+    <string name="word_clear_all">Vaciar todos los diccionarios personales</string>
+    <string name="word_all_languages">todos los idiomas</string>
+    <string name="word_reset_usage_hint">¿Borrar el historial de %1$s? Solo quedarán las entradas manuales y fijadas con los contadores a cero.</string>
+    <string name="word_reset_auto_hint">¿Eliminar las palabras aprendidas de %1$s? Se conservarán las manuales y fijadas con sus contadores.</string>
+    <string name="word_clear_hint">¿Eliminar las palabras personales y el aprendizaje de %1$s, incluidas las entradas manuales y fijadas? Rime no cambiará.</string>
+    <string name="word_clear_links">¿Borrar las asociaciones y restablecer el modelo de orden personal? Se conservarán las palabras.</string>
+    <string name="word_training_native">Se procesó el historial nativo. El de Rime no está disponible por ahora.</string>
+    <string name="word_training_unavailable">No hay historial nativo. El de Rime no está disponible por ahora.</string>
+</resources>

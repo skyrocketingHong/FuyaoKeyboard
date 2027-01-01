@@ -15,7 +15,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
 import ing.fuyaoskyrocket.keyboard.lm.readPacket
-import ing.fuyaoskyrocket.keyboard.lm.protectTo
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.utils.appContext
 import ing.fuyaoskyrocket.keyboard.utils.queryFileName
@@ -68,9 +67,10 @@ object RimeBackups {
                     }
                 }
             }
-            val (snapshots, personal) = protection.readArchive(archive, staging) {
+            val (snapshots, personal) = protection.readArchive(archive, staging, skipLegacy = !protection.learning) {
                 readPacket(it,protection,BackupProtection.LEARNING)
             }
+            if (protection.learning) require(personal != null)
             val merge: ((String) -> Unit)? = personal?.let { data ->
                 { id -> LocalLearning.merge(data, id) }
             }
@@ -88,10 +88,8 @@ object RimeBackups {
         val archive = shareRoot.resolve("FuyaoKeyboard-${System.currentTimeMillis()}.${RimeSyncArchive.EXTENSION}")
         val staging = Files.createTempDirectory(appContext.cacheDir.toPath(), "rime-export-").toFile()
         try {
-            val attachment = if (protection.learning) staging.resolve(BackupProtection.LEARNING).also {
-                LocalLearning.snapshot(protection.history).protectTo(it, protection, BackupProtection.LEARNING)
-            } else null
-            protection.writeArchive(deviceDirectory,archive,staging,attachment)
+            // Even after restoring an older mixed archive, send back only the Rime snapshot.
+            protection.writeArchive(deviceDirectory, archive, staging, null, RimeRepository.rimeDir)
             return archive
         } finally {
             staging.deleteRecursively()

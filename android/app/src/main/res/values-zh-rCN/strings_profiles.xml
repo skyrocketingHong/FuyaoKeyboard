@@ -46,7 +46,7 @@
     <string name="profiles_native_model">当前模型仅支持简体中文。未安装模型时仍可使用基础词库。</string>
     <string name="profiles_rime_model">当前模型仅支持简体中文。重排只改变 Rime 候选的顺序，联想在上屏后显示。两项都关闭时保留 Rime 原始结果。</string>
     <string name="profiles_learn">学习此方案的选词</string>
-    <string name="profiles_learn_note">需同时开启“输入模型”中的个性化学习。</string>
+    <string name="profiles_learn_note">需在“原生词库”的“学习与隐私”中开启个性化学习。</string>
     <string name="profiles_model_note">每个输入方案可分别设置候选重排和上屏后联想。</string>
     <string name="profiles_predict">上屏后联想</string>
     <string name="profiles_engine">输入引擎</string>

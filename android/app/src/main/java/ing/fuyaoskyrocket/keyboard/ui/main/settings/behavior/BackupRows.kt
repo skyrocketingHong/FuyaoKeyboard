@@ -22,6 +22,13 @@ import ing.fuyaoskyrocket.ui.AppUiTheme
 import ing.fuyaoskyrocket.ui.component.*
 
 internal val BackupPart.label get() = when (this) {
+    BackupPart.NativeBase -> R.string.backup_native_base
+    BackupPart.Dynamic -> R.string.native_dictionary_dynamic
+    BackupPart.Imported -> R.string.dictionary_source_imported
+    BackupPart.PersonalMandarin -> R.string.native_dictionary_mandarin
+    BackupPart.PersonalCantonese -> R.string.native_dictionary_cantonese
+    BackupPart.PersonalJapanese -> R.string.native_dictionary_japanese
+    BackupPart.PersonalEnglish -> R.string.native_dictionary_english
     BackupPart.Settings -> R.string.portable_settings
     BackupPart.Clipboard -> R.string.portable_clipboard
     BackupPart.Phrases -> R.string.portable_phrases
@@ -54,6 +61,8 @@ internal fun sizeLabel(bytes: Long) = Formatter.formatShortFileSize(LocalContext
 internal val BackupGroup.title get() = when (this) {
     BackupGroup.Appearance -> R.string.backup_appearance
     BackupGroup.Rime -> R.string.rime_title
+    BackupGroup.Native -> R.string.native_dictionary_title
+    BackupGroup.Personal -> R.string.lm_terms
     BackupGroup.Input -> R.string.lm_mode
     BackupGroup.Voice -> R.string.voice_input_title
     BackupGroup.History -> R.string.backup_history_group
@@ -61,10 +70,11 @@ internal val BackupGroup.title get() = when (this) {
 }
 
 internal val BackupPart.restoreAction get() = when (this) {
+    in BackupPart.languages, BackupPart.Imported,
     BackupPart.Dictionaries, BackupPart.Learning, BackupPart.Vocabulary, BackupPart.Associations, BackupPart.Phrases -> R.string.backup_merged
     BackupPart.Schemas -> R.string.backup_deploy
     BackupPart.PersonalModels -> R.string.backup_model_check
-    BackupPart.TextModel, BackupPart.Speech, BackupPart.Npu, BackupPart.Font, BackupPart.Emoji -> R.string.backup_validated
+    BackupPart.NativeBase, BackupPart.Dynamic, BackupPart.TextModel, BackupPart.Speech, BackupPart.Npu, BackupPart.Font, BackupPart.Emoji -> R.string.backup_validated
     else -> R.string.backup_replace
 }
 
@@ -98,7 +108,7 @@ internal fun Selection(
         trailing = { select(available) }
     )
     for (group in BackupGroup.entries) {
-        val rows = group.parts.filter { manifest == null || it in manifest.selected }
+        val rows = group.parts.filter { if (manifest == null) it !in BackupPart.legacy else it in manifest.selected }
         if (rows.isEmpty()) continue
         val possible = group.parts intersect available
         val count = possible.count { it in selected }

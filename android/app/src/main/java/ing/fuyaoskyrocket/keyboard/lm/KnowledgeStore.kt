@@ -36,6 +36,26 @@ internal class KnowledgeStore(private val folder: File, private val trusted: Str
         }
     }
 
+    /** Only the two published versions belong to a portable backup. Never copy temporary files. */
+    fun files(): List<File> {
+        val record = receipt() ?: return emptyList()
+        return listOf(pointer) + listOfNotNull(record.active, record.previous).flatMap { id ->
+            val directory = folder.resolve(id)
+            require(Files.isDirectory(directory.toPath(), LinkOption.NOFOLLOW_LINKS))
+            limits.keys.map(directory::resolve)
+        }
+    }
+
+    suspend fun checkArchive(installed: KnowledgeStore? = null) {
+        val record = requireNotNull(receipt())
+        val expected = files().toSet()
+        require(folder.walkTopDown().filter { it.isFile }.toSet() == expected)
+        val current = verify(record.active)
+        val prior = record.previous?.let { verify(it).version } ?: 0
+        require(record.version == current.version && record.highest == maxOf(prior, current.version))
+        require(record.highest >= (installed?.receipt()?.highest ?: 0))
+    }
+
     private suspend fun verify(id: String): KnowledgeLexicon {
         val directory = folder.resolve(id)
         require(Files.isDirectory(directory.toPath(), LinkOption.NOFOLLOW_LINKS))

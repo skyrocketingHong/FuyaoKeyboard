@@ -4,12 +4,11 @@
     <string name="history_import_local">导入本机同步快照</string>
     <string name="history_import_file">选择快照或备份文件</string>
     <string name="history_import_confirm">从快照或未加密的 Rime 备份读取拼音词条。仅在本机加密保存词条、词频和编码摘要，同词同音保留较高词频。不会启动同步、写入 Rime 或覆盖个人词库。</string>
-    <string name="history_import_count">已保存 %1$d 条词音记录</string>
     <string name="history_import_result">新增 %1$d 条，更新 %2$d 条，重复 %3$d 条，跳过 %4$d 条。</string>
     <string name="history_import_no_snapshot">没有可导入的本机拼音快照。请先在 Rime 中手动同步，或选择文件。</string>
     <string name="history_import_failed">导入失败。请使用完整的拼音快照或未加密的 Rime 词库备份，检查文件权限与存储空间。</string>
     <string name="history_import_clear">清除导入记录</string>
-    <string name="history_import_clear_note">只清除手动导入的记录。个人词库、原始快照和历史索引设置均会保留。</string>
+    <string name="history_import_clear_note">只清除手动导入的记录，保留个人词条和原始快照。</string>
     <string name="history_import_cleared">已清除导入记录</string>
     <string name="history_import_clear_failed">未能清除导入记录</string>
 </resources>

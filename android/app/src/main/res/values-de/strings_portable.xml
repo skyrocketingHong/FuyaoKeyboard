@@ -5,13 +5,13 @@
     <string name="portable_empty">Keine Daten für die Auswahl vorhanden.</string>
     <string name="portable_retrain">Daten wiederhergestellt. Nicht passende persönliche Modelle müssen neu trainiert werden.</string>
     <string name="portable_choose">Zu sichernde Daten auswählen.</string>
-    <string name="portable_restore">Nur vertrauenswürdige Sicherungen verwenden. Wörterbücher, Lerndaten und Phrasen werden zusammengeführt, andere ausgewählte Daten ersetzt. App danach erneut öffnen.</string>
+    <string name="portable_restore">Nur vertrauenswürdige Sicherungen verwenden. Persönliche Einträge, importierte Wörter, Rime-Benutzerwörterbücher und Phrasen werden zusammengeführt. Andere ausgewählte Daten werden ersetzt. Die App nach dem Beenden erneut öffnen.</string>
     <string name="portable_missing">Keine Daten</string>
     <string name="portable_skip">Nicht ausgewählt</string>
     <string name="portable_builtin">In der App enthalten. Lokal kompilieren.</string>
     <string name="portable_npu_missing">Kein übertragbares Paket. Auf dem Zielgerät neu vorbereiten.</string>
     <string name="portable_blocked">Gerät oder Modell inkompatibel. Lokal neu vorbereiten.</string>
-    <string name="portable_require">Für die Ersteinrichtung sind Rime-Schemata erforderlich.</string>
+    <string name="portable_require">Für die Ersteinrichtung das native Basiswörterbuch oder Rime-Schemata wählen.</string>
     <string name="portable_detail">%1$d Dateien, %2$s</string>
     <string name="portable_private">Die Sicherung ist passwortgeschützt. Persönliche Modelle enthalten Prüfdaten zur Wortauswahl.</string>
     <string name="portable_settings">Einstellungen, Tastatur und zuletzt verwendet</string>

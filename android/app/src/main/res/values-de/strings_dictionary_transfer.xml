@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_dictionary_files">Rime-Wörterbücher und Benutzerdaten</string>
+    <string name="rime_custom_phrases">Eigene Phrasen</string>
+    <string name="rime_config_transfer">Rime-Konfiguration sichern und wiederherstellen</string>
+    <string name="sync_rime_only">Rime synchronisiert. Die Synchronisierung des persönlichen Wörterbuchs pausiert, solange das Lernen deaktiviert ist.</string>
+    <string name="backup_native_base">Basiswörterbuch (alle Sprachen)</string>
+    <string name="backup_requires_rime">Zum Zusammenführen von Rime-Wörterbüchern Rime-Schemata auswählen oder vorher installieren.</string>
+    <string name="backup_legacy_requires_rime">Für die Ersteinrichtung sind Rime-Schemata erforderlich.</string>
+</resources>

@@ -3,7 +3,6 @@
 <resources>
     <string name="dictionary_source_imported">Импорт из Rime</string>
     <string name="dictionary_import_manage">Управление импортом</string>
-    <string name="dictionary_import_browse">Посмотреть импортированные слова</string>
     <string name="dictionary_import_search">Поиск по иероглифам или полному коду</string>
     <string name="dictionary_import_frequency">Частота в Rime %1$d</string>
     <string name="dictionary_import_empty">Импортированных слов пока нет</string>
@@ -11,7 +10,7 @@
     <string name="dictionary_import_locked">Разблокируйте устройство и дождитесь завершения восстановления данных.</string>
     <string name="dictionary_import_matches">Найдено пар слов и чтений: %1$d</string>
     <string name="native_dictionary_title">Словари Fuyao</string>
-    <string name="native_dictionary_summary">Просмотр слов по языкам и управление импортом</string>
+    <string name="native_dictionary_summary">Управление словарями и личными словами по языкам</string>
     <string name="native_dictionary_language">Язык словаря</string>
     <string name="native_dictionary_source">Источник словаря</string>
     <string name="native_dictionary_base">Базовый словарь</string>

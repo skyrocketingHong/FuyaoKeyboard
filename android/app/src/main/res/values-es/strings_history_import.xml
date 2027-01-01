@@ -4,12 +4,11 @@
     <string name="history_import_local">Importar copia de sincronización local</string>
     <string name="history_import_file">Elegir instantánea o copia de seguridad</string>
     <string name="history_import_confirm">Se leen términos pinyin de una instantánea o una copia de Rime sin cifrar. Solo se guardan cifrados en este dispositivo los términos, las frecuencias y los resúmenes de los códigos. En caso de duplicados se conserva la frecuencia mayor. No se inicia ninguna sincronización ni se modifica Rime o el diccionario personal.</string>
-    <string name="history_import_count">%1$d pares de palabra y lectura guardados</string>
     <string name="history_import_result">Nuevos %1$d, actualizados %2$d, duplicados %3$d, omitidos %4$d.</string>
     <string name="history_import_no_snapshot">No hay ninguna instantánea local de pinyin válida. Sincroniza Rime manualmente o elige un archivo.</string>
     <string name="history_import_failed">No se pudo importar. Comprueba la instantánea de pinyin o la copia de Rime sin cifrar, los permisos y el espacio disponible.</string>
     <string name="history_import_clear">Borrar registros importados</string>
-    <string name="history_import_clear_note">Solo se borran los registros importados manualmente. Se conservan el diccionario personal, los originales y los ajustes del índice.</string>
+    <string name="history_import_clear_note">Solo se borrarán los registros importados. Se conservarán las palabras personales y las copias originales.</string>
     <string name="history_import_cleared">Registros importados borrados</string>
     <string name="history_import_clear_failed">No se pudieron borrar los registros importados</string>
 </resources>

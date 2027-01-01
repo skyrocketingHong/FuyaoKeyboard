@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="backup_learning">同步個人學習資料和模型</string>
-    <string name="backup_learning_hint">包含個人詞庫、選詞偏好、校正和統計紀錄。學習附件一律加密。</string>
+    <string name="backup_learning">還原舊版學習附件</string>
+    <string name="backup_learning_hint">僅適用於舊版備份。關閉時僅合併 Rime 使用者詞庫。回傳檔案只包含 Rime 資料。</string>
     <string name="backup_history">包含歷史模型版本</string>
     <string name="backup_full">加密整份備份</string>
     <string name="backup_full_hint">需使用新版扶搖鍵盤。舊版鍵盤和電腦版 Rime 無法開啟此格式。</string>

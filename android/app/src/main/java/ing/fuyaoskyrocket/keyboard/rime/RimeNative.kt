@@ -38,6 +38,7 @@ internal object RimeNative {
     @JvmStatic external fun deploy(full: Boolean)
     @JvmStatic external fun sync()
     @JvmStatic external fun closeDictionaries(): Boolean
+    @JvmStatic external fun backupUserDictionary(name: String): Boolean
     @JvmStatic external fun setClient(packageName: String)
     @JvmStatic external fun snapshot(paged: Boolean): RimeFrame?
     @JvmStatic external fun processKey(key: Int, modifiers: Int, paged: Boolean): RimeFrame?

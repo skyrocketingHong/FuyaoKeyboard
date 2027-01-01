@@ -3,7 +3,6 @@
 <resources>
     <string name="dictionary_source_imported">Rime-Importe</string>
     <string name="dictionary_import_manage">Importe verwalten</string>
-    <string name="dictionary_import_browse">Importierte Einträge anzeigen</string>
     <string name="dictionary_import_search">Nach chinesischen Zeichen suchen oder vollständigen Code eingeben</string>
     <string name="dictionary_import_frequency">Häufigkeit in Rime %1$d</string>
     <string name="dictionary_import_empty">Noch keine importierten Einträge</string>
@@ -11,7 +10,7 @@
     <string name="dictionary_import_locked">Entsperren Sie das Gerät und warten Sie, bis die Daten wiederhergestellt sind.</string>
     <string name="dictionary_import_matches">Gefundene Wort-Lesart-Paare: %1$d</string>
     <string name="native_dictionary_title">Native Wörterbücher</string>
-    <string name="native_dictionary_summary">Einträge nach Sprache durchsuchen und Importe verwalten</string>
+    <string name="native_dictionary_summary">Wörterbücher und persönliche Einträge nach Sprache verwalten</string>
     <string name="native_dictionary_language">Wörterbuchsprache</string>
     <string name="native_dictionary_source">Wörterbuchquelle</string>
     <string name="native_dictionary_base">Grundwörterbuch</string>

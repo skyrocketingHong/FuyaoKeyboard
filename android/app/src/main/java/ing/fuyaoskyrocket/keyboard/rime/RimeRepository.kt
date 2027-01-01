@@ -20,7 +20,6 @@ import kotlinx.coroutines.withTimeout
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.lm.HistoryRefresh
-import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
 import ing.fuyaoskyrocket.keyboard.lm.PersonalTraining
 import ing.fuyaoskyrocket.keyboard.daemon.RimeConnection
 import ing.fuyaoskyrocket.keyboard.daemon.RimeDaemon
@@ -320,6 +319,12 @@ object RimeRepository {
         }
     }
 
+    /** Configuration-only backups must not merge or export any user dictionaries. */
+    internal suspend fun configurationSnapshot(save: suspend () -> Unit) = guarded {
+        awaitIdleBeforeChange(connection)
+        save()
+    }
+
     /** Keep the repository mutex for stable snapshot reads, without keeping the input lock. */
     internal suspend fun portableSnapshot(idleOnly: Boolean = false, save: suspend (File) -> Unit) = guarded {
         val directory = useWorkspace(idleOnly = idleOnly) {
@@ -328,22 +333,41 @@ object RimeRepository {
                 syncDirectory(connection)
             }
         }
-        readHistory(directory)
         save(directory)
     }
 
     suspend fun sync() = portableSnapshot { }
 
-    internal suspend fun syncHistoryWhenIdle() = guarded {
-        if (!HistoryRefresh.enabled || !files.hasSchemaSource()) return@guarded
-        val directory = useWorkspace(idleOnly = true) {
-            if (!HistoryRefresh.enabled) return@useWorkspace null
-            withContext(NonCancellable + Dispatchers.IO) {
-                syncLocked(connection)
-                syncDirectory(connection)
+    /** Only the local databases are exported. sync_user_data would also merge other devices. */
+    internal suspend fun <T> withTrainingHistory(read: (List<File>, Long) -> T): T = withContext(Dispatchers.IO) {
+        if (mutex.isLocked || PersonalTraining.typing) throw RimeInputBusyException()
+        guarded {
+            fun databases() = checkNotNull(rimeDir.listFiles()).filter { it.name.endsWith(".userdb") }
+                .map {
+                    require(Files.isDirectory(it.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                    RimeSyncArchive.validateDatabaseFilename(it.name + ".txt")
+                }.sorted().also { require(it.size <= 4096) }
+            val installed = rimeDir.listFiles().orEmpty().filter { it.name.endsWith(".schema.yaml") }
+                .map { it.name.removeSuffix(".schema.yaml") }
+            if (!files.hasDeployedSchema(installed) || databases().isEmpty())
+                return@guarded read(emptyList(), HistoryRefresh.revision)
+            val (snapshots, revision) = useWorkspace(idleOnly = true) {
+                val directory = syncDirectory(connection)
+                val names = databases()
+                val snapshots = names.map { directory.resolve("$it.userdb.txt") }
+                require(snapshots.none { Files.isSymbolicLink(it.toPath()) })
+                if (HistoryRefresh.needsExport || HistoryRefresh.snapshotStale || snapshots.any { !it.isFile }) {
+                    check(directory.isDirectory || directory.mkdirs())
+                    HistoryRefresh.markExportPending()
+                    connection.runOnReady { rimeBackupDictionaries(names) }
+                    HistoryRefresh.snapshotReady()
+                }
+                snapshots to HistoryRefresh.revision
             }
+            // Release the input session before reading the files. The repository lock protects exports.
+            require(snapshots.sumOf { it.length() } <= 256L shl 20)
+            read(snapshots, revision)
         }
-        if (directory != null) readHistory(directory)
     }
 
     suspend fun deviceName(): String = guarded {
@@ -395,7 +419,6 @@ object RimeRepository {
                 }
             }
             withContext(NonCancellable + Dispatchers.IO) {
-                readHistory(output)
                 afterSync(output)
             }
         } catch (error: Exception) {
@@ -422,23 +445,12 @@ object RimeRepository {
         refreshLocked(api)
     }
 
-    private suspend fun readHistory(directory: File) = withContext(Dispatchers.IO) {
-        runCatching { LocalLearning.updateHistory(directory) }.onFailure { LocalLearning.releaseHistory() }
-        Unit
-    }
-
     /** Only read the last completed export for this device. Never load librime or sync here. */
     internal suspend fun <T> withLocalHistory(read: (File) -> T): T = withContext(Dispatchers.IO) {
         mutex.withLock {
             check(!HistoryRefresh.snapshotStale)
             read(historyDirectory(rimeDir))
         }
-    }
-
-    suspend fun refreshLearningHistory() {
-        if (!ing.fuyaoskyrocket.keyboard.lm.ModelPolicy.learning() ||
-            !ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs.getInstance().keyboard.lmHistory.getValue()) return
-        withLocalHistory { LocalLearning.updateHistory(it) }
     }
 
     /** Effective config of `configId` (patches from `<configId>.custom.yaml` included). */
@@ -530,6 +542,7 @@ object RimeRepository {
             }
         }
         val result = RimeDeployState.Finished(full, success = errors.isEmpty(), log, errors)
+        if (result.success) HistoryRefresh.changed()
         if (loaded) {
             refreshSchemasQuietly(api)
         } else {

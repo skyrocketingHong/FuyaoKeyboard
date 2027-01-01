@@ -80,6 +80,8 @@ fun RimeHomeScreen(
     onOpenFiles: () -> Unit,
     onOpenUpdates: () -> Unit,
     onBackup: () -> Unit,
+    onUserDictionary: () -> Unit,
+    onPhrases: () -> Unit,
 ) {
     val engine by viewModel.engine.collectAsStateWithLifecycle()
     val schemas by viewModel.schemas.collectAsStateWithLifecycle()
@@ -146,10 +148,14 @@ fun RimeHomeScreen(
                     onSync = viewModel::sync
                 )
             }
-            SettingsGroup {
+            FuyaoSettingsGroup(stringResource(R.string.rime_dictionary_files)) {
                 SettingsDestination(R.string.rime_config_files, summary = stringResource(R.string.rime_files_hint), onClick = onOpenFiles)
+                SettingsDestination(R.string.rime_custom_phrases, summary = "custom_phrase.txt", onClick = onPhrases)
+                SettingsDestination(R.string.rime_backup_title, summary = stringResource(R.string.rime_backup_export_hint), onClick = onUserDictionary)
+            }
+            SettingsGroup {
                 SettingsDestination(R.string.rime_updates, summary = stringResource(R.string.rime_updates_hint), onClick = onOpenUpdates)
-                SettingsDestination(R.string.export_user_data, onClick = onBackup)
+                SettingsDestination(R.string.rime_config_transfer, onClick = onBackup)
             }
             Schemas(
                 exits = exits,

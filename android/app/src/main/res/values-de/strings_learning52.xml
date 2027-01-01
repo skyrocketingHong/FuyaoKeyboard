@@ -4,7 +4,7 @@
     <string name="learn_association">Fortsetzungen aus dem Kontext lernen</string>
     <string name="learn_recall">Gelernte Phrasen vorschlagen</string>
     <string name="learn_keys">Tippgewohnheiten lernen</string>
-    <string name="learn_keys_note">Bestätigte Korrekturen verbessern die Vorschläge. Berührungsstatistiken bleiben auf diesem Gerät. Die unscharfe Pinyin-Suche von Rime hat Vorrang.</string>
+    <string name="learn_keys_note">Bei aktivem persönlichen Lernen werden bestätigte Korrekturen verwendet. Tippstatistiken bleiben auf diesem Gerät.</string>
     <string name="learn_calibration">Tastenkalibrierung (nur für diese Installation)</string>
     <string name="learn_calibration_note">Nur die aktuelle Installation auf diesem Gerät kann die Kalibrierung wiederherstellen. Bei der Deinstallation wird der Geräteschlüssel gelöscht.</string>
     <string name="learn_links">Phrasenverknüpfungen</string>
@@ -17,9 +17,8 @@
     <string name="learn_vocab_hash">Prüfsumme des Vokabulars</string>
     <string name="learn_switch_note">Aktives persönliches Modell wechseln und die anderen gespeicherten Versionen behalten?</string>
     <string name="learn_switch_version">Diese Version verwenden</string>
-    <string name="learn_search">Persönliches Wörterbuch durchsuchen</string>
     <string name="sync_page">Automatische Sicherung und Synchronisierung</string>
-    <string name="sync_overview">Verschlüsselte Lerndaten in einem Ordner oder über WebDAV verwalten</string>
+    <string name="sync_overview">Verschlüsselte Wörterbücher über gemeinsamen Ordner oder WebDAV synchronisieren</string>
     <string name="sync_backup">Lerndaten regelmäßig sichern</string>
     <string name="sync_enable">Geräte synchronisieren</string>
     <string name="sync_location">Eigenen Ordner auswählen</string>
@@ -31,7 +30,7 @@
     <string name="sync_password">Passphrase zur Wiederherstellung (12–256 Zeichen)</string>
     <string name="sync_confirm">Passphrase zur Wiederherstellung wiederholen</string>
     <string name="sync_hint">Verwende auf allen Geräten denselben Ordner und dieselbe Passphrase. Die Zugangsdaten sind auf diesem Gerät geschützt. Bewahre die Passphrase zur Wiederherstellung separat auf.</string>
-    <string name="sync_scope">Enthält Lerndaten, Phrasenverknüpfungen und das persönliche Wörterbuch. Die Tastenkalibrierung bleibt auf diesem Gerät.</string>
+    <string name="sync_scope">Sprachen für Einträge, Verlauf, Kontext und Einstellungen auswählen. Rime lässt sich separat synchronisieren.</string>
     <string name="sync_wifi">Nur über WLAN</string>
     <string name="sync_device">Gerätename</string>
     <string name="sync_rime">Rime-Benutzerwörterbücher einschließen</string>
@@ -46,7 +45,7 @@
     <string name="sync_pending">Warten auf den Leerlauf</string>
     <string name="sync_running">Verschlüsselte Daten werden übertragen</string>
     <string name="sync_failed">Übertragung fehlgeschlagen. Prüfe Ordner, Netzwerk, Passphrase und freien Speicherplatz. Vorhandene Daten bleiben erhalten.</string>
-    <string name="sync_blocked">Aktiviere persönliche Vorschläge und schließe die Tastatur. Versuche es erneut, wenn das Gerät im Leerlauf ist.</string>
+    <string name="sync_blocked">Tastatur schließen und im Leerlauf erneut versuchen. Für persönliche Wörterbücher das Lernen aktivieren.</string>
     <string name="sync_saved">Letzte erfolgreiche Übertragung</string>
     <string name="sync_wait_wifi">Warten auf WLAN</string>
     <string name="sync_invalid">Prüfe Ordner und Zugangsdaten. Beide Passphrasen müssen übereinstimmen.</string>
@@ -78,11 +77,8 @@
     <string name="learn_special_note">Auch kurze Modellnamen wie ROS2.</string>
     <string name="learn_sentence">Aus Wortfolgen lernen</string>
     <string name="learn_sentence_note">Bestätigte Wörter kombinieren und beim Senden über die Tastatur stärker gewichten.</string>
-    <string name="learn_wait">Warten auf Leerlauf, ausreichenden Akkustand und Speicherplatz</string>
-    <string name="learn_fresh">Keine neuen Auswahländerungen</string>
     <string name="learn_pairs">Gültige Alternativwahlen</string>
     <string name="learn_last">Letztes Training</string>
-    <string name="learn_next">Frühestes automatisches Training</string>
     <string name="learn_compare">Richtige Reihenfolge vorher / nachher</string>
     <string name="learn_counts">Gespeichert / gültig / lokal gesamt</string>
     <string name="learn_positive">Erste Wahl / beim Senden behalten</string>

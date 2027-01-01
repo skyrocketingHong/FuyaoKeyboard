@@ -18,12 +18,19 @@ import java.util.zip.ZipOutputStream
 
 internal enum class BackupPart {
     Settings, Clipboard, Phrases, Themes, Schemas, Dictionaries, Removed,
-    TextModel, Learning, Vocabulary, PersonalModels, Speech, Npu, Font, Emoji, Associations, KeyCalibration;
+    TextModel, Learning, Vocabulary, PersonalModels, Speech, Npu, Font, Emoji, Associations, KeyCalibration,
+    NativeBase, Dynamic, Imported, PersonalMandarin, PersonalCantonese, PersonalJapanese, PersonalEnglish;
 
     fun directory(root: File) = root.resolve(name)
+
     companion object {
-        val personal = setOf(Learning, Vocabulary, PersonalModels)
-        val defaults = entries.toSet() - setOf(KeyCalibration, Associations)
+        // Learning/Vocabulary/Associations are still readable in old archives and saved schedules.
+        val legacy = setOf(Learning, Vocabulary, Associations)
+        val languages = mapOf(PersonalMandarin to "pinyin", PersonalCantonese to "jyutping",
+            PersonalJapanese to "romaji", PersonalEnglish to "english")
+        val personal = languages.keys + PersonalModels
+        val resources = setOf(NativeBase, Dynamic, Imported)
+        val defaults = entries.toSet() - legacy - KeyCalibration - Dynamic - Imported
         val rime = setOf(Schemas, Dictionaries, Removed)
     }
 }
@@ -151,6 +158,10 @@ internal class PortableArchive(private val report: (TransferProgress) -> Unit) {
         private val entries: List<ZipCentralDirectory.Entry>
     ) {
         fun contains(part: BackupPart, path: String) = entries.any { it.name == "${part.name}/$path" }
+        fun hasInputSource(selected: Set<BackupPart>): Boolean =
+            BackupPart.NativeBase in selected && contains(BackupPart.NativeBase, "native-base.fydict") ||
+                BackupPart.Schemas in selected && hasSchema()
+
         fun hasSchema() = entries.any { it.size > 0 && it.name.startsWith("Schemas/") &&
             it.name.count { c -> c == '/' } == 1 && it.name.endsWith(".schema.yaml") }
 

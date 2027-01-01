@@ -5,13 +5,13 @@
     <string name="portable_empty">В выбранных разделах нет данных.</string>
     <string name="portable_retrain">Данные восстановлены. Обучите несовместимые персональные модели заново.</string>
     <string name="portable_choose">Выберите данные для копирования.</string>
-    <string name="portable_restore">Используйте только доверенные копии. Словари, обучение и фразы будут объединены. Остальные выбранные данные будут заменены. После закрытия откройте приложение снова.</string>
+    <string name="portable_restore">Восстанавливайте только надёжные копии. Записи личного словаря, импортированные слова, пользовательские словари Rime и сохранённые фразы будут объединены. Остальные выбранные данные будут заменены. После закрытия приложения откройте его снова.</string>
     <string name="portable_missing">Нет данных</string>
     <string name="portable_skip">Не выбрано</string>
     <string name="portable_builtin">Входит в приложение. Компиляция на устройстве.</string>
     <string name="portable_npu_missing">Нет переносимого пакета. Подготовьте модель на новом устройстве.</string>
     <string name="portable_blocked">Устройство или модель несовместимы. Повторите подготовку.</string>
-    <string name="portable_require">Для первой настройки нужны схемы Rime.</string>
+    <string name="portable_require">При первой настройке выберите базовый словарь встроенного движка или схемы Rime.</string>
     <string name="portable_detail">Файлов %1$d, %2$s</string>
     <string name="portable_private">Копия защищена паролем. Персональные модели включают хеши выбора слов для проверки.</string>
     <string name="portable_settings">Настройки, клавиатура и недавние элементы</string>

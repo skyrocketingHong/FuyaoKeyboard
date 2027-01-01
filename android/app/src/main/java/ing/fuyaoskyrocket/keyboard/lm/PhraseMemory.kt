@@ -49,7 +49,14 @@ private fun prefixKeys(text: String): List<String> {
         /** Use confirmed commits, dictionary word spans and ICU boundaries, never arbitrary character splits. */
         fun learn(word: String, context: String, choice: LearnFeedback, dictionary: PinyinLexicon?,
                   epoch: Stamp?, parent: Stamp?): PhraseEvidence {
-            require(dictionaryTerm(word))
+            val language = wordLanguage(choice.schema.removePrefix("native:").takeIf { choice.schema.startsWith("native:") } ?: "pinyin")
+            require(wordAllowed(language, word))
+            if (language != "pinyin" || !dictionaryTerm(word)) {
+                val raw = choice.code
+                val actual = if (choice.prediction || choice.correction != null || raw.length !in 1..128) ""
+                    else actualId(choice.schema, choice.dictionary, raw.lowercase())
+                return PhraseEvidence(actual = actual)
+            }
             val code = choice.code.takeIf { !choice.prediction && choice.correction == null &&
                 it.length in 2..128 && it.all { c -> c in 'a'..'z' || c in '2'..'9' || technicalTerm(word) && c in '0'..'9' } }.orEmpty()
             val actual = if (code.isNotEmpty() && choice.schema.isNotBlank() && choice.dictionary.isNotBlank())
@@ -106,8 +113,9 @@ private fun prefixKeys(text: String): List<String> {
     }
 }
 
-internal data class Recall(val text: String, val exact: Boolean, val count: Int, val used: Long = 0) {
-    fun established(now: Long) = exact && count >= 4 && used > 0 && now - used in 0..(90L * 86400000)
+internal data class Recall(val text: String, val exact: Boolean, val count: Int, val used: Long = 0,
+    val pinned: Boolean = false, val manual: Boolean = false) {
+    fun established(now: Long) = exact && (pinned || count >= 4 && used > 0 && now - used in 0..(90L * 86400000))
     override fun toString() = "Recall(exact=$exact, count=$count)"
 }
 
@@ -149,6 +157,7 @@ internal class PhraseMemory(var preferences: Preferences) {
             }
             return
         }
+        if (row.language != "pinyin") return
         val evidence = row.memory ?: return
         val text = terms[row.word]?.takeIf(::isPhrase) ?: return
         if (row.key in sources || preferences.blocks(row.word)) return

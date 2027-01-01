@@ -46,7 +46,7 @@
     <string name="profiles_native_model">現在のモデルは簡体字中国語のみ対応しています。モデルなしでもオフライン辞書を使用できます。</string>
     <string name="profiles_rime_model">モデルは簡体字中国語のみ対応しています。並べ替えは Rime の既存候補のみが対象です。予測は確定後に表示されます。両方をオフにすると Rime 本来の結果を使います。</string>
     <string name="profiles_learn">このプロファイルの選択を学習</string>
-    <string name="profiles_learn_note">「入力モデル」で「個人学習」を有効にしてください。</string>
+    <string name="profiles_learn_note">辞書の「学習とプライバシー」で個人向け学習を有効にしてください。</string>
     <string name="profiles_model_note">プロファイルごとに候補の並べ替えと確定後の予測を個別に設定できます。</string>
     <string name="profiles_predict">確定後に予測</string>
     <string name="profiles_engine">入力エンジン</string>

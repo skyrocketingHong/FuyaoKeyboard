@@ -624,13 +624,13 @@ internal object TextModels {
         }
     }
 
-    suspend fun importFrom(uri: Uri, tree: Boolean) = install { zip ->
+    suspend fun importFrom(uri: Uri, tree: Boolean, dynamic: Boolean = false) = install(dynamic) { zip, limit ->
         val resolver = appContext.contentResolver
         if (tree) writeDirectoryPackage(resolver, uri, zip)
-        else checkNotNull(resolver.openInputStream(uri)).use { it.copyBounded(zip, MODEL_ZIP_LIMIT) }
+        else checkNotNull(resolver.openInputStream(uri)).use { it.copyBounded(zip, limit) }
     }
 
-    suspend fun download(url: String, hash: String) = install { zip ->
+    suspend fun download(url: String, hash: String, dynamic: Boolean = false) = install(dynamic) { zip, limit ->
         require(hash.matches(modelChecksum) && validModelUrl(url))
         val source = URL(url)
         require(source.protocol == "https" && source.userInfo == null)
@@ -640,7 +640,7 @@ internal object TextModels {
             connection.readTimeout = 30000
             connection.instanceFollowRedirects = false
             check(connection.responseCode == 200)
-            connection.inputStream.use { it.copyBounded(zip, MODEL_ZIP_LIMIT) }
+            connection.inputStream.use { it.copyBounded(zip, limit) }
             if (!hash.equals(zip.digest(), ignoreCase = true)) throw ModelImportFailure(ImportProblem.Damaged)
         } finally {
             connection.disconnect()
@@ -648,13 +648,16 @@ internal object TextModels {
     }
 
     private val installing = Mutex()
-    private suspend fun install(source: suspend (File) -> Unit): ModelImportReceipt? = withContext(Dispatchers.IO) {
+    private suspend fun install(dynamic: Boolean, source: suspend (File, Int) -> Unit): ModelImportReceipt? = withContext(Dispatchers.IO) {
         installing.withLock {
             val zip = importStep(ImportProblem.Access) { File.createTempFile("lm-", ".zip", appContext.cacheDir) }
             try {
-                importStep(ImportProblem.Access) { source(zip) }
+                importStep(ImportProblem.Access) { source(zip, if (dynamic) 5 shl 20 else MODEL_ZIP_LIMIT) }
                 lock.withLock {
-                    importStep(ImportProblem.Damaged) { installArchive(zip) }
+                    if (dynamic) {
+                        importStep(ImportProblem.Dictionary) { updateKnowledge(zip) }
+                        null
+                    } else importStep(ImportProblem.Damaged) { installArchive(zip) }
                 }
             } finally {
                 zip.delete()
@@ -679,10 +682,7 @@ internal object TextModels {
 
     private suspend fun installArchive(zip: File): ModelImportReceipt? {
         java.util.zip.ZipFile(zip).use { archive ->
-            if (archive.getEntry("lexicon.bin") != null) {
-                importStep(ImportProblem.Dictionary) { updateKnowledge(zip) }
-                return null
-            }
+            if (archive.getEntry("lexicon.bin") != null) throw ModelImportFailure(ImportProblem.Dictionary)
             if (archive.getEntry("overlay.json") != null) {
                 importStep(ImportProblem.Dictionary) { updateTerms(installed(), zip) }
                 return null

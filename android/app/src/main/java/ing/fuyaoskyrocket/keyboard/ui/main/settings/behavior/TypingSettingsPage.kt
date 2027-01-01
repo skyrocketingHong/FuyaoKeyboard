@@ -23,6 +23,7 @@ internal fun KeyboardPage.TypingSettingsPage() {
             Group(R.string.tab_candidates, inlineSuggestions)
         }
         app.candidates.PreferenceGroup(null, app.candidates.mode)
+        KeyLearningSettings()
     }
 }
 

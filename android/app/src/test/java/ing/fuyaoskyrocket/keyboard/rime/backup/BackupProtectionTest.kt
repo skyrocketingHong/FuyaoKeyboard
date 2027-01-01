@@ -44,6 +44,36 @@ class BackupProtectionTest {
         }
     }
 
+    @Test fun legacyLearningNeedsExplicitOptInAndDoesNotTravelBackToRime() {
+        val source = device()
+        val old = temporary.newFile()
+        val outgoing = temporary.newFile()
+        options(false).use { oldOptions ->
+            oldOptions.write(source, old, temporary.newFolder(), byteArrayOf(1, 2, 3))
+            oldOptions.writeArchive(source, outgoing, temporary.newFolder(), null)
+        }
+        BackupProtection(false, false, false, charArrayOf()).use { rimeOnly ->
+            val (snapshots, ignored) = rimeOnly.readArchive<ByteArray>(old, temporary.newFolder(), skipLegacy = true) {
+                error("A Rime-only restore must never unpack learning records")
+            }
+            assertEquals(1, snapshots.size)
+            assertNull(ignored)
+            assertNull(rimeOnly.read(outgoing, temporary.newFolder()).second)
+        }
+    }
+
+    @Test fun rimeExportRejectsMissingLiveSnapshotsAndOmitsOrphans() {
+        val root = temporary.newFolder()
+        val source = device()
+        val file = temporary.newFile()
+        root.resolve("test.userdb").mkdir()
+        source.resolve("orphan.userdb.txt").writeText("stale snapshot")
+        RimeSyncArchive.write(source, file, liveRoot = root)
+        assertEquals("test.userdb.txt", RimeSyncArchive.extract(file, temporary.newFolder()).single().name)
+        root.resolve("missing.userdb").mkdir()
+        assertThrows(IllegalArgumentException::class.java) { RimeSyncArchive.write(source, file, liveRoot = root) }
+    }
+
     @Test fun rejectsTamperedPayloadEvenInsideAnotherValidZip() {
         val source = device()
         val dest = temporary.root.resolve("out")

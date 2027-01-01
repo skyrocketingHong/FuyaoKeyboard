@@ -43,6 +43,9 @@ object AppUtil {
     fun launchMainToKeyboard(context: Context) =
         launchMainToDest(context, SettingsRoute.VirtualKeyboard)
 
+    fun editNativeWord(context: Context, language: String) =
+        launchMainToDest(context, SettingsRoute.NativeDictionary(method = language))
+
     fun launchMainToInputModel(context: Context) = launchMainToDest(context, SettingsRoute.InputModel)
 
     fun launchMainToInputMethodList(context: Context) =

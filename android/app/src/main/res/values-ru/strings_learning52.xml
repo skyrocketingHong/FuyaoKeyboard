@@ -4,7 +4,7 @@
     <string name="learn_association">Запоминать продолжения фраз по контексту</string>
     <string name="learn_recall">Предлагать выученные фразы</string>
     <string name="learn_keys">Учитывать привычки набора</string>
-    <string name="learn_keys_note">Подтверждённые исправления помогают уточнять подсказки. Статистика касаний хранится только на этом устройстве. Приоритет у нечёткого ввода пиньиня в Rime.</string>
+    <string name="learn_keys_note">При включённом обучении учитываются подтверждённые исправления. Статистика касаний остаётся на устройстве.</string>
     <string name="learn_calibration">Калибровка клавиш (только для этой установки)</string>
     <string name="learn_calibration_note">Калибровку можно восстановить только в текущей установке приложения. При удалении приложения ключ устройства стирается.</string>
     <string name="learn_links">Связи между фразами</string>
@@ -17,9 +17,8 @@
     <string name="learn_vocab_hash">Хеш словаря модели</string>
     <string name="learn_switch_note">Сменить активную личную модель и сохранить остальные версии?</string>
     <string name="learn_switch_version">Использовать эту версию</string>
-    <string name="learn_search">Поиск в личном словаре</string>
     <string name="sync_page">Автокопирование и синхронизация устройств</string>
-    <string name="sync_overview">Хранение зашифрованных данных обучения в папке или через WebDAV</string>
+    <string name="sync_overview">Синхронизация зашифрованных словарей через общую папку или WebDAV</string>
     <string name="sync_backup">Резервное копирование данных обучения по расписанию</string>
     <string name="sync_enable">Синхронизировать устройства</string>
     <string name="sync_location">Выбрать отдельную папку</string>
@@ -31,7 +30,7 @@
     <string name="sync_password">Пароль восстановления (12–256 символов)</string>
     <string name="sync_confirm">Повторите пароль восстановления</string>
     <string name="sync_hint">Используйте на всех устройствах одну выделенную папку и один пароль восстановления. Учётные данные защищены на этом устройстве. Храните пароль восстановления отдельно.</string>
-    <string name="sync_scope">Включает историю обучения, связи между фразами и личный словарь. Калибровка касаний остаётся на этом устройстве.</string>
+    <string name="sync_scope">Выберите языки для слов, истории, связей и настроек. Словари Rime можно синхронизировать отдельно.</string>
     <string name="sync_wifi">Только по Wi-Fi</string>
     <string name="sync_device">Имя устройства</string>
     <string name="sync_rime">Включить пользовательские словари Rime</string>
@@ -46,7 +45,7 @@
     <string name="sync_pending">Ожидание простоя устройства</string>
     <string name="sync_running">Передача зашифрованных данных</string>
     <string name="sync_failed">Не удалось завершить передачу. Проверьте папку, подключение, пароль и свободное место. Существующие данные сохранены.</string>
-    <string name="sync_blocked">Включите персонализацию, закройте клавиатуру и повторите попытку, когда устройство будет свободно.</string>
+    <string name="sync_blocked">Закройте клавиатуру и повторите в режиме ожидания. Для синхронизации личного словаря включите обучение.</string>
     <string name="sync_saved">Последняя успешная передача</string>
     <string name="sync_wait_wifi">Ожидание Wi-Fi</string>
     <string name="sync_invalid">Проверьте папку и учётные данные. Убедитесь, что оба пароля восстановления совпадают.</string>
@@ -78,11 +77,8 @@
     <string name="learn_special_note">Включая короткие названия моделей, например ROS2.</string>
     <string name="learn_sentence">Учить фразы из последовательных выборов</string>
     <string name="learn_sentence_note">Объединять выбранные слова и повышать их вес при отправке с клавиатуры.</string>
-    <string name="learn_wait">Ожидание простоя, достаточного заряда и места в памяти</string>
-    <string name="learn_fresh">Нет новых изменений выбора</string>
     <string name="learn_pairs">Выбор других вариантов</string>
     <string name="learn_last">Последнее обучение</string>
-    <string name="learn_next">Ближайшее возможное обучение</string>
     <string name="learn_compare">Правильный порядок до / после</string>
     <string name="learn_counts">Хранятся / действуют / всего локально</string>
     <string name="learn_positive">Первый вариант / при отправке</string>

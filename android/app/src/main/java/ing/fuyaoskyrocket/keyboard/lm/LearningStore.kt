@@ -56,7 +56,8 @@ internal object TermCipher {
 }
 
 internal class LearningStore(private val legacy: Boolean = false) {
-    // Legacy receipts have no trustworthy language. Leave that database intact for rollback.
+    // Keep the deployed directory as the stable database location. Only the old root-level
+    // ledger lacks a trustworthy language, so it is kept out of the live vocabulary.
     private val directory = if (legacy) appContext.noBackupFilesDir else File(appContext.noBackupFilesDir, "zh-Hans").also { check(it.isDirectory || it.mkdirs()) }
     private val db = SQLiteDatabase.openOrCreateDatabase(File(directory, "personal-v1.db"), null)
     val index = WordIndex(db)
@@ -87,7 +88,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
             db.version = 1
         }
         check(get("source") != null && get("prefs") != null)
-        // Additive table keeps the original ledger readable by older keyboards.
+        // Existing terms, selection receipts and word IDs remain in place.
         if (!legacy) db.execSQL("CREATE TABLE IF NOT EXISTS adapters (id INTEGER PRIMARY KEY, cipher BLOB NOT NULL)")
         if (!legacy) db.execSQL("CREATE TABLE IF NOT EXISTS model_evidence (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
         if (!legacy && get("wordIndex") == null) transaction {
@@ -95,10 +96,27 @@ internal class LearningStore(private val legacy: Boolean = false) {
             index.restore(read(),emptyList())
             put("wordIndex","1")
         }
+        if (!legacy) transaction {
+            db.execSQL("""CREATE TABLE IF NOT EXISTS word_detail(
+                word TEXT PRIMARY KEY, language TEXT NOT NULL, manual INTEGER NOT NULL, payload BLOB NOT NULL)""")
+            db.execSQL("CREATE TABLE IF NOT EXISTS word_alias(code TEXT, word TEXT, PRIMARY KEY(code,word))")
+            db.execSQL("CREATE INDEX IF NOT EXISTS alias_owner ON word_alias(word)")
+        }
         if (!legacy && get("lifetime") == null) transaction {
             db.execSQL("CREATE TABLE IF NOT EXISTS added(id TEXT PRIMARY KEY, time INTEGER NOT NULL)")
             val localSource = get("source")
             put("lifetime",read().receipts.count { !it.undo && !it.derived && it.retained == null && it.key.source == localSource }.toString())
+        }
+        if (!legacy && get("scopedWords") == null) transaction {
+            // Old receipts carry no plaintext readings. Only migrate a source flag with evidence.
+            val auto = read().receipts.filter { it.derived }.associateBy { it.word }
+            for ((id,row) in auto) if (contains(id) && detail(id) == null) {
+                val added = db.rawQuery("SELECT time FROM added WHERE id=?",arrayOf(id)).use {
+                    if (it.moveToFirst()) it.getLong(0) else 0L
+                }
+                saveDetail(id, "", WordDetail.learned(row,null).copy(added = added))
+            }
+            put("scopedWords","1")
         }
         old.delete()
     }
@@ -120,21 +138,37 @@ internal class LearningStore(private val legacy: Boolean = false) {
             check(it.moveToFirst())
             PartEstimate(it.getInt(0), it.getLong(1))
         }
-        val raw = requireNotNull(get("prefs"))
-        val prefs = Json.decodeFromString<Preferences>(raw)
-        val rows = summary("SELECT COUNT(*), SUM(length(payload)) FROM receipts")
-        val words = summary("SELECT COUNT(*), SUM(length(cipher)) FROM terms")
+        val prefs = preferences()
         val versions = summary("SELECT COUNT(*), SUM(length(payload)) FROM versions")
         val adapters = summary("SELECT COUNT(*), SUM(length(cipher)) FROM adapters")
         fun estimate(n: Int, bytes: Long) = if (bytes > MAX_PACKET)
             PartEstimate(n, bytes, Availability.TooLarge) else PartEstimate(n, bytes)
-        val uses = summary("SELECT COUNT(*), SUM(length(word)+length(code)+length(origin)+104) FROM word_use")
-        val policyBytes = if (prefs == Preferences()) 0L else raw.length.toLong()
-        return mapOf(
-            BackupPart.Learning to estimate(rows.count, rows.bytes + policyBytes),
-            BackupPart.Vocabulary to estimate(words.count, words.bytes + uses.bytes + policyBytes),
-            BackupPart.PersonalModels to estimate(versions.count, versions.bytes + adapters.bytes)
-        )
+        val parts = BackupPart.languages.entries.associate { it.value to it.key }
+        val groups = mutableMapOf<BackupPart,PartEstimate>()
+        db.rawQuery("""SELECT coalesce(language,'pinyin'), count(*), sum(length(cipher)+coalesce(length(payload),0)+64)
+            FROM terms LEFT JOIN word_detail ON word=id GROUP BY 1""",null).use { c ->
+            while (c.moveToNext()) groups[parts.getValue(c.getString(0))] = estimate(c.getInt(1), c.getLong(2))
+        }
+        val costs = mutableMapOf<String,Long>()
+        db.rawQuery("SELECT payload FROM receipts",null).use { c ->
+            while (c.moveToNext()) {
+                val json = c.getString(0)
+                val lang = Json.decodeFromString<Receipt>(json).language
+                costs[lang] = (costs[lang] ?: 0) + json.length
+            }
+        }
+        db.rawQuery("""SELECT coalesce(language,'pinyin'),count(*) FROM word_use
+            LEFT JOIN word_detail USING(word) GROUP BY 1""", null).use { c ->
+            while (c.moveToNext()) costs[c.getString(0)] = (costs[c.getString(0)] ?: 0) + c.getLong(1)*160
+        }
+        for ((lang,part) in parts) {
+            val base = groups[part] ?: PartEstimate()
+            val decisions = prefs.select(setOf(lang))
+            val bytes = if (decisions == Preferences()) 0 else Json.encodeToString(decisions).length
+            groups[part] = estimate(base.count, base.bytes + (costs[lang] ?: 0) + bytes)
+        }
+        groups[BackupPart.PersonalModels] = estimate(versions.count, versions.bytes + adapters.bytes)
+        return groups
     }
 
     fun preferences() = Json.decodeFromString<Preferences>(requireNotNull(get("prefs")))
@@ -154,13 +188,6 @@ internal class LearningStore(private val legacy: Boolean = false) {
     }
 
     fun termCount() = android.database.DatabaseUtils.longForQuery(db,"SELECT COUNT(*) FROM terms",null).toInt()
-
-    fun page(after: String): List<Triple<String,String,Long>> = db.rawQuery(
-        """SELECT id,cipher,COALESCE((SELECT SUM(uses) FROM word_use WHERE word=id AND code=''),0)
-            FROM terms WHERE id>? ORDER BY id LIMIT 64""", arrayOf(after)
-    ).use { c -> buildList {
-        while (c.moveToNext()) add(Triple(c.getString(0), TermCipher.open(c.getString(0), c.getBlob(1)), c.getLong(2)))
-    } }
 
     fun activeTerms(rows: Collection<Receipt>): MutableMap<String,String> {
         val words = mutableMapOf<String,String>()
@@ -186,19 +213,101 @@ internal class LearningStore(private val legacy: Boolean = false) {
     private fun add(r: Receipt) = db.execSQL("INSERT INTO receipts VALUES (?,?,?)",
         arrayOf<Any>(r.key.number,r.key.source,Json.encodeToString(r)))
 
-    private fun term(id: String, text: String) {
-        require(dictionaryTerm(text) && learningId(text) == id)
-        db.execSQL("INSERT OR REPLACE INTO terms VALUES (?,?)", arrayOf(id, TermCipher.seal(id, text)))
+    fun detail(id: String): WordDetail? = db.rawQuery(
+        "SELECT payload FROM word_detail WHERE word=?", arrayOf(id)).use { c ->
+        if (c.moveToFirst()) readDetail(id, c.getBlob(0)) else null
     }
 
-    fun append(r: Receipt, text: String?, evicted: Receipt?, prefs: Preferences?, original: Receipt?) {
+    private fun readDetail(id: String, bytes: ByteArray) =
+        Json.decodeFromString<WordDetail>(TermCipher.open("reading:$id", bytes))
+
+    fun details(): Map<String,WordDetail> = db.rawQuery("SELECT word,payload FROM word_detail", null).use { c ->
+        buildMap {
+            while (c.moveToNext()) put(c.getString(0),readDetail(c.getString(0),c.getBlob(1)))
+        }
+    }
+
+    private fun saveDetail(id: String, text: String, meta: WordDetail) {
+        meta.validate()
+        val sealed = TermCipher.seal("reading:$id", Json.encodeToString(meta))
+        db.execSQL("INSERT OR REPLACE INTO word_detail VALUES (?,?,?,?)",
+            arrayOf<Any>(id,meta.language,if (meta.manual) 1 else 0,sealed))
+        db.execSQL("DELETE FROM word_alias WHERE word=?", arrayOf(id))
+        for (alias in meta.aliases(text)) db.execSQL("INSERT INTO word_alias VALUES (?,?)", arrayOf(alias,id))
+    }
+
+    fun contains(id: String) = db.rawQuery("SELECT 1 FROM terms WHERE id=?", arrayOf(id)).use { it.moveToFirst() }
+
+    fun frequencies() = db.rawQuery("""SELECT word,sum(uses) FROM word_use
+        WHERE code='' AND uses>0 GROUP BY word""", null).use { c ->
+        buildMap { while (c.moveToNext()) put(c.getString(0), c.getLong(1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }
+    }
+
+    /** Clear operations need only identities, so never decrypt a whole vocabulary to select it. */
+    fun wordScopes(languages: Set<String>): Map<String,Pair<String,Boolean>> =
+        db.rawQuery("""SELECT id,coalesce(language,'pinyin'),coalesce(manual,0)
+            FROM terms LEFT JOIN word_detail ON word=id""", null).use { c ->
+            buildMap {
+                while (c.moveToNext()) {
+                    val lang = c.getString(1)
+                    if (lang in languages) put(c.getString(0), lang to (c.getInt(2) != 0))
+                }
+            }
+        }
+
+    fun personalWords(language: String, prefs: Preferences): List<PersonalWord> {
+        require(language in wordLanguages)
+        val sql = """SELECT t.id, t.cipher, d.payload, a.time, u.code, u.uses, u.touched
+            FROM terms t LEFT JOIN word_detail d ON t.id=d.word LEFT JOIN added a ON t.id=a.id
+            LEFT JOIN word_use u ON t.id=u.word WHERE coalesce(d.language, 'pinyin')=? ORDER BY t.id"""
+        return db.rawQuery(sql, arrayOf(language)).use { c ->
+            buildList {
+                var more = c.moveToFirst()
+                while (more) {
+                    val id = c.getString(0)
+                    val word = TermCipher.open(id,c.getBlob(1))
+                    val meta = if (c.isNull(2)) WordDetail(language,emptyList(),false,false,c.getLong(3),Stamp())
+                        else readDetail(id, c.getBlob(2))
+                    val codes = mutableSetOf<String>()
+                    var count = 0L
+                    var time = 0L
+                    do {
+                        if (!c.isNull(4)) {
+                            val code = c.getString(4)
+                            if (code.isEmpty()) {
+                                count += c.getLong(5)
+                                if (c.getLong(5) > 0L) time = maxOf(time,c.getLong(6))
+                            } else if (c.getLong(5) > 0L) codes.add(code)
+                        }
+                        more = c.moveToNext()
+                    } while (more && c.getString(0) == id)
+                    add(PersonalWord(id,word,meta,count,time,prefs.decisions[id]?.choice ?: Choice.Normal,codes))
+                }
+            }
+        }
+    }
+
+    private fun term(id: String, text: String, meta: WordDetail? = null) {
+        require(if (meta == null) dictionaryTerm(text) && learningId(text) == id
+            else wordAllowed(meta.language,text) && wordId(meta.language,text) == id)
+        db.execSQL("INSERT OR REPLACE INTO terms VALUES (?,?)", arrayOf(id, TermCipher.seal(id, text)))
+        if (meta != null) saveDetail(id,text,meta)
+    }
+
+    fun append(r: Receipt, text: String?, evicted: Receipt?, prefs: Preferences?, original: Receipt?, reading: String? = null) {
         transaction {
             add(r)
             if (!r.undo && !r.derived && r.retained == null) put("lifetime",(lifetime+1).toString())
             if (text != null) {
                 db.execSQL("INSERT OR IGNORE INTO added SELECT ?,? WHERE NOT EXISTS(SELECT 1 FROM terms WHERE id=?)",
                     arrayOf<Any>(r.word,r.time,r.word))
-                term(r.word,text)
+                val previous = detail(r.word)
+                val incoming = WordDetail.learned(r, reading)
+                if (previous == null) term(r.word,text,incoming)
+                else if (!previous.manual && incoming.readings.isNotEmpty() && !previous.readings.containsAll(incoming.readings) &&
+                        previous.readings.size < 16) {
+                    saveDetail(r.word,text,previous.copy(readings = previous.readings + incoming.readings, stamp = r.key))
+                }
             }
             index.update(r, original)
             if (evicted != null) db.execSQL("DELETE FROM receipts WHERE seq=? AND source=?",
@@ -215,16 +324,22 @@ internal class LearningStore(private val legacy: Boolean = false) {
 
     fun replace(
         data: Ledger, words: Map<String,String>, transactionId: String? = null,
-        restored: List<PersonalModel> = emptyList(), evidence: List<Receipt> = emptyList(), uses: List<WordUse> = emptyList()
+        restored: List<PersonalModel> = emptyList(), evidence: List<Receipt> = emptyList(), uses: List<WordUse> = emptyList(),
+        details: Map<String,WordDetail> = emptyMap()
     ) {
         val prefs = data.preferences
         val keepTrainingClock = !legacy && restored.isNotEmpty() && restored.first().version.toString() == get("activeVersion")
-        val oldClear = Json.decodeFromString<Preferences>(requireNotNull(get("prefs"))).cleared
-        val next = maxOf(clock, uses.maxOfOrNull { it.latest.number } ?: 0L, prefs.cleared.number, prefs.associationEpoch.number, prefs.decisions.values.maxOfOrNull { it.stamp.number } ?: 0,
+        val oldClear = preferences()
+        val next = maxOf(clock, details.values.maxOfOrNull { it.stamp.number } ?: 0L,
+            prefs.resets.values.maxOfOrNull { it.number } ?: 0L, uses.maxOfOrNull { it.latest.number } ?: 0L, prefs.cleared.number, prefs.associationEpoch.number, prefs.decisions.values.maxOfOrNull { it.stamp.number } ?: 0,
             prefs.removed.values.maxOfOrNull { it.number } ?: 0, data.receipts.maxOfOrNull { it.key.number } ?: 0)
         transaction {
             db.execSQL("DELETE FROM receipts")
             db.execSQL("DELETE FROM terms")
+            if (!legacy) {
+                db.execSQL("DELETE FROM word_alias")
+                db.execSQL("DELETE FROM word_detail")
+            }
             db.execSQL("DELETE FROM versions")
             if (!legacy) {
                 db.execSQL("DELETE FROM adapters")
@@ -236,10 +351,14 @@ internal class LearningStore(private val legacy: Boolean = false) {
             put("prefs", Json.encodeToString(prefs))
             put("clock",next.toString())
             data.receipts.forEach(::add)
-            words.forEach { (key, value) -> term(key,value) }
+            val generated = if (legacy) emptyMap() else data.receipts.filter { it.derived }.associateBy { it.word }
+            words.forEach { (key, value) ->
+                val detail = details[key] ?: generated[key]?.let { WordDetail.learned(it,null).copy(added = 0L) }
+                term(key,value,detail)
+            }
             if (!legacy) {
                 index.restore(data, uses)
-                if (oldClear != prefs.cleared) {
+                if (wordLanguages.all { oldClear.reset(it) != prefs.reset(it) }) {
                     put("lifetime","0")
                     db.execSQL("DELETE FROM added")
                 } else db.execSQL("DELETE FROM added WHERE id NOT IN (SELECT id FROM terms)")
@@ -251,7 +370,8 @@ internal class LearningStore(private val legacy: Boolean = false) {
         clock = next
     }
 
-    fun edit(data: Ledger, old: List<Receipt>, deleted: String?, keep: List<PersonalModel>) {
+    fun edit(data: Ledger, old: List<Receipt>, deleted: Set<String>, keep: List<PersonalModel>,
+             changes: Map<String,Pair<String,WordDetail>> = emptyMap(), reset: Set<String> = emptySet()) {
         val rows = data.receipts.associateBy { it.key }
         val next = clock + 1
         val retained = keep.mapTo(hashSetOf()) { it.version }
@@ -264,9 +384,20 @@ internal class LearningStore(private val legacy: Boolean = false) {
                 db.execSQL("DELETE FROM receipts WHERE seq=? AND source=?", arrayOf<Any>(row.key.number,row.key.source))
                 if (fresh != null) add(fresh)
             }
-            data.preferences.decisions.entries.firstOrNull { it.value.stamp.number == next }?.let { index.forget(it.key) }
-            if (deleted != null) db.execSQL("DELETE FROM added WHERE id=?", arrayOf(deleted))
-            if (deleted != null) db.execSQL("DELETE FROM terms WHERE id=?", arrayOf(deleted))
+            if (wordLanguages.all { data.preferences.reset(it).number == next }) put("lifetime","0")
+            for (id in deleted + reset) index.forget(id)
+            for (id in deleted) {
+                db.execSQL("DELETE FROM added WHERE id=?", arrayOf(id))
+                db.execSQL("DELETE FROM terms WHERE id=?", arrayOf(id))
+                db.execSQL("DELETE FROM word_detail WHERE word=?", arrayOf(id))
+                db.execSQL("DELETE FROM word_alias WHERE word=?", arrayOf(id))
+            }
+            for ((id, change) in changes) {
+                term(id, change.first, change.second)
+                db.execSQL("INSERT OR IGNORE INTO added VALUES (?,?)",arrayOf<Any>(id,change.second.added))
+            }
+            for ((id, decision) in data.preferences.decisions)
+                if (decision.stamp.number == next || id in reset) index.pin(id, decision.choice == Choice.Pin)
             for (model in discarded) db.execSQL("DELETE FROM versions WHERE id=?", arrayOf<Any>(model.version))
             if (discarded.isNotEmpty()) {
                 pruneAdapters()
@@ -280,19 +411,6 @@ internal class LearningStore(private val legacy: Boolean = false) {
                     db.execSQL("INSERT INTO model_evidence(payload) VALUES (?)", arrayOf(Json.encodeToString(row)))
             }
             put("prefs", Json.encodeToString(data.preferences))
-            put("clock", next.toString())
-        }
-        clock = next
-    }
-
-    fun saveDecision(prefs: Preferences) {
-        val next = maxOf(prefs.associationEpoch.number, prefs.decisions.values.maxOfOrNull { it.stamp.number } ?: 0L)
-        check(next > clock)
-        transaction {
-            prefs.decisions.entries.firstOrNull { it.value.stamp.number == next }?.let {
-                index.pin(it.key,it.value.choice == Choice.Pin)
-            }
-            put("prefs", Json.encodeToString(prefs))
             put("clock", next.toString())
         }
         clock = next

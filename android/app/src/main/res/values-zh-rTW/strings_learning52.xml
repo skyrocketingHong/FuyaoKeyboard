@@ -4,7 +4,7 @@
     <string name="learn_association">學習上下文關聯</string>
     <string name="learn_recall">建議已學習的短語</string>
     <string name="learn_keys">學習按鍵習慣</string>
-    <string name="learn_keys_note">根據已確認的改選改善糾錯，觸控統計僅保留在本機。優先保留 Rime 模糊拼音結果。</string>
+    <string name="learn_keys_note">開啟個人化學習後，根據已確認的改選改善糾錯，觸點統計僅保留在本機。</string>
     <string name="learn_calibration">按鍵校正（僅限本機目前安裝的版本）</string>
     <string name="learn_calibration_note">按鍵校正只能在本機目前安裝的應用程式中還原，解除安裝後裝置金鑰即失效。</string>
     <string name="learn_links">上下文關聯</string>
@@ -17,9 +17,8 @@
     <string name="learn_vocab_hash">詞表摘要</string>
     <string name="learn_switch_note">切換目前的個人模型並保留其他已儲存的版本？</string>
     <string name="learn_switch_version">使用此版本</string>
-    <string name="learn_search">搜尋個人詞條</string>
     <string name="sync_page">自動備份與多裝置同步</string>
-    <string name="sync_overview">透過資料夾或 WebDAV 管理加密的個人學習資料</string>
+    <string name="sync_overview">透過共用資料夾或 WebDAV 同步加密詞庫</string>
     <string name="sync_backup">定期備份學習資料</string>
     <string name="sync_enable">啟用多裝置同步</string>
     <string name="sync_location">選擇專用資料夾</string>
@@ -31,7 +30,7 @@
     <string name="sync_password">還原密碼（12 至 256 個字元）</string>
     <string name="sync_confirm">再次輸入還原密碼</string>
     <string name="sync_hint">各裝置須使用相同的專用資料夾與還原密碼。登入資訊會安全地儲存在本機，請另行保存還原密碼。</string>
-    <string name="sync_scope">包含學習紀錄、上下文關聯和個人詞庫。觸控校正資料僅保留在本機。</string>
+    <string name="sync_scope">按語言選擇詞條、使用紀錄、上下文關聯和偏好。可單獨同步 Rime 使用者詞庫。</string>
     <string name="sync_wifi">僅使用 Wi-Fi</string>
     <string name="sync_device">裝置名稱</string>
     <string name="sync_rime">包含 Rime 使用者詞庫</string>
@@ -46,7 +45,7 @@
     <string name="sync_pending">等待裝置閒置</string>
     <string name="sync_running">正在傳輸加密資料</string>
     <string name="sync_failed">傳輸未完成，請檢查資料夾、網路、密碼及可用空間。已寫入的資料會保留。</string>
-    <string name="sync_blocked">請開啟個人化學習，收起鍵盤，並在裝置閒置時重試。</string>
+    <string name="sync_blocked">請收起鍵盤，待裝置閒置後重試。同步個人詞庫需開啟個人化學習。</string>
     <string name="sync_saved">上次成功傳輸</string>
     <string name="sync_wait_wifi">等待 Wi-Fi</string>
     <string name="sync_invalid">請檢查資料夾、登入資訊及兩次輸入的還原密碼。</string>
@@ -78,11 +77,8 @@
     <string name="learn_special_note">允許記住 ROS2 等含字母和數字的短型號。</string>
     <string name="learn_sentence">連續選詞與整句學習</string>
     <string name="learn_sentence_note">將連續確認的詞組合為短語。點鍵盤傳送鍵時提高保留詞語的權重。</string>
-    <string name="learn_wait">等待裝置閒置、電量和儲存空間充足</string>
-    <string name="learn_fresh">暫無新的有效改選</string>
     <string name="learn_pairs">有效改選樣本</string>
     <string name="learn_last">上次訓練</string>
-    <string name="learn_next">最早自動訓練時間</string>
     <string name="learn_compare">驗證集正確排序次數（訓練前 / 訓練後）</string>
     <string name="learn_counts">保留上屏 / 有效上屏 / 本機累計</string>
     <string name="learn_positive">接受首選 / 傳送時保留</string>

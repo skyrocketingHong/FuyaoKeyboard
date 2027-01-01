@@ -28,10 +28,12 @@ internal class LearningExchange(
     private val previous: TransferReport,
     private val dav: SyncDav?,
     private val origin: String,
+    private val deferNative: Boolean = false,
     private val allowed: () -> Boolean
 ) {
     private val folder = if (config.tree.isEmpty()) null else SyncFolder(Uri.parse(config.tree))
     private var etag: String? = null
+    private val languages = if (deferNative) emptySet() else config.languages
     private val dictionaries = BackupPart.Dictionaries in config.parts
     private val models = BackupPart.PersonalModels in config.parts
     private var received = 0L
@@ -139,12 +141,12 @@ internal class LearningExchange(
         for (id in head.files) {
             val file = fetch(id, BackupProtection.MAX_PACKET_ATTACHMENT.toLong())
             val next = cipher().use { readPacket(file,it,"learning/${head.source}") }
-            require(next.format == 2 && next.language == "zh-Hans")
+            require(next.format in 2..3)
             data = data?.appendBatch(next) ?: next
         }
         val result = checkNotNull(data)
         require(result.ledger.receipts.size == head.count && result.fingerprint() == head.content)
-        return result.forSync(models)
+        return result.forSync(languages, models)
     }
 
     suspend fun sync(
@@ -160,7 +162,7 @@ internal class LearningExchange(
             val key = "fuyao-$id.bin"
             return if (names != null) key in names else dav!!.exists(key)
         }
-        val intact = old?.takeIf { it.files.all { id -> present(id) } }
+        val intact = old?.takeIf { languages.isNotEmpty() && it.files.isNotEmpty() && it.files.all { id -> present(id) } }
         val peers = catalog.heads.filter { it.source != config.source }
         require(peers.size < 64)
         val blocked = peers.filter { it.source in config.blocked }.mapTo(hashSetOf()) { it.origin }
@@ -168,7 +170,7 @@ internal class LearningExchange(
         var update: PersonalBackup? = null
         for (head in peers) {
             if (head.origin in blocked) continue
-            if (previous.receipts[head.source] != head.files.last()) {
+            if (languages.isNotEmpty() && head.files.isNotEmpty() && previous.receipts[head.source] != head.files.last()) {
                 val next = download(head).withoutSources(blocked)
                 update = update?.let { combineSources(it, next) } ?: next
             }
@@ -196,7 +198,7 @@ internal class LearningExchange(
             val output = staging().resolve(name.also { require(RimeSyncArchive.validDeviceName(it)) })
             check(output.mkdir())
             RimeRepository.withDeviceSnapshot(name, files, merge, idleOnly = true) { dir ->
-                for (file in dir.listFiles().orEmpty().filter { it.name.endsWith(".userdb.txt") && !it.name.startsWith('.') }) {
+                for (file in RimeSyncArchive.localSnapshots(RimeRepository.rimeDir, dir)) {
                     RimeSyncArchive.validateLocalSnapshot(file)
                     file.copyTo(output.resolve(file.name))
                 }
@@ -213,25 +215,35 @@ internal class LearningExchange(
         }
         if (files.isEmpty()) merge?.invoke(UUID.randomUUID().toString())
         checkActive()
-        val data = snapshot().forSync(models)
-        val fingerprint = data.fingerprint()
-        val ids = if (intact?.content == fingerprint) intact.files else {
-            val delta = data.appendSince(intact)
-            val packet = temp()
-            cipher().use { (delta ?: data).protectTo(packet,it,"learning/${config.source}") }
-            val prior = if (delta != null) checkNotNull(intact).files else emptyList()
-            prior + publish(packet)
+        val head = if (languages.isNotEmpty()) {
+            val data = snapshot().forSync(languages, models)
+            val fingerprint = data.fingerprint()
+            val ids = if (intact?.content == fingerprint) intact.files else {
+                val delta = data.appendSince(intact)
+                val packet = temp()
+                cipher().use { (delta ?: data).protectTo(packet,it,"learning/${config.source}") }
+                val prior = if (delta != null) checkNotNull(intact).files else emptyList()
+                prior + publish(packet)
+            }
+            SyncHead(config.source, config.label, old?.generation ?: 0L, ids,
+                data.ledger.receipts.size, fingerprint, dictionary, dictionaryHash, origin)
+        } else if (dictionary.isEmpty()) {
+            // A device with no local snapshots has no new generation to advertise.
+            old
+        } else {
+            val saved = old?.takeIf { deferNative }
+            SyncHead(config.source, config.label, old?.generation ?: 0L, saved?.files.orEmpty(),
+                saved?.count ?: 0, saved?.content.orEmpty(), dictionary, dictionaryHash, old?.origin ?: origin)
         }
-        val head = SyncHead(config.source, config.label, old?.generation ?: 0L, ids,
-            data.ledger.receipts.size, fingerprint, dictionary, dictionaryHash, origin)
         val changed = old != head
-        val current = if (changed) head.copy(generation = head.generation + 1) else head
-        val all = SyncIndex(peers + current)
-        if (changed) announce(all, current)
+        val current = if (changed && head != null) head.copy(generation = head.generation + 1) else head
+        val all = SyncIndex(peers + listOfNotNull(current))
+        if (changed) announce(all, checkNotNull(current))
         val accepted = all.heads.filterNot { it.origin in blocked }
         return previous.copy(lastSuccess = System.currentTimeMillis(), changed = changed || update != null || files.isNotEmpty(),
             peers = peers.associate { it.source to it.label }, revisions = all.heads.associate { it.source to it.generation },
-            receipts = accepted.associate { it.source to it.files.last() },
+            receipts = if (languages.isEmpty()) emptyMap() else accepted.filter { it.files.isNotEmpty() }
+                .associate { it.source to it.files.last() },
             dictionaries = if (dictionaries) accepted.associate { it.source to it.dictionary } else emptyMap())
     }
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_dictionary_files">Rime 辞書とユーザーデータ</string>
+    <string name="rime_custom_phrases">ユーザー定義フレーズ</string>
+    <string name="rime_config_transfer">Rime 設定のバックアップと復元</string>
+    <string name="sync_rime_only">Rime を同期しました。個人学習がオフのため、個人辞書の同期は一時停止中です。</string>
+    <string name="backup_native_base">基本辞書（全言語）</string>
+    <string name="backup_requires_rime">Rime ユーザー辞書を統合するには、Rime スキーマも選択するか、先にインストールしてください。</string>
+    <string name="backup_legacy_requires_rime">初回の復元には Rime スキーマが必要です。</string>
+</resources>

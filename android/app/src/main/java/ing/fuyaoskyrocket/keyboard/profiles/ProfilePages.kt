@@ -142,6 +142,9 @@ private fun KeyboardPage.NativeDetails(item: KeyboardProfile, change: Change) {
         SettingsDestination(R.string.native_dictionary_title) {
             navigate(SettingsRoute.NativeDictionary(method = item.method))
         }
+        FuyaoSwitchPreference(stringResource(R.string.profiles_learn), item.learn,
+            { on -> change { it.copy(learn = on) } },
+            summary = stringResource(R.string.profiles_learn_note))
         ProfileBindings(item, change)
         if (item.isMandarin) {
             FuyaoChoicePreference(title = stringResource(R.string.profiles_output), selected = item.outputScript,
@@ -183,6 +186,7 @@ private fun KeyboardPage.NativeDetails(item: KeyboardProfile, change: Change) {
 private fun KeyboardPage.RimeDetails(item: KeyboardProfile, change: Change) {
     FuyaoSettingsGroup(stringResource(R.string.profile_input_settings)) {
         InfoRow(stringResource(R.string.rime_schema_id), item.schemaId, monospace = true, selectable = true)
+        SettingsDestination(R.string.rime_resources_title) { navigate(SettingsRoute.Rime) }
         ProfileBindings(item, change)
         if (Profiles.available(item)) SettingsDestination(R.string.profiles_open_schema,
             summary = stringResource(R.string.rime_shared_patch_hint)) {
@@ -211,9 +215,6 @@ private fun ProfileModel(item: KeyboardProfile, change: Change) {
         if (item.model) ProfileModelSelector(item.modelId) { key ->
             change { it.copy(modelId = key) }
         }
-        if (item.native) FuyaoSwitchPreference(stringResource(R.string.profiles_learn), item.learn,
-            { on -> change { it.copy(learn = on) } },
-            summary = stringResource(R.string.profiles_learn_note))
     }
 }
 

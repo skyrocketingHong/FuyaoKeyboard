@@ -22,6 +22,8 @@ internal fun KeyboardPage.RimeHomePage() {
         RimeHomeScreen(
             viewModel = viewModel,
             onOpenSchema = { navigate(SettingsRoute.RimeSchema(it)) },
+            onUserDictionary = { navigate(SettingsRoute.RimeBackup) },
+            onPhrases = { navigate(SettingsRoute.RimeFile("custom_phrase.txt")) },
             onOpenFiles = { navigate(SettingsRoute.RimeFiles()) },
             onBackup = { navigate(SettingsRoute.Backup(SettingsRoute.BackupSource.Rime)) },
             onOpenUpdates = { navigate(SettingsRoute.RimeUpdate) }

@@ -26,8 +26,9 @@ internal fun PersonalBackup.mergeUses(other: PersonalBackup, prefs: Preferences,
     val result = hashMapOf<Triple<String,String,String>, WordUse>()
     for (packet in listOf(this,other)) {
         val origin = packet.ledger.preferences
-        if (origin.cleared != prefs.cleared) continue
         for (entry in packet.uses) {
+            val language = packet.details[entry.word]?.language ?: "pinyin"
+            if (origin.reset(language) != prefs.reset(language)) continue
             if (entry.word !in ids || prefs.blocks(entry.word) ||
                 origin.removed[entry.word] != prefs.removed[entry.word]) continue
             val old = result[entry.identity]
@@ -84,6 +85,8 @@ internal class WordIndex(private val db: SQLiteDatabase) {
     fun update(row: Receipt, original: Receipt? = null) {
         val owner = if (row.undo) original?.takeIf { it.word == row.word } ?: return else row
         for (code in owner.indexKeys()) {
+            // A generated compound is searchable, but is not a confirmed use.
+            if (owner.derived && code.isEmpty()) continue
             db.execSQL("""INSERT INTO word_use(word,code,origin,seq,uses,touched) VALUES(?,?,?,?,?,?)
                 ON CONFLICT(word,code,origin) DO UPDATE SET
                 seq=excluded.seq, uses=MAX(0,word_use.uses+?), touched=excluded.touched
@@ -93,10 +96,28 @@ internal class WordIndex(private val db: SQLiteDatabase) {
         }
     }
 
+    fun aliases(keys: Set<String>, manualOnly: Boolean, cache: MutableMap<String,String>): List<Recall> {
+        if (keys.isEmpty()) return emptyList()
+        val sql = """SELECT t.id, t.cipher, coalesce(sum(u.uses),0), coalesce(max(u.touched),0), p.word, d.manual
+            FROM (SELECT DISTINCT word FROM word_alias WHERE code IN (${keys.joinToString(",") { "?" }})) a
+            JOIN terms t ON t.id=a.word JOIN word_detail d ON d.word=a.word
+            LEFT JOIN word_use u ON u.word=a.word AND u.code='' LEFT JOIN pins p ON p.word=t.id
+            WHERE ${if (manualOnly) "d.manual=1 OR p.word IS NOT NULL" else "1"}
+            GROUP BY t.id ORDER BY p.word IS NOT NULL DESC, d.manual DESC, 3 DESC, 4 DESC LIMIT 32"""
+        return db.rawQuery(sql, keys.toTypedArray()).use { c -> buildList {
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val text = cache.getOrPut(id) { TermCipher.open(id,c.getBlob(1)) }
+                add(Recall(text,true,c.getLong(2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),c.getLong(3),
+                    pinned = !c.isNull(4), manual = c.getInt(5) != 0))
+            }
+        } }
+    }
+
     fun lookup(keys: List<String>, cache: MutableMap<String,String>): List<Recall> {
         if (keys.isEmpty()) return emptyList()
         val placeholders = keys.joinToString(",") { "?" }
-        val sql = """SELECT u.word, SUM(u.uses), t.cipher, MAX(u.touched) FROM
+        val sql = """SELECT u.word, SUM(u.uses), t.cipher, MAX(u.touched),p.word FROM
             (SELECT word,origin,MAX(uses) AS uses, MAX(touched) AS touched FROM word_use
              WHERE code IN ($placeholders) AND uses>0 GROUP BY word,origin) u
             JOIN terms t ON t.id=u.word LEFT JOIN pins p ON u.word=p.word
@@ -105,7 +126,7 @@ internal class WordIndex(private val db: SQLiteDatabase) {
             while (c.moveToNext()) {
                 val id = c.getString(0)
                 val text = cache.getOrPut(id) { TermCipher.open(id,c.getBlob(2)) }
-                add(Recall(text, true,c.getLong(1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),c.getLong(3)))
+                add(Recall(text, true,c.getLong(1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),c.getLong(3),pinned = !c.isNull(4)))
             }
         } }
     }

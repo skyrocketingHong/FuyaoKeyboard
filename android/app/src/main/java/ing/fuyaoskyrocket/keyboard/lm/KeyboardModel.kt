@@ -94,7 +94,8 @@ internal object KeyboardModel {
         return TextModels.use(editor) { model ->
             if (!editor.valid) return@use null
             val phrases = prefs.lmPhrases.getValue()
-            val lexicon = if (phrases && Profiles.current()?.native == false) LocalCandidates.dictionary() else null
+            val rime = Profiles.current()?.native == false
+            val lexicon = if (phrases && rime) LocalCandidates.dictionary() else null
             val predicted = model.predictions(context, phrases, lexicon?.let { it::commonPhrase }) { job.ensureActive() }
             val learning = editor.personalized && ModelPolicy.learning() && LocalLearning.ready
             val ending = if (learning && ModelPolicy.associations)
@@ -105,7 +106,11 @@ internal object KeyboardModel {
             val scores = if (recall.isEmpty()) emptyMap() else
                 model.scores(context, recall.map { it.text }) { job.ensureActive() }
             val sorted = orderContinuations(predicted, ending, recall, scores) {
-                if (learning) LocalLearning.bonus(context, it, dictionaryId) + editor.recentBonus(it) else 0.0
+                when {
+                    learning -> LocalLearning.bonus(context, it, dictionaryId) + editor.recentBonus(it)
+                    rime && editor.canRecall -> 0.18 * PersonalTraining.weight(dictionaryId, it)
+                    else -> 0.0
+                }
             }
             fun menu(words: List<String>) = if (words.isEmpty()) null else
                 LocalOrder(words.map { word -> LocalWord(CandidateWord("",word,""),null,

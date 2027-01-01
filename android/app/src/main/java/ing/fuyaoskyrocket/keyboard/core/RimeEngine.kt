@@ -16,11 +16,14 @@ import ing.fuyaoskyrocket.keyboard.profiles.KeyboardProfile
 import ing.fuyaoskyrocket.keyboard.profiles.Profiles
 
 import android.content.Context
+import android.widget.Toast
+import ing.fuyaoskyrocket.keyboard.utils.AppUtil
 import ing.fuyaoskyrocket.keyboard.lm.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -259,6 +262,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                         .also { it.keyUpdate = edit?.let { hit -> keyEvidence?.update(hit) } }
                 }
             }
+            receipt?.reading = composition.reading(item)
             commit(chosen, selected = true, owner = editor, receipt = receipt, conversion = converted)
             composition.clear()
             clearPanel()
@@ -655,6 +659,17 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                     }
                 }
             }
+            lifecycle.lifecycleScope.launch {
+                LocalLearning.vocabularyRevision.collect {
+                    onEngine {
+                        if (native) {
+                            editor?.forgetRecent()
+                            if (!composition.empty) refreshNative()
+                            else if (order?.predictions == true) clearPanel()
+                        }
+                    }
+                }
+            }
             events.emit(RimeEvent.ReadyEvent())
         }
     }
@@ -865,6 +880,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (frame.preedit.isEmpty() || frame.commit.isNotEmpty() || selected || paged ||
             frame.hasPrevious || frame.highlighted > 0) ownerTraceReset()
         if (frame.commit.isNotEmpty()) {
+            HistoryRefresh.changed()
             commit(frame.commit, selected, target, owner = owner?.takeIf { localComposition && target == null },
                 receipt = receipt, conversion = converted)
         }
@@ -1187,25 +1203,79 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     private fun isConversion(idx: Int) = order?.items?.getOrNull(idx)?.conversion == true ||
         displayedHead.getOrNull(idx)?.isLuaConversion == true
 
+    private fun nativeTarget(idx: Int): Pair<String,String>? {
+        val current = profile?.takeIf { it.native && it == Profiles.current() } ?: return null
+        if (workspaceBusy || bypass || ascii || !hasCandidates || idx < 0 || isConversion(idx) ||
+            editor?.valid != true || editor?.canRecall != true || ModelPolicy.restoring) return null
+        val text = displayed(idx) ?: return null
+        val language = wordLanguage(current.method)
+        return (language to text).takeIf { wordAllowed(language,text) }
+    }
+
     override suspend fun getCandidateActions(idx: Int) = onEngine {
-        if (isConversion(idx)) return@onEngine emptyArray<CandidateAction>()
-        if (order != null && order?.engineIndex(idx) == null && !ModelPolicy.learning(modelTicket))
-            return@onEngine emptyArray<CandidateAction>()
+        fun action(id: Int) = CandidateAction(id,context.getString(id),false,"",false,false)
+        if (native) {
+            val (language,word) = nativeTarget(idx) ?: return@onEngine emptyArray<CandidateAction>()
+            val choice = try { LocalLearning.candidateChoice(language,word) }
+            catch (_: Exception) { currentCoroutineContext().ensureActive(); return@onEngine emptyArray<CandidateAction>() }
+            if (nativeTarget(idx) != (language to word)) return@onEngine emptyArray<CandidateAction>()
+            return@onEngine buildList {
+                if (choice == null) add(action(R.string.candidate_save_word)) else {
+                    add(action(R.string.edit))
+                    add(action(if (choice == Choice.Pin) R.string.unpin else R.string.lm_pin))
+                    add(action(R.string.delete))
+                }
+                add(action(if (choice == Choice.Ignore) R.string.automatic else R.string.lm_ignore))
+            }.toTypedArray()
+        }
+        if (isConversion(idx) || order?.let { it.engineIndex(idx) == null } == true) return@onEngine emptyArray()
         if (idx >= 0 && hasCandidates && canInput()) arrayOf(CandidateAction(
             0, context.getString(R.string.rime_forget_candidate), false, "", false, false
         )) else emptyArray()
     }
 
     override suspend fun triggerCandidateAction(idx: Int, actionIdx: Int, expected: String?) = onEngine {
+        if (native) {
+            val (language,word) = nativeTarget(idx) ?: return@onEngine
+            if (word != expected) return@onEngine
+            val id = wordId(language, word)
+            val ticket = modelTicket
+            val original = if (order == null) idx else order?.engineIndex(idx)
+            val item = original?.let { composition.words.getOrNull(it + if (paged) composition.page * NativeComposition.PAGE else 0) }
+            val reading = item?.takeIf { it.text == word }?.reading?.takeIf { it.isNotBlank() }
+            try {
+                when (actionIdx) {
+                    R.string.edit -> {
+                        PersonalWords.pendingEdit.value = language to id
+                        withContext(Dispatchers.Main.immediate) { AppUtil.editNativeWord(context,language) }
+                    }
+                    R.string.candidate_save_word -> if (language != "english" && reading == null) {
+                        PersonalWords.pendingNew.value = language to word
+                        withContext(Dispatchers.Main.immediate) { AppUtil.editNativeWord(context,language) }
+                    } else LocalLearning.saveWord(language,word,listOfNotNull(reading),null,ticket=ticket)
+                    R.string.lm_ignore -> if (LocalLearning.candidateChoice(language,word) == null)
+                        LocalLearning.saveWord(language,word,listOfNotNull(reading),null,Choice.Ignore,ticket)
+                    else LocalLearning.changeWords(setOf(id),Choice.Ignore,ticket)
+                    R.string.lm_pin -> LocalLearning.changeWords(setOf(id),Choice.Pin,ticket)
+                    R.string.delete -> LocalLearning.changeWords(setOf(id),Choice.Delete,ticket)
+                    R.string.unpin, R.string.automatic -> LocalLearning.changeWords(setOf(id),Choice.Normal,ticket)
+                }
+            } catch (_: Exception) {
+                currentCoroutineContext().ensureActive()
+                PersonalWords.pendingEdit.compareAndSet(language to id,null)
+                PersonalWords.pendingNew.compareAndSet(language to word,null)
+                withContext(Dispatchers.Main.immediate) {
+                    Toast.makeText(context, R.string.lm_personal_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+            return@onEngine
+        }
         if (canInput() && hasCandidates && idx >= 0 && actionIdx == 0 && !isConversion(idx)) {
             val word = displayed(idx) ?: return@onEngine
             if (expected != null && word != expected) return@onEngine
-            val index = if (order == null) idx else order?.engineIndex(idx)
-            if (index != null) RimeNative.deleteCandidate(index, paged)
-            if (editor?.valid == true && ModelPolicy.learning(modelTicket) && (localComposition || order?.usesModel == true)) {
-                val ticket = modelTicket
-                lifecycle.lifecycleScope.launch(Dispatchers.IO) { runCatching { LocalLearning.forget(word, ticket) } }
-            }
+            val index = if (order == null) idx else order?.engineIndex(idx) ?: return@onEngine
+            RimeNative.deleteCandidate(index, paged)
+            HistoryRefresh.invalidateSnapshot()
             invalidateOrder()
             refresh()
         }
@@ -1260,6 +1330,13 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
     }
 
     override suspend fun rimeSyncDirectory() = onEngine { RimeNative.getSyncDirectory() }
+
+    override suspend fun rimeBackupDictionaries(names: List<String>) = onEngine {
+        check(!RimeNative.isMaintenanceMode())
+        prepareMaintenance()
+        check(RimeNative.closeDictionaries())
+        for (name in names) check(RimeNative.backupUserDictionary(name))
+    }
 
     override suspend fun rimeRestoreDictionaries(snapshots: List<File>, mergeLearning: ((String) -> Unit)?) = onEngine {
         check(!RimeNative.isMaintenanceMode())

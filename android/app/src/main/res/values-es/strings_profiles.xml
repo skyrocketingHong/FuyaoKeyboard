@@ -46,7 +46,7 @@
     <string name="profiles_native_model">El modelo solo admite chino simplificado. El diccionario funciona sin conexión incluso sin modelo.</string>
     <string name="profiles_rime_model">Solo para chino simplificado. Se reordenan los candidatos existentes de Rime y se muestran predicciones al confirmar el texto. Desactiva ambas opciones para conservar los resultados originales.</string>
     <string name="profiles_learn">Aprender de este perfil</string>
-    <string name="profiles_learn_note">Activa el aprendizaje personalizado en Modelo de entrada.</string>
+    <string name="profiles_learn_note">Activa el aprendizaje personalizado en Diccionarios nativos, en Aprendizaje y privacidad.</string>
     <string name="profiles_model_note">Configura por separado la ordenación y las predicciones en cada perfil.</string>
     <string name="profiles_predict">Predecir tras confirmar el texto</string>
     <string name="profiles_engine">Motor de entrada</string>

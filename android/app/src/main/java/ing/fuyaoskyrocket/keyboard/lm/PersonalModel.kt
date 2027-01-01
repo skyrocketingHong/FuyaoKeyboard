@@ -27,7 +27,7 @@ import kotlin.math.sqrt
 internal const val MIN_PAIRS = 8
 internal fun validationPairs(count: Int) = maxOf(4, count / 5)
 internal const val AUTO_INTERVAL = 21_600_000L
-internal fun Receipt.comparison() = !undo && position > 0 && rival.isNotEmpty() && rival != word
+internal fun Receipt.comparison() = language == "pinyin" && !undo && position > 0 && rival.isNotEmpty() && rival != word
 
 internal fun trainingDelay(last: Long, now: Long): Long {
     val elapsed = now - last
@@ -152,7 +152,7 @@ internal fun fitPersonal(
     // Confirmed first choices are guards, never synthetic negative examples. Only
     // compare repeated choices with the same spelling and allowed context.
     val stableFirst = effectiveReceipts(receipts).asSequence()
-        .filter { it.position == 1 && it.rival.isEmpty() && it.code.isNotEmpty() && it.prediction != true }
+        .filter { it.language == "pinyin" && it.position == 1 && it.rival.isEmpty() && it.code.isNotEmpty() && it.prediction != true }
         .groupingBy { Triple(it.word, it.context, it.code) }.eachCount()
         .all { (key, count) ->
             val (word, context, code) = key

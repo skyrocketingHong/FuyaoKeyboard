@@ -4,12 +4,11 @@
     <string name="history_import_local">Import local sync snapshot</string>
     <string name="history_import_file">Choose snapshot or backup</string>
     <string name="history_import_confirm">Read Pinyin entries from a snapshot or an unencrypted Rime backup. Only terms, frequencies and code digests are saved, encrypted on this device. For duplicates, the higher frequency is kept. This does not start a sync or change Rime or your personal dictionary.</string>
-    <string name="history_import_count">%1$d word and reading pairs saved</string>
     <string name="history_import_result">Added %1$d, updated %2$d, duplicates %3$d, skipped %4$d.</string>
     <string name="history_import_no_snapshot">No usable local Pinyin snapshot. Sync manually in Rime or choose a file.</string>
     <string name="history_import_failed">Import failed. Check the Pinyin snapshot or unencrypted Rime backup, file access and available space.</string>
     <string name="history_import_clear">Clear imported records</string>
-    <string name="history_import_clear_note">Only manually imported records will be cleared. Personal terms, original snapshots and history index settings will remain.</string>
+    <string name="history_import_clear_note">Remove only the imported entries. Personal terms and original snapshots will remain.</string>
     <string name="history_import_cleared">Imported records cleared</string>
     <string name="history_import_clear_failed">Could not clear imported records</string>
 </resources>

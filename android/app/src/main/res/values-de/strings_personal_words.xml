@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="word_library">Wörterbücher</string>
+    <string name="word_actions">Wörterbuchaktionen</string>
+    <string name="word_selected">%1$d ausgewählt</string>
+    <string name="word_search">Wort, Lesung oder Code suchen</string>
+    <string name="word_text">Wort oder Phrase</string>
+    <string name="word_reading">Lesung</string>
+    <string name="word_mandarin">Pinyin</string>
+    <string name="word_cantonese">Jyutping (Töne 1–6)</string>
+    <string name="word_japanese">Kana oder Rōmaji</string>
+    <string name="word_english">Schreibweise</string>
+    <string name="word_reading_hint">Silben mit Leerzeichen und Lesungen mit Kommas trennen.</string>
+    <string name="word_discard">Ungespeicherte Änderungen verwerfen?</string>
+    <string name="word_invalid">Wort und Lesungen für diese Sprache prüfen. Vertrauliche Daten lassen sich nicht speichern.</string>
+    <string name="word_history">Verwendete Wörter speichern</string>
+    <string name="word_create">Automatische Wortbildung</string>
+    <string name="word_manual">Manuell hinzugefügt</string>
+    <string name="word_learned">Automatisch gelernt</string>
+    <string name="word_filter">Quelle oder Status</string>
+    <string name="word_order">Sortieren nach</string>
+    <string name="word_period">Zuletzt verwendet</string>
+    <string name="word_today">Heute</string>
+    <string name="word_days">Letzte %1$d Tage</string>
+    <string name="word_recent">Neueste Verwendung</string>
+    <string name="word_count">Häufigkeit</string>
+    <string name="word_added">Hinzugefügt am</string>
+    <string name="word_times">%1$d-mal verwendet</string>
+    <string name="word_delete">Ausgewählte Einträge (%1$d) samt Nutzungs- und Lerndaten löschen?</string>
+    <string name="word_import_dynamic">Signiertes dynamisches Wörterbuch (ZIP) importieren</string>
+    <string name="word_training">Persönliches Training</string>
+    <string name="word_training_sources">Das Training liest den verfügbaren lokalen Verlauf aus nativen Wörterbüchern und Rime. Kein manueller Import nötig.</string>
+    <string name="word_training_counts">Gültige Einträge – nativ %1$d, Rime %2$d</string>
+    <string name="word_training_empty">Noch kein geeigneter Verlauf für das Training.</string>
+    <string name="word_training_busy">Eingabe oder Wartung läuft. Später erneut versuchen.</string>
+    <string name="word_training_frequency">Worthäufigkeiten aktualisiert.</string>
+    <string name="word_reset_usage">Nutzungsverlauf löschen</string>
+    <string name="word_reset_auto">Gelernte Wörter entfernen</string>
+    <string name="word_clear">Persönliches Wörterbuch leeren</string>
+    <string name="word_clear_all">Alle persönlichen Wörterbücher leeren</string>
+    <string name="word_all_languages">alle Sprachen</string>
+    <string name="word_reset_usage_hint">Verlauf löschen (%1$s)? Nur manuelle und angeheftete Einträge bleiben, ihre Zähler werden zurückgesetzt.</string>
+    <string name="word_reset_auto_hint">Gelernte Einträge entfernen (%1$s)? Manuelle und angeheftete Einträge samt Zählern bleiben erhalten.</string>
+    <string name="word_clear_hint">Alle persönlichen Einträge und Lerndaten löschen (%1$s), auch manuelle und angeheftete? Rime bleibt unverändert.</string>
+    <string name="word_clear_links">Gelernte Zusammenhänge löschen und das persönliche Rangmodell zurücksetzen? Einzelne Wörter bleiben erhalten.</string>
+    <string name="word_training_native">Nativer Verlauf verarbeitet. Rime ist vorübergehend nicht verfügbar.</string>
+    <string name="word_training_unavailable">Kein nativer Verlauf. Rime ist vorübergehend nicht verfügbar.</string>
+</resources>

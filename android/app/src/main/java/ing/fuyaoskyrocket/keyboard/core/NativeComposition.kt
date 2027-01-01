@@ -5,7 +5,7 @@ import ing.fuyaoskyrocket.keyboard.nativeime.NativeWord
 
 /** Only the unconfirmed tail is decoded. A partial choice never edits the host. */
 internal class NativeComposition {
-    private data class Segment(val code: String, val text: String)
+    private data class Segment(val code: String, val text: String, val reading: String)
     private val locked = ArrayDeque<Segment>()
     var raw = ""
         private set
@@ -70,12 +70,17 @@ internal class NativeComposition {
         page = (page + delta).coerceIn(0, (words.size - 1).coerceAtLeast(0) / PAGE)
     }
 
+    fun reading(item: NativeWord): String? {
+        if (item.reading.isBlank() || locked.any { it.reading.isBlank() }) return null
+        return (locked.map { it.reading } + item.reading).joinToString(" ")
+    }
+
     /** A non-null result is a complete, single commit. */
     fun choose(item: NativeWord): String? {
         require(item.consumed in 1..raw.length)
         val tail = raw.drop(item.consumed).trimStart('\'')
         if (tail.isEmpty()) return prefix + item.text
-        locked.addLast(Segment(raw.dropLast(tail.length), item.text))
+        locked.addLast(Segment(raw.dropLast(tail.length), item.text, item.reading))
         reset(tail)
         return null
     }

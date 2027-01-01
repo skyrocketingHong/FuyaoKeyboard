@@ -3,7 +3,6 @@
 <resources>
     <string name="dictionary_source_imported">Rime imports</string>
     <string name="dictionary_import_manage">Manage imports</string>
-    <string name="dictionary_import_browse">View imported terms</string>
     <string name="dictionary_import_search">Search Chinese characters or enter a full code</string>
     <string name="dictionary_import_frequency">Rime frequency %1$d</string>
     <string name="dictionary_import_empty">No imported terms yet</string>
@@ -11,7 +10,7 @@
     <string name="dictionary_import_locked">Unlock your device and wait for data restoration to finish before viewing terms.</string>
     <string name="dictionary_import_matches">Word and reading pairs found: %1$d</string>
     <string name="native_dictionary_title">Native dictionaries</string>
-    <string name="native_dictionary_summary">Browse terms by language and manage imports</string>
+    <string name="native_dictionary_summary">Manage dictionaries and personal terms by language</string>
     <string name="native_dictionary_language">Dictionary language</string>
     <string name="native_dictionary_source">Dictionary source</string>
     <string name="native_dictionary_base">Base dictionary</string>

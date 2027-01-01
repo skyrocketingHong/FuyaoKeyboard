@@ -183,7 +183,10 @@ internal class UserDataManager(
                     damaged += item.part
                 }
             }
-            return Preview(metadata, mapped, damaged)
+            // Copying the source installation ID would make two devices share one Rime sync folder.
+            return Preview(metadata, mapped.filterNot {
+                it.part == UserDataPart.External && it.path.equals("data/rime/installation.yaml", ignoreCase = true)
+            }, damaged)
         }
     }
 

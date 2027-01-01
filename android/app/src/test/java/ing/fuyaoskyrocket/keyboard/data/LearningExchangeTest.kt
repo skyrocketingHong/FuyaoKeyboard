@@ -63,6 +63,41 @@ class LearningExchangeTest {
         }
     }
 
+    @Test fun expandingScopeRevisitsUnchangedPeersWithoutReplayingRimeOrRevivingDeletes() = runBlocking {
+        val a = Peer("phone", "圆满成功")
+        val b = Peer("tablet", "工作完成")
+        val fresh = Stamp(2, a.id)
+        val english = wordId("english", "Morning")
+        val detail = WordDetail("english", listOf("morning"), true, false, 2, fresh)
+        a.data = a.data.copy(format = 3, language = null, terms = a.data.terms + (english to "Morning"),
+            details = mapOf(english to detail))
+        val full = BackupPart.languages.keys
+        val narrow = setOf(BackupPart.PersonalMandarin)
+        a.sync(a.config.copy(parts = full))
+        b.sync(b.config.copy(parts = narrow))
+        assertEquals(a.data.terms - english + (b.word to "工作完成"), b.data.terms)
+        val marker = mapOf(a.id to "3".repeat(64))
+        val report = b.report.copy(dictionaries = marker).reconfigured(
+            narrow + BackupPart.Dictionaries, full + BackupPart.Dictionaries)
+        assertEquals(marker, report.dictionaries)
+        assertTrue(report.receipts.isEmpty())
+        b.report = b.report.reconfigured(narrow, full)
+        b.sync(b.config.copy(parts = full))
+        assertEquals(detail, b.data.details[english])
+        val removed = Preferences().change(english, Choice.Delete, Stamp(3, b.id), "english")
+        b.data = b.data.copy(ledger = b.data.ledger.copy(preferences = removed),
+            terms = b.data.terms - english, details = emptyMap())
+        b.report = b.report.reconfigured(full, narrow)
+        b.sync(b.config.copy(parts = narrow))
+        assertFalse(english in b.data.terms)
+        b.report = b.report.reconfigured(narrow, full)
+        b.sync(b.config.copy(parts = full))
+        a.sync(a.config.copy(parts = full))
+        assertFalse(english in b.data.terms)
+        assertFalse(english in a.data.terms)
+        assertEquals(2, a.data.ledger.receipts.size)
+    }
+
     @Test fun twoDevicesExchangeEncryptedChangesRecoverMissingFilesAndRejectBadTransfers() = runBlocking {
         val a = Peer("phone","圆满成功")
         val b = Peer("tablet","工作完成")

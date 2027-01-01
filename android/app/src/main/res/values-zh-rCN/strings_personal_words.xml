@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="word_library">词库</string>
+    <string name="word_actions">词库操作</string>
+    <string name="word_selected">已选 %1$d 个词条</string>
+    <string name="word_search">搜索词条、读音或编码</string>
+    <string name="word_text">词条</string>
+    <string name="word_reading">读音</string>
+    <string name="word_mandarin">拼音</string>
+    <string name="word_cantonese">粤拼（声调 1–6）</string>
+    <string name="word_japanese">假名或罗马音</string>
+    <string name="word_english">拼写</string>
+    <string name="word_reading_hint">用空格分隔音节，用逗号分隔不同读音。</string>
+    <string name="word_discard">放弃未保存的修改？</string>
+    <string name="word_invalid">请检查词条和读音是否符合当前语言。不能保存敏感内容。</string>
+    <string name="word_history">自动记录历史用词</string>
+    <string name="word_create">自动造词</string>
+    <string name="word_manual">手动添加</string>
+    <string name="word_learned">自动学习</string>
+    <string name="word_filter">来源或状态</string>
+    <string name="word_order">排序方式</string>
+    <string name="word_period">使用时间</string>
+    <string name="word_today">今天</string>
+    <string name="word_days">近 %1$d 天</string>
+    <string name="word_recent">最近使用</string>
+    <string name="word_count">使用次数</string>
+    <string name="word_added">添加时间</string>
+    <string name="word_times">使用 %1$d 次</string>
+    <string name="word_delete">删除所选的 %1$d 个词条及其使用和关联学习记录？</string>
+    <string name="word_import_dynamic">导入签名动态词库 ZIP</string>
+    <string name="word_training">个性化训练</string>
+    <string name="word_training_sources">训练时直接读取本机可用的原生和 Rime 用词记录，无需手动导入。</string>
+    <string name="word_training_counts">原生有效词条 %1$d，Rime 有效词条 %2$d</string>
+    <string name="word_training_empty">暂无可用于训练的记录。</string>
+    <string name="word_training_busy">正在输入或维护词库，请在空闲时重试。</string>
+    <string name="word_training_frequency">已更新用词频率偏好。</string>
+    <string name="word_reset_usage">清除使用记录</string>
+    <string name="word_reset_auto">清除自动学习词条</string>
+    <string name="word_clear">清空个人词库</string>
+    <string name="word_clear_all">清空所有语言的个人词库</string>
+    <string name="word_all_languages">所有语言</string>
+    <string name="word_reset_usage_hint">清除%1$s的使用记录？仅保留手动添加和固定的词条，使用次数归零。</string>
+    <string name="word_reset_auto_hint">清除%1$s自动学习的词条？手动添加和固定的词条及其统计会保留。</string>
+    <string name="word_clear_hint">删除%1$s的全部个人词条和学习记录？包含手动添加和固定的词条。Rime 数据不受影响。</string>
+    <string name="word_clear_links">清除已学习的搭配并重置个人排序模型？独立词条会保留。</string>
+    <string name="word_training_native">已处理原生用词记录，暂时无法读取 Rime 词库。</string>
+    <string name="word_training_unavailable">暂无原生用词记录，暂时无法读取 Rime 词库。</string>
+</resources>

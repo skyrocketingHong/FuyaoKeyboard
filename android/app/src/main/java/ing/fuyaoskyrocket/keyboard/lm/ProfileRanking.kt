@@ -71,7 +71,11 @@ internal suspend fun rankProfile(
             val result = rankCandidates(base, context, scores, counts, paths, emptyList(),
                 canPromote = whole && !KnowledgeLexicon.mixed(raw), decision = decision,
                 complete = complete, abbreviated = short, grades = grades, enhanced = pool.enhanced) {
-                val bonus = if (learning) editor.recentBonus(it) + LocalLearning.bonus(context,it,dictionary,raw) else 0.0
+                val bonus = when {
+                    learning -> editor.recentBonus(it) + LocalLearning.bonus(context, it, dictionary, raw)
+                    !profile.native && editor.canRecall -> 0.18 * PersonalTraining.weight(dictionary, it)
+                    else -> 0.0
+                }
                 bonus + (extra[it] ?: 0.0).times(0.45).coerceIn(-0.9, 0.9)
             }
             return result?.takeIf { profile.native || it.preservesMenu(base) }

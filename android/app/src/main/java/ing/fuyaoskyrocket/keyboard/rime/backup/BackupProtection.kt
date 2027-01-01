@@ -52,10 +52,10 @@ internal class BackupProtection(
         writeArchive(device,destination,staging,attachment)
     }
 
-    fun writeArchive(device: File, destination: File, staging: File, attachment: File?) {
-        require(learning == (attachment != null))
+    fun writeArchive(device: File, destination: File, staging: File, attachment: File?, liveRoot: File? = null) {
+        require(attachment == null || learning)
         val plain = staging.resolve("return.zip")
-        RimeSyncArchive.write(device, plain, attachment)
+        RimeSyncArchive.write(device, plain, attachment, liveRoot)
         val result = if (full) {
             staging.resolve("protected.zip").apply {
                 ZipOutputStream(outputStream().buffered()).use { zip ->
@@ -85,7 +85,7 @@ internal class BackupProtection(
         }
     }
 
-    fun <T> readArchive(archive: File, staging: File, decode: (File) -> T): Pair<List<File>, T?> {
+    fun <T> readArchive(archive: File, staging: File, skipLegacy: Boolean = false, decode: (File) -> T): Pair<List<File>, T?> {
         require(archive.length() <= MAX_ARCHIVE)
         val entries = ZipCentralDirectory.read(archive).entries
         val wrapper = entries.singleOrNull { it.name == WRAPPED }
@@ -102,10 +102,11 @@ internal class BackupProtection(
         }
         val snapshots = Files.createDirectory(staging.resolve("snapshots").toPath()).toFile()
         var personal: T? = null
-        val dictionaries = RimeSyncArchive.extract(plain, snapshots) { attachment ->
+        val readLegacy: ((File) -> Unit)? = if (skipLegacy) null else { attachment ->
             if (!learning) throw BackupPasswordException()
             personal = decode(attachment)
         }
+        val dictionaries = RimeSyncArchive.extract(plain, snapshots, readLegacy)
         return dictionaries to personal
     }
 

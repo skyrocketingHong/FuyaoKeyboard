@@ -46,7 +46,7 @@
     <string name="profiles_native_model">Das Modell unterstützt derzeit nur vereinfachtes Chinesisch. Das Offline-Wörterbuch funktioniert auch ohne Modell.</string>
     <string name="profiles_rime_model">Nur für vereinfachtes Chinesisch. Es werden nur vorhandene Rime-Vorschläge umsortiert. Vorhersagen erscheinen nach dem Einfügen. Bei deaktivierten Optionen bleibt die Rime-Ausgabe unverändert.</string>
     <string name="profiles_learn">Aus diesem Profil lernen</string>
-    <string name="profiles_learn_note">Aktivieren Sie „Persönliche Vorschläge“ unter „Eingabemodell“.</string>
+    <string name="profiles_learn_note">Persönliches Lernen in den nativen Wörterbüchern unter „Lernen und Datenschutz“ aktivieren.</string>
     <string name="profiles_model_note">Sortierung und Vorhersagen lassen sich für jedes Eingabeprofil getrennt einstellen.</string>
     <string name="profiles_predict">Vorhersage nach dem Einfügen</string>
     <string name="profiles_engine">Eingabe-Engine</string>

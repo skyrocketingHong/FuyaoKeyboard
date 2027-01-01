@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="word_library">Dictionaries</string>
+    <string name="word_actions">Dictionary actions</string>
+    <string name="word_selected">%1$d selected</string>
+    <string name="word_search">Search terms, readings or codes</string>
+    <string name="word_text">Word or phrase</string>
+    <string name="word_reading">Reading</string>
+    <string name="word_mandarin">Pinyin</string>
+    <string name="word_cantonese">Jyutping (tones 1–6)</string>
+    <string name="word_japanese">Kana or romaji</string>
+    <string name="word_english">Spelling</string>
+    <string name="word_reading_hint">Separate syllables with spaces and readings with commas.</string>
+    <string name="word_discard">Discard unsaved changes?</string>
+    <string name="word_invalid">Check the term and readings for this language. Sensitive data cannot be saved.</string>
+    <string name="word_history">Remember words I use</string>
+    <string name="word_create">Automatic phrases</string>
+    <string name="word_manual">Added manually</string>
+    <string name="word_learned">Learned</string>
+    <string name="word_filter">Source or status</string>
+    <string name="word_order">Sort by</string>
+    <string name="word_period">Last used</string>
+    <string name="word_today">Today</string>
+    <string name="word_days">Last %1$d days</string>
+    <string name="word_recent">Most recent</string>
+    <string name="word_count">Most used</string>
+    <string name="word_added">Date added</string>
+    <string name="word_times">Uses %1$d</string>
+    <string name="word_delete">Delete selected terms (%1$d), their usage and associated learning data?</string>
+    <string name="word_import_dynamic">Import signed dictionary ZIP</string>
+    <string name="word_training">Personalized training</string>
+    <string name="word_training_sources">Training reads available native and Rime history on this device. No manual import is needed.</string>
+    <string name="word_training_counts">Native terms %1$d / Rime terms %2$d</string>
+    <string name="word_training_empty">No eligible history for training yet.</string>
+    <string name="word_training_busy">Input or maintenance in progress. Try again when idle.</string>
+    <string name="word_training_frequency">Updated word frequency preferences.</string>
+    <string name="word_reset_usage">Clear usage history</string>
+    <string name="word_reset_auto">Remove learned terms</string>
+    <string name="word_clear">Clear personal dictionary</string>
+    <string name="word_clear_all">Clear all personal dictionaries</string>
+    <string name="word_all_languages">all languages</string>
+    <string name="word_reset_usage_hint">Clear usage history for %1$s? Only manual and pinned entries will remain, with their counts reset.</string>
+    <string name="word_reset_auto_hint">Remove learned terms for %1$s? Keep manual and pinned entries with their counts.</string>
+    <string name="word_clear_hint">Delete all personal terms and learning records for %1$s, including manual and pinned entries? Rime is unaffected.</string>
+    <string name="word_clear_links">Remove learned associations and reset the personal ranking model? Individual terms will remain.</string>
+    <string name="word_training_native">Native history processed. Rime history is temporarily unavailable.</string>
+    <string name="word_training_unavailable">No native history. Rime history is temporarily unavailable.</string>
+</resources>

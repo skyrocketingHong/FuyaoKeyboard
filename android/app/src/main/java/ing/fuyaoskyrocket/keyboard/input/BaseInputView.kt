@@ -88,7 +88,14 @@ abstract class BaseInputView(
             InputFeedbacks.hapticFeedback(view, KeyFeedbackEvent.Hold)
             val items = actions.map { action ->
                 KeyboardMenuItem(action.text) {
-                    service.postRimeJob { triggerCandidateAction(idx, action.id, text) }
+                    fun perform() { service.postRimeJob { triggerCandidateAction(idx, action.id, text) } }
+                    if (action.id == R.string.delete || action.id == R.string.lm_ignore) {
+                        val confirm = KeyboardMenuItem(action.text) { perform() }
+                        val cancel = KeyboardMenuItem(context.getString(android.R.string.cancel)) {}
+                        candidateActionMenu = service.showKeyboardMenu(view, listOf(confirm,cancel), title = text) {
+                            if (candidateActionMenu === it) candidateActionMenu = null
+                        }
+                    } else perform()
                 }
             }
             candidateActionMenu = service.showKeyboardMenu(view, items, title = text) {

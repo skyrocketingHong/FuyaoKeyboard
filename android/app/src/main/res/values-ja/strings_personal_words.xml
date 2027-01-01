@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="word_library">辞書</string>
+    <string name="word_actions">辞書の操作</string>
+    <string name="word_selected">%1$d 件を選択中</string>
+    <string name="word_search">単語、読み、コードを検索</string>
+    <string name="word_text">単語・フレーズ</string>
+    <string name="word_reading">読み</string>
+    <string name="word_mandarin">ピンイン</string>
+    <string name="word_cantonese">粤拼（声調 1–6）</string>
+    <string name="word_japanese">かな・ローマ字</string>
+    <string name="word_english">つづり</string>
+    <string name="word_reading_hint">音節は空白、複数の読みはコンマで区切ります。</string>
+    <string name="word_discard">未保存の変更を破棄しますか？</string>
+    <string name="word_invalid">選択した言語の単語と読みを確認してください。機密情報は保存できません。</string>
+    <string name="word_history">使った単語を記録</string>
+    <string name="word_create">自動単語登録</string>
+    <string name="word_manual">手動登録</string>
+    <string name="word_learned">自動学習</string>
+    <string name="word_filter">登録元・状態</string>
+    <string name="word_order">並び順</string>
+    <string name="word_period">最終使用日</string>
+    <string name="word_today">今日</string>
+    <string name="word_days">過去 %1$d 日間</string>
+    <string name="word_recent">使用日が新しい順</string>
+    <string name="word_count">使用回数</string>
+    <string name="word_added">登録日</string>
+    <string name="word_times">使用 %1$d 回</string>
+    <string name="word_delete">選択した %1$d 件の単語と使用履歴、関連する学習データを削除しますか？</string>
+    <string name="word_import_dynamic">署名済み動的辞書 ZIP を読み込む</string>
+    <string name="word_training">個人向け学習</string>
+    <string name="word_training_sources">この端末のネイティブ辞書と Rime の利用履歴を学習時に読み取ります。手動での読み込みは不要です。</string>
+    <string name="word_training_counts">有効な単語　ネイティブ %1$d 件、Rime %2$d 件</string>
+    <string name="word_training_empty">学習に使える履歴がありません。</string>
+    <string name="word_training_busy">入力中または辞書のメンテナンス中です。後でもう一度お試しください。</string>
+    <string name="word_training_frequency">単語の使用頻度を反映しました。</string>
+    <string name="word_reset_usage">使用履歴を消去</string>
+    <string name="word_reset_auto">自動学習した単語を削除</string>
+    <string name="word_clear">個人辞書を消去</string>
+    <string name="word_clear_all">すべての言語の個人辞書を消去</string>
+    <string name="word_all_languages">すべての言語</string>
+    <string name="word_reset_usage_hint">%1$sの使用履歴を消去しますか？手動登録と固定した単語だけを残し、回数をリセットします。</string>
+    <string name="word_reset_auto_hint">%1$sで自動学習した単語を消去しますか？手動登録と固定した単語は回数も含めて残ります。</string>
+    <string name="word_clear_hint">%1$sの個人辞書と学習記録をすべて削除しますか？手動登録と固定した単語も削除されます。Rime は変更されません。</string>
+    <string name="word_clear_links">学習した関連付けを消去し個人の候補順位モデルをリセットしますか？個々の単語は残ります。</string>
+    <string name="word_training_native">ネイティブ辞書の履歴を処理しました。現在 Rime の履歴を読み込めません。</string>
+    <string name="word_training_unavailable">ネイティブ辞書に履歴がありません。現在 Rime の履歴を読み込めません。</string>
+</resources>

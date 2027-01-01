@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="backup_learning">Sync personal learning and model</string>
-    <string name="backup_learning_hint">Includes vocabulary, choices, corrections and statistics. The attachment is always encrypted.</string>
+    <string name="backup_learning">Restore the legacy learning attachment</string>
+    <string name="backup_learning_hint">Only for older backups. Leave off to merge Rime dictionaries only. The return archive contains Rime data only.</string>
     <string name="backup_history">Include previous model versions</string>
     <string name="backup_full">Encrypt the entire backup</string>
     <string name="backup_full_hint">Requires a recent Fuyao Keyboard. Older apps and desktop Rime cannot open this format.</string>

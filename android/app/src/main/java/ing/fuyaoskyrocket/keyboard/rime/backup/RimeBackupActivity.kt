@@ -112,7 +112,6 @@ internal class RimeBackupViewModel : ViewModel() {
     val deviceName = TextFieldState()
     val name get() = deviceName.text.toString()
     var learning by mutableStateOf(false)
-    var history by mutableStateOf(false)
     var full by mutableStateOf(false)
     val needsPassword get() = learning || full
     val password = TextFieldState()
@@ -152,6 +151,7 @@ internal class RimeBackupViewModel : ViewModel() {
 
     fun select(uri: Uri?) {
         clearPasswords()
+        learning = false
         pendingRestore = uri?.takeIf { it.scheme == "content" || it.scheme == "file" }
         error = if (pendingRestore == null) R.string.rime_backup_invalid_file else null
     }
@@ -159,6 +159,7 @@ internal class RimeBackupViewModel : ViewModel() {
     fun cancelRestore() {
         clearPasswords()
         pendingRestore = null
+        learning = false
         error = null
     }
 
@@ -178,7 +179,7 @@ internal class RimeBackupViewModel : ViewModel() {
         require(ready)
         val chars = password.text.let { text -> CharArray(text.length) { text[it] } }
         clearPasswords()
-        val backup = BackupProtection(learning, learning && history, full, chars).use { protection ->
+        val backup = BackupProtection(restore != null && learning, false, full, chars).use { protection ->
             withContext(Dispatchers.IO) {
                 if (restore == null) RimeBackups.export(device, protection)
                 else RimeBackups.restoreAndExport(restore, device, protection)
@@ -186,7 +187,7 @@ internal class RimeBackupViewModel : ViewModel() {
         }
         deviceName.setTextAndPlaceCursorAtEnd(device)
         savedName = device
-        if (pendingRestore == restore) pendingRestore = null
+        if (pendingRestore == restore) cancelRestore()
         lastExport = backup
         pendingShare.value = backup
     }
@@ -210,7 +211,7 @@ internal class RimeBackupViewModel : ViewModel() {
                 error = R.string.backup_failed
             } catch (_: BackupAfterMergeException) {
                 savedName = name.trim()
-                pendingRestore = null
+                cancelRestore()
                 lastExport = null
                 error = R.string.rime_backup_merged_export_failed
             } catch (_: Exception) {
@@ -269,15 +270,10 @@ private fun BackupScreen(model: RimeBackupViewModel, onClose: () -> Unit) {
             }
             val pending = model.pendingRestore
             SettingsGroup {
-                FuyaoSwitchPreference(stringResource(R.string.backup_learning), model.learning, {
+                if (pending != null) FuyaoSwitchPreference(stringResource(R.string.backup_learning), model.learning, {
                     model.learning = it
-                    if (!it) model.history = false
                     if (!model.needsPassword) model.clearPasswords()
                 }, summary = stringResource(R.string.backup_learning_hint), enabled = enabled)
-                if (model.learning) {
-                    FuyaoSwitchPreference(stringResource(R.string.backup_history), model.history,
-                        { model.history = it }, enabled = enabled)
-                }
                 FuyaoSwitchPreference(stringResource(R.string.backup_full), model.full, {
                     model.full = it
                     if (!model.needsPassword) model.clearPasswords()

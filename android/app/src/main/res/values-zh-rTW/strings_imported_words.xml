@@ -3,7 +3,6 @@
 <resources>
     <string name="dictionary_source_imported">Rime 匯入</string>
     <string name="dictionary_import_manage">匯入管理</string>
-    <string name="dictionary_import_browse">查看匯入詞條</string>
     <string name="dictionary_import_search">搜尋漢字或輸入完整編碼</string>
     <string name="dictionary_import_frequency">Rime 詞頻 %1$d</string>
     <string name="dictionary_import_empty">尚無匯入詞條</string>
@@ -11,7 +10,7 @@
     <string name="dictionary_import_locked">請解鎖裝置，並等候資料還原完成後再查看。</string>
     <string name="dictionary_import_matches">找到 %1$d 筆詞音紀錄。</string>
     <string name="native_dictionary_title">原生詞庫</string>
-    <string name="native_dictionary_summary">依語言瀏覽詞條並管理匯入紀錄</string>
+    <string name="native_dictionary_summary">依語言管理詞庫和個人詞條</string>
     <string name="native_dictionary_language">詞庫語言</string>
     <string name="native_dictionary_source">詞庫來源</string>
     <string name="native_dictionary_base">基礎詞庫</string>

@@ -329,6 +329,19 @@ Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_getSyncDirectory(JNIEnv *env, j
 
 extern "C"
 JNIEXPORT jboolean JNICALL
+Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_backupUserDictionary(
+        JNIEnv *env, jclass, jstring name) {
+    return rimeGuard("backupUserDictionary", JNI_FALSE, [env, name]() -> jboolean {
+        auto *api = rimeApi();
+        auto *levers = api ? leversApi(api) : nullptr;
+        if (!levers || !RIME_API_AVAILABLE(levers, backup_user_dict) ||
+            api->is_maintenance_mode()) return JNI_FALSE;
+        return levers->backup_user_dict(toStd(env, name).c_str()) ? JNI_TRUE : JNI_FALSE;
+    });
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
 Java_ing_fuyaoskyrocket_keyboard_rime_RimeNative_restoreUserDictionary(
         JNIEnv *env, jclass, jstring snapshot) {
     return rimeGuard("restoreUserDictionary", JNI_FALSE, [env, snapshot]() -> jboolean {

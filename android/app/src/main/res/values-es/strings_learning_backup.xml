@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="backup_learning">Sincronizar aprendizaje personal y modelo</string>
-    <string name="backup_learning_hint">Incluye diccionario, preferencias, correcciones y estadísticas. El archivo de aprendizaje siempre se cifra.</string>
+    <string name="backup_learning">Restaurar el adjunto de aprendizaje anterior</string>
+    <string name="backup_learning_hint">Solo para copias antiguas. Desactiva la opción para combinar solo los diccionarios de Rime. La copia de respuesta solo contiene datos de Rime.</string>
     <string name="backup_history">Incluir versiones anteriores del modelo</string>
     <string name="backup_full">Cifrar toda la copia</string>
     <string name="backup_full_hint">Requiere una versión reciente de Fuyao Keyboard. Las versiones anteriores y Rime para ordenador no admiten este formato.</string>

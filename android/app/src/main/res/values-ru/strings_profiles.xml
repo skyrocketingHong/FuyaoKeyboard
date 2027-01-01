@@ -46,7 +46,7 @@
     <string name="profiles_native_model">Модель поддерживает только упрощённый китайский. Локальный словарь работает и без модели.</string>
     <string name="profiles_rime_model">Только для упрощённого китайского. Меняется порядок исходных кандидатов Rime. Подсказки появляются после ввода текста. Отключите обе функции, чтобы сохранить исходные результаты Rime.</string>
     <string name="profiles_learn">Учиться на выборе слов в этом профиле</string>
-    <string name="profiles_learn_note">Включите персонализацию в разделе «Модель ввода».</string>
+    <string name="profiles_learn_note">Включите персональное обучение в разделе обучения и конфиденциальности встроенных словарей.</string>
     <string name="profiles_model_note">Порядок кандидатов и подсказки настраиваются отдельно для каждого профиля.</string>
     <string name="profiles_predict">Подсказки после ввода</string>
     <string name="profiles_engine">Движок ввода</string>

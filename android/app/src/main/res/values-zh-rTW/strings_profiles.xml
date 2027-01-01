@@ -46,7 +46,7 @@
     <string name="profiles_native_model">目前的模型僅支援簡體中文。未安裝模型時仍可使用基礎詞庫。</string>
     <string name="profiles_rime_model">目前模型僅支援簡體中文。重新排序只調整 Rime 候選詞的順序，聯想會在輸入文字後顯示。關閉兩者即可保留 Rime 的原始結果。</string>
     <string name="profiles_learn">學習此方案的選詞</string>
-    <string name="profiles_learn_note">需在「輸入模型」中開啟個人化學習。</string>
+    <string name="profiles_learn_note">需在「原生詞庫」的「學習與隱私」中開啟個人化學習。</string>
     <string name="profiles_model_note">每個輸入方案可分別設定候選詞排序和輸入後聯想。</string>
     <string name="profiles_predict">輸入後聯想</string>
     <string name="profiles_engine">輸入引擎</string>

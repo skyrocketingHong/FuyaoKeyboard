@@ -113,7 +113,7 @@ internal fun BackupPage(model: UserDataViewModel, navigate: (SettingsRoute) -> U
                 model.valid && model.password.text.contentEquals(model.repeat.text)) { model.export() }
             is TransferState.Unlock -> Footer(R.string.backup_unlock, model.valid) { model.unlock() }
             is TransferState.Inventory -> Footer(R.string.import_user_data,
-                page.selected.isNotEmpty() && (!model.firstInstall || BackupPart.Schemas in page.selected),
+                page.canRestore(model.firstInstall),
                 stringResource(R.string.backup_selected, page.selected.size,
                     sizeLabel(page.selected.sumOf { page.manifest.sizes.getValue(it) }))) {
                 prompt = R.string.backup_restore_confirm
@@ -312,6 +312,7 @@ private fun TransferDetails(page: TransferState, model: UserDataViewModel, navig
             SettingsGroup {
                 NoteText(formatDateTime(page.manifest.timestamp) + "  /  " + page.manifest.version)
                 NoteText(stringResource(R.string.portable_restore))
+                if (page.needsSchemas) NoteText(stringResource(R.string.backup_requires_rime))
                 if (model.firstInstall) NoteText(stringResource(R.string.portable_require))
             }
             Selection(page.manifest.sizes.keys - page.blocked, page.selected, model::toggle,
@@ -319,7 +320,7 @@ private fun TransferDetails(page: TransferState, model: UserDataViewModel, navig
         }
         is TransferState.Review -> FuyaoSettingsGroup(stringResource(R.string.backup_legacy)) {
             NoteText(stringResource(R.string.transfer_choose, formatDateTime(page.preview.metadata.exportTime)))
-            if (model.firstInstall) NoteText(stringResource(R.string.portable_require))
+            if (model.firstInstall) NoteText(stringResource(R.string.backup_legacy_requires_rime))
             for ((part, size) in page.preview.sizes) {
                 val enabled = part in page.preview.available
                 PartRow(part.label, if (enabled) sizeLabel(size) else stringResource(R.string.transfer_damaged),

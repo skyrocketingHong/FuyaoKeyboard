@@ -3,7 +3,6 @@
 <resources>
     <string name="dictionary_source_imported">Importados de Rime</string>
     <string name="dictionary_import_manage">Gestionar importaciones</string>
-    <string name="dictionary_import_browse">Ver términos importados</string>
     <string name="dictionary_import_search">Busca caracteres chinos o introduce un código completo</string>
     <string name="dictionary_import_frequency">Frecuencia en Rime %1$d</string>
     <string name="dictionary_import_empty">Aún no hay términos importados</string>
@@ -11,7 +10,7 @@
     <string name="dictionary_import_locked">Desbloquea el dispositivo y espera a que termine la restauración de datos para consultar los términos.</string>
     <string name="dictionary_import_matches">Pares de palabra y lectura encontrados: %1$d</string>
     <string name="native_dictionary_title">Diccionarios nativos</string>
-    <string name="native_dictionary_summary">Consultar términos por idioma y gestionar importaciones</string>
+    <string name="native_dictionary_summary">Gestionar diccionarios y palabras personales por idioma</string>
     <string name="native_dictionary_language">Idioma del diccionario</string>
     <string name="native_dictionary_source">Origen del diccionario</string>
     <string name="native_dictionary_base">Diccionario base</string>

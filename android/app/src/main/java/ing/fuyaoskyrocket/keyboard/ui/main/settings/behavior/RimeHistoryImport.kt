@@ -18,7 +18,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
-import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.lm.ModelPolicy
 import ing.fuyaoskyrocket.keyboard.lm.HistoryImports
 import ing.fuyaoskyrocket.keyboard.lm.ImportedHistory
@@ -69,7 +68,7 @@ internal class HistoryImportTools : ViewModel() {
 }
 
 @Composable
-internal fun RimeHistoryImport(onBrowse: (() -> Unit)? = null) {
+internal fun RimeHistoryImport() {
     val tools = viewModel<HistoryImportTools>()
     val restoring by ModelPolicy.restoration.collectAsStateWithLifecycle()
     val allowed = !restoring && !KeyboardApplication.getInstance().isDirectBootMode
@@ -83,14 +82,6 @@ internal fun RimeHistoryImport(onBrowse: (() -> Unit)? = null) {
     FuyaoSettingsGroup(stringResource(R.string.history_import_title)) {
         NoteText(stringResource(R.string.history_import_note))
         if (!allowed) NoteText(stringResource(R.string.dictionary_import_locked))
-        else if (onBrowse != null) {
-            val summary = when {
-                snapshot.failed -> stringResource(R.string.dictionary_import_failed)
-                snapshot.history == null -> stringResource(R.string.loading)
-                else -> stringResource(R.string.history_import_count, count)
-            }
-            SettingsDestination(R.string.dictionary_import_browse, summary, onClick = onBrowse)
-        }
         SettingsAction(R.string.history_import_local, allowed && !tools.busy) { confirm = R.string.history_import_local }
         SettingsAction(R.string.history_import_file, allowed && !tools.busy) { confirm = R.string.history_import_file }
         if (allowed && (count > 0 || snapshot.failed)) SettingsAction(R.string.history_import_clear, !tools.busy, destructive = true) {

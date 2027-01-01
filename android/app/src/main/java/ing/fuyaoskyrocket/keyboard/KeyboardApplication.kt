@@ -52,8 +52,11 @@ class KeyboardApplication : Application() {
         ModelPolicy.invalidate()
         with(AppPrefs.getInstance().keyboard) {
             if (key == useImported.key) HistoryImports.prepare()
-            if (key in setOf(inputModel.key, lmLearning.key, lmHistory.key)) refreshLearning()
-            if (key in setOf(inputModel.key, lmLearning.key, lmTrain.key)) PersonalTraining.settingsChanged()
+            if (key in setOf(inputModel.key, lmLearning.key)) LocalLearning.prepare()
+            if (key in setOf(inputModel.key, lmLearning.key, lmTrain.key)) {
+                ModelPolicy.trainingChanged()
+                PersonalTraining.settingsChanged()
+            }
         }
         RimeDaemon.getFirstConnectionOrNull()?.runIfReady { refreshModel() }
         if (key == AppPrefs.getInstance().keyboard.inputModel.key && !ModelPolicy.enabled()) {
@@ -62,14 +65,6 @@ class KeyboardApplication : Application() {
                 TextModels.release()
                 LocalCandidates.release()
             }
-        }
-    }
-
-    private fun refreshLearning() {
-        if (!isDirectBootMode) HistoryRefresh.settingsChanged()
-        LocalLearning.prepare()
-        if (isDirectBootMode || !ModelPolicy.learning() || !AppPrefs.getInstance().keyboard.lmHistory.getValue()) {
-            LocalLearning.releaseHistory()
         }
     }
 
@@ -189,7 +184,7 @@ class KeyboardApplication : Application() {
         Timber.setupForest(verbose.getValue())
         verbose.registerOnChangeListener(verboseListener)
         with(AppPrefs.getInstance().keyboard) {
-            listOf(inputModel, useImported, lmLearning, lmHistory, lmTrain, lmMemory, lmSpecial, lmSentenceLearning, lmAssociation, lmRecall, lmKeyLearning, lmContext, lmCursor, lmRight, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice, schemaProfiles, modelExclusions)
+            listOf(inputModel, useImported, lmLearning, lmAutoWords, lmTrain, lmMemory, lmSpecial, lmSentenceLearning, lmAssociation, lmRecall, lmKeyLearning, lmContext, lmCursor, lmRight, lmNext, lmPhrases, lmCorrection, lmSentences, lmDevice, schemaProfiles, modelExclusions)
                 .forEach { it.registerOnChangeListener(modelListener) }
         }
 
@@ -207,7 +202,7 @@ class KeyboardApplication : Application() {
         if (!isDirectBootMode) coroutineScope.launch {
             ing.fuyaoskyrocket.keyboard.data.LearningTransfers.initialize()
             KeyboardFallback.load(this@KeyboardApplication)
-            refreshLearning()
+            LocalLearning.prepare()
             PersonalTraining.settingsChanged(startup = true)
         }
         registerReceiver(shutdownReceiver, IntentFilter(Intent.ACTION_SHUTDOWN))

@@ -40,6 +40,7 @@ import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
 import ing.fuyaoskyrocket.keyboard.data.theme.ThemeManager
 import ing.fuyaoskyrocket.keyboard.data.toggleGroup
 import ing.fuyaoskyrocket.keyboard.input.voice.digest
+import ing.fuyaoskyrocket.keyboard.lm.HistoryRefresh
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.rime.backup.BackupPasswordException
 import ing.fuyaoskyrocket.keyboard.rime.backup.BackupProtection
@@ -67,8 +68,13 @@ internal sealed interface TransferState {
     data class Inventory(
         val manifest: BackupManifest, val blocked: Set<BackupPart>,
         val selected: Set<BackupPart> = manifest.sizes.keys - blocked - BackupPart.KeyCalibration,
-        val decision: CompletableDeferred<Set<BackupPart>> = CompletableDeferred()
-    ) : TransferState
+        val decision: CompletableDeferred<Set<BackupPart>> = CompletableDeferred(),
+        val hasLocalSchemas: Boolean = false
+    ) : TransferState {
+        val needsSchemas get() = BackupPart.Dictionaries in selected && !hasLocalSchemas && BackupPart.Schemas !in selected
+        fun canRestore(firstInstall: Boolean) = selected.isNotEmpty() && !needsSchemas &&
+            (!firstInstall || BackupPart.Schemas in selected || BackupPart.NativeBase in selected)
+    }
     data class Save(
         val filename: String, val size: Long, val manifest: BackupManifest?,
         val written: Uri? = null, val error: Int? = null,
@@ -88,7 +94,7 @@ internal sealed interface TransferState {
 }
 
 internal data class Destination(val uri: Uri, val verifyOnly: Boolean)
-private class MissingSchema : Exception()
+private class MissingSchema(val legacy: Boolean = false) : Exception()
 
 internal class UserDataViewModel : ViewModel() {
     private val app = KeyboardApplication.getInstance()
@@ -205,7 +211,7 @@ internal class UserDataViewModel : ViewModel() {
 
     fun confirm() {
         when (val current = state.value) {
-            is TransferState.Inventory -> if (current.selected.isNotEmpty()) current.decision.complete(current.selected)
+            is TransferState.Inventory -> if (current.canRestore(firstInstall)) current.decision.complete(current.selected)
             is TransferState.Review -> if (current.selected.isNotEmpty()) current.decision.complete(current.selected)
             else -> Unit
         }
@@ -238,7 +244,7 @@ internal class UserDataViewModel : ViewModel() {
         val options = state.value as? TransferState.Options ?: return
         if (!valid || !password.text.contentEquals(repeat.text) || options.selected.isEmpty()) return
         val chars = takePassword()
-        val stage = if (options.selected.any { it in BackupPart.rime }) Stage.Sync else Stage.Scan
+        val stage = if (BackupPart.Dictionaries in options.selected) Stage.Sync else Stage.Scan
         start(stage, options, chars) { workspace ->
             val archive = workspace.resolve("backup.fkb")
             val manifest = BackupProtection(false, false, true, chars).use {
@@ -335,16 +341,17 @@ internal class UserDataViewModel : ViewModel() {
                     return@use
                 }
                 archive.delete()
-                if (firstInstall && !inventory.hasSchema()) throw MissingSchema()
+                if (firstInstall && !inventory.hasInputSource(inventory.manifest.sizes.keys)) throw MissingSchema()
                 val backup = KeyboardBackup(workspace, protection, ::report)
-                val review = TransferState.Inventory(inventory.manifest, backup.incompatible(inventory))
+                val review = TransferState.Inventory(inventory.manifest, backup.incompatible(inventory),
+                    hasLocalSchemas = BackupPart.Dictionaries in inventory.manifest.sizes && RimeRepository.files.hasSchemaSource())
                 state.value = review
                 val parts = waitFor(review.decision).orEmpty()
                 if (parts.isEmpty()) {
                     state.value = null
                     return
                 }
-                if (firstInstall && BackupPart.Schemas !in parts) throw MissingSchema()
+                if (firstInstall && !inventory.hasInputSource(parts)) throw MissingSchema()
                 inventory.extract(parts, ::report)
                 val blocked = if (BackupPart.KeyCalibration in parts && !backup.acceptsCalibration())
                     review.blocked + BackupPart.KeyCalibration else review.blocked
@@ -405,7 +412,7 @@ internal class UserDataViewModel : ViewModel() {
         val preview = manager.inspect(archive, workspace, app.packageName)
         archive.delete()
         // Keep the verified files private and stable across rotation and until the user decides.
-        if (firstInstall && !preview.hasSchema()) throw MissingSchema()
+        if (firstInstall && !preview.hasSchema()) throw MissingSchema(legacy = true)
         val review = TransferState.Review(preview)
         state.value = review
         val selected = waitFor(review.decision) ?: emptySet()
@@ -431,6 +438,9 @@ internal class UserDataViewModel : ViewModel() {
             ClipboardManager.withStableHistory {
                 fun publish() = manager.restore(workspace, restored, selected) {
                     if (firstInstall) RimeDaemon.deployRestoredData(emptyList())
+                    if (UserDataPart.External in selected && preview.items.any {
+                            it.part == UserDataPart.External && it.path.startsWith("data/rime/")
+                        }) HistoryRefresh.invalidateSnapshot()
                 }
                 if (UserDataPart.Databases in selected) ClipboardManager.replaceHistory(::publish)
                 else publish()
@@ -467,7 +477,7 @@ internal class UserDataViewModel : ViewModel() {
             } catch (error: Exception) {
                 val progress = (state.value as? TransferState.Running)?.progress ?: initial.progress
                 val message = when {
-                    error is MissingSchema -> R.string.portable_require
+                    error is MissingSchema -> if (error.legacy) R.string.backup_legacy_requires_rime else R.string.portable_require
                     error is BackupPasswordException -> R.string.backup_failed
                     error is UserDataManager.WrongPackage -> R.string.exception_user_data_package_name_mismatch
                     error is UserDataManager.RollbackFailed -> R.string.transfer_rollback_failed

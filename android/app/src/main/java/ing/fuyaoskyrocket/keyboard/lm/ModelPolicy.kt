@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard.lm
 
 import ing.fuyaoskyrocket.keyboard.profiles.supportsMandarinModel
+import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.rime.RimeConfigLeaf
 import ing.fuyaoskyrocket.keyboard.profiles.Profiles
@@ -37,18 +38,27 @@ internal object ModelPolicy {
         set(value) {
             if (restoreState.value == value) return
             restoreState.value = value
+            trainingChanged()
             invalidate()
         }
     fun enabled(ticket: Long = current) = ticket == current && Profiles.current()?.let {
         it.model && it.supportsMandarinModel && (it.rank || it.predict)
     } == true
 
-    // Permission to learn is separate from permission to load a neural model.
-    fun learning(ticket: Long = current) = !restoring && ticket == current && prefs.lmLearning.getValue() &&
-        Profiles.current()?.let { it.native && it.learn && it.supportsMandarinModel } == true
+    // Starting librime for a snapshot can rebind an editor. Training never depends on that editor.
+    private val trainingGate = ModelGate()
+    val trainingTicket get() = trainingGate.current
+    fun trainingChanged() = trainingGate.invalidate()
+    fun training(ticket: Long = trainingTicket) = ticket == trainingTicket && !restoring &&
+        !KeyboardApplication.getInstance().isDirectBootMode && prefs.lmLearning.getValue()
+
+    // Recording a commit still requires a native profile with its own learning permission.
+    fun learning(ticket: Long = current) = ticket == current && training() &&
+        Profiles.current()?.let { it.native && it.learn } == true
     val associations get() = prefs.lmMemory.getValue() && prefs.lmAssociation.getValue()
     val sentences get() = associations && prefs.lmSentenceLearning.getValue()
-    fun keyLearning(ticket: Long = current) = learning(ticket) && prefs.lmKeyLearning.getValue()
+    fun keyLearning(ticket: Long = current) = learning(ticket) && Profiles.current()?.method == "pinyin" &&
+        prefs.lmKeyLearning.getValue()
 }
 
 /** The schema, not the alphabet on the physical keyboard, defines what a code means.

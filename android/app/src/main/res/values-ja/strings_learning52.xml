@@ -4,7 +4,7 @@
     <string name="learn_association">文脈に応じた続きを学習</string>
     <string name="learn_recall">学習したフレーズを候補に表示</string>
     <string name="learn_keys">キー入力の傾向を学習</string>
-    <string name="learn_keys_note">確定した修正をもとに訂正候補を改善します。タッチの統計はこの端末にのみ保存し、Rime のあいまいピンイン候補を優先します。</string>
+    <string name="learn_keys_note">個人向け学習を有効にすると確定した修正を利用します。タッチ統計はこの端末だけに保存されます。</string>
     <string name="learn_calibration">キーの補正（現在のインストールのみ）</string>
     <string name="learn_calibration_note">キーの補正は、現在インストールされているこのアプリでのみ復元できます。アンインストールすると端末の鍵は失効します。</string>
     <string name="learn_links">フレーズの関連付け</string>
@@ -17,9 +17,8 @@
     <string name="learn_vocab_hash">語彙表のハッシュ値</string>
     <string name="learn_switch_note">保存済みの他のバージョンを残して、使用する個人モデルを切り替えますか？</string>
     <string name="learn_switch_version">このバージョンを使用</string>
-    <string name="learn_search">個人辞書の単語を検索</string>
     <string name="sync_page">自動バックアップと端末間の同期</string>
-    <string name="sync_overview">フォルダまたは WebDAV で暗号化した個人の学習データを管理</string>
+    <string name="sync_overview">共有フォルダまたは WebDAV で暗号化された辞書を同期</string>
     <string name="sync_backup">学習データの定期バックアップ</string>
     <string name="sync_enable">端末間の同期を有効にする</string>
     <string name="sync_location">専用フォルダを選択</string>
@@ -31,7 +30,7 @@
     <string name="sync_password">復元用パスフレーズ（12～256 文字）</string>
     <string name="sync_confirm">復元用パスフレーズを再入力</string>
     <string name="sync_hint">各端末で同じ専用フォルダと復元用パスフレーズを使ってください。認証情報はこの端末に安全に保存されます。復元用パスフレーズは別途保管してください。</string>
-    <string name="sync_scope">学習履歴、フレーズの関連付け、個人辞書が含まれます。タッチの補正データはこの端末にのみ保存されます。</string>
+    <string name="sync_scope">言語ごとに単語、使用履歴、文脈の関連付け、設定を選択します。Rime は単独で同期できます。</string>
     <string name="sync_wifi">Wi-Fi 接続時のみ</string>
     <string name="sync_device">端末名</string>
     <string name="sync_rime">Rime のユーザー辞書を含める</string>
@@ -46,7 +45,7 @@
     <string name="sync_pending">端末の待機状態を待っています</string>
     <string name="sync_running">暗号化したデータを転送中</string>
     <string name="sync_failed">転送が完了しませんでした。フォルダ、ネットワーク、パスフレーズ、空き容量を確認してください。保存済みのデータは保持されます。</string>
-    <string name="sync_blocked">個人学習を有効にしてキーボードを閉じ、端末が待機状態のときに再試行してください。</string>
+    <string name="sync_blocked">キーボードを閉じ、端末がアイドル状態になったら再試行してください。個人辞書の同期には個人学習が必要です。</string>
     <string name="sync_saved">前回の転送成功</string>
     <string name="sync_wait_wifi">Wi-Fi 接続を待っています</string>
     <string name="sync_invalid">フォルダ、認証情報、復元用パスフレーズの一致を確認してください。</string>
@@ -78,11 +77,8 @@
     <string name="learn_special_note">ROS2 などの短い英数字の型番も対象です。</string>
     <string name="learn_sentence">連続した選択からフレーズを学習</string>
     <string name="learn_sentence_note">確定した語を組み合わせ、キーボードの送信時に残った語を優先します。</string>
-    <string name="learn_wait">端末の待機と十分な電池残量と空き容量を待っています</string>
-    <string name="learn_fresh">新しい選択変更はありません</string>
     <string name="learn_pairs">有効な選択変更</string>
     <string name="learn_last">前回の学習</string>
-    <string name="learn_next">次回の自動学習可能日時</string>
     <string name="learn_compare">正しい順位（学習前 / 学習後）</string>
     <string name="learn_counts">保持中 / 有効 / 端末累計</string>
     <string name="learn_positive">先頭候補 / 送信時の保持</string>

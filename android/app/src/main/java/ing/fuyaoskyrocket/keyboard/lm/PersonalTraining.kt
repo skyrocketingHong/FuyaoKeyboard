@@ -10,12 +10,21 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
+import ing.fuyaoskyrocket.keyboard.rime.RimeInputBusyException
+import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.utils.appContext
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 
 internal data class PersonalRun(val running: Boolean = false, val progress: Int = 0,
-    val result: PersonalModel? = null, val message: String = "")
+    val result: PersonalModel? = null, val message: String = "", val nativeTerms: Int = 0,
+    val rimeTerms: Int = 0, val lastRun: Long = 0L)
+
+private fun FrequencyModel.report(message: String = "", result: PersonalModel? = null) =
+    PersonalRun(progress = 100, result = result, message = message, nativeTerms = native.terms,
+        rimeTerms = rime.terms, lastRun = updated)
+
+private data class ObservedHistory(val native: Long, val rime: Long)
 
 internal object PersonalTraining {
     private const val ID = 478132
@@ -25,13 +34,17 @@ internal object PersonalTraining {
     val state = MutableStateFlow(PersonalRun())
     @Volatile var typing = false
     private var task: Job? = null
+    @Volatile private var observed: ObservedHistory? = null
+
+    fun weight(dictionary: String, word: String) =
+        if (ModelPolicy.training()) FrequencyModelStore.current?.weight(dictionary, word) ?: 0.0 else 0.0
 
     private fun job(id: Int) = JobInfo.Builder(id, ComponentName(appContext, PersonalJobService::class.java))
         .setRequiresDeviceIdle(true).setRequiresBatteryNotLow(true)
         .setRequiresStorageNotLow(true).setPersisted(true)
 
     @Synchronized fun schedule(delayMillis: Long = 0) {
-        if (!ModelPolicy.learning() || !automatic || KeyboardApplication.getInstance().isDirectBootMode) return
+        if (!ModelPolicy.training() || !automatic) return
         runCatching {
             val service = scheduler ?: return
             // Replace old persisted jobs which still require charging.
@@ -44,7 +57,15 @@ internal object PersonalTraining {
     fun settingsChanged(startup: Boolean = false) {
         stop()
         val service = scheduler ?: return
-        if (!ModelPolicy.learning() || !automatic) {
+        if (ModelPolicy.training()) {
+            KeyboardApplication.getInstance().coroutineScope.launch(Dispatchers.IO) {
+                val saved = FrequencyModelStore.load() ?: return@launch
+                if (ModelPolicy.training() && saved === FrequencyModelStore.current) {
+                    state.compareAndSet(PersonalRun(), saved.report())
+                }
+            }
+        }
+        if (!ModelPolicy.training() || !automatic) {
             service.cancel(ID)
             service.cancel(PERIODIC)
             return
@@ -54,22 +75,35 @@ internal object PersonalTraining {
             if ((periodic == null || periodic.isRequireCharging || periodic.intervalMillis != AUTO_INTERVAL) &&
                 service.schedule(job(PERIODIC).setPeriodic(AUTO_INTERVAL).build()) != JobScheduler.RESULT_SUCCESS)
                 ModelLog.add(ModelEvent.Training,code="QUEUE_FAILED")
+            if (!startup || periodic == null || service.getPendingJob(ID)?.isRequireCharging == true) schedule()
         }.onFailure { ModelLog.add(ModelEvent.Training,code="QUEUE_FAILED") }
-        if (!startup || service.getPendingJob(ID)?.isRequireCharging == true) schedule()
     }
 
-    fun reset() {
+    @Synchronized fun reset() {
         stop()
+        observed = null
+        FrequencyModelStore.clear()
         state.value = PersonalRun()
+    }
+
+    fun nativeChanged(removed: Set<String>? = null) = invalidate(native = true, removed)
+    fun rimeChanged() = invalidate(native = false)
+
+    @Synchronized private fun invalidate(native: Boolean, removed: Set<String>? = null) {
+        stop()
+        observed = if (native) observed?.copy(native = -1) else observed?.copy(rime = -1)
+        val kept = FrequencyModelStore.invalidate(native, removed)
+        state.value = kept?.report() ?: PersonalRun()
     }
 
     @Synchronized fun stop() { task?.cancel() }
 
     @Synchronized fun start(defer: ((Long) -> Unit)? = null): Job? {
         val background = defer != null
-        if (task?.isCompleted == false || !ModelPolicy.learning() || background && !automatic) return null
-        val ticket = ModelPolicy.current
-        state.value = PersonalRun(running=true)
+        if (task?.isCompleted == false || !ModelPolicy.training() || background && !automatic) return null
+        val ticket = ModelPolicy.trainingTicket
+        val prior = state.value.copy(running = false, message = "")
+        state.value = prior.copy(running = true, progress = 0)
         val job = KeyboardApplication.getInstance().coroutineScope.launch(Dispatchers.Default, start=CoroutineStart.LAZY) {
             val power = appContext.getSystemService(PowerManager::class.java)
             val battery = appContext.getSystemService(BatteryManager::class.java)
@@ -77,7 +111,7 @@ internal object PersonalTraining {
             fun checkResources() {
                 ensureActive()
                 if (System.nanoTime() - started > 120_000_000_000L ||
-                    !ModelPolicy.learning(ticket) || typing || power == null || power.isPowerSaveMode ||
+                    !ModelPolicy.training(ticket) || typing || power == null || power.isPowerSaveMode ||
                     power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE ||
                     battery == null || background && !automatic ||
                     !battery.isCharging && battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) < 20) {
@@ -86,49 +120,108 @@ internal object PersonalTraining {
             }
             try {
                 checkResources()
+                val previous = withContext(Dispatchers.IO) { FrequencyModelStore.load() }
                 val revision = LocalLearning.revision.value
-                val snapshot = LocalLearning.view()
+                var rimeRevision = HistoryRefresh.revision
+                val seen = observed
+                if (seen == ObservedHistory(revision, rimeRevision)) {
+                    state.value = prior.copy(message = if (previous == null) "INSUFFICIENT" else "UNCHANGED")
+                    return@launch
+                }
+
+                // Only authoritative data is read. Training and validation share the same immutable snapshot.
+                val cachedNative = previous?.native?.takeIf { seen?.native == revision }
+                val snapshot = withContext(Dispatchers.IO) { LocalLearning.view(training = cachedNative == null) }
+                checkResources()
                 if (defer != null) {
-                    if (snapshot.unchanged || !snapshot.hasCoverage) {
-                        state.value = PersonalRun()
-                        return@launch
-                    }
-                    val wait = trainingDelay(snapshot.lastRun,System.currentTimeMillis())
+                    val wait = trainingDelay(maxOf(snapshot.lastRun, previous?.updated ?: 0L), System.currentTimeMillis())
                     if (wait > 0L) {
-                        state.value = PersonalRun()
+                        state.value = prior
                         defer(wait)
                         return@launch
                     }
                 }
-                val base = TextModels.status.value.details
-                val candidate = fitPersonal(snapshot.receipts, snapshot.versions.firstOrNull()) {
-                    checkResources()
-                    state.value = PersonalRun(running=true,progress=it)
-                }?.copy(baseHash = base?.sha256.orEmpty(), vocabularyHash = base?.vocabularyHash.orEmpty())
-                checkResources()
-                if (base != TextModels.status.value.details) throw CancellationException()
-                val result = if (candidate != null && candidate.passed) {
-                    LocalLearning.activate(candidate,revision,ticket)
-                    "ACTIVE"
-                } else {
-                    val rollback = candidate != null && preferPrevious(snapshot.receipts, snapshot.versions)
-                    checkResources()
-                    if (candidate != null) LocalLearning.finishTraining(revision, ticket, rollback,candidate.evidenceHash)
-                    if (rollback) "ROLLED_BACK" else if (candidate == null) "INSUFFICIENT" else "RETAINED"
+                val blocked = snapshot.decisions.filterValues {
+                    it.choice == Choice.Ignore || it.choice == Choice.Delete
+                }.keys
+                val native = cachedNative ?: FrequencyWeights.native(snapshot.receipts, snapshot.frequencies, blocked, previous?.native)
+                // A native ignore rule is enforced on native lookup, never applied to a Rime dictionary.
+                var unavailable = false
+                val rime = if (previous != null && seen?.rime == rimeRevision) previous.rime else try {
+                    RimeRepository.withTrainingHistory { files, captured ->
+                        rimeRevision = captured
+                        FrequencyWeights.rime(files, previous?.rime, ::checkResources)
+                    }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (busy: RimeInputBusyException) {
+                    throw busy
+                } catch (_: Exception) {
+                    // A missing provider must never block native learning or leave stale Rime bias active.
+                    unavailable = true
+                    FrequencyWeights()
                 }
-                ModelLog.add(ModelEvent.Training,code=result,nanos=candidate?.millis?.times(1000000))
-                state.value = PersonalRun(progress=100,result=candidate,message=result)
+                fun seenAt(revision: Long) = ObservedHistory(revision, if (unavailable) -1 else rimeRevision)
+                val base = TextModels.status.value.details
+                fun checkCurrent() {
+                    checkResources()
+                    if (revision != LocalLearning.revision.value || rimeRevision != HistoryRefresh.revision ||
+                        base != TextModels.status.value.details) throw CancellationException()
+                }
+                checkCurrent()
+                val frequenciesChanged = previous == null || previous.native != native || previous.rime != rime
+                val canCompare = snapshot.hasCoverage && !snapshot.unchanged
+                if (native.terms == 0 && rime.terms == 0 && !canCompare) {
+                    FrequencyModelStore.clear()
+                    observed = seenAt(revision)
+                    state.value = PersonalRun(message = if (unavailable) "RIME_UNAVAILABLE" else "INSUFFICIENT")
+                    return@launch
+                }
+                if (!frequenciesChanged && !canCompare) {
+                    observed = seenAt(revision)
+                    state.value = requireNotNull(previous).report(if (unavailable) "NATIVE_ONLY" else "UNCHANGED")
+                    return@launch
+                }
+
+                // Rime frequencies have no rival or chronology. Never invent pairs to reach MIN_PAIRS.
+                val candidate = if (!canCompare) null else fitPersonal(snapshot.receipts, snapshot.versions.firstOrNull()) {
+                    checkCurrent()
+                    state.value = prior.copy(running = true, progress = it)
+                }?.copy(baseHash = base?.sha256.orEmpty(), vocabularyHash = base?.vocabularyHash.orEmpty())
+                checkCurrent()
+                val learned = FrequencyModel(System.currentTimeMillis(), native, rime)
+                withContext(Dispatchers.IO) { FrequencyModelStore.save(learned, ::checkCurrent) }
+                checkCurrent()
+                val result = when {
+                    candidate == null -> "FREQUENCY"
+                    candidate.passed -> {
+                        LocalLearning.activate(candidate, revision, ticket)
+                        "ACTIVE"
+                    }
+                    else -> {
+                        val rollback = preferPrevious(snapshot.receipts, snapshot.versions)
+                        checkCurrent()
+                        LocalLearning.finishTraining(revision, ticket, rollback, candidate.evidenceHash)
+                        if (rollback) "ROLLED_BACK" else "RETAINED"
+                    }
+                }
+                checkResources()
+                observed = seenAt(LocalLearning.revision.value)
+                ModelLog.add(ModelEvent.Training, code = result, nanos = System.nanoTime() - started)
+                state.value = learned.report(if (unavailable) "NATIVE_ONLY" else result, candidate)
             } catch (e: CancellationException) {
-                state.value = PersonalRun(message="STOPPED")
+                if (state.value.running) state.value = prior.copy(message = "STOPPED")
                 throw e
+            } catch (_: RimeInputBusyException) {
+                state.value = prior.copy(message = "BUSY")
+                defer?.invoke(60_000L)
             } catch (_: Exception) {
-                state.value = PersonalRun(message="FAILED")
-                ModelLog.add(ModelEvent.Training,code="FAILED")
+                state.value = prior.copy(message = "FAILED")
             }
         }
         task = job
         job.invokeOnCompletion {
-            if (it is CancellationException && state.value.running) state.value = PersonalRun(message="STOPPED")
+            if (it is CancellationException && state.value.running) state.value = prior.copy(message = "STOPPED")
         }
         job.start()
         return job
@@ -145,7 +238,7 @@ class PersonalJobService : JobService() {
             mainExecutor.execute {
                 if (running[params.jobId] === job) {
                     running.remove(params.jobId)
-                    jobFinished(params,it is CancellationException && ModelPolicy.learning() &&
+                    jobFinished(params,it is CancellationException && ModelPolicy.training() &&
                         AppPrefs.getInstance().keyboard.lmTrain.getValue())
                     if (it == null && delay > 0) PersonalTraining.schedule(delay)
                 }
@@ -155,6 +248,6 @@ class PersonalJobService : JobService() {
     }
     override fun onStopJob(params: JobParameters): Boolean {
         running.remove(params.jobId)?.cancel()
-        return ModelPolicy.learning() && AppPrefs.getInstance().keyboard.lmTrain.getValue()
+        return ModelPolicy.training() && AppPrefs.getInstance().keyboard.lmTrain.getValue()
     }
 }

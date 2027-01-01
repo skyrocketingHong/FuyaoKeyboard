@@ -8,11 +8,10 @@
     <string name="lm_next">次の単語を予測</string>
     <string name="lm_phrases">短いフレーズを補完</string>
     <string name="lm_learning">個人学習</string>
-    <string name="lm_learning_note">許可された欄で確定した入力のみ学習します。検索とリモート入力はハッシュで集計し、短い単語は端末で暗号化します。</string>
-    <string name="lm_clear">学習データを消去</string>
+    <string name="lm_learning_note">許可された欄で確定した入力を学習します。検索・リモート入力はハッシュ化した集計のみです。学習時に端末の Rime 履歴も利用します。</string>
     <string name="lm_note">直前の最大64文字を使用します。綴りの修正は識別できたフルピンインのみで、他の方式の入力コードは変更しません。</string>
     <string name="lm_folder">モデルフォルダを読み込む</string>
-    <string name="lm_zip">モデルまたは動的辞書の ZIP を読み込む</string>
+    <string name="lm_zip">モデル ZIP を読み込む</string>
     <string name="lm_network">ZIP をダウンロードして検証</string>
     <string name="lm_rollback">前のモデルに戻す</string>
     <string name="lm_delete">インストール済みの予測モデルをすべて削除</string>
@@ -89,7 +88,6 @@
     <string name="lm_cache_saved">HTP キャッシュを保存し検証しました。</string>
     <string name="lm_cache_skipped">HTP は保存済みキャッシュなしで動作中です。</string>
     <string name="lm_unmeasured">計測が完了するまでは CPU を使用し、計測後に自動選択します。</string>
-    <string name="lm_history">Rime の辞書履歴を使う</string>
     <string name="lm_incremental">待機中に自動で学習</string>
     <string name="lm_overview">学習状況</string>
     <string name="lm_days">今日 / 7 日間 / 30 日間</string>
@@ -98,7 +96,6 @@
     <string name="lm_position">平均選択順位</string>
     <string name="lm_corrections">訂正の採用率</string>
     <string name="lm_undo">選択後の削除</string>
-    <string name="lm_records">学習履歴</string>
     <string name="lm_terms">個人辞書</string>
     <string name="lm_pin">固定</string>
     <string name="lm_ignore">無視</string>
@@ -107,14 +104,11 @@
     <string name="lm_loss">検証損失（学習前 / 学習後）</string>
     <string name="lm_personal_rollback">前の個人モデルに戻す</string>
     <string name="lm_train">個人モデルを学習</string>
-    <string name="lm_insufficient">異なる候補を合計8回以上選んでください。同じ単語は4回まで数えます。</string>
     <string name="lm_auto_rollback">以前の個人モデルに自動で戻しました</string>
     <string name="lm_retained">検証結果が改善しないため現行モデルを維持しました</string>
     <string name="lm_personal_stopped">学習を停止しました。再開できます</string>
-    <string name="lm_refresh">履歴索引を更新</string>
     <string name="lm_personal_failed">学習処理に失敗しました</string>
     <string name="lm_term_count">登録語数 %1$d</string>
-    <string name="lm_term_score">学習スコア %1$d</string>
     <string name="lm_dictionary_empty">個人辞書に単語がありません。</string>
     <string name="lm_bind_hans">簡体字中国語モデル</string>
     <string name="lm_terms_version">辞書バージョン %1$d。署名済みの ZIP を読み込んで更新できます</string>

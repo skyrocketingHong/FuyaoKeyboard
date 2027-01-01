@@ -34,7 +34,6 @@ import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.ClipboardSettingsPa
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.TypingSettingsPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.InputModelPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.LearningTransferPage
-import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.PersonalDictionaryPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.NativeDictionaryPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.FeedbackSettingsPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior.KeyboardSettingsPage
@@ -86,10 +85,7 @@ sealed class SettingsRoute : Parcelable {
     data object InputModel : SettingsRoute()
 
     @Serializable
-    data object PersonalDictionary : SettingsRoute()
-
-    @Serializable
-    data class NativeDictionary(val method: String = "pinyin", val imported: Boolean = false) : SettingsRoute()
+    data class NativeDictionary(val method: String = "pinyin") : SettingsRoute()
 
     @Serializable
     data object Voice : SettingsRoute()
@@ -112,7 +108,7 @@ sealed class SettingsRoute : Parcelable {
     @Serializable
     data class Backup(val source: BackupSource = BackupSource.All) : SettingsRoute()
 
-    enum class BackupSource { All, Input, Voice, Rime, Theme }
+    enum class BackupSource { All, Input, Voice, Rime, Theme, Native }
 
     @Serializable
     data object LearningTransfer : SettingsRoute()
@@ -183,7 +179,6 @@ internal fun NavGraphBuilder.keyboardPages(
     detail(SettingsRoute.Profile::class) { ProfilePage() }
     detail(SettingsRoute.Fuzzy::class) { FuzzyPage() }
     detail(SettingsRoute.InputModel::class) { InputModelPage() }
-    detail(SettingsRoute.PersonalDictionary::class) { PersonalDictionaryPage() }
     detail(SettingsRoute.NativeDictionary::class) { NativeDictionaryPage() }
     detail(SettingsRoute.Voice::class) { VoiceSettingsPage() }
     detail(SettingsRoute.VoiceModels::class) { VoiceModelsPage() }

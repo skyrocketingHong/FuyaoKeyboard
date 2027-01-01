@@ -23,6 +23,12 @@ internal data class TransferConfig(
     val blocked: Set<String> = emptySet()
 ) {
     override fun toString() = "TransferConfig(enabled=$enabled)"
+    // The original default may be omitted from older JSON. Never widen a saved plan to new languages.
+    fun migrated(): TransferConfig = if (BackupPart.Learning in parts && BackupPart.Vocabulary in parts)
+        copy(parts = parts - BackupPart.legacy + BackupPart.PersonalMandarin) else this
+
+    val languages get() = migrated().parts.mapNotNull(BackupPart.languages::get).toSet()
+
     fun validate(mode: TransferMode) {
         require(source.matches(Regex("[0-9a-f]{32}")))
         require(label.length <= 48 && label.none(Char::isISOControl))
@@ -34,10 +40,12 @@ internal data class TransferConfig(
         } else require(tree.startsWith("content://") && password.isEmpty() && username.isEmpty())
         require(retention in 1..30 && intervalDays in setOf(1, 7, 30))
         val shared = BackupPart.personal + BackupPart.Dictionaries
-        val required = setOf(BackupPart.Learning, BackupPart.Vocabulary)
+        val scope = migrated().parts
+        require(scope.isNotEmpty())
         if (mode == TransferMode.Sync) {
-            require(label.isNotBlank() && parts.containsAll(required) && shared.containsAll(parts))
-        } else require(parts.isNotEmpty() && (shared + BackupPart.TextModel).containsAll(parts))
+            require(label.isNotBlank() && shared.containsAll(scope))
+            require(BackupPart.PersonalModels !in scope || BackupPart.PersonalMandarin in scope)
+        } else require((shared + BackupPart.TextModel).containsAll(scope))
         require(blocked.size <= 64 && blocked.all { it.matches(Regex("[0-9a-f]{32}")) && it != source })
     }
 }
@@ -52,7 +60,15 @@ internal data class TransferReport(
     val revisions: Map<String, Long> = emptyMap(),
     val receipts: Map<String, String> = emptyMap(),
     val dictionaries: Map<String, String> = emptyMap()
-)
+) {
+    /** Revisit unchanged remote heads after a language is enabled, without replaying Rime. */
+    fun reconfigured(previous: Set<BackupPart>, selected: Set<BackupPart>): TransferReport = copy(
+        fingerprint = "", lastSuccess = 0L,
+        receipts = if (previous intersect BackupPart.personal == selected intersect BackupPart.personal) receipts else emptyMap(),
+        dictionaries = if (BackupPart.Dictionaries in previous && BackupPart.Dictionaries in selected)
+            dictionaries else emptyMap()
+    )
+}
 
 internal data class LearningTransferState(
     val config: TransferConfig? = null,

@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard.nativeime
 
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
+import ing.fuyaoskyrocket.keyboard.data.BackupTransfer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +31,14 @@ internal object NativeLexicons {
     private val changes = MutableStateFlow(0L)
     val revision: StateFlow<Long> = changes.asStateFlow()
 
-    fun install(input: InputStream) = store.install(input).also { changes.update { it + 1 } }
+    fun install(input: InputStream): Set<String> {
+        check(BackupTransfer.gate.tryLock())
+        return try {
+            store.install(input).also { changes.update { it + 1 } }
+        } finally {
+            BackupTransfer.gate.unlock()
+        }
+    }
 
     suspend fun browse(method: String, query: String): NativeWordList? = withContext(Dispatchers.Default) {
         if (KeyboardApplication.getInstance().isDirectBootMode) null else store.browse(method, query)

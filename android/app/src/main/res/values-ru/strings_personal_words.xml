@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="word_library">Словари</string>
+    <string name="word_actions">Действия со словарём</string>
+    <string name="word_selected">Выбрано %1$d</string>
+    <string name="word_search">Поиск по слову, чтению или коду</string>
+    <string name="word_text">Слово или фраза</string>
+    <string name="word_reading">Чтение</string>
+    <string name="word_mandarin">Пиньинь</string>
+    <string name="word_cantonese">Ютпхин (тоны 1–6)</string>
+    <string name="word_japanese">Кана или ромадзи</string>
+    <string name="word_english">Написание</string>
+    <string name="word_reading_hint">Разделяйте слоги пробелами, варианты чтения запятыми.</string>
+    <string name="word_discard">Отменить несохранённые изменения?</string>
+    <string name="word_invalid">Проверьте слово и варианты чтения для выбранного языка. Конфиденциальные данные не сохраняются.</string>
+    <string name="word_history">Запоминать использованные слова</string>
+    <string name="word_create">Автосоздание слов</string>
+    <string name="word_manual">Добавлено вручную</string>
+    <string name="word_learned">Изучено автоматически</string>
+    <string name="word_filter">Источник или статус</string>
+    <string name="word_order">Сортировка</string>
+    <string name="word_period">Период использования</string>
+    <string name="word_today">Сегодня</string>
+    <string name="word_days">Последние %1$d дней</string>
+    <string name="word_recent">Сначала недавние</string>
+    <string name="word_count">Частота</string>
+    <string name="word_added">Дата добавления</string>
+    <string name="word_times">Использований %1$d</string>
+    <string name="word_delete">Удалить выбранные записи (%1$d), историю и связанные данные обучения?</string>
+    <string name="word_import_dynamic">Импорт подписанного динамического словаря (ZIP)</string>
+    <string name="word_training">Персональное обучение</string>
+    <string name="word_training_sources">Обучение использует доступную на устройстве историю встроенных словарей и Rime. Импорт не требуется.</string>
+    <string name="word_training_counts">Подходящих записей во встроенном словаре %1$d, в Rime %2$d</string>
+    <string name="word_training_empty">Нет подходящих данных для обучения.</string>
+    <string name="word_training_busy">Идёт ввод или обслуживание словаря. Повторите позже.</string>
+    <string name="word_training_frequency">Частотные предпочтения обновлены.</string>
+    <string name="word_reset_usage">Очистить историю использования</string>
+    <string name="word_reset_auto">Удалить изученные слова</string>
+    <string name="word_clear">Очистить личный словарь</string>
+    <string name="word_clear_all">Очистить все личные словари</string>
+    <string name="word_all_languages">все языки</string>
+    <string name="word_reset_usage_hint">Очистить историю (%1$s)? Останутся только добавленные вручную и закреплённые слова с нулевым счётчиком.</string>
+    <string name="word_reset_auto_hint">Удалить изученные слова (%1$s)? Добавленные вручную и закреплённые слова сохранятся вместе со статистикой.</string>
+    <string name="word_clear_hint">Удалить все личные слова и записи обучения (%1$s), включая добавленные вручную и закреплённые? Данные Rime не изменятся.</string>
+    <string name="word_clear_links">Очистить выученные связи и сбросить личную модель ранжирования? Отдельные слова сохранятся.</string>
+    <string name="word_training_native">Обработана история встроенного словаря. История Rime временно недоступна.</string>
+    <string name="word_training_unavailable">Нет истории встроенного словаря. История Rime временно недоступна.</string>
+</resources>

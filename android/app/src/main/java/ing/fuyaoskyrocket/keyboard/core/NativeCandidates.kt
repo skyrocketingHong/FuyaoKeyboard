@@ -20,9 +20,23 @@ internal object NativeCandidates {
         val method = profile.decoderMethod(raw)
         val base = NativeLexicons.decode(method, raw, profile.fuzzy,
             profile.abbreviate, profile.correct, 256)
-        if (profile.method == "english") return listOf(NativeWord(raw, raw.length)) + base
-        if (!profile.isMandarin) return base
         val pinyin = method == "pinyin"
+        val personalHits = if (personal) {
+            LocalLearning.recall("native:$method", profile.learningDictionary, raw, raw.takeIf { pinyin })
+        } else emptyList()
+        if (!profile.isMandarin) {
+            val original = if (profile.method == "english") listOf(NativeWord(raw, raw.length)) else emptyList()
+            val (preferred, others) = personalHits.partition { it.established(System.currentTimeMillis()) || it.manual }
+            fun List<Recall>.items() = map { NativeWord(it.text, raw.length) }
+            val matches = (base.take(1) + others.items() + base).distinctBy { it.text to it.consumed }
+            // A learned frequency may reorder complete matches, never a partial choice or raw English.
+            val ordered = if (personal && ModelPolicy.learning()) {
+                val head = matches.take(16).takeWhile { it.consumed == raw.length && !it.correction }
+                val weights = head.associateWith { LocalLearning.frequency(method,it.text) }
+                head.sortedByDescending { weights.getValue(it) } + matches.drop(head.size)
+            } else matches
+            return (original + preferred.items() + ordered).distinctBy { it.text to it.consumed }
+        }
         val mixed = pinyin && profile.mixed
         val original = if (mixed && raw.any { it.isUpperCase() || it.isDigit() }) {
             listOf(NativeWord(raw, raw.length))
@@ -32,10 +46,7 @@ internal object NativeCandidates {
                 .filter { mixed || it.all { ch -> ch in '㐀'..'鿿' } }
                 .map { NativeWord(it, raw.length) }
         } else emptyList()
-        val learned = if (personal && ModelPolicy.learning()) {
-            LocalLearning.recall("native:$method", profile.learningDictionary, raw, raw.takeIf { pinyin })
-                .filter { mixed || it.text.all { c -> c in '㐀'..'鿿' } }
-        } else emptyList()
+        val learned = personalHits.filter { it.manual || mixed || it.text.all { c -> c in '㐀'..'鿿' } }
         val mixedItems = if (mixed) mixedCandidates(raw, profile) else emptyList()
         val words = mergeMandarin(profile, raw, personal, HistoryImports.candidates,
             base, learned, extra + original, mixedItems)
@@ -53,7 +64,7 @@ internal object NativeCandidates {
         profile: KeyboardProfile, raw: String, personal: Boolean, imported: ImportedHistory?,
         base: List<NativeWord>, learned: List<Recall>, extra: List<NativeWord>, mixed: List<NativeWord>
     ): List<NativeWord> {
-        val preferred = learned.filter { it.exact && it.established(System.currentTimeMillis()) }
+        val preferred = learned.filter { it.exact && (it.manual || it.established(System.currentTimeMillis())) }
         val hits = if (personal && profile.isMandarin && profile.supportsMandarinModel && imported != null) {
             imported.lookup("native:${profile.decoderMethod(raw)}", raw, LocalLearning::allowHistory)
                 .map { NativeWord(it, raw.length) }
@@ -62,7 +73,9 @@ internal object NativeCandidates {
         val primary = base.take(1).filter { it.consumed == raw.length && !it.correction && (hits.isEmpty() || !it.fuzzy) }
         val result = preferred.map { NativeWord(it.text, raw.length) } + primary + hits + extra +
             learned.map { NativeWord(it.text, raw.length) } + mixed + base
-        return prioritize(result.distinctBy { it.text to it.consumed }, profile.fuzzyPriority, raw.length)
+        val prioritized = prioritize(result.distinctBy { it.text to it.consumed }, profile.fuzzyPriority, raw.length)
+        val pins = preferred.filter { it.pinned }.mapTo(hashSetOf()) { it.text }
+        return if (pins.isEmpty()) prioritized else prioritized.sortedByDescending { it.consumed == raw.length && it.text in pins }
     }
 
     fun prioritize(words: List<NativeWord>, policy: String, length: Int): List<NativeWord> {

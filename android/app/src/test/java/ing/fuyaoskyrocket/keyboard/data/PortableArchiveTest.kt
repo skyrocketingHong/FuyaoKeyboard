@@ -42,6 +42,20 @@ class PortableArchiveTest {
         }
     }
 
+    @Test fun firstInstallRecognizesSelectedNativePackageWithoutRime() {
+        val archive = PortableArchive {}
+        val file = temp.newFile()
+        val parts = setOf(BackupPart.NativeBase, BackupPart.PersonalMandarin)
+        archive.add(BackupPart.NativeBase, temp.newFile().apply { writeText("fixture") }, "native-base.fydict")
+        BackupProtection(false, false, true, "test passphrase".toCharArray()).use { protection ->
+            archive.write(file, archive.manifest(parts, "27.3", false), protection)
+            val inventory = archive.inspect(file, temp.newFolder(), protection)
+            assertFalse(inventory.hasSchema())
+            assertTrue(inventory.hasInputSource(parts))
+            assertFalse(inventory.hasInputSource(parts - BackupPart.NativeBase))
+        }
+    }
+
     @Test fun failureAndInterruptedPublicationRecoverWholeDirectories() {
         val root = temp.newFolder().canonicalFile
         val target = root.resolve("target").apply { mkdir(); resolve("old").writeText("old") }

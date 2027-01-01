@@ -88,6 +88,21 @@ internal class ImportedHistory private constructor(entries: List<Row>) {
         return next to Receipt(added, updated, duplicates, skipped, next.size)
     }
 
+    /** A portable copy has the same spelling digests as a local import. Frequencies are absolute. */
+    fun merge(other: ImportedHistory): ImportedHistory {
+        val entries = rows.associateByTo(HashMap()) { it.word to it.full }
+        for (row in other.rows) {
+            val id = row.word to row.full
+            val old = entries[id]
+            entries[id] = if (old == null) row else {
+                require(old.nine == row.nine && (old.fly.isEmpty() || row.fly.isEmpty() || old.fly == row.fly))
+                Row(row.word, maxOf(row.count, old.count), row.full, old.fly.ifEmpty { row.fly }, row.nine)
+            }
+            require(entries.size <= MAX_ROWS)
+        }
+        return ImportedHistory(entries.values.toList())
+    }
+
     fun encode(): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
@@ -107,7 +122,7 @@ internal class ImportedHistory private constructor(entries: List<Row>) {
         private const val MAX_ROWS = 100_000
         const val MAX_BYTES = MAX_ROWS * 132 + 4
         val empty = ImportedHistory(emptyList())
-        private val pinyinDictionaries = setOf("fuyao_rime", "fuyao_rime.custom", "rime_ice", "luna_pinyin", "wanxiang", "pinyin")
+        internal val pinyinDictionaries = setOf("fuyao_rime", "fuyao_rime.custom", "rime_ice", "luna_pinyin", "wanxiang", "pinyin")
         private val separator = Regex("[ ']+")
         private fun normalize(raw: String) =
             raw.filterNot { it.isWhitespace() || it == '\'' || it == '’' }.lowercase().replace('ü', 'v')

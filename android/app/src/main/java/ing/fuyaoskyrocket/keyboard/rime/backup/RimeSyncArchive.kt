@@ -120,14 +120,25 @@ object RimeSyncArchive {
         }
     }
 
+    /** An old export may outlive its database. Never re-import or share an orphaned snapshot. */
+    internal fun localSnapshots(root: File, sync: File): List<File> =
+        checkNotNull(root.listFiles()).filter { it.name.endsWith(".userdb") }.map { db ->
+            require(Files.isDirectory(db.toPath(), NOFOLLOW_LINKS))
+            val snapshot = sync.resolve(db.name + ".txt")
+            require(Files.isRegularFile(snapshot.toPath(), NOFOLLOW_LINKS))
+            snapshot
+        }
+
     /** Export the current device's flat Rime sync directory in the same format as desktop archives. */
-    fun write(deviceDir: File, output: File, attachment: File? = null) {
+    fun write(deviceDir: File, output: File, attachment: File? = null, liveRoot: File? = null) {
         require(validDeviceName(deviceDir.name) && Files.isDirectory(deviceDir.toPath(), NOFOLLOW_LINKS))
         val items = deviceDir.listFiles() ?: throw IOException("Cannot read Rime sync directory")
+        val current = liveRoot?.let { localSnapshots(it, deviceDir).toSet() }
         val files = items.filter { file ->
             if (Files.isSymbolicLink(file.toPath())) invalid("Links are not supported in sync directories")
             file.isFile && !file.name.startsWith('.') &&
-                (file.name.endsWith(".yaml") || file.name.endsWith(".txt"))
+                (file.name.endsWith(".yaml") || file.name.endsWith(".txt")) &&
+                (current == null || !file.name.endsWith(SNAPSHOT) || file in current)
         }.sortedBy { it.name }
         if (attachment != null) require(Files.isRegularFile(attachment.toPath(), NOFOLLOW_LINKS) &&
             attachment.length() in 1L..BackupProtection.MAX_PACKET_ATTACHMENT.toLong())
@@ -167,20 +178,23 @@ object RimeSyncArchive {
         }
     }
 
-    private fun validateDatabaseFilename(name: String): String {
+    internal fun validateDatabaseFilename(name: String): String {
         val id = name.removeSuffix(SNAPSHOT)
         if (!databaseName.matches(id) || ".." in id || id.endsWith('.')) invalid("Invalid Rime dictionary name")
         return id
     }
 
-    internal fun validateLocalSnapshot(file: File): String {
+    internal fun validateLocalSnapshot(file: File): String = validateLocalSnapshot(file, null)
+
+    /** A streaming consumer must not publish its result until the complete file has passed validation. */
+    internal fun validateLocalSnapshot(file: File, visit: ((String) -> Unit)?): String {
         require(file.name.endsWith(SNAPSHOT) && Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS) &&
             file.length() <= MAX_SNAPSHOT_BYTES)
-        validateSnapshot(file, normalizeLegacy = false)
+        validateSnapshot(file, normalizeLegacy = false, visit = visit)
         return validateDatabaseFilename(file.name)
     }
 
-    private fun validateSnapshot(file: File, normalizeLegacy: Boolean = true) {
+    private fun validateSnapshot(file: File, normalizeLegacy: Boolean = true, visit: ((String) -> Unit)? = null) {
         val id = validateDatabaseFilename(file.name)
         val metadata = mutableSetOf<String>()
         var legacy = false
@@ -188,7 +202,10 @@ object RimeSyncArchive {
             lines.forEachIndexed { index, raw ->
                 val line = if (index == 0) raw.removePrefix("\uFEFF") else raw
                 if (line.any { it.isISOControl() && it != '\t' }) invalid("Control character in Rime snapshot")
-                if (!line.startsWith("#@/")) return@forEachIndexed
+                if (!line.startsWith("#@/")) {
+                    visit?.invoke(line)
+                    return@forEachIndexed
+                }
                 val key = line.substringBefore('\t')
                 val value = line.substringAfter('\t', "")
                 if (!metadata.add(key)) invalid("Duplicate Rime snapshot metadata")

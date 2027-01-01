@@ -34,8 +34,9 @@ internal fun KeyboardPage.BackupSettingsPage() {
 
 internal val BackupSource.parts: Set<BackupPart> get() = when (this) {
     BackupSource.All -> BackupPart.defaults
-    BackupSource.Input -> BackupPart.personal + BackupPart.TextModel
+    BackupSource.Input -> setOf(BackupPart.TextModel, BackupPart.PersonalModels)
+    BackupSource.Native -> BackupPart.resources + BackupPart.languages.keys
     BackupSource.Voice -> setOf(BackupPart.Speech, BackupPart.Npu)
-    BackupSource.Rime -> BackupPart.rime
+    BackupSource.Rime -> setOf(BackupPart.Schemas, BackupPart.Removed)
     BackupSource.Theme -> setOf(BackupPart.Themes)
 }

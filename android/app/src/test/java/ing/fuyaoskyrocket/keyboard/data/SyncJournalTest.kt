@@ -19,6 +19,47 @@ class SyncJournalTest {
     private fun head(packet: PersonalBackup) = SyncHead(phone, "Phone", 2, listOf(hash),
         packet.ledger.receipts.size, packet.fingerprint())
 
+    @Test fun independentRimeChannelNeverRequiresAPersonalPayload() {
+        val plan = TransferConfig(label = "test", tree = "content://provider/tree/folder",
+            passphrase = "sample synthetic phrase", parts = setOf(BackupPart.Dictionaries))
+        plan.validate(TransferMode.Sync)
+        assertTrue(plan.languages.isEmpty())
+        val head = SyncHead(phone, "Phone", 1, emptyList(), 0, "", hash, hash)
+        val prior = TransferReport(revisions = mapOf(phone to 1L))
+        SyncIndex(listOf(head)).validate(prior)
+        assertThrows(SyncConflict::class.java) {
+            SyncIndex(listOf(head)).validate(prior.copy(dictionaries = mapOf(phone to "3".repeat(64))))
+        }
+        assertThrows(IllegalArgumentException::class.java) { head.copy(count = 2).validate() }
+        assertThrows(IllegalArgumentException::class.java) { head.copy(dictionary = "").validate() }
+        assertThrows(IllegalArgumentException::class.java) { plan.copy(parts = emptySet()).validate(TransferMode.Sync) }
+        assertEquals(setOf("pinyin"), plan.copy(parts = setOf(BackupPart.Learning, BackupPart.Vocabulary)).languages)
+    }
+
+    @Test fun languageSelectionKeepsManualEntriesAndScopedDeletionMarkers() {
+        val japan = wordId("romaji", "こんにちは")
+        val term = WordDetail("romaji", listOf("konnichiha"), true, false, 1L, Stamp(1, tablet))
+        val both = packet(1).copy(format = 3, language = null, terms = mapOf(word to "圆满成功", japan to "こんにちは"),
+            details = mapOf(japan to term))
+        val subset = both.forSync(setOf("romaji"), false)
+        assertEquals(mapOf(japan to "こんにちは"), subset.terms)
+        assertEquals(mapOf(japan to term), subset.details)
+        assertEquals(subset, PersonalBackup.decode(subset.encode()))
+        assertEquals(subset, subset.withoutSources(setOf(phone)))
+        assertTrue(subset.withoutSources(setOf(tablet)).terms.isEmpty())
+        checkPersonalPart(BackupPart.PersonalJapanese, subset)
+        assertThrows(IllegalArgumentException::class.java) { checkPersonalPart(BackupPart.PersonalEnglish, subset) }
+        assertEquals(both, combineSources(packet(1), subset))
+        val removed = Preferences().change(japan, Choice.Delete, Stamp(2, tablet), "romaji")
+        val reset = subset.copy(ledger = Ledger(removed), terms = emptyMap(), details = emptyMap())
+        assertThrows(IllegalArgumentException::class.java) { checkPersonalPart(BackupPart.PersonalMandarin, reset) }
+        val restored = combineSources(both, reset)
+        assertEquals(mapOf(word to "圆满成功"), restored.terms)
+        assertTrue(restored.details.isEmpty())
+        assertEquals(restored, combineSources(restored, both))
+        assertEquals(setOf("pinyin"), both.forSync(setOf("pinyin"), false).ledger.receipts.map { it.language }.toSet())
+    }
+
     @Test fun appendOnlyUsesExactPrefixAndCompactsAtLimit() {
         val old = packet(2)
         val fresh = packet(4)

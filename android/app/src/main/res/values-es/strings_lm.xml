@@ -8,11 +8,10 @@
     <string name="lm_next">Predecir la siguiente palabra</string>
     <string name="lm_phrases">Completar frases cortas</string>
     <string name="lm_learning">Aprendizaje personalizado</string>
-    <string name="lm_learning_note">Solo se aprende de entradas confirmadas y permitidas. Búsqueda y acceso remoto usan solo recuentos con hash. Los términos cortos se cifran localmente.</string>
-    <string name="lm_clear">Borrar lo aprendido</string>
+    <string name="lm_learning_note">Aprende de entradas confirmadas en campos permitidos. En búsquedas y entradas remotas solo guarda recuentos con hash. El entrenamiento también usa el historial local de Rime.</string>
     <string name="lm_note">Usa hasta 64 caracteres previos. Solo corrige pinyin completo reconocido y conserva los códigos de los demás esquemas.</string>
     <string name="lm_folder">Importar carpeta del modelo</string>
-    <string name="lm_zip">Importar ZIP de modelo o diccionario</string>
+    <string name="lm_zip">Importar ZIP del modelo</string>
     <string name="lm_network">Descargar y verificar ZIP</string>
     <string name="lm_rollback">Restaurar modelo anterior</string>
     <string name="lm_delete">Eliminar todos los modelos de predicción instalados</string>
@@ -89,7 +88,6 @@
     <string name="lm_cache_saved">Caché de HTP guardada y verificada.</string>
     <string name="lm_cache_skipped">HTP se ejecuta sin caché guardada.</string>
     <string name="lm_unmeasured">Se usa la CPU hasta terminar la prueba de rendimiento. Luego se elige el dispositivo automáticamente.</string>
-    <string name="lm_history">Usar el historial de Rime</string>
     <string name="lm_incremental">Entrenar automáticamente en reposo</string>
     <string name="lm_overview">Resumen de aprendizaje</string>
     <string name="lm_days">Hoy / 7 días / 30 días</string>
@@ -98,7 +96,6 @@
     <string name="lm_position">Posición media elegida</string>
     <string name="lm_corrections">Correcciones aceptadas</string>
     <string name="lm_undo">Borrados tras elegir</string>
-    <string name="lm_records">Actividad de aprendizaje</string>
     <string name="lm_terms">Diccionario personal</string>
     <string name="lm_pin">Fijar</string>
     <string name="lm_ignore">Ignorar</string>
@@ -107,14 +104,11 @@
     <string name="lm_loss">Pérdida de validación (antes / después)</string>
     <string name="lm_personal_rollback">Restaurar el modelo personal anterior</string>
     <string name="lm_train">Entrenar modelo personal</string>
-    <string name="lm_insufficient">Elige alternativas distintas al menos 8 veces. Cada palabra cuenta hasta 4 veces.</string>
     <string name="lm_auto_rollback">Se ha restaurado automáticamente el modelo personal anterior</string>
     <string name="lm_retained">Sin mejora. Se mantiene el modelo actual.</string>
     <string name="lm_personal_stopped">Entrenamiento detenido. Puedes reiniciarlo.</string>
-    <string name="lm_refresh">Actualizar el índice</string>
     <string name="lm_personal_failed">Error de aprendizaje</string>
     <string name="lm_term_count">Términos: %1$d</string>
-    <string name="lm_term_score">Puntuación de aprendizaje: %1$d</string>
     <string name="lm_dictionary_empty">El diccionario personal está vacío.</string>
     <string name="lm_bind_hans">Modelo de chino simplificado</string>
     <string name="lm_terms_version">Diccionario %1$d. Importa el ZIP firmado para actualizarlo.</string>

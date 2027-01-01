@@ -64,6 +64,11 @@ class BackupCatalogTest {
     @Test fun excludeMachineStateButKeepModelOverlays() {
         assertFalse(schemaSource("sync/device/user.userdb.txt"))
         assertFalse(schemaSource("data.userdb/LOCK"))
+        assertFalse(schemaSource("custom/user/data.userdb/LOCK"))
+        assertFalse(schemaSource("custom/user/data.userdb.txt"))
+        assertTrue(schemaSource("custom_phrase.txt"))
+        assertTrue(NativeBase in BackupPart.defaults)
+        assertTrue((BackupPart.defaults intersect BackupPart.legacy).isEmpty())
         assertFalse(schemaSource("installation.yaml"))
         assertTrue(schemaSource("sample.schema.yaml"))
         assertFalse(modelAsset("timings.json"))

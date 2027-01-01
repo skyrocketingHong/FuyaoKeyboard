@@ -25,9 +25,11 @@ internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
     val memory: PhraseEvidence? = null, val undoOf: Stamp? = null,
     val prediction: Boolean? = null, val partial: Boolean = false,
     val derived: Boolean = false, val retained: Stamp? = null,
-    val personalOffered: Boolean = false, val personalPicked: Boolean = false
+    val personalOffered: Boolean = false, val personalPicked: Boolean = false,
+    val language: String = "pinyin"
 ) {
     fun validate() {
+        require(language in wordLanguages)
         if (derived || retained != null) require(position == 0 && rival.isEmpty() && !undo && !offered && !accepted)
         retained?.let { it.validate(); require(!derived && it.source == key.source && it < key && memory == null) }
         require(!personalPicked || personalOffered && position > 0)
@@ -54,9 +56,34 @@ internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
     val decisions: Map<String, Decision> = emptyMap(),
     val removed: Map<String, Stamp> = emptyMap(),
     val legacy: Map<String, Int> = emptyMap(),
-    val associationEpoch: Stamp = Stamp()
+    val associationEpoch: Stamp = Stamp(),
+    // A removed word has no recoverable text. Keep its language for scoped restores.
+    val languages: Map<String, String> = emptyMap(),
+    val resets: Map<String, Stamp> = emptyMap()
 ) {
+    fun language(id: String) = languages[id] ?: "pinyin"
+    fun reset(language: String) = if (language == "pinyin") cleared else resets[language] ?: Stamp()
+
+    fun select(langs: Set<String>): Preferences = copy(
+        cleared = if ("pinyin" in langs) cleared else Stamp(),
+        decisions = decisions.filterKeys { language(it) in langs },
+        removed = removed.filterKeys { language(it) in langs },
+        legacy = if ("pinyin" in langs) legacy else emptyMap(),
+        associationEpoch = if ("pinyin" in langs) associationEpoch else Stamp(),
+        languages = languages.filterValues { it in langs },
+        resets = resets.filterKeys { it in langs }
+    )
+
+    fun resetLanguages(langs: Set<String>, stamp: Stamp): Preferences {
+        val other = select(wordLanguages - langs)
+        return other.copy(cleared = if ("pinyin" in langs) stamp else cleared,
+            resets = other.resets + (langs - "pinyin").associateWith { stamp })
+    }
+
     fun validate() {
+        require(languages.all { (id, lang) -> lang in wordLanguages && lang != "pinyin" && (id in decisions || id in removed) })
+        require(resets.keys.all { it in wordLanguages && it != "pinyin" })
+        resets.values.forEach { it.validate() }
         cleared.validate()
         associationEpoch.validate()
         require(decisions.size <= 100000 && removed.size <= 100000 && legacy.size <= 2048)
@@ -68,21 +95,32 @@ internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
     }
 
     fun merge(peer: Preferences): Preferences {
-        if (cleared != peer.cleared) return if (cleared > peer.cleared) this else peer
-        val latest = decisions.toMutableMap()
-        for ((k, v) in peer.decisions) if (v.stamp > (latest[k]?.stamp ?: Stamp())) latest[k] = v
-        val barriers = removed.toMutableMap()
-        for ((k, v) in peer.removed) barriers[k] = maxOf(v, barriers[k] ?: Stamp())
-        val old = legacy.toMutableMap()
-        for ((k, v) in peer.legacy) old[k] = maxOf(v, old[k] ?: 0)
+        val sources = listOf(this, peer).map { origin ->
+            origin.select(wordLanguages.filterTo(mutableSetOf()) { lang ->
+                origin.reset(lang) == maxOf(reset(lang), peer.reset(lang))
+            })
+        }
+        val latest = mutableMapOf<String, Decision>()
+        val barriers = mutableMapOf<String, Stamp>()
+        val old = mutableMapOf<String, Int>()
+        val scopes = mutableMapOf<String, String>()
+        for (source in sources) {
+            for ((k, v) in source.decisions) if (v.stamp > (latest[k]?.stamp ?: Stamp())) latest[k] = v
+            for ((k, v) in source.removed) barriers[k] = maxOf(v, barriers[k] ?: Stamp())
+            for ((k, n) in source.legacy) old[k] = maxOf(n, old[k] ?: 0)
+            for ((k, lang) in source.languages) require(scopes.put(k, lang)?.let { it == lang } != false)
+        }
         old.keys.removeAll { it.take(24) in barriers }
-        return Preferences(cleared, latest, barriers, old, maxOf(associationEpoch, peer.associationEpoch)).also { it.validate() }
+        return Preferences(maxOf(cleared, peer.cleared), latest, barriers, old,
+            sources.maxOf { it.associationEpoch }, scopes, sources.first().resets + sources.last().resets)
+            .also { it.validate() }
     }
 
-    fun change(word: String, rule: Choice, stamp: Stamp): Preferences {
+    fun change(word: String, rule: Choice, stamp: Stamp, language: String = language(word)): Preferences {
         require(digest.matches(word))
         val erase = rule == Choice.Delete || rule == Choice.Ignore
-        return copy(decisions = decisions + (word to Decision(stamp, rule)),
+        return copy(languages = if (language == "pinyin") languages else languages + (word to language),
+            decisions = decisions + (word to Decision(stamp, rule)),
             removed = if (erase) removed + (word to stamp) else removed,
             legacy = if (erase) legacy.filterKeys { !it.startsWith(word) } else legacy)
     }
@@ -115,10 +153,10 @@ internal fun newSource() = UUID.randomUUID().toString().replace("-", "")
         val prefs = preferences.merge(peer.preferences)
         val unique = mutableMapOf<Stamp, Receipt>()
         for (data in listOf(this, peer)) {
-            if (data.preferences.cleared != prefs.cleared) continue
             val normalized = if (epoch == Stamp()) data else data.withoutAssociations(prefs.associationEpoch, legacyOnly = true)
             for (r in normalized.receipts) {
-                if (data.preferences.removed[r.word] != prefs.removed[r.word] ||
+                if (data.preferences.reset(r.language) != prefs.reset(r.language) ||
+                    data.preferences.removed[r.word] != prefs.removed[r.word] ||
                     r.rival in prefs.removed && data.preferences.removed[r.rival] != prefs.removed[r.rival] ||
                     prefs.decisions[r.word]?.choice == Choice.Ignore) continue
                 require(unique.put(r.key, r)?.let { it == r } != false)
@@ -183,14 +221,14 @@ internal class PersonalScores(var preferences: Preferences) {
     }
     fun code(id: String, code: String) = if (code.isBlank()) 0.0 else 0.3 * value(id + code)
     fun correction(pattern: String) = value("p" + learningId(pattern)).coerceIn(-2.0, 2.0)
-    fun bonus(id: String, ctx: String, history: Int, model: PersonalModel?, key: String = ""): Double {
+    fun bonus(id: String, ctx: String, history: Int, model: PersonalModel?, key: String = "", trained: Double = 0.0): Double {
         when (preferences.decisions[id]?.choice) {
             Choice.Pin -> return 20.0
             Choice.Ignore, Choice.Delete -> return 0.0
             else -> Unit
         }
         val global = maxOf(if (id !in preferences.removed) ln1p(history.toDouble()) else 0.0,
-            value(id).coerceAtLeast(0.0))
+            value(id).coerceAtLeast(0.0), trained)
         return 0.12 * value("s" + id).coerceIn(0.0,2.0) + 0.18 * global + 0.18 * value(id).coerceAtMost(0.0) +
             (if (ctx.isEmpty()) 0.0 else 0.5 * value(id + ctx)) + (model?.score(id, ctx, key) ?: 0.0)
     }

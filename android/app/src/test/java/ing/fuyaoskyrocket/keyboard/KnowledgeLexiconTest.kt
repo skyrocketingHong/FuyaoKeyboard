@@ -129,7 +129,13 @@ class KnowledgeLexiconTest {
         runBlocking {
             val firstSnapshot = store.install(first)
             assertFalse(firstSnapshot.rollback)
+            val old = KnowledgeStore(temp.newFolder(), key.public.encoded.sha256())
+            old.install(first)
+            old.checkArchive()
             val second = store.install(zip(2))
+            store.checkArchive(old)
+            assertEquals(9, store.files().size)
+            assertTrue(runCatching { old.checkArchive(store) }.isFailure)
             assertTrue(second.rollback)
             assertEquals(2, second.lexicon.version)
             assertEquals(1, firstSnapshot.lexicon.version)
@@ -138,6 +144,7 @@ class KnowledgeLexiconTest {
         runBlocking {
             assertEquals(2,store.load()?.lexicon?.version)
             val restored = store.rollback()
+            store.checkArchive()
             assertEquals(1, restored.lexicon.version)
             assertTrue(restored.rollback)
             val current = checkNotNull(store.load())

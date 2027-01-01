@@ -4,7 +4,7 @@
     <string name="learn_association">Aprender continuaciones según el contexto</string>
     <string name="learn_recall">Sugerir frases aprendidas</string>
     <string name="learn_keys">Aprender hábitos de escritura</string>
-    <string name="learn_keys_note">Las correcciones confirmadas mejoran las sugerencias. Las estadísticas táctiles se guardan solo en este dispositivo. Se priorizan las coincidencias de pinyin aproximado de Rime.</string>
+    <string name="learn_keys_note">Usa las correcciones confirmadas con el aprendizaje personalizado activo. Las estadísticas táctiles quedan en este dispositivo.</string>
     <string name="learn_calibration">Calibración de teclas (solo esta instalación)</string>
     <string name="learn_calibration_note">La calibración solo se puede restaurar en esta instalación. Al desinstalar la aplicación se elimina la clave del dispositivo.</string>
     <string name="learn_links">Asociaciones de frases</string>
@@ -17,9 +17,8 @@
     <string name="learn_vocab_hash">Huella del vocabulario</string>
     <string name="learn_switch_note">¿Cambiar el modelo personal activo y conservar las demás versiones guardadas?</string>
     <string name="learn_switch_version">Usar esta versión</string>
-    <string name="learn_search">Buscar en el diccionario personal</string>
     <string name="sync_page">Copias automáticas y sincronización entre dispositivos</string>
-    <string name="sync_overview">Gestiona tus datos de aprendizaje cifrados en una carpeta o por WebDAV</string>
+    <string name="sync_overview">Sincronizar diccionarios cifrados mediante carpeta compartida o WebDAV</string>
     <string name="sync_backup">Copias periódicas del aprendizaje</string>
     <string name="sync_enable">Sincronizar dispositivos</string>
     <string name="sync_location">Elegir una carpeta exclusiva</string>
@@ -31,7 +30,7 @@
     <string name="sync_password">Frase de recuperación (12–256 caracteres)</string>
     <string name="sync_confirm">Repetir la frase de recuperación</string>
     <string name="sync_hint">Usa la misma carpeta exclusiva y la misma frase de recuperación en todos los dispositivos. Las credenciales se protegen en este dispositivo. Guarda la frase de recuperación por separado.</string>
-    <string name="sync_scope">Incluye los registros de aprendizaje, las asociaciones de frases y el diccionario personal. La calibración táctil se queda en este dispositivo.</string>
+    <string name="sync_scope">Selecciona idiomas para incluir palabras, historial, asociaciones y preferencias. Rime se puede sincronizar por separado.</string>
     <string name="sync_wifi">Solo con Wi-Fi</string>
     <string name="sync_device">Nombre del dispositivo</string>
     <string name="sync_rime">Incluir diccionarios de usuario de Rime</string>
@@ -46,7 +45,7 @@
     <string name="sync_pending">Esperando a que el dispositivo esté en reposo</string>
     <string name="sync_running">Transfiriendo datos cifrados</string>
     <string name="sync_failed">No se pudo completar la transferencia. Revisa la carpeta, la conexión, la frase de recuperación y el espacio disponible. Se conservan los datos existentes.</string>
-    <string name="sync_blocked">Activa el aprendizaje personalizado, cierra el teclado y vuelve a intentarlo cuando el dispositivo esté en reposo.</string>
+    <string name="sync_blocked">Cierra el teclado e inténtalo de nuevo cuando el dispositivo esté inactivo. Para sincronizar diccionarios personales, activa el aprendizaje.</string>
     <string name="sync_saved">Última transferencia correcta</string>
     <string name="sync_wait_wifi">Esperando una conexión Wi-Fi</string>
     <string name="sync_invalid">Revisa la carpeta y las credenciales. Comprueba que las dos frases de recuperación coincidan.</string>
@@ -78,11 +77,8 @@
     <string name="learn_special_note">Incluye modelos alfanuméricos cortos como ROS2.</string>
     <string name="learn_sentence">Aprender frases de selecciones consecutivas</string>
     <string name="learn_sentence_note">Combina palabras confirmadas y las refuerza al usar Enviar en el teclado.</string>
-    <string name="learn_wait">Esperando inactividad, batería y espacio suficientes</string>
-    <string name="learn_fresh">Sin nuevas elecciones válidas</string>
     <string name="learn_pairs">Elecciones alternativas válidas</string>
     <string name="learn_last">Último entrenamiento</string>
-    <string name="learn_next">Próximo entrenamiento posible</string>
     <string name="learn_compare">Preferencias correctas antes / después</string>
     <string name="learn_counts">Conservadas / válidas / total local</string>
     <string name="learn_positive">Primera opción / conservadas al enviar</string>

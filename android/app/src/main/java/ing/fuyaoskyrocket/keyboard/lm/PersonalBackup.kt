@@ -16,8 +16,34 @@ import kotlin.math.ln1p
     // Only the encrypted exchange format carries networks. Database metadata stays separate.
     val networks: Map<Long, PersonalNetwork> = emptyMap(),
     val activeVersion: Long? = null,
-    val uses: List<WordUse> = emptyList()
+    val uses: List<WordUse> = emptyList(),
+    val details: Map<String, WordDetail> = emptyMap()
 ) {
+    fun selectLanguages(languages: Set<String>): PersonalBackup {
+        require(languages.isNotEmpty() && wordLanguages.containsAll(languages))
+        val filtered = terms.filterKeys { (details[it]?.language ?: "pinyin") in languages }
+        return copy(format = 3, language = null,
+            ledger = Ledger(ledger.preferences.select(languages), ledger.receipts.filter { it.language in languages }),
+            terms = filtered, details = details.filterKeys { it in filtered }, uses = uses.filter { it.word in filtered },
+            versions = emptyList(), networks = emptyMap(), activeVersion = null)
+    }
+
+    fun mergeDetails(other: PersonalBackup, prefs: Preferences, ids: Set<String>): Map<String,WordDetail> {
+        val result = mutableMapOf<String,WordDetail>()
+        for (packet in listOf(this, other)) {
+            val origin = packet.ledger.preferences
+            for ((id, value) in packet.details) {
+                if (id !in ids || origin.reset(value.language) != prefs.reset(value.language) ||
+                    origin.removed[id] != prefs.removed[id]) continue
+                val old = result[id]
+                if (old == null || (value.manual != old.manual && value.manual) ||
+                    (value.manual == old.manual && value.stamp > old.stamp)) result[id] = value
+                else if (old.stamp == value.stamp) require(old == value)
+            }
+        }
+        return result.toSortedMap()
+    }
+
     // An independently restorable association needs its original receipt and its encrypted word.
     // Preserve the original stamp so importing this alongside Learning does not count a choice twice.
     fun associations(): PersonalBackup {
@@ -26,7 +52,9 @@ import kotlin.math.ln1p
         links.mapTo(needed) { it.key }
         val rows = ledger.receipts.filter { it.key in needed || it.undoOf in needed }
         val ids = rows.mapTo(hashSetOf()) { it.word }
-        return PersonalBackup(2, ledger.copy(receipts = rows), terms.filterKeys { it in ids }, emptyList(), "zh-Hans")
+        return copy(ledger = ledger.copy(receipts = rows), terms = terms.filterKeys { it in ids },
+            details = details.filterKeys { it in ids }, uses = emptyList(), versions = emptyList(),
+            networks = emptyMap(), activeVersion = null)
     }
 
     internal fun portable(): PersonalBackup {
@@ -45,8 +73,18 @@ import kotlin.math.ln1p
         }
 
         internal fun validate(data: PersonalBackup): PersonalBackup {
-            require((data.format == 1 && data.language == null || data.format == 2 && data.language == "zh-Hans") && data.versions.size <= 5)
-            data.terms.forEach { (id, word) -> require(dictionaryTerm(word) && learningId(word) == id) }
+            require((data.format == 1 && data.language == null || data.format == 2 && data.language == "zh-Hans" || data.format == 3 && data.language == null) && data.versions.size <= 5)
+            if (data.format != 3) require(data.details.isEmpty() && data.ledger.receipts.all { it.language == "pinyin" } &&
+                data.ledger.preferences.languages.isEmpty() && data.ledger.preferences.resets.isEmpty())
+            require(data.details.keys.all { it in data.terms })
+            data.terms.forEach { (id, word) ->
+                val meta = data.details[id]
+                meta?.validate()
+                val lang = meta?.language ?: "pinyin"
+                require((if (meta == null) dictionaryTerm(word) else wordAllowed(lang, word)) && wordId(lang, word) == id)
+                val prefs = data.ledger.preferences
+                if (id in prefs.decisions || id in prefs.removed) require(prefs.language(id) == lang)
+            }
             val seen = hashSetOf<Triple<String,String,String>>()
             for (entry in data.uses) {
                 entry.validate()
@@ -66,13 +104,15 @@ import kotlin.math.ln1p
 
     /** Filter each source before combining. A re-learned digest does not grant
      * permission to recover plaintext from a forgotten generation. */
-    fun mergedTerms(local: Ledger, words: Map<String, String>, merged: Ledger): Map<String, String> {
+    fun mergedTerms(local: Ledger, words: Map<String, String>, merged: Ledger, localDetails: Map<String, WordDetail> = emptyMap()): Map<String, String> {
         val prefs = merged.preferences
         val result = sortedMapOf<String, String>()
-        for ((origin, entries) in listOf(local.preferences to words, ledger.preferences to terms)) {
-            if (origin.cleared != prefs.cleared) continue
+        for ((origin, entries, metadata) in listOf(Triple(local.preferences, words, localDetails),
+                Triple(ledger.preferences, terms, details))) {
             for ((id, text) in entries) {
                 // Vocabulary can legitimately arrive on its own, without a retained training row.
+                val language = metadata[id]?.language ?: "pinyin"
+                if (origin.reset(language) != prefs.reset(language)) continue
                 if (origin.removed[id] != prefs.removed[id] || prefs.decisions[id]?.choice == Choice.Delete) continue
                 val prior = result.put(id, text)
                 require(prior == null || prior == text)
@@ -128,7 +168,7 @@ internal fun PersonalBackup.retainedVersions(merged: Ledger): List<PersonalModel
 // Model-only exports include digests of the original ranking examples for validation.
 // Importing a model does not append those examples to the target's learning history.
 internal fun PersonalBackup.modelSnapshot(): PersonalBackup =
-    copy(terms = emptyMap(), uses = emptyList(), ledger = ledger.copy(receipts = personalPairs(ledger.receipts).sortedBy { it.key }))
+    copy(terms = emptyMap(), details = emptyMap(), uses = emptyList(), ledger = ledger.copy(receipts = personalPairs(ledger.receipts).sortedBy { it.key }))
 
 internal fun PersonalBackup.combine(
     learning: PersonalBackup?, dictionary: PersonalBackup?, models: PersonalBackup?
@@ -136,7 +176,7 @@ internal fun PersonalBackup.combine(
     var merged = learning?.let { ledger.merge(it.ledger) } ?: ledger
     if (dictionary != null) merged = merged.merge(dictionary.ledger)
     val prefs = merged.preferences
-    val words = (dictionary ?: this).mergedTerms(ledger, terms, merged)
+    val words = (dictionary ?: this).mergedTerms(ledger, terms, merged, details)
     val candidates = if (models != null && models.ledger.preferences.cleared == prefs.cleared &&
         models.ledger.preferences.associationEpoch == prefs.associationEpoch &&
         prefs.removed.all { (key, stamp) -> models.ledger.preferences.removed[key] == stamp } &&
@@ -144,6 +184,8 @@ internal fun PersonalBackup.combine(
         models.compatibleVersions(models.ledger)
     } else emptyList()
     val accepted = candidates.ifEmpty { retainedVersions(merged) }
-    return PersonalBackup(2, merged, words, accepted, "zh-Hans", activeVersion = accepted.firstOrNull()?.version,
+    val modern = format == 3 || dictionary?.format == 3 || learning?.format == 3
+    return PersonalBackup(if (modern) 3 else 2, merged, words, accepted, if (modern) null else "zh-Hans",
+        activeVersion = accepted.firstOrNull()?.version, details = mergeDetails(dictionary ?: this, prefs, words.keys),
         uses = mergeUses(dictionary ?: this, prefs, words.keys))
 }

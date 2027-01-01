@@ -13,6 +13,7 @@ import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
 import ing.fuyaoskyrocket.keyboard.input.KeyboardFallback
 import ing.fuyaoskyrocket.keyboard.input.voice.*
 import ing.fuyaoskyrocket.keyboard.lm.*
+import ing.fuyaoskyrocket.keyboard.nativeime.Dictionary
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.rime.backup.BackupProtection
 import ing.fuyaoskyrocket.keyboard.rime.backup.RimeSyncArchive
@@ -38,7 +39,7 @@ internal class KeyboardBackup(
             if (Phrases in selected) SavedPhrases.stable { clipboard() } else clipboard()
         }
         suspend fun models() {
-            if (TextModel in selected) TextModels.stableFiles { phrases() } else phrases()
+            if (TextModel in selected || Dynamic in selected) TextModels.stableFiles { phrases() } else phrases()
         }
         if (Speech in selected || Npu in selected) VoiceRuntime.stableFiles { models() } else models()
     }
@@ -97,24 +98,25 @@ internal class KeyboardBackup(
             }
         }
 
-        if (selected.any { it in BackupPart.rime }) RimeRepository.portableSnapshot(idleOnly = idleOnly) { sync ->
+        suspend fun snapshotRime(sync: File?) {
             for (part in selected intersect BackupPart.rime) collect(part) {
                 if (part == Dictionaries) {
-                    val snapshots = sync.listFiles().orEmpty().filter { it.name.endsWith(".userdb.txt") }
-                    for (file in snapshots) {
+                    for (file in RimeSyncArchive.localSnapshots(RimeRepository.rimeDir, checkNotNull(sync))) {
                         RimeSyncArchive.validateLocalSnapshot(file)
                         archive.add(part, file)
                     }
-                    val databases = RimeRepository.rimeDir.listFiles()!!.filter { it.name.endsWith(".userdb") }
-                    check(databases.all { db -> snapshots.any { it.name == db.name + ".txt" } })
                 } else source.collect(part, archive)
                 archive.snapshot(snapshot, setOf(part))
             }
         }
-        val personal = selected intersect (BackupPart.personal + Associations)
+        if (Dictionaries in selected) RimeRepository.portableSnapshot(idleOnly, ::snapshotRime)
+        else if (selected.any { it in BackupPart.rime }) RimeRepository.configurationSnapshot { snapshotRime(null) }
+        require(selected.none { it in BackupPart.legacy })
+        val personal = selected intersect BackupPart.personal
         for (part in selected - BackupPart.rime - personal) collect(part) {
             when (part) {
                 KeyCalibration -> KeyLearning.snapshot()?.let { protect(part, it) }
+                Imported -> HistoryImports.export()?.let { protect(part, it) }
                 Clipboard, Phrases -> PrivateRows { name, bytes -> protect(part, bytes, name) }.use { output ->
                     if (part == Clipboard) ClipboardManager.backupRows { output.append(Json.encodeToString(it)) }
                     else SavedPhrases.snapshot().forEach { output.append(Json.encodeToString(it)) }
@@ -127,6 +129,8 @@ internal class KeyboardBackup(
                     }
                     val dir = part.directory(snapshot)
                     if (part == TextModel) TextModels.modelFiles(dir).forEach { ModelPackage.read(it) }
+                    if (part == NativeBase && dir.exists()) Dictionary.open(dir.resolve(base.name), validate = true)
+                    if (part == Dynamic && dir.exists()) KnowledgeStore(dir).checkArchive()
                     if (part == Speech || part == Npu) {
                         for ((file, asset) in speechAssets) {
                             val copy = dir.resolve(file.name)
@@ -142,20 +146,16 @@ internal class KeyboardBackup(
         }
         val payloads = mutableMapOf<BackupPart, PersonalBackup>()
         if (personal.isNotEmpty()) {
-            val data = LocalLearning.withSnapshot(Vocabulary in personal, Associations in personal) { it }
+            val data = LocalLearning.withSnapshot(vocabulary = personal.any { it in BackupPart.languages }) { it }
             for (part in personal) collect(part) {
-                when (part) {
-                    Learning -> if (data.ledger != Ledger())
-                        payloads[part] = data.copy(terms = emptyMap(), uses = emptyList(), versions = emptyList(), activeVersion = null)
-                    Vocabulary -> if (data.terms.isNotEmpty() || data.ledger.preferences != Preferences())
-                        payloads[part] = data.copy(ledger = Ledger(data.ledger.preferences.copy(legacy = emptyMap())),
-                            versions = emptyList(), activeVersion = null)
-                    Associations -> payloads[part] = data.associations()
-                    PersonalModels -> if (data.versions.isNotEmpty()) {
+                if (part == PersonalModels) {
+                    if (data.versions.isNotEmpty()) {
                         val models = if (includeHistory) data else data.copy(versions = data.versions.take(1))
                         payloads[part] = LocalLearning.modelEvidence(models)
                     }
-                    else -> error("Unexpected personal category")
+                } else {
+                    val packet = data.selectLanguages(setOf(BackupPart.languages.getValue(part)))
+                    if (packet.terms.isNotEmpty() || packet.ledger != Ledger()) payloads[part] = packet
                 }
             }
         }
@@ -212,15 +212,28 @@ internal class KeyboardBackup(
                     tx.put(KeyLearning.calibrationFile(), sealed)
                 } finally { encoded.fill(0) }
             }
-            val personal = (selected intersect (BackupPart.personal + Associations)).associateWith { part ->
-                readPacket(part.directory(work).resolve("data"),protection,part.name).also {
-                    require(it.format == 2 && it.language == "zh-Hans")
-                    require(part == Vocabulary || part == Associations || it.terms.isEmpty())
-                    if (part == Associations) require(it.associations() == it)
-                    require(part == PersonalModels || it.versions.isEmpty())
-                    if (part == Vocabulary) require(it.ledger.receipts.isEmpty())
-                }
+            if (NativeBase in selected) {
+                val staged = NativeBase.directory(work).resolve(base.name)
+                require(staged.parentFile!!.listFiles()!!.single() == staged)
+                Dictionary.open(staged, validate = true)
+                tx.put(base, staged)
             }
+            if (Dynamic in selected) {
+                val staged = Dynamic.directory(work)
+                KnowledgeStore(staged).checkArchive(KnowledgeStore(knowledge))
+                tx.put(knowledge, staged)
+            }
+            if (Imported in selected) {
+                val staged = work.resolve("native-imports.bin")
+                val target = readPrivate(Imported) { HistoryImports.stageRestore(it, staged) }
+                tx.put(target, staged)
+            }
+            val personal = (selected intersect (BackupPart.personal + BackupPart.legacy)).associateWith { part ->
+                readPacket(part.directory(work).resolve("data"), protection, part.name).also { checkPersonalPart(part, it) }
+            }
+            val words = (selected intersect BackupPart.languages.keys).map(personal::getValue)
+                .reduceOrNull { a, b -> a.combine(b, b, null) }
+            require(words == null || selected.none { it in BackupPart.legacy })
             if (Settings in selected) for (file in Settings.directory(work).listFiles()!!) {
                 val target = prefs.resolve(preferences.getValue(file.name))
                 require(file.length() in 1..(16L shl 20))
@@ -298,9 +311,12 @@ internal class KeyboardBackup(
             snapshots.forEach { RimeSyncArchive.validateLocalSnapshot(it) }
             if (deploy) prepareRime(tx, Schemas in selected)
             fun publish() = tx.apply(LocalLearning::committed) { id ->
-                if (deploy) RimeDaemon.deployRestoredData(snapshots)
+                if (deploy) {
+                    RimeDaemon.deployRestoredData(snapshots)
+                    if (snapshots.isEmpty()) HistoryRefresh.invalidateSnapshot()
+                }
                 if (personal.isNotEmpty()) complete = LocalLearning.restoreParts(
-                    personal[Learning], personal[Vocabulary], personal[PersonalModels], id, personal[Associations])
+                    words ?: personal[Learning], words ?: personal[Vocabulary], personal[PersonalModels], id, personal[Associations])
             }
             if (Clipboard in selected) ClipboardManager.replaceHistory(::publish) else publish()
         }
@@ -342,4 +358,18 @@ internal class KeyboardBackup(
         for (file in staged.listFiles()!!) tx.put(speech.root.resolve(file.name), file)
         tx.put(speech.root.resolve("htp-failed"), null)
     }
+}
+
+/** Reject misplaced records before entering a restore transaction, including deletion-only payloads. */
+internal fun checkPersonalPart(part: BackupPart, data: PersonalBackup) {
+    val language = BackupPart.languages[part]
+    if (language != null) {
+        require(data.format == 3 && data.selectLanguages(setOf(language)) == data)
+        return
+    }
+    require(data.format == 2 || part == PersonalModels && data.format == 3)
+    require(part == Vocabulary || part == Associations || data.terms.isEmpty())
+    if (part == Associations) require(data.associations() == data)
+    require(part == PersonalModels || data.versions.isEmpty())
+    if (part == Vocabulary) require(data.ledger.receipts.isEmpty())
 }

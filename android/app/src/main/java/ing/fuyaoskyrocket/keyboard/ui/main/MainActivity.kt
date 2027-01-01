@@ -172,7 +172,7 @@ open class MainActivity : AppCompatActivity() {
 
     private fun returnToIndexIfSafe() {
         // A shortcut may already cover an editor. Keep the whole stack, including other drafts above it.
-        if (hasEntry<SettingsRoute.Profile>() || hasEntry<SettingsRoute.RimeFile>() || hasEntry<SettingsRoute.Phrases>() ||
+        if (hasEntry<SettingsRoute.NativeDictionary>() || hasEntry<SettingsRoute.Profile>() || hasEntry<SettingsRoute.RimeFile>() || hasEntry<SettingsRoute.Phrases>() ||
             hasEntry<SettingsRoute.Backup>() || hasEntry<SettingsRoute.LearningTransfer>() || hasGlassEditor()) return
         navController.popBackStack(SettingsRoute.Index, false)
     }
@@ -194,6 +194,13 @@ open class MainActivity : AppCompatActivity() {
             }
             Intent.ACTION_RUN -> {
                 val route = runCatching { intent.parcelable<SettingsRoute>(EXTRA_SETTINGS_ROUTE) }.getOrNull() ?: return
+                if (route is SettingsRoute.NativeDictionary) {
+                    if (route.method !in ing.fuyaoskyrocket.keyboard.lm.wordLanguages) return
+                    val current = navController.currentBackStackEntry
+                    if (current == null || !current.destination.hasRoute<SettingsRoute.NativeDictionary>() ||
+                        current.toRoute<SettingsRoute.NativeDictionary>() != route) navController.navigate(route)
+                    return
+                }
                 if (route !is SettingsRoute.Phrases &&
                     route !in listOf(SettingsRoute.VirtualKeyboard, SettingsRoute.Typing, SettingsRoute.Rime, SettingsRoute.Profiles,
                         SettingsRoute.Voice, SettingsRoute.InputModel)) return

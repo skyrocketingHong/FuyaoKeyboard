@@ -56,7 +56,9 @@ internal object LearningTransfers {
         if (!storage.baseFile.exists() && !storage.baseFile.resolveSibling(storage.baseFile.name + ".bak").exists()) return null
         val data = TermCipher.openBytes(id(mode), storage.readFully())
         return try {
-            Json.decodeFromString<Schedule>(data.decodeToString()).also { it.config.validate(mode) }
+            val saved = Json.decodeFromString<Schedule>(data.decodeToString())
+            saved.config.validate(mode)
+            saved.copy(config = saved.config.migrated())
         } finally { data.fill(0) }
     }
 
@@ -150,9 +152,7 @@ internal object LearningTransfers {
         val same = old != null && old.tree == config.tree && old.url == config.url && old.username == config.username
         val existing = if (same) checkNotNull(current).report else TransferReport()
         val settings = if (same) config.copy(source = old.source, blocked = old.blocked) else config
-        Schedule(settings, existing.copy(fingerprint = "", lastSuccess = 0L,
-            receipts = if (old?.parts == settings.parts) existing.receipts else emptyMap(),
-            dictionaries = if (old?.parts == settings.parts) existing.dictionaries else emptyMap()))
+        Schedule(settings, existing.reconfigured(old?.parts.orEmpty(), settings.parts))
     }
 
     fun pause(mode: TransferMode, paused: Boolean) = update(mode) {
@@ -184,9 +184,10 @@ internal object LearningTransfers {
                     val settings = withContext(storageIO) { checkNotNull(read(mode)) }
                     val config = settings.config
                     if (scheduled && !config.enabled) return@withContext settings
-                    if (PersonalTraining.typing || mode == TransferMode.Sync && !ModelPolicy.learning()) {
-                        throw RimeInputBusyException()
-                    }
+                    if (PersonalTraining.typing) throw RimeInputBusyException()
+                    val ticket = ModelPolicy.trainingTicket
+                    val deferNative = mode == TransferMode.Sync && config.languages.isNotEmpty() && !ModelPolicy.training(ticket)
+                    if (deferNative && BackupPart.Dictionaries !in config.parts) throw RimeInputBusyException()
                     val network = if (config.url.isNotEmpty() && config.wifiOnly) {
                         val cm = checkNotNull(app.getSystemService(ConnectivityManager::class.java))
                         val current = cm.activeNetwork
@@ -203,19 +204,24 @@ internal object LearningTransfers {
                             val report = when (mode) {
                                 TransferMode.Backup -> scheduledBackup(work, config, SyncFolder(Uri.parse(config.tree)), settings.report)
                                 TransferMode.Sync -> {
-                                    val ticket = ModelPolicy.current
                                     val dav = if (config.url.isEmpty()) null else
                                         SyncDav(config.url, config.username, config.password) { url ->
                                             // Pin Wi-Fi-only runs for all requests, even across a network change.
                                             if (config.wifiOnly) requireNotNull(network).openConnection(url) as HttpsURLConnection
                                             else url.openConnection() as HttpsURLConnection
                                         }
-                                    LearningExchange(work, config, settings.report, dav, LocalLearning.eventSource()) {
-                                        ModelPolicy.learning(ticket) && !PersonalTraining.typing
+                                    val native = !deferNative && config.languages.isNotEmpty()
+                                    val origin = if (native) LocalLearning.eventSource() else config.source
+                                    LearningExchange(work, config, settings.report, dav, origin, deferNative) {
+                                        (!native || ModelPolicy.training(ticket)) && !PersonalTraining.typing
                                     }.sync(LocalLearning::merge) { LocalLearning.withSnapshot { it } }
                                 }
                             }
-                            val status = if (report.changed) R.string.sync_changed else R.string.sync_no_changes
+                            val status = when {
+                                deferNative -> R.string.sync_rime_only
+                                report.changed -> R.string.sync_changed
+                                else -> R.string.sync_no_changes
+                            }
                             settings.copy(report = report, status = status).also {
                                 withContext(storageIO) { write(mode, it) }
                             }

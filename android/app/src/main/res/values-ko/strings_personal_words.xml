@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<resources>
+    <string name="word_library">사전</string>
+    <string name="word_actions">사전 작업</string>
+    <string name="word_selected">%1$d개 선택됨</string>
+    <string name="word_search">단어, 발음 또는 코드 검색</string>
+    <string name="word_text">단어나 구문</string>
+    <string name="word_reading">발음</string>
+    <string name="word_mandarin">병음</string>
+    <string name="word_cantonese">월병 (성조 1–6)</string>
+    <string name="word_japanese">가나 또는 로마자</string>
+    <string name="word_english">철자</string>
+    <string name="word_reading_hint">음절은 공백으로, 발음은 쉼표로 구분하세요.</string>
+    <string name="word_discard">저장하지 않은 변경 사항을 버릴까요?</string>
+    <string name="word_invalid">선택한 언어의 단어와 발음을 확인하세요. 민감한 내용은 저장할 수 없습니다.</string>
+    <string name="word_history">사용한 단어 기록</string>
+    <string name="word_create">자동 단어 생성</string>
+    <string name="word_manual">직접 추가</string>
+    <string name="word_learned">자동 학습</string>
+    <string name="word_filter">출처 또는 상태</string>
+    <string name="word_order">정렬 기준</string>
+    <string name="word_period">마지막 사용일</string>
+    <string name="word_today">오늘</string>
+    <string name="word_days">최근 %1$d일</string>
+    <string name="word_recent">최근 사용</string>
+    <string name="word_count">사용 횟수</string>
+    <string name="word_added">추가 날짜</string>
+    <string name="word_times">%1$d회 사용</string>
+    <string name="word_delete">선택한 단어 %1$d개와 사용 기록, 관련 학습 데이터를 삭제할까요?</string>
+    <string name="word_import_dynamic">서명된 동적 사전 ZIP 가져오기</string>
+    <string name="word_training">맞춤 학습</string>
+    <string name="word_training_sources">학습할 때 이 기기의 기본 사전과 Rime 기록을 읽습니다. 직접 가져올 필요가 없습니다.</string>
+    <string name="word_training_counts">유효한 단어 수　기본 %1$d개, Rime %2$d개</string>
+    <string name="word_training_empty">아직 학습에 사용할 기록이 없습니다.</string>
+    <string name="word_training_busy">입력 중이거나 사전 유지 관리 중입니다. 나중에 다시 시도하세요.</string>
+    <string name="word_training_frequency">단어 사용 빈도를 반영했습니다.</string>
+    <string name="word_reset_usage">사용 기록 지우기</string>
+    <string name="word_reset_auto">자동 학습 단어 삭제</string>
+    <string name="word_clear">개인 사전 비우기</string>
+    <string name="word_clear_all">모든 언어의 개인 사전 비우기</string>
+    <string name="word_all_languages">모든 언어</string>
+    <string name="word_reset_usage_hint">%1$s 사용 기록을 지울까요? 직접 추가하거나 고정한 단어만 남기고 횟수를 초기화합니다.</string>
+    <string name="word_reset_auto_hint">%1$s 자동 학습 단어를 지울까요? 직접 추가하거나 고정한 단어와 횟수는 유지됩니다.</string>
+    <string name="word_clear_hint">%1$s 개인 단어와 학습 기록을 모두 삭제할까요? 직접 추가하거나 고정한 단어도 삭제됩니다. Rime에는 영향이 없습니다.</string>
+    <string name="word_clear_links">학습한 연관 정보를 지우고 개인 순위 모델을 초기화할까요? 개별 단어는 유지됩니다.</string>
+    <string name="word_training_native">기본 사전 기록을 처리했습니다. 현재 Rime 기록을 읽을 수 없습니다.</string>
+    <string name="word_training_unavailable">기본 사전 기록이 없습니다. 현재 Rime 기록을 읽을 수 없습니다.</string>
+</resources>

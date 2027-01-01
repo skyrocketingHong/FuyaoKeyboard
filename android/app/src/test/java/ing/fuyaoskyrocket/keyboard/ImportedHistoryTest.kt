@@ -120,6 +120,8 @@ class ImportedHistoryTest {
         assertEquals(1, receipt.updated)
         assertEquals(2, original.browse("zhongqing").single().count)
         assertEquals(32, updated.browse("ZHONG’QING").single().count)
+        val merged = original.merge(ImportedHistory.decode(updated.encode())).merge(original)
+        assertArrayEquals(updated.encode(), merged.encode())
         assertEquals(10, updated.browse("chong qing").single().count)
         assertEquals(listOf(32, 10), updated.browse("重庆").map { it.count })
         assertTrue(updated.browse("不存在").isEmpty())

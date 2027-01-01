@@ -190,7 +190,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val lmRecall = switch(R.string.learn_recall, "lm_recall", true)
         val lmKeyLearning = switch(R.string.learn_keys, "lm_keys", false)
         val lmTrain = switch(R.string.lm_incremental, "lm_incremental", true)
-        val lmHistory = switch(R.string.lm_history, "lm_use_history", false)
+        val lmAutoWords = switch(R.string.learn_memory, "lm_auto_words", true)
         val lmLearning = switch(R.string.lm_learning, "lm_learning", false, R.string.lm_learning_note)
         val automaticConversions = switch(R.string.convert_automatic, "automatic_conversions", true, R.string.convert_note)
         val inlineSuggestions = switch(R.string.inline_suggestions, "inline_suggestions", true)

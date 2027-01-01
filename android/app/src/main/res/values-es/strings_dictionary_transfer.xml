@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rime_dictionary_files">Diccionarios y datos de usuario de Rime</string>
+    <string name="rime_custom_phrases">Frases personalizadas</string>
+    <string name="rime_config_transfer">Copia y restauración de la configuración de Rime</string>
+    <string name="sync_rime_only">Rime sincronizado. La sincronización del diccionario personal está en pausa porque el aprendizaje está desactivado.</string>
+    <string name="backup_native_base">Diccionario base (todos los idiomas)</string>
+    <string name="backup_requires_rime">Para combinar diccionarios de Rime, elige los esquemas de Rime o instálalos primero.</string>
+    <string name="backup_legacy_requires_rime">La configuración inicial requiere esquemas de Rime.</string>
+</resources>

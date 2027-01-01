@@ -8,11 +8,10 @@
     <string name="lm_next">下一词预测</string>
     <string name="lm_phrases">短句补全</string>
     <string name="lm_learning">个性化学习</string>
-    <string name="lm_learning_note">只学习允许学习的输入框中成功上屏的内容。搜索和远程输入仅计摘要，短词条在本机加密保存。</string>
-    <string name="lm_clear">清除学习数据</string>
+    <string name="lm_learning_note">只学习允许学习的输入框中成功上屏的内容。搜索和远程输入仅计摘要，模型训练时也会读取本机可用的 Rime 用词记录。</string>
     <string name="lm_note">最多读取光标前 64 个字符。仅对已识别的全拼编码提供拼写纠错，其他方案保留原编码。</string>
     <string name="lm_folder">导入模型文件夹</string>
-    <string name="lm_zip">导入模型或动态词库 ZIP</string>
+    <string name="lm_zip">导入模型 ZIP</string>
     <string name="lm_network">下载并校验 ZIP</string>
     <string name="lm_rollback">恢复上一版模型</string>
     <string name="lm_delete">删除所有已安装的预测模型</string>
@@ -89,7 +88,6 @@
     <string name="lm_cache_saved">HTP 编译缓存已保存并验证。</string>
     <string name="lm_cache_skipped">本次使用 HTP，未保存编译缓存。</string>
     <string name="lm_unmeasured">暂无当前模型的测速结果，先使用 CPU。完成硬件测速后会自动选择设备。</string>
-    <string name="lm_history">使用 Rime 历史词库</string>
     <string name="lm_incremental">空闲时自动训练</string>
     <string name="lm_overview">学习概览</string>
     <string name="lm_days">今天 / 近 7 天 / 近 30 天</string>
@@ -98,7 +96,6 @@
     <string name="lm_position">平均选词位置</string>
     <string name="lm_corrections">纠错接受率</string>
     <string name="lm_undo">选词后退格</string>
-    <string name="lm_records">学习记录</string>
     <string name="lm_terms">个人词库</string>
     <string name="lm_pin">固定</string>
     <string name="lm_ignore">忽略</string>
@@ -107,14 +104,11 @@
     <string name="lm_loss">验证损失（训练前 / 训练后）</string>
     <string name="lm_personal_rollback">恢复上一个人模型</string>
     <string name="lm_train">训练个人模型</string>
-    <string name="lm_insufficient">不同词的有效改选至少 8 次，同一个词最多计入 4 次</string>
     <string name="lm_auto_rollback">已自动恢复上一版个人模型</string>
     <string name="lm_retained">验证结果未改善，保留原模型</string>
     <string name="lm_personal_stopped">训练已停止，可重新开始</string>
-    <string name="lm_refresh">刷新历史索引</string>
     <string name="lm_personal_failed">个人学习操作失败</string>
     <string name="lm_term_count">共 %1$d 个词条</string>
-    <string name="lm_term_score">学习分值 %1$d</string>
     <string name="lm_dictionary_empty">个人词库暂无词条。</string>
     <string name="lm_bind_hans">简体中文模型</string>
     <string name="lm_terms_version">简体中文词库版本 %1$d，可通过“导入 ZIP”更新签名词库</string>

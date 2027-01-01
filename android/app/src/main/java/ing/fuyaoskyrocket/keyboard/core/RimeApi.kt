@@ -111,6 +111,9 @@ interface RimeApi {
 
     suspend fun rimeSyncDirectory(): String?
 
+    /** Export the named local databases without merging any other device's snapshots. */
+    suspend fun rimeBackupDictionaries(names: List<String>)
+
     suspend fun rimeRestoreDictionaries(snapshots: List<File>, mergeLearning: ((String) -> Unit)? = null)
 
     /** Every schema librime can find, whether enabled or not. */

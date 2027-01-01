@@ -3,6 +3,7 @@ package ing.fuyaoskyrocket.keyboard.data
 
 import ing.fuyaoskyrocket.keyboard.lm.Ledger
 import ing.fuyaoskyrocket.keyboard.lm.mergeUses
+import ing.fuyaoskyrocket.keyboard.lm.wordLanguages
 import ing.fuyaoskyrocket.keyboard.lm.Choice
 import ing.fuyaoskyrocket.keyboard.lm.PersonalBackup
 import ing.fuyaoskyrocket.keyboard.lm.PersonalModel
@@ -30,8 +31,13 @@ internal data class SyncHead(
     fun validate() {
         require(deviceId.matches(source) && deviceId.matches(origin) && label.isNotBlank() && label.length <= 48 && label.none(Char::isISOControl))
         require(generation in 1..Long.MAX_VALUE / 2 && count in 0..Ledger.LIMIT)
-        require(files.size in 1..MAX_STEPS && files.distinct().size == files.size && files.all(blobId::matches))
-        require(blobId.matches(content))
+        if (files.isEmpty()) {
+            // Rime-only devices publish no learning attachment, even an empty one.
+            require(count == 0 && content.isEmpty() && dictionary.isNotEmpty())
+        } else {
+            require(files.size <= MAX_STEPS && files.distinct().size == files.size && files.all(blobId::matches))
+            require(blobId.matches(content))
+        }
         require(dictionary.isEmpty() && dictionaryHash.isEmpty() ||
             blobId.matches(dictionary) && blobId.matches(dictionaryHash))
     }
@@ -44,8 +50,9 @@ internal data class SyncIndex(val heads: List<SyncHead>, val version: Int = 1) {
         for (head in heads) {
             head.validate()
             val seen = previous.revisions[head.source] ?: continue
-            if (head.generation < seen || head.generation == seen &&
-                previous.receipts[head.source]?.let { it != head.files.last() } == true) throw SyncConflict()
+            if (head.generation < seen || head.generation == seen && (
+                    previous.receipts[head.source]?.let { it != head.files.lastOrNull() } == true ||
+                    previous.dictionaries[head.source]?.let { it != head.dictionary } == true)) throw SyncConflict()
         }
         // Do not recreate a missing or rolled back collection as an empty one.
         if (previous.revisions.keys.any { id -> heads.none { it.source == id } }) throw SyncConflict()
@@ -57,9 +64,18 @@ internal fun PersonalBackup.forSync(models: Boolean): PersonalBackup {
     val allowed = if (models) compatibleVersions(ledger).take(1) else emptyList()
     val p = ledger.preferences
     return copy(ledger = Ledger(p.copy(decisions = p.decisions.toSortedMap(), removed = p.removed.toSortedMap(),
-        legacy = p.legacy.toSortedMap()), ledger.receipts.sortedBy { it.key }),
-        terms = terms.toSortedMap(), versions = allowed, networks = emptyMap(),
+        legacy = p.legacy.toSortedMap(), languages = p.languages.toSortedMap(), resets = p.resets.toSortedMap()),
+        ledger.receipts.sortedBy { it.key }),
+        terms = terms.toSortedMap(), details = details.toSortedMap(), versions = allowed, networks = emptyMap(),
         activeVersion = allowed.firstOrNull()?.version)
+}
+
+/** Apply the same language selection in both directions. A subset cannot retain an unrelated model. */
+internal fun PersonalBackup.forSync(languages: Set<String>, models: Boolean): PersonalBackup {
+    if (languages == wordLanguages ||
+        format == 2 && "pinyin" in languages) return forSync(models)
+    val subset = selectLanguages(languages)
+    return subset.copy(versions = versions, activeVersion = activeVersion).forSync(models)
 }
 
 internal fun PersonalBackup.fingerprint() = contentHash()
@@ -68,11 +84,12 @@ internal fun PersonalBackup.appendSince(head: SyncHead?): PersonalBackup? {
     if (head == null || head.files.size >= MAX_STEPS || head.count !in 1 until ledger.receipts.size) return null
     val subset = copy(ledger = ledger.copy(receipts = ledger.receipts.take(head.count)))
     if (subset.fingerprint() != head.content) return null
-    return PersonalBackup(2, Ledger(receipts = ledger.receipts.drop(head.count)), emptyMap(), emptyList(), "zh-Hans")
+    return PersonalBackup(format, Ledger(receipts = ledger.receipts.drop(head.count)), emptyMap(), emptyList(), language)
 }
 
 internal fun PersonalBackup.appendBatch(batch: PersonalBackup): PersonalBackup {
-    require(batch.format == 2 && batch.language == "zh-Hans" && batch.terms.isEmpty() && batch.uses.isEmpty() && batch.versions.isEmpty())
+    require(batch.format == format && batch.language == language && batch.details.isEmpty() &&
+        batch.terms.isEmpty() && batch.uses.isEmpty() && batch.versions.isEmpty())
     require(batch.ledger.receipts.isNotEmpty() && batch.ledger.preferences == Ledger().preferences)
     val rows = ledger.receipts + batch.ledger.receipts
     require(rows.size <= Ledger.LIMIT && rows.zipWithNext().all { (left, right) -> left.key < right.key })
@@ -88,17 +105,24 @@ internal fun PersonalBackup.withoutSources(blocked: Set<String>): PersonalBackup
     val decisions = prefs.decisions.filterValues { it.stamp.source !in blocked || it.choice in setOf(Choice.Delete, Choice.Ignore) }
     val words = rows.mapTo(hashSetOf()) { it.word }
     words.addAll(decisions.filterValues { it.choice == Choice.Pin }.keys)
-    return PersonalBackup(2, Ledger(prefs.copy(decisions = decisions, legacy = emptyMap()), rows),
-        terms.filterKeys { it in words }, emptyList(), "zh-Hans",
+    val allowed = details.filterValues { it.stamp.source !in blocked }
+    words.addAll(allowed.keys)
+    words.removeAll(details.keys - allowed.keys)
+    val scoped = prefs.copy(decisions = decisions, legacy = emptyMap(),
+        languages = prefs.languages.filterKeys { it in decisions || it in prefs.removed })
+    return PersonalBackup(format, Ledger(scoped, rows),
+        terms.filterKeys { it in words }, emptyList(), language, details = allowed,
         uses = uses.filter { it.word in words && it.latest.source !in blocked })
 }
 
 internal fun combineSources(left: PersonalBackup, right: PersonalBackup): PersonalBackup {
-    require(left.language == "zh-Hans" && right.language == "zh-Hans")
+    require(left.format in 2..3 && right.format in 2..3)
     val merged = left.ledger.merge(right.ledger)
-    val terms = left.mergedTerms(local = right.ledger, words = right.terms, merged = merged)
+    val terms = left.mergedTerms(local = right.ledger, words = right.terms, merged = merged, localDetails = right.details)
     val compatible = listOf(left, right).flatMap { it.compatibleVersions(merged) }
         .maxByOrNull(PersonalModel::version)
-    return PersonalBackup(2, merged, terms, listOfNotNull(compatible), "zh-Hans",
-        activeVersion = compatible?.version, uses = left.mergeUses(right,merged.preferences,terms.keys))
+    val format = maxOf(left.format, right.format)
+    return PersonalBackup(format, merged, terms, listOfNotNull(compatible), if (format == 2) "zh-Hans" else null,
+        activeVersion = compatible?.version, uses = left.mergeUses(right, merged.preferences, terms.keys),
+        details = left.mergeDetails(right, merged.preferences, terms.keys))
 }

@@ -14,7 +14,7 @@ import java.io.File
 internal suspend fun backupFingerprint(
     selected: Set<BackupPart>, snapshot: File, payloads: Map<BackupPart, PersonalBackup>
 ): String {
-    require((BackupPart.personal + BackupPart.Dictionaries + BackupPart.TextModel).containsAll(selected))
+    require((BackupPart.personal + BackupPart.legacy + BackupPart.Dictionaries + BackupPart.TextModel).containsAll(selected))
     val inventory = StringBuilder()
     for (part in selected.sortedBy { it.name }) {
         inventory.appendLine(part.name)
@@ -81,7 +81,7 @@ internal suspend fun scheduledBackup(
     val destination = work.resolve("backup.fkb")
     var fingerprint = ""
     val manifest = BackupProtection(false, false, true, config.passphrase.toCharArray()).use { protection ->
-        KeyboardBackup(work, protection) {}.exportSnapshot(destination, config.parts,
+        KeyboardBackup(work, protection) {}.exportSnapshot(destination, config.migrated().parts,
             idleOnly = true, includeHistory = true) { current ->
             fingerprint = current
             val latest = history.latest

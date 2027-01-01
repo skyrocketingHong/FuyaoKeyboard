@@ -48,7 +48,7 @@ internal class TransferEditor : ViewModel() {
 
     fun edit(mode: TransferMode, config: TransferConfig?) {
         draft = TransferDraft(mode, config ?: if (mode == TransferMode.Backup)
-            TransferConfig(parts = BackupPart.personal) else TransferConfig())
+            TransferConfig(parts = BackupPart.personal) else TransferConfig(parts = BackupPart.languages.keys))
     }
 
     fun dismiss() {
@@ -318,8 +318,18 @@ private fun TransferForm(draft: TransferDraft) {
             if (enabled) draft.config = draft.config.copy(retention = it)
         }
     }
-    SettingsGroup {
+    FuyaoSettingsGroup(stringResource(R.string.lm_terms)) {
         NoteText(stringResource(R.string.sync_scope))
+        for (part in BackupPart.languages.keys) key(part) {
+            FuyaoSwitchPreference(stringResource(part.label), part in config.parts, { include ->
+                val latest = draft.config
+                val parts = if (include) latest.parts + part else latest.parts - part
+                draft.config = latest.copy(parts = if (!backup && BackupPart.PersonalMandarin !in parts)
+                    parts - BackupPart.PersonalModels else parts)
+            }, enabled = enabled)
+        }
+    }
+    SettingsGroup {
         val optional = listOf(BackupPart.Dictionaries, BackupPart.PersonalModels) +
             if (backup) listOf(BackupPart.TextModel) else emptyList()
         for (part in optional) key(part) {
@@ -331,7 +341,7 @@ private fun TransferForm(draft: TransferDraft) {
             FuyaoSwitchPreference(stringResource(label), part in config.parts, { include ->
                 val latest = draft.config
                 draft.config = latest.copy(parts = if (include) latest.parts + part else latest.parts - part)
-            }, enabled = enabled)
+            }, enabled = enabled && (backup || part != BackupPart.PersonalModels || BackupPart.PersonalMandarin in config.parts))
         }
     }
     SettingsGroup {

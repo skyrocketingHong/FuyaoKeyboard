@@ -82,6 +82,18 @@ class UserDataManagerTest {
         }
     }
 
+    @Test fun legacyRestoreKeepsRimeInstallationLocal() {
+        val existing = root(External).resolve("data/rime/installation.yaml")
+        existing.parentFile!!.mkdirs()
+        existing.writeText("installation_id: target")
+        val staging = temporary.newFolder()
+        val archive = backup("external/data/rime/installation.yaml", "external/data/rime/custom_phrase.txt")
+        val preview = manager.inspect(archive, staging, metadata.packageName)
+        manager.restore(staging, preview, setOf(External))
+        assertEquals("installation_id: target", existing.readText())
+        assertTrue(existing.resolveSibling("custom_phrase.txt").isFile)
+    }
+
     @Test
     fun corruptCategoryIsBlockedButIntactLegacyCategoryCanBeImported() {
         val archive = backup("recently_used/emoji", "databases/broken", prefix = "old/")

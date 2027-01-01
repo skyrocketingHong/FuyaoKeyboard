@@ -46,7 +46,7 @@
     <string name="profiles_native_model">The current model supports Simplified Chinese only. The dictionary works offline without it.</string>
     <string name="profiles_rime_model">Only Simplified Chinese is supported. Ranking uses existing Rime candidates. Predictions appear after committing text. Both switches off keeps Rime output unchanged.</string>
     <string name="profiles_learn">Learn from this profile</string>
-    <string name="profiles_learn_note">Requires personal learning in Input model settings.</string>
+    <string name="profiles_learn_note">Enable personalized learning in Native dictionaries under Learning and privacy.</string>
     <string name="profiles_model_note">Choose ranking and prediction separately for each input profile.</string>
     <string name="profiles_predict">Predict after committing text</string>
     <string name="profiles_engine">Engine</string>

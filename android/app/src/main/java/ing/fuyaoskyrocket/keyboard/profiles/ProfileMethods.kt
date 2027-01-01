@@ -2,6 +2,8 @@
 package ing.fuyaoskyrocket.keyboard.profiles
 
 import androidx.annotation.StringRes
+import ing.fuyaoskyrocket.keyboard.lm.wordLanguage
+import ing.fuyaoskyrocket.keyboard.lm.wordDictionary
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.nativeime.METHODS
 import java.util.IllformedLocaleException
@@ -83,7 +85,7 @@ internal fun KeyboardProfile.decoderMethod(raw: String): String =
     else method
 
 internal val KeyboardProfile.learningDictionary: String get() =
-    if (supportsMandarinModel) "native:zh-Hans" else "native:$language"
+    wordDictionary(wordLanguage(method))
 
 internal fun isDigitSchema(id: String) = id == "t9" || id.endsWith("_t9") || id.startsWith("t9_")
 internal val KeyboardProfile.usesDigitKeys get() =

@@ -64,6 +64,29 @@ internal object HistoryImports {
         }
     }
 
+    fun archiveSize(): Long = if (Files.notExists(file.toPath(), NOFOLLOW_LINKS)) 0L else {
+        require(Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS))
+        file.length().also { require(it in 32L..ImportedHistory.MAX_BYTES + 28L) }
+    }
+
+    suspend fun export(): ByteArray? = lock.withLock {
+        check(allowed)
+        load().takeIf { it.size > 0 }?.encode()
+    }
+
+    /** Never wait for an import that holds this lock while reading a Rime snapshot. */
+    fun stageRestore(bytes: ByteArray, staging: File): File {
+        check(ModelPolicy.restoring && lock.tryLock())
+        try {
+            val merged = load().merge(ImportedHistory.decode(bytes)).encode()
+            try {
+                require(merged.size <= ImportedHistory.MAX_BYTES)
+                staging.writeBytes(TermCipher.sealBytes(PURPOSE, merged))
+            } finally { merged.fill(0) }
+            return file
+        } finally { lock.unlock() }
+    }
+
     private fun load(): ImportedHistory {
         current.value.history?.let { return it }
         val source = file
@@ -108,9 +131,7 @@ internal object HistoryImports {
             checkAccess()
             val existing = load()
             val (merged, receipt) = if (uri == null) RimeRepository.withLocalHistory { dir ->
-                existing.merge(checkNotNull(dir.listFiles()).filter {
-                    !it.name.startsWith('.') && it.name.endsWith(".userdb.txt")
-                }, ::checkAccess)
+                existing.merge(RimeSyncArchive.localSnapshots(RimeRepository.rimeDir, dir), ::checkAccess)
             } else readDocument(uri, existing, ::checkAccess)
             if ((current.value.history?.size ?: 0) == 0) LocalLearning.prepareHistoryFilter()
             checkAccess()

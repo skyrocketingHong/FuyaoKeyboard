@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="backup_learning">個人の学習データとモデルを同期</string>
-    <string name="backup_learning_hint">個人辞書、選択履歴、入力補正、統計を含みます。学習データは常に暗号化されます。</string>
+    <string name="backup_learning">旧版の学習データを復元</string>
+    <string name="backup_learning_hint">旧版のバックアップのみ対象です。オフの場合は Rime ユーザー辞書のみ統合します。返信用のファイルには Rime データのみ含まれます。</string>
     <string name="backup_history">過去のモデルも含める</string>
     <string name="backup_full">バックアップ全体を暗号化</string>
     <string name="backup_full_hint">新しい扶揺キーボードが必要です。旧版やパソコン版の Rime では開けません。</string>

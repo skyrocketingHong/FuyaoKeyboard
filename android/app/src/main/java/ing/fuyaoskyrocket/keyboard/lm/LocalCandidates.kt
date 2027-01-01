@@ -37,6 +37,7 @@ class ModelEditor(
         if (recent.size == 16) recent.removeFirst()
         recent.addLast(text)
     }
+    @Synchronized internal fun forgetRecent() = recent.clear()
     @Synchronized internal fun recentBonus(text: String) = (0.16 * recent.count { it == text }).coerceAtMost(0.48)
     @Volatile var valid = true
         private set
