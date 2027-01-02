@@ -364,7 +364,7 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
                     !eligible -> null
                     previous != null -> if (generate) legacyRank(model, row.context, raw, base, previous) else null
                     else -> LocalCandidates.rankWith(model, row.context, raw, base, dict.takeIf { generate }, generate,
-                        generate, { if (group == "D") 0.0 else checkNotNull(learner).bonus(row, it, group == "F") },
+                        generate, { if (learner == null || group == "D") 0.0 else learner.bonus(row, it, group == "F") },
                         { 0.0 }, v6Pinyin = row.adapter == "fuyao_rime" || pack.codec?.paths?.neural == true)
                 }
                 val elapsed = System.nanoTime() - t
@@ -380,7 +380,14 @@ private fun replay(args: Array<String>, dir: File) = runBlocking {
                     "recalled" to (row.target in row.candidates || repairs?.recalled?.any { it.text == row.target } == true).toString(),
                     "spelling" to (repairs?.spelling?.name ?: "unknown"),
                     "ns" to elapsed.toString())
-                println(json.encodeToString(result))
+                if (mode == "native") {
+                    // Preserve native partial-candidate spans through reranking.
+                    val indices = order?.items?.map { it.engineIndex ?: -1 } ?: base.indices.toList()
+                    println(json.encodeToString(result + mapOf(
+                        "candidates" to json.encodeToString(words.take(16)),
+                        "indices" to json.encodeToString(indices.take(16))
+                    )))
+                } else println(json.encodeToString(result))
             }
         }
         if (args.size > 6) {

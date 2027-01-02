@@ -42,7 +42,8 @@ internal fun legacyRank(model: CharacterModel, context: String, raw: String, bas
     val job = Job()
     return run use@{
             val native = """ + rank + "\n    }\n}\n")
-    (src / "HostReplay.kt").write_bytes((ROOT / "tools/HostReplay.kt").read_bytes())
+    for name in ("HostReplay.kt", "NativeReplay.kt"):
+        (src / name).write_bytes((ROOT / "tools" / name).read_bytes())
     subprocess.run([ROOT / "gradlew", "--offline", "-I", "tools/replay.gradle",
                     ":app:testFuyaoLiteReleaseUnitTest", "--tests", "*CandidateRankingTest"], cwd=ROOT, check=True)
     if not (WORK / "classpath").exists():
