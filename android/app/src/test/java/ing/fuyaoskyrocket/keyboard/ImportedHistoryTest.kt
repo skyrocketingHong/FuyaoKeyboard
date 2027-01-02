@@ -49,6 +49,8 @@ class ImportedHistoryTest {
         val restored = PersonalBackup.decode(merged.encode())
         assertEquals(merged,restored)
         val value = restored.details.getValue(learningId("测试"))
+        assertFalse(value.manual)
+        assertTrue(value.rime?.enabled == true)
         for ((method, raw) in mapOf("pinyin" to "ce'shi","flypy" to "ceui","t9" to "23744"))
             assertTrue(value.aliases("测试").intersect(queryAliases(method,raw)).isNotEmpty())
         assertTrue(value.aliases("测试").intersect(queryAliases("english","ceshi")).isEmpty())
@@ -63,7 +65,8 @@ class ImportedHistoryTest {
         val batch = ImportedHistory.read(listOf(file))
         val after = prior.absorb(batch,stamp,123)
         assertEquals(ImportedHistory.Receipt(0,1,1,0,1),batch.inspect(prior))
-        assertEquals(listOf("chong qing","zhong qing"),after.details.getValue(id).readings)
+        assertEquals(listOf("chong qing"),after.details.getValue(id).readings)
+        assertEquals(listOf("chong qing","zhong qing"),after.details.getValue(id).allReadings)
         assertEquals(10,after.details.getValue(id).frequency)
         assertEquals(prior.ledger,after.ledger)
         assertEquals(after,after.combine(prior,prior,null))
@@ -91,7 +94,7 @@ class ImportedHistoryTest {
         assertEquals(both,both.combine(left,left,null))
         val info = both.details.getValue(id)
         assertEquals(40,info.frequency)
-        assertEquals(setOf("chong qing","zhong qing"),info.readings.toSet())
+        assertEquals(setOf("chong qing","zhong qing"),info.allReadings.toSet())
         val edited = info.withReadings(listOf("chong qing"),true,emptySet(),Stamp(8,newSource()))
         val changed = both.copy(details=mapOf(id to edited))
         assertEquals(changed,changed.combine(right,right,null))
@@ -109,6 +112,30 @@ class ImportedHistoryTest {
         assertEquals(29,extra.frequency)
         val edit = extra.withReadings(listOf("zhong qin"),true,emptySet(),Stamp(3,stamp.source))
         assertFalse(edit.aliases("重庆").contains(code))
+    }
+
+    @Test fun importedAliasesSurviveRemovingPersonalCopyAndHistoryClearKeepsOnlySavedReadings() {
+        val file = snapshot(temp.newFolder(),"pinyin","zhong qing\t重庆\tc=12\n")
+        val id = learningId("重庆")
+        val original = empty.absorb(ImportedHistory.read(listOf(file)),stamp,10)
+        val imported = original.details.getValue(id)
+        val manual = imported.withReadings(listOf("chong qing"),true,emptySet(),Stamp(5,stamp.source))
+        val both = original.copy(details=mapOf(id to manual))
+        assertEquals(both,both.combine(original,original,null))
+        val saved = manual.withoutHistory(Stamp(6,stamp.source))
+        assertTrue(saved.manual)
+        assertEquals(0,saved.frequency)
+        assertNull(saved.rime)
+        assertEquals(listOf("chong qing"),saved.allReadings)
+        assertTrue(saved.aliases("重庆").intersect(queryAliases("pinyin","zhongqing")).isEmpty())
+        val history = manual.withoutPersonal(Stamp(7,stamp.source))
+        assertFalse(history.manual)
+        assertEquals(12,history.frequency)
+        assertEquals(listOf("zhong qing"),history.allReadings)
+        val removed = both.copy(details=mapOf(id to history))
+        assertEquals(removed,removed.combine(both,both,null))
+        assertEquals(removed,both.combine(removed,removed,null))
+        assertEquals(removed,PersonalBackup.decode(removed.encode()))
     }
 
     @Test fun validateFilesAndDoNotApplyAnythingOnReadFailure() {
@@ -129,7 +156,10 @@ class ImportedHistoryTest {
     @Test fun nativeOrderingAndPrivacyHaveNoExtraImportedCandidateChannel() {
         val profile = KeyboardProfile("native:pinyin","拼音",model=false,learn=false)
         val raw = "nihao"
-        val learned = listOf(Recall("你好",true,15,manual=true))
+        val learned = listOf(Recall("你好",true,15,importedCount=15))
+        assertEquals(0L,learned.single().used)
+        assertFalse(learned.single().manual)
+        assertFalse(Recall("罕见",true,1,importedCount=1).established(100))
         val base = listOf(NativeWord("拟好",5))
         fun candidates(visible: Boolean) = NativeCandidates.mergeMandarin(profile,raw,base,
             if (visible) learned else emptyList(),emptyList(),emptyList())
@@ -180,6 +210,7 @@ class ImportedHistoryTest {
         assertEquals(size,result.terms.size)
         val tail = result.details.getValue(learningId("尾词"))
         assertEquals(1,tail.frequency)
+        assertFalse(tail.manual)
         assertTrue(tail.readings.isEmpty())
         val item = PersonalWord(learningId("尾词"),"尾词",tail,1,0,Choice.Normal,emptySet())
         for (q in listOf("ce shi","ceui","23744")) assertTrue(item.matches(q))

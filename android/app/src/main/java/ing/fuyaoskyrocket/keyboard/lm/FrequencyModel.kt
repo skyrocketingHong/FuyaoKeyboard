@@ -90,14 +90,22 @@ internal data class FrequencyWeights(
 /** A compact prior for existing candidates only. No strings, code mappings or replayable events. */
 @Serializable
 internal data class FrequencyModel(val updated: Long, val native: FrequencyWeights, val rime: FrequencyWeights) {
-    fun weight(dictionary: String, text: String): Double {
+    fun weight(dictionary: String, text: String, preferences: Preferences? = null): Double {
         if (dictionary.isEmpty()) return 0.0
         val key = frequencyKey(dictionary, text)
         val rimeWeight = rime.weights[key] ?: 0.0
         // Keep the Rime prior independent. On native input apply a shared word exactly once:
         // log(1+n) is monotonic, so taking the larger weight also selects the higher frequency.
         if (!dictionary.startsWith("native:")) return rimeWeight
-        return maxOf(native.weights[key] ?: 0.0, rimeWeight)
+        val local = native.weights[key] ?: 0.0
+        if (preferences != null) {
+            if (preferences.blocks(key)) return 0.0
+            // Rime reports cumulative counters with no trustworthy event times. Once the user
+            // forgets this history, only new local selections or an explicit import can restore it.
+            val language = frequencyLanguage(dictionary) ?: return local
+            if (preferences.reset(language) != Stamp() || key in preferences.removed) return local
+        }
+        return maxOf(local, rimeWeight)
     }
 
     fun validate() {

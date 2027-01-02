@@ -24,6 +24,36 @@ class PersonalWordsTest {
         assertNull(PersonalWord("id","银行",updated,0,0,Choice.Normal,emptySet()).inDictionary)
     }
 
+    @Test fun migrateLegacyMixedFlagsWithoutLosingUserEditsOrPromotingPins() {
+        val id = learningId("银行")
+        val legacy = detail("pinyin","yin hang").copy(frequency=7)
+        val history = legacy.migrate(id,Preferences())
+        assertFalse(history.manual)
+        assertFalse(history.review)
+        assertTrue(history.rime?.enabled == true)
+        assertEquals(legacy.aliases("银行"),history.aliases("银行"))
+        assertSame(history,history.migrate(id,Preferences()))
+        val user = legacy.copy(editedReadings=true).migrate(id,Preferences())
+        assertTrue(user.manual)
+        assertEquals(legacy.readings,user.withoutHistory(stamp(3)).readings)
+        val pinned = Preferences().change(id,Choice.Pin,stamp(3))
+        val ambiguous = legacy.migrate(id,pinned)
+        assertFalse(ambiguous.manual)
+        assertTrue(ambiguous.review)
+        assertEquals(legacy.readings,ambiguous.withoutHistory(stamp(4)).readings)
+        val kept = ambiguous.withReadings(legacy.readings,true,emptySet(),stamp(5))
+        assertTrue(kept.manual)
+        assertFalse(kept.review)
+        assertFalse(legacy.copy(manual=false).migrate(id,Preferences()).rime!!.enabled)
+        val automatic = WordScope("pinyin",false,WordDetail.IMPORT,false)
+        assertTrue(automatic.history)
+        assertFalse(automatic.keep(WordClear.All,Choice.Pin))
+        assertTrue(automatic.keep(WordClear.All,Choice.Ignore))
+        assertTrue(automatic.copy(manual=true).keep(WordClear.All,Choice.Normal))
+        assertFalse(automatic.copy(manual=true,sources=0).history)
+        assertTrue(automatic.copy(manual=true,sources=0,selected=true).history)
+    }
+
     @Test fun dictionaryIdentityDoesNotFollowLocaleOrKeyboard() {
         val pinyin = KeyboardProfile("a","A")
         assertEquals(pinyin.learningDictionary, pinyin.copy(method="flypy",language="ja-JP").learningDictionary)

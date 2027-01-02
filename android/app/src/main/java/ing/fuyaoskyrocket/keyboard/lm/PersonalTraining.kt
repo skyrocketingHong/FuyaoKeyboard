@@ -54,8 +54,8 @@ internal object PersonalTraining {
     private var task: Job? = null
     @Volatile private var observed: ObservedHistory? = null
 
-    fun weight(dictionary: String, word: String) =
-        if (ModelPolicy.training()) FrequencyModelStore.current?.weight(dictionary, word) ?: 0.0 else 0.0
+    fun weight(dictionary: String, word: String, preferences: Preferences? = null) =
+        if (ModelPolicy.training()) FrequencyModelStore.current?.weight(dictionary, word, preferences) ?: 0.0 else 0.0
 
     private fun job(id: Int) = JobInfo.Builder(id, ComponentName(appContext, PersonalJobService::class.java))
         .setRequiresDeviceIdle(true).setRequiresBatteryNotLow(true)

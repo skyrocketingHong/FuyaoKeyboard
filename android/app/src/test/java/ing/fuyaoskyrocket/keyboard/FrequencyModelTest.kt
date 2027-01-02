@@ -82,6 +82,23 @@ class FrequencyModelTest {
         } finally { directory.deleteRecursively() }
     }
 
+    @Test fun deletionAndScopedClearExcludeOldRimePriorsEvenAfterRelearning() {
+        val yue = wordId("jyutping","巡检")
+        val prior = FrequencyWeights.fit(mapOf(id to 100,yue to 40))
+        val model = FrequencyModel(1,FrequencyWeights.fit(mapOf(id to 2)),prior)
+        val deleted = Preferences().change(id,Choice.Delete,Stamp(1,source))
+        val learned = deleted.change(id,Choice.Normal,Stamp(2,source))
+        val cleared = Preferences().resetLanguages(setOf("pinyin"),Stamp(3,source))
+        for (blocked in listOf(deleted, deleted.change(id,Choice.Ignore,Stamp(3,source)))) {
+            assertEquals(0.0,model.weight("native:zh-Hans","巡检",blocked),0.0)
+        }
+        for (barrier in listOf(learned,cleared)) {
+            assertEquals(ln1p(2.0),model.weight("native:zh-Hans","巡检",barrier),0.0)
+            assertEquals(ln1p(40.0),model.weight("native:jyutping","巡检",barrier),0.0)
+            assertEquals(ln1p(100.0),model.weight("fuyao_rime","巡检",barrier),0.0)
+        }
+    }
+
     @Test fun rejectIncompleteHistoryAndKeepUnknownDictionariesScoped() {
         val dir = Files.createTempDirectory("dictionary-scope").toFile()
         try {

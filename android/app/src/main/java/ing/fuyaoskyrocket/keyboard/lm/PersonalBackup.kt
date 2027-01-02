@@ -25,14 +25,11 @@ internal fun PersonalBackup.absorb(
     val metadata = details.toMutableMap()
     val revision = maxOf(stamp.number, details.values.maxOfOrNull { it.stamp.number } ?: 0,
         ledger.receipts.maxOfOrNull { it.key.number } ?: 0) + 1
-    val codes by lazy {
-        uses.filter { it.code.isNotEmpty() && it.count > 0 }.groupBy({ it.word },{ it.code })
-    }
     batch.apply(ledger.preferences,stamp.copy(number = revision),now,enabled = true,
         previous = metadata::get, exists = words::containsKey, put = { entry,detail ->
             words[entry.id] = entry.word
             metadata[entry.id] = detail
-        }, count = { words.size }, progress = {}, existingCodes = { codes[it].orEmpty().toSet() }, origin = origin)
+        }, count = { words.size }, progress = {}, origin = origin)
     return copy(format = 3, language = null, terms = words, details = metadata)
 }
 
@@ -40,17 +37,24 @@ internal fun PersonalBackup.absorb(
 private fun WordDetail.mergeReadings(other: WordDetail): WordDetail {
     if (this == other) return this
     require(language == other.language)
+    val imported = if (rime != null && other.rime != null) rime.merge(other.rime) else rime ?: other.rime
     val floor = maxOf(frequency, other.frequency)
-    if (manual != other.manual) return (if (manual) this else other).copy(frequency = floor)
     val latest = if (stamp > other.stamp) this else other
-    if (manual && (latest.editedReadings || frequency == 0 || other.frequency == 0)) {
-        require(stamp != other.stamp || copy(frequency = other.frequency) == other)
-        return latest.copy(frequency = floor)
+    // An import may be newer than the last manual edit. Compare the user revisions separately.
+    val left = personalRevision ?: if (preserved) stamp else Stamp()
+    val right = other.personalRevision ?: if (other.preserved) other.stamp else Stamp()
+    val owner = when {
+        left > right -> this
+        right > left -> other
+        else -> latest
     }
-    // Replaying the winning revision after a merge may contribute only a subset of the readings.
-    if (stamp == other.stamp) require(derived == other.derived)
+    if (owner.preserved || owner.personalRevision != null && preserved != other.preserved) {
+        return owner.copy(frequency = floor, rime = imported, derived = derived || other.derived,
+            inDictionary = latest.inDictionary ?: owner.inDictionary)
+    }
     return latest.copy(
-        frequency = floor,
+        frequency = floor, rime = imported, derived = derived || other.derived,
+        personalRevision = owner.personalRevision,
         added = if (added == 0L || other.added == 0L) maxOf(added, other.added) else minOf(added, other.added),
         readings = (readings + other.readings).distinct().sorted(),
         fixedCodes = (fixedCodes + other.fixedCodes).toSortedSet()
@@ -61,6 +65,9 @@ private fun WordDetail.mergeReadings(other: WordDetail): WordDetail {
 internal fun PersonalBackup.invalidatedWords(next: Ledger, words: Set<String>, counters: List<WordUse>): Set<String>? {
     if (wordLanguages.all { ledger.preferences.reset(it) != next.preferences.reset(it) }) return null
     val removed = terms.keys.minus(words).toMutableSet()
+    for ((id, detail) in details) if (detail.frequency > 0 &&
+        (ledger.preferences.reset(detail.language) != next.preferences.reset(detail.language) ||
+            ledger.preferences.removed[id] != next.preferences.removed[id])) removed.add(id)
     val remaining = next.receipts.mapTo(hashSetOf()) { it.key }
     for (row in ledger.receipts) if (row.key !in remaining) removed.add(row.word)
     val retainedUndos = ledger.receipts.filter { it.undo }.mapTo(hashSetOf()) { it.key }
@@ -98,7 +105,10 @@ internal fun PersonalBackup.invalidatedWords(next: Ledger, words: Set<String>, c
             for ((id, value) in packet.details) {
                 if (id !in ids || origin.reset(value.language) != prefs.reset(value.language) ||
                     origin.removed[id] != prefs.removed[id]) continue
-                result[id] = result[id]?.mergeReadings(value) ?: value
+                // Do not rewrite the authenticated packet until its original content is verified.
+                val old = result[id]
+                result[id] = if (old == null || old == value) value else
+                    old.migrate(id,ledger.preferences).mergeReadings(value.migrate(id,origin))
             }
         }
         return result.toSortedMap()

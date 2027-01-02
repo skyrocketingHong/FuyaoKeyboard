@@ -116,8 +116,8 @@ private fun prefixKeys(text: String): List<String> {
 }
 
 internal data class Recall(val text: String, val exact: Boolean, val count: Int, val used: Long = 0,
-    val pinned: Boolean = false, val manual: Boolean = false) {
-    fun established(now: Long) = exact && (pinned || count >= 4 && used > 0 && now - used in 0..(90L * 86400000))
+    val pinned: Boolean = false, val manual: Boolean = false, val importedCount: Int = 0) {
+    fun established(now: Long) = exact && (pinned || importedCount >= 4 || count >= 4 && used > 0 && now - used in 0..(90L * 86400000))
     override fun toString() = "Recall(exact=$exact, count=$count)"
 }
 

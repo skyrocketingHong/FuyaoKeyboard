@@ -237,7 +237,7 @@ internal object LocalLearning {
 
     fun frequency(language: String, word: String): Double {
         if (!ready || decisions.blocks(wordId(language,word))) return 0.0
-        return PersonalTraining.weight(wordDictionary(language),word)
+        return PersonalTraining.weight(wordDictionary(language),word,decisions)
     }
 
     @Synchronized fun recall(schema: String, dictionary: String, raw: String, pinyin: String?): List<Recall> {
@@ -290,7 +290,7 @@ internal object LocalLearning {
         val id = learningId(word)
         if (technicalTerm(word) && !prefs.lmSpecial.getValue()) return 0.0
         if (decisions.blocks(id)) return 0.0
-        val trained = PersonalTraining.weight(dictionary.ifEmpty { wordDictionary("pinyin") }, word)
+        val trained = PersonalTraining.weight(dictionary.ifEmpty { wordDictionary("pinyin") }, word,decisions)
         val contextual = context.isNotEmpty() && ModelPolicy.associations
         val ctx = if (contextual) learningId(context.takeLast(2)) else ""
         val key = if (contextual && code.isEmpty()) predictionKey(context) else codeId(dictionary, code)
@@ -346,7 +346,7 @@ internal object LocalLearning {
                         scores.count(id) > 0, language = language, memory = evidence?.copy(aliases = aliases), prediction = feedback?.prediction == true,
                         personalOffered = feedback?.personalOffered == true, personalPicked = feedback?.personalPicked == true)
                     if (!ModelPolicy.learning(ticket)) return@launch
-                    append(r, text, if (choice == Choice.Delete) decisions.change(id,Choice.Normal,r.key,language) else null, detail)
+                    append(r, text, if (choice == Choice.Delete && recoverable) decisions.change(id,Choice.Normal,r.key,language) else null, detail)
                     feedback?.committed = r.key
                     latestSelection = feedback?.let { Triple(it.eventId, r.key, word.length) }
                     ModelLog.add(ModelEvent.Learning, code="RECORDED")
@@ -443,18 +443,22 @@ internal object LocalLearning {
         }
     }
 
-    suspend fun words(language: String) = withContext(Dispatchers.IO) {
+    suspend fun words(language: String, history: Boolean = false) = withContext(Dispatchers.IO) {
         val prefs = synchronized(this@LocalLearning) {
             check(!ModelPolicy.restoring && !app.isDirectBootMode)
             load()
             decisions
         }
-        store.personalWords(language,prefs) { ensureActive() }
+        store.personalWords(language,prefs,history) { ensureActive() }
     }
 
     suspend fun candidateChoice(language: String, word: String): Choice? = editWords {
         val id = wordId(language,word)
         if (!store.contains(id)) null else decisions.decisions[id]?.choice ?: Choice.Normal
+    }
+
+    suspend fun candidateIsManual(language: String, word: String): Boolean = editWords {
+        store.detail(wordId(language,word))?.manual == true
     }
 
     suspend fun saveWord(language: String, text: String, readings: List<String>, previous: String?,
@@ -468,50 +472,76 @@ internal object LocalLearning {
         if (mode != Choice.Ignore && previous != id && language != "english") require(readings.isNotEmpty())
         val base = old ?: WordDetail(language,emptyList(),false,false,System.currentTimeMillis(),stamp)
         val keys = if (base.manual) emptySet() else store.index.codes(id)
-        val detail = if (mode == Choice.Ignore) base.copy(readings = readings,frequency = 0,stamp = stamp)
-            else base.withReadings(readings,previous == id,keys,stamp)
+        val detail = when (mode) {
+            Choice.Ignore, Choice.Pin -> base.copy(readings = readings,stamp = stamp)
+            else -> base.withReadings(readings,previous == id,keys,stamp)
+        }
         detail.validate()
-        val rename = setOfNotNull(previous?.takeIf { it != id })
+        val changes = mutableMapOf(id to (text to detail))
+        val rename = mutableSetOf<String>()
+        if (previous != null && previous != id) {
+            val prior = checkNotNull(store.detail(previous))
+            check(prior.preserved)
+            if (prior.hasHistory(previous)) changes[previous] = store.text(previous) to prior.withoutPersonal(stamp)
+            else rename.add(previous)
+        }
         var updated = if (rename.isEmpty()) decisions else decisions.change(previous!!,Choice.Delete,stamp,language)
         val choice = mode ?: decisions.decisions[id]?.choice?.takeIf { it == Choice.Pin } ?: Choice.Normal
         updated = updated.change(id,choice,stamp,language)
         val reset = if (choice == Choice.Ignore) rename + id else rename
-        commitWords(updated, rename, reset, mapOf(id to (text to detail)))
+        commitWords(updated,rename,reset,changes)
     }
 
-    suspend fun changeWords(ids: Set<String>, choice: Choice, ticket: Long? = null) = editWords {
+    private fun WordDetail.hasHistory(id: String) = rime != null || derived || store.hasUsage(id)
+
+    suspend fun changeWords(ids: Set<String>, choice: Choice, ticket: Long? = null, history: Boolean? = null) = editWords {
         require(ids.isNotEmpty())
         if (ticket != null) check(ticket == ModelPolicy.current)
         val scopes = decisions.languages.toMutableMap()
         val rules = decisions.decisions.toMutableMap()
         val removed = decisions.removed.toMutableMap()
-        val reset = if (choice == Choice.Ignore || choice == Choice.Delete) ids else emptySet()
+        val reset = mutableSetOf<String>()
+        val deleted = mutableSetOf<String>()
+        val changes = mutableMapOf<String,Pair<String,WordDetail>>()
         val stamp = next()
         for (id in ids) {
             check(store.contains(id))
-            val language = store.detail(id)?.language ?: "pinyin"
+            val detail = store.detail(id)
+            val language = detail?.language ?: "pinyin"
             if (language != "pinyin") scopes[id] = language
-            rules[id] = Decision(stamp,choice)
-            if (id in reset) removed[id] = stamp
+            val removeHistory = history ?: (detail?.preserved != true)
+            val prior = rules[id]?.choice ?: Choice.Normal
+            if (choice == Choice.Delete && !removeHistory) {
+                check(detail != null && detail.preserved)
+                if (detail.hasHistory(id)) {
+                    changes[id] = store.text(id) to detail.withoutPersonal(stamp)
+                    continue
+                }
+            }
+            val keep = choice == Choice.Delete && removeHistory && detail?.preserved == true
+            if (keep) changes[id] = store.text(id) to checkNotNull(detail).withoutHistory(stamp)
+            else if (choice == Choice.Delete) deleted.add(id)
+            rules[id] = Decision(stamp,if (keep) prior else choice)
+            if (choice == Choice.Ignore || choice == Choice.Delete) {
+                removed[id] = stamp
+                reset.add(id)
+            }
         }
         val next = decisions.copy(decisions = rules, removed = removed, languages = scopes,
             legacy = decisions.legacy.filterKeys { it.take(24) !in reset })
-        commitWords(next, if (choice == Choice.Delete) ids else emptySet(),reset)
+        commitWords(next,deleted,reset,changes)
     }
 
     suspend fun clearWords(language: String?, mode: WordClear) = editWords {
         val languages = if (language == null) wordLanguages else setOf(language.also { require(it in wordLanguages) })
         val selected = store.wordScopes(languages)
-        val persisted = selected.keys.filterTo(mutableSetOf()) {
-            selected.getValue(it).second || decisions.decisions[it]?.choice == Choice.Pin
-        }
-        val deleted = if (mode == WordClear.All) selected.keys else selected.keys - persisted
+        val deleted = selected.filterNot { (id,scope) -> scope.keep(mode,decisions.decisions[id]?.choice) }.keys
         if (mode == WordClear.Automatic) {
             val stamp = next()
             val rules = decisions.decisions + deleted.associateWith { Decision(stamp, Choice.Delete) }
             val removed = decisions.removed + deleted.associateWith { stamp }
             val scopes = decisions.languages + deleted.mapNotNull { id ->
-                selected.getValue(id).first.takeIf { it != "pinyin" }?.let { id to it }
+                selected.getValue(id).language.takeIf { it != "pinyin" }?.let { id to it }
             }
             commitWords(decisions.copy(decisions = rules, removed = removed, languages = scopes,
                 legacy = decisions.legacy.filterKeys { it.take(24) !in deleted }), deleted, deleted)
@@ -523,9 +553,17 @@ internal object LocalLearning {
                 .mapValues { (_,rule) -> Decision(stamp,rule.choice) }
             val scope = decisions.languages.filterKeys { it in rules }
             val rows = receipts.filterNot { it.language in languages }
+            val changes = mutableMapOf<String,Pair<String,WordDetail>>()
+            if (mode == WordClear.All) for (id in keep) {
+                val info = selected.getValue(id)
+                if (info.sources != 0 || info.selected) {
+                    val detail = store.detail(id) ?: continue
+                    changes[id] = store.text(id) to detail.withoutHistory(stamp)
+                }
+            }
             applyEdit(Ledger(updated.copy(decisions = updated.decisions + rules,
                 languages = updated.languages + scope),rows),deleted,
-                if ("pinyin" in languages) emptyList() else versions, reset = keep)
+                if ("pinyin" in languages) emptyList() else versions,changes,reset = keep)
         }
     }
 
@@ -553,7 +591,7 @@ internal object LocalLearning {
         for (id in deleted) terms.remove(id)
         for ((id, change) in changes) {
             terms[id] = change.first
-            if (change.second.manual) manual.add(id)
+            if (change.second.manual) manual.add(id) else manual.remove(id)
         }
         decisions = data.preferences
         receipts = ArrayDeque(data.receipts)

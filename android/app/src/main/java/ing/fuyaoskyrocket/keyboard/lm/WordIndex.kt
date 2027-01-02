@@ -135,18 +135,18 @@ internal class WordIndex(private val db: SQLiteDatabase, private val openWord: (
 
     fun aliases(keys: Set<String>, language: String, cache: MutableMap<String,String>): List<Recall> {
         if (keys.isEmpty()) return emptyList()
-        val sql = """SELECT t.id, t.cipher, max(d.frequency,coalesce(sum(u.uses),0)), coalesce(max(u.touched),0), p.word, d.manual
+        val sql = """SELECT t.id, t.cipher, max(d.frequency,coalesce(sum(u.uses),0)), coalesce(max(u.touched),0), p.word, d.manual, d.frequency
             FROM (SELECT DISTINCT word FROM word_alias WHERE code IN (${keys.joinToString(",") { "?" }})) a
             JOIN terms t ON t.id=a.word JOIN word_detail d ON d.word=a.word
             LEFT JOIN word_use u ON u.word=a.word AND u.code='' LEFT JOIN pins p ON p.word=t.id
-            WHERE d.language=? AND (d.manual=1 OR p.word IS NOT NULL)
+            WHERE d.language=? AND (d.manual=1 OR (d.sources & ${WordDetail.IMPORT or WordDetail.REVIEW})<>0 OR p.word IS NOT NULL)
             GROUP BY t.id ORDER BY p.word IS NOT NULL DESC, d.manual DESC, 3 DESC, 4 DESC LIMIT 16"""
         return db.rawQuery(sql, keys.toTypedArray() + language).use { c -> buildList {
             while (c.moveToNext()) {
                 val id = c.getString(0)
                 val text = cache.getOrPut(id) { openWord(id,c.getBlob(1)) }
                 add(Recall(text,true,c.getLong(2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),c.getLong(3),
-                    pinned = !c.isNull(4), manual = c.getInt(5) != 0))
+                    pinned = !c.isNull(4), manual = c.getInt(5) != 0, importedCount = c.getInt(6)))
             }
         } }
     }

@@ -21,18 +21,13 @@ internal class ImportedHistory private constructor(
         val id = wordId("pinyin",word)
 
         /** Never turn a cumulative frequency into fake key presses or training comparisons. */
-        fun merge(previous: WordDetail?, stamp: Stamp, now: Long, enabled: Boolean, existingCodes: Set<String>): WordDetail {
+        fun merge(previous: WordDetail?, stamp: Stamp, now: Long, enabled: Boolean): WordDetail {
             require(previous == null || previous.language == "pinyin")
-            val next = previous ?: WordDetail("pinyin",emptyList(),manual = enabled,
+            val next = previous ?: WordDetail("pinyin",emptyList(),manual = false,
                 derived = false, added = now, stamp = stamp)
-            val sounds = (next.readings + readings).distinct()
-            val keys = next.fixedCodes + codes + existingCodes
-            // An explicit reading edit always remains authoritative. Alternate encodings still
-            // match via the native alias index, including v1 digests with no recoverable reading.
-            val merged = next.copy(
-                manual = enabled || next.manual, derived = if (enabled) false else next.derived,
-                readings = sounds, fixedCodes = keys, frequency = maxOf(next.frequency,frequency)
-            )
+            val imported = RimeReadings(readings.sorted(),codes.toSortedSet(),enabled)
+            val merged = next.copy(rime = next.rime?.merge(imported) ?: imported,
+                frequency = maxOf(next.frequency,frequency))
             if (merged == previous) return previous
             return merged.copy(stamp = stamp).also { it.validate() }
         }
@@ -43,7 +38,7 @@ internal class ImportedHistory private constructor(
         preferences: Preferences, stamp: Stamp, now: Long, enabled: Boolean,
         previous: (String) -> WordDetail?, exists: (String) -> Boolean,
         put: (Entry, WordDetail) -> Unit, count: () -> Int, progress: (ImportProgress) -> Unit,
-        existingCodes: (String) -> Set<String> = { emptySet() }, origin: Preferences? = null
+        origin: Preferences? = null
     ): Receipt {
         var added = 0
         var updated = 0
@@ -55,10 +50,9 @@ internal class ImportedHistory private constructor(
             if (preferences.blocks(id) || origin != null && (origin.cleared != preferences.cleared ||
                     origin.removed[id] != preferences.removed[id])) ignored++
             else {
-                val prior = previous(id)
+                val prior = previous(id)?.migrate(id,preferences)
                 val existsAlready = prior != null || exists(id)
-                val keys = if (existsAlready && enabled && prior?.manual != true) existingCodes(id) else emptySet()
-                val next = entry.merge(prior,stamp,now,enabled,keys)
+                val next = entry.merge(prior,stamp,now,enabled)
                 if (next !== prior) {
                     if (existsAlready) updated++ else added++
                     put(entry,next)

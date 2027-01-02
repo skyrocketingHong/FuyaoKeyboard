@@ -63,6 +63,23 @@ internal fun queryAliases(method: String, raw: String): Set<String> {
     }
 }
 
+/** Imported spellings remain independent of user edits. Some v1 backups contain only digests. */
+@Serializable
+internal data class RimeReadings(
+    val readings: List<String>, val codes: Set<String> = emptySet(), val enabled: Boolean = true
+) {
+    fun validate() {
+        require(readings.size <= 16 && readings == readings.distinct() && readings.all { validReading("pinyin", it) })
+        require(codes.size <= 256 && codes.all(digest::matches))
+    }
+
+    fun merge(other: RimeReadings) = RimeReadings(
+        (readings + other.readings).distinct().sorted(), (codes + other.codes).toSortedSet(), enabled || other.enabled
+    ).also { it.validate() }
+
+    override fun toString() = "RimeReadings(enabled=$enabled)"
+}
+
 /** Store only explicit user readings or readings supplied by a dictionary. Typed keys stay digests. */
 @Serializable
 internal data class WordDetail(
@@ -71,14 +88,51 @@ internal data class WordDetail(
     val inDictionary: Boolean? = null,
     // A cumulative frequency has no event timestamps and is never added to actual selections.
     val frequency: Int = 0,
-    val editedReadings: Boolean = false
+    val editedReadings: Boolean = false,
+    val rime: RimeReadings? = null,
+    val review: Boolean = false,
+    // An explicit removal from the personal dictionary must survive a merge with older history.
+    val personalRevision: Stamp? = null
 ) {
+    val preserved get() = manual || review
+    val allReadings get() = (readings + rime?.readings.orEmpty()).distinct()
+    val sources get() = (if (derived) GENERATED else 0) or (if (review) REVIEW else 0) or
+        (if (rime == null) 0 else if (rime.enabled) IMPORT else DISABLED_IMPORT)
+
+    /** Old manual saves always wrote a decision. A reset could remove it, and a pin could add
+     * one independently. Keep ambiguous spellings for review without counting them as manual. */
+    fun migrate(id: String, prefs: Preferences): WordDetail {
+        if (rime != null || language != "pinyin" || editedReadings || review || personalRevision != null) {
+            return if (frequency > 0 && rime == null && editedReadings)
+                copy(rime = RimeReadings(readings, fixedCodes)) else this
+        }
+        if (frequency == 0) {
+            return if (manual && prefs.cleared != Stamp() && id !in prefs.decisions)
+                copy(manual = false, review = true) else this
+        }
+        val ambiguous = manual && (id in prefs.decisions || prefs.cleared != Stamp())
+        return copy(manual = false, review = ambiguous, rime = RimeReadings(readings, fixedCodes, manual),
+            readings = if (ambiguous) readings else emptyList(), fixedCodes = if (ambiguous) fixedCodes else emptySet())
+    }
+
+    fun withoutHistory(revision: Stamp) = copy(
+        frequency = 0, derived = false, inDictionary = null, rime = null, stamp = revision
+    )
+
+    fun withoutPersonal(revision: Stamp) = copy(
+        manual = false, editedReadings = false, review = false, personalRevision = revision,
+        readings = emptyList(), fixedCodes = emptySet(), stamp = revision
+    )
+
     fun validate() {
         stamp.validate()
+        personalRevision?.validate()
+        require(!review || !manual)
         require(!editedReadings || manual)
+        rime?.let { require(language == "pinyin"); it.validate() }
         require(frequency >= 0 && (frequency == 0 || language == "pinyin"))
         require(fixedCodes.size <= 256 && fixedCodes.all(digest::matches))
-        require(language in wordLanguages && !(manual && derived) && added in 0..System.currentTimeMillis() + 86400000L)
+        require(language in wordLanguages && added in 0..System.currentTimeMillis() + 86400000L)
         require(readings.size <= 16 && readings.distinct() == readings && readings.all { validReading(language, it) })
     }
 
@@ -87,22 +141,25 @@ internal data class WordDetail(
         val replaceKeys = replace && readings != values && readings.isNotEmpty()
         val sounds = if (replace) values else (readings + values).distinct()
         val keep = if (replaceKeys) emptySet() else fixedCodes + keys
-        return copy(manual = true,derived = false,readings = sounds,fixedCodes = keep,
-            editedReadings = true,stamp = revision).also { it.validate() }
+        return copy(manual = true,review = false,readings = sounds,fixedCodes = keep,
+            editedReadings = true,stamp = revision,personalRevision = revision).also { it.validate() }
     }
 
     /** Refresh the source on a real choice. Neither auto generation nor manual edits fake a selection. */
     fun usedAs(incoming: WordDetail): WordDetail {
         require(language == incoming.language)
         val source = incoming.inDictionary ?: inDictionary
-        val sounds = if (manual || readings.size >= 16) readings else (readings + incoming.readings).distinct()
-        if (source == inDictionary && sounds == readings) return this
-        return copy(readings = sounds, inDictionary = source, stamp = incoming.stamp)
+        val sounds = if (preserved || readings.size >= 16) readings else (readings + incoming.readings).distinct()
+        val generated = derived || incoming.derived
+        if (source == inDictionary && sounds == readings && generated == derived) return this
+        return copy(readings = sounds, inDictionary = source, derived = generated, stamp = incoming.stamp)
     }
 
     fun aliases(text: String): Set<String> = buildSet {
         addAll(fixedCodes)
-        val codes = if (language == "english") readings + text.spelling() else readings
+        val imported = rime?.takeIf { it.enabled }
+        addAll(imported?.codes.orEmpty())
+        val codes = if (language == "english") readings + text.spelling() else readings + imported?.readings.orEmpty()
         for (reading in codes) {
             val full = reading.joinSounds()
             if (full.isEmpty()) continue
@@ -131,6 +188,12 @@ internal data class WordDetail(
     override fun toString() = "WordDetail(language=$language, manual=$manual, derived=$derived)"
 
     companion object {
+        const val GENERATED = 1
+        const val IMPORT = 2
+        const val DISABLED_IMPORT = 4
+        const val REVIEW = 8
+        const val IMPORTS = IMPORT or DISABLED_IMPORT
+
         fun learned(row: Receipt) = learned(row.language,null,row.derived,row.time,row.key)
 
         fun learned(language: String, reading: String?, generated: Boolean, time: Long, key: Stamp,
@@ -187,13 +250,26 @@ internal class PersonalWord(
     val id: String, val text: String, private val detail: WordDetail, val count: Long,
     val lastUsed: Long, val choice: Choice, private val codes: Set<String>
 ) {
-    val readings get() = detail.readings
+    val readings get() = if (detail.preserved) detail.readings else detail.allReadings
+    val historyReadings get() = detail.allReadings
+    val review get() = detail.review
+    val imported get() = detail.rime != null
     val manual get() = detail.manual
     val inDictionary get() = detail.inDictionary.takeIf { count > 0 }
     val derived get() = detail.derived
     val added get() = detail.added
     fun matches(query: String) = matches(PersonalWordQuery(query))
-    fun matches(query: PersonalWordQuery) = query.matches(detail.language,if (manual) detail.fixedCodes else codes + detail.fixedCodes,readings,text)
+    fun matches(query: PersonalWordQuery) = query.matches(detail.language,
+        (if (manual) emptySet() else codes) + detail.fixedCodes + detail.rime?.codes.orEmpty(),historyReadings,text)
+}
+
+internal data class WordScope(val language: String, val manual: Boolean, val sources: Int, val selected: Boolean) {
+    val preserved get() = manual || sources and WordDetail.REVIEW != 0
+    val imported get() = sources and WordDetail.IMPORTS != 0
+    val history get() = !preserved || imported || selected || sources and WordDetail.GENERATED != 0
+
+    fun keep(mode: WordClear, choice: Choice?) = preserved || choice == Choice.Ignore ||
+        mode != WordClear.All && (imported || choice == Choice.Pin)
 }
 
 internal enum class WordClear { Usage, Automatic, All }
@@ -203,7 +279,7 @@ internal object PersonalWords {
     val pendingNew = MutableStateFlow<Pair<String,String>?>(null)
     val pendingEdit = MutableStateFlow<Pair<String,String>?>(null)
     suspend fun count(language: String) = LocalLearning.count(language)
-    suspend fun list(language: String) = LocalLearning.words(language)
+    suspend fun list(language: String, history: Boolean = false) = LocalLearning.words(language,history)
     suspend fun save(language: String, text: String, readings: List<String>, previous: String? = null) {
         val word = text.trim()
         require(language in wordLanguages && wordAllowed(language, word))
@@ -212,5 +288,6 @@ internal object PersonalWords {
     }
 
     suspend fun choose(ids: Set<String>, choice: Choice) = LocalLearning.changeWords(ids, choice)
+    suspend fun delete(ids: Set<String>, history: Boolean) = LocalLearning.changeWords(ids,Choice.Delete,history = history)
     suspend fun clear(language: String?, mode: WordClear) = LocalLearning.clearWords(language, mode)
 }
