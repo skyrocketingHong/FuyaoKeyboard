@@ -23,7 +23,8 @@ internal object NativeCandidates {
         val mixed = pinyin && profile.mixed
         // Context is the confirmed part of this composition. This path never reads the editor.
         val base = NativeLexicons.decode(method, raw, profile.fuzzy, profile.abbreviate, profile.correct, 256,
-            context = prefix, mixed = mixed, session = session)
+            context = prefix, mixed = mixed, session = session,
+            personal = if (personal && profile.isMandarin) LocalLearning.sentenceSource(method) else null)
         val personalHits = if (personal) {
             LocalLearning.recall("native:$method", profile.learningDictionary, raw, raw.takeIf { pinyin })
         } else emptyList()
@@ -60,8 +61,9 @@ internal object NativeCandidates {
     ): List<NativeWord> {
         val preferred = learned.filter { it.exact && (it.manual || it.established(System.currentTimeMillis())) }
         val primary = base.take(1).filter { it.consumed == raw.length && !it.correction }
-        val result = preferred.map { NativeWord(it.text, raw.length) } + primary + original +
-            learned.map { NativeWord(it.text, raw.length) } + base
+        fun Recall.candidate() = nativeWord ?: NativeWord(text, raw.length)
+        val result = preferred.map { it.candidate() } + primary + original +
+            learned.map { it.candidate() } + base
         val prioritized = prioritize(distinctCandidates(result), profile.fuzzyPriority, raw.length)
         val pins = preferred.filter { it.pinned }.mapTo(hashSetOf()) { it.text }
         return if (pins.isEmpty()) prioritized else prioritized.sortedByDescending { it.consumed == raw.length && it.text in pins }

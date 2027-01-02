@@ -102,6 +102,21 @@ class PersonalWordsTest {
         assertTrue(cleared.historyAliases(text,cleared.aliases(text)).isEmpty())
     }
 
+    @Test fun importedReadingsMatchOnlyPermittedSyllableBoundariesAndLayouts() {
+        val hit = Recall("西安", true, 2, importedCount = 2)
+        val imported = detail("pinyin").copy(manual = false, rime = RimeReadings(listOf("xi an")))
+        val aligned = imported.alignedRecall(hit, "pinyin", "xi'an")!!
+        assertEquals(listOf(0, 3), aligned.nativeWord!!.boundaries)
+        assertFalse(aligned.manual)
+        assertNull(detail("pinyin", "xian").alignedRecall(Recall("先", true, 1), "pinyin", "xi'an"))
+        assertEquals(2, imported.sentenceEdges(hit, "pinyin", "quxian", listOf(2)).single().start)
+        assertEquals(2, imported.sentenceEdges(hit, "flypy", "quxian", listOf(2)).single().start)
+        assertEquals(2, imported.sentenceEdges(hit, "t9", "789426", listOf(2)).single().start)
+        assertTrue(imported.sentenceEdges(hit, "pinyin", "quxia'n", listOf(2)).isEmpty())
+        assertTrue(imported.copy(rime = RimeReadings(listOf("xi an"), enabled = false))
+            .sentenceEdges(hit, "pinyin", "quxian", listOf(2)).isEmpty())
+    }
+
     @Test fun languageSpecificReadingsAndPrivateInput() {
         val yue = detail("jyutping","nei5 hou2").aliases("你好")
         for (q in listOf("nei5hou2","neihou")) assertTrue(yue.intersect(queryAliases("jyutping",q)).isNotEmpty())

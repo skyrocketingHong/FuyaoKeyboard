@@ -67,7 +67,15 @@ internal fun List<WordUse>.withoutGenerated(rows: List<Receipt>): List<WordUse> 
     }
 }
 
-internal class WordIndex(private val db: SQLiteDatabase, private val openWord: (String,ByteArray) -> String) {
+internal class WordIndex(
+    private val db: SQLiteDatabase,
+    private val openWord: (String, ByteArray) -> String,
+    private val readDetail: (String, ByteArray, Int) -> WordDetail
+) {
+    class Match(val hit: Recall, val detail: WordDetail?)
+
+    fun hasAliases() = db.rawQuery("SELECT 1 FROM word_alias LIMIT 1", null).use { it.moveToFirst() }
+
     fun create() {
         db.execSQL("""CREATE TABLE IF NOT EXISTS word_use (
             word TEXT NOT NULL, code TEXT NOT NULL, origin TEXT NOT NULL, seq INTEGER NOT NULL,
@@ -133,10 +141,10 @@ internal class WordIndex(private val db: SQLiteDatabase, private val openWord: (
         }
     }
 
-    fun aliases(keys: Set<String>, language: String, cache: MutableMap<String,String>): List<Recall> {
+    fun aliases(keys: Set<String>, language: String, cache: MutableMap<String,String>): List<Match> {
         if (keys.isEmpty()) return emptyList()
         val sql = """SELECT t.id, t.cipher, max(d.frequency,coalesce(sum(u.uses),0)), coalesce(max(u.touched),0),
-                p.word, d.manual AND a.saved, d.frequency
+                p.word, d.manual AND a.saved, d.frequency, d.payload
             FROM (SELECT w.word, max(h.word IS NULL) AS saved FROM word_alias w
                 LEFT JOIN history_alias h ON h.word=w.word AND h.code=w.code
                 WHERE w.code IN (${keys.joinToString(",") { "?" }}) GROUP BY w.word) a
@@ -148,8 +156,9 @@ internal class WordIndex(private val db: SQLiteDatabase, private val openWord: (
             while (c.moveToNext()) {
                 val id = c.getString(0)
                 val text = cache.getOrPut(id) { openWord(id,c.getBlob(1)) }
-                add(Recall(text,true,c.getLong(2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),c.getLong(3),
-                    pinned = !c.isNull(4), manual = c.getInt(5) != 0, importedCount = c.getInt(6)))
+                val hit = Recall(text,true,c.getLong(2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),c.getLong(3),
+                    pinned = !c.isNull(4), manual = c.getInt(5) != 0, importedCount = c.getInt(6))
+                add(Match(hit, if (language == "pinyin") readDetail(id,c.getBlob(7),hit.importedCount) else null))
             }
         } }
     }

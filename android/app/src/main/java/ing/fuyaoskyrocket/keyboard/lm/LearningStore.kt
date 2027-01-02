@@ -72,7 +72,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
     private val directory = if (legacy) appContext.noBackupFilesDir else File(appContext.noBackupFilesDir, "zh-Hans").also { check(it.isDirectory || it.mkdirs()) }
     private val db = SQLiteDatabase.openOrCreateDatabase(File(directory, "personal-v1.db"), null)
     private val cipher: VocabularyCipher?
-    val index = WordIndex(db,::openWord)
+    val index = WordIndex(db, ::openWord, ::readDetail)
 
     private fun openWord(id: String, bytes: ByteArray) = cipher?.open(id,bytes) ?: TermCipher.open(id,bytes)
     private fun sealWord(id: String, text: String) = cipher?.seal(id,text) ?: TermCipher.seal(id,text)

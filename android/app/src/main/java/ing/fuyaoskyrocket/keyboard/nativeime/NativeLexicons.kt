@@ -52,8 +52,9 @@ internal object NativeLexicons {
     }
 
     fun decode(method: String, raw: String, fuzzy: Set<String>, abbreviate: Boolean, correct: Boolean, limit: Int,
-               context: String = "", mixed: Boolean = false, session: NativeDecoder.Session? = null) =
-        if (available(method)) library.decoder().decode(method, raw, fuzzy, abbreviate, correct, limit, context, mixed, session)
+               context: String = "", mixed: Boolean = false, session: NativeDecoder.Session? = null,
+               personal: PersonalSource? = null) =
+        if (available(method)) library.decoder().decode(method, raw, fuzzy, abbreviate, correct, limit, context, mixed, session, personal)
         else emptyList()
 }
 

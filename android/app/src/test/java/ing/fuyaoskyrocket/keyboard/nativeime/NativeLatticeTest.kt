@@ -2,6 +2,7 @@
 package ing.fuyaoskyrocket.keyboard.nativeime
 
 import ing.fuyaoskyrocket.keyboard.core.NativeComposition
+import ing.fuyaoskyrocket.keyboard.lm.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -32,6 +33,28 @@ class NativeLatticeTest {
         assertEquals(1, decode("shi").count { it.text == "是" && it.consumed == 3 })
         assertEquals("似的", NativeDecoder(listOf(first.copy(boost = 850), second.copy(boost = -850)))
             .decode("pinyin", "shide", emptySet(), true, false, 128).first().text)
+    }
+
+    @Test fun personalWordsCanConnectBaseTermsOnlyWithinTheAuthorizedComposition() = runBlocking {
+        val decoder = NativeDecoder(listOf(source("qu" to "去", "lv you" to "旅游")))
+        val term = WordDetail("pinyin", listOf("xi an"), true, false, 1, Stamp())
+        val hit = Recall("西安", true, 0, manual = true)
+        val personal = PersonalSource(1) { prefix, starts -> term.sentenceEdges(hit, "pinyin", prefix, starts) }
+        val session = NativeDecoder.Session()
+        fun decode(code: String, source: PersonalSource?) = decoder.decode("pinyin", code, emptySet(),
+            false, false, 64, session = session, personal = source)
+        val code = "quxi'anlvyou"
+        for (end in 1 until code.length) decode(code.take(end), personal)
+        val sentence = decode(code, personal).first()
+        assertEquals("去西安旅游", sentence.text)
+        assertEquals(listOf(0, 2, 5, 7, 9), sentence.boundaries)
+        assertEquals("qu xi an lv you", sentence.reading)
+        assertFalse(sentence.inDictionary)
+        assertFalse(decode(code, null).any { "西安" in it.text })
+        assertEquals("去西安旅游", decode(code, personal).first().text)
+        assertFalse(decode(code, PersonalSource(2) { _, _ -> emptyList() }).any { "西安" in it.text })
+        assertEquals("西安旅游", decode("xianlvyou", personal).first().text)
+        assertEquals("去西安", decode("quxian", personal).first().text)
     }
 
     @Test fun editsAndProfileChangesMatchFreshSearch() = runBlocking {

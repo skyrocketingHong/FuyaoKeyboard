@@ -5,6 +5,8 @@ import ing.fuyaoskyrocket.keyboard.data.BackupTransfer
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.profiles.Profiles
+import ing.fuyaoskyrocket.keyboard.nativeime.PersonalSource
+import ing.fuyaoskyrocket.keyboard.nativeime.PersonalEdge
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.security.MessageDigest
@@ -240,6 +242,34 @@ internal object LocalLearning {
         return PersonalTraining.weight(wordDictionary(language),word,decisions)
     }
 
+    private var checkedAliases = -1L
+    private var hasAliases = false
+
+    @Synchronized fun sentenceSource(method: String): PersonalSource? {
+        if (!ready || ModelPolicy.restoring) return null
+        val version = revision.value
+        if (checkedAliases != version) {
+            hasAliases = store.index.hasAliases()
+            checkedAliases = version
+        }
+        if (!hasAliases) return null
+        return PersonalSource(version) { prefix, starts -> sentenceWords(method, prefix, starts, version) }
+    }
+
+    @Synchronized private fun sentenceWords(
+        method: String, prefix: String, starts: List<Int>, version: Long
+    ): List<PersonalEdge> {
+        if (!ready || ModelPolicy.restoring || version != revision.value) return emptyList()
+        val keys = starts.mapTo(hashSetOf()) { alias(method, prefix.substring(it).replace("'", "")) }
+        return store.index.aliases(keys, "pinyin", terms).flatMap { match ->
+            val hit = match.hit
+            val id = learningId(hit.text)
+            if (decisions.blocks(id) || !hit.manual && !prefs.lmSpecial.getValue() && technicalTerm(hit.text))
+                return@flatMap emptyList()
+            match.detail?.sentenceEdges(hit, method, prefix, starts).orEmpty()
+        }
+    }
+
     @Synchronized fun recall(schema: String, dictionary: String, raw: String, pinyin: String?): List<Recall> {
         if (!ready || ModelPolicy.restoring || !schema.startsWith("native:")) return emptyList()
         val method = schema.removePrefix("native:")
@@ -252,7 +282,10 @@ internal object LocalLearning {
             if (raw != raw.lowercase()) add(actualId(schema, dictionary, raw.lowercase()))
             if (!pinyin.isNullOrEmpty()) add(spellingId(pinyin))
         }
-        val explicit = store.index.aliases(keys, language, terms)
+        val explicit = store.index.aliases(keys, language, terms).mapNotNull { match ->
+            val detail = match.detail ?: return@mapNotNull match.hit
+            detail.alignedRecall(match.hit, method, raw)
+        }
         val learned = if (automatic) {
             val direct = store.index.lookup(keys.toList(),language,terms)
             if (language == "pinyin") direct + memory.lookup(schema,dictionary,raw,pinyin)

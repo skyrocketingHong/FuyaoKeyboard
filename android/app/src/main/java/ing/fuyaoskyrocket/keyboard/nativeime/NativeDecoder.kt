@@ -5,6 +5,14 @@ import java.util.PriorityQueue
 
 internal data class DecoderSource(val dictionary: Dictionary, val boost: Int = 0)
 
+/** Kept only by the composition. No private words are added to the shared index. */
+internal class PersonalSource(
+    val revision: Long,
+    val lookup: (prefix: String, starts: List<Int>) -> List<PersonalEdge>
+)
+
+internal class PersonalEdge(val start: Int, val word: NativeWord, val weight: Int)
+
 /** A local dictionary supplies both initial candidates and recovery when inference is unavailable.
  * Every returned span is measured in the original keystrokes, including explicit separators. */
 internal class NativeDecoder(sources: List<DecoderSource>) {
@@ -45,13 +53,14 @@ internal class NativeDecoder(sources: List<DecoderSource>) {
     class Session {
         private var previous: Search? = null
         internal fun run(decoder: NativeDecoder, method: String, raw: String, fuzzy: Set<String>, abbreviate: Boolean,
-                         correct: Boolean, limit: Int, context: String, mixed: Boolean): List<NativeWord> {
+                         correct: Boolean, limit: Int, context: String, mixed: Boolean,
+                         personal: PersonalSource?): List<NativeWord> {
             val root = METHODS[method] ?: return emptyList()
             val profile = Profile(method, if (method == "pinyin" || method == "t9") fuzzy.toSet() else emptySet(),
                 method == "pinyin" && mixed)
             val index = decoder.cache?.takeIf { it.profile == profile } ?: Index(profile, root, decoder.sources)
                 .also { decoder.cache = it }
-            val next = decoder.Search(index, raw, abbreviate, correct, limit, context.takeLast(2))
+            val next = decoder.Search(index, raw, abbreviate, correct, limit, context.takeLast(2), personal)
             return next.run(previous).also { previous = next }
         }
 
@@ -59,15 +68,17 @@ internal class NativeDecoder(sources: List<DecoderSource>) {
     }
 
     fun decode(method: String, raw: String, fuzzy: Set<String>, abbreviate: Boolean, correct: Boolean,
-               limit: Int, context: String = "", mixed: Boolean = false, session: Session? = null): List<NativeWord> {
+               limit: Int, context: String = "", mixed: Boolean = false, session: Session? = null,
+               personal: PersonalSource? = null): List<NativeWord> {
         if (raw.length !in 1..128 || limit <= 0 || raw.any { it.code > 127 } || raw.first() == '\'') return emptyList()
         val max = limit.coerceAtMost(2048)
         if (method == "english") return english(raw, max)
-        return (session ?: Session()).run(this, method, raw, fuzzy, abbreviate, correct, max, context, mixed)
+        return (session ?: Session()).run(this, method, raw, fuzzy, abbreviate, correct, max, context, mixed, personal)
     }
 
     private inner class Search(
-        val index: Index, val raw: String, val abbreviate: Boolean, correct: Boolean, val max: Int, val context: String
+        val index: Index, val raw: String, val abbreviate: Boolean, correct: Boolean, val max: Int, val context: String,
+        val personal: PersonalSource?
     ) {
         private val method = index.profile.method
         private val pinyin = method == "pinyin"
@@ -89,7 +100,7 @@ internal class NativeDecoder(sources: List<DecoderSource>) {
             // before any edit. All earlier columns depend exclusively on the unchanged prefix.
             if (previous != null && previous.index === index && kana == null && previous.max == max &&
                 previous.abbreviate == abbreviate && previous.repair == repair && previous.valid == valid &&
-                previous.context == context) {
+                previous.context == context && previous.personal?.revision == personal?.revision) {
                 val until = raw.commonPrefixWith(previous.raw).length
                 if (until > 1) columns.addAll(previous.columns.subList(1, until))
             }
@@ -147,6 +158,17 @@ internal class NativeDecoder(sources: List<DecoderSource>) {
                         (32 - dict.children(head.node).count().countLeadingZeroBits()) * 45 else 0
                     bucket.add(Result(word, score + head.trie.source.boost + exact + continuation - cost - head.penalty,
                         head.penalty == 0))
+                }
+            }
+            if (mandarin && personal != null && stop >= 2) {
+                // The whole input has its own exact recall and pin policy. Query other reachable
+                // starts together, only for columns that were not reused from the previous key.
+                val first = if (end == code.length) 1 else 0
+                val starts = (first..stop - 2).filter { columns[it].paths.isNotEmpty() }
+                if (starts.isNotEmpty()) for (edge in personal.lookup(raw.take(stop), starts)) {
+                    if (edge.start !in starts || !mixed && edge.word.text.any { it.code < 128 }) continue
+                    val bucket = parts.getOrPut(edge.start) { mutableListOf() }
+                    bucket.add(Result(edge.word.copy(consumed = consumed), edge.weight - 14_500))
                 }
             }
             if (mixed) addLiterals(parts, end)

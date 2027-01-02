@@ -47,7 +47,7 @@ private fun validReading(language: String, reading: String): Boolean {
     }
 }
 
-private fun alias(method: String, code: String) = learningId("alias:$method:$code")
+internal fun alias(method: String, code: String) = learningId("alias:$method:$code")
 
 internal fun queryAliases(method: String, raw: String): Set<String> {
     val code = raw.spelling().replace(" ", "")

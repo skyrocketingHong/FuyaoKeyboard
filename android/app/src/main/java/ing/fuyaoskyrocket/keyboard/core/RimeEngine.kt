@@ -206,8 +206,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             if (decoder == "pinyin" && composition.whole && owner?.keyTrace?.hasTaps() == true) {
                 keyEvidence = owner.keyTrace.evidence(raw, activeSpelling, KeyLearning.current(modelTicket))
             }
-            composition.replace(NativeCandidates.lookup(active, raw, composition.whole && owner?.canRecall == true,
-                keyEvidence, composition.prefix, composition.session), pinyin = decoder == "pinyin")
+            composition.replace(NativeCandidates.lookup(active, raw, owner?.canRecall == true,
+                keyEvidence.takeIf { composition.whole }, composition.prefix, composition.session), pinyin = decoder == "pinyin")
         }
         compositionCode = composition.code
         val start = if (paged) composition.page * NativeComposition.PAGE else 0
