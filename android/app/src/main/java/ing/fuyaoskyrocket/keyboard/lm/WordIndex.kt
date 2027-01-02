@@ -135,12 +135,15 @@ internal class WordIndex(private val db: SQLiteDatabase, private val openWord: (
 
     fun aliases(keys: Set<String>, language: String, cache: MutableMap<String,String>): List<Recall> {
         if (keys.isEmpty()) return emptyList()
-        val sql = """SELECT t.id, t.cipher, max(d.frequency,coalesce(sum(u.uses),0)), coalesce(max(u.touched),0), p.word, d.manual, d.frequency
-            FROM (SELECT DISTINCT word FROM word_alias WHERE code IN (${keys.joinToString(",") { "?" }})) a
+        val sql = """SELECT t.id, t.cipher, max(d.frequency,coalesce(sum(u.uses),0)), coalesce(max(u.touched),0),
+                p.word, d.manual AND a.saved, d.frequency
+            FROM (SELECT w.word, max(h.word IS NULL) AS saved FROM word_alias w
+                LEFT JOIN history_alias h ON h.word=w.word AND h.code=w.code
+                WHERE w.code IN (${keys.joinToString(",") { "?" }}) GROUP BY w.word) a
             JOIN terms t ON t.id=a.word JOIN word_detail d ON d.word=a.word
             LEFT JOIN word_use u ON u.word=a.word AND u.code='' LEFT JOIN pins p ON p.word=t.id
             WHERE d.language=? AND (d.manual=1 OR (d.sources & ${WordDetail.IMPORT or WordDetail.REVIEW})<>0 OR p.word IS NOT NULL)
-            GROUP BY t.id ORDER BY p.word IS NOT NULL DESC, d.manual DESC, 3 DESC, 4 DESC LIMIT 16"""
+            GROUP BY t.id ORDER BY p.word IS NOT NULL DESC, 6 DESC, 3 DESC, 4 DESC LIMIT 16"""
         return db.rawQuery(sql, keys.toTypedArray() + language).use { c -> buildList {
             while (c.moveToNext()) {
                 val id = c.getString(0)

@@ -185,6 +185,13 @@ internal data class WordDetail(
         }
     }
 
+    /** A saved pronunciation takes precedence only on its own keys. For mixed-source words,
+     * opaque keys retained from usage still recall the word, but do not prove a manual reading. */
+    fun historyAliases(text: String, all: Set<String>): Set<String> {
+        if (!manual || rime?.enabled != true) return emptySet()
+        return all - copy(rime = null, fixedCodes = emptySet()).aliases(text)
+    }
+
     override fun toString() = "WordDetail(language=$language, manual=$manual, derived=$derived)"
 
     companion object {

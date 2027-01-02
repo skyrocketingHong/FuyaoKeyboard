@@ -77,6 +77,31 @@ class PersonalWordsTest {
         assertFalse(row.matches("nei5hou2"))
     }
 
+    @Test fun aSecondImportedReadingOnlyGetsPriorityWhenExplicitlySaved() {
+        val text = "重庆"
+        val imported = ImportedHistory.Entry(text).apply {
+            readings.addAll(listOf("chong qing", "zhong qing"))
+            frequency = 2
+        }
+        val saved = detail("pinyin","chong qing")
+        val both = imported.merge(saved,stamp(2),10,true)
+        val aliases = both.aliases(text)
+        val history = both.historyAliases(text,aliases)
+        for ((method,code) in mapOf("pinyin" to "chongqing","flypy" to "isqk","t9" to "246647464")) {
+            assertTrue(queryAliases(method,code).intersect(aliases - history).isNotEmpty())
+        }
+        for ((method,code) in mapOf("pinyin" to "zhongqing","flypy" to "vsqk","t9" to "946647464")) {
+            assertTrue(queryAliases(method,code).intersect(history).isNotEmpty())
+            assertTrue(queryAliases(method,code).intersect(aliases - history).isEmpty())
+        }
+        assertSame(both,imported.merge(both,stamp(3),15,true))
+        val edited = both.withReadings(listOf("zhong qing"),false,emptySet(),stamp(4))
+        assertTrue(edited.historyAliases(text,edited.aliases(text)).isEmpty())
+        val cleared = both.withoutHistory(stamp(5))
+        assertEquals(saved.aliases(text),cleared.aliases(text))
+        assertTrue(cleared.historyAliases(text,cleared.aliases(text)).isEmpty())
+    }
+
     @Test fun languageSpecificReadingsAndPrivateInput() {
         val yue = detail("jyutping","nei5 hou2").aliases("你好")
         for (q in listOf("nei5hou2","neihou")) assertTrue(yue.intersect(queryAliases("jyutping",q)).isNotEmpty())

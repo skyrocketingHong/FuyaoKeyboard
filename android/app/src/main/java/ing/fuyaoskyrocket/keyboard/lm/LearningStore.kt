@@ -125,6 +125,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
             if ("frequency" !in columns) db.execSQL("ALTER TABLE word_detail ADD COLUMN frequency INTEGER NOT NULL DEFAULT 0")
             db.execSQL("CREATE TABLE IF NOT EXISTS word_alias(code TEXT, word TEXT, PRIMARY KEY(code,word))")
             db.execSQL("CREATE INDEX IF NOT EXISTS alias_owner ON word_alias(word)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS history_alias(word TEXT, code TEXT, PRIMARY KEY(word,code)) WITHOUT ROWID")
         }
         if (!legacy && get("lifetime") == null) transaction {
             db.execSQL("CREATE TABLE IF NOT EXISTS added(id TEXT PRIMARY KEY, time INTEGER NOT NULL)")
@@ -170,6 +171,25 @@ internal class LearningStore(private val legacy: Boolean = false) {
                 }
             } while (count == 512)
             put("wordSources","1")
+        }
+        if (!legacy && get("aliasSources") == null) transaction {
+            // Only mixed-source entries need per-code priority. Repair previously pinned imports
+            // too, as their Flypy aliases may have been recomputed without the word length.
+            var last = ""
+            do {
+                val batch = mutableMapOf<String,Pair<String,WordDetail>>()
+                db.rawQuery("""SELECT d.word,t.cipher,d.payload,d.frequency FROM word_detail d
+                    JOIN terms t ON t.id=d.word WHERE d.word>? AND (d.sources & ${WordDetail.IMPORT})<>0
+                    AND (d.manual=1 OR d.word IN (SELECT word FROM pins)) ORDER BY d.word LIMIT 512""",
+                    arrayOf(last)).use { c ->
+                    while (c.moveToNext()) {
+                        last = c.getString(0)
+                        batch[last] = openWord(last,c.getBlob(1)) to readDetail(last,c.getBlob(2),c.getInt(3))
+                    }
+                }
+                for ((id, value) in batch) saveAliases(id, value.first, value.second)
+            } while (batch.size == 512)
+            put("aliasSources","1")
         }
         old.delete()
     }
@@ -309,8 +329,16 @@ internal class LearningStore(private val legacy: Boolean = false) {
         val sealed = sealDetail(id,meta)
         db.execSQL("INSERT OR REPLACE INTO word_detail(word,language,manual,payload,frequency,sources) VALUES (?,?,?,?,?,?)",
             arrayOf<Any>(id,meta.language,if (meta.manual) 1 else 0,sealed,meta.frequency,meta.sources))
+        saveAliases(id,text,meta)
+    }
+
+    private fun saveAliases(id: String, text: String, meta: WordDetail) {
+        val aliases = meta.aliases(text)
         db.execSQL("DELETE FROM word_alias WHERE word=?", arrayOf(id))
-        for (alias in meta.aliases(text)) db.execSQL("INSERT INTO word_alias VALUES (?,?)", arrayOf(alias,id))
+        db.execSQL("DELETE FROM history_alias WHERE word=?", arrayOf(id))
+        for (alias in aliases) db.execSQL("INSERT INTO word_alias VALUES (?,?)", arrayOf(alias,id))
+        for (alias in meta.historyAliases(text,aliases))
+            db.execSQL("INSERT INTO history_alias VALUES (?,?)", arrayOf(id,alias))
     }
 
     fun manualIds() = db.rawQuery("SELECT word FROM word_detail WHERE manual=1", null).use { c ->
@@ -321,7 +349,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
         val info = detail(id) ?: WordDetail("pinyin",emptyList(),false,false,0L,stamp)
         if (info.readings.isNotEmpty() || info.fixedCodes.isNotEmpty() || info.language == "english") return
         val fixed = index.codes(id)
-        if (fixed.isNotEmpty()) saveDetail(id,"",info.copy(fixedCodes = fixed,stamp = stamp))
+        if (fixed.isNotEmpty()) saveDetail(id,text(id),info.copy(fixedCodes = fixed,stamp = stamp))
     }
 
     fun contains(id: String) = db.rawQuery("SELECT 1 FROM terms WHERE id=?", arrayOf(id)).use { it.moveToFirst() }
@@ -466,6 +494,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
             db.execSQL("DELETE FROM terms")
             if (!legacy) {
                 db.execSQL("DELETE FROM word_alias")
+                db.execSQL("DELETE FROM history_alias")
                 db.execSQL("DELETE FROM word_detail")
             }
             db.execSQL("DELETE FROM versions")
@@ -523,6 +552,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
                 db.execSQL("DELETE FROM terms WHERE id=?", arrayOf(id))
                 db.execSQL("DELETE FROM word_detail WHERE word=?", arrayOf(id))
                 db.execSQL("DELETE FROM word_alias WHERE word=?", arrayOf(id))
+                db.execSQL("DELETE FROM history_alias WHERE word=?", arrayOf(id))
             }
             for ((id, change) in changes) {
                 term(id, change.first, change.second)
