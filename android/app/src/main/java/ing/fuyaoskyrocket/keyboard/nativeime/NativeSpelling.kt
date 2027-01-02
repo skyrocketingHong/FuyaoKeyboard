@@ -4,8 +4,8 @@ package ing.fuyaoskyrocket.keyboard.nativeime
 import ing.fuyaoskyrocket.keyboard.lm.SpellingAdapter
 
 /** A spelling consumes raw keystrokes. Its label always refers to the canonical dictionary reading. */
-internal class NativeSpelling(dict: Dictionary, method: String, fuzzy: Set<String>) {
-    data class Match(val id: Int, val cost: Int, val short: Boolean = false, val fuzzy: Boolean = false)
+internal class NativeSpelling(units: List<String>, method: String, fuzzy: Set<String>, mixed: Boolean) {
+    data class Match(val id: Int, val cost: Int, val short: Boolean = false, val fuzzy: Boolean = false, val literal: Boolean = false)
 
     private val spellings = HashMap<String, MutableList<Match>>()
     private val prefixes = HashMap<String, MutableList<Match>>()
@@ -20,8 +20,15 @@ internal class NativeSpelling(dict: Dictionary, method: String, fuzzy: Set<Strin
             2 -> "[ぁ-ゖー]"
             else -> "[a-z]"
         })
-        for ((id, reading) in dict.units.withIndex()) {
-            if (!grammar.matches(reading)) continue
+        for ((id, reading) in units.withIndex()) {
+            if (!grammar.matches(reading)) {
+                // Explicit mixed tokens are stored as individual ASCII labels. They never
+                // participate in numeric or double-pinyin conversion, aliases or repairs.
+                if (mixed && reading.length == 1 && reading[0] in "abcdefghijklmnopqrstuvwxyz0123456789.+#-_") {
+                    spellings.getOrPut(reading) { mutableListOf() }.add(Match(id, 0, literal = true))
+                }
+                continue
+            }
             val code = when (method) {
                 "flypy" -> SpellingAdapter.flyKey(reading) ?: continue
                 "t9" -> SpellingAdapter.digits(reading)
@@ -54,7 +61,7 @@ internal class NativeSpelling(dict: Dictionary, method: String, fuzzy: Set<Strin
             if (method != "romaji" && method != "english") {
                 for (end in 1 until code.length) {
                     prefixes.getOrPut(code.take(end)) { mutableListOf() }
-                        .add(Match(id, 4600 + 250 * (code.length - end)))
+                        .add(Match(id, (if (method == "pinyin" && end >= 2) 4000 else 4600) + 250 * (code.length - end)))
                 }
             }
         }

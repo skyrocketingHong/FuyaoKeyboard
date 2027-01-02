@@ -44,7 +44,7 @@ class NativeDecoderTest {
         add(3, "h e l l o", "hello")
         val buffer = ByteBuffer.allocate(4096).order(ByteOrder.LITTLE_ENDIAN)
         val words = ByteBuffer.allocate(2048).order(ByteOrder.LITTLE_ENDIAN)
-        buffer.put("FYDICT01".toByteArray()).putInt(labels.size).putInt(0).putInt(0).putInt(1).put(32)
+        buffer.put(Dictionary.FORMAT.toByteArray()).putInt(labels.size).putInt(0).putInt(0).putInt(1).put(32)
         for (part in labels) {
             val data = part.toByteArray()
             buffer.put(data.size.toByte()).put(data)

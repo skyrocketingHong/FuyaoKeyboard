@@ -52,8 +52,9 @@ internal object NativeLexicons {
         if (KeyboardApplication.getInstance().isDirectBootMode) null else store.browse(method, query)
     }
 
-    fun decode(method: String, raw: String, fuzzy: Set<String>, abbreviate: Boolean, correct: Boolean, limit: Int) =
-        store.current()?.decode(method, raw, fuzzy, abbreviate, correct, limit).orEmpty()
+    fun decode(method: String, raw: String, fuzzy: Set<String>, abbreviate: Boolean, correct: Boolean, limit: Int,
+               context: String = "", mixed: Boolean = false, session: NativeDecoder.Session? = null) =
+        store.current()?.decode(method, raw, fuzzy, abbreviate, correct, limit, context, mixed, session).orEmpty()
 }
 
 /** The IME keeps its old read-only mapping until a fully validated file has replaced it. */
@@ -122,19 +123,32 @@ private const val MAX_BYTES = 96 * 1024 * 1024
 private const val ROOTS = 4
 private const val STRIDE = 16
 
-/** FYDICT01 is a breadth-first trie of syllable IDs. Children are contiguous and sorted.
+/** The private index is a breadth-first trie of syllable IDs. Children are contiguous and sorted.
  * Each word stores its log frequency, UTF-8 byte length and surface form. */
 internal class Dictionary private constructor(
     private val buffer: ByteBuffer,
     val units: List<String>,
     private val nodes: Int,
-    private val count: Int
+    private val count: Int,
+    val entries: Int,
+    private val pairs: Map<String, Int>
 ) {
     // Hash the complete installed file, including the trailing internal checksum.
     val fileChecksum by lazy {
         val hash = MessageDigest.getInstance("SHA-256")
         hash.update(buffer.duplicate().apply { rewind() })
         hash.digest().toHexString()
+    }
+
+    // Check adjacent word fragments without storing any text from the editing session.
+    fun context(left: String, right: String): Int {
+        if (pairs.isEmpty() || left.isEmpty() || right.isEmpty()) return 0
+        var best = 0
+        for (i in 1..minOf(2, left.length)) for (j in 1..minOf(2, right.length)) {
+            val weight = pairs[left.takeLast(i) + right.take(j)] ?: continue
+            best = maxOf(best, weight)
+        }
+        return best
     }
 
     private val records = nodes + STRIDE * count
@@ -239,7 +253,7 @@ internal class Dictionary private constructor(
             val size = u16(pos + 8)
             val words = u16(pos + 10)
             require(buffer.getInt(pos) == child && buffer.getInt(pos + 4) == next - records)
-            require(child > index && size <= units.size && child + size <= count && words <= 4096 && size + words > 0)
+            require(child > index && size <= units.size && child + size <= count && words <= 4096 && (index < ROOTS || size + words > 0))
             if (index < ROOTS) {
                 rootOf[index] = index.toByte()
                 require(label(index) == 65535 && words == 0)
@@ -262,7 +276,8 @@ internal class Dictionary private constructor(
                 buffer.duplicate().apply { position(next + 3) }.get(bytes)
                 val text = bytes.decodeToString(throwOnInvalidSequence = true)
                 require(text.codePoints().allMatch { cp ->
-                    cp in 0x41..0x5a || cp in 0x61..0x7a || cp == 0x3005 ||
+                    cp in 0x30..0x39 || cp == 0x3007 ||
+                        cp == 35 || cp == 43 || cp == 45 || cp == 46 || cp == 95 || cp in 0x41..0x5a || cp in 0x61..0x7a || cp == 0x3005 ||
                         cp in 0x3041..0x30fc || cp in 0x3400..0x9fff || cp in 0x20000..0x3347f
                 })
                 seen++
@@ -273,14 +288,14 @@ internal class Dictionary private constructor(
     }
 
     private val allowed by lazy {
-        listOf("[a-z]{1,7}", "[a-z]{1,7}[1-6]", "[ぁ-ゖー]", "[a-z]").map { pattern ->
+        listOf("[a-z]{1,7}|[0-9.+#_-]", "[a-z]{1,7}[1-6]", "[ぁ-ゖー]", "[a-z]").map { pattern ->
             val rule = Regex(pattern)
             BooleanArray(units.size) { rule.matches(units[it]) }
         }
     }
 
     companion object {
-        const val FORMAT = "FYDICT01"
+        const val FORMAT = "FYINDEX2"
 
         fun open(file: File, validate: Boolean = false): Dictionary = file.inputStream().use { input ->
             val length = input.channel.size()
@@ -293,8 +308,19 @@ internal class Dictionary private constructor(
             val nodes = data.int
             val words = data.int
             val notice = data.int
-            require(n in 1..8192 && nodes in 8..4000000 && words in 4..3000000 && notice in 1..1048576)
-            data.position(24 + notice)
+            require(n in 1..8192 && nodes in 5..4000000 && words in 1..3000000 && notice in 1..1048576)
+            val header = ByteArray(notice)
+            data.get(header)
+            val pairs = mutableMapOf<String, Int>()
+            if (notice > 1) {
+                for (line in header.decodeToString(throwOnInvalidSequence = true).lineSequence()) {
+                    if (line.isEmpty()) continue
+                    val word = line.substringBefore('\t')
+                    val score = line.substringAfter('\t').toInt()
+                    require(word.length in 2..4 && score in 1..3500 && pairs.size < 8192)
+                    pairs[word] = score
+                }
+            }
             val units = List(n) {
                 val bytes = ByteArray(data.get().toInt().also { require(it in 1..12) })
                 data.get(bytes)
@@ -303,7 +329,7 @@ internal class Dictionary private constructor(
             val pos = data.position()
             require(units.distinct().size == n && pos + STRIDE * nodes + 4 * words + 32 <= length)
             data.rewind()
-            Dictionary(data, units, pos, nodes).also { if (validate) it.validate(words) }
+            Dictionary(data, units, pos, nodes, words, pairs).also { if (validate) it.validate(words) }
         }
     }
 }
