@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.profiles.DictionaryImport
-import ing.fuyaoskyrocket.keyboard.profiles.DictionaryImportGroup
+import ing.fuyaoskyrocket.keyboard.profiles.DictionarySourcePicker
 import ing.fuyaoskyrocket.keyboard.data.prefs.DialogButtons
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsAction
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsActionRow
@@ -436,13 +436,14 @@ fun FirstInstallScreen(viewModel: UpdateViewModel, restore: @Composable (Boolean
             .verticalScroll(scroll, overscrollEffect = null).padding(insets)) {
             val free = !state.isInProgress && !dictionary.busy
             if (!online) {
-                DictionaryImportGroup(dictionary, enabled = !state.isInProgress)
-                FuyaoSettingsGroup(stringResource(R.string.rime_title)) {
-                    SettingsAction(R.string.input_download_fuyao, free) {
-                        if (repository.isBlank()) viewModel.newSourceRepository.value = "fuyaorime"
-                        online = true
+                DictionarySourcePicker(dictionary, enabled = !state.isInProgress) {
+                    FuyaoSettingsGroup(stringResource(R.string.rime_title)) {
+                        SettingsAction(R.string.input_download_fuyao, free) {
+                            if (repository.isBlank()) viewModel.newSourceRepository.value = "fuyaorime"
+                            online = true
+                        }
+                        LocalPackageImport(viewModel, free)
                     }
-                    LocalPackageImport(viewModel, free)
                 }
                 restore(free)
             }

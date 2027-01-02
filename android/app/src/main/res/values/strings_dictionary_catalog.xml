@@ -26,4 +26,20 @@
     <string name="lexicon_remove">Remove %1$s? Personal entries and history will be kept.</string>
     <string name="lexicon_checked">Update check complete</string>
     <string name="lexicon_paused">Automatic updates paused after rollback. Check for updates to resume.</string>
+    <string name="lexicon_mode">Import method</string>
+    <string name="lexicon_scheme">Import Rime schema</string>
+    <string name="lexicon_dict">Download Rime Dict</string>
+    <string name="lexicon_name">Dictionary name (optional)</string>
+    <string name="lexicon_name_hint">Leave empty to use the original word list name.</string>
+    <string name="lexicon_name_error">The name can be at most 64 characters and must not contain control characters.</string>
+    <string name="lexicon_auto_item">Update this dictionary automatically</string>
+    <string name="lexicon_follow">Switch to the latest version link</string>
+    <string name="lexicon_fixed">This is a fixed version link. The latest version link follows dictionary updates.</string>
+    <string name="lexicon_auto_off">Global automatic updates are off and can be enabled on the dictionary page.</string>
+    <string name="lexicon_save">Download and save</string>
+    <string name="lexicon_table_toggle">Specify the word list inside the ZIP</string>
+    <string name="lexicon_simple">Enter a direct HTTPS link or open a local dictionary. For standalone ZIPs, leave the table name blank.</string>
+    <string name="word_loaded">Loaded %1$d entries</string>
+    <string name="word_searching">Searching all records…</string>
+    <string name="word_selecting">Selecting all matches…</string>
 </resources>

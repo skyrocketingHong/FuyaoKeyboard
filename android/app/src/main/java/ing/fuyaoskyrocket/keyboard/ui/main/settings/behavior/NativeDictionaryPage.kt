@@ -194,7 +194,7 @@ private fun KeyboardPage.NativeDictionaryContent() {
             FuyaoPager(pager, onSettled = { tools.selected = null; tools.deleting = null }) { tab ->
                 if (tab == 0) {
                     DictionaryCatalog(language, catalogScroll, padding, picker, tools, migrationFailed,
-                        showWords = { selectTab(1) }
+                        showWords = { selectTab(1) }, openScheme = { navigate(SettingsRoute.RimeUpdate) }
                     ) { resource ->
                         val method = args.method.takeIf { DictionaryLanguage.forMethod(it) == language } ?: language.method
                         navigate(SettingsRoute.DictionaryResource(method, resource.id))

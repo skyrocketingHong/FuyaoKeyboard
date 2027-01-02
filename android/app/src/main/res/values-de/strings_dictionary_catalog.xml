@@ -26,4 +26,20 @@
     <string name="lexicon_remove">%1$s entfernen? Eigene Einträge und Verlauf bleiben erhalten.</string>
     <string name="lexicon_checked">Prüfung abgeschlossen</string>
     <string name="lexicon_paused">Automatische Updates pausiert. Zum Fortsetzen nach Updates suchen.</string>
+    <string name="lexicon_mode">Hinzufügemethode</string>
+    <string name="lexicon_scheme">Rime-Schema importieren</string>
+    <string name="lexicon_dict">Rime Dict herunterladen</string>
+    <string name="lexicon_name">Wörterbuchname (optional)</string>
+    <string name="lexicon_name_hint">Leer lassen, um den ursprünglichen Namen der Wortliste zu verwenden.</string>
+    <string name="lexicon_name_error">Der Name darf höchstens 64 Zeichen lang sein und keine Steuerzeichen enthalten.</string>
+    <string name="lexicon_auto_item">Dieses Wörterbuch automatisch aktualisieren</string>
+    <string name="lexicon_follow">Zum Link der neuesten Version wechseln</string>
+    <string name="lexicon_fixed">Dies ist ein Link mit fester Version. Der Link zur neuesten Version folgt den Aktualisierungen des Wörterbuchs.</string>
+    <string name="lexicon_auto_off">Globale automatische Aktualisierungen sind deaktiviert und können auf der Wörterbuchseite aktiviert werden.</string>
+    <string name="lexicon_save">Herunterladen und speichern</string>
+    <string name="lexicon_table_toggle">Wortliste im ZIP angeben</string>
+    <string name="lexicon_simple">HTTPS-Direktlink eingeben oder lokales Wörterbuch öffnen. Bei separaten ZIP-Dateien den Tabellennamen leer lassen.</string>
+    <string name="word_loaded">%1$d Einträge geladen</string>
+    <string name="word_searching">Alle Einträge werden durchsucht…</string>
+    <string name="word_selecting">Alle Übereinstimmungen werden ausgewählt…</string>
 </resources>

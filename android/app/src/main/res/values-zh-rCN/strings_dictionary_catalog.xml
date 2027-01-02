@@ -26,4 +26,20 @@
     <string name="lexicon_remove">移除“%1$s”？个人词条和输入历史将保留。</string>
     <string name="lexicon_checked">已检查更新</string>
     <string name="lexicon_paused">回滚后已暂停自动更新，手动检查更新可恢复。</string>
+    <string name="lexicon_mode">添加方式</string>
+    <string name="lexicon_scheme">导入 Rime 方案</string>
+    <string name="lexicon_dict">下载 Rime Dict</string>
+    <string name="lexicon_name">词库名称（选填）</string>
+    <string name="lexicon_name_hint">留空使用词表原名。</string>
+    <string name="lexicon_name_error">名称最多 64 个字符，不能包含控制字符。</string>
+    <string name="lexicon_auto_item">自动更新此词库</string>
+    <string name="lexicon_follow">改用最新版本链接</string>
+    <string name="lexicon_fixed">这是固定版本链接。使用最新版本链接可跟随词库更新。</string>
+    <string name="lexicon_auto_off">已关闭全局自动更新，可在词库页开启。</string>
+    <string name="lexicon_save">下载并保存</string>
+    <string name="lexicon_table_toggle">指定 ZIP 内的词表</string>
+    <string name="lexicon_simple">填写词库的 HTTPS 直链，或选择本地词表。独立词库 ZIP 无需指定词表。</string>
+    <string name="word_loaded">已加载 %1$d 条</string>
+    <string name="word_searching">正在搜索全部记录…</string>
+    <string name="word_selecting">正在选择全部匹配项…</string>
 </resources>

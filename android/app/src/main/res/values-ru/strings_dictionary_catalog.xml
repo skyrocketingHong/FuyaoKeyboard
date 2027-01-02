@@ -26,4 +26,20 @@
     <string name="lexicon_remove">Удалить %1$s? Личные записи и история сохранятся.</string>
     <string name="lexicon_checked">Проверка завершена</string>
     <string name="lexicon_paused">Автообновление приостановлено. Для возобновления проверьте обновления.</string>
+    <string name="lexicon_mode">Способ добавления</string>
+    <string name="lexicon_scheme">Импорт схемы Rime</string>
+    <string name="lexicon_dict">Скачать Rime Dict</string>
+    <string name="lexicon_name">Название словаря (необязательно)</string>
+    <string name="lexicon_name_hint">Оставьте пустым, чтобы использовать исходное название списка слов.</string>
+    <string name="lexicon_name_error">Название может содержать не более 64 символов и не должно содержать управляющих символов.</string>
+    <string name="lexicon_auto_item">Автоматически обновлять этот словарь</string>
+    <string name="lexicon_follow">Перейти на ссылку последней версии</string>
+    <string name="lexicon_fixed">Это ссылка на фиксированную версию. Ссылка на последнюю версию позволяет получать обновления словаря.</string>
+    <string name="lexicon_auto_off">Глобальное автообновление отключено. Его можно включить на странице словарей.</string>
+    <string name="lexicon_save">Скачать и сохранить</string>
+    <string name="lexicon_table_toggle">Указать список слов внутри ZIP</string>
+    <string name="lexicon_simple">Введите прямую HTTPS ссылку на словарь или выберите локальный список слов. Для отдельного ZIP словаря указывать список слов не требуется.</string>
+    <string name="word_loaded">Загружено записей: %1$d</string>
+    <string name="word_searching">Поиск по всем записям…</string>
+    <string name="word_selecting">Выбор всех совпадений…</string>
 </resources>

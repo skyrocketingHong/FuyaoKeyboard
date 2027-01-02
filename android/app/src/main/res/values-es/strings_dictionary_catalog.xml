@@ -26,4 +26,20 @@
     <string name="lexicon_remove">¿Eliminar %1$s? Se conservarán las entradas personales y el historial.</string>
     <string name="lexicon_checked">Comprobación completada</string>
     <string name="lexicon_paused">Actualizaciones en pausa. Busca actualizaciones para reanudarlas.</string>
+    <string name="lexicon_mode">Método para añadir</string>
+    <string name="lexicon_scheme">Importar esquema Rime</string>
+    <string name="lexicon_dict">Descargar Rime Dict</string>
+    <string name="lexicon_name">Nombre del diccionario (opcional)</string>
+    <string name="lexicon_name_hint">Dejar vacío para usar el nombre original de la lista de palabras.</string>
+    <string name="lexicon_name_error">El nombre puede tener como máximo 64 caracteres y no debe contener caracteres de control.</string>
+    <string name="lexicon_auto_item">Actualizar este diccionario automáticamente</string>
+    <string name="lexicon_follow">Cambiar al enlace de la última versión</string>
+    <string name="lexicon_fixed">Este es un enlace de versión fija. El enlace de la última versión sigue las actualizaciones del diccionario.</string>
+    <string name="lexicon_auto_off">Las actualizaciones automáticas globales están desactivadas y se pueden activar en la página del diccionario.</string>
+    <string name="lexicon_save">Descargar y guardar</string>
+    <string name="lexicon_table_toggle">Especificar la lista de palabras dentro del ZIP</string>
+    <string name="lexicon_simple">Introduce un enlace HTTPS directo o elige un diccionario local. En los ZIP independientes deja vacío el nombre de la tabla.</string>
+    <string name="word_loaded">%1$d entradas cargadas</string>
+    <string name="word_searching">Buscando en todos los registros…</string>
+    <string name="word_selecting">Seleccionando todas las coincidencias…</string>
 </resources>

@@ -260,10 +260,11 @@ internal fun KeyboardPage.AddProfilePage() {
                     summary = stringResource(if (item.native) R.string.profiles_native_missing else R.string.profiles_rime_missing),
                     onOpen = { openCreatedProfile(item.id) })
             }
-            DictionaryImportGroup(importer, enabled = !update.isInProgress)
-            FuyaoSettingsGroup(stringResource(R.string.rime_title)) {
-                SettingsDestination(R.string.profiles_install_rime, enabled = !importer.busy) {
-                    navigate(SettingsRoute.RimeUpdate)
+            DictionarySourcePicker(importer, enabled = !update.isInProgress) {
+                FuyaoSettingsGroup(stringResource(R.string.rime_title)) {
+                    SettingsDestination(R.string.profiles_install_rime, enabled = idle) {
+                        navigate(SettingsRoute.RimeUpdate)
+                    }
                 }
             }
         }
