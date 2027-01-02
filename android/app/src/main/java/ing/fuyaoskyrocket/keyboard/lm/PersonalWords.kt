@@ -218,21 +218,20 @@ internal class PersonalWordQuery(query: String) {
     private val kana by lazy { Kana.convert(raw).takeIf { it.offsets.last() == raw.length }?.text }
     private val keys = mutableMapOf<String,Set<String>>()
 
+    fun lookupKeys(language: String): Set<String> = keys.getOrPut(language) {
+        val methods = if (language == "pinyin") listOf("pinyin", "flypy", "t9") else listOf(language)
+        buildSet {
+            for (method in methods) {
+                add(actualId("native:$method", wordDictionary(language), raw))
+                addAll(queryAliases(method, raw))
+            }
+        }
+    }
+
     fun matches(language: String, codes: Set<String>, readings: List<String>, word: String): Boolean {
         if (text.isEmpty() || word.contains(text,ignoreCase = true)) return true
         if (raw.length !in 1..128) return false
-        if (codes.isNotEmpty()) {
-            val lookup = keys.getOrPut(language) {
-                val methods = if (language == "pinyin") listOf("pinyin","flypy","t9") else listOf(language)
-                buildSet {
-                    for (method in methods) {
-                        add(actualId("native:$method",wordDictionary(language),raw))
-                        addAll(queryAliases(method,raw))
-                    }
-                }
-            }
-            if (lookup.any { it in codes }) return true
-        }
+        if (codes.isNotEmpty() && lookupKeys(language).any { it in codes }) return true
         return readings.any { reading ->
             val full = reading.joinSounds()
             when {
@@ -288,7 +287,7 @@ internal object PersonalWords {
     val pendingNew = MutableStateFlow<Pair<String,String>?>(null)
     val pendingEdit = MutableStateFlow<Pair<String,String>?>(null)
     suspend fun count(language: String) = LocalLearning.count(language)
-    suspend fun list(language: String, history: Boolean = false) = LocalLearning.words(language,history)
+    suspend fun list(language: String) = LocalLearning.words(language)
     suspend fun save(language: String, text: String, readings: List<String>, previous: String? = null) {
         val word = text.trim()
         require(language in wordLanguages && wordAllowed(language, word))

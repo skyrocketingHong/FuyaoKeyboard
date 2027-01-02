@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.lm
 
+import android.os.CancellationSignal
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDoneException
 import ing.fuyaoskyrocket.keyboard.data.BackupPart
@@ -378,20 +379,60 @@ internal class LearningStore(private val legacy: Boolean = false) {
         "SELECT 1 FROM word_use WHERE word=? AND code='' AND uses>0 LIMIT 1",arrayOf(id)
     ).use { it.moveToFirst() }
 
-    fun personalWords(language: String, prefs: Preferences, history: Boolean, checkActive: () -> Unit): List<PersonalWord> {
+    fun historyWindow(language: String, prefs: Preferences, recent: Boolean, query: PersonalWordQuery?,
+                      offset: Int, limit: Int,
+                      signal: CancellationSignal): HistoryWindow {
+        require(language in wordLanguages && offset >= 0 && limit in 1..4096)
+        val keys = query?.lookupKeys(language).orEmpty()
+        val args = buildList {
+            add(language)
+            if (query != null) {
+                add(wordId(language, query.text))
+                addAll(keys)
+                addAll(keys)
+            }
+            add((limit + 1).toString())
+            add(offset.toString())
+        }
+        return db.rawQuery(historyOrderSql(recent, keys.size), args.toTypedArray(), signal).use { cursor ->
+            val ids = ArrayList<String>(limit)
+            var scanned = 0
+            while (scanned < limit && cursor.moveToNext()) {
+                scanned++
+                val id = cursor.getString(0)
+                if (cursor.getInt(1) == 0 || when (prefs.decisions[id]?.choice) {
+                        Choice.Pin, Choice.Ignore -> true
+                        else -> false
+                    }) ids.add(id)
+            }
+            HistoryWindow(ids, if (cursor.moveToNext()) offset + scanned else null)
+        }
+    }
+
+    fun personalWords(language: String, prefs: Preferences, ids: List<String>? = null,
+                      search: PersonalWordQuery? = null, checkActive: () -> Unit): List<PersonalWord> {
         require(language in wordLanguages)
-        val filter = if (history) "($historyFilter OR (d.manual=0 AND (d.sources & ${WordDetail.REVIEW})=0))"
-            else "(d.manual=1 OR (d.sources & ${WordDetail.REVIEW})<>0)"
+        val filter = if (ids != null) {
+            require(ids.size in 1..128)
+            "t.id IN (${ids.joinToString(",") { "?" }})"
+        } else "(d.manual=1 OR (d.sources & ${WordDetail.REVIEW})<>0)"
+        val arguments = arrayOf(language) + ids.orEmpty()
+        val han = search?.text?.any { it in '㐀'..'鿿' } == true
         val sql = """SELECT t.id, t.cipher, d.payload, a.time, u.code, u.uses, u.touched, d.frequency
             FROM terms t LEFT JOIN word_detail d ON t.id=d.word LEFT JOIN added a ON t.id=a.id
             LEFT JOIN word_use u ON t.id=u.word WHERE coalesce(d.language, 'pinyin')=? AND $filter ORDER BY t.id"""
-        return db.rawQuery(sql, arrayOf(language)).use { c ->
-            buildList {
+        val result = db.rawQuery(sql, arguments).use { c ->
+            buildList<PersonalWord> {
                 var more = c.moveToFirst()
                 while (more) {
-                    if (size % 32 == 0) checkActive()
+                    checkActive()
                     val id = c.getString(0)
                     val word = openWord(id,c.getBlob(1))
+                    // Stored readings and key aliases cannot contain Han characters.
+                    if (han && !word.contains(checkNotNull(search).text, ignoreCase = true)) {
+                        do { more = c.moveToNext() } while (more && c.getString(0) == id)
+                        continue
+                    }
                     val legacy = c.isNull(2)
                     val meta = if (legacy) WordDetail(language,emptyList(),false,false,c.getLong(3),Stamp())
                         else readDetail(id,c.getBlob(2),c.getInt(7))
@@ -409,12 +450,14 @@ internal class LearningStore(private val legacy: Boolean = false) {
                         more = c.moveToNext()
                     } while (more && c.getString(0) == id)
                     val choice = prefs.decisions[id]?.choice ?: Choice.Normal
-                    if (history && !legacy && count == 0L && !meta.derived && meta.rime == null &&
-                        choice != Choice.Pin && choice != Choice.Ignore) continue
-                    add(PersonalWord(id,word,meta,maxOf(count,meta.frequency.toLong()),time,choice,codes))
+                    val row = PersonalWord(id,word,meta,maxOf(count,meta.frequency.toLong()),time,choice,codes)
+                    if (search == null || han || row.matches(search)) add(row)
                 }
             }
         }
+        if (ids == null) return result
+        val found = result.associateBy { it.id }
+        return ids.mapNotNull(found::get)
     }
 
     private fun term(id: String, text: String, meta: WordDetail? = null) {

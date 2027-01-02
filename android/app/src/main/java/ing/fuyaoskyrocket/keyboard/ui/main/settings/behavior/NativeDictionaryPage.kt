@@ -143,6 +143,8 @@ private fun KeyboardPage.NativeDictionaryContent() {
                         AppDropdownItem(stringResource(option.label), selected = option == currentQuery.order) {
                             sorting = false
                             if (currentQuery.order != option) {
+                                currentQuery.index = 0
+                                currentQuery.offset = 0
                                 currentQuery.order = option
                                 viewport.requestScrollToItem(0)
                             }
@@ -222,7 +224,11 @@ private fun KeyboardPage.NativeDictionaryContent() {
 internal fun WordSearch(query: WordQuery, label: Int) {
     val spacing = AppUiTheme.spacing
     val gutter = spacing.paneOuterInset.takeIf { it > 0.dp } ?: spacing.contentInset
-    FuyaoFormField(query.text, { query.text = it.take(128) },
+    FuyaoFormField(query.text, {
+        query.index = 0
+        query.offset = 0
+        query.text = it.take(128)
+    },
         Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = 8.dp), label = stringResource(label),
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search))
 }

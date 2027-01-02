@@ -31,6 +31,7 @@ import ing.fuyaoskyrocket.ui.component.*
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 
 internal enum class WordOrder(val label: Int) {
     Count(R.string.word_count), Recent(R.string.word_recent)
@@ -85,7 +86,8 @@ internal class DictionaryTools : ViewModel() {
     var error by mutableIntStateOf(0)
     val importer = RimeImportState(viewModelScope)
     private var editing by mutableStateOf(false)
-    val busy get() = editing || importer.busy
+    var selecting by mutableStateOf(false)
+    val busy get() = editing || importer.busy || selecting
 
     fun forgetPrivateState() {
         queries.clear()
@@ -261,42 +263,86 @@ internal fun PersonalWordList(
 ) {
     val version by LocalLearning.revision.collectAsStateWithLifecycle()
     var retry by remember { mutableIntStateOf(0) }
-    var source by remember(language) { mutableStateOf<List<PersonalWord>?>(null) }
-    var failed by remember(language, retry) { mutableStateOf(false) }
-    var ordered by remember(language) { mutableStateOf<OrderedWords?>(null) }
-    var found by remember(language) { mutableStateOf<List<PersonalWord>?>(null, referentialEqualityPolicy()) }
-    LaunchedEffect(language, version, retry) {
-        // Do not show the old row count next to a new import receipt while loading a large merge.
-        if (history && language == DictionaryLanguage.Mandarin &&
-            (tools.importer.busy || tools.importer.receipt != null || HistoryImports.migration.value != null)) {
-            source = null
-            ordered = null
-            found = null
-        }
-        try {
-            source = PersonalWords.list(language.method,history)
-            failed = false
-        } catch (cancel: CancellationException) {
-            throw cancel
-        } catch (_: Exception) {
-            failed = true
-            source = null
-        }
-    }
     val text = query.text
     val order = query.order
-    LaunchedEffect(source, order) {
-        ordered = source?.let { withContext(Dispatchers.Default) { OrderedWords(it, order, history) } }
+    val historyRows = remember(query, text, order, version, retry) { mutableStateListOf<PersonalWord>() }
+    var more by remember(query, version, text, order, retry) { mutableStateOf(history) }
+    var failed by remember(query, version, order, text, retry) { mutableStateOf(false) }
+    var source by remember(query, version, retry) { mutableStateOf<List<PersonalWord>?>(null) }
+    var manualResults by remember(query, version, text, order, retry) {
+        mutableStateOf<List<PersonalWord>?>(null, referentialEqualityPolicy())
     }
-    LaunchedEffect(ordered, text) {
-        val words = ordered
-        if (words == null) {
-            found = null
-            return@LaunchedEffect
+    var selectedCount by remember(query, version, text, order) { mutableStateOf<Int?>(null) }
+    var selecting by remember(query, version, text, order) { mutableStateOf(false) }
+    val hasSelection = tools.selected != null
+    if (history) {
+        val recent = order == WordOrder.Recent
+        val scope = remember(query, version, text, order, retry) { Any() }
+        val visible by rememberUpdatedState(active)
+        LaunchedEffect(scope) {
+            snapshotFlow { visible }.first { it }
+            if (text.isNotBlank()) delay(200)
+            try {
+                val pages = LocalLearning.historyPages(language.method, text, recent, version)
+                do {
+                    val loaded = historyRows.size
+                    // Only one request can run at a time. A retained adjacent tab resumes its own
+                    // reader when it becomes visible instead of reloading all preceding pages.
+                    snapshotFlow {
+                        visible && (loaded == 0 || loaded <= query.index ||
+                            (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) >= loaded - 10)
+                    }.first { it }
+                    val page = withContext(Dispatchers.IO) { pages.next() }
+                    ensureActive()
+                    historyRows.addAll(page.items)
+                    more = page.more
+                } while (page.more)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                failed = true
+            }
         }
-        if (text.isNotBlank()) delay(160)
-        found = withContext(Dispatchers.Default) { words.matchingWords(text) { ensureActive() } }
+        LaunchedEffect(scope, active, selecting, hasSelection) {
+            if (!active || !selecting || !hasSelection) return@LaunchedEffect
+            tools.selecting = true
+            try {
+                val pages = LocalLearning.historyPages(language.method, text, recent, version)
+                val ids = withContext(Dispatchers.IO) { pages.matchingIds() }
+                if (tools.selected != null && version == LocalLearning.revision.value) {
+                    tools.selected = ids
+                    selectedCount = ids.size
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                tools.error = R.string.lm_personal_failed
+            } finally {
+                tools.selecting = false
+                selecting = false
+            }
+        }
+    } else {
+        var ordered by remember(query, version, order, retry) { mutableStateOf<OrderedWords?>(null) }
+        LaunchedEffect(query, version, retry) {
+            try {
+                source = PersonalWords.list(language.method)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                failed = true
+            }
+        }
+        LaunchedEffect(source, order) {
+            ordered = source?.let { withContext(Dispatchers.Default) { OrderedWords(it, order, history = false) } }
+        }
+        LaunchedEffect(ordered, text) {
+            val words = ordered ?: return@LaunchedEffect
+            if (text.isNotBlank()) delay(160)
+            manualResults = withContext(Dispatchers.Default) { words.matchingWords(text) { ensureActive() } }
+        }
     }
+    val found = if (history) historyRows.toList().takeIf { it.isNotEmpty() || !more } else manualResults
     LaunchedEffect(query, query.showMerged) {
         if (query.showMerged) {
             list.requestScrollToItem(0)
@@ -313,7 +359,7 @@ internal fun PersonalWordList(
             else tools.draft = WordDraft(language, word)
         }
     }
-    RememberWordPosition(query, list, found != null || failed)
+    RememberWordPosition(query, list, failed || found != null && (!more || found.size > query.index))
     val results = found.orEmpty()
     val confirmed = remember(found) {
         // Supplementary rows are sorted last. A binary search avoids scanning a large history on the UI thread.
@@ -348,11 +394,14 @@ internal fun PersonalWordList(
             }
             item { WordSearch(query, R.string.word_search) }
         } else if (results.isNotEmpty()) item {
-            val selected = tools.selected.orEmpty()
-            val all = selected.size == results.size
+            val all = tools.selected.orEmpty().size == (if (more) selectedCount else results.size)
             SettingsGroup {
                 SettingsAction(if (all) R.string.backup_clear else R.string.schema_select_all, !tools.busy) {
-                    tools.selected = if (all) emptySet() else results.mapTo(mutableSetOf()) { it.id }
+                    when {
+                        all -> tools.selected = emptySet()
+                        history -> selecting = true
+                        else -> tools.selected = results.mapTo(mutableSetOf()) { it.id }
+                    }
                 }
             }
         }
@@ -364,13 +413,18 @@ internal fun PersonalWordList(
                     SettingsAction(R.string.rime_retry) { retry++ }
                 }
             }
-            found == null -> item { PageProgress(stringResource(R.string.loading)) }
+            found == null -> item {
+                PageProgress(stringResource(if (history && text.isNotBlank()) R.string.word_searching else R.string.loading))
+            }
             results.isEmpty() -> item {
-                PageNote(stringResource(if (source.isNullOrEmpty()) R.string.lm_dictionary_empty
+                PageNote(stringResource(if (text.isBlank()) R.string.lm_dictionary_empty
                     else R.string.native_dictionary_no_match))
             }
             else -> {
-                item { PageNote(stringResource(R.string.lm_term_count, confirmed)) }
+                item {
+                    if (selecting) PageProgress(stringResource(R.string.word_selecting))
+                    else PageNote(stringResource(if (more) R.string.word_loaded else R.string.lm_term_count, confirmed))
+                }
                 val row: @Composable (PersonalWord) -> Unit = { word ->
                     PersonalRow(word, language, tools, exits, date, history, expanded == word.id) {
                         expanded = if (expanded == word.id) null else word.id
@@ -381,6 +435,7 @@ internal fun PersonalWordList(
                     item { PageNote(stringResource(if (history) R.string.word_preferences else R.string.word_review)) }
                     items(results.subList(confirmed,results.size), key = { it.id }) { row(it) }
                 }
+                if (more) item { PageProgress(stringResource(R.string.loading)) }
             }
         }
     }

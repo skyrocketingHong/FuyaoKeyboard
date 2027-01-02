@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.lm
 
+import android.os.CancellationSignal
 import ing.fuyaoskyrocket.keyboard.data.BackupTransfer
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.currentCoroutineContext
 import ing.fuyaoskyrocket.keyboard.data.prefs.AppPrefs
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.profiles.Profiles
@@ -477,13 +480,44 @@ internal object LocalLearning {
         }
     }
 
-    suspend fun words(language: String, history: Boolean = false) = withContext(Dispatchers.IO) {
+    suspend fun words(language: String) = withContext(Dispatchers.IO) {
         val prefs = synchronized(this@LocalLearning) {
             check(!ModelPolicy.restoring && !app.isDirectBootMode)
             load()
             decisions
         }
-        store.personalWords(language,prefs,history) { ensureActive() }
+        store.personalWords(language,prefs) { ensureActive() }
+    }
+
+    suspend fun historyPages(language: String, text: String, recent: Boolean, version: Long): HistoryPages {
+        val snapshot = withContext(Dispatchers.IO) {
+            synchronized(this@LocalLearning) {
+                check(!ModelPolicy.restoring && !app.isDirectBootMode)
+                load()
+                decisions
+            }
+        }
+        fun verify() {
+            check(!ModelPolicy.restoring && !app.isDirectBootMode && version == revision.value)
+        }
+        val query = text.trim().takeIf(String::isNotEmpty)?.let(::PersonalWordQuery)
+        return HistoryPages(text, window = { offset, limit ->
+            verify()
+            suspendCancellableCoroutine { continuation ->
+                val signal = CancellationSignal()
+                continuation.invokeOnCancellation { signal.cancel() }
+                continuation.resumeWith(runCatching {
+                    store.historyWindow(language, snapshot, recent, query, offset, limit, signal)
+                })
+            }
+        }, load = { ids, search ->
+            val job = currentCoroutineContext()
+            verify()
+            store.personalWords(language, snapshot, ids, search) {
+                job.ensureActive()
+                verify()
+            }
+        })
     }
 
     suspend fun candidateChoice(language: String, word: String): Choice? = editWords {
