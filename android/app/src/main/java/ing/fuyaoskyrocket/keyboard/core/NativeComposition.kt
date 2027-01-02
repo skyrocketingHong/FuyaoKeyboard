@@ -103,6 +103,8 @@ internal class NativeComposition {
         val path = words.firstOrNull { !it.correction && it.boundaries.isNotEmpty() }
         displayOffsets = IntArray(raw.length + 1)
         display = buildString {
+            // Both sides of this visual gap map to the start of the unconfirmed tail.
+            if (locked.isNotEmpty() && raw.isNotEmpty() && raw.first() != '\'') append(' ')
             for (i in raw.indices) {
                 if (i > 0 && raw[i - 1] != '\'' && raw[i] != '\'' && path != null &&
                     (i == path.consumed || i in path.boundaries)) append(' ')

@@ -73,7 +73,7 @@ class NativeLatticeTest {
         assertEquals("shi de ni hao", composition.preedit)
         assertNull(composition.choose(composition.words.first { it.text == "是的" && it.consumed == 5 }))
         refresh()
-        assertEquals("是的ni hao", composition.preedit)
+        assertEquals("是的 ni hao", composition.preedit)
         assertEquals("是的nihao", composition.literal)
         composition.backspace()
         refresh()
