@@ -148,16 +148,27 @@ internal class LearningStore(private val legacy: Boolean = false) {
         }
         if (!legacy && get("wordSources") == null) transaction {
             val prefs = preferences()
-            // Only the old mixed records need to be opened. Publish aliases and the migration
-            // marker together. A failed decryption or write leaves the old records untouched.
-            val ids = db.rawQuery("SELECT word FROM word_detail WHERE manual=1 OR frequency>0",null).use { c ->
-                buildList { while (c.moveToNext()) add(c.getString(0)) }
-            }
-            for (id in ids) {
-                val oldDetail = checkNotNull(detail(id))
-                val migrated = oldDetail.migrate(id,prefs)
-                if (migrated !== oldDetail) saveDetail(id,text(id),migrated)
-            }
+            // The set of aliases is unchanged. Read each encrypted detail once, never decrypt
+            // word text, and avoid rebuilding hundreds of thousands of existing index entries.
+            var last = ""
+            do {
+                val updates = mutableMapOf<String,WordDetail>()
+                var count = 0
+                db.rawQuery("""SELECT word,payload,frequency FROM word_detail
+                    WHERE word>? ORDER BY word LIMIT 512""",arrayOf(last)).use { c ->
+                    while (c.moveToNext()) {
+                        last = c.getString(0)
+                        val old = readDetail(last,c.getBlob(1),c.getInt(2))
+                        val current = old.migrate(last,prefs)
+                        if (current !== old || current.sources != 0) updates[last] = current
+                        count++
+                    }
+                }
+                for ((id,meta) in updates) {
+                    db.execSQL("UPDATE word_detail SET manual=?,sources=?,payload=? WHERE word=?",
+                        arrayOf<Any>(if (meta.manual) 1 else 0,meta.sources,sealDetail(id,meta),id))
+                }
+            } while (count == 512)
             put("wordSources","1")
         }
         old.delete()
@@ -233,7 +244,7 @@ internal class LearningStore(private val legacy: Boolean = false) {
 
     fun termCount() = android.database.DatabaseUtils.longForQuery(db,"SELECT COUNT(*) FROM terms",null).toInt()
 
-    private val historyFilter = """((coalesce(d.manual,0)=0 AND (coalesce(d.sources,0) & ${WordDetail.REVIEW})=0)
+    private val historyFilter = """(d.word IS NULL
         OR (d.sources & ${WordDetail.IMPORTS or WordDetail.GENERATED})<>0
         OR EXISTS (SELECT 1 FROM word_use WHERE word=t.id AND code='' AND uses>0))"""
 
@@ -288,10 +299,14 @@ internal class LearningStore(private val legacy: Boolean = false) {
         }
     }
 
-    private fun saveDetail(id: String, text: String, meta: WordDetail) {
+    private fun sealDetail(id: String, meta: WordDetail): ByteArray {
         meta.validate()
         // Like word_use.uses, the cumulative floor is queryable without opening private words.
-        val sealed = sealWord("reading:$id",Json.encodeToString(meta.copy(frequency = 0)))
+        return sealWord("reading:$id",Json.encodeToString(meta.copy(frequency = 0)))
+    }
+
+    private fun saveDetail(id: String, text: String, meta: WordDetail) {
+        val sealed = sealDetail(id,meta)
         db.execSQL("INSERT OR REPLACE INTO word_detail(word,language,manual,payload,frequency,sources) VALUES (?,?,?,?,?,?)",
             arrayOf<Any>(id,meta.language,if (meta.manual) 1 else 0,sealed,meta.frequency,meta.sources))
         db.execSQL("DELETE FROM word_alias WHERE word=?", arrayOf(id))
@@ -337,7 +352,8 @@ internal class LearningStore(private val legacy: Boolean = false) {
 
     fun personalWords(language: String, prefs: Preferences, history: Boolean, checkActive: () -> Unit): List<PersonalWord> {
         require(language in wordLanguages)
-        val filter = if (history) historyFilter else "(d.manual=1 OR (d.sources & ${WordDetail.REVIEW})<>0)"
+        val filter = if (history) "($historyFilter OR (d.manual=0 AND (d.sources & ${WordDetail.REVIEW})=0))"
+            else "(d.manual=1 OR (d.sources & ${WordDetail.REVIEW})<>0)"
         val sql = """SELECT t.id, t.cipher, d.payload, a.time, u.code, u.uses, u.touched, d.frequency
             FROM terms t LEFT JOIN word_detail d ON t.id=d.word LEFT JOIN added a ON t.id=a.id
             LEFT JOIN word_use u ON t.id=u.word WHERE coalesce(d.language, 'pinyin')=? AND $filter ORDER BY t.id"""
@@ -348,7 +364,8 @@ internal class LearningStore(private val legacy: Boolean = false) {
                     if (size % 32 == 0) checkActive()
                     val id = c.getString(0)
                     val word = openWord(id,c.getBlob(1))
-                    val meta = if (c.isNull(2)) WordDetail(language,emptyList(),false,false,c.getLong(3),Stamp())
+                    val legacy = c.isNull(2)
+                    val meta = if (legacy) WordDetail(language,emptyList(),false,false,c.getLong(3),Stamp())
                         else readDetail(id,c.getBlob(2),c.getInt(7))
                     val codes = mutableSetOf<String>()
                     var count = 0L
@@ -363,7 +380,10 @@ internal class LearningStore(private val legacy: Boolean = false) {
                         }
                         more = c.moveToNext()
                     } while (more && c.getString(0) == id)
-                    add(PersonalWord(id,word,meta,maxOf(count,meta.frequency.toLong()),time,prefs.decisions[id]?.choice ?: Choice.Normal,codes))
+                    val choice = prefs.decisions[id]?.choice ?: Choice.Normal
+                    if (history && !legacy && count == 0L && !meta.derived && meta.rime == null &&
+                        choice != Choice.Pin && choice != Choice.Ignore) continue
+                    add(PersonalWord(id,word,meta,maxOf(count,meta.frequency.toLong()),time,choice,codes))
                 }
             }
         }
@@ -386,7 +406,9 @@ internal class LearningStore(private val legacy: Boolean = false) {
         val stamp = Stamp(clock + 1,source)
         lateinit var result: ImportedHistory.Receipt
         transaction {
-            result = batch.apply(prefs,stamp,System.currentTimeMillis(),enabled,::detail,::contains,
+            result = batch.apply(prefs,stamp,System.currentTimeMillis(),enabled,::detail,
+                exists = { id -> db.rawQuery("""SELECT 1 FROM terms t LEFT JOIN word_detail d ON d.word=t.id
+                    WHERE t.id=? AND $historyFilter""",arrayOf(id)).use { it.moveToFirst() } },
                 put = { entry,meta ->
                     term(entry.id,entry.word,meta)
                     db.execSQL("INSERT OR IGNORE INTO added VALUES (?,?)",arrayOf<Any>(entry.id,meta.added))

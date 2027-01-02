@@ -49,4 +49,5 @@
     <string name="word_review">Старая запись с неподтверждённым источником</string>
     <string name="word_rime_source">Импорт из Rime</string>
     <string name="word_remove_personal">Удалить выбранные записи (%1$d) из личного словаря? История ввода сохранится.</string>
+    <string name="word_preferences">Настройки слов без истории ввода</string>
 </resources>

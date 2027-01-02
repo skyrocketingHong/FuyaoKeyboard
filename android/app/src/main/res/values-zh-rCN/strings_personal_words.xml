@@ -49,4 +49,5 @@
     <string name="word_review">旧版词条，来源待确认</string>
     <string name="word_rime_source">从 Rime 导入</string>
     <string name="word_remove_personal">从个人词库移除所选的 %1$d 个词条？已有的输入历史会保留。</string>
+    <string name="word_preferences">仅设置了偏好，暂无输入历史</string>
 </resources>

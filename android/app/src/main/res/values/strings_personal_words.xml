@@ -49,4 +49,5 @@
     <string name="word_review">Older entry with an unconfirmed source</string>
     <string name="word_rime_source">Imported from Rime</string>
     <string name="word_remove_personal">Remove the selected entries (%1$d) from your personal dictionary? Input history will be kept.</string>
+    <string name="word_preferences">Preferences without input history</string>
 </resources>

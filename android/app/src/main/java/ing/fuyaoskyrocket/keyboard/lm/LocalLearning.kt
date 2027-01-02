@@ -260,7 +260,8 @@ internal object LocalLearning {
         } else emptyList()
         return (explicit + learned).asSequence().filter {
             !decisions.blocks(wordId(language,it.text)) && (it.manual || prefs.lmSpecial.getValue() || !technicalTerm(it.text))
-        }.distinctBy { it.text }.sortedByDescending { it.pinned }.take(16).toList()
+        }.distinctBy { it.text }.sortedWith(compareByDescending<Recall> { it.pinned }
+            .thenByDescending { it.manual }.thenByDescending { it.count }.thenByDescending { it.used }).take(16).toList()
     }
 
     @Synchronized fun continuations(context: String, dictionary: String): List<Recall> {
@@ -556,7 +557,7 @@ internal object LocalLearning {
             val changes = mutableMapOf<String,Pair<String,WordDetail>>()
             if (mode == WordClear.All) for (id in keep) {
                 val info = selected.getValue(id)
-                if (info.sources != 0 || info.selected) {
+                if (info.history) {
                     val detail = store.detail(id) ?: continue
                     changes[id] = store.text(id) to detail.withoutHistory(stamp)
                 }

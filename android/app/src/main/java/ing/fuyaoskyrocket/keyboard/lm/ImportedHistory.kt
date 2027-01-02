@@ -51,7 +51,7 @@ internal class ImportedHistory private constructor(
                     origin.removed[id] != preferences.removed[id])) ignored++
             else {
                 val prior = previous(id)?.migrate(id,preferences)
-                val existsAlready = prior != null || exists(id)
+                val existsAlready = prior?.rime != null || prior?.derived == true || exists(id)
                 val next = entry.merge(prior,stamp,now,enabled)
                 if (next !== prior) {
                     if (existsAlready) updated++ else added++

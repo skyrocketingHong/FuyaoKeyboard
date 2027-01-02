@@ -49,4 +49,5 @@
     <string name="word_review">Älterer Eintrag mit ungeklärter Herkunft</string>
     <string name="word_rime_source">Aus Rime importiert</string>
     <string name="word_remove_personal">Ausgewählte Einträge (%1$d) aus dem persönlichen Wörterbuch entfernen? Der Eingabeverlauf bleibt erhalten.</string>
+    <string name="word_preferences">Einstellungen ohne Eingabeverlauf</string>
 </resources>

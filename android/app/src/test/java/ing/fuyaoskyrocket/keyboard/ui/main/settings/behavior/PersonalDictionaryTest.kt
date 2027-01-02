@@ -36,6 +36,11 @@ class PersonalDictionaryTest {
         val rows = listOf(selected,composed,migrated,manual,ignored)
         val words = OrderedWords(rows,WordOrder.Count)
         assertEquals(listOf(migrated,composed,selected,manual,ignored), words.matchingWords(""))
+        assertTrue(ignored.preferenceOnly)
+        assertFalse(manual.preferenceOnly)
+        val pinned = word("一",choice = Choice.Pin)
+        assertTrue(pinned.preferenceOnly)
+        assertEquals(listOf(manual,pinned),OrderedWords(listOf(pinned,manual),WordOrder.Count).matchingWords(""))
         assertEquals(listOf(composed,selected), words.matchingWords("nihao"))
         assertEquals(rows.toSet(), OrderedWords(rows,WordOrder.Recent).matchingWords("").toSet())
     }

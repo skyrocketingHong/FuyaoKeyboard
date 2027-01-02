@@ -254,6 +254,8 @@ internal class PersonalWord(
     val historyReadings get() = detail.allReadings
     val review get() = detail.review
     val imported get() = detail.rime != null
+    val preferenceOnly get() = !detail.preserved && !imported && !derived && count == 0L &&
+        (choice == Choice.Pin || choice == Choice.Ignore)
     val manual get() = detail.manual
     val inDictionary get() = detail.inDictionary.takeIf { count > 0 }
     val derived get() = detail.derived
@@ -266,7 +268,7 @@ internal class PersonalWord(
 internal data class WordScope(val language: String, val manual: Boolean, val sources: Int, val selected: Boolean) {
     val preserved get() = manual || sources and WordDetail.REVIEW != 0
     val imported get() = sources and WordDetail.IMPORTS != 0
-    val history get() = !preserved || imported || selected || sources and WordDetail.GENERATED != 0
+    val history get() = imported || selected || sources and WordDetail.GENERATED != 0
 
     fun keep(mode: WordClear, choice: Choice?) = preserved || choice == Choice.Ignore ||
         mode != WordClear.All && (imported || choice == Choice.Pin)

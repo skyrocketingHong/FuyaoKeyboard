@@ -49,4 +49,5 @@
     <string name="word_review">登録元を確認できない旧版の単語</string>
     <string name="word_rime_source">Rime から読み込み</string>
     <string name="word_remove_personal">選択した %1$d 件を個人辞書から削除しますか？入力履歴は残ります。</string>
+    <string name="word_preferences">入力履歴のない単語の設定</string>
 </resources>

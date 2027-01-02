@@ -49,4 +49,5 @@
     <string name="word_review">출처를 확인해야 하는 이전 버전의 단어</string>
     <string name="word_rime_source">Rime에서 가져옴</string>
     <string name="word_remove_personal">개인 사전에서 선택한 단어 %1$d개를 삭제할까요? 입력 기록은 유지됩니다.</string>
+    <string name="word_preferences">입력 기록이 없는 단어 설정</string>
 </resources>

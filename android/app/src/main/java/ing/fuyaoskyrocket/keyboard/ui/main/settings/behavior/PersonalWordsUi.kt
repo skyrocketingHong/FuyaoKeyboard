@@ -36,13 +36,15 @@ internal enum class WordOrder(val label: Int) {
     Count(R.string.word_count), Recent(R.string.word_recent)
 }
 
+private fun PersonalWord.supplemental(history: Boolean) = if (history) preferenceOnly else review
+
 /** Sort once per snapshot and ordering, then search in that order without copying the unfiltered list. */
 internal class OrderedWords(entries: List<PersonalWord>, order: WordOrder, history: Boolean = true) {
     private val byUsage = when (order) {
         WordOrder.Recent -> compareByDescending<PersonalWord> { it.lastUsed }.thenByDescending { it.count }
         WordOrder.Count -> compareByDescending<PersonalWord> { it.count }.thenByDescending { it.lastUsed }
     }.thenBy { it.text }
-    private val rows = entries.sortedWith(if (history) byUsage else compareBy<PersonalWord> { it.review }.then(byUsage))
+    private val rows = entries.sortedWith(compareBy<PersonalWord> { it.supplemental(history) }.then(byUsage))
 
     fun matchingWords(query: String, checkActive: () -> Unit = {}): List<PersonalWord> {
         val search = query.trim().takeIf { it.isNotEmpty() }?.let(::PersonalWordQuery) ?: return rows
@@ -314,7 +316,8 @@ internal fun PersonalWordList(
     RememberWordPosition(query, list, found != null || failed)
     val results = found.orEmpty()
     val confirmed = remember(found) {
-        if (history) results.size else results.indexOfFirst { it.review }.takeIf { it >= 0 } ?: results.size
+        // Supplementary rows are sorted last. A binary search avoids scanning a large history on the UI thread.
+        results.binarySearch { if (it.supplemental(history)) 1 else -1 }.inv()
     }
     val keys = remember(found) {
         object : AbstractList<String>() {
@@ -375,7 +378,7 @@ internal fun PersonalWordList(
                 }
                 items(results.subList(0,confirmed), key = { it.id }) { row(it) }
                 if (confirmed < results.size) {
-                    item { PageNote(stringResource(R.string.word_review)) }
+                    item { PageNote(stringResource(if (history) R.string.word_preferences else R.string.word_review)) }
                     items(results.subList(confirmed,results.size), key = { it.id }) { row(it) }
                 }
             }
