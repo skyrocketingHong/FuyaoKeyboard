@@ -72,6 +72,58 @@ class NativeDecoderTest {
     private fun dictionary(bytes: ByteArray = fixture()) =
         Dictionary.open(temp.newFile().apply { writeBytes(bytes) }, validate = true)
 
+    private suspend fun decoder(rows: DictionaryCompiler.() -> Unit): NativeDecoder {
+        val index = temp.newFile()
+        DictionaryCompiler(temp.newFolder(), "pinyin").apply(rows).build(index)
+        return NativeDecoder(Dictionary.open(index, validate = true))
+    }
+
+    @Test fun manyShorterExpansionsCannotEvictEveryLongerAbbreviation() = runBlocking {
+        val decoder = decoder {
+            add(listOf("ling"), "灵", 7000)
+            add(listOf("ling", "shan", "gu", "ta"), "灵山古塔", 5500)
+            for (s in "sa se san sen sang seng si song su shan shi shou".split(' ')) {
+                for (g in "ga ge gai gei gan gen gang geng gou gu gua guo".split(' ')) {
+                    add(listOf(s, g), "示例", 6000)
+                }
+            }
+        }
+        val session = NativeDecoder.Session()
+        for (raw in listOf("l", "ls", "lsg", "lsgt")) {
+            val menu = decoder.decode("pinyin", raw, emptySet(), true, false, 48, session = session)
+            assertEquals(decoder.decode("pinyin", raw, emptySet(), true, false, 48), menu)
+            if (raw == "lsgt") assertEquals("灵山古塔", menu.first().text)
+        }
+    }
+
+    @Test fun independentWordBoundariesSupportTheSameAbbreviatedSentence() = runBlocking {
+        val decoder = decoder {
+            add(listOf("zhong", "guo"), "中国", 5000)
+            add(listOf("zhong", "guo", "ren", "min"), "中国人民", 5000)
+            add(listOf("ren", "min", "yin", "hang"), "人民银行", 5000)
+            add(listOf("yin", "hang"), "银行", 5000)
+            add(listOf("yong", "heng"), "永恒", 5300)
+        }
+        val menu = decoder.decode("pinyin", "zgrmyh", emptySet(), true, false, 48)
+        assertEquals("中国人民银行", menu.first().text)
+        assertEquals(1, menu.count { it.text == "中国人民银行" })
+    }
+
+    @Test fun trailingKeyRepairKeepsTheAbbreviatedCompletionFirst() = runBlocking {
+        val decoder = decoder {
+            add(listOf("zao", "shang"), "早上", 9400)
+            add(listOf("zao", "shang", "hao"), "早上好", 5000)
+            add(listOf("hao", "ma"), "好吗", 9300)
+            add(listOf("hao", "man"), "好慢", 9000)
+            add(listOf("hao", "mei"), "好美", 8900)
+        }
+        fun menu(correct: Boolean) = decoder.decode("pinyin", "zaoshanghaom", emptySet(), true, correct, 48)
+        val words = menu(true)
+        assertEquals("早上好吗", words.first().text)
+        assertTrue(words.take(3).any { it.correction && it.text == "早上好" && it.consumed == 12 })
+        assertFalse(menu(false).any { it.correction })
+    }
+
     @Test fun nineKeyLayoutKeepsToneFreePinyinBoundariesAndFuzzyPreferences() {
         val decoder = NativeDecoder(dictionary())
         fun keys(raw: String, fuzzy: Set<String> = emptySet()) =

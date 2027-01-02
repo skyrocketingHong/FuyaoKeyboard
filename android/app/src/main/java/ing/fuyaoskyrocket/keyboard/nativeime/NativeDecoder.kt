@@ -119,7 +119,7 @@ internal class NativeDecoder(sources: List<DecoderSource>) {
                     extend(head, at, edges, heads)
                 }
             }
-            val kept = if (heads.size <= 128) heads else heads.sortedByDescending { it.best }.take(128)
+            val kept = prune(heads)
             val parts = HashMap<Int, MutableList<Result>>()
             if (consumed > 0) for (head in kept) {
                 val dict = head.trie.dict
@@ -182,6 +182,18 @@ internal class NativeDecoder(sources: List<DecoderSource>) {
             val distinct = paths.distinctBy { it.word.text to it.word.correction }
             val beam = distinct.filterNot { it.word.correction }.take(8) + distinct.filter { it.word.correction }.take(3)
             return Column(kept.filter { !it.trie.dict.children(it.node).isEmpty() }, beam, prefixes)
+        }
+
+        private fun prune(heads: List<Prefix>): List<Prefix> {
+            if (heads.size <= 128) return heads
+            // The spelling penalty belongs to one arc. Comparing it in isolation always
+            // favours restarting a word at the latest initial. Include the path up to each
+            // start, then protect a share of the beam for competing word boundaries.
+            val ordered = heads.sortedByDescending { it.best + columns[it.start].paths.first().score }
+            val counts = IntArray(columns.size)
+            val quota = (64 / heads.distinctBy { it.start }.size).coerceIn(1, 16)
+            val (reserved, others) = ordered.partition { counts[it.start]++ < quota }
+            return reserved + others.take(128 - reserved.size)
         }
 
         private fun extend(head: Prefix, at: Int, edges: List<Arc>, target: MutableList<Prefix>) {
@@ -289,7 +301,8 @@ internal class NativeDecoder(sources: List<DecoderSource>) {
                 if (result.size < max && seen.add(word.text to word.consumed)) result.add(word)
             }
             val complete = columns.last().paths.filter { it.word.consumed == raw.length }
-            val ranked = complete.filterNot { it.word.correction }
+            val ranked = complete.filterNotTo(ArrayList()) { it.word.correction }
+            if (pinyin && abbreviate && ranked.firstOrNull()?.exact == false) preferSupportedJoins(ranked)
             val best = ranked.firstOrNull()
             val repairHits = complete.asSequence().filter { it.word.correction }
                 .distinctBy { it.word.text }.take(2).toList()
@@ -307,6 +320,13 @@ internal class NativeDecoder(sources: List<DecoderSource>) {
                 }
             }
             if (result.isEmpty()) ranked.take(2).forEach { add(it.word) }
+            // A stray last key can also start a valid abbreviation. Keep the completions
+            // first, but allow an explicit repair back to the preceding exact top choice.
+            if (!offer && !valid && best?.exact == false && !best.word.inDictionary && repairHits.isNotEmpty()) {
+                val previous = columns[raw.lastIndex].paths.firstOrNull { it.exact }
+                val repair = repairHits.first()
+                if (repair.word.text == previous?.word?.text && repair.score >= best.score - 2400) add(repair.word)
+            }
             // A single syllable can hide a valid alternate segmentation under dozens of
             // homophones. Reserve one early slot for its strongest exact dictionary entry.
             if (pinyin && best != null && best.exact && best.word.boundaries.size == 1) {
@@ -326,6 +346,30 @@ internal class NativeDecoder(sources: List<DecoderSource>) {
             ranked.forEach { add(it.word) }
             segments.forEach { add(it.word) }
             return result
+        }
+
+        private fun preferSupportedJoins(ranked: MutableList<Result>) {
+            // Different final word boundaries can corroborate the same abbreviated sentence.
+            // Each boundary already deduplicates dictionaries. Count only the strongest
+            // alternate split, with a bonus smaller than a dictionary priority step.
+            val shortlist = ranked.subList(0, minOf(128, ranked.size))
+            val first = HashMap<String, Int>()
+            var changed = false
+            for ((i, path) in shortlist.withIndex()) {
+                val word = path.word
+                if (path.exact || path.literal || word.fuzzy || word.inDictionary || word.boundaries.size < 3) continue
+                val at = first.putIfAbsent(word.text, i) ?: continue
+                if (at < 0) continue
+                val prior = shortlist[at]
+                if (prior.word.reading != word.reading || prior.word.boundaries != word.boundaries) continue
+                first[word.text] = -1
+                val bonus = 800 - (prior.score - path.score) / 4
+                if (bonus > 0) {
+                    shortlist[at] = prior.copy(score = prior.score + bonus)
+                    changed = true
+                }
+            }
+            if (changed) shortlist.sortByDescending { it.score }
         }
     }
 
