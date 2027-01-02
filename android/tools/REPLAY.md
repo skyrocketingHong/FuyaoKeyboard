@@ -42,6 +42,7 @@ Success prints counts and writes a new JSON file. Missing optional resources pro
 
 ## Read the report
 
+- `input` contains the typed keys. `preedit` records the composition after the final key. The native worker runs the keyboard’s composition logic for each key, and the model uses the same syllable boundaries.
 - `top1`, `top3` and `top16` count complete target hits. Rank zero means a miss. Native candidates must consume the entire input. The [selection check](check_rime_selection.c) confirms Rime delivers the target with no pending input in a fresh session. A visible prefix alone receives no credit.
 - On a miss, the replay keeps the common prefix, replaces the remaining keys with full Pinyin, then retries fixed word segments if needed. `backspaces` counts erased keys. `extra_picks_on_resolved` counts each intermediate selection and any non-first final choice. `unresolved` counts failures after retries. These are simulated actions based on measured menus.
 - Median and p95 cover one complete input typed one key at a time after a warm-up, including host JSON communication. The optional [model replay](HostReplay.kt) adds the final ranking time to native lookup time when the first candidate covers the input and needs no correction. It uses an empty context, the same ZIP’s base tables and no personal history. The model and decoder run in separate processes.

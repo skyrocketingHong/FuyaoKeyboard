@@ -99,7 +99,7 @@ def evaluate(c, frames):
         backspaces += len(c.full)
         choices = [rank(frames[code], text) for code, text in c.segments]
     return dict(kind=c.kind, input=c.raw, target=c.target, rank=position,
-                candidates=first["candidates"][:3], ms=first["ms"],
+                preedit=first.get("preedit"), candidates=first["candidates"][:3], ms=first["ms"],
                 backspaces=backspaces, segment_ranks=choices, resolved=all(choices),
                 extra_picks=len(choices) - 1 + int(choices[-1] > 1) if all(choices) else None)
 
@@ -241,8 +241,8 @@ def model(source, archive, package, work):
     with cases.open("x", encoding="utf-8") as out:
         for raw, frame in source.items():
             # The keyboard only requests model ranking for an eligible whole first candidate.
-            preedit = raw if frame["whole"] else ""
-            row = dict(context="", input=raw, pinyin=raw, target="", preedit=preedit, cursor_bytes=len(preedit),
+            preedit = frame["preedit"] if frame["whole"] else ""
+            row = dict(context="", input=raw, pinyin=raw, target="", preedit=preedit, cursor_bytes=len(preedit.encode("utf-8")),
                        candidates=frame["candidates"], comments=frame["comments"])
             out.write(json.dumps(row, ensure_ascii=False) + "\n")
     result, cold, _, peak = host.run_model(model_file, work, cases, "native", None, None)
