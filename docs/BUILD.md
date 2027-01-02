@@ -128,6 +128,8 @@ The isolated process handles token lookup and output reduction. Vulkan records a
 )
 ```
 
+To compare native Pinyin and Rime candidates, follow the [host replay guide](../android/tools/REPLAY.md) with a trusted full FuyaoRime ZIP and its SHA-256. The native run builds an index with the Android dictionary reader and needs no installed dictionary. Optionally run Rime with Wanxiang off or on and rerank native candidates with a local model.
+
 From the FuyaoKeyboardLM root, compare raw tokens with the displayed candidates using the command below. Each independent synthetic JSONL row contains a scenario kind, context, a single target character and an empty pinyin string. Use a fresh output path. The report separates leading punctuation from punctuation-only results. Timings include JVM to Python communication.
 
 ```sh

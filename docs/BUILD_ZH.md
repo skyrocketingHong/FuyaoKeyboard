@@ -128,6 +128,8 @@ python3 voice-native/stage-qnn.py "$SENSEVOICE_DIR/libmodel.so"
 )
 ```
 
+要对照原生拼音和 Rime 的候选，请按[原生拼音与 Rime 主机回放](../android/tools/REPLAY_ZH.md)准备可信的 FuyaoRime 完整 ZIP 及其 SHA-256。原生组直接用 Android 词表读取器构建索引，无需预装词库。可分别添加关闭万象、开启万象的 Rime 对照组和本地模型重排组。
+
 从 FuyaoKeyboardLM 根目录使用下列主机命令比较原始词元和实际候选。输入仅限独立合成 JSONL，每行包含场景 kind、前文 context、单个目标字符 target 和空字符串 pinyin。必须使用新的报告路径。标点首选与只提供标点分别统计。主机时间含 JVM 与 Python 的通信开销。
 
 ```sh
