@@ -156,7 +156,6 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                 dictionaryId = next.learningDictionary
                 LocalLearning.prepare()
                 activeSpelling = FuzzyPinyin.fromDirections(next.fuzzy)
-                if (next.method == "pinyin" && next.supportsMandarinModel) lifecycle.lifecycleScope.launch { TextModels.loadKnowledge() }
                 updateEntry(if (ascii || bypass) english else next.entry())
                 if (!bypass) refreshNative()
             } else {
@@ -207,8 +206,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             if (decoder == "pinyin" && composition.whole && owner?.keyTrace?.hasTaps() == true) {
                 keyEvidence = owner.keyTrace.evidence(raw, activeSpelling, KeyLearning.current(modelTicket))
             }
-            composition.replace(NativeCandidates.lookup(active, raw, composition.whole && owner?.canRecall == true, keyEvidence),
-                pinyin = decoder == "pinyin")
+            composition.replace(NativeCandidates.lookup(active, raw, composition.whole && owner?.canRecall == true,
+                keyEvidence, composition.prefix, composition.session), pinyin = decoder == "pinyin")
         }
         compositionCode = composition.code
         val start = if (paged) composition.page * NativeComposition.PAGE else 0
@@ -670,8 +669,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             }
             lifecycle.lifecycleScope.launch {
                 // Recompute an open native composition after a cold load, replacement or clear.
-                combine(TextModels.knowledgeStatus, NativeLexicons.revision,
-                    ModelPolicy.restoration) { _, _, _ -> Unit }.collect {
+                combine(NativeLexicons.revision, ModelPolicy.restoration) { _, _ -> Unit }.collect {
                     onEngine {
                         if (native && !composition.empty) refreshNative()
                     }

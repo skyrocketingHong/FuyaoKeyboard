@@ -4,10 +4,10 @@ package ing.fuyaoskyrocket.keyboard.core
 import ing.fuyaoskyrocket.keyboard.profiles.decoderMethod
 import ing.fuyaoskyrocket.keyboard.profiles.isMandarin
 import ing.fuyaoskyrocket.keyboard.profiles.learningDictionary
-import ing.fuyaoskyrocket.keyboard.profiles.supportsMandarinModel
 import ing.fuyaoskyrocket.keyboard.profiles.traditionalOutput
 import ing.fuyaoskyrocket.keyboard.core.data.DataManager
 import ing.fuyaoskyrocket.keyboard.lm.*
+import ing.fuyaoskyrocket.keyboard.nativeime.NativeDecoder
 import ing.fuyaoskyrocket.keyboard.nativeime.NativeLexicons
 import ing.fuyaoskyrocket.keyboard.nativeime.NativeWord
 import ing.fuyaoskyrocket.keyboard.profiles.KeyboardProfile
@@ -15,12 +15,15 @@ import ing.fuyaoskyrocket.keyboard.profiles.KeyboardProfile
 /** Keep editing and exact dictionary lookup available even when no predictor is installed. */
 internal object NativeCandidates {
     fun lookup(
-        profile: KeyboardProfile, raw: String, personal: Boolean, evidence: KeyEvidence?
+        profile: KeyboardProfile, raw: String, personal: Boolean, evidence: KeyEvidence?,
+        prefix: String, session: NativeDecoder.Session
     ): List<NativeWord> {
         val method = profile.decoderMethod(raw)
-        val base = NativeLexicons.decode(method, raw, profile.fuzzy,
-            profile.abbreviate, profile.correct, 256)
         val pinyin = method == "pinyin"
+        val mixed = pinyin && profile.mixed
+        // Context is the confirmed part of this composition. This path never reads the editor.
+        val base = NativeLexicons.decode(method, raw, profile.fuzzy, profile.abbreviate, profile.correct, 256,
+            context = prefix, mixed = mixed, session = session)
         val personalHits = if (personal) {
             LocalLearning.recall("native:$method", profile.learningDictionary, raw, raw.takeIf { pinyin })
         } else emptyList()
@@ -37,35 +40,28 @@ internal object NativeCandidates {
             } else matches
             return distinctCandidates(original + preferred.items() + ordered)
         }
-        val mixed = pinyin && profile.mixed
         val original = if (mixed && raw.any { it.isUpperCase() || it.isDigit() }) {
             listOf(NativeWord(raw, raw.length))
         } else emptyList()
-        val extra = if (pinyin && profile.supportsMandarinModel && (mixed || raw.all { it in 'a'..'z' })) {
-            TextModels.knowledgeStatus.value?.lexicon?.exact(raw).orEmpty()
-                .filter { mixed || it.all { ch -> ch in '㐀'..'鿿' } }
-                .map { NativeWord(it, raw.length, inDictionary = true) }
-        } else emptyList()
         val learned = personalHits.filter { it.manual || mixed || it.text.all { c -> c in '㐀'..'鿿' } }
-        val mixedItems = if (mixed) mixedCandidates(raw, profile) else emptyList()
-        val words = mergeMandarin(profile, raw, base, learned, extra + original, mixedItems)
-        if (evidence != null && words.count { it.correction } > 1) {
+        val words = mergeMandarin(profile, raw, base, learned, original)
+        val ordered = if (evidence != null && words.count { it.correction } > 1) {
             val sorted = words.filter { it.correction }.sortedByDescending {
                 correctionEdit(raw, it)?.let(evidence::bonus) ?: 0.0
             }.iterator()
-            return words.map { if (it.correction) sorted.next() else it }
-        }
-        return if (profile.traditionalOutput) traditional(words) else words
+            words.map { if (it.correction) sorted.next() else it }
+        } else words
+        return if (profile.traditionalOutput) traditional(ordered) else ordered
     }
 
     fun mergeMandarin(
         profile: KeyboardProfile, raw: String,
-        base: List<NativeWord>, learned: List<Recall>, extra: List<NativeWord>, mixed: List<NativeWord>
+        base: List<NativeWord>, learned: List<Recall>, original: List<NativeWord>
     ): List<NativeWord> {
         val preferred = learned.filter { it.exact && (it.manual || it.established(System.currentTimeMillis())) }
         val primary = base.take(1).filter { it.consumed == raw.length && !it.correction }
-        val result = preferred.map { NativeWord(it.text, raw.length) } + primary + extra +
-            learned.map { NativeWord(it.text, raw.length) } + mixed + base
+        val result = preferred.map { NativeWord(it.text, raw.length) } + primary + original +
+            learned.map { NativeWord(it.text, raw.length) } + base
         val prioritized = prioritize(distinctCandidates(result), profile.fuzzyPriority, raw.length)
         val pins = preferred.filter { it.pinned }.mapTo(hashSetOf()) { it.text }
         return if (pins.isEmpty()) prioritized else prioritized.sortedByDescending { it.consumed == raw.length && it.text in pins }
@@ -100,28 +96,6 @@ internal object NativeCandidates {
         if (raw.length != intended.length) return null
         val at = raw.indices.singleOrNull { raw[it] != intended[it] } ?: return null
         return if (PinyinLexicon.adjacent(raw[at], intended[at])) KeyEdit(at, "${raw[at]}>${intended[at]}") else null
-    }
-
-    /** Match a short, known English word or a literal model number at either end of an input. */
-    private fun mixedCandidates(raw: String, profile: KeyboardProfile): List<NativeWord> {
-        if (raw.length !in 4..48 || !raw.all(Char::isLetterOrDigit)) return emptyList()
-        val matches = mutableListOf<NativeWord>()
-        fun combine(latin: String, code: String, prefix: Boolean) {
-            if (code.any { it !in 'a'..'z' } || latin.none(Char::isLetter)) return
-            val literal = latin.any { it.isUpperCase() || it.isDigit() }
-            if (!literal && NativeLexicons.decode("english", latin, emptySet(), false, false, 1)
-                    .none { it.text.equals(latin, true) }) return
-            val exact = NativeLexicons.decode("pinyin", code, profile.fuzzy, false, false, 1)
-                .firstOrNull { it.consumed == code.length && it.reading.replace(" ", "") == code } ?: return
-            val text = if (prefix) latin + exact.text else exact.text + latin
-            matches.add(NativeWord(text, raw.length))
-        }
-        for (n in minOf(10, raw.length - 2) downTo 2) {
-            combine(raw.take(n), raw.drop(n), true)
-            combine(raw.takeLast(n), raw.dropLast(n), false)
-            if (matches.size >= 2) break
-        }
-        return matches
     }
 
     private fun traditional(words: List<NativeWord>): List<NativeWord> {

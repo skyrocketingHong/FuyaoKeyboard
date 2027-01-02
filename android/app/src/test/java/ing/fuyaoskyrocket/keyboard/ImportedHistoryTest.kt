@@ -162,14 +162,14 @@ class ImportedHistoryTest {
         assertFalse(Recall("罕见",true,1,importedCount=1).established(100))
         val base = listOf(NativeWord("拟好",5))
         fun candidates(visible: Boolean) = NativeCandidates.mergeMandarin(profile,raw,base,
-            if (visible) learned else emptyList(),emptyList(),emptyList())
+            if (visible) learned else emptyList(),emptyList())
         assertEquals(base,candidates(false))
         val session = NativeComposition()
         raw.forEach { session.insert(it) }
         session.replace(candidates(true))
         assertEquals("你好",session.choose(session.words.first()))
         assertEquals(1,NativeCandidates.mergeMandarin(profile,raw,listOf(NativeWord("你好",5)),
-            learned,emptyList(),emptyList()).size)
+            learned,emptyList()).size)
     }
 
     @Test fun progressIsBasedOnProcessedWordsAndCancellationDoesNotReachCommit() {

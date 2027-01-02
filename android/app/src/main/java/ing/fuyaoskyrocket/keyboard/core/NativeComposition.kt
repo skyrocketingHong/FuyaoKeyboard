@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.core
 
+import ing.fuyaoskyrocket.keyboard.nativeime.NativeDecoder
 import ing.fuyaoskyrocket.keyboard.nativeime.NativeWord
 
 /** Only the unconfirmed tail is decoded. A partial choice never edits the host. */
 internal class NativeComposition {
     private data class Segment(val code: String, val text: String, val reading: String, val boundaries: List<Int>, val tail: String)
+    val session = NativeDecoder.Session()
     private val locked = ArrayDeque<Segment>()
     var raw = ""
         private set
@@ -32,6 +34,7 @@ internal class NativeComposition {
 
     private fun reset(next: String, position: Int = next.length) {
         raw = next
+        if (next.isEmpty()) session.clear()
         display = next
         displayOffsets = IntArray(0)
         caret = position
@@ -86,7 +89,7 @@ internal class NativeComposition {
         } else caret = (caret + delta).coerceIn(0, raw.length)
     }
 
-    fun replace(result: List<NativeWord>, pinyin: Boolean = false) {
+    fun replace(result: List<NativeWord>, pinyin: Boolean = result.any { it.boundaries.isNotEmpty() }) {
         words = result.filter { it.consumed in 1..raw.length && it.text.isNotEmpty() }
             .distinctBy { it.text to it.consumed }
         page = 0
