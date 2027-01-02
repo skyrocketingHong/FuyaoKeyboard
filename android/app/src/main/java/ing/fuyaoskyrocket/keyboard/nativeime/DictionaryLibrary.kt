@@ -17,7 +17,8 @@ internal data class LexiconIndex(val sha256: String, val sourceHash: String, val
 internal data class Lexicon(
     val id: String, val method: String, val active: LexiconIndex, val previous: LexiconIndex? = null,
     val enabled: Boolean = true, val priority: Int = 1, val category: String = "base",
-    val table: String = "", val paused: Boolean = false
+    val table: String = "", val paused: Boolean = false,
+    val customName: String = "", val autoUpdate: Boolean = true
 ) {
     val methods get() = METHODS.keys.filterTo(mutableSetOf()) { METHODS[it] == METHODS[method] }
 }
@@ -87,6 +88,7 @@ internal class DictionaryLibrary(private val folder: File) {
         val indexes = mutableMapOf<String, Dictionary>()
         val prior = loaded?.indexes.orEmpty()
         for (book in books) {
+            require(book.customName == book.customName.trim() && validDictionaryName(book.customName))
             require(hash.matches(book.id) && book.priority in 0..2 && book.category in dictionaryKinds &&
                 book.method in setOf("pinyin", "jyutping", "romaji", "english") && book.table.length <= 256)
             for (item in listOfNotNull(book.active, book.previous)) {

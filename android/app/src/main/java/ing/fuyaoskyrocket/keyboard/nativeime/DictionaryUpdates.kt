@@ -32,6 +32,7 @@ internal object DictionaryUpdates {
     private val scheduler get() = checkNotNull(app.getSystemService(JobScheduler::class.java))
     val automatic get() = prefs.getBoolean("automatic", true)
     fun subscribed(book: Lexicon) = prefs.contains(book.id)
+    fun fixedVersion(book: Lexicon) = prefs.getString(book.id, null)?.let(::latestDictionaryLink) != null
     fun host(book: Lexicon) = prefs.getString(book.id, null)?.let { Uri.parse(it).host }
 
     @Synchronized
@@ -72,16 +73,21 @@ internal object DictionaryUpdates {
     }
 
     suspend fun install(method: String, category: String, table: String, url: String, local: Uri?,
-                        progress: DownloadProgress?, expected: Lexicon? = null, background: Boolean = false) =
+                        progress: DownloadProgress?, expected: Lexicon? = null, background: Boolean = false,
+                        customName: String = "", autoUpdate: Boolean? = null) =
         withContext(Dispatchers.IO) {
             require((local != null && local.scheme == "content" && url.isEmpty()) ||
                 (local == null && url.length <= 4096 && validModelUrl(url) && '#' !in url))
-            require(table.length <= 256 && category in dictionaryKinds)
+            require(table.length <= 256 && category in dictionaryKinds && validDictionaryName(customName))
             writer.withLock {
                 val id = listOf(method, table, local?.toString() ?: url).joinToString("\u0000").encodeToByteArray().sha256()
                 val old = NativeLexicons.library.list().find { it.id == id }
                 if (expected != null) check(old == expected)
-                if (background && !automatic) return@withLock
+                if (background && old?.canAutoUpdate(subscribed(old), automatic) != true) return@withLock
+                val label = customName.trim().ifEmpty { old?.customName.orEmpty() }
+                val updates = autoUpdate ?: old?.autoUpdate ?: true
+                val configured = old?.copy(customName = label, autoUpdate = updates,
+                    category = category, paused = old.paused && expected == null)
                 val work = Files.createTempDirectory(app.cacheDir.toPath(), "native-table-").toFile()
                 try {
                     val present = old != null && NativeLexicons.library.hasIndex(old)
@@ -108,7 +114,11 @@ internal object DictionaryUpdates {
                         }
                         file
                     } else HttpDownloader.download(url, work.resolve("source"), LIMIT, progress, validator)
-                        ?: return@withLock
+                    if (source == null) {
+                        // A 304 still needs to publish user edits made while re-adding the source.
+                        if (configured != old) NativeLexicons.change(old, configured)
+                        return@withLock
+                    }
                     val hash = source.digest()
                     if (old?.active?.sourceHash != hash || !present) {
                         progress?.onProgress(0, 0)
@@ -122,17 +132,18 @@ internal object DictionaryUpdates {
                         compiler.build(index)
                         val dictionary = Dictionary.open(index, validate = true)
                         val active = LexiconIndex(dictionary.fileChecksum, hash, name, dictionary.entries)
-                        val next = old?.copy(active = active, previous = when {
-                            !present || old.active.sha256 == active.sha256 -> old.previous
-                            else -> old.active
+                        val next = configured?.copy(active = active, previous = when {
+                            !present || configured.active.sha256 == active.sha256 -> configured.previous
+                            else -> configured.active
                         }, paused = false)
                             ?: Lexicon(id, method, active, category = category, table = table,
+                                customName = label, autoUpdate = updates,
                                 priority = if (category in setOf("wiki", "moegirl", "names", "places", "poetry")) 0 else 1)
                         ensureActive()
                         if (background && !automatic) return@withLock
                         NativeLexicons.change(old, next, index)
-                    } else if (old.paused && !background) {
-                        NativeLexicons.change(old, old.copy(paused = false))
+                    } else if (configured != old) {
+                        NativeLexicons.change(old, configured)
                     }
                     if (local == null) rememberSource(id, url, hash, validator)
                 } finally {
@@ -150,7 +161,8 @@ class DictionaryUpdateJob : JobService() {
         task = app.coroutineScope.launch(Dispatchers.IO) {
             for (book in NativeLexicons.library.list()) {
                 if (!isActive || !DictionaryUpdates.automatic) break
-                if (!book.enabled || book.paused || !DictionaryUpdates.subscribed(book)) continue
+                if (!book.canAutoUpdate(DictionaryUpdates.subscribed(book), DictionaryUpdates.automatic) ||
+                    DictionaryUpdates.fixedVersion(book)) continue
                 try {
                     DictionaryUpdates.refresh(book, background = true)
                 } catch (cancel: CancellationException) {
