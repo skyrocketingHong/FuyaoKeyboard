@@ -83,6 +83,12 @@ internal class DictionaryImport : ViewModel() {
 
     // Preserve the draft across rotation without putting a private URL in saved instance state.
     var address by mutableStateOf("")
+    var table by mutableStateOf("")
+
+    fun clearSource() {
+        address = ""
+        table = ""
+    }
 
     fun run(done: Int = 0, action: suspend (DownloadProgress) -> Unit) {
         if (busy) return
@@ -101,7 +107,7 @@ internal class DictionaryImport : ViewModel() {
                         }
                     })
                 }
-                if (done == R.string.profiles_imported) address = ""
+                if (done == R.string.profiles_imported) clearSource()
                 message = done
             } catch (e: CancellationException) {
                 message = 0
@@ -138,13 +144,12 @@ internal fun DictionaryImportGroup(importer: DictionaryImport, enabled: Boolean,
     var dialog by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable(language) { mutableIntStateOf(language?.ordinal ?: 0) }
     var kind by rememberSaveable(language) { mutableIntStateOf(0) }
-    var table by rememberSaveable(language) { mutableStateOf("") }
     val address = importer.address
     val method = DictionaryLanguage.entries[selected].method
     val category = dictionaryKinds[kind]
     fun add(url: String, uri: Uri?) {
         if (!enabled || importer.busy) return
-        val path = table.trim()
+        val path = importer.table.trim()
         importer.run(R.string.profiles_imported) { progress ->
             DictionaryUpdates.install(method, category, path, url, uri, progress)
         }
@@ -154,12 +159,16 @@ internal fun DictionaryImportGroup(importer: DictionaryImport, enabled: Boolean,
         if (uri != null) add("", uri)
     }
     FuyaoSettingsGroup(stringResource(R.string.profiles_native)) {
-        SettingsAction(R.string.lexicon_add, enabled && !importer.busy) { dialog = true }
+        SettingsAction(R.string.lexicon_add, enabled && !importer.busy) {
+            if (importer.message == R.string.profiles_imported) kind = 0
+            dialog = true
+        }
         DictionaryFeedback(importer)
     }
     fun dismiss() {
         dialog = false
-        importer.address = ""
+        kind = 0
+        importer.clearSource()
     }
     DictionaryInput {
         FuyaoDialog(show = dialog, onDismissRequest = ::dismiss, title = stringResource(R.string.lexicon_add)) {
@@ -178,7 +187,7 @@ internal fun DictionaryImportGroup(importer: DictionaryImport, enabled: Boolean,
                     isError = address.isNotBlank() && !valid,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next,
                         autoCorrectEnabled = false))
-                FuyaoFormField(table, { if (it.length <= 256) table = it }, Modifier.fillMaxWidth(),
+                FuyaoFormField(importer.table, { if (it.length <= 256) importer.table = it }, Modifier.fillMaxWidth(),
                     label = stringResource(R.string.lexicon_table),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii,
                         imeAction = ImeAction.Done, autoCorrectEnabled = false))
