@@ -12,6 +12,52 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NativeCompositionTest {
+    @Test fun pinyinDisplaySpacesDoNotBecomeKeystrokes() {
+        val session = NativeComposition()
+        "shid".forEach { session.insert(it) }
+        val path = NativeWord("是的", 4, reading = "shi de", boundaries = listOf(0, 3))
+        session.replace(listOf(path), pinyin = true)
+        assertEquals("shi d", session.preedit)
+        session.insert('e')
+        session.replace(listOf(path.copy(consumed = 5)), pinyin = true)
+        assertEquals("shi de", session.preedit)
+        assertEquals(6, session.displayCaret)
+        assertEquals("shide", session.literal)
+        for (hit in 3..4) {
+            session.move(hit)
+            assertEquals(3, session.caret)
+        }
+        session.step(-1)
+        assertEquals(2, session.displayCaret)
+        session.step(1)
+        assertEquals(4, session.displayCaret)
+        session.delete()
+        assertEquals("shie", session.code)
+    }
+
+    @Test fun explicitSeparatorKeepsItsOwnRawOffsetAndLockedPrefixUsesCodePoints() {
+        val session = NativeComposition()
+        "xi'an".forEach { session.insert(it) }
+        session.replace(listOf(NativeWord("西安", 5, boundaries = listOf(0, 3))), pinyin = true)
+        assertEquals("xi an", session.preedit)
+        assertEquals("xi'an", session.literal)
+        session.move(3)
+        assertEquals(3, session.caret)
+        session.backspace()
+        assertEquals("xian", session.code)
+        session.clear()
+        "jixianshi".forEach { session.insert(it) }
+        assertNull(session.choose(NativeWord("𠮷先", 6, boundaries = listOf(0, 2))))
+        session.insert('d')
+        session.backspace()
+        assertEquals("𠮷先shi", session.literal)
+        session.move(3)
+        assertEquals(1, session.caret)
+        session.move(1)
+        assertEquals(2, session.caret)
+        assertEquals("jixianshi", session.raw)
+    }
+
     @Test fun prefixSelectionRetainsUndeliveredTailAndCanBeUndone() {
         val session = NativeComposition()
         "ni'hao".forEach { assertTrue(session.insert(it)) }

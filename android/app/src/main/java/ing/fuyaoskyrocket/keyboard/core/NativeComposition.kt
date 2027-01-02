@@ -5,7 +5,7 @@ import ing.fuyaoskyrocket.keyboard.nativeime.NativeWord
 
 /** Only the unconfirmed tail is decoded. A partial choice never edits the host. */
 internal class NativeComposition {
-    private data class Segment(val code: String, val text: String, val reading: String)
+    private data class Segment(val code: String, val text: String, val reading: String, val boundaries: List<Int>, val tail: String)
     private val locked = ArrayDeque<Segment>()
     var raw = ""
         private set
@@ -15,7 +15,11 @@ internal class NativeComposition {
         private set
     val prefix get() = locked.joinToString("") { it.text }
     val code get() = locked.joinToString("") { it.code } + raw
-    val preedit get() = prefix + raw
+    val literal get() = prefix + raw
+    private var display = ""
+    private var displayOffsets = IntArray(0)
+    val preedit get() = prefix + display
+    val displayCaret get() = prefix.length + (displayOffsets.getOrNull(caret) ?: caret)
     val empty get() = raw.isEmpty() && locked.isEmpty()
     val whole get() = locked.isEmpty() && raw.isNotEmpty() && caret == raw.length
     var words = emptyList<NativeWord>()
@@ -28,6 +32,8 @@ internal class NativeComposition {
 
     private fun reset(next: String, position: Int = next.length) {
         raw = next
+        display = next
+        displayOffsets = IntArray(0)
         caret = position
         words = emptyList()
         page = 0
@@ -41,9 +47,9 @@ internal class NativeComposition {
 
     fun backspace(): Boolean {
         if (empty) return false
-        if (locked.isNotEmpty() && (caret == 0 || caret == raw.length)) {
+        if (locked.isNotEmpty() && (caret == 0 || caret == raw.length && locked.last().tail == raw)) {
             val last = locked.removeLast()
-            reset(last.code + raw)
+            reset(last.code + raw, last.code.length + caret)
         } else if (caret > 0) reset(raw.removeRange(caret - 1, caret), caret - 1)
         return true
     }
@@ -52,18 +58,56 @@ internal class NativeComposition {
         if (caret < raw.length) reset(raw.removeRange(caret, caret + 1), caret)
     }
 
+    /** Touch positions count Unicode code points. A generated space has no corresponding keystroke. */
     fun move(position: Int) {
-        while (locked.isNotEmpty() && position < prefix.length) {
-            val last = locked.removeLast()
-            reset(last.code + raw, 0)
+        val fixed = prefix
+        val count = fixed.codePointCount(0, fixed.length)
+        if (position >= count) {
+            val hit = (position - count).coerceIn(0, display.length)
+            caret = if (displayOffsets.isEmpty()) hit else displayOffsets.indexOfFirst { it >= hit }
+            return
         }
-        caret = (position - prefix.length).coerceIn(0, raw.length)
+        var end = count
+        while (locked.isNotEmpty()) {
+            val last = locked.removeLast()
+            val length = last.text.codePointCount(0, last.text.length)
+            end -= length
+            val at = (position - end).coerceAtLeast(0)
+            val offset = if (length == last.boundaries.size) last.boundaries[at] else 0
+            reset(last.code + raw, offset)
+            if (position >= end) break
+        }
     }
 
-    fun replace(result: List<NativeWord>) {
+    fun step(delta: Int) {
+        if (caret == 0 && delta < 0 && locked.isNotEmpty()) {
+            val last = locked.removeLast()
+            reset(last.code + raw, last.code.length - 1)
+        } else caret = (caret + delta).coerceIn(0, raw.length)
+    }
+
+    fun replace(result: List<NativeWord>, pinyin: Boolean = false) {
         words = result.filter { it.consumed in 1..raw.length && it.text.isNotEmpty() }
             .distinctBy { it.text to it.consumed }
         page = 0
+        if (!pinyin) {
+            display = raw
+            displayOffsets = IntArray(0)
+            return
+        }
+        // Use the decoder's raw path, even for abbreviations and unfinished syllables.
+        // Reordering the published candidates asynchronously does not change this mapping.
+        val path = words.firstOrNull { !it.correction && it.boundaries.isNotEmpty() }
+        displayOffsets = IntArray(raw.length + 1)
+        display = buildString {
+            for (i in raw.indices) {
+                if (i > 0 && raw[i - 1] != '\'' && raw[i] != '\'' && path != null &&
+                    (i == path.consumed || i in path.boundaries)) append(' ')
+                displayOffsets[i] = length
+                append(if (raw[i] == '\'') ' ' else raw[i])
+            }
+            displayOffsets[raw.length] = length
+        }
     }
 
     fun turn(delta: Int) {
@@ -80,7 +124,7 @@ internal class NativeComposition {
         require(item.consumed in 1..raw.length)
         val tail = raw.drop(item.consumed).trimStart('\'')
         if (tail.isEmpty()) return prefix + item.text
-        locked.addLast(Segment(raw.dropLast(tail.length), item.text, item.reading))
+        locked.addLast(Segment(raw.dropLast(tail.length), item.text, item.reading, item.boundaries, tail))
         reset(tail)
         return null
     }

@@ -132,6 +132,10 @@ class NativeDecoderTest {
         fun words(raw: String, method: String = "pinyin", abbreviate: Boolean = true) =
             decoder.decode(method, raw, emptySet(), abbreviate, false, 48)
         assertEquals("你好世界", words("nihaoshijie").first().text)
+        assertEquals(listOf(0, 2, 5, 8), words("nihaoshijie").first().boundaries)
+        assertEquals(listOf(0, 3), words("ni'hao").first().boundaries)
+        assertEquals(listOf(0, 1), words("nh").first().boundaries)
+        assertEquals(listOf(0, 2), words("nih").first().boundaries)
         assertFalse(words("nihaoshijie").first().inDictionary)
         val entry = words("nihao").first { it.text == "你好" }
         assertTrue(entry.inDictionary)

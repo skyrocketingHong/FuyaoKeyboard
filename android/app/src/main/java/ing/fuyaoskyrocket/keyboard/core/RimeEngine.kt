@@ -207,7 +207,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             if (decoder == "pinyin" && composition.whole && owner?.keyTrace?.hasTaps() == true) {
                 keyEvidence = owner.keyTrace.evidence(raw, activeSpelling, KeyLearning.current(modelTicket))
             }
-            composition.replace(NativeCandidates.lookup(active, raw, composition.whole && owner?.canRecall == true, keyEvidence))
+            composition.replace(NativeCandidates.lookup(active, raw, composition.whole && owner?.canRecall == true, keyEvidence),
+                pinyin = decoder == "pinyin")
         }
         compositionCode = composition.code
         val start = if (paged) composition.page * NativeComposition.PAGE else 0
@@ -220,7 +221,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             })
         }.toTypedArray()
         val text = composition.preedit
-        val cursor = composition.prefix.length + composition.caret
+        val cursor = composition.displayCaret
         val whole = composition.whole && window.firstOrNull()?.let { it.consumed == raw.length && !it.correction } == true
         val frame = RimeFrame("", text, text.take(cursor).encodeToByteArray().size, schema, active.name,
             false, 0, start > 0, start + window.size < composition.words.size, base, true, whole)
@@ -283,7 +284,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         if (!literal && target == null && composition.words.firstOrNull()?.let {
                 it.consumed == composition.raw.length && !it.correction
             } == true && chooseNative(0, true)) return
-        val text = composition.preedit
+        val text = composition.literal
         // Enter can confirm a literal word in the English profile. Do not store unfinished
         // phonetic codes, a programmatic commit or a temporary direct-English keystroke.
         val receipt = if (literal && target == null && profile?.method == "english" && composition.whole) {
@@ -318,8 +319,8 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                 KeySymMapping.KeySym_Return -> { finishNative(literal = true); return true }
                 KeySymMapping.KeySym_Escape -> { clearComposition(); return true }
                 KeySymMapping.KeySym_Delete -> composition.delete()
-                KeySymMapping.KeySym_Left -> composition.move(composition.prefix.length + composition.caret - 1)
-                KeySymMapping.KeySym_Right -> composition.move(composition.prefix.length + composition.caret + 1)
+                KeySymMapping.KeySym_Left -> composition.step(-1)
+                KeySymMapping.KeySym_Right -> composition.step(1)
                 KeySymMapping.KeySym_Home -> composition.move(0)
                 KeySymMapping.KeySym_End -> composition.move(composition.preedit.length)
                 KeySymMapping.KeySym_Page_Up, KeySymMapping.KeySym_Page_Down -> {

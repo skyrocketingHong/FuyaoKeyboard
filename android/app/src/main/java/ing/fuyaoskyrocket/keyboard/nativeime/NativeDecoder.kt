@@ -10,7 +10,8 @@ internal class NativeDecoder(private val dict: Dictionary) {
     @Volatile private var cache: Pair<Profile, NativeSpelling>? = null
 
     private data class Arc(val to: Int, val id: Int, val penalty: Int, val corrected: Boolean, val fuzzy: Boolean = false)
-    private data class Prefix(val node: Int, val reading: String, val penalty: Int, val corrected: Boolean, val fuzzy: Boolean = false)
+    private data class Prefix(val node: Int, val reading: String, val penalty: Int, val corrected: Boolean,
+                              val fuzzy: Boolean = false, val boundaries: List<Int> = emptyList())
     private data class Result(val word: NativeWord, val score: Int, val exact: Boolean = true)
 
     private fun spelling(method: String, fuzzy: Set<String>): NativeSpelling {
@@ -62,7 +63,8 @@ internal class NativeDecoder(private val dict: Dictionary) {
                                 root == 0 && text.length == 1 -> 16000
                                 else -> 14500
                             }
-                            words += Result(NativeWord(text, consumed, head.corrected, head.reading, head.fuzzy, inDictionary = true),
+                            words += Result(NativeWord(text, consumed, head.corrected, head.reading, head.fuzzy,
+                                inDictionary = true, boundaries = head.boundaries),
                                 score - cost - head.penalty, head.penalty == 0)
                         }
                     }
@@ -76,7 +78,8 @@ internal class NativeDecoder(private val dict: Dictionary) {
                         val part = dict.units[arc.id]
                         val reading = if (root == 2 || head.reading.isEmpty()) head.reading + part else head.reading + " " + part
                         active[arc.to - start] += Prefix(node, reading, head.penalty + arc.penalty,
-                            head.corrected || arc.corrected, head.fuzzy || arc.fuzzy)
+                            head.corrected || arc.corrected, head.fuzzy || arc.fuzzy,
+                            if (method == "pinyin") head.boundaries + pos else emptyList())
                     }
                 }
                 if (words.isEmpty()) continue
@@ -93,7 +96,8 @@ internal class NativeDecoder(private val dict: Dictionary) {
                             val join = if (root == 2) "" else " "
                             Result(NativeWord(prev.word.text + part.word.text, consumed,
                                 prev.word.correction || part.word.correction, prev.word.reading + join + part.word.reading,
-                                prev.word.fuzzy || part.word.fuzzy),
+                                prev.word.fuzzy || part.word.fuzzy,
+                                boundaries = prev.word.boundaries + part.word.boundaries),
                                 prev.score + part.score, prev.exact && part.exact)
                         }
                         beams[pos].add(result)

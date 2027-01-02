@@ -78,8 +78,10 @@ internal object NativeCandidates {
             val key = word.text to word.consumed
             val first = result[key]
             if (first == null) result[key] = word
-            else if (word.inDictionary && !first.inDictionary) result[key] = first.copy(
-                inDictionary = true, reading = first.reading.ifEmpty { word.reading })
+            else if (word.inDictionary && !first.inDictionary || first.boundaries.isEmpty() && word.boundaries.isNotEmpty()) {
+                result[key] = first.copy(inDictionary = first.inDictionary || word.inDictionary,
+                    reading = first.reading.ifEmpty { word.reading }, boundaries = first.boundaries.ifEmpty { word.boundaries })
+            }
         }
         return result.values.toList()
     }

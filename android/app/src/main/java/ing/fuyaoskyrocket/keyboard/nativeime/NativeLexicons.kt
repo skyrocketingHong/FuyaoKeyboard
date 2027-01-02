@@ -22,7 +22,9 @@ internal data class NativeWord(
     val text: String, val consumed: Int, val correction: Boolean = false, val reading: String = "",
     val fuzzy: Boolean = false,
     // A whole entry from an installed dictionary, as opposed to a synthesized path or a literal.
-    val inDictionary: Boolean = false
+    val inDictionary: Boolean = false,
+    // Start offsets of the typed syllables, not offsets into the normalized reading.
+    val boundaries: List<Int> = emptyList()
 )
 
 internal object NativeLexicons {
