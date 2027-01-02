@@ -4,7 +4,10 @@
     <string name="rime_custom_phrases">Custom phrases</string>
     <string name="rime_config_transfer">Back up or restore Rime configuration</string>
     <string name="sync_rime_only">Rime synced. Personal dictionary sync is paused while learning is off.</string>
-    <string name="backup_native_base">Base dictionary (all languages)</string>
+    <string name="backup_native_base">Native dictionaries and previous versions (all languages)</string>
     <string name="backup_requires_rime">To merge Rime user dictionaries, select Rime schemas or install them first.</string>
     <string name="backup_legacy_requires_rime">Select Rime schemas for first-time setup.</string>
+    <string name="backup_old_dynamic">Legacy dynamic dictionary</string>
+    <string name="backup_personal_history">Personal dictionary and input history</string>
+    <string name="backup_dictionary_blocked">This dictionary format is unsupported and will be skipped.</string>
 </resources>

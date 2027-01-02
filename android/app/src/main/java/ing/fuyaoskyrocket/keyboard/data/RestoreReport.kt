@@ -19,7 +19,7 @@ internal data class RestoreReport(
     companion object {
         fun portable(manifest: BackupManifest, selected: Set<BackupPart>, blocked: Set<BackupPart>,
                      complete: Boolean, prepareSpeech: Boolean): RestoreReport {
-            val attention = blocked.toMutableSet()
+            val attention = (blocked - BackupPart.NativeBase - BackupPart.Dynamic).toMutableSet()
             if (!complete) attention.add(BackupPart.PersonalModels)
             if (prepareSpeech) attention.add(BackupPart.Npu)
             return RestoreReport(manifest.timestamp, selected - attention,

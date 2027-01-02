@@ -13,7 +13,7 @@ import ing.fuyaoskyrocket.keyboard.data.theme.ThemeFilesManager
 import ing.fuyaoskyrocket.keyboard.input.KeyboardFallback
 import ing.fuyaoskyrocket.keyboard.input.voice.*
 import ing.fuyaoskyrocket.keyboard.lm.*
-import ing.fuyaoskyrocket.keyboard.nativeime.Dictionary
+import ing.fuyaoskyrocket.keyboard.nativeime.DictionaryLibrary
 import ing.fuyaoskyrocket.keyboard.rime.RimeRepository
 import ing.fuyaoskyrocket.keyboard.rime.backup.BackupProtection
 import ing.fuyaoskyrocket.keyboard.rime.backup.RimeSyncArchive
@@ -39,7 +39,7 @@ internal class KeyboardBackup(
             if (Phrases in selected) SavedPhrases.stable { clipboard() } else clipboard()
         }
         suspend fun models() {
-            if (TextModel in selected || Dynamic in selected) TextModels.stableFiles { phrases() } else phrases()
+            if (TextModel in selected) TextModels.stableFiles { phrases() } else phrases()
         }
         if (Speech in selected || Npu in selected) VoiceRuntime.stableFiles { models() } else models()
     }
@@ -87,7 +87,7 @@ internal class KeyboardBackup(
     /** Pin the same files used for the archive before testing for an unchanged scheduled run. */
     suspend fun exportSnapshot(destination: File, selected: Set<BackupPart>, idleOnly: Boolean,
                                includeHistory: Boolean, unchanged: (suspend (String) -> Boolean)?): BackupManifest? = with(source) {
-        require(selected.none { it in BackupPart.restoreOnly })
+        require(selected.none { it in BackupPart.nonExportable })
         val snapshot = work.resolve("snapshot")
         suspend fun collect(part: BackupPart, action: suspend () -> Unit) {
             report(TransferProgress(TransferProgress.Stage.Scan, category = part))
@@ -130,8 +130,7 @@ internal class KeyboardBackup(
                     }
                     val dir = part.directory(snapshot)
                     if (part == TextModel) TextModels.modelFiles(dir).forEach { ModelPackage.read(it) }
-                    if (part == NativeBase && dir.exists()) Dictionary.open(dir.resolve(base.name), validate = true)
-                    if (part == Dynamic && dir.exists()) KnowledgeStore(dir).checkArchive()
+                    if (part == NativeBase && dir.exists()) DictionaryLibrary(dir).validateBackup()
                     if (part == Speech || part == Npu) {
                         for ((file, asset) in speechAssets) {
                             val copy = dir.resolve(file.name)
@@ -179,7 +178,8 @@ internal class KeyboardBackup(
     fun incompatible(inventory: PortableArchive.Inventory): Set<BackupPart> = with(source) {
         val manifest = inventory.manifest
         if (Npu in manifest.sizes && (speech.issue != null || speech.universal ||
-            !inventory.contains(Npu, "${speech.contextModel?.sha}.tar.bz2"))) setOf(Npu) else emptySet()
+            !inventory.contains(Npu, "${speech.contextModel?.sha}.tar.bz2"))) inventory.unsupported + Npu
+        else inventory.unsupported
     }
 
     suspend fun acceptsCalibration(): Boolean {
@@ -213,16 +213,11 @@ internal class KeyboardBackup(
                     tx.put(KeyLearning.calibrationFile(), sealed)
                 } finally { encoded.fill(0) }
             }
+            require(Dynamic !in selected)
             if (NativeBase in selected) {
-                val staged = NativeBase.directory(work).resolve(base.name)
-                require(staged.parentFile!!.listFiles()!!.single() == staged)
-                Dictionary.open(staged, validate = true)
+                val staged = NativeBase.directory(work)
+                DictionaryLibrary(staged).validateBackup()
                 tx.put(base, staged)
-            }
-            if (Dynamic in selected) {
-                val staged = Dynamic.directory(work)
-                KnowledgeStore(staged).checkArchive(KnowledgeStore(knowledge))
-                tx.put(knowledge, staged)
             }
             // Validate the entire legacy attachment before changing any files or native records.
             // Its frequencies join the same database commit as the selected language packets.

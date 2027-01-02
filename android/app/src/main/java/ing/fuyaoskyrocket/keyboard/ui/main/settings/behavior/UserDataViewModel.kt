@@ -70,11 +70,12 @@ internal sealed interface TransferState {
         val manifest: BackupManifest, val blocked: Set<BackupPart>,
         val selected: Set<BackupPart> = manifest.sizes.keys - blocked - BackupPart.KeyCalibration,
         val decision: CompletableDeferred<Set<BackupPart>> = CompletableDeferred(),
+        val inputSources: Set<BackupPart>,
         val hasLocalSchemas: Boolean = false
     ) : TransferState {
         val needsSchemas get() = BackupPart.Dictionaries in selected && !hasLocalSchemas && BackupPart.Schemas !in selected
         fun canRestore(firstInstall: Boolean) = selected.isNotEmpty() && !needsSchemas &&
-            (!firstInstall || BackupPart.Schemas in selected || BackupPart.NativeBase in selected)
+            (!firstInstall || selected.any { it in inputSources })
     }
     data class Save(
         val filename: String, val size: Long, val manifest: BackupManifest?,
@@ -345,6 +346,7 @@ internal class UserDataViewModel : ViewModel() {
                 if (firstInstall && !inventory.hasInputSource(inventory.manifest.sizes.keys)) throw MissingSchema()
                 val backup = KeyboardBackup(workspace, protection, ::report)
                 val review = TransferState.Inventory(inventory.manifest, backup.incompatible(inventory),
+                    inputSources = inventory.inputSources,
                     hasLocalSchemas = BackupPart.Dictionaries in inventory.manifest.sizes && RimeRepository.files.hasSchemaSource())
                 state.value = review
                 val parts = waitFor(review.decision).orEmpty()

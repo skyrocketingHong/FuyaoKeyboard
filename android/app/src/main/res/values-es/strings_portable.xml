@@ -6,13 +6,13 @@
     <string name="portable_retrain">Datos restaurados. Vuelve a entrenar los modelos personales incompatibles.</string>
     <string name="portable_choose">Selecciona los datos que quieres guardar.</string>
     <string name="portable_restore">Restaura solo copias de confianza. Se combinan el historial de palabras, los diccionarios de usuario de Rime y las frases guardadas. Los demás datos seleccionados se sustituyen. Vuelve a abrir la aplicación cuando se cierre.</string>
-    <string name="backup_legacy_imports">Importaciones antiguas de Rime (se añaden al mandarín)</string>
+    <string name="backup_legacy_imports">Importaciones anteriores de Rime (se añaden al historial de mandarín)</string>
     <string name="portable_missing">Sin datos</string>
     <string name="portable_skip">Sin seleccionar</string>
     <string name="portable_builtin">Incluido en la aplicación. Compilación local.</string>
     <string name="portable_npu_missing">Sin paquete transferible. Prepáralo en el dispositivo de destino.</string>
     <string name="portable_blocked">Dispositivo o modelo incompatible. Vuelve a prepararlo.</string>
-    <string name="portable_require">Para la configuración inicial, elige el diccionario base nativo o esquemas de Rime.</string>
+    <string name="portable_require">Para la configuración inicial, elige una colección con un diccionario nativo activado o selecciona esquemas de Rime.</string>
     <string name="portable_detail">%1$d archivos, %2$s</string>
     <string name="portable_private">La copia se cifra con contraseña. Los modelos personales incluyen resúmenes de selección de palabras para su validación.</string>
     <string name="portable_settings">Ajustes, teclado y elementos recientes</string>

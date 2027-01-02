@@ -6,13 +6,13 @@
     <string name="portable_retrain">Data restored. Retrain personal models that did not match the merged records.</string>
     <string name="portable_choose">Choose what to back up.</string>
     <string name="portable_restore">Restore trusted backups only. Word history, Rime user dictionaries and saved phrases are merged. Other selected data is replaced. Reopen the app after it closes.</string>
-    <string name="backup_legacy_imports">Legacy Rime imports (merge into Mandarin)</string>
+    <string name="backup_legacy_imports">Legacy Rime imports (merge into Mandarin input history)</string>
     <string name="portable_missing">No data</string>
     <string name="portable_skip">Not selected</string>
     <string name="portable_builtin">Bundled with the app. Compile locally.</string>
     <string name="portable_npu_missing">No portable package. Prepare older caches on the target device.</string>
     <string name="portable_blocked">Incompatible device or model package. Prepare locally.</string>
-    <string name="portable_require">Select a native base dictionary or Rime schemas for first-time setup.</string>
+    <string name="portable_require">For initial setup, choose a collection with an enabled native dictionary or select Rime schemas.</string>
     <string name="portable_detail">%1$d files, %2$s</string>
     <string name="portable_private">Passphrase encryption protects the backup. Personal models include selection digests for validation.</string>
     <string name="portable_settings">Settings, keyboard and recent items</string>

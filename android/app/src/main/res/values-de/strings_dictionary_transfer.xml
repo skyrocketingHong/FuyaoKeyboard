@@ -4,7 +4,10 @@
     <string name="rime_custom_phrases">Eigene Phrasen</string>
     <string name="rime_config_transfer">Rime-Konfiguration sichern und wiederherstellen</string>
     <string name="sync_rime_only">Rime synchronisiert. Die Synchronisierung des persönlichen Wörterbuchs pausiert, solange das Lernen deaktiviert ist.</string>
-    <string name="backup_native_base">Basiswörterbuch (alle Sprachen)</string>
+    <string name="backup_native_base">Native Wörterbücher und frühere Versionen (alle Sprachen)</string>
     <string name="backup_requires_rime">Zum Zusammenführen von Rime-Wörterbüchern Rime-Schemata auswählen oder vorher installieren.</string>
     <string name="backup_legacy_requires_rime">Für die Ersteinrichtung sind Rime-Schemata erforderlich.</string>
+    <string name="backup_old_dynamic">Altes dynamisches Wörterbuch</string>
+    <string name="backup_personal_history">Eigenes Wörterbuch und Eingabeverlauf</string>
+    <string name="backup_dictionary_blocked">Dieses Wörterbuchformat wird nicht unterstützt und wird übersprungen.</string>
 </resources>

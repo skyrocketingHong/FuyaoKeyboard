@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.data
 
+import ing.fuyaoskyrocket.keyboard.nativeime.DictionaryLibrary
+import ing.fuyaoskyrocket.keyboard.nativeime.Lexicon
 import ing.fuyaoskyrocket.keyboard.rime.backup.BackupProtection
 import ing.fuyaoskyrocket.keyboard.rime.update.ZipCentralDirectory
 import ing.fuyaoskyrocket.keyboard.rime.update.copyEntry
@@ -31,8 +33,10 @@ internal enum class BackupPart {
         val languages = mapOf(PersonalMandarin to "pinyin", PersonalCantonese to "jyutping",
             PersonalJapanese to "romaji", PersonalEnglish to "english")
         val personal = languages.keys + PersonalModels
-        val resources = setOf(NativeBase, Dynamic)
-        val defaults = entries.toSet() - restoreOnly - KeyCalibration - Dynamic
+        // Keep Dynamic as a wire identifier so unrelated sections of old archives stay readable.
+        val nonExportable = restoreOnly + Dynamic
+        val resources = setOf(NativeBase)
+        val defaults = entries.toSet() - nonExportable - KeyCalibration
         val rime = setOf(Schemas, Dictionaries, Removed)
     }
 }
@@ -157,18 +161,24 @@ internal class PortableArchive(private val report: (TransferProgress) -> Unit) {
 
     internal class Inventory(
         val manifest: BackupManifest, private val payload: File,
-        private val entries: List<ZipCentralDirectory.Entry>
+        private val entries: List<ZipCentralDirectory.Entry>, nativeEnabled: Boolean?
     ) {
+        val unsupported = buildSet {
+            if (BackupPart.Dynamic in manifest.sizes) add(BackupPart.Dynamic)
+            if (BackupPart.NativeBase in manifest.sizes && nativeEnabled == null) add(BackupPart.NativeBase)
+        }
+        val inputSources = buildSet {
+            if (nativeEnabled == true) add(BackupPart.NativeBase)
+            if (hasSchema()) add(BackupPart.Schemas)
+        }
         fun contains(part: BackupPart, path: String) = entries.any { it.name == "${part.name}/$path" }
-        fun hasInputSource(selected: Set<BackupPart>): Boolean =
-            BackupPart.NativeBase in selected && contains(BackupPart.NativeBase, "native-base.fydict") ||
-                BackupPart.Schemas in selected && hasSchema()
+        fun hasInputSource(selected: Set<BackupPart>) = selected.any { it in inputSources }
 
         fun hasSchema() = entries.any { it.size > 0 && it.name.startsWith("Schemas/") &&
             it.name.count { c -> c == '/' } == 1 && it.name.endsWith(".schema.yaml") }
 
         fun extract(selected: Set<BackupPart>, report: (TransferProgress) -> Unit) {
-            require(selected.isNotEmpty() && manifest.sizes.keys.containsAll(selected))
+            require(selected.isNotEmpty() && manifest.sizes.keys.containsAll(selected) && selected.none { it in unsupported })
             val files = entries.filter { BackupPart.valueOf(it.name.substringBefore('/')) in selected }
             val total = files.sumOf { it.size }
             val staging = payload.parentFile!!
@@ -189,6 +199,24 @@ internal class PortableArchive(private val report: (TransferProgress) -> Unit) {
             }
             Files.delete(payload.toPath())
         }
+    }
+
+    /** Read only the bounded manifest during preview. Reject a retired or incomplete dictionary
+     * independently of the other sections. Full index validation precedes the restore transaction. */
+    private fun nativeEnabled(zip: ZipFile, files: List<ZipCentralDirectory.Entry>): Boolean? {
+        val prefix = "${BackupPart.NativeBase.name}/"
+        val pointer = files.singleOrNull { it.name == prefix + DictionaryLibrary.MANIFEST } ?: return null
+        if (pointer.size !in 1..262144 || files.any { it.size <= 0L }) return null
+        val bytes = ByteArrayOutputStream()
+        zip.copyEntry(pointer,bytes)
+        val books = try {
+            Json.decodeFromString<List<Lexicon>>(bytes.toByteArray().decodeToString(throwOnInvalidSequence = true))
+        } catch (_: IllegalArgumentException) { return null }
+        if (books.size !in 1..64 || books.distinctBy { it.id }.size != books.size) return null
+        val indexes = books.flatMap { listOfNotNull(it.active.fileName,it.previous?.fileName) }.toSet()
+        if (indexes.any { !INDEX_NAME.matches(it) } ||
+            files.map { it.name.removePrefix(prefix) }.toSet() != indexes + DictionaryLibrary.MANIFEST) return null
+        return books.any { it.enabled }
     }
 
     fun inspect(file: File, staging: File, protection: BackupProtection): Inventory {
@@ -221,7 +249,7 @@ internal class PortableArchive(private val report: (TransferProgress) -> Unit) {
                     manifest.sizes == groups.mapValues { it.value.sumOf { entry -> entry.size } } &&
                     manifest.counts == groups.mapValues { it.value.size })
                 require(files.sumOf { it.size } in 1..LIMIT)
-                return Inventory(manifest, zipFile, files)
+                return Inventory(manifest, zipFile, files, nativeEnabled(zip,groups[BackupPart.NativeBase].orEmpty()))
             }
         } catch (error: Throwable) {
             zipFile.delete()
@@ -244,6 +272,7 @@ internal class PortableArchive(private val report: (TransferProgress) -> Unit) {
 
     companion object {
         private const val PRODUCT = "FuyaoKeyboard/user-data/v1"
+        private val INDEX_NAME = Regex("[a-f0-9]{64}[.]idx")
         private const val INDEX = "manifest.json"
         private const val LIMIT = 0xfffffffeL
         private val MAGIC = "FUYAOKB1".encodeToByteArray()

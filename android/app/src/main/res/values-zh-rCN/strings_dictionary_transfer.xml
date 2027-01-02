@@ -4,7 +4,10 @@
     <string name="rime_custom_phrases">自定义短语</string>
     <string name="rime_config_transfer">备份与恢复 Rime 配置</string>
     <string name="sync_rime_only">已同步 Rime。个性化学习已关闭，用词记录同步已暂停。</string>
-    <string name="backup_native_base">基础词库（全部语言）</string>
+    <string name="backup_native_base">原生词库及上一版本（全部语言）</string>
     <string name="backup_requires_rime">合并 Rime 用户词库前，请同时选择 Rime 方案或先在本机安装方案。</string>
     <string name="backup_legacy_requires_rime">旧版备份首次恢复须包含 Rime 方案。</string>
+    <string name="backup_old_dynamic">旧版动态词库</string>
+    <string name="backup_personal_history">个人词库与输入历史</string>
+    <string name="backup_dictionary_blocked">不支持此词库格式，恢复时将跳过。</string>
 </resources>

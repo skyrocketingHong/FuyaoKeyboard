@@ -4,7 +4,10 @@
     <string name="rime_custom_phrases">Свои фразы</string>
     <string name="rime_config_transfer">Резервное копирование и восстановление настроек Rime</string>
     <string name="sync_rime_only">Синхронизация Rime завершена. Синхронизация личного словаря приостановлена, пока обучение отключено.</string>
-    <string name="backup_native_base">Базовый словарь (все языки)</string>
+    <string name="backup_native_base">Встроенные словари и предыдущие версии (все языки)</string>
     <string name="backup_requires_rime">Для объединения словарей Rime выберите схемы Rime или сначала установите их.</string>
     <string name="backup_legacy_requires_rime">Для первой настройки нужны схемы Rime.</string>
+    <string name="backup_old_dynamic">Старый динамический словарь</string>
+    <string name="backup_personal_history">Личный словарь и история ввода</string>
+    <string name="backup_dictionary_blocked">Этот формат словаря не поддерживается и будет пропущен.</string>
 </resources>

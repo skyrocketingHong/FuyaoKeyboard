@@ -8,6 +8,13 @@ import ing.fuyaoskyrocket.keyboard.lm.learningId
 import ing.fuyaoskyrocket.keyboard.lm.protectTo
 import ing.fuyaoskyrocket.keyboard.lm.readPacket
 import ing.fuyaoskyrocket.keyboard.rime.backup.BackupProtection
+import ing.fuyaoskyrocket.keyboard.nativeime.Dictionary
+import ing.fuyaoskyrocket.keyboard.nativeime.DictionaryCompiler
+import ing.fuyaoskyrocket.keyboard.nativeime.DictionaryLibrary
+import ing.fuyaoskyrocket.keyboard.nativeime.Lexicon
+import ing.fuyaoskyrocket.keyboard.nativeime.LexiconIndex
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import org.junit.Assert.*
@@ -50,17 +57,74 @@ class PortableArchiveTest {
         }
     }
 
-    @Test fun firstInstallRecognizesSelectedNativePackageWithoutRime() {
+    @Test fun firstInstallRestoresValidatedCurrentAndPreviousIndexesWithoutPrivateSubscriptions() = runBlocking {
+        val source = temp.newFolder()
+        suspend fun compile(text: String): LexiconIndex {
+            val compiler = DictionaryCompiler(temp.newFolder(),"pinyin")
+            compiler.add(listOf("ce","shi"),text,900)
+            val staged = temp.newFile()
+            compiler.build(staged)
+            val dictionary = Dictionary.open(staged,validate=true)
+            val item = LexiconIndex(dictionary.fileChecksum,"a".repeat(64),"demo",dictionary.entries)
+            staged.copyTo(source.resolve(item.fileName))
+            return item
+        }
+        val book = Lexicon("b".repeat(64),"pinyin",compile("测试"),compile("侧室"),priority=2)
+        val library = DictionaryLibrary(source)
+        source.resolve("subscriptions.xml").writeText("private")
+        BackupProtection(false,false,true,"test passphrase".toCharArray()).use { protection ->
+            for (enabled in listOf(true,false)) {
+                val manifest = listOf(book.copy(enabled=enabled))
+                source.resolve(DictionaryLibrary.MANIFEST).writeText(Json.encodeToString(manifest))
+                val archive = PortableArchive {}
+                val file = temp.newFile()
+                val parts = setOf(BackupPart.NativeBase)
+                for (index in library.files()) archive.add(BackupPart.NativeBase,index)
+                archive.snapshot(temp.newFolder(),parts,immutable=true)
+                archive.write(file,archive.manifest(parts,"27.3",false),protection)
+                val staging = temp.newFolder()
+                val inventory = archive.inspect(file,staging,protection)
+                assertFalse(inventory.hasSchema())
+                assertEquals(enabled,inventory.hasInputSource(parts))
+                assertFalse(inventory.hasInputSource(emptySet()))
+                assertTrue(inventory.unsupported.isEmpty())
+                assertFalse(inventory.contains(BackupPart.NativeBase,"subscriptions.xml"))
+                inventory.extract(parts) {}
+                val folder = BackupPart.NativeBase.directory(staging)
+                val restored = DictionaryLibrary(folder)
+                restored.validateBackup()
+                assertEquals(manifest,restored.list())
+                assertEquals(enabled,restored.available("pinyin"))
+                assertTrue(folder.resolve(book.previous!!.fileName).delete())
+                assertTrue(runCatching { restored.validateBackup() }.isFailure)
+            }
+        }
+    }
+
+    @Test fun obsoleteDictionariesDoNotBlockOtherSectionsOrCountAsInputSources() {
         val archive = PortableArchive {}
         val file = temp.newFile()
-        val parts = setOf(BackupPart.NativeBase, BackupPart.PersonalMandarin)
-        archive.add(BackupPart.NativeBase, temp.newFile().apply { writeText("fixture") }, "native-base.fydict")
-        BackupProtection(false, false, true, "test passphrase".toCharArray()).use { protection ->
-            archive.write(file, archive.manifest(parts, "27.3", false), protection)
-            val inventory = archive.inspect(file, temp.newFolder(), protection)
-            assertFalse(inventory.hasSchema())
-            assertTrue(inventory.hasInputSource(parts))
-            assertFalse(inventory.hasInputSource(parts - BackupPart.NativeBase))
+        val parts = setOf(BackupPart.NativeBase,BackupPart.Dynamic,BackupPart.PersonalMandarin)
+        val fixture = temp.newFile().apply { writeText("fixture") }
+        archive.add(BackupPart.NativeBase,fixture,"native-base.fydict")
+        archive.add(BackupPart.Dynamic,fixture,"active")
+        archive.add(BackupPart.PersonalMandarin,fixture,"data")
+        BackupProtection(false,false,true,"test passphrase".toCharArray()).use { protection ->
+            archive.write(file,archive.manifest(parts,"27.3",false),protection)
+            val staging = temp.newFolder()
+            val inventory = archive.inspect(file,staging,protection)
+            assertFalse(inventory.hasInputSource(parts))
+            assertEquals(setOf(BackupPart.NativeBase,BackupPart.Dynamic),inventory.unsupported)
+            assertThrows(IllegalArgumentException::class.java) { inventory.extract(parts) {} }
+            val selected = parts - inventory.unsupported
+            inventory.extract(selected) {}
+            assertEquals("fixture",BackupPart.PersonalMandarin.directory(staging).resolve("data").readText())
+            assertFalse(BackupPart.NativeBase.directory(staging).exists())
+            assertFalse(BackupPart.Dynamic.directory(staging).exists())
+            val report = RestoreReport.portable(inventory.manifest,selected,inventory.unsupported,true,false)
+            assertEquals(selected,report.restored)
+            assertEquals(inventory.unsupported,report.skipped)
+            assertTrue(report.attention.isEmpty())
         }
     }
 

@@ -24,7 +24,7 @@ import ing.fuyaoskyrocket.ui.component.*
 
 internal val BackupPart.label get() = when (this) {
     BackupPart.NativeBase -> R.string.backup_native_base
-    BackupPart.Dynamic -> R.string.native_dictionary_dynamic
+    BackupPart.Dynamic -> R.string.backup_old_dynamic
     BackupPart.Imported -> R.string.backup_legacy_imports
     BackupPart.PersonalMandarin -> R.string.native_dictionary_mandarin
     BackupPart.PersonalCantonese -> R.string.native_dictionary_cantonese
@@ -63,7 +63,7 @@ internal val BackupGroup.title get() = when (this) {
     BackupGroup.Appearance -> R.string.backup_appearance
     BackupGroup.Rime -> R.string.rime_title
     BackupGroup.Native -> R.string.native_dictionary_title
-    BackupGroup.Personal -> R.string.lm_terms
+    BackupGroup.Personal -> R.string.backup_personal_history
     BackupGroup.Input -> R.string.lm_mode
     BackupGroup.Voice -> R.string.voice_input_title
     BackupGroup.History -> R.string.backup_history_group
@@ -113,7 +113,7 @@ internal fun Selection(
         trailing = { select(available) }
     )
     for (group in BackupGroup.entries) {
-        val rows = group.parts.filter { if (manifest == null) it !in BackupPart.restoreOnly else it in manifest.selected }
+        val rows = group.parts.filter { if (manifest == null) it !in BackupPart.nonExportable else it in manifest.selected }
         if (rows.isEmpty()) continue
         val possible = group.parts intersect available
         val count = possible.count { it in selected }
@@ -125,6 +125,7 @@ internal fun Selection(
                 val info = catalog?.rows?.get(part)
                 val size = manifest?.sizes?.get(part)
                 val note = when {
+                    part in blocked && group == BackupGroup.Native -> stringResource(R.string.backup_dictionary_blocked)
                     part in blocked -> stringResource(R.string.portable_blocked)
                     size != null -> stringResource(part.restoreAction) + " (" + sizeLabel(size) + ")"
                     info?.status == Availability.Ready -> if (info.count == 0) sizeLabel(info.bytes)
