@@ -332,7 +332,7 @@ internal fun PersonalWordList(
     FuyaoBackHandler(active && expanded != null) { expanded = null }
     val prefs = AppPrefs.getInstance().keyboard
     rememberPreferenceRevision(prefs)
-    FuyaoLazyPage(Modifier.deleteViewport(exits), state = list, padding = padding, safe = false) {
+    FuyaoLazyPage(Modifier.deleteViewport(exits), state = list, padding = padding) {
         item { languagePicker() }
         if (tools.selected == null) {
             if (history && language == DictionaryLanguage.Mandarin) item {

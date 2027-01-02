@@ -99,7 +99,7 @@ private fun PersonalVersions() {
         if (training.running || failed || loaded >= 0L && target == null) pending = null
     }
     FuyaoBackHandler(expanded != null && pending == null) { expanded = null }
-    SettingsScreen(privateContent = true, viewPort = Modifier.deleteViewport(exits)) {
+    SettingsScreen(privateContent = true, viewPort = Modifier.deleteViewport(exits), progressiveEdge = true) {
         if (training.running) PageProgress(stringResource(R.string.personal_model_training))
         if (editError) PageNote(stringResource(R.string.personal_version_failed))
         when {

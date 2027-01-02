@@ -127,12 +127,12 @@ internal fun centeredPadding(insets: PaddingValues, width: Dp, limit: Dp): Paddi
 
 @Composable
 internal fun SettingsScreen(modifier: Modifier = Modifier, privateContent: Boolean = false,
-    viewPort: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    viewPort: Modifier = Modifier, progressiveEdge: Boolean = !privateContent,
+    content: @Composable ColumnScope.() -> Unit) {
     val scroll = rememberScrollState()
     SettingsScaffold(modifier, scrollState = scroll, allowSampling = !privateContent) { insets ->
-        // Keep the viewport and content on the same FuyaoUI path. A private page never
-        // registers a glass source or passes its full text through a custom render effect.
-        FuyaoPage(modifier = viewPort, state = scroll, padding = insets, safe = !privateContent) {
+        // A local scroll edge does not require registering the page as a toolbar glass source.
+        FuyaoPage(modifier = viewPort, state = scroll, padding = insets, safe = progressiveEdge) {
             content()
             Spacer(Modifier.height(12.dp))
         }

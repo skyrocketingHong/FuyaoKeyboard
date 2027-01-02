@@ -59,7 +59,7 @@ internal fun DictionaryCatalog(
     val importer = viewModel<DictionaryImport>()
     val update by RimeUpdateService.manager.state.collectAsStateWithLifecycle()
     var automatic by remember { mutableStateOf(DictionaryUpdates.automatic) }
-    FuyaoLazyPage(state = list, padding = padding, safe = false) {
+    FuyaoLazyPage(state = list, padding = padding) {
         item { languagePicker() }
         if (migrationFailed && language == DictionaryLanguage.Mandarin) item { MigrationRetry(tools) }
         item {
@@ -143,7 +143,7 @@ private fun ResourceWords(
         }
     }
     RememberWordPosition(query, list, words != null || failed)
-    FuyaoLazyPage(state = list, padding = padding, safe = false) {
+    FuyaoLazyPage(state = list, padding = padding) {
         item { DictionaryActions(resource, importer) }
         item { WordSearch(query, R.string.native_dictionary_base_search) }
         val results = words
