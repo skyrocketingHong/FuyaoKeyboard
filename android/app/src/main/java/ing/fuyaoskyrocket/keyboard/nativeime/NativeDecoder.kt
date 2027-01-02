@@ -7,7 +7,8 @@ internal data class DecoderSource(val dictionary: Dictionary, val boost: Int = 0
 
 /** A local dictionary supplies both initial candidates and recovery when inference is unavailable.
  * Every returned span is measured in the original keystrokes, including explicit separators. */
-internal class NativeDecoder(private val sources: List<DecoderSource>) {
+internal class NativeDecoder(sources: List<DecoderSource>) {
+    private val sources = sources.sortedByDescending { it.boost }.distinctBy { it.dictionary }
     constructor(dict: Dictionary) : this(listOf(DecoderSource(dict)))
 
     private data class Profile(val method: String, val fuzzy: Set<String>, val mixed: Boolean)
@@ -79,7 +80,7 @@ internal class NativeDecoder(private val sources: List<DecoderSource>) {
         private val valid = !repair || canSpell(index.spelling, code)
         private val columns = ArrayList<Column>(code.length + 1)
         private val contextScores = HashMap<String, Int>()
-        private var budget = 180_000
+        private var budget = 0
 
         fun run(previous: Search?): List<NativeWord> {
             if (code.isEmpty()) return emptyList()
@@ -99,6 +100,9 @@ internal class NativeDecoder(private val sources: List<DecoderSource>) {
         private fun column(end: Int): Column {
             if (code.getOrNull(end) == '\'') return Column(emptyList(), emptyList(), emptyList())
             val stop = if (code[end - 1] == '\'') end - 1 else end
+            // A per-column limit keeps fresh and incremental searches identical, even
+            // for long, highly ambiguous abbreviations or many enabled dictionaries.
+            budget = 16_384
             val heads = ArrayList<Prefix>()
             val consumed = kana?.offsets?.get(end) ?: end
             for (at in stop - 1 downTo maxOf(0, stop - if (kana == null) 8 else 1)) {
@@ -129,7 +133,7 @@ internal class NativeDecoder(private val sources: List<DecoderSource>) {
                 dict.words(head.node, width) { text, score ->
                     if (head.corrected && score < 4200) return@words
                     val latin = mandarin && text.any { it.code < 128 }
-                    if (latin && !mixed) return@words
+                    if (latin && !mixed || mixed && !latin && head.boundaries.any { raw[it].isUpperCase() }) return@words
                     val boundaries = if (latin && head.boundaries.size == text.length)
                         head.boundaries.filterIndexed { i, _ -> i == 0 || text[i - 1].code >= 128 || text[i].code >= 128 }
                     else head.boundaries
@@ -217,7 +221,7 @@ internal class NativeDecoder(private val sources: List<DecoderSource>) {
         }
 
         private fun addLiterals(parts: MutableMap<Int, MutableList<Result>>, end: Int) {
-            if (raw.length !in 3..64 || raw[end - 1] == '\'') return
+            if (raw[end - 1] == '\'') return
             fun literal(at: Int, cost: Int) {
                 if (at == 0 && end == raw.length || columns[at].paths.isEmpty()) return
                 val text = raw.substring(at, end)
@@ -303,6 +307,12 @@ internal class NativeDecoder(private val sources: List<DecoderSource>) {
                 }
             }
             if (result.isEmpty()) ranked.take(2).forEach { add(it.word) }
+            // A single syllable can hide a valid alternate segmentation under dozens of
+            // homophones. Reserve one early slot for its strongest exact dictionary entry.
+            if (pinyin && best != null && best.exact && best.word.boundaries.size == 1) {
+                ranked.firstOrNull { it.exact && it.word.inDictionary && it.word.boundaries.size > 1 &&
+                    it.score >= best.score - 6000 }?.let { add(it.word) }
+            }
             if (kana != null) {
                 add(NativeWord(kana.text, kana.offsets.last(), reading = kana.text))
                 add(NativeWord(kana.katakana, kana.offsets.last(), reading = kana.text))

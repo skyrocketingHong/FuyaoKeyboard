@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.nativeime
 
+import ing.fuyaoskyrocket.keyboard.core.NativeComposition
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -52,6 +53,42 @@ class NativeLatticeTest {
         assertEquals("西安", decoder.decode("pinyin", "xi'an", emptySet(), true, true, 32).first().text)
     }
 
+    @Test fun preeditTracksTypedKeysAcrossAmbiguityAndPartialSelections() = runBlocking {
+        val decoder = NativeDecoder(listOf(source("shi de" to "是的", "shi" to "是", "ni hao" to "你好",
+            "xian" to "先", "xian" to "显", "xian" to "现", "xi an" to "西安")))
+        val composition = NativeComposition()
+        fun refresh() {
+            composition.replace(decoder.decode("pinyin", composition.raw, emptySet(), true, true, 48,
+                context = composition.prefix, session = composition.session))
+        }
+        fun type(keys: String) = keys.forEach {
+            assertTrue(composition.insert(it))
+            refresh()
+        }
+        type("shid")
+        assertEquals("shi d", composition.preedit)
+        type("e")
+        assertEquals("shi de", composition.preedit)
+        type("nihao")
+        assertEquals("shi de ni hao", composition.preedit)
+        assertNull(composition.choose(composition.words.first { it.text == "是的" && it.consumed == 5 }))
+        refresh()
+        assertEquals("是的ni hao", composition.preedit)
+        assertEquals("是的nihao", composition.literal)
+        composition.backspace()
+        refresh()
+        assertEquals("shi de ni hao", composition.preedit)
+        composition.clear()
+        type("xian")
+        assertEquals("xian", composition.preedit)
+        assertTrue(composition.words.take(3).any { it.text == "西安" })
+        composition.move(2)
+        type("'")
+        assertEquals("xi an", composition.preedit)
+        assertEquals("xi'an", composition.literal)
+        assertEquals("西安", composition.words.first().text)
+    }
+
     @Test fun mixedEntriesAndLiteralSpansRespectTheSwitch() = runBlocking {
         val base = source("zhu shou" to "助手", "a i zhu shou" to "AI助手", "5 g wang luo" to "5G网络",
             "shi" to "是")
@@ -62,6 +99,11 @@ class NativeLatticeTest {
         assertFalse(words("AIzhushou", false).any { it.text == "AI助手" })
         assertEquals("5G网络", words("5Gwangluo", true).first().text)
         assertEquals("是GPT助手", words("shiGPTzhushou", true).first().text)
+        val session = NativeDecoder.Session()
+        for (keys in listOf("A", "Az", "Azh", "Azhu", "Azhushou")) {
+            assertEquals(keys, words(keys, true),
+                decoder.decode("pinyin", keys, emptySet(), true, true, 48, mixed = true, session = session))
+        }
         assertTrue(decoder.decode("t9", "744", emptySet(), true, false, 8).any { it.text == "是" })
     }
 }
