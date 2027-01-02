@@ -82,6 +82,24 @@ class UserDataManagerTest {
         }
     }
 
+    @Test fun nativeSubscriptionsAndTheirRollbackCopiesNeverLeaveOrReplaceTheDevice() {
+        val names = listOf("$NATIVE_DICTIONARY_PREFERENCES.xml","$NATIVE_DICTIONARY_PREFERENCES.xml.bak")
+        for (name in names) root(Settings).resolve(name).writeText("private")
+        root(Settings).resolve("settings.xml").writeText("public")
+        val file = temporary.newFile()
+        manager.export(file,metadata)
+        ZipFile(file).use { zip ->
+            assertTrue(zip.getEntry("shared_prefs/settings.xml") != null)
+            for (name in names) assertTrue(zip.getEntry("shared_prefs/$name") == null)
+        }
+        val staging = temporary.newFolder()
+        val source = backup("shared_prefs/settings.xml","shared_prefs/${names[0]}","shared_prefs/${names[1]}",prefix="old/")
+        val preview = manager.inspect(source,staging,metadata.packageName)
+        assertEquals("settings.xml",preview.items.single().path)
+        manager.restore(staging,preview,setOf(Settings))
+        for (name in names) assertEquals("private",root(Settings).resolve(name).readText())
+    }
+
     @Test fun legacyRestoreKeepsRimeInstallationLocal() {
         val existing = root(External).resolve("data/rime/installation.yaml")
         existing.parentFile!!.mkdirs()

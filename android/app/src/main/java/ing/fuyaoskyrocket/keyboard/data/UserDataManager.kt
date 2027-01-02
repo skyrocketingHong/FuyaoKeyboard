@@ -22,6 +22,12 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 internal const val CLIPBOARD_DB = "clbdb"
+internal const val NATIVE_DICTIONARY_PREFERENCES = "native_dictionary_sources"
+
+// A source URL can contain private query parameters. Neither the current XML nor its
+// Android rollback copy may be sent to another device or replaced by a legacy ZIP.
+private fun localSubscription(path: String) =
+    path.substringBefore('/').removeSuffix(".bak") == "$NATIVE_DICTIONARY_PREFERENCES.xml"
 
 internal enum class UserDataPart(val folder: String) {
     Settings("shared_prefs"), Databases("databases"), External("external"),
@@ -96,6 +102,7 @@ internal class UserDataManager(
                 if (file == root) return@forEach
                 val path = file.relativeTo(root).invariantSeparatorsPath
                 checkPath("${part.folder}/$path")
+                if (part == UserDataPart.Settings && localSubscription(path)) return@forEach
                 val isDir = Files.isDirectory(file.toPath(), NOFOLLOW_LINKS)
                 require(isDir || Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS))
                 items += Item(part, if (isDir) "$path/" else path, if (isDir) 0 else file.length())
@@ -143,7 +150,11 @@ internal class UserDataManager(
         require(entries.all { it.name.startsWith(prefix) })
         val meta = requireNotNull(entries.singleOrNull { it.name == prefix + METADATA })
         require(meta.size in 1..65536)
-        val files = entries.filterNot { it.isDirectory || it == meta }
+        val files = entries.filterNot {
+            val path = it.name.removePrefix(prefix)
+            it.isDirectory || it == meta || path.startsWith("${UserDataPart.Settings.folder}/") &&
+                localSubscription(path.substringAfter('/'))
+        }
         val items = files.map { entry ->
             val path = entry.name.removePrefix(prefix)
             val folder = path.substringBefore('/')
