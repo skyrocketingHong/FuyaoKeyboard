@@ -1,8 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
 <resources>
-    <string name="dictionary_base_installed">Установлен для всех языков (%1$s)</string>
-    <string name="dictionary_base_import">Не установлен. Импортируйте файл .fydict для всех языков.</string>
-    <string name="dictionary_dynamic_installed">Установлена версия %1$d</string>
-    <string name="dictionary_dynamic_import">Не установлен. Импортируйте или скачайте подписанный ZIP-архив.</string>
+    <string name="lexicon_add">Добавить словарь</string>
+    <string name="lexicon_download">Скачать</string>
+    <string name="lexicon_kind">Категория</string>
+    <string name="lexicon_extended">Общая лексика</string>
+    <string name="lexicon_trending">Новые слова</string>
+    <string name="lexicon_slang">Интернет-сленг</string>
+    <string name="lexicon_mixed">Китайский и английский</string>
+    <string name="lexicon_wiki">Википедия</string>
+    <string name="lexicon_moegirl">Moegirlpedia</string>
+    <string name="lexicon_names">Имена</string>
+    <string name="lexicon_places">Топонимы</string>
+    <string name="lexicon_idioms">Устойчивые выражения</string>
+    <string name="lexicon_poetry">Поэзия</string>
+    <string name="lexicon_priority">Приоритет словаря</string>
+    <string name="lexicon_low">Низкий</string>
+    <string name="lexicon_standard">Обычный</string>
+    <string name="lexicon_high">Высокий</string>
+    <string name="lexicon_auto">Проверять ежедневно в безлимитных сетях</string>
+    <string name="lexicon_update">Проверить обновления</string>
+    <string name="lexicon_rollback">Вернуть предыдущую версию</string>
+    <string name="lexicon_table">Таблица в ZIP (необязательно)</string>
+    <string name="lexicon_failed">Не удалось обновить словарь. Проверьте источник, формат и свободное место.</string>
+    <string name="lexicon_remove">Удалить %1$s? Личные записи и история сохранятся.</string>
+    <string name="lexicon_checked">Проверка завершена</string>
+    <string name="lexicon_paused">Автообновление приостановлено. Для возобновления проверьте обновления.</string>
 </resources>

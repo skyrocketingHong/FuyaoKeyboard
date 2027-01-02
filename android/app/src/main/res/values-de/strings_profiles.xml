@@ -11,7 +11,7 @@
     <string name="profiles_romaji">Japanisch (Rōmaji)</string>
     <string name="profiles_english">Englisch</string>
     <string name="profiles_import">Offline-Wörterbuch importieren</string>
-    <string name="profiles_import_note">Die native Eingabe benötigt nur eine .fydict-Datei. Rime und Vorhersagemodelle sind optional.</string>
+    <string name="profiles_import_note">Vertrauenswürdigen HTTPS-Link eingeben oder eine Rime-Datei (.dict.yaml oder ZIP) öffnen. Native Eingabe funktioniert offline.</string>
     <string name="profiles_importing">Wörterbuch wird geprüft und installiert…</string>
     <string name="profiles_failed">Das Wörterbuch konnte nicht installiert werden. Prüfen Sie Dateiformat und freien Speicherplatz.</string>
     <string name="profiles_imported">Wörterbuch installiert</string>

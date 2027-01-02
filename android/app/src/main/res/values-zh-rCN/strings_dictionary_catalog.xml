@@ -1,8 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
 <resources>
-    <string name="dictionary_base_installed">已安装，全部语言共用（%1$s）</string>
-    <string name="dictionary_base_import">未安装，可导入全语言 .fydict 文件</string>
-    <string name="dictionary_dynamic_installed">已安装版本 %1$d</string>
-    <string name="dictionary_dynamic_import">未安装，可导入或下载签名 ZIP</string>
+    <string name="lexicon_add">添加词库</string>
+    <string name="lexicon_download">下载</string>
+    <string name="lexicon_kind">词库类别</string>
+    <string name="lexicon_extended">通用扩展</string>
+    <string name="lexicon_trending">流行新词</string>
+    <string name="lexicon_slang">网络用语</string>
+    <string name="lexicon_mixed">中英混输</string>
+    <string name="lexicon_wiki">维基百科</string>
+    <string name="lexicon_moegirl">萌娘百科</string>
+    <string name="lexicon_names">人名</string>
+    <string name="lexicon_places">地名</string>
+    <string name="lexicon_idioms">成语俗语</string>
+    <string name="lexicon_poetry">古诗词</string>
+    <string name="lexicon_priority">词库优先级</string>
+    <string name="lexicon_low">低</string>
+    <string name="lexicon_standard">标准</string>
+    <string name="lexicon_high">高</string>
+    <string name="lexicon_auto">每天在非计费网络下检查更新</string>
+    <string name="lexicon_update">检查更新</string>
+    <string name="lexicon_rollback">恢复上一版</string>
+    <string name="lexicon_table">ZIP 内的词表名（选填）</string>
+    <string name="lexicon_failed">词库更新失败，请检查来源、格式和可用空间。</string>
+    <string name="lexicon_remove">移除“%1$s”？个人词条和输入历史将保留。</string>
+    <string name="lexicon_checked">已检查更新</string>
+    <string name="lexicon_paused">回滚后已暂停自动更新，手动检查更新可恢复。</string>
 </resources>

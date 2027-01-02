@@ -112,8 +112,6 @@
     <string name="lm_dictionary_empty">Aún no hay palabras registradas.</string>
     <string name="lm_bind_hans">Modelo de chino simplificado</string>
     <string name="lm_terms_version">Diccionario %1$d. Importa el ZIP firmado para actualizarlo.</string>
-    <string name="lm_knowledge_version">Diccionario dinámico, versión %1$d</string>
-    <string name="lm_knowledge_restore">Restaurar el diccionario dinámico anterior</string>
     <string name="lm_terms_restore">Restaurar el diccionario anterior</string>
     <string name="lm_follow_default">Usar el modelo predeterminado</string>
     <string name="lm_profile_model">Modelo de predicción</string>

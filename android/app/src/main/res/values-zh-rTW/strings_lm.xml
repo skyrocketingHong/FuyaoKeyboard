@@ -112,8 +112,6 @@
     <string name="lm_dictionary_empty">尚無用詞記錄。</string>
     <string name="lm_bind_hans">簡體中文模型</string>
     <string name="lm_terms_version">簡體中文詞庫版本 %1$d，可透過「匯入 ZIP」更新已簽署的詞庫</string>
-    <string name="lm_knowledge_version">動態詞庫版本 %1$d</string>
-    <string name="lm_knowledge_restore">還原上一版動態詞庫</string>
     <string name="lm_terms_restore">還原上一版詞庫</string>
     <string name="lm_follow_default">跟隨預設模型</string>
     <string name="lm_profile_model">預測模型</string>

@@ -7,11 +7,8 @@
     <string name="native_dictionary_summary">Diccionarios e historial por idioma</string>
     <string name="native_dictionary_language">Idioma del diccionario</string>
     <string name="native_dictionary_base">Diccionario base</string>
-    <string name="native_dictionary_dynamic">Diccionario dinámico</string>
     <string name="native_dictionary_base_search">Buscar términos o pronunciaciones</string>
     <string name="native_dictionary_base_count">Total de pares de palabra y lectura: %1$d</string>
-    <string name="native_dictionary_no_base">No se ha instalado el diccionario base de este idioma.</string>
-    <string name="native_dictionary_no_dynamic">Aún no se ha importado ningún diccionario dinámico.</string>
     <string name="native_dictionary_reading">%1$s / Frecuencia %2$d</string>
     <string name="native_dictionary_weight">%1$s / Peso %2$d</string>
     <string name="native_dictionary_no_match">No se encontraron términos coincidentes.</string>

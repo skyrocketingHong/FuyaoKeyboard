@@ -7,11 +7,8 @@
     <string name="native_dictionary_summary">言語別の辞書と入力履歴</string>
     <string name="native_dictionary_language">辞書の言語</string>
     <string name="native_dictionary_base">基本辞書</string>
-    <string name="native_dictionary_dynamic">動的辞書</string>
     <string name="native_dictionary_base_search">語句または読みで検索</string>
     <string name="native_dictionary_base_count">語句と読みの組み合わせは計 %1$d 件</string>
-    <string name="native_dictionary_no_base">この言語の基本辞書はインストールされていません。</string>
-    <string name="native_dictionary_no_dynamic">動的辞書はまだ読み込まれていません。</string>
     <string name="native_dictionary_reading">%1$s / 使用頻度 %2$d</string>
     <string name="native_dictionary_weight">%1$s / 重み %2$d</string>
     <string name="native_dictionary_no_match">一致する語句はありません。</string>

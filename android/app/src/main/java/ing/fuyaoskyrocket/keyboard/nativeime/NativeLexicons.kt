@@ -3,6 +3,7 @@ package ing.fuyaoskyrocket.keyboard.nativeime
 
 import ing.fuyaoskyrocket.keyboard.KeyboardApplication
 import ing.fuyaoskyrocket.keyboard.data.BackupTransfer
+import ing.fuyaoskyrocket.keyboard.profiles.Profiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,12 +11,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 internal data class NativeWord(
@@ -28,94 +26,35 @@ internal data class NativeWord(
 )
 
 internal object NativeLexicons {
-    private val store by lazy { DictionaryStore(KeyboardApplication.getInstance().noBackupFilesDir) }
+    val library by lazy {
+        DictionaryLibrary(KeyboardApplication.getInstance().noBackupFilesDir.resolve(DictionaryLibrary.FOLDER))
+    }
 
-    fun available(method: String) = !KeyboardApplication.getInstance().isDirectBootMode && store.available(method)
-
+    fun available(method: String) = !KeyboardApplication.getInstance().isDirectBootMode && library.available(method)
     private val changes = MutableStateFlow(0L)
     val revision: StateFlow<Long> = changes.asStateFlow()
 
-    suspend fun baseChecksum() = withContext(Dispatchers.IO) {
-        if (KeyboardApplication.getInstance().isDirectBootMode) null else store.checksum()
-    }
-
-    fun install(input: InputStream): Set<String> {
-        check(BackupTransfer.gate.tryLock())
-        return try {
-            store.install(input).also { changes.update { it + 1 } }
+    fun change(old: Lexicon?, next: Lexicon?, staged: File? = null) {
+        check(!KeyboardApplication.getInstance().isDirectBootMode && BackupTransfer.gate.tryLock())
+        try {
+            library.replace(old, next, staged)
+            changes.update { it + 1 }
+            if (next == null && old != null) DictionaryUpdates.forget(old)
+            val methods = next?.methods ?: old?.methods.orEmpty()
+            Profiles.installed(methods.filter(::available))
         } finally {
             BackupTransfer.gate.unlock()
         }
     }
 
-    suspend fun browse(method: String, query: String): NativeWordList? = withContext(Dispatchers.Default) {
-        if (KeyboardApplication.getInstance().isDirectBootMode) null else store.browse(method, query)
+    suspend fun browse(id: String, method: String, query: String) = withContext(Dispatchers.Default) {
+        if (KeyboardApplication.getInstance().isDirectBootMode) null else library.browse(id, method, query)
     }
 
     fun decode(method: String, raw: String, fuzzy: Set<String>, abbreviate: Boolean, correct: Boolean, limit: Int,
                context: String = "", mixed: Boolean = false, session: NativeDecoder.Session? = null) =
-        store.current()?.decode(method, raw, fuzzy, abbreviate, correct, limit, context, mixed, session).orEmpty()
-}
-
-/** The IME keeps its old read-only mapping until a fully validated file has replaced it. */
-internal class DictionaryStore(dir: File) {
-    private val target = File(dir, "native-base.fydict")
-    private val installLock = Any()
-    private class Installed(val dictionary: Dictionary) {
-        val decoder = NativeDecoder(dictionary)
-    }
-
-    @Volatile private var installed: Installed? = null
-    @Volatile private var opened = false
-
-    private fun snapshot(): Installed? {
-        if (opened) return installed
-        synchronized(this) {
-            if (!opened) {
-                if (target.isFile) installed = runCatching { Installed(Dictionary.open(target)) }.getOrNull()
-                opened = true
-            }
-            return installed
-        }
-    }
-
-    fun current(): NativeDecoder? = snapshot()?.decoder
-    fun checksum() = snapshot()?.dictionary?.fileChecksum
-
-    suspend fun browse(method: String, query: String): NativeWordList? {
-        val root = METHODS[method] ?: return null
-        return snapshot()?.dictionary?.let { NativeWordList.scan(it, root, method, query) }
-    }
-
-    fun available(method: String) = method in METHODS && current() != null
-
-    fun install(input: InputStream): Set<String> = synchronized(installLock) {
-        val staging = File.createTempFile("dictionary", ".tmp", target.parentFile)
-        try {
-            staging.outputStream().use { stream ->
-                val bytes = ByteArray(65536)
-                var total = 0
-                while (true) {
-                    val count = input.read(bytes)
-                    if (count == -1) break
-                    total += count
-                    require(count > 0 && total <= MAX_BYTES)
-                    stream.write(bytes, 0, count)
-                }
-                stream.fd.sync()
-            }
-            val next = Installed(Dictionary.open(staging, validate = true))
-            synchronized(this) {
-                Files.move(staging.toPath(), target.toPath(),
-                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-                installed = next
-                opened = true
-            }
-            METHODS.keys.toSet()
-        } finally {
-            staging.delete()
-        }
-    }
+        if (available(method)) library.decoder().decode(method, raw, fuzzy, abbreviate, correct, limit, context, mixed, session)
+        else emptyList()
 }
 
 internal val METHODS = mapOf("pinyin" to 0, "flypy" to 0, "t9" to 0, "jyutping" to 1, "romaji" to 2, "english" to 3)

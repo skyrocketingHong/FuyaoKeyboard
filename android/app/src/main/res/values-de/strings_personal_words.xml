@@ -21,7 +21,6 @@
     <string name="word_count">Häufigkeit</string>
     <string name="word_times">Häufigkeit %1$d</string>
     <string name="word_delete">Ausgewählte Verlaufseinträge (%1$d) und zugehörige Lerndaten löschen? Manuell hinzugefügte Wörter bleiben erhalten.</string>
-    <string name="word_import_dynamic">Signiertes dynamisches Wörterbuch (ZIP) importieren</string>
     <string name="word_training">Persönliches Training</string>
     <string name="word_training_sources">Das Modell lernt aus dem Eingabeverlauf einschließlich importierter Häufigkeiten und danach aus lokalen Rime-Daten, sofern verfügbar. Pro Wort und Sprache zählt nur die höhere Häufigkeit.</string>
     <string name="word_training_counts">Eingabeverlauf %1$d Wörter / Rime %2$d Wörter</string>
@@ -39,7 +38,7 @@
     <string name="word_clear_links">Gelernte Zusammenhänge löschen und das persönliche Rangmodell zurücksetzen? Einzelne Wörter bleiben erhalten.</string>
     <string name="word_training_native">Training mit dem Eingabeverlauf abgeschlossen. Rime war nicht verfügbar.</string>
     <string name="word_training_unavailable">Keine geeigneten Verlaufseinträge. Rime war nicht verfügbar.</string>
-    <string name="word_dictionary_format">Wörterbuchformat (alle Sprachen)</string>
+    <string name="word_dictionary_format">Wörterbuchformat</string>
     <string name="word_training_waiting">Warten auf Rime…</string>
     <string name="word_training_rime">Nur Rime wurde ausgewertet. Der Eingabeverlauf konnte nicht gelesen werden. Bitte erneut versuchen.</string>
     <string name="word_training_migration_failed">Ältere Einträge konnten nicht zusammengeführt werden. Versuchen Sie es vor dem Training unter „Wörterbücher“ erneut.</string>

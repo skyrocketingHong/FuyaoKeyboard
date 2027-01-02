@@ -7,11 +7,8 @@
     <string name="native_dictionary_summary">Словари и история ввода по языкам</string>
     <string name="native_dictionary_language">Язык словаря</string>
     <string name="native_dictionary_base">Базовый словарь</string>
-    <string name="native_dictionary_dynamic">Динамический словарь</string>
     <string name="native_dictionary_base_search">Поиск по слову или чтению</string>
     <string name="native_dictionary_base_count">Всего пар слов и чтений: %1$d</string>
-    <string name="native_dictionary_no_base">Базовый словарь для этого языка не установлен.</string>
-    <string name="native_dictionary_no_dynamic">Динамический словарь ещё не импортирован.</string>
     <string name="native_dictionary_reading">%1$s / Частота %2$d</string>
     <string name="native_dictionary_weight">%1$s / Вес %2$d</string>
     <string name="native_dictionary_no_match">Подходящих слов нет.</string>

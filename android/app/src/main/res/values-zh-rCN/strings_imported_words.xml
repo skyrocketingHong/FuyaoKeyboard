@@ -7,11 +7,8 @@
     <string name="native_dictionary_summary">按语言管理词库和用词记录</string>
     <string name="native_dictionary_language">词库语言</string>
     <string name="native_dictionary_base">基础词库</string>
-    <string name="native_dictionary_dynamic">动态词库</string>
     <string name="native_dictionary_base_search">搜索词条或读音</string>
     <string name="native_dictionary_base_count">共 %1$d 条词音记录</string>
-    <string name="native_dictionary_no_base">尚未安装该语言的基础词库。</string>
-    <string name="native_dictionary_no_dynamic">尚未导入动态词库。</string>
     <string name="native_dictionary_reading">%1$s / 词频 %2$d</string>
     <string name="native_dictionary_weight">%1$s / 权重 %2$d</string>
     <string name="native_dictionary_no_match">没有匹配的词条。</string>

@@ -21,7 +21,6 @@
     <string name="word_count">詞頻</string>
     <string name="word_times">詞頻 %1$d</string>
     <string name="word_delete">刪除所選的 %1$d 筆輸入歷史及相關學習記錄？手動加入的詞條會保留。</string>
-    <string name="word_import_dynamic">匯入已簽署的動態詞庫 ZIP</string>
     <string name="word_training">個人化訓練</string>
     <string name="word_training_sources">先學習輸入歷史中的選詞和匯入詞頻，再讀取本機可用的 Rime 記錄。同一語言的同一個詞只取較高詞頻。</string>
     <string name="word_training_counts">輸入歷史 %1$d 個詞，Rime %2$d 個詞</string>
@@ -39,7 +38,7 @@
     <string name="word_clear_links">清除已學習的搭配並重設個人排序模型？獨立詞條會保留。</string>
     <string name="word_training_native">已從輸入歷史學習。Rime 暫時無法使用。</string>
     <string name="word_training_unavailable">輸入歷史中暫無可學習的記錄，Rime 暫時無法使用。</string>
-    <string name="word_dictionary_format">詞庫格式（全部語言）</string>
+    <string name="word_dictionary_format">詞庫格式</string>
     <string name="word_training_waiting">正在等候 Rime 完成目前的操作…</string>
     <string name="word_training_rime">本次僅從 Rime 學習。讀取輸入歷史失敗，請重試。</string>
     <string name="word_training_migration_failed">舊記錄合併失敗。請在「詞庫」中重試，合併成功後再訓練。</string>

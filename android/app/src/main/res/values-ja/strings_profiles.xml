@@ -11,7 +11,7 @@
     <string name="profiles_romaji">日本語ローマ字入力</string>
     <string name="profiles_english">英語</string>
     <string name="profiles_import">オフライン辞書を読み込む</string>
-    <string name="profiles_import_note">.fydict ファイルを選択すると、Rime やモデルをインストールせずにネイティブ入力を使えます。</string>
+    <string name="profiles_import_note">信頼できる HTTPS リンクを入力するか、Rime 形式の .dict.yaml ファイルまたは ZIP を開いてください。ネイティブ入力はオフラインで使えます。</string>
     <string name="profiles_importing">辞書を検証してインストールしています…</string>
     <string name="profiles_failed">辞書をインストールできませんでした。ファイル形式と空き容量を確認してください。</string>
     <string name="profiles_imported">辞書をインストールしました</string>

@@ -1,8 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
 <resources>
-    <string name="dictionary_base_installed">Installed for all languages (%1$s)</string>
-    <string name="dictionary_base_import">Not installed. Import a .fydict file for all languages.</string>
-    <string name="dictionary_dynamic_installed">Installed version %1$d</string>
-    <string name="dictionary_dynamic_import">Not installed. Import or download a signed ZIP.</string>
+    <string name="lexicon_add">Add dictionary</string>
+    <string name="lexicon_download">Download</string>
+    <string name="lexicon_kind">Category</string>
+    <string name="lexicon_extended">General vocabulary</string>
+    <string name="lexicon_trending">Trending terms</string>
+    <string name="lexicon_slang">Web slang</string>
+    <string name="lexicon_mixed">Mixed Chinese and English</string>
+    <string name="lexicon_wiki">Wikipedia</string>
+    <string name="lexicon_moegirl">Moegirlpedia</string>
+    <string name="lexicon_names">Names</string>
+    <string name="lexicon_places">Places</string>
+    <string name="lexicon_idioms">Idioms</string>
+    <string name="lexicon_poetry">Poetry</string>
+    <string name="lexicon_priority">Dictionary priority</string>
+    <string name="lexicon_low">Low</string>
+    <string name="lexicon_standard">Standard</string>
+    <string name="lexicon_high">High</string>
+    <string name="lexicon_auto">Check daily on unmetered networks</string>
+    <string name="lexicon_update">Check for updates</string>
+    <string name="lexicon_rollback">Restore previous version</string>
+    <string name="lexicon_table">Table in ZIP (optional)</string>
+    <string name="lexicon_failed">Could not update the dictionary. Check the source, format and available space.</string>
+    <string name="lexicon_remove">Remove %1$s? Personal entries and history will be kept.</string>
+    <string name="lexicon_checked">Update check complete</string>
+    <string name="lexicon_paused">Automatic updates paused after rollback. Check for updates to resume.</string>
 </resources>

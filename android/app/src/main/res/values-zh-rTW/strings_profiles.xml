@@ -11,7 +11,7 @@
     <string name="profiles_romaji">日語羅馬字</string>
     <string name="profiles_english">英語</string>
     <string name="profiles_import">匯入原生詞庫</string>
-    <string name="profiles_import_note">選擇 .fydict 檔案即可使用原生輸入，無須安裝 Rime 或模型。</string>
+    <string name="profiles_import_note">填寫可信任的 HTTPS 連結，或開啟 Rime 格式的 .dict.yaml 檔案或 ZIP 壓縮檔。原生輸入可離線使用。</string>
     <string name="profiles_importing">正在驗證並安裝詞庫…</string>
     <string name="profiles_failed">詞庫安裝失敗，請檢查檔案格式和可用空間。</string>
     <string name="profiles_imported">詞庫已安裝</string>

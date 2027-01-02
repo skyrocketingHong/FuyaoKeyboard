@@ -11,7 +11,7 @@
     <string name="profiles_romaji">일본어 로마자 입력</string>
     <string name="profiles_english">영어</string>
     <string name="profiles_import">오프라인 사전 가져오기</string>
-    <string name="profiles_import_note">.fydict 파일을 선택하면 Rime이나 예측 모델 없이 기본 입력 엔진을 사용할 수 있습니다.</string>
+    <string name="profiles_import_note">신뢰할 수 있는 HTTPS 링크를 입력하거나 Rime 형식의 .dict.yaml 또는 ZIP 파일을 여세요. 기본 입력은 오프라인에서도 작동합니다.</string>
     <string name="profiles_importing">사전 확인 및 설치 중…</string>
     <string name="profiles_failed">사전을 설치할 수 없습니다. 파일 형식과 여유 공간을 확인하세요.</string>
     <string name="profiles_imported">사전 설치 완료</string>

@@ -11,7 +11,7 @@
     <string name="profiles_romaji">日语罗马音</string>
     <string name="profiles_english">英语</string>
     <string name="profiles_import">导入原生词库</string>
-    <string name="profiles_import_note">选择 .fydict 文件即可使用原生输入，无需安装 Rime 或模型。</string>
+    <string name="profiles_import_note">填写可信的 HTTPS 链接，或打开 Rime 格式的 .dict.yaml 文件或 ZIP 包。原生输入可离线使用。</string>
     <string name="profiles_importing">正在校验并安装词库…</string>
     <string name="profiles_failed">词库安装失败，请检查文件格式和剩余空间。</string>
     <string name="profiles_imported">词库已安装</string>

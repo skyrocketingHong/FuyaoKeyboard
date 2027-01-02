@@ -7,11 +7,8 @@
     <string name="native_dictionary_summary">Dictionaries and usage history by language</string>
     <string name="native_dictionary_language">Dictionary language</string>
     <string name="native_dictionary_base">Base dictionary</string>
-    <string name="native_dictionary_dynamic">Dynamic dictionary</string>
     <string name="native_dictionary_base_search">Search terms or readings</string>
     <string name="native_dictionary_base_count">Total word and reading pairs: %1$d</string>
-    <string name="native_dictionary_no_base">No base dictionary is installed for this language.</string>
-    <string name="native_dictionary_no_dynamic">No dynamic dictionary has been imported.</string>
     <string name="native_dictionary_reading">%1$s / Frequency %2$d</string>
     <string name="native_dictionary_weight">%1$s / Weight %2$d</string>
     <string name="native_dictionary_no_match">No matching terms.</string>

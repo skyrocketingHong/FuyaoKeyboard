@@ -1,8 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
 <resources>
-    <string name="dictionary_base_installed">Instalado para todos los idiomas (%1$s)</string>
-    <string name="dictionary_base_import">Sin instalar. Importa un archivo .fydict para todos los idiomas.</string>
-    <string name="dictionary_dynamic_installed">Versión instalada %1$d</string>
-    <string name="dictionary_dynamic_import">Sin instalar. Importa o descarga un ZIP firmado.</string>
+    <string name="lexicon_add">Añadir diccionario</string>
+    <string name="lexicon_download">Descargar</string>
+    <string name="lexicon_kind">Categoría</string>
+    <string name="lexicon_extended">Vocabulario general</string>
+    <string name="lexicon_trending">Tendencias</string>
+    <string name="lexicon_slang">Jerga de Internet</string>
+    <string name="lexicon_mixed">Chino e inglés</string>
+    <string name="lexicon_wiki">Wikipedia</string>
+    <string name="lexicon_moegirl">Moegirlpedia</string>
+    <string name="lexicon_names">Nombres</string>
+    <string name="lexicon_places">Lugares</string>
+    <string name="lexicon_idioms">Modismos</string>
+    <string name="lexicon_poetry">Poesía</string>
+    <string name="lexicon_priority">Prioridad del diccionario</string>
+    <string name="lexicon_low">Baja</string>
+    <string name="lexicon_standard">Normal</string>
+    <string name="lexicon_high">Alta</string>
+    <string name="lexicon_auto">Buscar a diario en redes sin límites de datos</string>
+    <string name="lexicon_update">Buscar actualizaciones</string>
+    <string name="lexicon_rollback">Restaurar versión anterior</string>
+    <string name="lexicon_table">Tabla en el ZIP (opcional)</string>
+    <string name="lexicon_failed">Error al actualizar. Comprueba el origen, el formato y el espacio disponible.</string>
+    <string name="lexicon_remove">¿Eliminar %1$s? Se conservarán las entradas personales y el historial.</string>
+    <string name="lexicon_checked">Comprobación completada</string>
+    <string name="lexicon_paused">Actualizaciones en pausa. Busca actualizaciones para reanudarlas.</string>
 </resources>

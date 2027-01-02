@@ -21,7 +21,6 @@
     <string name="word_count">Frequency</string>
     <string name="word_times">Frequency %1$d</string>
     <string name="word_delete">Delete the selected history entries (%1$d) and related learning data? Manually added words will be kept.</string>
-    <string name="word_import_dynamic">Import signed dictionary ZIP</string>
     <string name="word_training">Personalized training</string>
     <string name="word_training_sources">Training uses selections and imported frequencies from input history, then reads local Rime records when available. Only the higher frequency counts for each word in a language.</string>
     <string name="word_training_counts">Input history %1$d words / Rime %2$d words</string>
@@ -39,7 +38,7 @@
     <string name="word_clear_links">Remove learned associations and reset the personal ranking model? Individual terms will remain.</string>
     <string name="word_training_native">Trained on input history. Rime was temporarily unavailable.</string>
     <string name="word_training_unavailable">No eligible input history. Rime was temporarily unavailable.</string>
-    <string name="word_dictionary_format">Dictionary format (all languages)</string>
+    <string name="word_dictionary_format">Dictionary format</string>
     <string name="word_training_waiting">Waiting for Rime to finish…</string>
     <string name="word_training_rime">Trained on Rime only. Input history could not be read. Try again.</string>
     <string name="word_training_migration_failed">The previous records could not be merged. Open Dictionaries and retry before training.</string>

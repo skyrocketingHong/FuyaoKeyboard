@@ -69,14 +69,11 @@ class NativeDecoderTest {
         return data + MessageDigest.getInstance("SHA-256").digest(data)
     }
 
-    private fun store() = DictionaryStore(temp.root).also {
-        assertFalse(it.available("pinyin"))
-        assertEquals(METHODS.keys, it.install(fixture().inputStream()))
-        assertFalse(it.available("unknown"))
-    }
+    private fun dictionary(bytes: ByteArray = fixture()) =
+        Dictionary.open(temp.newFile().apply { writeBytes(bytes) }, validate = true)
 
     @Test fun nineKeyLayoutKeepsToneFreePinyinBoundariesAndFuzzyPreferences() {
-        val decoder = store().current()!!
+        val decoder = NativeDecoder(dictionary())
         fun keys(raw: String, fuzzy: Set<String> = emptySet()) =
             decoder.decode("t9", raw, fuzzy, true, false, 48)
         assertEquals("你好", keys("64'426").first().text)
@@ -85,8 +82,8 @@ class NativeDecoderTest {
     }
 
     @Test fun indexedBrowsingKeepsReadingsWeightsAndLanguageBoundaries() = runBlocking {
-        val store = store()
-        suspend fun rows(method: String, query: String = "") = checkNotNull(store.browse(method, query))
+        val dict = dictionary()
+        suspend fun rows(method: String, query: String = "") = NativeWordList.scan(dict, METHODS.getValue(method), method, query)
         val all = rows("pinyin")
         assertEquals(8, all.total)
         assertEquals(8, all.size)
@@ -111,24 +108,10 @@ class NativeDecoderTest {
             assertEquals(NativeLexiconEntry("日本", "にほん", 9500), rows("romaji", term)[0])
         }
         assertEquals(NativeLexiconEntry("hello", "hello", 9500), rows("english", "ELL")[0])
-        assertNull(store.browse("unknown", ""))
-    }
-
-    @Test fun missingAndReplacedDictionaryDoesNotInvalidateExistingRows() = runBlocking {
-        val store = DictionaryStore(temp.root)
-        assertNull(store.browse("pinyin", ""))
-        assertNull(store.checksum())
-        val file = fixture()
-        store.install(file.inputStream())
-        assertEquals(MessageDigest.getInstance("SHA-256").digest(file).toHexString(),store.checksum())
-        val rows = checkNotNull(store.browse("pinyin", "你好"))
-        store.install(fixture().inputStream())
-        assertEquals("你好", rows[0].text)
-        assertEquals(rows[0], store.browse("pinyin", "你好")?.get(0))
     }
 
     @Test fun readOnlyLookupUsesOriginalOffsetsAcrossMethods() {
-        val decoder = store().current()!!
+        val decoder = NativeDecoder(dictionary())
         fun words(raw: String, method: String = "pinyin", abbreviate: Boolean = true) =
             decoder.decode(method, raw, emptySet(), abbreviate, false, 48)
         assertEquals("你好世界", words("nihaoshijie").first().text)
@@ -165,7 +148,7 @@ class NativeDecoderTest {
     }
 
     @Test fun fuzzyReadingIsDirectionalAndCorrectionsRemainExplicit() {
-        val decoder = store().current()!!
+        val decoder = NativeDecoder(dictionary())
         fun words(raw: String, rule: String, correct: Boolean = false) =
             decoder.decode("pinyin", raw, setOf(rule), true, correct, 20)
         assertTrue(words("zongguo", "z>zh", true).any { it.text == "中国" && it.fuzzy && !it.correction })
@@ -177,7 +160,7 @@ class NativeDecoderTest {
     }
 
     @Test fun missingAndExtraLettersNeedConfirmationAndBrokenSpellingKeepsTheTail() {
-        val decoder = store().current()!!
+        val decoder = NativeDecoder(dictionary())
         fun words(raw: String, correct: Boolean = true) =
             decoder.decode("pinyin", raw, emptySet(), false, correct, 32)
         for (raw in listOf("niihao", "nihaao", "niho", "niqhao")) {
@@ -193,18 +176,14 @@ class NativeDecoderTest {
         assertEquals(11, broken.consumed)
     }
 
-    @Test fun malformedImportNeverReplacesTheLastGoodMapping() {
-        val store = store()
+    @Test fun malformedIndexNeverPassesValidation() {
         val data = fixture()
         val broken = data.copyOf().also { it[it.lastIndex] = 0; it[it.lastIndex - 1] = 0 }
         val invalid = data.dropLast(32).toByteArray()
         ByteBuffer.wrap(invalid).order(ByteOrder.LITTLE_ENDIAN).putInt(12, Int.MAX_VALUE)
         val rehashed = invalid + MessageDigest.getInstance("SHA-256").digest(invalid)
         for (bad in listOf(broken, data.copyOf(12), rehashed)) {
-            assertTrue(runCatching { store.install(bad.inputStream()) }.isFailure)
-            assertTrue(store.available("pinyin"))
+            assertTrue(runCatching { dictionary(bad) }.isFailure)
         }
-        assertTrue(DictionaryStore(temp.root).available("pinyin"))
-        assertEquals(1, temp.root.list()!!.size)
     }
 }

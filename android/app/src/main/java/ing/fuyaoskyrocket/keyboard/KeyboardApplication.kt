@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.annotation.Keep
 import androidx.core.content.edit
 import ing.fuyaoskyrocket.keyboard.lm.*
+import ing.fuyaoskyrocket.keyboard.nativeime.DictionaryUpdates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.MainScope
@@ -203,6 +204,9 @@ class KeyboardApplication : Application() {
             KeyboardFallback.load(this@KeyboardApplication)
             LocalLearning.prepare()
             PersonalTraining.settingsChanged(startup = true)
+            launch(Dispatchers.IO) {
+                runCatching { DictionaryUpdates.schedule() }
+            }
             // Awaiting callers share the same idempotent upgrade, including the first training job.
             runCatching { HistoryImports.migrate() }.onFailure {
                 ModelLog.add(ModelEvent.Learning, code = "VOCABULARY_MIGRATION_FAILED")

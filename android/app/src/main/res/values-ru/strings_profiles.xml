@@ -11,7 +11,7 @@
     <string name="profiles_romaji">Японский (ромадзи)</string>
     <string name="profiles_english">Английский</string>
     <string name="profiles_import">Импортировать локальный словарь</string>
-    <string name="profiles_import_note">Для встроенного движка достаточно файла .fydict. Rime и модель прогнозирования не требуются.</string>
+    <string name="profiles_import_note">Введите доверенную HTTPS-ссылку или откройте файл .dict.yaml либо ZIP в формате Rime. Встроенный ввод работает без сети.</string>
     <string name="profiles_importing">Проверка и установка словаря…</string>
     <string name="profiles_failed">Не удалось установить словарь. Проверьте формат файла и свободное место.</string>
     <string name="profiles_imported">Словарь установлен</string>

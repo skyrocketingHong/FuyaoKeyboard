@@ -21,7 +21,6 @@
     <string name="word_count">빈도</string>
     <string name="word_times">빈도 %1$d</string>
     <string name="word_delete">선택한 입력 기록 %1$d개와 관련 학습 데이터를 삭제할까요? 직접 추가한 단어는 유지됩니다.</string>
-    <string name="word_import_dynamic">서명된 동적 사전 ZIP 가져오기</string>
     <string name="word_training">맞춤 학습</string>
     <string name="word_training_sources">가져온 빈도와 입력 기록을 먼저 학습하고 기기에 Rime 기록이 있으면 읽습니다. 같은 언어의 동일한 단어는 더 높은 빈도만 사용합니다.</string>
     <string name="word_training_counts">입력 기록 %1$d개 / Rime %2$d개</string>
@@ -39,7 +38,7 @@
     <string name="word_clear_links">학습한 연관 정보를 지우고 개인 순위 모델을 초기화할까요? 개별 단어는 유지됩니다.</string>
     <string name="word_training_native">입력 기록을 학습했습니다. Rime은 일시적으로 사용할 수 없습니다.</string>
     <string name="word_training_unavailable">학습할 입력 기록이 없고 Rime도 일시적으로 사용할 수 없습니다.</string>
-    <string name="word_dictionary_format">사전 형식(모든 언어)</string>
+    <string name="word_dictionary_format">사전 형식</string>
     <string name="word_training_waiting">Rime 작업이 끝날 때까지 기다리는 중…</string>
     <string name="word_training_rime">Rime만 학습했습니다. 입력 기록을 읽을 수 없습니다. 다시 시도하세요.</string>
     <string name="word_training_migration_failed">이전 기록을 병합할 수 없습니다. 학습 전에 사전에서 다시 시도하세요.</string>

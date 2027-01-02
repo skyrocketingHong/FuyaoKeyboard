@@ -49,6 +49,8 @@
             android:exported="false" android:excludeFromRecents="true" />
         <service android:name=".data.LearningTransferJob" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name=".nativeime.DictionaryUpdateJob" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".lm.PersonalJobService" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".lm.TextModelService" android:isolatedProcess="true"

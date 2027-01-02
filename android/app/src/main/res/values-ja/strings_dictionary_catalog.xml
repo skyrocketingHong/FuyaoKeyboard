@@ -1,8 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
 <resources>
-    <string name="dictionary_base_installed">全言語にインストール済み（%1$s）</string>
-    <string name="dictionary_base_import">未インストール。全言語共通の .fydict を読み込めます。</string>
-    <string name="dictionary_dynamic_installed">インストール済みのバージョン %1$d</string>
-    <string name="dictionary_dynamic_import">未インストール。署名済み ZIP を読み込むかダウンロードできます。</string>
+    <string name="lexicon_add">辞書を追加</string>
+    <string name="lexicon_download">ダウンロード</string>
+    <string name="lexicon_kind">分類</string>
+    <string name="lexicon_extended">一般拡張</string>
+    <string name="lexicon_trending">流行語</string>
+    <string name="lexicon_slang">ネット用語</string>
+    <string name="lexicon_mixed">中国語と英語の混在</string>
+    <string name="lexicon_wiki">ウィキペディア</string>
+    <string name="lexicon_moegirl">萌娘百科</string>
+    <string name="lexicon_names">人名</string>
+    <string name="lexicon_places">地名</string>
+    <string name="lexicon_idioms">慣用句</string>
+    <string name="lexicon_poetry">詩歌</string>
+    <string name="lexicon_priority">辞書の優先度</string>
+    <string name="lexicon_low">低</string>
+    <string name="lexicon_standard">標準</string>
+    <string name="lexicon_high">高</string>
+    <string name="lexicon_auto">従量制ではない回線で毎日更新を確認</string>
+    <string name="lexicon_update">更新を確認</string>
+    <string name="lexicon_rollback">前のバージョンに戻す</string>
+    <string name="lexicon_table">ZIP 内の辞書名（任意）</string>
+    <string name="lexicon_failed">辞書の更新に失敗しました。配布元、形式、空き容量を確認してください。</string>
+    <string name="lexicon_remove">「%1$s」を削除しますか？個人の単語と入力履歴は残ります。</string>
+    <string name="lexicon_checked">更新の確認が完了しました</string>
+    <string name="lexicon_paused">自動更新を一時停止しました。更新を確認すると再開します。</string>
 </resources>

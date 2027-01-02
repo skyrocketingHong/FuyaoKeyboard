@@ -116,6 +116,36 @@ class HttpDownloaderTest {
     }
 
     @Test
+    fun conditionalDownloadUsesValidatorsAndLeavesNoFileForUnchangedOrRejectedResponses(): Unit = runBlocking {
+        val directory = temp.newFolder()
+        val validator = HttpDownloader.Validator()
+        val payload = "test".toByteArray()
+        server.handle("/dict.yaml") { exchange ->
+            if (exchange.requestHeaders.getFirst("If-None-Match") == "v1") {
+                exchange.sendResponseHeaders(304, -1)
+                exchange.close()
+            } else {
+                exchange.responseHeaders.add("ETag", "v1")
+                exchange.sendResponseHeaders(200, payload.size.toLong())
+                exchange.responseBody.use { it.write(payload) }
+            }
+        }
+        suspend fun fetch(path: String, limit: Long = 4) =
+            HttpDownloader.download(server.base + path, directory, limit, null, validator)
+        assertTrue(runCatching { fetch("/dict.yaml", 3) }.exceptionOrNull() is InvalidPackageException)
+        validator.etag = null
+        val file = checkNotNull(fetch("/dict.yaml"))
+        assertArrayEquals(payload, file.readBytes())
+        assertTrue(file.delete())
+        assertEquals("v1", validator.etag)
+        assertEquals(null, fetch("/dict.yaml"))
+        server.redirect("/insecure", server.base + "/untrusted")
+        assertTrue(runCatching { fetch("/insecure") }.exceptionOrNull() is IllegalArgumentException)
+        assertEquals("GET /insecure", server.requests.last())
+        assertTrue(directory.list().isNullOrEmpty())
+    }
+
+    @Test
     fun downloadStreamsToAFileAndReportsProgress(): Unit = runBlocking {
         val body = ByteArray(300_123) { (it % 251).toByte() }
         val path = "/releases/download/v20261210/fuyaorime-20261210.zip"

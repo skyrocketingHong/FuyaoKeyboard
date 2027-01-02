@@ -1,8 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
 <resources>
-    <string name="dictionary_base_installed">모든 언어에 설치됨(%1$s)</string>
-    <string name="dictionary_base_import">설치되지 않았습니다. 모든 언어용 .fydict 파일을 가져오세요.</string>
-    <string name="dictionary_dynamic_installed">설치된 버전 %1$d</string>
-    <string name="dictionary_dynamic_import">설치되지 않았습니다. 서명된 ZIP 파일을 가져오거나 다운로드하세요.</string>
+    <string name="lexicon_add">사전 추가</string>
+    <string name="lexicon_download">다운로드</string>
+    <string name="lexicon_kind">분류</string>
+    <string name="lexicon_extended">일반 어휘</string>
+    <string name="lexicon_trending">유행어</string>
+    <string name="lexicon_slang">인터넷 용어</string>
+    <string name="lexicon_mixed">중국어와 영어 혼용</string>
+    <string name="lexicon_wiki">위키백과</string>
+    <string name="lexicon_moegirl">모에걸 백과</string>
+    <string name="lexicon_names">인명</string>
+    <string name="lexicon_places">지명</string>
+    <string name="lexicon_idioms">관용구</string>
+    <string name="lexicon_poetry">고전 시가</string>
+    <string name="lexicon_priority">사전 우선순위</string>
+    <string name="lexicon_low">낮음</string>
+    <string name="lexicon_standard">표준</string>
+    <string name="lexicon_high">높음</string>
+    <string name="lexicon_auto">데이터 요금이 없는 네트워크에서 매일 확인</string>
+    <string name="lexicon_update">업데이트 확인</string>
+    <string name="lexicon_rollback">이전 버전 복원</string>
+    <string name="lexicon_table">ZIP 내 사전 이름(선택)</string>
+    <string name="lexicon_failed">업데이트하지 못했습니다. 출처, 형식과 저장 공간을 확인하세요.</string>
+    <string name="lexicon_remove">%1$s 사전을 삭제할까요? 개인 단어와 입력 기록은 유지됩니다.</string>
+    <string name="lexicon_checked">업데이트 확인 완료</string>
+    <string name="lexicon_paused">자동 업데이트가 일시 중지되었습니다. 업데이트를 확인하면 다시 시작합니다.</string>
 </resources>

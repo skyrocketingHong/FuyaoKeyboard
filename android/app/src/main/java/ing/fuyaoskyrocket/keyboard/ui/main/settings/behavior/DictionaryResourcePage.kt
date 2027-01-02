@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 package ing.fuyaoskyrocket.keyboard.ui.main.settings.behavior
 
-import androidx.compose.foundation.layout.*
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,39 +14,35 @@ import ing.fuyaoskyrocket.keyboard.data.prefs.*
 import ing.fuyaoskyrocket.keyboard.lm.LocalLearning
 import ing.fuyaoskyrocket.keyboard.lm.ModelPolicy
 import ing.fuyaoskyrocket.keyboard.lm.PersonalWords
-import ing.fuyaoskyrocket.keyboard.lm.TextModels
-import ing.fuyaoskyrocket.keyboard.nativeime.NativeLexicons
-import ing.fuyaoskyrocket.keyboard.nativeime.Dictionary
+import ing.fuyaoskyrocket.keyboard.nativeime.*
+import ing.fuyaoskyrocket.keyboard.profiles.DictionaryFeedback
 import ing.fuyaoskyrocket.keyboard.profiles.DictionaryImport
 import ing.fuyaoskyrocket.keyboard.profiles.DictionaryImportGroup
+import ing.fuyaoskyrocket.keyboard.profiles.kindNames
 import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
 import ing.fuyaoskyrocket.keyboard.ui.compose.*
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.KeyboardPage
 import ing.fuyaoskyrocket.keyboard.ui.main.settings.SettingsRoute
 import ing.fuyaoskyrocket.ui.component.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** Stable keys identify the package on the details screen, independent of language and row order. */
-internal enum class DictionaryResource(
-    val id: String, val title: Int, val empty: Int, val languages: Set<DictionaryLanguage>
-) {
-    Base("base", R.string.native_dictionary_base, R.string.native_dictionary_no_base, DictionaryLanguage.entries.toSet()),
-    Dynamic("dynamic", R.string.native_dictionary_dynamic, R.string.native_dictionary_no_dynamic,
-        setOf(DictionaryLanguage.Mandarin));
-
-    companion object {
-        fun forLanguage(language: DictionaryLanguage) = entries.filter { language in it.languages }
+@Composable
+private fun dictionaries(): List<Lexicon>? {
+    val revision by NativeLexicons.revision.collectAsStateWithLifecycle()
+    val books by produceState<List<Lexicon>?>(null, revision) {
+        value = withContext(Dispatchers.IO) { NativeLexicons.library.list() }
     }
+    return books
 }
 
 @Composable
 internal fun DictionaryCatalog(
     language: DictionaryLanguage, list: LazyListState, padding: PaddingValues,
     languagePicker: @Composable () -> Unit, tools: DictionaryTools, migrationFailed: Boolean,
-    showWords: () -> Unit, open: (DictionaryResource) -> Unit
+    showWords: () -> Unit, open: (Lexicon) -> Unit
 ) {
     val revision by LocalLearning.revision.collectAsStateWithLifecycle()
     var count by remember(language) { mutableStateOf<Int?>(null) }
@@ -61,6 +55,10 @@ internal fun DictionaryCatalog(
             -1
         }
     }
+    val books = dictionaries()?.filter { it.method == language.method }
+    val importer = viewModel<DictionaryImport>()
+    val update by RimeUpdateService.manager.state.collectAsStateWithLifecycle()
+    var automatic by remember { mutableStateOf(DictionaryUpdates.automatic) }
     FuyaoLazyPage(state = list, padding = padding, safe = false) {
         item { languagePicker() }
         if (migrationFailed && language == DictionaryLanguage.Mandarin) item { MigrationRetry(tools) }
@@ -72,85 +70,53 @@ internal fun DictionaryCatalog(
                         null -> stringResource(R.string.loading)
                         -1 -> stringResource(R.string.native_dictionary_failure)
                         else -> stringResource(R.string.lm_term_count, amount)
-                    },
-                    onClick = showWords)
-                for (resource in DictionaryResource.forLanguage(language)) key(resource.id) {
-                    SettingsDestination(resource.title, resourceSummary(resource, language.method)) { open(resource) }
-                }
+                    }, onClick = showWords)
+                FuyaoSwitchPreference(stringResource(R.string.lexicon_auto), automatic, { on ->
+                    importer.run {
+                        DictionaryUpdates.schedule(on)
+                        automatic = on
+                    }
+                }, enabled = !importer.busy)
+            }
+        }
+        item { DictionaryImportGroup(importer, !update.isInProgress, language) }
+        if (books == null) item { PageProgress(stringResource(R.string.loading)) }
+        else if (books.isEmpty()) item { PageNote(stringResource(R.string.profiles_import_note)) }
+        else items(books.size, key = { books[it].id }) { i ->
+            val book = books[i]
+            SettingsGroup {
+                val kind = stringResource(kindNames[dictionaryKinds.indexOf(book.category)])
+                val status = stringResource(if (book.enabled) R.string.enabled else R.string.disabled)
+                FuyaoNavigationPreference(book.active.name, { open(book) },
+                    "$kind  $status\n" + stringResource(R.string.native_dictionary_base_count, book.active.count))
             }
         }
     }
-}
-
-// Only check availability here. Scanning the full word list and hashing the base file are detail actions.
-@Composable
-private fun resourceSummary(resource: DictionaryResource, method: String): String = when (resource) {
-    DictionaryResource.Base -> {
-        val revision by NativeLexicons.revision.collectAsStateWithLifecycle()
-        val installed by produceState<Boolean?>(null, revision, method) {
-            value = withContext(Dispatchers.IO) { NativeLexicons.available(method) }
-        }
-        when (installed) {
-            true -> stringResource(R.string.dictionary_base_installed, Dictionary.FORMAT)
-            false -> stringResource(R.string.dictionary_base_import)
-            null -> stringResource(R.string.loading)
-        }
-    }
-    DictionaryResource.Dynamic -> {
-        val snapshot by TextModels.knowledgeStatus.collectAsStateWithLifecycle()
-        val checked by produceState(false) {
-            TextModels.loadKnowledge()
-            value = true
-        }
-        snapshot?.let { stringResource(R.string.dictionary_dynamic_installed, it.lexicon.version) }
-            ?: stringResource(if (checked) R.string.dictionary_dynamic_import else R.string.loading)
-    }
-}
-
-// Keep the original snapshot alive and decode only visible rows. No word or query becomes a navigation key.
-private class WordList(val size: Int, val row: @Composable (Int) -> Unit)
-
-private suspend fun dictionaryWords(
-    resource: DictionaryResource, method: String, query: String
-): WordList? = when (resource) {
-    DictionaryResource.Base -> NativeLexicons.browse(method, query)?.let { words ->
-        WordList(words.size) { index ->
-            val word = words[index]
-            WordRow(word.text, stringResource(R.string.native_dictionary_weight, word.reading, word.weight))
-        }
-    }
-    DictionaryResource.Dynamic -> TextModels.loadKnowledge()?.browse(query)?.let { words ->
-        WordList(words.size) { index ->
-            val word = words[index]
-            WordRow(word.text, stringResource(R.string.native_dictionary_reading, word.reading, word.weight))
-        }
-    }
-}
-
-@Composable
-private fun WordRow(word: String, detail: String) {
-    SettingsGroup { FuyaoPreference(word, summary = detail) }
 }
 
 @Composable
 internal fun KeyboardPage.DictionaryResourcePage() = DictionaryInput {
     val args = route<SettingsRoute.DictionaryResource>()
     val language = DictionaryLanguage.forMethod(args.method)
-    val resource = language?.let { DictionaryResource.forLanguage(it).firstOrNull { resource -> resource.id == args.id } }
     val tools = viewModel<DictionaryTools>(entry)
     val restoring by ModelPolicy.restoration.collectAsStateWithLifecycle()
-    WithHeader(resource?.title ?: R.string.native_dictionary_title) {
-        if (restoring || KeyboardApplication.getInstance().isDirectBootMode) {
+    val locked = restoring || KeyboardApplication.getInstance().isDirectBootMode
+    val books = if (locked) null else dictionaries()
+    val resource = books?.find { it.id == args.id && args.method in it.methods }
+    WithHeader(resource?.active?.name ?: stringResource(R.string.native_dictionary_title)) {
+        if (locked) {
             LaunchedEffect(Unit) { tools.forgetPrivateState() }
             SettingsScreen(privateContent = true) { PageNote(stringResource(R.string.dictionary_import_locked)) }
+        } else if (books == null) {
+            SettingsScreen { PageProgress(stringResource(R.string.loading)) }
         } else if (language == null || resource == null) {
-            SettingsScreen(privateContent = true) { PageNote(stringResource(R.string.native_dictionary_failure)) }
+            LaunchedEffect(Unit) { pop() }
         } else {
             val query = tools.query(language, resource.id)
             val list = remember { LazyListState() }
             FuyaoBackHandler(query.text.isNotEmpty()) { query.text = "" }
             SettingsScaffold(scrollState = list, allowSampling = false) { padding ->
-                ResourceWords(resource, args.method, language, query, list, padding, tools)
+                ResourceWords(resource, args.method, query, list, padding, viewModel<DictionaryImport>(entry))
             }
         }
     }
@@ -158,105 +124,79 @@ internal fun KeyboardPage.DictionaryResourcePage() = DictionaryInput {
 
 @Composable
 private fun ResourceWords(
-    resource: DictionaryResource, method: String, language: DictionaryLanguage, query: WordQuery,
-    list: LazyListState, padding: PaddingValues, tools: DictionaryTools
+    resource: Lexicon, method: String, query: WordQuery,
+    list: LazyListState, padding: PaddingValues, importer: DictionaryImport
 ) {
-    val baseRevision by NativeLexicons.revision.collectAsStateWithLifecycle()
-    val dynamic by TextModels.knowledgeStatus.collectAsStateWithLifecycle()
-    val version = when (resource) {
-        DictionaryResource.Base -> baseRevision
-        DictionaryResource.Dynamic -> dynamic
-    }
     var retry by remember { mutableIntStateOf(0) }
     val text = query.text
-    var words by remember(text, version, retry) { mutableStateOf<WordList?>(null) }
-    var message by remember(text, version, retry) { mutableIntStateOf(0) }
+    val version = resource.active.sha256
+    var words by remember(text, version, retry) { mutableStateOf<NativeWordList?>(null) }
+    var failed by remember(text, version, retry) { mutableStateOf(false) }
     LaunchedEffect(text, version, retry) {
         if (text.isNotBlank()) delay(160)
         try {
-            val result = dictionaryWords(resource, method, text)
-            when {
-                result == null -> message = resource.empty
-                result.size == 0 -> message = R.string.native_dictionary_no_match
-                else -> words = result
-            }
+            words = checkNotNull(NativeLexicons.browse(resource.id, method, text))
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
-            message = R.string.native_dictionary_failure
+            failed = true
         }
     }
-    RememberWordPosition(query, list, words != null || message != 0)
+    RememberWordPosition(query, list, words != null || failed)
     FuyaoLazyPage(state = list, padding = padding, safe = false) {
-        item {
-            when (resource) {
-                DictionaryResource.Base -> BaseDictionary(baseRevision)
-                DictionaryResource.Dynamic -> DynamicDictionary(tools)
-            }
-            if (tools.error != 0) PageNote(stringResource(tools.error))
-        }
-        if (message != resource.empty) item {
-            WordSearch(query, R.string.native_dictionary_base_search)
-        }
+        item { DictionaryActions(resource, importer) }
+        item { WordSearch(query, R.string.native_dictionary_base_search) }
         val results = words
         when {
-            results != null -> {
-                item {
-                    val count = stringResource(if (text.isBlank()) R.string.native_dictionary_base_count
-                        else R.string.dictionary_import_matches, results.size)
-                    PageNote(stringResource(language.title) + "  " + count)
+            failed -> item {
+                PageNote(stringResource(R.string.native_dictionary_failure))
+                SettingsGroup { SettingsAction(R.string.rime_retry) { retry++ } }
+            }
+            results == null -> item { PageProgress(stringResource(R.string.loading)) }
+            results.isEmpty() -> item { PageNote(stringResource(R.string.native_dictionary_no_match)) }
+            else -> {
+                item { PageNote(stringResource(if (text.isBlank()) R.string.native_dictionary_base_count
+                    else R.string.dictionary_import_matches, results.size)) }
+                items(results.size) {
+                    val word = results[it]
+                    SettingsGroup {
+                        FuyaoPreference(word.text, summary = stringResource(R.string.native_dictionary_weight, word.reading, word.weight))
+                    }
                 }
-                items(results.size) { results.row(it) }
-            }
-            message == 0 -> item { PageProgress(stringResource(R.string.loading)) }
-            else -> item {
-                PageNote(stringResource(message))
-                if (message == R.string.native_dictionary_failure)
-                    SettingsGroup { SettingsAction(R.string.rime_retry) { retry++ } }
             }
         }
     }
 }
 
 @Composable
-private fun BaseDictionary(revision: Long) {
-    val update by RimeUpdateService.manager.state.collectAsStateWithLifecycle()
-    val checksum by produceState<String?>(null, revision) {
-        value = null
-        value = NativeLexicons.baseChecksum()
-    }
-    checksum?.let {
-        SettingsGroup {
-            InfoRow(stringResource(R.string.word_dictionary_format), Dictionary.FORMAT, monospace = true)
-            InfoRow("SHA-256", it, monospace = true, selectable = true)
-        }
-    }
-    DictionaryImportGroup(viewModel<DictionaryImport>(), enabled = !update.isInProgress)
-}
-
-@Composable
-private fun DynamicDictionary(tools: DictionaryTools) {
-    var network by rememberSaveable { mutableStateOf(false) }
-    val state by TextModels.knowledgeStatus.collectAsStateWithLifecycle()
-    val archive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) tools.perform { TextModels.importFrom(uri, tree = false, dynamic = true) }
-    }
-    FuyaoSettingsGroup(stringResource(R.string.native_dictionary_dynamic)) {
-        state?.let {
-            NoteText(stringResource(R.string.lm_knowledge_version, it.lexicon.version))
-            if (it.rollback) SettingsAction(R.string.lm_knowledge_restore, !tools.busy) {
-                tools.perform { TextModels.rollbackKnowledge() }
+private fun DictionaryActions(book: Lexicon, importer: DictionaryImport) {
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    val idle = !importer.busy
+    fun change(next: Lexicon?) = importer.run { NativeLexicons.change(book, next) }
+    SettingsGroup {
+        FuyaoSwitchPreference(stringResource(R.string.enabled), book.enabled,
+            { change(book.copy(enabled = it)) }, enabled = idle)
+        FuyaoChoicePreference(stringResource(R.string.lexicon_priority),
+            listOf(R.string.lexicon_low, R.string.lexicon_standard, R.string.lexicon_high).map { stringResource(it) },
+            book.priority, { change(book.copy(priority = it)) }, enabled = idle)
+        InfoRow(stringResource(R.string.word_dictionary_format), "Rime (.dict.yaml)", monospace = true)
+        DictionaryUpdates.host(book)?.let { InfoRow("HTTPS", it, monospace = true) }
+        InfoRow("SHA-256", book.active.sourceHash, monospace = true, selectable = true)
+        if (DictionaryUpdates.subscribed(book)) {
+            if (book.paused) NoteText(stringResource(R.string.lexicon_paused))
+            SettingsAction(R.string.lexicon_update, idle) {
+                importer.run(R.string.lexicon_checked) { DictionaryUpdates.refresh(book, progress = it) }
             }
         }
-        SettingsAction(R.string.word_import_dynamic, !tools.busy) {
-            runCatching { archive.launch(arrayOf("application/zip", "application/octet-stream")) }
-                .onFailure { tools.error = R.string.rime_backup_picker_failed }
+        book.previous?.let { previous ->
+            SettingsAction(R.string.lexicon_rollback, idle) {
+                change(book.copy(active = previous, previous = book.active, paused = DictionaryUpdates.subscribed(book) && !book.paused))
+            }
         }
-        SettingsAction(R.string.lm_network, !tools.busy) { network = true }
-        if (tools.busy) ProgressRow(stringResource(R.string.lm_busy))
+        SettingsAction(R.string.delete, idle, destructive = true) { deleting = true }
+        DictionaryFeedback(importer)
     }
-    DownloadModelDialog(network, { network = false }) { url, hash ->
-        network = false
-        tools.perform { TextModels.download(url, hash, dynamic = true) }
-    }
+    FuyaoConfirmDialog(deleting, stringResource(R.string.delete), stringResource(R.string.lexicon_remove, book.active.name),
+        stringResource(R.string.delete), stringResource(android.R.string.cancel),
+        { deleting = false; change(null) }, { deleting = false })
 }

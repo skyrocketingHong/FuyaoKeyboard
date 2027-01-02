@@ -112,8 +112,6 @@
     <string name="lm_dictionary_empty">入力履歴はありません。</string>
     <string name="lm_bind_hans">簡体字中国語モデル</string>
     <string name="lm_terms_version">辞書バージョン %1$d。署名済みの ZIP を読み込んで更新できます</string>
-    <string name="lm_knowledge_version">動的辞書バージョン %1$d</string>
-    <string name="lm_knowledge_restore">以前の動的辞書に戻す</string>
     <string name="lm_terms_restore">以前の辞書を復元</string>
     <string name="lm_follow_default">既定のモデルを使用</string>
     <string name="lm_profile_model">予測モデル</string>

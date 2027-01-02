@@ -7,11 +7,8 @@
     <string name="native_dictionary_summary">Wörterbücher und Verlauf nach Sprache</string>
     <string name="native_dictionary_language">Wörterbuchsprache</string>
     <string name="native_dictionary_base">Grundwörterbuch</string>
-    <string name="native_dictionary_dynamic">Dynamisches Wörterbuch</string>
     <string name="native_dictionary_base_search">Nach Einträgen oder Lesarten suchen</string>
     <string name="native_dictionary_base_count">Wort-Lesart-Paare insgesamt: %1$d</string>
-    <string name="native_dictionary_no_base">Für diese Sprache ist kein Grundwörterbuch installiert.</string>
-    <string name="native_dictionary_no_dynamic">Es wurde noch kein dynamisches Wörterbuch importiert.</string>
     <string name="native_dictionary_reading">%1$s / Häufigkeit %2$d</string>
     <string name="native_dictionary_weight">%1$s / Gewichtung %2$d</string>
     <string name="native_dictionary_no_match">Keine passenden Einträge.</string>

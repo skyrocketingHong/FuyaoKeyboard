@@ -21,7 +21,6 @@
     <string name="word_count">Частота</string>
     <string name="word_times">Частота %1$d</string>
     <string name="word_delete">Удалить выбранные записи истории (%1$d) и связанные данные обучения? Слова, добавленные вручную, сохранятся.</string>
-    <string name="word_import_dynamic">Импорт подписанного динамического словаря (ZIP)</string>
     <string name="word_training">Персональное обучение</string>
     <string name="word_training_sources">Модель сначала учится на истории ввода и импортированных частотах, затем на доступных локальных данных Rime. Для каждого слова одного языка учитывается только наибольшая частота.</string>
     <string name="word_training_counts">История ввода %1$d слов / Rime %2$d слов</string>
@@ -39,7 +38,7 @@
     <string name="word_clear_links">Очистить выученные связи и сбросить личную модель ранжирования? Отдельные слова сохранятся.</string>
     <string name="word_training_native">Модель обучена на истории ввода. Rime временно недоступен.</string>
     <string name="word_training_unavailable">В истории ввода нет подходящих записей. Rime временно недоступен.</string>
-    <string name="word_dictionary_format">Формат словаря (все языки)</string>
+    <string name="word_dictionary_format">Формат словаря</string>
     <string name="word_training_waiting">Ожидание завершения операции Rime…</string>
     <string name="word_training_rime">Модель обучена только на Rime. Не удалось прочитать историю ввода. Повторите попытку.</string>
     <string name="word_training_migration_failed">Не удалось объединить старые записи. Перед обучением повторите попытку в разделе «Словари».</string>

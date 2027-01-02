@@ -1,8 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
 <resources>
-    <string name="dictionary_base_installed">Für alle Sprachen installiert (%1$s)</string>
-    <string name="dictionary_base_import">Nicht installiert. Eine .fydict-Datei für alle Sprachen importieren.</string>
-    <string name="dictionary_dynamic_installed">Installierte Version %1$d</string>
-    <string name="dictionary_dynamic_import">Nicht installiert. Eine signierte ZIP-Datei importieren oder herunterladen.</string>
+    <string name="lexicon_add">Wörterbuch hinzufügen</string>
+    <string name="lexicon_download">Herunterladen</string>
+    <string name="lexicon_kind">Kategorie</string>
+    <string name="lexicon_extended">Allgemeiner Wortschatz</string>
+    <string name="lexicon_trending">Trends</string>
+    <string name="lexicon_slang">Netzjargon</string>
+    <string name="lexicon_mixed">Chinesisch und Englisch</string>
+    <string name="lexicon_wiki">Wikipedia</string>
+    <string name="lexicon_moegirl">Moegirlpedia</string>
+    <string name="lexicon_names">Namen</string>
+    <string name="lexicon_places">Orte</string>
+    <string name="lexicon_idioms">Redewendungen</string>
+    <string name="lexicon_poetry">Gedichte</string>
+    <string name="lexicon_priority">Wörterbuchpriorität</string>
+    <string name="lexicon_low">Niedrig</string>
+    <string name="lexicon_standard">Normal</string>
+    <string name="lexicon_high">Hoch</string>
+    <string name="lexicon_auto">Täglich in ungetakteten Netzen prüfen</string>
+    <string name="lexicon_update">Nach Updates suchen</string>
+    <string name="lexicon_rollback">Vorherige Version wiederherstellen</string>
+    <string name="lexicon_table">Tabelle im ZIP (optional)</string>
+    <string name="lexicon_failed">Aktualisierung fehlgeschlagen. Quelle, Format und Speicher prüfen.</string>
+    <string name="lexicon_remove">%1$s entfernen? Eigene Einträge und Verlauf bleiben erhalten.</string>
+    <string name="lexicon_checked">Prüfung abgeschlossen</string>
+    <string name="lexicon_paused">Automatische Updates pausiert. Zum Fortsetzen nach Updates suchen.</string>
 </resources>

@@ -47,12 +47,14 @@ internal class DictionaryLibrary(private val folder: File) {
     }
 
     fun list() = current().books
+    fun hasIndex(book: Lexicon) = book.active.sha256 in current().indexes &&
+        Files.isRegularFile(folder.resolve(book.active.fileName).toPath(), NOFOLLOW_LINKS)
     fun available(method: String) = method in current().methods
     fun decoder() = current().decoder
 
     fun fallback(): (String) -> String? {
         val snapshot = current()
-        val characters = mutableMapOf<String, Pair<Int,String>>()
+        val characters = mutableMapOf<String, Pair<Int, String>>()
         for (book in snapshot.books) {
             if (!book.enabled || book.method != "pinyin") continue
             val dict = snapshot.indexes[book.active.sha256] ?: continue
@@ -94,13 +96,16 @@ internal class DictionaryLibrary(private val folder: File) {
                 val file = folder.resolve(item.fileName)
                 val dict = try {
                     require(Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS))
-                    (if (!verify) prior[item.sha256] else null) ?: Dictionary.open(file, validate = verify)
+                    val opened = (if (!verify) prior[item.sha256] else null) ?: Dictionary.open(file, validate = verify)
+                    require(opened.entries == item.count && (!verify || item.sha256 == opened.fileChecksum))
+                    for (root in 0..3) {
+                        require(opened.children(root).isEmpty() == (root != METHODS.getValue(book.method)))
+                    }
+                    opened
                 } catch (error: Exception) {
                     if (verify) throw error
                     continue
                 }
-                require(dict.entries == item.count && (!verify || item.sha256 == dict.fileChecksum))
-                for (root in 0..3) require(dict.children(root).isEmpty() == (root != METHODS.getValue(book.method)))
                 if (item === book.active) indexes[item.sha256] = dict
             }
         }
@@ -135,6 +140,11 @@ internal class DictionaryLibrary(private val folder: File) {
             else -> before.map { if (it.id == id) next else it }
         }
         folder.mkdirs()
+        if (next != null && staged == null && next.active != old?.active) {
+            val target = folder.resolve(next.active.fileName)
+            require(hash.matches(next.active.sha256) && Files.isRegularFile(target.toPath(), NOFOLLOW_LINKS))
+            require(Dictionary.open(target, validate = true).fileChecksum == next.active.sha256)
+        }
         if (staged != null) {
             val index = requireNotNull(next).active
             require(hash.matches(index.sha256))

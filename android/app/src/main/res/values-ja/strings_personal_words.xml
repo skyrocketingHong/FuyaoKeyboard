@@ -21,7 +21,6 @@
     <string name="word_count">使用頻度</string>
     <string name="word_times">頻度 %1$d</string>
     <string name="word_delete">選択した %1$d 件の履歴と関連する学習データを削除しますか？手動で登録した単語は残ります。</string>
-    <string name="word_import_dynamic">署名済み動的辞書 ZIP を読み込む</string>
     <string name="word_training">個人向け学習</string>
     <string name="word_training_sources">入力履歴の選択記録と読み込んだ頻度を学習し、次に端末の Rime の記録があれば読み込みます。言語ごとに同じ単語は高い方の頻度のみを使います。</string>
     <string name="word_training_counts">入力履歴 %1$d 語 / Rime %2$d 語</string>
@@ -39,7 +38,7 @@
     <string name="word_clear_links">学習した関連付けを消去し個人の候補順位モデルをリセットしますか？個々の単語は残ります。</string>
     <string name="word_training_native">入力履歴から学習しました。Rime は一時的に利用できません。</string>
     <string name="word_training_unavailable">学習可能な入力履歴がなく、Rime も一時的に利用できません。</string>
-    <string name="word_dictionary_format">辞書形式（全言語共通）</string>
+    <string name="word_dictionary_format">辞書形式</string>
     <string name="word_training_waiting">Rime の処理が終わるまで待機中…</string>
     <string name="word_training_rime">Rime のみから学習しました。入力履歴を読み込めませんでした。もう一度お試しください。</string>
     <string name="word_training_migration_failed">以前の履歴を統合できませんでした。学習前に「辞書」で再試行してください。</string>

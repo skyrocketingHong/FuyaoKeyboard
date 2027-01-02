@@ -97,32 +97,7 @@ internal object TextModels {
     private var loadedSelection: String? = null
     private var inspectedSelection: String? = null
     val inventoryRevision = MutableStateFlow(0L)
-    private val knowledge get() = KnowledgeStore(File(appContext.noBackupFilesDir, "keyboard-knowledge"))
-
-    private val knowledgeSnapshot = MutableStateFlow<KnowledgeStore.Snapshot?>(null)
-    val knowledgeStatus = knowledgeSnapshot.asStateFlow()
-    private var knowledgeLoaded = false
-
-    /** Only verified immutable mappings cross the lock. A native lookup never waits for inference. */
-    suspend fun loadKnowledge(): KnowledgeLexicon? = withContext(Dispatchers.IO) {
-        lock.withLock { readKnowledge()?.lexicon }
-    }
-
-    private suspend fun readKnowledge(): KnowledgeStore.Snapshot? {
-        if (!knowledgeLoaded) {
-            knowledgeSnapshot.value = try {
-                knowledge.load()
-            } catch (error: Exception) {
-                currentCoroutineContext().ensureActive()
-                // A corrupted optional index cannot disable a valid base dictionary or model.
-                null
-            }
-            knowledgeLoaded = true
-        }
-        return knowledgeSnapshot.value
-    }
-
-    private suspend fun readLocal(dir: File) = ModelPackage.read(dir, readKnowledge(),
+    private suspend fun readLocal(dir: File) = ModelPackage.read(dir,
         allowDebug = BuildConfig.DEBUG && dir.parentFile == debugRoot)
 
     private var binding: Binding<ITextModel>? = null
@@ -339,7 +314,6 @@ internal object TextModels {
 
     suspend fun inspect(onlyIfChanged: Boolean = false) = withContext(Dispatchers.IO) {
         lock.withLock {
-            readKnowledge()
             if (onlyIfChanged && inspectedSelection == selection) return@withLock
             try {
                 sweep(root)
@@ -570,25 +544,6 @@ internal object TextModels {
         }
     }
 
-    private suspend fun updateKnowledge(archive: File?) {
-        val next = if (archive == null) knowledge.rollback() else knowledge.install(archive)
-        close()
-        knowledgeLoaded = true
-        knowledgeSnapshot.value = next
-        revision++
-        ModelPolicy.invalidate()
-        val prior = status.value
-        val details = prior.details
-        if (details?.packageFormat == 6) {
-            status.value = prior.copy(details = details.copy(knowledgeVersion = next.lexicon.version,
-                priorKnowledge = next.rollback), execution = null)
-        }
-    }
-
-    suspend fun rollbackKnowledge() = withContext(Dispatchers.IO) {
-        lock.withLock { updateKnowledge(null) }
-    }
-
     private suspend fun updateTerms(dirs: List<File>, archive: File?) {
         val dir = dirs.first()
         val pack = ModelPackage.read(dir)
@@ -624,13 +579,13 @@ internal object TextModels {
         }
     }
 
-    suspend fun importFrom(uri: Uri, tree: Boolean, dynamic: Boolean = false) = install(dynamic) { zip, limit ->
+    suspend fun importFrom(uri: Uri, tree: Boolean) = install { zip, limit ->
         val resolver = appContext.contentResolver
         if (tree) writeDirectoryPackage(resolver, uri, zip)
         else checkNotNull(resolver.openInputStream(uri)).use { it.copyBounded(zip, limit) }
     }
 
-    suspend fun download(url: String, hash: String, dynamic: Boolean = false) = install(dynamic) { zip, limit ->
+    suspend fun download(url: String, hash: String) = install { zip, limit ->
         require(hash.matches(modelChecksum) && validModelUrl(url))
         val source = URL(url)
         require(source.protocol == "https" && source.userInfo == null)
@@ -648,16 +603,13 @@ internal object TextModels {
     }
 
     private val installing = Mutex()
-    private suspend fun install(dynamic: Boolean, source: suspend (File, Int) -> Unit): ModelImportReceipt? = withContext(Dispatchers.IO) {
+    private suspend fun install(source: suspend (File, Int) -> Unit): ModelImportReceipt? = withContext(Dispatchers.IO) {
         installing.withLock {
             val zip = importStep(ImportProblem.Access) { File.createTempFile("lm-", ".zip", appContext.cacheDir) }
             try {
-                importStep(ImportProblem.Access) { source(zip, if (dynamic) 5 shl 20 else MODEL_ZIP_LIMIT) }
+                importStep(ImportProblem.Access) { source(zip, MODEL_ZIP_LIMIT) }
                 lock.withLock {
-                    if (dynamic) {
-                        importStep(ImportProblem.Dictionary) { updateKnowledge(zip) }
-                        null
-                    } else importStep(ImportProblem.Damaged) { installArchive(zip) }
+                    importStep(ImportProblem.Damaged) { installArchive(zip) }
                 }
             } finally {
                 zip.delete()

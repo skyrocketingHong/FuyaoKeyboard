@@ -11,7 +11,7 @@
     <string name="profiles_romaji">Japonés (rōmaji)</string>
     <string name="profiles_english">Inglés</string>
     <string name="profiles_import">Importar diccionario sin conexión</string>
-    <string name="profiles_import_note">El motor nativo solo necesita un archivo .fydict. Rime y el modelo de predicción son opcionales.</string>
+    <string name="profiles_import_note">Introduce un enlace HTTPS fiable o abre un archivo Rime .dict.yaml o ZIP. La entrada nativa funciona sin conexión.</string>
     <string name="profiles_importing">Verificando e instalando el diccionario…</string>
     <string name="profiles_failed">No se pudo instalar el diccionario. Comprueba el formato del archivo y el espacio disponible.</string>
     <string name="profiles_imported">Diccionario instalado</string>

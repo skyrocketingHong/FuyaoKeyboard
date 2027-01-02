@@ -83,15 +83,30 @@ object HttpDownloader {
      * @throws IOException when the connection fails or ends before all announced bytes arrived
      */
     suspend fun download(url: String, workDir: File, progress: DownloadProgress?): File =
+        checkNotNull(download(url, workDir, MAX_PACKAGE_FILE_BYTES, progress))
+
+    internal class Validator(var etag: String? = null, var modified: Long = 0L)
+
+    internal suspend fun download(url: String, workDir: File, maxBytes: Long, progress: DownloadProgress?,
+                                  validator: Validator? = null): File? =
         withContext(Dispatchers.IO) {
+            require(maxBytes in 1..MAX_PACKAGE_FILE_BYTES)
             Files.createDirectories(workDir.toPath())
             val temp = Files.createTempFile(workDir.toPath(), "download-", ".part").toFile()
             try {
-                request(url, followRedirects = true) { connection, isCancelled ->
+                val changed = request(url, followRedirects = true, validator = validator) { connection, isCancelled ->
                     val status = connection.responseCode
+                    if (validator != null) {
+                        if (status == 304 && (validator.etag != null || validator.modified > 0)) return@request false
+                        if (status != 200) throw HttpException(status, url)
+                        validator.etag = connection.getHeaderField("ETag")?.takeIf { tag ->
+                            tag.length in 1..512 && tag.none(Char::isISOControl)
+                        }
+                        validator.modified = connection.lastModified
+                    }
                     if (status !in 200..299) throw HttpException(status, url)
                     val total = connection.contentLengthLong
-                    if (total > MAX_PACKAGE_FILE_BYTES) throw InvalidPackageException("ZIP exceeds the size limit")
+                    if (total > maxBytes) throw InvalidPackageException("ZIP exceeds the size limit")
                     var bytes = 0L
                     var lastDataNanos = System.nanoTime()
                     progress?.onProgress(0, total)
@@ -103,7 +118,7 @@ object HttpDownloader {
                                 val read = read(input, buffer, lastDataNanos, isCancelled)
                                 if (read < 0) break
                                 bytes += read
-                                if (bytes > MAX_PACKAGE_FILE_BYTES) throw InvalidPackageException("ZIP exceeds the size limit")
+                                if (bytes > maxBytes) throw InvalidPackageException("ZIP exceeds the size limit")
                                 output.write(buffer, 0, read)
                                 lastDataNanos = System.nanoTime()
                                 progress?.onProgress(bytes, total)
@@ -113,6 +128,11 @@ object HttpDownloader {
                     if (total >= 0 && bytes != total) {
                         throw IOException("Incomplete download from $url: expected $total bytes, got $bytes")
                     }
+                    true
+                }
+                if (!changed) {
+                    temp.delete()
+                    return@withContext null
                 }
                 val target = File(workDir, fileNameFromUrl(url))
                 Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
@@ -132,11 +152,12 @@ object HttpDownloader {
         url: String,
         followRedirects: Boolean,
         head: Boolean = false,
+        validator: Validator? = null,
         block: (connection: HttpURLConnection, isCancelled: () -> Boolean) -> T
     ): T = withContext(Dispatchers.IO) {
         val job = currentCoroutineContext()[Job] ?: error("The coroutine has no job")
         val isCancelled = { !job.isActive }
-        val connection = awaitHeaders(url, followRedirects, head, isCancelled)
+        val connection = awaitHeaders(url, followRedirects, head, isCancelled, validator)
         try {
             block(connection, isCancelled)
         } finally {
@@ -149,14 +170,30 @@ object HttpDownloader {
         url: String,
         followRedirects: Boolean,
         head: Boolean,
-        isCancelled: () -> Boolean
+        isCancelled: () -> Boolean,
+        validator: Validator?
     ): HttpURLConnection {
         val deadlineNanos = System.nanoTime() + READ_TIMEOUT_MILLIS * 1_000_000L
+        var current = url
+        var hops = 0
         while (true) {
-            val connection = open(url, followRedirects)
+            val connection = open(current, followRedirects && validator == null)
             try {
+                validator?.etag?.let { connection.setRequestProperty("If-None-Match", it) }
+                if (validator != null && validator.modified > 0) connection.ifModifiedSince = validator.modified
                 if (head) connection.requestMethod = "HEAD"
-                connection.responseCode
+                val status = connection.responseCode
+                if (validator != null && followRedirects && status in REDIRECT_STATUSES) {
+                    if (++hops > MAX_REDIRECT_HOPS) throw IOException("Too many redirects")
+                    val target = resolveLocation(current, connection.getHeaderField("Location")
+                        ?: throw IOException("Missing redirect target"))
+                    // Check the next request before sending any conditional headers.
+                    val uri = URI(target)
+                    require(uri.scheme == "https" && !uri.host.isNullOrEmpty() && uri.rawUserInfo == null)
+                    connection.disconnect()
+                    current = target
+                    continue
+                }
                 return connection
             } catch (e: SocketTimeoutException) {
                 connection.disconnect()
