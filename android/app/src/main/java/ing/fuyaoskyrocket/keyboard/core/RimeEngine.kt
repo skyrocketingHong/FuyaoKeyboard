@@ -1230,19 +1230,29 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
         return (language to text).takeIf { wordAllowed(language,text) }
     }
 
+    private fun nativeReading(idx: Int, word: String): String? {
+        val original = if (order == null) idx else order?.engineIndex(idx) ?: return null
+        val offset = if (paged) composition.page * NativeComposition.PAGE else 0
+        return composition.words.getOrNull(original + offset)?.takeIf { it.text == word }
+            ?.reading?.takeIf { it.isNotBlank() }
+    }
+
     override suspend fun getCandidateActions(idx: Int) = onEngine {
         fun action(id: Int) = CandidateAction(id,context.getString(id),false,"",false,false)
         if (native) {
             val (language,word) = nativeTarget(idx) ?: return@onEngine emptyArray<CandidateAction>()
-            val choice = try { LocalLearning.candidateChoice(language,word) }
+            val (choice, manual) = try {
+                val choice = LocalLearning.candidateChoice(language,word)
+                choice to (choice != null && LocalLearning.candidateIsManual(language, word))
+            }
             catch (_: Exception) { currentCoroutineContext().ensureActive(); return@onEngine emptyArray<CandidateAction>() }
             if (nativeTarget(idx) != (language to word)) return@onEngine emptyArray<CandidateAction>()
             return@onEngine buildList {
-                if (choice == null) add(action(R.string.candidate_save_word)) else {
-                    add(action(R.string.edit))
+                add(action(if (manual) R.string.edit else R.string.candidate_save_word))
+                if (choice != null || language == "english" || nativeReading(idx, word) != null) {
                     add(action(if (choice == Choice.Pin) R.string.unpin else R.string.lm_pin))
-                    add(action(R.string.delete))
                 }
+                if (choice != null) add(action(R.string.delete))
                 add(action(if (choice == Choice.Ignore) R.string.automatic else R.string.lm_ignore))
             }.toTypedArray()
         }
@@ -1258,9 +1268,7 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
             if (word != expected) return@onEngine
             val id = wordId(language, word)
             val ticket = modelTicket
-            val original = if (order == null) idx else order?.engineIndex(idx)
-            val item = original?.let { composition.words.getOrNull(it + if (paged) composition.page * NativeComposition.PAGE else 0) }
-            val reading = item?.takeIf { it.text == word }?.reading?.takeIf { it.isNotBlank() }
+            val reading = nativeReading(idx, word)
             try {
                 when (actionIdx) {
                     R.string.edit -> {
@@ -1274,7 +1282,9 @@ class RimeEngine(private val context: Context) : RimeApi, RimeLifecycleOwner {
                     R.string.lm_ignore -> if (LocalLearning.candidateChoice(language,word) == null)
                         LocalLearning.saveWord(language,word,listOfNotNull(reading),null,Choice.Ignore,ticket)
                     else LocalLearning.changeWords(setOf(id),Choice.Ignore,ticket)
-                    R.string.lm_pin -> LocalLearning.changeWords(setOf(id),Choice.Pin,ticket)
+                    R.string.lm_pin -> if (LocalLearning.candidateChoice(language,word) == null)
+                        LocalLearning.saveWord(language,word,listOfNotNull(reading),null,Choice.Pin,ticket)
+                    else LocalLearning.changeWords(setOf(id),Choice.Pin,ticket)
                     R.string.delete -> LocalLearning.changeWords(setOf(id),Choice.Delete,ticket)
                     R.string.unpin, R.string.automatic -> LocalLearning.changeWords(setOf(id),Choice.Normal,ticket)
                 }
