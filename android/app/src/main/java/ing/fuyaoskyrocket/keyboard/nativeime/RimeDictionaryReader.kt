@@ -57,31 +57,34 @@ internal object RimeDictionaryReader {
         private val visited = mutableMapOf<String, String>()
         private val visiting = mutableSetOf<String>()
         private var bytes = 0L
-        private var defaultPinyin = false
+        private var fuyaoBase = false
 
         fun read(method: String, selection: String): String {
-            defaultPinyin = method == "pinyin" && selection.isEmpty()
+            val defaultPinyin = method == "pinyin" && selection.isEmpty()
             val path = if (selection.isNotEmpty()) {
                 requireNotNull(resolve(selection)) { "Dictionary selection missing or ambiguous" }
             } else {
                 val root = roots.getValue(method).firstNotNullOfOrNull { resolve(it) }
-                if (root == null && defaultPinyin && resolve("cn_dicts/base") != null) {
+                val depth = tables.keys.minOf { key -> key.count { it == '/' } }
+                val main = tables.keys.singleOrNull { key -> key.count { it == '/' } == depth }
+                if (root == null && main == null && defaultPinyin && resolve("cn_dicts/base") != null) {
                     // A ZIP can contain just the cn_dicts directory, without a top-level dictionary.
                     for (id in listOf("8105", "41448", "base", "ext", "tencent", "others")) {
                         resolve("cn_dicts/$id")?.let { visit(it) }
                     }
                     return "cn_dicts"
                 }
-                val depth = tables.keys.minOf { key -> key.count { it == '/' } }
-                root ?: tables.keys.singleOrNull { key -> key.count { it == '/' } == depth }
-                    ?: throw IllegalArgumentException("Select a dictionary table in the ZIP")
+                root ?: main ?: throw IllegalArgumentException("Select a dictionary table in the ZIP")
             }
+            // Only the FuyaoRime base bundle treats custom_dicts as separately installed extras.
+            // Third-party main tables may depend on these paths for their entire vocabulary.
+            fuyaoBase = defaultPinyin && path.substringAfterLast('/') == "fuyao_rime"
             // Compacted FuyaoRime tables may omit predictable readings. Use the original
             // character tables for inference without installing them as part of an add-on.
             if (method == "pinyin") {
                 for (id in listOf("cn_dicts/8105", "cn_dicts/41448")) {
                     val chars = resolve(id) ?: continue
-                    if (chars != path) visit(chars, referencesOnly = !defaultPinyin)
+                    if (chars != path) visit(chars, referencesOnly = !fuyaoBase)
                 }
             }
             return visit(path)
@@ -103,7 +106,7 @@ internal object RimeDictionaryReader {
             require(bytes <= MAX_TABLE_BYTES)
             val table = Table(rows, referencesOnly) { imports ->
                 if (!referencesOnly) for (name in imports) {
-                    if (defaultPinyin && name.startsWith("custom_dicts/")) continue
+                    if (fuyaoBase && name.startsWith("custom_dicts/")) continue
                     val relative = path.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
                     val child = requireNotNull(resolve(name, relative)) { "Missing imported dictionary" }
                     visit(child)

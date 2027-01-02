@@ -91,6 +91,17 @@ class RimeDictionaryReaderTest {
         assertEquals("词", rows.single().text)
     }
 
+    @Test fun thirdPartyRootsControlWhichCustomAndCharacterTablesAreInstalled() {
+        val source = archive(
+            "root/main.dict.yaml" to "---\nname: main\nimport_tables: [custom_dicts/extra]\n...",
+            "root/custom_dicts/extra.dict.yaml" to "---\nname: extra\n...\n字码",
+            "root/cn_dicts/8105.dict.yaml" to "---\nname: 8105\n...\n字\tzi",
+            "root/cn_dicts/base.dict.yaml" to "---\nname: base\n...\n外\twai"
+        )
+        assertEquals("main", read(source))
+        assertEquals(Row(listOf("zi", "ma"), "字码", 693), rows.single())
+    }
+
     @Test fun keepsJyutpingTonesAndConvertsKanaAndEnglishLabels() {
         read(plain("---\nname: jyut6ping3.chars\n...\n字\tzi6\t20%\n字\tzi\n字\tzi7\n"), "jyutping")
         assertEquals(Row(listOf("zi6"), "字", 3045), rows.single())
